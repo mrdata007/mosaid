@@ -15,7 +15,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { parseQty, qtyInput } from '../../views/form/parse';
+import { dateText, parseDateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
@@ -150,11 +150,15 @@ export interface ReceiptLineDraft {
   poLineId: string | null;
   lineTotalCentimes: number | null;
   vatCentimes: number | null;
+  /** The expiry as typed (jj/mm/aaaa); converted when the receipt is saved. */
+  expiryText: string;
 }
 export interface ReceiptDraft {
   /** A new receipt's form: keys its receipts.draft event (one receipt per new form). */
   seed: string;
   supplier: Option | null;
+  /** The store the goods go to (a draft receipt only): a location id, or DEFAULT_LOCATION = the default depot. */
+  location: string;
   lines: ReceiptLineDraft[];
 }
 
@@ -162,10 +166,11 @@ let seq = 0;
 const newKey = () => `rc-new-${++seq}`;
 
 export function receiptDraft(r: Receipt | null, seed: () => string = () => crypto.randomUUID()): ReceiptDraft {
-  if (!r) return { seed: seed(), supplier: null, lines: [] };
+  if (!r) return { seed: seed(), supplier: null, location: DEFAULT_LOCATION, lines: [] };
   return {
     seed: r.id,
     supplier: r.supplierId ? { value: r.supplierId, label: r.supplierName ?? '' } : null,
+    location: r.locationId ?? DEFAULT_LOCATION,
     lines: r.lines.map((l) => ({
       key: `${r.id}-${l.position}`,
       item: l.itemId ? { value: l.itemId, label: l.description ?? '' } : null,
@@ -177,21 +182,29 @@ export function receiptDraft(r: Receipt | null, seed: () => string = () => crypt
       poLineId: l.poLineId,
       lineTotalCentimes: l.lineTotalCentimes,
       vatCentimes: l.vatCentimes,
+      expiryText: dateText(l.expiryDate),
     })),
   };
 }
 
-export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'invalidNumber' | 'noLines'> {
-  const e: Record<string, 'required' | 'invalidNumber' | 'noLines'> = {};
+export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'invalidNumber' | 'invalidDate' | 'noLines'> {
+  const e: Record<string, 'required' | 'invalidNumber' | 'invalidDate' | 'noLines'> = {};
   if (d.lines.length === 0) e.lines = 'noLines';
   else if (d.lines.some((l) => !l.item)) e.lines = 'required';
   else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
+  else if (d.lines.some((l) => parseDateText(l.expiryText) === 'invalid')) e.lines = 'invalidDate';
   return e;
+}
+
+/** The line's expiry as the database takes it (validated before: an invalid text never gets here). */
+function expiryOf(l: ReceiptLineDraft): string | null {
+  const v = parseDateText(l.expiryText);
+  return v === 'invalid' ? null : v;
 }
 
 /** receipts.draft lines: item and quantity in the item's unit (unit null = the base unit), never a price. */
 export function newReceiptLines(lines: ReceiptLineDraft[]) {
-  return lines.map((l) => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)!, description: null, batchNumber: null, expiryDate: null, poLineId: null }));
+  return lines.map((l) => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)!, description: null, batchNumber: l.batchNumber?.trim() || null, expiryDate: expiryOf(l), poLineId: null }));
 }
 
 /** receipts.update lines: every line as typed, the database's prices kept as they are (both or none). */
@@ -201,8 +214,8 @@ export function updateReceiptLines(lines: ReceiptLineDraft[]) {
     unitId: l.unitId,
     qty: parseQty(l.qty)!,
     description: l.description,
-    batchNumber: l.batchNumber,
-    expiryDate: l.expiryDate,
+    batchNumber: l.batchNumber?.trim() || null,
+    expiryDate: expiryOf(l),
     poLineId: l.poLineId,
     lineTotalCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.lineTotalCentimes,
     vatCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.vatCentimes,
@@ -228,7 +241,11 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
     }
   }
   const lines = updateReceiptLines(d.lines);
-  const header = (d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {};
+  const header = {
+    ...((d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
+    // N6: the store the goods go to (the default depot = null, as the database reads it)
+    ...(d.location !== (rec.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
+  };
   await withStockEvent(`receipt-update:${rec.id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec.id, header, lines }));
   return rec.id;
 }
@@ -371,7 +388,16 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
       set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }),
     } satisfies RF,
     { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t('menu.receptions', { ns: 'inventaire' }), readOnly: ro } satisfies RF,
-    { id: 'location', labelKey: k('fields.location'), widget: 'selection', get: (_d, r) => r?.locationId ?? DEFAULT_LOCATION, useOptions: useLocationOptions, readOnly: ro } satisfies RF,
+    {
+      id: 'location',
+      labelKey: k('fields.location'),
+      widget: 'selection',
+      get: (d, r) => (r?.status === 'draft' ? d.location : (r?.locationId ?? DEFAULT_LOCATION)),
+      set: (d, v) => ({ ...d, location: typeof v === 'string' && v ? v : DEFAULT_LOCATION }),
+      useOptions: useLocationOptions,
+      // a draft receipt takes its store (receipts.update header); a new one goes to the default depot, a posted one is done
+      readOnly: (r) => r?.status !== 'draft',
+    } satisfies RF,
   ],
   right: [
     { id: 'date', labelKey: p('fields.scheduled'), widget: 'date', get: (_d, r) => r?.receiptDate ?? null, readOnly: ro, hidden: (r) => r === null || r.status === 'posted' } satisfies RF,
@@ -388,7 +414,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null }),
+    newLine: () => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '' }),
     stubLinks: [],
     columns: [
       {
@@ -402,6 +428,9 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
         useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '',
       },
       { id: 'qty', labelKey: p('lines.qty'), widget: 'number', width: 120, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
+      // N6: a batch-tracked item needs its batch (and, when it has one, its expiry): shown from the columns menu
+      { id: 'batch', labelKey: p('lines.batch'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.batchNumber ?? '', set: (l, v) => ({ ...l, batchNumber: String(v) === '' ? null : String(v) }) },
+      { id: 'expiry', labelKey: p('lines.expiry'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.expiryText, set: (l, v) => ({ ...l, expiryText: String(v) }) },
       // read only: the unit of the line (the item's base unit for a new line)
       { id: 'unit', labelKey: p('lines.unit'), widget: 'many2one', width: 110, get: (l) => (l.unitId ? { value: l.unitId, label: '' } : null), useDisplay: (l) => useUnitCode(l.unitId) },
     ],

@@ -59,6 +59,7 @@
     "newTitle": "Nouveau",
     "required": "Ce champ est obligatoire",
     "invalidNumber": "Nombre invalide",
+    "invalidDate": "Date invalide (jj/mm/aaaa)",
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
     "noLines": "Ajoutez au moins une ligne",
     "searchMore": "Rechercher plus...",

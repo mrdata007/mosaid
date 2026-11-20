@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderUrl } from '../reassort.dialog';
-import { deliveriesGet, deliveriesPost, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { deliveriesGet, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -28,7 +28,7 @@ import { locationSaveInput, locationDraft } from '../configuration';
 import { StockEvent, withStockEvent } from '../events';
 import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
-import { receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
+import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
 import { movePath, stockSmartButtons, type StockProduct } from '../stock';
 import { moveDraft, saveMove, validateMove } from '../transferts';
 
@@ -159,7 +159,7 @@ describe('receipts', () => {
   it('new receipt: validation, one receipts.draft event per form even after an edited retry (no second receipt)', async () => {
     const d = receiptDraft(null, () => 'seed-1');
     expect(validateReceipt(d)).toEqual({ lines: 'noLines' });
-    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '12,5', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null };
+    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '12,5', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '' };
     expect(validateReceipt({ ...d, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
     const { client, calls, inv } = clientOn([failure(receiptsDraft, 503, 'internal')]);
     await expect(saveReceipt(client, { ...d, lines: [line] }, null)).rejects.toThrow();
@@ -434,5 +434,45 @@ describe('Réassort › Commander une fois (N5)', () => {
     const row = rows.find((r) => r.classList.contains('o-list__row'))!;
     await userEvent.setup().click(within(row).getByRole('checkbox'));
     expect(screen.queryByRole('button', { name: 'Commander une fois' })).toBeNull();
+  });
+});
+
+describe('Réception: store, batch and expiry (N6)', () => {
+  it('a draft receipt sends its new store (header) and each line batch and expiry as typed; the default depot is null', async () => {
+    const { client, calls, inv } = clientOn();
+    const rec = inv.receipts.get(INV_RECEIPTS.draftNoPo)!;
+    const d = { ...receiptDraft(rec as never), location: locId(5) };
+    const line = d.lines[0]!;
+    await saveReceipt(client, { ...d, lines: [{ ...line, batchNumber: ' LOT-7 ', expiryText: '31/12/2027' }] }, rec as never);
+    const sent = calls(receiptsUpdate.name)[0]!.input as OpInput<typeof receiptsUpdate>;
+    expect(sent.header).toMatchObject({ locationId: locId(5) });
+    expect(sent.lines![0]).toMatchObject({ batchNumber: 'LOT-7', expiryDate: '2027-12-31' });
+    expect(inv.receipts.get(INV_RECEIPTS.draftNoPo)!.locationId).toBe(locId(5));
+    // back to the default depot: null, as the database reads it
+    const rec2 = inv.receipts.get(INV_RECEIPTS.draftNoPo)!;
+    await saveReceipt(client, { ...receiptDraft(rec2 as never), location: DEFAULT_LOCATION }, rec2 as never);
+    expect((calls(receiptsUpdate.name)[1]!.input as OpInput<typeof receiptsUpdate>).header).toMatchObject({ locationId: null });
+    // nothing changed: no store in the header
+    const rec3 = inv.receipts.get(INV_RECEIPTS.draftNoPo)!;
+    await saveReceipt(client, receiptDraft(rec3 as never), rec3 as never);
+    expect((calls(receiptsUpdate.name)[2]!.input as OpInput<typeof receiptsUpdate>).header).not.toHaveProperty('locationId');
+  });
+
+  it('a new receipt carries the typed batch and expiry; a wrong expiry date is refused before anything is sent', () => {
+    const base = receiptDraft(null, () => 's');
+    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '2', unitId: null, description: null, batchNumber: ' B1 ', expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '1/2/2028' };
+    expect(newReceiptLines([line])[0]).toMatchObject({ batchNumber: 'B1', expiryDate: '2028-02-01' });
+    expect(newReceiptLines([{ ...line, batchNumber: '', expiryText: '' }])[0]).toMatchObject({ batchNumber: null, expiryDate: null });
+    expect(validateReceipt({ ...base, lines: [{ ...line, expiryText: '31/02/2028' }] })).toEqual({ lines: 'invalidDate' });
+    expect(validateReceipt({ ...base, lines: [line] })).toEqual({});
+  });
+
+  it('the store field is editable on a draft receipt, not on a posted one', async () => {
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
+    expect(await screen.findByRole('combobox', { name: /Emplacement/ })).toBeEnabled();
+    cleanup();
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('combobox', { name: /Emplacement/ })).toBeNull();
   });
 });

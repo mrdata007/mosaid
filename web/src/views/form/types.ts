@@ -260,7 +260,7 @@ export interface FormDef<R, D, L = unknown> {
    */
   prefill?: (search: URLSearchParams, base: D) => D | null;
   /** Field errors before saving: field id -> message key (views:form.*). */
-  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'>;
+  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
   saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;

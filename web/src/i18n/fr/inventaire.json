@@ -126,7 +126,9 @@
     "lines": {
       "product": "Produit",
       "qty": "Quantité",
-      "unit": "Unité"
+      "unit": "Unité",
+      "batch": "Lot",
+      "expiry": "Péremption (jj/mm/aaaa)"
     }
   },
   "receipts": {
@@ -212,7 +214,7 @@
     "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
     "insufficient_stock": "Pas assez de stock à cet emplacement pour cette quantité.",
     "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
-    "batch_required": "Ce produit est suivi par lots : choisissez un lot.",
+    "batch_required": "Ce produit est suivi par lots : indiquez le lot (colonnes Lot et Péremption, menu des colonnes de la ligne) ou choisissez-le.",
     "expired_only": "Il ne reste que des lots périmés pour ce produit.",
     "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus ou ne vous est pas visible.",
     "invalid_event": "Ce mouvement a peut-être déjà été enregistré — rechargez la page et vérifiez avant de recommencer.",

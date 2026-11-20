@@ -487,7 +487,8 @@ export function inventaireServer(opts: InventaireOptions = {}) {
           const r = receipts.get(i.receiptId);
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
-          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty) }));
+          if (i.header?.locationId !== undefined) r.locationId = i.header.locationId ?? INV_LOCATIONS.find((l) => l.isDefault)!.id;
+          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber ?? null, expiryDate: l.expiryDate ?? null }));
           r.needsCheck = false;
           return data({ ok: true });
         });
