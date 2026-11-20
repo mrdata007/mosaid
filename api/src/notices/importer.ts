@@ -40,6 +40,8 @@ export interface ImportDeps {
   rawDir: string | null;
   log: (line: string) => void;
   alert: (line: string) => void;
+  /** Publish every this many notices (the full sweep); absent = once, at the end of the night. */
+  publishEvery?: number;
   /** The recorded TGR permission (the fetcher must have been built with it too); absent = off. */
   override?: RobotsOverride | null;
 }
@@ -131,6 +133,11 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     summary.listed = keys.length;
 
     // 5. detail pages of the new notices
+    const publishBatch = async () => {
+      const p = await store.publish(run, notices);
+      summary.published = { new: (summary.published?.new ?? 0) + p.new, known: (summary.published?.known ?? 0) + p.known };
+      notices.length = 0;
+    };
     const known = new Set(stopped === null ? await store.known(keys.map((k) => `${k.org}/${k.ref}`)) : []);
     summary.knownBefore = known.size;
     for (const k of keys) {
@@ -173,6 +180,12 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
         stopped = 'portal_changed';
         break;
       }
+      // A long run (the full sweep) publishes as it goes: a crash loses at most one batch, and a new run
+      // skips what is already stored. Each batch passed the 20 % rule when it was published.
+      if (deps.publishEvery && notices.length >= deps.publishEvery) {
+        await publishBatch();
+        deps.log(`notice import: ${summary.published?.new ?? 0} new so far (read ${summary.read}, requests ${fetcher.requests})`);
+      }
     }
 
     // 6. publish (or not)
@@ -180,7 +193,7 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
       stopped = 'portal_changed';
     }
     if (stopped !== 'portal_changed' && notices.length > 0) {
-      summary.published = await store.publish(run, notices);
+      await publishBatch();
     }
 
     // 7. 0218: with what is left of the night's budget, refresh once the open notices read before the

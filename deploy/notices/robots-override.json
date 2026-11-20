@@ -4,5 +4,6 @@
   "scope": "public tender notices",
   "proof": "Verbal so far. Written proof goes to C:/dev/erp-data/marches-samples/permission/ when it arrives (letter drafted: docs/notices/lettre-tgr-acces-avis.md, branch claude/api-image-knowledge).",
   "pager_form": "Allowed by Abdelali Sarhane on 2026-11-20: the public list's 'next page' and '50 per page' clicks only, read-only, 10 s apart.",
-  "lot_pages": "Allowed by Abdelali Sarhane on 2026-11-20: each notice's public lot page (PopUpDetailLots), one plain page per notice with lots."
+  "lot_pages": "Allowed by Abdelali Sarhane on 2026-11-20: each notice's public lot page (PopUpDetailLots), one plain page per notice with lots.",
+  "full_sweep": "Allowed by Abdelali Sarhane on 2026-11-20 (\"import all\", \"use sonnet agent to import all\"): one sweep of every open notice into a local test copy only, any hour, 10 s apart."
 }

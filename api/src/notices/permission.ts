@@ -27,6 +27,11 @@ export interface RobotsOverride {
   pager_form?: string;
   /** When set: who allowed reading each notice's lot page (PopUpDetailLots), and when. Absent = never. */
   lot_pages?: string;
+  /**
+   * When set: who allowed a one-off full sweep of the open notices (any hour, beyond the nightly 300), and
+   * when. Only into a local test copy (the sweep command refuses any other database). Absent = never.
+   */
+  full_sweep?: string;
 }
 
 const text = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
@@ -49,7 +54,8 @@ export function parseOverride(raw: string): RobotsOverride {
     o.scope !== OVERRIDE_SCOPE ||
     !text(o.proof, 500) ||
     (o.pager_form !== undefined && !text(o.pager_form, 300)) ||
-    (o.lot_pages !== undefined && !text(o.lot_pages, 300))
+    (o.lot_pages !== undefined && !text(o.lot_pages, 300)) ||
+    (o.full_sweep !== undefined && !text(o.full_sweep, 300))
   ) {
     throw new Error('config_invalid: NOTICE_ROBOTS_OVERRIDE (needs granted_by, date YYYY-MM-DD, scope "public tender notices", proof)');
   }
@@ -60,6 +66,7 @@ export function parseOverride(raw: string): RobotsOverride {
     proof: o.proof as string,
     ...(o.pager_form !== undefined ? { pager_form: o.pager_form as string } : {}),
     ...(o.lot_pages !== undefined ? { lot_pages: o.lot_pages as string } : {}),
+    ...(o.full_sweep !== undefined ? { full_sweep: o.full_sweep as string } : {}),
   };
 }
 
