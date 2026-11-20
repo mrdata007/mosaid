@@ -74,7 +74,8 @@
       "split": "Fractionner"
     },
     "smart": {
-      "overview": "Vue d'ensemble"
+      "overview": "Vue d'ensemble",
+      "project": "Projet"
     },
     "fields": {
       "product": "Produit",

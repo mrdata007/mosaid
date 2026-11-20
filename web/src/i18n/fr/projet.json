@@ -175,7 +175,8 @@
     "orders": "Commandes",
     "invoices": "Factures",
     "documents": "Documents",
-    "collaborators": "Collaborateurs"
+    "collaborators": "Collaborateurs",
+    "site": "Chantier"
   },
   "actions": {
     "accept": "Accepter",

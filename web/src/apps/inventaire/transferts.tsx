@@ -3,10 +3,10 @@
 // "Fait". Nouveau opens the transfer / scrap screen; saving it IS the stock move: stock.transfer / stock.scrap
 // (stock.post, PIN). One clientEventId per new screen (its seed), kept after a failure of unknown outcome (a
 // network retry never moves the goods twice), renewed only after a refusal that wrote nothing (not enough stock,
-// same place twice…); invalid_event never renewed (events.ts). The saved transfer is shown from the first list
-// page (no transfers.get op: gaps I-00). A batch-tracked item needs a batch the screen does not offer yet (the
+// same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
+// a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
-import { locationsList, stockScrap, stockTransfer, transfersList, type OpOutput } from '@erp/contract';
+import { locationsList, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
 import { parseQty, qtyInput } from '../../views/form/parse';
@@ -59,8 +59,6 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
     actionMenu: [],
     createStub: false,
     createNeeds: ['stock.post'],
-    // no transfers.get: a past transfer opens nothing (its row says everything)
-    rowOpens: false,
   });
 }
 
@@ -126,11 +124,10 @@ function useDamagedName(): string {
   return q.data?.find((l) => l.kind === 'damaged' && l.active)?.name ?? '';
 }
 
-/** A transfer just made, read from the first page (newest first); null = not there (someone made 80 since). */
-function useTransfer(id: string | null, implicit: 'internal' | 'to_damaged') {
-  const q = useOp(transfersList, { filters: [implicit], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }, { enabled: id !== null });
-  const data = q.data === undefined ? undefined : (q.data.rows.find((r) => r.id === id) ?? null);
-  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+/** One transfer or scrap (transfers.get, stock.view_movements); null = not found. */
+function useTransfer(id: string | null) {
+  const q = useOp(transfersGet, { transferId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+  return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
 }
 
 type MF = FieldDef<MoveDraft, Transfer>;
@@ -195,7 +192,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
   return {
     key: scrap ? 'inventaire.scrap.form' : 'inventaire.transfer.form',
     editNeeds: ['stock.post'],
-    useRecord: (id) => useTransfer(id, scrap ? 'to_damaged' : 'internal'),
+    useRecord: useTransfer,
     recordId: (r) => r.id,
     title: (r) => (r ? r.itemName : null),
     titleLabelKey: scrap ? sk('subtitle') : k('subtitle'),

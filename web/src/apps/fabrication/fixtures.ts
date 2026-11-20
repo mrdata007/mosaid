@@ -202,6 +202,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
           {
             run: base(1, FAB_PRODUCTS.table, 'open', {
               projectId: FAB_PROJECTS.open,
+              projectName: projects.get(FAB_PROJECTS.open)?.name ?? null,
               minutes: 185,
               labourCentimes: labour(9250),
               steps: steps(FAB_PRODUCTS.table, [125, 60]),
@@ -343,7 +344,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
           if (pr.status === 'closed' || pr.status === 'cancelled') return fail(409, 'project_closed');
         }
         const n = nextRun++;
-        const r = base(n, p.id, 'open', { quantity: i.quantity.toFixed(3), projectId: i.projectId ?? null, createdAt: '2026-11-18T09:00:00Z' });
+        const r = base(n, p.id, 'open', { quantity: i.quantity.toFixed(3), projectId: i.projectId ?? null, projectName: i.projectId ? (projects.get(i.projectId)?.name ?? null) : null, createdAt: '2026-11-18T09:00:00Z' });
         runs.set(r.id, { run: r, running: {} });
         return data({ id: r.id });
       },

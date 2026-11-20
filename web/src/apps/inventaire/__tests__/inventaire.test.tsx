@@ -3,8 +3,8 @@
 // internal transfers and scraps (stock.transfer / stock.scrap: one event per screen, renewed only after a refusal
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
-import { deliveriesPost, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, type OpInput } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { deliveriesPost, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ import { StockEvent, withStockEvent } from '../events';
 import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
 import { receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
-import { stockSmartButtons, type StockProduct } from '../stock';
+import { movePath, stockSmartButtons, type StockProduct } from '../stock';
 import { moveDraft, saveMove, validateMove } from '../transferts';
 
 const VIEWS: ViewRenderers = {
@@ -280,6 +280,42 @@ describe('stock on hand, ledger, products', () => {
     renderAt('/a/inventaire/historique?f=outgoing');
     const row = await screen.findByRole('row', { name: /Ciment CPJ 45/ });
     expect(row.querySelector('td[data-col="qty"]')).toHaveAttribute('data-danger');
+  });
+
+  it('L10 movePath: a ledger row opens its transfer (Rebut for a scrap), else its receipt, else nothing', () => {
+    const row = { type: 'transfer_in' as const, transferId: 't1', receiptId: null, reason: null };
+    expect(movePath(row)).toBe('/a/inventaire/interne/t1');
+    expect(movePath({ ...row, type: 'to_damaged' })).toBe('/a/inventaire/rebut/t1');
+    expect(movePath({ ...row, type: 'transfer_out', reason: 'Sac percé' })).toBe('/a/inventaire/rebut/t1');
+    expect(movePath({ ...row, type: 'receipt', transferId: null, receiptId: 'r1' })).toBe('/a/inventaire/receptions/r1');
+    expect(movePath({ ...row, type: 'adjustment', transferId: null })).toBeNull();
+  });
+
+  it('L10 Historique: a transfer row opens the transfer (transfers.get), a receipt row its receipt', async () => {
+    const { router, user, calls } = renderAt('/a/inventaire/historique?f=transfers');
+    await user.click(await screen.findByRole('row', { name: /Camion 1/ }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/inventaire\/interne\/00000000-0000-4000-8066-/));
+    await waitFor(() => expect(calls(transfersGet.name)).toHaveLength(1));
+    cleanup();
+    const second = renderAt('/a/inventaire/historique?f=receipts');
+    const rows = await screen.findAllByRole('row', { name: /Réception|Ciment|Fer|Sable/ });
+    await second.user.click(rows[0]!);
+    await waitFor(() => expect(second.router.state.location.pathname).toMatch(/^\/a\/inventaire\/receptions\/.+/));
+  });
+
+  it('L10 Historique: without purchases.view a receipt row opens nothing (the link would send home)', async () => {
+    const { router, user } = renderAt('/a/inventaire/historique?f=receipts', { permissions: ['stock.view_movements'] });
+    const rows = await screen.findAllByRole('row', { name: /Réception|Ciment|Fer|Sable/ });
+    await user.click(rows[0]!);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.state.location.pathname).toBe('/a/inventaire/historique');
+  });
+
+  it('L10 Interne: a row opens its transfer, read with transfers.get', async () => {
+    const { router, user, calls } = renderAt('/a/inventaire/interne');
+    await user.click(await screen.findByRole('row', { name: /Camion 1/ }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/inventaire\/interne\/.+/));
+    await waitFor(() => expect(calls(transfersGet.name)).toHaveLength(1));
   });
 
   it('product smart buttons: Disponible and Entrée / Sortie open the lists on this item; no counts = no buttons', () => {

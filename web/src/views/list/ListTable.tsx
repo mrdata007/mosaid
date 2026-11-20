@@ -37,7 +37,7 @@ export interface ListTableProps<Row> {
   selected: ReadonlySet<string>;
   onSelect: (id: string) => void;
   onSelectPage: () => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, row: Row) => void;
   /** Blank rows after the rows up to this many (Odoo pads its short configuration lists to 4). */
   minRows?: number | undefined;
 }
@@ -57,15 +57,15 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   // the flexible column may be a stub hidden in the pilot build (e.g. V-28 Catégorie): then the last column takes the rest
   const growId = p.columns.some((c) => c.grow) ? null : (p.columns.at(-1)?.id ?? null);
 
-  const rowKey = (e: KeyboardEvent, id: string) => {
-    if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id);
+  const rowKey = (e: KeyboardEvent, id: string, r: Row) => {
+    if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);
   };
 
   const renderRow = (r: Row) => {
     const id = p.rowId(r);
     const sel = p.selected.has(id);
     return (
-      <tr key={id} className="o-list__row" aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id)} onKeyDown={(e) => rowKey(e, id)}>
+      <tr key={id} className="o-list__row" aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
         <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
           <input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} />
         </td>
