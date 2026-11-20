@@ -61,6 +61,8 @@ describe('delivery plan (pure)', () => {
     expect(planDelivery(open, { [l1!.orderLineId]: '-1' })).toEqual({ error: 'invalid' });
     expect(planDelivery(open, { [l1!.orderLineId]: '2,001' })).toEqual({ error: 'too_much' });
     expect(planDelivery(open, { [l1!.orderLineId]: '2' })).toHaveProperty('input');
+    // a quantity that rounds to 0 is skipped, never sent as 0
+    expect(planDelivery(open, { [l1!.orderLineId]: '0,0004' })).toEqual({ error: 'nothing' });
   });
 
   it('only a lost answer can be asked again', () => {
@@ -134,5 +136,21 @@ describe('Créer une livraison (dialog)', () => {
     await waitFor(() => expect(calls(deliveriesCreate.name)).toHaveLength(2));
     const [a, b] = calls(deliveriesCreate.name);
     expect(b).toEqual(a);
+  });
+
+  it('a refusal that wrote nothing unlocks the quantities and renews the event id', async () => {
+    const { user, calls } = renderOrder(FORM_ORDERS.open, ['sales.view', 'sales.manage'], [failure(deliveriesCreate, 400, 'invalid_event')]);
+    await user.click(await screen.findByRole('button', { name: 'Créer une livraison' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une livraison' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
+    await within(dialog).findByText(/La commande a changé/);
+    const box = within(dialog).getAllByRole('textbox')[0]!;
+    expect(box).toBeEnabled();
+    await user.clear(box);
+    await user.type(box, '1');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
+    await waitFor(() => expect(calls(deliveriesCreate.name)).toHaveLength(2));
+    const [a, b] = calls(deliveriesCreate.name) as { clientEventId: string }[];
+    expect(b!.clientEventId).not.toBe(a!.clientEventId);
   });
 });

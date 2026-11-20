@@ -836,6 +836,8 @@
       "invalid_date": "La date de facturation n'est pas valable.",
       "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
       "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture.",
+      "credit_batch_required": "Un article repris en stock suit des lots : cette note de crédit ne peut pas le remettre en stock d'ici. Annulez ce brouillon et refaites l'avoir sans retour en stock pour cet article.",
+      "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les articles abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez."
     }
   },

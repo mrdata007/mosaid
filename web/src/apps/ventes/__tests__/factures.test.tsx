@@ -19,7 +19,10 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { demoOrder, demoOrderLineId, demoPolicyOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
-import { creditInput, creditPlan, creditRefusalOf, defaultEdits } from '../factures.avoir';
+import { creditPlan, creditRefusalOf, defaultEdits } from '../factures.avoir';
+
+/** The whole-invoice credit note body (the dialog's starting point). */
+const creditInput = (rec: Parameters<typeof defaultEdits>[0], clientEventId: string) => ({ clientEventId, invoiceId: rec.id, ...(creditPlan(rec, defaultEdits(rec)) as { lines: { invoiceLineId: string; qty: number }[] }), date: null });
 import { demoInvoice, FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../factures.logic';
 import { salesServer } from '../fixtures';
@@ -308,6 +311,8 @@ describe('V5 screens', () => {
     expect(creditPlan(inv, { ...start, [l1!.lineId]: { qty: '3', returnTo: 'none' } })).toEqual({ error: 'too_much' });
     expect(creditPlan(inv, { ...start, [l1!.lineId]: { qty: 'x', returnTo: 'none' } })).toEqual({ error: 'invalid' });
     expect(creditPlan(inv, { [l1!.lineId]: { qty: '0', returnTo: 'none' } })).toEqual({ error: 'nothing' });
+    // a quantity that rounds to 0 is skipped, never sent as 0
+    expect(creditPlan(inv, { [l1!.lineId]: { qty: '0,0004', returnTo: 'none' } })).toEqual({ error: 'nothing' });
     // a text line (no item) never carries a stock return
     const textLine = { ...l1!, itemId: null };
     expect(creditPlan({ ...inv, lines: [textLine] }, { [textLine.lineId]: { qty: '1', returnTo: 'stock' } })).toEqual({ lines: [{ invoiceLineId: textLine.lineId, qty: 1 }] });
@@ -350,7 +355,8 @@ describe('V5 screens', () => {
     const dlg = screen.getByRole('dialog', { name: 'Avoir' });
     await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('Cette facture est déjà couverte par des notes de crédit');
-    expect(within(dlg).queryByRole('button', { name: 'Extourner' })).toBeNull();
+    // nothing was written: the quantities may be lowered and sent again with a new event id
+    expect(within(dlg).getByRole('button', { name: 'Extourner' })).toBeInTheDocument();
     document.body.innerHTML = '';
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view', 'sales.post'] });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();

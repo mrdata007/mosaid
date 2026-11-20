@@ -2,8 +2,8 @@
 // (deliveries.list / get, sales.view). States: draft "Brouillon", posted "Fait" (stock out), cancelled "Annulé".
 // Writes: Valider = deliveries.post, Annuler = deliveries.cancel with a reason (sales.post, PIN). Neither takes a
 // clientEventId: the state stops a replay (a second post answers already_decided: the screen reloads and shows
-// the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub:
-// deliveries.create has no clientEventId (a double click makes two drafts; gaps I-00). A note's lines are read
+// the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub
+// (a note is made from its order: Ventes › Commandes › Créer une livraison). A note's lines are read
 // only (no deliveries.update op). Columns without data in deliveries.list (De, Vers, Document d'origine) are stubs.
 import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -76,7 +76,7 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'print', labelKey: p('actions.print'), stub: true },
   ],
   actionMenu: [],
-  // deliveries.create has no clientEventId yet (gaps): Nouveau drawn in the replica build only
+  // a note is made from its order (Créer une livraison): Nouveau drawn in the replica build only
   createStub: true,
 });
 

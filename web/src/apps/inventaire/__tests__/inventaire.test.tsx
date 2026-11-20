@@ -3,7 +3,7 @@
 // internal transfers and scraps (stock.transfer / stock.scrap: one event per screen, renewed only after a refusal
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
-import { deliveriesPost, invoicesCreateFromDeliveries, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { deliveriesGet, deliveriesPost, invoicesCreateFromDeliveries, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -236,6 +236,13 @@ describe('deliveries', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
     expect(inv.deliveries.get(INV_DELIVERIES.draft)!.toInvoice).toBe(false);
+  });
+
+  it('N2: a posted note already on an invoice (toInvoice false) has no Créer une facture, even for sales.manage', async () => {
+    const note = inventaireServer().deliveries.get(INV_DELIVERIES.posted)!;
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { permissions: [...STOREKEEPER, 'sales.manage'], first: [fixture(deliveriesGet, { ...note, toInvoice: false })] });
+    await screen.findByRole('button', { name: 'Annuler' });
+    expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
   });
 
   it('N2: a draft note has no Créer une facture even for sales.manage', async () => {

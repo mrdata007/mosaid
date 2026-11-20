@@ -28,16 +28,6 @@ const k = (s: string) => `ventes:creditNoteDialog.${s}` as LabelKey;
 
 export type CreditRefusal = 'over' | 'network' | 'forbidden' | 'other' | 'nothing' | 'invalid' | 'too_much';
 
-/** credit_notes.create input for the whole invoice: every line for its quantity (copied, nothing computed). */
-export function creditInput(rec: Invoice, clientEventId: string) {
-  return {
-    clientEventId,
-    invoiceId: rec.id,
-    lines: rec.lines.filter((l) => Number(l.qty) > 0).map((l) => ({ invoiceLineId: l.lineId, qty: Number(l.qty) })),
-    date: null,
-  };
-}
-
 // ---- a credit note by line (audit N3) ----------------------------------------------------------------------------
 // Nothing is computed here: the amounts and the stock return are the database's (credit_notes.create; over_credit
 // when the invoice is already covered; the draft is confirmed with credit_notes.post).
@@ -69,9 +59,10 @@ export function creditPlan(rec: Invoice, edits: Readonly<Record<string, CreditEd
     if (!e || e.qty.trim() === '') continue;
     const qty = parseQty(e.qty);
     if (qty === null || qty < 0) return { error: 'invalid' };
-    if (qty === 0) continue;
-    if (round3(qty) > round3(Number(l.qty))) return { error: 'too_much' };
-    lines.push({ invoiceLineId: l.lineId, qty: round3(qty), ...(l.itemId && e.returnTo !== 'none' ? { returnTo: e.returnTo } : {}) });
+    const q = round3(qty);
+    if (q === 0) continue;
+    if (q > round3(Number(l.qty))) return { error: 'too_much' };
+    lines.push({ invoiceLineId: l.lineId, qty: q, ...(l.itemId && e.returnTo !== 'none' ? { returnTo: e.returnTo } : {}) });
   }
   return lines.length === 0 ? { error: 'nothing' } : { lines };
 }
@@ -97,7 +88,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   const navigate = useNavigate();
   const location = useLocation();
   // made once, when the dialog opens; a retry sends the same id and body
-  const [eventId] = useState(() => crypto.randomUUID());
+  const [eventId, setEventId] = useState(() => crypto.randomUUID());
   const sending = useRef(false);
   const sent = useRef<{ clientEventId: string; invoiceId: string; lines: CreditLine[]; date: null } | null>(null);
   const [edits, setEdits] = useState(() => defaultEdits(rec));
@@ -126,7 +117,14 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
       onClose();
       navigate(creditNotePath(id), { state: { from: `${location.pathname}${location.search}` } });
     } catch (e) {
-      setRefusal(creditRefusalOf(e));
+      const r = creditRefusalOf(e);
+      setRefusal(r);
+      // 'over' (earlier credit notes already cover some of it) wrote nothing: the quantities may be lowered, with a new id
+      if (r === 'over') {
+        sent.current = null;
+        setEventId(crypto.randomUUID());
+        setFixed(false);
+      }
     } finally {
       sending.current = false;
       setBusy(false);
@@ -134,7 +132,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   }
 
   // a wrong quantity is only said (the lines stay editable); after a send only a lost answer is asked again
-  const editable = refusal === 'nothing' || refusal === 'invalid' || refusal === 'too_much';
+  const editable = refusal === 'nothing' || refusal === 'invalid' || refusal === 'too_much' || refusal === 'over';
   const buttons =
     refusal && refusal !== 'network' && !editable
       ? [{ label: label(k('close')), primary: true, onClick: onClose }]

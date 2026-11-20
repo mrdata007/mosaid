@@ -115,6 +115,8 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
     missing_mentions: k('errors.missing_mentions'),
     over_credit: k('errors.over_credit'),
     invalid_date: k('errors.invalid_date'),
+    batch_required: k('errors.credit_batch_required'),
+    invalid_event: k('errors.credit_invalid_event'),
   },
   run: (c, r) => c.callOp(creditNotesPost, { clientEventId: creditPostEvent(r.id), creditNoteId: r.id }),
 });

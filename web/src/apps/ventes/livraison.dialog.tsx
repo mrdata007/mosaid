@@ -32,8 +32,8 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
   const toast = useToast();
   const openable = useOpenable();
   const lines = deliverableLines(rec);
-  // made once, when the dialog opens; the body is fixed by the first click
-  const [eventId] = useState(() => crypto.randomUUID());
+  // made when the dialog opens (renewed only after a refusal certain to have written nothing); the body is fixed by the first click
+  const [eventId, setEventId] = useState(() => crypto.randomUUID());
   const sent = useRef<DeliveryInput | null>(null);
   const sending = useRef(false);
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((l) => [l.orderLineId, qtyInput(String(l.remaining))])));
@@ -71,6 +71,7 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
       // a refusal certain to have written nothing: the request may be changed and sent again with a new id
       if (!r.retry) {
         sent.current = null;
+        setEventId(crypto.randomUUID());
         setFixed(false);
       }
     } finally {

@@ -51,9 +51,10 @@ export function planDelivery(order: Order, typed: Readonly<Record<string, string
     if (text === '') continue;
     const qty = parseQty(text);
     if (qty === null || qty < 0) return { error: 'invalid' };
-    if (qty === 0) continue;
-    if (round3(qty) > l.remaining) return { error: 'too_much' };
-    lines.push({ itemId: l.itemId, ...(l.unitId ? { unitId: l.unitId } : {}), ...(l.description.trim() ? { description: l.description.trim().slice(0, 300) } : {}), qty: round3(qty), salesOrderLineId: l.orderLineId });
+    const q = round3(qty);
+    if (q === 0) continue;
+    if (q > l.remaining) return { error: 'too_much' };
+    lines.push({ itemId: l.itemId, ...(l.unitId ? { unitId: l.unitId } : {}), ...(l.description.trim() ? { description: l.description.trim().slice(0, 300) } : {}), qty: q, salesOrderLineId: l.orderLineId });
   }
   if (lines.length === 0) return { error: 'nothing' };
   return { input: { customerId: order.customerId, salesOrderId: order.id, lines, projectId: order.projectId, locationId: null } };
