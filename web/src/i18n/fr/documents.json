@@ -130,6 +130,21 @@
     "note": "Note",
     "activity": "Activité"
   },
+  "recordDocs": {
+    "title": "Pièces jointes",
+    "none": "Aucun document n'est joint à cette fiche.",
+    "attach": "Joindre un fichier",
+    "folder": "Espace de travail",
+    "noFolder": "Vous ne pouvez écrire dans aucun espace de travail : demandez l'accès à votre administrateur.",
+    "hint": "PDF, images, Word, Excel, texte — 25 Mo au plus.",
+    "added": "Document joint",
+    "more": "{{shown}} documents affichés sur {{count}} : les autres sont dans Documents.",
+    "downloadNamed": "Télécharger {{name}}",
+    "refusal": {
+      "not_found": "Cette fiche n'est plus visible pour vous (supprimée ou droits changés) : rien n'a été joint.",
+      "invalid_transition": "Cette fiche est fermée ou a changé entre-temps : rechargez la page, rien n'a été joint."
+    }
+  },
   "forever": {
     "title": "Supprimer définitivement",
     "body": "Supprimé pour toujours — impossible de le récupérer.",

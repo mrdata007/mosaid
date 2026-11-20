@@ -214,6 +214,37 @@ export function docName(fileName: string): string {
  */
 export { recordPath } from '../record-links';
 
+/**
+ * The system folder a paper of this kind of record goes to unless the person picks another (the record's own area:
+ * sales papers in Ventes, purchase papers in Achats, ...). Records with no area of their own go to Société.
+ */
+export function defaultFolderKey(recordType: string): 'ventes' | 'achats' | 'rh' | 'projets' | 'marches' | 'societe' {
+  switch (recordType) {
+    case 'quote':
+    case 'sales_order':
+    case 'delivery_note':
+    case 'invoice':
+    case 'customer':
+    case 'payment':
+      return 'ventes';
+    case 'supplier':
+    case 'purchase_order':
+    case 'receipt':
+    case 'supplier_invoice':
+      return 'achats';
+    case 'employee':
+      return 'rh';
+    case 'project':
+    case 'project_task':
+      return 'projets';
+    case 'tender':
+    case 'guarantee':
+      return 'marches';
+    default:
+      return 'societe';
+  }
+}
+
 /** The file route: images and PDFs open in a tab (sandboxed by the server), the rest is saved. */
 export function fileUrl(base: string, fileId: string): string {
   return `${base}/v1/files/${encodeURIComponent(fileId)}`;

@@ -1,0 +1,76 @@
+/* Global search dialog: one box and the grouped results. Logical properties only. */
+.o-gsearch {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: min(30rem, 80vw);
+}
+
+.o-gsearch__input {
+  inline-size: 100%;
+  padding: 0.5rem 0.625rem;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  font: inherit;
+}
+
+.o-gsearch__hint {
+  margin: 0;
+  color: var(--o-color-muted);
+  font-size: 0.875rem;
+}
+
+.o-gsearch__results {
+  display: grid;
+  gap: 0.5rem;
+  max-block-size: 50vh;
+  overflow-y: auto;
+}
+
+.o-gsearch__heading {
+  margin: 0 0 0.125rem;
+  color: var(--o-color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.o-gsearch__list {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-gsearch__hit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--o-dropdown-radius);
+  color: var(--o-color-text);
+  text-decoration: none;
+}
+
+a.o-gsearch__hit:hover,
+a.o-gsearch__hit:focus-visible {
+  background: var(--o-color-hover);
+}
+
+.o-gsearch__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.o-gsearch__detail {
+  color: var(--o-color-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* the answers of the previous text while the new one is being typed */
+.o-gsearch__results[data-stale] {
+  opacity: 0.5;
+  pointer-events: none;
+}

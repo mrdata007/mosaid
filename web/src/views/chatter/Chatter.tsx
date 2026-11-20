@@ -1,6 +1,6 @@
 // The chatter under a record (plan W12, design 2026-11-18-plan-4b-chatter.md §9; catalogue G-22 and
 // V-03-chatter). Top bar: Envoyer un message (stub: e-mail needs Ali's OK and a mail service), Note,
-// WhatsApp (drop), Activités; at the end: search, paperclip (stub until W12b), followers, Suivre /
+// WhatsApp (drop), Activités; at the end: search, paperclip (the record's documents), followers, Suivre /
 // Abonné(e). Under it: the note composer, the planned activities, the thread. Every write is an op; the
 // database decides who may read and write (app.chatter_require). Buttons that need chatter.post are not
 // drawn when the summary says canPost = false.
@@ -22,10 +22,11 @@ import {
   type RecordType,
   type z,
 } from '@erp/contract';
-import { useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { usePermissions } from '../../shell/context';
 import { Dialog } from '../dialog/Dialog';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, ExpandIcon, PaperclipIcon, PencilIcon, PersonIcon, SearchIcon, SmileIcon } from '../icons';
@@ -42,6 +43,8 @@ export type ChatterRecord = { recordType: z.infer<typeof RecordType>; recordId: 
 /** Ops whose answers change after a chatter write (their cached answers are dropped). */
 const CHATTER_READS: readonly OpDef[] = [chatterSummary, chatterThread, activitiesForRecord, followersList];
 const PAGE = 30;
+// the documents panel (Drive ops, upload code) loads only when the paperclip is opened
+const RecordDocuments = lazy(() => import('../../apps/documents/RecordDocuments').then((m) => ({ default: m.RecordDocuments })));
 
 export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?: Date }) {
   const { t } = useTranslation('views');
@@ -51,8 +54,10 @@ export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?
   const [planning, setPlanning] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState<string | null>(null);
+  const [docsOpen, setDocsOpen] = useState(false);
   const queryClient = useQueryClient();
   const session = useSession();
+  const canSeeDocs = usePermissions().has('drive.view');
   const refresh = () => queryClient.invalidateQueries({ predicate: (x) => CHATTER_READS.some((op) => x.queryKey[0] === op.name) });
 
   const canPost = summary.data?.canPost ?? false;
@@ -102,10 +107,23 @@ export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?
           >
             <SearchIcon />
           </button>
-          {showStubs() && (
-            <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.attachments')} title={t('chatter.attachments')}>
+          {canSeeDocs ? (
+            <button
+              type="button"
+              className="o-chatter__tool"
+              aria-label={t('chatter.attachments')}
+              title={t('chatter.attachments')}
+              aria-pressed={docsOpen}
+              onClick={() => setDocsOpen(!docsOpen)}
+            >
               <PaperclipIcon />
             </button>
+          ) : (
+            showStubs() && (
+              <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.attachments')} title={t('chatter.attachments')}>
+                <PaperclipIcon />
+              </button>
+            )
           )}
           {summary.data && <Followers record={record} count={summary.data.followerCount} canPost={canPost} onChanged={refresh} />}
           {summary.data && canPost && <FollowButton record={record} following={summary.data.iFollow} onChanged={refresh} />}
@@ -113,6 +131,11 @@ export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?
       </div>
       {summary.isError && <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />}
       {searchOpen && <SearchBox onSearch={setQ} />}
+      {docsOpen && canSeeDocs && (
+        <Suspense fallback={<Loading />}>
+          <RecordDocuments record={record} />
+        </Suspense>
+      )}
       {noteOpen && canPost && <NoteComposer record={record} author={session.displayName} onPosted={refresh} />}
       <PlannedActivities record={record} canPost={canPost} onChanged={refresh} />
       <ThreadLoader record={record} q={q} now={now} />

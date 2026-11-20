@@ -1,0 +1,88 @@
+// Audit S2: the magnifier of the navbar opens a search by number or name. Each source is one existing list op, asked
+// only when the person may open its screen; a hit links to the record; a source that fails is left out.
+import { customersList, mePermissions, quotesList } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../api/transport';
+import { SessionGate } from '../../auth/SessionGate';
+import '../../i18n';
+import { demoQuotes, quotesFixture } from '../../apps/ventes/fixtures';
+import { appRoutes } from '../../router';
+import { ShellConfigProvider } from '../context';
+import { mergeHits, searchText } from '../global-search';
+
+function renderHome(perms: string[], more: FixtureEntry[] = []) {
+  const transport = fixtureTransport([fixture(mePermissions, perms), ...more], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/'] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as { search: { field: string; text: string } | null }) };
+}
+
+/** Through the user menu (no magnifier in the bar: it would change every screenshot). */
+async function openSearch(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Menu utilisateur' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Rechercher une fiche (Ctrl+K)' }));
+}
+
+describe('global search helpers', () => {
+  it('asks only from 2 characters, trimmed and cut to 100', () => {
+    expect(searchText(' a ')).toBeNull();
+    expect(searchText('')).toBeNull();
+    expect(searchText('  DV  ')).toBe('DV');
+    expect(searchText('x'.repeat(150))).toHaveLength(100);
+  });
+
+  it('merges several asks of one source: each record once, the first ask first', () => {
+    const a = { id: '1', title: 'A', detail: null };
+    const b = { id: '2', title: 'B', detail: null };
+    expect(mergeHits([[a], [b, a]])).toEqual([a, b]);
+  });
+});
+
+describe('global search dialog', () => {
+  it('finds a quote by its number and links to it; a source the person may not open is never asked', async () => {
+    const { user, calls, router } = renderHome(['sales.view'], [quotesFixture(demoQuotes())]);
+    await openSearch(user);
+    const dialog = await screen.findByRole('dialog', { name: 'Rechercher une fiche' });
+    await user.type(within(dialog).getByRole('searchbox'), 'DV-2026-0101');
+    const link = await within(dialog).findByRole('link', { name: /DV-2026-0101/ });
+    expect(link.getAttribute('href')).toMatch(/^\/a\/ventes\/devis\//);
+    expect(calls(quotesList.name).at(-1)?.search).toEqual({ field: 'number', text: 'DV-2026-0101' });
+    // no partners.view: customers are not asked
+    expect(calls(customersList.name)).toHaveLength(0);
+    await user.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\//));
+    expect(screen.queryByRole('dialog', { name: 'Rechercher une fiche' })).toBeNull();
+  });
+
+  it('says so when nothing matches, and waits for 2 characters before asking', async () => {
+    const { user, calls } = renderHome(['sales.view'], [quotesFixture(demoQuotes())]);
+    await screen.findByRole('button', { name: 'Menu utilisateur' });
+    await user.keyboard('{Control>}k{/Control}');
+    const box = within(await screen.findByRole('dialog', { name: 'Rechercher une fiche' })).getByRole('searchbox');
+    await user.type(box, 'D');
+    expect(calls(quotesList.name)).toHaveLength(0);
+    await user.clear(box);
+    await user.type(box, 'ZZZ-9999');
+    await screen.findByText(/Aucune fiche trouvée/);
+  });
+
+  it('every source failing says the search did not go through, not "nothing found"', async () => {
+    const { user } = renderHome(['sales.view'], [failure(quotesList, 500, 'internal')]);
+    await screen.findByRole('button', { name: 'Menu utilisateur' });
+    await user.keyboard('{Control>}k{/Control}');
+    const box = within(await screen.findByRole('dialog', { name: 'Rechercher une fiche' })).getByRole('searchbox');
+    await user.type(box, 'DV-2026');
+    await screen.findByText(/La recherche n'a pas abouti/);
+    expect(screen.queryByText(/Aucune fiche trouvée/)).toBeNull();
+  });
+});

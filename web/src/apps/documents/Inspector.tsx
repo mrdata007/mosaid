@@ -23,7 +23,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
-import { apiBase } from '../../api/transport';
 import { useSession } from '../../auth/session';
 import { i18n } from '../../i18n';
 import { usePlan } from '../../plan/context';
@@ -37,9 +36,12 @@ import { Loading } from '../../views/states/states';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { uploadKey, uploadThen, withEvent, withEventGoneIsDone } from './events';
-import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, fileUrl, formatBytes, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
+import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, formatBytes, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
 import { useRecordLink } from '../useRecordLink';
 import { FileIcon } from './icons';
+import { downloadFile, openFile } from './open-file';
+
+export { downloadFile, openFile };
 
 const k = (s: string) => `documents:${s}` as LabelKey;
 const SEP = ' · ';
@@ -88,22 +90,6 @@ export function Refusal({ refusal }: { refusal: DriveRefusal | null }) {
       {label(refusalKey(refusal))}
     </p>
   ) : null;
-}
-
-/** Opens an image / PDF in a new tab (the server sends it inline inside a CSP sandbox), on the click only. */
-export function openFile(fileId: string): void {
-  window.open(fileUrl(apiBase(), fileId), '_blank', 'noopener');
-}
-
-/** Saves a file under its name (the server sets the type's extension and Content-Disposition). */
-export function downloadFile(fileId: string, name: string): void {
-  const a = document.createElement('a');
-  a.href = fileUrl(apiBase(), fileId);
-  a.download = name;
-  a.rel = 'noopener';
-  document.body.append(a);
-  a.click();
-  a.remove();
 }
 
 /** No selection (catalogue DO-01): "Documents N / Taille X" of the documents on screen. */
