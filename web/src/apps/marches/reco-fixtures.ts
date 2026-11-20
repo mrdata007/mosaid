@@ -387,6 +387,9 @@ export function recoServer(opts: RecoOptions = {}) {
       withdrawalAddress: null,
       submissionAddress: null,
       openingPlace: null,
+      estimateFromLots: false,
+      cautionFromLots: false,
+      lots: [],
       ...s.notice,
     });
   }

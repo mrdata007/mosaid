@@ -110,6 +110,28 @@
   font-weight: 600;
 }
 
+.o-mp-notice__lots-scroll {
+  overflow-x: auto;
+}
+
+.o-mp-notice__lots-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.o-mp-notice__lots-table th,
+.o-mp-notice__lots-table td {
+  padding: 4px 8px;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-mp-notice__lots-table .o-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
 .o-mp-notice__list {
   margin: 0;
   padding-inline-start: 18px;

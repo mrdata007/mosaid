@@ -5,12 +5,13 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { cleanText, parseDateTimeFr, parseListPage, parseNoticePage } from '../src/notices/parse.js';
+import { cleanText, hasLotsLink, parseDateTimeFr, parseListPage, parseLotsPage, parseNoticePage } from '../src/notices/parse.js';
 import { toJson } from '../src/notices/store.js';
 
 const FIX = new URL('./fixtures/notices/', import.meta.url);
 const page = (name: string) => readFile(new URL(name, FIX), 'utf8');
 const REAL = 'C:/dev/erp-data/marches-samples/by-hand/portal-probe-2026-11-20/';
+const REAL_LOTS = 'C:/dev/erp-data/marches-samples/by-hand/portal-probe-2026-11-20c/';
 
 describe('the portal layout', () => {
   it('reads every field of the invented page, hand-checked', async () => {
@@ -51,6 +52,8 @@ describe('the portal layout', () => {
       submission_address: 'Dépôt électronique sur le portail des marchés publics : www.marchespublics.gov.ma',
       parse_status: 'ok',
       missing: [],
+      // the lots come from the lot page, read separately
+      lots: [],
     });
   });
 
@@ -82,6 +85,49 @@ describe('the portal layout', () => {
       missing: [],
     });
     expect(JSON.stringify(j)).not.toMatch(/FICTIF Prenom|PRENOM NOM|example\.invalid|0600000000/);
+  });
+
+  it('the lot page (0213): each lot, hand-checked; "-" = none; never a contact', async () => {
+    const lots = parseLotsPage(await page('lots-portal-layout.html'));
+    expect(lots).toEqual([
+      {
+        lot_no: 1,
+        object: 'Construction du bâtiment administratif fictif',
+        nature: 'travaux',
+        estimate_centimes: 450_000_000,
+        caution_centimes: 8_500_000,
+        qualification_text: 'Equipement / A- Construction / A.3- Travaux / Classe 2 ; Equipement / B- Voirie / Classe 3',
+        agrements: null,
+      },
+      {
+        lot_no: 2,
+        object: 'Aménagement des abords et VRD',
+        nature: 'travaux',
+        estimate_centimes: 196_000_050,
+        caution_centimes: null,
+        qualification_text: null,
+        agrements: "D14- Calcul de structures ; D17- Voirie, réseaux d'assainissement",
+      },
+    ]);
+    expect(JSON.stringify(lots)).not.toMatch(/FICTIF Prenom|0600000000/);
+    // the importer sends them with the notice
+    const n = { ...parseNoticePage({ org: 'fic', ref: '777' }, await page('detail-portal-layout.html')), lots };
+    expect((toJson(n).lots as unknown[]).length).toBe(2);
+    expect(hasLotsLink('<a href="javascript:popUp(\'index.php?page=commun.PopUpDetailLots&orgAccronyme=h5j&refConsultation=1&lang=fr\',\'yes\')">')).toBe(true);
+    expect(hasLotsLink(await page('detail-portal-layout.html'))).toBe(false);
+  });
+
+  it.skipIf(!existsSync(REAL_LOTS))('the 3 real lot pages: 3, 10 and 3 lots, figures as on the page', async () => {
+    const read = async (f: string) => parseLotsPage(await readFile(`${REAL_LOTS}lots-${f}.html`, 'utf8'));
+    const [a, b, c] = await Promise.all([read('16'), read('20'), read('24')]);
+    expect([a.length, b.length, c.length]).toEqual([3, 10, 3]);
+    // hand-checked on lots-16: Lot 1 "4 500 000,00 DH" / "85 000,00 DH", Lot 2 "3 960 000,00 DH" / "70 000,00 DH"
+    expect(a.map((l) => [l.lot_no, l.estimate_centimes, l.caution_centimes, l.nature])).toEqual([
+      [1, 450_000_000, 8_500_000, 'services'],
+      [2, 396_000_000, 7_000_000, 'services'],
+      [3, 450_000_000, 8_500_000, 'services'],
+    ]);
+    expect(JSON.stringify([a, b, c])).not.toMatch(/@|\(\+212\)|monsieur|madame/i);
   });
 
   it('dates as the portal writes them, as Casablanca wall-clock', () => {

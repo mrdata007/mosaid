@@ -17,7 +17,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CEILINGS, noticeDetailPath, noticeLotsPath, type ImportLimits } from './config.js';
 import { PoliteFetcher, type Clock, type FetchFn } from './fetcher.js';
-import { ALL_LABELS, hasLotsLink, htmlToLines, norm, parseNoticePage, type NoticeFieldName, type NoticeKey, type ParsedNotice } from './parse.js';
+import { ALL_LABELS, hasLotsLink, htmlToLines, norm, parseLotsPage, parseNoticePage, type NoticeFieldName, type NoticeKey, type ParsedNotice } from './parse.js';
 import { describeOverride, noticePages, type RobotsOverride } from './permission.js';
 import { readNoticeList } from './list.js';
 import { parseRobots, robotsAllows } from './robots.js';
@@ -240,7 +240,10 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
       const lr2 = await f.get(noticeLotsPath(k.org, k.ref));
       if (lr2.kind === 'stop') return finish(stopOf(lr2.reason, 'detail_disallowed'), f);
       report.lotPages = (report.lotPages ?? 0) + 1;
-      if (lr2.kind === 'ok') await save(`lots-${i}.html`, lr2.body);
+      if (lr2.kind === 'ok') {
+        await save(`lots-${i}.html`, lr2.body);
+        n.lots = parseLotsPage(lr2.body);
+      }
     }
   }
   return finish(null, f);
