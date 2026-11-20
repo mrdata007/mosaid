@@ -7,6 +7,10 @@ export const READ_OPS = new Set([
   'people.list',
   // 0201 (automatic e-mails)
   'customers.get_mail',
+  // 0202
+  'mail.settings_get',
+  'mail.prefs_get',
+  'mail.outbox_list',
   // 0156
   'notices.mine',
   'recovery.get',

@@ -41,6 +41,28 @@ afterAll(async () => {
   await t.db.close();
 });
 
+describe('mail.settings_* / mail.prefs_* / mail.outbox_list', () => {
+  it('the owner reads and changes the company switches; nobody else may', async () => {
+    expect((await call('mail.settings_get', tok(A, 'owner'))).body.data).toMatchObject({ masterOn: false, dailyCap: 200 });
+    expect((await call('mail.settings_set', tok(A, 'owner'), { fields: { c3On: true, dailyCap: 20 } })).status).toBe(200);
+    expect((await call('mail.settings_get', tok(A, 'owner'))).body.data).toMatchObject({ c3On: true, dailyCap: 20 });
+    expect((await call('mail.settings_set', tok(A, 'ventes'), { fields: { masterOn: true } })).body.code).toBe('forbidden_role');
+    expect((await call('mail.settings_get', tok(A, 'ventes'))).body.code).toBe('forbidden_role');
+    expect((await call('mail.settings_set', tok(A, 'owner'), { fields: { dailyCap: 0 } })).body.code).toBe('invalid_input');
+  });
+  it('a member reads and sets their own digests', async () => {
+    expect((await call('mail.prefs_set', tok(A, 'ventes'), { fields: { marchesDigest: true } })).status).toBe(200);
+    expect((await call('mail.prefs_get', tok(A, 'ventes'))).body.data).toEqual({ marchesDigest: true, ownerSummary: false, canMarches: true, isOwner: false });
+    expect((await call('mail.prefs_set', tok(A, 'ventes'), { fields: { ownerSummary: true } })).body.code).toBe('forbidden_role');
+  });
+  it('the outbox log is the owner\'s', async () => {
+    const r = await call('mail.outbox_list', tok(A, 'owner'), { limit: 10 });
+    expect(r.status).toBe(200);
+    expect(Array.isArray(r.body.data)).toBe(true);
+    expect((await call('mail.outbox_list', tok(A, 'ventes'), { limit: 10 })).body.code).toBe('forbidden_role');
+  });
+});
+
 describe('customers.set_mail / customers.get_mail', () => {
   it('a seller sets and reads the e-mail, language and opt-out', async () => {
     const set = await call('customers.set_mail', tok(A, 'ventes'), { customerId: customer, email: 'client@exemple.ma', language: 'ar', optedOut: false });
