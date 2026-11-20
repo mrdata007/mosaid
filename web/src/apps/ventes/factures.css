@@ -98,3 +98,8 @@
 .o-delivery-lines__qty {
   text-align: end;
 }
+
+/* N3 credit note by line: the same rows, plus the stock-return choice under an item line. */
+.o-delivery-lines__row--credit .o-delivery-lines__return {
+  grid-column: 1 / -1;
+}

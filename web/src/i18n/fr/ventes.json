@@ -678,15 +678,26 @@
   },
   "creditNoteDialog": {
     "title": "Avoir",
-    "body": "Une note de crédit brouillon reprend toutes les lignes de la facture {{number}}, datée d'aujourd'hui. Vous la confirmez ensuite.",
+    "body": "Une note de crédit brouillon reprend les lignes de la facture {{number}}, datée d'aujourd'hui. Baissez une quantité (ou videz-la) pour un avoir partiel ; pour un article, dites s'il revient en stock. Vous confirmez ensuite la note de crédit.",
     "reverse": "Extourner",
     "reverseAndInvoice": "Extourner et créer une facture",
     "ignore": "Ignorer",
     "retry": "Réessayer",
     "close": "Fermer",
     "working": "Création en cours…",
+    "qty": "Quantité à créditer :",
+    "invoiced": "Facturé",
+    "return": {
+      "label": "Retour en stock :",
+      "none": "Pas de retour en stock",
+      "stock": "Retour en stock",
+      "damaged": "Retour en stock (abîmé)"
+    },
     "refusal": {
-      "over": "Cette facture est déjà couverte par des notes de crédit.",
+      "nothing": "Aucune quantité à créditer : gardez au moins une ligne.",
+      "invalid": "Une quantité n'est pas un nombre valide.",
+      "too_much": "Une quantité dépasse celle de la facture.",
+      "over": "Cette facture est déjà couverte par des notes de crédit, ou la quantité dépasse ce qui reste à créditer.",
       "network": "Pas de réponse du serveur : réessayez (aucune note de crédit ne sera faite en double).",
       "forbidden": "Vous n'avez pas le droit de créer des notes de crédit.",
       "other": "Refusé par le serveur."
