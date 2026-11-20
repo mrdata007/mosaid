@@ -6,6 +6,8 @@
 // replayed. A replay (same clientEventId) answers sheet: null.
 import { ADMIN_SHEET_DAYS } from '@erp/contract';
 import { assertPasswordHashingWorks, makePasswordHasher, newTemporaryPassword, normaliseTemporary, type PasswordHasher } from '../auth/password.js';
+import { ApiError } from '../errors.js';
+import { AdminError } from './tx.js';
 import type { AccessSheetOut, CreateCompanyIn, CreateCompanyOut, IssueSheetIn, OnboardingPort, StaffTx } from './onboarding-port.js';
 
 const iso = (v: unknown): string => (v instanceof Date ? v : new Date(String(v))).toISOString();
@@ -17,7 +19,13 @@ async function sheetPassword(hasher: PasswordHasher): Promise<{ shown: string; h
   const shown = newTemporaryPassword();
   const canonical = normaliseTemporary(shown);
   if (!canonical) throw new Error('temporary_password_format');
-  return { shown, hash: await hasher.hash(canonical) };
+  try {
+    return { shown, hash: await hasher.hash(canonical) };
+  } catch (e) {
+    // the hasher's bounded queue is full: a clean, retryable 503 busy (never a 500)
+    if (e instanceof ApiError && e.code === 'busy') throw new AdminError(503, 'busy');
+    throw e;
+  }
 }
 
 function sheetOf(r: Record<string, unknown>, shown: string): AccessSheetOut | null {
