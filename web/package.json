@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node tools/bundle-budget.mjs",
+    "dev:admin": "vite -c vite.admin.config.ts",
+    "build": "vite build && node tools/bundle-budget.mjs && node tools/no-admin-in-app.mjs",
+    "build:admin": "vite build -c vite.admin.config.ts && node tools/no-admin-in-app.mjs --admin",
+    "check:no-admin-in-app": "node tools/no-admin-in-app.mjs && node tools/no-admin-in-app.mjs --admin",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

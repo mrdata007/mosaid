@@ -27,6 +27,7 @@
     "e2e",
     "tools",
     "vite.config.ts",
+    "vite.admin.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",
     "playwright.real-api.config.ts"
