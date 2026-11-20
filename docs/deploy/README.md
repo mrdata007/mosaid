@@ -13,7 +13,7 @@ The day a server exists, Ali provides part 1, then one command runs the install.
 | # | Quoi / What | Où ça va / Where it goes | Notes |
 |---|---|---|---|
 | 1 | **Un serveur** Ubuntu 24.04 (VPS), 2 vCPU / 4 Go RAM / 80 Go disque minimum, accès SSH root, **son adresse IP** | — | Choisi et payé par Ali. *Chosen and paid by Ali.* |
-| 2 | **Accès DNS de `mosaid.ma`** (après l'attribution ANRT / registrar) | 5 enregistrements, voir 3 | *DNS access after the ANRT registration.* |
+| 2 | **Accès DNS de `mosaid.ma`** (après l'attribution ANRT / registrar) | 6 enregistrements, voir 3 | *DNS access after the ANRT registration.* |
 | 3 | **Une adresse e-mail** lue par Ali | `ACME_EMAIL` | Let's Encrypt y prévient avant l'expiration d'un certificat. *Certificate expiry notices.* |
 | 4 | **La clé maître Drive** (`FILES_MASTER_KEY`) | fichier secret du serveur + **2 copies chez Ali** (gestionnaire de mots de passe + papier imprimé dans un lieu sûr) | Décision 3. **Clé perdue = tous les fichiers Drive perdus.** *Lost key = every Drive file lost.* |
 | 5 | **La clé de sauvegarde** (paire `age`) | la partie **publique** (`age1...`) -> `AGE_RECIPIENT` sur le serveur ; la partie **privée** (`AGE-SECRET-KEY-...`) **reste chez Ali seulement** (2 copies) | Sans elle, aucune sauvegarde de la base ne peut être relue. *Without it no database backup can be read.* |
@@ -64,7 +64,7 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
 
 ## 3. Étapes manuelles / Manual steps (dans l'ordre / in order)
 
-1. **DNS** (chez le registrar de `mosaid.ma`), 5 enregistrements A vers l'IP du serveur
+1. **DNS** (chez le registrar de `mosaid.ma`), 6 enregistrements A vers l'IP du serveur
    (et AAAA si le serveur a une IPv6) :
 
    | Nom / Name | Type | Valeur / Value |
@@ -74,6 +74,7 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
    | `app.mosaid.ma` | A | IP du serveur |
    | `api.mosaid.ma` | A | IP du serveur |
    | `mcp.mosaid.ma` | A | IP du serveur |
+   | `admin.mosaid.ma` | A | IP du serveur (tableau de bord Mosaid, voir « Tableau de bord admin ») |
 
    Attendre qu'ils répondent (`dig +short app.mosaid.ma`) **avant** l'installation : sinon Let's
    Encrypt échoue (il réessaie seul ensuite, mais avec des limites).
@@ -114,6 +115,70 @@ lui seul, jamais par l'employé : `issue-credentials --company <id> --user <id d
 À sa première connexion il voit qui a un rôle admin et depuis quand. `issue-credentials --sleeping`
 liste les propriétaires qui n'ont pas activé leur compte après 30 jours (rappel, rien n'est retiré).
 
+### Tableau de bord admin / Admin dashboard
+
+Le tableau de bord de l'équipe Mosaid (entreprises, plans, journal, santé du serveur) est sur
+`https://admin.mosaid.ma`. C'est un programme à part (`admin-api`) avec sa propre connexion à la base
+(`erp_admin`). Il ne voit aucune donnée métier des clients. Connexion : e-mail + mot de passe.
+*The Mosaid staff dashboard: its own program, its own database login, e-mail + password.*
+
+**Les 3 étapes à la main / The 3 manual steps (Ali):**
+
+1. **DNS** : ajouter l'enregistrement A `admin` -> IP du serveur (tableau ci-dessus). Sans lui, pas de
+   certificat HTTPS pour `admin.mosaid.ma`. *Add the DNS record `admin`.*
+2. **Connexion base `erp_admin`** : se fait **avant** les migrations, en superuser, avec
+   `deploy/admin-login.sql`. `sudo deploy/install.sh` le fait tout seul (étape 7b) quand elle manque.
+   À la main : `sudo deploy/mosaid.sh admin-login` (ne fait rien si elle existe déjà). Si on l'oublie, la
+   migration 0205 s'arrête avec `app_staff_missing: run deploy/admin-login.sql` : rien n'est appliqué à
+   moitié, on lance la commande et on relance. *Run before migrating; install.sh does it.*
+3. **Secrets** dans `/etc/mosaid/mosaid.env` : `ADMIN_DOMAIN=admin.mosaid.ma` (déjà dans le modèle).
+   `ERP_ADMIN_PASSWORD` et `STAFF_PEPPER` sont générés par `install.sh` (jamais affichés). Ali garde une
+   copie de `STAFF_PEPPER` (gestionnaire de mots de passe) : perdu = chaque compte staff reçoit un nouveau
+   mot de passe provisoire (`staff reset`). *ERP_ADMIN_PASSWORD and STAFF_PEPPER are generated.*
+
+Un serveur déjà installé : `git pull`, puis `sudo deploy/install.sh` (ajoute les lignes manquantes au
+fichier des secrets, crée `erp_admin`, installe le minuteur de santé, redémarre).
+*An existing server: pull, then run install.sh again.*
+
+**Créer le compte d'Ali / Create Ali's account** (sur le serveur) :
+
+```bash
+sudo deploy/mosaid.sh staff create --email <e-mail d'Ali> --name "Ali" --role admin
+```
+
+La commande affiche **une seule fois** un mot de passe provisoire (rien ne le garde). À la première
+connexion sur `https://admin.mosaid.ma`, le site demande un nouveau mot de passe (12 à 128 caractères).
+Les comptes staff se créent **seulement** par cette commande, jamais depuis le site.
+*Shown once; the first login asks for a new password. Staff are created only by this command.*
+
+**Mot de passe perdu / Lost password** :
+`sudo deploy/mosaid.sh staff reset --email <e-mail>` -> nouveau mot de passe provisoire (affiché une fois).
+Bloquer / débloquer un compte : `staff disable|enable --email <e-mail> --reason "<pourquoi>"`.
+Après 5 essais faux, le compte attend 15 minutes (au plus 1 heure).
+
+**Limiter à certaines adresses IP / IP allow-list** (désactivé par défaut) : dans
+`/etc/mosaid/mosaid.env`, mettre les adresses autorisées séparées par des virgules, par exemple
+`ADMIN_ALLOW_IPS=196.200.1.2,41.250.0.0/16`, puis `sudo deploy/mosaid.sh restart`. Les autres adresses
+reçoivent 403 sur `admin.mosaid.ma` (Caddy le vérifie, et le programme admin une deuxième fois). Le
+reste du site n'est pas touché. Attention : une adresse de box internet change souvent ; vider la ligne
+pour couper la liste. *Comma-separated list, then restart; empty = off.*
+
+Comment c'est protégé / how it is protected : `admin.mosaid.ma` sert les fichiers du tableau de bord et
+envoie `/admin/v1/*` au programme admin ; aucun autre nom n'y mène (`app.`, `api.`, `mcp.`, le site
+public répondent 404) et `admin.` répond 404 à l'API clients (`/v1/*`). `/admin/v1/healthz` n'est jamais
+ouvert de l'extérieur (seulement le contrôle de santé du conteneur). Caddy **remplace** l'en-tête
+`X-Forwarded-For` par l'adresse réelle ; le programme admin ne croit cet en-tête que venant de l'adresse
+fixe de Caddy sur le réseau `admin` (`172.30.81.2` ; changer `ADMIN_NET_PREFIX` seulement si cette plage
+est déjà prise). Mêmes en-têtes de sécurité que l'application + `Cache-Control: no-store` +
+`X-Robots-Tag: noindex`. `admin-api` : 256 Mo, lecture seule, aucun volume, aucun port publié ; il reçoit
+seulement ses variables (jamais l'URL de `erp_migrator` ni celle de `erp_api` : il refuse de démarrer
+avec). Santé : le minuteur `mosaid-health-beat.timer` (toutes les 15 minutes, installé par `install.sh`)
+écrit l'espace disque libre, visible dans le tableau de bord.
+
+Tests : `node --test deploy/test/admin-deploy.test.mjs` (fichiers), `bash deploy/test/caddy-admin.sh`
+(le vrai Caddyfile dans Caddy, en local, images déjà construites), `deploy/mosaid.sh smoke` (T29-T31
+sur le site en marche).
+
 ---
 
 ## 4. Comment c'est construit / How it is built
@@ -124,7 +189,9 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
                      |-- app.mosaid.ma  : fichiers de l'app + /v1 et /healthz -> api
                      |-- api.mosaid.ma  : tout -> api (application téléphone)
                      |-- mcp.mosaid.ma  : /mcp, /.well-known, /oauth -> api ; le reste 404
+                     |-- admin.mosaid.ma: fichiers du tableau de bord + /admin/v1 -> admin-api (réseau `admin`)
                   api (Node, utilisateur erp_api, jamais superuser) --> db (Postgres 16, réseau interne)
+                  admin-api (même image, utilisateur erp_admin, port 8081 jamais publié) --> db
                   migrate (une fois à chaque démarrage, utilisateur erp_migrator)
                   ops (sauvegarde / restauration, à la demande)
 ```
@@ -258,7 +325,8 @@ bash deploy/scripts/localtest.sh
 
 Sur n'importe quel PC avec Docker, sans rien mettre en ligne : noms `*.mosaid.localhost` (certificats
 locaux de Caddy, pas de Let's Encrypt), ports 18080 / 18443, boîte de sauvegarde = volume local.
-Fait : secrets de test aléatoires -> images -> démarrage -> test de fumée par Caddy -> entreprise de
+Fait : secrets de test aléatoires -> images -> connexion `erp_admin` -> démarrage -> test de fumée par
+Caddy (y compris `admin.mosaid.localhost`) -> compte staff + connexion admin par Caddy -> entreprise de
 démo + une photo + un fichier Drive par la vraie API -> sauvegarde de nuit -> exercice de
 restauration complet (y compris télécharger le fichier Drive depuis l'API restaurée) -> tout
 supprimer.

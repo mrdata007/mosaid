@@ -13,6 +13,11 @@
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh health-beat  disk free % of / and of the backup folder -> admin dashboard (every 15 min)
+#   deploy/mosaid.sh admin-login  once, before the migration 0205: the admin dashboard's database login
+#                                 erp_admin (deploy/admin-login.sql, as the db superuser); nothing when it exists
+#   deploy/mosaid.sh staff create --email <e-mail> --name "<name>" --role admin   a staff account of the
+#                                 admin dashboard; also: staff reset --email <e-mail> (forgotten password),
+#                                 staff disable|enable --email <e-mail> --reason "<why>"
 #   deploy/mosaid.sh alert <text>  send an alert (systemd OnFailure uses it)
 #   deploy/mosaid.sh drill     restore drill into a SEPARATE project (deploy/scripts/restore-drill.sh)
 #   deploy/mosaid.sh seed-demo the invented demo company (never on a real company's database)
@@ -105,12 +110,33 @@ case "$cmd" in
     beat health_beat "$ok" "root_free=${root_free}% backup_free=${backup_free}%"
     echo "health-beat: root_free=${root_free}% backup_free=${backup_free}% ok=${ok}"
     ;;
+  admin-login)
+    # 0205 needs the role app_staff and the login erp_admin, which erp_migrator cannot create (no
+    # CREATEROLE). Run as the db container's superuser over its local socket (no password); the
+    # password of erp_admin comes from ERP_ADMIN_PASSWORD in the env file and reaches psql on its
+    # standard input, never on a command line or in a container's environment.
+    pw="$(grep -E '^ERP_ADMIN_PASSWORD=' "$MOSAID_ENV_FILE" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//')"
+    if [[ ! "$pw" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then
+      echo "admin-login: ERP_ADMIN_PASSWORD missing in $MOSAID_ENV_FILE, or not 24+ characters of A-Z a-z 0-9 _ - (it goes in a URL; deploy/install.sh makes one)" >&2
+      exit 1
+    fi
+    "${COMPOSE[@]}" up -d --wait db
+    have="$("${COMPOSE[@]}" exec -T db psql -X -tA -U postgres -d erp -c "SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'")"
+    if [[ "$have" == 1 ]]; then
+      echo "admin-login: erp_admin already exists (nothing changed)"
+    else
+      { printf '\\set admin_password %s\n' "'$pw'"; cat "$HERE/admin-login.sql"; } \
+        | "${COMPOSE[@]}" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U postgres -d erp -f -
+      echo "admin-login: erp_admin created (member of app_staff only)"
+    fi
+    ;;
+  staff) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
   send-notifications) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-notifications.ts "$@" ;;
   alert) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/alert.sh "${*:-Mosaid alert}" ;;
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
   seed-demo) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
   *)
-    sed -n '2,18p' "$0"
+    sed -n '2,24p' "$0"
     [[ "$cmd" == help ]] || exit 1
     ;;
 esac

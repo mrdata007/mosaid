@@ -9,8 +9,10 @@
 #
 # Database logins (deploy/bootstrap.sql): postgres (superuser) is used ONLY by the db container for
 # its first start; erp_migrator runs the migrations (`migrate`, at every start) and the backups
-# (`ops`); the API runs as erp_api (NOINHERIT, SET LOCAL ROLE app_user / app_auth). No superuser
-# anywhere else. Only Caddy (`web`) publishes ports; Postgres and the API are on an internal network.
+# (`ops`); the API runs as erp_api (NOINHERIT, SET LOCAL ROLE app_user / app_auth); the admin dashboard's
+# program (`admin-api`) runs as erp_admin (NOINHERIT, member of app_staff only; deploy/admin-login.sql,
+# made by deploy/install.sh / `deploy/mosaid.sh admin-login`). No superuser anywhere else. Only Caddy
+# (`web`) publishes ports; Postgres, the API and the admin program are on internal networks.
 name: mosaid
 
 # Base images, pinned by exact version AND digest (security review A11). The same values are the
@@ -26,8 +28,12 @@ x-hardening: &hardening
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
 
-# Limits sized for a 4 vCPU / 8 GB server (db 3 GB, api 1.5 GB, web 512 MB, ops 1 GB, migrate 512 MB:
-# about 6.5 GB worst case, the rest for the system and the page cache).
+# Limits sized for a 4 vCPU / 8 GB server (db 3 GB, api 1.5 GB, web 512 MB, ops 1 GB, migrate 512 MB,
+# admin-api 256 MB: about 6.8 GB worst case, the rest for the system and the page cache).
+
+# The `admin` network (Caddy <-> admin program only) has a fixed range so Caddy has a fixed address
+# there: the admin program believes X-Forwarded-For from that one address only (ADMIN_TRUSTED_PROXY).
+# Change ADMIN_NET_PREFIX in the env file only if 172.30.81.0/29 is already used on the server.
 
 services:
   db:
@@ -79,6 +85,9 @@ services:
       # use the API's own pepper (a different one = a sheet that never logs in) and app address.
       PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in the env file}
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
+      # The staff CLI (`deploy/mosaid.sh staff create|reset|disable|enable`, api/src/cli/staff.ts) runs
+      # in this service and hashes the temporary password: the admin program's pepper. Empty = it refuses.
+      STAFF_PEPPER: ${STAFF_PEPPER:-}
       HOME: /tmp
     tmpfs: [/tmp]
     read_only: true
@@ -152,6 +161,58 @@ services:
       retries: 5
       start_period: 30s
 
+  # The Mosaid staff dashboard's program (plan 2026-11-20-admin-dashboard D2/D3): same image as the API,
+  # its own entry (api/src/admin/main.ts = `npm run start:admin`), its own database login (erp_admin),
+  # its own port 8081, never published: only Caddy's ADMIN_DOMAIN site reaches it, over the `admin`
+  # network. It gets ONLY the variables listed here: never the migration login's URL
+  # (DATABASE_ADMIN_URL) or the customer API's (DATABASE_URL, erp_api); it refuses to start with either.
+  # No volume (it reads no file). The customer site never waits for it (web does not depend on it).
+  admin-api:
+    image: mosaid-api:${MOSAID_IMAGE_TAG:-local}
+    restart: unless-stopped
+    command: ["node_modules/.bin/tsx", "src/admin/main.ts"]
+    environment:
+      NODE_ENV: production
+      # All interfaces inside the container (Caddy connects over the admin network); the port is not
+      # published. The health check below uses loopback.
+      HOST: 0.0.0.0
+      PORT: "8081"
+      TZ: Africa/Casablanca
+      HOME: /tmp
+      DATABASE_ADMIN_API_URL: postgres://erp_admin:${ERP_ADMIN_PASSWORD:?set ERP_ADMIN_PASSWORD in the env file (deploy/install.sh makes it)}@db:5432/erp
+      STAFF_PEPPER: ${STAFF_PEPPER:?set STAFF_PEPPER in the env file (deploy/install.sh makes it)}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-https://${ADMIN_DOMAIN:?set ADMIN_DOMAIN in the env file}}
+      # Caddy's fixed address on the admin network: the only proxy whose X-Forwarded-For is believed.
+      ADMIN_TRUSTED_PROXY: ${ADMIN_NET_PREFIX:-172.30.81}.2
+      # Optional IP allow-list (comma-separated addresses / CIDR), also enforced by Caddy. Empty = off.
+      ADMIN_ALLOW_IPS: ${ADMIN_ALLOW_IPS:-}
+      # Access sheets printed from the dashboard (slice A8) are hashed with the customer pepper. Empty
+      # until that slice: nothing reads it yet.
+      PIN_PEPPER: ${PIN_PEPPER:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    tmpfs: [/tmp]
+    read_only: true
+    <<: *hardening
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    networks:
+      backend: {}
+      admin:
+        # Caddy proxies to this name: it exists on the admin network only, so Caddy always connects
+        # from its fixed address there (never from its backend address).
+        aliases: [admin-api-edge]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      # Loopback only: Caddy answers 404 to /admin/v1/healthz from outside.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/admin/v1/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
   # Caddy: HTTPS (Let's Encrypt, automatic), security headers, static web app, proxy to the API.
   web:
     image: mosaid-web:${MOSAID_IMAGE_TAG:-local}
@@ -179,6 +240,9 @@ services:
       APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in the env file}
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in the env file}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in the env file}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set ADMIN_DOMAIN in the env file}
+      # Read by deploy/caddy/env.sh (the image's entry point) for the admin site's allow-list.
+      ADMIN_ALLOW_IPS: ${ADMIN_ALLOW_IPS:-}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in the env file (Let's Encrypt expiry notices)}
     ports:
       - "${HTTP_PORT:-80}:80"
@@ -187,7 +251,11 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
-    networks: [backend, edge]
+    networks:
+      backend: {}
+      edge: {}
+      admin:
+        ipv4_address: ${ADMIN_NET_PREFIX:-172.30.81}.2
     depends_on:
       api: { condition: service_healthy }
 
@@ -273,6 +341,12 @@ networks:
     internal: true
   edge: {}
   egress: {}
+  # Caddy <-> admin program only (see the top of this file).
+  admin:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${ADMIN_NET_PREFIX:-172.30.81}.0/29
 
 volumes:
   pgdata: {}
