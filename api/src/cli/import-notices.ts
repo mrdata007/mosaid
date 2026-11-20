@@ -40,7 +40,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = await openAdminDb(requireEnv('DATABASE_NOTICE_URL'));
   try {
     const log = (l: string) => console.log(l);
-    const fetcher = new PoliteFetcher(fetch as unknown as FetchFn, realClock, limits, agent, override ? { covers: noticePages(listPath), log } : null);
+    const fetcher = new PoliteFetcher(fetch as unknown as FetchFn, realClock, limits, agent, override ? { covers: noticePages(listPath), log, pagerForm: !!override.pager_form } : null);
     await runImport(
       {
         store: dbNoticeStore(db),

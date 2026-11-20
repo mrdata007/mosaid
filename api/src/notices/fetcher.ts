@@ -5,11 +5,15 @@
 // followed; 403 / 429 / a captcha page stop the night. Never a browser disguise, never a retry from
 // another address. Node's built-in fetch, injected so the tests run on a fake portal and a fake clock.
 import { PORTAL_HOST, PORTAL_ORIGIN, inWindow, type ImportLimits } from './config.js';
+import { isListPage } from './permission.js';
 import { robotsAllows, type Robots } from './robots.js';
 
-export type FetchFn = (url: string, init: { method: 'GET'; redirect: 'manual'; headers: Record<string, string>; signal?: AbortSignal }) => Promise<{
+export type FetchFn = (
+  url: string,
+  init: { method: 'GET' | 'POST'; redirect: 'manual'; headers: Record<string, string>; body?: string; signal?: AbortSignal },
+) => Promise<{
   status: number;
-  headers: { get(name: string): string | null };
+  headers: { get(name: string): string | null; getSetCookie?(): string[] };
   arrayBuffer(): Promise<ArrayBuffer>;
 }>;
 
@@ -89,7 +93,7 @@ export class PoliteFetcher {
      * The robots.txt override (permission.ts): which paths it covers (the notice pages only) and where to
      * log each use. null = robots.txt obeyed everywhere (the default).
      */
-    private readonly override: { covers: (path: string) => boolean; log: (line: string) => void } | null = null,
+    private readonly override: { covers: (path: string) => boolean; log: (line: string) => void; pagerForm?: boolean } | null = null,
   ) {}
 
   setRobots(r: Robots): void {
@@ -101,7 +105,18 @@ export class PoliteFetcher {
   }
 
   /** One request, paced; no robots check (robots.txt itself, and the checked calls below). */
-  private async raw(u: URL): Promise<{ status: number; location: string | null; body: string | null } | { stop: StopReason }> {
+  /** The portal's session cookies (name -> value), kept for the portal only, sent back like a browser. */
+  private cookies = new Map<string, string>();
+
+  private keepCookies(h: { get(name: string): string | null; getSetCookie?(): string[] }): void {
+    const list = h.getSetCookie?.() ?? (h.get('set-cookie') ? [h.get('set-cookie')!] : []);
+    for (const c of list) {
+      const m = /^\s*([A-Za-z0-9_.-]{1,64})=([^;\s]{0,512})/.exec(c);
+      if (m && this.cookies.size < 10) this.cookies.set(m[1]!, m[2]!);
+    }
+  }
+
+  private async raw(u: URL, form?: string): Promise<{ status: number; location: string | null; body: string | null } | { stop: StopReason }> {
     if (this.requests >= this.limits.maxRequests) return { stop: 'budget_reached' };
     if (this.last !== null) {
       const wait = this.last + this.limits.minIntervalMs - this.clock.now().getTime();
@@ -111,12 +126,19 @@ export class PoliteFetcher {
     this.requests++;
     this.last = this.clock.now().getTime();
     try {
+      const headers: Record<string, string> = { 'User-Agent': this.agent, Accept: 'text/html,text/plain;q=0.9', 'Accept-Language': 'fr' };
+      // The session cookie only matters to the page-turning form: kept and sent only when it is allowed.
+      const cookies = this.override?.pagerForm === true;
+      if (cookies && this.cookies.size > 0) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+      if (form !== undefined) headers['Content-Type'] = 'application/x-www-form-urlencoded';
       const res = await this.fetchFn(u.toString(), {
-        method: 'GET',
+        method: form === undefined ? 'GET' : 'POST',
         redirect: 'manual',
-        headers: { 'User-Agent': this.agent, Accept: 'text/html,text/plain;q=0.9', 'Accept-Language': 'fr' },
+        headers,
+        ...(form === undefined ? {} : { body: form }),
         signal: AbortSignal.timeout(this.limits.requestTimeoutMs),
       });
+      if (cookies && res.status === 200) this.keepCookies(res.headers);
       const len = Number(res.headers.get('content-length') ?? '0');
       if (len > this.limits.maxPageBytes) return { status: -1, location: null, body: null };
       const buf = await res.arrayBuffer();
@@ -143,6 +165,29 @@ export class PoliteFetcher {
     if (html && isChallenge(r.status, r.body!)) return { kind: 'refused', why: 'challenge' };
     if (r.status !== 200 || r.body === null || html) return { kind: 'unreadable' };
     return { kind: 'ok', body: r.body };
+  }
+
+  /**
+   * The list's own page-turning form, sent back read-only (Ali, 2026-11-20): only under the override, only
+   * when the record allows the pager form, only to a notice page it covers, and only for the targets in
+   * pager.ts (next page, 50 per page). Same pace, caps, window, user agent and refusal stops as a GET; a
+   * redirect is never followed.
+   */
+  async postPager(path: string, form: string, allowedTarget: (body: string) => boolean): Promise<GetResult> {
+    const u = portalUrl(path);
+    if (!u) return { kind: 'stop', reason: 'off_host_redirect' };
+    const p = u.pathname + u.search;
+    // Only to the list page itself (never the notice page, even though the override covers it).
+    if (!this.override?.covers(p) || !this.override.pagerForm || !isListPage(p) || !allowedTarget(form)) return { kind: 'disallowed' };
+    this.overridden++;
+    this.override.log(`page-turning form sent to ${p} (TGR permission override, pager form allowed)`);
+    const r = await this.raw(u, form);
+    if ('stop' in r) return { kind: 'stop', reason: r.stop };
+    if (r.status === 403 || r.status === 429) return { kind: 'stop', reason: 'blocked' };
+    if (r.body !== null && isChallenge(r.status, r.body)) return { kind: 'stop', reason: 'blocked' };
+    if (r.status >= 300 && r.status < 400) return { kind: 'error', status: r.status };
+    if (r.status !== 200 || r.body === null) return { kind: 'error', status: r.status > 0 ? r.status : null };
+    return { kind: 'ok', body: r.body, url: u.toString() };
   }
 
   /** A page of the portal, robots.txt obeyed at every hop. */
