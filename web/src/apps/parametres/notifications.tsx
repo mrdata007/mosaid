@@ -105,7 +105,7 @@ function CompanyBox() {
             <div className="o-settings__desc">{t('mail.confirm')}</div>
             <button type="button" className="o-btn o-btn--primary" onClick={() => (setConfirming(false), save({ masterOn: true }))}>
               {t('mail.confirmYes')}
-            </button>{' '}
+            </button>
             <button type="button" className="o-btn o-btn--secondary" onClick={() => setConfirming(false)}>
               {t('mail.confirmNo')}
             </button>
