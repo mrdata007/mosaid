@@ -98,6 +98,8 @@ services:
       HOME: /tmp
       DATABASE_URL: postgres://erp_api:${ERP_API_PASSWORD}@db:5432/erp
       PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in the env file}
+      # 0193: libuv threads for argon2 + scrypt + file I/O (also set in deploy/api.Dockerfile).
+      UV_THREADPOOL_SIZE: "16"
       FILES_DIR: /data/files
       FILES_MASTER_KEY: ${FILES_MASTER_KEY:?set FILES_MASTER_KEY in the env file (Ali keeps two copies)}
       FILES_MASTER_KEY_ID: ${FILES_MASTER_KEY_ID:-k1}

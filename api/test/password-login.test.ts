@@ -751,6 +751,85 @@ describe.skipIf(!onPg)('isolation with password-made sessions (PG 16)', () => {
   }, 60_000);
 });
 
+describe('STOP 1 fixes through HTTP', () => {
+  it('/v1/auth/credentials checks session, step-up and right BEFORE any hash: junk / stale / worker -> zero hashes', async () => {
+    const p = await person();
+    const h0 = passwords.hashes;
+    // A junk Bearer (no such session).
+    const junk = await app.inject({ method: 'POST', url: '/v1/auth/credentials', headers: { authorization: `Bearer ${'x'.repeat(43)}` }, payload: { userId: p.id } });
+    expect([junk.statusCode, (junk.json() as { code: string }).code]).toEqual([401, 'no_session']);
+    // A stale PIN.
+    clock += 10 * 60_000;
+    try {
+      expect(await post(app, '/v1/auth/credentials', { userId: p.id }, admin.token)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    } finally {
+      clock -= 10 * 60_000;
+    }
+    expect(passwords.hashes).toBe(h0);
+    // A worker with a fresh PIN (no users.manage).
+    const worker = await activate();
+    const h1 = passwords.hashes;
+    expect(await worker.b.post('/v1/auth/credentials', { userId: p.id })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(passwords.hashes).toBe(h1);
+    // The admin with a fresh PIN: one hash, the sheet.
+    const ok = await post(app, '/v1/auth/credentials', { userId: p.id }, admin.token);
+    expect(ok.status).toBe(200);
+    keepPw(String(ok.body.temporaryPassword));
+    expect(passwords.hashes).toBe(h1 + 1);
+  });
+
+  it('every refusal takes the same database round-trips as a counted wrong try (begin + finish)', async () => {
+    const a = await activate();
+    let connects = 0;
+    const counting: DbPool = {
+      connect: async () => {
+        connects++;
+        return pool.connect();
+      },
+      end: async () => undefined,
+    };
+    const m = makeApp({}, { db: counting });
+    await m.ready();
+    try {
+      const steps = async (login: string, password: string) => {
+        const before = connects;
+        const d0 = passwords.dummies + passwords.verifies;
+        const r = await new Browser(() => m).post('/v1/web/password/login', { login, password });
+        return { status: r.status, body: r.body, tx: connects - before, argon: passwords.dummies + passwords.verifies - d0 };
+      };
+      const wrong = await steps(a.p.phone, 'Mauvais mot de passe 7');
+      const unknown = await steps('+212699999994', 'Mauvais mot de passe 7');
+      const notAnId = await steps('pas un identifiant', 'Mauvais mot de passe 7');
+      await sql(`UPDATE auth.credentials SET pw_locked_until = now() + interval '15 minutes' WHERE user_id = $1`, [a.p.id]);
+      const locked = await steps(a.p.phone, a.password);
+      const used = await (async () => {
+        const q = await person();
+        const s = await issue(q.id);
+        await new Browser(() => m).post('/v1/web/password/login', { login: q.phone, password: s.temporaryPassword });
+        return steps(q.phone, s.temporaryPassword);
+      })();
+      for (const x of [wrong, unknown, notAnId, locked, used]) expect(x).toEqual({ status: 401, body: { code: 'invalid_login' }, tx: 2, argon: 1 });
+    } finally {
+      await m.close();
+    }
+  });
+
+  it('a browser whose unconfirmed device ran out revokes it when it signs in again', async () => {
+    const a = await activate();
+    const b = new Browser();
+    expect((await b.post('/v1/web/password/login', { login: a.p.phone, password: a.password })).body).toEqual({ next: 'pin' });
+    const stale = b.device!;
+    await sql(`UPDATE auth.device_secrets SET confirm_until = now() - interval '1 second' WHERE secret_hash = $1`, [sha(stale)]);
+    expect((await b.post('/v1/web/password/login', { login: a.p.phone, password: a.password })).body).toEqual({ next: 'pin' });
+    expect(b.device).not.toBe(stale);
+    const rev = await sql<{ revoked: boolean }>(
+      `SELECT d.revoked_at IS NOT NULL AS revoked FROM enrolled_devices d JOIN auth.device_secrets ds ON ds.device_id = d.id WHERE ds.secret_hash = $1`,
+      [sha(stale)],
+    );
+    expect(rev).toEqual([{ revoked: true }]);
+  });
+});
+
 // Last: T12. No password or temporary password in any log line or in any stored text; the stored
 // hashes only in auth.credentials.pw_hash.
 describe('secrets (T12)', () => {

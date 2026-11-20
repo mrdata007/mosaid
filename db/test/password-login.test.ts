@@ -208,6 +208,72 @@ describe('app.issue_credentials: who may make a sheet (T6)', () => {
   });
 });
 
+describe('STOP 1 fixes at the database', () => {
+  it('who may EXECUTE each new function (app_user / app_auth / importer only where granted)', async () => {
+    const want: Record<string, string[]> = {
+      'auth._pw_hash_ok(text)': [],
+      'auth._personal_device_any(text)': [],
+      'auth._password_person(text)': [],
+      'auth._apply_pw_lock(auth.credentials, uuid)': [],
+      'auth.begin_password_login(text)': ['app_auth'],
+      'auth.finish_password_login(text, boolean, text, text)': ['app_auth'],
+      'auth.setup_context(text)': ['app_auth'],
+      'auth.finish_setup(text, text, text)': ['app_auth'],
+      'auth.revoke_web_device(text)': ['app_auth'],
+      'app._issue_credentials(uuid, uuid, text, integer, uuid)': [],
+      'app.issue_credentials(uuid, text, integer)': ['app_user'],
+      'app.admin_issue_credentials(uuid, uuid, text, integer)': [],
+      'app.list_members()': ['app_user'],
+    };
+    const roles = (await sql<{ r: string }>(`SELECT rolname AS r FROM pg_roles WHERE rolname IN ('app_user', 'app_auth', 'app_notice_importer') ORDER BY 1`)).map((x) => x.r);
+    for (const [f, who] of Object.entries(want)) {
+      const got: string[] = [];
+      for (const r of roles) {
+        const ok = await sql<{ ok: boolean }>(`SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok`, [r, f]);
+        if (ok[0]!.ok) got.push(r);
+      }
+      expect([f, got]).toEqual([f, who]);
+    }
+  });
+
+  it('the hash rule is exactly the API one: memory 19456-65536, passes 2-10, parallelism 1', async () => {
+    const salt = 'ab'.repeat(16);
+    const tag = 'cd'.repeat(32);
+    const h = (m: string, t: string, p: string, s = salt) => ['argon2id', m, t, p, s, tag].join('$');
+    const cases: [string, boolean][] = [
+      [h('19456', '2', '1'), true],
+      [h('65536', '10', '1'), true],
+      [h('8192', '2', '1'), false],
+      [h('19455', '2', '1'), false],
+      [h('65537', '2', '1'), false],
+      [h('99999', '2', '1'), false],
+      [h('19456', '1', '1'), false],
+      [h('19456', '11', '1'), false],
+      [h('19456', '2', '2'), false],
+      [h('019456', '2', '1'), false],
+      [h('19456', '2', '1', `${salt}0`), false],
+      ['mot de passe en clair', false],
+    ];
+    const p = await person(A);
+    for (const [x, ok] of cases) {
+      expect([x, (await sql<{ ok: boolean }>('SELECT auth._pw_hash_ok($1) AS ok', [x]))[0]!.ok]).toEqual([x, ok]);
+      const col = await errOf(sql('UPDATE auth.credentials SET pw_hash = $2 WHERE user_id = $1', [p.id, x]));
+      expect([x, col === 'ok']).toEqual([x, ok]);
+    }
+  });
+
+  it('revoke_web_device also ends an unconfirmed device past its time (the browser signs in again)', async () => {
+    const p = await person(A, 'worker', { pin: true });
+    await sql('UPDATE auth.credentials SET pw_hash = $2 WHERE user_id = $1', [p.id, pwHash()]);
+    const r = await tryLogin(p.phone, true);
+    await sql(`UPDATE auth.device_secrets SET confirm_until = now() - interval '1 second' WHERE secret_hash = $1`, [sha(r.secret)]);
+    expect(await webState(r.secret)).toBe('no_device');
+    expect((await auth<{ ok: boolean }>('SELECT auth.revoke_web_device($1) AS ok', [sha(r.secret)]))[0]!.ok).toBe(true);
+    expect((await device(r.secret))?.revoked).toBe(true);
+    expect((await auth<{ ok: boolean }>('SELECT auth.revoke_web_device($1) AS ok', [rnd()]))[0]!.ok).toBe(false);
+  });
+});
+
 describe('app.admin_issue_credentials: the Mosaid staff path (no session)', () => {
   const adminIssue = (co: string, user: string, h = pwHash(), days = 7) =>
     sql<{ phone_e164: string; days: number }>(

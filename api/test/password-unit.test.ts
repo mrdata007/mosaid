@@ -3,10 +3,12 @@
 import { argon2 } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { alnum, passwordProblem } from '../src/auth/common-passwords.js';
+import { ApiError } from '../src/errors.js';
 import {
   assertPasswordHashingWorks,
   makePasswordHasher,
   MAX_CONCURRENT_HASHES,
+  MAX_WAITING_HASHES,
   newTemporaryPassword,
   normaliseTemporary,
   parseStored,
@@ -63,6 +65,31 @@ describe('PasswordHasher (argon2id)', () => {
     const h = makePasswordHasher(PEPPER, { argon2: fake });
     await Promise.all(Array.from({ length: 20 }, (_, i) => h.hash(`mot de passe ${i}`)));
     expect(peak).toBe(MAX_CONCURRENT_HASHES);
+  });
+
+  it(`the waiting line is capped at ${MAX_WAITING_HASHES}: one more -> 503 busy at once; the line drains`, async () => {
+    const release: (() => void)[] = [];
+    const held = ((_a: unknown, _p: unknown, cb: (e: Error | null, k: Buffer) => void) => {
+      release.push(() => cb(null, Buffer.alloc(32)));
+    }) as unknown as typeof argon2;
+    const h = makePasswordHasher(PEPPER, { argon2: held });
+    const pending = Array.from({ length: MAX_CONCURRENT_HASHES + MAX_WAITING_HASHES }, (_, i) => h.hash(`mot de passe ${i}`));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(release.length).toBe(MAX_CONCURRENT_HASHES);
+    const over = await h.dummy().catch((e: unknown) => e);
+    expect(over).toBeInstanceOf(ApiError);
+    expect([(over as ApiError).status, (over as ApiError).code]).toEqual([503, 'busy']);
+    await expect(h.verify('x', `argon2id$19456$2$1$${'a'.repeat(32)}$${'b'.repeat(64)}`)).rejects.toThrow('busy');
+    // Let everything run: all queued calls finish, and the hasher takes work again.
+    while (release.length > 0 || (await Promise.race([Promise.all(pending).then(() => true), new Promise((r) => setTimeout(() => r(false), 1))])) === false) {
+      release.splice(0).forEach((f) => f());
+      await new Promise((r) => setTimeout(r, 1));
+    }
+    expect((await Promise.all(pending)).length).toBe(MAX_CONCURRENT_HASHES + MAX_WAITING_HASHES);
+    const next = h.dummy();
+    await new Promise((r) => setTimeout(r, 1));
+    release.splice(0).forEach((f) => f());
+    await expect(next).resolves.toBeUndefined();
   });
 
   it('start-up self-test: passes on this Node; fails closed when argon2 is missing or wrong', async () => {

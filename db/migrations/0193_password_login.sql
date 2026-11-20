@@ -48,6 +48,10 @@
 --   auth.begin_login        from 0038: + a must_setup device returns no row (nothing counted).
 --   auth.finish_login       from 0038: + a must_setup device returns NULL; after the session insert, the
 --                                      first right PIN clears confirm_until + new_browser notices.
+--   auth.revoke_web_device  from 0155: the personal device is looked up with the new
+--                                      auth._personal_device_any (= 0038's _personal_device, no
+--                                      confirm_until line), so an unconfirmed device past its time is
+--                                      still revoked when its browser re-enrols / signs in (STOP 1 fix).
 --   app.list_members        from 0156: + has_password, invited_until (DROP + CREATE: new columns).
 --   auth.events kind CHECK  from 0157: + credentials_issued, account_activated, password_set,
 --                                      password_locked, web_device_by_password.
@@ -60,17 +64,24 @@
 -- 1. Columns
 -- ---------------------------------------------------------------------------------------------
 
--- The API's format, nothing else (a clear password can never be stored here by mistake).
+-- Exactly what api/src/auth/password.ts accepts (parseStored): argon2id, memory 19456-65536 KiB,
+-- passes 2-10, parallelism 1, 16-byte salt, 32-byte tag, hex. Nothing else (a clear password can never
+-- be stored here by mistake). CASE: the casts run only on a text that matched.
 CREATE FUNCTION auth._pw_hash_ok(p text) RETURNS boolean
   LANGUAGE sql IMMUTABLE
   AS $$
-    SELECT p IS NOT NULL AND length(p) <= 512
-       AND p ~ '^argon2id\$[0-9]{4,6}\$[0-9]{1,2}\$[0-9]{1,2}\$[0-9a-f]{32}\$[0-9a-f]{64}$'
+    SELECT CASE WHEN p ~ '^argon2id\$[0-9]{5}\$[0-9]{1,2}\$1\$[0-9a-f]{32}\$[0-9a-f]{64}$'
+                THEN split_part(p, '$', 2)::integer BETWEEN 19456 AND 65536
+                 AND split_part(p, '$', 3)::integer BETWEEN 2 AND 10
+                ELSE false END
   $$;
 
+-- The same rule written out (a CHECK does not depend on the function).
 ALTER TABLE auth.credentials ADD COLUMN pw_hash text
-  CHECK (pw_hash IS NULL OR (length(pw_hash) <= 512
-         AND pw_hash ~ '^argon2id\$[0-9]{4,6}\$[0-9]{1,2}\$[0-9]{1,2}\$[0-9a-f]{32}\$[0-9a-f]{64}$'));
+  CHECK (pw_hash IS NULL OR CASE WHEN pw_hash ~ '^argon2id\$[0-9]{5}\$[0-9]{1,2}\$1\$[0-9a-f]{32}\$[0-9a-f]{64}$'
+                                 THEN split_part(pw_hash, '$', 2)::integer BETWEEN 19456 AND 65536
+                                  AND split_part(pw_hash, '$', 3)::integer BETWEEN 2 AND 10
+                                 ELSE false END);
 ALTER TABLE auth.credentials ADD COLUMN pw_set_at timestamptz;
 ALTER TABLE auth.credentials ADD COLUMN pw_temporary boolean NOT NULL DEFAULT false;
 ALTER TABLE auth.credentials ADD COLUMN pw_expires_at timestamptz;
@@ -130,6 +141,47 @@ CREATE OR REPLACE FUNCTION auth._personal_device(p_secret_hash text) RETURNS TAB
        AND u.active AND NOT u.is_shop_account
        AND m.active
        AND (ds.confirm_until IS NULL OR ds.confirm_until > now())
+  $$;
+
+-- 0038's _personal_device without the confirm_until line: an active personal device whatever its
+-- confirmation, for revoking only (STOP 1 fix: a browser holding an unconfirmed device past its time
+-- must still revoke it when it re-enrols or signs in again).
+CREATE FUNCTION auth._personal_device_any(p_secret_hash text) RETURNS TABLE (user_id uuid, company_id uuid, device_id uuid)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+    SELECT d.user_id, d.company_id, d.id
+      FROM auth.device_secrets ds
+      JOIN public.enrolled_devices d ON d.id = ds.device_id
+      JOIN public.users u ON u.id = d.user_id
+      JOIN public.memberships m ON m.company_id = d.company_id AND m.user_id = d.user_id
+     WHERE ds.secret_hash = p_secret_hash
+       AND NOT ds.is_shop
+       AND d.revoked_at IS NULL
+       AND u.active AND NOT u.is_shop_account
+       AND m.active
+  $$;
+
+-- 0155's body; the personal device is looked up with _personal_device_any (one line).
+CREATE OR REPLACE FUNCTION auth.revoke_web_device(p_secret_hash text) RETURNS boolean
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+  DECLARE
+    d record;
+  BEGIN
+    SELECT p.user_id, p.company_id, p.device_id INTO d FROM auth._personal_device_any(p_secret_hash) p;
+    IF NOT FOUND THEN
+      SELECT s.shop_user_id AS user_id, s.company_id, s.device_id INTO d FROM auth._shared_device(p_secret_hash) s;
+      IF NOT FOUND THEN
+        RETURN false;
+      END IF;
+    END IF;
+    UPDATE public.enrolled_devices SET revoked_at = now() WHERE id = d.device_id AND revoked_at IS NULL;
+    UPDATE auth.sessions SET revoked_at = now() WHERE device_id = d.device_id AND revoked_at IS NULL;
+    PERFORM auth._event(d.company_id, d.user_id, d.device_id, 'device_revoked', d.user_id);
+    RETURN true;
+  END
   $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -647,6 +699,8 @@ CREATE FUNCTION app.list_members()
 
 ALTER FUNCTION auth._pw_hash_ok(text) OWNER TO app_owner;
 ALTER FUNCTION auth._personal_device(text) OWNER TO app_owner;
+ALTER FUNCTION auth._personal_device_any(text) OWNER TO app_owner;
+ALTER FUNCTION auth.revoke_web_device(text) OWNER TO app_owner;
 ALTER FUNCTION auth.web_state(text, text) OWNER TO app_owner;
 ALTER FUNCTION auth.pin_context(text) OWNER TO app_owner;
 ALTER FUNCTION auth.set_pin(text, text, text) OWNER TO app_owner;
@@ -664,6 +718,7 @@ ALTER FUNCTION app.admin_issue_credentials(uuid, uuid, text, integer) OWNER TO a
 ALTER FUNCTION app.list_members() OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION auth._pw_hash_ok(text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION auth._personal_device_any(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._password_person(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._apply_pw_lock(auth.credentials, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.begin_password_login(text) FROM PUBLIC;

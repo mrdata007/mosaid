@@ -81,7 +81,7 @@ export const peopleIssueCredentials = defineOp({
   name: 'people.issue_credentials',
   input: z.strictObject({
     userId: z.uuid(),
-    pwHash: z.string().regex(/^argon2id\$[0-9]{4,6}\$[0-9]{1,2}\$[0-9]{1,2}\$[0-9a-f]{32}\$[0-9a-f]{64}$/),
+    pwHash: z.string().regex(/^argon2id\$[0-9]{5}\$[0-9]{1,2}\$1\$[0-9a-f]{32}\$[0-9a-f]{64}$/),
     days: z.number().int().min(1).max(7),
   }),
   output: z.strictObject({ login: z.string(), expiresAt: z.string() }),

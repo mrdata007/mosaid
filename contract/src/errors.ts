@@ -43,6 +43,8 @@ export const API_ONLY_CODES = [
   'setup_not_allowed',
   // 0193: a new password that breaks a rule (400; the answer adds { reason }, PASSWORD_PROBLEMS)
   'weak_password',
+  // 0193: too many password hashes waiting on this server right now (503; try again)
+  'busy',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

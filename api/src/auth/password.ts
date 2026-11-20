@@ -5,12 +5,15 @@
 // 'mosaid-password-v1' (a PIN hash and a password hash can never be swapped).
 // Stored as 'argon2id$<memory>$<passes>$<parallelism>$<salt hex>$<hash hex>' so the cost can be raised
 // later; read back strictly (only parameters we could have written, which also bounds the work a bad
-// row can cause). At most 4 hashes run at once (each holds ~19 MiB), the others wait in a queue.
+// row can cause). At most 4 hashes run at once (each holds ~19 MiB), at most 32 wait; beyond: 503 busy.
+// argon2 runs on libuv's thread pool, shared with scrypt (PINs) and file I/O: the image sets
+// UV_THREADPOOL_SIZE=16 (api/Dockerfile) so 4 argon2 jobs never take every thread.
 // No scrypt fallback: the start-up self-test (assertPasswordHashingWorks, main.ts) refuses to start a server whose
 // Node has no working argon2 (an image older than 24.7), so there is one code path to review.
 // The password is NFKC-normalised before hashing (normalisePassword); an access sheet's temporary
 // password is read in its canonical form (normaliseTemporary: case, dashes, spaces, O/I/L ignored).
 import { argon2, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { ApiError } from '../errors.js';
 
 export interface PasswordHasher {
   /** argon2id of the (already normalised) password -> the stored text. */
@@ -29,8 +32,14 @@ const SALT_BYTES = 16;
 const AD = Buffer.from('mosaid-password-v1', 'utf8');
 /** At most this many hashes at once. */
 export const MAX_CONCURRENT_HASHES = 4;
+/**
+ * At most this many waiting behind them; one more -> 503 busy at once (a burst never builds an
+ * unbounded queue of requests, each holding its body and socket).
+ */
+export const MAX_WAITING_HASHES = 32;
 
-const FORMAT = /^argon2id\$(\d{4,6})\$(\d{1,2})\$(\d{1,2})\$([0-9a-f]{32})\$([0-9a-f]{64})$/;
+// The same rule as the database (auth._pw_hash_ok and the pw_hash CHECK of 0193).
+const FORMAT = /^argon2id\$(\d{5})\$(\d{1,2})\$(1)\$([0-9a-f]{32})\$([0-9a-f]{64})$/;
 
 interface Params {
   memory: number;
@@ -49,12 +58,15 @@ export function parseStored(stored: string): { params: Params; salt: Buffer; tag
   return { params: { memory, passes, parallelism }, salt: Buffer.from(m[4] as string, 'hex'), tag: Buffer.from(m[5] as string, 'hex') };
 }
 
-/** A tiny FIFO semaphore. */
-function limiter(max: number): <T>(fn: () => Promise<T>) => Promise<T> {
+/** A tiny FIFO semaphore with a bounded waiting line (full -> ApiError 503 busy). */
+function limiter(max: number, maxWaiting: number): <T>(fn: () => Promise<T>) => Promise<T> {
   let running = 0;
   const waiting: (() => void)[] = [];
   return async <T>(fn: () => Promise<T>): Promise<T> => {
-    if (running >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+    if (running >= max) {
+      if (waiting.length >= maxWaiting) throw new ApiError(503, 'busy');
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    }
     running++;
     try {
       return await fn();
@@ -86,13 +98,13 @@ function derive(fn: Argon2Fn, password: string, pepper: Buffer, salt: Buffer, p:
   });
 }
 
-export function makePasswordHasher(pepper: string, o: { argon2?: Argon2Fn; maxConcurrent?: number } = {}): PasswordHasher {
+export function makePasswordHasher(pepper: string, o: { argon2?: Argon2Fn; maxConcurrent?: number; maxWaiting?: number } = {}): PasswordHasher {
   if (pepper.length < 32) throw new Error('config_invalid: PIN_PEPPER');
   const fn = o.argon2 ?? argon2;
   if (typeof fn !== 'function') throw new Error('argon2_unavailable');
   const secret = Buffer.from(pepper, 'utf8');
   const params: Params = { memory: ARGON2_MEMORY_KIB, passes: ARGON2_PASSES, parallelism: ARGON2_PARALLELISM };
-  const run = limiter(o.maxConcurrent ?? MAX_CONCURRENT_HASHES);
+  const run = limiter(o.maxConcurrent ?? MAX_CONCURRENT_HASHES, o.maxWaiting ?? MAX_WAITING_HASHES);
   const dummySalt = randomBytes(SALT_BYTES);
   const dummy = async (): Promise<void> => {
     await run(() => derive(fn, 'mosaid-dummy-password', secret, dummySalt, params));

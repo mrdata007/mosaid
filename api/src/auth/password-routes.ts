@@ -32,7 +32,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction, runOp, type SessionResolver } from '../executor.js';
+import { inTransaction, runOp, setUserContext, stepUpFresh, type SessionResolver } from '../executor.js';
 import { cookieValue, sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { passwordProblem } from './common-passwords.js';
@@ -105,29 +105,30 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
       const shared = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.shared_device($1)', [sha256hex(old)]));
       if (shared.length > 0) return reply.code(403).send({ code: 'shared_device' });
     }
-    const login = normaliseContact(b.login);
-    if (!login) {
-      await passwords.dummy();
-      return invalidLogin(reply);
-    }
+    // Every refusal (not an identifier, unknown, locked, used / expired sheet, wrong) takes the same
+    // steps as a counted try: the begin transaction, one argon2 run, the finish transaction. Only the
+    // outcome differs (STOP 1). An identifier that is not one is looked up as '' (matches nobody).
+    const login = normaliseContact(b.login) ?? '';
     // 1. Count the try (committed before any comparison).
     const rows = await authTx(pool, (c) =>
       c.query<{ pw_hash: string; temporary: boolean; usable: boolean }>('SELECT pw_hash, temporary, usable FROM auth.begin_password_login($1)', [login]),
     );
-    const r = rows[0];
-    if (!r || !r.usable) {
+    const r = rows[0]?.usable ? rows[0] : null;
+    // 2. Compare (or the same work, nothing compared). A sheet is read in its canonical form.
+    let ok = false;
+    if (r) {
+      const typed = r.temporary ? (normaliseTemporary(b.password) ?? normalisePassword(b.password)) : normalisePassword(b.password);
+      ok = await passwords.verify(typed, r.pw_hash);
+    } else {
       await passwords.dummy();
-      return invalidLogin(reply);
     }
-    // 2. Compare. A sheet is read in its canonical form (case, dashes, spaces ignored).
-    const typed = r.temporary ? (normaliseTemporary(b.password) ?? normalisePassword(b.password)) : normalisePassword(b.password);
-    const ok = await passwords.verify(typed, r.pw_hash);
-    // 3. Report. The device secret is made here, now (never taken from the request).
+    // 3. Report. The device secret is made here, now (never taken from the request). A refused try
+    // reports ok = false with no hash: the database records nothing more than a wrong password would.
     const secret = newToken();
     const done = await authTx(pool, async (c) => {
       const d = await c.query<{ next_step: string; device_id: string | null }>(
         'SELECT next_step, device_id::text AS device_id FROM auth.finish_password_login($1, $2, $3, $4)',
-        [login, ok, r.pw_hash, sha256hex(secret)],
+        [login, ok, r ? r.pw_hash : null, sha256hex(secret)],
       );
       // As /v1/web/enrol: the device and session this browser held before end (only after a right password).
       if (d[0]?.device_id && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
@@ -181,6 +182,17 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
     const token = sessionToken(req, cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const b = parse(IssueCredentialsBody, req.body);
+    // Cheap checks first (STOP 1): a live session, not a shop phone, a fresh PIN, owner or users.manage.
+    // Only then the argon2 run; runOp checks all of it again and the database the person's limits.
+    await inTransaction(pool, async (conn) => {
+      const s = await deps.sessions(conn, token);
+      if (!s) throw new ApiError(401, 'no_session');
+      if (s.isShop) throw new ApiError(403, 'forbidden_role');
+      if (!stepUpFresh(s, deps.now())) throw new ApiError(401, 'pin_required');
+      await setUserContext(conn, s);
+      const may = await conn.query<{ ok: boolean }>(`SELECT app.is_owner() OR app.has_permission('users.manage') AS ok`);
+      if (may[0]?.ok !== true) throw new ApiError(403, 'forbidden_role');
+    });
     const shown = newTemporaryPassword();
     // Hashed in the canonical form the login reads back (normaliseTemporary).
     const canonical = normaliseTemporary(shown);
