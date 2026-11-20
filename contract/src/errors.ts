@@ -98,6 +98,8 @@ export const DB_CODES = [
   'instrument_unavailable',
   'invalid_amount',
   'invalid_date',
+  // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
+  'credit_hold',
   'invalid_event',
   // 0201 automatic e-mails: a customer's e-mail or language that is not acceptable.
   'invalid_input',

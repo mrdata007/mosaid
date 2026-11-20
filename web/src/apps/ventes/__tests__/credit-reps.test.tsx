@@ -117,11 +117,11 @@ describe('credit (pure)', () => {
     expect(colourOnlyLines('Atlas', 'orange')).toEqual([]);
   });
 
-  it('the alert is drawn on an open document only (V-50: gone once confirmed)', () => {
+  it('the alert is drawn on an open quote only (V-50 / 0186: never on a confirmed order)', () => {
     expect(alertApplies({ kind: 'quote', status: 'draft' })).toBe(true);
     expect(alertApplies({ kind: 'quote', status: 'sent' })).toBe(true);
     expect(alertApplies({ kind: 'quote', status: 'accepted' })).toBe(false);
-    expect(alertApplies({ kind: 'order', status: 'open' })).toBe(true);
+    expect(alertApplies({ kind: 'order', status: 'open' })).toBe(false);
     expect(alertApplies({ kind: 'order', status: 'closed' })).toBe(false);
   });
 

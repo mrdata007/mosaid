@@ -37,9 +37,9 @@ export function colourOnlyLines(customerName: string, colour: Colour): string[] 
   return colour === 'red' ? [t('alert.colourOnly', { name: customerName })] : [];
 }
 
-/** The quote / order the alert is drawn on: still open (a confirmed quote is the order's; V-50). */
+/** The orange alert is drawn on an open quote only (draft / sent); never on a confirmed order (Odoo, V-50). */
 export function alertApplies(doc: { kind: 'quote'; status: string } | { kind: 'order'; status: string }): boolean {
-  return doc.kind === 'quote' ? doc.status === 'draft' || doc.status === 'sent' : doc.status === 'open';
+  return doc.kind === 'quote' && (doc.status === 'draft' || doc.status === 'sent');
 }
 
 /** "Dans la limite" / "Proche de la limite" / "Limite atteinte" (the colour's words, M-V-31 and the rep cards). */

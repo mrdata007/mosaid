@@ -18,6 +18,7 @@
   "errors": {
     "network": "Pas de connexion au serveur. Vérifiez internet puis réessayez.",
     "packOff": "Le pack construction est désactivé pour la société (Paramètres généraux). Rien n'a été supprimé.",
+    "creditHold": "Client bloqué pour crédit : la commande ne peut pas être confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.",
     "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "notFound": "Cet enregistrement n'existe pas ou n'est plus disponible.",
     "busy": "Trop de demandes. Attendez une minute puis réessayez.",

@@ -108,4 +108,48 @@ export const companySetCreditWarnPct = defineOp({
   stepUp: true,
 });
 
-export const CREDIT_OPS = [customersExposure, customersCreditCheck, customersCreditColour, customersSetCredit, companySetCreditWarnPct] as const;
+/**
+ * 0186. sales.view or payments.view; a rep (sales.own) for a customer of his own scope (the database checks). The manual credit hold:
+ * reason / since (Casablanca text) / byName only while on hold (null otherwise).
+ */
+export const customersCreditHold = defineOp({
+  name: 'customers.credit_hold',
+  input: z.strictObject({ customerId: Id }),
+  output: z.strictObject({
+    customerId: Id,
+    onHold: z.boolean(),
+    reason: z.string().nullable(),
+    since: z.string().nullable(),
+    byName: z.string().nullable(),
+  }),
+});
+
+/**
+ * 0186. credit.manage (the owner holds every code), fresh PIN. Put on (onHold true) or lift (false) the manual
+ * credit hold; a reason is required both ways (1..500). While on hold, confirming an order and posting a delivery
+ * note answer 409 credit_hold; quotes, invoicing what was delivered and payments stay allowed. Same clientEventId +
+ * same content -> the same answer, nothing re-run; other content -> 400 invalid_event.
+ */
+export const customersSetCreditHold = defineOp({
+  name: 'customers.set_credit_hold',
+  input: z.strictObject({
+    clientEventId: Id,
+    customerId: Id,
+    onHold: z.boolean(),
+    reason: z.string().trim().min(1).max(500),
+  }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
+ * 0186. sales.own (Ali 2026-11-20): the held customers of the rep's own scope, read-only (status = listed, reason,
+ * since in Casablanca text). Another rep's customer never shows. Setting / lifting stays credit.manage + PIN.
+ */
+export const repCreditHolds = defineOp({
+  name: 'rep.credit_holds',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ customerId: Id, reason: z.string().nullable(), since: z.string().nullable() })),
+});
+
+export const CREDIT_OPS = [customersExposure, customersCreditCheck, customersCreditColour, customersSetCredit, companySetCreditWarnPct, customersCreditHold, customersSetCreditHold, repCreditHolds] as const;
