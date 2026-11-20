@@ -8,9 +8,10 @@
 //   - the scope (company "Brouillons autorisés" off, or a read link) -> insufficient_scope, logged;
 //   - draft limits per minute / day on top of the general ones; refused calls never count;
 //   - ai_tool_calls stays append-only (draft_key frozen; ok needs created_id); grants: app_auth only.
+//   - 0223: the company draft cap (every connection); app.create_quote_once (no second quote on retry).
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCompany, type SeededCompany } from '../src/seed.js';
+import { seedCompany, seedPartners, type SeededCompany } from '../src/seed.js';
 import type { Db } from '../src/db.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
 
@@ -75,13 +76,13 @@ interface Begin {
   created_id: string | null;
 }
 
-const begin = async (c: Conn, fp: string, o: { tool?: string; perMin?: number; perDay?: number; draftsMin?: number; draftsDay?: number } = {}): Promise<Begin | undefined> =>
+const begin = async (c: Conn, fp: string, o: { tool?: string; perMin?: number; perDay?: number; draftsMin?: number; draftsDay?: number; companyDraftsMin?: number; companyDraftsDay?: number } = {}): Promise<Begin | undefined> =>
   (
     await asAuth((q) =>
       q<Begin>(
         `SELECT call_id::text AS call_id, state, event_id::text AS event_id, created_id::text AS created_id
-           FROM auth.connector_begin_draft($1, $2, '{quotes.create,quotes.get}'::text[], $3, '{}', '127.0.0.1', $4, $5, $6, $7, $8)`,
-        [c.access, o.tool ?? TOOL, fp, o.perMin ?? BIG, o.perDay ?? BIG, BIG, o.draftsMin ?? BIG, o.draftsDay ?? BIG],
+           FROM auth.connector_begin_draft($1, $2, '{quotes.create,quotes.get}'::text[], $3, '{}', '127.0.0.1', $4, $5, $6, $7, $8, $9, $10)`,
+        [c.access, o.tool ?? TOOL, fp, o.perMin ?? BIG, o.perDay ?? BIG, BIG, o.draftsMin ?? BIG, o.draftsDay ?? BIG, o.companyDraftsMin ?? BIG, o.companyDraftsDay ?? BIG],
       ),
     )
   )[0];
@@ -259,6 +260,52 @@ describe('limits', () => {
     expect((await begin(c, fp(), { perMin: 1 }))!.state).toBe('rate_limited');
     expect((await begin(c, fp(), { perMin: 2, draftsMin: 1 }))!.state).toBe('go');
   });
+
+  it('0223: the company draft cap counts every connection of the company, per minute and per day, and recovers', async () => {
+    // Start clean: every earlier row of the company moved out of the day.
+    await t.asAdmin(async (q) => {
+      await q(`ALTER TABLE ai_tool_calls DISABLE TRIGGER ai_tool_calls_guard`);
+      await q(`UPDATE ai_tool_calls SET at = at - interval '2 days' WHERE company_id = $1`, [A.companyId]);
+      await q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`);
+    });
+    const c1 = await connection(['mosaid.read', 'mosaid.draft']);
+    const c2 = await connection(['mosaid.read', 'mosaid.draft']);
+    expect((await begin(c1, fp(), { companyDraftsMin: 2 }))!.state).toBe('go');
+    expect((await begin(c2, fp(), { companyDraftsMin: 2 }))!.state).toBe('go');
+    // Each connection is under its own limit; the company is not.
+    expect((await begin(c1, fp(), { companyDraftsMin: 2, draftsMin: 10 }))!.state).toBe('drafts_limited');
+    expect((await begin(c2, fp(), { companyDraftsMin: 2, draftsMin: 10 }))!.state).toBe('drafts_limited');
+    await shift(c1.device, '2 minutes');
+    await shift(c2.device, '2 minutes');
+    expect((await begin(c2, fp(), { companyDraftsMin: 2 }))!.state).toBe('go');
+    // Per day: 3 counted calls today -> a 3/day company cap refuses the next, on either connection.
+    expect((await begin(c1, fp(), { companyDraftsDay: 3 }))!.state).toBe('drafts_limited');
+  });
+});
+
+describe('0223 replay-safe quote', () => {
+  it('app.create_quote_once: the same event and request = the same quote; another request on that event -> invalid_event; app_user may run it', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ app_user: boolean; definer: boolean; owner: string }>(`
+        SELECT has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user, p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proname = 'create_quote_once'`),
+    );
+    expect(rows).toEqual([{ app_user: true, definer: true, owner: 'app_owner' }]);
+    const customer = (await seedPartners(t, A)).customer;
+    const ev = randomUUID();
+    const lines = JSON.stringify([{ description: 'Pose', qty: 1, unit_price_centimes: 10_000, vat_rate_bp: 2000 }]);
+    const make = (l: string) => t.asUser({ userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId }, (q) => q<{ id: string }>(`SELECT app.create_quote_once($1, $2, $3::jsonb, NULL, NULL)::text AS id`, [ev, customer, l]));
+    const a = (await make(lines))[0]!.id;
+    const b = (await make(lines))[0]!.id;
+    expect(b).toBe(a);
+    const n = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM quotes WHERE customer_id = $1`, [customer]));
+    expect(n[0]!.n).toBe(1);
+    const other = JSON.stringify([{ description: 'Autre', qty: 2, unit_price_centimes: 10_000, vat_rate_bp: 2000 }]);
+    await expect(make(other)).rejects.toThrow(/invalid_event/);
+    // No event: a plain create each time (the web, unchanged).
+    const plain = () => t.asUser({ userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId }, (q) => q<{ id: string }>(`SELECT app.create_quote_once(NULL, $1, $2::jsonb, NULL, NULL)::text AS id`, [customer, lines]));
+    expect((await plain())[0]!.id).not.toBe((await plain())[0]!.id);
+  });
 });
 
 describe('grants', () => {
@@ -278,7 +325,7 @@ describe('grants', () => {
     await expect(
       t.asAdmin(async (q) => {
         await q('SET LOCAL ROLE app_user');
-        return q(`SELECT * FROM auth.connector_begin_draft('x', $1, '{}', $2, '', null, 1, 1, 1, 1, 1)`, [TOOL, fp()]);
+        return q(`SELECT * FROM auth.connector_begin_draft('x', $1, '{}', $2, '', null, 1, 1, 1, 1, 1, 1, 1)`, [TOOL, fp()]);
       }),
     ).rejects.toThrow(/permission denied/);
   });

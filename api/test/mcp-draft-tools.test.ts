@@ -255,6 +255,32 @@ describe('no duplicate on retry', () => {
     expect(good.text).toContain('créé');
     expect((await counts()).quotes - before.quotes).toBe(1);
   });
+
+  it('0223: the API dies after the quote is saved (claim left pending); a retry after 2 minutes gets the same quote, not a second one', async () => {
+    const args = quoteArgs('crash-after-commit');
+    const before = await counts();
+    const first = toolText(await call(app, draftToken, 'creer_devis_brouillon', args));
+    expect(first.isError).toBe(false);
+    const quoteId = String((first.structured as { id: string }).id);
+    // The state a crash leaves: quote committed, the claim still pending (end never ran), older than 2 minutes.
+    await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls DISABLE TRIGGER ai_tool_calls_guard`));
+    try {
+      await t.asAdmin((q) =>
+        q(
+          `UPDATE ai_tool_calls SET result = 'pending', created_id = NULL, finished_at = NULL, at = at - interval '3 minutes'
+            WHERE company_id = $1 AND tool = 'creer_devis_brouillon' AND draft_key IS NOT NULL AND created_id = $2`,
+          [A.companyId, quoteId],
+        ),
+      );
+    } finally {
+      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`));
+    }
+    const retry = toolText(await call(app, draftToken, 'creer_devis_brouillon', args));
+    expect(retry.isError).toBe(false);
+    expect((retry.structured as { id: string }).id).toBe(quoteId);
+    expect((await counts()).quotes - before.quotes).toBe(1);
+    expect((await auditOf('creer_devis_brouillon')).at(-1)).toMatchObject({ result: 'ok', created_id: quoteId });
+  });
 });
 
 describe('scope', () => {
@@ -359,6 +385,31 @@ describe('limits', () => {
       expect(toolText(await call(limited, draftToken, 'creer_devis_brouillon', quoteArgs('limit-3'))).isError).toBe(false);
     } finally {
       await limited.close();
+    }
+  });
+
+  it('0223: company-wide cap (2 per minute here) counts every connection of the company; reads still pass', async () => {
+    const capped = makeApp({ ...MCP, companyDraftsPerMinute: 2 });
+    await capped.ready();
+    const shift = async () => {
+      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls DISABLE TRIGGER ai_tool_calls_guard`));
+      await t.asAdmin((q) => q(`UPDATE ai_tool_calls SET at = at - interval '2 minutes' WHERE company_id = $1 AND result <> 'rate_limited'`, [A.companyId]));
+      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`));
+    };
+    try {
+      await shift();
+      // Two different connections of the same company: the owner's draft link and the achats link.
+      expect(toolText(await call(capped, draftToken, 'creer_devis_brouillon', quoteArgs('company-1'))).isError).toBe(false);
+      expect(toolText(await call(capped, achatsToken, 'creer_demande_de_prix_brouillon', poArgs('company-2'))).isError).toBe(false);
+      const before = await counts();
+      const third = toolText(await call(capped, draftToken, 'creer_devis_brouillon', quoteArgs('company-3')));
+      expect(third).toMatchObject({ isError: true, text: 'Trop de brouillons demandés. Réessayez dans une minute.' });
+      expect(await counts()).toEqual(before);
+      expect(toolText(await call(capped, achatsToken, 'mosaid_contexte', {})).isError).toBe(false);
+      await shift();
+      expect(toolText(await call(capped, draftToken, 'creer_devis_brouillon', quoteArgs('company-3'))).isError).toBe(false);
+    } finally {
+      await capped.close();
     }
   });
 });

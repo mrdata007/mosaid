@@ -87,7 +87,7 @@ export function registerDraftTools(server: McpServer, deps: ToolDeps): void {
       annotations: DRAFT_ANNOTATIONS,
     },
     async (args, ctx) =>
-      runDraftTool(deps, ctx.http?.authInfo, 'creer_devis_brouillon', DRAFT_TOOL_OPS.creer_devis_brouillon, args, async ({ call, previousId }) => {
+      runDraftTool(deps, ctx.http?.authInfo, 'creer_devis_brouillon', DRAFT_TOOL_OPS.creer_devis_brouillon, args, async ({ call, eventId, previousId }) => {
         const quoteId =
           previousId ??
           ((await call('quotes.create', {
@@ -102,6 +102,8 @@ export function registerDraftTools(server: McpServer, deps: ToolDeps): void {
             })),
             projectId: args.projetId ?? null,
             validUntil: args.valableJusquau ?? null,
+            // 0223: a retry after a crash gets the same quote back (no second draft).
+            clientEventId: eventId,
           })) as { id: string }).id;
         const q = await readBack<{ customerName: string; status: string; htCentimes: number; ttcCentimes: number; validUntil: string | null; lines: unknown[] }>(
           call,
