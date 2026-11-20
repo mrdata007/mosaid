@@ -5,6 +5,9 @@ export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
   'people.list',
+  // 0156
+  'notices.mine',
+  'recovery.get',
   // 0106
   'company.legal_get',
   'enrolments.list',
@@ -34,6 +37,9 @@ export const READ_OPS = new Set([
   // Plan 4b S2 + aggregates
   'deliveries.list',
   'deliveries.get',
+  // 0168 bon de retour
+  'delivery_returns.list',
+  'delivery_returns.get',
   'invoices.list',
   'invoices.get',
   'quotes.aggregate',
@@ -160,6 +166,20 @@ export const READ_OPS = new Set([
   'tender_lines.list',
   'guarantees.list',
   'guarantees.get',
+  // MP3 (0130-0134): contracts and décomptes
+  'contracts.list',
+  'contracts.get',
+  'contract_term_sets.list',
+  'contract_lines.list',
+  'service_orders.list',
+  'amendments.list',
+  'receptions.list',
+  'attachements.list',
+  'attachements.get',
+  'decomptes.list',
+  'decomptes.get',
+  'holdbacks.list',
+  'public_payments.list',
   'company_qualifications.list',
   'vault.expiring',
   // 0135
@@ -167,6 +187,19 @@ export const READ_OPS = new Set([
   'tender_notices.get',
   'tender_notices.match_link',
   'tender_notices.status',
+  // 0180 (Marchés recommendations R1)
+  'marches_reco.profile_get',
+  'marches_reco.list',
+  'marches_reco.get',
+  'marches_reco.paper_alerts',
+  'marches_reco.capacity',
+  'marches_reco.digest',
+  'marches_reco.similar',
+  'marches_reco.alerts_list',
+  // 0181 (R3)
+  'marches_reco.history_list',
+  'marches_reco.patterns',
+  'marches_reco.price_position',
   // Wholesale (0088 / 0089)
   'items.packaging',
   'packagings.list',
@@ -178,6 +211,23 @@ export const READ_OPS = new Set([
   'customer_prices.list',
   'prices.for_line',
   'discount_limits.list',
+  // Wholesale G5 (0167)
+  'instruments.list',
+  'bank_deposits.list',
+  'bank_deposits.get',
+  'customers.statement',
+  'bills.late_list',
+  // Wholesale G3 (0165)
+  'customers.exposure',
+  'customers.credit_check',
+  'customers.credit_colour',
+  // Wholesale G4 (0166)
+  'delivery_zones.list',
+  'rep_scopes.list',
+  'rep.customers',
+  'rep.quotes',
+  'rep.orders',
+  'rep.quote_get',
   // Voice (0110)
   'voice.status',
   // AI connectors (0098)

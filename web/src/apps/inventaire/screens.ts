@@ -20,6 +20,7 @@ import {
   TYPES_OPERATIONS_LIST,
 } from './configuration';
 import { LIVRAISON_FORM, LIVRAISONS_KANBAN, LIVRAISONS_LIST } from './livraisons';
+import { RETOUR_FORM, RETOURS_KANBAN, RETOURS_LIST } from './retours';
 import { InventaireOverview } from './overview';
 import { RECEPTION_FORM, RECEPTIONS_KANBAN, RECEPTIONS_LIST } from './receptions';
 import { EMPLACEMENTS_LIST, INV_PRODUIT_FORM, MOVES_LIST, REASSORT_LIST, STOCK_LIST } from './stock';
@@ -30,6 +31,7 @@ export const SCREENS: AppScreens = {
   apercu: { page: InventaireOverview },
   receptions: { list: RECEPTIONS_LIST, kanban: RECEPTIONS_KANBAN, form: RECEPTION_FORM },
   livraisons: { list: LIVRAISONS_LIST, kanban: LIVRAISONS_KANBAN, form: LIVRAISON_FORM },
+  retours: { list: RETOURS_LIST, kanban: RETOURS_KANBAN, form: RETOUR_FORM },
   interne: { list: INTERNE_LIST, form: TRANSFER_FORM },
   ajustements: { list: AJUSTEMENTS_LIST },
   rebut: { list: REBUT_LIST, form: SCRAP_FORM },

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Transport } from '../api/transport';
 import { ApiProvider } from '../api/query';
 import { FacePickerPage } from './FacePickerPage';
+import { RecoveryPage } from './RecoveryPage';
 import { ConsentNoDevicePage, isConsentPath } from '../connect/ConsentNoDevice';
 import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionErrorPage, SessionExpiredPage, SessionLoading } from './pages';
 import { SessionProvider, useSession } from './session';
@@ -31,6 +32,8 @@ function Gate({ children }: { children: ReactNode }) {
       return <LockedPage />;
     case 'error':
       return <SessionErrorPage />;
+    case 'recover':
+      return <RecoveryPage />;
     case 'signed_in':
       return (
         <ApiProvider client={s.client}>

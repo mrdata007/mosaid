@@ -46,6 +46,7 @@ export function FacePickerPage() {
   }, [s, t]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- load() reads the tiles from the server; its setState runs after the answer
     load();
   }, [load]);
 

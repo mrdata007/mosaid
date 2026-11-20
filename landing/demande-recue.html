@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Demande reçue — Mosaid</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/mosaid_favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* #deja (sent by the API for a duplicate) swaps the text, without JavaScript. */
+  .deja { display: none; }
+  #deja:target ~ .first, #deja:target ~ * .first { display: none; }
+  #deja:target, #deja:target ~ .deja { display: block; }
+</style>
+</head>
+<body style="background:var(--paper)">
+<main class="wrap" style="max-width:640px;padding-block:40px 80px">
+  <a href="./"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid, retour à l'accueil" width="152" height="44"></a>
+  <div class="form demo-page" style="margin-top:24px">
+    <div id="deja" class="deja"><h1 class="h2" style="font-size:32px">Votre demande nous est déjà parvenue.</h1><p style="margin-top:12px">Pas besoin de la renvoyer : notre équipe vous recontacte très vite.</p></div>
+    <div class="first"><h1 class="h2" style="font-size:32px">Merci, c’est bien reçu.</h1><p style="margin-top:12px">Notre équipe vous recontacte très vite pour convenir d’un échange.</p></div>
+    <p class="note" style="margin-top:8px">Vos informations servent uniquement à vous recontacter au sujet de Mosaid (loi 09-08). Pour les faire supprimer : contact@mosaid.ma.</p>
+    <div class="actions" style="justify-content:flex-start"><a class="btn btn--dark btn--lg" href="./">Retour à l’accueil</a></div>
+  </div>
+</main>
+</body>
+</html>

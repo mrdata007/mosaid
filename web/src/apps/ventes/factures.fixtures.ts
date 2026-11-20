@@ -412,8 +412,9 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       if (!f) return null;
       const lines = f.order.lines
         .filter((l) => l.deliveredLineQty !== null && Number(l.deliveredLineQty) > 0)
-        .map((l) => ({ position: l.position, itemId: l.itemId!, description: l.description, unitId: l.unitId!, qty: l.deliveredLineQty!, salesOrderLineId: l.orderLineId }));
-      return { ...rowOf(f.order, f.note), locationId: LOCATION, lines };
+        .map((l) => ({ id: l.orderLineId, position: l.position, itemId: l.itemId!, description: l.description, unitId: l.unitId!, qty: l.deliveredLineQty!, salesOrderLineId: l.orderLineId, returnedQty: '0.000', draftReturnQty: '0.000' }));
+      // 0168: no bon de retour in the invoicing fixtures (the line id stands in as the order line's: fixtures only)
+      return { ...rowOf(f.order, f.note), locationId: LOCATION, lines, returns: [] };
     }),
     { op: invoicesCreate, answer: (i) => create(i as OpInput<typeof invoicesCreate>) },
     { op: invoicesCreateFromDeliveries, answer: (i) => createFromDeliveries(i as OpInput<typeof invoicesCreateFromDeliveries>) },

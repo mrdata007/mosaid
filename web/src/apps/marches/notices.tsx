@@ -32,6 +32,7 @@ import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, NOTHING_WRITTEN, refusalOf, tenderCode, withTenderEvent } from './events';
 import { localText } from './logic';
+import { NoticeRecoTab } from './reco';
 import { DeadlineChip, mk, mt, Row } from './ui';
 
 export type Notice = OpOutput<typeof tenderNoticesGet>;
@@ -472,6 +473,26 @@ function NatureDialog({ busy, error, retryable, onPick, onClose }: { busy: boole
   );
 }
 
+/**
+ * "Créer l'appel d'offres" outside the sheet (Recommandés, M-MP-07 / 08): the same follow (one event per attempt, the nature asked
+ * when the notice has none, the tender opens after), its refusal said under the button.
+ */
+export function FollowButton({ n, labelKey }: { n: Notice; labelKey: LabelKey }) {
+  const label = useLabel();
+  const f = useFollow(n);
+  const [asking, setAsking] = useState(false);
+  const nature = n.missingFields.includes('nature') ? null : n.nature;
+  return (
+    <>
+      <button type="button" className="o-btn o-btn--primary" disabled={f.busy} onClick={() => (nature === null ? (f.clear(), setAsking(true)) : void f.follow(null))}>
+        {label(f.retryable && !asking ? nk('retry') : labelKey)}
+      </button>
+      {!asking && <FollowRefusal error={f.error} />}
+      {asking && <NatureDialog busy={f.busy} error={f.error} retryable={f.retryable} onPick={(x) => void f.follow(x, () => setAsking(false))} onClose={() => setAsking(false)} />}
+    </>
+  );
+}
+
 /** The sheet's body: buttons, "lu le …", every field (missing ones marked). */
 export function NoticeSheet({ rec: n }: { rec: Notice }) {
   const label = useLabel();
@@ -544,5 +565,9 @@ export const NOTICE_FORM: FormDef<Notice, Record<string, never>> = {
   actions: () => [],
   left: [],
   right: [],
-  tabs: [{ id: 'avis', labelKey: nk('tab'), panel: NoticeSheet }],
+  // M-MP-08 in the sheet: the company's score and reasons (marches_reco.get, read when the tab opens)
+  tabs: [
+    { id: 'avis', labelKey: nk('tab'), panel: NoticeSheet },
+    { id: 'reco', labelKey: nk('recoTab'), panel: NoticeRecoTab, needs: ['tenders.view'] },
+  ],
 };

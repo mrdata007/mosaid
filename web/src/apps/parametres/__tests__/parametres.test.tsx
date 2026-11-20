@@ -22,7 +22,7 @@ import { ListView } from '../../../views/list/ListView';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { PARAMETRES } from '../app';
-import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, tickable, toggleCode, withRequired } from '../catalogue';
+import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode, withRequired } from '../catalogue';
 import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, uid, type AdminOptions } from '../fixtures';
 import { deviceKind, enrolLink, filterDevices, filterPeople, maskedPhone, normalizePhone, personState, pinDevicesOf, roleChoices, type Device } from '../logic';
 import { chooseVersion, dataCodewords, qrMatrix } from '../qr';
@@ -95,6 +95,12 @@ describe('permission catalogue', () => {
     expect(tickable('stock.post', false)).toBe(true);
     expect(shopViolations(['production.draft', 'sales.view'], true)).toEqual(['sales.view']);
     expect(shopViolations(['sales.view'], false)).toEqual([]);
+    // 0170: site rights + price rights -> a warning (never a block); sites.view_all or no site code -> none
+    expect(sitePriceMix(['sites.view', 'purchase_prices.view', 'purchases.view'])).toEqual(['purchase_prices.view']);
+    expect(sitePriceMix(['attendance.draft', 'sale_prices.view', 'purchase_prices.view'])).toEqual(['purchase_prices.view', 'sale_prices.view']);
+    expect(sitePriceMix(['sites.view', 'sites.view_all', 'purchase_prices.view'])).toEqual([]);
+    expect(sitePriceMix(['purchase_prices.view', 'sale_prices.view'])).toEqual([]);
+    expect(sitePriceMix(['sites.view', 'stock.view_movements'])).toEqual([]);
   });
 });
 
@@ -231,6 +237,20 @@ describe('Utilisateurs', () => {
     await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
   });
 
+  it('0156 a timed lock: minutes left, "Débloquer maintenant" (confirm, PIN kept: no phone to choose)', async () => {
+    const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.locked}`, { admin: { fresh: true, timedLock: true } });
+    expect(await screen.findByText(/il pourra réessayer dans 12 minutes/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Débloquer' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Débloquer maintenant' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Débloquer Youssef Bloqué maintenant' });
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: /Confirmer|Débloquer|OK/ }));
+    await waitFor(() => expect(calls('people.unlock_now')).toHaveLength(1));
+    expect(calls('people.unlock_now')[0]!.input).toEqual({ userId: PERSON.locked });
+    expect(calls('people.unlock')).toHaveLength(0);
+    await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
+  });
+
   it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
     const { calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.noPin}`, { admin: { fresh: true } });
     expect(await screen.findByRole('button', { name: 'Ajouter un appareil' })).toBeInTheDocument();
@@ -360,6 +380,15 @@ describe('Rôles', () => {
     await waitFor(() => expect(calls('roles.set_permissions')).toHaveLength(2));
     expect(calls('roles.set_permissions')[1]!.input).toEqual({ roleId: ROLE.magasin, codes: ['employees.view', 'stock.post', 'stock.view_movements', 'wages.edit', 'wages.view'] });
     expect(await screen.findByText('Droits enregistrés')).toBeInTheDocument();
+  });
+
+  it('0170: site rights + a price right -> a warning (save still allowed); no warning on a role without site rights', async () => {
+    const { user } = renderAt(`/a/parametres/roles/${ROLE.chef}`);
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    expect(screen.queryByText(/droits de chantier et droits de prix/)).toBeNull();
+    await user.click(await screen.findByRole('checkbox', { name: /Voir les prix d'achat/ }));
+    expect(await screen.findByText(/droits de chantier et droits de prix ensemble.*Voir les prix d'achat/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enregistrer les droits' })).toBeEnabled();
   });
 
   it('a shop phone role: only the shop-safe codes can be ticked', async () => {

@@ -31,7 +31,7 @@ export const INVENTAIRE: AppDef = {
   menu: [
     leaf('apercu'),
     head('operations', [
-      head('h-transferts', [leaf('receptions'), leaf('livraisons'), leaf('interne'), leaf('fabrications', 'fabrications', true)]),
+      head('h-transferts', [leaf('receptions'), leaf('livraisons'), leaf('retours'), leaf('interne'), leaf('fabrications', 'fabrications', true)]),
       head('h-ajustements', [leaf('ajustements', 'ajustements', true), leaf('rebut')]),
       head('h-approvisionnement', [leaf('reassort')]),
     ]),
@@ -51,6 +51,8 @@ export const INVENTAIRE: AppDef = {
     apercu: act('inventaire:overview.title', []),
     receptions: act(m('receptions'), ['purchases.view'], ['list', 'kanban'], PICKING_VIEWS),
     livraisons: act(m('livraisons'), ['sales.view'], ['list', 'kanban'], PICKING_VIEWS),
+    // GW5: bons de retour (delivery_returns.list / get, sales.view); born on a posted delivery note
+    retours: act(m('retours'), ['sales.view'], ['list', 'kanban'], PICKING_VIEWS),
     // I-16: List · Kanban · Calendar in the reference
     interne: act('inventaire:transfers.title', ['stock.view_movements'], ['list'], ['list', 'kanban', 'calendar']),
     fabrications: act(m('fabrications'), [], [], ['list', 'kanban', 'calendar', 'activity']),

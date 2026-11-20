@@ -6,6 +6,7 @@ import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from
 import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
+import { portfolioServer, type PortfolioOptions } from '../src/apps/comptabilite/portfolio.fixtures';
 import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
 import { driveServer, type DriveOptions } from '../src/apps/documents/fixtures';
 import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
@@ -63,6 +64,8 @@ export interface MockOptions {
   orders?: DemoOrder[];
   /** W5 Drive server options (the caller's codes and role for the folder rules, quota). */
   drive?: DriveOptions;
+  /** GW4 portfolio server options (today, the late-bill thresholds). */
+  portfolio?: PortfolioOptions;
   /** The sales server of the quote forms (default formServer()); e.g. the CRM writes its draft quotes into it. */
   sales?: ReturnType<typeof salesServer>;
 }
@@ -91,6 +94,8 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     ...achatsServer().entries,
     // W5 Documents: folders, documents, versions, tags, log, quota (one in-memory Drive, its upload route in mockApi)
     ...drive.entries,
+    // GW4: cheques / LCN portfolio, deposit slips, customer statement, late supplier bills
+    ...portfolioServer(opts.portfolio).entries,
   ];
 }
 

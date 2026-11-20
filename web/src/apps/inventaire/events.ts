@@ -23,6 +23,9 @@ export const STOCK_NOTHING_WRITTEN: readonly string[] = [
   'document_linked',
   'value_changed',
   'reversal_not_possible',
+  // GW5 bons de retour (0168 raises before the write)
+  'over_returned',
+  'return_invoiced',
 ];
 
 /** One word for a failure: network (or a 5xx), pin (cancelled / wrong PIN), forbidden (403), else the API code. */
@@ -80,6 +83,9 @@ export const STOCK_CODES = [
   'over_delivered',
   'invalid_transition',
   'invalid_input',
+  'over_returned',
+  'return_invoiced',
+  'invalid_date',
 ] as const;
 export type StockCode = (typeof STOCK_CODES)[number] | 'other';
 

@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, mePermissions, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -18,10 +18,10 @@ import { companyServer } from '../../fixtures';
 import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
-import { accueilServer, CHECKER_ONLY, dashboardFor, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
-import { isOfficeMember, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
+import { accueilServer, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
+import { cutObject, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
-const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, stockReorder.name, projectsList.name];
+const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
 function renderAt(path: string, permissions: string[], first: FixtureEntry[] = []) {
   const transport = fixtureTransport([...first, fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions)], {
@@ -135,9 +135,9 @@ describe('logic', () => {
 });
 
 describe('Accueil page', () => {
-  it('owner: the eight tiles, figures from the server, each a link to its list', async () => {
+  it('owner: the nine tiles, figures from the server, each a link to its list', async () => {
     const { asked } = renderAt('/a/accueil/accueil', OWNER);
-    expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'purchases', 'stock', 'sites']);
+    expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']);
     const owed = tile('owed');
     expect(within(owed).getByText('On vous doit')).toBeInTheDocument();
     expect(owed.textContent).toContain('7 factures');
@@ -156,7 +156,47 @@ describe('Accueil page', () => {
     expect(tile('sites').querySelector('a')?.getAttribute('href')).toBe('/a/projet/projets?f=accepted');
     expect(tile('stock').querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/reassort');
     expect(tile('stock').textContent).toContain('articles sous le minimum');
-    expect(asked()).toHaveLength(6);
+    // Marchés recommandés: the week's picks (big figure), the top 3 with J-n and score, papers, busy weeks, cautions
+    const reco = tile('reco');
+    expect(within(reco).getByText('Marchés recommandés')).toBeInTheDocument();
+    expect(reco.querySelector('.o-accueil__big')?.textContent).toBe('4');
+    expect([...reco.querySelectorAll('.o-accueil__ref')].map((e) => e.textContent)).toEqual(['92 / 100', '70 / 100', '64 / 100']);
+    expect([...reco.querySelectorAll('.o-accueil__chip')].map((c) => [c.textContent, c.getAttribute('data-chip')])).toEqual([
+      ['J-13', 'neutral'],
+      ['J-16', 'green'],
+      ['J-4', 'orange'],
+    ]);
+    expect(reco.textContent).toContain('Réfection de la voirie et des trottoirs du…');
+    expect(reco.textContent).toContain('2 papiers à renouveler');
+    expect(reco.textContent).toContain('2 nouveaux avis dans vos alertes');
+    expect(reco.textContent).toContain('1 semaine chargée');
+    expect((reco.querySelector('[data-line="cautions"]')?.textContent ?? '').replace(/\s/g, ' ')).toContain('120 000,00 DH / 200 000,00 DH');
+    expect(reco.querySelector('a')?.getAttribute('href')).toBe('/a/marches/recommandes');
+    expect(asked()).toHaveLength(7);
+  });
+
+  it('reco tile without a profile: one line "Réglez votre profil de recherche", no figure', async () => {
+    const transport = renderAt('/a/accueil/accueil', OWNER, [fixture(marchesRecoDigest, DIGEST_NO_PROFILE)]);
+    await tileIds();
+    const reco = tile('reco');
+    expect(reco.textContent).toContain('Réglez votre profil de recherche');
+    expect(reco.querySelector('.o-accueil__big')).toBeNull();
+    expect(transport.asked()).toContain(marchesRecoDigest.name);
+  });
+
+  it('the digest refused (403 pack_off): only the reco tile is left out, no Réessayer line', async () => {
+    renderAt('/a/accueil/accueil', OWNER, [failure(marchesRecoDigest, 403, 'pack_off')]);
+    const ids = await tileIds();
+    expect(ids).not.toContain('reco');
+    expect(ids).toContain('tenders');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+  });
+
+  it('no tenders.view: no reco tile and marches_reco.digest never asked', async () => {
+    const { asked } = renderAt('/a/accueil/accueil', OWNER.filter((c) => c !== 'tenders.view'));
+    expect(await tileIds()).not.toContain('reco');
+    expect(asked()).not.toContain(marchesRecoDigest.name);
   });
 
   it('ventes: only what sales and payments show; ops of other rights never called', async () => {
@@ -224,5 +264,24 @@ describe('Accueil page', () => {
     const grid = document.querySelector('.o-apps') as HTMLElement;
     await waitFor(() => expect(grid.querySelector('li')?.textContent).toBe('Accueil'));
     expect(links.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Marchés recommandés tile (pure)', () => {
+  it('big = the picks of the week, top 3 cut, lines from the digest only; no profile = one line', () => {
+    const t = recoTile(DIGEST, '/a/marches/recommandes');
+    expect(t.big).toEqual({ kind: 'count', n: 4 });
+    expect(t.picks?.map((p) => p.score)).toEqual([92, 70, 64]);
+    expect(t.lines).toEqual([
+      { key: 'alertsNew', count: 2 },
+      { key: 'papersToRenew', count: 2, danger: true },
+      { key: 'busyWeeks', count: 1 },
+      { key: 'cautions', centimes: 12_000_000, ceilingCentimes: 20_000_000, danger: false },
+    ]);
+    expect(recoTile({ ...DIGEST, cautions: { ...DIGEST.cautions, ceilingCentimes: null, headroomCentimes: null }, paperAlerts: 0, busyWeeks: 0 }, null).lines).toEqual([{ key: 'alertsNew', count: 2 }, { key: 'cautionsBlocked', centimes: 12_000_000 }]);
+    expect(recoTile(DIGEST_NO_PROFILE, null)).toEqual({ id: 'reco', big: null, lines: [{ key: 'setProfile' }], to: null });
+    expect(cutObject('Réfection de la voirie et des trottoirs du quartier Hay Riad')).toBe('Réfection de la voirie et des trottoirs du…');
+    expect(homeTiles({ tenders: [], reco: DIGEST }, () => null).map((x) => x.id)).toEqual(['tenders', 'reco']);
+    expect(targetUrl(APPS, new Set(['tenders.view']), TARGETS.reco)).toBe('/a/marches/recommandes');
   });
 });

@@ -204,3 +204,18 @@
 .mo-face-back {
   margin-block-start: var(--mo-s-3);
 }
+
+/* 0156: the owner recovery contact (phone or e-mail) */
+.mo-auth__input {
+  block-size: var(--mo-tap-min);
+  padding-inline: var(--mo-s-4);
+  font-size: var(--mo-text-lg);
+  direction: ltr;
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+}
+
+.mo-auth__input[aria-invalid="true"] {
+  border-color: var(--mo-danger);
+}

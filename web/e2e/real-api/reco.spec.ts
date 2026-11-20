@@ -1,0 +1,96 @@
+// Marchés › Recommandés and Analyse against the REAL API (api/src on PGlite, migrations 0180–0182; invented company,
+// three invented notices put in by the harness): the owner sets the search profile from the set-up card, the feed
+// ranks the notices, Masquer (with a reason) moves one under Masqués, Suivre moves one under Suivis; Analyse: an old
+// result typed by hand appears in the list and Gagné / perdu and Prix load from the database's own figures.
+// Runs with npm run e2e:api, or alone on its own ports: playwright.reco-api.config.ts.
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const PIN = '482913';
+const STATE = join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
+const CONTROL = `http://127.0.0.1:${process.env.MOSAID_E2E_CONTROL_PORT ?? 8081}`;
+const code = () => (JSON.parse(readFileSync(STATE, 'utf8')) as { recoCodes: { owner: string } }).recoCodes.owner;
+
+async function signIn(browser: Browser, c: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 631 }, deviceScaleFactor: 1.5 });
+  const page = await ctx.newPage();
+  await page.goto(`/enrol#c=${c}`);
+  await page.getByLabel(/^Code PIN/).fill(PIN);
+  await page.getByLabel(/encore une fois/).fill(PIN);
+  await page.getByRole('button', { name: 'Enregistrer le code PIN' }).click();
+  await expect(page.locator('#app')).toHaveAttribute('data-permissions', /^[1-9][0-9]*$/);
+  return page;
+}
+
+const tab = (page: Page, name: string) => page.getByRole('group', { name: 'Listes d’avis' }).getByRole('button', { name });
+
+test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> Suivis; Analyse: an old result, the tabs load', async ({ browser, request }) => {
+  test.setTimeout(240_000);
+  expect((await request.post(`${CONTROL}/sql/reco-notices`)).ok()).toBe(true);
+  const page = await signIn(browser, code());
+
+  // no profile yet: the set-up card, then the profile saved whole
+  await page.goto('/a/marches/recommandes');
+  const setup = page.getByRole('region', { name: 'Réglez votre profil de recherche' });
+  await expect(setup).toBeVisible();
+  await setup.getByRole('link', { name: 'Régler mon profil' }).click();
+  const profile = page.getByRole('region', { name: 'Profil de recherche' });
+  const travaux = profile.getByRole('checkbox', { name: 'Travaux' });
+  if (!(await travaux.isChecked())) await travaux.check();
+  await profile.getByRole('button', { name: 'Ajouter un domaine' }).click();
+  await profile.getByLabel('Nom du domaine').fill('Voirie');
+  const words = profile.getByLabel('Ajouter des mots à Voirie (séparés par des virgules)');
+  await words.fill('voirie, trottoir, chaussée');
+  await words.press('Enter');
+  await profile.getByLabel('Région').selectOption('rabat_sale_kenitra');
+  await profile.getByRole('button', { name: 'Ajouter la région' }).click();
+  await profile.getByLabel('Taille habituelle : minimum').fill('500 000');
+  await profile.getByLabel('Taille habituelle : maximum').fill('3 000 000');
+  await profile.getByRole('button', { name: 'Enregistrer le profil' }).click();
+  await expect(page.getByText('Profil enregistré.')).toBeVisible();
+
+  // the ranked feed, from the database's scores
+  await page.goto('/a/marches/recommandes');
+  const top = page.getByRole('article', { name: 'AO 52/2026' });
+  const other = page.getByRole('article', { name: 'AO 90/2026' });
+  await expect(top).toBeVisible();
+  await expect(other).toBeVisible();
+  await expect(top.getByText(/match/i).first()).toBeVisible();
+  await expect(top.getByText(/critères sur \d+ correspondent/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pourquoi cet avis vous est recommandé' }).getByText(/^Score \d+ \/ 100/)).toBeVisible();
+
+  // Masquer with a reason -> Masqués
+  await other.getByRole('button', { name: 'Masquer' }).click();
+  const hide = page.getByRole('dialog', { name: 'Masquer cet avis — pas intéressé ?' });
+  await hide.getByLabel('Raison (facultatif)').selectOption('trop_loin');
+  await hide.getByRole('button', { name: 'Masquer' }).click();
+  await expect(page.getByRole('article', { name: 'AO 90/2026' })).toHaveCount(0);
+  await tab(page, 'Masqués').click();
+  await expect(page.getByRole('article', { name: 'AO 90/2026' })).toContainText('Trop loin');
+
+  // Suivre -> Suivis
+  await tab(page, 'Pour vous').click();
+  await page.getByRole('article', { name: 'AO 52/2026' }).getByRole('button', { name: 'Suivre' }).click();
+  await expect(page.getByRole('article', { name: 'AO 52/2026' })).toHaveCount(0);
+  await tab(page, 'Suivis').click();
+  await expect(page.getByRole('article', { name: 'AO 52/2026' }).getByRole('button', { name: 'Ne plus suivre' })).toBeVisible();
+
+  // Analyse: an old result typed by hand, then the figures
+  await page.goto('/a/marches/analyse?tab=anciens');
+  await page.getByRole('button', { name: 'Nouveau' }).click();
+  const d = page.getByRole('dialog', { name: 'Nouvel ancien résultat' });
+  await d.getByLabel('Date du résultat').fill('15/10/2026');
+  await d.getByLabel('Résultat', { exact: true }).selectOption('perdu');
+  await d.getByLabel('Acheteur public').fill('Commune de Salé');
+  await d.getByLabel('Objet', { exact: true }).fill('Réfection de trottoirs E2E');
+  await d.getByLabel('Votre montant').fill('1 180 000');
+  await d.getByLabel('Montant de l’attributaire').fill('1 040 000');
+  await d.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('cell', { name: 'Réfection de trottoirs E2E', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Gagné / perdu' }).click();
+  await expect(page.getByText(/^En tout : 0 gagné sur 1 décidés\.$/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Prix' }).click();
+  await expect(page.getByText(/trop peu pour une médiane/).first()).toBeVisible();
+});

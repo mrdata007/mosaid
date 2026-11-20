@@ -4,7 +4,8 @@
 // What no op gives yet is a stub (replica build only, never a number): quotes in the analysis ("Devis"),
 // "Entièrement facturé", per-line measures (quantities, HT facturé, discount, weight, volume), salesperson /
 // product / team / country / sector / category / variant group-bys, the list of order lines (V-13 list),
-// and the whole of V-14 (par vendeurs: no salesperson dimension) and V-15 (produits: no per-line aggregate).
+// and the whole of V-15 (produits: no per-line aggregate). V-14 (par vendeurs) is live since 0166 (orders.aggregate
+// dimension salesperson = the order's Vendeur), and so is the Vendeur group-by.
 // The ops they need are listed in web/replica-spec/V-13-analyse-ventes.gaps.md.
 import { ordersAggregate } from '@erp/contract';
 import { i18n, LOCALE } from '../../i18n';
@@ -35,7 +36,7 @@ export function analyseSearch(today: Date, defaults: { orders: boolean }): Searc
       { id: 'fully_invoiced', labelKey: 'ventes:analyse.filters.fullyInvoiced', group: 3, stub: true },
     ],
     groupBys: [
-      { id: 'salesperson', labelKey: 'ventes:analyse.groupBy.salesperson', stub: true },
+      { id: 'salesperson', labelKey: 'ventes:analyse.groupBy.salesperson' },
       { id: 'team', labelKey: 'ventes:analyse.groupBy.team', stub: true },
       { id: 'customer', labelKey: 'ventes:analyse.groupBy.customer' },
       { id: 'country', labelKey: 'ventes:analyse.groupBy.country', stub: true },
@@ -91,11 +92,12 @@ export function analyseView(o: { key: string; search: SearchDef; rows: string; g
     periodFilter: 'date',
     dimensions: [
       { id: 'customer', labelKey: 'ventes:commandes.analysis.dimensions.customer' },
+      { id: 'salesperson', labelKey: 'ventes:commandes.analysis.dimensions.salesperson' },
       { id: 'status', labelKey: 'ventes:commandes.analysis.dimensions.status' },
       { id: 'month', labelKey: 'ventes:commandes.analysis.dimensions.month' },
       { id: 'year', labelKey: 'ventes:commandes.analysis.dimensions.year' },
     ],
-    groupByDimension: { customer: 'customer', status: 'status', month: 'month' },
+    groupByDimension: { customer: 'customer', salesperson: 'salesperson', status: 'status', month: 'month' },
     measures: ANALYSE_MEASURES,
     defaultMeasure: 'htCentimes',
     defaultRows: o.rows,
@@ -112,9 +114,9 @@ const dateOnly = analyseSearch(today, { orders: false });
 // V-13: line chart by order date (the op's finest date step is the month), pivot rows by month
 export const ANALYSE_VENTES_GRAPH = analyseView({ key: 'ventes.analyse.ventes', search: withOrders, rows: 'month', graph: { mode: 'line' } });
 export const ANALYSE_VENTES_PIVOT = analyseView({ key: 'ventes.analyse.ventes', search: withOrders, rows: 'month' });
-// V-14: bars per salesperson — no salesperson dimension on orders.aggregate yet: stub
-export const ANALYSE_VENDEURS_GRAPH = analyseView({ key: 'ventes.analyse.vendeurs', search: dateOnly, rows: 'customer', graph: { order: 'desc' }, stub: true });
-export const ANALYSE_VENDEURS_PIVOT = analyseView({ key: 'ventes.analyse.vendeurs', search: dateOnly, rows: 'customer', stub: true });
+// V-14: bars per salesperson, sorted descending (0166 orders.aggregate dimension salesperson)
+export const ANALYSE_VENDEURS_GRAPH = analyseView({ key: 'ventes.analyse.vendeurs', search: dateOnly, rows: 'salesperson', graph: { order: 'desc' } });
+export const ANALYSE_VENDEURS_PIVOT = analyseView({ key: 'ventes.analyse.vendeurs', search: dateOnly, rows: 'salesperson' });
 // V-15: pie per product — no per-line aggregate yet: stub
 export const ANALYSE_PRODUITS_GRAPH = analyseView({ key: 'ventes.analyse.produits', search: withOrders, rows: 'customer', graph: { mode: 'pie' }, stub: true });
 export const ANALYSE_PRODUITS_PIVOT = analyseView({ key: 'ventes.analyse.produits', search: withOrders, rows: 'customer', stub: true });

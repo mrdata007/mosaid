@@ -31,6 +31,7 @@ import { AiPanel } from './ai';
 import { withTenderEvent } from './events';
 import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, type Stage, type Tender } from './logic';
 import { FileDialog, LostDialog } from './dialogs';
+import { NewContractDialog } from './contracts';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
 import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
 
@@ -516,6 +517,8 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
   if (which.includes('file')) out.push(fa('file', { primary: true, dialog: FileDialog }));
   if (which.includes('won')) out.push(fa('won', { primary: true, confirm: { titleKey: mk('won.title'), bodyKey: mk('won.body') }, run: (c, rec) => c.callOp(tendersMarkWon, { tenderId: rec.id, lotIds: null, winningAmountCentimes: null }), reloadOn: ['invalid_transition'] }));
   if (which.includes('lost')) out.push(fa('lost', { dialog: LostDialog }));
+  // MP3: a won tender becomes a contract (its won lines frozen, the project, the prepared definitive caution)
+  if (r.stage === 'gagne' && r.canManage) out.push(fa('createContract', { primary: true, needs: ['contracts.manage'], dialog: NewContractDialog }));
   // MP1b: the server's bordereau des prix / détail estimatif (kind tender, tenders.view: every reader may print;
   // the draft / ANNULÉ marks, figures and amounts in words are the server's). Opens in a new tab to read or print.
   out.push(fa('printBordereau', { pdf: 'tender', needs: ['tenders.view'] }));
