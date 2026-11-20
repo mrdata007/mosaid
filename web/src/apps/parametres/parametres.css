@@ -166,3 +166,12 @@
 .mo-mail__confirm > .o-settings__desc {
   flex-basis: 100%;
 }
+
+/* Types d'activités (audit S5): the list in its settings box, the add button under it */
+.mo-activity-types {
+  margin-block-start: var(--mo-s-3);
+}
+
+.mo-activity-types__add {
+  margin-block-start: var(--mo-s-3);
+}

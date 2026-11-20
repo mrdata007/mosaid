@@ -1,14 +1,15 @@
-import { chatterSummary, chatterThread } from '@erp/contract';
+import { chatterSummary, chatterThread, notesDelete } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { chatterServer, DEMO_MEMBERS, demoThread } from '../../../apps/chatter-fixtures';
-import { DEMO_USER_ID } from '../../../apps/fixtures';
+import { companyServer, DEMO_USER_ID } from '../../../apps/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { Chatter } from '../Chatter';
+import { mayDeleteNote } from '../notes';
 import { dayLabel, isoDatePlus, relativeTime } from '../time';
 
 const RECORD = { recordType: 'quote' as const, recordId: '00000000-0000-4000-8000-000000000952' };
@@ -219,5 +220,88 @@ describe('chatter: writing', () => {
     await user.clear(screen.getByRole('searchbox'));
     await user.type(screen.getByRole('searchbox'), 'introuvable{Enter}');
     expect(await screen.findByText('Aucun message trouvé.')).toBeInTheDocument();
+  });
+});
+
+describe('chatter: delete a note and move an activity (S5)', () => {
+  const N1 = '00000000-0000-4000-8000-000000004901';
+  const N2 = '00000000-0000-4000-8000-000000004902';
+  const N3 = '00000000-0000-4000-8000-000000004903';
+  const note = (id: string, author: string, at: string, body: string) => ({ ...demoThread()[0]!, id, kind: 'note' as const, at, cursorAt: at, authorName: author, body, labelKey: null, valueKind: null, oldValue: null, newValue: null });
+
+  it('who sees Supprimer: notes only; the author within 24 hours, an owner always', () => {
+    const mine = note(N1, 'Samir Démo', '2026-11-17T10:00:00Z', 'x');
+    expect(mayDeleteNote(mine, 'Samir Démo', false, NOW)).toBe(true);
+    expect(mayDeleteNote({ ...mine, at: '2026-11-16T15:00:00Z' }, 'Samir Démo', false, NOW)).toBe(false);
+    expect(mayDeleteNote({ ...mine, authorName: 'Nadia Bennani' }, 'Samir Démo', false, NOW)).toBe(false);
+    expect(mayDeleteNote({ ...mine, authorName: 'Nadia Bennani', at: '2026-01-01T00:00:00Z' }, 'Samir Démo', true, NOW)).toBe(true);
+    expect(mayDeleteNote({ ...mine, kind: 'activity_done' }, 'Samir Démo', true, NOW)).toBe(false);
+    expect(mayDeleteNote(mine, undefined, false, NOW)).toBe(false);
+  });
+
+  it('the author deletes his recent note after a confirmation; an older note and another person\'s have no button', async () => {
+    const s = chatterServer({
+      items: [note(N3, 'Samir Démo', '2026-11-17T15:00:00Z', 'Ma note récente'), note(N2, 'Samir Démo', '2026-11-15T15:00:00Z', 'Ma vieille note'), note(N1, 'Nadia Bennani', '2026-11-17T14:00:00Z', 'Note de Nadia')],
+    });
+    const { user, calls } = renderChatter([...s.entries, ...companyServer({ isOwner: false })]);
+    await screen.findByText('Ma note récente');
+    const buttons = screen.getAllByRole('button', { name: 'Supprimer' });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.closest('.o-chatter__msg')).toHaveTextContent('Ma note récente');
+    await user.click(buttons[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer cette note ?' });
+    // Annuler: nothing sent
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    expect(calls('notes.delete')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }));
+    await waitFor(() => expect(screen.queryByText('Ma note récente')).toBeNull());
+    expect(calls('notes.delete')).toEqual([{ noteId: N3 }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Note de Nadia')).toBeInTheDocument();
+  });
+
+  it('an owner may delete any note; a refusal shows the error in the dialog', async () => {
+    const s = chatterServer({ items: [note(N1, 'Nadia Bennani', '2026-11-01T14:00:00Z', 'Note de Nadia')] });
+    const { user } = renderChatter([failure(notesDelete, 403, 'forbidden_role'), ...s.entries, ...companyServer({ isOwner: true })]);
+    await screen.findByText('Note de Nadia');
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer cette note ?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Note de Nadia', { selector: '.o-chatter__thread p' })).toBeInTheDocument();
+  });
+
+  it('without chatter.post: no Supprimer, me.company is not even asked', async () => {
+    const s = chatterServer({ canPost: false, items: [note(N1, 'Samir Démo', '2026-11-17T15:00:00Z', 'Ma note')] });
+    const { calls } = renderChatter([...s.entries, ...companyServer({ isOwner: true })]);
+    await screen.findByText('Ma note');
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull();
+    expect(calls('me.company')).toHaveLength(0);
+  });
+
+  it('Reporter: changes the due date of a planned activity (activities.reschedule), the row shows the new date', async () => {
+    const s = chatterServer();
+    const { user, calls } = renderChatter(s.entries);
+    await screen.findByText('16 novembre 2026');
+    await user.click(screen.getByRole('button', { name: 'Activités' }));
+    const plan = await screen.findByRole('dialog', { name: 'Planifier une activité' });
+    await user.click(within(plan).getByRole('button', { name: 'Planifier' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await screen.findByText('Activités planifiées');
+    expect(screen.getByText('22/11/2026')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reporter' }));
+    const dialog = await screen.findByRole('dialog', { name: "Changer l'échéance" });
+    const save = within(dialog).getByRole('button', { name: 'Enregistrer' });
+    // same date: nothing to save
+    expect(save).toBeDisabled();
+    const date = within(dialog).getByRole('textbox', { name: "Date d'échéance" });
+    await user.clear(date);
+    await user.type(date, '30/11/2026');
+    await user.tab();
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('activities.reschedule')).toEqual([{ activityId: s.activities[0]!.id, dueDate: '2026-11-30', assignedUserId: null, summary: null }]);
+    expect(await screen.findByText('30/11/2026')).toBeInTheDocument();
   });
 });

@@ -137,6 +137,14 @@
     "markDone": "Marquer comme fait",
     "cancelActivity": "Annuler",
     "noteSaved": "Note publiée",
+    "deleteNote": "Supprimer",
+    "deleteNoteTitle": "Supprimer cette note ?",
+    "deleteNoteBody": "La note disparaît de la discussion. Cette action ne peut pas être annulée.",
+    "reschedule": {
+      "open": "Reporter",
+      "title": "Changer l'échéance",
+      "save": "Enregistrer"
+    },
     "fields": {
       "status": "Statut",
       "customer": "Client",
