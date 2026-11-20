@@ -394,7 +394,8 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
       widget: 'selection',
       get: (d, r) => (r?.status === 'draft' ? d.location : (r?.locationId ?? DEFAULT_LOCATION)),
       set: (d, v) => ({ ...d, location: typeof v === 'string' && v ? v : DEFAULT_LOCATION }),
-      useOptions: useLocationOptions,
+      // the default depot is listed once (under its own id) as soon as the receipt exists; DEFAULT_LOCATION only stands for a new one
+      useOptions: (d) => useLocationOptions().filter((o) => o.value !== DEFAULT_LOCATION || d.location === DEFAULT_LOCATION),
       // a draft receipt takes its store (receipts.update header); a new one goes to the default depot, a posted one is done
       readOnly: (r) => r?.status !== 'draft',
     } satisfies RF,

@@ -71,7 +71,9 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     if (!partner) return setProblem('partner');
     const fields = f.validate();
     if (!fields) return;
-    const checked = checkAllocations(typed, fields.amountCentimes);
+    // only what is still listed: an invoice that dropped out of the list (paid meanwhile) no longer takes an amount
+    const listed = new Set(open.docs.map((d) => d.id));
+    const checked = checkAllocations(Object.fromEntries(Object.entries(typed).filter(([id]) => listed.has(id))), fields.amountCentimes);
     if ('error' in checked) return setProblem(checked.error);
     setProblem(null);
     void w.run(

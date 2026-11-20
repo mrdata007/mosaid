@@ -309,6 +309,8 @@
       "title": "Confirmer la facture",
       "body": "Cette facture apporte des articles : choisissez où le stock entre. Le stock n'entre qu'à la confirmation.",
       "store": "Emplacement de réception",
+      "storesFailed": "La liste des emplacements n'a pas pu être lue : seul le dépôt par défaut est proposé.",
+      "changed": "Cette facture a changé entre-temps (déjà confirmée ou refusée) : fermez et rechargez la page.",
       "default": "Dépôt par défaut",
       "confirm": "Confirmer"
     },

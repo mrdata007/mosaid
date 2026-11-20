@@ -170,7 +170,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     widget: 'char',
     required: true,
     get: (d, r) => (r ? qtyInput(r.qtyBase) : d.qty),
-    set: (d, v) => ({ ...d, qty: String(v ?? '') }),
+    set: (d, v) => ({ ...d, qty: String(v ?? ''), batch: null }),
     suffix: (_d, r) => r?.unitCode ?? null,
     readOnly: isSaved,
   };
@@ -207,7 +207,10 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     get: (d, r) => (r ? null : d.batch),
     set: (d, v) => ({ ...d, batch: (v as string | null) || null }),
     useOptions: (d) => useBatchSuggestions(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
-    useHidden: (d, r) => r !== null || useBatchSuggestions(d).length === 0,
+    useHidden: (d, r) => {
+      const found = useBatchSuggestions(d);
+      return r !== null || found.length === 0;
+    },
   };
   const reasonField: MF = {
     id: 'reason',

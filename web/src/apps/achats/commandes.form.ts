@@ -108,7 +108,7 @@ export function poLinesInput(lines: PoLineDraft[]) {
   });
 }
 
-/** What the reorder list sends to a new order in the URL (`prefill`): the supplier and one line per item to buy. */
+/** What the reorder list hands to a new order (navigation state `{ prefill }`): the supplier and one line per item to buy. */
 export interface PoPrefill {
   supplier: { id: string; name: string };
   lines: { itemId: string; name: string; unitId: string; qty: string }[];
@@ -116,9 +116,10 @@ export interface PoPrefill {
 
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 
-/** The prefill of a new order from the URL, or null when it is not what the reorder list writes (never trusted: every field is checked). */
-export function parsePoPrefill(raw: string | null): PoPrefill | null {
-  if (!raw || raw.length > 20_000) return null;
+/** The prefill of a new order from the navigation state, or null when it is not what the reorder list writes (every field is checked). */
+export function parsePoPrefill(state: unknown): PoPrefill | null {
+  const raw = state && typeof state === 'object' ? (state as { prefill?: unknown }).prefill : null;
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 20_000) return null;
   try {
     const v = JSON.parse(raw) as { supplier?: { id?: unknown; name?: unknown }; lines?: unknown };
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -311,8 +312,8 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   titleStar: true,
   title: (r) => (r ? poNumber(r) : null),
   toDraft: (r) => poDraft(r),
-  prefill: (search, base) => {
-    const p = parsePoPrefill(search.get('prefill'));
+  prefill: (state, base) => {
+    const p = parsePoPrefill(state);
     return p ? poFromPrefill(base, p) : null;
   },
   validate: (d) => validatePo(d),

@@ -54,14 +54,14 @@ const VIEWS: ViewRenderers = {
 
 const BUYER = ['partners.view', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; routes?: RouteFixtures } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; routes?: RouteFixtures; state?: unknown } = {}) {
   const achats = achatsServer();
   const sales = salesServer();
   const transport = fixtureTransport(
     [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...achats.entries, ...comptaServer().entries, ...sales.entries.filter((e) => e.op.name !== 'stock.items'), ...productsServer().entries.filter((e) => e.op.name !== 'items.list'), ...chatterServer().entries],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } }, ...opts.routes },
   );
-  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [opts.state === undefined ? path : { pathname: path, state: opts.state }] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
       <ShellConfigProvider views={VIEWS}>
@@ -344,7 +344,7 @@ describe('screens', () => {
   it('N5: a new request opened from the reorder list is filled in; the buyer types the prices; Enregistrer sends the items and quantities', async () => {
     const supplier = { id: '00000000-0000-4000-8000-0000000fc001', name: 'Cuivrerie Fès' };
     const lines = [{ itemId: DEMO_ITEMS[0]!.id, name: DEMO_ITEMS[0]!.name, unitId: DEMO_UNITS[0]!.id, qty: '12,5' }];
-    const { user, calls } = renderAt(`/a/achats/demandes/new?${new URLSearchParams({ prefill: JSON.stringify({ supplier, lines }) }).toString()}`);
+    const { user, calls } = renderAt('/a/achats/demandes/new', { state: { prefill: JSON.stringify({ supplier, lines }) } });
     expect(await screen.findByRole('textbox', { name: 'Quantité 1' })).toHaveValue('12,5');
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('');
     // a price is still missing: nothing is saved
@@ -358,11 +358,21 @@ describe('screens', () => {
     expect(sent.lines).toEqual([expect.objectContaining({ itemId: lines[0]!.itemId, unitId: lines[0]!.unitId, qty: 12.5, unitPriceCentimes: 45_000, vatRateBp: 2000 })]);
   });
 
-  it('N5: the prefill of the URL is never trusted: anything that is not what the reorder list writes starts an empty request', () => {
+  it('N5: a link cannot fill the form (the URL is ignored); the state is checked: anything that is not what the reorder list writes starts an empty request', async () => {
+    const id0 = '00000000-0000-4000-8000-0000000fc001';
+    renderAt(`/a/achats/demandes/new?${new URLSearchParams({ prefill: JSON.stringify({ supplier: { id: id0, name: 'Pirate' }, lines: [{ itemId: id0, name: 'A', unitId: id0, qty: '2' }] }) }).toString()}`);
+    await screen.findByRole('combobox', { name: 'Fournisseur' });
+    expect(screen.queryByText('Pirate')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Quantité 1' })).toBeNull();
+  });
+
+  it('N5: the state is checked field by field', () => {
     const id = '00000000-0000-4000-8000-0000000fc001';
     const ok = { supplier: { id, name: 'F' }, lines: [{ itemId: id, name: 'A', unitId: id, qty: '2' }] };
-    expect(parsePoPrefill(JSON.stringify(ok))).toEqual(ok);
-    for (const bad of [null, '', 'not json', '{}', JSON.stringify({ ...ok, lines: [] }), JSON.stringify({ ...ok, supplier: { id: 'x', name: 'F' } }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], qty: '-1' }] }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], qty: 'abc' }] }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], unitId: 5 }] })]) expect(parsePoPrefill(bad)).toBeNull();
+    expect(parsePoPrefill({ prefill: JSON.stringify(ok) })).toEqual(ok);
+    for (const bad of [null, '', 'not json', '{}', JSON.stringify({ ...ok, lines: [] }), JSON.stringify({ ...ok, supplier: { id: 'x', name: 'F' } }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], qty: '-1' }] }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], qty: 'abc' }] }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], unitId: 5 }] })]) expect(parsePoPrefill({ prefill: bad })).toBeNull();
+    expect(parsePoPrefill(null)).toBeNull();
+    expect(parsePoPrefill('x')).toBeNull();
     const d = poFromPrefill(poDraft(null), ok);
     expect(d.supplier).toEqual({ value: id, label: 'F' });
     expect(d.lines).toHaveLength(1);

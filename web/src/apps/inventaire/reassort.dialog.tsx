@@ -30,9 +30,9 @@ export interface ReorderPlan {
   lines: { itemId: string; name: string; unitId: string; qty: string }[];
 }
 
-/** The URL of the new request for these quantities typed (blank or 0 skips an item; null = nothing valid to order). */
-export function reorderUrl(plan: ReorderPlan): string {
-  return `${NEW_PO_PATH}?${new URLSearchParams({ prefill: JSON.stringify({ supplier: { id: plan.supplier.id, name: plan.supplier.name }, lines: plan.lines }) }).toString()}`;
+/** What the new request opens with (navigation state, not the URL: nobody can craft a link that fills the form). */
+export function reorderState(plan: ReorderPlan): { prefill: string } {
+  return { prefill: JSON.stringify({ supplier: { id: plan.supplier.id, name: plan.supplier.name }, lines: plan.lines }) };
 }
 
 export type ReorderCheck = { lines: ReorderPlan['lines'] } | { error: 'nothing' | 'invalid' };
@@ -74,7 +74,7 @@ export function ReorderOrderDialog({ ids, onClose }: SelectionDialogProps) {
     const to = openable(NEW_PO_PATH);
     if (!to) return setProblem('forbidden');
     onClose();
-    void navigate(reorderUrl({ supplier, lines: checked.lines }));
+    void navigate(NEW_PO_PATH, { state: reorderState({ supplier, lines: checked.lines }) });
   }
 
   return (

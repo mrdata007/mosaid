@@ -14,7 +14,7 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
-import { RefusalLine, useMoneyWrite } from './money';
+import { MoneyEvent, RefusalLine, useMoneyWrite } from './money';
 
 const k = (s: string) => `compta:attach.${s}` as LabelKey;
 
@@ -111,10 +111,18 @@ const DEFAULT_STORE = '';
 /** The receiving place as bills.confirm takes it: the default depot (nothing chosen) is null. */
 export const receiveLocationOf = (choice: string): string | null => (choice === DEFAULT_STORE ? null : choice);
 
+/** One bills.confirm event per bill: closing and reopening the dialog after a lost answer sends the same id (the database answers the first result). */
+const confirmEvents = new Map<string, MoneyEvent>();
+function confirmEventOf(billId: string): MoneyEvent {
+  let e = confirmEvents.get(billId);
+  if (!e) confirmEvents.set(billId, (e = new MoneyEvent()));
+  return e;
+}
+
 export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
-  const w = useMoneyWrite();
+  const w = useMoneyWrite(confirmEventOf(rec.id));
   const ids = useId();
   const locations = useOp(locationsList, {});
   const stores = (locations.data ?? []).filter((l) => l.active && l.kind !== 'damaged');
@@ -147,8 +155,19 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string }; onClo
           </select>
         </div>
       </div>
+      {locations.isError && (
+        <p className="o-money__refusal" role="alert">
+          {label(c('storesFailed'))}
+        </p>
+      )}
       {w.busy && <p role="status">{label('compta:money.working' as LabelKey)}</p>}
-      <RefusalLine refusal={w.refusal} />
+      {w.refusal === 'invalid_transition' ? (
+        <p className="o-money__refusal" role="alert">
+          {label(c('changed'))}
+        </p>
+      ) : (
+        <RefusalLine refusal={w.refusal} />
+      )}
     </Dialog>
   );
 }

@@ -114,8 +114,8 @@ export class MoneyEvent {
 }
 
 /** Busy flag, refusal and the one-request guard of a money dialog. */
-export function useMoneyWrite() {
-  const [event] = useState(() => new MoneyEvent());
+export function useMoneyWrite(shared?: MoneyEvent) {
+  const [event] = useState(() => shared ?? new MoneyEvent());
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);

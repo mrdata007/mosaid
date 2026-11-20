@@ -3,7 +3,7 @@
 // internal transfers and scraps (stock.transfer / stock.scrap: one event per screen, renewed only after a refusal
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
-import { checkReorder, missingQty, reorderUrl } from '../reassort.dialog';
+import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
 import { batchesSuggest, deliveriesGet, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -404,9 +404,8 @@ describe('Réassort › Commander une fois (N5)', () => {
     expect(checkReorder(rows, units, { i1: '0', i2: '0' })).toEqual({ error: 'nothing' });
     expect(checkReorder(rows, units, { i1: 'x' })).toEqual({ error: 'invalid' });
     expect(checkReorder(rows, new Map(), { i1: '1' })).toEqual({ error: 'invalid' });
-    const url = reorderUrl({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
-    expect(url.startsWith('/a/achats/demandes/new?prefill=')).toBe(true);
-    expect(JSON.parse(new URL(url, 'http://x').searchParams.get('prefill')!)).toEqual({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+    const state = reorderState({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+    expect(JSON.parse(state.prefill)).toEqual({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
   });
 
   it('a selection opens the dialog: the missing quantity is proposed, a supplier is needed, then the filled-in request opens (nothing is written)', async () => {
@@ -424,7 +423,8 @@ describe('Réassort › Commander une fois (N5)', () => {
     await user.click(await within(dialog).findByRole('button', { name: SUPPLIER_NAMES[0]! }));
     await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la demande de prix' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/achats/demandes/new'));
-    expect(JSON.parse(new URLSearchParams(router.state.location.search).get('prefill')!).lines).toHaveLength(1);
+    expect(router.state.location.search).toBe('');
+    expect(JSON.parse((router.state.location.state as { prefill: string }).prefill).lines).toHaveLength(1);
     expect(calls('purchase_orders.create')).toHaveLength(0);
   });
 
@@ -504,5 +504,9 @@ describe('Transfert: the batch taken (N6)', () => {
     const select = await screen.findByRole('combobox', { name: 'Lot' });
     await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
     expect(calls(batchesSuggest.name).at(-1)!.input).toMatchObject({ itemId: invItemId(1), locationId: locId(1), qtyBase: 5 });
+    // a new quantity forgets the batch picked for the old one
+    await user.clear(screen.getByRole('textbox', { name: 'Quantité' }));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '6');
+    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot' }) as HTMLSelectElement).value).toBe(''));
   });
 });

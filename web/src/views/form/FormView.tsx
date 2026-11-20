@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -67,9 +67,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const navigate = useNavigate();
   const location = useLocation();
   const base = useMemo(() => def.toDraft(rec), [def, rec]);
-  const [search] = useSearchParams();
-  // null = untouched; a new record may start from the URL (def.prefill): then it is a draft not yet saved
-  const [draft, setDraft] = useState<unknown>(() => (isNew && def.prefill ? def.prefill(search, def.toDraft(null)) : null));
+  // null = untouched; a new record may start from what the screen before handed over (def.prefill): then it is a draft not yet saved
+  const [draft, setDraft] = useState<unknown>(() => (isNew && def.prefill ? def.prefill(location.state, def.toDraft(null)) : null));
   const current = draft ?? base;
   const dirty = draft !== null;
   // the leave guard reads this at navigation time (state updates land a render later)

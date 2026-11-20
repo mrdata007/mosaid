@@ -256,11 +256,12 @@ export interface FormDef<R, D, L = unknown> {
   title: (rec: R | null) => string | null;
   toDraft: (rec: R | null) => D;
   /**
-   * A NEW record may start from the URL (`/new?prefill=...`): e.g. a purchase order prepared from the reorder list. Returns
+   * A NEW record may start from what the previous screen handed over in the navigation state (`navigate(path, { state })`,
+   * never from the URL: nobody can craft a link that fills a form): e.g. a purchase order prepared from the reorder list. Returns
    * the draft to start from (typed by the person, saved with the usual Enregistrer) or null to start empty. Never read for
    * an existing record.
    */
-  prefill?: (search: URLSearchParams, base: D) => D | null;
+  prefill?: (state: unknown, base: D) => D | null;
   /** Field errors before saving: field id -> message key (views:form.*). */
   validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
