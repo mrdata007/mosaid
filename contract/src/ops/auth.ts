@@ -98,7 +98,7 @@ export const RecoveryContact = z.string().trim().min(5).max(254);
 export const WebRecoveryStartBody = z.strictObject({ contact: RecoveryContact });
 export const RecoveryCode = z.string().regex(/^[0-9]{6}$/);
 export const WebRecoveryFinishBody = z.strictObject({ code: RecoveryCode });
-/** POST /v1/web/recovery/email/finish (signed-in owner): the code sent to his new recovery e-mail. */
+/** POST /v1/web/recovery/email/finish (signed-in person; owner only before 0194): the code sent to his e-mail. */
 export const WebEmailCheckBody = z.strictObject({ code: RecoveryCode });
 /** Lifetime of a recovery code (and of the recovery cookie). */
 export const RECOVERY_CODE_SECONDS = 10 * 60;
@@ -141,6 +141,35 @@ export const WeakPasswordAnswer = z.strictObject({ code: z.literal('weak_passwor
 /** POST /v1/auth/credentials — owner / users.manage, step-up; the password is in this answer only. */
 export const IssueCredentialsBody = z.strictObject({ userId: z.uuid() });
 export const IssueCredentialsAnswer = z.strictObject({ login: z.string(), temporaryPassword: TemporaryPassword, expiresAt: z.string() });
+
+// ---- 0194 S4: own e-mail, change password, password reset (built; reset off until a provider) ------
+/**
+ * POST /v1/web/account/password (session cookie + fresh PIN) -> { ok: true }. 403 wrong_password (counted on
+ * the password counters, 5 -> locked), 400 weak_password + reason, 401 pin_required. Other devices keep working.
+ */
+export const WebAccountPasswordBody = z.strictObject({ current: PasswordInput, next: PasswordInput });
+/**
+ * POST /v1/web/account/email (session cookie + fresh PIN): the caller's own e-mail. 'recorded' = his, not
+ * confirmed yet; 'claim' = another account holds it unconfirmed: it becomes his when he confirms it by code
+ * (POST /v1/web/recovery/email/start + /finish); 'same' = already his. 409 email_taken (confirmed elsewhere).
+ */
+export const WebAccountEmailBody = z.strictObject({ email: SetupEmail });
+export const WebAccountEmailAnswer = z.strictObject({ status: z.enum(['recorded', 'claim', 'same']) });
+/**
+ * POST /v1/web/password/reset/available -> { available }: true only when this server can send e-mail codes
+ * (the "Mot de passe oublié ?" link and the e-mail confirmation are shown only then). No cookie needed.
+ */
+export const WebMailAvailableAnswer = z.strictObject({ available: z.boolean() });
+/**
+ * POST /v1/web/password/reset/start { contact } -> always { ok: true } (the code goes only to a CONFIRMED
+ * e-mail; a phone never gets one); the browser gets an httpOnly reset cookie (10 min).
+ * POST /v1/web/password/reset/finish { code, password } (same browser) -> { ok: true }: the new password; the
+ * PIN and the devices are untouched (then sign in: password + PIN). 401 invalid_code, 400 weak_password.
+ * Both: 503 recovery_unavailable when the server has no code sender.
+ */
+export const WebPasswordResetStartBody = z.strictObject({ contact: RecoveryContact });
+export const WebPasswordResetFinishBody = z.strictObject({ code: RecoveryCode, password: PasswordInput });
+
 /** @deprecated 0193 S2: needs_setup is in WebSessionState now; these names stay for the API's import. */
 export const WebSessionStateWithSetup = WebSessionState;
 /** @deprecated see WebSessionStateWithSetup. */

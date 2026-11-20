@@ -45,6 +45,8 @@ export const API_ONLY_CODES = [
   'weak_password',
   // 0193: too many password hashes waiting on this server right now (503; try again)
   'busy',
+  // 0194: POST /v1/web/account/password, the current password is wrong (403; counted, 5 -> locked)
+  'wrong_password',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

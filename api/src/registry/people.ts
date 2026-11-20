@@ -16,6 +16,9 @@ import {
   peopleUnlockNow,
   noticesMine,
   noticesRead,
+  noticesOwnerAdmins,
+  noticesOwnerNotActivated,
+  accountGet,
   NoticeKind,
   recoveryGet,
   recoverySetEmail,
@@ -131,6 +134,33 @@ export const PEOPLE_ENTRIES = [
     params: (i) => [i.ids ?? null],
     guard: 'member_no_shop',
     map: (rows) => ({ count: int(rows[0]?.n) }),
+  }),
+  // 0194: the owner's first-connection notice (the other admins, since when) and the sleeping-owner
+  // reminder; the database answers nothing to anyone else.
+  registerOp(noticesOwnerAdmins, {
+    sql: `SELECT user_id::text AS user_id, display_name, role_name, is_owner, since FROM app.owner_admins_notice()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) =>
+      rows.map((r) => ({ userId: str(r.user_id), displayName: str(r.display_name), roleName: str(r.role_name), isOwner: bool(r.is_owner), since: iso(r.since) })),
+  }),
+  registerOp(noticesOwnerNotActivated, {
+    sql: `SELECT owner_user_id::text AS owner_user_id, owner_name, member_since FROM app.owner_not_activated()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) => rows.map((r) => ({ ownerUserId: str(r.owner_user_id), ownerName: str(r.owner_name), memberSince: iso(r.member_since) })),
+  }),
+  // 0194: the caller's own account (e-mail, claim, password).
+  registerOp(accountGet, {
+    sql: `SELECT email, email_verified, email_claim, has_password FROM app.my_account()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) => ({
+      email: strOrNull(rows[0]?.email),
+      emailVerified: bool(rows[0]?.email_verified),
+      emailClaim: strOrNull(rows[0]?.email_claim),
+      hasPassword: bool(rows[0]?.has_password),
+    }),
   }),
   // 0156: the owner's own recovery contacts.
   registerOp(recoveryGet, {

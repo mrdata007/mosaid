@@ -147,7 +147,8 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
   });
 
   // The signed-in owner proves his new recovery e-mail: a code sent to it, typed back. Until then the
-  // e-mail is not used for recovery (a mistyped address never becomes a way in).
+  // e-mail is not used for recovery (a mistyped address never becomes a way in). 0194: any person (his
+  // login e-mail, or an address he claimed from an unconfirmed holder; the database picks where it goes).
   app.post('/v1/web/recovery/email/start', { config: startPerIp }, async (req, reply) => {
     if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
     const token = cookieValue(req, cookies.session);

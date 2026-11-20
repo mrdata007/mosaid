@@ -6,6 +6,7 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
 import { makePinHasher, type PinHasher } from './auth/pin.js';
+import { registerAccountRoutes } from './auth/account-routes.js';
 import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
 import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
@@ -154,6 +155,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       pool: deps.db,
       config,
       cookies,
+      sender: deps.recoverySender ?? null,
+      logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
+    });
+    // 0194 S4: own e-mail / password, password reset (same code sender: none -> 503 recovery_unavailable).
+    registerAccountRoutes(scope, {
+      pool: deps.db,
+      passwords,
+      config,
+      cookies,
+      sessions,
+      now,
       sender: deps.recoverySender ?? null,
       logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
     });

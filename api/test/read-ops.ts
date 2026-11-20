@@ -8,6 +8,10 @@ export const READ_OPS = new Set([
   // 0156
   'notices.mine',
   'recovery.get',
+  // 0194 S4
+  'notices.owner_admins',
+  'notices.owner_not_activated',
+  'account.get',
   // 0106
   'company.legal_get',
   'enrolments.list',
