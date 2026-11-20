@@ -15,6 +15,7 @@ import {
   peopleSetRole,
   peopleUnlock,
   peopleUnlockNow,
+  peopleUnlockPassword,
   noticesMine,
   noticesRead,
   noticesOwnerAdmins,
@@ -47,7 +48,8 @@ const roleRow = (r: Record<string, unknown>) => ({
 export const PEOPLE_ENTRIES = [
   registerOp(peopleList, {
     sql: `SELECT user_id::text AS user_id, display_name, face_photo_path, is_shop_account, role_id::text AS role_id, role_name,
-                 is_owner, active, has_pin, locked, phone_tail, manageable, lock_minutes_left, has_password, invited_until
+                 is_owner, active, has_pin, locked, phone_tail, manageable, lock_minutes_left, has_password, invited_until,
+                 pw_lock_minutes_left
             FROM app.list_members()`,
     params: () => [],
     guard: 'users_admin',
@@ -68,6 +70,7 @@ export const PEOPLE_ENTRIES = [
         lockMinutesLeft: r.lock_minutes_left == null ? null : int(r.lock_minutes_left),
         hasPassword: bool(r.has_password),
         invitedUntil: r.invited_until == null ? null : iso(r.invited_until),
+        pwLockMinutesLeft: r.pw_lock_minutes_left == null ? null : int(r.pw_lock_minutes_left),
       })),
   }),
   registerOp(peopleCreate, {
@@ -109,6 +112,13 @@ export const PEOPLE_ENTRIES = [
   // 0156: early end of a timed lock (the PIN is kept).
   registerOp(peopleUnlockNow, {
     sql: `SELECT app.unlock_member_now($1::uuid) AS was_locked`,
+    params: (i) => [i.userId],
+    guard: 'users_admin',
+    map: (rows) => ({ wasLocked: bool(rows[0]?.was_locked) }),
+  }),
+  // 0210: early end of a password lock (password, PIN and devices kept).
+  registerOp(peopleUnlockPassword, {
+    sql: `SELECT app.unlock_password_now($1::uuid) AS was_locked`,
     params: (i) => [i.userId],
     guard: 'users_admin',
     map: (rows) => ({ wasLocked: bool(rows[0]?.was_locked) }),

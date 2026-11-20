@@ -110,7 +110,7 @@ describe('Mon e-mail', () => {
     const { user, calls } = setup([account()]);
     await user.type(await screen.findByLabelText('Nouvel e-mail'), 'bob<v@y.co>');
     await user.click(screen.getByRole('button', { name: "Enregistrer l'e-mail" }));
-    expect(await screen.findByText(/Adresse e-mail non reconnue/)).toBeInTheDocument();
+    expect(await screen.findByText(/Adresse e-mail incorrecte/)).toBeInTheDocument();
     expect(calls('POST /v1/web/account/email')).toHaveLength(0);
   });
 });
@@ -134,7 +134,7 @@ describe('Mot de passe', () => {
   });
 
   it.each([
-    [fail(403, 'wrong_password'), 'Mot de passe actuel incorrect. Après 5 essais, attendez 15 minutes.'],
+    [fail(403, 'wrong_password'), 'Mot de passe actuel incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).'],
     [fail(400, 'weak_password', { reason: 'common' }), 'Ce mot de passe est trop connu. Choisissez-en un autre.'],
   ] as const)('refused %o -> plain sentence', async (answer, text) => {
     const { user } = setup([account()], { 'POST /v1/web/account/password': answer });
