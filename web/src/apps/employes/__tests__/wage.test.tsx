@@ -1,6 +1,7 @@
 // C4 "Coût horaire" (employees.set_wage, wages.edit): the typed amount in centimes (never computed), no button without
 // wages.edit, a lost answer sent again with exactly the same body (the op sets one value: no event id in its input),
-// the PIN asked by the server goes through the step-up and the same body is sent once more, refusals in plain words.
+// "12.500" refused (never read as thousands), above 10 000 DH refused, 0 only after a second click, refusals in plain
+// words, the dialog keyed by the employee.
 import { employeesSetWage, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,7 +18,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { companyServer } from '../../fixtures';
 import { workerId, workersServer } from '../fixtures';
-import { wageInput, wageRefusalKey } from '../wage';
+import { HourlyCostAction, wageInput, wageRefusalKey } from '../wage';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -30,7 +31,6 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
   const w = workersServer({ permissions });
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, permissions), ...companyServer(), ...w.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
-    'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
@@ -53,12 +53,18 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>) {
 describe('hourly cost: input (pure)', () => {
   it('the typed amount in centimes; empty, garbage, negative and above the ceiling are not sent', () => {
     expect(wageInput(workerId(1), '85,50')).toEqual({ employeeId: workerId(1), hourlyCostCentimes: 8550 });
-    expect(wageInput(workerId(1), ' 1.200 ')).toEqual({ employeeId: workerId(1), hourlyCostCentimes: 120_000 });
+    // a dot then 3 digits is ambiguous here: refused (comma for the centimes)
+    expect(wageInput(workerId(1), ' 1.200 ')).toBe('invalid');
+    expect(wageInput(workerId(1), '12.500')).toBe('invalid');
+    expect(wageInput(workerId(1), '85.500')).toBe('invalid');
+    expect(wageInput(workerId(1), '85.5')).toEqual({ employeeId: workerId(1), hourlyCostCentimes: 8550 });
+    // plausibility: 10 000 DH an hour at most
+    expect(wageInput(workerId(1), '10000')).toEqual({ employeeId: workerId(1), hourlyCostCentimes: 1_000_000 });
+    expect(wageInput(workerId(1), '10 001')).toBe('invalid');
     expect(wageInput(workerId(1), '0')).toEqual({ employeeId: workerId(1), hourlyCostCentimes: 0 });
     expect(wageInput(workerId(1), '  ')).toBe('required');
     expect(wageInput(workerId(1), 'abc')).toBe('invalid');
     expect(wageInput(workerId(1), '-5')).toBe('invalid');
-    expect(wageInput(workerId(1), '1000001')).toBe('invalid');
     // the contract takes exactly these keys (no event id: the op sets one value)
     expect(employeesSetWage.input.safeParse(wageInput(workerId(1), '85,50')).success).toBe(true);
   });
@@ -68,7 +74,6 @@ describe('hourly cost: input (pure)', () => {
     expect(wageRefusalKey(new ApiFailure(503, 'unavailable' as never))).toBe('wage.network');
     expect(wageRefusalKey(new ApiFailure(403, 'forbidden_role'))).toBe('wage.forbidden');
     expect(wageRefusalKey(new ApiFailure(404, 'not_found'))).toBe('wage.notFound');
-    expect(wageRefusalKey(new ApiFailure(401, 'pin_required'))).toBe('wage.pin');
     expect(wageRefusalKey(new Error('x'))).toBeUndefined();
   });
 });
@@ -99,16 +104,34 @@ describe('hourly cost: dialog', { timeout: 60_000 }, () => {
     ]);
   });
 
-  it('the PIN asked by the server: step-up, then the same body once more', async () => {
-    const { user, calls } = renderAt(FORM, { first: [failure(employeesSetWage, 401, 'pin_required'), fixture(employeesSetWage, { ok: true })] });
+  it('"12.500" and 10 001 are refused in the dialog; nothing is sent', async () => {
+    const { user, calls } = renderAt(FORM);
     const d = await openDialog(user);
-    await user.type(within(d).getByLabelText('Coût horaire'), '120');
+    await user.type(within(d).getByLabelText('Coût horaire'), '12.500');
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
-    await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
-    await user.click(screen.getByRole('button', { name: 'Valider' }));
-    await waitFor(() => expect(calls('employees.set_wage')).toHaveLength(2));
-    expect(calls('employees.set_wage')[1]!.input).toEqual(calls('employees.set_wage')[0]!.input);
-    expect(calls('employees.set_wage')[1]!.input).toEqual({ employeeId: workerId(2), hourlyCostCentimes: 12_000 });
+    expect(await within(d).findByText(/utilisez la virgule/)).toBeInTheDocument();
+    await user.clear(within(d).getByLabelText('Coût horaire'));
+    await user.type(within(d).getByLabelText('Coût horaire'), '10 001');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(d).findByText(/au plus 10 000 DH par heure/)).toBeInTheDocument();
+    expect(calls('employees.set_wage')).toHaveLength(0);
+  });
+
+  it('0 is saved only after a second click on the sentence that says so', async () => {
+    const { user, calls } = renderAt(FORM, { first: [fixture(employeesSetWage, { ok: true })] });
+    const d = await openDialog(user);
+    await user.type(within(d).getByLabelText('Coût horaire'), '0');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(d).findByText(/Coût horaire de 0 DH/)).toBeInTheDocument();
+    expect(calls('employees.set_wage')).toHaveLength(0);
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('employees.set_wage')).toHaveLength(1));
+    expect(calls('employees.set_wage')[0]!.input).toEqual({ employeeId: workerId(2), hourlyCostCentimes: 0 });
+  });
+
+  it('the dialog is keyed by the employee (mounted with key = record id)', () => {
+    const el = HourlyCostAction({ rec: { id: workerId(3) } as never, onClose: () => undefined });
+    expect(el.key).toBe(workerId(3));
   });
 
   it('a refusal (403) is said; nothing else is sent', async () => {

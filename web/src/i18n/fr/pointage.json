@@ -238,6 +238,7 @@
     "send": "Corriger",
     "done": "Journée corrigée",
     "chip": "Correction",
-    "reversed": "Corrigée"
+    "reversed": "Corrigée",
+    "unchanged": "Rien n'a changé : choisissez une autre présence ou d'autres heures sup."
   }
 }

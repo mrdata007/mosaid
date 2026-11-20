@@ -19,7 +19,7 @@ import { POINTAGE } from '../app';
 import { correctKey, overtimeChoices } from '../correct';
 import { resetPending, withEvent } from '../events';
 import { pointageServer, POINTAGE_NOW, SHEETS, SITES, TODAY } from '../fixtures';
-import { correctable, correctDraftOf, dayCorrectContent, officeRows, refusalOf, type DayRow } from '../logic';
+import { correctable, correctDraftOf, correctionChanges, dayCorrectContent, officeRows, refusalOf, type DayRow } from '../logic';
 
 const OFFICE = ['attendance.approve', 'employees.view', 'employees.edit', 'sites.view', 'sites.view_all', 'drive.view'];
 const apps = [...APPS.filter((a) => a.id !== POINTAGE.id), POINTAGE];
@@ -84,6 +84,15 @@ describe('day correction (pure)', () => {
     expect(attendanceDayCorrect.input.safeParse({ clientEventId: DAY, ...(c as object) }).success).toBe(true);
   });
 
+  it('nothing changed = nothing to correct (absent counts its overtime as 0; cancelling always changes)', () => {
+    const r = row();
+    expect(correctionChanges(r, correctDraftOf(r))).toBe(false);
+    expect(correctionChanges(r, { ...correctDraftOf(r), overtimeMinutes: 90 })).toBe(true);
+    expect(correctionChanges(r, { ...correctDraftOf(r), state: 'demi' })).toBe(true);
+    expect(correctionChanges(r, { ...correctDraftOf(r), state: 'cancel' })).toBe(true);
+    expect(correctionChanges(row({ state: 'absent', overtimeMinutes: 0 }), { state: 'absent', overtimeMinutes: 60, reason: '' })).toBe(false);
+  });
+
   it('which rows may be corrected; the office sees roll call and corrections, never the reversal rows', () => {
     expect(correctable(row())).toBe(true);
     expect(correctable(row({ reversed: true }))).toBe(false);
@@ -119,7 +128,10 @@ describe('day correction (screen)', { timeout: 60_000 }, () => {
     const { user, calls } = renderAt(VALIDATED, [failure(attendanceDayCorrect, 503, 'unavailable'), fixture(attendanceDayCorrect, { id: '00000000-0000-4000-8000-0000000a9001' })]);
     await user.click(await screen.findByRole('button', { name: 'Corriger : Ahmed Benali' }, { timeout: 10_000 }));
     const d = await screen.findByRole('dialog', { name: 'Corriger la journée de Ahmed Benali' });
+    // as it is: nothing to send
+    expect(within(d).getByRole('button', { name: 'Corriger' })).toBeDisabled();
     await user.click(within(d).getByRole('radio', { name: '½ journée' }));
+    expect(within(d).getByRole('button', { name: 'Corriger' })).toBeEnabled();
     await user.click(within(d).getByRole('button', { name: 'Corriger' }));
     expect(await within(d).findByText('Le motif est obligatoire.')).toBeInTheDocument();
     expect(calls('attendance.day_correct')).toHaveLength(0);

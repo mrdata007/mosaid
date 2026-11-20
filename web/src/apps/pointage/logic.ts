@@ -84,6 +84,13 @@ export function correctDraftOf(d: DayRow): CorrectDraft {
   return { state: d.state, overtimeMinutes: d.overtimeMinutes, reason: '' };
 }
 
+/** Does the draft change the row? (same state and overtime = nothing to correct; cancelling always does) */
+export function correctionChanges(day: Pick<DayRow, 'state' | 'overtimeMinutes'>, d: CorrectDraft): boolean {
+  if (d.state === 'cancel') return true;
+  const ot = d.state === 'absent' ? 0 : d.overtimeMinutes;
+  return d.state !== day.state || ot !== day.overtimeMinutes;
+}
+
 /** attendance.day_correct without its event id, or 'reason' when the reason is missing (1 to 500 characters). */
 export function dayCorrectContent(dayId: string, d: CorrectDraft): DayCorrectContent | 'reason' {
   const reason = d.reason.trim();

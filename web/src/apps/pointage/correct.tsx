@@ -11,7 +11,7 @@ import { useApiClient } from '../../api/query';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import { withEvent } from './events';
-import { correctDraftOf, dayCorrectContent, formatMinutes, NOTHING_WRITTEN, refusalOf, type CorrectDraft, type CorrectState, type DayRow, type Refusal } from './logic';
+import { correctDraftOf, correctionChanges, dayCorrectContent, formatMinutes, NOTHING_WRITTEN, refusalOf, type CorrectDraft, type CorrectState, type DayRow, type Refusal } from './logic';
 import { RefusalLine } from './ui';
 
 const STATES: readonly CorrectState[] = ['present', 'demi', 'absent', 'cancel'];
@@ -66,12 +66,14 @@ export function DayCorrectDialog({ day, onClose }: { day: DayRow; onClose: () =>
   }
 
   const noOvertime = d.state === 'absent' || d.state === 'cancel';
+  // nothing changed from the row as it is: nothing to send
+  const changed = correctionChanges(day, d);
   return (
     <Dialog
       title={t('correct.title', { name: day.displayName })}
       onClose={onClose}
       buttons={[
-        { label: t('correct.send'), primary: true, disabled: busy, onClick: () => void send() },
+        { label: t('correct.send'), primary: true, disabled: busy || !changed, onClick: () => void send() },
         { label: t('add.cancel'), disabled: busy, onClick: onClose },
       ]}
     >
@@ -112,6 +114,7 @@ export function DayCorrectDialog({ day, onClose }: { day: DayRow; onClose: () =>
           )}
         </div>
       </div>
+      {!changed && <p className="o-pt-muted">{t('correct.unchanged')}</p>}
       <RefusalLine refusal={refusal} />
     </Dialog>
   );

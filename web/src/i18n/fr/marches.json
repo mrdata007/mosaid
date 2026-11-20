@@ -1999,6 +1999,9 @@
     "linesTyped": "Les lignes et les prix sont à saisir sur le devis.",
     "nothingSaved": "Rien n'est enregistré ici : le formulaire s'ouvre rempli, vous le vérifiez puis cliquez sur Enregistrer.",
     "open": "Ouvrir le formulaire",
-    "cannotOpen": "Vous n'avez pas accès à ce formulaire."
+    "cannotOpen": "Vous n'avez pas accès à ce formulaire.",
+    "loading": "Lecture du client et du projet…",
+    "customerUnknown": "Client non repris : sa fiche n'a pas pu être lue. Choisissez-le sur le formulaire.",
+    "projectUnknown": "Projet non repris : sa fiche n'a pas pu être lue. Le devis sera sans projet."
   }
 }

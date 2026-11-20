@@ -21,7 +21,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { employeeBanner, isPhotoMissing, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
 import { NewEmployeePage } from './new';
 import { AddPhotoDialog } from './photo';
-import { HourlyCostDialog } from './wage';
+import { HourlyCostAction } from './wage';
 import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
 
 const k = (s: string) => `employes:${s}` as LabelKey;
@@ -162,7 +162,7 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
   // C4: the hourly cost (employees.set_wage, wages.edit; the server never sends it back)
   actions: (w) => [
     ...(w && w.active && isPhotoMissing(w) ? [{ id: 'addPhoto', labelKey: k('photo.add'), primary: true, needs: EDIT, dialog: AddPhotoDialog }] : []),
-    ...(w && w.active ? [{ id: 'hourlyCost', labelKey: k('wage.action'), needs: WAGES_EDIT, dialog: HourlyCostDialog }] : []),
+    ...(w && w.active ? [{ id: 'hourlyCost', labelKey: k('wage.action'), needs: WAGES_EDIT, dialog: HourlyCostAction }] : []),
   ],
   banner(w) {
     const b = employeeBanner(w);

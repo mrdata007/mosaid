@@ -146,10 +146,10 @@
     "save": "Enregistrer",
     "saved": "Coût horaire enregistré",
     "required": "Saisissez un montant.",
-    "invalid": "Montant non valable (par exemple 85,50).",
+    "invalid": "Montant non valable : utilisez la virgule pour les centimes (par exemple 85,50), sans point ; au plus 10 000 DH par heure.",
     "notFound": "Cet employé n'existe plus.",
     "forbidden": "Vous n'avez pas le droit de modifier les salaires.",
-    "pin": "Code PIN non saisi : rien n'a été enregistré.",
-    "network": "Pas de réponse du serveur. Le montant est gardé : cliquez à nouveau sur Enregistrer."
+    "network": "Pas de réponse du serveur. Le montant est gardé : cliquez à nouveau sur Enregistrer.",
+    "zeroConfirm": "Coût horaire de 0 DH : les heures de cet employé ne coûteront rien aux projets. Cliquez à nouveau sur Enregistrer pour confirmer."
   }
 }

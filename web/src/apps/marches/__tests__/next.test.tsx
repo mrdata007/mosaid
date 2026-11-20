@@ -2,13 +2,13 @@
 // the type changed, the mark taken off; read-only without partners.edit) and a won tender's next steps ("Créer le
 // projet" / "Créer le devis": the new form opened with the tender's data in the navigation state, nothing written;
 // the customer only when the tender is tied to one, the project only when the tender has one).
-import { mePermissions, publicBuyersSet } from '@erp/contract';
+import { mePermissions, projectsGet, publicBuyersSet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -27,7 +27,7 @@ import { markBuyerInput, unmarkBuyerInput } from '../buyers';
 import { CONTRACT_CODES, contractsServer, WON_TENDER_ID } from '../contract-fixtures';
 import { marchesServer, ROLE_CODES } from '../fixtures';
 import type { Tender } from '../logic';
-import { NEW_PROJECT_PATH, NEW_QUOTE_PATH, projectNameOf, projectState, quoteState, tenderCustomer } from '../next';
+import { NEW_PROJECT_PATH, NEW_QUOTE_PATH, projectNameOf, projectState, quoteState, refOf } from '../next';
 import { tenderActions } from '../tenders';
 
 const VIEWS: ViewRenderers = {
@@ -39,15 +39,18 @@ const PROJECT = '00000000-0000-4000-8000-00000000c001';
 /** The fixtures' public buyers (marches/fixtures.ts buyerId: block 8685). */
 const buyerId = (n: number) => `00000000-0000-4000-8685-${String(n).padStart(12, '0')}`;
 const NEXT_CODES = [...CONTRACT_CODES.owner, 'projects.manage'];
+/** The customer behind the tender's buyer, under its OWN name (not the tender's free-text "Commune Démo"). */
+const BUYER_NAME = 'Commune Démo (fiche client)';
 
-function renderAt(path: string, opts: { codes?: readonly string[]; first?: FixtureEntry[]; won?: boolean } = {}) {
+function renderAt(path: string, opts: { codes?: readonly string[]; first?: FixtureEntry[]; won?: boolean; projectId?: string } = {}) {
   const codes = opts.codes ?? NEXT_CODES;
   const mp = marchesServer({ codes });
   const cs = opts.won ? contractsServer(mp, { withWonTender: true, codes }) : null;
   // the won tender (its lines are imported while it is open, then it is won)
-  if (opts.won) mp.tenders.find((t) => t.id === WON_TENDER_ID)!.stage = 'gagne';
+  if (opts.won) Object.assign(mp.tenders.find((t) => t.id === WON_TENDER_ID)!, { stage: 'gagne', projectId: opts.projectId ?? null });
+  const customers = [...demoCustomers(), { ...demoCustomers()[0]!, id: buyerId(1), name: BUYER_NAME }];
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...mp.entries, ...(cs?.entries ?? []), ...customersServer().entries, ...chatterServer().entries],
+    [...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...mp.entries, ...(cs?.entries ?? []), ...customersServer(customers).entries, ...chatterServer().entries],
     {
       'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     },
@@ -117,31 +120,35 @@ describe('C1b next steps of a won tender (pure)', () => {
     const long = projectNameOf(tender({ object: 'x'.repeat(300) }));
     expect(long).toHaveLength(120);
     expect(long.endsWith('…')).toBe(true);
-    expect(tenderCustomer(tender())).toEqual({ id: buyerId(1), name: 'Commune Démo' });
-    expect(tenderCustomer(tender({ buyerCustomerId: null }))).toBeNull();
+    // a record goes in only with its id AND its own name read
+    expect(refOf(buyerId(1), BUYER_NAME)).toEqual({ id: buyerId(1), name: BUYER_NAME });
+    expect(refOf(buyerId(1), null)).toBeNull();
+    expect(refOf(null, BUYER_NAME)).toBeNull();
   });
 
   it('the states read back by the new forms; anything else starts an empty form', () => {
-    const p = parseProjectPrefill(projectState(tender()));
-    expect(p).toEqual({ name: 'AO 03/2026 — Travaux de terrassement', description: 'Travaux de terrassement', customer: { id: buyerId(1), name: 'Commune Démo' } });
-    expect(projectFromPrefill(projectDraft(null), p!)).toMatchObject({ name: 'AO 03/2026 — Travaux de terrassement', description: 'Travaux de terrassement', customer: { value: buyerId(1), label: 'Commune Démo' }, manager: null });
-    expect(parseProjectPrefill(projectState(tender({ buyerCustomerId: null })))?.customer).toBeNull();
+    const p = parseProjectPrefill(projectState(tender(), BUYER_NAME));
+    expect(p).toEqual({ name: 'AO 03/2026 — Travaux de terrassement', description: 'Travaux de terrassement', customer: { id: buyerId(1), name: BUYER_NAME } });
+    expect(projectFromPrefill(projectDraft(null), p!)).toMatchObject({ name: 'AO 03/2026 — Travaux de terrassement', description: 'Travaux de terrassement', customer: { value: buyerId(1), label: BUYER_NAME }, manager: null });
+    expect(parseProjectPrefill(projectState(tender({ buyerCustomerId: null }), null))?.customer).toBeNull();
+    // the customer's name not read: no customer (never the tender's buyer text)
+    expect(parseProjectPrefill(projectState(tender(), null))?.customer).toBeNull();
     for (const bad of [null, {}, { prefill: 1 }, { prefill: '{' }, { prefill: JSON.stringify({ name: '', description: '', customer: null }) }, { prefill: JSON.stringify({ name: 'A', description: '', customer: { id: 'x', name: 'B' } }) }])
       expect(parseProjectPrefill(bad)).toBeNull();
 
-    const q = parseQuotePrefill(quoteState(tender({ projectId: PROJECT }), 'Chantier terrassement'));
-    expect(q).toEqual({ customer: { id: buyerId(1), name: 'Commune Démo' }, project: { id: PROJECT, name: 'Chantier terrassement' } });
+    const q = parseQuotePrefill(quoteState(tender({ projectId: PROJECT }), BUYER_NAME, 'Chantier terrassement'));
+    expect(q).toEqual({ customer: { id: buyerId(1), name: BUYER_NAME }, project: { id: PROJECT, name: 'Chantier terrassement' } });
     expect(quoteFromPrefill(DEVIS_FORM.toDraft(null), q!)).toMatchObject({ customer: { value: buyerId(1) }, project: { value: PROJECT, label: 'Chantier terrassement' }, lines: [] });
-    // the project's own name is not known: the tender's reference stands for it
-    expect(parseQuotePrefill(quoteState(tender({ projectId: PROJECT }), null))?.project?.name).toBe('AO 03/2026');
-    expect(parseQuotePrefill(quoteState(tender({ buyerCustomerId: null }), null))).toBeNull();
+    // the project's own name not read: no project (never the tender's reference standing for it)
+    expect(parseQuotePrefill(quoteState(tender({ projectId: PROJECT }), BUYER_NAME, null))?.project).toBeNull();
+    expect(parseQuotePrefill(quoteState(tender({ buyerCustomerId: null }), null, null))).toBeNull();
     expect(parseQuotePrefill({ prefill: JSON.stringify({ customer: { id: 'nope', name: 'X' }, project: null }) })).toBeNull();
   });
 
   it('the new quote is sent with the project; nothing else changes', async () => {
     const sent: unknown[] = [];
     const client = { callOp: async (_op: unknown, input: unknown) => (sent.push(input), { id: PROJECT }), route: async () => null } as never;
-    const d = { ...quoteFromPrefill(DEVIS_FORM.toDraft(null), parseQuotePrefill(quoteState(tender({ projectId: PROJECT }), 'P'))!), validUntil: null };
+    const d = { ...quoteFromPrefill(DEVIS_FORM.toDraft(null), parseQuotePrefill(quoteState(tender({ projectId: PROJECT }), BUYER_NAME, 'P'))!), validUntil: null };
     d.lines = [{ ...DEVIS_FORM.lines!.newLine(), description: 'Lot 1', price: '100' }];
     await DEVIS_FORM.save(client, d, null);
     expect(sent[0]).toMatchObject({ customerId: buyerId(1), projectId: PROJECT });
@@ -165,10 +172,10 @@ describe('C1b next steps of a won tender (screen)', { timeout: 60_000 }, () => {
     const won = mp.tenders.find((t) => t.id === WON_TENDER_ID)!;
     await user.click(await screen.findByRole('button', { name: 'Créer le projet' }, { timeout: 15_000 }));
     const d = await screen.findByRole('dialog', { name: 'Créer le projet' });
-    expect(within(d).getByText('Client : Commune Démo')).toBeInTheDocument();
+    expect(await within(d).findByText(`Client : ${BUYER_NAME}`)).toBeInTheDocument();
     await user.click(within(d).getByRole('button', { name: 'Ouvrir le formulaire' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(NEW_PROJECT_PATH));
-    expect(router.state.location.state).toEqual(projectState(won as unknown as Tender));
+    expect(router.state.location.state).toEqual(projectState(won as unknown as Tender, BUYER_NAME));
     expect(calls('projects.create')).toHaveLength(0);
   });
 
@@ -177,9 +184,22 @@ describe('C1b next steps of a won tender (screen)', { timeout: 60_000 }, () => {
     await user.click(await screen.findByRole('button', { name: 'Créer le devis' }, { timeout: 15_000 }));
     const d = await screen.findByRole('dialog', { name: 'Créer le devis' });
     expect(within(d).getByText(/^Sans projet/)).toBeInTheDocument();
+    await within(d).findByText(`Client : ${BUYER_NAME}`);
     await user.click(within(d).getByRole('button', { name: 'Ouvrir le formulaire' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(NEW_QUOTE_PATH));
-    expect(parseQuotePrefill(router.state.location.state)).toEqual({ customer: { id: buyerId(1), name: 'Commune Démo' }, project: null });
+    expect(parseQuotePrefill(router.state.location.state)).toEqual({ customer: { id: buyerId(1), name: BUYER_NAME }, project: null });
     expect(calls('quotes.create')).toHaveLength(0);
+  });
+
+  it('"Créer le devis": a project whose projects.get fails is left out; the tender reference never stands for it', async () => {
+    const { user, router } = renderAt(`/a/marches/appels-offres/${WON_TENDER_ID}`, { won: true, projectId: PROJECT, first: [failure(projectsGet, 404, 'not_found')] });
+    await user.click(await screen.findByRole('button', { name: 'Créer le devis' }, { timeout: 15_000 }));
+    const d = await screen.findByRole('dialog', { name: 'Créer le devis' });
+    expect(await within(d).findByText(/^Projet non repris/)).toBeInTheDocument();
+    await within(d).findByText(`Client : ${BUYER_NAME}`);
+    expect(within(d).queryByText(/AO 03\/2026/)).toBeNull();
+    await user.click(within(d).getByRole('button', { name: 'Ouvrir le formulaire' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(NEW_QUOTE_PATH));
+    expect(parseQuotePrefill(router.state.location.state)).toEqual({ customer: { id: buyerId(1), name: BUYER_NAME }, project: null });
   });
 });
