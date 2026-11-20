@@ -123,7 +123,7 @@ describe('0193 access sheets', () => {
 
   it('no button on an owner', async () => {
     renderAt(`/a/parametres/utilisateurs/${PERSON.otherOwner}`);
-    expect(await screen.findByText("Propriétaire du compte : personne d'autre ne le modifie.")).toBeInTheDocument();
+    expect(await screen.findByText("Propriétaire du compte : personne d'autre ne peut le modifier.")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Générer des identifiants' })).toBeNull();
   });
 

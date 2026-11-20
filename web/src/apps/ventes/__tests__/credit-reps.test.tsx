@@ -262,7 +262,7 @@ describe('credit on screen (fixtures)', () => {
 
   it('Ventes & Achats: Vendeur set with sales.manage, the zone and the visit note shown', async () => {
     const { user, calls } = renderAt(`/a/ventes/clients/${OTHER_CUSTOMER.id}`, OFFICE);
-    await user.click(await screen.findByRole('tab', { name: 'Ventes & Achats' }));
+    await user.click(await screen.findByRole('tab', { name: 'Ventes & achats' }));
     const select = await screen.findByLabelText('Vendeur');
     await waitFor(() => expect(within(select).getByRole('option', { name: 'Karim Terrain' })).toBeInTheDocument());
     await user.selectOptions(select, REP_ID);

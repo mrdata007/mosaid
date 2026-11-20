@@ -14,7 +14,6 @@ import { CustomerMailPanel } from './CustomerMailPanel';
 import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
 import { CustomerHoldAction, CustomerHoldLabel, CustomerHoldNotice } from './wholesale/CreditHold';
 import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
-import { CustomerPricesPanel } from './wholesale/CustomerPricesPanel';
 import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH, PROJECT_LIST_PATH, QUOTE_PATH } from './links';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;

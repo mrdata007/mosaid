@@ -2,8 +2,7 @@
 // opens in the web. Used by the Drive inspector (linked record), the many2one fields of the forms and the
 // activity systray. Nothing here decides a right on its own: a link is drawn only when the person holds the
 // target app's and action's codes (the same rule as the menus, registry.grantsAction); the server checks again.
-import { grants } from './permissions';
-import { findAction, grantsAction, type AppDef } from './registry';
+import { findAction, grantsAction, grantsApp, type AppDef } from './registry';
 
 /**
  * The record types the server names (contract chatter RecordType) plus `supplier_payment`: a `payment` row is a
@@ -74,7 +73,7 @@ export function grantedRecordPath(apps: readonly AppDef[], granted: ReadonlySet<
   if (!isKind(type)) return null;
   for (const t of RECORD_TARGETS[type]) {
     const found = findAction(apps, t[0], t[1]);
-    if (found && grants(granted, found.app.needs) && grantsAction(granted, found.action)) return pathOf(t, id);
+    if (found && grantsApp(granted, found.app) && grantsAction(granted, found.action)) return pathOf(t, id);
   }
   return null;
 }
