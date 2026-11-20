@@ -61,6 +61,8 @@ export interface ParsedNotice {
   missing: NoticeFieldName[];
   /** The notice's lots, read from its lot page (empty: no lots, or the page not read). */
   lots: NoticeLot[];
+  /** 0218: its lot page could not be read (the importer tries once more on a later night). */
+  lots_failed?: boolean;
 }
 
 /** One lot of a multi-lot notice (the portal's lot page, PopUpDetailLots). */

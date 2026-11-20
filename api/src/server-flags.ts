@@ -10,11 +10,11 @@ export interface ServerFlags {
   email: boolean;
   aiClient: boolean;
   /** INBOX_READER mode (a fixed name, not a secret); stored as yes (not 'off') / no. */
-  inboxReader: 'off' | 'fake' | 'claude';
+  inboxReader: 'off' | 'fake' | 'claude' | 'gemini';
 }
 
 /** The flags from what the process actually holds: a provider / a client set up, or not. */
-export function serverFlagsOf(o: { recovery?: { sms: unknown; email: unknown } | null; aiClient: unknown; inboxReader?: 'off' | 'fake' | 'claude' }): ServerFlags {
+export function serverFlagsOf(o: { recovery?: { sms: unknown; email: unknown } | null; aiClient: unknown; inboxReader?: 'off' | 'fake' | 'claude' | 'gemini' }): ServerFlags {
   return {
     sms: Boolean(o.recovery?.sms),
     email: Boolean(o.recovery?.email),

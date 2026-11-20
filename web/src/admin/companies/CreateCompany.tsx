@@ -3,7 +3,7 @@
 // (admin of the company, his access sheet shown at once). From a demo request, the same form converts it
 // (POST /demo-requests/:id/convert: the request becomes "converted" in the same transaction). A written reason,
 // as every write. The sheet is shown once (SheetDialog) and kept nowhere.
-import { adminPhone, AdminCreateCompanyAnswer, AdminSeat, type z } from '@erp/contract';
+import { AdminCreateCompanyAnswer, AdminSeat, type z } from '@erp/contract';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
