@@ -30,6 +30,7 @@ function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[
             onClick={close}
           >
             {label(n.labelKey)}
+            {n.badge && <n.badge />}
           </Link>
         ) : (
           <div key={n.id} role="group" aria-label={label(n.labelKey)}>

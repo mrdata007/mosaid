@@ -2,13 +2,14 @@
 // screens load on first use (screens.ts, one lazy chunk). Live: Appels d'offres (M-MP-01 board with drag, M-MP-02
 // list, M-MP-10 form, create dialog, M-MP-11 lost dialog), Cautions (W10b: M-MP-40 list / board / form with "Argent
 // bloqué en banque"), Échéances (M-MP-03), Pièces à renouveler (vault.expiring, drive.view), Configuration (M-MP-90).
-// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Replica build only (not built): Marchés, Décomptes, Paiements, Analyse (MP3a / b,
+// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Recommandés (M-MP-07 / 08, reco.tsx; plan 2026-11-19 marches-recommendations). Replica build only (not built): Marchés, Décomptes, Paiements (MP3a / b,
 // MP4). No Odoo reference: our own M- ids. Every right is the server's (tenders.view / manage / submit, costs.view).
 // Marchés AI (0140 / 0141): the review of an AI proposal (ia, opened from the tender's IA tab, not in the menu) and
 // Configuration › Coûts IA (ai.usage_summary, owner only: the menu needs ai_log.view, which no template role holds,
 // and the page itself shows nothing to anyone but the owner).
 import type { PermissionCode } from '../permissions';
 import type { ActionDef, AppDef, LabelKey, MenuNode, ViewType } from '../registry';
+import { AlertsBadge } from './alerts-badge';
 
 const m = (id: string): LabelKey => `marches:menu.${id}` as LabelKey;
 const leaf = (id: string, replicaOnly = false): MenuNode => ({ id, labelKey: m(id), action: id, ...(replicaOnly ? { replicaOnly: true as const } : {}) });
@@ -22,14 +23,14 @@ export const MARCHES: AppDef = {
   hue: 'teal',
   needs: ['tenders.view'],
   menu: [
-    head('ao-menu', [leaf('appels-offres'), leaf('avis')]),
+    head('ao-menu', [leaf('appels-offres'), { ...leaf('recommandes'), badge: AlertsBadge }, leaf('avis')]),
     leaf('contrats', true),
     leaf('cautions'),
     leaf('decomptes', true),
     leaf('paiements', true),
     leaf('echeances'),
     leaf('pieces'),
-    leaf('analyse', true),
+    leaf('analyse'),
     head('config-menu', [{ id: 'configuration', labelKey: m('parametres'), action: 'configuration' }, leaf('couts-ia')]),
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
@@ -44,6 +45,8 @@ export const MARCHES: AppDef = {
     'couts-ia': act('couts-ia', ['ai_log.view']),
     ia: act('ia', []),
     avis: act('avis', [], ['kanban', 'list']),
+    // M-MP-07 Recommandés (marches_reco.list; the board above stays the opening screen); M-MP-08 its side panel (reco.tsx)
+    recommandes: act('recommandes', []),
     contrats: act('contrats', []),
     decomptes: act('decomptes', []),
     paiements: act('paiements', []),

@@ -84,6 +84,8 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 | `site_receipt_cancel` (`app.cancel_direct_receipt_once`; result = the receipt id) | 0104 |
 | `tender_submit` (`app.tender_mark_submitted_once`; result = the tender id), `guarantee_save` (`app.guarantee_save_once`; result = the guarantee id) | 0114 |
 | `tender_from_notice` (`app.tender_create_from_notice_once`; result = the tender followed, new or already there) | 0135 |
+| `tender_history_save` (`app.tender_history_save_once`; result = the old result id), `tender_history_import` (`app.tender_history_import_once`; result = the import batch id, the count = its rows) | 0181 |
+| `reco_alert_save` (`app.reco_alert_save_once`; result = the saved search id, personal) | 0182 |
 | `ai_tender_read` (`app.ai_tender_read_begin_once`), `ai_tender_go` (`app.ai_tender_go_begin_once`), `ai_tender_accept` (`app.ai_tender_accept_once`); result = the AI proposal id (a replay never calls the model again) | 0141 |
 
 ## Fallback / concurrency run: Docker `postgres:16`

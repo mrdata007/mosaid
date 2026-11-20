@@ -43,6 +43,8 @@ export const CONSTRUCTION_PACK_PREFIXES: readonly string[] = Object.freeze([
   'public_buyers.',
   'guarantees.',
   'company_qualifications.',
+  // Marchés recommendations (0180 …)
+  'marches_reco.',
 ]);
 
 /**

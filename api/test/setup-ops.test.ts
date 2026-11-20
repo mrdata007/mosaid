@@ -286,6 +286,18 @@ const noticeOf = async () => {
   noticeIdProbe = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM tender_notices WHERE portal_ref = '424242'`)))[0]!.id;
   return noticeIdProbe;
 };
+/** A saved search of A's owner (0182), made directly in the database (the owner's earlier ones are cleared first:
+ *  at most 20 per person, and the sweeps make two per role). */
+const recoAlert = async () => {
+  await t.asAdmin((q) => q('DELETE FROM tender_reco_alerts WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner]));
+  return asOwner(`SELECT app.reco_alert_save_once(gen_random_uuid(), NULL, $1::jsonb, NULL)::text AS id`, [JSON.stringify({ label: `Probe ${uniq()}`, natures: ['travaux'] })]);
+};
+const HISTORY_PROBE = { decidedOn: '2026-01-10', nature: 'travaux', buyerName: 'Commune', object: 'Probe', result: 'perdu' };
+/** An old result of A (0181), made directly in the database. */
+const historyEntry = () =>
+  asOwner(`SELECT app.tender_history_save_once(gen_random_uuid(), NULL, $1::jsonb)::text AS id`, [
+    JSON.stringify({ decided_on: '2026-01-10', nature: 'travaux', buyer_name: 'Commune', object: 'Probe', result: 'perdu' }),
+  ]);
 const mpLine = async () => asOwner(`SELECT app.tender_line_save($1, NULL, '{"designation": "Probe", "quantity": 1}'::jsonb)::text AS id`, [await mpTender()]);
 const mpLot = async () =>
   asOwner(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [await mpTender(), JSON.stringify({ lot_no: ++mpLotNo, object: 'Lot' })]);
@@ -782,6 +794,40 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'tender_notices.status': async () => ({}),
   'tenders.create_from_notice': async () => ({ clientEventId: randomUUID(), noticeId: await noticeOf() }),
+  // Marchés recommendations (0180): the save always brings new content at the current rev (a real write).
+  'marches_reco.profile_get': async () => ({}),
+  'marches_reco.profile_save': async () => ({
+    natures: ['travaux'],
+    estimateMinCentimes: null,
+    estimateMaxCentimes: null,
+    cautionCeilingCentimes: null,
+    minDays: 5,
+    maxSameWeek: 2,
+    weights: { mots: 1, qualification: 1, zone: 1, taille: 1, charge: 1, caution: 1, papiers: 1, historique: 1, retours: 1 },
+    terms: [{ kind: 'domaine', label: `Probe ${uniq()}`, words: ['voirie'], regionCode: null }],
+    expectedRev: (await t.asAdmin((q) => q<{ r: number }>('SELECT coalesce((SELECT rev FROM tender_reco_profiles WHERE company_id = $1), 0) AS r', [A.companyId])))[0]!.r,
+  }),
+  'marches_reco.list': async () => ({ scope: 'pour_vous', sort: 'recent', natures: ['travaux'] }),
+  'marches_reco.get': async () => ({ noticeId: await noticeOf() }),
+  'marches_reco.mark': async () => ({ noticeId: await noticeOf(), mark: 'masque', reason: 'trop_loin' }),
+  'marches_reco.unmark': async () => ({ noticeId: await noticeOf() }),
+  'marches_reco.paper_alerts': async () => ({}),
+  'marches_reco.capacity': async () => ({}),
+  'marches_reco.digest': async () => ({}),
+  'marches_reco.seen': async () => ({}),
+  'marches_reco.similar': async () => ({ noticeId: await noticeOf() }),
+  // Alertes (0182): personal; the owner's alert is another person's for every other role (404 not_found).
+  'marches_reco.alerts_list': async () => ({}),
+  'marches_reco.alert_save': async () => ({ clientEventId: randomUUID(), fields: { label: `Probe ${uniq()}`, words: ['voirie'] } }),
+  'marches_reco.alert_delete': async () => ({ alertId: await recoAlert() }),
+  'marches_reco.alert_open': async () => ({ alertId: await recoAlert() }),
+  // Analyse (0181)
+  'marches_reco.history_list': async () => ({ filters: ['perdu', 'travaux'], groupBy: 'result', search: { field: 'words', text: 'probe' } }),
+  'marches_reco.history_save': async () => ({ clientEventId: randomUUID(), fields: HISTORY_PROBE }),
+  'marches_reco.history_import': async () => ({ clientEventId: randomUUID(), rows: [HISTORY_PROBE] }),
+  'marches_reco.history_delete': async () => ({ entryId: await historyEntry() }),
+  'marches_reco.patterns': async () => ({}),
+  'marches_reco.price_position': async () => ({}),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
   'packagings.list': async () => ({}),
