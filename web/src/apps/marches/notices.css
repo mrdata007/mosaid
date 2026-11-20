@@ -97,6 +97,25 @@
   overflow-wrap: anywhere;
 }
 
+/* 0212: the notice's extra details, under the main fields */
+.o-mp-notice__details {
+  margin-block-start: 16px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.o-mp-notice__details-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.o-mp-notice__list {
+  margin: 0;
+  padding-inline-start: 18px;
+  white-space: normal;
+}
+
 .o-mp-notices__status--stopped,
 .o-mp-notices__group-title {
   display: flex;

@@ -400,8 +400,72 @@ function FieldValue({ n, field }: { n: Notice; field: NoticeField }) {
   return <span dir={time ? 'ltr' : undefined}>{text}</span>;
 }
 
+/** The sheet's extra details (0212), in this order; only the ones the page gave are shown. */
+const DETAIL_FIELDS = ['published', 'noticeType', 'activityDomains', 'openingPlace', 'withdrawalAddress', 'submissionAddress', 'plansPrice', 'agrements', 'meeting', 'variant'] as const;
+type DetailField = (typeof DETAIL_FIELDS)[number];
+
+/** A detail's value, or null when the page did not give it (plain text; a list as several lines). */
+export function noticeDetail(n: Notice, field: DetailField): string | string[] | null {
+  switch (field) {
+    case 'published':
+      return n.publishedLocal === null ? null : localText(n.publishedLocal);
+    case 'noticeType':
+      return n.noticeType;
+    case 'activityDomains':
+      return n.activityDomains === null ? null : n.activityDomains.split(' ; ').filter((x) => x.length > 0);
+    case 'openingPlace':
+      return n.openingPlace;
+    case 'withdrawalAddress':
+      return n.withdrawalAddress;
+    case 'submissionAddress':
+      return n.submissionAddress;
+    case 'plansPrice':
+      return n.plansPriceCentimes === null ? null : '';
+    case 'agrements':
+      return n.agrements;
+    case 'meeting':
+      return n.meeting;
+    case 'variant':
+      return n.variant === null ? null : mt(`notices.details.variant${n.variant ? 'Yes' : 'No'}`);
+  }
+}
+
+function NoticeDetails({ n }: { n: Notice }) {
+  const label = useLabel();
+  const shown = DETAIL_FIELDS.filter((f) => noticeDetail(n, f) !== null);
+  if (shown.length === 0) return null;
+  return (
+    <section className="o-mp-notice__details" aria-label={label(nk('details.title'))}>
+      <h3 className="o-mp-notice__details-title">{label(nk('details.title'))}</h3>
+      <dl className="o-mp-notice__fields">
+        {shown.map((field) => {
+          const v = noticeDetail(n, field)!;
+          return (
+            <div key={field} className="o-mp-notice__field" data-detail={field}>
+              <dt>{label(nk(`details.${field}`))}</dt>
+              <dd dir={field === 'published' ? 'ltr' : 'auto'}>
+                {field === 'plansPrice' ? (
+                  <Money centimes={n.plansPriceCentimes!} />
+                ) : Array.isArray(v) ? (
+                  <ul className="o-mp-notice__list">
+                    {v.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  v
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
 /** "Suivre cet appel d'offres": one event per attempt (kept while its outcome is unknown), the tender opens after. */
-function useFollow(n: Notice) {
+function useFollow(n: NoticeRow) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -477,7 +541,7 @@ function NatureDialog({ busy, error, retryable, onPick, onClose }: { busy: boole
  * "Créer l'appel d'offres" outside the sheet (Recommandés, M-MP-07 / 08): the same follow (one event per attempt, the nature asked
  * when the notice has none, the tender opens after), its refusal said under the button.
  */
-export function FollowButton({ n, labelKey }: { n: Notice; labelKey: LabelKey }) {
+export function FollowButton({ n, labelKey }: { n: NoticeRow; labelKey: LabelKey }) {
   const label = useLabel();
   const f = useFollow(n);
   const [asking, setAsking] = useState(false);
@@ -533,6 +597,7 @@ export function NoticeSheet({ rec: n }: { rec: Notice }) {
           </div>
         ))}
       </dl>
+      <NoticeDetails n={n} />
       {asking && <NatureDialog busy={f.busy} error={f.error} retryable={f.retryable} onPick={(x) => void f.follow(x, () => setAsking(false))} onClose={() => setAsking(false)} />}
     </div>
   );

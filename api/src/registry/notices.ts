@@ -110,7 +110,11 @@ export const NOTICES_ENTRIES = [
                    'siteVisitLocal', app.casablanca_local(n.site_visit_at), 'openingLocal', app.casablanca_local(n.opening_at),
                    'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at),
                    'parseStatus', n.parse_status, 'missingFields', to_json(n.missing_fields),
-                   'followedTenderId', (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id)) AS notice
+                   'followedTenderId', (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id),
+                   'publishedLocal', app.casablanca_local(n.published_at), 'noticeType', n.notice_type,
+                   'activityDomains', n.activity_domains, 'agrements', n.agrements, 'meeting', n.meeting, 'variant', n.variant,
+                   'plansPriceCentimes', n.plans_price_centimes, 'withdrawalAddress', n.withdrawal_address,
+                   'submissionAddress', n.submission_address, 'openingPlace', n.opening_place) AS notice
             FROM public.tender_notices n
             CROSS JOIN LATERAL app.deadline_chip(n.submission_deadline, n.submission_deadline IS NULL OR n.submission_deadline > now()) ch
            WHERE n.id = $1 AND EXISTS (SELECT 1 FROM g)`,
