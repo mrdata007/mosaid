@@ -21,9 +21,10 @@ export interface Call {
 
 export const ME = '00000000-0000-4000-8000-000000000001';
 
-export const sessionAs = (role: 'lecture' | 'exploitation' | 'admin'): Answer => ({
+/** onboarding: the program holds PIN_PEPPER (slice A8; off by default here). */
+export const sessionAs = (role: 'lecture' | 'exploitation' | 'admin', onboarding = false): Answer => ({
   status: 200,
-  body: { staffId: ME, email: 'ali@mosaid.ma', displayName: 'Ali', role, mustChangePassword: false, expiresAt: new Date(Date.now() + 86_400_000).toISOString() },
+  body: { staffId: ME, email: 'ali@mosaid.ma', displayName: 'Ali', role, mustChangePassword: false, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), onboarding },
 });
 export const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 export const ok = (body: unknown): Answer => ({ status: 200, body });

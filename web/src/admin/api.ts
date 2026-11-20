@@ -24,6 +24,12 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'password_change_required',
   'rate_limited',
   'too_large',
+  // slice A8
+  'already_converted',
+  'invalid_phone',
+  'phone_missing',
+  'phone_taken',
+  'same_phone',
 ]);
 
 export class AdminFailure extends Error {
@@ -146,6 +152,11 @@ export function adminErrorKey(e: unknown):
   | 'error.invalid_input'
   | 'error.invalid_event'
   | 'error.not_found'
+  | 'error.invalid_phone'
+  | 'error.same_phone'
+  | 'error.phone_taken'
+  | 'error.phone_missing'
+  | 'error.already_converted'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -159,6 +170,12 @@ export function adminErrorKey(e: unknown):
     case 'invalid_input':
     case 'invalid_event':
     case 'not_found':
+    // slice A8 (create a company, access sheets)
+    case 'invalid_phone':
+    case 'same_phone':
+    case 'phone_taken':
+    case 'phone_missing':
+    case 'already_converted':
       return `error.${e.code}`;
     default:
       return 'error.generic';

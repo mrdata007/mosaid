@@ -22,6 +22,8 @@ export interface AdminSessionValue {
   /** Role lecture sees no write button (the server refuses anyway). */
   canWrite: boolean;
   isAdmin: boolean;
+  /** Admin, and the program holds PIN_PEPPER (slice A8): create a company, access sheets, convert a request. */
+  canOnboard: boolean;
   login(email: string, password: string): Promise<void>;
   changePassword(current: string, next: string): Promise<void>;
   logout(): Promise<void>;
@@ -49,6 +51,7 @@ function asSession(v: unknown): AdminSession | null {
     role: r.role as AdminSession['role'],
     mustChangePassword: r.mustChangePassword === true,
     expiresAt: typeof r.expiresAt === 'string' ? r.expiresAt : '',
+    onboarding: r.onboarding === true,
   };
 }
 
@@ -175,6 +178,7 @@ export function AdminSessionProvider({ children, apiOptions, idleMs = ADMIN_IDLE
       api,
       canWrite: session !== null && session.role !== 'lecture',
       isAdmin: session?.role === 'admin',
+      canOnboard: session?.role === 'admin' && session.onboarding,
       login,
       changePassword,
       logout,

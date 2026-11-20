@@ -2,9 +2,11 @@
 // last activity day, storage, AI switches, budget and this month's spend; the owner and the set-up employee by
 // NAME with a masked phone. "Afficher" shows the full phone: role admin + a written reason, journaled (D5,
 // D1-bis: no code). Metadata only: never an invoice, a customer, an employee or a document. The actions bar
-// (actions.tsx, slice A5) changes plan, pack, sectors, AI and quota, each with a written reason.
+// (actions.tsx, slice A5) changes plan, pack, sectors, AI and quota, each with a written reason. "Nouvelle fiche"
+// (slice A8, admin + PIN_PEPPER): a new access sheet for a person; for the owner, staff first call him back on his
+// known number (a box to tick, and the reason says so).
 import type { AdminCompanyAnswer, AdminRevealPhoneAnswer, z } from '@erp/contract';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -16,6 +18,7 @@ import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
 import { CompanyActions } from './actions';
+import { SheetDialog, type AccessSheet } from './SheetDialog';
 import { StatusBadge, useSectorLabel } from './status';
 
 export type Company = z.output<typeof AdminCompanyAnswer>;
@@ -36,6 +39,27 @@ function People({ company }: { company: Company }) {
   const [asking, setAsking] = useState<Person | null>(null);
   const [shown, setShown] = useState<Record<string, string | null>>({});
   const [failure, setFailure] = useState<string | null>(null);
+  const [sheetFor, setSheetFor] = useState<Person | null>(null);
+  const [called, setCalled] = useState(false);
+  const [made, setMade] = useState<{ name: string; sheet: AccessSheet | null } | null>(null);
+  const sending = useRef(false);
+
+  async function issue(p: Person, reason: string) {
+    if (sending.current) return; // one write per click
+    sending.current = true;
+    setFailure(null);
+    try {
+      const r = await s.api.write<{ data: { sheet: AccessSheet | null } }>(`/companies/${encodeURIComponent(company.id)}/sheet`, { userId: p.userId }, { reason });
+      setSheetFor(null);
+      setMade({ name: p.name, sheet: r.data.sheet });
+    } catch (e) {
+      setSheetFor(null);
+      if (e instanceof AdminFailure && e.code === 'no_session') return;
+      setFailure(t(adminErrorKey(e)));
+    } finally {
+      sending.current = false;
+    }
+  }
 
   async function reveal(p: Person, reason: string) {
     setAsking(null);
@@ -86,6 +110,19 @@ function People({ company }: { company: Company }) {
                           {t('company.reveal')}
                         </button>
                       )}
+                      {s.canOnboard && p.phoneMasked && (
+                        <button
+                          type="button"
+                          className="o-btn o-btn--secondary"
+                          aria-label={t('onboarding.newSheetFor', { name: p.name })}
+                          onClick={() => {
+                            setCalled(false);
+                            setSheetFor(p);
+                          }}
+                        >
+                          {t('onboarding.newSheet')}
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -94,6 +131,29 @@ function People({ company }: { company: Company }) {
           </tbody>
         </table>
       )}
+      {sheetFor && (
+        <ReasonDialog
+          title={t('onboarding.sheetTitle', { name: sheetFor.name })}
+          ready={sheetFor.kind !== 'owner' || called}
+          onClose={() => setSheetFor(null)}
+          onConfirm={(reason) => void issue(sheetFor, reason)}
+        >
+          <p className="mo-adm-reason__help">{t('onboarding.sheetHelp')}</p>
+          {sheetFor.kind === 'owner' && (
+            <>
+              <p className="mo-adm-alert" role="note">
+                {t('onboarding.ownerWarn')}
+              </p>
+              <label className="mo-auth__field">
+                <span>
+                  <input type="checkbox" checked={called} onChange={(e) => setCalled(e.target.checked)} /> {t('onboarding.ownerCalled')}
+                </span>
+              </label>
+            </>
+          )}
+        </ReasonDialog>
+      )}
+      {made && <SheetDialog name={made.name} sheet={made.sheet} onClose={() => setMade(null)} />}
       {asking && <ReasonDialog title={t('company.revealTitle', { name: asking.name })} onClose={() => setAsking(null)} onConfirm={(reason) => void reveal(asking, reason)} />}
     </section>
   );

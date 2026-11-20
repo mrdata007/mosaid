@@ -1,6 +1,7 @@
 // Entreprises (plan §5, slice A4): every company with its status, trial end, sectors, construction pack, active
 // users, last activity day and storage (GET /admin/v1/companies, 50 a page, newest first). Metadata only (D5).
-// Search by name (Enter) and a status filter; a row opens the company page.
+// Search by name (Enter) and a status filter; a row opens the company page. "Créer une entreprise" (slice A8):
+// admin, when the program holds PIN_PEPPER (session.onboarding).
 import { COMPANY_STATUSES, type AdminCompaniesAnswer, type z } from '@erp/contract';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,9 @@ import { adminErrorKey } from '../api';
 import { formatBytes, formatCount, formatDay, percentUsed } from '../format';
 import { formatDateTime } from '../i18n';
 import { AdminPage } from '../Shell';
+import { useAdminSession } from '../session';
 import { useAdminGet } from '../useAdminGet';
+import { CreateCompanyDialog } from './CreateCompany';
 import { StatusBadge, useSectorLabel } from './status';
 
 type Answer = z.output<typeof AdminCompaniesAnswer>;
@@ -25,6 +28,8 @@ export function CompaniesPage() {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [creating, setCreating] = useState(false);
+  const s = useAdminSession();
   const q = useAdminGet<Answer>('/companies', { search: search || undefined, status: status || undefined, page });
   const total = q.data?.total ?? 0;
   const filtered = search !== '' || status !== '';
@@ -68,7 +73,21 @@ export function CompaniesPage() {
   );
 
   return (
-    <AdminPage title={t('menu.companies')} middle={filters} end={<Pager page={page} pageSize={COMPANIES_PAGE_SIZE} total={total} onPage={setPage} />}>
+    <AdminPage
+      title={t('menu.companies')}
+      middle={filters}
+      end={
+        <>
+          {s.canOnboard && (
+            <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
+              {t('onboarding.create')}
+            </button>
+          )}
+          <Pager page={page} pageSize={COMPANIES_PAGE_SIZE} total={total} onPage={setPage} />
+        </>
+      }
+    >
+      {creating && <CreateCompanyDialog onClose={() => setCreating(false)} onCreated={q.reload} />}
       {q.loading && !q.data ? (
         <Loading />
       ) : q.error ? (

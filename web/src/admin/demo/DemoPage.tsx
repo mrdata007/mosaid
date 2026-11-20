@@ -3,7 +3,9 @@
 // - Change a status (exploitation and up): the reason dialog with the new status; the reason is the note shown in
 //   the list (300 characters) and is written to the journal (the journal keeps the status only).
 // - Export CSV (admin only): the reason dialog with an optional "since" day; the server answers the file (the
-//   CLI's format, formulas neutralised) and journals the count only. Converting a request into a company is A8.
+//   CLI's format, formulas neutralised) and journals the count only.
+// - Create the company of a request (slice A8, admin + PIN_PEPPER): the create form; the request becomes
+//   "converted" with its company in the same transaction; the set-up person's sheet is shown once.
 import { DEMO_STATUSES, type AdminDemoAnswer, type z } from '@erp/contract';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +18,7 @@ import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
+import { CreateCompanyDialog, type DemoSource } from '../companies/CreateCompany';
 import { saveCsv } from './download';
 
 type Answer = z.output<typeof AdminDemoAnswer>;
@@ -53,6 +56,7 @@ export function DemoPage() {
   const [exporting, setExporting] = useState(false);
   const [since, setSince] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
+  const [converting, setConverting] = useState<DemoSource | null>(null);
   const statusId = useId();
   const sinceId = useId();
   const total = q.data?.total ?? 0;
@@ -194,6 +198,16 @@ export function DemoPage() {
                       >
                         {t('demo.change')}
                       </button>
+                      {s.canOnboard && r.companyId === null && (
+                        <button
+                          type="button"
+                          className="o-btn o-btn--secondary"
+                          aria-label={t('onboarding.convertFor', { name: `${r.firstName} ${r.lastName}` })}
+                          onClick={() => setConverting({ id: r.id, companyName: r.companyName })}
+                        >
+                          {t('onboarding.convert')}
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -220,6 +234,7 @@ export function DemoPage() {
           </div>
         </ReasonDialog>
       )}
+      {converting && <CreateCompanyDialog demo={converting} onClose={() => setConverting(null)} onCreated={q.reload} />}
       {exporting && (
         <ReasonDialog title={t('demo.exportTitle')} ready={since === '' || DAY_RE.test(since)} onClose={() => setExporting(false)} onConfirm={(reason) => void exportCsv(reason)}>
           <p className="mo-adm-reason__help">{t('demo.exportHelp')}</p>
