@@ -28,6 +28,7 @@ import {
   quotesSend,
   quotesUpdate,
   vatRates,
+  vatSaveRate,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, int, ok, pageOf, snakeKeys, str } from '../rows.js';
@@ -46,6 +47,13 @@ export const SALES_ENTRIES = [
     params: () => [],
     guard: { permission: 'sales.view' },
     map: (rows) => listOf(rows) as never,
+  }),
+  // 0217: add a rate or change its label / active flag (company.edit, fresh PIN). No delete op.
+  registerOp(vatSaveRate, {
+    sql: `SELECT app.set_vat_rate($1::integer, $2::text, $3::boolean)::text AS id`,
+    params: (i) => [i.rateBp, i.label, i.active],
+    guard: { permission: 'company.edit' },
+    map: idOf,
   }),
 
   // $1 filters text[], $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir,

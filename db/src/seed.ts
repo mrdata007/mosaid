@@ -246,7 +246,7 @@ export async function seedPartners(t: TestDb, co: SeededCompany): Promise<Seeded
     const supplier = await partner('suppliers', 'Fournisseur 1', '000000000000003');
     await approve('supplier', supplier, { legal_name: 'Fournisseur 1 SARL' });
 
-    await q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 2000, 'test')`, [companyId]);
+    await q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 2000, 'test') ON CONFLICT (company_id, rate_bp) DO NOTHING`, [companyId]); // 0217 seeds 2000 already
     return { customer, supplier };
   });
 }
