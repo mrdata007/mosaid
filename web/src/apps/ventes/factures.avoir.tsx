@@ -16,8 +16,8 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
-import { useAction } from '../../shell/ActionPage';
 import type { Invoice } from './factures.form';
+import { CREDIT_NOTE_PATH, recordPath } from './links';
 
 const k = (s: string) => `ventes:creditNoteDialog.${s}` as LabelKey;
 
@@ -33,6 +33,12 @@ export function creditInput(rec: Invoice, clientEventId: string) {
   };
 }
 
+/**
+ * L14: the new credit note opens under Comptabilité › Notes de crédit (sales.view, as the invoices), so its
+ * breadcrumb leads to the credit notes list; the invoices lists (Ventes or Comptabilité) never show it.
+ */
+export const creditNotePath = (id: string) => recordPath(CREDIT_NOTE_PATH, id);
+
 export function creditRefusalOf(e: unknown): CreditRefusal {
   if (!(e instanceof ApiFailure)) return 'other';
   if (e.code === 'network' || e.status >= 500) return 'network';
@@ -47,9 +53,6 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
-  // the credit note opens in the menu the invoice was opened from (Ventes › Factures or Comptabilité)
-  const action = useAction();
-  const base = `/a/${action.app.id}/${action.actionId}`;
   // made once, when the dialog opens; a retry sends the same id and body
   const [eventId] = useState(() => crypto.randomUUID());
   const sending = useRef(false);
@@ -65,7 +68,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
       const { id } = await client.callOp(creditNotesCreate, creditInput(rec, eventId));
       await queryClient.invalidateQueries();
       onClose();
-      navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}` } });
+      navigate(creditNotePath(id), { state: { from: `${location.pathname}${location.search}` } });
     } catch (e) {
       setRefusal(creditRefusalOf(e));
     } finally {

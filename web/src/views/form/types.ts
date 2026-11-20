@@ -196,6 +196,8 @@ export interface SmartButton {
   label2Key?: LabelKey;
   /** Opens this path (in the app), e.g. "Factures 1" -> the invoice. */
   to?: string;
+  /** The rights `to` needs (its action's and app's); without them the button is drawn inert (apps/permissions linkAllowed). */
+  needs?: readonly PermissionCode[];
   /** As wide as its label (e.g. C-11 "Bons de commande 1", 154 wide), never wrapped. */
   fit?: boolean;
 }
