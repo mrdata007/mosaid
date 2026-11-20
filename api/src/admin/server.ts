@@ -13,6 +13,7 @@ import type { DbPool } from '../db.js';
 import { registerAdminAuthRoutes } from './auth-routes.js';
 import type { AdminConfig } from './config.js';
 import { adminGuardPlugin, HEALTHZ } from './guard.js';
+import { registerAdminReadRoutes } from './read-routes.js';
 import { makeStaffHasher, type StaffHasher } from './secrets.js';
 import { mapStaffError, staffTx } from './tx.js';
 
@@ -41,6 +42,17 @@ export const ADMIN_SECURITY_HEADERS: Readonly<Record<string, string>> = Object.f
 
 export const ADMIN_BODY_LIMIT = 16 * 1024;
 
+export interface AdminRoute {
+  method: string;
+  url: string;
+}
+const ROUTE_TABLES = new WeakMap<FastifyInstance, AdminRoute[]>();
+
+/** Every route this admin server registered (method + path pattern); tests walk it (T17 canary). */
+export function adminRouteTable(app: FastifyInstance): readonly AdminRoute[] {
+  return ROUTE_TABLES.get(app) ?? [];
+}
+
 export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
   const { config } = deps;
   const hasher = deps.hasher ?? makeStaffHasher(config.staffPepper);
@@ -54,6 +66,12 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
     },
     trustProxy: config.trustProxy,
     bodyLimit: ADMIN_BODY_LIMIT,
+  });
+
+  const routes: AdminRoute[] = [];
+  ROUTE_TABLES.set(app, routes);
+  app.addHook('onRoute', (r) => {
+    for (const m of Array.isArray(r.method) ? r.method : [r.method]) routes.push({ method: String(m), url: r.url });
   });
 
   // The guard first: nothing (cookies, rate limits, body parsing, database) runs for a refused request.
@@ -88,6 +106,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
       return { ok: true };
     });
     registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now });
+    registerAdminReadRoutes(scope, { pool: deps.db, config });
   });
 
   return app;

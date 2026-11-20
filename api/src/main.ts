@@ -9,6 +9,7 @@ import { diskStore } from './files/store.js';
 import { FakeDocReader } from './inbox/reader.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
+import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
 
 let config: Config;
 try {
@@ -35,6 +36,9 @@ console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
 // loopback logs the code, any other server answers 503 recovery_unavailable.
 const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email: null }, undefined, config.cookieSecure ? null : devLogRecoverySender());
 const app = buildServer({ db, config, aiClient, recoverySender });
+// 0206: yes / no flags for the admin dashboard's health page (never a key or a value). Not awaited
+// before listening, and a failure only logs its kind: the customer API starts anyway.
+void reportServerFlagsSafely(db, serverFlagsOf({ recovery: config.recovery, aiClient, inboxReader: config.inboxReader }), (m) => app.log.warn(m));
 // Inbox reader (0115): off unless INBOX_READER says otherwise; 'fake' is refused in production.
 const stopInbox =
   config.inboxReader === 'fake'

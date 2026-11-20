@@ -33,15 +33,35 @@ export function mapStaffError(err: unknown): { status: number; code: AdminCode }
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(STAFF_DB_CODES, message)) return STAFF_DB_CODES[message] ?? null;
   if (sqlstate === '22P02' || sqlstate === '22003' || sqlstate === '22007' || sqlstate === '22008') return { status: 400, code: 'invalid_input' };
+  // Two transactions on the same rows (a login racing a step-up): retried once by staffTx; a second
+  // conflict answers a clean, retryable 503 (QA STOP 1 leftover), never a 500.
+  if (RETRYABLE.has(sqlstate)) return { status: 503, code: 'busy' };
   return null;
 }
 
-/** One transaction as app_staff. */
-export function staffTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
-  return inTransaction(pool, async (conn) => {
-    await conn.query('SET LOCAL ROLE app_staff');
-    return fn(conn);
-  });
+/** Deadlock detected, serialization failure: the transaction did nothing and can run again. */
+const RETRYABLE = new Set(['40P01', '40001']);
+const isRetryable = (err: unknown): boolean => {
+  const c = (err as { code?: unknown }).code;
+  return typeof c === 'string' && RETRYABLE.has(c);
+};
+
+/**
+ * One transaction as app_staff. A deadlock / serialization failure rolled the whole transaction back,
+ * so it runs once more (fn only sends queries); a second one is thrown (mapped to 503 busy).
+ */
+export async function staffTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
+  const once = () =>
+    inTransaction(pool, async (conn) => {
+      await conn.query('SET LOCAL ROLE app_staff');
+      return fn(conn);
+    });
+  try {
+    return await once();
+  } catch (err) {
+    if (!isRetryable(err)) throw err;
+    return once();
+  }
 }
 
 const RECORDED = new Set(['forbidden_role', 'step_up_required']);

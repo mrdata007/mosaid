@@ -11,6 +11,7 @@
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
 #   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
+#   deploy/mosaid.sh health-beat  disk free % of / and of the backup folder -> admin dashboard (every 15 min)
 #   deploy/mosaid.sh alert <text>  send an alert (systemd OnFailure uses it)
 #   deploy/mosaid.sh drill     restore drill into a SEPARATE project (deploy/scripts/restore-drill.sh)
 #   deploy/mosaid.sh seed-demo the invented demo company (never on a real company's database)
@@ -38,6 +39,39 @@ if [[ -n "${MOSAID_COMPOSE_EXTRA:-}" ]]; then
   for f in "${extra[@]}"; do COMPOSE+=(-f "$f"); done
 fi
 
+# 0206: each server job leaves a heartbeat in the database (staff.record_heartbeat, migration login)
+# for the admin dashboard's health page (the dashboard shows it, never runs a job). A beat never
+# changes the job's own result: if it cannot be written, a warning and nothing else. Values passed
+# as psql variables (quoted by psql), never pasted into the SQL.
+beat() {
+  local job="$1" ok="$2" detail="$3"
+  local sql="SELECT staff.record_heartbeat(:'job', :'ok'::boolean, :'detail');"
+  "${COMPOSE[@]}" run --rm -T ops sh -c \
+    'psql -X -q -v ON_ERROR_STOP=1 --no-password -d "$DATABASE_ADMIN_URL" -v job="$1" -v ok="$2" -v detail="$3" -f -' \
+    beat "$job" "$ok" "$detail" <<<"$sql" >/dev/null \
+    || echo "warning: heartbeat not recorded for $job" >&2
+}
+
+# Runs a job, records its heartbeat (exit code only), and keeps the job's exit status. A dry run
+# (--dry-run) leaves no beat: it changed nothing.
+with_beat() {
+  local job="$1"
+  shift
+  local rc=0
+  "$@" || rc=$?
+  local a
+  for a in "$@"; do [[ "$a" == --dry-run ]] && return "$rc"; done
+  if [[ $rc -eq 0 ]]; then beat "$job" true "exit=0"; else beat "$job" false "exit=$rc"; fi
+  return "$rc"
+}
+
+# Free space in percent of the file system holding $1, or "unknown".
+free_pct() {
+  local v
+  v="$(df -P "$1" 2>/dev/null | awk 'NR==2 { c = $(NF-1); sub("%", "", c); print 100 - c }')" || true
+  [[ "$v" =~ ^[0-9]+$ ]] && echo "$v" || echo unknown
+}
+
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
@@ -52,16 +86,29 @@ case "$cmd" in
   logs) "${COMPOSE[@]}" logs --tail=200 "$@" ;;
   config) "${COMPOSE[@]}" config "$@" ;;
   smoke) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/smoke.sh" ;;
-  backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
-  check-backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
-  purge-drive) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
-  purge-demo-requests) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
-  import-notices) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
+  backup) with_beat backup "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
+  check-backup) with_beat backup_check "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
+  purge-drive) with_beat purge_drive "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
+  purge-demo-requests) with_beat purge_demo_requests "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
+  import-notices) with_beat import_notices "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
+  health-beat)
+    # / of this server, and the folder of the backups volume (named volume <project>_backups).
+    min="${HEALTH_MIN_FREE_PCT:-10}"
+    root_free="$(free_pct /)"
+    backup_dir="$(docker volume inspect -f '{{ .Mountpoint }}' "${PROJECT}_backups" 2>/dev/null || true)"
+    backup_free="$( [[ -n "$backup_dir" ]] && free_pct "$backup_dir" || echo unknown)"
+    ok=true
+    for v in "$root_free" "$backup_free"; do
+      if [[ ! "$v" =~ ^[0-9]+$ ]] || (( v < min )); then ok=false; fi
+    done
+    beat health_beat "$ok" "root_free=${root_free}% backup_free=${backup_free}%"
+    echo "health-beat: root_free=${root_free}% backup_free=${backup_free}% ok=${ok}"
+    ;;
   alert) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/alert.sh "${*:-Mosaid alert}" ;;
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
   seed-demo) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
   *)
-    sed -n '2,17p' "$0"
+    sed -n '2,18p' "$0"
     [[ "$cmd" == help ]] || exit 1
     ;;
 esac

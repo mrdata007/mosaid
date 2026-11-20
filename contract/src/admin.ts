@@ -3,6 +3,7 @@
 // customer API never imports these routes. The session lives in an httpOnly cookie
 // (ADMIN_COOKIE); no body ever carries a token, a passphrase hash or a TOTP secret.
 import { z } from 'zod';
+import { PlanAccess, PlanState } from './ops/plan.js';
 
 /** Header every /admin/v1/* request sends (lower case, as Node sees it), value '1'. */
 export const ADMIN_HEADER = 'x-mosaid-admin';
@@ -23,6 +24,7 @@ export const StaffRole = z.enum(STAFF_ROLES);
 export const ADMIN_CODES = [
   'bad_credentials',
   'bad_origin',
+  'busy',
   'forbidden_ip',
   'forbidden_role',
   'invalid_event',
@@ -112,3 +114,113 @@ export const AdminWriteBase = z.strictObject({ clientEventId: z.uuid(), reason: 
 
 /** POST /admin/v1/staff/:id/disable — admin, single step-up. */
 export const AdminStaffDisableBody = AdminWriteBase;
+
+// ---------------------------------------------------------------------------------------------
+// Companies (read) and system health — slice A4 (0206). Metadata only (plan D5): never an invoice,
+// a customer, an employee, a document or an inbox note. Phones are masked; the full phone needs
+// POST /companies/:id/reveal-phone (admin, single step-up, reason, journal).
+// ---------------------------------------------------------------------------------------------
+
+/** Company status from app._plan_access (no stored column): suspended = locked. */
+export const COMPANY_STATUSES = ['trial', 'read_only', 'blocked', 'active', 'locked'] as const;
+export const CompanyStatus = z.enum(COMPANY_STATUSES);
+
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** GET /admin/v1/companies?search=&status=&page= (50 per page, newest first). */
+export const AdminCompaniesQuery = z.strictObject({
+  search: z.string().trim().max(100).optional(),
+  status: CompanyStatus.optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export const AdminCompanyRow = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  planState: PlanState,
+  access: PlanAccess,
+  status: CompanyStatus,
+  trialEndsOn: Day.nullable(),
+  sectors: z.array(z.string()),
+  constructionPack: z.boolean(),
+  createdAt: z.string(),
+  activeUsers: z.number().int(),
+  lastActivityDay: Day.nullable(),
+  bytesUsed: z.number().int(),
+  quotaBytes: z.number().int(),
+});
+export const AdminCompaniesAnswer = z.strictObject({ rows: z.array(AdminCompanyRow), total: z.number().int() });
+
+export const AdminPlanEvent = z.strictObject({
+  at: z.string(),
+  fromState: PlanState,
+  toState: PlanState,
+  trialEndsOn: Day.nullable(),
+  note: z.string().nullable(),
+});
+
+/** Owner, or set-up employee (template role "admin"): name and masked phone only. */
+export const AdminCompanyPerson = z.strictObject({
+  userId: z.uuid(),
+  kind: z.enum(['owner', 'setup']),
+  name: z.string(),
+  phoneMasked: z.string().nullable(),
+});
+
+export const AdminAiSwitch = z.strictObject({
+  docType: z.string(),
+  sector: z.string().nullable(),
+  enabled: z.boolean(),
+  model: z.string().nullable(),
+  packVersion: z.string().nullable(),
+  setAt: z.string().nullable(),
+});
+
+/** GET /admin/v1/companies/:id */
+export const AdminCompanyAnswer = AdminCompanyRow.extend({
+  planEvents: z.array(AdminPlanEvent),
+  people: z.array(AdminCompanyPerson),
+  aiSwitches: z.array(AdminAiSwitch),
+  aiBudget: z.strictObject({ limitMicroUsd: z.number().int(), monthSpentMicroUsd: z.number().int() }),
+});
+
+/** POST /admin/v1/companies/:id/reveal-phone — admin, single step-up, reason. */
+export const AdminRevealPhoneBody = AdminWriteBase.extend({ userId: z.uuid() });
+export const AdminRevealPhoneAnswer = z.strictObject({ companyId: z.uuid(), userId: z.uuid(), phone: z.string().nullable() });
+
+/** Yes / no only (never a key or a value); null = the customer API has not reported since 0206. */
+const Flag = z.enum(['yes', 'no']).nullable();
+
+export const OPS_JOBS = ['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat'] as const;
+
+/** GET /admin/v1/health */
+export const AdminHealthAnswer = z.strictObject({
+  serverTime: z.string(),
+  lastMigration: z.string().nullable(),
+  databaseBytes: z.number().int(),
+  flags: z.strictObject({ sms: Flag, email: Flag, aiClient: Flag, inboxReader: Flag }),
+  flagsAt: z.string().nullable(),
+  jobs: z.array(
+    z.strictObject({
+      job: z.enum(OPS_JOBS),
+      /** unknown = never reported; late = older than twice its period (never a false green). */
+      state: z.enum(['ok', 'failed', 'late', 'unknown']),
+      at: z.string().nullable(),
+      ok: z.boolean().nullable(),
+      detail: z.string().nullable(),
+      lastOkAt: z.string().nullable(),
+    }),
+  ),
+  inbox: z.strictObject({ failed: z.number().int(), stuckReading: z.number().int() }),
+  noticeRuns: z.array(
+    z.strictObject({
+      startedAt: z.string(),
+      endedAt: z.string().nullable(),
+      requests: z.number().int(),
+      newNotices: z.number().int(),
+      knownNotices: z.number().int(),
+      unreadable: z.number().int(),
+      stoppedReason: z.string().nullable(),
+    }),
+  ),
+});
