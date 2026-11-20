@@ -12,6 +12,8 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
+import { TOOL_OPS } from '../src/mcp/tools.js';
+import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -279,5 +281,104 @@ describe('guards and replay', () => {
     expect(await op('supplier_open_items.add', achats, supItem({ date: '2025-06-10', dueDate: '2025-06-01' }))).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
     expect(await op('customer_open_items.add', ventes, custItem({ amountCentimes: 0 }))).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await op('customer_open_items.add', ventes, custItem({ reference: '   ' }))).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+  });
+
+  it('date lower bound: before 1990-01-01 -> invalid_input (date and due date), 1990-01-01 accepted', async () => {
+    const ventes = tok(L, 'ventes');
+    const achats = tok(L, 'achats');
+    const n = await openings(L);
+    expect(await op('customer_open_items.add', ventes, custItem({ date: '1989-12-31' }))).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await op('customer_open_items.add', ventes, custItem({ date: '0202-03-01' }))).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await op('supplier_open_items.add', achats, supItem({ date: '1920-05-05' }))).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await op('supplier_open_items.add', achats, supItem({ dueDate: '1989-01-01' }))).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await openings(L)).toBe(n);
+    expect((await op('customer_open_items.add', ventes, custItem({ date: '1990-01-01' }))).status).toBe(200);
+  });
+
+  it('race: parallel calls with the same event -> one id, one row (customer and supplier)', async () => {
+    const body = custItem();
+    const n = await openings(L);
+    const rs = await Promise.all([1, 2, 3, 4].map(() => op('customer_open_items.add', tok(L, 'ventes'), body)));
+    expect(rs.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(new Set(rs.map((r) => JSON.stringify(r.body.data))).size).toBe(1);
+    expect(await openings(L)).toBe(n + 1);
+    const sb = supItem();
+    const ns = await supplierOpenings(L);
+    const rs2 = await Promise.all([1, 2, 3].map(() => op('supplier_open_items.add', tok(L, 'achats'), sb)));
+    expect(rs2.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(new Set(rs2.map((r) => JSON.stringify(r.body.data))).size).toBe(1);
+    expect(await supplierOpenings(L)).toBe(ns + 1);
+  });
+
+  it('race: the same reference with different events in parallel -> exactly one 200, the rest 409 duplicate_document', async () => {
+    const ref = `RACE-${randomUUID().slice(0, 6)}`;
+    const rs = await Promise.all([1, 2, 3].map(() => op('customer_open_items.add', tok(L, 'ventes'), custItem({ reference: ref }))));
+    expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(rs.filter((r) => r.status === 409 && r.body.code === 'duplicate_document')).toHaveLength(2);
+    expect(await count('SELECT count(*)::int AS n FROM invoices WHERE company_id = $1 AND opening_ref = $2', [L.co.companyId, ref])).toBe(1);
+    const sref = `RACEF-${randomUUID().slice(0, 6)}`;
+    const rs2 = await Promise.all([1, 2, 3].map(() => op('supplier_open_items.add', tok(L, 'achats'), supItem({ reference: sref }))));
+    expect(rs2.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(rs2.filter((r) => r.status === 409 && r.body.code === 'duplicate_document')).toHaveLength(2);
+    expect(await count('SELECT count(*)::int AS n FROM supplier_invoices WHERE company_id = $1 AND opening_ref = $2', [L.co.companyId, sref])).toBe(1);
+  });
+
+  it('not a shop op (shop session -> 403, nothing written) and not an MCP tool', async () => {
+    for (const name of ['customer_open_items.add', 'supplier_open_items.add']) {
+      const e = REGISTRY.get(name)!;
+      expect([name, e.op.shop, e.op.stepUp]).toEqual([name, false, true]);
+      expect(Object.values(TOOL_OPS).flat()).not.toContain(name);
+    }
+    // A shop phone on a role that holds sales.post / purchases.post in the database: the API alone refuses.
+    contexts.set('shop-owner', { ctx: { userId: L.co.userIds.owner, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true }, fresh: true });
+    const n = await openings(L);
+    const ns = await supplierOpenings(L);
+    expect(await op('customer_open_items.add', 'shop-owner', custItem())).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('supplier_open_items.add', 'shop-owner', supItem())).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await openings(L)).toBe(n);
+    expect(await supplierOpenings(L)).toBe(ns);
+  });
+});
+
+describe('list footers: openings are not revenue / purchases (QA fix)', () => {
+  it('invoices.list and bills.list: HT / TTC totals and groups = real documents only; count and openCentimes include openings', async () => {
+    const C = await seedInvoicing(t, 'Atelier Pied L', { live: true });
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+    await postedInvoice(C, 50_000); // HT 100 000, TTC 120 000
+    await data('customer_open_items.add', tok(C, 'ventes'), { ...custItem(), customerId: C.p.customer, amountCentimes: 300_000 });
+    const bill = await t.asUser(C.as('owner'), (q) =>
+      q<{ v: string }>(`SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice')::text AS v`, [
+        randomUUID(),
+        JSON.stringify({ supplier_id: C.p.supplier, supplier_ref: 'F-PIED', invoice_date: today, total_centimes: 1200, vat_centimes: 200 }),
+        JSON.stringify([{ description: 'Service', line_total_centimes: 1200, vat_centimes: 200 }]),
+      ]),
+    );
+    await data('bills.confirm', tok(C, 'owner'), { clientEventId: randomUUID(), billId: bill[0]!.v });
+    await data('supplier_open_items.add', tok(C, 'achats'), { ...supItem(), supplierId: C.p.supplier, amountCentimes: 50_000 });
+
+    const fin = tok(C, 'finance');
+    type Page = { totals: { count: number; htCentimes: number; ttcCentimes: number; openCentimes: number };
+                  groups: { key: string; count: number; htCentimes: number; ttcCentimes: number; openCentimes: number }[] };
+    const inv = await data<Page>('invoices.list', fin, { groupBy: 'customer', limit: 50 });
+    expect(inv.totals).toEqual({ count: 2, htCentimes: 100_000, ttcCentimes: 120_000, openCentimes: 420_000 });
+    expect(inv.groups).toHaveLength(1);
+    expect(inv.groups[0]).toMatchObject({ key: C.p.customer, count: 2, htCentimes: 100_000, ttcCentimes: 120_000, openCentimes: 420_000 });
+
+    const bills = await data<Page>('bills.list', fin, { groupBy: 'supplier', limit: 50 });
+    expect(bills.totals).toEqual({ count: 2, htCentimes: 1000, ttcCentimes: 1200, openCentimes: 51_200 });
+    expect(bills.groups).toHaveLength(1);
+    expect(bills.groups[0]).toMatchObject({ key: C.p.supplier, count: 2, htCentimes: 1000, ttcCentimes: 1200, openCentimes: 51_200 });
+    // A group holding only openings shows 0, not the openings' amount (customer and supplier side).
+    const owner = C.as('owner');
+    const c2 = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_customer('Client Ouverture Seule', 'placeholder:t', '{}'::jsonb)::text AS id`)))[0]!.id;
+    const s2 = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_supplier('Fournisseur Ouverture Seule', 'placeholder:t', '{}'::jsonb)::text AS id`)))[0]!.id;
+    await data('customer_open_items.add', tok(C, 'ventes'), { ...custItem(), customerId: c2, amountCentimes: 7000 });
+    await data('supplier_open_items.add', tok(C, 'achats'), { ...supItem(), supplierId: s2, amountCentimes: 8000 });
+    const inv2 = await data<Page>('invoices.list', fin, { groupBy: 'customer', limit: 50 });
+    expect(inv2.groups.find((g) => g.key === c2)).toMatchObject({ count: 1, htCentimes: 0, ttcCentimes: 0, openCentimes: 7000 });
+    expect(inv2.totals).toMatchObject({ count: 3, htCentimes: 100_000, ttcCentimes: 120_000, openCentimes: 427_000 });
+    const bills2 = await data<Page>('bills.list', fin, { groupBy: 'supplier', limit: 50 });
+    expect(bills2.groups.find((g) => g.key === s2)).toMatchObject({ count: 1, htCentimes: 0, ttcCentimes: 0, openCentimes: 8000 });
+    expect(bills2.totals).toMatchObject({ count: 3, htCentimes: 1000, ttcCentimes: 1200, openCentimes: 59_200 });
   });
 });

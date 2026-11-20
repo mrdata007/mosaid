@@ -14,14 +14,18 @@ import { defineOp } from '../op.js';
 import { Id, IdAnswer } from './common.js';
 import { IsoDate } from './sales.js';
 
+/** Not before 1990-01-01 (QA: a typo such as 0202 or 1920 is refused here, invalid_input). */
+export const OPENING_MIN_DATE = '1990-01-01';
+const OpeningDate = IsoDate.refine((d) => d >= OPENING_MIN_DATE, { message: 'date before 1990-01-01' });
+
 const OpeningItem = {
   clientEventId: Id,
   /** The document number from the old system (invoices.opening_ref): unique per company. */
   reference: z.string().trim().min(1).max(200),
   /** What is still owed, TTC, centimes. */
   amountCentimes: z.number().int().min(1).max(1_000_000_000_000),
-  date: IsoDate,
-  dueDate: IsoDate.nullable().default(null),
+  date: OpeningDate,
+  dueDate: OpeningDate.nullable().default(null),
 };
 
 /** sales.post. */
