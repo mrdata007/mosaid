@@ -1,7 +1,7 @@
 // Server configuration, read from the environment once at start and validated.
 // An error names the variable, never its value (values may be passwords or keys).
 import { z } from '@erp/contract';
-import { bothOrNeither, providerFromEnv, type RecoveryProviders } from './auth/recovery-http.js';
+import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
 
@@ -65,6 +65,7 @@ const EnvSchema = z.object({
   // Owner recovery codes (0157): one SMS and one e-mail provider, an HTTPS JSON API each (see
   // api/src/auth/recovery-http.ts for the templates). Empty URL = that channel off. No provider at all
   // = the recovery routes answer 503 recovery_unavailable (the dev server on loopback logs the code).
+  // E-mail alone is allowed (SMS is optional); SMS alone is refused.
   RECOVERY_SMS_URL: z.string().optional(),
   RECOVERY_SMS_KEY: z.string().optional(),
   RECOVERY_SMS_AUTH: z.string().optional(),
@@ -295,8 +296,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       bad.push((err as Error).message);
     }
   }
-  // Both providers or neither (a single one would leave the other channel's owners with no code).
-  const half = bothOrNeither(recovery);
+  // E-mail alone, both, or neither (SMS alone is refused: the e-mail routes would have no sender).
+  const half = smsNeedsEmail(recovery);
   if (half && !bad.includes(half)) bad.push(half);
   const publicSiteOrigins = e.PUBLIC_SITE_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
   // https only in production (the 303 of a no-JS post goes there); http on loopback for a local test.

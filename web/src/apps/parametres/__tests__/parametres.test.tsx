@@ -38,10 +38,11 @@ const VIEWS: ViewRenderers = {
 
 const OWNER_CODES = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage'];
 
-function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOptions; first?: FixtureEntry[]; recoveryEmail?: string } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOptions; first?: FixtureEntry[]; recoveryEmail?: string; recoveryChannels?: { sms: boolean; email: boolean } } = {}) {
   const admin = adminServer(opts.admin);
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? OWNER_CODES), ...companyServer({ isOwner: opts.admin?.owner ?? true, recoveryEmail: opts.recoveryEmail ?? null }), ...admin.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+    ...(opts.recoveryChannels ? { 'POST /v1/web/recovery/channels': { status: 200, body: opts.recoveryChannels } } : {}),
     'POST /v1/files': (b) => ({ status: 200, body: { id: new URLSearchParams((b as { query: string }).query).get('id'), mime: 'image/png', bytes: 10 } }),
     ...admin.routes,
   });
@@ -492,6 +493,35 @@ describe('Paramètres généraux and Sociétés', () => {
     await user.click(mail);
     await waitFor(() => expect(calls('recovery.set_channel').map((c) => c.input)).toContainEqual({ channel: 'email' }));
     await waitFor(() => expect(screen.getByRole('radio', { name: /^E-mail/ })).toBeChecked());
+  });
+
+  it('e-mail only server, no verified e-mail: SMS choice off, no "safer" line, "add and verify an e-mail"', async () => {
+    const { calls } = renderAt('/a/parametres/general', { recoveryChannels: { sms: false, email: true } });
+    const sms = await screen.findByRole('radio', { name: /SMS \(pas disponible pour le moment\)/ });
+    expect(sms).toBeDisabled();
+    expect(screen.queryByRole('radio', { name: /SMS au téléphone/ })).toBeNull();
+    expect(screen.queryByText("L'e-mail est plus sûr que le SMS.")).toBeNull();
+    expect(screen.getByText(/Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^E-mail/ })).toBeDisabled();
+    expect(calls('POST /v1/web/recovery/channels')).toHaveLength(1);
+    expect(calls('recovery.set_channel')).toHaveLength(0);
+  });
+
+  it('e-mail only server, verified e-mail but SMS still chosen: told to pick e-mail; picking it calls recovery.set_channel', async () => {
+    const { user, calls } = renderAt('/a/parametres/general', { recoveryEmail: 'patron@example.test', recoveryChannels: { sms: false, email: true } });
+    expect(await screen.findByText(/choisissez l'e-mail ci-dessous/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ajoutez et vérifiez un e-mail/)).toBeNull();
+    expect(screen.getByRole('radio', { name: /SMS \(pas disponible/ })).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: /^E-mail/ }));
+    await waitFor(() => expect(calls('recovery.set_channel').map((c) => c.input)).toContainEqual({ channel: 'email' }));
+    await waitFor(() => expect(screen.queryByText(/choisissez l'e-mail ci-dessous/)).toBeNull());
+  });
+
+  it('a server with both providers: the SMS choice stays as before', async () => {
+    renderAt('/a/parametres/general', { recoveryChannels: { sms: true, email: true } });
+    expect(await screen.findByRole('radio', { name: /SMS au téléphone …5678/ })).toBeEnabled();
+    expect(screen.getByText("L'e-mail est plus sûr que le SMS.")).toBeInTheDocument();
+    expect(screen.queryByText(/Ajoutez et vérifiez un e-mail/)).toBeNull();
   });
 
   it('company.edit only (no users.manage): the company box, no people section', async () => {

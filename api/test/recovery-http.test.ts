@@ -2,6 +2,7 @@
 // provider (no network); fake keys and placeholder contacts only.
 import { describe, expect, it } from 'vitest';
 import { fill, httpRecoverySender, providerFromEnv, type Fetcher } from '../src/auth/recovery-http.js';
+import { senderChannels } from '../src/auth/recovery.js';
 import { loadConfig } from '../src/config.js';
 
 const BASE = { DATABASE_URL: 'postgres://x/y', PIN_PEPPER: 'p'.repeat(40), FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'), FILES_MASTER_KEY_ID: 'k1' };
@@ -21,9 +22,23 @@ describe('provider config (env only)', () => {
     expect(c.recovery).toEqual({ sms: null, email: null });
   });
 
-  it('one provider alone is refused (both or neither): the other channel would send nothing', () => {
+  it('SMS alone is refused: the e-mail routes would have no sender', () => {
     expect(() => loadConfig({ ...BASE, RECOVERY_SMS_URL: 'https://sms.example.test', RECOVERY_SMS_KEY: 'k' })).toThrow('RECOVERY_EMAIL_URL');
-    expect(() => loadConfig({ ...BASE, RECOVERY_EMAIL_URL: 'https://m.example.test', RECOVERY_EMAIL_KEY: 'k' })).toThrow('RECOVERY_SMS_URL');
+  });
+
+  it('e-mail alone is allowed (Ali 2026-11-20): the sender offers e-mail only', () => {
+    const c = loadConfig({ ...BASE, RECOVERY_EMAIL_URL: 'https://m.example.test', RECOVERY_EMAIL_KEY: 'k' });
+    expect(c.recovery?.sms).toBeNull();
+    expect(c.recovery?.email).toMatchObject({ url: 'https://m.example.test' });
+    const s = httpRecoverySender(c.recovery!, stub().fetcher, null)!;
+    expect([...s.channels]).toEqual(['email']);
+    expect(senderChannels(s)).toEqual({ sms: false, email: true });
+  });
+
+  it('both providers still load', () => {
+    const c = loadConfig({ ...BASE, RECOVERY_SMS_URL: 'https://s.example.test', RECOVERY_SMS_KEY: 'k', RECOVERY_EMAIL_URL: 'https://m.example.test', RECOVERY_EMAIL_KEY: 'k' });
+    expect(senderChannels(httpRecoverySender(c.recovery!, stub().fetcher, null))).toEqual({ sms: true, email: true });
+    expect(senderChannels(null)).toEqual({ sms: false, email: false });
   });
 
   it('a control character (CR / LF) in a key, header line or sender is refused', () => {

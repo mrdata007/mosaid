@@ -26,6 +26,8 @@ let pool: DbPool;
 let dir: string;
 let app: FastifyInstance;
 let bare: FastifyInstance;
+/** An e-mail only server (no SMS provider, Ali 2026-11-20). */
+let emailOnly: FastifyInstance;
 let ownerA: Phone;
 const sent: RecoveryMessage[] = [];
 const pins = makePinHasher(PEPPER, { cost: 1024 });
@@ -113,8 +115,10 @@ beforeAll(async () => {
   const config = testConfig({ pinPepper: PEPPER, filesDir: dir });
   app = buildServer({ db: pool, config, pins, recoverySender: { send: (m) => (sent.push(m), Promise.resolve()) } });
   bare = buildServer({ db: pool, config, pins });
+  emailOnly = buildServer({ db: pool, config, pins, recoverySender: { channels: new Set(['email'] as const), send: (m) => (sent.push(m), Promise.resolve()) } });
   await app.ready();
   await bare.ready();
+  await emailOnly.ready();
   ownerA = await ownerPhone(t, app, A.companyId, A.userIds.owner, '483920');
   // The owner's phone number, as create-company sets it (placeholder).
   await sql(`UPDATE auth.credentials SET phone_e164 = '+212600112233' WHERE user_id = $1`, [A.userIds.owner]);
@@ -126,6 +130,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await bare.close();
+  await emailOnly.close();
   await pool.end();
   await t.db.close();
   rmSync(dir, { recursive: true, force: true });
@@ -290,6 +295,43 @@ describe('owner recovery by a code', () => {
     const b = new Browser(() => bare);
     expect(await b.post('/v1/web/recovery/start', { contact: '+212600000000' })).toEqual({ status: 503, body: { code: 'recovery_unavailable' } });
     expect(await b.post('/v1/web/recovery/finish', { code: '123456' })).toEqual({ status: 503, body: { code: 'recovery_unavailable' } });
+  });
+
+  it('the channels route says what the server can send on (no cookie needed)', async () => {
+    expect((await new Browser().post('/v1/web/recovery/channels')).body).toEqual({ sms: true, email: true });
+    expect((await new Browser(() => emailOnly).post('/v1/web/recovery/channels')).body).toEqual({ sms: false, email: true });
+    expect((await new Browser(() => bare).post('/v1/web/recovery/channels')).body).toEqual({ sms: false, email: false });
+  });
+
+  it('e-mail only server: any phone -> 409 recovery_email_only (owner or not, before any lookup); an e-mail on SMS gets nothing; a chosen verified e-mail works', async () => {
+    const owner = A.userIds.owner;
+    // As the e-mail test above leaves it: verified, e-mail chosen. Fresh counters (3 codes an hour).
+    await sql(`UPDATE auth.credentials SET email = 'patron@example.test', email_verified_at = now() WHERE user_id = $1`, [owner]);
+    await sql(`UPDATE auth.credentials SET recovery_channel = 'sms' WHERE user_id = $1`, [owner]);
+    await sql('DELETE FROM auth.recoveries WHERE user_id = $1', [owner]);
+    const b = new Browser(() => emailOnly);
+    sent.length = 0;
+    const refused = { status: 409, body: { code: 'recovery_email_only' } };
+    // The owner's own phone and an unknown number: the very same answer, no row, no code.
+    expect(await b.post('/v1/web/recovery/start', { contact: await phoneOf(owner) })).toEqual(refused);
+    expect(await b.post('/v1/web/recovery/start', { contact: '+212699999999' })).toEqual(refused);
+    expect(await b.post('/v1/web/recovery/start', { contact: '0612345678' })).toEqual(refused);
+    // Verified e-mail but SMS still chosen: the plain answer, as for an unknown e-mail; nothing sent.
+    expect(await b.post('/v1/web/recovery/start', { contact: 'patron@example.test' })).toEqual({ status: 200, body: { ok: true } });
+    expect(await b.post('/v1/web/recovery/start', { contact: 'nobody@example.test' })).toEqual({ status: 200, body: { ok: true } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([]);
+    expect((await sql<{ n: number }>('SELECT count(*)::int AS n FROM auth.recoveries WHERE user_id = $1', [owner]))[0]!.n).toBe(0);
+    // Junk is still 400 before anything else.
+    expect((await b.post('/v1/web/recovery/start', { contact: 'x' })).status).toBe(400);
+    // E-mail chosen: the code goes to it, and the finish works as on any server.
+    await sql(`UPDATE auth.credentials SET recovery_channel = 'email' WHERE user_id = $1`, [owner]);
+    expect(await b.post('/v1/web/recovery/start', { contact: 'patron@example.test' })).toEqual({ status: 200, body: { ok: true } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([expect.objectContaining({ channel: 'email', to: 'patron@example.test' })]);
+    const wrong = sent[0]!.code === '000000' ? '111111' : '000000';
+    expect((await b.post('/v1/web/recovery/finish', { code: wrong })).status).toBe(401);
+    expect(await b.post('/v1/web/recovery/finish', { code: sent[0]!.code })).toEqual({ status: 200, body: { needsPin: true } });
   });
 
   it('contacts are normalised: +E.164, 00..., a Moroccan 06 number, e-mail lower-case; anything else -> null', () => {
