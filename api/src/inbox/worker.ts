@@ -8,7 +8,9 @@
 // 0200: a paid reader (reader.billing) gets its pages checked (caps), the company budget reserved
 // before the call (over budget: not_read 'ai_budget', no call) and its tokens recorded after it, also
 // for a failed call; the cost is computed by the database. Provider errors / timeouts back off
-// (job_failed); a refusal, an unusable answer or pages over the caps are not tried again by themselves.
+// (job_failed); a refusal, an unusable answer, pages over the caps or a billed reading that could not
+// be applied are not tried again by themselves. The budget step renews the lease and refuses a claim
+// another worker has taken over (attempt number), so two workers never pay for the same item.
 import { createHash } from 'node:crypto';
 import { InboxReading } from '@erp/contract';
 import type { DbPool } from '../db.js';
@@ -67,14 +69,17 @@ async function loadPage(deps: InboxWorkerDeps, p: PageRow): Promise<ReaderPage> 
 const NOT_READ = new Set(['too_many_pages', 'too_large', 'pdf_unreadable', 'model_refused', 'bad_answer']);
 
 /**
- * 0200: the tokens of a paid call, answer or failure -> one ai_usage row priced by the database.
- * Returns the cost (micro-USD). If the row cannot be written, the ids and token counts (never content)
- * go to the log and the error goes on: the reservation stays and the next round records its worst case.
+ * 0200: the tokens of a paid call, answer or failure -> one ai_usage row priced by the database, under
+ * the reservation the call ran with (always written, even if the reservation was meanwhile booked at
+ * its worst case: the real tokens replace that estimate). Returns the cost (micro-USD). If the row
+ * cannot be written, the ids and token counts (never content) go to the log and the error goes on:
+ * the reservation stays and the next round books its worst case.
  */
-async function recordUsage(deps: InboxWorkerDeps, itemId: string, model: string, u: ModelUsage, ok: boolean): Promise<number> {
+async function recordUsage(deps: InboxWorkerDeps, itemId: string, reserveId: string, model: string, u: ModelUsage, ok: boolean): Promise<number> {
   try {
-    const r = await asAuth<{ c: string }>(deps.pool, `SELECT intake.read_usage($1, $2, $3, $4, $5, $6, $7)::text AS c`, [
+    const r = await asAuth<{ c: string }>(deps.pool, `SELECT intake.read_usage($1, $2, $3, $4, $5, $6, $7, $8)::text AS c`, [
       itemId,
+      reserveId,
       model,
       u.inputTokens,
       u.outputTokens,
@@ -89,17 +94,24 @@ async function recordUsage(deps: InboxWorkerDeps, itemId: string, model: string,
   }
 }
 
-/** One job: pages -> (paid reader: check, budget) -> reader -> usage -> apply. Returns the item's new status, or a failure kind. */
-async function runJob(deps: InboxWorkerDeps, itemId: string): Promise<string> {
+/**
+ * One job: pages -> (paid reader: check, budget) -> reader -> usage -> apply. Returns the item's new
+ * status, or a failure kind. `attempt` = the claim this worker holds (intake.next_jobs): the budget
+ * step refuses a claim another worker has taken over, so two workers never pay for the same item.
+ */
+async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): Promise<string> {
   const pages = await asAuth<PageRow>(deps.pool, `SELECT * FROM intake.job_pages($1)`, [itemId]);
   // Nothing: no longer 'reading', or the sender may no longer send (the database marked it not_read).
   if (pages.length === 0) return 'skipped';
   const billing = deps.reader.billing;
   let kind = 'read_failed';
+  // Set once a paid reading came back: from then on a failure must never lead to a second paid call.
+  let billedRead = false;
   try {
     kind = 'file_failed';
     const loaded: ReaderPage[] = [];
     for (const p of pages) loaded.push(await loadPage(deps, p));
+    let reserveId: string | null = null;
     if (billing) {
       // Too many pages / too big / uncountable PDF: not read, no reservation, no call.
       const blocked = billing.check(loaded);
@@ -109,35 +121,43 @@ async function runJob(deps: InboxWorkerDeps, itemId: string): Promise<string> {
         return 'not_read';
       }
       kind = 'reserve_failed';
-      const r = await asAuth<{ s: string }>(deps.pool, `SELECT intake.read_reserve($1, $2) AS s`, [itemId, billing.model]);
-      const s = r[0]?.s ?? 'stale';
-      // ai_budget: the database set not_read 'ai_budget'; no call.
-      if (s !== 'ok') return s === 'ai_budget' ? 'ai_budget' : s;
+      const r = await asAuth<{ outcome: string; reserve_id: string | null }>(
+        deps.pool,
+        `SELECT outcome, reserve_id::text AS reserve_id FROM intake.read_reserve($1, $2, $3)`,
+        [itemId, billing.model, attempt],
+      );
+      const s = r[0]?.outcome ?? 'stale';
+      // ai_budget: the database set not_read 'ai_budget'; stale: the claim is no longer ours. No call.
+      if (s !== 'ok' || !r[0]?.reserve_id) return s;
+      reserveId = r[0].reserve_id;
     }
     kind = 'read_failed';
     let res: ReaderResult;
     try {
       res = await deps.reader.read(loaded, pages[0]?.note ?? null);
     } catch (e) {
-      if (!billing) throw e;
-      const err = e instanceof ReaderError ? e : new ReaderError('model_error', billing.model);
+      // Not a ReaderError (a bug, not a provider answer): tokens unknown, so the reservation is left
+      // as it is and the next round books its worst case (never zero).
+      if (!billing || !reserveId || !(e instanceof ReaderError)) throw e;
       // A failed call may still be billed: its tokens are recorded before anything else.
       kind = 'usage_failed';
-      await recordUsage(deps, itemId, err.model, err.usage, false);
-      kind = err.code;
-      if (NOT_READ.has(err.code)) {
+      await recordUsage(deps, itemId, reserveId, e.model, e.usage, false);
+      kind = e.code;
+      if (NOT_READ.has(e.code)) {
         deps.log?.error({ itemId, kind }, 'inbox_job_failed');
-        await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, err.code]);
+        await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, e.code]);
         return 'not_read';
       }
       throw e;
     }
+    billedRead = billing !== undefined;
     let cost = res.costMicroUsd;
-    if (billing) {
+    if (billing && reserveId) {
       kind = 'usage_failed';
       cost = await recordUsage(
         deps,
         itemId,
+        reserveId,
         res.model,
         { inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheWriteTokens: res.cacheWriteTokens ?? 0, cacheReadTokens: res.cacheReadTokens ?? 0 },
         true,
@@ -157,6 +177,12 @@ async function runJob(deps: InboxWorkerDeps, itemId: string): Promise<string> {
     return r[0]?.s ?? 'stale';
   } catch {
     deps.log?.error({ itemId, kind }, 'inbox_job_failed');
+    if (billedRead) {
+      // A paid reading came back but could not be recorded or applied: not read again by itself (a
+      // retry would pay again). Usage not written -> the reservation stays: booked at its worst case.
+      await asAuth(deps.pool, `SELECT intake.job_not_read($1, 'apply_failed')`, [itemId]);
+      return 'apply_failed';
+    }
     await asAuth(deps.pool, `SELECT intake.job_failed($1, $2)`, [itemId, kind]);
     return kind;
   }
@@ -164,11 +190,14 @@ async function runJob(deps: InboxWorkerDeps, itemId: string): Promise<string> {
 
 /** One round: claims due jobs and runs them one after the other. Returns { item id: outcome }. */
 export async function runInboxOnce(deps: InboxWorkerDeps): Promise<Record<string, string>> {
-  const jobs = await asAuth<{ item_id: string }>(deps.pool, `SELECT item_id::text AS item_id FROM intake.next_jobs($1)`, [deps.batch ?? 5]);
+  const jobs = await asAuth<{ item_id: string; attempt: number }>(deps.pool, `SELECT item_id::text AS item_id, attempt FROM intake.next_jobs($1)`, [
+    deps.batch ?? 5,
+  ]);
   const out: Record<string, string> = {};
-  for (const j of jobs) out[j.item_id] = await runJob(deps, j.item_id);
+  for (const j of jobs) out[j.item_id] = await runJob(deps, j.item_id, j.attempt);
   return out;
 }
+
 
 /** Polls every `everyMs` (never two rounds at once). Returns a stop function. */
 export function startInboxWorker(deps: InboxWorkerDeps, everyMs: number): () => Promise<void> {

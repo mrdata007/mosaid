@@ -38,7 +38,7 @@ const tok = (r: Role) => `C-${r}`;
 const SECRET_TEXT = 'CONFIDENTIEL-PAGE';
 const FAKE_KEY = 'sk-ant-test-NEVER-SHOWN-0000';
 const OPUS = 'claude-opus-5-5';
-const WORST = 100_000 * 4 + 4_000 * 20;
+const WORST = 120_000 * 4 + 4_000 * 20;
 
 const jpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`${SECRET_TEXT}-${randomUUID()}\n`)]);
 const pdf = (pages: number) => Buffer.from(`%PDF-1.4\n% ${SECRET_TEXT}-${randomUUID()}\n${'1 0 obj << /Type /Page >> endobj\n'.repeat(pages)}%%EOF\n`);
@@ -213,6 +213,99 @@ describe('paid reader in the worker', () => {
     expect(calls).toHaveLength(0);
     expect(await row(item)).toMatchObject({ status: 'not_read', check_reason: 'too_many_pages', ai_reserved_at: null });
     expect((await usageRows()).length).toBe(n);
+  });
+});
+
+describe('QA fixes', () => {
+  /** A pool whose apply_reading always fails (a database error after the paid call). */
+  const failingApply: () => DbPool = () => ({
+    connect: async () => {
+      const conn = await pool.connect();
+      return {
+        query: <T>(sql: string, params?: unknown[]) => (sql.includes('intake.apply_reading') ? Promise.reject(new Error('db blip')) : conn.query<T>(sql, params)),
+        release: (d?: boolean) => conn.release(d),
+      };
+    },
+    end: async () => undefined,
+  });
+
+  it('fix 2: apply fails after a billed read -> usage recorded once, not_read apply_failed, the next rounds make no call', async () => {
+    const item = await send('rep', [jpeg()]);
+    const n = (await usageRows()).length;
+    const { api, calls } = fakeApi(async () => message({ content: [{ type: 'text', text: JSON.stringify(answer('F-x')) }] }));
+    const reader = new ModelDocReader(anthropicModelClient(api));
+    const out = await runInboxOnce({ pool: failingApply(), files: diskStore(dir), masterKey: master, reader, log, batch: 20 });
+    expect(out[item]).toBe('apply_failed');
+    expect(await row(item)).toMatchObject({ status: 'not_read', check_reason: 'apply_failed', ai_reserved_at: null });
+    expect((await usageRows()).slice(n)).toMatchObject([{ input_tokens: 3000, output_tokens: 400, outcome: 'ok', cost: String(20_000) }]);
+    await run(api);
+    await run(api);
+    expect(calls).toHaveLength(1);
+    expect((await usageRows()).length).toBe(n + 1);
+  });
+
+  it('fix 3: an unknown error from the reader leaves the reservation; the next round books its worst case (never zero)', async () => {
+    const item = await send('rep', [jpeg()]);
+    const n = (await usageRows()).length;
+    const real = new ModelDocReader(anthropicModelClient(fakeApi(async () => message()).api));
+    const buggy = { billing: real.billing, read: async () => Promise.reject(new TypeError('bug')) };
+    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: buggy, log, batch: 20 });
+    expect(out[item]).toBe('read_failed');
+    expect(await row(item)).toMatchObject({ status: 'received', ai_reserved_model: OPUS });
+    expect((await usageRows()).length).toBe(n);
+    // Next round (the item is not due yet: back-off), the reservation is booked at its worst case.
+    await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: buggy, log, batch: 20 });
+    expect((await usageRows()).slice(n)).toMatchObject([{ input_tokens: 120_000, output_tokens: 4_000, outcome: 'echec', cost: String(WORST) }]);
+    expect(await row(item)).toMatchObject({ ai_reserved_at: null });
+    await t.asAdmin((q) => q(`UPDATE inbox_items SET status = 'rejected', decided_by = sender_user_id, decided_at = now(), next_attempt_at = NULL WHERE id = $1`, [item]));
+  });
+
+  it('fix 1: a later item of the round whose lease ran out before its call -> stale, no call, no reservation; claimed again next round', async () => {
+    const i1 = await send('rep', [jpeg()]);
+    const i2 = await send('rep', [jpeg()]);
+    const n = (await usageRows()).length;
+    const a = fakeApi(async () => {
+      // The first call takes long: every claimed item not reserved yet sees its lease run out.
+      await t.asAdmin((q) =>
+        q(`UPDATE inbox_items SET next_attempt_at = now() - interval '1 second' WHERE id = ANY($1::uuid[]) AND ai_reserve_id IS NULL`, [[i1, i2]]),
+      );
+      return message({ content: [{ type: 'text', text: JSON.stringify(answer(`F-${randomUUID().slice(0, 6)}`)) }] });
+    });
+    const out = await run(a.api);
+    expect(a.calls).toHaveLength(1);
+    expect([out[i1], out[i2]].filter((s) => s === 'stale')).toHaveLength(1);
+    const late = out[i1] === 'stale' ? i1 : i2;
+    expect(await row(late)).toMatchObject({ status: 'reading', ai_reserve_id: null });
+    expect((await usageRows()).length).toBe(n + 1);
+    // Next round: claimed again (attempt 2) and read once.
+    const b = fakeApi(async () => message({ content: [{ type: 'text', text: JSON.stringify(answer(`F-${randomUUID().slice(0, 6)}`)) }] }));
+    expect((await run(b.api))[late]).not.toBe('stale');
+    expect(b.calls).toHaveLength(1);
+    expect(await row(late)).toMatchObject({ attempts: 2 });
+  });
+
+  it('fix 1: a call that outlives its lease (forced here) is still counted with its real tokens; the item is applied once', async () => {
+    const item = await send('rep', [jpeg()]);
+    const n = (await usageRows()).length;
+    const other = fakeApi(async () => message({ content: [{ type: 'text', text: JSON.stringify(answer(`F-${randomUUID().slice(0, 6)}`)) }] }));
+    let otherOut: Record<string, string> = {};
+    const a = fakeApi(async () => {
+      // During A's call: A's lease runs out and worker B claims the item (A's reservation is booked at its worst case).
+      await t.asAdmin((q) => q(`UPDATE inbox_items SET next_attempt_at = now() - interval '1 second' WHERE id = $1`, [item]));
+      otherOut = await run(other.api);
+      return message({ content: [{ type: 'text', text: JSON.stringify(answer(`F-${randomUUID().slice(0, 6)}`)) }] });
+    });
+    const out = await run(a.api);
+    const after = (await usageRows()).slice(n);
+    // Both calls billed, both counted with real tokens; A's worst-case estimate was replaced, not added.
+    expect(other.calls).toHaveLength(1);
+    expect(after).toMatchObject([
+      { input_tokens: 3000, outcome: 'ok' },
+      { input_tokens: 3000, outcome: 'ok' },
+    ]);
+    // B applied; A's late answer finds the item no longer reading: stale.
+    expect(out[item]).toBe('stale');
+    expect(['proposed', 'needs_check', 'drafted']).toContain(otherOut[item]);
   });
 });
 

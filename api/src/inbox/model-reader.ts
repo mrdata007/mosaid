@@ -46,7 +46,7 @@ export const READER_MAX_PAGES = 20;
 export const READER_MAX_BYTES = 20 * 1024 * 1024;
 export const READER_MAX_OUTPUT_TOKENS = 4_000;
 /** The input part of 0200's worst case (app._ai_worst_case('inbox_read')): a timeout estimate never passes it. */
-export const READER_WORST_INPUT_TOKENS = 100_000;
+export const READER_WORST_INPUT_TOKENS = 120_000;
 const DEFAULT_TIMEOUT_MS = 180_000;
 const MIMES: readonly string[] = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
