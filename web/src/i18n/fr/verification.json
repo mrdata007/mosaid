@@ -85,7 +85,8 @@
     "askedLabel": "Demandé :",
     "current": "Maintenant",
     "differs": "Modifié depuis la demande",
-    "changedApprove": "Approbation impossible : refusez-la ; une nouvelle demande sera faite pour le nouveau contenu."
+    "changedApprove": "Approbation impossible : refusez-la ; une nouvelle demande sera faite pour le nouveau contenu.",
+    "openRecord": "Ouvrir la fiche"
   },
   "refusal": {
     "self": "Refusé par le serveur : vous avez vous-même demandé cette vérification (ou saisi la facture). Une autre personne doit la décider.",
