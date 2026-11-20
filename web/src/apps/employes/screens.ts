@@ -18,12 +18,15 @@ import type { Status } from '../../mosaid/Shape';
 import type { AppScreens, LabelKey } from '../registry';
 import { photoUrl } from '../ventes/produits.values';
 import { formatDateValue } from '../../views/list/widgets';
-import { identityBanner, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
+import { employeeBanner, isPhotoMissing, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
 import { NewEmployeePage } from './new';
+import { AddPhotoDialog } from './photo';
 import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
 
 const k = (s: string) => `employes:${s}` as LabelKey;
 const kindLabel = (kind: Worker['workerKind']) => i18n.t(`kind.${kind}`, { ns: 'employes' });
+
+const PHOTO_BADGE: { tone: BadgeTone; s: Status; labelKey: LabelKey } = { tone: 'warning', s: 'draft', labelKey: k('photo.badge') };
 
 const KIND_BADGE: Record<string, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
   permanent: { tone: 'success', s: 'ok', labelKey: k('kind.permanent') },
@@ -43,6 +46,8 @@ export const EMPLOYES_LIST = defineLocalList({
     { id: 'site', labelKey: k('columns.site'), widget: 'text', value: (w: Worker) => w.siteName ?? null, sort: 'site', optional: 'show', width: 150 },
     { id: 'hiredOn', labelKey: k('columns.hiredOn'), widget: 'date', value: (w: Worker) => w.hiredOn, sort: 'hiredOn', optional: 'show', width: 140 },
     { id: 'cnss', labelKey: k('columns.cnss'), widget: 'text', value: (w: Worker) => i18n.t(`cnss.${w.cnssState}`, { ns: 'employes' }), optional: 'show', width: 140 },
+    // 0198: still on the company's silhouette (made by an import): "Photo à prendre"
+    { id: 'photo', labelKey: k('columns.photo'), widget: 'badge', value: (w: Worker) => (isPhotoMissing(w) ? 'missing' : null), badge: (w: Worker) => (isPhotoMissing(w) ? PHOTO_BADGE : null), optional: 'show', width: 140 },
   ],
   page: (all, query) => workersPage(all, query),
   search: {
@@ -53,6 +58,7 @@ export const EMPLOYES_LIST = defineLocalList({
       { id: 'tacheron', labelKey: k('kind.tacheron'), group: 1 },
       { id: 'no_cnss', labelKey: k('filters.noCnss'), group: 2 },
       { id: 'archived', labelKey: k('filters.archived'), group: 3 },
+      { id: 'photo_missing', labelKey: k('filters.photoMissing'), group: 4 },
     ],
     groupBys: [],
     searchFields: [
@@ -73,12 +79,24 @@ export const EMPLOYES_LIST = defineLocalList({
   newPath: '/a/employes/nouveau',
 });
 
+/**
+ * Employés › Photo manquante (0198, employees.edit): the same list opened on "Photo à prendre" (employees made
+ * by an import, still on the silhouette). A row opens the form, where "Ajouter la photo" takes the picture.
+ */
+export const EMPLOYES_PHOTO_LIST: typeof EMPLOYES_LIST = {
+  ...EMPLOYES_LIST,
+  key: 'employes.photo',
+  search: { ...EMPLOYES_LIST.search, defaultFilters: ['photo_missing'] },
+};
+
+const kanbanLines = (w: Worker) => [w.trade, kindLabel(w.workerKind), isPhotoMissing(w) ? i18n.t('photo.badge', { ns: 'employes' }) : ''].filter(Boolean);
+
 export const EMPLOYES_KANBAN = defineKanban({
   list: EMPLOYES_LIST,
   title: (w: Worker) => w.displayName,
   subtitle: (w: Worker) => [w.trade, kindLabel(w.workerKind)].filter(Boolean).join(' · '),
   image: (w: Worker) => photoUrl(w.facePhotoPath),
-  lines: (w: Worker) => [w.trade, kindLabel(w.workerKind)].filter(Boolean),
+  lines: kanbanLines,
 });
 
 /** workers.list holds the employee (no workers.get): one cached read for the list and the form. */
@@ -137,10 +155,11 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
   status: () => '',
   steps: [],
   extraSteps: [],
-  actions: () => [],
+  // 0198: an employee still on the silhouette: take the real photo (employees.edit)
+  actions: (w) => (w && w.active && isPhotoMissing(w) ? [{ id: 'addPhoto', labelKey: k('photo.add'), primary: true, needs: EDIT, dialog: AddPhotoDialog }] : []),
   banner(w) {
-    const b = identityBanner(w);
-    return b ? { tone: b.tone, labelKey: k(`identity.${b.key}`) } : null;
+    const b = employeeBanner(w);
+    return b ? { tone: b.tone, labelKey: k(b.key) } : null;
   },
   photo: (w) => photoUrl(w?.facePhotoPath),
   titleField: { id: 'displayName', labelKey: k('fields.displayName'), widget: 'char', required: true, placeholderKey: k('fields.displayNamePlaceholder'), get: (d) => d.displayName, set: (d, v) => ({ ...d, displayName: String(v ?? '') }) },
@@ -178,6 +197,7 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
 
 export const SCREENS: AppScreens = {
   employes: { list: EMPLOYES_LIST, kanban: EMPLOYES_KANBAN, form: EMPLOYE_FORM },
+  'photo-manquante': { list: EMPLOYES_PHOTO_LIST, form: EMPLOYE_FORM },
   nouveau: { page: NewEmployeePage },
   departements: { list: DEPARTEMENTS_LIST },
   'config-departements': { list: DEPARTEMENTS_LIST },

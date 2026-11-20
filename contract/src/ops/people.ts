@@ -187,6 +187,20 @@ export const employeesSetWage = defineOp({
   output: Ok,
 });
 
+/**
+ * 0198 "photo à prendre" (Excel imports, Ali 2026-11-19). employees.edit (who may add the photo). ACTIVE
+ * employees of the company still on the neutral silhouette (made with workers.save facePhotoPath
+ * PHOTO_PLACEHOLDER_FACE): count = all of them, rows = 500 at most, by name. The Accueil tile reads the count.
+ */
+export const employeesMissingPhoto = defineOp({
+  name: 'employees.missing_photo',
+  input: z.strictObject({}),
+  output: z.strictObject({
+    count: z.number().int().min(0),
+    rows: z.array(z.strictObject({ id: Id, displayName: z.string(), workerKind: z.enum(['permanent', 'journalier', 'tacheron']), trade: z.string() })),
+  }),
+});
+
 export const PEOPLE_OPS = [
   peopleList,
   peopleCreate,
@@ -207,4 +221,5 @@ export const PEOPLE_OPS = [
   employeesList,
   employeesSave,
   employeesSetWage,
+  employeesMissingPhoto,
 ] as const;
