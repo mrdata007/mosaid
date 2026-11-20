@@ -74,7 +74,7 @@ const OPS = {
   targets: internal('imports.targets'),
   permissions: internal('me.permissions'),
   list: internal('imports.list'),
-  cancel: internal('imports.cancel'),
+  expire: internal('imports.expire_unrun'),
   refused: internal('imports.refused_cells'),
 } as const;
 const OWN: ReadonlySet<RegistryEntry> = new Set(Object.values(OPS));
@@ -102,8 +102,9 @@ export const ABANDONED_AFTER_MS = 30 * 60_000;
  * The caller's abandoned dry runs (BUG-11), ended so they stop holding the open-jobs quota: his own
  * jobs that never started importing (uploaded / mapped / checking / checked), of the same target (a
  * new file replaces the old test), or of any target once older than ABANDONED_AFTER_MS. Through
- * imports.list and imports.cancel as the caller (nothing was imported by such a job; cancel drops
- * its cells). The job `keep` (an upload retry on its own id) is never touched. Answers how many.
+ * imports.list and imports.expire_unrun as the caller (S3-1: the database ends the job only if it is
+ * still unrun under its lock, so a run started since the list is never stopped; its cells are dropped).
+ * The job `keep` (an upload retry on its own id) is never touched. Answers how many were ended.
  */
 export async function expireAbandoned(deps: EngineDeps, token: string, keep: string, target: string): Promise<number> {
   const jobs = (await runOp(deps.exec, OPS.list, token, {})) as { id: string; target: string; status: string; mine: boolean; createdAt: string }[];
@@ -112,8 +113,8 @@ export async function expireAbandoned(deps: EngineDeps, token: string, keep: str
   for (const j of jobs) {
     if (!j.mine || j.id === keep || !UNRUN.has(j.status)) continue;
     if (j.target !== target && now - new Date(j.createdAt).getTime() < ABANDONED_AFTER_MS) continue;
-    await runOp(deps.exec, OPS.cancel, token, { jobId: j.id });
-    n++;
+    const r = (await runOp(deps.exec, OPS.expire, token, { jobId: j.id })) as { ended: boolean };
+    if (r.ended) n++;
   }
   return n;
 }

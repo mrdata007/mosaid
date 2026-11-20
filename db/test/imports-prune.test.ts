@@ -4,6 +4,7 @@
 // - import_job_refused_cells: the author's error lines, cells NOT masked, mapped columns only;
 //   another person / company -> not_found, no data.import -> forbidden_role, older than 24 h -> []
 // - the rows stay unreadable to anyone but the author (RLS)
+// - S3-1 import_job_expire_unrun: ends the author's job only while unrun (never an importing one)
 // Test data only: invented companies and values.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -134,6 +135,43 @@ describe('0196 prune of unmapped cells', () => {
     expect((await refused(c, id)).v).toEqual([{ line: 2, cells: ['Client Un', null, null, null] }]);
     await one(c, 'SELECT app.import_job_cancel($1)', [id]);
     expect((await refused(c, id)).v).toEqual([]);
+  });
+
+  it('S3-1 import_job_expire_unrun: ends an unrun job of the author; an importing / done job is left alone; the user cancel unchanged', async () => {
+    const c = as(A, 'owner');
+    const expire = async (who: UserCtx, id: string) => (await one<{ v: boolean }>(who, 'SELECT app.import_job_expire_unrun($1) AS v', [id])).v;
+    const status = async (id: string) => (await t.asAdmin((q) => q<{ s: string; p: string | null }>('SELECT status AS s, cells_purged_at::text AS p FROM import_jobs WHERE id = $1', [id])))[0]!;
+    // uploaded, mapped, checked: ended, cells dropped
+    const up = await stagedJob(c);
+    expect(await expire(c, up)).toBe(true);
+    expect((await status(up)).s).toBe('cancelled');
+    expect(await stored(up)).toEqual([null, null, null]);
+    expect(await expire(c, up)).toBe(false); // already ended: false, no error
+    const checked = await stagedJob(c);
+    const h1 = await setMapping(c, checked, { name: 0 });
+    await save(c, checked, 'check', 0, h1, ['ok', 'ok', 'ok']);
+    expect((await status(checked)).s).toBe('checked');
+    expect(await expire(c, checked)).toBe(true);
+    // a run started (importing): left alone, cells kept; the user cancel still stops it
+    const running = await stagedJob(c);
+    const h2 = await setMapping(c, running, { name: 0 });
+    await save(c, running, 'check', 0, h2, ['ok', 'ok', 'ok']);
+    await t.asUser(c, async (q) => {
+      await q(`SELECT app.import_chunk_begin($1, 'customers', 'run', 0, 1, $2)`, [running, h2]);
+      await q('SELECT app.import_chunk_save($1, $2, $3, $4, $5::jsonb)', [running, 'run', 0, h2, results(0, ['created'])]);
+    });
+    expect((await status(running)).s).toBe('importing');
+    expect(await expire(c, running)).toBe(false);
+    expect(await status(running)).toEqual({ s: 'importing', p: null });
+    expect((await stored(running))[1]).toEqual(['Client Deux', null, null, null]);
+    // someone else's job (even the owner on an admin's job) / another company: not_found; no data.import: refused
+    const adminJob = await stagedJob(as(A, 'admin'));
+    expect(await err(c, 'SELECT app.import_job_expire_unrun($1)', [adminJob])).toBe('not_found');
+    expect(await err(as(B, 'owner'), 'SELECT app.import_job_expire_unrun($1)', [running])).toBe('not_found');
+    expect(await err(as(A, 'ventes'), 'SELECT app.import_job_expire_unrun($1)', [running])).toBe('forbidden_role');
+    expect((await one<{ v: boolean }>(c, 'SELECT app.import_job_cancel($1) AS v', [running])).v).toBe(true);
+    expect((await status(running)).s).toBe('cancelled');
+    await one(as(A, 'admin'), 'SELECT app.import_job_cancel($1)', [adminJob]);
   });
 
   it('helpers are not callable by app_user', async () => {

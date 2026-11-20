@@ -200,6 +200,13 @@ export const importsCells = defineOp({ name: 'imports.cells', input: z.strictObj
  */
 export const importsRefusedCells = defineOp({ name: 'imports.refused_cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
 
+/**
+ * S3-1 (0196): ends the caller's own job only while it never started importing (uploaded / mapped /
+ * checking / checked), under the job's lock; `ended` false when it has moved on (importing, done...),
+ * nothing changed. For the API's clean-up of abandoned tests; the user's cancel stays imports.cancel.
+ */
+export const importsExpireUnrun = defineOp({ name: 'imports.expire_unrun', input: z.strictObject({ jobId: Id }), output: z.strictObject({ ended: z.boolean() }) });
+
 export const ImportChunkState = z.strictObject({
   replay: z.boolean(),
   status: ImportJobStatus,

@@ -7,16 +7,19 @@
 //   S2-2   "Montant TTC" never taken for "Reste à payer" by itself; a file note when mapped beside "Réglé"
 //   BUG-8  "valeur refusée" names the column, with the value and the limit
 //   BUG-11 an abandoned test no longer blocks the open-jobs quota
+//   S3-1   the clean-up of abandoned tests never stops a job that went importing after the list
 //   BUG-12 a personal column no field of the target can take is never stored
 import { randomUUID } from 'node:crypto';
 import { CUSTOMERS_IMPORT_META, STOCK_OPENING_IMPORT_META, importMessage } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ABANDONED_AFTER_MS, fileNotes, footerLines, inputIssue } from '../src/imports/engine.js';
+import type { Role } from '../../db/src/seed.js';
+import { runOp, type Session, type SessionResolver } from '../src/executor.js';
+import { ABANDONED_AFTER_MS, expireAbandoned, fileNotes, footerLines, inputIssue } from '../src/imports/engine.js';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
 import { REASON_HEADER, reportRow, templateFileName } from '../src/imports/routes.js';
 import { customersTarget } from '../src/imports/targets/customers.js';
-import { REGISTRY } from '../src/registry/index.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { csvFile, startHarness, type Harness } from './fixtures/imports-harness.js';
 import { bearer } from './helpers.js';
 
@@ -295,5 +298,46 @@ describe('BUG-11: abandoned tests do not hold the open-jobs quota', () => {
     expect(st.get(mine)).toBe('cancelled');
     expect(st.get(his)).toBe('uploaded');
     expect(st.get(e)).toBe('uploaded');
+  });
+});
+
+describe('S3-1: the clean-up of abandoned tests never cancels a run started meanwhile', () => {
+  it('a job listed as checked that went importing before its turn is left alone; the other unrun one is ended', async () => {
+    await h.t.asAdmin((q) => q(`UPDATE import_jobs SET status = 'cancelled' WHERE company_id = $1 AND status NOT IN ('done', 'cancelled', 'expired')`, [h.A.companyId]));
+    const owner = h.tok(h.A, 'owner');
+    const racing = randomUUID();
+    const idle = randomUUID();
+    expect((await h.upload(owner, racing, csvFile(['Nom'], [['Course Un']]), 'customers', 'r.csv')).status).toBe(200);
+    expect((await h.upload(owner, idle, csvFile(['Nom'], [['Course Deux']]), 'customers', 'i.csv')).status).toBe(200);
+    await h.mapJob(owner, racing, { name: 0 });
+    await h.checkAll(owner, racing);
+    // the same people as the harness; before the 2nd op (after imports.list), "racing" starts importing
+    let calls = 0;
+    const sessions: SessionResolver = async (_c, token) => {
+      const [companyId, role] = token.split('.') as [string, Role];
+      const co = [h.A, h.B].find((c) => c.companyId === companyId)!;
+      const s: Session = { userId: co.userIds[role], companyId, deviceId: co.deviceId, isShop: false, pinVerifiedAt: new Date() };
+      return s;
+    };
+    const pool = {
+      async connect() {
+        calls++;
+        if (calls === 2) await h.t.asAdmin((q) => q(`UPDATE import_jobs SET status = 'importing' WHERE id = $1`, [racing]));
+        return h.pool.connect();
+      },
+      end: async () => {},
+    };
+    const deps = { exec: { pool, sessions, now: () => new Date() }, registry: REGISTRY, targets: new Map(), log: () => {} };
+    expect(await expireAbandoned(deps, owner, randomUUID(), 'customers')).toBe(1);
+    const st = await statuses(owner);
+    expect(st.get(racing)).toBe('importing');
+    expect(st.get(idle)).toBe('cancelled');
+    expect(await h.count('SELECT count(*)::int AS n FROM import_job_rows WHERE job_id = $1 AND cells IS NOT NULL', [racing])).toBe(1);
+    // the internal op answers ended: false on it, and is never public
+    const op = INTERNAL_REGISTRY.get('imports.expire_unrun')!;
+    expect(await runOp(deps.exec, op, owner, { jobId: racing })).toEqual({ ended: false });
+    expect(REGISTRY.has('imports.expire_unrun')).toBe(false);
+    expect((await h.op('imports.expire_unrun', owner, { jobId: racing })).status).toBe(404);
+    await h.t.asAdmin((q) => q(`UPDATE import_jobs SET status = 'cancelled' WHERE id = $1`, [racing]));
   });
 });

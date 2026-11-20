@@ -18,6 +18,12 @@
 --    read keeps masking personal columns (imports.rows, imports.get).
 -- 4. Jobs already tested / run when this ships: pruned here, the same way.
 --
+-- 5. app.import_job_expire_unrun(job) (new, data.import, internal op imports.expire_unrun; S3-1): the
+--    API's clean-up of the caller's abandoned tests (expireAbandoned) listed the jobs then called
+--    import_job_cancel, which also stops an importing job: a run started in between was cancelled.
+--    This one locks the job and ends it only while it never started importing (uploaded / mapped /
+--    checking / checked); anything else -> false, nothing changed. The author's own jobs only.
+--    import_job_cancel (the user's "Annuler") is unchanged.
 -- Restated from 0195 (latest bodies): app.import_job_set_mapping, app.import_chunk_save.
 -- Error codes: import_column_pruned (new, 400).
 
@@ -226,6 +232,34 @@ CREATE FUNCTION app.import_job_refused_cells(p_job uuid) RETURNS jsonb
   END
   $$;
 
+-- S3-1: ends the caller's own job only while it never started importing (uploaded / mapped / checking /
+-- checked), under the job's row lock: a job that went importing (or ended) since the API listed it ->
+-- false, untouched. Cells deleted, like import_job_cancel. Someone else's job / another company /
+-- a hidden pack job -> not_found.
+CREATE FUNCTION app.import_job_expire_unrun(p_job uuid) RETURNS boolean
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v public.import_jobs;
+  BEGIN
+    PERFORM app.require_permission('data.import');
+    SELECT j.* INTO v FROM public.import_jobs j
+     WHERE j.company_id = app.current_company_id() AND j.id = p_job AND j.created_by = app.current_user_id()
+     FOR UPDATE;
+    IF NOT FOUND OR NOT app.import_job_visible(v.target) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF v.status NOT IN ('uploaded', 'mapped', 'checking', 'checked') OR NOT app._import_is_open(v.status, v.created_at) THEN
+      RETURN false;
+    END IF;
+    UPDATE public.import_job_rows r SET cells = NULL WHERE r.job_id = v.id;
+    UPDATE public.import_jobs j SET status = 'cancelled', finished_at = now(), cells_purged_at = now(), updated_at = now()
+     WHERE j.id = v.id;
+    RETURN true;
+  END
+  $$;
+
 -- Jobs already tested or run: pruned now (their mapping is the one their results were made with).
 UPDATE public.import_job_rows r SET cells = app._import_keep_cells(r.cells, app._import_mapped_columns(j.mapping))
   FROM public.import_jobs j
@@ -248,7 +282,8 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app.import_job_set_mapping(uuid,jsonb,jsonb)',
     'app.import_chunk_save(uuid,text,integer,text,jsonb,jsonb)',
-    'app.import_job_refused_cells(uuid)'] LOOP
+    'app.import_job_refused_cells(uuid)',
+    'app.import_job_expire_unrun(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);

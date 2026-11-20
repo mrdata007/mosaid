@@ -9,6 +9,7 @@ import {
   IMPORT_TARGET_METAS,
   importsCancel,
   importsCells,
+  importsExpireUnrun,
   importsChunkBegin,
   importsChunkSave,
   importsFinish,
@@ -204,6 +205,14 @@ export const IMPORTS_INTERNAL_ENTRIES = [
     params: (i) => [i.jobId],
     guard: IMPORT,
     map: v,
+  }),
+  // S3-1: the clean-up of the caller's abandoned tests (engine expireAbandoned). Ends a job only while it
+  // never started importing, under the job's lock (a run started since the list is left alone). Never public.
+  registerOp(importsExpireUnrun, {
+    sql: `SELECT app.import_job_expire_unrun($1::uuid) AS v`,
+    params: (i) => [i.jobId],
+    guard: IMPORT,
+    map: (rows) => ({ ended: rows[0]?.v === true }),
   }),
   registerOp(importsChunkBegin, {
     sql: `SELECT app.import_chunk_begin($1::uuid, $2::text, $3::text, $4::integer, $5::integer, $6::text) AS v`,
