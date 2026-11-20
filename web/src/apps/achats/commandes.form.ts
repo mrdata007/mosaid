@@ -304,6 +304,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       widget: 'many2one',
       required: true,
       placeholderKey: k('fields.supplierPlaceholder'),
+      opens: 'supplier',
       get: (d) => d.supplier,
       set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }),
       // purchase_orders.update has no supplier: it is chosen once

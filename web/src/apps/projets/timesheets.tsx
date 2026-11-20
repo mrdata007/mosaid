@@ -287,9 +287,9 @@ export const LINE_FORM: FormDef<Line, LineDraft> = {
       : [],
   left: [
     { id: 'workDate', labelKey: pk('fields.workDate'), widget: 'date', required: true, get: (d) => d.workDate, set: (d, v) => ({ ...d, workDate: (v as string | null) ?? null }), readOnly: locked } satisfies LF,
-    { id: 'employee', labelKey: pk('fields.employee'), widget: 'many2one', source: employeeSource, placeholderKey: pk('fields.employeeMe'), get: (d) => d.employee, set: (d, v) => ({ ...d, employee: (v as Option | null) ?? null }), readOnly: locked } satisfies LF,
-    { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null, task: null }), readOnly: locked } satisfies LF,
-    { id: 'task', labelKey: pk('fields.task'), widget: 'many2one', source: taskSource, get: (d) => d.task, set: (d, v) => ({ ...d, task: (v as Option | null) ?? null }), readOnly: locked } satisfies LF,
+    { id: 'employee', labelKey: pk('fields.employee'), widget: 'many2one', opens: 'employee', source: employeeSource, placeholderKey: pk('fields.employeeMe'), get: (d) => d.employee, set: (d, v) => ({ ...d, employee: (v as Option | null) ?? null }), readOnly: locked } satisfies LF,
+    { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', opens: 'project', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null, task: null }), readOnly: locked } satisfies LF,
+    { id: 'task', labelKey: pk('fields.task'), widget: 'many2one', opens: 'project_task', source: taskSource, get: (d) => d.task, set: (d, v) => ({ ...d, task: (v as Option | null) ?? null }), readOnly: locked } satisfies LF,
   ],
   right: [
     { id: 'hours', labelKey: pk('fields.hours'), widget: 'char', required: true, placeholderKey: pk('fields.hoursPlaceholder'), get: (d) => d.hours, set: (d, v) => ({ ...d, hours: String(v ?? '') }), readOnly: locked } satisfies LF,

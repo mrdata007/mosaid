@@ -290,6 +290,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       widget: 'many2one',
       required: true,
       placeholderKey: 'ventes:devisForm.customerPlaceholder',
+      opens: 'customer',
       get: (d) => d.customer,
       set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }),
       // the database keeps the customer of a saved quote (quotes.update has no customer)

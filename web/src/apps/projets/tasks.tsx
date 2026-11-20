@@ -227,7 +227,7 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
   actions: (r) => (r ? [{ id: 'start', labelKey: pk('actions.start'), primary: true, stub: true }] : []),
   gear: (r) => (r ? [{ id: 'archive', labelKey: pk('actions.archive'), stub: true }, { id: 'duplicate', labelKey: pk('actions.duplicate'), stub: true }] : []),
   left: [
-    { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null }), readOnly: (r) => r !== null } satisfies TF,
+    { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', opens: 'project', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null }), readOnly: (r) => r !== null } satisfies TF,
     { id: 'parent', labelKey: pk('fields.parent'), widget: 'char', get: (_d, r) => r?.parentTitle ?? null, readOnly: () => true, hidden: (r) => !r?.parentTitle } satisfies TF,
     { id: 'assignees', labelKey: pk('fields.assignees'), widget: 'tags', useOptions: useEmployeeOptions, get: (d) => d.assignees, set: (d, v) => ({ ...d, assignees: v as string[] }) } satisfies TF,
     { id: 'tags', labelKey: pk('fields.tags'), widget: 'tags', useOptions: useTagOptions, get: (d) => d.tags, set: (d, v) => ({ ...d, tags: v as string[] }) } satisfies TF,

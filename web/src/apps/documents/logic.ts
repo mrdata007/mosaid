@@ -207,24 +207,12 @@ export function docName(fileName: string): string {
   return (t === '' ? 'document' : t).slice(0, 200);
 }
 
-/** Where a linked record opens in the web (null: no screen for that type yet). */
-export function recordPath(type: string, id: string): string | null {
-  const paths: Record<string, string> = {
-    quote: '/a/ventes/devis',
-    sales_order: '/a/ventes/commandes',
-    invoice: '/a/comptabilite/factures',
-    customer: '/a/ventes/clients',
-    supplier: '/a/comptabilite/fournisseurs',
-    purchase_order: '/a/achats/bons',
-    receipt: '/a/achats/receptions',
-    supplier_invoice: '/a/comptabilite/factures-fournisseurs',
-    payment: '/a/comptabilite/paiements',
-    product: '/a/ventes/produits',
-    item: '/a/ventes/produits',
-  };
-  const base = paths[type];
-  return base ? `${base}/${encodeURIComponent(id)}` : null;
-}
+/**
+ * Where a linked record opens in the web (null: no screen for that type yet). The map lives in
+ * apps/record-links.ts (shared with the forms and the activity systray); the inspector uses useRecordLink, which
+ * also checks the person's rights and tells a supplier payment from a customer payment.
+ */
+export { recordPath } from '../record-links';
 
 /** The file route: images and PDFs open in a tab (sandboxed by the server), the rest is saved. */
 export function fileUrl(base: string, fileId: string): string {

@@ -37,7 +37,8 @@ import { Loading } from '../../views/states/states';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { uploadKey, uploadThen, withEvent, withEventGoneIsDone } from './events';
-import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, fileUrl, formatBytes, recordPath, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
+import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, fileUrl, formatBytes, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
+import { useRecordLink } from '../useRecordLink';
 import { FileIcon } from './icons';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
@@ -187,7 +188,8 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
   const tags = tagLabels(categories, doc.tagIds);
   const offered = categoriesFor(categories, doc.folderId).flatMap((c) => c.tags.filter((t) => !doc.tagIds.includes(t.id)).map((t) => ({ id: t.id, text: `${c.name} > ${t.name}` })));
   const targets = writableFolders(folders);
-  const path = doc.linkedType && doc.linkedId ? recordPath(doc.linkedType, doc.linkedId) : null;
+  // the linked record's screen when the person may open it (a supplier payment opens the supplier payments, B7)
+  const path = useRecordLink(doc.linkedType, doc.linkedId);
 
   const rename = () => {
     const n = name.trim();

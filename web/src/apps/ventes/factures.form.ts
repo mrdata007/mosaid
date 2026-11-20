@@ -215,7 +215,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     return r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document', fit: true, to: `/a/ventes/commandes/${encodeURIComponent(r.salesOrderId)}` }] : [];
   },
   left: [
-    { id: 'customer', labelKey: k('customer'), widget: 'many2one', get: (d) => d.customer, readOnly: () => true, useHint: (d) => useCustomerBlock(d.customer) },
+    { id: 'customer', labelKey: k('customer'), widget: 'many2one', opens: 'customer', get: (d) => d.customer, readOnly: () => true, useHint: (d) => useCustomerBlock(d.customer) },
     { id: 'deliveryAddress', labelKey: k('deliveryAddress'), widget: 'many2one', get: () => null, stub: true },
     { id: 'amountWords', labelKey: k('amountWords'), widget: 'char', get: () => null, stub: true },
     { id: 'orderRef', labelKey: k('orderRef'), widget: 'char', get: () => null, stub: true },
