@@ -1,10 +1,12 @@
 // Santé du système (GET /admin/v1/health): migration level, server time, database size, what the customer API
-// runs with (yes / no only), the server jobs' last beats, inbox failures, the last notice import nights.
+// runs with (yes / no only), the server jobs' last beats, inbox failures, the demo requests still new (0208),
+// the last notice import nights.
 // Honest by design (plan R7): a job never reported is "Inconnu", a beat older than twice its period is
 // "En retard"; only a recent good beat is green. A flag never reported is "Inconnu", never "Oui".
 import type { AdminHealthAnswer, z } from '@erp/contract';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { adminErrorKey } from '../api';
 import { formatBytes, formatCount } from '../format';
@@ -123,6 +125,20 @@ export function HealthView({ h }: { h: Health }) {
           </Row>
           <Row label={t('health.inboxStuck')}>
             <CountBadge n={h.inbox.stuckReading} />
+          </Row>
+        </section>
+
+        <section className="mo-adm-section" aria-labelledby="mo-adm-demo">
+          <h2 id="mo-adm-demo" className="mo-adm-h2">
+            {t('health.demo')}
+          </h2>
+          <Row label={t('health.demoNew')}>
+            <span className="mo-adm-inline">
+              <span className="o-badge" data-tone={h.demoRequestsNew > 0 ? 'info' : 'neutral'}>
+                {formatCount(h.demoRequestsNew)}
+              </span>
+              <Link to="/demandes">{t('health.demoOpen')}</Link>
+            </span>
           </Row>
         </section>
 

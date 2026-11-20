@@ -68,6 +68,8 @@ export interface AdminApi {
   post<T>(path: string, body?: unknown): Promise<T>;
   /** An admin write: clientEventId + reason added. */
   write<T>(path: string, body: Record<string, unknown>, opts: WriteOptions): Promise<T>;
+  /** An admin write whose answer is a file (the demo-requests CSV): the text; a refusal is still `{ code }`. */
+  writeText(path: string, body: Record<string, unknown>, opts: WriteOptions): Promise<string>;
 }
 
 /** Paths whose no_session is an answer, not a lost session (the login form, the first session check). */
@@ -77,8 +79,8 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
   const doFetch = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
   const newId = opts.newId ?? (() => crypto.randomUUID());
 
-  async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { 'X-Mosaid-Admin': '1', Accept: 'application/json' };
+  async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, asText = false): Promise<T> {
+    const headers: Record<string, string> = { 'X-Mosaid-Admin': '1', Accept: asText ? 'text/csv, application/json' : 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let res: Response;
     try {
@@ -95,6 +97,7 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
     hooks.onActivity?.();
     let data: unknown = null;
     const text = await res.text().catch(() => '');
+    if (asText && res.ok) return text as T;
     if (text) {
       try {
         data = JSON.parse(text);
@@ -124,6 +127,9 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
     },
     write<T>(path: string, body: Record<string, unknown>, o: WriteOptions) {
       return request<T>('POST', path, { ...body, clientEventId: newId(), reason: o.reason.trim() });
+    },
+    writeText(path: string, body: Record<string, unknown>, o: WriteOptions) {
+      return request<string>('POST', path, { ...body, clientEventId: newId(), reason: o.reason.trim() }, true);
     },
   };
 }

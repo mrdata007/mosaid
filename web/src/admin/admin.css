@@ -34,6 +34,13 @@
   margin-block-start: var(--mo-s-3);
 }
 
+/* a badge and a link side by side (Health: demo requests) */
+.mo-adm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+
 .mo-adm-reason {
   inline-size: 100%;
   padding: var(--mo-s-3);

@@ -8,7 +8,7 @@ const job = (j: string, state: string, at: string | null = '2026-11-20T08:00:00.
 
 const HEALTH = {
   serverTime: '2026-11-20T10:00:00.000Z',
-  lastMigration: '0207_staff_writes',
+  lastMigration: '0208_staff_demo_and_ai',
   databaseBytes: 52_428_800,
   flags: { sms: 'yes', email: 'no', aiClient: null, inboxReader: 'yes' },
   flagsAt: '2026-11-20T07:00:00.000Z',
@@ -21,6 +21,7 @@ const HEALTH = {
     job('health_beat', 'unknown', null),
   ],
   inbox: { failed: 2, stuckReading: 0 },
+  demoRequestsNew: 4,
   noticeRuns: [{ startedAt: '2026-11-20T02:00:00.000Z', endedAt: null, requests: 12, newNotices: 3, knownNotices: 40, unreadable: 1, stoppedReason: null }],
 };
 
@@ -29,7 +30,7 @@ const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElem
 describe('health page', () => {
   it('migration, size, flags (unknown stays unknown), jobs with honest states, inbox, notice runs', async () => {
     renderAdmin({ 'GET /session': [sessionAs('lecture')], 'GET /health': [ok(HEALTH)] }, '/sante');
-    expect(await screen.findByText('0207_staff_writes')).toBeInTheDocument();
+    expect(await screen.findByText('0208_staff_demo_and_ai')).toBeInTheDocument();
     expect(document.body).toHaveTextContent(/50\sMo/);
     // flags: yes / no / unknown
     const flag = (label: string) => screen.getByText(label).closest('.o-field') as HTMLElement;
@@ -52,6 +53,9 @@ describe('health page', () => {
     // inbox and notice runs
     expect(screen.getByText('Lectures en échec').closest('.o-field')).toHaveTextContent('2');
     expect(rowOf('En cours')).toHaveTextContent('12');
+    // demo requests still new (0208), with a link to the list
+    expect(screen.getByText('Nouvelles demandes à traiter').closest('.o-field')).toHaveTextContent('4');
+    expect(screen.getByRole('link', { name: 'Voir les demandes' })).toHaveAttribute('href', '/demandes');
   });
 
   it('nothing reported yet: every job unknown, flags unknown, "Jamais signalé"; no run', async () => {
@@ -73,6 +77,6 @@ describe('health page', () => {
     const { user } = renderAdmin({ 'GET /session': [sessionAs('lecture')], 'GET /health': [fail(500, 'internal'), ok(HEALTH)] }, '/sante');
     expect(await screen.findByText('Une erreur est survenue. Réessayez.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /réessayer/i }));
-    expect(await screen.findByText('0207_staff_writes')).toBeInTheDocument();
+    expect(await screen.findByText('0208_staff_demo_and_ai')).toBeInTheDocument();
   });
 });

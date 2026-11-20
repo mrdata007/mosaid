@@ -4,13 +4,16 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router';
 import { ErrorState, Loading, ToastProvider } from '../views/states/states';
+import { AiCompanyPage } from './ai/AiCompanyPage';
+import { AiUsagePage } from './ai/AiUsagePage';
 import { AuditPage } from './audit/AuditPage';
 import { CompaniesPage } from './companies/CompaniesPage';
 import { CompanyPage } from './companies/CompanyPage';
+import { DemoPage } from './demo/DemoPage';
 import { HealthPage } from './health/HealthPage';
 import { ChangePasswordPage, LoginPage } from './LoginPage';
 import { useAdminSession } from './session';
-import { AdminShell, PlaceholderPage } from './Shell';
+import { AdminShell } from './Shell';
 import { StaffPage } from './staff/StaffPage';
 
 function Gate({ children }: { children: ReactNode }) {
@@ -24,13 +27,13 @@ function Gate({ children }: { children: ReactNode }) {
 }
 
 export function AdminRoutes() {
-  const { t } = useTranslation('admin');
   return (
     <Routes>
       <Route path="/entreprises" element={<CompaniesPage />} />
       <Route path="/entreprises/:id" element={<CompanyPage />} />
-      <Route path="/demandes" element={<PlaceholderPage title={t('menu.demo')} />} />
-      <Route path="/ia" element={<PlaceholderPage title={t('menu.ai')} />} />
+      <Route path="/demandes" element={<DemoPage />} />
+      <Route path="/ia" element={<AiUsagePage />} />
+      <Route path="/ia/:id" element={<AiCompanyPage />} />
       <Route path="/sante" element={<HealthPage />} />
       <Route path="/journal" element={<AuditPage />} />
       <Route path="/equipe" element={<StaffPage />} />
