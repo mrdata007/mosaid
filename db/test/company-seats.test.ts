@@ -80,6 +80,12 @@ describe('app.admin_create_company_with_seats (T11)', () => {
       [m.company_id],
     );
     expect(co[0]).toEqual({ name: 'Menuiserie Deux Places', roles: 13 });
+    // 0217: the company starts with the five Moroccan VAT rates, all active.
+    const rates = await sql<{ rate_bp: number; active: boolean }>(
+      'SELECT rate_bp, active FROM vat_rates WHERE company_id = $1 ORDER BY rate_bp',
+      [m.company_id],
+    );
+    expect(rates).toEqual([0, 700, 1000, 1400, 2000].map((rate_bp) => ({ rate_bp, active: true })));
     const seats = await sql<{ id: string; is_owner: boolean; template_key: string | null; manage: boolean; phone: string; pw_hash: string | null; pw_temporary: boolean; pin_hash: string | null; devices: number }>(
       `SELECT m.user_id::text AS id, r.is_owner, r.template_key,
               EXISTS (SELECT 1 FROM role_permissions rp WHERE rp.company_id = r.company_id AND rp.role_id = r.id AND rp.permission_code = 'users.manage') AS manage,

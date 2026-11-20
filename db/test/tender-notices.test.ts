@@ -126,12 +126,23 @@ describe('the importer role sees no company data', () => {
         WHERE n.nspname IN ('app', 'auth', 'public') AND p.prosecdef AND has_function_privilege('app_notice_importer', p.oid, 'EXECUTE')
         ORDER BY 1`,
     );
-    expect(r.map((x) => x.f)).toEqual(['notice_import_begin', 'notice_import_end', 'notice_import_history', 'notice_import_publish', 'notice_known']);
+    // + the refresh pass (0218)
+    expect(r.map((x) => x.f)).toEqual([
+      'notice_import_begin',
+      'notice_import_end',
+      'notice_import_history',
+      'notice_import_publish',
+      'notice_import_refresh',
+      'notice_known',
+      'notice_refresh_due',
+    ]);
   });
 
   it('app_user cannot call the import functions', async () => {
     expect(await code(user(as(A, 'owner'), 'SELECT app.notice_import_begin()'))).toMatch(/permission denied/);
     expect(await code(user(as(A, 'owner'), `SELECT app.notice_import_publish(gen_random_uuid(), '[]')`))).toMatch(/permission denied/);
+    expect(await code(user(as(A, 'owner'), `SELECT app.notice_import_refresh(gen_random_uuid(), '[]')`))).toMatch(/permission denied/);
+    expect(await code(user(as(A, 'owner'), `SELECT * FROM app.notice_refresh_due(10)`))).toMatch(/permission denied/);
   });
 });
 

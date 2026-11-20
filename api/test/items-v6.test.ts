@@ -231,7 +231,8 @@ describe('0061 item sale price', () => {
     contexts.set(shopTok, { userId: u, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true });
     // production + catalog.edit, without sale_prices.view
     await sql(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'catalog.edit')`, [L.co.companyId, L.co.roleIds.production]);
-    await sql(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 1000, 'old', false)`, [L.co.companyId]);
+    await sql(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 1000, 'old', false)
+                ON CONFLICT (company_id, rate_bp) DO UPDATE SET label = excluded.label, active = false`, [L.co.companyId]);
   });
 
   it('owner writes it with the item in one call; stored per base unit with the company mode; audited; read on items.get, stock.items, items.list', async () => {
@@ -282,7 +283,7 @@ describe('0061 item sale price', () => {
     const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
     for (const [payload, code] of [
       [{ salePriceCentimes: 500, saleVatRateBp: 1000 }, 'invalid_rate'],
-      [{ salePriceCentimes: 500, saleVatRateBp: 700 }, 'invalid_rate'],
+      [{ salePriceCentimes: 500, saleVatRateBp: 1234 }, 'invalid_rate'], // 0217 seeds 700: an unknown rate is 1234
       [{ salePriceCentimes: 500 }, 'invalid_rate'],
       [{ saleVatRateBp: 2000 }, 'invalid_event'],
     ] as const) {

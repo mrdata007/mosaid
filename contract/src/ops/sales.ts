@@ -78,6 +78,23 @@ export const vatRates = defineOp({
 });
 
 /**
+ * company.edit, fresh PIN (0217 app.set_vat_rate). Adds a rate, or changes the label / active flag of the
+ * company's rate with this value (the rate is the key: a rate's value never changes). No delete: a rate used
+ * on lines stays; inactive only hides it from new lines (invalid_rate on a new line). Every company starts
+ * with 20, 14, 10, 7 and 0 % (0217). Label: at most 60 characters; null or blank = none.
+ */
+export const vatSaveRate = defineOp({
+  name: 'vat.save_rate',
+  input: z.strictObject({
+    rateBp: z.number().int().min(0).max(10000),
+    label: z.string().trim().max(60).regex(/^[^\p{Cc}]*$/u).nullable(),
+    active: z.boolean(),
+  }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
  * sales.view. Filters: 'mine' (made by me) AND (any of the status filters, OR-ed). Search: customer
  * name (contains, case-insensitive) or number (DV-2026-0211, 2026-211, 211 or 0211; 0056). Groups: per customer or per status, with
  * count and HT / TTC sums from the database.
@@ -354,6 +371,7 @@ export const SALES_OPS = [
   quotesConfirm,
   quotesCancel,
   vatRates,
+  vatSaveRate,
   quotesList,
   quotesGet,
   quotesCreate,
