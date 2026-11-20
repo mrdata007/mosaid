@@ -11,6 +11,7 @@
 --   app_owner / app_user / app_auth : 0001, 0038
 --   app_notice_importer             : 0135 (login erp_notice_importer: deploy/notice-importer-login.sql)
 --   app_mailer                      : 0202 (login erp_mailer: deploy/mailer-login.sql)
+--   app_staff                       : 0205 (login erp_admin: deploy/admin-login.sql)
 \set ON_ERROR_STOP on
 
 SELECT format('CREATE ROLE %I NOLOGIN NOBYPASSRLS', r)

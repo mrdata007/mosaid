@@ -13,7 +13,7 @@
 #   6. DNS check: site / app / api / mcp / admin names must point to this server (else Let's Encrypt fails)
 #   7. systemd: mosaid.service (start at boot) + the timers (nightly backup, purges, health beat)
 #   7b. admin dashboard login erp_admin (deploy/admin-login.sql, as the db superuser) when it is missing:
-#      the migration 0205 stops without it (erp_migrator cannot create roles)
+#      admin-api cannot start without it (erp_migrator cannot create roles)
 #   8. build + roles (idempotent superuser step, deploy/roles.sql) + migrate + start + smoke test,
 #      then the admin dashboard's manual steps
 # Docs: docs/deploy/README.md. Nothing here creates an account or pays for anything.
@@ -165,8 +165,8 @@ systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mo
 systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer
 
 say "7b. admin dashboard database login (erp_admin), before the migrations"
-# deploy/admin-login.sql as the db superuser, only when erp_admin is missing (plan R3: without it the
-# migration 0205 stops with app_staff_missing; nothing is half-applied). A changed ERP_ADMIN_PASSWORD
+# deploy/admin-login.sql as the db superuser, only when erp_admin is missing (plan R3: without it
+# admin-api cannot start; app_staff itself also comes from deploy/roles.sql). A changed ERP_ADMIN_PASSWORD
 # later: sudo deploy/mosaid.sh admin-login --rotate
 MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" admin-login
 

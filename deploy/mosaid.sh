@@ -76,6 +76,8 @@ start_stack() {
     "${COMPOSE[@]}" logs --no-log-prefix --tail=40 migrate >&2 || true
     echo "---- api ----" >&2
     "${COMPOSE[@]}" logs --no-log-prefix --tail=15 api >&2 || true
+    echo "---- admin-api (no erp_admin login? deploy/mosaid.sh admin-login) ----" >&2
+    "${COMPOSE[@]}" logs --no-log-prefix --tail=15 admin-api >&2 || true
     return 1
   fi
 }
@@ -147,8 +149,8 @@ case "$cmd" in
     echo "health-beat: root_free=${root_free}% backup_free=${backup_free}% ok=${ok}"
     ;;
   admin-login)
-    # 0205 needs the role app_staff and the login erp_admin, which erp_migrator cannot create (no
-    # CREATEROLE). Run as the db container's superuser over its local socket (no password); the
+    # The admin dashboard needs the login erp_admin, which erp_migrator cannot create (no CREATEROLE);
+    # without it admin-api cannot start. Run as the db container's superuser over its local socket (no password); the
     # password of erp_admin comes from ERP_ADMIN_PASSWORD in the env file and reaches psql on its
     # standard input, never on a command line or in a container's environment.
     pw="$(grep -E '^ERP_ADMIN_PASSWORD=' "$MOSAID_ENV_FILE" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//')"
@@ -156,7 +158,9 @@ case "$cmd" in
       echo "admin-login: ERP_ADMIN_PASSWORD missing in $MOSAID_ENV_FILE, or not 24+ characters of A-Z a-z 0-9 _ - (it goes in a URL; deploy/install.sh makes one)" >&2
       exit 1
     fi
-    "${COMPOSE[@]}" up -d --wait db
+    # ensure_roles: waits for the REAL server (TCP; on a fresh volume the first healthy one is initdb's
+    # temporary server) and creates app_staff + erp_migrator's ADMIN OPTION first.
+    ensure_roles
     have="$("${COMPOSE[@]}" exec -T db psql -X -tA -U postgres -d erp -c "SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'")"
     # The SQL files log no statement text: the password never reaches the Postgres log (QA STOP 4 S4-5).
     sql=""
