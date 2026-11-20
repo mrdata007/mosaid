@@ -8,6 +8,7 @@
 // transport), so it cannot drift from the contract. `withWonTender` adds a won tender carrying the worked example's
 // lines to the Marchés server, for the run path won tender -> Créer le marché -> attachement -> décompte -> invoice.
 import {
+  contractsDossier,
   amendmentsApprove,
   amendmentsList,
   amendmentsSave,
@@ -952,3 +953,44 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
 }
 
 export type ContractsServer = ReturnType<typeof contractsServer>;
+
+// ---- Dossier du marché (M-MP-22, contracts.dossier) ----
+type DossierAnswer = OpOutput<typeof contractsDossier>;
+export const DOSSIER_PROJECT = '00000000-0000-4000-8000-0000000086a1';
+export const DOSSIER_GUARANTEE = '00000000-0000-4000-8000-0000000086a2';
+/** The db worked example (db/test/contract-dossier.test.ts), as the server answers it. */
+export function dossierAnswer(over: Partial<DossierAnswer> = {}): DossierAnswer {
+  return {
+    contract: { id: contractId(1), number: 'M-001', object: 'Mur de soutènement', clientKind: 'public', status: 'en_cours', customerId: '00000000-0000-4000-8000-0000000086a3', customerName: 'Commune Test', projectId: DOSSIER_PROJECT, tenderId: null, plannedEndOn: '2026-04-14', daysLate: 0 },
+    amount: { initialHtCentimes: 29_000_000, initialVatCentimes: 5_800_000, initialTtcCentimes: 34_800_000, avenantsTtcCentimes: 1_200_000, currentHtCentimes: 30_000_000, currentVatCentimes: 6_000_000, currentTtcCentimes: 36_000_000 },
+    billing: { billedHtCentimes: 8_000_000, billedTtcCentimes: 9_600_000, billedBp: 2667, draftTtcCentimes: 0, paidCentimes: 5_000_000, outstandingCentimes: 3_640_000, invoiceCount: 1 },
+    blocked: {
+      retenueHeldCentimes: 960_000,
+      cautionsCentimes: 870_000,
+      totalCentimes: 1_830_000,
+      cautions: [{ id: DOSSIER_GUARANTEE, kind: 'definitive', form: 'caution_bancaire', bank: 'Banque Test', reference: 'CD-1', status: 'active', amountCentimes: 870_000, expectedReleaseOn: '2027-06-30' }],
+    },
+    costs: {
+      costBasis: 'ht',
+      labourCentimes: 40_467,
+      materialsCentimes: 3_000,
+      subcontractingCentimes: 500_000,
+      supplierBillsCentimes: 100_000,
+      totalCentimes: 643_467,
+      billedHtCentimes: 8_000_000,
+      marginTodayCentimes: 7_356_533,
+      marginTodayBp: 9196,
+      contractHtCentimes: 30_000_000,
+      plannedCostCentimes: 25_000_000,
+      expectedMarginCentimes: 5_000_000,
+      expectedMarginBp: 1667,
+    },
+    events: [
+      { kind: 'works_end', on: '2026-04-14', late: true, refId: null, decompteNumber: null, amountCentimes: null },
+      { kind: 'payment_due', on: '2026-05-14', late: true, refId: decompteId(1), decompteNumber: 1, amountCentimes: 8_640_000 },
+      { kind: 'caution_release', on: '2027-06-30', late: false, refId: DOSSIER_GUARANTEE, decompteNumber: null, amountCentimes: 870_000 },
+    ],
+    ...over,
+  };
+}
+

@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
-import { CheckState, GuaranteeForm, TenderLineKind, TenderNature } from './tenders.js';
+import { CheckState, GuaranteeForm, GuaranteeKind, GuaranteeStatus, TenderLineKind, TenderNature } from './tenders.js';
 
 export const ContractNature = TenderNature;
 export const ContractClientKind = z.enum(['public', 'private']);
@@ -905,6 +905,103 @@ export const paymentClocksSave = defineOp({
   output: Ok,
 });
 
+/** One dated thing to watch on the dossier. refId: the décompte (payment_due, retenue_release), the guarantee (caution_*), null (works_end). */
+export const DossierEventKind = z.enum(['works_end', 'payment_due', 'retenue_release', 'caution_setup', 'caution_release']);
+
+/**
+ * contracts.view (0185 app.contract_dossier). "Dossier du marché": every figure of one contract in one
+ * read, all computed by the server. Another company's contract or an unknown id -> 404 not_found.
+ * billing: billed = posted décompte invoices minus posted credit notes on them (drafts apart); paid = live
+ * payment allocations; outstanding = per posted invoice max(0, TTC - holdbacks - credit notes - paid).
+ * blocked: retenue de garantie held (posted, not released) + cautions at the bank (active / à libérer /
+ * mainlevée demandée) of the contract or its tender. costs: null unless the caller holds costs.view;
+ * labour + materials + subcontracting + supplierBills = total (the project's actual costs, company cost
+ * basis); marginToday = billed HT - total; expectedMargin = current HT - planned cost (null without budget
+ * lines). events: at most 20, oldest first; late = before today (Casablanca).
+ */
+export const contractsDossier = defineOp({
+  name: 'contracts.dossier',
+  input: z.strictObject({ contractId: Id }),
+  output: z.strictObject({
+    contract: z.strictObject({
+      id: Id,
+      number: z.string(),
+      object: z.string(),
+      clientKind: ContractClientKind,
+      status: ContractStatus,
+      customerId: Id,
+      customerName: z.string(),
+      projectId: Id,
+      tenderId: Id.nullable(),
+      plannedEndOn: IsoDate.nullable(),
+      daysLate: z.number().int(),
+    }),
+    amount: z.strictObject({
+      initialHtCentimes: Centimes,
+      initialVatCentimes: Centimes,
+      initialTtcCentimes: Centimes,
+      avenantsTtcCentimes: Centimes,
+      currentHtCentimes: Centimes,
+      currentVatCentimes: Centimes,
+      currentTtcCentimes: Centimes,
+    }),
+    billing: z.strictObject({
+      billedHtCentimes: Centimes,
+      billedTtcCentimes: Centimes,
+      /** billed TTC / current TTC, basis points; null when the current amount is 0. */
+      billedBp: z.number().int().nullable(),
+      draftTtcCentimes: Centimes,
+      paidCentimes: Centimes,
+      outstandingCentimes: Centimes,
+      invoiceCount: z.number().int(),
+    }),
+    blocked: z.strictObject({
+      retenueHeldCentimes: Centimes,
+      cautionsCentimes: Centimes,
+      totalCentimes: Centimes,
+      cautions: z.array(
+        z.strictObject({
+          id: Id,
+          kind: GuaranteeKind,
+          form: GuaranteeForm,
+          bank: z.string().nullable(),
+          reference: z.string().nullable(),
+          status: GuaranteeStatus,
+          amountCentimes: Centimes,
+          expectedReleaseOn: IsoDate.nullable(),
+        }),
+      ),
+    }),
+    costs: z
+      .strictObject({
+        costBasis: z.enum(['ht', 'ttc']),
+        labourCentimes: Centimes,
+        materialsCentimes: Centimes,
+        subcontractingCentimes: Centimes,
+        supplierBillsCentimes: Centimes,
+        totalCentimes: Centimes,
+        billedHtCentimes: Centimes,
+        marginTodayCentimes: Centimes,
+        marginTodayBp: z.number().int().nullable(),
+        contractHtCentimes: Centimes,
+        plannedCostCentimes: Centimes.nullable(),
+        expectedMarginCentimes: Centimes.nullable(),
+        expectedMarginBp: z.number().int().nullable(),
+      })
+      .nullable(),
+    events: z.array(
+      z.strictObject({
+        kind: DossierEventKind,
+        on: IsoDate,
+        late: z.boolean(),
+        refId: Id.nullable(),
+        decompteNumber: z.number().int().nullable(),
+        amountCentimes: Centimes.nullable(),
+      }),
+    ),
+  }),
+});
+
 export const CONTRACTS_OPS = [
   contractsList,
   contractsGet,
@@ -942,4 +1039,5 @@ export const CONTRACTS_OPS = [
   holdbacksList,
   publicPaymentsList,
   paymentClocksSave,
+  contractsDossier,
 ] as const;

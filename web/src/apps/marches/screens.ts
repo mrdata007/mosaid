@@ -9,6 +9,7 @@ import { AiProposalPage } from './ai-review';
 import { ConfigurationPage } from './config';
 import { CONTRACT_FORM, CONTRACTS_KANBAN, CONTRACTS_LIST } from './contracts';
 import { ATTACHEMENT_FORM, DECOMPTE_FORM, DECOMPTES_LIST } from './decomptes';
+import { DossierPage } from './dossier';
 import { GUARANTEE_FORM, GUARANTEES_KANBAN, GUARANTEES_LIST } from './guarantees';
 import { NOTICE_FORM, NOTICES_KANBAN, NOTICES_LIST } from './notices';
 import { EcheancesPage, PiecesPage } from './pages';
@@ -28,6 +29,7 @@ export const SCREENS: AppScreens = {
   decomptes: { list: DECOMPTES_LIST, form: DECOMPTE_FORM },
   paiements: { page: PaiementsPage },
   attachements: { form: ATTACHEMENT_FORM },
+  dossier: { page: DossierPage },
   'couts-ia': { page: AiCostsPage },
   ia: { page: AiProposalPage },
 };

@@ -327,6 +327,7 @@ function NewDecompteFromContract({ rec, onClose }: { rec: Contract; onClose: () 
 
 export function contractSmartButtons(r: Contract): SmartButton[] {
   return [
+    { id: 'dossier', labelKey: mk('cSmart.dossier'), count: null, icon: 'document', to: `/a/marches/dossier?contract=${r.id}` },
     { id: 'project', labelKey: mk('cSmart.project'), count: null, icon: 'document', to: `/a/projet/taches-projet?p=${encodeURIComponent(r.projectId)}` },
     { id: 'decomptes', labelKey: mk(r.clientKind === 'private' ? 'cSmart.situations' : 'cSmart.decomptes'), count: r.decompteCount, icon: 'invoice', to: `/a/marches/decomptes?contract=${r.id}` },
     { id: 'invoices', labelKey: mk('cSmart.invoices'), count: r.invoiceCount, icon: 'invoice', to: '/a/ventes/factures' },

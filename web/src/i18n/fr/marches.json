@@ -16,7 +16,8 @@
     "config-menu": "Configuration",
     "parametres": "Qualifications et modèles",
     "couts-ia": "Coûts IA",
-    "ia": "Proposition IA"
+    "ia": "Proposition IA",
+    "dossier": "Dossier du marché"
   },
   "stage": {
     "repere": "Repéré",
@@ -738,7 +739,8 @@
     "decomptes": "Décomptes",
     "situations": "Situations",
     "invoices": "Factures",
-    "guarantees": "Cautions"
+    "guarantees": "Cautions",
+    "dossier": "Dossier"
   },
   "cBanner": {
     "none": "Conditions du marché pas encore vérifiées : demandez la vérification avant la première facture.",
@@ -1309,6 +1311,86 @@
         "echec": "Échec"
       },
       "empty": "Aucun appel IA pour le moment."
+    }
+  },
+  "dossier": {
+    "heading": "Marché {{number}}",
+    "notFound": "Ouvrez le dossier depuis la fiche du marché.",
+    "daysLate_one": "{{count}} jour de retard",
+    "daysLate_other": "{{count}} jours de retard",
+    "cards": {
+      "amount": "Montant du marché (TTC)",
+      "amountSub": "Initial + avenants approuvés",
+      "billed": "Facturé (TTC)",
+      "billedSub": "{{pct}} du marché",
+      "paid": "Encaissé",
+      "outstanding": "Reste à encaisser :",
+      "blocked": "Argent bloqué",
+      "margin": "Marge à ce jour"
+    },
+    "amount": {
+      "title": "Montant",
+      "initialHt": "Montant initial HT",
+      "initialTtc": "Montant initial TTC",
+      "avenants": "Avenants approuvés (TTC)",
+      "currentHt": "Montant actuel HT",
+      "currentTtc": "Montant actuel TTC"
+    },
+    "billing": {
+      "title": "Facturation et encaissements",
+      "billedHt": "Facturé HT (factures validées)",
+      "billedTtc": "Facturé TTC (factures validées)",
+      "draft": "Factures en brouillon (TTC, non comptées)",
+      "paid": "Encaissé",
+      "outstanding": "Reste à encaisser (net des retenues)"
+    },
+    "blocked": {
+      "title": "Argent bloqué",
+      "retenue": "Retenue de garantie retenue",
+      "cautions": "Cautions en banque",
+      "total": "Total bloqué",
+      "releaseOn": "libération prévue le {{date}}"
+    },
+    "cautionKind": {
+      "provisoire": "Caution provisoire",
+      "definitive": "Caution définitive",
+      "retenue": "Caution de retenue de garantie",
+      "avance": "Caution d'avance",
+      "autre": "Autre caution"
+    },
+    "costs": {
+      "title": "Coûts et marge",
+      "labour": "Main-d'œuvre (feuilles de temps)",
+      "materials": "Matériaux (magasin de chantier, achats affectés)",
+      "supplierBills": "Factures fournisseurs",
+      "subcontracting": "Sous-traitance",
+      "total": "Total des coûts",
+      "billedHt": "Facturé HT",
+      "marginToday": "Marge à ce jour",
+      "contractHt": "Montant du marché HT",
+      "plannedCost": "Coût prévu (budget du projet)",
+      "expectedMargin": "Marge prévue",
+      "noBudget": "Pas de budget sur le projet : la marge prévue n'est pas calculée.",
+      "basis": {
+        "ht": "Coûts comptés hors TVA.",
+        "ttc": "Coûts comptés TVA comprise."
+      }
+    },
+    "events": {
+      "title": "Prochaines échéances",
+      "none": "Aucune échéance à venir.",
+      "late": "En retard",
+      "works_end": "Fin des travaux prévue",
+      "payment_due": "Paiement du décompte n° {{no}} attendu",
+      "retenue_release": "Libération de la retenue (décompte n° {{no}})",
+      "caution_setup": "Caution à constituer",
+      "caution_release": "Libération de la caution"
+    },
+    "links": {
+      "contract": "Ouvrir la fiche du marché",
+      "decomptes": "Voir les décomptes du marché",
+      "payments": "Voir les paiements du marché",
+      "costs": "Voir le bilan du projet"
     }
   }
 }

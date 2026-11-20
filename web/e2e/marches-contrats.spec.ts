@@ -4,11 +4,11 @@
 // (the buyer's quantities + the printed net) -> vérification -> Créer la facture with the PIN -> date de dépôt -> Paiements (the interest of
 // the worked example's D1, "Taux du trimestre manquant"). Plus the private contract's words and a gap row.
 import { expect, test, type Page } from '@playwright/test';
-import { decomptesCreateInvoice, mePermissions } from '@erp/contract';
+import { contractsDossier, decomptesCreateInvoice, mePermissions } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
-import { CONTRACT_CODES, contractId, contractsServer, decompteId, WON_TENDER_ID, type ContractsServer } from '../src/apps/marches/contract-fixtures';
+import { CONTRACT_CODES, contractId, contractsServer, decompteId, dossierAnswer, WON_TENDER_ID, type ContractsServer } from '../src/apps/marches/contract-fixtures';
 import { marchesServer, type MarchesServer } from '../src/apps/marches/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
@@ -156,5 +156,26 @@ test.describe('MP3 screens', () => {
     await page.goto(`/a/marches/contrats/${contractId(3)}`);
     await page.getByRole('tab', { name: 'Paiements' }).click({ timeout: 15_000 });
     await expect(page.getByText(/Marché privé : pas de délai légal/)).toBeVisible();
+  });
+});
+
+test.describe('M-MP-22 Dossier du marché', () => {
+  test('the Dossier smart button of a contract opens the page: server figures, costs, dates, the narrowed décomptes list', async ({ page }) => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp);
+    const seen = await contracts(page, { mp, cs, first: [fixture(contractsDossier, dossierAnswer())] });
+    await page.goto(`/a/marches/contrats/${contractId(1)}`);
+    await page.getByRole('link', { name: /^Dossier/ }).click({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Marché M-001' })).toBeVisible({ timeout: 15_000 });
+    expect(ops(seen, 'contracts.dossier').length).toBeGreaterThan(0);
+    await expect(page.getByTestId('dossier-amount')).toContainText(/360\s?000,00/);
+    await expect(page.getByTestId('dossier-outstanding')).toContainText(/36\s?400,00/);
+    await expect(page.getByTestId('dossier-margin-today')).toContainText('91,96 %');
+    await expect(page.getByRole('list', { name: 'Prochaines échéances' }).getByText('En retard')).toHaveCount(2);
+    // no sideways scroll on a phone
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await page.getByRole('link', { name: 'Voir les décomptes du marché' }).click();
+    await expect(page).toHaveURL((u) => u.pathname === '/a/marches/decomptes' && u.searchParams.get('contract') === contractId(1));
   });
 });

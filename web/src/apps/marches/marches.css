@@ -965,3 +965,87 @@
   font-size: 20px;
   font-weight: 600;
 }
+
+/* M-MP-22 Dossier du marché (dossier.tsx): key figures, then sections in two columns (one on a phone). */
+.o-mp-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 16px 24px;
+}
+.o-mp-dossier__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.o-mp-dossier__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.o-mp-dossier__object {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--o-color-muted, #6b7280);
+}
+.o-mp-dossier__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.o-mp-dossier__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 4px;
+}
+.o-mp-dossier__card-label {
+  font-size: 0.85rem;
+  color: var(--o-color-muted, #6b7280);
+}
+.o-mp-dossier__card-value {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.o-mp-dossier__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px 24px;
+}
+.o-mp-dossier__section {
+  min-width: 0;
+}
+.o-mp-dossier__table {
+  width: 100%;
+}
+.o-mp-dossier__table th {
+  text-align: start;
+  font-weight: normal;
+}
+.o-mp-dossier__total th,
+.o-mp-dossier__total td {
+  font-weight: 600;
+  border-top: 1px solid var(--o-color-border);
+}
+.o-mp-dossier__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.o-mp-dossier__list {
+  margin: 8px 0;
+  padding-inline-start: 18px;
+}
+.o-mp-dossier__list li {
+  margin: 4px 0;
+}
+.o-mp-dossier__list li[data-late] {
+  color: var(--o-color-danger, #b91c1c);
+}
+@media (max-width: 480px) {
+  .o-mp-dossier__grid {
+    grid-template-columns: 1fr;
+  }
+}
