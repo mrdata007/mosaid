@@ -379,6 +379,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'employees.list': async () => ({}),
   'employees.save': async () => ({ displayName: 'E', facePhotoPath: fileRef() }),
   'employees.set_wage': async () => ({ employeeId: prod.e2, hourlyCostCentimes: 5000 }),
+  'employees.missing_photo': async () => ({}),
   'units.list': async () => ({}),
   'units.save': async () => ({ code: `u-${uniq()}` }),
   'items.list': async () => ({}),

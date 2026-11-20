@@ -149,6 +149,8 @@ export const READ_OPS = new Set([
   'workers.proposals',
   'workers.list',
   'workers.identity_check',
+  // 0198
+  'employees.missing_photo',
   // Marchés publics (0068)
   'tenders.list',
   'tenders.aggregate',
