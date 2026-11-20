@@ -392,12 +392,14 @@
       "noHeader": "Colonne {{n}} (sans titre)",
       "empty": "vide",
       "missing": "Colonnes obligatoires sans correspondance : {{fields}}",
-      "fieldsList": "Champs de Mosaid"
+      "fieldsList": "Champs de Mosaid",
+      "yes": "oui",
+      "no": "non"
     },
     "options": {
       "title": "Options",
       "none": "Selon le fichier",
-      "badAmount": "Montant illisible (exemple : 12 500,00)",
+      "badAmount": "Montant illisible ou nul : tapez le total attendu, plus grand que 0 (exemple : 12 500,00)",
       "defaultLocation": "Dépôt par défaut de la société",
       "chooseSite": "Choisir le chantier",
       "workerKinds": {
@@ -424,6 +426,11 @@
       },
       "employees": {
         "workerKind": "Type par défaut"
+      },
+      "noLot": "Sans lot (le marché lui-même)",
+      "lot": "Lot {{n}} — {{object}}",
+      "tender_lines": {
+        "lotId": "Lot"
       }
     },
     "progress": {

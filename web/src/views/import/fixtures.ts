@@ -36,6 +36,9 @@ export interface ImportServerOptions {
   pinAt?: readonly number[];
   /** Upload answers in turn before the real one (e.g. a network failure). */
   uploadFirst?: readonly Answer[];
+  /** Check / run answers in turn before the real ones (e.g. no_session, forbidden_role). */
+  checkFirst?: readonly Answer[];
+  runFirst?: readonly Answer[];
 }
 
 type RowState = { line: number; status: string | null; code: string | null; params: Record<string, string | number | null> | null };
@@ -47,6 +50,8 @@ export function importServer(opts: ImportServerOptions = {}) {
   const errors = new Set(opts.errorLines ?? [5]);
   const pinAt = new Set(opts.pinAt ?? []);
   const uploads = [...(opts.uploadFirst ?? [])];
+  const checkFirst = [...(opts.checkFirst ?? [])];
+  const runFirst = [...(opts.runFirst ?? [])];
   const headers = ['Raison sociale', 'ICE', 'Ville', 'Remarque'];
   const cells = (i: number) => [`Client ${i + 1}`, String(1_000_000_000_000_00 + i).padStart(15, '0'), i % 2 ? 'Fès' : 'Rabat', null];
   const job = {
@@ -177,6 +182,8 @@ export function importServer(opts: ImportServerOptions = {}) {
     [`POST /v1/imports/${jobId}/check`]: (body) => {
       const from = Number((body as { fromRow: number }).fromRow);
       calls.check.push(from);
+      const early = checkFirst.shift();
+      if (early) return early;
       if (from > 0 && from < job.nextRow) return ok(state(true, job.status === 'checked'));
       const end = Math.min(rowCount, from + 100);
       for (let i = from; i < end; i++) rows[i] = checkLine(i);
@@ -188,6 +195,8 @@ export function importServer(opts: ImportServerOptions = {}) {
     [`POST /v1/imports/${jobId}/run`]: (body) => {
       const b = body as { fromRow: number; mappingHash: string };
       calls.run.push(b.fromRow);
+      const early = runFirst.shift();
+      if (early) return early;
       if (b.mappingHash !== job.mappingHash) return fail(409, 'stale');
       if (pinAt.has(b.fromRow)) {
         pinAt.delete(b.fromRow);

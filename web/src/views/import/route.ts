@@ -4,8 +4,16 @@
 export const IMPORT_PARAM = 'import';
 export const IMPORT_TARGET_PARAM = 'target';
 
-/** Targets opened from a record page; the record's id fills their record option (logic.ts IMPORT_OPTIONS). */
-export const RECORD_IMPORT_TARGETS: readonly string[] = ['price_rules', 'tender_lines'];
+/**
+ * Targets opened from a record page, each on ONE action (app/action): a price list's prices only on a price
+ * list, a bordereau only on a tender, a site's opening stock only on a chantier. The record's id fills the
+ * target's record option (logic.ts IMPORT_OPTIONS) where it has one.
+ */
+export const RECORD_IMPORT_TARGETS: Readonly<Record<string, string>> = {
+  price_rules: 'ventes/listes-prix',
+  tender_lines: 'marches/appels-offres',
+  site_opening_stock: 'chantiers/chantiers',
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const isJobId = (v: string): boolean => UUID.test(v);
@@ -14,11 +22,11 @@ export const isJobId = (v: string): boolean => UUID.test(v);
  * The target an action's import screen is for, or null (no import screen: the page renders as usual).
  * A list names its own; a record page only one of RECORD_IMPORT_TARGETS, given in the address.
  */
-export function importTargetOf(params: URLSearchParams, recordId: string | undefined, listTarget: string | undefined): string | null {
+export function importTargetOf(params: URLSearchParams, recordId: string | undefined, listTarget: string | undefined, action: string): string | null {
   if (!params.get(IMPORT_PARAM)) return null;
   if (!recordId) return listTarget ?? null;
   const t = params.get(IMPORT_TARGET_PARAM) ?? '';
-  return RECORD_IMPORT_TARGETS.includes(t) ? t : null;
+  return Object.prototype.hasOwnProperty.call(RECORD_IMPORT_TARGETS, t) && RECORD_IMPORT_TARGETS[t] === action ? t : null;
 }
 
 /** "?import=new" kept with the page's other parameters (the list's filters come back after the import). */

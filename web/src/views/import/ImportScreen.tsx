@@ -6,7 +6,7 @@
 // first click (the money-dialog rule, apps/comptabilite/money.tsx). Nothing here computes an amount or
 // converts a date: counts, lines and messages are the server's.
 import '../../i18n/ns/views';
-import { importsCancel, importsGet, importsRows, importsSetMapping, importsTargets, locationsList, type OpOutput } from '@erp/contract';
+import { importsCancel, importsGet, importsRows, importsSetMapping, importsTargets, locationsList, tendersGet, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +32,7 @@ import {
   mappingFromChoices,
   missingOptions,
   missingRequired,
+  invalidOptions,
   optionsToSend,
   problemKey,
   progressPercent,
@@ -190,7 +191,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
       return await chunkLoop({
         phase,
         fromRow,
-        send: (from) => sendChunk(session.transport, jobId, phase, from, hash),
+        send: (from) => sendChunk(client, session.transport, jobId, phase, from, hash),
         onChunk,
         askPin: () => session.requestStepUp(),
         stopped: () => stop.current,
@@ -222,7 +223,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
 
   async function upload(file: File) {
     await lock(async () => {
-      const a = await uploadFile(session.transport, { id: jobId, target: meta.key, file });
+      const a = await uploadFile(client, session.transport, { id: jobId, target: meta.key, file });
       setState({ ...EMPTY_JOB, status: 'uploaded', fileName: file.name, headers: a.headers, sample: a.sample, rowCount: a.rowCount });
       setChoices(choicesFromMapping(meta, a.headers.length, a.suggested));
       setStep('columns');
@@ -253,7 +254,12 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
       if (end.kind === 'refused') {
         setRefused(true);
         setStep('test');
-      } else settle(end);
+      } else {
+        settle(end);
+        // nothing started (refused, PIN closed, network): the job is still tested, back to the Test step
+        const status = end.last?.status ?? state.status;
+        if (end.kind !== 'done' && status !== 'importing' && status !== 'done') setStep('test');
+      }
       if (end.kind === 'done') void queryClient.invalidateQueries();
     });
   }
@@ -267,6 +273,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
 
   const missing = missingRequired(meta, choices);
   const optionsMissing = missingOptions(meta.key, options);
+  const optionsInvalid = invalidOptions(meta.key, options);
   const steps: Step[] = ['file', 'columns', 'test', 'import'];
 
   let body: ReactNode;
@@ -318,7 +325,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
   else if (step === 'columns')
     buttons = (
       <>
-        <button type="button" className="o-btn o-btn--primary" disabled={busy || missing.length > 0 || optionsMissing.length > 0} onClick={(e) => once(e, () => void test())}>
+        <button type="button" className="o-btn o-btn--primary" disabled={busy || missing.length > 0 || optionsMissing.length > 0 || optionsInvalid.length > 0} onClick={(e) => once(e, () => void test())}>
           {tk('test')}
         </button>
         <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void changeFile()}>
@@ -436,19 +443,19 @@ function FileStep({ meta, busy, onFile }: { meta: TargetMeta; busy: boolean; onF
         <p className="o-import__drop-text">{tk('file.drop')}</p>
         <label className="o-btn o-btn--primary o-import__pick" htmlFor={inputId} aria-disabled={busy || undefined}>
           {busy ? tk('file.sending') : chosen ? tk('file.retry') : tk('file.choose')}
+          <input
+            id={inputId}
+            className="o-import__input"
+            type="file"
+            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+            aria-label={tk('file.choose')}
+            disabled={busy}
+            onChange={(e) => {
+              pick(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
         </label>
-        <input
-          id={inputId}
-          className="o-import__input"
-          type="file"
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-          aria-label={tk('file.choose')}
-          disabled={busy}
-          onChange={(e) => {
-            pick(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
         {chosen && !busy && (
           <button type="button" className="o-btn o-btn--link" onClick={() => onFile(chosen)}>
             {tk('file.sendAgain', { name: chosen.name })}
@@ -510,7 +517,7 @@ function ColumnsStep({
           </thead>
           <tbody>
             {headers.map((h, i) => {
-              const values = columnSample(sample, i);
+              const values = columnSample(sample, i, { yes: tk('columns.yes'), no: tk('columns.no') });
               const name = h.trim() || tk('columns.noHeader', { n: i + 1 });
               return (
                 <tr key={i} className="o-list__row" data-mapped={choices[i] ? true : undefined}>
@@ -550,7 +557,7 @@ function ColumnsStep({
         <fieldset className="o-import__options">
           <legend>{tk('options.title')}</legend>
           {optionFields.map((o) => (
-            <OptionInput key={o.key} target={meta.key} field={o} value={options[o.key]} onChange={(v) => onOption(o.key, v)} />
+            <OptionInput key={o.key} target={meta.key} field={o} value={options[o.key]} options={options} onChange={(v) => onOption(o.key, v)} />
           ))}
         </fieldset>
       )}
@@ -558,7 +565,7 @@ function ColumnsStep({
   );
 }
 
-function OptionInput({ target, field, value, onChange }: { target: string; field: OptionField; value: unknown; onChange: (v: unknown) => void }) {
+function OptionInput({ target, field, value, options, onChange }: { target: string; field: OptionField; value: unknown; options: Record<string, unknown>; onChange: (v: unknown) => void }) {
   const id = useId();
   const labelText = tk(`options.${target}.${field.key}`);
   const [text, setText] = useState(() => (typeof value === 'number' && field.kind === 'money' ? moneyInput(value) : ''));
@@ -579,7 +586,7 @@ function OptionInput({ target, field, value, onChange }: { target: string; field
           // the total is TYPED by the person (a control, never summed here): read as centimes, as every money field
           setText(e.target.value);
           const c = e.target.value.trim() === '' ? null : parseMoney(e.target.value);
-          setBad(e.target.value.trim() !== '' && c === null);
+          setBad(e.target.value.trim() !== '' && (c === null || c < 1));
           onChange(c ?? '');
         }}
       />
@@ -595,6 +602,8 @@ function OptionInput({ target, field, value, onChange }: { target: string; field
         ))}
       </select>
     );
+  else if (field.kind === 'tenderLot')
+    input = <TenderLotSelect id={id} tenderId={typeof options.tenderId === 'string' ? options.tenderId : null} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v || null)} />;
   else input = <LocationSelect id={id} site={field.kind === 'site'} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v || undefined)} />;
   return (
     <div className="o-field o-import__option">
@@ -607,6 +616,22 @@ function OptionInput({ target, field, value, onChange }: { target: string; field
         {bad && <span className="o-import__problem">{tk('options.badAmount')}</span>}
       </div>
     </div>
+  );
+}
+
+/** The lots of the tender the import was opened on (tenders.get); none = the lines go to the tender itself. */
+function TenderLotSelect({ id, tenderId, value, onChange }: { id: string; tenderId: string | null; value: string; onChange: (v: string) => void }) {
+  const q = useOp(tendersGet, { tenderId: tenderId ?? '' }, { enabled: tenderId !== null });
+  const lots = q.data?.lots ?? [];
+  return (
+    <select id={id} className="o-import__select" value={value} disabled={q.isPending && tenderId !== null} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{tk('options.noLot')}</option>
+      {lots.map((l) => (
+        <option key={l.id} value={l.id}>
+          {tk('options.lot', { n: l.lotNo, object: l.object })}
+        </option>
+      ))}
+    </select>
   );
 }
 

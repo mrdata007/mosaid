@@ -104,7 +104,7 @@ function ActionBody() {
   const a = useAction();
   const { views } = useShellConfig();
   const [params] = useSearchParams();
-  const importTarget = importTargetOf(params, a.recordId, a.action.list?.importTarget);
+  const importTarget = importTargetOf(params, a.recordId, a.action.list?.importTarget, `${a.app.id}/${a.actionId}`);
   if (importTarget) {
     return (
       <Suspense fallback={<Loading rows={6} />}>

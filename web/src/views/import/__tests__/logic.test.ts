@@ -1,3 +1,4 @@
+import { API_ERROR_CODES, IMPORT_FILE_ERRORS } from '@erp/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { CUSTOMERS_META } from '../fixtures';
@@ -7,6 +8,9 @@ import {
   chunkLoop,
   columnSample,
   importableCount,
+  IMPORT_OPTIONS,
+  invalidOptions,
+  optionsToSend,
   mappingFromChoices,
   missingOptions,
   missingRequired,
@@ -50,8 +54,25 @@ describe('column suggestions (the API header matching)', () => {
     expect(missingOptions('customers', {})).toEqual([]);
   });
 
-  it('first values of a column (blanks left out, booleans in French)', () => {
-    expect(columnSample([['A', 1], [null, true], ['', false]], 1)).toEqual(['1', 'oui', 'non']);
+  it('first values of a column (blanks left out, booleans in the screen words)', () => {
+    expect(columnSample([['A', 1], [null, true], ['', false]], 1, { yes: 'oui', no: 'non' })).toEqual(['1', 'oui', 'non']);
+    expect(columnSample([[true]], 0, { yes: 'Y', no: 'N' })).toEqual(['Y']);
+  });
+
+  it('a typed control total of 0 is refused here (the server starts at 1 centime); empty is "missing", not "invalid"', () => {
+    expect(invalidOptions('customer_open_items', { expectedTotalCentimes: 0 }).map((o) => o.key)).toEqual(['expectedTotalCentimes']);
+    expect(invalidOptions('supplier_open_items', { expectedTotalCentimes: 1 })).toEqual([]);
+    expect(invalidOptions('customer_open_items', {})).toEqual([]);
+  });
+
+  it('the tender import offers its lots; options sent are the target own ones, empty ones left out', () => {
+    expect((IMPORT_OPTIONS.tender_lines ?? []).map((o) => o.key)).toEqual(['tenderId', 'lotId']);
+    expect(optionsToSend('tender_lines', { tenderId: 't1', lotId: null, other: 1 })).toEqual({ tenderId: 't1' });
+    expect(optionsToSend('customer_open_items', { cutoverDate: '', expectedTotalCentimes: 500 })).toEqual({ expectedTotalCentimes: 500 });
+  });
+
+  it('every file refusal code is an API error code (the client keeps its code)', () => {
+    for (const c of IMPORT_FILE_ERRORS) expect(API_ERROR_CODES).toContain(c);
   });
 });
 
@@ -76,11 +97,16 @@ describe('progress and steps', () => {
     expect(importableCount({ ok: 300 }, 300, false)).toBe(300);
   });
 
-  it('the address: list target, record targets only from their list, filters kept', () => {
-    expect(importTargetOf(new URLSearchParams('import=new'), undefined, 'customers')).toBe('customers');
-    expect(importTargetOf(new URLSearchParams('view=list'), undefined, 'customers')).toBeNull();
-    expect(importTargetOf(new URLSearchParams('import=new&target=price_rules'), 'r1', undefined)).toBe('price_rules');
-    expect(importTargetOf(new URLSearchParams('import=new&target=customers'), 'r1', 'customers')).toBeNull();
+  it('the address: list target; a record target only on its own action; filters kept', () => {
+    expect(importTargetOf(new URLSearchParams('import=new'), undefined, 'customers', 'contacts/contacts')).toBe('customers');
+    expect(importTargetOf(new URLSearchParams('view=list'), undefined, 'customers', 'contacts/contacts')).toBeNull();
+    expect(importTargetOf(new URLSearchParams('import=new&target=price_rules'), 'r1', undefined, 'ventes/listes-prix')).toBe('price_rules');
+    expect(importTargetOf(new URLSearchParams('import=new&target=tender_lines'), 'r1', undefined, 'marches/appels-offres')).toBe('tender_lines');
+    expect(importTargetOf(new URLSearchParams('import=new&target=site_opening_stock'), 'r1', undefined, 'chantiers/chantiers')).toBe('site_opening_stock');
+    // a price list's import is refused on a tender, a bordereau on a price list, a list target on a record
+    expect(importTargetOf(new URLSearchParams('import=new&target=price_rules'), 'r1', undefined, 'marches/appels-offres')).toBeNull();
+    expect(importTargetOf(new URLSearchParams('import=new&target=tender_lines'), 'r1', undefined, 'ventes/listes-prix')).toBeNull();
+    expect(importTargetOf(new URLSearchParams('import=new&target=customers'), 'r1', 'customers', 'contacts/contacts')).toBeNull();
     expect(importHref('?view=list&f=mine', 'new')).toBe('?view=list&f=mine&import=new');
   });
 });

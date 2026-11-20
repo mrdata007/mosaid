@@ -92,6 +92,12 @@
   cursor: pointer;
 }
 
+/* the real input sits inside the label, out of sight: the label carries Mosaid's focus ring */
+.o-import__pick:focus-within {
+  outline: none;
+  box-shadow: var(--o-focus);
+}
+
 .o-import__pick[aria-disabled="true"] {
   opacity: 0.65;
   pointer-events: none;

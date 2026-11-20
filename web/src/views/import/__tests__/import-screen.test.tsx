@@ -1,7 +1,7 @@
 // The import screen in the app (shell, router, session, step-up dialog) over the invented import server
 // (fixtures.ts): the gear, suggestions, the required-field block, the test with "erreurs seulement", the
 // import with the PIN asked mid-way, resume after a reload, the same job id on an upload retry.
-import { mePermissions } from '@erp/contract';
+import { IMPORT_TARGET_METAS, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -10,6 +10,7 @@ import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { companyServer, planFixtures } from '../../../apps/fixtures';
 import { customersServer } from '../../../apps/ventes/clients.fixtures';
+import { lotId, marchesServer, OWNER_CODES, tenderId } from '../../../apps/marches/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -28,17 +29,17 @@ vi.mock('@erp/contract', async (importOriginal) => {
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} />, kanban: (p) => <KanbanView {...p} /> };
 const IMPORTER = ['partners.view', 'partners.edit', 'data.import'];
 
-function renderAt(path: string, opts: ImportServerOptions & { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string | string[], opts: ImportServerOptions & { permissions?: string[]; first?: FixtureEntry[]; extra?: FixtureEntry[] } = {}) {
   const server = importServer(opts);
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? IMPORTER), ...server.entries, ...customersServer().entries, ...companyServer(), ...planFixtures()],
+    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? IMPORTER), ...server.entries, ...(opts.extra ?? []), ...customersServer().entries, ...companyServer(), ...planFixtures()],
     {
       'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
       'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
       ...server.routes,
     },
   );
-  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: Array.isArray(path) ? path : [path], initialIndex: Array.isArray(path) ? path.length - 1 : 0 });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
       <ShellConfigProvider views={VIEWS}>
@@ -205,5 +206,80 @@ describe('resume after a reload', () => {
     await user.click(within(row).getByRole('button', { name: 'Reprendre' }));
     await waitFor(() => expect(router.state.location.search).toBe(`?import=${DEMO_JOB}`));
     expect(await screen.findByRole('button', { name: 'Importer les 299 lignes valides' })).toBeInTheDocument();
+  });
+});
+
+describe('QA (stop 3) fixes', () => {
+  it('no_session in the middle of the test: the session-expired screen, not a generic error', async () => {
+    const { user } = renderAt(IMPORT_AT, { checkFirst: [{ status: 401, body: { code: 'no_session' } }] });
+    await uploadFile(user);
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    expect(await screen.findByText('Session expirée')).toBeInTheDocument();
+  });
+
+  it('the first import chunk refused (forbidden_role): back on Test with the reason, Importer offered again', async () => {
+    const { user, server } = renderAt(IMPORT_AT, { errorLines: [], runFirst: [{ status: 403, body: { code: 'forbidden_role' } }] });
+    await uploadFile(user);
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    await user.click(await screen.findByRole('button', { name: 'Importer les 300 lignes valides' }));
+    expect(await screen.findByText("Vous n'avez pas le droit d'importer ici.")).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Test');
+    expect(screen.queryByRole('button', { name: "Reprendre l'import" })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Importer les 300 lignes valides' }));
+    expect(await screen.findByText('Import terminé : 300 lignes enregistrées.')).toBeInTheDocument();
+    expect(server.calls.run).toEqual([0, 0, 100, 200]);
+  });
+
+  it('the file input sits inside its label (the label carries the focus ring)', async () => {
+    renderAt(IMPORT_AT);
+    const input = await screen.findByLabelText('Choisir un fichier');
+    expect(input.closest('label')).toHaveClass('o-import__pick');
+  });
+
+  it('"Nouvel import" on a closed job replaces it in the history: Back goes to the list', async () => {
+    const { user, router } = renderAt(['/a/contacts/contacts?view=list', `/a/contacts/contacts?view=list&import=${DEMO_JOB}`], { start: { status: 'cancelled', nextRow: 0 } });
+    await user.click(await screen.findByRole('button', { name: 'Nouvel import' }));
+    await waitFor(() => expect(router.state.location.search).toMatch(/^\?view=list&import=[0-9a-f-]{36}$/));
+    expect(router.state.location.search).not.toContain(DEMO_JOB);
+    await router.navigate(-1);
+    await waitFor(() => expect(router.state.location.search).toBe('?view=list'));
+  });
+
+  it('opening invoices: a typed total of 0 keeps Tester locked with a French hint', async () => {
+    const meta = IMPORT_TARGET_METAS.customer_open_items!;
+    const { user } = renderAt(`/a/comptabilite/factures?import=${DEMO_JOB}`, { meta, permissions: ['sales.view', 'sales.post', 'payments.view', 'data.import'] });
+    await uploadFile(user);
+    await user.type(screen.getByLabelText('Date de reprise *'), '31/12/2025');
+    const total = screen.getByLabelText('Total attendu (DH), à taper *');
+    await user.type(total, '0');
+    expect(screen.getByText(/Montant illisible ou nul/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tester' })).toBeDisabled();
+    await user.clear(total);
+    await user.type(total, '12 500,00');
+    expect(screen.queryByText(/Montant illisible ou nul/)).toBeNull();
+  });
+
+  it('a tender import offers the lots of that tender and sends the chosen one', async () => {
+    const meta = IMPORT_TARGET_METAS.tender_lines!;
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}?import=${DEMO_JOB}&target=tender_lines`, {
+      meta,
+      permissions: [...OWNER_CODES, 'data.import'],
+      extra: marchesServer().entries,
+    });
+    await uploadFile(user);
+    const lot = screen.getByRole('combobox', { name: 'Lot' });
+    await waitFor(() => expect(within(lot).getByRole('option', { name: 'Lot 1 — Lot unique — aménagement' })).toBeInTheDocument());
+    await user.selectOptions(lot, lotId(1));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Champ pour la colonne Raison sociale' }), meta.fields.find((f) => f.required)!.key);
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    await waitFor(() => expect(calls('imports.set_mapping')).toHaveLength(1));
+    expect((calls('imports.set_mapping')[0]!.input as { options: unknown }).options).toEqual({ tenderId: tenderId(3), lotId: lotId(1) });
+  });
+
+  it('a price list import is not opened on a tender address', async () => {
+    renderAt(`/a/marches/appels-offres/${tenderId(3)}?import=${DEMO_JOB}&target=price_rules`, { permissions: [...OWNER_CODES, 'data.import'], extra: marchesServer().entries });
+    await waitFor(() => expect(document.querySelector('.o-import-view')).toBeNull());
+    await new Promise((r) => setTimeout(r, 300));
+    expect(document.querySelector('.o-import-view')).toBeNull();
   });
 });

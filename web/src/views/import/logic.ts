@@ -14,9 +14,9 @@ import {
   type ImportMapping,
   type z,
 } from '@erp/contract';
-import { request } from '../../api/client';
+import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
-import type { Answer, Transport } from '../../api/transport';
+import type { Transport } from '../../api/transport';
 
 /** One target as imports.targets answers it (fields already cut to the caller's rights). */
 export interface TargetMeta {
@@ -87,9 +87,12 @@ export function missingRequired(meta: TargetMeta, choices: ColumnChoice): FieldM
   return meta.fields.filter((f) => f.required && !choices.includes(f.key));
 }
 
-/** The first values of one column (sample = first 5 lines). */
-export function columnSample(sample: readonly (readonly Cell[])[], column: number): string[] {
-  return sample.map((row) => row[column]).filter((v): v is string | number | boolean => v !== null && v !== undefined && v !== '').map((v) => (typeof v === 'boolean' ? (v ? 'oui' : 'non') : String(v)));
+/** The first values of one column (sample = first 5 lines); a true / false cell in the screen's words. */
+export function columnSample(sample: readonly (readonly Cell[])[], column: number, words: { yes: string; no: string }): string[] {
+  return sample
+    .map((row) => row[column])
+    .filter((v): v is string | number | boolean => v !== null && v !== undefined && v !== '')
+    .map((v) => (typeof v === 'boolean' ? (v ? words.yes : words.no) : String(v)));
 }
 
 // ---- target options --------------------------------------------------------------------------------------
@@ -99,7 +102,7 @@ export function columnSample(sample: readonly (readonly Cell[])[], column: numbe
  * describe them yet, so the screen knows them by target key; a target with none shows no option block.
  * 'record': filled from the page the import was opened on (the price list, the tender), never typed.
  */
-export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record';
+export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record' | 'tenderLot';
 export interface OptionField {
   key: string;
   kind: OptionKind;
@@ -119,7 +122,10 @@ export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = 
   ],
   employees: [{ key: 'workerKind', kind: 'workerKind' }],
   price_rules: [{ key: 'priceListId', kind: 'record', required: true }],
-  tender_lines: [{ key: 'tenderId', kind: 'record', required: true }],
+  tender_lines: [
+    { key: 'tenderId', kind: 'record', required: true },
+    { key: 'lotId', kind: 'tenderLot' },
+  ],
 };
 
 /** The options as sent: the target's own keys only, empty values left out (the server's schemas are strict). */
@@ -137,9 +143,17 @@ export function recordOptionKey(target: string): string | null {
   return (IMPORT_OPTIONS[target] ?? []).find((o) => o.kind === 'record')?.key ?? null;
 }
 
-/** Required options still empty (a typed total of 0 is a value; an empty field is not). */
+/** Required options still empty. */
 export function missingOptions(target: string, options: Readonly<Record<string, unknown>>): OptionField[] {
   return (IMPORT_OPTIONS[target] ?? []).filter((o) => o.required && (options[o.key] === undefined || options[o.key] === null || options[o.key] === ''));
+}
+
+/**
+ * Options typed but not acceptable (the server's own bounds): a control total of 0 or less (the openings
+ * schema starts at 1 centime). The screen says why and keeps "Tester" locked.
+ */
+export function invalidOptions(target: string, options: Readonly<Record<string, unknown>>): OptionField[] {
+  return (IMPORT_OPTIONS[target] ?? []).filter((o) => o.kind === 'money' && typeof options[o.key] === 'number' && (options[o.key] as number) < 1);
 }
 
 // ---- job state -------------------------------------------------------------------------------------------
@@ -210,35 +224,30 @@ export class FileRefusal extends Error {
 
 const isFileCode = (c: unknown): c is ImportFileErrorCode => typeof c === 'string' && (IMPORT_FILE_ERRORS as readonly string[]).includes(c);
 
-/** POST /v1/imports?id=&target=&name= with the file's bytes; the same id + the same file = the same job. */
-export async function uploadFile(transport: Transport, q: { id: string; target: string; file: File }): Promise<z.output<typeof ImportUploadAnswer>> {
+/**
+ * POST /v1/imports?id=&target=&name= with the file's bytes; the same id + the same file = the same job. Sent
+ * through the client (no_session -> the login, account refusals -> the shell); a file refusal comes back as
+ * FileRefusal (its own French sentence).
+ */
+export async function uploadFile(client: ApiClient, transport: Transport, q: { id: string; target: string; file: File }): Promise<z.output<typeof ImportUploadAnswer>> {
   const upload = transport.upload?.bind(transport);
   if (!upload) throw new ApiFailure(0, 'network');
   const path = `/v1/imports?id=${encodeURIComponent(q.id)}&target=${encodeURIComponent(q.target)}&name=${encodeURIComponent(q.file.name.slice(0, 200))}`;
-  let answer: Answer | null = null;
-  const out = await request(
-    async () => {
-      answer = await upload(path, q.file);
-      return answer;
-    },
-    ImportUploadAnswer,
-    false,
-  ).catch((e: unknown) => {
-    // the file codes are not API error codes: read them from the answer itself
-    const body = (answer as Answer | null)?.body as { code?: unknown } | null | undefined;
-    if (answer && isFileCode(body?.code)) throw new FileRefusal(body.code);
+  try {
+    return await client.route(() => upload(path, q.file), ImportUploadAnswer);
+  } catch (e) {
+    if (e instanceof ApiFailure && isFileCode(e.code)) throw new FileRefusal(e.code);
     throw e;
-  });
-  return out;
+  }
 }
 
 export type Phase = 'check' | 'run';
 export type ChunkAnswer = z.output<typeof ImportChunkAnswer>;
 
 /** One chunk: POST /v1/imports/:id/check { fromRow } or /run { fromRow, mappingHash } (fresh PIN). */
-export function sendChunk(transport: Transport, jobId: string, phase: Phase, fromRow: number, mappingHash: string | null): Promise<ChunkAnswer> {
+export function sendChunk(client: ApiClient, transport: Transport, jobId: string, phase: Phase, fromRow: number, mappingHash: string | null): Promise<ChunkAnswer> {
   const body = phase === 'check' ? { fromRow } : { fromRow, mappingHash };
-  return request(() => transport.post(`/v1/imports/${encodeURIComponent(jobId)}/${phase}`, body), ImportChunkAnswer, false);
+  return client.route(() => transport.post(`/v1/imports/${encodeURIComponent(jobId)}/${phase}`, body), ImportChunkAnswer);
 }
 
 export const templateUrl = (target: string) => `/v1/imports/templates/${encodeURIComponent(target)}`;

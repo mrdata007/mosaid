@@ -41,7 +41,8 @@ export default function ImportRoute({ target }: { target: string }) {
     [params, setParams],
   );
 
-  // the job id is made once, here, and written into the address before anything is sent
+  // the job id is made once, here, and written into the address before anything is sent. "Nouvel import"
+  // replaces the old job's entry too (replace), so Back leads to the list, not to the closed job.
   useEffect(() => {
     if (value === 'new') open(crypto.randomUUID(), true);
   }, [value, open]);
@@ -51,7 +52,7 @@ export default function ImportRoute({ target }: { target: string }) {
   let body;
   if (!canImport(granted, target)) body = <p className="o-import__note">{t('import.notAllowed')}</p>;
   else if (value === 'recent') body = <ImportHistory target={target} onOpen={(id) => open(id, false)} />;
-  else if (isJobId(value)) body = <ImportScreen key={value} jobId={value} target={target} recordId={a.recordId} backTo={backTo} onNewJob={() => open('new', false)} />;
+  else if (isJobId(value)) body = <ImportScreen key={value} jobId={value} target={target} recordId={a.recordId} backTo={backTo} onNewJob={() => open('new', true)} />;
   else body = <Loading rows={4} />;
 
   return (
