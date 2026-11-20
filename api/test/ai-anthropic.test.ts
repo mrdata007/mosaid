@@ -132,3 +132,28 @@ describe('config', () => {
     expect(loadConfig({ ...base, ANTHROPIC_API_KEY: 'test-key-not-real' }).anthropicApiKey).toBe('test-key-not-real');
   });
 });
+
+describe('images and JSON schema (shared ModelRequest, inbox)', () => {
+  it('an image becomes a titled image block; a schema becomes output_config.format', () => {
+    const schema = { type: 'object' };
+    const r = buildRequest({ ...req, documents: [{ mime: 'image/png', data: Buffer.from('png'), title: 'p1.png' }], jsonSchema: schema });
+    const content = (r.messages[0]!.content as { type: string }[]).map((c) => c.type);
+    expect(content.slice(0, 2)).toEqual(['text', 'image']);
+    expect(r.output_config).toEqual({ effort: 'medium', format: { type: 'json_schema', schema } });
+    expect(buildRequest(req).output_config).toEqual({ effort: 'medium' });
+  });
+});
+
+describe('document type guard', () => {
+  it('a document type outside the interface is refused before any call (not billed)', async () => {
+    const { api, calls } = fake(async () => {
+      throw new Error('must not be called');
+    });
+    const bad = { ...req, documents: [{ mime: 'image/gif', data: Buffer.from('x'), title: 'x.gif' }] } as unknown as ModelRequest;
+    const e = await anthropicModelClient(api).complete(bad, new AbortController().signal).catch((x) => x);
+    expect(e).toBeInstanceOf(ModelCallError);
+    expect(e.code).toBe('model_error');
+    expect(e.usage.inputTokens + e.usage.outputTokens).toBe(0);
+    expect(calls).toHaveLength(0);
+  });
+});
