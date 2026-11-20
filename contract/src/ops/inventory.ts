@@ -205,6 +205,25 @@ export const stockMoves = defineOp({
   ),
 });
 
+/**
+ * Opening stock already in the ledger (stock.view_movements, as stock.moves; the table's policies and
+ * the site-store wall apply the same): one row per item x location with an incoming opening — the
+ * openings' summed quantity and the id stock.moves lists first for the pair (latest date, then latest
+ * seq). One grouped read for the stock-opening imports, instead of paging through stock.moves.
+ */
+export const stockOpenings = defineOp({
+  name: 'stock.openings',
+  input: z.strictObject({}),
+  output: z.array(
+    z.strictObject({
+      itemId: Id,
+      locationId: Id,
+      id: Id,
+      qtyBase: Decimal,
+    }),
+  ),
+});
+
 export const TransferRow = z.strictObject({
   id: Id,
   occurredAt: Timestamp,
@@ -397,6 +416,7 @@ export const INVENTORY_OPS = [
   itemsGet,
   stockReorder,
   stockMoves,
+  stockOpenings,
   transfersList,
   transfersGet,
   batchesList,

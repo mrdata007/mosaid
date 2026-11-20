@@ -94,6 +94,7 @@ export const READ_OPS = new Set([
   'stock.items',
   'stock.reorder',
   'stock.moves',
+  'stock.openings',
   'transfers.list',
   'batches.list',
   'batches.suggest',
