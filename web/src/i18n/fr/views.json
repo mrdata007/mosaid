@@ -63,6 +63,7 @@
     "noLines": "Ajoutez au moins une ligne",
     "searchMore": "Rechercher plus...",
     "noResult": "Aucun résultat",
+    "openRecord": "Ouvrir la fiche : {{name}}",
     "open": "Ouvrir la liste",
     "help": "Aide",
     "addLine": "Ajouter un produit",

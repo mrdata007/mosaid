@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
 import type { PermissionCode } from '../../apps/permissions';
+import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
 
@@ -32,6 +33,11 @@ export interface FieldDef<D, R> {
   useOptions?: () => Option[];
   /** many2one */
   source?: Many2OneSource;
+  /**
+   * many2one: what its value opens (audit L1), a record kind of the central map (apps/record-links.ts) or the path
+   * itself. Drawn as a link (read-only) or an arrow after the picker (editable), only when the person may open it.
+   */
+  opens?: RecordKind | ((value: Option, rec: R | null) => string | null);
   /** Drawn to match the reference, inert, replica build only (the database has no such field yet). */
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */

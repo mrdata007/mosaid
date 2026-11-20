@@ -200,7 +200,8 @@ describe('receipts', () => {
 
   it('a person without purchases.view is sent home from Réceptions', async () => {
     const { router } = renderAt('/a/inventaire/receptions', { permissions: ['stock.view_movements'] });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
+    expect(router.state.location.pathname).not.toBe('/');
   });
 });
 

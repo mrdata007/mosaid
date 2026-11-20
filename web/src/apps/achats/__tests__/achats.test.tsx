@@ -419,6 +419,7 @@ describe('screens', () => {
 
   it('a role without purchases.view (Ventes) never opens Achats', async () => {
     const { router } = renderAt('/a/achats/demandes', { permissions: ['sales.view', 'partners.view'] });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
+    expect(router.state.location.pathname).not.toBe('/');
   });
 });

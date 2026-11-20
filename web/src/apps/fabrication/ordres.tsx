@@ -303,6 +303,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
       id: 'project',
       labelKey: k('fields.project'),
       widget: 'many2one',
+      opens: 'project',
       source: projectSource,
       get: (d, r) => (r ? (r.projectId ? { value: r.projectId, label: r.projectName ?? '' } : null) : d.project),
       set: (d, v) => ({ ...d, project: (v as Option | null) ?? null }),

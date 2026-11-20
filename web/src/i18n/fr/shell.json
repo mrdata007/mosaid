@@ -5,6 +5,10 @@
   "logout": "Se déconnecter",
   "notBuilt": "Cet écran arrive bientôt.",
   "backHome": "Retour à l'accueil",
+  "noAccess": {
+    "title": "Vous n'avez pas accès à cet écran.",
+    "help": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
+  },
   "crashed": "Cet écran a rencontré un problème.",
   "toastClose": "Fermer",
   "views": {
@@ -17,6 +21,7 @@
   },
   "systray": {
     "activities": "Activités",
+    "moreRecords": "{{count}} de plus",
     "messages": "Messages"
   },
   "sections": "Menus de l'application",

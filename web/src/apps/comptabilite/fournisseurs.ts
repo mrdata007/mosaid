@@ -350,7 +350,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     actions: billActions,
     gear: (r) => (r && r.payments.some((p) => !p.released) ? [releaseAction] : []),
     left: [
-      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
+      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
       field('supplierRef', b('fields.reference'), 'char'),
       {
         id: 'file',

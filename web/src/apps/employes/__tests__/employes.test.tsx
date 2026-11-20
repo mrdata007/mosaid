@@ -193,6 +193,7 @@ describe('Employés screens', () => {
 
   it('employees.view without employees.edit: no Nouveau, the new page is closed', async () => {
     const { router } = renderAt('/a/employes/nouveau', ['employees.view']);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
+    expect(router.state.location.pathname).not.toBe('/');
   });
 });

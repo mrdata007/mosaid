@@ -382,7 +382,7 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
     text('address'),
     text('city'),
     text('region'),
-    { id: 'siteChief', labelKey: ck('fields.siteChief'), widget: 'many2one', source: employeeSource, get: (d) => d.siteChief, set: (d, v) => ({ ...d, siteChief: (v as Option | null) ?? null }) } satisfies CF,
+    { id: 'siteChief', labelKey: ck('fields.siteChief'), widget: 'many2one', opens: 'employee', source: employeeSource, get: (d) => d.siteChief, set: (d, v) => ({ ...d, siteChief: (v as Option | null) ?? null }) } satisfies CF,
     text('clientContact'),
   ],
   right: [

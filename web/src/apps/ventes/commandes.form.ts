@@ -174,6 +174,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       id: 'customer',
       labelKey: 'ventes:commandeForm.customer',
       widget: 'many2one',
+      opens: 'customer',
       get: (d) => d.customer,
       readOnly: () => true,
       useHint: (d) => useCustomerBlock(d.customer),

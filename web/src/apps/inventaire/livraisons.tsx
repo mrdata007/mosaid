@@ -213,7 +213,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   actions: (r) => deliveryActions(r),
   gear: (r) => (r ? [da('duplicate', { stub: true }), da('unreserve', { stub: true }), da('scrap', { stub: true })] : []),
   left: [
-    { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
+    { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', opens: 'customer', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
     { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t('menu.livraisons', { ns: 'inventaire' }), readOnly: ro } satisfies DF,
     { id: 'location', labelKey: k('fields.location'), widget: 'selection', get: (_d, r) => r?.locationId ?? null, useOptions: useLocationOptions, readOnly: ro } satisfies DF,
   ],

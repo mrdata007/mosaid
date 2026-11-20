@@ -227,8 +227,16 @@ describe('routes and view state', () => {
     expect(state().page).toBe(1);
   });
 
-  it.each(['/nope', '/a/ventes/nope', '/a/nope/devis', '/a/ventes/parametres'])('%s -> home', async (path) => {
+  it.each(['/nope', '/a/ventes/nope', '/a/nope/devis'])('%s -> home', async (path) => {
     const { router } = renderShell(path, ['sales.view']);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it.each(['/a/ventes/parametres', '/a/inventaire/livraisons', '/a/achats/bons'])('B6: %s without its right says so, with the way home (no silent redirect)', async (path) => {
+    const { router, user } = renderShell(path, ['sales.view']);
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(path);
+    await user.click(screen.getByRole('link', { name: "Retour à l'accueil" }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 

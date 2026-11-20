@@ -365,6 +365,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
       id: 'supplier',
       labelKey: k('fields.supplier'),
       widget: 'many2one',
+      opens: 'supplier',
       source: suppliers,
       get: (d) => d.supplier,
       set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }),

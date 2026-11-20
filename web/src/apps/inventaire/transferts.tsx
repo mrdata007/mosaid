@@ -141,6 +141,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     id: 'item',
     labelKey: k('columns.product'),
     widget: 'many2one',
+    opens: 'item',
     required: true,
     source: itemSource,
     get: (d, r) => (r ? { value: r.itemId, label: r.itemName } : d.item),

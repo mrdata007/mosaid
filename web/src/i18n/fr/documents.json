@@ -315,7 +315,12 @@
   "parametres": {
     "section": "Centralisation des fichiers",
     "retention": "Délai de suppression (jours)",
-    "retentionDesc": "Le délai des documents dans la corbeille. Pour l'instant la corbeille garde tout : rien n'est supprimé automatiquement.",
+    "retentionDesc": "Le nombre de jours qu'un document reste dans la corbeille avant d'être supprimé pour de bon (de 7 à 3650 jours).",
+    "errors": {
+      "range": "Rien n'a été changé : tapez un nombre entier de jours, de 7 à 3650.",
+      "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
+      "pin_required": "Code PIN non saisi : rien n'a été changé."
+    },
     "sheets": "Feuilles de calcul",
     "sheetsDesc": "Centralisez vos feuilles de calcul",
     "sign": "Signer",

@@ -385,7 +385,7 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
   gear: (r) => (r ? [fa('timesheets', { stub: true }), fa('archive', { stub: true }), fa('duplicate', { stub: true }), fa('delete', { stub: true })] : []),
   left: [
     { id: 'taskLabel', labelKey: pk('fields.taskLabel'), widget: 'char', get: (d) => d.taskLabel, set: (d, v) => ({ ...d, taskLabel: String(v ?? '') }), placeholderKey: pk('fields.taskLabelPlaceholder') } satisfies PF,
-    { id: 'customer', labelKey: pk('fields.customer'), widget: 'many2one', source: customerSource, get: (d) => d.customer, set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }), readOnly: frozenOrNew, needs: ['partners.view'] } satisfies PF,
+    { id: 'customer', labelKey: pk('fields.customer'), widget: 'many2one', opens: 'customer', source: customerSource, get: (d) => d.customer, set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }), readOnly: frozenOrNew, needs: ['partners.view'] } satisfies PF,
     { id: 'tags', labelKey: pk('fields.tags'), widget: 'tags', useOptions: useTagOptions, get: (d) => d.tags, set: (d, v) => ({ ...d, tags: v as string[] }) } satisfies PF,
   ],
   right: [

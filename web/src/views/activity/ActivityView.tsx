@@ -3,11 +3,14 @@
 // person's activities for a set of records yet, see the W14 report); columns = the company's activity
 // types (activity_types.list). A cell shows the due state and date of the first activity of that type;
 // a row opens its record. "+ Planifier une activité" (record picker) and the column toggle are stubs.
+// activities.mine is read page after page (audit B4: it has no type filter); past 2000 the screen says it is cut.
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
-import { activitiesMine, activityTypesList, type OpOutput } from '@erp/contract';
+import { activitiesMine, activityTypesList } from '@erp/contract';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useOp } from '../../api/query';
+import type { ApiFailure } from '../../api/errors';
+import { useApiClient, useOp } from '../../api/query';
 import { useAction } from '../../shell/ActionPage';
 import type { ViewProps } from '../../shell/context';
 import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
@@ -17,12 +20,10 @@ import { formatDateValue } from '../list/widgets';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
+import { loadAllMine, MINE_PAGE, type AllMine, type MineRow as Mine } from './pages';
 import './activity.css';
 
-type Mine = OpOutput<typeof activitiesMine>['rows'][number];
 const DUE_ORDER = { overdue: 0, today: 1, planned: 2 } as const;
-/** activities.mine gives one page of at most 80 activities; more = said on screen (as calendar / pivot). */
-const LIMIT = 80;
 
 export function ActivityView({ action }: ViewProps) {
   const def = action.activity;
@@ -34,21 +35,26 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
   const { t } = useTranslation('views');
   const a = useAction();
   const types = useOp(activityTypesList, {});
-  const mine = useOp(activitiesMine, { filters: [], groupBy: null, search: null, sort: { field: 'due_date', dir: 'asc' }, offset: 0, limit: LIMIT });
+  const client = useApiClient();
+  // B4: every page of the person's activities (no type filter on the server), then this view's type below
+  const mine = useQuery<AllMine, ApiFailure>({
+    queryKey: [activitiesMine.name, { allPages: true }],
+    queryFn: () => loadAllMine((offset) => client.callOp(activitiesMine, { filters: [], groupBy: null, search: null, sort: { field: 'due_date', dir: 'asc' }, offset, limit: MINE_PAGE })),
+  });
   // no search facet reaches activities.mine: every one is said "not applied"
   const unapplied = unappliedFacets(def.search, a.state, { filters: [], search: false, groupBy: false });
 
   let table;
-  let truncated = false;
+  let cutAt: number | null = null;
   const err = types.error ?? mine.error;
   if (types.isPending || mine.isPending) table = <Loading rows={3} />;
   else if (err) table = <ErrorState error={err} onRetry={() => void Promise.all([types.refetch(), mine.refetch()])} />;
   else {
     const cols = types.data!.filter((x) => x.active).sort((x, y) => x.sort - y.sort);
-    const acts = (mine.data as OpOutput<typeof activitiesMine>).rows.filter((x: Mine) => x.recordType === def.recordType);
+    const acts = mine.data!.rows.filter((x: Mine) => x.recordType === def.recordType);
     const records = [...new Map(acts.map((x) => [x.recordId, x.recordLabel])).entries()];
     const ids = records.map(([id]) => id);
-    truncated = (mine.data as OpOutput<typeof activitiesMine>).total > LIMIT;
+    cutAt = mine.data!.cut ? mine.data!.read : null;
     // no record: the normal build says so; the replica build keeps the empty table, as the reference does
     if (records.length === 0 && !showStubs()) table = <Empty />;
     else table = (
@@ -116,7 +122,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
       <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
       <div className="o-content o-activity-content">
         {table}
-        {truncated && <p className="o-not-applied o-activity__note">{t('activityView.truncated', { count: LIMIT })}</p>}
+        {cutAt !== null && <p className="o-not-applied o-activity__note">{t('activityView.truncated', { count: cutAt })}</p>}
         <p className="o-not-applied o-activity__note">{t('activityView.mine')}</p>
         <NotApplied def={def.search} ids={unapplied} />
       </div>
