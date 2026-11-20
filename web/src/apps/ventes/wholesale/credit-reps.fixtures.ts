@@ -3,12 +3,17 @@
 // 800,00 DH already owed (orange); a quote of 1 360,00 DH TTC passes the limit (V-46 alert), confirming stays
 // allowed. The rep "Karim Terrain" owns the first two demo customers; rep.quote_create / update / submit are
 // replay-safe as the API (same clientEventId + same content -> the first answer).
+// 0186 manual credit hold: customers.credit_hold (sales.view) / set_credit_hold (replay-safe, reason required; a new
+// reason on a held customer replaces it) and holdGuard,
+// which makes quotes.confirm / accept and deliveries.post answer 409 credit_hold for a customer on hold.
 import {
   companySetCreditWarnPct,
   customersCreditCheck,
+  customersCreditHold,
   customersCreditColour,
   customersExposure,
   customersSetCredit,
+  customersSetCreditHold,
   customersSetSalesperson,
   customersSetVisit,
   deliveryZonesList,
@@ -55,6 +60,17 @@ interface RepQuote {
 export interface CreditRepsOptions {
   /** Owed already by the first customer (centimes TTC). Default 80 000 (orange against 100 000). */
   owed?: number;
+  /** 0186: customers on manual credit hold at the start (customer id -> reason). */
+  holds?: Record<string, string>;
+  /** The caller's codes: customers.credit_hold answers 403 without sales.view (the API's guard). Default: allowed. */
+  permissions?: readonly string[];
+}
+
+/** 0186: one customer's manual credit hold as the server keeps it (since = Casablanca text). */
+export interface DemoHold {
+  reason: string;
+  since: string;
+  byName: string;
 }
 
 export function creditRepsServer(opts: CreditRepsOptions = {}) {
@@ -78,6 +94,7 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
     ],
   };
   const quotes: RepQuote[] = [];
+  const holds = new Map<string, DemoHold>(Object.entries(opts.holds ?? {}).map(([id, reason]) => [id, { reason, since: '2026-11-20T09:30', byName: 'Samir Démo' }]));
   const events = new Map<string, { content: string; answer: { id: string } }>();
   const members = [
     { userId: REP_ID, displayName: 'Karim Terrain', facePhotoPath: null },
@@ -153,6 +170,27 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
       answer: (input) => {
         const i = input as OpInput<typeof customersSetCredit>;
         return once(i.clientEventId, i, () => (limits.set(i.customerId, { limit: i.creditLimitCentimes, days: i.maxOverdueDays }), { id: i.customerId }));
+      },
+    },
+    {
+      op: customersCreditHold,
+      answer: (input) => {
+        const i = input as OpInput<typeof customersCreditHold>;
+        if (opts.permissions && !opts.permissions.includes('sales.view')) return { status: 403, body: { code: 'forbidden_role' } };
+        const h = holds.get(i.customerId);
+        return { status: 200, body: { data: { customerId: i.customerId, onHold: !!h, reason: h?.reason ?? null, since: h?.since ?? null, byName: h?.byName ?? null } } };
+      },
+    },
+    {
+      op: customersSetCreditHold,
+      answer: (input) => {
+        const i = input as OpInput<typeof customersSetCreditHold>;
+        return once(i.clientEventId, i, () => {
+          if (!DEMO_CUSTOMERS.some((c) => c.id === i.customerId)) return { status: 404, code: 'not_found' };
+          if (i.onHold) holds.set(i.customerId, { reason: i.reason.trim(), since: '2026-11-20T10:15', byName: 'Samir Démo' });
+          else holds.delete(i.customerId);
+          return { id: i.customerId };
+        });
       },
     },
     fixture(companySetCreditWarnPct, (i) => ((warnPct = i.pct), { ok: true as const })),
@@ -286,7 +324,29 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
       },
     },
   ];
-  return { entries, quotes, limits, salesperson, visits, zones, scopes, warnPct: () => warnPct };
+  return { entries, quotes, limits, salesperson, visits, zones, scopes, holds, warnPct: () => warnPct };
+}
+
+/**
+ * 0186: wraps quotes.confirm / quotes.accept / deliveries.post: 409 credit_hold when the document's customer is on
+ * manual credit hold (`customerOf` finds it from the op's input), else the wrapped answer.
+ */
+export function holdGuard(entry: FixtureEntry, server: ReturnType<typeof creditRepsServer>, customerOf: (input: unknown) => string | null): FixtureEntry {
+  return {
+    op: entry.op,
+    answer: (input) => {
+      const c = customerOf(input);
+      return c !== null && server.holds.has(c) ? { status: 409, body: { code: 'credit_hold' } } : entry.answer(input);
+    },
+  };
+}
+
+/** The customer of a document from its .get entry's answer (e.g. quotes.get for a quoteId). */
+export function customerFrom(getEntry: FixtureEntry, toGetInput: (input: unknown) => unknown): (input: unknown) => string | null {
+  return (input) => {
+    const a = getEntry.answer(toGetInput(input)) as { status: number; body: { data?: { customerId?: string } | null } };
+    return a.status === 200 ? (a.body.data?.customerId ?? null) : null;
+  };
 }
 
 /** Wraps a customers.get / quotes.get / orders.get answer with the 0166 fields (Vendeur, zone, visit note). */
