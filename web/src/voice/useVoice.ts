@@ -1,13 +1,16 @@
 // Speaker hooks (voice design §6.4, §6.5). useVoice: the company voice and the caller's language from
 // voice.status (badr / ary until it answers, and if it fails). useSpeak: loads the pack once per
 // voice + language (shared by every speaker on the page), caches it in the background, and plays
-// pieces on tap. Nothing here throws: a missing pack only turns `available` false.
-import { voiceStatus, type OpOutput, type SpeechLang } from '@erp/contract';
+// pieces on tap; a name (customer, supplier, product) is fetched from the server in parallel and played in its
+// place (slice 6), or left out when it cannot be had. Nothing here throws: a missing pack only turns
+// `available` false; voice.status `available: false` (no voice key on the server) hides the speaker.
+import { meCompany, voiceStatus, type OpOutput, type SpeechLang } from '@erp/contract';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOp } from '../api/query';
+import { fetchNameClip } from './name';
 import { cachePack, loadPack, playable, type Pack, type VoiceKey } from './pack';
 import { createPlayer, type Player } from './player';
-import { buildScript, loadCatalogue, type SpeechPiece } from './script';
+import { buildScriptItems, loadCatalogue, type SpeechPiece } from './script';
 
 export type VoiceStatus = OpOutput<typeof voiceStatus>;
 
@@ -20,6 +23,8 @@ export interface VoiceState {
   failed: boolean;
   /** The voice.status answer (spend and cap are there for the owner), undefined until it answers. */
   status: VoiceStatus | undefined;
+  /** The server says voice is off (no key configured, §6.5): speakers are hidden. False until it answers. */
+  off: boolean;
 }
 
 export function useVoice(): VoiceState {
@@ -31,6 +36,7 @@ export function useVoice(): VoiceState {
     ready: q.isSuccess,
     failed: q.isError,
     status,
+    off: status?.available === false,
   };
 }
 
@@ -62,6 +68,8 @@ export interface SpeakState {
   index: number;
   /** null while the pack loads, false when it cannot be reached (crossed-out speaker). */
   available: boolean | null;
+  /** voice.status says voice is off on the server: render no speaker at all (§6.5). */
+  hidden: boolean;
 }
 
 export interface SpeakOptions {
@@ -76,6 +84,12 @@ export function useSpeak(options: SpeakOptions = {}): SpeakState {
   const language = options.language ?? v.language;
   // Wait for voice.status before fetching a pack, unless both are given or the status failed.
   const settled = v.ready || v.failed || (options.voice !== undefined && options.language !== undefined);
+  const hidden = v.off;
+  // names: only when the company has them on and the server has a voice; unknown status = try (null if refused)
+  const names = v.status?.names !== false && !hidden;
+  // the device copy of a name is keyed by company + voice: only once both are really known (never a guess)
+  const companyVoice = v.ready ? v.voice : undefined;
+  const company = useOp(meCompany, {}).data?.id;
 
   const key = `${voice}/${language}`;
   // The last load result, tagged with its voice/language: a result for another key means "loading".
@@ -91,14 +105,14 @@ export function useSpeak(options: SpeakOptions = {}): SpeakState {
   const available = loaded?.key === key ? loaded.pack !== null : null;
 
   useEffect(() => {
-    if (!settled) return;
+    if (!settled || hidden) return;
     let current = true;
     getPack(voice, language).then(
       (p) => { if (current) setLoaded({ key: `${voice}/${language}`, pack: p }); },
       () => { if (current) setLoaded({ key: `${voice}/${language}`, pack: null }); },
     );
     return () => { current = false; };
-  }, [settled, voice, language, online]);
+  }, [settled, hidden, voice, language, online]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -115,9 +129,17 @@ export function useSpeak(options: SpeakOptions = {}): SpeakState {
   const stop = useCallback(() => { player.current?.stop(); }, []);
 
   const speak = useCallback(async (pieces: SpeechPiece[]) => {
-    if (!settled) return; // voice.status not in yet: the voice / language are not known
+    if (!settled || hidden) return; // voice.status not in yet: the voice / language are not known
     const me = ++run.current;
     try {
+      const { items } = buildScriptItems(pieces, language, loadCatalogue());
+      // names start loading now, beside the pack (each gives a blob URL or null within 3 s, never throws)
+      const nameUrls = new Map<string, Promise<string | null>>();
+      for (const it of items) {
+        if (it.kind === 'name' && !nameUrls.has(it.text)) {
+          nameUrls.set(it.text, names ? fetchNameClip(it.text, language, companyVoice, company) : Promise.resolve(null));
+        }
+      }
       let p = pack;
       if (!p || p.voice !== voice || p.lang !== language) {
         try {
@@ -129,10 +151,21 @@ export function useSpeak(options: SpeakOptions = {}): SpeakState {
         }
       }
       const ready = p;
-      const { clips } = buildScript(pieces, language, loadCatalogue());
-      // a piece missing from the pack = say nothing: half a sentence ("…درهم" without the amount) misleads
+      const clips = items.flatMap((it) => (it.kind === 'clip' ? [it.id] : []));
+      // a piece missing from the pack = say nothing: half a sentence ("…درهم" without the amount) misleads.
+      // A name that cannot be had is different: the sentence is said without it, the screen shows it (§6.5).
       if (clips.length === 0 || clips.some((id) => !ready.has(id))) return;
-      const urls = await playable(clips.map((id) => ready.url(id)));
+      const [packUrls, heard] = await Promise.all([
+        playable(clips.map((id) => ready.url(id))),
+        Promise.all(items.map((it) => (it.kind === 'name' ? nameUrls.get(it.text)! : Promise.resolve(null)))),
+      ]);
+      if (run.current !== me) return; // another tap came while the name was loading: that one speaks
+      let c = 0;
+      const urls = items.flatMap((it, i) => {
+        if (it.kind === 'clip') return [packUrls[c++]!];
+        const url = heard[i];
+        return url ? [url] : []; // the name could not be had: said without it
+      });
       player.current ??= createPlayer();
       setSpeaking(true);
       await player.current.play(urls, (i) => { if (alive.current && run.current === me) setIndex(i); });
@@ -141,7 +174,7 @@ export function useSpeak(options: SpeakOptions = {}): SpeakState {
     } finally {
       if (alive.current && run.current === me) { setSpeaking(false); setIndex(-1); }
     }
-  }, [settled, pack, voice, language]);
+  }, [settled, hidden, names, companyVoice, company, pack, voice, language]);
 
-  return { speak, stop, speaking, index, available };
+  return { speak, stop, speaking, index, available, hidden };
 }

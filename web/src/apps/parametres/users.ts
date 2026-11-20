@@ -6,7 +6,7 @@
 // one of the person's phones), corrects the name and changes the face (0106 people.rename / people.set_face, gear),
 // 0193: generates an access sheet (identifier + one-time password, AccessSheetDialog) and shows its badge.
 // Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
-import { peopleList, peopleSetActive, peopleSetRole, peopleUnlockNow, rolesAssignable } from '@erp/contract';
+import { peopleList, peopleSetActive, peopleSetRole, peopleUnlockNow, peopleUnlockPassword, rolesAssignable } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -139,6 +139,16 @@ export function personActions(p: Person | null): FormAction<Person>[] {
       });
     else if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
     else if (p.hasPin) out.push({ id: 'reset', labelKey: k('actions.reset'), needs: MANAGE, dialog: ResetPinDialog });
+    // 0210: wrong passwords on a new browser (a stranger's too): "Débloquer le mot de passe" ends it early.
+    if (p.pwLockMinutesLeft !== null)
+      out.push({
+        id: 'unlockPassword',
+        labelKey: k('actions.unlockPassword'),
+        needs: MANAGE,
+        primary: !p.locked,
+        confirm: { titleKey: k('actions.unlockPasswordTitle'), bodyKey: k('actions.unlockPasswordBody'), values: (x) => ({ name: x.displayName }) },
+        run: (c, x) => c.callOp(peopleUnlockPassword, { userId: x.userId }),
+      });
   }
   return out;
 }
@@ -167,6 +177,8 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
     if (p.locked && p.lockMinutesLeft !== null)
       return { tone: 'warning', labelKey: k('banner.locked'), text: i18n.t('users.banner.lockedFor', { ns: 'parametres', count: p.lockMinutesLeft }) };
     if (p.locked) return { tone: 'danger', labelKey: k('banner.locked') };
+    if (p.pwLockMinutesLeft !== null)
+      return { tone: 'warning', labelKey: k('banner.pwLocked'), text: i18n.t('users.banner.pwLockedFor', { ns: 'parametres', count: p.pwLockMinutesLeft }) };
     if (!p.manageable) return { tone: 'info', labelKey: k(p.isOwner ? 'banner.owner' : 'banner.notManageable') };
     if (!p.isShopAccount && !p.hasPin && p.active) return { tone: 'info', labelKey: k('banner.noPin') };
     return null;

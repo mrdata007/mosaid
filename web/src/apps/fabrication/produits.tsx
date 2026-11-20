@@ -175,6 +175,7 @@ export const FICHE_FORM: FormDef<Product, ProductDraft, StepLine> = {
       id: 'stockItem',
       labelKey: k('fields.stockItem'),
       widget: 'many2one',
+      opens: 'item',
       source: itemSource,
       get: (d) => d.stockItem,
       set: (d, v) => ({ ...d, stockItem: (v as Option | null) ?? null }),

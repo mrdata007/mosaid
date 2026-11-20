@@ -117,6 +117,11 @@
   max-inline-size: 120px;
 }
 
+/* B2: the item's base unit beside a transfer quantity */
+.o-cw-baseunit {
+  margin-inline-start: 6px;
+}
+
 /* M-CW-11 create dialog */
 .o-cw-create {
   display: flex;

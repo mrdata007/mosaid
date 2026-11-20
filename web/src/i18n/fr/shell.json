@@ -5,6 +5,10 @@
   "logout": "Se déconnecter",
   "notBuilt": "Cet écran arrive bientôt.",
   "backHome": "Retour à l'accueil",
+  "noAccess": {
+    "title": "Vous n'avez pas accès à cet écran.",
+    "help": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
+  },
   "crashed": "Cet écran a rencontré un problème.",
   "toastClose": "Fermer",
   "views": {
@@ -17,6 +21,7 @@
   },
   "systray": {
     "activities": "Activités",
+    "moreRecords": "{{count}} de plus",
     "messages": "Messages",
     "notices": "Alertes des comptes"
   },
@@ -35,11 +40,20 @@
     "passwordChanged": "{{name}} a changé son mot de passe",
     "emailCleared": "Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil"
   },
+  "search": {
+    "menu": "Rechercher une fiche (Ctrl+K)",
+    "title": "Rechercher une fiche",
+    "placeholder": "Un numéro (DV-2026-0211) ou un nom…",
+    "hint": "Tapez au moins {{count}} caractères : le numéro d'un devis, d'une commande ou d'une facture, ou le nom d'un client, d'un fournisseur, d'un article, d'un projet ou d'un appel d'offres.",
+    "none": "Aucune fiche trouvée. Essayez un autre numéro ou un autre nom.",
+    "failed": "La recherche n'a pas abouti (réseau ou droits). Réessayez.",
+    "close": "Fermer"
+  },
   "sections": "Menus de l'application",
   "catalogueApps": {
     "discussion": "Discussion",
     "calendrier": "Calendrier",
-    "todo": "To-do",
+    "todo": "À faire",
     "rendezVous": "Rendez-vous",
     "connaissances": "Connaissances",
     "contacts": "Contacts",

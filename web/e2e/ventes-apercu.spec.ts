@@ -45,7 +45,7 @@ test('sent quote: number, no mark; Imprimer opens the server PDF in a new tab', 
   // pilot build: no e-mail button on the form
   await page.goto(`/a/ventes/devis/${FORM_QUOTES.sent}`);
   await expect(page.getByRole('heading', { level: 1, name: 'DV-2026-1042' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Envoyer par email' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Envoyer par e-mail' })).toHaveCount(0);
 });
 
 test('order: Aperçu -> Bon de commande with its number', async ({ page }) => {

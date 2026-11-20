@@ -100,7 +100,7 @@ describe('MI0 probe', () => {
     expect(report.requests).toBe(3);
     expect(report.list?.keys).toBeGreaterThan(0);
     expect(report.detail?.status).toBe('ok');
-    expect(report.files).toEqual(['robots.txt', 'list-1.html', 'detail-1.html', 'report.json']);
+    expect(report.files).toEqual(['robots.txt', 'list-1.html', 'detail-1.html', 'notices.json', 'report.json']);
     expect(JSON.parse(await readFile(join(outDir, 'report.json'), 'utf8')).stopped).toBeNull();
   });
 

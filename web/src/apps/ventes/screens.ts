@@ -4,6 +4,8 @@
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
+// the delivery note form of "Bons de livraison à facturer" is Inventaire's (its texts)
+import '../../i18n/ns/inventaire';
 import type { AppScreens } from '../registry';
 import { DEVIS_ACTIVITY, DEVIS_CALENDAR, DEVIS_GRAPH, DEVIS_PIVOT } from './devis.analysis';
 import { DEVIS_FORM } from './devis.form';
@@ -28,6 +30,7 @@ import {
   ANALYSE_VENTES_PIVOT,
 } from './analyse';
 import { PRODUIT_FORM } from './produits.form';
+import { LIVRAISON_FORM } from '../inventaire/livraisons';
 import { A_FACTURER_CALENDAR, A_FACTURER_GRAPH, A_FACTURER_KANBAN, A_FACTURER_LIST, A_FACTURER_PIVOT, LIVRAISONS_A_FACTURER_LIST, VENTES_INCITATIVES_LIST } from './afacturer';
 import { FACTURE_FORM } from './factures.form';
 import { FACTURES_LIST } from './factures.list';
@@ -46,7 +49,7 @@ export const SCREENS: AppScreens = {
   clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
   'a-facturer': { list: A_FACTURER_LIST, form: COMMANDE_FORM, kanban: A_FACTURER_KANBAN, calendar: A_FACTURER_CALENDAR, pivot: A_FACTURER_PIVOT, graph: A_FACTURER_GRAPH },
   'ventes-incitatives': { list: VENTES_INCITATIVES_LIST },
-  'livraisons-a-facturer': { list: LIVRAISONS_A_FACTURER_LIST },
+  'livraisons-a-facturer': { list: LIVRAISONS_A_FACTURER_LIST, form: LIVRAISON_FORM },
   factures: { list: FACTURES_LIST, form: FACTURE_FORM },
   produits: { list: PRODUITS_LIST, kanban: PRODUITS_KANBAN, form: PRODUIT_FORM },
   variantes: { list: VARIANTES_LIST, kanban: VARIANTES_KANBAN, form: PRODUIT_FORM },

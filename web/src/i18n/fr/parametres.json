@@ -127,7 +127,10 @@
       "locked": "Bloqué après trop de codes PIN faux. Débloquez-le : il choisira un nouveau code sur un de ses téléphones.",
       "lockedFor_one": "Bloqué après 5 codes PIN faux : il pourra réessayer dans {{count}} minute. Vous pouvez le débloquer maintenant.",
       "lockedFor_other": "Bloqué après 5 codes PIN faux : il pourra réessayer dans {{count}} minutes. Vous pouvez le débloquer maintenant.",
-      "owner": "Propriétaire du compte : personne d'autre ne le modifie.",
+      "pwLocked": "Mot de passe bloqué après trop d'essais faux.",
+      "pwLockedFor_one": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minute. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
+      "pwLockedFor_other": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minutes. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
+      "owner": "Propriétaire du compte : personne d'autre ne peut le modifier.",
       "notManageable": "Vous ne pouvez pas modifier cette personne : elle a des droits que vous n'avez pas.",
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
     },
@@ -138,9 +141,12 @@
       "unlockNow": "Débloquer maintenant",
       "unlockNowTitle": "Débloquer {{name}} maintenant",
       "unlockNowBody": "{{name}} pourra se connecter tout de suite avec son code PIN actuel.",
+      "unlockPassword": "Débloquer le mot de passe",
+      "unlockPasswordTitle": "Débloquer le mot de passe de {{name}}",
+      "unlockPasswordBody": "{{name}} pourra de nouveau se connecter sur un nouveau navigateur avec son mot de passe actuel (ou sa fiche d'accès). Si les essais faux venaient de quelqu'un d'autre, le prochain blocage sera plus long.",
       "archive": "Archiver",
       "archiveTitle": "Archiver la personne",
-      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se ferment. Vous pourrez le réactiver.",
+      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se fermeront. Vous pourrez le réactiver.",
       "unarchive": "Réactiver",
       "rename": "Corriger le nom",
       "face": "Changer le visage",
@@ -148,7 +154,7 @@
     },
     "errors": {
       "forbidden": "Vous ne pouvez pas donner ce rôle.",
-      "draftOnly": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "draftOnly": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "lastOwner": "Il faut toujours au moins un propriétaire actif.",
       "roleInactive": "Ce rôle est archivé.",
       "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support peut la modifier.",
@@ -197,7 +203,7 @@
     "refused": {
       "phone_taken": "Ce numéro est déjà celui d'une autre personne.",
       "forbidden_role": "Vous ne pouvez pas donner ce rôle.",
-      "draft_only_role": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "draft_only_role": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "role_inactive": "Ce rôle est archivé."
     }
   },
@@ -211,7 +217,7 @@
     "create": "Créer le lien",
     "retry": "Réessayer",
     "cancel": "Annuler",
-    "pinHelp": "Pour créer ce lien, tapez votre code PIN.",
+    "pinHelp": "Pour créer ce lien, saisissez votre code PIN.",
     "confirmPin": "Valider",
     "doneTitle": "Lien pour {{name}}",
     "scan": "Faites scanner ce QR avec l'appareil, ou ouvrez le lien sur l'appareil.",
@@ -377,17 +383,17 @@
       "address": "Adresse",
       "city": "Ville",
       "phone": "Téléphone",
-      "email": "Email",
+      "email": "E-mail",
       "bankName": "Banque",
       "bankAccount": "RIB"
     },
     "tabs": {
       "general": "Informations générales",
-      "branches": "Branches"
+      "branches": "Succursales"
     },
     "banner": {
-      "toChecker": "Toute modification des informations légales part au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
-      "waiting": "Les informations légales attendent le Vérificateur. Les factures officielles attendent son accord.",
+      "toChecker": "Toute modification des informations légales est soumise au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
+      "waiting": "Les informations légales sont en attente de validation par le Vérificateur. Les factures officielles attendent son accord.",
       "rejected": "Le Vérificateur a refusé les informations légales : corrigez-les et enregistrez à nouveau."
     },
     "problems": {
@@ -405,7 +411,7 @@
       "invalidEvent": "Une information n'a pas la forme attendue (par exemple un RC sans la ville du tribunal). Vérifiez les champs.",
       "forbidden": "Vous n'avez pas le droit de modifier la société."
     },
-    "savedToChecker": "Enregistré. Les informations légales partent au Vérificateur."
+    "savedToChecker": "Enregistré. Les informations légales sont soumises au Vérificateur."
   },
   "groups": {
     "ventes": "Ventes",
@@ -513,8 +519,8 @@
     "languageHelp": "La langue dans laquelle l'application vous parle.",
     "ary": "Darija",
     "fr": "Français",
-    "spendTitle": "Dépense voix ce mois-ci",
-    "spendLabel": "Dépense voix du mois",
+    "spendTitle": "Dépense vocale ce mois-ci",
+    "spendLabel": "Dépense vocale du mois",
     "spendAmount": "{{spent}} $ sur {{cap}} $",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
   },
@@ -563,7 +569,7 @@
     "until": "Valable jusqu'au {{date}}",
     "once": "À usage unique : vous choisirez votre mot de passe à la première connexion.",
     "shownOnce": "Ce mot de passe ne sera plus affiché. Imprimez ou copiez la fiche maintenant.",
-    "handOver": "Remettez-la en main propre ou lisez-la au téléphone. Jamais dans un groupe de messages.",
+    "handOver": "Remettez-la en main propre ou lisez-la au téléphone. Jamais dans une discussion de groupe.",
     "print": "Imprimer",
     "copy": "Copier",
     "copied": "Fiche copiée",

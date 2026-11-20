@@ -1,0 +1,46 @@
+/* Audit L13: the records under each type of the systray clock, each a link to its screen. */
+.o-activity-menu__records {
+  display: flex;
+  flex-direction: column;
+  padding-block: calc(var(--o-activity-row-pad) / 4);
+  padding-inline: calc(var(--o-activity-row-pad) * 2 + var(--o-activity-row-icon)) var(--o-activity-row-pad);
+  border-block-end: var(--o-hairline) solid var(--o-color-activity-row-border);
+}
+
+.o-activity-menu__records:empty {
+  display: none;
+}
+
+.o-activity-menu__record {
+  padding-block: calc(var(--o-activity-row-pad) / 4);
+  overflow: hidden;
+  color: var(--o-color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.o-activity-menu__record {
+  color: var(--o-color-link);
+  text-decoration: none;
+}
+
+a.o-activity-menu__record:hover,
+a.o-activity-menu__record:focus-visible {
+  text-decoration: underline;
+}
+
+.o-activity-menu__record[data-due='overdue']::before {
+  content: '';
+  display: inline-block;
+  inline-size: calc(var(--o-activity-row-pad) * 0.75);
+  block-size: calc(var(--o-activity-row-pad) * 0.75);
+  margin-inline-end: calc(var(--o-activity-row-pad) * 0.75);
+  border-radius: 50%;
+  background: var(--o-color-danger);
+  vertical-align: middle;
+}
+
+.o-activity-menu__more {
+  padding-block: calc(var(--o-activity-row-pad) / 4);
+  color: var(--o-color-muted);
+}

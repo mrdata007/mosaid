@@ -221,7 +221,7 @@ describe('Utilisateurs', () => {
 
   it('an owner (not manageable): role read only, no button, a plain note', async () => {
     renderAt(`/a/parametres/utilisateurs/${PERSON.otherOwner}`);
-    expect(await screen.findByText('Propriétaire du compte : personne d\'autre ne le modifie.')).toBeInTheDocument();
+    expect(await screen.findByText('Propriétaire du compte : personne d\'autre ne peut le modifier.')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Rôle' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajouter un appareil' })).toBeNull();
   });
@@ -249,6 +249,25 @@ describe('Utilisateurs', () => {
     expect(calls('people.unlock_now')[0]!.input).toEqual({ userId: PERSON.locked });
     expect(calls('people.unlock')).toHaveLength(0);
     await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
+  });
+
+  it('0210 a password lock: minutes left, "Débloquer le mot de passe" (confirm), PIN untouched', async () => {
+    const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true, pwLock: true } });
+    expect(await screen.findByText(/nouveau navigateur possible dans 9 minutes/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Débloquer le mot de passe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Débloquer le mot de passe de Karim Exemple' });
+    await user.click(within(dialog).getByRole('button', { name: /Confirmer|Débloquer|OK/ }));
+    await waitFor(() => expect(calls('people.unlock_password')).toHaveLength(1));
+    expect(calls('people.unlock_password')[0]!.input).toEqual({ userId: PERSON.karim });
+    expect(calls('people.unlock_now')).toHaveLength(0);
+    await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.karim)!.pwLockMinutesLeft).toBeNull());
+    expect(admin.state.people.find((p) => p.userId === PERSON.karim)!.hasPin).toBe(true);
+  });
+
+  it('no password lock: no "Débloquer le mot de passe"', async () => {
+    renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true } });
+    expect(await screen.findByRole('heading', { name: 'Karim Exemple' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Débloquer le mot de passe' })).toBeNull();
   });
 
   it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
@@ -488,7 +507,7 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(await screen.findByRole('textbox', { name: 'ICE' })).toHaveValue('001234567000089');
     expect(screen.getByRole('textbox', { name: 'Capital' })).toHaveValue('100000');
     expect(screen.getByRole('combobox', { name: 'Forme juridique' })).toHaveValue('SARL');
-    expect(screen.getByText(/Toute modification des informations légales part au Vérificateur/)).toBeInTheDocument();
+    expect(screen.getByText(/Toute modification des informations légales est soumise au Vérificateur/)).toBeInTheDocument();
   });
 });
 
@@ -543,10 +562,10 @@ describe('0106 company legal details', () => {
     expect(screen.queryByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await typePin(user);
-    expect(await screen.findByText('Enregistré. Les informations légales partent au Vérificateur.')).toBeInTheDocument();
+    expect(await screen.findByText('Enregistré. Les informations légales sont soumises au Vérificateur.')).toBeInTheDocument();
     expect(calls('company.set_legal_details').map((c) => c.input)).toEqual([{ ice: '001234567000090' }, { ice: '001234567000090' }]);
     expect(admin.state.legal.checkStatus).toBe('waiting');
-    expect(await screen.findByText(/attendent le Vérificateur/)).toBeInTheDocument();
+    expect(await screen.findByText(/en attente de validation par le Vérificateur/)).toBeInTheDocument();
   });
 
   it('the server\'s refusal of a shape is said plainly', async () => {

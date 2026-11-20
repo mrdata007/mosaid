@@ -74,7 +74,8 @@
       "split": "Fractionner"
     },
     "smart": {
-      "overview": "Vue d'ensemble"
+      "overview": "Vue d'ensemble",
+      "project": "Projet"
     },
     "fields": {
       "product": "Produit",
@@ -142,10 +143,10 @@
     "network": "Pas de réponse du serveur. Rien n'a été perdu : réessayez.",
     "forbidden": "Vos droits ne permettent pas cette action.",
     "not_found": "Cet élément n'existe plus. Rechargez la page.",
-    "run_not_closable": "Impossible de clôturer : une étape est encore en cours, un temps est à vérifier, une consommation attend sa validation, ou l'ordre est déjà clôturé.",
+    "run_not_closable": "Impossible de clôturer : une étape est encore en cours, un temps est à vérifier, une consommation attend sa validation ou l'ordre est déjà clôturé.",
     "invalid_quantity": "La quantité n'est pas valable.",
     "batch_required": "Cet article est suivi par lot : la clôture avec un lot n'est pas encore possible ici.",
-    "invalid_movement": "Le stock ne peut pas recevoir cette production à cet emplacement (pas d'entrepôt par défaut, ou valeur négative : corrigez d'abord une consommation).",
+    "invalid_movement": "Le stock ne peut pas recevoir cette production à cet emplacement (pas d'entrepôt par défaut ou valeur négative : corrigez d'abord une consommation).",
     "project_closed": "Le projet est clôturé ou annulé.",
     "already_decided": "Cette ligne a déjà été décidée. La liste est mise à jour.",
     "invalid_event": "La demande n'est pas valable. Rechargez la page et vérifiez.",

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid mascot — concept</title>
+<style>
+  /* values copied from design/tokens.css v0.3 so the sheet opens on its own */
+  :root{--mo-indigo:#3B2BF5;--mo-indigo-50:#F3F2FF;--mo-ink:#0E0E14;--mo-paper:#F3F3F8;--mo-line:#DADBE6;
+    --mo-text-2:#3E4052;--mo-muted:#5A5C70;--mo-nav-muted:#B4B5C8;--mo-ok-bg:#DFF3E9}
+  body{margin:0;background:var(--mo-paper);color:var(--mo-ink);font-family:"IBM Plex Sans",system-ui,sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:40px 16px 64px}
+  h1{font:800 34px/1.1 Outfit,system-ui,sans-serif;margin:0 0 8px}
+  h2{font:700 22px/1.2 Outfit,system-ui,sans-serif;margin:48px 0 16px}
+  p.lead{color:var(--mo-text-2);max-width:760px;margin:0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+  .card{background:#fff;border:1px solid var(--mo-line);border-radius:16px;padding:20px;text-align:center}
+  .card svg{width:150px;height:auto;display:block;margin:8px auto 14px;overflow:visible}
+  .card b{display:block;font-size:17px}
+  .card span{color:var(--mo-muted);font-size:14px}
+  .row{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap}
+  .row figure{margin:0;text-align:center;color:var(--mo-muted);font-size:13px}
+  .dark{background:var(--mo-ink);border-radius:16px;padding:24px}
+  .dark .card{background:#17171f;border-color:#2a2a36;color:#fff}
+  .dark .card span{color:var(--mo-nav-muted)}
+
+  /* mock voice button */
+  .mock{display:flex;gap:24px;flex-wrap:wrap}
+  .phone{width:300px;background:#fff;border:1px solid var(--mo-line);border-radius:28px;padding:20px 16px;box-shadow:0 8px 24px rgba(14,14,20,.06)}
+  .bubble{background:var(--mo-indigo-50);border-radius:14px;padding:12px 14px;font-size:15px;margin:10px 0}
+  .bar{display:flex;align-items:center;gap:12px;margin-top:16px;background:var(--mo-indigo);color:#fff;border-radius:999px;padding:8px 18px 8px 8px;font-weight:600}
+  .bar svg{width:56px;height:auto;background:#fff;border-radius:999px;padding:10px 6px;overflow:visible}
+
+  /* ---------- motion ---------- */
+  .blink{transform-box:fill-box;transform-origin:center;animation:blink 4.8s infinite}
+  @keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+  .wave{opacity:0;animation:wave 1.4s infinite}
+  .wave.w2{animation-delay:.2s}.wave.w3{animation-delay:.4s}
+  @keyframes wave{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+  .dot{animation:dot 1.2s infinite ease-in-out}
+  .dot.d2{animation-delay:.15s}.dot.d3{animation-delay:.3s}
+  @keyframes dot{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+  .pop{transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+  @media (prefers-reduced-motion: reduce){.blink,.wave,.dot,.pop{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mosaid, the character</h1>
+  <p class="lead" style="margin-bottom:8px">The real web component (<code>web/src/mosaid/Mascot.tsx</code>) is drawn in <code>component-render.html</code> next to this file.</p>
+  <p class="lead">The mascot is the logo itself: the “m” gets two eyes in its arches, and its speech-bubble tail is how it talks. No second name and no second drawing: when the app says “Mosaid”, this is who you see. Brand colours only; the green check uses the “done” status colour and circle.</p>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <path id="m-body" d="M0,52 L0,30 A30,30 0 0 1 50,7.6393 A30,30 0 0 1 100,30 L100,31 C100,65 92,69.4 69,71 C78,63.4 80,59 80,50 L80,30 A10,10 0 0 0 60,30 L60,52 A10,10 0 0 1 40,52 L40,30 A10,10 0 0 0 20,30 L20,52 A10,10 0 0 1 0,52 Z"/>
+    </defs>
+  </svg>
+
+  <h2>The 6 states</h2>
+  <div class="grid">
+    <!-- 1 idle -->
+    <div class="card">
+      <svg viewBox="-6 -14 130 92" aria-label="Mosaid au repos">
+        <use href="#m-body" fill="#3B2BF5"/>
+        <g class="blink"><circle cx="30" cy="10" r="6.5" fill="#fff"/><circle cx="70" cy="10" r="6.5" fill="#fff"/>
+        <circle cx="31" cy="11" r="3.2" fill="#0E0E14"/><circle cx="71" cy="11" r="3.2" fill="#0E0E14"/></g>
+      </svg>
+      <b>Au repos</b><span>Bouton micro / photo, rien en cours</span>
+    </div>
+    <!-- 2 listening -->
+    <div class="card">
+      <svg viewBox="-6 -14 130 92" aria-label="Mosaid écoute">
+        <use href="#m-body" fill="#3B2BF5"/>
+        <circle cx="30" cy="10" r="7.5" fill="#fff"/><circle cx="70" cy="10" r="7.5" fill="#fff"/>
+        <circle cx="33" cy="8" r="3.6" fill="#0E0E14"/><circle cx="73" cy="8" r="3.6" fill="#0E0E14"/>
+        <g fill="none" stroke="#3B2BF5" stroke-width="4" stroke-linecap="round">
+          <path class="wave" d="M126,10 q-11,21 0,42"/>
+          <path class="wave w2" d="M118,16 q-8,15 0,30"/>
+          <path class="wave w3" d="M111,22 q-5,9 0,18"/>
+        </g>
+      </svg>
+      <b>J’écoute</b><span>Pendant que la personne parle : le son entre « ((( »</span>
+    </div>
+    <!-- 2b speaking -->
+    <div class="card">
+      <svg viewBox="-6 -14 130 92" aria-label="Mosaid parle">
+        <use href="#m-body" fill="#3B2BF5"/>
+        <g class="blink"><circle cx="30" cy="10" r="6.5" fill="#fff"/><circle cx="70" cy="10" r="6.5" fill="#fff"/>
+        <circle cx="30" cy="11" r="3.2" fill="#0E0E14"/><circle cx="70" cy="11" r="3.2" fill="#0E0E14"/></g>
+        <g fill="none" stroke="#3B2BF5" stroke-width="4" stroke-linecap="round">
+          <path class="wave" d="M98,58 q6,7 2,15"/>
+          <path class="wave w2" d="M106,52 q9,11 3,25"/>
+          <path class="wave w3" d="M114,46 q12,15 4,35"/>
+        </g>
+      </svg>
+      <b>Je parle</b><span>Mosaid lit un montant ou une alerte : le son sort de la bulle « ))) »</span>
+    </div>
+    <!-- 3 working -->
+    <div class="card">
+      <svg viewBox="-6 -14 130 92" aria-label="Mosaid travaille">
+        <use href="#m-body" fill="#3B2BF5"/>
+        <circle cx="30" cy="10" r="6.5" fill="#fff"/><circle cx="70" cy="10" r="6.5" fill="#fff"/>
+        <circle cx="30" cy="13" r="3.2" fill="#0E0E14"/><circle cx="70" cy="13" r="3.2" fill="#0E0E14"/>
+        <path d="M22,5 h16 M62,5 h16" stroke="#3B2BF5" stroke-width="5" stroke-linecap="round"/>
+        <g fill="#3B2BF5"><circle class="dot" cx="104" cy="66" r="4"/><circle class="dot d2" cx="115" cy="66" r="4"/><circle class="dot d3" cx="126" cy="66" r="4"/></g>
+      </svg>
+      <b>Je travaille</b><span>Lecture de la photo, préparation du document</span>
+    </div>
+    <!-- 4 done -->
+    <div class="card">
+      <svg viewBox="-6 -14 130 92" aria-label="C’est fait">
+        <use href="#m-body" fill="#3B2BF5"/>
+        <path d="M23,13 q7,-9 14,0 M63,13 q7,-9 14,0" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+        <g class="pop"><circle cx="112" cy="8" r="13" fill="#0B7A4B"/><path d="M105.5,8.5 l4.5,4.5 l8.5,-9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+      </svg>
+      <b>C’est fait</b><span>Facture créée, stock mis à jour</span>
+    </div>
+    <!-- 5 not understood -->
+    <div class="card">
+      <svg viewBox="-6 -14 130 92" aria-label="Mosaid n’a pas compris">
+        <use href="#m-body" fill="#3B2BF5"/>
+        <circle cx="30" cy="11" r="5.5" fill="#fff"/><circle cx="70" cy="9" r="7.5" fill="#fff"/>
+        <circle cx="29" cy="11" r="2.8" fill="#0E0E14"/><circle cx="69" cy="8" r="3.6" fill="#0E0E14"/>
+        <path d="M60,-3 l18,-4" stroke="#3B2BF5" stroke-width="4.5" stroke-linecap="round"/>
+        <g class="pop"><circle cx="112" cy="8" r="13" fill="#E7E5FE"/><text x="112" y="15" text-anchor="middle" font-family="Outfit,system-ui,sans-serif" font-weight="800" font-size="20" fill="#2217A3">?</text></g>
+      </svg>
+      <b>Pas compris</b><span>Redemande calmement, jamais une erreur rouge</span>
+    </div>
+  </div>
+
+  <h2>Sizes</h2>
+  <div class="row">
+    <figure><svg viewBox="-2 -2 104 76" width="24"><use href="#m-body" fill="#3B2BF5"/><circle cx="30" cy="10" r="7" fill="#fff"/><circle cx="70" cy="10" r="7" fill="#fff"/></svg><br>24 px — eyes only, no pupils</figure>
+    <figure><svg viewBox="-2 -2 104 76" width="40"><use href="#m-body" fill="#3B2BF5"/><circle cx="30" cy="10" r="6.5" fill="#fff"/><circle cx="70" cy="10" r="6.5" fill="#fff"/><circle cx="31" cy="11" r="3.4" fill="#0E0E14"/><circle cx="71" cy="11" r="3.4" fill="#0E0E14"/></svg><br>40 px</figure>
+    <figure><svg viewBox="-2 -2 104 76" width="72"><use href="#m-body" fill="#3B2BF5"/><circle cx="30" cy="10" r="6.5" fill="#fff"/><circle cx="70" cy="10" r="6.5" fill="#fff"/><circle cx="31" cy="11" r="3.2" fill="#0E0E14"/><circle cx="71" cy="11" r="3.2" fill="#0E0E14"/></svg><br>72 px</figure>
+    <figure><svg viewBox="-2 -2 104 76" width="140"><use href="#m-body" fill="#3B2BF5"/><circle cx="30" cy="10" r="6.5" fill="#fff"/><circle cx="70" cy="10" r="6.5" fill="#fff"/><circle cx="31" cy="11" r="3.2" fill="#0E0E14"/><circle cx="71" cy="11" r="3.2" fill="#0E0E14"/></svg><br>140 px</figure>
+  </div>
+
+  <h2>On dark</h2>
+  <div class="dark"><div class="grid">
+    <div class="card"><svg viewBox="-6 -14 130 92"><use href="#m-body" fill="#A49DFB"/><circle cx="30" cy="10" r="6.5" fill="#fff"/><circle cx="70" cy="10" r="6.5" fill="#fff"/><circle cx="31" cy="11" r="3.2" fill="#0E0E14"/><circle cx="71" cy="11" r="3.2" fill="#0E0E14"/></svg><b>Indigo 300 sur fond encre</b><span>La barre de navigation</span></div>
+    <div class="card"><svg viewBox="-6 -14 130 92"><use href="#m-body" fill="#fff"/><circle cx="30" cy="10" r="6.5" fill="#3B2BF5"/><circle cx="70" cy="10" r="6.5" fill="#3B2BF5"/><circle cx="31" cy="11" r="3.2" fill="#0E0E14"/><circle cx="71" cy="11" r="3.2" fill="#0E0E14"/></svg><b>Blanc</b><span>Sur fond indigo (publicité, vidéo)</span></div>
+  </div></div>
+
+  <h2>Where it shows up</h2>
+  <div class="mock">
+    <div class="phone">
+      <div class="bubble">« Facture pour Atlas Bois, 20 panneaux. »</div>
+      <div class="bubble" style="background:var(--mo-ok-bg)">Facture F-2027-0042 créée · 4 800 DH TTC</div>
+      <div class="bar">
+        <svg viewBox="-2 -2 104 76"><use href="#m-body" fill="#3B2BF5"/><path d="M23,13 q7,-9 14,0 M63,13 q7,-9 14,0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
+        Parle à Mosaid
+      </div>
+    </div>
+    <div style="max-width:520px;color:var(--mo-text-2)">
+      <p><b>Use it only on:</b> the voice / photo button, the line that confirms what was done, the “didn’t understand” prompt, and the first-run screens.</p>
+      <p><b>Never:</b> on invoices, PDFs or anything a client receives; next to amounts in tables; as a pop-up that appears uninvited; with jokes. It confirms work; it doesn’t chat.</p>
+      <p><b>Motion:</b> blink every few seconds, waves while listening, dots while working, one small pop when done. All motion stops when the device asks for reduced motion.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

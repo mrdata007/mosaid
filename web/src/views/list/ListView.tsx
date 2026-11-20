@@ -5,10 +5,11 @@ import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { isStringArray, readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useOpenable } from '../../apps/links';
 import { grants } from '../../apps/permissions';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
@@ -100,6 +101,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const pending = noOp ? false : q.isPending;
   // a live selection action's dialog (e.g. V5 "Créer des factures"), on the ids chosen when it was clicked
   const [acting, setActing] = useState<{ action: SelectionAction; ids: string[] } | null>(null);
+  const [creating, setCreating] = useState(false);
   const queryKey = JSON.stringify(query);
 
   // selection belongs to one query: a new page / filter starts empty
@@ -109,6 +111,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const granted = usePermissions();
+  const openable = useOpenable();
+  const navigate = useNavigate();
+  const location = useLocation();
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
   const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
   const optional = allowed.filter((c) => c.optional);
@@ -282,7 +287,12 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             const ids = rows.map(def.rowId);
             setSelected(ids.every((id) => selected.has(id)) ? new Set() : new Set(ids));
           }}
-          onOpen={def.rowOpens === false ? () => undefined : (id) => a.openRecord(id, rows.map(def.rowId))}
+          onOpen={(id, row) => {
+            if (def.rowOpens === false) return;
+            if (!def.rowPath) return a.openRecord(id, rows.map(def.rowId));
+            const to = openable(def.rowPath(row));
+            if (to) void navigate(to, { state: { from: `${location.pathname}${location.search}` } });
+          }}
           minRows={def.minRows}
         />
       </div>
@@ -293,7 +303,13 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <ControlPanel
         start={
           <>
-            {def.noCreate ? null : !def.createStub ? (
+            {def.noCreate ? null : def.createDialog ? (
+              grants(granted, def.createNeeds ?? []) && (
+                <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
+                  {t('new')}
+                </button>
+              )
+            ) : !def.createStub ? (
               grants(granted, def.createNeeds ?? []) && (
               <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
                 {t('new')}
@@ -329,6 +345,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       {def.banner && <def.banner />}
       <div className="o-content">{body}</div>
       {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
+      {creating && def.createDialog && <def.createDialog onClose={() => setCreating(false)} />}
     </div>
   );
 }

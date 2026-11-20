@@ -137,7 +137,7 @@
   },
   "create": {
     "title": "Nouvel appel d'offres",
-    "help": "Collez le lien de l'avis sur le portail officiel, puis tapez ce que dit l'avis. Le lien est gardé, jamais ouvert par Mosaid.",
+    "help": "Collez le lien de l'avis sur le portail officiel, puis saisissez ce que dit l'avis. Le lien est gardé, jamais ouvert par Mosaid.",
     "urlPlaceholder": "https://www.marchespublics.gov.ma/…",
     "urlHint": "Seulement le portail marchespublics.gov.ma.",
     "urlInvalid": "Ce lien n'est pas un lien du portail marchespublics.gov.ma.",
@@ -165,7 +165,7 @@
     "dh": "DH",
     "localPlaceholder": "jj/mm/aaaa hh:mm",
     "localHint": "Heure de Casablanca, comme sur l'avis.",
-    "localInvalid": "Tapez la date et l'heure ainsi : 16/12/2026 10:00."
+    "localInvalid": "Saisissez la date et l'heure ainsi : 16/12/2026 10:00."
   },
   "tabs": {
     "summary": "Résumé",
@@ -289,7 +289,7 @@
     "atHint": "Vide = maintenant. Heure de Casablanca.",
     "atLate": "Heure du dépôt sur le portail",
     "atLateHint": "Heure de Casablanca, avant la date limite.",
-    "atRequired": "Tapez l'heure du dépôt ainsi : 16/12/2026 09:50.",
+    "atRequired": "Saisissez l'heure du dépôt ainsi : 16/12/2026 09:50.",
     "note": "Note (facultatif)",
     "noteLate": "Pourquoi le dépôt est saisi maintenant",
     "noteCount": "{{n}} / 500 caractères (au moins 10)",
@@ -603,7 +603,7 @@
     "help": "Les pièces ajoutées à chaque nouvel appel d'offres, selon sa nature. « À vérifier » : modèle fourni par Mosaid, à comparer au règlement.",
     "allNatures": "Toutes les natures",
     "docType": "Type de document",
-    "noDocType": "Aucun (cochée à la main)",
+    "noDocType": "Aucun (coché à la main)",
     "active": "Actif",
     "inactive": " · inactif",
     "toCheck": "À vérifier",
@@ -1121,6 +1121,21 @@
       "qualification": "Qualification",
       "site_visit": "Visite des lieux",
       "opening": "Ouverture des plis"
+    },
+    "details": {
+      "title": "Détails de l’avis",
+      "published": "Mis en ligne le",
+      "noticeType": "Type d’annonce",
+      "activityDomains": "Domaines d’activité",
+      "openingPlace": "Lieu d’ouverture des plis",
+      "withdrawalAddress": "Retrait du dossier",
+      "submissionAddress": "Dépôt des offres",
+      "plansPrice": "Prix des plans",
+      "agrements": "Agréments",
+      "meeting": "Réunion",
+      "variant": "Variante",
+      "variantYes": "Autorisée",
+      "variantNo": "Non autorisée"
     },
     "errors": {
       "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",

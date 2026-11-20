@@ -25,6 +25,7 @@ const EnvSchema = z.object({
   // 0193: password login and first-login set-up (POST /v1/web/password/login, /v1/web/setup): tries per
   // minute per IP address (each try costs an argon2 hash). Per identifier: 10 a minute, fixed.
   PASSWORD_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
+  RESET_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).default(6),
   // Other routes, per IP address and minute: operations, file uploads, health check.
   OP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(600),
   FILES_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(120),
@@ -45,6 +46,10 @@ const EnvSchema = z.object({
   // monthly AI budget (0140); needs ANTHROPIC_API_KEY. Production default stays off: on = Ali's call.
   INBOX_READER: z.enum(['off', 'fake', 'claude']).default('off'),
   INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
+  // Voice slice 6: the ElevenLabs key for names spoken at run time (POST /v1/voice/name). Optional:
+  // without it new names answer 503 voice_off and voice.status says available false; stored clips
+  // and the pack still play. Lives only in the server environment: never in git, a log, the web app.
+  ELEVENLABS_API_KEY: z.string().optional(),
   // Browser login (Plan 4b W-D3). Comma-separated origins allowed to send cookie-authenticated
   // requests (e.g. https://app.mosaid.ma). Empty = no browser may use the cookie routes.
   WEB_ORIGINS: z.string().default(''),
@@ -168,12 +173,16 @@ export interface Config {
   enrolIpMax: number;
   /** 0193: password routes per IP and minute; absent = 10. */
   passwordIpMax?: number;
+  /** Password reset requests per IP and hour (RESET_IP_MAX_PER_HOUR); absent = 6. */
+  resetIpMaxPerHour?: number;
   opIpMax: number;
   filesIpMax: number;
   healthIpMax: number;
   filesDir: string;
   /** Drive master key (FILES_MASTER_KEY); null or absent = Drive off. */
   filesMasterKey?: MasterKey | null;
+  /** ElevenLabs key (ELEVENLABS_API_KEY); null or absent = no new name clips. Never logged. */
+  elevenLabsApiKey?: string | null;
   /** Exact origins allowed for cookie-authenticated (browser) requests. */
   webOrigins: readonly string[];
   /** true: __Host- cookie names + Secure. false: dev on loopback only. */
@@ -310,11 +319,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     authDeviceMax: e.AUTH_DEVICE_MAX_PER_MIN,
     enrolIpMax: e.ENROL_IP_MAX_PER_MIN,
     passwordIpMax: e.PASSWORD_IP_MAX_PER_MIN,
+    resetIpMaxPerHour: e.RESET_IP_MAX_PER_HOUR,
     opIpMax: e.OP_IP_MAX_PER_MIN,
     filesIpMax: e.FILES_IP_MAX_PER_MIN,
     healthIpMax: e.HEALTH_IP_MAX_PER_MIN,
     filesDir: e.FILES_DIR,
     filesMasterKey,
+    elevenLabsApiKey: e.ELEVENLABS_API_KEY ? e.ELEVENLABS_API_KEY : null,
     webOrigins,
     cookieSecure,
     mcp,

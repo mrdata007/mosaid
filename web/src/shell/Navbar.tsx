@@ -1,4 +1,5 @@
 // Top bar: home toggle, app name, the app's section menus (only granted entries), user menu.
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useMatch } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
@@ -11,6 +12,9 @@ import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './HomeGrid';
+
+// the search dialog (list ops, links) loads on the first click of the magnifier
+const GlobalSearch = lazy(() => import('./GlobalSearch'));
 
 function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number }) {
   const label = useLabel();
@@ -82,7 +86,7 @@ function PhoneMenu({ app }: { app: AppDef }) {
   );
 }
 
-function UserMenu() {
+function UserMenu({ onSearch }: { onSearch: () => void }) {
   const { t } = useTranslation('shell');
   const s = useSession();
   const initial = (s.displayName ?? '?').trim().charAt(0).toUpperCase() || '?';
@@ -105,6 +109,18 @@ function UserMenu() {
           <Link role="menuitem" className="o-menu__item" to="/profil" onClick={close}>
             {t('profile')}
           </Link>
+          {/* audit S2: find a record by its number or name (also Ctrl+K) */}
+          <button
+            type="button"
+            role="menuitem"
+            className="o-menu__item"
+            onClick={() => {
+              close();
+              onSearch();
+            }}
+          >
+            {t('search.menu')}
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -130,6 +146,20 @@ export function Navbar() {
   const label = useLabel();
   const app = match ? apps.find((a) => a.id === match.params.app) : undefined;
   const first = app ? firstAction(app, granted) : null;
+  const [searching, setSearching] = useState(false);
+  // Ctrl+K / Cmd+K opens the search from any screen
+  useEffect(() => {
+    const open = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        // another dialog is open (a PIN, a confirmation): never stack the search on top of it
+        if (document.querySelector('[role="dialog"]')) return;
+        setSearching(true);
+      }
+    };
+    window.addEventListener('keydown', open);
+    return () => window.removeEventListener('keydown', open);
+  }, []);
 
   return (
     <header className="o-navbar">
@@ -158,8 +188,13 @@ export function Navbar() {
         <ActivityMenu />
         {/* 0156: lock-outs and owner recoveries, for the owner and the admins */}
         <NoticeMenu />
-        <UserMenu />
+        <UserMenu onSearch={() => setSearching(true)} />
       </div>
+      {searching && (
+        <Suspense fallback={null}>
+          <GlobalSearch onClose={() => setSearching(false)} />
+        </Suspense>
+      )}
     </header>
   );
 }

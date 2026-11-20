@@ -3,13 +3,13 @@
 // "Fait". Nouveau opens the transfer / scrap screen; saving it IS the stock move: stock.transfer / stock.scrap
 // (stock.post, PIN). One clientEventId per new screen (its seed), kept after a failure of unknown outcome (a
 // network retry never moves the goods twice), renewed only after a refusal that wrote nothing (not enough stock,
-// same place twice…); invalid_event never renewed (events.ts). The saved transfer is shown from the first list
-// page (no transfers.get op: gaps I-00). A batch-tracked item needs a batch the screen does not offer yet (the
+// same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
+// a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
-import { locationsList, stockScrap, stockTransfer, transfersList, type OpOutput } from '@erp/contract';
+import { batchesSuggest, locationsList, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
-import { parseQty, qtyInput } from '../../views/form/parse';
+import { dateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { defineList, type ListViewDef } from '../../views/list/types';
 import type { LabelKey } from '../registry';
@@ -59,8 +59,6 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
     actionMenu: [],
     createStub: false,
     createNeeds: ['stock.post'],
-    // no transfers.get: a past transfer opens nothing (its row says everything)
-    rowOpens: false,
   });
 }
 
@@ -77,10 +75,12 @@ export interface MoveDraft {
   to: string | null;
   qty: string;
   reason: string;
+  /** N6: the batch taken (a batch-tracked item only; null = none chosen: the database says batch_required). */
+  batch: string | null;
 }
 
 export function moveDraft(seed: () => string = () => crypto.randomUUID()): MoveDraft {
-  return { seed: seed(), item: null, from: null, to: null, qty: '', reason: '' };
+  return { seed: seed(), item: null, from: null, to: null, qty: '', reason: '', batch: null };
 }
 
 export function validateMove(d: MoveDraft, scrap: boolean): Record<string, 'required' | 'invalidNumber'> {
@@ -105,7 +105,7 @@ export function moveEvent(seed: string): StockEvent {
 /** stock.transfer / stock.scrap with the screen's event (kept / renewed by the rule of events.ts). */
 export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean): Promise<string> {
   const event = moveEvent(d.seed);
-  const base = { clientEventId: event.current, itemId: d.item!.value, fromLocationId: d.from!, batchId: null, qtyBase: parseQty(d.qty)! };
+  const base = { clientEventId: event.current, itemId: d.item!.value, fromLocationId: d.from!, batchId: d.batch, qtyBase: parseQty(d.qty)! };
   try {
     const out = scrap ? await client.callOp(stockScrap, { ...base, reason: d.reason.trim() }) : await client.callOp(stockTransfer, { ...base, toLocationId: d.to! });
     events.delete(d.seed);
@@ -126,14 +126,30 @@ function useDamagedName(): string {
   return q.data?.find((l) => l.kind === 'damaged' && l.active)?.name ?? '';
 }
 
-/** A transfer just made, read from the first page (newest first); null = not there (someone made 80 since). */
-function useTransfer(id: string | null, implicit: 'internal' | 'to_damaged') {
-  const q = useOp(transfersList, { filters: [implicit], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }, { enabled: id !== null });
-  const data = q.data === undefined ? undefined : (q.data.rows.find((r) => r.id === id) ?? null);
-  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+/**
+ * N6: the batches that can leave this place for this quantity, earliest expiry first (batches.suggest: expired batches are
+ * never offered). Only asked once the item, the place and a valid quantity are typed; an item without batches answers [].
+ */
+export function useBatchSuggestions(d: Pick<MoveDraft, 'item' | 'from' | 'qty'>) {
+  const qty = parseQty(d.qty);
+  const on = d.item !== null && d.from !== null && qty !== null && qty > 0;
+  const q = useOp(batchesSuggest, { itemId: d.item?.value ?? NO_ID, locationId: d.from ?? NO_ID, qtyBase: qty !== null && qty > 0 ? qty : 1 }, { enabled: on });
+  return on ? (q.data ?? []) : [];
+}
+
+/** "LOT-7 · exp. 31/12/2027 · 40" (what the batch holds here, as the database says). */
+export function batchLabel(b: { batchNumber: string; expiryDate: string | null; qtyBase: string }): string {
+  return [b.batchNumber, b.expiryDate ? `exp. ${dateText(b.expiryDate)}` : null, qtyInput(b.qtyBase)].filter(Boolean).join(' · ');
+}
+
+/** One transfer or scrap (transfers.get, stock.view_movements); null = not found. */
+function useTransfer(id: string | null) {
+  const q = useOp(transfersGet, { transferId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+  return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
 }
 
 type MF = FieldDef<MoveDraft, Transfer>;
+const NO_ID = '00000000-0000-4000-8000-000000000000';
 const isSaved = (r: Transfer | null) => r !== null;
 
 function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
@@ -141,10 +157,11 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     id: 'item',
     labelKey: k('columns.product'),
     widget: 'many2one',
+    opens: 'item',
     required: true,
     source: itemSource,
     get: (d, r) => (r ? { value: r.itemId, label: r.itemName } : d.item),
-    set: (d, v) => ({ ...d, item: (v as Option | null) ?? null }),
+    set: (d, v) => ({ ...d, item: (v as Option | null) ?? null, batch: null }),
     readOnly: isSaved,
   };
   const qtyField: MF = {
@@ -153,7 +170,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     widget: 'char',
     required: true,
     get: (d, r) => (r ? qtyInput(r.qtyBase) : d.qty),
-    set: (d, v) => ({ ...d, qty: String(v ?? '') }),
+    set: (d, v) => ({ ...d, qty: String(v ?? ''), batch: null }),
     suffix: (_d, r) => r?.unitCode ?? null,
     readOnly: isSaved,
   };
@@ -163,7 +180,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     widget: 'selection',
     required: true,
     get: (d, r) => (r ? r.fromLocationId : d.from),
-    set: (d, v) => ({ ...d, from: (v as string | null) ?? null }),
+    set: (d, v) => ({ ...d, from: (v as string | null) ?? null, batch: null }),
     useOptions: () => {
       const opts = useLocations(scrap ? 'not_damaged' : 'any');
       return opts;
@@ -182,6 +199,19 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
         useOptions: () => useLocations('any'),
         readOnly: isSaved,
       };
+  // N6: only for an item that has batches here (the suggestion is empty otherwise); a saved move shows none
+  const batchField: MF = {
+    id: 'batch',
+    labelKey: k('fields.batch'),
+    widget: 'selection',
+    get: (d, r) => (r ? null : d.batch),
+    set: (d, v) => ({ ...d, batch: (v as string | null) || null }),
+    useOptions: (d) => useBatchSuggestions(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
+    useHidden: (d, r) => {
+      const found = useBatchSuggestions(d);
+      return r !== null || found.length === 0;
+    },
+  };
   const reasonField: MF = {
     id: 'reason',
     labelKey: sk('columns.reason'),
@@ -194,7 +224,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
   return {
     key: scrap ? 'inventaire.scrap.form' : 'inventaire.transfer.form',
     editNeeds: ['stock.post'],
-    useRecord: (id) => useTransfer(id, scrap ? 'to_damaged' : 'internal'),
+    useRecord: useTransfer,
     recordId: (r) => r.id,
     title: (r) => (r ? r.itemName : null),
     titleLabelKey: scrap ? sk('subtitle') : k('subtitle'),
@@ -219,7 +249,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     extraSteps: [],
     actions: () => [],
     left: scrap ? [itemField, qtyField] : [itemField, fromField, toField],
-    right: scrap ? [fromField, toField, reasonField, { id: 'origin', labelKey: p('columns.origin'), widget: 'char', get: () => null, stub: true }] : [qtyField, { id: 'date', labelKey: p('fields.effective'), widget: 'date', get: (_d, r) => r?.occurredAt.slice(0, 10) ?? null, readOnly: () => true, hidden: (r) => r === null }],
+    right: scrap ? [fromField, toField, batchField, reasonField, { id: 'origin', labelKey: p('columns.origin'), widget: 'char', get: () => null, stub: true }] : [qtyField, batchField, { id: 'date', labelKey: p('fields.effective'), widget: 'date', get: (_d, r) => r?.occurredAt.slice(0, 10) ?? null, readOnly: () => true, hidden: (r) => r === null }],
     tabs: [],
   };
 }

@@ -24,7 +24,8 @@ import { CHANTIERS } from '../app';
 import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
 import { SiteEvent, siteCode, withSiteEvent } from '../events';
 import { chantiersServer, itemId, locId, lotId, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
-import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput } from '../logic';
+import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, transferQtyFor } from '../logic';
+import { requestSmartButtons, transferItemChange, transferLinesOf, transferPath, type SiteRequest } from '../requests';
 import { canSetProgress, withMember, withoutMember } from '../panels';
 
 const VIEWS: ViewRenderers = {
@@ -59,6 +60,46 @@ describe('Chantiers app by right', () => {
     const chef = JSON.stringify(visibleMenu(CHANTIERS, new Set(ROLE_CODES.chef)));
     for (const live of ['"chantiers"', '"terrain"', '"demandes"']) expect(chef).toContain(live);
     expect(APPS).toContain(CHANTIERS);
+  });
+});
+
+describe('B2 transfer lines (pure): the quantity sent is in the item base unit', () => {
+  const line = (position: number, itemId: string | null, qty: string, unitId: string | null, unitCode: string | null) => ({ position, itemId, itemName: null, text: 'x', photoPath: null, qty, unitId, unitCode });
+  const base = (iid: string) => (iid === itemId(1) ? unitId(1) : iid === itemId(2) ? unitId(2) : null);
+  const req = (lines: ReturnType<typeof line>[]) => ({ lines }) as unknown as SiteRequest;
+
+  it('copies the quantity asked only when its unit is the item base unit (or none was given)', () => {
+    const out = transferLinesOf(
+      req([line(1, itemId(1), '20.000', unitId(1), 'sac'), line(2, itemId(1), '2.000', unitId(3), 'barre'), line(3, null, '5.000', null, null), line(4, null, '3.000', unitId(2), 'm³'), line(5, itemId(2), '1.500', null, null)]),
+      base,
+    );
+    expect(out.map((l) => l.qty)).toEqual(['20', '', '', '', '1,5']);
+    expect(out[1]).toMatchObject({ askedQty: '2', askedUnitId: unitId(3) });
+  });
+
+  it('another item starts again from the asked quantity in its own base unit', () => {
+    const [l] = transferLinesOf(req([line(1, itemId(1), '20.000', unitId(1), 'sac')]), base);
+    expect(transferItemChange({ ...l!, qty: '7' }, itemId(2), base).qty).toBe('');
+    expect(transferItemChange({ ...l!, qty: '' }, itemId(1), base).qty).toBe('20');
+    expect(transferQtyFor({ qty: '4', unitId: null }, unitId(2))).toBe('4');
+  });
+
+  it('a text-only line (no item, no unit: "20 palettes") never copies its quantity once an item is picked', () => {
+    const [l] = transferLinesOf(req([line(1, null, '20.000', null, null)]), base);
+    expect(l).toMatchObject({ qty: '', askedHadItem: false });
+    expect(transferItemChange(l!, itemId(1), base).qty).toBe('');
+    expect(transferQtyFor({ qty: '20', unitId: null }, unitId(1), false)).toBe('');
+  });
+
+  it('the purchase-order button needs purchases.view (a site chief has none)', () => {
+    const r = { projectId: siteId(1), purchaseOrderId: 'po1', transferIds: [] } as unknown as SiteRequest;
+    expect(requestSmartButtons(r).find((b) => b.id === 'po')).toMatchObject({ needs: ['purchases.view'] });
+  });
+
+  it('L10 smart button Transferts: one openable transfer opens it, else inert', () => {
+    const r = { projectId: siteId(1), purchaseOrderId: null, transferIds: ['t1'] } as unknown as SiteRequest;
+    expect(requestSmartButtons({ ...r, transferPath: transferPath('t1') }).find((b) => b.id === 'transfers')).toMatchObject({ count: 1, to: '/a/inventaire/interne/t1' });
+    expect(requestSmartButtons({ ...r, transferPath: null }).find((b) => b.id === 'transfers')).toMatchObject({ inert: true });
   });
 });
 
@@ -447,6 +488,7 @@ describe('material requests', () => {
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
     expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     await waitFor(() => expect(calls(siteRequestsToTransfer.name)).toHaveLength(1));
     const sent = calls(siteRequestsToTransfer.name)[0]!.input as OpInput<typeof siteRequestsToTransfer>;
@@ -458,6 +500,50 @@ describe('material requests', () => {
         { itemId: itemId(3), batchId: null, qtyBase: 5 },
       ],
     });
+  });
+
+  it('B2: Transférer sends each quantity in the item base unit shown beside it; a line asked in another unit is typed, never copied', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
+    await screen.findByRole('heading', { name: 'DM-2026-0001' });
+    await user.click(screen.getByRole('button', { name: 'Transférer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Transférer du dépôt au chantier' });
+    // what the site asked stays in view; line 1 is asked in sacs = the cement's base unit: copied
+    expect(await within(dialog).findByTestId('asked-1')).toHaveTextContent(/^20.*sac$/);
+    expect(within(dialog).getByTestId('base-unit-1')).toHaveTextContent('sac');
+    expect(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Ciment CPJ45 50 kg' })).toHaveValue('20');
+    // the office picks sand (kept in m³) for the line asked as 20 sacs: the box empties, m³ is shown
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Ciment CPJ45 50 kg' }), 'Sable de rivière');
+    expect(within(dialog).getByTestId('base-unit-1')).toHaveTextContent('m³');
+    expect(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Ciment CPJ45 50 kg' })).toHaveValue('');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
+    await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Ciment CPJ45 50 kg' }), '1,5');
+    await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
+    await waitFor(() => expect(calls(siteRequestsToTransfer.name)).toHaveLength(1));
+    const sent = calls(siteRequestsToTransfer.name)[0]!.input as OpInput<typeof siteRequestsToTransfer>;
+    // 1,5 m³ of sand (typed in its base unit), never the 20 asked in sacs; the text-only line (no unit) is typed too: 5
+    expect(sent.lines).toEqual([
+      { itemId: itemId(2), batchId: null, qtyBase: 1.5 },
+      { itemId: itemId(3), batchId: null, qtyBase: 5 },
+    ]);
+  });
+
+  it('L10: a transferred request lists its transfers (transfers.get), each opening in Inventaire', async () => {
+    const { user } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
+    await screen.findByRole('heading', { name: 'DM-2026-0001' });
+    await user.click(screen.getByRole('button', { name: 'Transférer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Transférer du dépôt au chantier' });
+    await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
+    await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(await screen.findByRole('tab', { name: 'Transferts' }));
+    const links = await screen.findAllByRole('link', { name: 'Ouvrir le transfert' });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', expect.stringMatching(/^\/a\/inventaire\/interne\/00000000-0000-4000-8081-/));
   });
 
   it('the chief sees his request without any office button; a refused one says why', async () => {

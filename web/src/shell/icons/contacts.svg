@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Contacts"><rect x="5" y="9" width="38" height="30" rx="4" fill="#D3E0FB" stroke="#1D4ED8"/><circle cx="17" cy="20" r="4.200" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="2"/><path d="M10 32.500c.800-4 3.500-6 7-6s6.200 2 7 6" stroke="#1D4ED8"/><path d="M30 19h7M30 26h7" stroke="#1D4ED8"/></svg>
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="48" height="48">
+  <title>Contacts address book</title>
+  <g stroke="#3B2BF5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M186 735H893V837C893 887 854 927 802 927H255C217 927 186 895 186 853Z" fill="#FFFFFF" stroke-width="44" />
+    <path d="M298 98H774C838 98 891 148 891 211V729C891 780 850 821 799 821H255C217 821 186 842 186 873V211C186 148 236 98 298 98Z" fill="#D9D5FD" stroke-width="46" />
+    <path d="M311 103V817" fill="none" stroke-width="46" />
+    <g fill="#FFFFFF" stroke-width="38">
+      <rect x="121" y="250" width="156" height="82" rx="41" />
+      <rect x="121" y="438" width="156" height="82" rx="41" />
+      <rect x="121" y="622" width="156" height="82" rx="41" />
+      <path d="M544 481C468 496 413 548 403 621C398 653 414 678 445 678H720C750 678 769 655 764 623C755 549 699 496 622 481Z" />
+      <circle cx="582" cy="381" r="105" />
+    </g>
+  </g>
+</svg>

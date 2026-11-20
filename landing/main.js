@@ -76,6 +76,16 @@
     vis ? vis.observe(tabsRoot) : start();
   }
 
+  // --- Ask Said: the questions drift only while on screen and while the tab is visible
+  const ask = $('[data-asksaid]');
+  if (ask) {
+    let onScreen = true;
+    const upd = () => ask.classList.toggle('is-paused', !onScreen || document.hidden);
+    document.addEventListener('visibilitychange', upd);
+    if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; upd(); }).observe(ask);
+    upd();
+  }
+
   // --- Sliders with previous / next buttons
   $$('.arrows').forEach((a) => {
     const s = document.getElementById(a.dataset.for); if (!s) return;

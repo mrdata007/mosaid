@@ -26,7 +26,7 @@ import { anyValue, floorSteps } from '../apercu';
 import { FABRICATION } from '../app';
 import { confirmInput, reasonText } from '../consommations';
 import { FAB_PRODUCTS, FAB_RUNS, fabricationServer, stepId, usageId, workerId, type FabricationOptions } from '../fixtures';
-import { closeInput, minutesText, runActions, runBanner, runCode, runCreateInput, runDraft, runRef, validateRun, type Run } from '../ordres';
+import { closeInput, minutesText, runActions, runBanner, runCode, runCreateInput, runDraft, runRef, runSmartButtons, validateRun, type Run } from '../ordres';
 import { addStepInput, productDraft, productSaveInput, stepsSaveInput, validateProduct, type Product } from '../produits';
 
 const VIEWS: ViewRenderers = {
@@ -149,6 +149,21 @@ describe('Ordres de fabrication', () => {
     expect(screen.queryByText('Main-d’œuvre')).toBeNull();
     expect(screen.queryByText("Main-d'œuvre")).toBeNull();
     expect(screen.getByRole('link', { name: /Vue d'ensemble/ })).toHaveAttribute('href', `/a/fabrication/vue-ensemble?run=${FAB_RUNS.open}`);
+  });
+
+  it('L10: the list Source column shows the run project (runs.list projectName)', async () => {
+    renderAt('/a/fabrication/ordres');
+    const rows = await screen.findAllByRole('row', { name: /Table chêne 180/ });
+    const withProject = rows.find((r) => r.textContent?.includes('2026/0001'))!;
+    expect(withProject.querySelector('td[data-col="source"]')).toHaveTextContent('Cuisine Villa Anfa');
+  });
+
+  it('L10: a run made for a readable project links to it; none without a project name', async () => {
+    renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`);
+    expect(await screen.findByRole('link', { name: /^Projet/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/projet\/projets\/.+/));
+    const r = run('open');
+    expect(runSmartButtons({ ...r, projectName: 'X' }).map((b) => b.id)).toEqual(['overview', 'project']);
+    expect(runSmartButtons({ ...r, projectName: null }).map((b) => b.id)).toEqual(['overview']);
   });
 
   it('with costs.view and a figure from the server, the labour is shown', async () => {

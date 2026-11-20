@@ -140,6 +140,22 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
   `deploy/bootstrap.sql` donne aussi `SET ON PARAMETER "app.key_probe"` à `erp_migrator` : sans
   cela la migration 0064 (et un `pg_restore`) échoue sans superuser (trouvé par la répétition
   locale). Une base de dev créée avant : lancer cette ligne une fois en `postgres`.
+- **Rôles NOLOGIN et mise à jour** : `erp_migrator` n'a pas CREATEROLE, donc une migration qui fait
+  `CREATE ROLE` échoue sur une base existante (0202 `app_mailer`, 2026-11-20 : panne à la mise à jour).
+  Source unique : `deploy/roles.sql` (crée les rôles NOLOGIN manquants, ré-applique
+  `GRANT ... TO erp_migrator WITH ADMIN OPTION` et le `SET ON PARAMETER`). `bootstrap.sql` l'inclut
+  (`\ir`) à la création de la base ; `deploy/mosaid.sh up` et `restart` (donc `install.sh` et le service
+  systemd) le passent en superuser `postgres` via le conteneur `db` AVANT les migrations, à chaque fois
+  (idempotent, jamais de mot de passe, jamais de rôle LOGIN). Commande seule : `sudo deploy/mosaid.sh roles`.
+  **Une migration qui a besoin d'un nouveau rôle NOLOGIN : l'ajouter dans les deux listes de `roles.sql`.**
+  Si les migrations échouent, `mosaid.sh up` affiche l'état des conteneurs et les dernières lignes de
+  `migrate` et `api`, et `install.sh` s'arrête avec « FAILED » (relancer après correction : sans risque).
+  Testé par `deploy/scripts/localtest.sh` (étape 2b : rôle ajouté après l'installation, deux passages).
+- **Création de société / identifiants** : `sudo deploy/mosaid.sh create-company <options>` et
+  `sudo deploy/mosaid.sh issue-credentials <options>` lancent `api/src/cli/create-company.ts` /
+  `issue-credentials.ts` dans le service `ops` (dossier `/srv/api`), avec le `PIN_PEPPER` du serveur (la
+  fiche d'accès est hachée avec lui) et `WEB_APP_URL` (`https://` + `APP_DOMAIN`, ou `WEB_APP_URL` du
+  fichier d'environnement s'il est rempli). Les options sont transmises telles quelles (`--confirm`, ...).
 - **En-têtes** : mêmes valeurs que `web/vite.config.ts` `SECURITY_HEADERS` (CSP, nosniff,
   no-referrer) + HSTS. Le test `smoke.sh` compare l'en-tête réel avec `vite.config.ts`.
 - **Santé** : `api` -> `GET /healthz` (base joignable + dernière migration) ; `db` -> `pg_isready` ;
@@ -257,7 +273,12 @@ bash deploy/scripts/localtest.sh
 ```
 
 Sur n'importe quel PC avec Docker, sans rien mettre en ligne : noms `*.mosaid.localhost` (certificats
-locaux de Caddy, pas de Let's Encrypt), ports 18080 / 18443, boîte de sauvegarde = volume local.
+locaux de Caddy, pas de Let's Encrypt), ports libres choisis au démarrage, boîte de sauvegarde = volume local.
+Les noms (projet Docker `mosaid-lt-<hash du dossier>`, projet d'exercice `...-drill`, volume de la boîte) et les
+ports sont propres à chaque copie du dépôt : plusieurs sessions peuvent lancer le test en même temps, et
+le nettoyage ne supprime que son propre projet et ses propres volumes. Surcharges : `MOSAID_PROJECT`,
+`DRILL_PROJECT`, `MOSAID_FAKEBOX`, `HTTP_PORT`, `HTTPS_PORT`. Le script signale les autres piles `mosaid-lt*`
+qui tournent (`docker compose ls`) sans y toucher.
 Fait : secrets de test aléatoires -> images -> démarrage -> test de fumée par Caddy -> entreprise de
 démo + une photo + un fichier Drive par la vraie API -> sauvegarde de nuit -> exercice de
 restauration complet (y compris télécharger le fichier Drive depuis l'API restaurée) -> tout

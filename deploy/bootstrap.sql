@@ -1,5 +1,5 @@
 -- Database logins (run once, as the cluster superuser, with psql):
---   psql -v migrator_password=... -v api_password=... -f deploy/bootstrap.sql
+--   psql -v migrator_password=... -v api_password=... -f deploy/bootstrap.sql   (roles.sql beside it)
 -- Passwords are psql variables from the environment, never written in this file.
 --
 -- app_owner / app_user  : the NOLOGIN roles of db/migrations/0001, and app_auth of 0038 (created
@@ -20,21 +20,13 @@
 --                         by hand with deploy/mailer-login.sql when Ali switches the e-mails on.
 \set ON_ERROR_STOP on
 
-SELECT 'CREATE ROLE app_owner NOLOGIN NOBYPASSRLS'
- WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_owner') \gexec
-SELECT 'CREATE ROLE app_user NOLOGIN NOBYPASSRLS'
- WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') \gexec
-SELECT 'CREATE ROLE app_auth NOLOGIN NOBYPASSRLS'
- WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_auth') \gexec
-SELECT 'CREATE ROLE app_notice_importer NOLOGIN NOBYPASSRLS'
- WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_notice_importer') \gexec
-SELECT 'CREATE ROLE app_mailer NOLOGIN NOBYPASSRLS'
- WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_mailer') \gexec
-
 CREATE ROLE erp_migrator LOGIN BYPASSRLS PASSWORD :'migrator_password';
 CREATE ROLE erp_api LOGIN NOINHERIT NOBYPASSRLS PASSWORD :'api_password';
 
-GRANT app_owner, app_user, app_auth, app_notice_importer, app_mailer TO erp_migrator WITH ADMIN OPTION;
+-- The NOLOGIN roles and erp_migrator's ADMIN OPTION on them: deploy/roles.sql (also re-run on every
+-- update by deploy/mosaid.sh, so a role added by a later migration appears on an existing database).
+\ir roles.sql
+
 GRANT app_user, app_auth TO erp_api;
 
 -- 0064 creates auth.file_key_probe() with `SET app.key_probe = 'on'`. Since PostgreSQL 15 a

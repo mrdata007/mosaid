@@ -8,16 +8,20 @@
 import { invoicesList, paymentsGet, paymentsList, supplierPaymentsGet, supplierPaymentsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import type { FormAction, FormDef } from '../../views/form/types';
+import type { FormAction, FormDef, SmartButton } from '../../views/form/types';
+import { BILL_PATH, CUSTOMER_PATH, listWith, NEEDS, recordPath, SUPPLIER_PATH } from '../ventes/links';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
+import { NewCustomerPaymentDialog, NewSupplierPaymentDialog } from './payment.new';
 import { CustomerAllocateDialog, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
 
 const f = (s: string) => `compta:factures.${s}` as LabelKey;
 const p = (s: string) => `compta:paiements.${s}` as LabelKey;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
+/** Comptabilité › Factures clients (a payment's invoices; sales.view). */
+const FACTURES_PATH = '/a/comptabilite/factures';
 
 /** C-10 Statut pill: Brouillon info, Comptabilisé success, Annulé grey. */
 export const INVOICE_STATUS: Record<string, Badge> = {
@@ -170,8 +174,11 @@ function paymentsListDef(direction: Direction) {
     pageSize: 80,
     selectionActions: [],
     actionMenu: [],
-    // a payment is recorded from its invoice / bill ("Enregistrer un paiement"); "Nouveau" alone: replica build only
-    createStub: true,
+    // a payment is recorded from its invoice / bill ("Enregistrer un paiement") or, with "Nouveau", from the partner:
+    // shared over several invoices or kept free as an advance (N4, payment.new.tsx)
+    createStub: false,
+    createDialog: direction === 'in' ? NewCustomerPaymentDialog : NewSupplierPaymentDialog,
+    createNeeds: direction === 'in' ? ['payments.record', 'partners.view'] : ['supplier_payments.record', 'partners.view'],
   });
 }
 
@@ -191,10 +198,32 @@ interface PaymentDraft {
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
+/**
+ * C-15 "1 Facture" and L6: the customer / supplier of the payment, and the invoices / bills it pays (allocations
+ * still in force): one opens it, several open the partner's invoices / bills. No link without the target's rights.
+ */
+export function paymentSmartButtons(direction: Direction, r: Payment): SmartButton[] {
+  const inbound = direction === 'in';
+  const out: SmartButton[] = [];
+  if (r.partnerId)
+    out.push(
+      inbound
+        ? { id: 'partner', labelKey: p('smart.customer'), count: null, icon: 'sales', fit: true, to: recordPath(CUSTOMER_PATH, r.partnerId), needs: NEEDS.customers }
+        : { id: 'partner', labelKey: p('smart.supplier'), count: null, icon: 'sales', fit: true, to: recordPath(SUPPLIER_PATH, r.partnerId), needs: NEEDS.suppliers },
+    );
+  const docs = [...new Set(r.allocations.filter((a) => !a.released).map((a) => a.documentId))];
+  if (docs.length > 0) {
+    const base = inbound ? FACTURES_PATH : BILL_PATH;
+    const to = docs.length === 1 ? recordPath(base, docs[0]!) : r.partnerName ? listWith(base, inbound ? 'customer' : 'supplier', r.partnerName) : base;
+    const one = docs.length === 1;
+    out.push({ id: 'documents', labelKey: p(inbound ? (one ? 'smart.document' : 'smart.documents') : one ? 'smart.bill' : 'smart.bills'), count: docs.length, icon: 'invoice', to, needs: inbound ? NEEDS.sales : NEEDS.purchases });
+  }
+  return out;
+}
+
 function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, AllocationLine> {
   const get = direction === 'in' ? paymentsGet : supplierPaymentsGet;
   const record = direction === 'in' ? 'payments.record' : 'supplier_payments.record';
-  const docPath = direction === 'in' ? '/a/comptabilite/factures' : '/a/comptabilite/factures-fournisseurs';
   return {
     key: `compta.paiements.${direction}.form`,
     createStub: true,
@@ -233,13 +262,7 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
       const allocate: FormAction<Payment>[] = free ? [{ id: 'allocate', labelKey: p('actions.allocate'), needs: [record], dialog: direction === 'in' ? CustomerAllocateDialog : SupplierAllocateDialog }] : [];
       return [...allocate, ...moves];
     },
-    smartButtons(r) {
-      const live = r.allocations.filter((a) => !a.released);
-      // C-15 "1 Facture": the document when there is one
-      return live.length > 0
-        ? [{ id: 'documents', labelKey: p(live.length === 1 ? 'smart.document' : 'smart.documents'), count: live.length, icon: 'invoice', ...(live.length === 1 ? { to: `${docPath}/${encodeURIComponent(live[0]!.documentId)}` } : { inert: true }) }]
-        : [];
-    },
+    smartButtons: (r) => paymentSmartButtons(direction, r),
     left: [
       { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t(direction === 'in' ? 'paiements.receive' : 'paiements.send', { ns: 'compta' }), readOnly: () => true },
       { id: 'partner', labelKey: direction === 'in' ? p('columns.customer') : p('columns.supplier'), widget: 'char', get: (_d, r) => r?.partnerName ?? null, readOnly: () => true },

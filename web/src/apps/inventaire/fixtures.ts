@@ -32,6 +32,7 @@ import {
   stockScrap,
   stockTransfer,
   suppliersList,
+  transfersGet,
   transfersList,
   unitsList,
   type OpInput,
@@ -306,7 +307,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
     });
   }
   // the ledger of the posted demo documents (older first)
-  for (const r of [...receipts.values()].filter((x) => x.status === 'posted')) for (const l of r.lines) ledger('receipt', l.itemId!, r.locationId!, Number(l.qty), { sourceType: 'receipt', sourceId: r.id });
+  for (const r of [...receipts.values()].filter((x) => x.status === 'posted')) for (const l of r.lines) ledger('receipt', l.itemId!, r.locationId!, Number(l.qty), { sourceType: 'receipt', sourceId: r.id, receiptId: r.id });
   for (const d of [...deliveries.values()].filter((x) => x.status === 'posted')) for (const l of d.lines) ledger('delivery', l.itemId, d.locationId, -Number(l.qty), { sourceType: 'delivery_note', sourceId: d.id });
 
   /** Replay as the database: the same id with the same content -> the first answer; other content -> invalid_event. */
@@ -551,6 +552,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
         groupOf: (r, by) => (by === 'from_location' ? { key: r.fromLocationId, label: r.fromLocationName } : by === 'to_location' ? { key: r.toLocationId, label: r.toLocationName } : { key: r.itemId, label: r.itemName }),
       }),
     ),
+    fixture(transfersGet, (q) => transfers.find((t) => t.id === q.transferId && visible(t.fromLocationId) && visible(t.toLocationId)) ?? null),
     fixture(receiptsList, (q) =>
       pageOf([...receipts.values()].map(receiptRow), q as ListIn, {
         keep: (r, f) => {
@@ -624,7 +626,8 @@ export function inventaireServer(opts: InventaireOptions = {}) {
           const r = receipts.get(i.receiptId);
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
-          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty) }));
+          if (i.header?.locationId !== undefined) r.locationId = i.header.locationId ?? INV_LOCATIONS.find((l) => l.isDefault)!.id;
+          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber ?? null, expiryDate: l.expiryDate ?? null }));
           r.needsCheck = false;
           return data({ ok: true });
         });

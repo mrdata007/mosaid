@@ -95,12 +95,31 @@ export interface OrderLineDraft {
   vatRateBp: number;
 }
 
-/** A line as the office sends it from the depot (site_requests.to_transfer): item and quantity in the base unit. */
+/**
+ * A line as the office sends it from the depot (site_requests.to_transfer): item and quantity in the item's BASE
+ * unit (the op takes qtyBase only, no unit). askedUnitId = the unit the site asked in (null = none given): the
+ * quantity asked is copied only when that unit is the chosen item's base unit, else the office types it (B2).
+ */
 export interface TransferLineDraft {
   key: string;
   label: string;
   itemId: string | null;
   qty: string;
+  /** What the site asked, as typed in the form ("20", in askedUnitId). */
+  askedQty: string;
+  askedUnitId: string | null;
+  /** The request line named an item itself (a text-only line has no unit to trust, see transferQtyFor). */
+  askedHadItem: boolean;
+}
+
+/**
+ * The quantity a transfer line starts with (pure, B2): the quantity asked when it is already in the item's base unit
+ * (or the site gave no unit), else '' so the office types it in the base unit shown beside it. Never converted here.
+ */
+export function transferQtyFor(asked: { qty: string; unitId: string | null }, baseUnitId: string | null, hadItem = true): string {
+  // a text-only line ("20 palettes", no item, no unit) has no unit to trust: the office types the quantity (B2)
+  if ((asked.unitId === null && hadItem) || (baseUnitId !== null && asked.unitId === baseUnitId)) return asked.qty;
+  return '';
 }
 
 /** 'item' (no item chosen) or 'qty' per line, for both dialogs; lines left at quantity 0 are refused too. */

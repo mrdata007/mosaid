@@ -9,7 +9,7 @@
     "espaces": "Espaces de travail",
     "etiquettes": "Étiquettes",
     "actions": "Actions",
-    "partages": "Partages & Emails",
+    "partages": "Partages et e-mails",
     "typesActivites": "Types d'activités",
     "plansActivite": "Plans d'activité",
     "modeles": "Modèles de feuille de calcul"
@@ -141,6 +141,21 @@
     "note": "Note",
     "activity": "Activité"
   },
+  "recordDocs": {
+    "title": "Pièces jointes",
+    "none": "Aucun document n'est joint à cette fiche.",
+    "attach": "Joindre un fichier",
+    "folder": "Espace de travail",
+    "noFolder": "Vous ne pouvez écrire dans aucun espace de travail : demandez l'accès à votre administrateur.",
+    "hint": "PDF, images, Word, Excel, texte — 25 Mo au plus.",
+    "added": "Document joint",
+    "more": "{{shown}} documents affichés sur {{count}} : les autres sont dans Documents.",
+    "downloadNamed": "Télécharger {{name}}",
+    "refusal": {
+      "not_found": "Cette fiche n'est plus visible pour vous (supprimée ou droits changés) : rien n'a été joint.",
+      "invalid_transition": "Cette fiche est fermée ou a changé entre-temps : rechargez la page, rien n'a été joint."
+    }
+  },
   "forever": {
     "title": "Supprimer définitivement",
     "body": "Supprimé pour toujours — impossible de le récupérer.",
@@ -241,7 +256,7 @@
     "document": "Document",
     "tags": "Étiquettes",
     "contact": "Contact",
-    "owner": "Détenteur",
+    "owner": "Propriétaire",
     "type": "Type",
     "created": "Créé le"
   },
@@ -326,7 +341,12 @@
   "parametres": {
     "section": "Centralisation des fichiers",
     "retention": "Délai de suppression (jours)",
-    "retentionDesc": "Le délai des documents dans la corbeille. Pour l'instant la corbeille garde tout : rien n'est supprimé automatiquement.",
+    "retentionDesc": "Le nombre de jours qu'un document reste dans la corbeille avant d'être supprimé pour de bon (de 7 à 3650 jours).",
+    "errors": {
+      "range": "Rien n'a été changé : tapez un nombre entier de jours, de 7 à 3650.",
+      "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
+      "pin_required": "Code PIN non saisi : rien n'a été changé."
+    },
     "sheets": "Feuilles de calcul",
     "sheetsDesc": "Centralisez vos feuilles de calcul",
     "sign": "Signer",

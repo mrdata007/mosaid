@@ -142,6 +142,11 @@ export function OrderInvoiceDialog({ rec, onClose }: { rec: { id: string }; onCl
   return <CreateInvoicesDialog kind="orders" ids={[rec.id]} onClose={onClose} />;
 }
 
+/** A posted delivery note's form: "Créer une facture" on this one note (N2, REVIEW STOP: money; the draft is made by the database). */
+export function DeliveryInvoiceDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
+  return <CreateInvoicesDialog kind="deliveries" ids={[rec.id]} onClose={onClose} />;
+}
+
 /** "Créer des factures" on a selection of orders (V-01 / V-05 / V-08). */
 export function OrdersInvoiceDialog({ ids, onClose }: { ids: string[]; onClose: () => void }) {
   return <CreateInvoicesDialog kind="orders" ids={ids} onClose={onClose} />;

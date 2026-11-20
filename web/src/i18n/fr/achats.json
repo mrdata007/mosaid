@@ -140,7 +140,7 @@
       "price": "Prix unitaire",
       "taxes": "Taxes",
       "subtotal": "Sous-total",
-      "typedNote": "ancienne ligne, montant saisi tel qu'imprimé (non modifiable)"
+      "typedNote": "Ancienne ligne, montant saisi tel qu'imprimé (non modifiable)"
     },
     "totals": {
       "ht": "Montant hors taxes :",
@@ -155,11 +155,11 @@
       "cancel": "Annulé"
     },
     "actions": {
-      "email": "Envoyer par email",
+      "email": "Envoyer par e-mail",
       "printRfq": "Imprimer des demandes de prix",
       "confirm": "Confirmer la commande",
       "cancel": "Annuler",
-      "emailPo": "Envoyer le bon de commande par email",
+      "emailPo": "Envoyer le bon de commande par e-mail",
       "createBill": "Créer une facture",
       "lock": "Verrouiller",
       "receive": "Recevoir les produits",

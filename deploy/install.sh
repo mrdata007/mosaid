@@ -12,7 +12,7 @@
 #      and PIN_PEPPER generated; STOPS and lists what Ali must fill when values are missing
 #   6. DNS check: app / api / mcp names must point to this server (else Let's Encrypt fails)
 #   7. systemd: mosaid.service (start at boot) + mosaid-backup.timer (nightly backup)
-#   8. build + start + smoke test
+#   8. build + roles (idempotent superuser step, deploy/roles.sql) + migrate + start + smoke test
 # Docs: docs/deploy/README.md. Nothing here creates an account or pays for anything.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -154,7 +154,13 @@ systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mo
 systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer
 
 say "8. build + start + smoke test"
-MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" up
+# `up` first applies deploy/roles.sql as the database superuser (missing NOLOGIN roles), then migrates;
+# on a failure it prints the migration's own error. set -e stops this script there, loudly.
+if ! MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" up; then
+  echo "   FAILED: roles / migrations / start (error printed above). The app is NOT updated; the previous containers may still run." >&2
+  echo "   Read the 'migrate' lines above, fix, and run this script again (it is safe to repeat)." >&2
+  exit 1
+fi
 systemctl start mosaid.service
 MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" smoke || echo "   smoke test failed: if DNS was not ready, wait and run: sudo deploy/mosaid.sh smoke"
 

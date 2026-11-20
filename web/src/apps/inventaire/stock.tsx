@@ -18,6 +18,7 @@ import { defineList, defineLocalList, localPage } from '../../views/list/types';
 import { usePermissions } from '../../shell/context';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, useProduct, type Product, type ProductDraft } from '../ventes/produits.form';
+import { ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 
 const k = (s: string) => `inventaire:stock.${s}` as LabelKey;
@@ -154,6 +155,17 @@ export const EMPLACEMENTS_LIST = defineList({
 
 // ---- Analyse › Historique des déplacements (I-42) ------------------------------------------------------
 
+/**
+ * Where a ledger row opens (pure, L10): its transfer (Interne, or Rebut for a scrap: the to_damaged leg or a leg with
+ * the scrap's reason), else the receipt it traces back to, else nothing. The list follows it only when the person may
+ * open the target (receipts need purchases.view).
+ */
+export function movePath(r: Pick<MoveRow, 'type' | 'transferId' | 'receiptId' | 'reason'>): string | null {
+  if (r.transferId) return `/a/inventaire/${r.type === 'to_damaged' || r.reason !== null ? 'rebut' : 'interne'}/${encodeURIComponent(r.transferId)}`;
+  if (r.receiptId) return `/a/inventaire/receptions/${encodeURIComponent(r.receiptId)}`;
+  return null;
+}
+
 export const MOVES_LIST = defineList({
   op: stockMoves,
   key: 'inventaire.moves.list',
@@ -200,8 +212,8 @@ export const MOVES_LIST = defineList({
   actionMenu: [],
   noCreate: true,
   createStub: true,
-  // no movement form: a row says everything (reversals of manual movements: gaps)
-  rowOpens: false,
+  // no movement form (reversals of manual movements: gaps): a row opens its transfer / scrap or its receipt (L10)
+  rowPath: movePath,
 });
 
 // ---- Opérations › Réassort (I-22) -----------------------------------------------------------------------
@@ -230,7 +242,8 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   sortFields: ['name', 'qty'],
   defaultSort: { field: 'name', dir: 'asc' },
   pageSize: 80,
-  selectionActions: [{ id: 'orderOnce', labelKey: k('actions.orderOnce'), stub: true }],
+  // N5: opens a new Demande de prix already filled in (reassort.dialog.tsx); the buyer types the prices and saves
+  selectionActions: [{ id: 'orderOnce', labelKey: k('actions.orderOnce'), stub: false, dialog: ReorderOrderDialog, needs: ['purchases.manage'] }],
   actionMenu: [],
   noCreate: true,
   createStub: true,

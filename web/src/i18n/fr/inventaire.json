@@ -46,11 +46,30 @@
     "internal": "Transferts internes",
     "deliveries": "Livraisons",
     "returns": "Retours",
-    "empty": "Aucune opération de stock à afficher pour vos droits.",
-    "todo_one": "{{count}} À traiter",
-    "todo_other": "{{count}} À traiter",
-    "toCheck_one": "{{count}} À vérifier",
-    "toCheck_other": "{{count}} À vérifier"
+    "empty": "Aucune opération de stock à afficher selon vos droits.",
+    "todo_one": "{{count}} à traiter",
+    "todo_other": "{{count}} à traiter",
+    "toCheck_one": "{{count}} à vérifier",
+    "toCheck_other": "{{count}} à vérifier"
+  },
+  "reorder": {
+    "title": "Commander une fois",
+    "intro": "Choisissez le fournisseur et les quantités à acheter : une demande de prix s'ouvre, déjà remplie. Vous tapez les prix puis vous l'enregistrez.",
+    "supplier": "Fournisseur",
+    "search": "Tapez au moins 2 lettres du nom…",
+    "loading": "Chargement…",
+    "none": "Aucun fournisseur trouvé.",
+    "failed": "La recherche n'a pas abouti. Réessayez.",
+    "change": "Changer",
+    "qty": "Quantité à acheter :",
+    "open": "Ouvrir la demande de prix",
+    "cancel": "Annuler",
+    "refusal": {
+      "supplier": "Choisissez d'abord le fournisseur.",
+      "nothing": "Aucune quantité à acheter : tapez une quantité sur au moins une ligne.",
+      "invalid": "Une quantité n'est pas valable.",
+      "forbidden": "Vous n'avez pas le droit de préparer une demande de prix."
+    }
   },
   "picking": {
     "status": {
@@ -103,13 +122,15 @@
     },
     "tabs": {
       "operations": "Opérations",
-      "info": "Info complémentaire",
+      "info": "Informations complémentaires",
       "note": "Note"
     },
     "lines": {
       "product": "Produit",
       "qty": "Quantité",
-      "unit": "Unité"
+      "unit": "Unité",
+      "batch": "Lot",
+      "expiry": "Péremption (jj/mm/aaaa)"
     }
   },
   "receipts": {
@@ -232,7 +253,8 @@
     },
     "fields": {
       "from": "Emplacement d'origine",
-      "to": "Emplacement de destination"
+      "to": "Emplacement de destination",
+      "batch": "Lot"
     }
   },
   "scrap": {
@@ -258,7 +280,7 @@
     "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
     "insufficient_stock": "Pas assez de stock à cet emplacement pour cette quantité.",
     "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
-    "batch_required": "Ce produit est suivi par lots : choisissez un lot.",
+    "batch_required": "Ce produit est suivi par lots : indiquez le lot (colonnes Lot et Péremption, menu des colonnes de la ligne) ou choisissez-le.",
     "expired_only": "Il ne reste que des lots périmés pour ce produit.",
     "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus ou ne vous est pas visible.",
     "invalid_event": "Ce mouvement a peut-être déjà été enregistré — rechargez la page et vérifiez avant de recommencer.",

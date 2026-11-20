@@ -626,3 +626,71 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('20 parallel password tries (rea
     expect([c.pw_failed_count, c.pw_locked]).toEqual([20, true]);
   });
 });
+
+describe('0210 app.unlock_password_now ("Débloquer le mot de passe")', () => {
+  const unlock = (c: UserCtx, id: string) => as<{ u: boolean }>(c, 'SELECT app.unlock_password_now($1) AS u', [id]).then((r) => r[0]!.u);
+  const pwLeft = async (c: UserCtx, id: string) =>
+    (await as<{ user_id: string; m: number | null }>(c, 'SELECT user_id::text AS user_id, pw_lock_minutes_left AS m FROM app.list_members()')).find(
+      (r) => r.user_id === id,
+    )?.m;
+
+  it('an admin ends a running password lock; password, PIN and scale kept; event; the next right password works', async () => {
+    const p = await person(A, 'worker', { pin: true, name: 'Nadia Verrou' });
+    const h = pwHash();
+    await sql('UPDATE auth.credentials SET pw_hash = $2, pw_set_at = now() WHERE user_id = $1', [p.id, h]);
+    for (let i = 0; i < 5; i++) await tryLogin(p.phone, false);
+    expect(await pwLeft(ctx(A, 'admin'), p.id)).toBe(15);
+    expect(await unlock(ctx(A, 'admin'), p.id)).toBe(true);
+    const c = await creds(p.id);
+    expect([c.pw_failed_count, c.pw_locked, c.pw_lock_count]).toEqual([0, null, 1]);
+    expect(c.pw_hash).toBe(h);
+    expect((await sql<{ h: string }>('SELECT pin_hash AS h FROM auth.credentials WHERE user_id = $1', [p.id]))[0]!.h).toBe('scrypt$h');
+    expect(await pwLeft(ctx(A, 'admin'), p.id)).toBeNull();
+    const ev = await sql<{ by: string }>(`SELECT by_user_id::text AS by FROM auth.events WHERE user_id = $1 AND kind = 'password_unlocked'`, [p.id]);
+    expect(ev).toEqual([{ by: A.userIds.admin }]);
+    expect((await tryLogin(p.phone, true)).finish?.next_step).toBeTruthy();
+    // Nothing running -> false, no event.
+    expect(await unlock(ctx(A, 'admin'), p.id)).toBe(false);
+    // 5 wrong again -> 30 minutes (the scale was kept).
+    await sql('UPDATE auth.credentials SET pw_lock_count = 1 WHERE user_id = $1', [p.id]);
+    for (let i = 0; i < 5; i++) await tryLogin(p.phone, false);
+    expect((await creds(p.id)).minutes).toBe(30);
+  });
+
+  it('limits: a worker may not; another company may not; an admin may not unlock the owner; two companies -> other_company', async () => {
+    const p = await person(A, 'worker', { pin: true });
+    await sql(`UPDATE auth.credentials SET pw_hash = $2, pw_locked_until = now() + interval '15 minutes' WHERE user_id = $1`, [p.id, pwHash()]);
+    expect(await errOf(unlock(ctx(A, 'worker'), p.id))).toMatch(/forbidden|permission|not_allowed/);
+    expect(await errOf(unlock(ctx(B, 'owner'), p.id))).toMatch('not_found');
+    await sql(`UPDATE auth.credentials SET pw_locked_until = now() + interval '15 minutes' WHERE user_id = $1`, [A.userIds.owner]);
+    expect(await errOf(unlock(ctx(A, 'admin'), A.userIds.owner))).toMatch('forbidden_role');
+    await sql(`UPDATE auth.credentials SET pw_locked_until = NULL WHERE user_id = $1`, [A.userIds.owner]);
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [B.companyId, p.id, B.roleIds.worker]);
+    expect(await errOf(unlock(ctx(A, 'admin'), p.id))).toMatch('other_company');
+    expect((await creds(p.id)).pw_locked).toBe(true);
+  });
+
+  it('false for a shop account, a person without credentials and an expired lock; the list then shows no minutes', async () => {
+    const shop = await sql<{ id: string }>(`SELECT u.id::text AS id FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.company_id = $1 AND u.is_shop_account LIMIT 1`, [A.companyId]);
+    if (shop[0]) expect(await unlock(ctx(A, 'admin'), shop[0].id)).toBe(false);
+    const u = await sql<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Sans Identifiants') RETURNING id::text AS id`);
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, u[0]!.id, A.roleIds.worker]);
+    expect(await unlock(ctx(A, 'admin'), u[0]!.id)).toBe(false);
+    expect(await pwLeft(ctx(A, 'admin'), u[0]!.id)).toBeNull();
+    const p = await person(A, 'worker', { pin: true });
+    await sql(`UPDATE auth.credentials SET pw_hash = $2, pw_locked_until = now() - interval '1 second' WHERE user_id = $1`, [p.id, pwHash()]);
+    expect(await pwLeft(ctx(A, 'admin'), p.id)).toBeNull();
+    expect(await unlock(ctx(A, 'admin'), p.id)).toBe(false);
+    expect(await sql(`SELECT 1 FROM auth.events WHERE user_id = $1 AND kind = 'password_unlocked'`, [p.id])).toEqual([]);
+  });
+
+  it('owner app_owner, EXECUTE only for app_user', async () => {
+    const g = await sql<{ owner: string; grantees: string[] }>(
+      `SELECT pg_get_userbyid(p.proowner) AS owner,
+              coalesce(array_agg(a.grantee::regrole::text ORDER BY a.grantee::regrole::text) FILTER (WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner), '{}') AS grantees
+         FROM pg_proc p LEFT JOIN LATERAL aclexplode(p.proacl) a ON true
+        WHERE p.oid = 'app.unlock_password_now(uuid)'::regprocedure GROUP BY p.proowner`,
+    );
+    expect(g).toEqual([{ owner: 'app_owner', grantees: ['app_user'] }]);
+  });
+});

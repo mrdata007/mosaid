@@ -66,7 +66,7 @@ describe('form: read and states', () => {
   });
 
   it.each([
-    // pilot build: stubs (Envoyer par email, PRO FORMA, Créer une facture) are not drawn
+    // pilot build: stubs (Envoyer par e-mail, PRO FORMA, Créer une facture) are not drawn
     ['sent', 'Envoyé', ['Confirmer', 'Aperçu', 'Annuler']],
     // cancelled: read-only, no "Mettre en devis" (Fable task D)
     ['cancelled', 'Annulé', ['Aperçu']],
@@ -239,9 +239,9 @@ describe('form: actions', () => {
       const { user, calls } = renderForm(path());
       await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
-      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par email', 'Envoyer la facture PRO FORMA', 'Confirmer', 'Aperçu', 'Annuler']);
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Envoyer la facture pro forma', 'Confirmer', 'Aperçu', 'Annuler']);
       // V9: the stub opens the composer as a preview; its Envoyer is inert, nothing is sent or written
-      await user.click(within(bar).getByRole('button', { name: 'Envoyer par email' }));
+      await user.click(within(bar).getByRole('button', { name: 'Envoyer par e-mail' }));
       const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
       const send = within(dialog).getByRole('button', { name: 'Envoyer' });
       expect(send).toHaveAttribute('aria-disabled', 'true');
