@@ -10,3 +10,6 @@ export * from './messages.js';
 export * from './meta-openings.js';
 export * from './meta-price-rules.js';
 export * from './meta-tender-lines.js';
+// Wave 2 targets' metas (T1 partners, T5 employees).
+export * from './meta-partners.js';
+export * from './meta-employees.js';

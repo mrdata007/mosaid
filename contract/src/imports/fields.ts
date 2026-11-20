@@ -8,7 +8,9 @@
 import { z } from 'zod';
 import type { ImportCell } from './cells.js';
 import type { HeaderSpec } from './headers.js';
+import { EMPLOYEES_IMPORT_META } from './meta-employees.js';
 import { CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META } from './meta-openings.js';
+import { CUSTOMERS_IMPORT_META, SUPPLIERS_IMPORT_META } from './meta-partners.js';
 import { PRICE_RULES_IMPORT_META } from './meta-price-rules.js';
 import { TENDER_LINES_IMPORT_META } from './meta-tender-lines.js';
 
@@ -72,6 +74,9 @@ export const IMPORT_CHUNK_ROWS = 100;
  * one entry each.
  */
 export const IMPORT_TARGET_METAS: Readonly<Record<string, ImportTargetMeta>> = Object.freeze({
+  customers: CUSTOMERS_IMPORT_META,
+  suppliers: SUPPLIERS_IMPORT_META,
+  employees: EMPLOYEES_IMPORT_META,
   customer_open_items: CUSTOMER_OPEN_ITEMS_IMPORT_META,
   supplier_open_items: SUPPLIER_OPEN_ITEMS_IMPORT_META,
   price_rules: PRICE_RULES_IMPORT_META,
