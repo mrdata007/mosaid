@@ -125,3 +125,28 @@ describe('tenders.set_buyer and the tender header', () => {
     expect((await call('tenders.set_buyer', ventes, { tenderId: T, customerId: null })).status).toBe(200);
   });
 });
+
+describe('tenders.calendar (Échéances)', () => {
+  it('open tenders keep their dates; a cancelled (no-go) one drops out; a filed one keeps only its opening', async () => {
+    const ventes = tok('ventes');
+    const mk = async (reference: string) =>
+      ((await call('tenders.create', ventes, {
+        clientEventId: randomUUID(),
+        reference,
+        buyerName: 'Commune Test',
+        object: 'Mur',
+        nature: 'travaux',
+        submissionDeadline: '2031-03-10T10:00',
+        openingAt: '2031-03-12T10:00',
+      })).body.data as { id: string }).id;
+    const open = await mk('AO-CAL-1');
+    const dead = await mk('AO-CAL-2');
+    const filed = await mk('AO-CAL-3');
+    expect((await call('tenders.cancel', ventes, { tenderId: dead, reason: 'No-go' })).status).toBe(200);
+    await t.asAdmin((q) => q(`UPDATE tenders SET stage = 'depose', submitted_at = now(), submitted_by = $2, submitted_rev = bid_rev WHERE id = $1`, [filed, A.userIds.owner]));
+    const r = await call('tenders.calendar', ventes, { from: '2031-03-01', to: '2031-03-31' });
+    expect(r.status).toBe(200);
+    const ev = (r.body.data as { kind: string; tenderId: string }[]).map((e) => `${e.tenderId === open ? 'open' : e.tenderId === dead ? 'dead' : 'filed'}:${e.kind}`);
+    expect(ev.sort()).toEqual(['filed:opening', 'open:opening', 'open:submission_deadline']);
+  });
+});
