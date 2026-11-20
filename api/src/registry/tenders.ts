@@ -189,7 +189,7 @@ export const TENDERS_ENTRIES = [
                            ORDER BY e.day, e.ts NULLS LAST, e.kind, e.tid)
                     FROM e JOIN public.tenders t ON t.company_id = app.current_company_id() AND t.id = e.tid
                    WHERE e.day >= $1::date AND e.day <= least($2::date, $1::date + 92)
-                     -- a dead tender's own dates are gone from the calendar (no-go / cancelled, won, lost); its
+                     -- a dead tender's own dates are gone from the calendar (no-go or cancelled, won, lost), its
                      -- cautions' releases stay. A filed one keeps its opening (deadline and visit are past by then).
                      AND (e.kind = 'guarantee_release' OR t.stage IN ('repere', 'etude', 'preparation')
                           OR (t.stage = 'depose' AND e.kind = 'opening'))) AS list`,
