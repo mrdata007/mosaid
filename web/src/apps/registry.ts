@@ -278,8 +278,8 @@ const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] =
 const COMPTA_STUBS = [
   'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'comptes-bancaires', 'produits-fournisseurs',
   'pieces', 'ecritures', 'transferts', 'analytiques', 'immobilisations', 'rapprocher', 'verrouillage',
-  'bilan', 'compte-resultat', 'flux-tresorerie', 'resume-general', 'rapport-taxes', 'grand-livre', 'balance-generale', 'rapport-journal',
-  'livre-tiers', 'balance-clients', 'balance-fournisseurs', 'analyse-factures', 'amortissement', 'charges-avance', 'produits-avance', 'rapports-analytiques',
+  'bilan', 'compte-resultat', 'flux-tresorerie', 'resume-general', 'grand-livre', 'balance-generale', 'rapport-journal',
+  'livre-tiers', 'analyse-factures', 'amortissement', 'charges-avance', 'produits-avance', 'rapports-analytiques',
   'conditions-paiement', 'niveaux-relance', 'incoterms', 'ajouter-banque', 'modeles-reconciliation', 'synchronisation', 'plan-comptable', 'journaux',
   'devises', 'positions-fiscales', 'groupes-journaux', 'unites-fiscales', 'fournisseurs-paiement', 'modeles-actif', 'categories-produits',
   'modeles-distribution', 'comptes-analytiques', 'plans-analytiques',
@@ -300,9 +300,9 @@ export const COMPTABILITE: AppDef = {
     ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cs('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cs('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
-      ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cs('rapport-taxes')]),
+      ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cl('rapport-taxes')]),
       ch('h-audit', [cs('grand-livre'), cs('balance-generale'), cs('rapport-journal')]),
-      ch('h-partenaires', [cs('livre-tiers'), cs('balance-clients'), cs('balance-fournisseurs')]),
+      ch('h-partenaires', [cs('livre-tiers'), cl('balance-clients'), cl('balance-fournisseurs')]),
       ch('h-analyse-gestion', [cs('analyse-factures'), cs('amortissement'), cs('charges-avance'), cs('produits-avance'), cs('rapports-analytiques')]),
     ]),
     ch('configuration-menu', [
@@ -338,6 +338,10 @@ export const COMPTABILITE: AppDef = {
     remises: compta('compta:menu.remises', ['payments.view'], ['list'], ['list']),
     'releve-client': compta('compta:menu.releve-client', ['payments.view']),
     'factures-hors-delai': compta('compta:menu.factures-hors-delai', ['supplier_payments.view']),
+    // audit S6: the aged balances (receivables.aging / payables.aging) and the month's VAT (vat.summary), read only
+    'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
+    'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
+    'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
     // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
     parametres: compta('compta:menu.parametres', ['sales.view']),
     // C-67 on vat.rates: company.edit adds a rate and renames / (de)activates one (vat.save_rate, PIN); read only for the rest

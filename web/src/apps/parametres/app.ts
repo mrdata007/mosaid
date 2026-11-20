@@ -28,6 +28,16 @@ export const PARAMETRES: AppDef = {
         { id: 'societes', labelKey: m('societes'), action: 'societes' },
       ],
     },
+    {
+      // audit S4: the AI assistants' connections and log (0098)
+      id: 'assistants-ia',
+      labelKey: m('assistants-ia'),
+      children: [
+        { id: 'mes-connexions-ia', labelKey: m('mes-connexions-ia'), action: 'mes-connexions-ia' },
+        { id: 'connexions-ia', labelKey: m('connexions-ia'), action: 'connexions-ia' },
+        { id: 'journal-ia', labelKey: m('journal-ia'), action: 'journal-ia' },
+      ],
+    },
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
@@ -41,5 +51,9 @@ export const PARAMETRES: AppDef = {
     inscriptions: { titleKey: m('inscriptions'), needs: [...MANAGE], views: ['list'], refViews: ['list'] },
     // P-20: List (default) · Kanban (one company: the list only)
     societes: { titleKey: m('societes'), needs: ['company.edit'], views: ['list'], refViews: ['list', 'kanban'] },
+    // S4: any member sees his own assistant connections (the server refuses the shop phone); ai_log.view the rest
+    'mes-connexions-ia': { titleKey: m('mes-connexions-ia'), needs: [], views: ['list'], refViews: ['list'] },
+    'connexions-ia': { titleKey: m('connexions-ia'), needs: ['ai_log.view'], views: ['list'], refViews: ['list'] },
+    'journal-ia': { titleKey: m('journal-ia'), needs: ['ai_log.view'], views: ['list'], refViews: ['list'] },
   },
 };

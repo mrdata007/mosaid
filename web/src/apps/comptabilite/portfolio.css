@@ -116,3 +116,13 @@
 .o-kanban__sub[data-danger] {
   color: var(--o-color-text-danger);
 }
+
+/* Balance âgée (audit S6): a partner column and nine amounts */
+.o-rp-aging {
+  min-inline-size: 1280px;
+}
+
+/* the previous day's / month's figures while the next ones load */
+.o-rp-body[aria-busy='true'] {
+  opacity: 0.6;
+}
