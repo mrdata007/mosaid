@@ -1,7 +1,7 @@
 // Server configuration, read from the environment once at start and validated.
 // An error names the variable, never its value (values may be passwords or keys).
 import { z } from '@erp/contract';
-import { providerFromEnv, type RecoveryProviders } from './auth/recovery-http.js';
+import { bothOrNeither, providerFromEnv, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -271,6 +271,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       bad.push((err as Error).message);
     }
   }
+  // Both providers or neither (a single one would leave the other channel's owners with no code).
+  const half = bothOrNeither(recovery);
+  if (half && !bad.includes(half)) bad.push(half);
   const publicSiteOrigins = e.PUBLIC_SITE_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
   // https only in production (the 303 of a no-JS post goes there); http on loopback for a local test.
   if (publicSiteOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) bad.push('PUBLIC_SITE_ORIGINS');

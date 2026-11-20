@@ -53,6 +53,8 @@ describe('0157 recovery channel', () => {
       A.userIds.owner,
     ]);
     expect(n.map((x) => x.user_id)).toContain(A.userIds.admin);
+    // The owner himself too.
+    expect(n.map((x) => x.user_id)).toContain(A.userIds.owner);
     // Same choice again: nothing more.
     const count = async () => (await sql(`SELECT 1 FROM auth.account_notices WHERE kind = 'recovery_channel_set' AND user_id = $1`, [A.userIds.admin])).length;
     const before = await count();
@@ -69,6 +71,31 @@ describe('0157 recovery channel', () => {
     expect(await start(PHONE)).toHaveLength(1);
     // The table refuses e-mail without a verified address, whatever the path.
     await expect(sql(`UPDATE auth.credentials SET recovery_channel = 'email' WHERE user_id = $1`, [A.userIds.owner])).rejects.toThrow();
+  });
+
+  it('an owner with no phone: a verified e-mail becomes his route at once; a display-name address is refused', async () => {
+    await expect(as('owner', 'SELECT app.set_recovery_email($1)', ['bob<v@y.co>'])).rejects.toThrow('invalid_event');
+    await sql('UPDATE auth.credentials SET phone_e164 = NULL WHERE user_id = $1', [A.userIds.owner]);
+    await as('owner', 'SELECT app.set_recovery_email($1)', ['seul.mail@example.test']);
+    // His phone session, to verify the e-mail.
+    const enrol = rnd();
+    await sql(
+      `INSERT INTO auth.enrolments (company_id, code_hash, for_user_id, is_shop, device_label, created_by, expires_at)
+       VALUES ($1, $2, $3, false, 'tel', $3, now() + interval '10 minutes')`,
+      [A.companyId, sha(enrol), A.userIds.owner],
+    );
+    const dev = await asAuth((q) => q<{ device_id: string }>('SELECT device_id::text AS device_id FROM auth.redeem_enrolment($1, $2)', [sha(enrol), sha(rnd())]));
+    const tok = rnd();
+    await sql(
+      `INSERT INTO auth.sessions (token_hash, user_id, company_id, device_id, expires_at, pin_verified_at) VALUES ($1, $2, $3, $4, now() + interval '1 hour', now())`,
+      [sha(tok), A.userIds.owner, A.companyId, dev[0]!.device_id],
+    );
+    await asAuth((q) => q('SELECT * FROM auth.start_email_check($1, $2)', [sha(tok), sha('c9')]));
+    expect(await asAuth((q) => q<{ ok: boolean }>('SELECT auth.finish_email_check($1, $2) AS ok', [sha(tok), sha('c9')]))).toEqual([{ ok: true }]);
+    expect(await as<{ channel: string }>('owner', 'SELECT channel FROM app.my_recovery()')).toEqual([{ channel: 'email' }]);
+    await sql('DELETE FROM auth.recoveries WHERE user_id = $1', [A.userIds.owner]); // the hourly cap of the tests above
+    expect(await start('seul.mail@example.test')).toHaveLength(1);
+    await sql('UPDATE auth.credentials SET phone_e164 = $2 WHERE user_id = $1', [A.userIds.owner, PHONE]);
   });
 
   it('only the owner chooses; junk -> invalid_event', async () => {

@@ -4,7 +4,10 @@
 -- Only the chosen channel's contact starts a recovery (auth._owner_by_contact). E-mail can be chosen
 -- only once verified (0156 check), so the owner always keeps one working route; a new or cleared
 -- e-mail puts the choice back on SMS. Each change of the choice is an event and a notice to the
--- other owners and admins. Migration range of this work: 0155-0159.
+-- other owners and admins, and the owner himself. An owner with no phone is never put on SMS: a
+-- verified e-mail becomes his route at once (QA 2026-11-20). E-mail addresses: letters, digits and
+-- ._%+- only (no display-name characters a provider could read as another address).
+-- Migration range of this work: 0155-0159.
 
 ALTER TABLE auth.credentials ADD COLUMN recovery_channel text NOT NULL DEFAULT 'sms' CHECK (recovery_channel IN ('sms', 'email'));
 -- E-mail chosen = a verified e-mail is there.
@@ -42,7 +45,8 @@ CREATE OR REPLACE FUNCTION auth._owner_by_contact(p_contact text) RETURNS TABLE 
      LIMIT 1
   $$;
 
--- 0156's body; a new or cleared e-mail also puts the choice back on SMS (never a dead route).
+-- 0156's body; a new or cleared e-mail also puts the choice back on SMS when he has a phone (never a
+-- dead route); a plain address only.
 CREATE OR REPLACE FUNCTION app.set_recovery_email(p_email text) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -55,11 +59,15 @@ CREATE OR REPLACE FUNCTION app.set_recovery_email(p_email text) RETURNS void
     IF v_user IS NULL OR NOT app.is_owner() THEN
       RAISE EXCEPTION 'forbidden_role';
     END IF;
+    IF v_email IS NOT NULL AND v_email !~ '^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
     IF v_email IS NOT NULL AND EXISTS (SELECT 1 FROM auth.credentials c WHERE c.email = v_email AND c.user_id <> v_user) THEN
       RAISE EXCEPTION 'email_taken';
     END IF;
     INSERT INTO auth.credentials (user_id) VALUES (v_user) ON CONFLICT (user_id) DO NOTHING;
     BEGIN
+      -- Unverified now: e-mail can no longer be the route; SMS it is (CHECK ..._ready_check).
       UPDATE auth.credentials c
          SET email = v_email, email_verified_at = NULL, email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0,
              recovery_channel = 'sms'
@@ -104,6 +112,38 @@ CREATE FUNCTION app.set_recovery_channel(p_channel text) RETURNS void
     UPDATE auth.credentials cr SET recovery_channel = p_channel WHERE cr.user_id = v_user;
     PERFORM auth._event_by(v_company, v_user, NULL, 'recovery_channel_set', NULL);
     PERFORM auth._notify_admins(v_company, v_user, 'recovery_channel_set', NULL);
+    -- The owner himself too (someone else holding his session would be seen).
+    INSERT INTO auth.account_notices (company_id, user_id, kind, subject_user_id) VALUES (v_company, v_user, 'recovery_channel_set', v_user);
+  END
+  $$;
+
+-- 0156's body; an owner with no phone gets the e-mail as his route as soon as it is verified.
+CREATE OR REPLACE FUNCTION auth.finish_email_check(p_token_hash text, p_code_hash text) RETURNS boolean
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+  DECLARE
+    s record;
+    c auth.credentials;
+  BEGIN
+    SELECT * INTO s FROM auth.session_context(p_token_hash);
+    IF NOT FOUND OR s.is_shop THEN
+      RETURN false;
+    END IF;
+    SELECT * INTO c FROM auth.credentials cr WHERE cr.user_id = s.user_id FOR UPDATE;
+    IF NOT FOUND OR c.email_code_hash IS NULL OR c.email_code_until <= now() OR c.email_code_tries >= 5 THEN
+      RETURN false;
+    END IF;
+    UPDATE auth.credentials cr SET email_code_tries = cr.email_code_tries + 1 WHERE cr.user_id = s.user_id;
+    IF p_code_hash IS DISTINCT FROM c.email_code_hash THEN
+      RETURN false;
+    END IF;
+    UPDATE auth.credentials cr
+       SET email_verified_at = now(), email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0,
+           recovery_channel = CASE WHEN cr.phone_e164 IS NULL THEN 'email' ELSE cr.recovery_channel END
+     WHERE cr.user_id = s.user_id;
+    PERFORM auth._event(s.company_id, s.user_id, s.device_id, 'recovery_email_verified', NULL);
+    RETURN true;
   END
   $$;
 
@@ -125,6 +165,7 @@ CREATE FUNCTION app.my_recovery() RETURNS TABLE (phone_tail text, email text, em
   $$;
 
 ALTER FUNCTION auth._owner_by_contact(text) OWNER TO app_owner;
+ALTER FUNCTION auth.finish_email_check(text, text) OWNER TO app_owner;
 ALTER FUNCTION app.set_recovery_email(text) OWNER TO app_owner;
 ALTER FUNCTION app.set_recovery_channel(text) OWNER TO app_owner;
 ALTER FUNCTION app.my_recovery() OWNER TO app_owner;

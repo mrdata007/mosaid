@@ -57,6 +57,12 @@ export function normaliseContact(raw: string): string | null {
 
 const codeHash = (token: string, code: string) => sha256hex(`${token}:${code}`);
 
+/** ":<http status>" of a failed provider call, else "" (only the number: never a body or the code). */
+const sendStatus = (err: unknown) => {
+  const m = /recovery_send_status:(\d{3})/.exec(err instanceof Error ? err.message : '');
+  return m ? `:${m[1]}` : '';
+};
+
 function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
   return inTransaction(pool, async (conn) => {
     await conn.query('SET LOCAL ROLE app_auth');
@@ -107,7 +113,7 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
         // sender that throws at once never turns into a 500 that only known contacts would get.
         void Promise.resolve()
           .then(() => sender.send({ channel: r.channel, to: r.destination, code }))
-          .catch(() => deps.logError(`recovery_send_failed:${r.channel}`));
+          .catch((err: unknown) => deps.logError(`recovery_send_failed:${r.channel}${sendStatus(err)}`));
       }
     }
     reply.setCookie(cookies.recovery, token, { ...base, maxAge: RECOVERY_CODE_SECONDS });
@@ -154,8 +160,8 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     if (!r) return reply.code(409).send({ code: 'invalid_code' });
     try {
       await sender.send({ channel: 'email', to: r.destination, code });
-    } catch {
-      deps.logError('recovery_send_failed:email');
+    } catch (err) {
+      deps.logError(`recovery_send_failed:email${sendStatus(err)}`);
       return reply.code(503).send({ code: 'recovery_unavailable' });
     }
     return { ok: true };

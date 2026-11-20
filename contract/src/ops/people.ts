@@ -135,7 +135,12 @@ export const recoverySetChannel = defineOp({
   output: Ok,
   stepUp: true,
 });
-export const RecoveryEmail = z.string().trim().toLowerCase().max(254).regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
+export const RecoveryEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .regex(/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/);
 /**
  * The owner sets (or clears: null) the e-mail his recovery code may go to. 409 email_taken. A new e-mail is
  * used only after POST /v1/web/recovery/email/start + /finish (a code sent to it, typed back).

@@ -21,6 +21,22 @@ describe('provider config (env only)', () => {
     expect(c.recovery).toEqual({ sms: null, email: null });
   });
 
+  it('one provider alone is refused (both or neither): the other channel would send nothing', () => {
+    expect(() => loadConfig({ ...BASE, RECOVERY_SMS_URL: 'https://sms.example.test', RECOVERY_SMS_KEY: 'k' })).toThrow('RECOVERY_EMAIL_URL');
+    expect(() => loadConfig({ ...BASE, RECOVERY_EMAIL_URL: 'https://m.example.test', RECOVERY_EMAIL_KEY: 'k' })).toThrow('RECOVERY_SMS_URL');
+  });
+
+  it('a control character (CR / LF) in a key, header line or sender is refused', () => {
+    const CRLF = String.fromCharCode(13, 10);
+    expect(() => providerFromEnv('RECOVERY_SMS', { RECOVERY_SMS_URL: 'https://s.example.test', RECOVERY_SMS_KEY: `k${CRLF}X-Evil: 1` }, false)).toThrow('RECOVERY_SMS_KEY');
+    expect(() =>
+      providerFromEnv('RECOVERY_SMS', { RECOVERY_SMS_URL: 'https://s.example.test', RECOVERY_SMS_KEY: 'k', RECOVERY_SMS_AUTH: `X-Key: {{key}}${CRLF}X: y` }, false),
+    ).toThrow('RECOVERY_SMS_AUTH');
+    expect(() =>
+      providerFromEnv('RECOVERY_EMAIL', { RECOVERY_EMAIL_URL: 'https://m.example.test', RECOVERY_EMAIL_KEY: 'k', RECOVERY_EMAIL_FROM: `a@b.test${CRLF}Bcc: x` }, false),
+    ).toThrow('RECOVERY_EMAIL_FROM');
+  });
+
   it('defaults: Bearer key, {"to","text"} for SMS, {"to","subject","text"} for e-mail', () => {
     const c = loadConfig({ ...BASE, RECOVERY_SMS_URL: 'https://sms.example.test/send', RECOVERY_SMS_KEY: 'fake-sms-key', RECOVERY_EMAIL_URL: 'https://mail.example.test/v1/send', RECOVERY_EMAIL_KEY: 'fake-mail-key' });
     expect(c.recovery?.sms).toMatchObject({ url: 'https://sms.example.test/send', authHeader: 'Authorization', authValue: 'Bearer {{key}}' });
@@ -100,5 +116,26 @@ describe('the sender', () => {
       'recovery_send_status:500',
     );
     expect(httpRecoverySender({ sms: null, email: null })).toBeNull();
+  });
+
+  it('the key goes raw into the header (not JSON-escaped); the answer body is released', async () => {
+    const sms = providerFromEnv('RECOVERY_SMS', { RECOVERY_SMS_URL: 'https://s.example.test', RECOVERY_SMS_KEY: 'ab"c'+String.fromCharCode(92)+'d' }, false)!;
+    let cancelled = 0;
+    const headers: Record<string, string>[] = [];
+    const fetcher: Fetcher = (_u, init) => {
+      headers.push(init.headers);
+      return Promise.resolve({ ok: true, status: 200, body: { cancel: () => ((cancelled += 1), Promise.resolve()) } });
+    };
+    await httpRecoverySender({ sms, email: null }, fetcher)!.send({ channel: 'sms', to: '+212600112233', code: '1' });
+    expect(headers[0]!.Authorization).toBe('Bearer ab"c'+String.fromCharCode(92)+'d');
+    expect(cancelled).toBe(1);
+  });
+
+  it('dev fallback: a channel with no provider goes to the fallback (the dev log), never silently nowhere', async () => {
+    const got: string[] = [];
+    const s = httpRecoverySender({ sms: null, email: null }, undefined, { send: (m) => (got.push(m.channel), Promise.resolve()) })!;
+    expect([...s.channels].sort()).toEqual(['email', 'sms']);
+    await s.send({ channel: 'email', to: 'a@example.test', code: '1' });
+    expect(got).toEqual(['email']);
   });
 });

@@ -66,12 +66,15 @@ export function providerFromEnv(
   }
   if (!(u.protocol === 'https:' || (allowHttp && u.protocol === 'http:')) || u.username !== '' || u.password !== '') throw new Error(`${prefix}_URL`);
   const key = (e[`${prefix}_KEY`] ?? '').trim();
-  if (key === '') throw new Error(`${prefix}_KEY`);
+  // No control character anywhere a value lands in a header (CR / LF would split it).
+  const CTRL = /[\u0000-\u001f\u007f]/;
+  if (key === '' || CTRL.test(key)) throw new Error(`${prefix}_KEY`);
   const auth = (e[`${prefix}_AUTH`] ?? '').trim() || DEFAULT_AUTH;
   const colon = auth.indexOf(':');
   const authHeader = colon > 0 ? auth.slice(0, colon).trim() : '';
   if (!/^[A-Za-z0-9-]{1,64}$/.test(authHeader)) throw new Error(`${prefix}_AUTH`);
   const authValue = auth.slice(colon + 1).trim();
+  if (CTRL.test(auth)) throw new Error(`${prefix}_AUTH`);
   const body = (e[`${prefix}_BODY`] ?? '').trim() || (prefix === 'RECOVERY_SMS' ? DEFAULT_SMS_BODY : DEFAULT_EMAIL_BODY);
   try {
     JSON.parse(fill(body, { to: 'x', text: 'x"\\\n', subject: 'x', from: 'x', key: 'x' }));
@@ -80,29 +83,52 @@ export function providerFromEnv(
   }
   if (!body.includes('{{to}}') || !body.includes('{{text}}')) throw new Error(`${prefix}_BODY`);
   const from = (e[`${prefix}_FROM`] ?? '').trim();
+  if (CTRL.test(from)) throw new Error(`${prefix}_FROM`);
   return { url, key, authHeader, authValue, body, from };
 }
 
-export type Fetcher = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
+export type Fetcher = (
+  url: string,
+  init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
+) => Promise<{ ok: boolean; status: number; body?: { cancel(): Promise<void> } | null }>;
 
-/** The sender of the configured providers; null when none is configured. */
-export function httpRecoverySender(p: RecoveryProviders, fetcher: Fetcher = (u, i) => fetch(u, { ...i, redirect: 'error' })): (RecoverySender & { channels: ReadonlySet<Channel> }) | null {
+/**
+ * Both providers, or neither (config.ts): every owner starts on SMS and may switch to e-mail, so a single
+ * provider would leave some owners with a route that silently sends nothing. `fallback` (the dev server
+ * on loopback only) answers for a channel with no provider.
+ */
+export function bothOrNeither(p: RecoveryProviders): string | null {
+  if (p.sms && !p.email) return 'RECOVERY_EMAIL_URL';
+  if (p.email && !p.sms) return 'RECOVERY_SMS_URL';
+  return null;
+}
+
+/** The sender of the configured providers; null when none is configured (and no fallback). */
+export function httpRecoverySender(
+  p: RecoveryProviders,
+  fetcher: Fetcher = (u, i) => fetch(u, { ...i, redirect: 'error' }),
+  fallback: RecoverySender | null = null,
+): (RecoverySender & { channels: ReadonlySet<Channel> }) | null {
   const channels = new Set<Channel>();
-  if (p.sms) channels.add('sms');
-  if (p.email) channels.add('email');
+  if (p.sms || fallback) channels.add('sms');
+  if (p.email || fallback) channels.add('email');
   if (channels.size === 0) return null;
   return {
     channels,
     async send(m: RecoveryMessage) {
       const c = m.channel === 'sms' ? p.sms : p.email;
+      if (!c && fallback) return fallback.send(m);
       if (!c) throw new Error(`recovery_channel_off:${m.channel}`);
       const v = { to: m.to, text: recoveryText(m.code), subject: RECOVERY_SUBJECT, from: c.from, key: c.key };
       const res = await fetcher(c.url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', [c.authHeader]: fill(c.authValue, v) },
+        // The header gets the raw key (a header is not JSON); the body gets JSON-escaped values.
+        headers: { 'content-type': 'application/json', [c.authHeader]: c.authValue.replaceAll('{{key}}', c.key) },
         body: fill(c.body, v),
         signal: AbortSignal.timeout(10_000),
       });
+      // The answer is never read (it may echo the message): released at once.
+      await res.body?.cancel().catch(() => undefined);
       if (!res.ok) throw new Error(`recovery_send_status:${res.status}`);
     },
   };
