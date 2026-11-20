@@ -33,6 +33,8 @@ export const PROBE_LIMITS: Readonly<ImportLimits> = Object.freeze({
 /** The most the probe may read, override or not. */
 export const PROBE_MAX_NOTICES = 30;
 export const PROBE_MAX_LIST_PAGES = 3;
+/** Every request of one probe, lot pages included (robots.txt + 3 list pages + 30 pages). */
+export const PROBE_MAX_REQUESTS = 34;
 
 export type ProbeStop =
   | 'bot_page_not_live'
@@ -167,7 +169,7 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
 
   // Under the override: the night window, and room for the list pages and notices asked for.
   const limits: ImportLimits = override
-    ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices * (override.lot_pages ? 2 : 1), ...(d.anyHour ? { windowStartHour: 0, windowEndHour: 24 } : {}) }
+    ? { ...CEILINGS, maxRequests: Math.min(PROBE_MAX_REQUESTS, 1 + maxListPages + maxNotices * (override.lot_pages ? 2 : 1)), ...(d.anyHour ? { windowStartHour: 0, windowEndHour: 24 } : {}) }
     : PROBE_LIMITS;
   const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath, { lots: !!override.lot_pages }), log, pagerForm: !!override.pager_form } : null);
   const stopOf = (reason: string, robotsCase: ProbeStop): ProbeStop =>

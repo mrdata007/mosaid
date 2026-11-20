@@ -491,7 +491,7 @@ export function parseNoticePage(key: NoticeKey, html: string): ParsedNotice {
 // "Lot N :" with the lot's title on the next line(s); then label blocks, each label followed by a ":"
 // line (or "*" then ":"), the value on the next lines (a list one per line); "@@@@" closes a help bubble.
 // Kept per lot: number, title, category, estimate, caution, qualifications, agréments. Nothing else
-// (no contact, no CPV, no description). At most 200 lots.
+// (no contact, no CPV, no description). A page of more than 200 lots is refused whole by the database.
 
 const LOT_HEAD = /^lot\s*(?:n\s*°\s*|no\s*)?(\d{1,3})\s*:\s*(.*)$/i;
 const LOT_LABELS = {
@@ -513,7 +513,8 @@ export function parseLotsPage(html: string): NoticeLot[] {
     const head = LOT_HEAD.exec(norm(line));
     if (head) {
       const no = Number(head[1]);
-      if (no < 1 || no > 999 || raws.length >= 200) {
+      // (more than 200 lots: the database refuses the whole list, never a partial sum)
+      if (no < 1 || no > 999 || raws.length >= 1000) {
         cur = null;
         into = null;
         continue;
@@ -531,6 +532,11 @@ export function parseLotsPage(html: string): NoticeLot[] {
       continue;
     }
     if (MARK.test(line)) continue;
+    // The first line after "Lot N :" is the lot's title, even when it ends with ":".
+    if (into === cur.title && cur.title.length === 0) {
+      cur.title.push(line);
+      continue;
+    }
     const n = norm(line.replace(/\*/g, ''));
     const isLabel = n.length >= 2 && n.length <= 120 && (lines[i + 1] === ':' || (lines[i + 1] === '*' && lines[i + 2] === ':'));
     if (isLabel) {

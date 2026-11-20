@@ -12,7 +12,7 @@
 -- The follow (app.tender_create_from_notice_once) does not copy the lots yet (a later step).
 
 -- ---------------------------------------------------------------------------------------------
--- 1. The lots
+-- 1. The lots (and 2. the from-lots flags on tender_notices)
 -- ---------------------------------------------------------------------------------------------
 
 CREATE TABLE public.tender_notice_lots (
@@ -114,8 +114,9 @@ CREATE OR REPLACE FUNCTION app.notice_import_publish(p_run uuid, p_notices jsonb
                       AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(e -> 'lots') l
                                        WHERE jsonb_typeof(l) IS DISTINCT FROM 'object'
                                           OR jsonb_typeof(l -> 'lot_no') IS DISTINCT FROM 'number'
-                                          OR (l ->> 'lot_no') !~ '^[0-9]{1,3}$' OR (l ->> 'lot_no')::integer NOT BETWEEN 1 AND 999)
-                      AND (SELECT count(DISTINCT (l ->> 'lot_no')::integer) FROM jsonb_array_elements(e -> 'lots') l) = jsonb_array_length(e -> 'lots')
+                                          OR coalesce((CASE WHEN (l ->> 'lot_no') ~ '^[0-9]{1,3}$' THEN (l ->> 'lot_no')::integer END) NOT BETWEEN 1 AND 999, true))
+                      AND (SELECT count(DISTINCT CASE WHEN (l ->> 'lot_no') ~ '^[0-9]{1,3}$' THEN (l ->> 'lot_no')::integer END)
+                             FROM jsonb_array_elements(e -> 'lots') l) = jsonb_array_length(e -> 'lots')
                      THEN e -> 'lots' END;
       -- A notice without its own estimate / caution: the sum of its lots, when every lot gives one.
       IF v_lots IS NOT NULL THEN

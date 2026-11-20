@@ -117,6 +117,11 @@ describe('the portal layout', () => {
     expect(hasLotsLink(await page('detail-portal-layout.html'))).toBe(false);
   });
 
+  it('a lot title ending with ":" stays the title', async () => {
+    const html = (await page('lots-portal-layout.html')).replace('Construction du bâtiment administratif fictif', 'Travaux suivants :');
+    expect(parseLotsPage(html)[0]).toMatchObject({ lot_no: 1, object: 'Travaux suivants :', estimate_centimes: 450_000_000 });
+  });
+
   it.skipIf(!existsSync(REAL_LOTS))('the 3 real lot pages: 3, 10 and 3 lots, figures as on the page', async () => {
     const read = async (f: string) => parseLotsPage(await readFile(`${REAL_LOTS}lots-${f}.html`, 'utf8'));
     const [a, b, c] = await Promise.all([read('16'), read('20'), read('24')]);
