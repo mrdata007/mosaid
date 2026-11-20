@@ -98,6 +98,12 @@ export const RecoveryContact = z.string().trim().min(5).max(254);
 export const WebRecoveryStartBody = z.strictObject({ contact: RecoveryContact });
 export const RecoveryCode = z.string().regex(/^[0-9]{6}$/);
 export const WebRecoveryFinishBody = z.strictObject({ code: RecoveryCode });
+/**
+ * POST /v1/web/recovery/channels -> { sms, email } (no cookie): the channels this server can send codes on.
+ * E-mail only (no SMS provider): /recovery/start answers 409 recovery_email_only for a contact that is not
+ * an e-mail (whatever the number), and the SMS choice of Paramètres is off.
+ */
+export const WebRecoveryChannelsAnswer = z.strictObject({ sms: z.boolean(), email: z.boolean() });
 /** POST /v1/web/recovery/email/finish (signed-in person; owner only before 0194): the code sent to his e-mail. */
 export const WebEmailCheckBody = z.strictObject({ code: RecoveryCode });
 /** Lifetime of a recovery code (and of the recovery cookie). */

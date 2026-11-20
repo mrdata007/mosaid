@@ -183,8 +183,8 @@ describe('quotes by hand', () => {
     expect(l).toEqual([{ d: 'Chaise', ht: '25000', vat: '5000', ttc: '30000' }]);
   });
 
-  it('a rate not in the company list (1400) -> invalid_rate; an unknown key -> invalid_event', async () => {
-    await expect(createQuote(c.as('office'), c.p.customer, [chairLine(c, 3, 10000, { vat_rate_bp: 1400 })])).rejects.toThrow('invalid_rate');
+  it('a rate not in the company list (1234) -> invalid_rate; an unknown key -> invalid_event', async () => {
+    await expect(createQuote(c.as('office'), c.p.customer, [chairLine(c, 3, 10000, { vat_rate_bp: 1234 })])).rejects.toThrow('invalid_rate');
     await expect(createQuote(c.as('office'), c.p.customer, [chairLine(c, 3, 10000, { discount: 5 })])).rejects.toThrow('invalid_event');
   });
 
