@@ -18,8 +18,8 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
 import { i18n } from '../../i18n';
-import { useUnitCode } from '../inventaire/receptions';
 import type { LabelKey } from '../registry';
+import { useUnitOptions } from './devis.form';
 import type { Invoice } from './factures.form';
 import { CREDIT_NOTE_PATH, recordPath } from './links';
 
@@ -189,7 +189,7 @@ function CreditRow({
   returnLabel: string;
   choices: Record<ReturnChoice, string>;
 }) {
-  const unit = useUnitCode(line.unitId);
+  const unit = useUnitOptions().find((u) => u.value === line.unitId)?.label ?? '';
   return (
     <li className="o-delivery-lines__row o-delivery-lines__row--credit">
       <span className="o-delivery-lines__name">{line.description}</span>

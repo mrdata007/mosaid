@@ -12,9 +12,9 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { qtyInput } from '../../views/form/parse';
 import { useToast } from '../../views/states/states';
-import { useUnitCode } from '../inventaire/receptions';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
+import { useUnitOptions } from './devis.form';
 import { DELIVERY_PATH } from './links';
 import { deliverableLines, planDelivery, refusalOf, type DeliverableLine, type DeliveryInput, type DeliveryRefusal } from './livraison.logic';
 import './factures.css';
@@ -123,7 +123,7 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
 }
 
 function LineRow({ line, value, disabled, onChange, label, leftLabel }: { line: DeliverableLine; value: string; disabled: boolean; onChange: (v: string) => void; label: string; leftLabel: string }) {
-  const unit = useUnitCode(line.unitId);
+  const unit = useUnitOptions().find((u) => u.value === line.unitId)?.label ?? '';
   return (
     <li className="o-delivery-lines__row">
       <span className="o-delivery-lines__name">{line.description}</span>
