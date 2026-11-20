@@ -24,6 +24,8 @@ for (let y = 0; y < H; y += vh) {
   H = await page.evaluate(() => document.documentElement.scrollHeight);
 }
 await page.evaluate(() => window.scrollTo(0, 0));
+// content-visibility: auto sections are drawn for the full-page capture (same layout).
+await page.addStyleTag({ content: '*{content-visibility:visible !important}' });
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${prefix}-full.png`, fullPage: true });
 console.log(JSON.stringify({ shots: i, height: H }));

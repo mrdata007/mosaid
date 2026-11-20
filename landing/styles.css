@@ -410,6 +410,51 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .js .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
 .js .reveal.is-in { opacity: 1; transform: none; }
 
+/* ---------- Backgrounds (2026-11-20): colour with character, text contrast kept AA ----------
+   Hero: a light aurora (indigo, violets, a touch of warm light) that drifts very slowly. Only a
+   transform is animated (GPU, no layout, no CLS); it stops for prefers-reduced-motion.
+   Sections: tinted bands that fade in and out of white, so no hard line between sections.
+   Measured with landing/tools/contrast.mjs on the real pixels (desktop + phone). */
+.hero { background: linear-gradient(170deg, #E6E0FF 0%, #EDE6FF 45%, #FBEDE6 100%); isolation: isolate; overflow-x: clip; }
+.hero::before {
+  content: ""; position: absolute; inset: -25% -15% 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(36% 44% at 10% 20%, rgba(120, 104, 255, .62), transparent 70%),
+    radial-gradient(34% 42% at 90% 12%, rgba(255, 168, 128, .62), transparent 70%),
+    radial-gradient(44% 50% at 78% 58%, rgba(59, 43, 245, .38), transparent 72%),
+    radial-gradient(40% 46% at 22% 70%, rgba(176, 140, 255, .62), transparent 70%),
+    radial-gradient(28% 30% at 55% 30%, rgba(255, 255, 255, .55), transparent 72%);
+  animation: aurora 32s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes aurora {
+  0%   { transform: translate3d(-3%, -2%, 0) rotate(-4deg) scale(1.04); }
+  50%  { transform: translate3d(2%, 1%, 0) rotate(2deg) scale(1.10); }
+  100% { transform: translate3d(4%, 3%, 0) rotate(5deg) scale(1.06); }
+}
+.hero__bg { background:
+  radial-gradient(45% 70% at 88% 8%, rgba(255, 176, 140, .28), transparent 65%),
+  radial-gradient(60% 80% at 18% 28%, rgba(164, 157, 251, .55), transparent 60%),
+  radial-gradient(50% 70% at 82% 72%, rgba(59, 43, 245, .60), transparent 65%),
+  linear-gradient(160deg, #22179E 0%, #150F55 55%, #0E0E14 100%); }
+.badge { background: rgba(255, 255, 255, .8); border-color: rgba(59, 43, 245, .2); }
+
+/* Section tones: each band fades in from white and back out. */
+.tone-lilac { background: linear-gradient(180deg, #FFFFFF 0%, #EEEAFF 38%, #F1EDFF 72%, #FFFFFF 100%); }
+.tone-warm  { background: radial-gradient(55% 40% at 50% 4%, rgba(255, 186, 150, .40), transparent 70%), radial-gradient(45% 40% at 0% 70%, rgba(164, 157, 251, .28), transparent 70%), linear-gradient(180deg, #FFFFFF 0%, #FAF7FF 60%, #FFFFFF 100%); }
+.tone-glow  { background: radial-gradient(40% 52% at 50% 66%, rgba(140, 125, 255, .50), transparent 72%), linear-gradient(180deg, #FFFFFF 0%, #F3F0FF 55%, #FFFFFF 100%); }
+.tone-sand  { background: linear-gradient(180deg, #FFFFFF 0%, #FFF1E7 42%, #F8F1FF 75%, #FFFFFF 100%); }
+.tone-lilac .sector, .tone-lilac .wide-pill, .tone-warm .feat { background: #fff; }
+.tone-warm .feat__pic { background: #F3F1FB; }
+
+/* Dark Said section: deep indigo to black with a faint glow behind the title. */
+.ai { background:
+  radial-gradient(50% 38% at 50% 0%, rgba(90, 70, 255, .38), transparent 70%),
+  radial-gradient(40% 40% at 90% 85%, rgba(164, 157, 251, .14), transparent 70%),
+  linear-gradient(180deg, #17115A 0%, #0F0B33 45%, #0B0A18 100%); }
+.facts { background: radial-gradient(60% 120% at 100% 0%, rgba(164, 120, 255, .45), transparent 60%), linear-gradient(120deg, #3B2BF5 0%, #3A22D6 55%, #2A1AAE 100%); }
+.final { background: radial-gradient(55% 90% at 100% 100%, rgba(255, 170, 140, .30), transparent 60%), radial-gradient(50% 80% at 0% 0%, rgba(164, 157, 251, .35), transparent 60%), linear-gradient(135deg, #3B2BF5 0%, #3222D0 60%, #2A1AAE 100%); }
+
 /* ---------- Tablet ---------- */
 @media (max-width: 1100px) {
   .nav__menu .nav__item:nth-child(n+4) { display: none; }
@@ -498,6 +543,7 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hero::before { animation: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .marquee { animation: none; }
   .js .reveal { opacity: 1; transform: none; }
