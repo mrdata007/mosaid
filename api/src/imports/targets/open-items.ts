@@ -22,11 +22,14 @@
 // the test). afterRun, inside the run's transaction, checks again: every line's stored amount (read
 // back by the line's second step) = its file amount, the stored sum = the file's sum = the typed total;
 // otherwise totals_mismatch and the whole file is rolled back.
-// Key (D6): the line's content (side, stored reference, partner, amount, dates, supplierRef) hashed.
-// Why not the reference alone: the same reference re-sent with another amount must not be skipped as
-// already_imported (the stored sum would then silently differ from the file); with the content key it
-// reaches the op, which refuses it (duplicate_document) and blocks the file. The same file again ->
-// every line already_imported. The op's clientEventId is derived from the company and the content.
+// Key (D6): the line's content AS TYPED (side, the ORIGINAL n°, partner, amount, dates, supplierRef)
+// hashed — never the stored reference, which prepare() may rename because of OTHER lines of the file:
+// a line imported by an earlier file stays already_imported whatever the file around it (QA F1: a
+// re-sent line next to a new same-n° supplier was renamed, got a new key and was booked twice).
+// Why not the n° alone: the same n° re-sent with another amount must not be skipped as already_imported
+// (the stored sum would then silently differ from the file); with the content key it reaches the op,
+// which refuses it (duplicate_document) and blocks the file. The op's clientEventId is derived from the
+// company and the same content.
 // existing(): none (no read exposes opening references; one typed by hand -> duplicate_document).
 import { createHash } from 'node:crypto';
 import {
@@ -114,10 +117,15 @@ const text = (v: ImportCell | undefined): string | null => cellText(v ?? null);
  * transaction. A WeakMap: nothing outlives the request's records.
  */
 const storedAmounts = new WeakMap<OpenItemRecord, number>();
+/**
+ * The records that reached existing(), i.e. were not already imported (the engine answers a key found
+ * in import_refs before existing()): each of them must have a stored amount by afterRun (fail closed).
+ */
+const attempted = new WeakSet<OpenItemRecord>();
 
-/** The line's content (every value the op stores): the replay key and the clientEventId come from it. */
+/** The line's content as typed (the original n°, not the stored reference): the replay key and the clientEventId come from it. */
 function contentOf(side: Side, r: OpenItemRecord): string {
-  return [side, r.reference, r.partnerId, r.amountCentimes, r.date, r.dueDate ?? '', r.supplierRef ?? ''].join('\u0000');
+  return [side, r.number, r.partnerId, r.amountCentimes, r.date, r.dueDate ?? '', r.supplierRef ?? ''].join('\u0000');
 }
 const keyOf = (side: Side, r: OpenItemRecord): string => `oi:${createHash('sha256').update(contentOf(side, r)).digest('hex')}`;
 
@@ -222,7 +230,8 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
         const room = REFERENCE_MAX - l.record.number.length - SEP.length;
         const reference = shared ? `${l.record.number}${SEP}${l.record.partnerName.slice(0, room)}`.trim() : l.record.number;
         const record: OpenItemRecord = { ...l.record, reference, fileSumCentimes, fileLines: lines.length };
-        return { line: l.line, record, key: keyOf(side, record) };
+        // the key stays the line's own (from the n° as typed): a rename never makes an imported line new
+        return { line: l.line, record, key: l.key };
       });
     },
 
@@ -243,7 +252,8 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
       return out;
     },
 
-    existing() {
+    existing(r) {
+      attempted.add(r);
       return null;
     },
 
@@ -277,9 +287,10 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
       if (fileSum !== options.expectedTotalCentimes) return mismatch(fileSum, options.expectedTotalCentimes);
       let stored = 0;
       for (const l of lines) {
-        // a line written now: what the database stored; a line imported by an earlier file: its key
-        // holds its amount, so the earlier import stored exactly this amount
-        const s = storedAmounts.get(l.record) ?? l.record.amountCentimes;
+        // a line written now: what the database stored — none read back -> refused (fail closed); a line
+        // imported by an earlier file (never reached existing()): its key holds its amount, so the
+        // earlier import stored exactly this amount
+        const s = storedAmounts.get(l.record) ?? (attempted.has(l.record) ? Number.NaN : l.record.amountCentimes);
         if (s !== l.record.amountCentimes) return mismatch(fileSum, options.expectedTotalCentimes);
         stored += s;
       }

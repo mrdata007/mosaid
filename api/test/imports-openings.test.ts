@@ -184,6 +184,14 @@ describe('afterRun: the stored sum, inside the run transaction', () => {
     target.recordId!([{ id: 'z' }, null], c, options); // unreadable -> refused
     expect(await target.afterRun!(ctx, lines(c, rec(20_000)), options)).toMatchObject({ code: 'totals_mismatch' });
   });
+  it('fail closed: a line that was written (reached existing) with no stored amount read back -> totals_mismatch', async () => {
+    const a = rec(10_000);
+    const b = rec(20_000);
+    target.existing(a, {} as never);
+    target.recordId!([{ id: 'x' }, { ttcCentimes: 10_000 }], a, options);
+    target.existing(b, {} as never); // its steps ran, but nothing was recorded for it
+    expect(await target.afterRun!(ctx, lines(a, b), options)).toMatchObject({ code: 'totals_mismatch' });
+  });
   it('the file sum different from the typed total -> totals_mismatch; lines missing from the whole file -> totals_mismatch', async () => {
     expect(await target.afterRun!(ctx, lines(rec(10_000), rec(20_000)), { ...options, expectedTotalCentimes: 30_001 })).toMatchObject({
       code: 'totals_mismatch',
@@ -397,6 +405,77 @@ describe('supplier opening invoices', () => {
     await checkAll(achats, job.id);
     expect(await codes(achats, job.id)).toEqual([[2, 'error', 'invalid_event']]);
     await cancel(achats, job.id);
+  });
+});
+
+describe('QA (money): replay across files, large files, PIN', () => {
+  const supCount = (supplier: string) =>
+    count(`SELECT count(*)::int AS n FROM supplier_invoices WHERE company_id = $1 AND kind = 'opening' AND supplier_id = $2 AND opening_ref LIKE 'Q-500%'`, [L.co.companyId, supplier]);
+
+  it('F1: a line imported by file 1, re-sent in file 2 next to another supplier with the same n° -> already_imported, never booked twice; file 1 again -> already_imported', async () => {
+    const achats = tok(L, 'achats');
+    const line1 = `Q-500;Fournisseur 1;;${today};;100,00;`;
+    const f1 = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [line1]), { cutoverDate: today, expectedTotalCentimes: 10_000 });
+    await checkAll(achats, f1.id);
+    expect((await post(`/v1/imports/${f1.id}/run`, achats, { fromRow: 0, mappingHash: f1.hash })).body).toMatchObject({ done: true, counts: { created: 1 } });
+
+    const f2 = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [line1, `Q-500;Fournisseur Deux;;${today};;50,00;`]), { cutoverDate: today, expectedTotalCentimes: 15_000 });
+    await checkAll(achats, f2.id);
+    expect(await codes(achats, f2.id)).toEqual([[2, 'warning', 'already_imported'], [3, 'ok', null]]);
+    const r2 = await post(`/v1/imports/${f2.id}/run`, achats, { fromRow: 0, mappingHash: f2.hash });
+    expect(r2.body).toMatchObject({ done: true, counts: { already_imported: 1, created: 1 } });
+    expect(await supCount(L.p.supplier)).toBe(1);
+    expect(await supCount(supplier2)).toBe(1);
+    const refs = await t.asAdmin((q) =>
+      q<{ opening_ref: string; total: string }>(`SELECT opening_ref, total_centimes::text AS total FROM supplier_invoices WHERE company_id = $1 AND opening_ref LIKE 'Q-500%' ORDER BY opening_ref`, [L.co.companyId]),
+    );
+    // supplier 1 keeps the reference of file 1; supplier 2, sharing the n° in file 2, is renamed
+    expect(refs).toEqual([
+      { opening_ref: 'Q-500', total: '10000' },
+      { opening_ref: 'Q-500 — Fournisseur Deux', total: '5000' },
+    ]);
+
+    const f3 = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [line1]), { cutoverDate: today, expectedTotalCentimes: 10_000 });
+    await checkAll(achats, f3.id);
+    expect((await post(`/v1/imports/${f3.id}/run`, achats, { fromRow: 0, mappingHash: f3.hash })).body).toMatchObject({ done: true, counts: { already_imported: 1 } });
+    expect(await supCount(L.p.supplier)).toBe(1);
+  });
+
+  it('150 lines: the test in 2 chunks, the run in one transaction; a bad last line -> 409, nothing written', async () => {
+    const owner = tok(L, 'owner');
+    const before = await written(L);
+    const lines = Array.from({ length: 150 }, (_, i) => `QB-${i + 1};Client 1;;${today};;${i + 1},01`);
+    const total = Array.from({ length: 150 }, (_, i) => (i + 1) * 100 + 1).reduce((a, b) => a + b, 0);
+    const j = await prepare(owner, 'customer_open_items', csv(CUST_HEAD, lines), { cutoverDate: today, expectedTotalCentimes: total });
+    const first = await post(`/v1/imports/${j.id}/check`, owner, { fromRow: 0 });
+    expect(first.body).toMatchObject({ done: false, nextRow: 100 });
+    expect((await checkAll(owner, j.id)).counts).toEqual({ ok: 150 });
+    const r = await post(`/v1/imports/${j.id}/run`, owner, { fromRow: 0, mappingHash: j.hash });
+    expect(r.body).toMatchObject({ done: true, counts: { created: 150 } });
+    expect(await openings(L)).toBe(before.invoices + 150);
+    const sum = await count(`SELECT coalesce(sum(ttc_centimes), 0)::int AS n FROM invoices WHERE company_id = $1 AND opening_ref LIKE 'QB-%'`, [L.co.companyId]);
+    expect(sum).toBe(total);
+
+    const mid = await written(L);
+    const lines2 = Array.from({ length: 150 }, (_, i) => `QC-${i + 1};${i === 149 ? 'Personne' : 'Client 1'};;${today};;1`);
+    const j2 = await prepare(owner, 'customer_open_items', csv(CUST_HEAD, lines2), { cutoverDate: today, expectedTotalCentimes: 15_000 });
+    await checkAll(owner, j2.id);
+    expect((await rowsOf(owner, j2.id)).find((x) => x.line === 151)).toMatchObject({ status: 'error', code: 'not_found_ref' });
+    const r2 = await post(`/v1/imports/${j2.id}/run`, owner, { fromRow: 0, mappingHash: j2.hash });
+    expect([r2.status, r2.body.code]).toEqual([409, 'invalid_transition']);
+    expect(await written(L)).toEqual(mid);
+    await cancel(owner, j2.id);
+  });
+
+  it('the dry run with a stale PIN -> 401 pin_required, nothing written (the ops need the PIN in the test too)', async () => {
+    const owner = tok(L, 'owner');
+    const stale = tok(L, 'owner', false);
+    const before = await written(L);
+    const j = await prepare(owner, 'customer_open_items', csv(CUST_HEAD, [`QD-1;Client 1;;${today};;1`]), { cutoverDate: today, expectedTotalCentimes: 100 });
+    const r = await post(`/v1/imports/${j.id}/check`, stale, { fromRow: 0 });
+    expect([r.status, r.body.code]).toEqual([401, 'pin_required']);
+    expect(await written(L)).toEqual(before);
+    await cancel(owner, j.id);
   });
 });
 
