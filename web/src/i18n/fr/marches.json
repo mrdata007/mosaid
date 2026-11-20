@@ -189,7 +189,9 @@
     "lost": "Perdu",
     "cancel": "Annuler l'appel d'offres",
     "printBordereau": "Imprimer le bordereau",
-    "createContract": "Créer le marché"
+    "createContract": "Créer le marché",
+    "createProject": "Créer le projet",
+    "createQuote": "Créer le devis"
   },
   "go": {
     "title": "On répond à cet appel d'offres ?",
@@ -1956,5 +1958,50 @@
       "more_one": "et {{count}} autre",
       "more_other": "et {{count}} autres"
     }
+  },
+  "buyers": {
+    "title": "Acheteurs publics",
+    "help": "Les clients marqués comme acheteurs publics sont proposés comme acheteur d'un nouvel appel d'offres.",
+    "add": "Ajouter un acheteur public",
+    "edit": "Modifier l'acheteur public",
+    "customer": "Client",
+    "customerPlaceholder": "Tapez au moins 2 lettres du nom du client",
+    "otherCustomer": "Choisir un autre client",
+    "searching": "Recherche…",
+    "none": "Aucun client de ce nom. Créez d'abord le client dans Ventes › Clients.",
+    "failed": "La recherche n'a pas abouti. Réessayez.",
+    "pickFirst": "Choisissez un client.",
+    "type": "Type d'acheteur",
+    "ice": "ICE",
+    "dialogHelp": "Le client reste le même ; seule sa marque d'acheteur public change.",
+    "empty": "Aucun acheteur public",
+    "emptyHelp": "Ajoutez les communes, offices et ministères qui publient vos appels d'offres.",
+    "emptyReadOnly": "Aucun client n'est encore marqué comme acheteur public.",
+    "editOne": "Modifier : {{name}}",
+    "remove": "Retirer",
+    "removeOne": "Retirer : {{name}}",
+    "removeTitle": "Retirer l'acheteur public",
+    "removeBody": "{{name}} ne sera plus proposé comme acheteur. Le client et ses appels d'offres restent.",
+    "saved": "Acheteur public enregistré",
+    "removed": "Acheteur public retiré",
+    "noneYet": "Aucun acheteur public n'est encore enregistré.",
+    "goConfig": "Ajouter des acheteurs publics"
+  },
+  "next": {
+    "projectTitle": "Créer le projet",
+    "quoteTitle": "Créer le devis",
+    "projectName": "Nom du projet : {{name}}",
+    "customer": "Client : {{name}}",
+    "noCustomer": "Pas de client : l'acheteur « {{buyer}} » n'est lié à aucun client. Choisissez-le sur le formulaire.",
+    "project": "Projet : {{name}}",
+    "noProject": "Sans projet : l'appel d'offres n'a pas encore de projet.",
+    "notLinked": "Le projet ne sera pas rattaché à l'appel d'offres (« Créer le marché » le fait).",
+    "linesTyped": "Les lignes et les prix sont à saisir sur le devis.",
+    "nothingSaved": "Rien n'est enregistré ici : le formulaire s'ouvre rempli, vous le vérifiez puis cliquez sur Enregistrer.",
+    "open": "Ouvrir le formulaire",
+    "cannotOpen": "Vous n'avez pas accès à ce formulaire.",
+    "loading": "Lecture du client et du projet…",
+    "customerUnknown": "Client non repris : sa fiche n'a pas pu être lue. Choisissez-le sur le formulaire.",
+    "projectUnknown": "Projet non repris : sa fiche n'a pas pu être lue. Le devis sera sans projet."
   }
 }

@@ -26,6 +26,7 @@ import { toListQuery } from '../../views/search/model';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { ActivityClock } from '../../views/list/ActivityClock';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
+import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { AiPanel } from './ai';
 import { withTenderEvent } from './events';
@@ -33,12 +34,15 @@ import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tende
 import { importActions } from '../../views/import/ImportGear';
 import { FileDialog, LostDialog } from './dialogs';
 import { NewContractDialog } from './contracts';
+import { CreateProjectDialog, CreateQuoteDialog } from './next';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
 import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
 
 type TenderRow = RowOf<typeof tendersList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const BASE = '/a/marches/appels-offres';
+const CONFIG_PATH = '/a/marches/configuration';
+const SP = ' ';
 
 export const stageKey = (s: Stage) => mk(`stage.${s}`);
 const STAGE_TONE: Record<Stage, BadgeTone> = { repere: 'neutral', etude: 'info', preparation: 'primary', depose: 'warning', gagne: 'success', perdu: 'danger', annule: 'neutral' };
@@ -291,6 +295,8 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
   const sending = useRef(false);
   const [eventKey] = useState(() => `tender.new:${crypto.randomUUID()}`);
   const buyers = useOp(publicBuyersList, {}, { enabled: grants(granted, ['partners.view']) });
+  // C1a: no public buyer yet -> where to mark some (Configuration, when this person may open it and may mark)
+  const configPath = useOpenable()(grants(granted, ['partners.edit']) ? CONFIG_PATH : null);
   const set = (k: keyof typeof f) => (v: string) => (setF((x) => ({ ...x, [k]: v })), setBad((b) => ({ ...b, [k === 'buyerId' ? 'buyer' : k]: undefined })));
   const create = async () => {
     const deadline = parseLocalText(f.deadline);
@@ -354,6 +360,15 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
       {err('url', mk('create.urlInvalid'))}
       <Row labelKey={mk('fields.reference')}>{(id) => <input id={id} className="o-field__input" aria-invalid={bad.reference || undefined} value={f.reference} onChange={(e) => set('reference')(e.target.value)} />}</Row>
       {err('reference')}
+      {buyers.data?.length === 0 && configPath && (
+        <p className="o-mp-hint">
+          {label(mk('buyers.noneYet'))}
+          {SP}
+          <Link to={configPath} onClick={onClose}>
+            {label(mk('buyers.goConfig'))}
+          </Link>
+        </p>
+      )}
       {(buyers.data?.length ?? 0) > 0 && (
         <Row labelKey={mk('fields.buyerCustomer')}>
           {(id) => (
@@ -520,6 +535,9 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
   if (which.includes('lost')) out.push(fa('lost', { dialog: LostDialog }));
   // MP3: a won tender becomes a contract (its won lines frozen, the project, the prepared definitive caution)
   if (r.stage === 'gagne' && r.canManage) out.push(fa('createContract', { primary: true, needs: ['contracts.manage'], dialog: NewContractDialog }));
+  // C1b: the next steps of a won tender open the new project / quote form filled from it (nothing written before Enregistrer)
+  if (r.stage === 'gagne' && r.projectId === null) out.push(fa('createProject', { needs: ['projects.manage'], dialog: CreateProjectDialog }));
+  if (r.stage === 'gagne') out.push(fa('createQuote', { needs: ['sales.manage'], dialog: CreateQuoteDialog }));
   // MP1b: the server's bordereau des prix / détail estimatif (kind tender, tenders.view: every reader may print;
   // the draft / ANNULÉ marks, figures and amounts in words are the server's). Opens in a new tab to read or print.
   out.push(fa('printBordereau', { pdf: 'tender', needs: ['tenders.view'] }));
