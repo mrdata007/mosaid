@@ -4,6 +4,7 @@
  * npm run g-doc -- [--set <dir>] [--models a,b,c] [--max-pages 20] [--limit N]
  *                  [--confirm-spend] [--max-usd 10] [--compare <earlier report .json>[,<another>]]
  *
+ * --models gemini: Gemini 4 Neon (Interactions API, plain fetch), needs GEMINI_API_KEY.
  * --models mistral: the Mistral ladder (Small 4 -> Large 4) on the EU endpoint, needs MISTRAL_API_KEY.
  * --cascade: option A, Sonnet reads all, Opus re-reads only what the fixed rule in cascade.ts flags (see cascade-run.ts).
  * --compare: puts an earlier run's models in a side-by-side table in the report (scores re-used, nothing re-run).
@@ -39,6 +40,7 @@ import {
 import { DEFAULT_DOC_SET, loadDocSet, pagesDir, type DocWithPages } from './labels.js';
 import { DEFAULT_PYTHON, pillowLoader, readDoc, type LoadImage } from './reader.js';
 import { cascadeEstimate, FIRST, runCascade, SECOND } from './cascade-run.js';
+import { readDocGemini } from './gemini.js';
 import { readDocMistral, type FetchFn } from './mistral.js';
 import { renderReport, totalSpent, verdictOf, type DocRow, type ModelResult } from './report.js';
 import { scoreDoc, summarize } from './score.js';
@@ -105,6 +107,8 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
       ? [...LADDER]
       : values.models === 'mistral'
         ? [...MISTRAL_LADDER]
+        : values.models === 'gemini'
+          ? ['gemini-4-neon']
         : values.models.split(',').map((m) => m.trim());
   for (const m of models) {
     if (PRICES[m] === undefined) throw new Error(`Unknown model "${m}". Known: ${Object.keys(PRICES).join(', ')}`);
@@ -120,6 +124,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
     .flatMap((p) => (JSON.parse(readFileSync(p.trim(), 'utf8')) as { results: ModelResult[] }).results);
   const usesClaude = models.some((m) => providerOf(m) === 'anthropic');
   const usesMistral = models.some((m) => providerOf(m) === 'mistral');
+  const usesGemini = models.some((m) => providerOf(m) === 'gemini');
 
   const loaded = loadDocSet(setDir);
   let docs: DocWithPages[] = loaded.docs.map((d) => ({ label: d.label, pages: d.pages.slice(0, maxPages) }));
@@ -159,19 +164,26 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
     deps.log(`  --cascade: step 1 ${FIRST} on all documents about ${formatUSD(c.first)}; step 2 ${SECOND} only on flagged documents,`);
     deps.log(`  between $0 and ${formatUSD(c.secondAll)} (all flagged). Step 2 starts only if its own estimate fits under --max-usd.`);
   }
+  if (usesGemini) {
+    deps.log('  Gemini: 258 tokens per 768 px tile; output includes thinking (level high, ~4,000 tokens assumed); no EU-only endpoint.');
+  }
   if (usesMistral) {
     deps.log('  Mistral: EU endpoint, prices x1.1; image tokens are an upper bound (16 px patches), the API returns the real count.');
   }
 
   if (!values['confirm-spend']) {
     deps.log('');
-    const keys = [usesClaude ? 'ANTHROPIC_API_KEY' : null, usesMistral ? 'MISTRAL_API_KEY' : null].filter(Boolean).join(' and ');
+    const keys = [usesClaude ? 'ANTHROPIC_API_KEY' : null, usesMistral ? 'MISTRAL_API_KEY' : null, usesGemini ? 'GEMINI_API_KEY' : null]
+      .filter(Boolean)
+      .join(' and ');
     deps.log(`No API call made. To run: set ${keys}, then npm run g-doc -- --confirm-spend [--max-usd 10]`);
     return 0;
   }
   if (usesClaude && !deps.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set. Nothing was sent.');
   const mistralKey = deps.env.MISTRAL_API_KEY;
   if (usesMistral && !mistralKey) throw new Error('MISTRAL_API_KEY is not set. Nothing was sent.');
+  const geminiKey = deps.env.GEMINI_API_KEY;
+  if (usesGemini && !geminiKey) throw new Error('GEMINI_API_KEY is not set. Nothing was sent.');
 
   const client = usesClaude ? deps.createClient() : null;
   const fetchFn: FetchFn = deps.fetch ?? (fetch as unknown as FetchFn);
@@ -208,6 +220,8 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
       const r =
         providerOf(model) === 'mistral'
           ? await readDocMistral(fetchFn, mistralKey!, model, pages, loadImage)
+          : providerOf(model) === 'gemini'
+            ? await readDocGemini(fetchFn, geminiKey!, model, pages, loadImage)
           : await readDoc(client!, model, pages, loadImage);
       const billed = r.inputTokens + r.outputTokens > 0;
       const cost = callCostUSD(model, r.inputTokens, r.outputTokens);

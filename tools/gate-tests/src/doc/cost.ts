@@ -23,14 +23,17 @@ export const PRICES: Record<string, Price> = {
   'claude-opus-5-5': { in: 4, out: 20 },
   'mistral-small-2603': { in: 0.15 * MISTRAL_EU_FACTOR, out: 0.6 * MISTRAL_EU_FACTOR },
   'mistral-large-4-0': { in: 0.7 * MISTRAL_EU_FACTOR, out: 2.1 * MISTRAL_EU_FACTOR },
+  // Gemini 4 Neon, paid standard tier, aistudio.google.com/docs/pricing read 2026-11-20. Output includes thinking.
+  'gemini-4-neon': { in: 3, out: 15 },
 };
 
 /** Cheapest first; G-doc stops at the first model that passes. */
 export const LADDER = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
 export const MISTRAL_LADDER = ['mistral-small-2603', 'mistral-large-4-0'] as const;
 
-export type Provider = 'anthropic' | 'mistral';
-export const providerOf = (model: string): Provider => (model.startsWith('mistral-') ? 'mistral' : 'anthropic');
+export type Provider = 'anthropic' | 'mistral' | 'gemini';
+export const providerOf = (model: string): Provider =>
+  model.startsWith('mistral-') ? 'mistral' : model.startsWith('gemini-') ? 'gemini' : 'anthropic';
 
 /** Vision limits for Claude 4.7+ models (high-resolution tier): long edge and visual tokens per image. */
 export const MAX_LONG_EDGE = 2576;
@@ -43,6 +46,11 @@ export const EST_OUTPUT_TOKENS_PER_DOC = 1_500;
 
 /** Output cap per call; also the worst case used by the budget guard. */
 export const MAX_OUTPUT_TOKENS = 8_000;
+/** Gemini counts thinking inside the output cap; more room so a long think still leaves the answer. */
+export const GEMINI_MAX_OUTPUT_TOKENS = 16_000;
+/** Assumed Gemini output per document for the estimate (answer + thinking at level high). */
+export const EST_GEMINI_OUTPUT_TOKENS_PER_DOC = 4_000;
+const maxOutputFor = (model: string): number => (providerOf(model) === 'gemini' ? GEMINI_MAX_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS);
 
 export function priceOf(model: string): Price {
   const p = PRICES[model];
@@ -58,6 +66,13 @@ export function callCostUSD(model: string, inTok: number, outTok: number): numbe
 }
 
 const tokensFor = (w: number, h: number): number => Math.ceil(w / PATCH) * Math.ceil(h / PATCH);
+
+/** Gemini: 258 tokens per 768x768 tile at the size sent (258 for an image <= 384 px both ways). */
+export function geminiPageTokens(width: number, height: number): number {
+  const t = targetSize(width, height);
+  if (t.width <= 384 && t.height <= 384) return 258;
+  return Math.ceil(t.width / 768) * Math.ceil(t.height / 768) * 258;
+}
 
 /**
  * Mistral does not publish its image token count. Upper bound for the estimate: 16 px patches plus one
@@ -99,16 +114,17 @@ export interface DocEstimate {
 
 /** Estimated tokens for one document call (all pages sent + prompt). */
 export function estimateDoc(pages: { width: number; height: number }[], model = 'claude'): DocEstimate {
-  const perPage = providerOf(model) === 'mistral' ? mistralPageTokens : pageTokens;
+  const provider = providerOf(model);
+  const perPage = provider === 'mistral' ? mistralPageTokens : provider === 'gemini' ? geminiPageTokens : pageTokens;
   return {
     inputTokens: EST_PROMPT_TOKENS_PER_DOC + pages.reduce((s, p) => s + perPage(p.width, p.height), 0),
-    outputTokens: EST_OUTPUT_TOKENS_PER_DOC,
+    outputTokens: provider === 'gemini' ? EST_GEMINI_OUTPUT_TOKENS_PER_DOC : EST_OUTPUT_TOKENS_PER_DOC,
   };
 }
 
 /** Worst case for one call before it is made: estimated input, full output cap. Used by --max-usd. */
 export function worstCaseCallUSD(model: string, est: DocEstimate): number {
-  return callCostUSD(model, est.inputTokens, MAX_OUTPUT_TOKENS);
+  return callCostUSD(model, est.inputTokens, maxOutputFor(model));
 }
 
 export interface ModelEstimate {
