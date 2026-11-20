@@ -243,6 +243,48 @@ describe('Checker: checks.get, and the self-approval guard', () => {
     expect(await data('checks.get', tok(L, 'owner'), { checkId: chk2 })).toMatchObject({ selfApproved: true });
     expect(await data('bills.get', tok(L, 'owner'), { billId: own })).toMatchObject({ fileCheck: { selfApproved: false } });
   });
+
+  it('0231 (T15-002): non-owner cannot self-approve customer, supplier, invoice, or company_legal checks (403 forbidden_role)', async () => {
+    const waitingFor = async (subjectType: string, subjectId: string) => {
+      const list = await data<{ id: string; subjectType: string; subjectId: string }[]>('checks.waiting', tok(L, 'checker'), {});
+      const row = list.find((r) => r.subjectType === subjectType && r.subjectId === subjectId);
+      if (!row) throw new Error(`no waiting check for ${subjectType} ${subjectId}`);
+      return row.id;
+    };
+
+    // customer
+    const cust = await data<{ id: string }>('customers.create', tok(L, 'admin'), { name: 'Client FourEyes' });
+    const custChk = await waitingFor('customer', cust.id);
+    expect(await op('checks.decide', tok(L, 'admin'), { checkId: custChk, approve: true })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await data('checks.decide', tok(L, 'checker'), { checkId: custChk, approve: true })).toEqual({ ok: true });
+
+    // supplier
+    const sup = await data<{ id: string }>('suppliers.create', tok(L, 'admin'), { name: 'Fournisseur FourEyes' });
+    const supChk = await waitingFor('supplier', sup.id);
+    expect(await op('checks.decide', tok(L, 'admin'), { checkId: supChk, approve: true })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await data('checks.decide', tok(L, 'checker'), { checkId: supChk, approve: true })).toEqual({ ok: true });
+
+    // invoice
+    const inv = await data<{ id: string }>('invoices.create', tok(L, 'admin'), {
+      clientEventId: randomUUID(),
+      customerId: L.p.customer,
+      lines: [LINE],
+    });
+    const { checkId: invChk } = await data<{ checkId: string }>('invoices.request_check', tok(L, 'admin'), { invoiceId: inv.id });
+    expect(await op('checks.decide', tok(L, 'admin'), { checkId: invChk, approve: true })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await data('checks.decide', tok(L, 'checker'), { checkId: invChk, approve: true })).toEqual({ ok: true });
+
+    // company_legal
+    await data('company.set_legal_details', tok(L, 'admin'), { city: 'Meknès' });
+    const legalChk = await waitingFor('company_legal', L.co.companyId);
+    expect(await op('checks.decide', tok(L, 'admin'), { checkId: legalChk, approve: true })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await data('checks.decide', tok(L, 'checker'), { checkId: legalChk, approve: true })).toEqual({ ok: true });
+
+    // owner may still self-approve (solo-owner rule)
+    await data('company.set_legal_details', tok(L, 'owner'), { city: 'Casablanca' });
+    const ownerLegalChk = await waitingFor('company_legal', L.co.companyId);
+    expect(await data('checks.decide', tok(L, 'owner'), { checkId: ownerLegalChk, approve: true })).toEqual({ ok: true });
+  });
 });
 
 describe('accounting.dashboard and the open sums of the lists', () => {
