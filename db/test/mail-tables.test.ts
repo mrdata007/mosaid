@@ -87,6 +87,8 @@ describe('outbox and privileges', () => {
     expect(rows).toHaveLength(10);
     expect(rows[0]).toMatchObject({ kind: 'c1_reminder', status: 'sent', period_key: '2026-W1' });
     expect(typeof rows[0]!.recipient_name).toBe('string');
+    // Casablanca local time as text: the web never converts times.
+    expect(rows[0]!.created_local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(JSON.stringify(rows)).not.toContain('@');
     expect(await as(ctx(A, 'owner'), 'SELECT * FROM app.mail_outbox_list(1000)')).toHaveLength(200);
     expect(await as(ctx(B, 'owner'), 'SELECT * FROM app.mail_outbox_list(10)')).toHaveLength(0);

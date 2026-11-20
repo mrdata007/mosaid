@@ -70,6 +70,9 @@ export const mailOutboxList = defineOp({
       attempts: z.number().int(),
       errorCode: z.string().nullable(),
       sentAt: Timestamp.nullable(),
+      /** Casablanca local time 'YYYY-MM-DDTHH:MM' (the web shows it as is). */
+      createdLocal: z.string(),
+      sentLocal: z.string().nullable(),
     }),
   ),
 });

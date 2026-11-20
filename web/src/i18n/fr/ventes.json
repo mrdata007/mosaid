@@ -1165,5 +1165,18 @@
       "plusSign": "+",
       "removeSign": "×"
     }
+  },
+  "mail": {
+    "tab": "E-mails",
+    "email": "E-mail",
+    "language": "Langue",
+    "fr": "Français",
+    "ar": "العربية",
+    "optout": "Ne pas envoyer d'e-mails automatiques",
+    "help": "Rappels de paiement, relances de devis et relevés de compte, quand l'envoi automatique est activé dans Paramètres.",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "bad": "Cette adresse e-mail n'est pas acceptée.",
+    "error": "L'enregistrement n'a pas abouti. Réessayez."
   }
 }

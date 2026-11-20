@@ -56,9 +56,15 @@ describe('mail.settings_* / mail.prefs_* / mail.outbox_list', () => {
     expect((await call('mail.prefs_set', tok(A, 'ventes'), { fields: { ownerSummary: true } })).body.code).toBe('forbidden_role');
   });
   it('the outbox log is the owner\'s', async () => {
+    await t.asAdmin((q) =>
+      q(`INSERT INTO mail_outbox (company_id, kind, recipient_kind, recipient_id, period_key, status, sent_at) VALUES ($1, 'c1_reminder', 'customer', $2, '2026-W47', 'sent', now())`, [A.companyId, customer]),
+    );
     const r = await call('mail.outbox_list', tok(A, 'owner'), { limit: 10 });
     expect(r.status).toBe(200);
-    expect(Array.isArray(r.body.data)).toBe(true);
+    const rows = r.body.data as Record<string, unknown>[];
+    expect(rows[0]).toMatchObject({ kind: 'c1_reminder', status: 'sent', periodKey: '2026-W47' });
+    expect(rows[0]!.createdLocal).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    expect(rows[0]!.sentLocal).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect((await call('mail.outbox_list', tok(A, 'ventes'), { limit: 10 })).body.code).toBe('forbidden_role');
   });
 });

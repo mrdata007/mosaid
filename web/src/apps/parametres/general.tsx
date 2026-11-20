@@ -17,6 +17,7 @@ import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading } from '../../views/states/states';
 import '../../views/settings/settings.css';
+import { MailSection } from './notifications';
 import { RecoveryBox } from './recovery';
 import { VoiceSection } from './voice';
 
@@ -108,6 +109,10 @@ function CompanySection({ canEdit }: { canEdit: boolean }) {
           <RecoveryBox wrap={(title, desc, body) => <Box title={title} desc={desc}>{body}</Box>} />
         </Section>
       )}
+      {/* Automatic e-mails (2026-11-20): the company's switches for the owner, everyone's own digests */}
+      <Section id="mail" title={t('mail.section')}>
+        <MailSection isOwner={company.data.isOwner} />
+      </Section>
     </>
   );
 }

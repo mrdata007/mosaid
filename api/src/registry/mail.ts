@@ -60,6 +60,8 @@ export const MAIL_ENTRIES = [
         attempts: int(r.attempts),
         errorCode: strOrNull(r.error_code),
         sentAt: isoOrNull(r.sent_at),
+        createdLocal: str(r.created_local),
+        sentLocal: strOrNull(r.sent_local),
       })),
   }),
 ];

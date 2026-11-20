@@ -216,12 +216,12 @@ CREATE FUNCTION app.mail_prefs_set(p_fields jsonb) RETURNS void
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 4. The outbox log (owner only; never an address)
+-- 4. The outbox log (owner only; never an address; times also as Casablanca local text: the web never converts)
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION app.mail_outbox_list(p_limit integer)
   RETURNS TABLE (id uuid, created_at timestamptz, kind text, recipient_kind text, recipient_name text, period_key text,
-                 status text, attempts integer, error_code text, sent_at timestamptz)
+                 status text, attempts integer, error_code text, sent_at timestamptz, created_local text, sent_local text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -232,7 +232,8 @@ CREATE FUNCTION app.mail_outbox_list(p_limit integer)
     RETURN QUERY
       SELECT o.id, o.created_at, o.kind, o.recipient_kind,
              CASE o.recipient_kind WHEN 'customer' THEN cu.name ELSE us.display_name END,
-             o.period_key, o.status, o.attempts, o.error_code, o.sent_at
+             o.period_key, o.status, o.attempts, o.error_code, o.sent_at,
+             app.casablanca_local(o.created_at), CASE WHEN o.sent_at IS NOT NULL THEN app.casablanca_local(o.sent_at) END
         FROM public.mail_outbox o
         LEFT JOIN public.customers cu ON o.recipient_kind = 'customer' AND cu.company_id = o.company_id AND cu.id = o.recipient_id
         LEFT JOIN public.users us ON o.recipient_kind = 'member' AND us.id = o.recipient_id

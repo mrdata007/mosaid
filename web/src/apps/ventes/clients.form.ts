@@ -10,6 +10,7 @@ import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { termsNote } from './wholesale/credit';
+import { CustomerMailPanel } from './CustomerMailPanel';
 import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
 import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
 
@@ -164,5 +165,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   tabs: [
     { id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, panel: CustomerSalesPanel },
     { id: 'accounting', labelKey: 'ventes:credit.tab', when: (r) => r !== null, needs: ['payments.view'], panel: CustomerCreditPanel },
+    // Automatic e-mails (2026-11-20): the address, language and opt-out (customers.get_mail / set_mail).
+    { id: 'mail', labelKey: 'ventes:mail.tab', when: (r) => r !== null, needs: ['partners.view'], panel: CustomerMailPanel },
   ],
 };
