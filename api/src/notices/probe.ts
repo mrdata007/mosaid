@@ -17,8 +17,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CEILINGS, noticeDetailPath, type ImportLimits } from './config.js';
 import { PoliteFetcher, type Clock, type FetchFn } from './fetcher.js';
-import { ALL_LABELS, htmlToLines, norm, parseListPage, parseNoticePage, type NoticeFieldName, type NoticeKey, type ParsedNotice } from './parse.js';
+import { ALL_LABELS, htmlToLines, norm, parseNoticePage, type NoticeFieldName, type NoticeKey, type ParsedNotice } from './parse.js';
 import { describeOverride, noticePages, type RobotsOverride } from './permission.js';
+import { readNoticeList } from './list.js';
 import { parseRobots, robotsAllows } from './robots.js';
 
 /** Three pages, any hour (a one-off look, not the nightly run), the importer's pace. */
@@ -65,7 +66,7 @@ export interface ProbeReport {
   /** Notice pages fetched although robots.txt said no / could not be read (override only). */
   overridden: number;
   robots: { status: 'ok' | 'refused' | 'unreadable' | 'not_asked'; why?: '403' | '429' | 'challenge'; listAllowed?: boolean; detailAllowed?: boolean };
-  list?: { status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; pages?: number; keys?: number; firstKeys?: string[] };
+  list?: { status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; pages?: number; keys?: number; firstKeys?: string[]; pager?: boolean };
   detail?: { key: string; status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; parse?: string; missing?: string[] };
   notices?: { asked: number; ok: number; partiel: number; illisible: number; getError: number };
   labels?: LabelReport;
@@ -87,6 +88,8 @@ export interface ProbeDeps {
   maxListPages?: number;
   /** The recorded TGR permission; absent = robots.txt obeyed as before. */
   override?: RobotsOverride | null;
+  /** Under the override: run outside the night window too (Ali asked for a daytime test, 2026-11-20). */
+  anyHour?: boolean;
   log?: (line: string) => void;
 }
 
@@ -162,9 +165,9 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
 
   // Under the override: the night window, and room for the list pages and notices asked for.
   const limits: ImportLimits = override
-    ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices }
+    ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices, ...(d.anyHour ? { windowStartHour: 0, windowEndHour: 24 } : {}) }
     : PROBE_LIMITS;
-  const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath), log } : null);
+  const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath), log, pagerForm: !!override.pager_form } : null);
   const stopOf = (reason: string, robotsCase: ProbeStop): ProbeStop =>
     reason === 'robots_disallowed' ? robotsCase : (reason as ProbeStop);
 
@@ -187,40 +190,22 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
     log(`robots.txt ${rb.kind === 'refused' ? `refused (${rb.why})` : rb.kind}: logged; continuing to the notice pages only, under the override`);
   }
 
-  // 2. list pages (page 2 and 3 only when more notices are wanted and the page brought new ones)
-  const keys: NoticeKey[] = [];
-  const seen = new Set<string>();
-  let pages = 0;
-  for (let page = 1; page <= (override ? maxListPages : 1) && keys.length < maxNotices; page++) {
-    const lr = await f.get(d.listPath.replace('{page}', String(page)));
-    if (lr.kind === 'stop') return finish(stopOf(lr.reason, 'robots_disallowed'), f);
-    if (lr.kind === 'disallowed') {
-      if (page === 1) {
-        report.list = { status: 'disallowed' };
-        return finish('robots_disallowed', f);
-      }
-      break;
-    }
-    if (lr.kind === 'error') {
-      if (page === 1) {
-        report.list = { status: 'error', httpStatus: lr.status };
-        return finish('list_error', f);
-      }
-      break;
-    }
-    pages++;
-    await save(`list-${page}.html`, lr.body);
-    let added = 0;
-    for (const k of parseListPage(lr.body)) {
-      const id = `${k.org}/${k.ref}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      keys.push(k);
-      added++;
-    }
-    if (added === 0) break;
+  // 2. list pages (more only when more notices are wanted and the last page brought new ones); with the
+  //    pager form allowed: "50 per page" / "next page" clicks (list.ts, pager.ts)
+  const lr = await readNoticeList(f, d.listPath, { maxRequests: override ? maxListPages : 1, wanted: maxNotices, pager: !!override?.pager_form });
+  for (let i = 0; i < lr.pages.length; i++) await save(`list-${i + 1}.html`, lr.pages[i]!);
+  if (lr.firstPage === 'disallowed') {
+    report.list = { status: 'disallowed' };
+    return finish('robots_disallowed', f);
   }
-  report.list = { status: 'ok', httpStatus: 200, pages, keys: keys.length, firstKeys: keys.slice(0, 5).map((k) => `${k.org}/${k.ref}`) };
+  if (lr.firstPage === 'error') {
+    report.list = { status: 'error', httpStatus: lr.firstStatus };
+    return finish('list_error', f);
+  }
+  if (lr.stop && lr.stop !== 'budget_reached') return finish(stopOf(lr.stop, 'robots_disallowed'), f);
+  const keys: NoticeKey[] = lr.keys;
+  const pages = lr.pages.length;
+  report.list = { status: 'ok', httpStatus: 200, pages, keys: keys.length, firstKeys: keys.slice(0, 5).map((k) => `${k.org}/${k.ref}`), pager: lr.usedPager };
   if (keys.length === 0) return finish('no_notice_on_list', f);
 
   // 3. the notice pages, one at a time

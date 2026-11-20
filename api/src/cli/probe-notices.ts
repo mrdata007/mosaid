@@ -52,10 +52,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   };
   const maxNotices = flag('--notices');
   const maxListPages = flag('--list-pages');
+  // --now: under the override, run at once instead of waiting for the night window (a one-off daytime
+  // test Ali asked for, 2026-11-20). Pace, caps, user agent and the stop on refusal are unchanged.
+  const anyHour = args.includes('--now');
+  if (anyHour) args.splice(args.indexOf('--now'), 1);
   const outDir = args[0] || join(tmpdir(), `mi0-probe-${new Date().toISOString().replace(/[:.]/g, '-')}`);
   const log = (l: string) => console.log(`[${new Date().toISOString()}] ${l}`);
-  if (override) {
-    log(describeOverride(override));
+  if (override) log(describeOverride(override));
+  if (override && anyHour) log('--now: outside the night window, one-off test');
+  if (override && !anyHour) {
     // The night window: wait for 01:00 Casablanca (at most a day), checking once a minute.
     const until = Date.now() + 25 * 3_600_000;
     while (!inWindow(new Date(), CEILINGS)) {
@@ -78,6 +83,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     maxNotices,
     maxListPages,
     override,
+    anyHour,
     log,
   });
   console.log(JSON.stringify(report, null, 2));

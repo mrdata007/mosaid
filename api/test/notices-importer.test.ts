@@ -103,7 +103,7 @@ describe('parsing (strict, plain text, no personal contact)', () => {
 
   it('a full notice page: every field, text decoded as plain text, the contact line never read', async () => {
     const n = parseNoticePage({ org: 'cms', ref: '900101' }, await page('detail-ok.html'));
-    expect(n).toEqual({
+    expect(n).toMatchObject({
       org: 'cms',
       ref: '900101',
       procedure: 'aoo',

@@ -21,7 +21,8 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { casablancaDay, inWindow, noticeDetailPath, REFUSAL_REASONS, type ImportLimits } from './config.js';
 import type { Clock, PoliteFetcher, StopReason } from './fetcher.js';
-import { parseListPage, parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
+import { readNoticeList } from './list.js';
+import { parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
 import { parseRobots } from './robots.js';
 import { describeOverride, type RobotsOverride } from './permission.js';
 import type { NoticeStore } from './store.js';
@@ -116,31 +117,14 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     else stopped = 'robots_unreadable';
 
     // 4. list pages
-    const keys: NoticeKey[] = [];
-    const seen = new Set<string>();
-    for (let page = 1; stopped === null && page <= limits.maxListPages; page++) {
-      const r = await fetcher.get(deps.listPath.replace('{page}', String(page)));
-      if (r.kind === 'stop') {
-        stopped = r.reason;
-        break;
-      }
-      if (r.kind === 'disallowed') {
-        if (page === 1) stopped = 'robots_disallowed';
-        break;
-      }
-      if (r.kind === 'error') {
-        if (page === 1) stopped = 'error';
-        break;
-      }
-      let added = 0;
-      for (const k of parseListPage(r.body)) {
-        const id = `${k.org}/${k.ref}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        keys.push(k);
-        added++;
-      }
-      if (added === 0) break;
+    //    (with the pager form allowed in the permission record: "50 per page" / "next page", list.ts)
+    let keys: NoticeKey[] = [];
+    if (stopped === null) {
+      const lr = await readNoticeList(fetcher, deps.listPath, { maxRequests: limits.maxListPages, wanted: Infinity, pager: !!deps.override?.pager_form });
+      keys = lr.keys;
+      if (lr.firstPage === 'disallowed') stopped = 'robots_disallowed';
+      else if (lr.firstPage === 'error') stopped = 'error';
+      else if (lr.stop) stopped = lr.stop;
     }
     summary.listed = keys.length;
 
