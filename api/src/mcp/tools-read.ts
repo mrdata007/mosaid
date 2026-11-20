@@ -449,8 +449,10 @@ export const GET_TYPES = [...LIST_TYPES, 'demandes_chantier', 'ordres_fabricatio
 /** Keys never sent: file pointers, photos, per-employee work lines (wages), note bodies, UI flags. */
 // Never sent: exact keys, plus any key that names a photo, file, path, note body, secret or hash (a future
 // op field cannot slip through).
-const DROP_RE = /photo|file|path|body|secret|token|hash/i;
-const DROP = new Set(['photoPath', 'fileId', 'work', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
+// 0223 (lead, for Ali): never labour or wages, not even a run's output value (materials + labour: labour
+// would come back by subtraction from the usage values).
+const DROP_RE = /photo|file|path|body|secret|token|hash|labou?r|wage|salar|hourly|dayrate|outputvalue/i;
+const DROP = new Set(['photoPath', 'fileId', 'work', 'labourCentimes', 'outputValueCentimes', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
 
 /** A record as the op returned it: null / absent keys stay absent, strings cut at 300, at most 100 items per list. */
 export function clean(v: unknown): unknown {
@@ -481,6 +483,19 @@ function rowOut(deps: ToolDeps, kind: Kind, r: Row): Row {
 function lineOf(kind: Kind, r: Row): string {
   const f = kind.facts(r);
   return `- ${kind.title(r)}${f.length > 0 ? ` — ${f.join(' — ')}` : ''} (id : ${idOf(kind, r)})`;
+}
+
+/**
+ * 0223 (lead, for Ali): a production run's finished product enters stock at materials + labour, so its
+ * value (or a reversal's, which mirrors it) minus the run's usage values gives the labour back. Those
+ * moves are listed without a value.
+ */
+export function hideRunValue(r: Row): Row {
+  if (r.sourceType === 'production_run' || r.type === 'production_output' || r.type === 'reversal' || r.reversesId) {
+    const { valueCentimes: _v, ...rest } = r;
+    return rest;
+  }
+  return r;
 }
 
 interface Paging {
@@ -996,8 +1011,10 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
       switch (args.vue) {
         case 'articles':
           return listOut(deps, KINDS.articles!, await listPage(call, KINDS.articles!, { ...p, texte: args.texte, filtres: args.filtres }), p, what);
-        case 'mouvements':
-          return listOut(deps, moves, await listPage(call, moves, { ...p, texte: args.texte, filtres: args.filtres }), p, what);
+        case 'mouvements': {
+          const page = await listPage(call, moves, { ...p, texte: args.texte, filtres: args.filtres });
+          return listOut(deps, moves, { ...page, rows: page.rows.map(hideRunValue) }, p, what);
+        }
         case 'transferts':
           return listOut(deps, transfers, await listPage(call, transfers, { ...p, texte: args.texte, filtres: args.filtres }), p, what);
         case 'a_commander': {
@@ -1047,7 +1064,7 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
   tool(
     'production',
     'Production',
-    'Les ordres de fabrication : la liste (recherche par produit ou numéro ; filtres open, closed, cancelled, abnormal, needs_check) ou un ordre par son identifiant (étapes, consommations, coûts si votre rôle les voit).',
+    'Les ordres de fabrication : la liste (recherche par produit ou numéro ; filtres open, closed, cancelled, abnormal, needs_check) ou un ordre par son identifiant (étapes, temps, consommations ; jamais de main-d’œuvre ni de salaire).',
     z.strictObject({ id: idArg.optional(), texte: texteArg.optional(), filtres: filtresArg, page: pageArg, lignes: lignesArg }),
     async (args, call) => {
       const kind = KINDS.ordres_fabrication!;

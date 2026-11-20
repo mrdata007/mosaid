@@ -148,7 +148,14 @@ export const quotesGet = defineOp({
 /** sales.manage. A draft quote; totals come from the database. */
 export const quotesCreate = defineOp({
   name: 'quotes.create',
-  input: z.strictObject({ customerId: Id, lines: Lines, projectId: Id.nullable().default(null), validUntil: IsoDate.nullable().default(null) }),
+  input: z.strictObject({
+    customerId: Id,
+    lines: Lines,
+    projectId: Id.nullable().default(null),
+    validUntil: IsoDate.nullable().default(null),
+    /** Optional (0223): with it a repeat of the same call returns the same quote (app.create_quote_once). */
+    clientEventId: Id.optional(),
+  }),
   output: IdAnswer,
 });
 

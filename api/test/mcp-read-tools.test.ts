@@ -18,7 +18,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import { makePinHasher } from '../src/auth/pin.js';
 import type { DbPool } from '../src/db.js';
 import { field } from '../src/mcp/format-fr.js';
-import { clean, READ_TOOL_OPS } from '../src/mcp/tools-read.js';
+import { clean, READ_TOOL_OPS, hideRunValue } from '../src/mcp/tools-read.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { codeFor, countingHasher, enrolAndLogin, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
@@ -260,6 +260,12 @@ describe('each tool once (owner): French, DH, dates, printed numbers + ids', () 
     const run1 = await callTool('owner', 'consulter', { type: 'ordres_fabrication', id: run });
     expect(run1.text).toMatch(/^Ordre de fabrication \d{4}-\d{4} — P/);
     expect(JSON.stringify(run1.structured)).not.toContain('"work"');
+    // 0223: no labour, no wage, no output value (materials + labour) anywhere in a run, text or data.
+    for (const out of [JSON.stringify(run1.structured), run1.text]) {
+      expect(out).not.toMatch(/labour|outputValue|Main-d'œuvre|Valeur produite|wage/i);
+    }
+    const fetched = await callTool('owner', 'fetch', { id: `ordres_fabrication:${run}` });
+    expect(JSON.stringify(fetched)).not.toMatch(/labour|outputValue|Main-d'œuvre|Valeur produite/i);
     const nf = await callTool('owner', 'consulter', { type: 'devis', id: randomUUID() });
     expect(nf).toMatchObject({ isError: true, text: 'Introuvable dans Mosaid.' });
   });
@@ -347,7 +353,7 @@ interface Case {
 }
 const page = (d: unknown) => (d as { rows: Data[] }).rows;
 const res = (s: unknown) => (s as { resultats: Data[] }).resultats;
-const DROPPED = new Set(['photoPath', 'fileId', 'work', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
+const DROPPED = new Set(['photoPath', 'fileId', 'work', 'labourCentimes', 'outputValueCentimes', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
 const L20 = { filters: [], search: null, offset: 0, limit: 20 };
 
 const CASES: Case[] = [
@@ -635,5 +641,15 @@ describe('construction pack off (0175)', () => {
     }
     const back = await callTool('owner', 'search', { query: 'Villa' });
     expect((back.structured as { results: { id: string }[] }).results.some((x) => x.id === `chantiers:${siteA}`)).toBe(true);
+  });
+});
+
+describe('0223: no labour through stock values', () => {
+  it('a production run move (output, usage, or a reversal) loses its value; other moves keep it', () => {
+    const base = { id: 'm', valueCentimes: 12_345 };
+    expect(hideRunValue({ ...base, type: 'production_output', sourceType: 'production_run' })).not.toHaveProperty('valueCentimes');
+    expect(hideRunValue({ ...base, type: 'issue_production', sourceType: 'production_run' })).not.toHaveProperty('valueCentimes');
+    expect(hideRunValue({ ...base, type: 'reversal', sourceType: 'reversal', reversesId: 'x' })).not.toHaveProperty('valueCentimes');
+    expect(hideRunValue({ ...base, type: 'receipt', sourceType: 'receipt', reversesId: null })).toHaveProperty('valueCentimes', 12_345);
   });
 });
