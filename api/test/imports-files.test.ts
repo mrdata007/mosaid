@@ -584,7 +584,7 @@ describe('more review fixes', () => {
       sheets: [{ name: 'S', rows: Array.from({ length: 5000 }, (_, r) => Array.from({ length: 40 }, (_, c) => `ligne ${r} colonne ${c} ${'x'.repeat(40)}`)) }],
     });
     expect(await stopParserThread()).toBe(true);
-    process.env.IMPORT_PARSE_MEMORY_MB = '24';
+    process.env.IMPORT_PARSE_MEMORY_MB = '16'; // 24 sat on the edge for this file (flaky); 16 leaves margin
     expect((await parse(xlsxFile())).rows).toHaveLength(1); // the capped thread starts and parses a small file
     expect(await refusal(parse(wide))).toBe('unsafe_file'); // ERR_WORKER_OUT_OF_MEMORY
     expect(parserStats().threadAlive).toBe(false);
