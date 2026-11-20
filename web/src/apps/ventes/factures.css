@@ -109,7 +109,7 @@
 .o-new-invoice {
   display: grid;
   gap: var(--mo-s-2);
-  min-inline-size: min(52rem, 90vw);
+  min-inline-size: min(52rem, 100%);
 }
 
 .o-new-invoice__dates {
@@ -144,4 +144,44 @@
 .o-new-invoice__refusal {
   margin: 0;
   color: var(--o-color-danger);
+}
+
+.o-new-invoice__cell {
+  display: grid;
+  gap: var(--mo-s-1);
+  min-inline-size: 0;
+}
+
+/* The field's own label shows on a phone only (the header row is hidden there). */
+.o-new-invoice__cell-label {
+  display: none;
+  color: var(--o-color-muted);
+}
+
+.o-new-invoice__note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-style: italic;
+}
+
+/* Phone: one field under the other, no sideways scroll. */
+@media (width < 48em) {
+  .o-new-invoice__head {
+    display: none;
+  }
+
+  .o-new-invoice__line {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block-end: var(--mo-s-2);
+    border-block-end: var(--o-hairline) solid var(--o-color-border);
+  }
+
+  .o-new-invoice__cell-label {
+    display: block;
+  }
+
+  .o-new-invoice__dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

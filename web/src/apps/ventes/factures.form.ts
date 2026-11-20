@@ -26,7 +26,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { CreditNoteDialog } from './factures.avoir';
-import { datesInvalid, editableInvoice, linesInput, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
+import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
@@ -46,6 +46,8 @@ export interface InvoiceLine {
   /** invoices.get: the order line / delivery note line this line comes from (kept; never typed). */
   salesOrderLineId: string | null;
   deliveryNoteLineId: string | null;
+  /** The item was changed and the description typed for the old one was kept: the cell says to check it. */
+  descriptionKept?: boolean;
 }
 
 export interface InvoiceDraft {
@@ -90,10 +92,14 @@ const edited = (l: InvoiceLine, patch: Partial<InvoiceLine>): InvoiceLine => ({ 
 /** The item of a line made from an order or a delivery note is the server's (another item: invalid_event). */
 const linkedLine = (l: InvoiceLine) => l.salesOrderLineId !== null || l.deliveryNoteLineId !== null;
 
+/** Item names seen on this page (the pick list, the saved lines): the old item's name when another item is picked. */
+const itemNames = new Map<string, string>();
+
 /** The catalogue's active items (one small list), narrowed by name or code as typed. */
 const items: Many2OneSource = {
   useOptions(text) {
     const q = useOp(itemsList, {});
+    for (const i of q.data ?? []) itemNames.set(i.id, i.name);
     const t = text.trim().toLowerCase();
     const all = (q.data ?? []).filter((i) => i.active);
     const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
@@ -119,7 +125,7 @@ export function validateInvoice(d: InvoiceDraft, rec: Invoice | null): Record<st
   const built = linesInput(d.lines.map(typedOf));
   if ('error' in built) {
     const p = built.error;
-    e.lines = p === 'noLines' ? 'noLines' : p === 'qty' || p === 'tooMany' ? 'invalidNumber' : p === 'price' ? 'invalidAmount' : 'required';
+    e.lines = p === 'noLines' ? 'noLines' : p === 'qty' || p === 'tooMany' ? 'invalidNumber' : p === 'price' || p === 'priceDot' ? 'invalidAmount' : 'required';
   }
   return e;
 }
@@ -281,6 +287,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   validate: validateInvoice,
   save: saveInvoice,
   saveErrorKeys: SAVE_ERRORS,
+  // 0031: a changed description or rate needs the Checker again (Confirmer then asks: check_required -> Demander la vérification)
+  savedKey: (d, rec) => (rec && textChanged(typedLinesOf(rec, TYPED), d.lines.map(typedOf)) ? k('savedRecheck') : null),
   // N2: a draft invoice only, with sales.manage (a posted / cancelled invoice and every credit note stay read-only)
   canEdit: editableInvoice,
   editNeeds: MANAGE,
@@ -355,6 +363,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     addKey: k('addLine'),
     // a line made from a delivery note is the note's: shown, never edited (invoices.update refuses: document_linked)
     lineReadOnly: (l) => l.deliveryNoteLineId !== null,
+    // and its rows are given: no line added or removed (the server keeps the note's lines)
+    fixed: (d) => d.lines.some((l) => l.deliveryNoteLineId !== null),
     // widths as measured (C-11-invoice-draft.metrics.json lines_th_widths); no Compte / Distribution analytique (no ledger)
     columns: [
       {
@@ -366,16 +376,31 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
         // another item: its own unit (the database takes the item's base unit when none is given)
         set: (l, v) => {
           const item = (v as Option | null) ?? null;
-          return item?.value === l.item?.value ? l : edited(l, { item, unitId: null });
+          if (item?.value === l.item?.value) return l;
+          // the old item's name as description goes (the database writes the new name); a typed one stays, said on the cell
+          const old = l.item ? (itemNames.get(l.item.value) ?? (l.item.label || null)) : null;
+          const next = l.item ? descriptionAfterItemChange(l.description, old) : { description: l.description, kept: false };
+          return edited(l, { item, unitId: null, description: next.description, descriptionKept: next.kept });
         },
         readOnlyFor: linkedLine,
         source: items,
-        useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '',
+        useDisplay: (l) => {
+          const name = useItemName(l.item?.value ?? null);
+          if (l.item && name) itemNames.set(l.item.value, name);
+          return name || l.item?.label || '';
+        },
       },
-      { id: 'description', labelKey: k('line.description'), widget: 'char', get: (l) => l.description, set: (l, v) => edited(l, { description: String(v) }) },
+      {
+        id: 'description',
+        labelKey: k('line.description'),
+        widget: 'char',
+        get: (l) => l.description,
+        set: (l, v) => edited(l, { description: String(v), descriptionKept: false }),
+        useMark: (l) => (l.descriptionKept ? i18n.t('factureForm.descriptionKept', { ns: 'ventes' }) : null),
+      },
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 53, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 106, get: (l) => l.ht },
     ],

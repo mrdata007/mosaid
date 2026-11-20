@@ -15,7 +15,7 @@
 // event id. It sends a header key only when it changed (absent = unchanged) and the lines only when one changed, so
 // changing a date on an invoice made from delivery notes never sends lines (those are refused: document_linked).
 // Lines made from an order keep their salesOrderLineId (the database checks what is left to invoice: over_invoiced).
-import { invoicesCreate, type invoicesGet, type invoicesUpdate, type OpInput, type OpOutput } from '@erp/contract';
+import { invoicesCreate, QTY_MAX, type invoicesGet, type invoicesUpdate, type OpInput, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { parseMoney, parseQty } from '../../views/form/parse';
@@ -41,22 +41,40 @@ export interface TypedLine {
   salesOrderLineId?: string | null;
 }
 
-/** Why a request is not built (said under the lines; nothing is sent). */
-export type LineProblem = 'noLines' | 'tooMany' | 'description' | 'qty' | 'price' | 'vat';
+/** Why a request is not built (said under the lines; nothing is sent). 'priceDot': "12.500" (a dot then 3 digits) is ambiguous. */
+export type LineProblem = 'noLines' | 'tooMany' | 'description' | 'qty' | 'price' | 'priceDot' | 'vat';
 export type NewInvoiceProblem = 'customer' | 'dates' | LineProblem;
 
-/** Quantities go to the database with 3 decimals (numeric(14,3)): what is sent is what is kept. */
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
+/** The quantity's bound (contract/src/ops/common.ts QTY_MAX; the database's numeric(14,3)). */
+export const MAX_QTY = QTY_MAX;
+
+/**
+ * A typed quantity: a number above 0, at most 3 decimals (the database keeps 3: a 4th decimal is refused here,
+ * never rounded silently), not above the contract's bound. null = not valid.
+ */
+export function qtyOf(text: string): number | null {
+  const parsed = parseQty(text);
+  if (parsed === null || parsed <= 0 || parsed > MAX_QTY) return null;
+  const decimals = text.replace(/[\s  ]/g, '').replace(',', '.').split('.')[1] ?? '';
+  return decimals.length > 3 ? null : parsed;
+}
+
+/**
+ * "12.500" or "1.234": one dot followed by exactly 3 digits. parse.ts reads the dot as a thousands mark (12500,00),
+ * a person may have meant 12,50: refused for the price field so the person types a comma for the centimes.
+ */
+export function priceDotAmbiguous(text: string): boolean {
+  return /^\d+\.\d{3}$/.test(text.replace(/[\s  ]/g, '').replace(/(?:dhs|dh|mad)$/i, ''));
+}
 
 /** One typed line -> the op's line, or why not. A blank description is left out only on an item line (the item's name is used). */
 export function lineInput(l: TypedLine): InvoiceLineInput | LineProblem {
   const description = l.description.trim();
   if (!l.itemId && !description) return 'description';
   if (description.length > MAX_DESCRIPTION) return 'description';
-  const parsed = parseQty(l.qty);
-  if (parsed === null || parsed <= 0) return 'qty';
-  const qty = round3(parsed);
-  if (qty <= 0) return 'qty';
+  const qty = qtyOf(l.qty);
+  if (qty === null) return 'qty';
+  if (priceDotAmbiguous(l.price)) return 'priceDot';
   const price = parseMoney(l.price);
   if (price === null) return 'price';
   if (l.vatRateBp === null || !/^\d+$/.test(l.vatRateBp)) return 'vat';
@@ -71,6 +89,17 @@ export function lineInput(l: TypedLine): InvoiceLineInput | LineProblem {
     vatRateBp,
     ...(l.salesOrderLineId ? { salesOrderLineId: l.salesOrderLineId } : {}),
   };
+}
+
+/**
+ * Another item on a line: the old item's name as the description goes (the database writes the new item's name);
+ * a description the person typed stays and `kept` says so (the screen tells the person to check it).
+ * oldName null = the old item's name is not known: a non-blank description is kept and said.
+ */
+export function descriptionAfterItemChange(description: string, oldName: string | null): { description: string; kept: boolean } {
+  const d = description.trim();
+  if (d === '' || (oldName !== null && d === oldName.trim())) return { description: '', kept: false };
+  return { description, kept: true };
 }
 
 /** Every line, in order, or the first problem. */
@@ -219,6 +248,15 @@ export function updateInput(rec: Invoice, draft: EditDraft, before: readonly Typ
       ...(changed ? { lines: now.lines } : {}),
     },
   };
+}
+
+/**
+ * The saved lines' text changed (a description, a VAT rate, a line added or removed): 0031 app.update_invoice bumps
+ * text_rev and supersedes a waiting check, so the Checker may have to approve the invoice again before Confirmer.
+ */
+export function textChanged(before: readonly TypedLine[], after: readonly TypedLine[]): boolean {
+  const text = (ls: readonly TypedLine[]) => JSON.stringify(ls.map((l) => [l.description.trim(), l.vatRateBp]));
+  return text(before) !== text(after);
 }
 
 /** The draft form is editable: a draft invoice (not a credit note, not an opening balance). */

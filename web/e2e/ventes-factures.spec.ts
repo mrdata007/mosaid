@@ -193,4 +193,19 @@ test.describe('gate 3: V5 screens', () => {
     await settle(page);
     await expect(page).toHaveScreenshot('ventes-incitatives.png');
   });
+
+  // N2: "Nouveau" on Factures clients: the free-form draft dialog, one line, nothing sideways on a phone
+  test('Nouvelle facture dialog', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/a/ventes/factures');
+    await settle(page);
+    await page.getByRole('button', { name: 'Nouveau' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nouvelle facture' });
+    await expect(dialog.getByRole('combobox', { name: 'Article, ligne 1' })).toBeVisible();
+    await settle(page);
+    const sideways = await dialog.evaluate((d) => [...d.querySelectorAll('*')].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'));
+    expect(sideways).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(page).toHaveScreenshot('nouvelle-facture-dialog.png');
+  });
 });

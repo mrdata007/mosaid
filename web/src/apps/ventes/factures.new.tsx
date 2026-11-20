@@ -17,7 +17,7 @@ import { useToast } from '../../views/states/states';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
 import { useUnitOptions, useVatOptions } from './devis.form';
-import { createRetryable, MAX_LINES, NewInvoiceWrite, planNewInvoice, type CreateRefusal, type NewInvoiceProblem, type TypedLine } from './factures.draft';
+import { createRetryable, descriptionAfterItemChange, MAX_LINES, NewInvoiceWrite, planNewInvoice, type CreateRefusal, type NewInvoiceProblem, type TypedLine } from './factures.draft';
 import { INVOICE_PATH } from './factures.logic';
 import './factures.css';
 
@@ -26,6 +26,8 @@ const k = (s: string) => `ventes:newInvoice.${s}` as LabelKey;
 
 interface Row extends TypedLine {
   key: string;
+  /** The item was changed and the description typed for the old one was kept: said under the line. */
+  descriptionKept?: boolean;
 }
 
 let seq = 0;
@@ -85,6 +87,8 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
   }
 
   const retry = refusal !== null && createRetryable(refusal);
+  // a refusal the dialog cannot settle (no session, an unknown code, invalid_event): a way out to the list, read again
+  const stuck = refusal === 'other' || refusal === 'invalid_event';
   const put = (key: string, patch: Partial<Row>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   return (
@@ -93,7 +97,17 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
       onClose={close}
       buttons={[
         { label: label(k(retry ? 'retry' : 'create')), primary: true, disabled: busy || refusal === 'invalid_event', onClick: () => void create() },
-        { label: label(k('cancel')), onClick: close },
+        ...(stuck
+          ? [
+              {
+                label: label(k('closeToList')),
+                onClick: () => {
+                  unsure.current = true;
+                  close();
+                },
+              },
+            ]
+          : [{ label: label(k('cancel')), onClick: close }]),
       ]}
     >
       <div className="o-new-invoice">
@@ -181,41 +195,77 @@ function LineRow({ line, n, disabled, onChange, onRemove }: { line: Row; n: numb
   const rates = useVatOptions();
   const active = (items.data ?? []).filter((i) => i.active);
   const name = (key: string) => `${label(k(`line.${key}`))}${SP}${n}`;
+  // shown above each field on a phone only (the header row is hidden there); the field keeps its own aria-label
+  const cell = (key: 'item' | 'description' | 'qty' | 'unit' | 'price' | 'vat') => (
+    <span className="o-new-invoice__cell-label" aria-hidden="true">
+      {label(k(`head.${key}`))}
+    </span>
+  );
+  function pickItem(itemId: string | null) {
+    if (itemId === line.itemId) return;
+    // the old item's name as description goes (the database writes the new item's name); a typed one stays, said
+    const old = line.itemId ? ((items.data ?? []).find((i) => i.id === line.itemId)?.name ?? null) : null;
+    const next = line.itemId ? descriptionAfterItemChange(line.description, old) : { description: line.description, kept: false };
+    onChange({ itemId, unitId: null, description: next.description, descriptionKept: next.kept });
+  }
   return (
     <div className="o-new-invoice__line">
-      <select className="o-field__input" aria-label={name('item')} value={line.itemId ?? ''} disabled={disabled} onChange={(e) => onChange({ itemId: e.target.value || null, unitId: null })}>
-        <option value="">{label(k('noItem'))}</option>
-        {active.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name}
-          </option>
-        ))}
-      </select>
-      <input className="o-field__input" aria-label={name('description')} value={line.description} maxLength={300} disabled={disabled} onChange={(e) => onChange({ description: e.target.value })} />
-      <input className="o-field__input o-new-invoice__num" inputMode="decimal" aria-label={name('qty')} value={line.qty} disabled={disabled} onChange={(e) => onChange({ qty: e.target.value })} />
-      <select className="o-field__input" aria-label={name('unit')} value={line.unitId ?? ''} disabled={disabled} onChange={(e) => onChange({ unitId: e.target.value || null })}>
-        <option value="">{label(k('defaultUnit'))}</option>
-        {units.map((u) => (
-          <option key={u.value} value={u.value}>
-            {u.label}
-          </option>
-        ))}
-      </select>
-      <input className="o-field__input o-new-invoice__num" inputMode="decimal" aria-label={name('price')} value={line.price} disabled={disabled} onChange={(e) => onChange({ price: e.target.value })} />
-      <select className="o-field__input" aria-label={name('vat')} value={line.vatRateBp ?? ''} disabled={disabled} onChange={(e) => onChange({ vatRateBp: e.target.value || null })}>
-        <option value="" />
-        {rates.map((r) => (
-          <option key={r.value} value={r.value}>
-            {r.label}
-          </option>
-        ))}
-      </select>
+      <label className="o-new-invoice__cell">
+        {cell('item')}
+        <select className="o-field__input" aria-label={name('item')} value={line.itemId ?? ''} disabled={disabled} onChange={(e) => pickItem(e.target.value || null)}>
+          <option value="">{label(k('noItem'))}</option>
+          {active.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="o-new-invoice__cell">
+        {cell('description')}
+        <input className="o-field__input" aria-label={name('description')} value={line.description} maxLength={300} disabled={disabled} onChange={(e) => onChange({ description: e.target.value, descriptionKept: false })} />
+      </label>
+      <label className="o-new-invoice__cell">
+        {cell('qty')}
+        <input className="o-field__input o-new-invoice__num" inputMode="decimal" aria-label={name('qty')} value={line.qty} disabled={disabled} onChange={(e) => onChange({ qty: e.target.value })} />
+      </label>
+      <label className="o-new-invoice__cell">
+        {cell('unit')}
+        <select className="o-field__input" aria-label={name('unit')} value={line.unitId ?? ''} disabled={disabled} onChange={(e) => onChange({ unitId: e.target.value || null })}>
+          <option value="">{label(k('defaultUnit'))}</option>
+          {units.map((u) => (
+            <option key={u.value} value={u.value}>
+              {u.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="o-new-invoice__cell">
+        {cell('price')}
+        <input className="o-field__input o-new-invoice__num" inputMode="decimal" aria-label={name('price')} value={line.price} disabled={disabled} onChange={(e) => onChange({ price: e.target.value })} />
+      </label>
+      <label className="o-new-invoice__cell">
+        {cell('vat')}
+        <select className="o-field__input" aria-label={name('vat')} value={line.vatRateBp ?? ''} disabled={disabled} onChange={(e) => onChange({ vatRateBp: e.target.value || null })}>
+          <option value="" />
+          {rates.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+      </label>
       {onRemove && !disabled ? (
         <button type="button" className="o-link" aria-label={name('remove')} onClick={onRemove}>
           {label(k('remove'))}
         </button>
       ) : (
         <span />
+      )}
+      {line.descriptionKept && (
+        <p className="o-new-invoice__note" role="note">
+          {label(k('descriptionKept'))}
+        </p>
       )}
     </div>
   );

@@ -694,10 +694,11 @@
       "noLines": "Ajoutez au moins une ligne.",
       "tooMany": "Trop de lignes (200 au plus).",
       "description": "Chaque ligne sans article a besoin d'un libellé (300 caractères au plus).",
-      "qty": "Une quantité n'est pas un nombre plus grand que 0.",
+      "qty": "Une quantité n'est pas un nombre plus grand que 0 avec 3 décimales au plus (99 999 999 999 au maximum).",
       "price": "Un prix unitaire manque ou n'est pas un montant valable (ex. 1 250,50).",
       "vat": "Choisissez le taux de TVA de chaque ligne.",
-      "dates": "L'échéance est avant la date de facturation."
+      "dates": "L'échéance est avant la date de facturation.",
+      "priceDot": "Un prix comme « 12.500 » est ambigu : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500)."
     },
     "refusal": {
       "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
@@ -712,7 +713,9 @@
       "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
       "invalid_event": "Le serveur a refusé cette demande et une facture a peut-être déjà été créée : fermez, vérifiez la liste des factures, puis recommencez si besoin.",
       "other": "Réponse inattendue du serveur : réessayez (aucune facture ne sera faite en double), ou fermez et vérifiez la liste des factures."
-    }
+    },
+    "closeToList": "Fermer et revoir la liste",
+    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le."
   },
   "invoiceDialog": {
     "title": "Créer les factures",
@@ -925,7 +928,10 @@
       "invalid_event": "Une ligne ne va pas avec sa commande (article changé) ou n'a pas de libellé. Rien n'a été modifié.",
       "not_found": "La facture, un article ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
       "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé."
-    }
+    },
+    "priceDot": "Prix ambigu (« 12.500 ») : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
+    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
+    "savedRecheck": "Enregistré. Un libellé ou un taux de TVA a changé : le Vérificateur devra peut-être approuver la facture à nouveau (Confirmer proposera « Demander la vérification »)."
   },
   "wholesale": {
     "line": {

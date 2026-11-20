@@ -26,15 +26,18 @@ import {
   CREATE_NOTHING_WRITTEN,
   createRefusalOf,
   createRetryable,
+  descriptionAfterItemChange,
   editableInvoice,
   NewInvoiceWrite,
   planNewInvoice,
+  textChanged,
   typedLinesOf,
   updateInput,
   type TypedLine,
 } from '../factures.draft';
 import { demoInvoice, FORM_INVOICES, invoicingServer } from '../factures.fixtures';
-import { salesServer } from '../fixtures';
+import { FACTURE_FORM, type InvoiceLine } from '../factures.form';
+import { DEMO_ITEMS, salesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -49,7 +52,7 @@ const NO_DATES = { invoiceDate: null, dueDate: null };
 
 describe('free-form draft: the request (pure)', () => {
   it('a typed line -> the op line: amounts only parsed, the item and unit left out when not chosen, no order', () => {
-    expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line(), line({ itemId: ITEM, description: '  ', qty: '1,2345', unitId: 'u1', price: '0', vatRateBp: '0' })])).toEqual({
+    expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line(), line({ itemId: ITEM, description: '  ', qty: '1,234', unitId: 'u1', price: '0', vatRateBp: '0' })])).toEqual({
       input: {
         customerId: CUSTOMER.id,
         salesOrderId: null,
@@ -57,8 +60,8 @@ describe('free-form draft: the request (pure)', () => {
         dueDate: null,
         lines: [
           { description: 'Pose sur chantier', qty: 2, unitPriceCentimes: 125050, vatRateBp: 2000 },
-          // an item line without a description takes the item's name (the database); 3 decimals as kept
-          { itemId: ITEM, unitId: 'u1', qty: 1.235, unitPriceCentimes: 0, vatRateBp: 0 },
+          // an item line without a description takes the item's name (the database); 3 decimals as typed
+          { itemId: ITEM, unitId: 'u1', qty: 1.234, unitPriceCentimes: 0, vatRateBp: 0 },
         ],
       },
     });
@@ -73,8 +76,16 @@ describe('free-form draft: the request (pure)', () => {
     expect(planNewInvoice(CUSTOMER.id, NO_DATES, Array.from({ length: 201 }, () => line()))).toEqual({ error: 'tooMany' });
     expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ description: ' ' })])).toEqual({ error: 'description' });
     expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ description: 'x'.repeat(301) })])).toEqual({ error: 'description' });
-    for (const qty of ['', 'abc', '0', '-1', '0,0004']) expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ qty })])).toEqual({ error: 'qty' });
+    // a 4th decimal is refused, never rounded; above the contract's bound too
+    for (const qty of ['', 'abc', '0', '-1', '0,0004', '1,2345', '100000000000']) expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ qty })])).toEqual({ error: 'qty' });
+    expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ qty: '99 999 999 999' })])).toHaveProperty('input');
     for (const price of ['', '12,345', '-5', 'douze']) expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ price })])).toEqual({ error: 'price' });
+    // a lone dot then 3 digits is ambiguous (12,50 or 12 500?): a comma is asked for; other forms are read as before
+    for (const price of ['12.500', '1.234', ' 1.234 DH']) expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ price })])).toEqual({ error: 'priceDot' });
+    for (const [price, cents] of [['12.50', 1250], ['1.234.567', 123456700], ['1 234,50', 123450], ['12500', 1250000]] as const) {
+      const p = planNewInvoice(CUSTOMER.id, NO_DATES, [line({ price })]);
+      expect('input' in p && p.input.lines[0]!.unitPriceCentimes).toBe(cents);
+    }
     expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ vatRateBp: null })])).toEqual({ error: 'vat' });
     expect(planNewInvoice(CUSTOMER.id, { invoiceDate: '2026-11-20', dueDate: '2026-11-19' }, [line()])).toEqual({ error: 'dates' });
     expect(planNewInvoice(CUSTOMER.id, { invoiceDate: '2026-11-20', dueDate: '2026-11-20' }, [line()])).toHaveProperty('input');
@@ -92,6 +103,34 @@ describe('free-form draft: the request (pure)', () => {
     expect(createRetryable('other')).toBe(true);
     expect(createRetryable('invalid_event')).toBe(false);
     expect(createRetryable('invalid_rate')).toBe(false);
+  });
+});
+
+describe('item changed, text changed (pure)', () => {
+  it("another item: the old item's name goes, a typed description stays and is said", () => {
+    expect(descriptionAfterItemChange('Table en noyer', 'Table en noyer')).toEqual({ description: '', kept: false });
+    expect(descriptionAfterItemChange(' Table en noyer ', 'Table en noyer')).toEqual({ description: '', kept: false });
+    expect(descriptionAfterItemChange('', 'Table en noyer')).toEqual({ description: '', kept: false });
+    expect(descriptionAfterItemChange('Table sur mesure', 'Table en noyer')).toEqual({ description: 'Table sur mesure', kept: true });
+    expect(descriptionAfterItemChange('Table en noyer', null)).toEqual({ description: 'Table en noyer', kept: true });
+  });
+
+  it('a description or a rate changed, or a line added / removed -> the Checker may be needed again; a quantity or price alone -> no', () => {
+    const before = [line(), line({ description: 'Autre' })];
+    expect(textChanged(before, [line({ qty: '5', price: '9' }), line({ description: 'Autre' })])).toBe(false);
+    expect(textChanged(before, [line({ description: 'Pose' }), line({ description: 'Autre' })])).toBe(true);
+    expect(textChanged(before, [line({ vatRateBp: '1400' }), line({ description: 'Autre' })])).toBe(true);
+    expect(textChanged(before, [line()])).toBe(true);
+  });
+
+  it('the form: picking another item on a line clears the old name, keeps a typed description with its mark', () => {
+    const col = FACTURE_FORM.lines!.columns.find((c) => c.id === 'product')!;
+    const base: InvoiceLine = { key: 'n1', item: { value: DEMO_ITEMS[0]!.id, label: DEMO_ITEMS[0]!.name }, description: DEMO_ITEMS[0]!.name, qty: '1', unitId: null, price: '10', vatRateBp: '2000', ht: 1000, salesOrderLineId: null, deliveryNoteLineId: null };
+    const other = { value: DEMO_ITEMS[1]!.id, label: DEMO_ITEMS[1]!.name };
+    expect(col.set!(base, other)).toMatchObject({ item: other, description: '', descriptionKept: false, ht: null, unitId: null });
+    expect(col.set!({ ...base, description: 'Table sur mesure' }, other)).toMatchObject({ description: 'Table sur mesure', descriptionKept: true });
+    // a line made from an order keeps its item: the cell is read-only there
+    expect(col.readOnlyFor!({ ...base, salesOrderLineId: 'x' })).toBe(true);
   });
 });
 
@@ -192,9 +231,10 @@ describe('invoices.update: what changed only (pure)', () => {
   });
 });
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; prepare?: (inv: ReturnType<typeof invoicingServer>) => void } = {}) {
   const orders = ordersState();
   const inv = invoicingServer(orders);
+  opts.prepare?.(inv);
   const transport = fixtureTransport(
     [fixture(mePermissions, opts.permissions ?? ALL), ...(opts.first ?? []), ...companyServer(), ...ordersServer(undefined, orders), ...inv.entries, ...salesServer().entries, ...chatterServer().entries],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
@@ -296,13 +336,65 @@ describe('Nouveau on Factures clients (dialog)', () => {
     expect(b!.lines[0]!.qty).toBe(3);
   });
 
-  it('invalid_event: the button is blocked (a draft may exist under this id), the person is told to check the list', async () => {
+  it('invalid_event: the button is blocked (a draft may exist under this id); "Fermer et revoir la liste" closes and reads the list again', async () => {
     const { user, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 400, 'invalid_event')] });
     const dialog = await openAndFill(user);
     await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
     expect(await within(dialog).findByText(/une facture a peut-être déjà été créée/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' })).toBeDisabled();
     expect(calls(invoicesCreate.name)).toHaveLength(1);
+    const reads = calls('invoices.list').length;
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer et revoir la liste' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouvelle facture' })).toBeNull());
+    await waitFor(() => expect(calls('invoices.list').length).toBeGreaterThan(reads));
+  });
+
+  it('a refusal the dialog cannot settle (an unknown code): Réessayer with the same id, and a way out to the list', async () => {
+    const { user, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 409, 'quota_exceeded')] });
+    const dialog = await openAndFill(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(await within(dialog).findByText(/Réponse inattendue du serveur/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Réessayer' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Fermer et revoir la liste' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Annuler' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(calls(invoicesCreate.name)).toHaveLength(2));
+    const [a, b] = calls(invoicesCreate.name);
+    expect(b).toEqual(a);
+  });
+
+  it("another item on a line: the old item's name is cleared, a typed description stays and is said", async () => {
+    const { user } = renderAt('/a/ventes/factures');
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    const item = within(dialog).getByRole('combobox', { name: 'Article, ligne 1' });
+    const description = within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' });
+    await within(dialog).findByRole('option', { name: DEMO_ITEMS[0]!.name });
+    await user.selectOptions(item, DEMO_ITEMS[0]!.id);
+    await user.type(description, DEMO_ITEMS[0]!.name);
+    await user.selectOptions(item, DEMO_ITEMS[1]!.id);
+    expect(description).toHaveValue('');
+    expect(within(dialog).queryByRole('note')).toBeNull();
+    await user.type(description, 'Chaise sur mesure');
+    await user.selectOptions(item, DEMO_ITEMS[2]!.id);
+    expect(description).toHaveValue('Chaise sur mesure');
+    expect(within(dialog).getByRole('note')).toHaveTextContent("L'article a changé mais le libellé tapé est resté");
+  });
+
+  it('a price typed with a dot then 3 digits ("12.500") asks for a comma; nothing is sent', async () => {
+    const { user, calls } = renderAt('/a/ventes/factures');
+    const dialog = await openAndFill(user, { price: '12.500' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(await within(dialog).findByText(/tapez une virgule pour les centimes/)).toBeInTheDocument();
+    expect(calls(invoicesCreate.name)).toHaveLength(0);
+  });
+
+  it('a quantity with 4 decimals is refused, not rounded', async () => {
+    const { user, calls } = renderAt('/a/ventes/factures');
+    const dialog = await openAndFill(user, { qty: '1,2345' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(await within(dialog).findByText(/3 décimales au plus/)).toBeInTheDocument();
+    expect(calls(invoicesCreate.name)).toHaveLength(0);
   });
 });
 
@@ -344,6 +436,43 @@ describe('editing a draft invoice (invoices.update)', () => {
     await user.type(qty, '50');
     await user.click(save());
     expect(await screen.findByText(/Une ligne dépasse ce qui reste à facturer sur la commande/)).toBeInTheDocument();
+  });
+
+  it('a description changed: saved, and a line says the Checker may be needed again', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+    const description = await screen.findByRole('textbox', { name: 'Libellé 1' });
+    await user.type(description, ' (noyer massif)');
+    await user.click(save());
+    await waitFor(() => expect(calls(invoicesUpdate.name)).toHaveLength(1));
+    expect(await screen.findByText(/le Vérificateur devra peut-être approuver la facture à nouveau/)).toBeInTheDocument();
+  });
+
+  it('a draft made from delivery notes: no line added or removed, its lines read-only; a date still saves without lines', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, {
+      prepare: (inv) => {
+        const d = inv.invoices.get(FORM_INVOICES.draft)!;
+        inv.invoices.set(d.id, { ...d, lines: d.lines.map((l, i) => ({ ...l, deliveryNoteLineId: `00000000-0000-4000-8003-00000000000${i + 1}` })) });
+      },
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    const due = await screen.findByRole('textbox', { name: "Date d'échéance" });
+    expect(screen.queryByRole('button', { name: 'Ajouter une ligne' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Supprimer la ligne/ })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Quantité 1' })).toBeNull();
+    await user.type(due, '31/12/2026{Enter}');
+    await user.click(save());
+    await waitFor(() => expect(calls(invoicesUpdate.name)).toEqual([{ invoiceId: FORM_INVOICES.draft, dueDate: '2026-12-31' }]));
+  });
+
+  it('a price typed "12.500" in the form is refused before anything is sent, with its mark', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+    const price = await screen.findByRole('textbox', { name: 'Prix 1' });
+    await user.clear(price);
+    await user.type(price, '12.500');
+    expect(price.closest('td')).toHaveAttribute('title', expect.stringMatching(/tapez une virgule pour les centimes/));
+    await user.click(save());
+    expect(await screen.findByText('Montant invalide (ex. 1 234,50)')).toBeInTheDocument();
+    expect(calls(invoicesUpdate.name)).toHaveLength(0);
   });
 
   it('a posted invoice and a draft without sales.manage stay read-only', async () => {
