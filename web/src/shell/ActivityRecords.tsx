@@ -2,6 +2,8 @@
 // to its screen (apps/record-links.ts) when the person may open it; otherwise its name as plain text. Loaded with
 // the open menu only (lazy, ActivityMenu.tsx): the chatter ops stay out of the first load. Same pages and same
 // cache as the activity view (views/activity/pages.ts).
+// The views catalogue first (i18n/index.ts): the record type names this chunk reads.
+import '../i18n/ns/views';
 import { activitiesMine } from '@erp/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
