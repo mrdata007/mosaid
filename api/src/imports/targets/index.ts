@@ -3,8 +3,11 @@
 // also have its meta in contract IMPORT_TARGET_METAS (api/test/imports-engine.test.ts checks it).
 import { customersTarget } from './customers.js';
 import { employeesTarget } from './employees.js';
+import { itemsTarget } from './items.js';
 import { customerOpenItemsTarget, supplierOpenItemsTarget } from './open-items.js';
 import { priceRulesTarget } from './price-rules.js';
+import { siteOpeningStockTarget } from './site-opening-stock.js';
+import { stockOpeningTarget } from './stock-opening.js';
 import { suppliersTarget } from './suppliers.js';
 import { tenderLinesTarget } from './tender-lines.js';
 import type { AnyImportTarget } from './types.js';
@@ -13,6 +16,9 @@ export const IMPORT_TARGETS: ReadonlyMap<string, AnyImportTarget> = new Map<stri
   ['customers', customersTarget],
   ['suppliers', suppliersTarget],
   ['employees', employeesTarget],
+  ['items', itemsTarget],
+  ['stock_opening', stockOpeningTarget],
+  ['site_opening_stock', siteOpeningStockTarget],
   ['customer_open_items', customerOpenItemsTarget],
   ['supplier_open_items', supplierOpenItemsTarget],
   ['price_rules', priceRulesTarget],

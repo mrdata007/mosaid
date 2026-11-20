@@ -13,3 +13,5 @@ export * from './meta-tender-lines.js';
 // Wave 2 targets' metas (T1 partners, T5 employees).
 export * from './meta-partners.js';
 export * from './meta-employees.js';
+// Wave 2 targets' metas (T2 items, T3 / T3b opening stock).
+export * from './meta-stock.js';

@@ -12,6 +12,7 @@ import { EMPLOYEES_IMPORT_META } from './meta-employees.js';
 import { CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META } from './meta-openings.js';
 import { CUSTOMERS_IMPORT_META, SUPPLIERS_IMPORT_META } from './meta-partners.js';
 import { PRICE_RULES_IMPORT_META } from './meta-price-rules.js';
+import { ITEMS_IMPORT_META, SITE_OPENING_STOCK_IMPORT_META, STOCK_OPENING_IMPORT_META } from './meta-stock.js';
 import { TENDER_LINES_IMPORT_META } from './meta-tender-lines.js';
 
 /** Every target the plan names (section 3). The database accepts any `^[a-z][a-z_]{1,39}$`; the API only its registered ones. */
@@ -77,6 +78,9 @@ export const IMPORT_TARGET_METAS: Readonly<Record<string, ImportTargetMeta>> = O
   customers: CUSTOMERS_IMPORT_META,
   suppliers: SUPPLIERS_IMPORT_META,
   employees: EMPLOYEES_IMPORT_META,
+  items: ITEMS_IMPORT_META,
+  stock_opening: STOCK_OPENING_IMPORT_META,
+  site_opening_stock: SITE_OPENING_STOCK_IMPORT_META,
   customer_open_items: CUSTOMER_OPEN_ITEMS_IMPORT_META,
   supplier_open_items: SUPPLIER_OPEN_ITEMS_IMPORT_META,
   price_rules: PRICE_RULES_IMPORT_META,
