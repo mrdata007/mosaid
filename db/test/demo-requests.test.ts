@@ -123,3 +123,41 @@ describe('access', () => {
     expect(recent.length).toBe(all.length - 1); // the row moved 25 hours back is older
   });
 });
+
+describe('0192 purge after 12 months', () => {
+  const at = (iso: string) => new Date(iso).toISOString();
+  async function seed(email: string, createdAt: string) {
+    await submit(good({ 2: email, 5: '005555555000055' }));
+    await t.asAdmin((q) => q('UPDATE public.demo_requests SET created_at = $2 WHERE email = $1', [email, createdAt]));
+  }
+  const exists = (email: string) => t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.demo_requests WHERE email = $1', [email])).then((r) => r[0]?.n);
+
+  it('a 13-month-old request goes, an 11-month-old one stays; dry run counts and deletes nothing', async () => {
+    const now = '2027-12-15T10:00:00Z';
+    await seed('old13@exemple.ma', at('2026-11-15T10:00:00Z')); // 13 months before now
+    await seed('young11@exemple.ma', at('2027-01-15T10:00:00Z')); // 11 months before now
+    const dry = await t.asAdmin((q) => q<{ n: number }>('SELECT app.purge_demo_requests(true, $1) AS n', [now]));
+    expect(dry[0]?.n).toBeGreaterThanOrEqual(1);
+    expect(await exists('old13@exemple.ma')).toBe(1);
+    await t.asAdmin((q) => q('SELECT app.purge_demo_requests(false, $1)', [now]));
+    expect(await exists('old13@exemple.ma')).toBe(0);
+    expect(await exists('young11@exemple.ma')).toBe(1);
+  });
+
+  it('NULL dry-run flag counts only (safe default)', async () => {
+    await seed('old13b@exemple.ma', at('2020-01-01T00:00:00Z'));
+    await t.asAdmin((q) => q('SELECT app.purge_demo_requests(NULL, now())'));
+    expect(await exists('old13b@exemple.ma')).toBe(1);
+  });
+
+  it('app_user and app_auth cannot run the purge (granted to nobody)', async () => {
+    const owner = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
+    await expect(t.asUser(owner, (q) => q('SELECT app.purge_demo_requests(false, now())'))).rejects.toThrow(/permission denied/);
+    await expect(asAuth((q) => q('SELECT app.purge_demo_requests(false, now())'))).rejects.toThrow(/permission denied/);
+    const r = await t.asAdmin((q) =>
+      q<Record<string, boolean>>(`SELECT has_function_privilege('app_user', 'app.purge_demo_requests(boolean,timestamptz)', 'EXECUTE') AS u,
+                                         has_function_privilege('app_auth', 'app.purge_demo_requests(boolean,timestamptz)', 'EXECUTE') AS a`),
+    );
+    expect(r[0]).toEqual({ u: false, a: false });
+  });
+});
