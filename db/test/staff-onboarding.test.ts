@@ -201,7 +201,7 @@ describe('T32 create a company with its two seats', () => {
 
   it('refusals keep their codes and leave nothing: same_phone, phone_taken, invalid_phone; a bad name / hash / days -> invalid_input; bad reason rolls everything back', async () => {
     const p = phone();
-    const cases: [Parameters<typeof create>[2], string][] = [
+    const cases: [NonNullable<Parameters<typeof create>[2]>, string][] = [
       [{ owner: { name: 'A', phone: p }, admin: { name: 'B', phone: p } }, 'same_phone'],
       [{ owner: { name: 'A', phone: '0612345678' } }, 'invalid_phone'],
       [{ name: '' }, 'invalid_input'],
