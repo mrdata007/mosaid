@@ -8,6 +8,9 @@
 //   NOTICE_BOT_INFO_URL   optional: the public page named in the user agent (default https://mosaid.ma/bot/).
 //   NOTICE_RAW_DIR        optional: where raw pages are kept 30 days.
 //   NOTICE_LIST_PATH      optional: the list path on the portal, '{page}' = page number (MI0).
+//   NOTICE_ROBOTS_OVERRIDE optional: the TGR permission record (deploy/notices/robots-override.json):
+//                         robots.txt logged but not obeyed on the notice pages only; the first refusal
+//                         halts the import until --resume. Unset = robots.txt obeyed (default).
 //   NOTICE_MIN_INTERVAL_MS / NOTICE_MAX_REQUESTS / NOTICE_MAX_LIST_PAGES   optional, may only be slower /
 //                         smaller than the plan's ceilings (10 s, 300, 20).
 // --resume: a person looked after three refused nights; run once even though the import is halted.
@@ -15,6 +18,7 @@
 import { pathToFileURL } from 'node:url';
 import { BOT_INFO_URL, DEFAULT_LIST_PATH, checkPortalPath, limitsFromEnv, userAgent } from '../notices/config.js';
 import { PoliteFetcher, realClock, type FetchFn } from '../notices/fetcher.js';
+import { noticePages, overrideFromEnv, type RobotsOverride } from '../notices/permission.js';
 import { runImport } from '../notices/importer.js';
 import { dbNoticeStore } from '../notices/store.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
@@ -23,17 +27,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let agent: string;
   let listPath: string;
   let limits;
+  let override: RobotsOverride | null;
   try {
     agent = userAgent(process.env.NOTICE_BOT_INFO_URL || BOT_INFO_URL);
     listPath = checkPortalPath(process.env.NOTICE_LIST_PATH || DEFAULT_LIST_PATH);
     limits = limitsFromEnv(process.env);
+    override = overrideFromEnv(process.env);
   } catch (err) {
     console.error(err instanceof Error ? err.message : 'config_invalid');
     process.exit(1);
   }
   const db = await openAdminDb(requireEnv('DATABASE_NOTICE_URL'));
   try {
-    const fetcher = new PoliteFetcher(fetch as unknown as FetchFn, realClock, limits, agent);
+    const log = (l: string) => console.log(l);
+    const fetcher = new PoliteFetcher(fetch as unknown as FetchFn, realClock, limits, agent, override ? { covers: noticePages(listPath), log } : null);
     await runImport(
       {
         store: dbNoticeStore(db),
@@ -42,8 +49,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         limits,
         listPath,
         rawDir: process.env.NOTICE_RAW_DIR || null,
-        log: (l) => console.log(l),
+        log,
         alert: (l) => console.error(l),
+        override,
       },
       { resume: process.argv.includes('--resume') },
     );

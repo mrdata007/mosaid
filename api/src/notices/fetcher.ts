@@ -1,6 +1,7 @@
 // The only way the importer reaches the internet. One host (https://www.marchespublics.gov.ma), one
 // request at a time, at least minIntervalMs between two, at most maxRequests a night, only inside the
-// night window, the honest user agent, robots.txt obeyed. A redirect to another host is never
+// night window, the honest user agent, robots.txt obeyed (except on the notice pages when the recorded
+// TGR permission override is on, see permission.ts). A redirect to another host is never
 // followed; 403 / 429 / a captcha page stop the night. Never a browser disguise, never a retry from
 // another address. Node's built-in fetch, injected so the tests run on a fake portal and a fake clock.
 import { PORTAL_HOST, PORTAL_ORIGIN, inWindow, type ImportLimits } from './config.js';
@@ -37,7 +38,16 @@ export type GetResult =
 // notice may mention the word).
 const CHALLENGE = /g-recaptcha|h-captcha|hcaptcha|cf-challenge|challenge-platform|cf_chl_/i;
 const CAPTCHA = /captcha/i;
-const isChallenge = (status: number, body: string) => CHALLENGE.test(body) || (status !== 200 && CAPTCHA.test(body));
+// A firewall's block page, whatever its status: these never appear on a notice.
+const BLOCK_PAGE = /the requested url was rejected|your support id is|request rejected/i;
+// "Access refused" words: anywhere on a non-200 answer, in the <title> of a 200 one.
+const REFUSED_WORDS = /acc[eè]s\s+(refus[eé]|interdit|bloqu[eé])|access\s+denied/i;
+const TITLE = /<title[^>]*>([\s\S]{0,300}?)<\/title>/i;
+export const isChallenge = (status: number, body: string): boolean =>
+  CHALLENGE.test(body) ||
+  BLOCK_PAGE.test(body) ||
+  (status !== 200 && (CAPTCHA.test(body) || REFUSED_WORDS.test(body))) ||
+  REFUSED_WORDS.test(TITLE.exec(body)?.[1] ?? '');
 const MAX_REDIRECTS = 3;
 
 /** A URL on the portal from a path; anything off the host / not https -> null. */
@@ -57,11 +67,19 @@ export class PoliteFetcher {
   private last: number | null = null;
   private robots: Robots | null = null;
 
+  /** Notice pages fetched although robots.txt said no (or could not be read), under the override. */
+  overridden = 0;
+
   constructor(
     private readonly fetchFn: FetchFn,
     private readonly clock: Clock,
     private readonly limits: ImportLimits,
     private readonly agent: string,
+    /**
+     * The robots.txt override (permission.ts): which paths it covers (the notice pages only) and where to
+     * log each use. null = robots.txt obeyed everywhere (the default).
+     */
+    private readonly override: { covers: (path: string) => boolean; log: (line: string) => void } | null = null,
   ) {}
 
   setRobots(r: Robots): void {
@@ -120,7 +138,12 @@ export class PoliteFetcher {
     if (!first) return { kind: 'stop', reason: 'off_host_redirect' };
     let u: URL = first;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (!this.allowed(u.pathname + u.search)) return { kind: 'disallowed' };
+      const p = u.pathname + u.search;
+      if (!this.allowed(p)) {
+        if (!this.override?.covers(p)) return { kind: 'disallowed' };
+        this.overridden++;
+        this.override.log(`robots.txt ${this.robots ? 'disallows' : 'not readable for'} ${p}: fetched under the TGR permission override`);
+      }
       const r = await this.raw(u);
       if ('stop' in r) return { kind: 'stop', reason: r.stop };
       if (r.status === 403 || r.status === 429) return { kind: 'stop', reason: 'blocked' };

@@ -1,16 +1,24 @@
-// MI0: the first look at the real portal (plan §6.10), with Ali's rules of 2026-11-19:
+// MI0: a look at the real portal (plan §6.10), with Ali's rules of 2026-11-19:
 //   0. our bot page must be live first (the user agent points to it from the very first visit);
 //   1. robots.txt first: refused, unreadable, or the list path closed to us -> stop there;
 //   2. one page at a time, a pause between each (the importer's 10 s minimum);
-//   3. "access refused" (403 / 429 / a captcha page) -> stop. Never a browser disguise, never another
-//      address, never a retry.
-// At most three pages: robots.txt, list page 1, one notice page. The answers are saved for the parser
-// work; nothing is written to the database.
+//   3. "access refused" (403 / 429 / a captcha or block page) -> stop. Never a browser disguise, never
+//      another address, never a retry.
+// By default three pages: robots.txt, list page 1, one notice page.
+//
+// With the TGR permission override (Ali, 2026-11-20; permission.ts): rule 1 becomes "robots.txt asked and
+// logged; the notice pages only, whatever it says", the probe may read up to 3 list pages and 30 notices,
+// only inside the 01:00-05:00 Casablanca night window, and still stops at the first refusal. Notices only:
+// no tender file (DCE) is ever asked for.
+//
+// The answers, the parsed notices and a label report are saved in outDir for the parser work; nothing is
+// written to the database.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CEILINGS, noticeDetailPath, type ImportLimits } from './config.js';
 import { PoliteFetcher, type Clock, type FetchFn } from './fetcher.js';
-import { parseListPage, parseNoticePage } from './parse.js';
+import { ALL_LABELS, htmlToLines, norm, parseListPage, parseNoticePage, type NoticeFieldName, type NoticeKey, type ParsedNotice } from './parse.js';
+import { describeOverride, noticePages, type RobotsOverride } from './permission.js';
 import { parseRobots, robotsAllows } from './robots.js';
 
 /** Three pages, any hour (a one-off look, not the nightly run), the importer's pace. */
@@ -21,6 +29,10 @@ export const PROBE_LIMITS: Readonly<ImportLimits> = Object.freeze({
   windowEndHour: 24,
 });
 
+/** The most the probe may read, override or not. */
+export const PROBE_MAX_NOTICES = 30;
+export const PROBE_MAX_LIST_PAGES = 3;
+
 export type ProbeStop =
   | 'bot_page_not_live'
   | 'robots_refused'
@@ -29,19 +41,34 @@ export type ProbeStop =
   | 'blocked'
   | 'off_host_redirect'
   | 'budget_reached'
+  | 'window_ended'
   | 'list_error'
   | 'no_notice_on_list'
   | 'detail_disallowed'
   | 'detail_error';
 
+export interface LabelReport {
+  /** Label-like lines on the notice pages that the parser does not know, with how many pages had each. */
+  unknown: Record<string, number>;
+  /** Labels the parser looks for that no page carried. */
+  neverSeen: string[];
+  /** Per field: on how many notices it stayed empty. */
+  missing: Partial<Record<NoticeFieldName, number>>;
+}
+
 export interface ProbeReport {
   at: string;
   agent: string;
+  override: string | null;
   stopped: ProbeStop | null;
   requests: number;
+  /** Notice pages fetched although robots.txt said no / could not be read (override only). */
+  overridden: number;
   robots: { status: 'ok' | 'refused' | 'unreadable' | 'not_asked'; listAllowed?: boolean; detailAllowed?: boolean };
-  list?: { status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; keys?: number; firstKeys?: string[] };
+  list?: { status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; pages?: number; keys?: number; firstKeys?: string[] };
   detail?: { key: string; status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; parse?: string; missing?: string[] };
+  notices?: { asked: number; ok: number; partiel: number; illisible: number; getError: number };
+  labels?: LabelReport;
   files: string[];
 }
 
@@ -54,18 +81,77 @@ export interface ProbeDeps {
   outDir: string;
   /** Our own page (not the portal): plain GET, must answer 200 and name MosaidBot. */
   checkBotPage: (url: string) => Promise<boolean>;
+  /** How many notice pages to read (default 1, at most 30). */
+  maxNotices?: number;
+  /** How many list pages at most (default 1, at most 3). */
+  maxListPages?: number;
+  /** The recorded TGR permission; absent = robots.txt obeyed as before. */
+  override?: RobotsOverride | null;
+  log?: (line: string) => void;
 }
 
+/** Label-like texts of a page: "Xxx :" lines and table / form header cells, normalised. */
+export function labelCandidates(html: string): Set<string> {
+  const out = new Set<string>();
+  for (const line of htmlToLines(html)) {
+    const m = /^([^:\d]{2,60}?)\s*:/.exec(line);
+    if (m) out.add(norm(m[1]!));
+  }
+  for (const m of html.matchAll(/<(th|label|dt)\b[^>]*>([\s\S]{1,300}?)<\/\1>/gi)) {
+    const t = norm(m[2]!.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ')).replace(/\s*:$/, '');
+    if (t.length >= 2 && t.length <= 60 && !/\d/.test(t)) out.add(t);
+  }
+  return out;
+}
+
+const knownLabel = (l: string) => ALL_LABELS.some((k) => l === k || l.startsWith(`${k} `) || l.startsWith(`${k}:`) || l.startsWith(`${k}(`));
+
+export function labelReport(pages: string[], notices: ParsedNotice[]): LabelReport {
+  const unknown: Record<string, number> = {};
+  const seen = new Set<string>();
+  for (const html of pages) {
+    for (const l of labelCandidates(html)) {
+      for (const k of ALL_LABELS) if (l === k || l.startsWith(`${k} `) || l.startsWith(`${k}(`)) seen.add(k);
+      if (!knownLabel(l)) unknown[l] = (unknown[l] ?? 0) + 1;
+    }
+  }
+  const missing: Partial<Record<NoticeFieldName, number>> = {};
+  for (const n of notices) for (const f of n.missing) missing[f] = (missing[f] ?? 0) + 1;
+  return { unknown, neverSeen: ALL_LABELS.filter((k) => !seen.has(k)), missing };
+}
+
+const clampInt = (v: number | undefined, def: number, max: number) => Math.max(1, Math.min(max, Math.floor(v ?? def)));
+
 export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
-  const report: ProbeReport = { at: d.clock.now().toISOString(), agent: d.agent, stopped: null, requests: 0, robots: { status: 'not_asked' }, files: [] };
+  const maxNotices = clampInt(d.maxNotices, 1, PROBE_MAX_NOTICES);
+  const maxListPages = clampInt(d.maxListPages, 1, PROBE_MAX_LIST_PAGES);
+  const override = d.override ?? null;
+  const log = d.log ?? (() => {});
+  const report: ProbeReport = {
+    at: d.clock.now().toISOString(),
+    agent: d.agent,
+    override: override ? describeOverride(override) : null,
+    stopped: null,
+    requests: 0,
+    overridden: 0,
+    robots: { status: 'not_asked' },
+    files: [],
+  };
   await mkdir(d.outDir, { recursive: true });
   const save = async (name: string, body: string) => {
     await writeFile(join(d.outDir, name), body, 'utf8');
     report.files.push(name);
   };
+  const details: string[] = [];
+  const notices: ParsedNotice[] = [];
   const finish = async (stop: ProbeStop | null, f: PoliteFetcher | null) => {
     report.stopped = stop;
     report.requests = f?.requests ?? 0;
+    report.overridden = f?.overridden ?? 0;
+    if (report.notices) {
+      report.labels = labelReport(details, notices);
+      await save('notices.json', JSON.stringify(notices, null, 2));
+    }
     await save('report.json', JSON.stringify(report, null, 2));
     return report;
   };
@@ -73,57 +159,92 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
   // 0. our bot page first
   if (!(await d.checkBotPage(d.infoUrl))) return finish('bot_page_not_live', null);
 
-  const f = new PoliteFetcher(d.fetchFn, d.clock, PROBE_LIMITS, d.agent);
+  // Under the override: the night window, and room for the list pages and notices asked for.
+  const limits: ImportLimits = override
+    ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices }
+    : { ...PROBE_LIMITS, maxRequests: 1 + Math.min(maxListPages, 1) + maxNotices };
+  const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath), log } : null);
+  const stopOf = (reason: string, robotsCase: ProbeStop): ProbeStop =>
+    reason === 'robots_disallowed' ? robotsCase : (reason as ProbeStop);
 
   // 1. robots.txt
+  if (override) log(describeOverride(override));
   const rb = await f.robotsTxt();
-  if (rb.kind === 'stop') return finish(rb.reason === 'off_host_redirect' ? 'off_host_redirect' : 'budget_reached', f);
-  if (rb.kind === 'refused') {
-    report.robots.status = 'refused';
-    return finish('robots_refused', f);
-  }
-  if (rb.kind === 'unreadable') {
-    report.robots.status = 'unreadable';
-    return finish('robots_unreadable', f);
-  }
-  await save('robots.txt', rb.body);
-  const robots = parseRobots(rb.body);
-  f.setRobots(robots);
+  if (rb.kind === 'stop') return finish(stopOf(rb.reason, 'robots_disallowed'), f);
   const listPath = d.listPath.replace('{page}', '1');
-  report.robots = { status: 'ok', listAllowed: robotsAllows(robots, listPath), detailAllowed: robotsAllows(robots, noticeDetailPath('X', '1')) };
-  if (!report.robots.listAllowed) return finish('robots_disallowed', f);
+  if (rb.kind === 'ok') {
+    await save('robots.txt', rb.body);
+    const robots = parseRobots(rb.body);
+    f.setRobots(robots);
+    report.robots = { status: 'ok', listAllowed: robotsAllows(robots, listPath), detailAllowed: robotsAllows(robots, noticeDetailPath('X', '1')) };
+    if (!report.robots.listAllowed && !override) return finish('robots_disallowed', f);
+  } else {
+    report.robots.status = rb.kind;
+    if (!override) return finish(rb.kind === 'refused' ? 'robots_refused' : 'robots_unreadable', f);
+    log(`robots.txt ${rb.kind}: logged; continuing to the notice pages only, under the override`);
+  }
 
-  // 2. list page 1
-  const lr = await f.get(listPath);
-  if (lr.kind === 'stop') return finish(lr.reason === 'robots_disallowed' ? 'robots_disallowed' : lr.reason === 'window_ended' ? 'budget_reached' : lr.reason, f);
-  if (lr.kind === 'disallowed') {
-    report.list = { status: 'disallowed' };
-    return finish('robots_disallowed', f);
+  // 2. list pages (page 2 and 3 only when more notices are wanted and the page brought new ones)
+  const keys: NoticeKey[] = [];
+  const seen = new Set<string>();
+  let pages = 0;
+  for (let page = 1; page <= (override ? maxListPages : 1) && keys.length < maxNotices; page++) {
+    const lr = await f.get(d.listPath.replace('{page}', String(page)));
+    if (lr.kind === 'stop') return finish(stopOf(lr.reason, 'robots_disallowed'), f);
+    if (lr.kind === 'disallowed') {
+      if (page === 1) {
+        report.list = { status: 'disallowed' };
+        return finish('robots_disallowed', f);
+      }
+      break;
+    }
+    if (lr.kind === 'error') {
+      if (page === 1) {
+        report.list = { status: 'error', httpStatus: lr.status };
+        return finish('list_error', f);
+      }
+      break;
+    }
+    pages++;
+    await save(`list-${page}.html`, lr.body);
+    let added = 0;
+    for (const k of parseListPage(lr.body)) {
+      const id = `${k.org}/${k.ref}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      keys.push(k);
+      added++;
+    }
+    if (added === 0) break;
   }
-  if (lr.kind === 'error') {
-    report.list = { status: 'error', httpStatus: lr.status };
-    return finish('list_error', f);
-  }
-  await save('list-1.html', lr.body);
-  const keys = parseListPage(lr.body);
-  report.list = { status: 'ok', httpStatus: 200, keys: keys.length, firstKeys: keys.slice(0, 5).map((k) => `${k.org}/${k.ref}`) };
-  const k = keys[0];
-  if (!k) return finish('no_notice_on_list', f);
+  report.list = { status: 'ok', httpStatus: 200, pages, keys: keys.length, firstKeys: keys.slice(0, 5).map((k) => `${k.org}/${k.ref}`) };
+  if (keys.length === 0) return finish('no_notice_on_list', f);
 
-  // 3. one notice page
-  const dr = await f.get(noticeDetailPath(k.org, k.ref));
-  const key = `${k.org}/${k.ref}`;
-  if (dr.kind === 'stop') return finish(dr.reason === 'robots_disallowed' ? 'detail_disallowed' : dr.reason === 'window_ended' ? 'budget_reached' : dr.reason, f);
-  if (dr.kind === 'disallowed') {
-    report.detail = { key, status: 'disallowed' };
-    return finish('detail_disallowed', f);
+  // 3. the notice pages, one at a time
+  report.notices = { asked: 0, ok: 0, partiel: 0, illisible: 0, getError: 0 };
+  let i = 0;
+  for (const k of keys.slice(0, maxNotices)) {
+    i++;
+    const key = `${k.org}/${k.ref}`;
+    report.notices.asked++;
+    const dr = await f.get(noticeDetailPath(k.org, k.ref));
+    if (dr.kind === 'stop') return finish(stopOf(dr.reason, 'detail_disallowed'), f);
+    if (dr.kind === 'disallowed') {
+      report.detail ??= { key, status: 'disallowed' };
+      return finish('detail_disallowed', f);
+    }
+    if (dr.kind === 'error') {
+      report.notices.getError++;
+      report.detail ??= { key, status: 'error', httpStatus: dr.status };
+      if (maxNotices === 1) return finish('detail_error', f);
+      continue;
+    }
+    await save(`detail-${i}.html`, dr.body);
+    details.push(dr.body);
+    const n = parseNoticePage(k, dr.body);
+    notices.push(n);
+    report.notices[n.parse_status]++;
+    report.detail ??= { key, status: 'ok', httpStatus: 200, parse: n.parse_status, missing: n.missing };
   }
-  if (dr.kind === 'error') {
-    report.detail = { key, status: 'error', httpStatus: dr.status };
-    return finish('detail_error', f);
-  }
-  await save('detail-1.html', dr.body);
-  const n = parseNoticePage(k, dr.body);
-  report.detail = { key, status: 'ok', httpStatus: 200, parse: n.parse_status, missing: n.missing };
   return finish(null, f);
 }

@@ -213,7 +213,8 @@ const LABELS: Record<Exclude<NoticeFieldName, never>, string[]> = {
   nature: ['categorie principale', 'categorie', 'nature des prestations'],
 };
 
-const ALL_LABELS = Object.values(LABELS).flat();
+/** Every label the detail parser looks for (normalised); the probe compares real pages with it. */
+export const ALL_LABELS = Object.values(LABELS).flat();
 const startsWithLabel = (line: string) => {
   const n = norm(line);
   return ALL_LABELS.some((l) => n === l || n.startsWith(`${l} `) || n.startsWith(`${l}:`));
