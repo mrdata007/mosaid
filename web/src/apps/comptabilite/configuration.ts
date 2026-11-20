@@ -3,7 +3,8 @@
 // on starts legal numbering; refused while a required mention is not verified) and the printed invoice number
 // format (company.set_invoice_number_format; locked once invoicing is live or an invoice is numbered). Both ask
 // the PIN (step-up) and only the owner may change them (me.company.isOwner; the database refuses anyone else):
-// everybody else sees them disabled with a plain note. The VAT rates are read only (vat.save_rate missing).
+// everybody else sees them disabled with a plain note. The VAT rates box here is read only; the Taxes list below
+// adds / renames / (de)activates them (vat.save_rate, company.edit, PIN).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
 import { companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
@@ -12,6 +13,7 @@ import { defineLocalList, localPage } from '../../views/list/types';
 import type { SettingsDef } from '../../views/settings/types';
 import type { LabelKey } from '../registry';
 import { PARAMETRES as VENTES_PARAMETRES, vatRatesText } from '../ventes/parametres';
+import { EditTaxDialog, NewTaxDialog, pct } from './taxes.dialogs';
 
 /** Thrown (nothing sent) when both owner switches changed in one save. */
 export const ONE_AT_A_TIME = 'one_at_a_time';
@@ -82,10 +84,11 @@ export const PARAMETRES: SettingsDef = {
   },
 };
 
-// ---- Taxes (C-67): vat.rates, read only ------------------------------------------------------------------
+// ---- Taxes (C-67): vat.rates; company.edit adds a rate ("Nouveau") and changes one's name / Active ("Modifier") --
+// with vat.save_rate (PIN). No delete: a rate used on lines stays, inactive only hides it from new lines. Without
+// company.edit the list is read only (no Nouveau, no action).
 
 type Rate = OpOutput<typeof vatRates>[number];
-const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
 
 export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   op: vatRates,
@@ -100,9 +103,11 @@ export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   sortFields: ['name', 'rate'],
   defaultSort: { field: 'rate', dir: 'desc' },
   pageSize: 80,
-  selectionActions: [],
+  selectionActions: [{ id: 'edit', labelKey: s('taxes.actions.edit'), stub: false, dialog: EditTaxDialog, needs: ['company.edit'] }],
   actionMenu: [],
-  createStub: true,
+  createStub: false,
+  createNeeds: ['company.edit'],
+  createDialog: NewTaxDialog,
   rowOpens: false,
   page: (all, q) => localPage(all, q, { search: { name: (r) => r.label ?? pct(r.rateBp) }, sort: { name: (r) => r.label ?? pct(r.rateBp), rate: (r) => r.rateBp } }),
 });

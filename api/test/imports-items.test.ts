@@ -38,7 +38,8 @@ beforeAll(async () => {
   catB = await seedCatalog(h.t, h.B.companyId);
   await h.t.asAdmin(async (q) => {
     for (const c of [h.A.companyId, h.B.companyId]) {
-      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 2000, '20 %', true), ($1, 1000, '10 %', false)`, [c]);
+      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 2000, '20 %', true), ($1, 1000, '10 %', false)
+                 ON CONFLICT (company_id, rate_bp) DO UPDATE SET label = excluded.label, active = excluded.active`, [c]);
     }
     // an item only company B has: its code never matches in A
     await q(`INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'BONLY-1', 'Article de B', 'test/b.jpg', $2)`, [h.B.companyId, catB.piece]);
