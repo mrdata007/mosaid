@@ -1,6 +1,6 @@
 // Copied from tools/odoo-import/test/values.test.ts, plus the import-only cases.
 import { describe, expect, it } from 'vitest';
-import { cellText, normalizeIce, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
+import { cellText, normalizeIce, normalizePhone, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
 
 describe('parseMoney -> integer centimes, never a float sum', () => {
   it.each([
@@ -120,5 +120,38 @@ describe('cellText', () => {
     expect(cellText('   ')).toBeNull();
     expect(cellText(12)).toBe('12');
     expect(cellText(null)).toBeNull();
+  });
+});
+
+describe('normalizePhone (BUG-13): one stored form, junk refused', () => {
+  it.each<[string | number, string]>([
+    ['0612345678', '0612345678'],
+    ['06 12 34 56 78', '0612345678'],
+    ['06.12.34.56.78', '0612345678'],
+    ['06-12-34-56-78', '0612345678'],
+    ['(05) 22 11 22 33', '0522112233'],
+    ['+212 6 12 34 56 78', '0612345678'],
+    ['+212612345678', '0612345678'],
+    ['+212 (0)6 12 34 56 78', '0612345678'],
+    ['00212612345678', '0612345678'],
+    ['00 212 6 12 34 56 78', '0612345678'],
+    ['212612345678', '0612345678'],
+    [212612345678, '0612345678'],
+    ['+33 1 23 45 67 89', '+33123456789'],
+    ['0033123456789', '+33123456789'],
+  ])('%j -> %s', (cell, phone) => {
+    expect(normalizePhone(cell)).toEqual({ ok: true, phone });
+  });
+
+  it('9 digits lost their 0 (number cell or text): padded back, flagged', () => {
+    expect(normalizePhone(612345678)).toEqual({ ok: true, phone: '0612345678', padded: true });
+    expect(normalizePhone('612345678')).toEqual({ ok: true, phone: '0612345678', padded: true });
+  });
+
+  it('blank -> null; junk refused', () => {
+    expect(normalizePhone(null)).toEqual({ ok: true, phone: null });
+    expect(normalizePhone('  ')).toEqual({ ok: true, phone: null });
+    for (const junk of ['abc', '06 12 34', '0612345678901234', '+212 12345', '0412345678', 'tel: 0612345678', true, -612345678, 6.12])
+      expect(normalizePhone(junk), String(junk)).toEqual({ ok: false });
   });
 });

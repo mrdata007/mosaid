@@ -151,9 +151,32 @@ export function maskHeader(h: string): string {
 }
 
 /**
+ * Fields that hold document or article numbers, never a person's: a CIN-shaped value there (an invoice
+ * "FA-26-000123" folds to FA26000123) is a number the user must see to fix his file, not a CIN. By
+ * target key -> field keys. A matricule (employees) is NOT here: it may well be the person's CIN.
+ */
+export const NEVER_PERSONAL_FIELDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  customer_open_items: ['reference'],
+  supplier_open_items: ['reference', 'supplierRef'],
+  items: ['code', 'barcode'],
+  stock_opening: ['item'],
+  site_opening_stock: ['item'],
+  price_rules: ['itemCode'],
+  tender_lines: ['priceNo'],
+});
+
+/** The field keys of `meta` that are never personal (NEVER_PERSONAL_FIELDS, pii fields excluded). */
+export function neverPersonalKeys(meta: ImportTargetMeta | undefined): Set<string> {
+  const keys = new Set(meta ? (NEVER_PERSONAL_FIELDS[meta.key] ?? []) : []);
+  for (const f of meta?.fields ?? []) if (f.pii) keys.delete(f.key);
+  return keys;
+}
+
+/**
  * One file line as it may be shown (screen sample, imports.rows, report, upload preview):
  *   - a column mapped to a personal field: masked;
- *   - any column holding a CIN-shaped value (a matricule that is a CIN, a mis-mapped CIN column): masked;
+ *   - any column holding a CIN-shaped value (a matricule that is a CIN, a mis-mapped CIN column): masked,
+ *     except a column mapped to a document / article number field (NEVER_PERSONAL_FIELDS);
  *   - a column mapped to nothing whose header names a personal column (headers given): masked.
  */
 export function maskCells(
@@ -168,8 +191,13 @@ export function maskCells(
     if (f.pii && typeof col === 'number') pii.add(col);
   }
   const mapped = new Set(Object.values(mapping).filter((c): c is number => typeof c === 'number'));
+  const plain = new Set<number>();
+  for (const k of neverPersonalKeys(meta)) {
+    const col = mapping[k];
+    if (typeof col === 'number') plain.add(col);
+  }
   return cells.map((c, i) => {
-    if (pii.has(i) || isCinShaped(c)) return maskValue(c);
+    if (pii.has(i) || (isCinShaped(c) && !plain.has(i))) return maskValue(c);
     if (!mapped.has(i) && headers?.[i] !== undefined && isPersonalHeader(headers[i]!)) return maskValue(c);
     return c;
   });

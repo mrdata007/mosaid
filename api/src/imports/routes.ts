@@ -11,11 +11,12 @@
 //   dropped. Same id + same file again: the same job.
 // POST /v1/imports/:id/check  { fromRow }               one dry-run chunk (engine.checkChunk)
 // POST /v1/imports/:id/run    { fromRow, mappingHash }  one run chunk, fresh PIN (401 pin_required)
-// GET  /v1/imports/:id/report                           .xlsx of the refused / warned lines
+// GET  /v1/imports/:id/report                           .xlsx of the refused lines only (cells as typed + reason)
 // GET  /v1/imports/templates/:target                    .xlsx model of the target
 // Another company's job, another person's, a hidden pack job: 404 everywhere (the database).
 import {
   FILE_MAX_BYTES,
+  fold,
   ImportCheckBody,
   ImportJobParams,
   ImportRunBody,
@@ -100,6 +101,23 @@ export function lineMessages(l: { code: string | null; params: Record<string, st
     out.push(importMessage(w.code, w.params ?? {}));
   });
   return out.join(' ; ');
+}
+
+/** "modele-factures-clients-impayees-d-ouverture.xlsx": the target's French name, plain ASCII. */
+export function templateFileName(labelFr: string): string {
+  const slug = fold(labelFr)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return `modele-${slug || 'import'}.xlsx`;
+}
+
+/** The last column of the refused-lines file: never a header a target maps (re-sent, it stays unused). */
+export const REASON_HEADER = 'Motif du refus (Mosaid)';
+
+/** One line of the refused-lines file: its cells as typed, then "ligne N : why". */
+export function reportRow(l: { line: number; cells: (string | number | boolean | null)[] | null; code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }, width: number): WriteCell[] {
+  return [...Array.from({ length: width }, (_, i) => l.cells?.[i] ?? null), `ligne ${l.line} : ${lineMessages(l)}`];
 }
 
 /** The headers every answer of the import scopes carries (downloads included). */
@@ -200,10 +218,8 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
       const r = await reportLines(engine, token, p.data.id);
       const width = r.headers.length;
-      const rows: WriteCell[][] = [
-        [...r.headers, 'Ligne', 'Erreur'],
-        ...r.lines.map((l) => [...Array.from({ length: width }, (_, i) => l.cells?.[i] ?? null), l.line, lineMessages(l)]),
-      ];
+      // the refused lines only, the file's own (mapped) columns in its order, then why: fix and send again
+      const rows: WriteCell[][] = [[...r.headers, REASON_HEADER], ...r.lines.map((l) => reportRow(l, width))];
       const base = r.fileName.replace(/\.[A-Za-z0-9]{1,5}$/, '');
       return sendXlsx(reply, `lignes-refusees-${base}.xlsx`, writeXlsx([{ name: 'Lignes refusées', rows, textColumns: Array.from({ length: width }, (_, i) => i) }]));
     });
@@ -235,7 +251,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       ];
       return sendXlsx(
         reply,
-        `modele-${meta.key}.xlsx`,
+        templateFileName(meta.labelFr),
         writeXlsx([
           { name: 'Modèle', rows: [meta.fields.map((f) => f.labelFr), meta.fields.map((f) => f.example)], textColumns },
           { name: 'Aide', rows: help },

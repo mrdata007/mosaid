@@ -213,7 +213,9 @@ describe('upload', () => {
   it('limits: a 4th open job -> 409 quota_exceeded before the body', async () => {
     const C = await seedCompany(t, 'Import Api Limites');
     for (let i = 0; i < 3; i++) expect((await upload(tok(C, 'owner'), randomUUID(), csv([`L${i};;`]))).status).toBe(200);
-    const r = await upload(tok(C, 'owner'), randomUUID(), csv(['L4;;']), 'test_partners', { 'content-length': String(10 * 1024 * 1024) });
+    // another target: the three fresh tests of test_partners still hold their places (BUG-11 frees only
+    // the same target's, or ones older than 30 min)
+    const r = await upload(tok(C, 'owner'), randomUUID(), csv(['L4;;']), 'test_block', { 'content-length': String(10 * 1024 * 1024) });
     expect([r.status, r.body.code]).toEqual([409, 'quota_exceeded']);
   });
 });
@@ -292,11 +294,12 @@ describe('check (dry run) and run', () => {
       ['error', true],
       ['error', true],
     ]);
-    // the refused-lines file after Importer: the original columns of the refused lines, + Ligne, Erreur; CIN masked
+    // the refused-lines file after Importer: the mapped columns of the refused lines, + the reason ("ligne N : …");
+    // the job has ended, so its cells come from imports.rows: the personal column stays masked
     const rep = await app.inject({ method: 'GET', url: `/v1/imports/${jobId}/report`, headers: bearer(owner) });
     expect(rep.statusCode).toBe(200);
     const xml = rep.rawPayload.toString('utf8');
-    for (const v of ['Atlas Mauvais ICE', '00123456700009', 'Atlas Double', 'Atlas CIN', 'Ligne', 'Erreur']) expect(xml, v).toContain(v);
+    for (const v of ['Atlas Mauvais ICE', '00123456700009', 'Atlas Double', 'Atlas CIN', 'Motif du refus (Mosaid)', 'ligne 4 : ']) expect(xml, v).toContain(v);
     expect(xml).not.toContain('Atlas Un<');
     expect(xml).not.toContain('Atlas Trois');
     expect(xml).not.toContain(CIN);
@@ -325,6 +328,30 @@ describe('check (dry run) and run', () => {
     expect(await customersNamed(A.companyId, 'Atlas%')).toBe(before);
     const rows = await rowsOf(owner, id);
     expect(rows.rows.find((r) => r.line === 9)).toMatchObject({ status: 'exists' });
+  });
+
+  it('BUG-4 all or nothing with a footer: the TOTAL line and the note under the table are skipped, never block the file, never a record', async () => {
+    const owner = tok(A, 'owner');
+    const id = randomUUID();
+    const file = csv(['Pied Un;001234567000489;', 'Pied Deux;001234567000490;', 'TOTAL;;', ';;', 'Total clients exportés : 2;;']);
+    expect((await upload(owner, id, file, 'test_block')).status).toBe(200);
+    const h = await mapJob(owner, id);
+    expect((await checkAll(owner, id)).counts).toEqual({ ok: 2, warning: 3 });
+    expect((await rowsOf(owner, id)).rows.map((x) => [x.line, x.status, x.code])).toEqual([
+      [2, 'ok', null],
+      [3, 'ok', null],
+      [4, 'warning', 'footer_skipped'],
+      [5, 'warning', 'footer_skipped'],
+      [6, 'warning', 'footer_skipped'],
+    ]);
+    const end = await runAll(owner, id, h);
+    expect(end).toMatchObject({ status: 'done', counts: { created: 2, error: 3 } });
+    expect(await customersNamed(A.companyId, 'Pied%')).toBe(2);
+    expect(await customersNamed(A.companyId, 'TOTAL')).toBe(0);
+    expect(await customersNamed(A.companyId, 'Total%')).toBe(0);
+    // not refused lines: the refused-lines file has none
+    const rep = await app.inject({ method: 'GET', url: `/v1/imports/${id}/report`, headers: bearer(owner) });
+    expect(rep.rawPayload.toString('utf8')).not.toContain('TOTAL');
   });
 
   it('all or nothing: a clean check, then a line refused at run -> nothing written, back to checked with the error + blocked_by_other_line', async () => {
@@ -477,7 +504,8 @@ describe('downloads, logs, purge', () => {
     expect(tpl.statusCode).toBe(200);
     for (const res of [tpl]) {
       expect(res.headers['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      expect(String(res.headers['content-disposition'])).toMatch(/^attachment; filename="modele-test_partners\.xlsx"/);
+      // BUG-8: the template is named after the target's French label
+      expect(String(res.headers['content-disposition'])).toMatch(/^attachment; filename="modele-clients-test\.xlsx"/);
       expect(res.headers['content-security-policy']).toBe("sandbox; default-src 'none'");
       expect(res.headers['x-content-type-options']).toBe('nosniff');
       expect(res.headers['cache-control']).toBe('no-store');
@@ -492,8 +520,11 @@ describe('downloads, logs, purge', () => {
     expect(String(rep.headers['content-disposition'])).toMatch(/^attachment; filename="lignes-refusees-clients\.xlsx"/);
     expect(rep.headers['cache-control']).toBe('no-store');
     expect(rep.headers['content-security-policy']).toBe("sandbox; default-src 'none'");
-    expect(rep.rawPayload.toString('utf8')).not.toContain(CIN); // stored zip: the XML is plain text inside
+    // BUG-3: the author's own refused line, as he typed it (CIN included), to fix and send again; the
+    // accepted line is not there (another person gets 404: see the isolation test)
+    expect(rep.rawPayload.toString('utf8')).toContain(`AX${CIN}`); // stored zip: the XML is plain text inside
     expect(rep.rawPayload.toString('utf8')).toContain('Rapport');
+    expect(rep.rawPayload.toString('utf8')).not.toContain('Rapport Bon');
     await op('imports.cancel', owner, { jobId: id });
     expect(await liveCells(id)).toBe(0);
   });

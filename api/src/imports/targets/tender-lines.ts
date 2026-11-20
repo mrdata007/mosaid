@@ -104,7 +104,7 @@ export const tenderLinesTarget: ImportTarget<TenderLineRecord, TenderLineLookups
     if (priceText !== null) {
       const m = parseMoney(cells.unitPrice ?? null);
       if (!m.ok) return refused('invalid_value', { field: label('unitPrice'), value: priceText, reason: m.reason });
-      if (m.centimes < 0) return refused('invalid_amount');
+      if (m.centimes < 0) return refused('invalid_amount', { field: label('unitPrice'), value: priceText, reason: 'negative' });
       unitPriceCentimes = m.centimes;
     }
     let vatRateBp: number | null = null;

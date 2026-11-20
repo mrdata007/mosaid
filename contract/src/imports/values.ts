@@ -136,6 +136,40 @@ export function parseBool(v: ValueCell): boolean | null {
   return null;
 }
 
+export type PhoneResult = { ok: true; phone: string | null; padded?: boolean } | { ok: false };
+
+/**
+ * A phone cell -> the form the partner forms store and accept (contract core.ts: "+" then 9-15
+ * digits, or digits only): a Moroccan number becomes its 10-digit national form "0612345678"
+ * (+212 / 00212 / 212 prefix, a "(0)" after it, spaces, dots, dashes, slashes and brackets dropped);
+ * a foreign number keeps "+" and its digits ("0033 1 23…" -> "+33123…"). A 9-digit number (an Excel
+ * number cell, or text) that lost its 0 gets it back (padded: true, a warning). Anything else
+ * (letters, too few or too many digits) -> { ok: false }. Blank -> { ok: true, phone: null }.
+ */
+export function normalizePhone(v: ValueCell): PhoneResult {
+  if (v === null || v instanceof Date || typeof v === 'boolean') return v === null ? { ok: true, phone: null } : { ok: false };
+  if (typeof v === 'number' && !(Number.isSafeInteger(v) && v > 0)) return { ok: false };
+  const s = String(v)
+    .replace(/[\s  .\-–—/()[\]]/g, '')
+    .trim();
+  if (s === '') return { ok: true, phone: null };
+  if (!/^\+?\d+$/.test(s)) return { ok: false };
+  let intl: string | null = null;
+  if (s.startsWith('+')) intl = s.slice(1);
+  else if (s.startsWith('00')) intl = s.slice(2);
+  else if (/^212\d{9,10}$/.test(s)) intl = s;
+  if (intl !== null) {
+    if (intl.startsWith('212')) {
+      const rest = intl.slice(3).replace(/^0(?=\d{9}$)/, '');
+      return /^[5-8]\d{8}$/.test(rest) ? { ok: true, phone: `0${rest}` } : { ok: false };
+    }
+    return /^[1-9]\d{7,14}$/.test(intl) ? { ok: true, phone: `+${intl}` } : { ok: false };
+  }
+  if (/^0[5-8]\d{8}$/.test(s)) return { ok: true, phone: s };
+  if (/^[5-8]\d{8}$/.test(s)) return { ok: true, phone: `0${s}`, padded: true };
+  return { ok: false };
+}
+
 export interface IceResult {
   ice: string | null;
   warning?: 'ice_format' | 'ice_padded';
