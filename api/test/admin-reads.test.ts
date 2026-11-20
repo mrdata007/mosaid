@@ -203,7 +203,7 @@ describe('T24: health shows yes / no flags only, never a value', () => {
     expect(h.body.flags).toEqual({ sms: 'yes', email: 'no', aiClient: 'yes', inboxReader: 'yes' });
     for (const s of SECRETS) expect(h.raw).not.toContain(s);
     for (const v of Object.values(h.body.flags as Record<string, string>)) expect(['yes', 'no']).toContain(v);
-    expect(h.body.lastMigration).toBe('0209_staff_onboarding');
+    expect(h.body.lastMigration).toBe('0212_tender_notice_details');
     expect((h.body.jobs as { job: string }[]).map((j) => j.job)).toEqual(['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat']);
   });
 

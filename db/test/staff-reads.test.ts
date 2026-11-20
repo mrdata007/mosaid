@@ -296,7 +296,7 @@ describe('heartbeats, server flags, T24 health', () => {
     const h = (await asStaff((q) => q<{ r: Record<string, unknown> }>('SELECT staff.health($1) AS r', [lect])))[0]!.r;
     expect(h.flags).toEqual({ sms: null, email: null, ai_client: null, inbox_reader: null });
     expect((h.jobs as { state: string }[]).every((j) => j.state === 'unknown')).toBe(true);
-    expect(h.lastMigration).toBe('0209_staff_onboarding');
+    expect(h.lastMigration).toBe('0212_tender_notice_details');
   });
 
   it('record_heartbeat (migration login): ok / failed / late; last_ok_at kept on a failure; detail alphabet checked', async () => {

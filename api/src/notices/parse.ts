@@ -41,6 +41,22 @@ export interface ParsedNotice {
   submission_deadline_local: string | null;
   site_visit_local: string | null;
   opening_local: string | null;
+  /** Where the bids are opened (the page gives the place; the date is often absent). */
+  opening_place: string | null;
+  /** Casablanca wall-clock 'YYYY-MM-DDTHH:MM' the notice went online. */
+  published_local: string | null;
+  notice_type: string | null;
+  /** "Domaines d'activité", one per line, joined with " ; ". */
+  activity_domains: string | null;
+  /** null = none required ("-"). */
+  agrements: string | null;
+  /** The meeting (réunion), null = none. */
+  meeting: string | null;
+  /** Variants allowed: true / false / null (not said). */
+  variant: boolean | null;
+  plans_price_centimes: number | null;
+  withdrawal_address: string | null;
+  submission_address: string | null;
   parse_status: 'ok' | 'partiel' | 'illisible';
   missing: NoticeFieldName[];
 }
@@ -147,18 +163,28 @@ function validDay(y: number, mo: number, d: number): boolean {
 }
 
 /**
- * "09/12/2026 10:00", "09/12/2026 à 10h00", "09-12-2026 - 10:00" -> '2026-12-09T10:00' (Casablanca
+ * "09/12/2026 10:00", "09/12/2026 à 10h00", "Mar 09 Fév 2027 10:30" -> '2026-12-09T10:00' (Casablanca
  * wall-clock: the portal's own time; the database reads it in Africa/Casablanca). No hour -> null.
  */
+const MONTHS: Record<string, number> = {
+  jan: 1, janv: 1, janvier: 1, fev: 2, fevr: 2, fevrier: 2, mar: 3, mars: 3, avr: 4, avril: 4, mai: 5, juin: 6,
+  juil: 7, juillet: 7, aou: 8, aout: 8, sep: 9, sept: 9, septembre: 9, oct: 10, octobre: 10, nov: 11, novembre: 11,
+  dec: 12, decembre: 12,
+};
+
 export function parseDateTimeFr(raw: string): string | null {
   const s = norm(raw);
+  let d: number, mo: number, y: number, h: number, mi: number;
   const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*(?:a|-|,)?\s*(\d{1,2})\s*[:h]\s*(\d{2})(?:\s*(?:mn|min))?$/.exec(s);
-  if (!m) return null;
-  const d = Number(m[1]);
-  const mo = Number(m[2]);
-  const y = Number(m[3]);
-  const h = Number(m[4]);
-  const mi = Number(m[5]);
+  // The portal's own wording (MI0 probe, 2026-11-20): "Mar 09 Fév 2027 10:30", weekday optional.
+  const t = /^(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?,?\s+)?(\d{1,2})\s+([a-z]{3,9})\.?\s+(\d{4})\s*(?:a|-|,)?\s*(\d{1,2})\s*[:h]\s*(\d{2})$/.exec(s);
+  if (m) {
+    [d, mo, y, h, mi] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])];
+  } else if (t && MONTHS[t[2]!] !== undefined) {
+    [d, mo, y, h, mi] = [Number(t[1]), MONTHS[t[2]!]!, Number(t[3]), Number(t[4]), Number(t[5])];
+  } else {
+    return null;
+  }
   if (!validDay(y, mo, d) || h > 23 || mi > 59) return null;
   const p = (n: number) => String(n).padStart(2, '0');
   return `${y}-${p(mo)}-${p(d)}T${p(h)}:${p(mi)}`;
@@ -185,65 +211,171 @@ export function parseNature(raw: string): Nature | null {
 }
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE = /(?:\+212|00212|\b0)\s?[5-8](?:[\s.-]?\d{2}){4}\b/g;
+// Moroccan numbers however written: "0661 23 45 67", "+212 661234567", "(+212) 6 66114279", "05-24-4129-65".
+const PHONE = /(?:\(\s*\+?212\s*\)|\+212|00212|\b0)\s?[5-8](?:[\s.-]?\d){8}\b/g;
+// A person named after a civility ("Monsieur HADRIA Abdellah", "Mme. X"): the name is dropped.
+// Case-sensitive on purpose: the name words must start with a capital ("10 m de long" is not a person).
+const PERSON =
+  /\b(?:(?:[Mm]onsieur|MONSIEUR|[Mm]adame|MADAME|[Mm]ademoiselle|MADEMOISELLE|Mr|MR|Mme|MME|Mlle|MLLE)\.?|M\.)\s+(?:[A-ZÀ-Ý][\p{L}'’-]*\.?\s*){1,4}/gu;
 
 /** Plain text, one line, within the limit, no personal contact left in it; else null. */
 export function cleanText(raw: string, max: number): string | null {
-  const s = raw.replace(EMAIL, '…').replace(PHONE, '…').replace(/\s+/g, ' ').trim();
+  const s = raw.replace(EMAIL, '…').replace(PHONE, '…').replace(PERSON, '… ').replace(/\s+/g, ' ').trim();
   if (!s || s.length > max || /[\u0000-\u001f\u007f]/.test(s)) return null;
   if (/^(-+|néant|neant|n\/a|\.+)$/i.test(s)) return null;
   return s;
 }
 
-// ---- detail page -------------------------------------------------------------------------------
 
-/** Each field's labels, normalised (norm()); the first line starting with one of them carries it. */
-const LABELS: Record<Exclude<NoticeFieldName, never>, string[]> = {
+// ---- detail page -------------------------------------------------------------------------------
+//
+// The real page (MI0 probe, 2026-11-20, saved in erp-data/marches-samples): one block per label, the
+// label on its own line ending with ":" ("Objet :"), or followed by a ":" line ("Acheteur public" / ":"),
+// or by "*" then ":" ("Estimation (en Dhs TTC)" / "*" / ":"); then the value on one or more lines. A long
+// list is shown twice, short then full, separated by "..." -> the full one is kept. Blocks end at the next
+// label or at an "@@@@" separator. Everything from "Contact administratif" on is never read (a person's
+// name, e-mail and phones). The older "Label : value" on one line and "<th>Label</th><td>value</td>"
+// layouts still read.
+
+/** Each field's labels, normalised (norm()). */
+const LABELS: Record<NoticeFieldName, string[]> = {
   reference: ['reference de la consultation', 'reference', "n° ao", "no ao", "numero de l'appel d'offres", "n° de l'appel d'offres"],
   object: ['objet de la consultation', 'objet du marche', 'objet'],
-  buyer: ['acheteur public', 'maitre d\'ouvrage', 'organisme', 'entite publique'],
+  buyer: ['acheteur public', "maitre d'ouvrage", 'organisme', 'entite publique'],
   place: ["lieu d'execution", 'lieu de realisation'],
-  deadline: ['date limite de remise des plis', 'date et heure limite de remise des plis', 'date limite'],
-  estimate: ['estimation du cout des prestations', 'estimation', 'estimation (en dhs ttc)'],
+  deadline: ['date et heure limite de remise des plis', 'date limite de remise des plis', 'date limite'],
+  estimate: ['estimation (en dhs ttc)', 'estimation du cout des prestations', 'estimation'],
   caution: ['caution provisoire', 'montant de la caution provisoire'],
-  qualification: ['qualifications et classifications', 'qualification et classification', 'qualification', 'classification', 'agrement'],
-  site_visit: ['visite des lieux', 'date de la visite des lieux'],
+  qualification: ['qualifications et classifications', 'qualification et classification', 'qualifications', 'qualification', 'classification'],
+  site_visit: ['visites des lieux', 'visite des lieux', 'date de la visite des lieux'],
   opening: ["seance d'ouverture des plis", "date d'ouverture des plis", 'ouverture des plis'],
   procedure: ['type de procedure', 'procedure de passation', 'procedure'],
   nature: ['categorie principale', 'categorie', 'nature des prestations'],
 };
 
-const ALL_LABELS = Object.values(LABELS).flat();
-const startsWithLabel = (line: string) => {
-  const n = norm(line);
-  return ALL_LABELS.some((l) => n === l || n.startsWith(`${l} `) || n.startsWith(`${l}:`));
-};
+/** The other blocks read (no status rule depends on them). */
+const EXTRA_LABELS = {
+  published: ['date de mise en ligne'],
+  notice_type: ["type d'annonce"],
+  domains: ["domaines d'activite"],
+  agrements: ['agrements', 'agrement'],
+  meeting: ['reunion'],
+  variant: ['variante', 'variantes'],
+  plans_price: ["prix d'acquisition des plans"],
+  withdrawal: ['adresse de retrait des dossiers'],
+  submission: ['adresse de depot des offres'],
+  opening_place: ["lieu d'ouverture des plis"],
+} as const;
+
+/** Every label the detail parser looks for (normalised); the probe compares real pages with it. */
+export const ALL_LABELS: string[] = [...Object.values(LABELS).flat(), ...Object.values(EXTRA_LABELS).flat()];
+
+const STOP_AT = 'contact administratif';
+const LIST_BREAK = '...';
+const SEPARATOR = /^@{3,}$/;
+const MARK = /^[*:]$/;
+
+/** A label known to us at the start of the normalised line (whole words). */
+function knownLabel(n: string): string | undefined {
+  return ALL_LABELS.filter((l) => n === l || n.startsWith(`${l} `) || n.startsWith(`${l}:`)).sort((a, b) => b.length - a.length)[0];
+}
+
+interface Block {
+  label: string;
+  lines: string[];
+}
 
 /**
- * The value after a label: the rest of the line after the label's own colon ("Objet : X"; the label
- * part may carry words but no digit, e.g. "Estimation (en Dhs TTC) :"), or the next line when the label
- * stands alone ("<th>Objet</th><td>X</td>"). A next line that is itself a label is not a value.
+ * The label at line i, if any, with the inline value and how many lines the label takes.
+ * - "Xxx :" (nothing after the colon), any wording without digits -> a label;
+ * - "Known label : value" -> a label with an inline value;
+ * - "Xxx" then ":" (or "*" then ":") -> a label;
+ * - a known label alone on its line ("<th>Objet</th>") -> a label.
  */
-function findValue(lines: string[], labels: string[]): string | null {
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const n = norm(line);
-    const label = labels.find((l) => n === l || n.startsWith(`${l} `) || n.startsWith(`${l}:`));
-    if (!label) continue;
-    const colon = line.indexOf(':');
-    const head = colon >= 0 ? norm(line.slice(0, colon)) : n;
-    if (colon >= 0 && !/\d/.test(head.slice(label.length))) {
-      const rest = line.slice(colon + 1).trim();
-      if (rest) return rest;
-    } else if (n !== label) {
-      // The label's words followed by something else (no colon): not this field's line.
+function labelAt(lines: string[], i: number, pageLabels: Set<string> | null): { label: string; inline: string; span: number } | null {
+  const line = lines[i]!;
+  const colon = line.indexOf(':');
+  if (colon > 0) {
+    const head = line.slice(0, colon).replace(/\*/g, '').trim();
+    const rest = line.slice(colon + 1).trim();
+    const n = norm(head);
+    // A label is worded like one ("Date de mise en ligne"), not shouted: a capitalised value line that
+    // happens to end with ":" ("TRAVAUX DE CONSTRUCTION DU CHU :") is not a label.
+    const letters = head.replace(/[^\p{L}]/gu, '');
+    const shouted = letters.length > 3 && letters.replace(/[^\p{Lu}]/gu, '').length / letters.length > 0.6;
+    if (n.length >= 2 && n.length <= 80 && !/\d/.test(n) && !shouted) {
+      const k = knownLabel(n);
+      // "Xxx :" alone: a label when we know the wording, or when the page itself marks it as a label
+      // (its label cells); a value line ending with ":" ("Fourniture de matériel suivant :") is not one.
+      if (rest === '' && (k === n || pageLabels === null || pageLabels.has(n))) return { label: n, inline: '', span: 1 };
+      if (k && (n === k || /^[^a-z]*$/.test(n.slice(k.length)) || n.slice(k.length).startsWith(' ('))) return { label: n, inline: rest, span: 1 };
+    }
+  }
+  const n = norm(line.replace(/\*/g, ''));
+  if (n.length < 2 || n.length > 80 || /\d/.test(n) || MARK.test(line)) return null;
+  if (lines[i + 1] === ':') return { label: n, inline: '', span: 2 };
+  if (lines[i + 1] === '*' && lines[i + 2] === ':') return { label: n, inline: '', span: 3 };
+  if (knownLabel(n) === n) return { label: n, inline: '', span: 1 };
+  return null;
+}
+
+/** The page cut into label blocks, up to (never including) the contact block. */
+export function noticeBlocks(html: string): Block[] {
+  // The portal puts every label in a cell of class "intitule…": those texts are the page's labels.
+  const cells = [...html.matchAll(/<div\b[^>]*class\s*=\s*["'][^"']*\bintitule[^"']*["'][^>]*>([\s\S]{0,600}?)<\/div>/gi)];
+  const pageLabels =
+    cells.length > 0
+      ? new Set(cells.map((m) => norm(decodeEntities(m[1]!.replace(/<[^>]*>/g, ' ')).replace(/\*/g, '')).replace(/\s*:\s*$/, '').trim()))
+      : null;
+  const all = htmlToLines(html);
+  const from = all.findIndex((l) => norm(l) === 'details de la consultation');
+  const lines = from >= 0 ? all.slice(from + 1) : all;
+  const blocks: Block[] = [];
+  let cur: Block | null = null;
+  for (let i = 0; i < lines.length; ) {
+    const n = norm(lines[i]!);
+    if (n.startsWith(STOP_AT)) break;
+    if (SEPARATOR.test(lines[i]!)) {
+      cur = null;
+      i++;
       continue;
     }
-    const next = lines[i + 1];
-    if (next === undefined || next.trim().endsWith(':') || startsWithLabel(next)) return null;
-    return next.trim();
+    const lab = labelAt(lines, i, pageLabels);
+    if (lab) {
+      cur = { label: lab.label, lines: lab.inline ? [lab.inline] : [] };
+      blocks.push(cur);
+      i += lab.span;
+      continue;
+    }
+    if (cur && !MARK.test(lines[i]!)) cur.lines.push(lines[i]!);
+    i++;
   }
-  return null;
+  return blocks;
+}
+
+/** A block's value lines: the full list after "...", repeated lines once. */
+function valueLines(b: Block): string[] {
+  const cut = b.lines.lastIndexOf(LIST_BREAK);
+  const vs = cut >= 0 ? b.lines.slice(cut + 1) : b.lines;
+  const out: string[] = [];
+  for (const v of vs) if (v !== LIST_BREAK && out[out.length - 1] !== v) out.push(v);
+  return out;
+}
+
+const NONE = /^(-+|néant|neant|aucune?|n\/a)$/i;
+
+/** The first block for one of these labels that carries a value (a later empty repeat is skipped). */
+function block(blocks: Block[], labels: readonly string[]): { found: boolean; lines: string[] } {
+  let found = false;
+  for (const l of labels) {
+    for (const b of blocks) {
+      if (b.label !== l && !b.label.startsWith(`${l} (`)) continue;
+      found = true;
+      const v = valueLines(b);
+      if (v.length > 0) return { found, lines: v };
+    }
+  }
+  return { found, lines: [] };
 }
 
 const CORE: NoticeFieldName[] = ['reference', 'object', 'buyer'];
@@ -251,37 +383,65 @@ const LIST_FIELDS: NoticeFieldName[] = ['procedure', 'place', 'deadline', 'estim
 
 /** The notice of one detail page. Never throws on bad content: what cannot be read is missing. */
 export function parseNoticePage(key: NoticeKey, html: string): ParsedNotice {
-  const lines = htmlToLines(html);
-  const get = (f: NoticeFieldName) => findValue(lines, LABELS[f]);
-  const date = (f: NoticeFieldName) => {
-    const v = get(f);
-    return v ? parseDateTimeFr(v) : null;
+  const blocks = noticeBlocks(html);
+  const get = (labels: readonly string[]) => block(blocks, labels);
+  /** One-line value (the block's lines joined by sep); "-" = none. */
+  const joined = (labels: readonly string[], sep: string) => {
+    const v = get(labels).lines;
+    if (v.length === 0 || (v.length === 1 && NONE.test(v[0]!.trim()))) return null;
+    return v.join(sep);
   };
-  const amount = (f: NoticeFieldName) => {
-    const v = get(f);
-    return v ? parseAmountFr(v) : null;
-  };
-  const text = (f: NoticeFieldName, max: number) => {
-    const v = get(f);
+  const text = (labels: readonly string[], max: number, sep = ' ') => {
+    const v = joined(labels, sep);
     return v ? cleanText(v, max) : null;
   };
-  const procRaw = get('procedure');
-  const natRaw = get('nature');
+  /** The date at the start of the block ("14/10/2026 10:00 , STEP AFOURER" -> the date; the rest dropped). */
+  const date = (labels: readonly string[]) => {
+    const first = get(labels).lines[0];
+    if (!first || NONE.test(first.trim())) return null;
+    const whole = parseDateTimeFr(first);
+    if (whole) return whole;
+    const lead = /^\s*(.{8,40}?\d{1,2}\s*[:h]\s*\d{2})(?:\s*(?:mn|min))?\s*(?:[,;|-]|$)/i.exec(first)?.[1];
+    return lead ? parseDateTimeFr(lead) : null;
+  };
+  const amount = (labels: readonly string[]) => {
+    const v = get(labels).lines[0];
+    return v ? parseAmountFr(v) : null;
+  };
+  /** Said to be none ("-") on the page: not missing, just empty. */
+  const saysNone = (labels: readonly string[]) => {
+    const b = get(labels);
+    return b.found && (b.lines.length === 0 || (b.lines.length === 1 && NONE.test(b.lines[0]!.trim())));
+  };
+
+  const procRaw = joined(LABELS.procedure, ' ');
+  const natRaw = joined(LABELS.nature, ' ');
+  const variantRaw = joined(EXTRA_LABELS.variant, ' ');
   const p: ParsedNotice = {
     org: key.org,
     ref: key.ref,
     procedure: procRaw ? parseProcedure(procRaw) : null,
     nature: natRaw ? parseNature(natRaw) : null,
-    reference: text('reference', 100),
-    object: text('object', 2000),
-    buyer_name: text('buyer', 200),
-    place: text('place', 200),
-    estimate_centimes: amount('estimate'),
-    caution_centimes: amount('caution'),
-    qualification_text: text('qualification', 1000),
-    submission_deadline_local: date('deadline'),
-    site_visit_local: date('site_visit'),
-    opening_local: date('opening'),
+    reference: text(LABELS.reference, 100),
+    object: text(LABELS.object, 2000),
+    buyer_name: text(LABELS.buyer, 200),
+    place: text(LABELS.place, 200, ', '),
+    estimate_centimes: amount(LABELS.estimate),
+    caution_centimes: amount(LABELS.caution),
+    qualification_text: text(LABELS.qualification, 2000, ' ; '),
+    submission_deadline_local: date(LABELS.deadline),
+    site_visit_local: date(LABELS.site_visit),
+    opening_local: date(LABELS.opening),
+    opening_place: text(EXTRA_LABELS.opening_place, 500),
+    published_local: date(EXTRA_LABELS.published),
+    notice_type: text(EXTRA_LABELS.notice_type, 200),
+    activity_domains: text(EXTRA_LABELS.domains, 2000, ' ; '),
+    agrements: text(EXTRA_LABELS.agrements, 1000, ' ; '),
+    meeting: text(EXTRA_LABELS.meeting, 500),
+    variant: variantRaw === null ? null : /^oui\b/i.test(variantRaw) ? true : /^non\b/i.test(variantRaw) ? false : null,
+    plans_price_centimes: amount(EXTRA_LABELS.plans_price),
+    withdrawal_address: text(EXTRA_LABELS.withdrawal, 1000),
+    submission_address: text(EXTRA_LABELS.submission, 1000),
     parse_status: 'ok',
     missing: [],
   };
@@ -294,13 +454,13 @@ export function parseNoticePage(key: NoticeKey, html: string): ParsedNotice {
     place: p.place !== null,
     deadline: p.submission_deadline_local !== null,
     estimate: p.estimate_centimes !== null,
-    caution: p.caution_centimes !== null,
-    qualification: p.qualification_text !== null,
-    site_visit: p.site_visit_local !== null,
-    opening: p.opening_local !== null,
+    caution: p.caution_centimes !== null || saysNone(LABELS.caution),
+    qualification: p.qualification_text !== null || saysNone(LABELS.qualification),
+    // No visit / no opening date on the page is an answer, not a gap.
+    site_visit: p.site_visit_local !== null || saysNone(LABELS.site_visit),
+    opening: p.opening_local !== null || !get(LABELS.opening).found,
   };
   p.missing = (Object.keys(has) as NoticeFieldName[]).filter((f) => !has[f]);
   p.parse_status = CORE.some((f) => !has[f]) ? 'illisible' : LIST_FIELDS.some((f) => !has[f]) ? 'partiel' : 'ok';
   return p;
 }
-

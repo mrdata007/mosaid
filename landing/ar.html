@@ -50,6 +50,7 @@
   <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M19.5 11.2 12 18.7a4.6 4.6 0 0 1-6.5-6.5l7.9-7.9a3.1 3.1 0 0 1 4.4 4.4l-7.6 7.6a1.5 1.5 0 0 1-2.2-2.2L15 7.1"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
   <symbol id="i-face" viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
   <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/></symbol>
@@ -289,6 +290,14 @@
           </div>
         </div>
       </div>
+      <!-- Ask Said: example questions drift up behind the prompt bar (decorative; the bar opens the demo form) -->
+      <div class="asksaid reveal" data-asksaid>
+        <ul class="sr-only" aria-label="أمثلة على أسئلة لسعيد:"><li>ما المدفوعات المقرّرة هذا الأسبوع؟</li><li>مَن أكبر المدينين لي الآن؟</li><li>ما الكفالات البنكية التي لم يُفرَج عنها بعد؟</li><li>أيّ طلبات العروض تنتهي آجالها قبل الجمعة؟</li><li>كم رصيد الخزينة اليوم؟</li><li>كم هامش ربحي في الصفقة <bdi dir="ltr">M-2026-014</bdi>؟</li><li>ما الأصناف التي نزلت تحت الحدّ الأدنى للمخزون؟</li><li>ما فواتير المورّدين التي تنتظر مصادقتي؟</li></ul>
+        <div class="asksaid__drift" aria-hidden="true"><div class="asksaid__track"><ul><li>ما المدفوعات المقرّرة هذا الأسبوع؟</li><li>مَن أكبر المدينين لي الآن؟</li><li>ما الكفالات البنكية التي لم يُفرَج عنها بعد؟</li><li>أيّ طلبات العروض تنتهي آجالها قبل الجمعة؟</li><li>كم رصيد الخزينة اليوم؟</li><li>كم هامش ربحي في الصفقة <bdi dir="ltr">M-2026-014</bdi>؟</li><li>ما الأصناف التي نزلت تحت الحدّ الأدنى للمخزون؟</li><li>ما فواتير المورّدين التي تنتظر مصادقتي؟</li></ul><ul><li>ما المدفوعات المقرّرة هذا الأسبوع؟</li><li>مَن أكبر المدينين لي الآن؟</li><li>ما الكفالات البنكية التي لم يُفرَج عنها بعد؟</li><li>أيّ طلبات العروض تنتهي آجالها قبل الجمعة؟</li><li>كم رصيد الخزينة اليوم؟</li><li>كم هامش ربحي في الصفقة <bdi dir="ltr">M-2026-014</bdi>؟</li><li>ما الأصناف التي نزلت تحت الحدّ الأدنى للمخزون؟</li><li>ما فواتير المورّدين التي تنتظر مصادقتي؟</li></ul></div></div>
+        <span class="asksaid__blur asksaid__blur--top" aria-hidden="true"></span><span class="asksaid__blur asksaid__blur--bottom" aria-hidden="true"></span>
+        <a class="asksaid__bar" href="demo.html" data-demo><svg class="icon asksaid__spark" aria-hidden="true"><use href="#i-spark"/></svg><span class="asksaid__label">اسأل سعيد عن أي شيء</span><span class="asksaid__tools" aria-hidden="true"><span class="asksaid__tool asksaid__tool--clip" title="إرفاق ملف"><svg class="icon"><use href="#i-clip"/></svg></span><span class="asksaid__tool" title="تحدّث"><svg class="icon"><use href="#i-mic"/></svg></span></span></a>
+      </div>
+      <p class="asksaid__note reveal">تطرح سؤالك، فيأتيك الجواب من أرقام شركتك.</p>
       <div class="ai__cta reveal"><a class="btn btn--light btn--lg" href="demo.html" data-demo>اكتشف سعيد</a></div>
     </div>
   </section>

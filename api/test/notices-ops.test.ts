@@ -83,6 +83,44 @@ describe('tender_notices through the API', () => {
     expect(caution.rows.map((r) => r.reference)).toEqual(['1/2030']);
   });
 
+  it('get: the details of the page (0212), only on the sheet, not in the list', async () => {
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_notice_importer');
+      const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
+      await q('SELECT app.notice_import_publish($1, $2::jsonb)', [
+        run,
+        JSON.stringify([
+          {
+            org: 'cmsale', ref: '5004', procedure: 'aoo', nature: 'travaux', reference: '4/2030', object: 'Bloc sanitaire', buyer_name: 'Commune de Rabat',
+            place: 'Rabat', estimate_centimes: 50_000_000, submission_deadline_local: '2020-12-15T10:00', published_local: '2030-11-04T09:15',
+            notice_type: 'Annonce de consultation', activity_domains: 'Travaux / Gros œuvre ; Travaux / Voirie', variant: true,
+            plans_price_centimes: 25_000, withdrawal_address: 'Service des marchés', submission_address: 'Dépôt électronique', opening_place: 'Salle B',
+            meeting: 'Appeler Mme fictif@example.invalid', missing: ['caution', 'qualification'],
+          },
+        ]),
+      ]);
+      await q('SELECT app.notice_import_end($1, 2, 0, 0, NULL)', [run]);
+    });
+    // a closed notice (the other tests count the open ones)
+    const list = await data<Page>('tender_notices.list', tok(A, 'ventes'), { filters: ['show_closed'] });
+    const row = list.rows.find((r) => r.reference === '4/2030')!;
+    expect(row).not.toHaveProperty('openingPlace');
+    const n = await data<Record<string, unknown>>('tender_notices.get', tok(B, 'checker'), { noticeId: row.id });
+    expect(n).toMatchObject({
+      publishedLocal: '2030-11-04T09:15',
+      noticeType: 'Annonce de consultation',
+      activityDomains: 'Travaux / Gros œuvre ; Travaux / Voirie',
+      agrements: null,
+      meeting: null, // held an e-mail: never stored
+      variant: true,
+      plansPriceCentimes: 25_000,
+      withdrawalAddress: 'Service des marchés',
+      submissionAddress: 'Dépôt électronique',
+      openingPlace: 'Salle B',
+      missingFields: ['caution', 'qualification'],
+    });
+  });
+
   it('status: "Mis à jour le …"', async () => {
     const s = await data<{ lastGoodRunLocal: string | null; stopped: boolean; halted: boolean }>('tender_notices.status', tok(A, 'checker'));
     expect(s.lastGoodRunLocal).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);

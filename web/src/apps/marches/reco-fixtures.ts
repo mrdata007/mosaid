@@ -32,7 +32,7 @@ import {
 } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { tenderId } from './fixtures';
-import { noticeId, noticesServer, type NoticesServer } from './notice-fixtures';
+import { noticeId, noticesServer, rowOf, type NoticesServer } from './notice-fixtures';
 import type { Reason, RecoDetail } from './reco-logic';
 
 type Notice = NoticesServer['notices'][number];
@@ -377,6 +377,16 @@ export function recoServer(opts: RecoOptions = {}) {
       parseStatus: 'ok',
       missingFields: [],
       followedTenderId: null,
+      publishedLocal: null,
+      noticeType: null,
+      activityDomains: null,
+      agrements: null,
+      meeting: null,
+      variant: null,
+      plansPriceCentimes: null,
+      withdrawalAddress: null,
+      submissionAddress: null,
+      openingPlace: null,
       ...s.notice,
     });
   }
@@ -414,7 +424,7 @@ export function recoServer(opts: RecoOptions = {}) {
     criteriaCount: counted(s).length,
     isNew: s.isNew,
   });
-  const row = (s: Seed) => ({ ...notice(s), reco: summary(s) });
+  const row = (s: Seed) => ({ ...rowOf(notice(s)), reco: summary(s) });
   const ranked = (s: Seed) => statusOf(s) === 'classe' && markOf(s) === null;
   const inScope = (s: Seed, scope: string) => {
     const m = markOf(s)?.mark ?? null;
@@ -535,9 +545,9 @@ export function recoServer(opts: RecoOptions = {}) {
       const n = ns.notices.find((x) => x.id === q.noticeId);
       if (!n) return fail(404, 'not_found');
       if (!s || profile === null)
-        return ok(marchesRecoGet, { notice: n, reco: { status: 'profil_incomplet', tier: null, score: null, confidence: null, knownPct: 0, mark: marks.get(n.id) ?? null, reasons: [], setAside: [], unknownCount: 9, matchCount: 0, criteriaCount: 0, isNew: false }, hasProfile: profile !== null });
+        return ok(marchesRecoGet, { notice: rowOf(n), reco: { status: 'profil_incomplet', tier: null, score: null, confidence: null, knownPct: 0, mark: marks.get(n.id) ?? null, reasons: [], setAside: [], unknownCount: 9, matchCount: 0, criteriaCount: 0, isNew: false }, hasProfile: profile !== null });
       const unknownCount = s.reasons.filter((r) => r.state === 'inconnu').length;
-      return ok(marchesRecoGet, { notice: n, reco: { ...core(s), reasons: s.reasons, setAside: s.setAside ?? [], unknownCount, matchCount: summary(s).matchCount, criteriaCount: summary(s).criteriaCount, isNew: s.isNew }, hasProfile: true });
+      return ok(marchesRecoGet, { notice: rowOf(n), reco: { ...core(s), reasons: s.reasons, setAside: s.setAside ?? [], unknownCount, matchCount: summary(s).matchCount, criteriaCount: summary(s).criteriaCount, isNew: s.isNew }, hasProfile: true });
     }),
     entry(marchesRecoSimilar, (q) => {
       const me = SEEDS.find((x) => noticeId(x.k) === q.noticeId);

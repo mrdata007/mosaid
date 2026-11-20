@@ -25,8 +25,8 @@ async function asImporter<T>(db: Db, sql: string, params: unknown[]): Promise<T[
   }
 }
 
-/** Only the fields 0135 reads; nothing else of the page reaches the database. */
-function toJson(n: ParsedNotice): Record<string, unknown> {
+/** Only the fields 0135 / 0212 read; nothing else of the page reaches the database (never a contact). */
+export function toJson(n: ParsedNotice): Record<string, unknown> {
   return {
     org: n.org,
     ref: n.ref,
@@ -42,6 +42,19 @@ function toJson(n: ParsedNotice): Record<string, unknown> {
     submission_deadline_local: n.submission_deadline_local,
     site_visit_local: n.site_visit_local,
     opening_local: n.opening_local,
+    // 0212
+    published_local: n.published_local,
+    notice_type: n.notice_type,
+    activity_domains: n.activity_domains,
+    agrements: n.agrements,
+    meeting: n.meeting,
+    variant: n.variant,
+    plans_price_centimes: n.plans_price_centimes,
+    withdrawal_address: n.withdrawal_address,
+    submission_address: n.submission_address,
+    opening_place: n.opening_place,
+    // what the parser could not read (a field absent from it and empty = the page states none)
+    missing: n.missing,
   };
 }
 
