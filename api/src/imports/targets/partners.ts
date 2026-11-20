@@ -8,8 +8,12 @@
 //            back (warning ice_padded); anything else refused (invalid_value, "14 chiffres au lieu de 15").
 //   IF, RC,  digits only, the bounds of contract legal-ids.ts: outside them refused (invalid_value with
 //   Patente  legalIdError's sentence); an unusual length is a WARNING (legal_id_unusual), never a refusal.
-//   RC without its city: warning rc_city_missing.
-//   Phone    a number cell of 9 digits gets its 0 back (warning phone_padded).
+//   RC without its city: warning rc_city_missing. An RC cell with its city ("1001 Rabat", "RC 4567/Rabat",
+//   "4567 - Rabat"; legal-ids.ts splitTradeRegister) -> the number, and the city into Ville du RC when
+//   that column is not mapped or empty (info rc_city_split). Junk stays refused.
+//   Phone    normalised (contract normalizePhone): +212 / 00212 / 212 -> 0XXXXXXXXX; spaces, dots, dashes,
+//            brackets dropped; 9 digits get their 0 back (warning phone_padded); junk refused, naming the field.
+// ERP, same ICE under another name: "exists" with the name already in Mosaid (existingNote).
 //   Type     Société / Particulier (oui / non…); default Société. Raison sociale empty = the Nom for a société.
 //   Adresse, Adresse 2, Code postal joined with ", ".
 // Lengths and ranges the schema of the op owns (Nom 120, délai 0-3650…) are left to the op, which
@@ -27,8 +31,10 @@ import {
   LEGAL_ID_RULES,
   normalizeIce,
   normalizeLegalId,
+  normalizePhone,
   parseBool,
   rcCityWarning,
+  splitTradeRegister,
   z,
   type ImportCell,
   type ImportTargetMeta,
@@ -53,6 +59,8 @@ export interface PartnerRecord {
 
 export interface PartnerLookups {
   byIce: ReadonlyMap<string, string>;
+  /** id -> name as recorded (the "exists" note names the partner already in Mosaid). */
+  names?: ReadonlyMap<string, string>;
   /** folded name -> ids of every partner (active or archived) with that name */
   byName: ReadonlyMap<string, readonly string[]>;
 }
@@ -135,9 +143,18 @@ export function partnerTarget(cfg: {
 
     // IF, RC, Patente: the hard rule refuses, an unusual length warns
     const legal: Partial<Record<Exclude<LegalIdKind, 'ice'>, string | null>> = {};
+    let splitCity: string | null = null;
     for (const kind of ['taxId', 'tradeRegister', 'professionalTax'] as const) {
       const cell = cells[kind];
-      const raw = legalRaw(cell);
+      let raw = legalRaw(cell);
+      if (kind === 'tradeRegister' && raw !== null && legalIdProblem(kind, raw) !== null) {
+        // "1001 Rabat", "RC 4567/Rabat": the number, and its court city
+        const split = splitTradeRegister(raw);
+        if (split && legalIdProblem(kind, split.number) === null) {
+          raw = split.number;
+          splitCity = split.city;
+        }
+      }
       if (raw === null) {
         // a negative or decimal number cell is no id
         if (typeof cell === 'number') return refuse({ code: 'invalid_value', params: { field: L(kind), value: String(cell), reason: `${LEGAL_ID_RULES[kind].label} : uniquement des chiffres` } });
@@ -151,20 +168,22 @@ export function partnerTarget(cfg: {
       if (w) warnings.push({ code: 'legal_id_unusual', params: { field: L(kind), reason: w } });
       legal[kind] = normalizeLegalId(raw);
     }
-    const tradeRegisterCity = text(cells.tradeRegisterCity);
+    let tradeRegisterCity = text(cells.tradeRegisterCity);
+    let info: ImportIssue | undefined;
+    if (tradeRegisterCity === null && splitCity !== null) {
+      tradeRegisterCity = splitCity;
+      info = { code: 'rc_city_split', params: { field: L('tradeRegister'), city: splitCity } };
+    }
     const rcCity = rcCityWarning(legal.tradeRegister ?? '', tradeRegisterCity ?? '');
     if (rcCity) warnings.push({ code: 'rc_city_missing', params: { field: L('tradeRegisterCity'), reason: rcCity } });
 
-    // phone: a 9-digit number cell lost its leading 0
-    let phone: string | null = null;
-    const phoneCell = cells.phone;
-    if (typeof phoneCell === 'number' && Number.isSafeInteger(phoneCell) && phoneCell > 0) {
-      const s = String(phoneCell);
-      if (s.length === 9) {
-        phone = `0${s}`;
-        warnings.push({ code: 'phone_padded', params: { field: L('phone'), value: phone } });
-      } else phone = s;
-    } else phone = text(phoneCell);
+    // phone: one form (0612345678 / +33…); 9 digits lost their leading 0; junk refused
+    const ph = normalizePhone(cells.phone ?? null);
+    if (!ph.ok) {
+      return refuse({ code: 'invalid_value', params: { field: L('phone'), value: text(cells.phone ?? null), reason: 'numéro de téléphone illisible : 10 chiffres (ex. 0612345678) ou +212…' } });
+    }
+    const phone = ph.phone;
+    if (ph.padded) warnings.push({ code: 'phone_padded', params: { field: L('phone'), value: phone } });
 
     const days = parseInteger(cells.paymentTermsDays);
     if (days === 'bad') return refuse({ code: 'invalid_value', params: { field: L('paymentTermsDays'), value: text(cells.paymentTermsDays), reason: 'nombre de jours entier' } });
@@ -193,7 +212,7 @@ export function partnerTarget(cfg: {
       phone,
       paymentTermsDays: days,
     };
-    return { ok: true, record, key: ice ? `ice:${ice}` : `name:${folded}`, ...(warnings.length ? { warnings } : {}) };
+    return { ok: true, record, key: ice ? `ice:${ice}` : `name:${folded}`, ...(warnings.length ? { warnings } : {}), ...(info ? { info } : {}) };
   }
 
   return {
@@ -204,17 +223,19 @@ export function partnerTarget(cfg: {
     async lookups(ctx: LookupContext): Promise<PartnerLookups> {
       const byIce = new Map<string, string>();
       const byName = new Map<string, string[]>();
+      const names = new Map<string, string>();
       // without partners.view the caller sees no partner: every line goes to the op, which refuses it
       // with the form's own code (forbidden_role)
-      if (!ctx.permissions.has('partners.view')) return { byIce, byName };
+      if (!ctx.permissions.has('partners.view')) return { byIce, byName, names };
       const rows = await ctx.read<{ id: string; name: string; folded: string; ice: string | null; active: boolean }[]>('partners.index', { kind: cfg.indexKind });
       for (const r of rows) {
         if (r.ice) byIce.set(r.ice, r.id);
+        names.set(r.id, r.name);
         // folded again our way (inner spaces collapsed too), as the line's key
         const k = foldName(r.name);
         byName.set(k, [...(byName.get(k) ?? []), r.id]);
       }
-      return { byIce, byName };
+      return { byIce, byName, names };
     },
 
     parseRow,
@@ -234,6 +255,13 @@ export function partnerTarget(cfg: {
       if (record.ice) return lookups.byIce.get(record.ice) ?? null;
       const same = lookups.byName.get(foldName(record.name)) ?? [];
       return same.length === 1 ? same[0]! : null;
+    },
+
+    // same ICE as a partner recorded under another name: say which one ("existe déjà : <nom>")
+    existingNote(record, lookups, id) {
+      const name = lookups.names?.get(id);
+      if (!record.ice || name === undefined || foldName(name) === foldName(record.name)) return null;
+      return { code: 'exists', params: { name, by: 'ICE' } };
     },
 
     steps(record) {

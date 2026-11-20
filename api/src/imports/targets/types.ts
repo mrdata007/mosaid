@@ -70,8 +70,20 @@ export interface ImportTarget<R = unknown, L = unknown, O = unknown> {
   fileChecks(lines: readonly ImportLine<R>[], options: O): readonly { line: number; issue: ImportIssue }[];
   /** The record already in the ERP (typed by hand, from Odoo): its id -> "exists", linked, never changed. */
   existing(record: R, lookups: L): string | null;
+  /**
+   * A note on an "exists" line naming what was found (T1: same ICE under another name -> { code:
+   * 'exists', params: { name } }, "existe déjà : <nom>"). Null: the plain "exists" sentence.
+   */
+  existingNote?(record: R, lookups: L, existingId: string): ImportIssue | null;
   /** The writes of one new record, in order. */
   steps(record: R, lookups: L, options: O): readonly ImportStep[];
+  /**
+   * The file field behind a step input key, when the names differ (items: salePriceCentimes ->
+   * salePrice). The engine checks each step input against its op's schema first, so a refusal names
+   * the column ("Désignation : valeur refusée — 300 caractères, 120 au plus"); input keys equal to a
+   * field key need no entry.
+   */
+  readonly inputFields?: Readonly<Record<string, string>>;
   /**
    * How the line ends when its steps succeed: 'created' (default) or 'updated' (T6: an existing rule
    * whose price changed). In the test such a line is ok with info { code: 'will_update' }.

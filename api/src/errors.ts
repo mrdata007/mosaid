@@ -50,6 +50,7 @@ const CONFLICT: readonly DbCode[] = [
   'format_locked',
   'immutable_row',
   'import_busy',
+  'import_column_pruned',
   'insufficient_cash',
   'insufficient_stock',
   'instrument_unavailable',

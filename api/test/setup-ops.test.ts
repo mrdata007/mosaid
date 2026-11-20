@@ -623,6 +623,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'stock.items': async () => ({ filters: ['below_min'], sort: { field: 'value', dir: 'desc' } }),
   'stock.reorder': async () => ({}),
   'stock.moves': async () => ({ groupBy: 'type', filters: ['corrections'] }),
+  'stock.openings': async () => ({}),
   'transfers.list': async () => ({ groupBy: 'to_location' }),
   'transfers.get': async () => ({ transferId: randomUUID() }),
   'batches.list': async () => ({ filters: ['in_stock'] }),

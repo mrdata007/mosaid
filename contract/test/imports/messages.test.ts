@@ -1,0 +1,72 @@
+// The import line messages (BUG-8 and the codes the file reader needs): French, naming the field and the
+// value, never a raw machine word; invoice / article numbers never masked as if they were a CIN.
+import { describe, expect, it } from 'vitest';
+import { CUSTOMER_OPEN_ITEMS_IMPORT_META, EMPLOYEES_IMPORT_META, IMPORT_ENGINE_CODES, hasImportMessage, importMessage, importReason, maskCells, neverPersonalKeys } from '../../src/index.js';
+
+describe('import messages', () => {
+  it('a parser reason is French, never the raw word ("not_a_number")', () => {
+    expect(importMessage('invalid_value', { field: 'Prix de vente', value: 'gratuit', reason: 'not_a_number' })).toBe(
+      "Prix de vente : valeur illisible (gratuit) — ce n'est pas un nombre",
+    );
+    expect(importMessage('invalid_value', { field: 'Date', value: '31/02/2026', reason: 'not_a_date' })).toContain('date illisible');
+    expect(importReason('ambiguous_amount')).toMatch(/^montant ambigu/);
+    // an unknown snake_case word is dropped, a French sentence kept
+    expect(importReason('some_new_code')).toBeNull();
+    expect(importMessage('invalid_value', { field: 'X', reason: 'some_new_code' })).toBe('X : valeur illisible');
+    expect(importReason('oui ou non')).toBe('oui ou non');
+  });
+
+  it('"valeur refusée" names the field when the engine knows it; the VAT rate shows its value', () => {
+    expect(importMessage('invalid_input', {})).toBe('valeur refusée');
+    expect(importMessage('invalid_input', { field: 'Désignation', value: 'Article très long…', reason: '300 caractères, 120 au plus' })).toBe(
+      'Désignation : valeur refusée (Article très long…) — 300 caractères, 120 au plus',
+    );
+    expect(importMessage('invalid_rate', { field: 'TVA %', value: '14', reason: 'taux actifs : 20 %' })).toBe('TVA % : taux de TVA invalide (14) — taux actifs : 20 %');
+    expect(importMessage('invalid_rate')).toBe('taux de TVA invalide');
+    expect(importMessage('invalid_amount', { field: 'Prix unitaire', value: '-5', reason: 'negative' })).toBe('Prix unitaire : montant invalide (-5) — ne peut pas être négatif');
+  });
+
+  it('unknown code: a generic French sentence, never the code', () => {
+    expect(importMessage('zz_unknown_code')).toBe('refusé par Mosaid (valeur non acceptée)');
+    expect(importMessage('zz_unknown_code')).not.toContain('zz_unknown_code');
+  });
+
+  it('not found names the value and what to do; exists names the record found', () => {
+    expect(importMessage('not_found_ref', { field: 'Unité', value: 'm3', hint: 'cochez « Créer les unités manquantes »' })).toBe(
+      'Unité introuvable : « m3 » — cochez « Créer les unités manquantes »',
+    );
+    expect(importMessage('not_found_ref', { field: 'Client' })).toBe('Client introuvable');
+    expect(importMessage('exists', { name: 'Atlas SARL', by: 'ICE' })).toBe('existe déjà : Atlas SARL (même ICE, laissé tel quel)');
+    expect(importMessage('exists')).toBe('existe déjà dans Mosaid : laissé tel quel');
+  });
+
+  it('the codes the file reader needs (formula without a saved value, hidden column) and the footer line', () => {
+    for (const c of ['footer_skipped', 'formula_no_value', 'hidden_column_ignored'] as const) {
+      expect(IMPORT_ENGINE_CODES).toContain(c);
+      expect(hasImportMessage(c)).toBe(true);
+    }
+    expect(importMessage('formula_no_value', { field: 'Nom' })).toBe(
+      'Nom : la cellule contient une formule sans valeur enregistrée — ouvrez le fichier dans Excel, enregistrez-le, puis envoyez-le à nouveau',
+    );
+    expect(importMessage('formula_no_value', { column: 'B' })).toMatch(/^colonne B : la cellule contient une formule sans valeur enregistrée/);
+    expect(importMessage('hidden_column_ignored', { column: 'Notes internes' })).toBe("colonne masquée « Notes internes » ignorée (affichez-la dans Excel pour l'importer)");
+    expect(importMessage('cell_too_long', { line: 82, column: 'Adresse', max: 2000 })).toBe('cellule trop longue ligne 82, colonne « Adresse » (2000 caractères au plus)');
+    expect(importMessage('footer_skipped', { value: 'Total clients exportés' })).toBe('ligne ignorée : ligne de total ou de bas de tableau (« Total clients exportés »), pas une fiche');
+  });
+});
+
+describe('invoice numbers are not personal data (BUG-8)', () => {
+  it('a CIN-shaped invoice number stays readable in its own column; a CIN-shaped value elsewhere is still masked', () => {
+    expect([...neverPersonalKeys(CUSTOMER_OPEN_ITEMS_IMPORT_META)]).toEqual(['reference']);
+    const mapping = { reference: 0, partner: 1, date: 2, amount: 3 };
+    expect(maskCells(CUSTOMER_OPEN_ITEMS_IMPORT_META, mapping, ['FA-26-000123', 'Atlas', '2026-01-02', 'AB123456'])).toEqual([
+      'FA-26-000123',
+      'Atlas',
+      '2026-01-02',
+      '••••••56',
+    ]);
+    // employees: the CIN column and a CIN-shaped matricule stay masked
+    expect(neverPersonalKeys(EMPLOYEES_IMPORT_META).size).toBe(0);
+    expect(maskCells(EMPLOYEES_IMPORT_META, { displayName: 0, matricule: 1, idNumber: 2 }, ['Ali', 'AB123456', 'CD654321'])).toEqual(['Ali', '••••••56', '••••••21']);
+  });
+});

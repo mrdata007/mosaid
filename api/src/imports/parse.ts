@@ -7,12 +7,28 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { FILE_MAX_BYTES, decodeText, parseCsv, type ImportCell, type ImportFileErrorCode } from '@erp/contract';
+import {
+  FILE_MAX_BYTES,
+  FORMULA_NO_VALUE,
+  HEADER_SCAN_ROWS,
+  decodeText,
+  isFormulaNoValue,
+  maskHeader,
+  parseCsv,
+  resolveColumns,
+  type HeaderSpec,
+  type ImportCell,
+  type ImportFileErrorCode,
+} from '@erp/contract';
 import { sniffMime } from '../files/sniff.js';
-import { XLSX_LIMITS, XlsxRefusal, sanitizeXlsx } from './xlsx-safe.js';
+import { XLSX_LIMITS, XlsxRefusal, sanitizeXlsx, type SheetInfo } from './xlsx-safe.js';
 
 export class ImportFileError extends Error {
-  constructor(public code: ImportFileErrorCode) {
+  constructor(
+    public code: ImportFileErrorCode,
+    /** Where, for the person (cell_too_long: { line, column, max }); never a cell value. */
+    public params?: Readonly<Record<string, string | number>>,
+  ) {
     super(code);
     this.name = 'ImportFileError';
   }
@@ -28,6 +44,22 @@ export interface ParsedSheet {
   rows: ImportCell[][];
   /** 1-based row (xlsx) / record (CSV) number of the header line: rows[i] is row headerRow + 1 + i. */
   headerRow: number;
+  /** Every sheet of the workbook (BUG-2: the screen lets the person pick another); [] for CSV. */
+  sheets: SheetInfo[];
+  /** BUG-1: the lines the person may take as the header instead (first HEADER_SCAN_ROWS, not empty). */
+  headerChoices: { row: number; text: string }[];
+  /** BUG-6: hidden columns left out (their header, else their letter). */
+  hiddenColumns: string[];
+}
+
+export interface ParseLimits {
+  maxRows: number;
+  /** The sheet to read (the person's choice); default: the first neither hidden nor empty. */
+  preferSheet?: string | undefined;
+  /** The header line (1-based, the person's choice); default: found from headerFields. */
+  headerRow?: number | undefined;
+  /** The target's fields (labels + aliases) the header line is recognised by. */
+  headerFields?: readonly HeaderSpec[] | undefined;
 }
 
 export const IMPORT_MAX_COLUMNS = 60;
@@ -46,20 +78,21 @@ const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const startsWith = (b: Buffer, sig: readonly number[]) => b.length >= sig.length && sig.every((x, i) => b[i] === x);
 
 /** Parses an uploaded file. Throws ImportFileError. */
-export async function parseUpload(bytes: Buffer, limits: { maxRows: number; preferSheet?: string }): Promise<ParsedSheet> {
+export async function parseUpload(bytes: Buffer, limits: ParseLimits): Promise<ParsedSheet> {
   if (bytes.length === 0) throw new ImportFileError('empty_file');
   if (bytes.length > FILE_MAX_BYTES) throw new ImportFileError('too_large');
 
   if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) {
     let clean;
     try {
-      clean = sanitizeXlsx(bytes, limits);
+      clean = sanitizeXlsx(bytes, { maxRows: limits.maxRows, ...(limits.preferSheet ? { preferSheet: limits.preferSheet } : {}) });
     } catch (e) {
       if (e instanceof XlsxRefusal) throw new ImportFileError(e.code);
       throw new ImportFileError('unsafe_file');
     }
     const matrix = await parseInWorker(clean.zip, clean.sheetName);
-    return safeShape('xlsx', clean.sheetName, null, matrix, limits.maxRows);
+    markFormulas(matrix, clean.formulaCells);
+    return safeShape({ format: 'xlsx', sheetName: clean.sheetName, encoding: null, sheets: clean.sheets, hiddenColumns: clean.hiddenColumns }, matrix, limits);
   }
   if (startsWith(bytes, OLE)) {
     // Excel's password-protected .xlsx is an OLE file holding an "EncryptedPackage" stream.
@@ -84,7 +117,17 @@ export async function parseUpload(bytes: Buffer, limits: { maxRows: number; pref
     if (msg === 'csv_too_many_columns') throw new ImportFileError('too_many_columns');
     throw new ImportFileError('unsupported_type'); // csv_unclosed_quote: a cut or broken file
   }
-  return safeShape('csv', null, decoded.encoding, records, limits.maxRows);
+  return safeShape({ format: 'csv', sheetName: null, encoding: decoded.encoding, sheets: [], hiddenColumns: [] }, records, limits);
+}
+
+/** BUG-7: a formula cell with no saved value (read as empty) gets FORMULA_NO_VALUE in its place. */
+function markFormulas(matrix: ImportCell[][], cells: readonly [number, number][]): void {
+  for (const [r, c] of cells) {
+    const row = matrix[r];
+    if (!row || c < 0 || c >= XLSX_LIMITS.maxColumnIndex) continue;
+    while (row.length <= c) row.push(null);
+    if (row[c] === null || row[c] === undefined) row[c] = FORMULA_NO_VALUE;
+  }
 }
 
 /** shape(), with any unexpected error (never an internal one) turned into a refusal. */
@@ -98,28 +141,100 @@ function safeShape(...args: Parameters<typeof shape>): ParsedSheet {
 }
 
 const isBlank = (c: ImportCell) => c === null;
+const isEmptyRow = (r: readonly ImportCell[]) => r.every((c) => c === null || isFormulaNoValue(c));
+
+/** "A", "B", … "AA": a column as Excel names it (0-based index). */
+export function columnLetter(i: number): string {
+  let n = i + 1;
+  let s = '';
+  while (n > 0) {
+    s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+/** Fields a header must name for its line to be taken as the header (the target's labels and aliases). */
+export type HeaderFields = readonly HeaderSpec[];
+
+/** How many fields of the target a line names (0 when no list is given). */
+function headerScore(row: readonly ImportCell[], fields: HeaderFields | undefined): number {
+  if (!fields || fields.length === 0) return 0;
+  const texts = row.map((c) => (typeof c === 'string' && !isFormulaNoValue(c) ? c : ''));
+  return Object.keys(resolveColumns(texts, fields).index).length;
+}
+
+/**
+ * BUG-1: the header line. An explicit choice (the person's, 1-based) when that line holds something; else,
+ * within the first HEADER_SCAN_ROWS lines, the one naming the most fields of the target (title rows, merged
+ * cells and empty rows above it are passed over; the earliest wins a tie); else the first line not empty.
+ */
+function headerIndex(rows: readonly (readonly ImportCell[])[], fields: HeaderFields | undefined, chosen: number | undefined): number {
+  if (chosen !== undefined && chosen >= 1 && chosen <= rows.length && !isEmptyRow(rows[chosen - 1]!)) return chosen - 1;
+  const first = rows.findIndex((r) => !isEmptyRow(r));
+  if (first < 0) return -1;
+  let best = first;
+  let bestScore = 0;
+  for (let i = first; i < Math.min(rows.length, HEADER_SCAN_ROWS); i++) {
+    const s = headerScore(rows[i]!, fields);
+    if (s > bestScore) {
+      best = i;
+      bestScore = s;
+    }
+  }
+  return best;
+}
+
+/** The lines the person may take as the header instead: the non-empty ones of the first HEADER_SCAN_ROWS, each with its first cells. */
+function headerChoices(rows: readonly (readonly ImportCell[])[]): { row: number; text: string }[] {
+  const out: { row: number; text: string }[] = [];
+  for (let i = 0; i < Math.min(rows.length, HEADER_SCAN_ROWS); i++) {
+    const cells = rows[i]!.filter((c): c is string | number | boolean => c !== null && !isFormulaNoValue(c));
+    if (cells.length === 0) continue;
+    const text = cells
+      .slice(0, 4)
+      .map((c) => {
+        const t = maskHeader(String(c));
+        return t.length > 30 ? `${t.slice(0, 29)}…` : t;
+      })
+      .join(' · ');
+    out.push({ row: i + 1, text });
+  }
+  return out;
+}
+
+interface ShapeInput {
+  format: 'xlsx' | 'csv';
+  sheetName: string | null;
+  encoding: 'utf-8' | 'windows-1252' | null;
+  sheets: SheetInfo[];
+  /** Hidden columns of the sheet (0-based): left out (BUG-6). */
+  hiddenColumns: readonly number[];
+}
 
 /** Same caps and shape for both formats. */
-function shape(
-  format: 'xlsx' | 'csv',
-  sheetName: string | null,
-  encoding: 'utf-8' | 'windows-1252' | null,
-  matrix: readonly (readonly ImportCell[])[],
-  maxRows: number,
-): ParsedSheet {
+function shape(input: ShapeInput, matrix: readonly (readonly ImportCell[])[], limits: ParseLimits): ParsedSheet {
+  const { maxRows } = limits;
   if (matrix.length > maxRows + 1 + 2 * XLSX_LIMITS.rowSlack) throw new ImportFileError('too_many_rows');
-  const rows: ImportCell[][] = matrix.map((r) => {
-    const out = r.map((c): ImportCell => {
+  const hidden = new Set(input.hiddenColumns);
+  /** visible column -> the sheet's column (0-based) */
+  const sheetCol: number[] = [];
+  const all: ImportCell[][] = matrix.map((r) =>
+    r.map((c): ImportCell => {
       if (typeof c !== 'string') return c ?? null;
       const t = c.trim();
-      if (t.length > IMPORT_MAX_CELL_CHARS) throw new ImportFileError('cell_too_long');
       return t === '' ? null : t;
-    });
+    }),
+  );
+  const width0 = all.reduce((w, r) => Math.max(w, r.length), 0);
+  for (let j = 0; j < width0; j++) if (!hidden.has(j)) sheetCol.push(j);
+  const rows: ImportCell[][] = all.map((r) => {
+    const out = hidden.size === 0 ? r.slice() : sheetCol.map((j) => r[j] ?? null);
     while (out.length > 0 && isBlank(out[out.length - 1] ?? null)) out.pop();
     return out;
   });
   while (rows.length > 0 && rows[rows.length - 1]!.length === 0) rows.pop();
-  const headerIdx = rows.findIndex((r) => r.length > 0);
+  const headerIdx = headerIndex(rows, limits.headerFields, limits.headerRow);
   if (headerIdx < 0) throw new ImportFileError('empty_file');
   const data = rows.slice(headerIdx + 1);
   let width = 0;
@@ -130,10 +245,34 @@ function shape(
   const header = rows[headerIdx]!;
   const headers = Array.from({ length: width }, (_, j) => {
     const c = header[j] ?? null;
-    return c === null ? '' : String(c);
+    return c === null || isFormulaNoValue(c) ? '' : String(c);
   });
+  // BUG-8: a cell too long, said with its line (the file's) and its column (header, else letter)
+  for (let i = headerIdx; i < rows.length; i++) {
+    const j = rows[i]!.findIndex((c) => typeof c === 'string' && c.length > IMPORT_MAX_CELL_CHARS);
+    if (j < 0) continue;
+    const column = maskHeader((i > headerIdx ? headers[j] : '') || columnLetter(sheetCol[j] ?? j));
+    throw new ImportFileError('cell_too_long', { line: i + 1, column: column.length > 60 ? `${column.slice(0, 59)}…` : column, max: IMPORT_MAX_CELL_CHARS });
+  }
+  // the hidden columns left out that hold something under the header (named by their header, else letter)
+  const hiddenColumns = [...hidden]
+    .filter((j) => all.slice(headerIdx).some((r) => r[j] !== null && r[j] !== undefined))
+    .map((j) => {
+      const h = all[headerIdx]?.[j];
+      return typeof h === 'string' && h !== '' && !isFormulaNoValue(h) ? maskHeader(h).slice(0, 100) : columnLetter(j);
+    });
   const padded = data.map((r) => Array.from({ length: width }, (_, j) => r[j] ?? null));
-  return { format, sheetName, encoding, headers, rows: padded, headerRow: headerIdx + 1 };
+  return {
+    format: input.format,
+    sheetName: input.sheetName,
+    encoding: input.encoding,
+    headers,
+    rows: padded,
+    headerRow: headerIdx + 1,
+    sheets: input.sheets,
+    headerChoices: headerChoices(rows),
+    hiddenColumns,
+  };
 }
 
 // ---------------------------------------------------------------- worker

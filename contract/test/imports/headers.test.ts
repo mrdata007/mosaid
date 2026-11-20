@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normHeader, resolveColumns, type HeaderSpec } from '../../src/imports/headers.js';
+import { isNotImportedHeader, normHeader, resolveColumns, type HeaderSpec } from '../../src/imports/headers.js';
 
 const PARTNER: readonly HeaderSpec[] = [
   { key: 'name', aliases: ['Nom', 'Raison sociale', 'الاسم', 'اسم الزبون'], required: true },
@@ -68,5 +68,21 @@ describe('resolveColumns', () => {
     const c = resolveColumns(['Ville', 'Couleur préférée', ''], PARTNER);
     expect(c.missing).toEqual(['name']);
     expect(c.unused).toEqual(['Couleur préférée']);
+  });
+});
+
+describe('BUG-6 dotted abbreviations and columns Mosaid does not keep', () => {
+  it('"I.F." reads as IF, "R.C" as RC, "C.I.N." as CIN; ordinary dots stay word breaks', () => {
+    expect(normHeader('I.F.')).toBe('if');
+    expect(normHeader('N° I.F.')).toBe('n if');
+    expect(normHeader('R.C')).toBe('rc');
+    expect(normHeader('C.I.N.')).toBe('cin');
+    expect(normHeader('Num. IF')).toBe('num if');
+    expect(normHeader('M. Alaoui')).toBe('m alaoui');
+    expect(normHeader('e.mail')).toBe('e mail');
+  });
+  it('isNotImportedHeader: e-mail, fax, web site; not a known field', () => {
+    for (const h of ['Adresse e-mail', 'E-mail', 'Courriel', 'FAX', 'Site web', 'البريد الإلكتروني']) expect(isNotImportedHeader(h), h).toBe(true);
+    for (const h of ['Nom', 'Adresse', 'Téléphone', '']) expect(isNotImportedHeader(h), h).toBe(false);
   });
 });

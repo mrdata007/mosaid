@@ -56,6 +56,16 @@ const F = { code: 'Code', name: 'Désignation', unit: 'Unité', price: 'Prix de 
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => m.set(k, [...(m.get(k) ?? []), v]);
 
+/** What to do about an unknown unit: the screen's option (web logic.ts TARGET_OPTIONS.items). */
+export const UNIT_HINT = 'cochez « Créer les unités manquantes » à l’étape Colonnes, ou créez-la dans Mosaid';
+
+/** "taux actifs : 0 %, 7 %, 10 %, 14 %, 20 %" (the company's active rates), or why none applies. */
+export function activeRates(rates: ReadonlyMap<number, boolean>): string {
+  const on = [...rates].filter(([, a]) => a).map(([bp]) => bp).sort((a, b) => a - b);
+  if (on.length === 0) return 'aucun taux de TVA actif dans Mosaid';
+  return `taux actifs : ${on.map((bp) => `${String(bp / 100).replace('.', ',')} %`).join(', ')}`;
+}
+
 /** A VAT cell -> basis points: 20, '20', '20 %', '20,0', or a percent cell 0.2. */
 export function parseVatBp(v: ImportCell | undefined): number | null {
   if (v === undefined || v === null || typeof v === 'boolean') return null;
@@ -112,6 +122,8 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
   meta: ITEMS_IMPORT_META,
   entity: 'product',
   options: Options,
+  // items.save input keys -> the file's fields (a refusal of the op's schema names the column)
+  inputFields: { salePriceCentimes: 'salePrice', saleVatRateBp: 'vatRate', minQtyBase: 'minQty', baseUnitId: 'unit', barcodes: 'barcode' },
 
   async lookups(ctx: LookupContext) {
     const units = new Map<string, { id: string; code: string }[]>();
@@ -144,7 +156,7 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     if (unit && 'ambiguous' in unit) return { ok: false, issues: [{ code: 'ambiguous_match', params: { field: F.unit, count: unit.ambiguous } }] };
     if (unit) unitId = unit.id;
     else if (options.createMissingUnits) newUnit = unitText;
-    else return { ok: false, issues: [{ code: 'not_found_ref', params: { field: F.unit, value: unitText } }] };
+    else return { ok: false, issues: [{ code: 'not_found_ref', params: { field: F.unit, value: unitText, hint: UNIT_HINT } }] };
 
     let salePriceCentimes: number | null = null;
     let vatRateBp: number | null = null;
@@ -159,8 +171,10 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     if (vatText !== null) {
       if (priceText === null) return missing(F.price);
       vatRateBp = parseVatBp(cells.vatRate);
-      if (vatRateBp === null) return bad(F.vat, vatText);
-      if (lookups.rates && lookups.rates.get(vatRateBp) !== true) return { ok: false, issues: [{ code: 'invalid_rate' }] };
+      if (vatRateBp === null) return bad(F.vat, vatText, 'un taux en %, ex. 20');
+      if (lookups.rates && lookups.rates.get(vatRateBp) !== true) {
+        return { ok: false, issues: [{ code: 'invalid_rate', params: { field: F.vat, value: vatText, reason: activeRates(lookups.rates) } }] };
+      }
     }
 
     let minQty: number | null = null;

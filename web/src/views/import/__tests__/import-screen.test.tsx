@@ -283,3 +283,59 @@ describe('QA (stop 3) fixes', () => {
     expect(document.querySelector('.o-import-view')).toBeNull();
   });
 });
+
+describe('fix round A (QA 2026-11-20)', () => {
+  it('BUG-2 / BUG-1: the sheet read is a choice; choosing another sends the same file again as a new job', async () => {
+    const sheets = [
+      { name: 'Archive 2019', hidden: true, empty: false },
+      { name: 'Feuil1', hidden: false, empty: false },
+    ];
+    const { user, server, calls, router } = renderAt(IMPORT_AT, { sheets, hiddenColumns: ['Notes internes'] });
+    await uploadFile(user);
+    const sheet = screen.getByRole('combobox', { name: 'Feuille' });
+    expect(sheet).toHaveValue('Feuil1');
+    expect(within(sheet).getByRole('option', { name: 'Archive 2019 (masquée)' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Ligne des titres' })).toHaveValue('1');
+    expect(screen.getByText(/colonne masquée « Notes internes » ignorée/)).toBeInTheDocument();
+    await user.selectOptions(sheet, 'Archive 2019');
+    await waitFor(() => expect(server.calls.uploads).toHaveLength(2));
+    expect(server.calls.uploads[1]).toContain('sheet=Archive%202019');
+    expect(server.calls.uploads[1]).not.toContain(`id=${DEMO_JOB}`);
+    // the old job is cancelled once the new one is in, and the address moves to the new job
+    await waitFor(() => expect(calls('imports.cancel')).toHaveLength(1));
+    await waitFor(() => expect(router.state.location.search).not.toContain(DEMO_JOB));
+  });
+
+  it('BUG-10 / BUG-7 / BUG-8: empty, footer and existing lines are not counted as imported; the empty line is not shown; "Test terminé" at 100 %', async () => {
+    const { user } = renderAt(IMPORT_AT, {
+      rows: 20,
+      errorLines: [5],
+      checkCodes: { 4: ['ok', 'blank_line'], 6: ['warning', 'exists'], 7: ['warning', 'footer_skipped'] },
+    });
+    await uploadFile(user);
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    // 20 lines - 1 refused - 1 empty - 1 footer - 1 already in Mosaid
+    expect(await screen.findByRole('button', { name: 'Importer les 16 lignes valides' })).toBeEnabled();
+    expect(screen.getByText("Test terminé (rien n'est enregistré)")).toBeInTheDocument();
+    expect(screen.queryByText(/Test en cours/)).toBeNull();
+    // "Prêtes" leaves the empty line out (17 ok - 1)
+    const ready = document.querySelector('.o-import__count[data-kind="ok"] dd');
+    expect(ready).toHaveTextContent('16');
+    const lines = [...document.querySelectorAll('.o-import__lines tbody tr td:first-child')].map((td) => td.textContent);
+    expect(lines).not.toContain('4');
+    expect(lines).toContain('6');
+  });
+
+  it('BUG-8: a too-long cell is refused with its line and column', async () => {
+    const { user } = renderAt(IMPORT_AT, { uploadFirst: [{ status: 400, body: { code: 'cell_too_long', params: { line: 14, column: 'Adresse', max: 2000 } } }] });
+    await user.upload(await screen.findByLabelText('Choisir un fichier'), xlsx());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cellule trop longue ligne 14, colonne « Adresse » (2000 caractères au plus).');
+  });
+
+  it('BUG-11: "Imports récents" lists every kind of import, with its name', async () => {
+    renderAt('/a/contacts/contacts?import=recent', { start: { status: 'checked', nextRow: 300 }, meta: { ...CUSTOMERS_META, key: 'suppliers', labelFr: 'Fournisseurs' } });
+    const row = (await screen.findByText('clients.xlsx')).closest('tr')!;
+    expect(within(row).getByText('Fournisseurs')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Données' })).toBeInTheDocument();
+  });
+});

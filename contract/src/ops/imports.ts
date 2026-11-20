@@ -193,6 +193,20 @@ export const importsHead = defineOp({ name: 'imports.head', input: z.strictObjec
 export const ImportLine = z.strictObject({ line: z.number().int(), cells: z.array(ImportCellValue) });
 export const importsCells = defineOp({ name: 'imports.cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
 
+/**
+ * The author's refused lines (status error) with their cells as stored, NOT masked, mapped columns only
+ * (`line` = the staged line, like imports.cells), while the cells live (24 h; else []). Only for the
+ * refused-lines file after a run (0196): the author fixes and sends them again. Anyone else: not_found.
+ */
+export const importsRefusedCells = defineOp({ name: 'imports.refused_cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
+
+/**
+ * S3-1 (0196): ends the caller's own job only while it never started importing (uploaded / mapped /
+ * checking / checked), under the job's lock; `ended` false when it has moved on (importing, done...),
+ * nothing changed. For the API's clean-up of abandoned tests; the user's cancel stays imports.cancel.
+ */
+export const importsExpireUnrun = defineOp({ name: 'imports.expire_unrun', input: z.strictObject({ jobId: Id }), output: z.strictObject({ ended: z.boolean() }) });
+
 export const ImportChunkState = z.strictObject({
   replay: z.boolean(),
   status: ImportJobStatus,
@@ -282,5 +296,13 @@ export const ImportUploadAnswer = z.strictObject({
 });
 export type ImportUploadAnswer = z.infer<typeof ImportUploadAnswer>;
 
-export const ImportChunkAnswer = ImportChunkState.extend({ done: z.boolean() });
+/** A warning about the whole file (not a line), as a message code + params (S2-2: open_amount_is_ttc). */
+export const ImportFileNote = z.strictObject({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).nullable() });
+export type ImportFileNote = z.infer<typeof ImportFileNote>;
+
+export const ImportChunkAnswer = ImportChunkState.extend({
+  done: z.boolean(),
+  /** Check answers only: warnings about the whole file and its mapping (none: absent or empty). */
+  fileNotes: z.array(ImportFileNote).optional(),
+});
 export type ImportChunkAnswer = z.infer<typeof ImportChunkAnswer>;

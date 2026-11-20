@@ -7,7 +7,14 @@ import {
   IMPORT_FILE_ERRORS,
   ImportChunkAnswer,
   ImportUploadAnswer,
+  ImportUploadFileInfo,
   importMessage,
+  importsRows,
+  isFormulaNoValue,
+  isNotImportedHeader,
+  isPersonalHeader,
+  normHeader,
+  openAmountWarning,
   resolveColumns,
   type ImportFileErrorCode,
   type ImportJobStatus,
@@ -87,12 +94,41 @@ export function missingRequired(meta: TargetMeta, choices: ColumnChoice): FieldM
   return meta.fields.filter((f) => f.required && !choices.includes(f.key));
 }
 
-/** The first values of one column (sample = first 5 lines); a true / false cell in the screen's words. */
-export function columnSample(sample: readonly (readonly Cell[])[], column: number, words: { yes: string; no: string }): string[] {
+/**
+ * S2-2: the warning of the columns step, live with the choices: an opening-invoice file whose "Reste à
+ * payer" is on a TTC column while a paid column ("Réglé", "Payé"...) is left out. Null otherwise.
+ */
+export function mappingWarning(meta: TargetMeta, headers: readonly string[], choices: ColumnChoice): string | null {
+  const w = openAmountWarning(meta.key, headers, mappingFromChoices(meta, choices));
+  return w ? importMessage('open_amount_is_ttc', w) : null;
+}
+
+/** The first values of one column (sample = first 5 lines); a true / false cell in the screen's words, a formula with no saved value too. */
+export function columnSample(sample: readonly (readonly Cell[])[], column: number, words: { yes: string; no: string; formula?: string }): string[] {
   return sample
     .map((row) => row[column])
     .filter((v): v is string | number | boolean => v !== null && v !== undefined && v !== '')
-    .map((v) => (typeof v === 'boolean' ? (v ? words.yes : words.no) : String(v)));
+    .map((v) => (typeof v === 'boolean' ? (v ? words.yes : words.no) : isFormulaNoValue(v) ? (words.formula ?? '') : String(v)));
+}
+
+/** A line's values as shown (result lines): blanks and formulas with no saved value left out. */
+export function shownCells(cells: readonly Cell[] | null | undefined): string[] {
+  return (cells ?? []).filter((c): c is string | number | boolean => c !== null && c !== '' && !isFormulaNoValue(c)).map(String);
+}
+
+/**
+ * BUG-6: why a column left to "Ne pas importer" will not be imported, when the screen can tell: a column of a
+ * kind Mosaid keeps nowhere (e-mail, fax, web site), or a personal one (CIN) no field of the target takes.
+ * Null when a field of the target could take it (the person chose to leave it) or nothing is known.
+ */
+export function unimportedReason(meta: TargetMeta, header: string, choice: string): 'notKept' | 'personal' | null {
+  if (choice !== '' || header.trim() === '') return null;
+  const h = normHeader(header);
+  const known = meta.fields.some((f) => [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases].some((a) => normHeader(a) === h));
+  if (known) return null;
+  if (isNotImportedHeader(header)) return 'notKept';
+  if (!meta.fields.some((f) => f.pii) && isPersonalHeader(header)) return 'personal';
+  return null;
 }
 
 // ---- target options --------------------------------------------------------------------------------------
@@ -205,40 +241,133 @@ export function lineMessage(code: string | null, params: Readonly<Record<string,
 /** Count of one status ('ok', 'error', 'created'...), 0 when absent. */
 export const countOf = (counts: Readonly<Record<string, number>>, status: string): number => counts[status] ?? 0;
 
-/** Lines the import will write: in a partial target every line not refused; all or nothing: all or none. */
-export function importableCount(counts: Readonly<Record<string, number>>, rowCount: number, partial: boolean): number {
+/**
+ * Lines of the test that write nothing although not refused (BUG-10): an empty line, a total / footer line, a
+ * record already in Mosaid, a line already imported by an earlier file. Counted by code from the result lines
+ * (imports.rows) once the test is over.
+ */
+export const NOT_WRITTEN_CODES = ['blank_line', 'footer_skipped', 'exists', 'already_imported'] as const;
+export type NotWrittenCode = (typeof NOT_WRITTEN_CODES)[number];
+export type Tally = Readonly<Partial<Record<NotWrittenCode, number>>>;
+type ResultCode = { status: string | null; code: string | null };
+
+/** Count of the not-written lines by code; a refused line (status error) is in the counts already. */
+export function tallyLines(rows: readonly ResultCode[]): Tally {
+  const out: Partial<Record<NotWrittenCode, number>> = {};
+  for (const r of rows) {
+    if (r.status === 'error' || r.code === null || !(NOT_WRITTEN_CODES as readonly string[]).includes(r.code)) continue;
+    const c = r.code as NotWrittenCode;
+    out[c] = (out[c] ?? 0) + 1;
+  }
+  return out;
+}
+
+const tallyTotal = (t: Tally | null | undefined): number => (t ? Object.values(t).reduce((a, b) => a + (b ?? 0), 0) : 0);
+
+/**
+ * Lines the import will write: every line not refused and not in the tally (empty, footer, already in Mosaid,
+ * already imported); all or nothing: none while one is refused.
+ */
+export function importableCount(counts: Readonly<Record<string, number>>, rowCount: number, partial: boolean, tally?: Tally | null): number {
   const errors = countOf(counts, 'error');
-  if (!partial) return errors > 0 ? 0 : rowCount;
-  return Math.max(0, rowCount - errors);
+  if (!partial && errors > 0) return 0;
+  return Math.max(0, rowCount - errors - tallyTotal(tally));
+}
+
+/** In the import's counts, the "Refusées" that are not: empty and footer lines (status error, a skipped code). */
+export function runSkippedCount(rows: readonly ResultCode[]): number {
+  return rows.filter((r) => r.status === 'error' && (r.code === 'blank_line' || r.code === 'footer_skipped')).length;
+}
+
+/** The counts as shown: empty lines (skipped without a word) out of "Prêtes" in the test; empty and footer lines out of "Refusées" in the import. */
+export function shownCounts(counts: Readonly<Record<string, number>>, phase: Phase, tally: Tally | null | undefined, runSkipped = 0): Record<string, number> {
+  const out = { ...counts };
+  if (phase === 'check') out.ok = Math.max(0, countOf(counts, 'ok') - (tally?.blank_line ?? 0));
+  else out.error = Math.max(0, countOf(counts, 'error') - runSkipped);
+  return out;
+}
+
+/** Every result line's status and code (imports.rows, 200 a page, at most 25 pages = the 5 000-line cap). */
+export async function resultCodes(client: Pick<ApiClient, 'callOp'>, jobId: string): Promise<ResultCode[]> {
+  const out: ResultCode[] = [];
+  for (let page = 0; page < 25; page++) {
+    const r = await client.callOp(importsRows, { jobId, onlyErrors: false, offset: page * 200, limit: 200 });
+    for (const x of r.rows) out.push({ status: x.status, code: x.code });
+    if ((page + 1) * 200 >= r.total) break;
+  }
+  return out;
 }
 
 // ---- routes ----------------------------------------------------------------------------------------------
 
 /** A file refused before any line was read (contract IMPORT_FILE_ERRORS): too large, macros, old .xls... */
 export class FileRefusal extends Error {
-  constructor(readonly code: ImportFileErrorCode) {
+  constructor(
+    readonly code: ImportFileErrorCode,
+    /** Where (cell_too_long: line, column, max), when the server said. */
+    readonly params: Readonly<Record<string, string | number>> | null = null,
+  ) {
     super(code);
     this.name = 'FileRefusal';
   }
 }
 
+/** The sentence of a refusal that says where (BUG-8: "Cellule trop longue ligne 14, colonne « Adresse »…"), else null (the screen's own key). */
+export function refusalSentence(e: unknown): string | null {
+  if (!(e instanceof FileRefusal) || !e.params || e.code !== 'cell_too_long') return null;
+  const s = importMessage(e.code, e.params);
+  return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
+}
+
 const isFileCode = (c: unknown): c is ImportFileErrorCode => typeof c === 'string' && (IMPORT_FILE_ERRORS as readonly string[]).includes(c);
 
+/** The upload's answer: the job, and what the server found in the file (sheets, header line, hidden columns). */
+export const UploadAnswer = ImportUploadAnswer.extend(ImportUploadFileInfo.shape);
+export type UploadAnswer = z.output<typeof UploadAnswer>;
+export type FileInfo = z.output<typeof ImportUploadFileInfo>;
+
+/** "Read again": another sheet (BUG-2) or another header line (BUG-1). */
+export interface Reparse {
+  sheet?: string | undefined;
+  headerRow?: number | undefined;
+}
+
 /**
- * POST /v1/imports?id=&target=&name= with the file's bytes; the same id + the same file = the same job. Sent
- * through the client (no_session -> the login, account refusals -> the shell); a file refusal comes back as
- * FileRefusal (its own French sentence).
+ * POST /v1/imports?id=&target=&name=[&sheet=&headerRow=] with the file's bytes; the same id + the same file =
+ * the same job (another sheet or header line = a new job id). Sent through the client (no_session -> the
+ * login, account refusals -> the shell); a file refusal comes back as FileRefusal (its own French sentence,
+ * and where when the server says).
  */
-export async function uploadFile(client: ApiClient, transport: Transport, q: { id: string; target: string; file: File }): Promise<z.output<typeof ImportUploadAnswer>> {
+export async function uploadFile(client: ApiClient, transport: Transport, q: { id: string; target: string; file: File } & Reparse): Promise<UploadAnswer> {
   const upload = transport.upload?.bind(transport);
   if (!upload) throw new ApiFailure(0, 'network');
-  const path = `/v1/imports?id=${encodeURIComponent(q.id)}&target=${encodeURIComponent(q.target)}&name=${encodeURIComponent(q.file.name.slice(0, 200))}`;
+  let path = `/v1/imports?id=${encodeURIComponent(q.id)}&target=${encodeURIComponent(q.target)}&name=${encodeURIComponent(q.file.name.slice(0, 200))}`;
+  if (q.sheet) path += `&sheet=${encodeURIComponent(q.sheet)}`;
+  if (q.headerRow) path += `&headerRow=${q.headerRow}`;
+  let params: Record<string, string | number> | null = null;
   try {
-    return await client.route(() => upload(path, q.file), ImportUploadAnswer);
+    return await client.route(async () => {
+      const a = await upload(path, q.file);
+      const p = a.status === 400 && typeof a.body === 'object' && a.body !== null ? (a.body as { params?: unknown }).params : undefined;
+      if (p && typeof p === 'object') params = Object.fromEntries(Object.entries(p).filter((x): x is [string, string | number] => typeof x[1] === 'string' || typeof x[1] === 'number'));
+      return a;
+    }, UploadAnswer);
   } catch (e) {
-    if (e instanceof ApiFailure && isFileCode(e.code)) throw new FileRefusal(e.code);
+    if (e instanceof ApiFailure && isFileCode(e.code)) throw new FileRefusal(e.code, params);
     throw e;
   }
+}
+
+/**
+ * The file and what the server found in it, kept in this tab for its job (never stored anywhere): the columns
+ * step offers another sheet / header line only while it has the file to send again (gone after a reload).
+ */
+const uploads = new Map<string, { file: File; info: FileInfo }>();
+export function rememberUpload(jobId: string, file: File, answer: FileInfo): void {
+  uploads.set(jobId, { file, info: { sheets: answer.sheets, headerRow: answer.headerRow, headerChoices: answer.headerChoices, hiddenColumns: answer.hiddenColumns } });
+}
+export function recallUpload(jobId: string): { file: File; info: FileInfo } | null {
+  return uploads.get(jobId) ?? null;
 }
 
 export type Phase = 'check' | 'run';
@@ -342,6 +471,6 @@ export function problemKey(e: unknown): string {
   if (e instanceof FileRefusal) return `file.${e.code}`;
   if (!(e instanceof ApiFailure)) return 'generic';
   if (e.code === 'network' || e.status >= 500) return 'network';
-  const known = ['import_busy', 'quota_exceeded', 'forbidden_role', 'pack_off', 'account_read_only', 'account_blocked', 'stale', 'invalid_transition', 'not_found', 'too_large', 'invalid_input', 'totals_mismatch'];
+  const known = ['import_busy', 'import_column_pruned', 'quota_exceeded', 'forbidden_role', 'pack_off', 'account_read_only', 'account_blocked', 'stale', 'invalid_transition', 'not_found', 'too_large', 'invalid_input', 'totals_mismatch'];
   return known.includes(e.code) ? e.code : 'generic';
 }

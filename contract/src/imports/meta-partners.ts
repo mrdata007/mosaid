@@ -20,10 +20,11 @@ function legalAliases(kind: LegalIdKind): string[] {
 }
 
 function partnerFields(who: 'client' | 'fournisseur'): ImportFieldDef[] {
+  // "Raison sociale" last (BUG-6): alone in the file it is the Nom; next to a Nom / Client column it stays the Raison sociale
   const nameAliases =
     who === 'client'
-      ? ['Client', 'Nom du client', 'Nom client', 'Clients', 'Customer', 'Name', 'Nom complet', 'الزبون', 'اسم الزبون', 'العميل', 'اسم العميل', 'الاسم']
-      : ['Fournisseur', 'Nom du fournisseur', 'Nom fournisseur', 'Fournisseurs', 'Supplier', 'Vendor', 'Name', 'Nom complet', 'المورد', 'اسم المورد', 'الاسم'];
+      ? ['Client', 'Nom du client', 'Nom client', 'Clients', 'Customer', 'Name', 'Nom complet', 'الزبون', 'اسم الزبون', 'العميل', 'اسم العميل', 'الاسم', 'Raison sociale']
+      : ['Fournisseur', 'Nom du fournisseur', 'Nom fournisseur', 'Fournisseurs', 'Supplier', 'Vendor', 'Name', 'Nom complet', 'المورد', 'اسم المورد', 'الاسم', 'Raison sociale'];
   return [
     { key: 'name', labelFr: 'Nom', labelAr: 'الاسم', aliases: nameAliases, required: true, kind: 'text', example: who === 'client' ? 'Atlas Négoce' : 'Sud Matériaux', help: '120 caractères au plus.' },
     {

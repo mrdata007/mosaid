@@ -9,7 +9,7 @@
 //   - same file twice -> 0 created; exists (ICE, one name) / ambiguous (several names); duplicates in
 //     the file; another company's partners never match; a caller without partners.edit -> forbidden_role
 import { randomUUID } from 'node:crypto';
-import { CUSTOMERS_IMPORT_META, LEGAL_ID_HEADER_SYNONYMS, SUPPLIERS_IMPORT_META, type ImportCell } from '@erp/contract';
+import { CUSTOMERS_IMPORT_META, importMessage, LEGAL_ID_HEADER_SYNONYMS, SUPPLIERS_IMPORT_META, type ImportCell } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
@@ -50,10 +50,57 @@ describe('pure line rules', () => {
     expect(parse({ name: 'Atlas', ice: 'ABC' })).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'ICE' } }] });
   });
 
-  it('phone: a 9-digit number cell gets its 0 back (warning); text kept', () => {
+  it('phone: a 9-digit number cell gets its 0 back (warning); text normalised to one form', () => {
     expect(parse({ name: 'A', phone: 612345678 })).toMatchObject({ ok: true, record: { phone: '0612345678' }, warnings: [{ code: 'phone_padded' }] });
-    expect(parse({ name: 'A', phone: '05 22 11 22 33' })).toMatchObject({ ok: true, record: { phone: '05 22 11 22 33' } });
+    expect(parse({ name: 'A', phone: '05 22 11 22 33' })).toMatchObject({ ok: true, record: { phone: '0522112233' } });
     expect((parse({ name: 'A', phone: '0612345678' }) as { warnings?: unknown }).warnings).toBeUndefined();
+  });
+
+  it('BUG-13 phone: +212 / 00212 / 212 / spaces / dots / dashes / brackets -> 0XXXXXXXXX; foreign kept with +; junk refused naming the field', () => {
+    const ok: [string | number, string][] = [
+      ['+212 612345678', '0612345678'],
+      ['+212612345678', '0612345678'],
+      ['00212612345678', '0612345678'],
+      ['212612345678', '0612345678'],
+      [212612345678, '0612345678'],
+      ['+212 (0)6 12 34 56 78', '0612345678'],
+      ['06.12.34.56.78', '0612345678'],
+      ['06-1234-5678', '0612345678'],
+      ['(0522) 11 22 33', '0522112233'],
+      ['0033 1 23 45 67 89', '+33123456789'],
+    ];
+    for (const [cell, phone] of ok) expect(parse({ name: 'A', phone: cell }), String(cell)).toMatchObject({ ok: true, record: { phone } });
+    expect(parse({ name: 'A', phone: '612345678' })).toMatchObject({ ok: true, record: { phone: '0612345678' }, warnings: [{ code: 'phone_padded' }] });
+    for (const junk of ['abc', '06 12 34', '0612345678901234', '+212 12345']) {
+      const r = parse({ name: 'A', phone: junk });
+      expect(r, junk).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'Téléphone', value: junk } }] });
+      if (!r.ok) expect(importMessage(r.issues[0]!.code, r.issues[0]!.params)).toMatch(/^Téléphone : valeur illisible \(.+\) — numéro de téléphone illisible/);
+    }
+    expect(parse({ name: 'A', phone: '' })).toMatchObject({ ok: true, record: { phone: null } });
+  });
+
+  it('BUG-5 RC with its city in one cell: number to the RC, city to Ville du RC when that column is empty / unmapped; junk refused', () => {
+    const cases: [string, string, string][] = [
+      ['1001 Rabat', '1001', 'Rabat'],
+      ['123456 Casablanca', '123456', 'Casablanca'],
+      ['RC 4567/Rabat', '4567', 'Rabat'],
+      ['4567 - Rabat', '4567', 'Rabat'],
+      ['RC 123456 - Tribunal de Casablanca', '123456', 'Casablanca'],
+      ['R.C. n° 98765, Fès', '98765', 'Fès'],
+    ];
+    for (const [cell, rc, city] of cases) {
+      const r = parse({ name: 'A', tradeRegister: cell });
+      expect(r, cell).toMatchObject({ ok: true, record: { tradeRegister: rc, tradeRegisterCity: city }, info: { code: 'rc_city_split', params: { city } } });
+      expect((r as { warnings?: unknown }).warnings, cell).toBeUndefined();
+    }
+    // the mapped city column wins when filled; used when empty
+    expect(parse({ name: 'A', tradeRegister: '1001 Rabat', tradeRegisterCity: 'Salé' })).toMatchObject({ ok: true, record: { tradeRegister: '1001', tradeRegisterCity: 'Salé' } });
+    expect(parse({ name: 'A', tradeRegister: '1001 Rabat', tradeRegisterCity: '' })).toMatchObject({ ok: true, record: { tradeRegisterCity: 'Rabat' } });
+    // "RC 4567" alone: the number, and the usual warning about the missing city
+    expect(parse({ name: 'A', tradeRegister: 'RC 4567' })).toMatchObject({ ok: true, record: { tradeRegister: '4567' }, warnings: [{ code: 'rc_city_missing' }] });
+    for (const junk of ['Rabat', 'abc 123', '1001 Rabat 12', '12345678901 Rabat', 'RC ???']) {
+      expect(parse({ name: 'A', tradeRegister: junk }), junk).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'N° RC' } }] });
+    }
   });
 
   it('IF / RC / Patente: digits in bounds accepted (normalised); unusual length = warning, never a refusal; letters / too long refused', () => {
@@ -220,11 +267,14 @@ describe('customers through the API', () => {
     const end = await h.runAll(owner, id, hh);
     expect(end.counts).toMatchObject({ exists: 2, error: 1 });
     const rows = await h.rowsOf(owner, id);
+    // BUG-10: same ICE under another name -> "existe déjà : <nom existant>"
     expect(rows.rows.map((r) => [r.status, r.code])).toEqual([
-      ['exists', null],
+      ['exists', 'exists'],
       ['exists', null],
       ['error', 'ambiguous_match'],
     ]);
+    expect(rows.rows[0]!.params).toEqual({ name: 'Main ICE', by: 'ICE' });
+    expect(importMessage('exists', rows.rows[0]!.params as never)).toBe('existe déjà : Main ICE (même ICE, laissé tel quel)');
     expect(rows.rows[2]!.params).toEqual({ count: 2 });
     // linked, never changed
     const city = await h.t.asAdmin((q) => q<{ city: string }>('SELECT city FROM customers WHERE id = $1', [(byIce.body.data as { id: string }).id]));

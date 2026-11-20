@@ -14,6 +14,7 @@ import {
   stockItems,
   stockMoves,
   stockOnHand,
+  stockOpenings,
   stockReorder,
   transfersGet,
   transfersList,
@@ -323,6 +324,27 @@ export const INVENTORY_ENTRIES = [
     params: (i) => [...listParams(i), i.locationId ?? null],
     guard: { permission: 'stock.view_movements' },
     map: pageOf,
+  }),
+
+  // Openings already in the ledger, one grouped read (the stock-opening imports): stock.view_movements
+  // as stock.moves (the CTE turns "no rows" into forbidden_role), RLS and the site-store wall in force.
+  // The id = the row stock.moves lists first for the pair (date desc, seq desc).
+  registerOp(stockOpenings, {
+    sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_agg(json_build_object('itemId', o.item_id, 'locationId', o.location_id, 'id', o.id,
+                                                    'qtyBase', o.qty_base::text) ORDER BY o.item_id, o.location_id)
+                    FROM (SELECT m.item_id, m.location_id,
+                                 (array_agg(m.id ORDER BY m.occurred_at DESC, m.seq DESC))[1] AS id,
+                                 sum(m.qty_base) AS qty_base
+                            FROM public.stock_movements m
+                           WHERE m.company_id = app.current_company_id()
+                             AND m.movement_type = 'opening' AND m.qty_base > 0 AND m.location_id IS NOT NULL
+                           GROUP BY m.item_id, m.location_id) o) AS openings
+            FROM g`,
+    params: () => [],
+    guard: { permission: 'stock.view_movements' },
+    map: (rows) => (col(rows, 'openings') ?? []) as never,
   }),
 
   // A transfer = the two legs app.transfer_stock writes under one transfer_id (out: qty < 0, in: qty > 0).

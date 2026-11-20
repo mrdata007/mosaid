@@ -235,6 +235,14 @@
   gap: var(--o-label-gap);
 }
 
+/* the sheet read and the header line (a choice while the file is in the tab), hidden columns left out */
+.o-import__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--o-group-gap);
+}
+
 /* ---------- Test / Import ---------- */
 .o-import__progress-step {
   display: flex;
