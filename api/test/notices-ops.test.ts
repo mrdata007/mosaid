@@ -121,6 +121,39 @@ describe('tender_notices through the API', () => {
     });
   });
 
+  it('get: the lots of a multi-lot notice (0213), by number; sums flagged; not in the list', async () => {
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_notice_importer');
+      const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
+      await q('SELECT app.notice_import_publish($1, $2::jsonb)', [
+        run,
+        JSON.stringify([
+          {
+            org: 'cmsale', ref: '5005', procedure: 'aoo', nature: 'travaux', reference: '5/2030', object: 'Deux lots', buyer_name: 'Office de Fès',
+            place: 'Fès', submission_deadline_local: '2020-12-15T10:00', missing: ['estimate', 'caution'],
+            lots: [
+              { lot_no: 2, object: 'Voirie', nature: 'travaux', estimate_centimes: 196_000_050, caution_centimes: null, qualification_text: null, agrements: 'D14' },
+              { lot_no: 1, object: 'Bâtiment', nature: 'travaux', estimate_centimes: 450_000_000, caution_centimes: 8_500_000, qualification_text: 'Classe 2', agrements: null },
+            ],
+          },
+        ]),
+      ]);
+      await q('SELECT app.notice_import_end($1, 2, 0, 0, NULL)', [run]);
+    });
+    const list = await data<Page>('tender_notices.list', tok(A, 'ventes'), { filters: ['show_closed'] });
+    const row = list.rows.find((r) => r.reference === '5/2030')!;
+    expect(row).not.toHaveProperty('lots');
+    const n = await data<Record<string, unknown>>('tender_notices.get', tok(A, 'ventes'), { noticeId: row.id });
+    expect(n).toMatchObject({ estimateCentimes: 646_000_050, estimateFromLots: true, cautionCentimes: null, cautionFromLots: false });
+    expect(n.lots).toEqual([
+      { lotNo: 1, object: 'Bâtiment', nature: 'travaux', estimateCentimes: 450_000_000, cautionCentimes: 8_500_000, qualificationText: 'Classe 2', agrements: null },
+      { lotNo: 2, object: 'Voirie', nature: 'travaux', estimateCentimes: 196_000_050, cautionCentimes: null, qualificationText: null, agrements: 'D14' },
+    ]);
+    // a notice without lots: an empty list, flags false
+    const other = list.rows.find((r) => r.reference === '1/2030')!;
+    expect(await data<Record<string, unknown>>('tender_notices.get', tok(A, 'ventes'), { noticeId: other.id })).toMatchObject({ lots: [], estimateFromLots: false, cautionFromLots: false });
+  });
+
   it('status: "Mis à jour le …"', async () => {
     const s = await data<{ lastGoodRunLocal: string | null; stopped: boolean; halted: boolean }>('tender_notices.status', tok(A, 'checker'));
     expect(s.lastGoodRunLocal).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);

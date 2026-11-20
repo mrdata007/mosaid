@@ -19,10 +19,10 @@
 // Every stop is an alert line on stderr; the exit code stays 0 (the scheduler is not a pager).
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { casablancaDay, inWindow, noticeDetailPath, REFUSAL_REASONS, type ImportLimits } from './config.js';
+import { casablancaDay, inWindow, noticeDetailPath, noticeLotsPath, REFUSAL_REASONS, type ImportLimits } from './config.js';
 import type { Clock, PoliteFetcher, StopReason } from './fetcher.js';
 import { readNoticeList } from './list.js';
-import { parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
+import { hasLotsLink, parseLotsPage, parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
 import { parseRobots } from './robots.js';
 import { describeOverride, type RobotsOverride } from './permission.js';
 import type { NoticeStore } from './store.js';
@@ -154,6 +154,16 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
         }
         if (n.parse_status === 'illisible') summary.unreadable++;
         notices.push(n);
+        // Its lot page (one plain GET), when it has lots and the permission record allows lot pages. A page
+        // we cannot get leaves the lots empty (the notice is still published); a refusal stops the night.
+        if (deps.override?.lot_pages && hasLotsLink(r.body)) {
+          const lr = await fetcher.get(noticeLotsPath(k.org, k.ref));
+          if (lr.kind === 'stop') {
+            stopped = lr.reason;
+            break;
+          }
+          if (lr.kind === 'ok') n.lots = parseLotsPage(lr.body);
+        }
       }
       if (summary.read >= 10 && summary.unreadable / summary.read > limits.unreadableRatio) {
         stopped = 'portal_changed';

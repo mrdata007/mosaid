@@ -55,6 +55,16 @@ export function toJson(n: ParsedNotice): Record<string, unknown> {
     opening_place: n.opening_place,
     // what the parser could not read (a field absent from it and empty = the page states none)
     missing: n.missing,
+    // 0213: the lots of a multi-lot notice (its lot page)
+    lots: n.lots.map((l) => ({
+      lot_no: l.lot_no,
+      object: l.object,
+      nature: l.nature,
+      estimate_centimes: l.estimate_centimes,
+      caution_centimes: l.caution_centimes,
+      qualification_text: l.qualification_text,
+      agrements: l.agrements,
+    })),
   };
 }
 

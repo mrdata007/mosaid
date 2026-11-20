@@ -394,10 +394,52 @@ const SHEET_FIELDS: readonly NoticeField[] = ['reference', 'procedure', 'nature'
 function FieldValue({ n, field }: { n: Notice; field: NoticeField }) {
   const text = noticeText(n, field);
   if (text === null) return <Missing />;
-  if (field === 'estimate') return <Money centimes={n.estimateCentimes!} />;
-  if (field === 'caution') return <Money centimes={n.cautionCentimes!} />;
+  const fromLots = (field === 'estimate' && n.estimateFromLots) || (field === 'caution' && n.cautionFromLots);
+  if (field === 'estimate' || field === 'caution')
+    return (
+      <>
+        <Money centimes={(field === 'estimate' ? n.estimateCentimes : n.cautionCentimes)!} />
+        {fromLots && <span className="o-mp-muted"> {mt('notices.lots.sum')}</span>}
+      </>
+    );
   const time = field === 'deadline' || field === 'opening' || field === 'site_visit';
   return <span dir={time ? 'ltr' : undefined}>{text}</span>;
+}
+
+/** 0213: the lots of a multi-lot notice, one row each (plain text; amounts as money; none = no section). */
+function NoticeLots({ n }: { n: Notice }) {
+  const label = useLabel();
+  if (n.lots.length === 0) return null;
+  const dash = '—';
+  return (
+    <section className="o-mp-notice__details o-mp-notice__lots" aria-label={label(nk('lots.title'))}>
+      <h3 className="o-mp-notice__details-title">{mt('notices.lots.titleCount', { count: n.lots.length })}</h3>
+      <div className="o-mp-notice__lots-scroll">
+        <table className="o-mp-notice__lots-table">
+          <thead>
+            <tr>
+              <th scope="col">{label(nk('lots.no'))}</th>
+              <th scope="col">{label(nk('lots.object'))}</th>
+              <th scope="col">{label(nk('lots.estimate'))}</th>
+              <th scope="col">{label(nk('lots.caution'))}</th>
+              <th scope="col">{label(nk('lots.qualification'))}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {n.lots.map((l) => (
+              <tr key={l.lotNo} data-lot={l.lotNo}>
+                <td dir="ltr">{l.lotNo}</td>
+                <td dir="auto">{l.object ?? dash}</td>
+                <td className="o-num">{l.estimateCentimes === null ? dash : <Money centimes={l.estimateCentimes} />}</td>
+                <td className="o-num">{l.cautionCentimes === null ? dash : <Money centimes={l.cautionCentimes} />}</td>
+                <td dir="auto">{[l.qualificationText, l.agrements].filter((x) => x !== null).join(' ; ') || dash}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 /** The sheet's extra details (0212), in this order; only the ones the page gave are shown. */
@@ -597,6 +639,7 @@ export function NoticeSheet({ rec: n }: { rec: Notice }) {
           </div>
         ))}
       </dl>
+      <NoticeLots n={n} />
       <NoticeDetails n={n} />
       {asking && <NatureDialog busy={f.busy} error={f.error} retryable={f.retryable} onPick={(x) => void f.follow(x, () => setAsking(false))} onClose={() => setAsking(false)} />}
     </div>

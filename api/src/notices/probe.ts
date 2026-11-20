@@ -15,9 +15,9 @@
 // written to the database.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CEILINGS, noticeDetailPath, type ImportLimits } from './config.js';
+import { CEILINGS, noticeDetailPath, noticeLotsPath, type ImportLimits } from './config.js';
 import { PoliteFetcher, type Clock, type FetchFn } from './fetcher.js';
-import { ALL_LABELS, htmlToLines, norm, parseNoticePage, type NoticeFieldName, type NoticeKey, type ParsedNotice } from './parse.js';
+import { ALL_LABELS, hasLotsLink, htmlToLines, norm, parseLotsPage, parseNoticePage, type NoticeFieldName, type NoticeKey, type ParsedNotice } from './parse.js';
 import { describeOverride, noticePages, type RobotsOverride } from './permission.js';
 import { readNoticeList } from './list.js';
 import { parseRobots, robotsAllows } from './robots.js';
@@ -33,6 +33,8 @@ export const PROBE_LIMITS: Readonly<ImportLimits> = Object.freeze({
 /** The most the probe may read, override or not. */
 export const PROBE_MAX_NOTICES = 30;
 export const PROBE_MAX_LIST_PAGES = 3;
+/** Every request of one probe, lot pages included (robots.txt + 3 list pages + 30 pages). */
+export const PROBE_MAX_REQUESTS = 34;
 
 export type ProbeStop =
   | 'bot_page_not_live'
@@ -71,6 +73,8 @@ export interface ProbeReport {
   notices?: { asked: number; ok: number; partiel: number; illisible: number; getError: number };
   labels?: LabelReport;
   files: string[];
+  /** Lot pages asked (override with lot_pages only). */
+  lotPages?: number;
 }
 
 export interface ProbeDeps {
@@ -165,9 +169,9 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
 
   // Under the override: the night window, and room for the list pages and notices asked for.
   const limits: ImportLimits = override
-    ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices, ...(d.anyHour ? { windowStartHour: 0, windowEndHour: 24 } : {}) }
+    ? { ...CEILINGS, maxRequests: Math.min(PROBE_MAX_REQUESTS, 1 + maxListPages + maxNotices * (override.lot_pages ? 2 : 1)), ...(d.anyHour ? { windowStartHour: 0, windowEndHour: 24 } : {}) }
     : PROBE_LIMITS;
-  const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath), log, pagerForm: !!override.pager_form } : null);
+  const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath, { lots: !!override.lot_pages }), log, pagerForm: !!override.pager_form } : null);
   const stopOf = (reason: string, robotsCase: ProbeStop): ProbeStop =>
     reason === 'robots_disallowed' ? robotsCase : (reason as ProbeStop);
 
@@ -233,6 +237,16 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
     notices.push(n);
     report.notices[n.parse_status]++;
     report.detail ??= { key, status: 'ok', httpStatus: 200, parse: n.parse_status, missing: n.missing };
+    // The lot page, when the notice has lots and the record allows lot pages (one plain GET).
+    if (override?.lot_pages && hasLotsLink(dr.body)) {
+      const lr2 = await f.get(noticeLotsPath(k.org, k.ref));
+      if (lr2.kind === 'stop') return finish(stopOf(lr2.reason, 'detail_disallowed'), f);
+      report.lotPages = (report.lotPages ?? 0) + 1;
+      if (lr2.kind === 'ok') {
+        await save(`lots-${i}.html`, lr2.body);
+        n.lots = parseLotsPage(lr2.body);
+      }
+    }
   }
   return finish(null, f);
 }

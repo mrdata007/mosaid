@@ -189,6 +189,27 @@ describe('M-MP-06 notice sheet', () => {
     noRawKeys();
   });
 
+  it('the lots (0213): one row per lot; an estimate / caution from the lots says "somme des lots"', async () => {
+    renderAt(`/a/marches/avis/${noticeId(3)}`);
+    const section = await screen.findByRole('region', { name: 'Lots' });
+    expect(within(section).getByRole('heading').textContent).toBe('2 lots');
+    const row = (n: number) => section.querySelector(`[data-lot="${n}"]`)!;
+    expect(row(1).textContent).toMatch(/Bloc sanitaire A/);
+    expect(row(1).textContent).toMatch(/300\s000,00/);
+    expect(row(2).textContent).toMatch(/D14 ; D15/);
+    const field = (id: string) => document.querySelector(`[data-field="${id}"] dd`)!;
+    expect(field('estimate').textContent).toMatch(/480\s000,00.*\(somme des lots\)/);
+    expect(field('caution').textContent).toMatch(/\(somme des lots\)/);
+    noRawKeys();
+  });
+
+  it('a notice without lots shows no lots block and no "somme des lots"', async () => {
+    renderAt(`/a/marches/avis/${noticeId(1)}`);
+    await screen.findByRole('region', { name: 'Détails de l’avis' });
+    expect(screen.queryByRole('region', { name: 'Lots' })).toBeNull();
+    expect(screen.queryByText(/somme des lots/)).toBeNull();
+  });
+
   it('a notice without details shows no details block', async () => {
     renderAt(`/a/marches/avis/${noticeId(2)}`);
     await screen.findByText('Lu sur le portail le 18/11/2026 03:14');
