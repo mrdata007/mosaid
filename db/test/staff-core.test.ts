@@ -134,6 +134,13 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.set_construction_pack_once(text,uuid,uuid,boolean,text)',
         'staff.set_plan_once(text,uuid,uuid,text,integer,text)',
         'staff.set_storage_quota_once(text,uuid,uuid,bigint,text)',
+        // 0208
+        'staff.ai_usage_by_company(text,text)',
+        'staff.ai_usage_company(text,uuid,text)',
+        'staff.demo_counts(text)',
+        'staff.demo_export_once(text,uuid,date,text)',
+        'staff.demo_list(text,text,date,integer)',
+        'staff.demo_set_status_once(text,uuid,uuid,text,text)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -223,6 +230,8 @@ describe('T1/T2: the role wall (catalog)', () => {
         'finish_password_change', 'reveal_phone_once', 'staff_disable_once',
         // 0207
         'set_plan_once', 'set_construction_pack_once', 'add_sector_once', 'set_ai_switch_once', 'set_ai_budget_once', 'set_storage_quota_once',
+        // 0208
+        'demo_set_status_once', 'demo_export_once',
       ]),
     );
     expect(rows.filter((r) => !r.src.includes('staff._audit')).map((r) => r.name)).toEqual([]);
@@ -239,8 +248,9 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
         FROM pg_proc p WHERE p.pronamespace = 'staff'::regnamespace AND has_function_privilege('app_staff', p.oid, 'EXECUTE')
          AND p.proname NOT IN ('begin_login', 'finish_login') ORDER BY 1`);
     fns = rows.map((r) => ({ name: r.name, args: r.args.split(',').map((a) => a.trim().split(' ').slice(-1)[0]!) }));
-    // 0205: 8; 0206: + companies_list, company_get, reveal_phone_once, health; 0207: + 6 company writes
-    expect(fns.length).toBe(18);
+    // 0205: 8; 0206: + companies_list, company_get, reveal_phone_once, health; 0207: + 6 company writes;
+    // 0208: + demo_list, demo_counts, demo_set_status_once, demo_export_once, ai_usage_by_company, ai_usage_company
+    expect(fns.length).toBe(24);
     await createStaff('t3admin', 'admin');
   });
 
