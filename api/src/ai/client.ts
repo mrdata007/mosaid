@@ -6,9 +6,13 @@
 // every company), a per-call text (this company's examples / facts), the user's instruction, and
 // PDFs. No tool, no web access: the model can only answer text.
 
+/** What a request may carry as a document: PDFs (Marchés, inbox) and page photos (inbox). */
+export type ModelDocumentMime = 'application/pdf' | 'image/jpeg' | 'image/png';
+export const MODEL_DOCUMENT_MIMES: readonly ModelDocumentMime[] = ['application/pdf', 'image/jpeg', 'image/png'];
+
 export interface ModelDocument {
-  /** Only PDFs are sent (the begin function checks the Drive file type). */
-  mime: 'application/pdf';
+  /** The caller checks the bytes match (Marchés: the begin function and a %PDF- check; inbox: its own). */
+  mime: ModelDocumentMime;
   data: Buffer;
   title: string;
 }
@@ -23,6 +27,11 @@ export interface ModelRequest {
   instruction: string;
   documents: ModelDocument[];
   maxOutputTokens: number;
+  /**
+   * Optional JSON schema the answer must follow (structured output: Claude output_config.format).
+   * The caller still validates the answer (the model may be cut short).
+   */
+  jsonSchema?: Record<string, unknown>;
 }
 
 export interface ModelUsage {
@@ -56,3 +65,19 @@ export interface ModelClient {
 }
 
 export const NO_USAGE: ModelUsage = { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 };
+
+/**
+ * Models whose price the database knows (app._ai_price, 0140). A switch may only name one of these: a
+ * call to any other model could not be counted. One list for routes.ts and set-ai-switch.
+ */
+export const PRICED_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
+
+/**
+ * A call that timed out (or died) without telling its tokens may still be billed: count it at a
+ * cautious estimate (input ~ text + document bytes / 3, output = the cap), never at zero (QA fix).
+ */
+export function estimateUsage(req: { system: string; cacheable: string; perCall: string; instruction: string; documents: { data: Buffer }[]; maxOutputTokens: number }): ModelUsage {
+  const text = req.system.length + req.cacheable.length + req.perCall.length + req.instruction.length;
+  const bytes = req.documents.reduce((n, d) => n + d.data.length, 0);
+  return { inputTokens: Math.min(1_000_000, Math.ceil(text / 3 + bytes / 3)), outputTokens: req.maxOutputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 };
+}

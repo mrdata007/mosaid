@@ -144,6 +144,7 @@ done
 say "7. systemd units"
 for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer \
          mosaid-purge-drive.service mosaid-purge-drive.timer mosaid-purge-demo-requests.service mosaid-purge-demo-requests.timer \
+         mosaid-mail.service mosaid-mail.timer \
          mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done

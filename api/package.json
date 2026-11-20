@@ -21,6 +21,7 @@
     "demo-requests": "tsx src/cli/demo-requests.ts",
     "purge-demo-requests": "tsx src/cli/purge-demo-requests.ts",
     "import-notices": "tsx src/cli/import-notices.ts",
+    "send-notifications": "tsx src/cli/send-notifications.ts",
     "probe-notices": "tsx src/cli/probe-notices.ts"
   },
   "dependencies": {

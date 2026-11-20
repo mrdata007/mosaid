@@ -599,6 +599,8 @@ describe('review fixes (W4 review)', () => {
       '/healthz',
       '/v1/check-photos/:checkId/:which',
       '/v1/files/:id',
+      // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
+      '/v1/public/mail-unsubscribe',
       '/v1/shared-faces/:id',
       '/v1/web/session',
       '/v1/web/shared/faces',

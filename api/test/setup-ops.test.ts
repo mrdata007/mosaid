@@ -956,6 +956,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customers.credit_check': async () => ({ customerId: customer, extraCentimes: 100 }),
   'customers.credit_colour': async () => ({ customerId: customer }),
   'customers.set_credit': async () => ({ clientEventId: randomUUID(), customerId: customer, creditLimitCentimes: null, maxOverdueDays: null }),
+  'customers.credit_hold': async () => ({ customerId: customer }),
+  'rep.credit_holds': async () => ({}),
+  'customers.set_credit_hold': async () => ({ clientEventId: randomUUID(), customerId: customer, onHold: false, reason: 'Test' }),
   'company.set_credit_warn_pct': async () => ({ pct: 80 }),
   // Wholesale G4 (0166). Rep writes on an unknown customer / quote: not_found past the guard.
   'customers.set_salesperson': async () => ({ customerId: customer, userId: null }),
@@ -1023,6 +1026,14 @@ const BODIES: Record<string, () => Promise<object>> = {
   'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
   'crm_tags.list': async () => ({}),
   'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
+  // Automatic e-mails (0201 / 0202): bodies every allowed role may send (a switch set to false needs no right).
+  'customers.set_mail': async () => ({ customerId: await newCustomer(), email: null, language: 'fr', optedOut: false }),
+  'customers.get_mail': async () => ({ customerId: customer }),
+  'mail.settings_get': async () => ({}),
+  'mail.settings_set': async () => ({ fields: { c1On: false } }),
+  'mail.prefs_get': async () => ({}),
+  'mail.prefs_set': async () => ({ fields: { marchesDigest: false } }),
+  'mail.outbox_list': async () => ({ limit: 10 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

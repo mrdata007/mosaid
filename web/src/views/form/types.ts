@@ -92,6 +92,8 @@ export interface LinesDef<D, L> {
 export interface FormAction<R> {
   id: string;
   labelKey: LabelKey;
+  /** Draws the words itself when they depend on live data (e.g. 0186 gear: Bloquer / Débloquer le client); labelKey stays the fallback. */
+  labelAs?: ComponentType<{ rec: R }>;
   primary?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
   stub?: boolean;

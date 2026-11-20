@@ -1039,6 +1039,10 @@
   padding-inline-start: 18px;
 }
 .o-mp-dossier__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
   margin: 4px 0;
 }
 .o-mp-dossier__list li[data-late] {
