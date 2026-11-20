@@ -76,6 +76,8 @@ test('trusted proxy = Caddy fixed address on the admin network, and only Caddy a
   assert.match(a, /ADMIN_TRUSTED_PROXY: \$\{ADMIN_NET_PREFIX:-172\.30\.81\}\.2\n/);
   assert.match(w, /admin:\n {8}ipv4_address: \$\{ADMIN_NET_PREFIX:-172\.30\.81\}\.2\n/);
   assert.match(a, /admin:\n(?: {8}#.*\n)* {8}aliases: \[admin-api-edge\]/);
+  // Found by localtest: admin-api starts first; without its own fixed address Docker gives it .2 (Caddy's).
+  assert.match(a, /\n {8}ipv4_address: \$\{ADMIN_NET_PREFIX:-172\.30\.81\}\.3\n/);
   assert.match(compose, /\n {2}admin:\n {4}internal: true\n {4}ipam:\n {6}config:\n {8}- subnet: \$\{ADMIN_NET_PREFIX:-172\.30\.81\}\.0\/29\n/);
   assert.deepEqual(servicesOn('admin').sort(), ['admin-api', 'web']);
 });

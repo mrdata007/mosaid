@@ -202,6 +202,8 @@ services:
         # Caddy proxies to this name: it exists on the admin network only, so Caddy always connects
         # from its fixed address there (never from its backend address).
         aliases: [admin-api-edge]
+        # Fixed too: admin-api starts before web, and an automatic address would take .2 (Caddy's).
+        ipv4_address: ${ADMIN_NET_PREFIX:-172.30.81}.3
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }

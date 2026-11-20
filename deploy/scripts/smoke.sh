@@ -104,7 +104,9 @@ else
     what="page"; [[ "$f" == haa ]] && what="admin program"
     hdra() { grep -i "^$1:" "$TMP/$f" | head -n 1 | cut -d: -f2- | sed -e 's/^ *//' -e 's/\r$//'; }
     acsp="$(hdra Content-Security-Policy)"
-    if [[ -f "$VITE" ]]; then [[ "$acsp" == "$want" ]] && ok "T31 $what: CSP equals web/vite.config.ts" || ko "T31 $what: CSP [$acsp]"
+    # The admin program sends its own, stricter CSP on its JSON answers (default-src 'none'); Caddy keeps it.
+    if [[ "$f" == haa ]]; then [[ "$acsp" == *"default-src 'none'"* || "$acsp" == "$want" ]] && ok "T31 $what: CSP [$acsp]" || ko "T31 $what: CSP [$acsp]"
+    elif [[ -f "$VITE" ]]; then [[ "$acsp" == "$want" ]] && ok "T31 $what: CSP equals web/vite.config.ts" || ko "T31 $what: CSP [$acsp]"
     else [[ -n "$acsp" ]] && ok "T31 $what: CSP present" || ko "T31 $what: CSP missing"; fi
     [[ "$(hdra X-Content-Type-Options)" == nosniff ]] && ok "T31 $what: nosniff" || ko "T31 $what: X-Content-Type-Options"
     [[ "$(hdra Referrer-Policy)" == no-referrer ]] && ok "T31 $what: no-referrer" || ko "T31 $what: Referrer-Policy"
