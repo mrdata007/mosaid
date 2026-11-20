@@ -3,6 +3,7 @@
 import '../../i18n/ns/marches';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
+import '../../i18n/ns/documents';
 import type { AppScreens } from '../registry';
 import { AiCostsPage } from './ai-costs';
 import { AnalysePage } from './analyse';
