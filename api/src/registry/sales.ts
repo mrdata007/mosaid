@@ -38,13 +38,10 @@ const linesJson = (lines: readonly Record<string, unknown>[]): string => JSON.st
 
 export const SALES_ENTRIES = [
   registerOp(vatRates, {
-    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
-          SELECT g.ok IS NULL AS checked,
-                 (SELECT json_agg(json_build_object('rateBp', r.rate_bp, 'label', r.label, 'active', r.active) ORDER BY r.rate_bp)
-                    FROM public.vat_rates r WHERE r.company_id = app.current_company_id()) AS list
-            FROM g`,
+    sql: `SELECT (SELECT json_agg(json_build_object('rateBp', r.rate_bp, 'label', r.label, 'active', r.active) ORDER BY r.rate_bp)
+                    FROM public.vat_rates r WHERE r.company_id = app.current_company_id()) AS list`,
     params: () => [],
-    guard: { permission: 'sales.view' },
+    guard: 'member_no_shop',
     map: (rows) => listOf(rows) as never,
   }),
 
