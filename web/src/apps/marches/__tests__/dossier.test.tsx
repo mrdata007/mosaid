@@ -81,7 +81,7 @@ describe('0188 margin base (pure)', () => {
     const b = dossierAnswer().billing;
     expect(workLine(b)).toEqual({ key: 'dossier.billing.workNotBilled', centimes: 4_600_000 });
     expect(workLine({ ...b, workNotBilledHtCentimes: 0, billedAheadHtCentimes: 7_500_000 })).toEqual({ key: 'dossier.billing.billedAhead', centimes: 7_500_000 });
-    expect(workLine({ ...b, attachementCount: 0, workDoneHtCentimes: null, workNotBilledHtCentimes: null, billedAheadHtCentimes: null })).toBeNull();
+    expect(workLine({ ...b, attachementCount: 0, workDoneHtCentimes: null, workDoneRevisionHtCentimes: null, workNotBilledHtCentimes: null, billedAheadHtCentimes: null })).toBeNull();
   });
 });
 
@@ -151,16 +151,27 @@ describe('the page', () => {
     expect(screen.queryByText(/Travaux réalisés non facturés/)).toBeNull();
   });
 
+  it('revision included: "dont révision des prix" shown as sent, work = billed -> 0 not billed', { timeout: 60_000 }, async () => {
+    const d = dossierAnswer();
+    renderAt(`/a/marches/dossier?contract=${K}`, [
+      fixture(contractsDossier, { ...d, billing: { ...d.billing, billedHtCentimes: 8_100_000, workDoneHtCentimes: 8_100_000, workDoneRevisionHtCentimes: 100_000, workNotBilledHtCentimes: 0, billedAheadHtCentimes: 0 } }),
+    ]);
+    expect(flat((await screen.findByTestId('dossier-work-revision', undefined, { timeout: 15_000 })).textContent)).toBe(money(100_000));
+    expect(flat(screen.getByTestId('dossier-work-done').textContent)).toBe(money(8_100_000));
+    expect(flat(screen.getByTestId('dossier-work-line').textContent)).toBe(money(0));
+    expect(screen.getByRole('row', { name: /Travaux réalisés non facturés/ })).toBeInTheDocument();
+  });
+
   it('0188 no attachement: margin on billed, labelled so; work done says none entered', { timeout: 60_000 }, async () => {
     const d = dossierAnswer();
     renderAt(`/a/marches/dossier?contract=${K}`, [
       fixture(contractsDossier, {
         ...d,
-        billing: { ...d.billing, attachementCount: 0, workDoneHtCentimes: null, workNotBilledHtCentimes: null, billedAheadHtCentimes: null },
+        billing: { ...d.billing, attachementCount: 0, workDoneHtCentimes: null, workDoneRevisionHtCentimes: null, workNotBilledHtCentimes: null, billedAheadHtCentimes: null },
         costs: { ...d.costs!, marginBase: 'billed', marginBaseHtCentimes: 8_000_000, marginTodayCentimes: 7_356_533, marginTodayBp: 9196 },
       }),
     ]);
-    expect(flat((await screen.findByTestId('dossier-work-done', undefined, { timeout: 15_000 })).textContent)).toBe('Aucun attachement saisi');
+    expect(flat((await screen.findByTestId('dossier-work-done-none', undefined, { timeout: 15_000 })).textContent)).toBe('Aucun attachement saisi');
     expect(screen.queryByTestId('dossier-work-line')).toBeNull();
     expect(screen.getByRole('row', { name: /Marge sur facturé \(aucun attachement saisi\)/ })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Marge sur facturé (aucun attachement saisi)' })).toBeInTheDocument();

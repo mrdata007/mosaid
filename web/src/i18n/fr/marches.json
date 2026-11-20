@@ -1341,7 +1341,8 @@
     },
     "billing": {
       "title": "Facturation et encaissements",
-      "workDone": "Travaux réalisés HT (attachements)",
+      "workDone": "Travaux réalisés HT (attachements + révision des prix)",
+      "workDoneRevision": "dont révision des prix",
       "noAttachement": "Aucun attachement saisi",
       "billedHt": "Facturé HT (factures validées)",
       "billedTtc": "Facturé TTC (factures validées)",

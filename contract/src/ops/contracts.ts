@@ -959,8 +959,10 @@ export const contractsDossier = defineOp({
       invoiceCount: z.number().int(),
       /** 0188: attachements of the contract (any status). */
       attachementCount: z.number().int(),
-      /** Work done HT: cumulative attachement quantities x contract prices (rounded per line); null without an attachement. */
+      /** Work done HT: cumulative attachement quantities x contract prices (rounded per line) + the price revision; null without an attachement. */
       workDoneHtCentimes: Centimes.nullable(),
+      /** Of which the price revision HT (latest décompte's cumulative, as the décompte reads it); null without an attachement. */
+      workDoneRevisionHtCentimes: Centimes.nullable(),
       /** max(work done - billed HT, 0), "Travaux réalisés non facturés"; null without an attachement. */
       workNotBilledHtCentimes: Centimes.nullable(),
       /** max(billed HT - work done, 0), "Facturé en avance"; null without an attachement. */

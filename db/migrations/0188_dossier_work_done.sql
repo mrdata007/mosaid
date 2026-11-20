@@ -3,7 +3,9 @@
 --   billing  + attachementCount; workDoneHtCentimes = every attachement of the contract (any status: typed work
 --            counts before it is filed, turned into a décompte or invoiced), per prix line the cumulative
 --            quantity (sum of qty_period) x the contract unit price, rounded per line like a décompte
---            (0132 _decompte_cum), summed; NULL when no attachement exists.
+--            (0132 _decompte_cum), summed, + the price revision (Ali 2026-11-20): the cumulative revision HT
+--            of the latest décompte as app._decompte_cum reads it (buyer side, else ours; frozen figures once
+--            invoiced) = workDoneRevisionHtCentimes; NULL when no attachement exists.
 --            workNotBilledHtCentimes = max(work done - billed HT, 0) ("Travaux réalisés non facturés");
 --            billedAheadHtCentimes = max(billed HT - work done, 0) ("Facturé en avance"); both NULL without
 --            an attachement. These are not costs: every contracts.view reader sees them.
@@ -38,6 +40,8 @@ CREATE OR REPLACE FUNCTION app.contract_dossier(p_contract uuid) RETURNS jsonb
     v_events jsonb;
     v_att_count integer;
     v_work_ht bigint;
+    v_rev_ht bigint;
+    ld public.decomptes%ROWTYPE;
     v_base text;
     v_base_ht bigint;
   BEGIN
@@ -92,10 +96,26 @@ CREATE OR REPLACE FUNCTION app.contract_dossier(p_contract uuid) RETURNS jsonb
                WHERE l.company_id = c AND l.contract_id = k.id
                GROUP BY l.price_line_id) q
         JOIN public.contract_price_lines pl ON pl.company_id = c AND pl.contract_id = k.id AND pl.id = q.price_line_id;
+      -- + the price revision (Ali 2026-11-20 "yes include revision"): the cumulative revision HT of the
+      -- latest décompte, read as app._decompte_cum reads it (buyer side, falling back to ours; an invoiced
+      -- décompte answers its frozen figures), so work done and billed compare like for like.
+      SELECT * INTO ld FROM public.decomptes x WHERE x.company_id = c AND x.contract_id = k.id ORDER BY x.number DESC LIMIT 1;
+      IF FOUND THEN
+        IF ld.status = 'facture' AND ld.frozen_figures IS NOT NULL THEN
+          v_rev_ht := coalesce((ld.frozen_figures -> 'buyer' ->> 'revision_ht')::bigint, 0);
+        ELSE
+          SELECT coalesce(sum(adj.sign * coalesce(adj.amount_cum_buyer_centimes, adj.amount_cum_ours_centimes)), 0)::bigint INTO v_rev_ht
+            FROM public.decompte_adjustments adj
+           WHERE adj.company_id = c AND adj.decompte_id = ld.id AND adj.code = 'revision_prix';
+        END IF;
+      END IF;
+      v_rev_ht := coalesce(v_rev_ht, 0);
+      v_work_ht := v_work_ht + v_rev_ht;
     END IF;
     v_billing := v_billing || jsonb_build_object(
       'attachementCount', v_att_count,
       'workDoneHtCentimes', v_work_ht,
+      'workDoneRevisionHtCentimes', v_rev_ht,
       'workNotBilledHtCentimes', CASE WHEN v_work_ht IS NOT NULL THEN greatest(v_work_ht - v_billed_ht, 0) END,
       'billedAheadHtCentimes', CASE WHEN v_work_ht IS NOT NULL THEN greatest(v_billed_ht - v_work_ht, 0) END);
 

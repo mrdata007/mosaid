@@ -70,6 +70,7 @@ describe('contracts.dossier', () => {
       invoiceCount: 0,
       attachementCount: 0,
       workDoneHtCentimes: null,
+      workDoneRevisionHtCentimes: null,
       workNotBilledHtCentimes: null,
       billedAheadHtCentimes: null,
     });

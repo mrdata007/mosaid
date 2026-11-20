@@ -963,7 +963,7 @@ export function dossierAnswer(over: Partial<DossierAnswer> = {}): DossierAnswer 
   return {
     contract: { id: contractId(1), number: 'M-001', object: 'Mur de soutènement', clientKind: 'public', status: 'en_cours', customerId: '00000000-0000-4000-8000-0000000086a3', customerName: 'Commune Test', projectId: DOSSIER_PROJECT, tenderId: null, plannedEndOn: '2026-04-14', daysLate: 0 },
     amount: { initialHtCentimes: 29_000_000, initialVatCentimes: 5_800_000, initialTtcCentimes: 34_800_000, avenantsTtcCentimes: 1_200_000, currentHtCentimes: 30_000_000, currentVatCentimes: 6_000_000, currentTtcCentimes: 36_000_000 },
-    billing: { billedHtCentimes: 8_000_000, billedTtcCentimes: 9_600_000, billedBp: 2667, draftTtcCentimes: 0, paidCentimes: 5_000_000, outstandingCentimes: 3_640_000, invoiceCount: 1, attachementCount: 2, workDoneHtCentimes: 12_600_000, workNotBilledHtCentimes: 4_600_000, billedAheadHtCentimes: 0 },
+    billing: { billedHtCentimes: 8_000_000, billedTtcCentimes: 9_600_000, billedBp: 2667, draftTtcCentimes: 0, paidCentimes: 5_000_000, outstandingCentimes: 3_640_000, invoiceCount: 1, attachementCount: 2, workDoneHtCentimes: 12_600_000, workDoneRevisionHtCentimes: 0, workNotBilledHtCentimes: 4_600_000, billedAheadHtCentimes: 0 },
     blocked: {
       retenueHeldCentimes: 960_000,
       cautionsCentimes: 870_000,

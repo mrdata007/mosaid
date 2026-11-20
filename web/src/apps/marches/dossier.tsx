@@ -165,8 +165,13 @@ function DossierBody({ d }: { d: Dossier }) {
                   <Money centimes={d.billing.workDoneHtCentimes} />
                 </Line>
               ) : (
-                <Line labelKey="dossier.billing.workDone" testId="dossier-work-done">
+                <Line labelKey="dossier.billing.workDone" testId="dossier-work-done-none">
                   <span className="o-mp-muted">{label(mk('dossier.billing.noAttachement'))}</span>
+                </Line>
+              )}
+              {d.billing.workDoneRevisionHtCentimes !== null && d.billing.workDoneRevisionHtCentimes !== 0 && (
+                <Line labelKey="dossier.billing.workDoneRevision" testId="dossier-work-revision">
+                  <Money centimes={d.billing.workDoneRevisionHtCentimes} />
                 </Line>
               )}
               <Line labelKey="dossier.billing.billedHt">
