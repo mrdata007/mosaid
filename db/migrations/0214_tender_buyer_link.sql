@@ -5,7 +5,8 @@
 --    and the picker listed public-buyer customers only, which no screen could mark. So a tender won normally
 --    could never become a contract (contracts.create_from_tender -> invalid_event, no customer).
 --    Now: any stage, until a contract exists for the tender (then already_decided: the contract holds its own
---    customer). The customer is marked a public buyer (is_public_buyer, its type left as it is). The bid revision
+--    customer). The customer is marked a public buyer (is_public_buyer, its type left as it is) when the caller
+--    also holds partners.edit (the flag is a customer-card change, as public_buyers.set). The bid revision
 --    does not move: the buyer customer is our own record, not what the Checker approved or what was filed.
 --    NULL unlinks.
 -- 2. app.service_order_save restated from 0131: a commencement / arrêt / reprise with no effective date takes
@@ -35,7 +36,11 @@ CREATE FUNCTION app.tender_set_buyer(p_tender uuid, p_customer uuid) RETURNS voi
       IF NOT FOUND THEN
         RAISE EXCEPTION 'not_found';
       END IF;
-      UPDATE public.customers SET is_public_buyer = true WHERE company_id = c AND id = p_customer AND NOT is_public_buyer;
+      -- The flag is a customer-card change: only for someone who may edit customers (as public_buyers.set).
+      -- Without it the link still works (a contract from a tender is public either way).
+      IF app.has_permission('partners.edit') THEN
+        UPDATE public.customers SET is_public_buyer = true WHERE company_id = c AND id = p_customer AND NOT is_public_buyer;
+      END IF;
     END IF;
     UPDATE public.tenders SET buyer_customer_id = p_customer, updated_at = now()
      WHERE id = t.id AND buyer_customer_id IS DISTINCT FROM p_customer;

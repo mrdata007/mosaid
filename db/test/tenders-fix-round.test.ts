@@ -57,7 +57,7 @@ afterAll(async () => {
 });
 
 describe('0214 tender_set_buyer', () => {
-  it('a won tender with a free-text buyer: link a customer (not yet a public buyer) -> marked public buyer, no new revision; then the contract is made', async () => {
+  it('a won tender with a free-text buyer: link a customer -> marked public buyer only with partners.edit, no new revision; then the contract is made', async () => {
     const T = await tender();
     for (const l of M001_LINES) await A.call(A.as('ventes'), 'SELECT app.tender_line_save($1, NULL, $2::jsonb)', [T, JSON.stringify(l)]);
     await filed(T, '2026-01-02T10:00');
@@ -68,11 +68,20 @@ describe('0214 tender_set_buyer', () => {
     ).rejects.toThrow('invalid_event');
     const cust = await newCustomer('Commune de Test (client)');
     const rev = (await row(T)).rev;
+    const flag = async () => (await admin<{ p: boolean; ty: string | null }>('SELECT is_public_buyer AS p, buyer_type AS ty FROM customers WHERE id = $1', [cust]))[0];
+    // ventes without partners.edit (taken from this company's role here): linked, the customer card untouched.
+    await admin(
+      `DELETE FROM role_permissions rp USING company_roles r
+        WHERE rp.role_id = r.id AND r.company_id = $1 AND r.template_key = 'ventes' AND rp.permission_code = 'partners.edit'`,
+      [A.co.companyId],
+    );
     await setBuyer(T, cust);
     expect(await row(T)).toMatchObject({ stage: 'gagne', buyer: cust, rev });
-    expect((await admin<{ p: boolean; ty: string | null }>('SELECT is_public_buyer AS p, buyer_type AS ty FROM customers WHERE id = $1', [cust]))[0]).toEqual({ p: true, ty: null });
-    // Same value again: nothing changes, no error.
-    await setBuyer(T, cust);
+    expect(await flag()).toEqual({ p: false, ty: null });
+    // admin (partners.edit too): the same link marks the customer a public buyer; nothing else changes.
+    await A.call(A.as('admin'), 'SELECT app.tender_set_buyer($1, $2)', [T, cust]);
+    expect(await flag()).toEqual({ p: true, ty: null });
+    expect(await row(T)).toMatchObject({ buyer: cust, rev });
     const K = await A.val<string>(A.as('ventes'), 'SELECT app.contract_create_from_tender_once($1, $2, $3::jsonb)::text AS v', [
       crypto.randomUUID(),
       T,
