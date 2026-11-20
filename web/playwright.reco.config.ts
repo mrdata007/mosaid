@@ -8,7 +8,7 @@ const URL = 'http://127.0.0.1:4191';
 
 export default defineConfig({
   ...base,
-  testMatch: ['**/marches-reco.spec.ts', '**/marches-analyse.spec.ts', '**/accueil.spec.ts'],
+  testMatch: ['**/marches-reco.spec.ts', '**/marches-analyse.spec.ts', '**/accueil.spec.ts', '**/marches.spec.ts', '**/marches-contrats.spec.ts'],
   use: { ...base.use, baseURL: URL },
   webServer: {
     command: 'npx vite preview --host 127.0.0.1 --port 4191 --strictPort',

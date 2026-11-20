@@ -2,12 +2,14 @@
 import '../../i18n/ns/marches';
 import { marchesRecoAlertsList } from '@erp/contract';
 import { useOp } from '../../api/query';
+import { usePermissions } from '../../shell/context';
 import './reco.css';
 import { mt } from './ui';
 
 export function AlertsCounter() {
-  const q = useOp(marchesRecoAlertsList, {});
-  const n = q.data?.newTotal ?? 0;
+  const allowed = usePermissions().has('tenders.view');
+  const q = useOp(marchesRecoAlertsList, {}, { enabled: allowed });
+  const n = allowed ? (q.data?.newTotal ?? 0) : 0;
   if (n === 0) return null;
   const words = mt('reco.alerts.badge', { count: n });
   return (

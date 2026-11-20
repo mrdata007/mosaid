@@ -2,7 +2,6 @@
 // to ask for (by right only, so no call is refused), the tiles made from the server's answers (a null section or
 // a figure not asked = no tile, never a 0), the list each tile opens, and the "page d'accueil" preference.
 import type { accountingDashboard, marchesRecoDigest, OpOutput, purchaseOrdersKpis, tendersList } from '@erp/contract';
-import { grants } from '../permissions';
 import { findAction, grantsAction, grantsApp, type AppDef } from '../registry';
 
 export type Dashboard = OpOutput<typeof accountingDashboard>;
