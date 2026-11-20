@@ -98,6 +98,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const pending = noOp ? false : q.isPending;
   // a live selection action's dialog (e.g. V5 "Créer des factures"), on the ids chosen when it was clicked
   const [acting, setActing] = useState<{ action: SelectionAction; ids: string[] } | null>(null);
+  const [creating, setCreating] = useState(false);
   const queryKey = JSON.stringify(query);
 
   // selection belongs to one query: a new page / filter starts empty
@@ -299,7 +300,13 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <ControlPanel
         start={
           <>
-            {def.noCreate ? null : !def.createStub ? (
+            {def.noCreate ? null : def.createDialog ? (
+              grants(granted, def.createNeeds ?? []) && (
+                <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
+                  {t('new')}
+                </button>
+              )
+            ) : !def.createStub ? (
               grants(granted, def.createNeeds ?? []) && (
               <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
                 {t('new')}
@@ -331,6 +338,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       {def.banner && <def.banner />}
       <div className="o-content">{body}</div>
       {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
+      {creating && def.createDialog && <def.createDialog onClose={() => setCreating(false)} />}
     </div>
   );
 }

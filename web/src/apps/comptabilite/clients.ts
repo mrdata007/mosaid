@@ -14,6 +14,7 @@ import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/typ
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
+import { NewCustomerPaymentDialog, NewSupplierPaymentDialog } from './payment.new';
 import { CustomerAllocateDialog, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
 
 const f = (s: string) => `compta:factures.${s}` as LabelKey;
@@ -171,8 +172,11 @@ function paymentsListDef(direction: Direction) {
     pageSize: 80,
     selectionActions: [],
     actionMenu: [],
-    // a payment is recorded from its invoice / bill ("Enregistrer un paiement"); "Nouveau" alone: replica build only
-    createStub: true,
+    // a payment is recorded from its invoice / bill ("Enregistrer un paiement") or, with "Nouveau", from the partner:
+    // shared over several invoices or kept free as an advance (N4, payment.new.tsx)
+    createStub: false,
+    createDialog: direction === 'in' ? NewCustomerPaymentDialog : NewSupplierPaymentDialog,
+    createNeeds: direction === 'in' ? ['payments.record', 'partners.view'] : ['supplier_payments.record', 'partners.view'],
   });
 }
 

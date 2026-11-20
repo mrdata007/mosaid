@@ -394,6 +394,21 @@
         "confirm": "Annuler le paiement"
       }
     },
+    "new": {
+      "title": "Nouveau paiement",
+      "customer": "Client",
+      "supplier": "Fournisseur",
+      "search": "Tapez au moins 2 lettres du nom…",
+      "none": "Aucun partenaire trouvé.",
+      "change": "Changer",
+      "allocations": "Répartition sur les factures ouvertes",
+      "advanceHint": "Tapez un montant sur une ou plusieurs factures. Ce qui n'est pas réparti reste libre (une avance) : vous l'affecterez plus tard avec « Affecter » sur le paiement.",
+      "invalid": {
+        "partner": "Choisissez d'abord le partenaire.",
+        "allocation": "Un montant réparti n'est pas valable (par exemple 1 250,00).",
+        "allocTooMuch": "Les montants répartis dépassent le paiement."
+      }
+    },
     "allocate": {
       "title": "Affecter le paiement",
       "free": "Reste à affecter :",

@@ -87,6 +87,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** Permissions "Nouveau" needs (me.permissions); without them it is not drawn (e.g. units.save: catalog.edit). */
   createNeeds?: readonly PermissionCode[];
   /**
+   * "Nouveau" opens this dialog on the list instead of a form (a record made by a short dialog, e.g. a payment: no
+   * form screen). Needs `createNeeds` like the form's "Nouveau"; the list is reloaded when the dialog has written.
+   */
+  createDialog?: ComponentType<{ onClose: () => void }>;
+  /**
    * Where the rows come from when the op does not take the ListQuery (default: the server cuts the page).
    * 'local': the op answers the whole small set as an array (e.g. units.list); search, sort and paging are
    * done in the page by `page` (see localPage). 'none': a stub of a table the database lacks (replica build

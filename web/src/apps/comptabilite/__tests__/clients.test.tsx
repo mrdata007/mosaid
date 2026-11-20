@@ -24,6 +24,7 @@ import { salesServer } from '../../ventes/fixtures';
 import { dueCell } from '../clients';
 import { comptaServer, ledgerInvoiceId, paymentId } from '../fixtures';
 import { liveAllocations, MoneyEvent, openInvoicesOf, recordInput, refusalOf, statusMoves, todayIso } from '../money';
+import { checkAllocations, newPaymentInput } from '../payment.new';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -266,5 +267,76 @@ describe('invoice form: payments (C-11)', () => {
     expect(screen.queryByRole('button', { name: 'Enregistrer un paiement' })).toBeNull();
     expect(screen.queryByText('Montant dû')).toBeNull();
     expect(paymentsRecord.name).toBe('payments.record');
+  });
+});
+
+describe('Nouveau paiement (N4): from the partner, over several invoices or kept free', () => {
+  it('checkAllocations: blank skips, a bad amount is refused, the sum may not pass the payment', () => {
+    expect(checkAllocations({ a: '100', b: '', c: '50,50' }, 20_000)).toEqual({ allocations: [{ documentId: 'a', amountCentimes: 10_000 }, { documentId: 'c', amountCentimes: 5_050 }] });
+    expect(checkAllocations({}, 100)).toEqual({ allocations: [] });
+    expect(checkAllocations({ a: 'x' }, 100)).toEqual({ error: 'allocation' });
+    expect(checkAllocations({ a: '0' }, 100_000)).toEqual({ error: 'allocation' });
+    expect(checkAllocations({ a: '60', b: '50' }, 10_000)).toEqual({ error: 'allocTooMuch' });
+    expect(checkAllocations({ a: '100' }, 10_000)).toHaveProperty('allocations');
+  });
+
+  it('newPaymentInput: the partner side by direction, the instrument only for a cheque / LCN, the allocations as typed', () => {
+    const f = { method: 'cheque' as const, amountCentimes: 5000, paidOn: '2026-11-20', number: ' 123 ', bank: '', dueDate: null, cashRegisterId: 'r1' };
+    expect(newPaymentInput('in', 'c1', f, [{ documentId: 'd1', amountCentimes: 5000 }], 'e1')).toEqual({
+      clientEventId: 'e1', method: 'cheque', amountCentimes: 5000, paidOn: '2026-11-20', instrument: { instrumentNumber: '123' }, cashRegisterId: null, allocations: [{ documentId: 'd1', amountCentimes: 5000 }], customerId: 'c1',
+    });
+    expect(newPaymentInput('out', 's1', { ...f, method: 'transfer' }, [], 'e2')).toMatchObject({ supplierId: 's1', instrument: {}, allocations: [] });
+  });
+
+  it('the list offers Nouveau only with the right to record; the dialog finds the customer, takes the payment as an advance (no allocation), one event id', async () => {
+    const { user, calls, compta } = renderAt('/a/comptabilite/paiements');
+    const open = [...compta.invoices.values()].find((i) => i.status === 'posted' && (i.openCentimes ?? 0) > 0)!;
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau paiement' });
+    await user.type(within(dialog).getByRole('searchbox'), open.customerName.slice(0, 4));
+    await user.click(await within(dialog).findByRole('button', { name: open.customerName }));
+    await user.type(within(dialog).getByLabelText('Montant'), '1500');
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
+    const sent = calls('payments.record')[0]!.input as { customerId: string; amountCentimes: number; allocations: unknown[] };
+    expect(sent).toMatchObject({ customerId: open.customerId, amountCentimes: 150_000, allocations: [] });
+  });
+
+  it('shares one payment over two invoices; a total above the payment is said before anything is sent', async () => {
+    const { user, calls, compta } = renderAt('/a/comptabilite/paiements');
+    // the invented ledger has one open invoice per customer: a second one for the same customer (read when the dialog opens)
+    const first = [...compta.invoices.values()].find((i) => i.status === 'posted' && i.kind === 'invoice' && (i.openCentimes ?? 0) > 0)!;
+    const second = { ...first, id: '00000000-0000-4000-8000-0000000fb099', number: 999, displayNumber: 'FA-2026-0999' };
+    compta.invoices.set(second.id, second);
+    const two = [
+      { id: first.id, customerName: first.customerName, number: first.displayNumber ?? '' },
+      { id: second.id, customerName: first.customerName, number: second.displayNumber },
+    ];
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau paiement' });
+    await user.type(within(dialog).getByRole('searchbox'), two[0]!.customerName.slice(0, 4));
+    await user.click(await within(dialog).findByRole('button', { name: two[0]!.customerName }));
+    await user.type(within(dialog).getByLabelText('Montant'), '100');
+    await user.type(await within(dialog).findByLabelText(`Montant à affecter ${two[0]!.number}`), '80');
+    await user.type(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`), '40');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await within(dialog).findByText('Les montants répartis dépassent le paiement.');
+    expect(calls('payments.record')).toHaveLength(0);
+    await user.clear(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`));
+    await user.type(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`), '20');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
+    const sent = calls('payments.record')[0]!.input as { allocations: { documentId: string; amountCentimes: number }[] };
+    expect(sent.allocations).toEqual([
+      { documentId: two[0]!.id, amountCentimes: 8000 },
+      { documentId: two[1]!.id, amountCentimes: 2000 },
+    ]);
+  });
+
+  it('no Nouveau without payments.record', async () => {
+    renderAt('/a/comptabilite/paiements', { permissions: ['sales.view', 'payments.view', 'partners.view'] });
+    await screen.findByRole('heading', { level: 1 }).catch(() => null);
+    await screen.findByText(/Paiements/);
+    expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
   });
 });
