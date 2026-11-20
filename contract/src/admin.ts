@@ -224,3 +224,42 @@ export const AdminHealthAnswer = z.strictObject({
     }),
   ),
 });
+
+// ---------------------------------------------------------------------------------------------
+// Company writes — slice A5 (0207). Each body = clientEventId + reason (AdminWriteBase) + the
+// change. Role exploitation; a plan move to or from 'locked' (suspend / lift) needs admin. The
+// answer is { data } with the database's result (company id + the value in force).
+// ---------------------------------------------------------------------------------------------
+
+export const ADMIN_PLAN_STATES = ['trial', 'active', 'locked'] as const;
+export const ADMIN_COMPANY_SECTORS = ['btp', 'amenagement', 'negoce', 'fabrication'] as const;
+export const ADMIN_PACK_SECTORS = ['commun', ...ADMIN_COMPANY_SECTORS] as const;
+
+/** POST /admin/v1/companies/:id/plan — trial (new end = today + trialDays, default 30) / active / locked. */
+export const AdminSetPlanBody = AdminWriteBase.extend({
+  state: z.enum(ADMIN_PLAN_STATES),
+  trialDays: z.number().int().min(1).max(365).nullable().default(null),
+});
+
+/** POST /admin/v1/companies/:id/pack — the construction pack on / off (off hides, never deletes). */
+export const AdminSetPackBody = AdminWriteBase.extend({ on: z.boolean() });
+
+/** POST /admin/v1/companies/:id/sector — adds one trade sector ('commun' is implicit). */
+export const AdminAddSectorBody = AdminWriteBase.extend({ sector: z.enum(ADMIN_COMPANY_SECTORS) });
+
+/** POST /admin/v1/companies/:id/ai-switch — one document type on / off (on needs a model and a pack version, given or kept). */
+export const AdminAiSwitchBody = AdminWriteBase.extend({
+  docType: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  enabled: z.boolean(),
+  model: z.string().trim().min(1).max(100).nullable().default(null),
+  packVersion: z.string().trim().min(1).max(32).nullable().default(null),
+  docSector: z.enum(ADMIN_PACK_SECTORS).nullable().default(null),
+});
+
+/** POST /admin/v1/companies/:id/ai-budget — monthly limit in micro-USD; null = back to the default (10 USD). */
+export const AdminAiBudgetBody = AdminWriteBase.extend({ limitMicroUsd: z.number().int().min(0).max(1_000_000_000_000).nullable() });
+
+/** POST /admin/v1/companies/:id/storage-quota — bytes (at most 1 TB). */
+export const AdminStorageQuotaBody = AdminWriteBase.extend({ quotaBytes: z.number().int().min(0).max(1_099_511_627_776) });
+
+export const AdminWriteAnswer = z.strictObject({ data: z.record(z.string(), z.unknown()) });

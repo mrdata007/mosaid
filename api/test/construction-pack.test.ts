@@ -7,6 +7,8 @@
 //     answers 403 pack_off (chantiers, site stock, requests, Pointage, Marchés, worker proposals) while
 //     projects / workers.list still answer; the other company is untouched
 //   - on again: the chantier, its lots and its store come back exactly as they were (nothing deleted)
+//   - Mosaid staff (admin dashboard, 0207 staff.set_construction_pack_once) turns it off: the same
+//     pack_off for the customer, the rows still there; on again: as they were
 import { randomUUID } from 'node:crypto';
 import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,6 +20,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { adminApp, call as adminCall, login as staffLogin, newStaff } from './admin-helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -185,6 +188,47 @@ describe('switching the pack', () => {
     expect(await data<string[]>('me.permissions', owner)).toEqual(expect.arrayContaining(PACK_CODES));
     expect((await data<{ id: string }[]>('checks.waiting', tok(C, 'checker'))).map((w) => w.id)).toContain(tenderCheck);
     expect((await call('checks.get', tok(C, 'checker'), { checkId: tenderCheck })).status).toBe(200);
+  });
+});
+
+describe('staff switch (admin dashboard, 0207)', () => {
+  it('staff turns the pack off: a pack op answers pack_off for the customer, rows intact; on again: as they were', async () => {
+    const A = await adminApp(pool);
+    try {
+      const s = await newStaff(t, 'pack_expl', 'exploitation', { temporary: false });
+      const cookie = await staffLogin(A.app, t, s);
+      const owner = tok(C, 'owner');
+      const rows = async () =>
+        (
+          await t.asAdmin((q) =>
+            q<{ n: string }>(
+              `SELECT ((SELECT count(*) FROM public.projects WHERE company_id = $1) + (SELECT count(*) FROM public.project_lots WHERE company_id = $1)
+                     + (SELECT count(*) FROM public.text_checks WHERE company_id = $1))::text AS n`,
+              [C.co.companyId],
+            ),
+          )
+        )[0]!.n;
+      const before = await rows();
+      expect((await call('chantiers.list', owner, {})).status).toBe(200);
+      const pack = (on: boolean) =>
+        adminCall(A.app, 'POST', `/admin/v1/companies/${C.co.companyId}/pack`, {
+          cookie,
+          body: { clientEventId: randomUUID(), reason: 'le client ne fait pas de chantier', on },
+        });
+      expect((await pack(false)).body).toEqual({ data: { companyId: C.co.companyId, constructionPack: false } });
+      expect(await call('chantiers.list', owner, {})).toEqual(PACK_OFF);
+      expect(await call('tenders.list', owner, {})).toEqual(PACK_OFF);
+      expect(await data<{ constructionPack: boolean }>('me.company', owner)).toMatchObject({ constructionPack: false });
+      expect((await call('projects.list', owner, {})).status).toBe(200);
+      expect(await rows()).toBe(before);
+      expect((await pack(true)).status).toBe(200);
+      const g = await data<{ name: string; lots: { name: string }[] }>('chantiers.get', owner, { projectId: site });
+      expect(g.name).toBe('Villa Saïss');
+      expect(g.lots.map((l) => l.name)).toEqual(['Gros œuvre', 'Peinture']);
+      expect(await rows()).toBe(before);
+    } finally {
+      await A.app.close();
+    }
   });
 });
 

@@ -16,6 +16,7 @@ import { adminGuardPlugin, HEALTHZ } from './guard.js';
 import { registerAdminReadRoutes } from './read-routes.js';
 import { makeStaffHasher, type StaffHasher } from './secrets.js';
 import { mapStaffError, staffTx } from './tx.js';
+import { registerAdminWriteRoutes } from './write-routes.js';
 
 export interface AdminServerDeps {
   db: DbPool;
@@ -107,6 +108,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
     });
     registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now });
     registerAdminReadRoutes(scope, { pool: deps.db, config });
+    registerAdminWriteRoutes(scope, { pool: deps.db, config });
   });
 
   return app;
