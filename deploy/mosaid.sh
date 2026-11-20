@@ -15,6 +15,8 @@
 #   deploy/mosaid.sh health-beat  disk free % of / and of the backup folder -> admin dashboard (every 15 min)
 #   deploy/mosaid.sh admin-login  once, before the migration 0205: the admin dashboard's database login
 #                                 erp_admin (deploy/admin-login.sql, as the db superuser); nothing when it exists
+#   deploy/mosaid.sh admin-login --rotate  existing erp_admin gets the env file's ERP_ADMIN_PASSWORD
+#                                 (deploy/admin-password.sql); then: deploy/mosaid.sh restart
 #   deploy/mosaid.sh staff create --email <e-mail> --name "<name>" --role admin   a staff account of the
 #                                 admin dashboard; also: staff reset --email <e-mail> (forgotten password),
 #                                 staff disable|enable --email <e-mail> --reason "<why>"
@@ -122,12 +124,19 @@ case "$cmd" in
     fi
     "${COMPOSE[@]}" up -d --wait db
     have="$("${COMPOSE[@]}" exec -T db psql -X -tA -U postgres -d erp -c "SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'")"
-    if [[ "$have" == 1 ]]; then
-      echo "admin-login: erp_admin already exists (nothing changed)"
+    # The SQL files log no statement text: the password never reaches the Postgres log (QA STOP 4 S4-5).
+    sql=""
+    if [[ "$have" != 1 ]]; then
+      sql="$HERE/admin-login.sql"; done_msg="erp_admin created (member of app_staff only)"
+    elif [[ "${1:-}" == --rotate ]]; then
+      sql="$HERE/admin-password.sql"; done_msg="erp_admin password changed; now: deploy/mosaid.sh restart"
     else
-      { printf '\\set admin_password %s\n' "'$pw'"; cat "$HERE/admin-login.sql"; } \
+      echo "admin-login: erp_admin already exists (nothing changed). ERP_ADMIN_PASSWORD changed in the env file? deploy/mosaid.sh admin-login --rotate"
+    fi
+    if [[ -n "$sql" ]]; then
+      { printf '\\set admin_password %s\n' "'$pw'"; cat "$sql"; } \
         | "${COMPOSE[@]}" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U postgres -d erp -f -
-      echo "admin-login: erp_admin created (member of app_staff only)"
+      echo "admin-login: $done_msg"
     fi
     ;;
   staff) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
@@ -136,7 +145,7 @@ case "$cmd" in
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
   seed-demo) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
   *)
-    sed -n '2,24p' "$0"
+    sed -n '2,26p' "$0"
     [[ "$cmd" == help ]] || exit 1
     ;;
 esac

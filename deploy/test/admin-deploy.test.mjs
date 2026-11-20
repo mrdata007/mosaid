@@ -45,7 +45,8 @@ test('admin-api: own login only, never the migration login or the customer API l
   assert.match(a, /STAFF_PEPPER: \$\{STAFF_PEPPER:\?/);
   assert.match(a, /ADMIN_ORIGIN: \$\{ADMIN_ORIGIN:-https:\/\/\$\{ADMIN_DOMAIN:\?/);
   assert.match(a, /ADMIN_ALLOW_IPS: \$\{ADMIN_ALLOW_IPS:-\}/);
-  assert.match(a, /PIN_PEPPER: \$\{PIN_PEPPER:-\}/, 'optional until slice A8');
+  assert.match(a, /PIN_PEPPER: \$\{PIN_PEPPER:-\}/, 'set = onboarding on (A8), empty = its routes 404');
+  assert.match(a, /WEB_APP_URL: \$\{WEB_APP_URL:-https:\/\/\$\{APP_DOMAIN:\?/, 'the address on the access sheets (S4-2)');
 });
 
 test('admin-api: same image, admin entry, internal address, hardened, 256 MB, no volume, not published', () => {
@@ -162,11 +163,22 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
   assert.match(s, /3 steps by hand/);
   const m = file('mosaid.sh');
   assert.match(m, /SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'/, 'only when the role is missing');
-  assert.match(m, /cat "\$HERE\/admin-login\.sql"/);
+  assert.match(m, /sql="\$HERE\/admin-login\.sql"/);
+  assert.match(m, /elif \[\[ "\$\{1:-\}" == --rotate \]\]; then\n\s+sql="\$HERE\/admin-password\.sql"/, 'admin-login --rotate (S4-7)');
+  // S4-6: a file without a final newline gets one before a name is appended
+  assert.match(s, /\[\[ -s "\$ENV_FILE" && -n "\$\(tail -c 1 "\$ENV_FILE"\)" \]\] && echo >> "\$ENV_FILE"/);
+  // S4-5: the password is set by ALTER ROLE in a session that logs no statement text
+  for (const f of ['admin-login.sql', 'admin-password.sql']) {
+    const q = file(f);
+    const set = q.indexOf('SET log_min_error_statement = panic;');
+    assert.ok(set > -1 && q.includes("SET log_statement = 'none';") && q.includes('SET log_min_duration_statement = -1;'), f);
+    assert.ok(set < q.indexOf("ALTER ROLE erp_admin PASSWORD :'admin_password';"), `${f}: SETs before the password`);
+  }
+  assert.match(file('admin-login.sql'), /CREATE ROLE erp_admin LOGIN NOINHERIT NOBYPASSRLS NOCREATEDB NOCREATEROLE;/, 'no password in CREATE ROLE');
   assert.match(m, /staff\) "\$\{COMPOSE\[@\]\}" run --rm -T migrate node_modules\/\.bin\/tsx src\/cli\/staff\.ts "\$@"/);
 });
 
-test('env.sh: commas -> spaces, empty = everyone, anything else refused', (t) => {
+test('env.sh: commas -> spaces, empty = everyone, a bad value closes the admin site only (S4-1)', (t) => {
   const sh = spawnSync('sh', ['-c', 'echo ok']);
   if (sh.status !== 0) return t.skip('no sh on this machine');
   const script = fileURLToPath(new URL('../caddy/env.sh', import.meta.url));
@@ -176,9 +188,11 @@ test('env.sh: commas -> spaces, empty = everyone, anything else refused', (t) =>
   assert.equal(run(' , ').stdout, '0.0.0.0/0 ::/0');
   assert.equal(run('196.200.1.2').stdout, '196.200.1.2');
   assert.equal(run('196.200.1.2, 41.250.0.0/16,2001:db8::/32').stdout, '196.200.1.2 41.250.0.0/16 2001:db8::/32');
-  for (const bad of ['1.2.3.4}', '1.2.3.4\nrespond 200', '{$X}', 'all', '1.2.3.4;rm']) {
+  assert.equal(run(' 1.2.3.4 ,\t::ffff:10.0.0.1 ').stdout, '1.2.3.4 ::ffff:10.0.0.1', 'items trimmed like the admin program');
+  for (const bad of ['1.2.3.4}', '1.2.3.4\nrespond 200', '{$X}', 'all', '1.2.3.4;rm', '1.2.3.4/33', '::/129', '1.2.3.4 5.6.7.8', '01.2.3.4', '1::2::3', 'fe80::1%eth0', '1.2.3.4/8/8', '1.2.3']) {
     const r = run(bad);
-    assert.equal(r.status, 1, `refused: ${JSON.stringify(bad)}`);
-    assert.match(r.stderr, /ADMIN_ALLOW_IPS/);
+    assert.equal(r.status, 0, `Caddy still starts: ${JSON.stringify(bad)}`);
+    assert.equal(r.stdout, '192.0.2.1/32', `admin site closed to everyone: ${JSON.stringify(bad)}`);
+    assert.match(r.stderr, /ADMIN_ALLOW_IPS .*ADMIN site now refuses everyone/);
   }
 });

@@ -88,15 +88,19 @@ docker stop "$P-up" >/dev/null
 client down
 docker start "$P-up" >/dev/null
 
-echo "== 5. a value that is not addresses stops Caddy"
-start_caddy '1.2.3.4} respond 200'
-sleep 2
-state="$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$P-caddy")"
-if [[ "$state" == "exited 1" ]] && docker logs "$P-caddy" 2>&1 | grep -q 'ADMIN_ALLOW_IPS'; then
-  echo "  ok    bad ADMIN_ALLOW_IPS refused before Caddy starts ($state)"
-else
-  echo "  FAIL  bad ADMIN_ALLOW_IPS: container $state"; FAIL=1
-fi
+# QA STOP 4 S4-1: a bad value must NOT stop Caddy (app, api, mcp, site stay up); the admin site alone
+# refuses everyone, even an address the bad list also names; a line in Caddy's log says why.
+for bad in '1.2.3.4} respond 200' "$CLIENT_IP/33" "$CLIENT_IP,abc" "$CLIENT_IP 5.6.7.8"; do
+  echo "== 5. bad ADMIN_ALLOW_IPS [$bad]: admin site closed, the rest up"
+  start_caddy "$bad"
+  client refused
+  state="$(docker inspect -f '{{.State.Status}}' "$P-caddy")"
+  if [[ "$state" == running ]] && docker logs "$P-caddy" 2>&1 | grep -q 'ADMIN site now refuses everyone'; then
+    echo "  ok    Caddy still running, log says why"
+  else
+    echo "  FAIL  Caddy $state / no log line"; FAIL=1
+  fi
+done
 
 if [[ $FAIL -ne 0 ]]; then echo "CADDY ADMIN TESTS FAILED"; exit 1; fi
 echo "CADDY ADMIN TESTS OK"

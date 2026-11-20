@@ -65,7 +65,7 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
 ## 3. Étapes manuelles / Manual steps (dans l'ordre / in order)
 
 1. **DNS** (chez le registrar de `mosaid.ma`), 6 enregistrements A vers l'IP du serveur
-   (et AAAA si le serveur a une IPv6) :
+   (et AAAA si le serveur a une IPv6, **sauf pour `admin`** : voir « Tableau de bord admin », limites) :
 
    | Nom / Name | Type | Valeur / Value |
    |---|---|---|
@@ -117,10 +117,25 @@ liste les propriétaires qui n'ont pas activé leur compte après 30 jours (rapp
 
 ### Tableau de bord admin / Admin dashboard
 
-Le tableau de bord de l'équipe Mosaid (entreprises, plans, journal, santé du serveur) est sur
-`https://admin.mosaid.ma`. C'est un programme à part (`admin-api`) avec sa propre connexion à la base
-(`erp_admin`). Il ne voit aucune donnée métier des clients. Connexion : e-mail + mot de passe.
-*The Mosaid staff dashboard: its own program, its own database login, e-mail + password.*
+Le tableau de bord de l'équipe Mosaid est sur `https://admin.mosaid.ma`. C'est un programme à part
+(`admin-api`) avec sa propre connexion à la base (`erp_admin`). Connexion : e-mail + mot de passe
+seulement (pas de deuxième facteur : choix d'Ali). *The Mosaid staff dashboard: its own program, its own
+database login, e-mail + password only.*
+
+**Ce que le tableau de bord voit et peut faire / What it sees and can do** (un compte staff volé = tout
+ceci ; d'où la liste d'adresses IP ci-dessous, à activer si possible) :
+- les entreprises (nom, plan, état, compteurs), le journal, la santé du serveur ; **pas** les données
+  métier des clients (ventes, stock, fichiers Drive...) ;
+- les **demandes de démo** du site public = données personnelles de prospects (nom, e-mail, téléphone,
+  ICE...) : liste à l'écran et **export CSV** (rôle admin seulement, raison écrite, compté au journal) ;
+- **afficher le téléphone d'un propriétaire** (raison écrite, chaque affichage au journal) ;
+- **créer une entreprise et imprimer les fiches d'accès** (comme `create-company` / `issue-credentials`) ;
+- bloquer / débloquer une entreprise, changer son plan, l'interrupteur IA.
+- Pour les fiches d'accès, `admin-api` détient **`PIN_PEPPER`** (le même que l'API clients : sinon une
+  fiche ne marche jamais). Une fuite depuis `admin-api` = la même exposition qu'une fuite depuis `api`.
+  Vide = création d'entreprise et fiches coupées dans le tableau de bord (les commandes serveur restent).
+*It also shows prospects' personal data (list + CSV export), reveals owner phones (logged, with a reason),
+creates companies and prints access sheets; for that it holds PIN_PEPPER, like the customer API.*
 
 **Les 3 étapes à la main / The 3 manual steps (Ali):**
 
@@ -163,6 +178,35 @@ reçoivent 403 sur `admin.mosaid.ma` (Caddy le vérifie, et le programme admin u
 reste du site n'est pas touché. Attention : une adresse de box internet change souvent ; vider la ligne
 pour couper la liste. *Comma-separated list, then restart; empty = off.*
 
+**Une faute de frappe dans la liste** (`1.2.3.4/33`, une lettre, des espaces au lieu de virgules...) :
+le site public, l'app, l'API et MCP **restent en ligne** ; seul `admin.mosaid.ma` refuse **tout le monde**
+(403), et le journal de Caddy le dit (`sudo deploy/mosaid.sh logs web` : « ADMIN_ALLOW_IPS is not a
+list... »). Le programme admin, lui, refuse de démarrer avec une liste fausse (`config_invalid:
+ADMIN_ALLOW_IPS` dans `deploy/mosaid.sh logs admin-api`). Corriger la ligne, puis
+`sudo deploy/mosaid.sh restart`. *A typo closes the admin site only; the rest stays up.*
+
+**Changer le mot de passe de la base `erp_admin`** : mettre une nouvelle valeur `ERP_ADMIN_PASSWORD`
+(lettres, chiffres, `_`, `-`, 24 caractères au moins), puis `sudo deploy/mosaid.sh admin-login --rotate`
+et `sudo deploy/mosaid.sh restart`. Sans `--rotate`, la commande ne touche pas une connexion existante.
+Le mot de passe n'arrive jamais dans le journal de Postgres : le rôle est créé sans mot de passe, puis
+`ALTER ROLE ... PASSWORD` dans une session où aucun texte de requête n'est journalisé
+(`log_min_error_statement = panic`, `log_statement = none`, `log_min_duration_statement = -1`, pour cette
+session seulement), et la création se fait en une seule transaction.
+*Rotate: new value in the env file, `admin-login --rotate`, restart. The password never reaches the
+Postgres log.*
+
+**Limites connues / Known limits:**
+- **IPv6** : avec le proxy de Docker, un visiteur IPv6 peut arriver avec l'adresse de la passerelle
+  Docker : tous les visiteurs IPv6 partagent alors une seule limite de débit, et une liste d'adresses
+  IPv6 ne correspond jamais. Conseil : **pas d'enregistrement AAAA pour `admin`** (seulement A), ou le
+  tester avant. *No AAAA record for `admin` unless tested.*
+- **Réseau interne** : les autres conteneurs du réseau `backend` (dont l'API clients) peuvent joindre
+  `admin-api:8081` sans passer par Caddy. Le programme admin applique quand même sa propre liste
+  d'adresses et ne croit `X-Forwarded-For` que venant de Caddy (`.2`) : aucun contournement trouvé. Si
+  l'API clients est jugée moins sûre, garder `ADMIN_ALLOW_IPS` rempli en production.
+- La mémoire du hachage des mots de passe dans la limite de 256 Mo / 0,5 CPU de `admin-api` (création
+  d'entreprise) n'a pas été mesurée sur le vrai serveur : la vérifier une fois.
+
 Comment c'est protégé / how it is protected : `admin.mosaid.ma` sert les fichiers du tableau de bord et
 envoie `/admin/v1/*` au programme admin ; aucun autre nom n'y mène (`app.`, `api.`, `mcp.`, le site
 public répondent 404) et `admin.` répond 404 à l'API clients (`/v1/*`). `/admin/v1/healthz` n'est jamais
@@ -175,9 +219,10 @@ seulement ses variables (jamais l'URL de `erp_migrator` ni celle de `erp_api` : 
 avec). Santé : le minuteur `mosaid-health-beat.timer` (toutes les 15 minutes, installé par `install.sh`)
 écrit l'espace disque libre, visible dans le tableau de bord.
 
-Tests : `node --test deploy/test/admin-deploy.test.mjs` (fichiers), `bash deploy/test/caddy-admin.sh`
-(le vrai Caddyfile dans Caddy, en local, images déjà construites), `deploy/mosaid.sh smoke` (T29-T31
-sur le site en marche).
+Tests : `node --test deploy/test/admin-deploy.test.mjs deploy/test/admin-qa-stop4.test.mjs` (fichiers),
+`bash deploy/test/caddy-admin.sh` (le vrai Caddyfile dans Caddy, en local, images déjà construites),
+`bash deploy/test/admin-login-sql.sh` (`admin-login.sql` / `--rotate` sur un vrai Postgres 16, mot de
+passe absent du journal), `deploy/mosaid.sh smoke` (T29-T31 sur le site en marche).
 
 ---
 

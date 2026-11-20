@@ -124,7 +124,11 @@ fill() { # fill <NAME> <value>: only when the line exists and is empty
 }
 # Names added after a server's env file was made (admin dashboard): an empty line, filled below or by Ali.
 for v in ADMIN_DOMAIN ERP_ADMIN_PASSWORD STAFF_PEPPER ADMIN_ALLOW_IPS; do
-  grep -qE "^$v=" "$ENV_FILE" || { echo "$v=" >> "$ENV_FILE"; echo "   $v added to the file"; }
+  if ! grep -qE "^$v=" "$ENV_FILE"; then
+    # a file without a final newline would glue the name to the last value (QA STOP 4 S4-6)
+    [[ -s "$ENV_FILE" && -n "$(tail -c 1 "$ENV_FILE")" ]] && echo >> "$ENV_FILE"
+    echo "$v=" >> "$ENV_FILE"; echo "   $v added to the file"
+  fi
 done
 rnd() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
 for v in POSTGRES_PASSWORD ERP_MIGRATOR_PASSWORD ERP_API_PASSWORD ERP_ADMIN_PASSWORD PIN_PEPPER STAFF_PEPPER; do fill "$v" "$(rnd)"; done
@@ -161,7 +165,8 @@ systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive
 
 say "7b. admin dashboard database login (erp_admin), before the migrations"
 # deploy/admin-login.sql as the db superuser, only when erp_admin is missing (plan R3: without it the
-# migration 0205 stops with app_staff_missing; nothing is half-applied).
+# migration 0205 stops with app_staff_missing; nothing is half-applied). A changed ERP_ADMIN_PASSWORD
+# later: sudo deploy/mosaid.sh admin-login --rotate
 MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" admin-login
 
 say "8. build + start + smoke test"

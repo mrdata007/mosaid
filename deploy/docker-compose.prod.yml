@@ -186,9 +186,12 @@ services:
       ADMIN_TRUSTED_PROXY: ${ADMIN_NET_PREFIX:-172.30.81}.2
       # Optional IP allow-list (comma-separated addresses / CIDR), also enforced by Caddy. Empty = off.
       ADMIN_ALLOW_IPS: ${ADMIN_ALLOW_IPS:-}
-      # Access sheets printed from the dashboard (slice A8) are hashed with the customer pepper. Empty
-      # until that slice: nothing reads it yet.
+      # Slice A8: creating a company and printing access sheets hash the customer's PIN with the API's
+      # pepper (the SAME value, or a sheet never logs in). Set = onboarding on (install.sh always fills
+      # it); empty = those routes answer 404. Holding it here = the same exposure as in api (README).
       PIN_PEPPER: ${PIN_PEPPER:-}
+      # The address printed on the access sheets, as for api and migrate (QA STOP 4 S4-2).
+      WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN:?set APP_DOMAIN in the env file}}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     tmpfs: [/tmp]
     read_only: true
