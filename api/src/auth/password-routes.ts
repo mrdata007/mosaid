@@ -1,0 +1,196 @@
+// Password login, first-login set-up and access sheets (0193; plan docs/superpowers/plans/
+// 2026-11-20-credential-onboarding.md §3-§5).
+//   POST /v1/web/password/login { login, password } -> { next: 'setup' | 'pin' }
+//        A right password does NOT open a session: this browser becomes a device of the person (the
+//        server makes the device secret, httpOnly cookie, as /v1/web/enrol); the PIN then opens the
+//        session (POST /v1/web/login, unchanged). Counted before compared (auth.begin_password_login
+//        under a row lock, then argon2 here, then auth.finish_password_login with the hash compared).
+//        Unknown login, locked, used / expired sheet, wrong password, person of two companies, shop
+//        account: the same 401 invalid_login after the same hashing work (dummy()).
+//        A browser that is the company's shared device: 403 shared_device before anything is counted
+//        (a re-enrolment would revoke the tablet). Session fixation: the previous device and session of
+//        this browser are revoked and the session cookie cleared, only after a right password.
+//        Limits: per IP (PASSWORD_IP_MAX_PER_MIN, default 10) and per identifier (10 a minute, key =
+//        SHA-256 of the normalised identifier).
+//   POST /v1/web/setup { email, password } -> { needsPin }
+//        Only from the browser an access sheet made (device cookie, must_setup). The new password must
+//        pass the rules (common-passwords.ts) and must not be the sheet's password; 400 weak_password +
+//        reason otherwise. E-mail recorded, not verified.
+//   POST /v1/auth/credentials { userId } -> { login, temporaryPassword, expiresAt }
+//        Owner / users.manage with a fresh PIN (op people.issue_credentials, internal). The server makes
+//        the 12-character password; only its argon2id hash goes into the op input; the password is in
+//        this answer only (shown once on the access sheet).
+// Nothing secret is logged: Fastify logs no bodies; these handlers log no values.
+import {
+  IssueCredentialsBody,
+  TEMP_PASSWORD_DAYS,
+  WebPasswordLoginBody,
+  WebSetupBody,
+  type z,
+} from '@erp/contract';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Config } from '../config.js';
+import type { DbConn, DbPool } from '../db.js';
+import { ApiError } from '../errors.js';
+import { inTransaction, runOp, type SessionResolver } from '../executor.js';
+import { cookieValue, sessionToken, type WebCookies } from '../http.js';
+import { INTERNAL_REGISTRY } from '../registry/index.js';
+import { passwordProblem } from './common-passwords.js';
+import { newTemporaryPassword, normalisePassword, normaliseTemporary, type PasswordHasher } from './password.js';
+import { normaliseContact } from './recovery.js';
+import { newToken, sha256hex } from './session.js';
+import { DEVICE_COOKIE_SECONDS } from './web-routes.js';
+
+export interface PasswordDeps {
+  pool: DbPool;
+  passwords: PasswordHasher;
+  config: Config;
+  cookies: WebCookies;
+  sessions: SessionResolver;
+  now: () => Date;
+}
+
+/** Default per-IP limit of the password routes (PASSWORD_IP_MAX_PER_MIN). */
+export const PASSWORD_IP_MAX_DEFAULT = 10;
+/** Tries per identifier and minute. */
+export const PASSWORD_LOGIN_MAX_PER_MIN = 10;
+
+function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
+  return inTransaction(pool, async (conn) => {
+    await conn.query('SET LOCAL ROLE app_auth');
+    return fn(conn);
+  });
+}
+
+function parse<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
+  const r = schema.safeParse(body ?? {});
+  if (!r.success) throw new ApiError(400, 'invalid_input');
+  return r.data;
+}
+
+/** The identifier as the database knows it, else a stable key for the limit (never stored). */
+const identifierKey = (raw: unknown): string => {
+  const s = typeof raw === 'string' ? raw : '';
+  return normaliseContact(s) ?? s.trim().toLowerCase();
+};
+
+export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps): void {
+  const { pool, passwords, config, cookies } = deps;
+  const perIp = { rateLimit: { max: config.passwordIpMax ?? PASSWORD_IP_MAX_DEFAULT, timeWindow: 60_000 } };
+  const base = { httpOnly: true, secure: cookies.secure, sameSite: 'strict' as const, path: '/' };
+
+  const perLogin = app.createRateLimit({
+    max: PASSWORD_LOGIN_MAX_PER_MIN,
+    timeWindow: 60_000,
+    keyGenerator: (req: FastifyRequest) => `pwlogin:${sha256hex(identifierKey((req.body as { login?: unknown } | undefined)?.login))}`,
+  });
+  const perDevice = app.createRateLimit({
+    max: config.authDeviceMax,
+    timeWindow: 60_000,
+    keyGenerator: (req: FastifyRequest) => `pwdev:${sha256hex(cookieValue(req, cookies.device) ?? 'none')}`,
+  });
+  const limit = async (limiter: typeof perLogin, req: FastifyRequest) => {
+    const r = await limiter(req);
+    if (!r.isAllowed && r.isExceeded) throw new ApiError(429, 'rate_limited');
+  };
+  const invalidLogin = async (reply: FastifyReply) => reply.code(401).send({ code: 'invalid_login' });
+
+  app.post('/v1/web/password/login', { config: perIp }, async (req, reply) => {
+    const b = parse(WebPasswordLoginBody, req.body);
+    await limit(perLogin, req);
+    const old = cookieValue(req, cookies.device);
+    const oldSession = cookieValue(req, cookies.session);
+    // A shared device never becomes a person's browser (nothing counted, nothing hashed).
+    if (old) {
+      const shared = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.shared_device($1)', [sha256hex(old)]));
+      if (shared.length > 0) return reply.code(403).send({ code: 'shared_device' });
+    }
+    const login = normaliseContact(b.login);
+    if (!login) {
+      await passwords.dummy();
+      return invalidLogin(reply);
+    }
+    // 1. Count the try (committed before any comparison).
+    const rows = await authTx(pool, (c) =>
+      c.query<{ pw_hash: string; temporary: boolean; usable: boolean }>('SELECT pw_hash, temporary, usable FROM auth.begin_password_login($1)', [login]),
+    );
+    const r = rows[0];
+    if (!r || !r.usable) {
+      await passwords.dummy();
+      return invalidLogin(reply);
+    }
+    // 2. Compare. A sheet is read in its canonical form (case, dashes, spaces ignored).
+    const typed = r.temporary ? (normaliseTemporary(b.password) ?? normalisePassword(b.password)) : normalisePassword(b.password);
+    const ok = await passwords.verify(typed, r.pw_hash);
+    // 3. Report. The device secret is made here, now (never taken from the request).
+    const secret = newToken();
+    const done = await authTx(pool, async (c) => {
+      const d = await c.query<{ next_step: string; device_id: string | null }>(
+        'SELECT next_step, device_id::text AS device_id FROM auth.finish_password_login($1, $2, $3, $4)',
+        [login, ok, r.pw_hash, sha256hex(secret)],
+      );
+      // As /v1/web/enrol: the device and session this browser held before end (only after a right password).
+      if (d[0]?.device_id && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
+      if (d[0]?.device_id && oldSession) await c.query('SELECT auth.revoke_session($1)', [sha256hex(oldSession)]);
+      return d[0];
+    });
+    if (!ok || !done) return invalidLogin(reply);
+    if (done.next_step === 'too_many') return reply.code(409).send({ code: 'too_many' });
+    // A permanent password and no PIN: the password never sets a PIN (the admin gives a new sheet).
+    if (done.next_step === 'no_pin') return reply.code(401).send({ code: 'pin_not_allowed' });
+    if (!done.device_id || (done.next_step !== 'setup' && done.next_step !== 'pin')) return invalidLogin(reply);
+    reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
+    reply.clearCookie(cookies.session, base);
+    return { next: done.next_step };
+  });
+
+  app.post('/v1/web/setup', { config: perIp }, async (req, reply) => {
+    const b = parse(WebSetupBody, req.body);
+    const secret = cookieValue(req, cookies.device);
+    if (!secret) return reply.code(401).send({ code: 'setup_not_allowed' });
+    await limit(perDevice, req);
+    const secretHash = sha256hex(secret);
+    const ctx = await authTx(pool, (c) =>
+      c.query<{ display_name: string; phone_e164: string | null; email: string | null; company_name: string; temp_hash: string | null }>(
+        'SELECT display_name, phone_e164, email, company_name, temp_hash FROM auth.setup_context($1)',
+        [secretHash],
+      ),
+    );
+    const s = ctx[0];
+    if (!s) return reply.code(401).send({ code: 'setup_not_allowed' });
+    const password = normalisePassword(b.password);
+    const problem = passwordProblem(password, { name: s.display_name, phone: s.phone_e164, email: b.email, company: s.company_name });
+    if (problem) return reply.code(400).send({ code: 'weak_password', reason: problem });
+    // Not the sheet's own password (typed in any of its forms).
+    if (s.temp_hash && (await passwords.verify(normaliseTemporary(password) ?? password, s.temp_hash))) {
+      return reply.code(400).send({ code: 'weak_password', reason: 'temporary' });
+    }
+    const hash = await passwords.hash(password);
+    const rows = await authTx(pool, (c) =>
+      c.query<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.finish_setup($1, $2, $3)', [secretHash, b.email, hash]),
+    );
+    if (!rows[0]) return reply.code(401).send({ code: 'setup_not_allowed' });
+    return { needsPin: rows[0].needs_pin === true };
+  });
+
+  // Owner / users.manage (step-up): an access sheet for a person. Only the hash enters the op.
+  const issueEntry = INTERNAL_REGISTRY.get('people.issue_credentials');
+  if (!issueEntry) throw new Error('people.issue_credentials missing');
+  const authPerIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
+  app.post('/v1/auth/credentials', { config: authPerIp }, async (req, reply) => {
+    const token = sessionToken(req, cookies);
+    if (!token) return reply.code(401).send({ code: 'no_session' });
+    const b = parse(IssueCredentialsBody, req.body);
+    const shown = newTemporaryPassword();
+    // Hashed in the canonical form the login reads back (normaliseTemporary).
+    const canonical = normaliseTemporary(shown);
+    if (!canonical) throw new Error('temporary_password_format');
+    const pwHash = await passwords.hash(canonical);
+    const r = (await runOp({ pool, sessions: deps.sessions, now: deps.now }, issueEntry, token, {
+      userId: b.userId,
+      pwHash,
+      days: TEMP_PASSWORD_DAYS,
+    })) as { login: string; expiresAt: string };
+    return { login: r.login, temporaryPassword: shown, expiresAt: r.expiresAt };
+  });
+}

@@ -102,6 +102,52 @@ export const WebEmailCheckBody = z.strictObject({ code: RecoveryCode });
 /** Lifetime of a recovery code (and of the recovery cookie). */
 export const RECOVERY_CODE_SECONDS = 10 * 60;
 
+// ---- password login, access sheets, first-login set-up (0193) ------------------------------------
+// The password never opens a session: a right password makes this browser a device of the person
+// (device cookie); the 6-digit PIN opens the session (POST /v1/web/login, unchanged). An access sheet
+// (temporary password, 7 days, works once) leads to the set-up: e-mail + own password, then the PIN.
+// Passwords travel only in these route bodies, never in an op input, a log line or a stored row.
+
+/** Own password: 12 to 128 characters after NFKC; any characters; no composition rule (NIST SP 800-63B-4). */
+export const PASSWORD_MIN = 12;
+export const PASSWORD_MAX = 128;
+/** Days an access sheet's temporary password stays valid (single use). */
+export const TEMP_PASSWORD_DAYS = 7;
+/** Why a new password is refused (400 weak_password + reason). */
+export const PASSWORD_PROBLEMS = ['too_short', 'too_long', 'temporary', 'personal', 'common', 'repeated', 'sequence'] as const;
+export const PasswordProblem = z.enum(PASSWORD_PROBLEMS);
+/** Typed text, bounded; the API normalises (NFKC) and checks the rules. */
+export const PasswordInput = z.string().min(1).max(512);
+/** The phone number (+212..., 06...) or the e-mail of the account. */
+export const LoginIdentifier = z.string().trim().min(5).max(254);
+/** Plain addresses only (the 0157 rule): letters, digits and ._%+- . */
+export const SetupEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .regex(/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/);
+/** The temporary password as shown on the sheet: 12 Crockford characters (no I, L, O, U), 3 groups. */
+export const TemporaryPassword = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+
+/** POST /v1/web/password/login — 401 invalid_login for any refusal (unknown, wrong, locked, used, expired). */
+export const WebPasswordLoginBody = z.strictObject({ login: LoginIdentifier, password: PasswordInput });
+export const WebPasswordLoginAnswer = z.strictObject({ next: z.enum(['setup', 'pin']) });
+/** POST /v1/web/setup — from the browser the sheet made (device cookie). */
+export const WebSetupBody = z.strictObject({ email: SetupEmail, password: PasswordInput });
+export const WebSetupAnswer = z.strictObject({ needsPin: z.boolean() });
+export const WeakPasswordAnswer = z.strictObject({ code: z.literal('weak_password'), reason: PasswordProblem });
+/** POST /v1/auth/credentials — owner / users.manage, step-up; the password is in this answer only. */
+export const IssueCredentialsBody = z.strictObject({ userId: z.uuid() });
+export const IssueCredentialsAnswer = z.strictObject({ login: z.string(), temporaryPassword: TemporaryPassword, expiresAt: z.string() });
+/**
+ * GET /v1/web/session states with 0193's needs_setup (the browser of an access sheet, set-up not done).
+ * Kept apart from WebSessionState until the web (slice S2) handles it: a web bundle that does not know
+ * it fails its parse and shows the error view (fail safe).
+ */
+export const WebSessionStateWithSetup = z.enum([...WebSessionState.options, 'needs_setup']);
+export const WebSessionAnswerWithSetup = WebSessionAnswer.extend({ state: WebSessionStateWithSetup });
+
 // ---- operations (POST /v1/op/:name) --------------------------------------------------------
 
 export const devicesList = defineOp({

@@ -33,6 +33,9 @@
 --    (never an owner, never a stronger role, never a shop account, never a person of another company);
 --    a new sheet replaces the previous one and ends the person's unconfirmed browsers. The API makes
 --    the password; only its hash comes here (POST /v1/auth/credentials, op people.issue_credentials).
+--    app.admin_issue_credentials(company, user, hash, days): the Mosaid staff path, no session, granted
+--    to nobody (a back-office definer wrapper / the admin login), the owner seat included. Both use one
+--    core, app._issue_credentials.
 -- 6. People in two companies, shop accounts, inactive people / memberships: no password login (same
 --    answer as a wrong password). A shared-device browser is refused by the API before anything is
 --    counted (auth.shared_device).
@@ -517,38 +520,32 @@ CREATE FUNCTION auth.finish_setup(p_secret_hash text, p_email text, p_pw_hash te
 -- 6. The access sheet (EXECUTE: app_user; owner or users.manage within its limits)
 -- ---------------------------------------------------------------------------------------------
 
--- A temporary password for a person of the company, valid p_days (1-7), single use. The API makes the
--- password and passes only its hash. Never an owner (Mosaid makes the owner's sheet, after a call-back),
--- never a stronger role, never a shop account, never a person of another company; the person needs his
--- phone (the identifier). A previous sheet dies; so do the person's unconfirmed browsers. Returns the
--- identifier and the end.
-CREATE FUNCTION app.issue_credentials(p_user_id uuid, p_pw_hash text, p_days integer)
+-- The rules of an access sheet, one core for both paths (internal: no EXECUTE for anyone). A person of
+-- p_company: membership and person active (not_found), never a shop account (invalid_event), never a
+-- person of another company (other_company), his phone needed (phone_missing). p_days 1-7, the API's
+-- hash format only (invalid_event). The previous sheet dies; so do the person's unconfirmed browsers.
+-- Event credentials_issued by p_by (NULL = Mosaid staff). Returns the identifier and the end.
+CREATE FUNCTION app._issue_credentials(p_company uuid, p_user_id uuid, p_pw_hash text, p_days integer, p_by uuid)
   RETURNS TABLE (phone_e164 text, expires_at timestamptz)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   #variable_conflict use_column
   DECLARE
-    v_company uuid := app._require_user_admin();
-    v_role uuid;
     v_phone text;
     v_until timestamptz;
   BEGIN
-    IF p_user_id IS NULL OR p_days IS NULL OR p_days < 1 OR p_days > 7 OR NOT auth._pw_hash_ok(p_pw_hash) THEN
+    IF p_company IS NULL OR p_user_id IS NULL OR p_days IS NULL OR p_days < 1 OR p_days > 7 OR NOT auth._pw_hash_ok(p_pw_hash) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    v_role := app._guard_person(v_company, p_user_id);
-    IF EXISTS (SELECT 1 FROM public.company_roles r WHERE r.company_id = v_company AND r.id = v_role AND r.is_owner) THEN
-      RAISE EXCEPTION 'forbidden_role';
-    END IF;
     IF NOT EXISTS (SELECT 1 FROM public.memberships m JOIN public.users u ON u.id = m.user_id
-                    WHERE m.company_id = v_company AND m.user_id = p_user_id AND m.active AND u.active) THEN
+                    WHERE m.company_id = p_company AND m.user_id = p_user_id AND m.active AND u.active) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
     IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user_id AND u.is_shop_account) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    PERFORM app._refuse_other_company(v_company, p_user_id);
+    PERFORM app._refuse_other_company(p_company, p_user_id);
     SELECT c.phone_e164 INTO v_phone FROM auth.credentials c WHERE c.user_id = p_user_id FOR UPDATE;
     IF v_phone IS NULL THEN
       RAISE EXCEPTION 'phone_missing';
@@ -566,8 +563,49 @@ CREATE FUNCTION app.issue_credentials(p_user_id uuid, p_pw_hash text, p_days int
     UPDATE public.enrolled_devices d SET revoked_at = now()
       FROM auth.device_secrets ds
      WHERE ds.device_id = d.id AND d.user_id = p_user_id AND d.revoked_at IS NULL AND ds.confirm_until IS NOT NULL;
-    PERFORM auth._event_by(v_company, p_user_id, NULL, 'credentials_issued', NULL);
+    PERFORM auth._event(p_company, p_user_id, NULL, 'credentials_issued', p_by);
     RETURN QUERY SELECT v_phone, v_until;
+  END
+  $$;
+
+-- The session path (op people.issue_credentials). Owner or users.manage within the 0039 / 0041 limits:
+-- never an owner (Mosaid makes the owner's sheet, after a call-back: app.admin_issue_credentials), never a
+-- stronger role (_guard_person), then the core.
+CREATE FUNCTION app.issue_credentials(p_user_id uuid, p_pw_hash text, p_days integer)
+  RETURNS TABLE (phone_e164 text, expires_at timestamptz)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_company uuid := app._require_user_admin();
+    v_role uuid;
+  BEGIN
+    IF p_user_id IS NULL OR p_days IS NULL OR p_days < 1 OR p_days > 7 OR NOT auth._pw_hash_ok(p_pw_hash) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_role := app._guard_person(v_company, p_user_id);
+    IF EXISTS (SELECT 1 FROM public.company_roles r WHERE r.company_id = v_company AND r.id = v_role AND r.is_owner) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    RETURN QUERY SELECT x.phone_e164, x.expires_at
+                   FROM app._issue_credentials(v_company, p_user_id, p_pw_hash, p_days, app.current_user_id()) x;
+  END
+  $$;
+
+-- The Mosaid staff path, no session (the back office calls it through its own definer wrapper; the
+-- issue-credentials CLI as the admin login): any person of p_company, the owner seat included (after a
+-- call-back on the owner's known number). Same core, event by NULL. Granted to nobody.
+CREATE FUNCTION app.admin_issue_credentials(p_company uuid, p_user uuid, p_pw_hash text, p_days integer)
+  RETURNS TABLE (phone_e164 text, expires_at timestamptz)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  BEGIN
+    -- Lock the membership as _guard_person does (two sheets at once for one person: one after the other).
+    PERFORM 1 FROM public.memberships m WHERE m.company_id = p_company AND m.user_id = p_user FOR UPDATE;
+    RETURN QUERY SELECT x.phone_e164, x.expires_at FROM app._issue_credentials(p_company, p_user, p_pw_hash, p_days, NULL) x;
   END
   $$;
 
@@ -620,7 +658,9 @@ ALTER FUNCTION auth.begin_password_login(text) OWNER TO app_owner;
 ALTER FUNCTION auth.finish_password_login(text, boolean, text, text) OWNER TO app_owner;
 ALTER FUNCTION auth.setup_context(text) OWNER TO app_owner;
 ALTER FUNCTION auth.finish_setup(text, text, text) OWNER TO app_owner;
+ALTER FUNCTION app._issue_credentials(uuid, uuid, text, integer, uuid) OWNER TO app_owner;
 ALTER FUNCTION app.issue_credentials(uuid, text, integer) OWNER TO app_owner;
+ALTER FUNCTION app.admin_issue_credentials(uuid, uuid, text, integer) OWNER TO app_owner;
 ALTER FUNCTION app.list_members() OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION auth._pw_hash_ok(text) FROM PUBLIC;
@@ -630,7 +670,9 @@ REVOKE EXECUTE ON FUNCTION auth.begin_password_login(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.finish_password_login(text, boolean, text, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.setup_context(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.finish_setup(text, text, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._issue_credentials(uuid, uuid, text, integer, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.issue_credentials(uuid, text, integer) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.admin_issue_credentials(uuid, uuid, text, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.list_members() FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION auth.begin_password_login(text) TO app_auth;

@@ -28,6 +28,10 @@ export const peopleList = defineOp({
       manageable: z.boolean(),
       /** 0156: a timed lock still running: whole minutes left (people.unlock_now ends it). Null otherwise. */
       lockMinutesLeft: z.number().int().positive().nullable(),
+      /** 0193: has a password of his own (set-up done). Optional until the web fixtures carry it (S2). */
+      hasPassword: z.boolean().optional(),
+      /** 0193: an access sheet not used yet: its end (ISO). Null otherwise. Optional as hasPassword. */
+      invitedUntil: z.string().nullable().optional(),
     }),
   ),
 });
@@ -92,7 +96,18 @@ export const peopleUnlockNow = defineOp({
 
 // ---- 0156: notices for the owner and the admins (each lock-out, an owner's recovery) ----------------
 
-export const NoticeKind = z.enum(['member_locked', 'owner_recovered', 'recovery_email_set', 'recovery_channel_set']);
+// 0193: + account_activated (an access sheet used), new_browser (a browser confirmed by its first PIN),
+// password_locked (lockMinutes set), password_changed (S4).
+export const NoticeKind = z.enum([
+  'member_locked',
+  'owner_recovered',
+  'recovery_email_set',
+  'recovery_channel_set',
+  'account_activated',
+  'new_browser',
+  'password_locked',
+  'password_changed',
+]);
 /** The caller's own last 30 notices (60 days), newest first. Only owners and admins ever have any. */
 export const noticesMine = defineOp({
   name: 'notices.mine',
@@ -103,7 +118,7 @@ export const noticesMine = defineOp({
       kind: NoticeKind,
       subjectUserId: Id,
       subjectName: z.string(),
-      /** member_locked: minutes of a timed lock; null = locked until unlocked. */
+      /** member_locked / password_locked: minutes of a timed lock; null = locked until unlocked. */
       lockMinutes: z.number().int().positive().nullable(),
       createdAt: z.string(),
       read: z.boolean(),

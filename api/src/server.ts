@@ -6,6 +6,8 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
 import { makePinHasher, type PinHasher } from './auth/pin.js';
+import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
+import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
@@ -41,6 +43,8 @@ export interface ServerDeps {
   registry?: ReadonlyMap<string, RegistryEntry>;
   /** PIN hashing. Default: scrypt with the configured pepper. */
   pins?: PinHasher;
+  /** 0193: password hashing. Default: argon2id with the configured pepper (main.ts self-tests it first). */
+  passwords?: PasswordHasher;
   /** Clock for step-up checks. Default: the system clock. */
   now?: () => Date;
   /** Where log lines go (tests capture them). Default: stdout. */
@@ -65,6 +69,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
+  const passwords = deps.passwords ?? makePasswordHasher(config.pinPepper);
   const files = deps.files ?? diskStore(config.filesDir);
   const cookies = webCookies(config.cookieSecure);
 
@@ -144,6 +149,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now, cookies });
     registerWebRoutes(scope, { pool: deps.db, pins, config, cookies });
+    registerPasswordRoutes(scope, { pool: deps.db, passwords, config, cookies, sessions, now });
     registerRecoveryRoutes(scope, {
       pool: deps.db,
       config,

@@ -21,6 +21,9 @@ const EnvSchema = z.object({
   AUTH_DEVICE_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
   // Phone enrolment (POST /v1/auth/enrol): tries per minute per IP address.
   ENROL_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
+  // 0193: password login and first-login set-up (POST /v1/web/password/login, /v1/web/setup): tries per
+  // minute per IP address (each try costs an argon2 hash). Per identifier: 10 a minute, fixed.
+  PASSWORD_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
   // Other routes, per IP address and minute: operations, file uploads, health check.
   OP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(600),
   FILES_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(120),
@@ -155,6 +158,8 @@ export interface Config {
   authIpMax: number;
   authDeviceMax: number;
   enrolIpMax: number;
+  /** 0193: password routes per IP and minute; absent = 10. */
+  passwordIpMax?: number;
   opIpMax: number;
   filesIpMax: number;
   healthIpMax: number;
@@ -290,6 +295,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     authIpMax: e.AUTH_IP_MAX_PER_MIN,
     authDeviceMax: e.AUTH_DEVICE_MAX_PER_MIN,
     enrolIpMax: e.ENROL_IP_MAX_PER_MIN,
+    passwordIpMax: e.PASSWORD_IP_MAX_PER_MIN,
     opIpMax: e.OP_IP_MAX_PER_MIN,
     filesIpMax: e.FILES_IP_MAX_PER_MIN,
     healthIpMax: e.HEALTH_IP_MAX_PER_MIN,

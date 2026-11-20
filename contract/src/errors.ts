@@ -37,6 +37,12 @@ export const API_ONLY_CODES = [
   'recovery_unavailable',
   // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
   'pack_off',
+  // 0193: password login refused on a browser that is the company's shared device (403, nothing counted)
+  'shared_device',
+  // 0193: the first-login set-up from a browser that has no open set-up right (401)
+  'setup_not_allowed',
+  // 0193: a new password that breaks a rule (400; the answer adds { reason }, PASSWORD_PROBLEMS)
+  'weak_password',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

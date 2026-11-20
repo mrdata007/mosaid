@@ -208,6 +208,49 @@ describe('app.issue_credentials: who may make a sheet (T6)', () => {
   });
 });
 
+describe('app.admin_issue_credentials: the Mosaid staff path (no session)', () => {
+  const adminIssue = (co: string, user: string, h = pwHash(), days = 7) =>
+    sql<{ phone_e164: string; days: number }>(
+      `SELECT phone_e164, round(extract(epoch FROM (expires_at - now())) / 86400)::int AS days FROM app.admin_issue_credentials($1, $2, $3, $4)`,
+      [co, user, h, days],
+    );
+
+  it('works on the owner seat; event by NULL; the sheet logs in (setup) with activation notices', async () => {
+    const o = await person(A, 'owner', { name: 'Proprietaire Essai' });
+    expect(await adminIssue(A.companyId, o.id)).toEqual([{ phone_e164: o.phone, days: 7 }]);
+    const ev = await sql<{ kind: string; by: string | null }>(`SELECT kind, by_user_id::text AS by FROM auth.events WHERE user_id = $1`, [o.id]);
+    expect(ev).toEqual([{ kind: 'credentials_issued', by: null }]);
+    const r = await tryLogin(o.phone, true);
+    expect(r.finish?.next_step).toBe('setup');
+    const n = await sql(`SELECT 1 FROM auth.account_notices WHERE subject_user_id = $1 AND kind = 'account_activated'`, [o.id]);
+    expect(n.length).toBeGreaterThan(0);
+    // A second sheet kills the first one's set-up browser, as on the session path.
+    await adminIssue(A.companyId, o.id);
+    expect(await webState(r.secret)).toBe('no_device');
+  });
+
+  it('wrong company -> not_found; shop account -> invalid_event; two companies -> other_company; bad hash / days -> invalid_event', async () => {
+    const p = await person(A);
+    expect(await errOf(adminIssue(B.companyId, p.id))).toBe('not_found');
+    const shop = await sql<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('Tablette', true) RETURNING id::text AS id`);
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, shop[0]!.id, A.roleIds.worker]);
+    expect(await errOf(adminIssue(A.companyId, shop[0]!.id))).toBe('invalid_event');
+    const both = await person(A);
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [B.companyId, both.id, B.roleIds.worker]);
+    expect(await errOf(adminIssue(A.companyId, both.id))).toBe('other_company');
+    expect(await errOf(adminIssue(A.companyId, p.id, 'en-clair-123456'))).toBe('invalid_event');
+    expect(await errOf(adminIssue(A.companyId, p.id, pwHash(), 8))).toBe('invalid_event');
+    expect((await creds(p.id)).pw_hash).toBeNull();
+  });
+
+  it('granted to nobody: app_user, app_auth refused; the core is not callable either', async () => {
+    const p = await person(A);
+    expect(await errOf(as(ctx(A, 'owner'), 'SELECT * FROM app.admin_issue_credentials($1, $2, $3, 7)', [A.companyId, p.id, pwHash()]))).toMatch(/permission denied/);
+    expect(await errOf(auth('SELECT * FROM app.admin_issue_credentials($1, $2, $3, 7)', [A.companyId, p.id, pwHash()]))).toMatch(/permission denied/);
+    expect(await errOf(as(ctx(A, 'owner'), 'SELECT * FROM app._issue_credentials($1, $2, $3, 7, NULL)', [A.companyId, p.id, pwHash()]))).toMatch(/permission denied/);
+  });
+});
+
 describe('counted before compared, its own counters, the timed scale (T1, T2)', () => {
   it('5 wrong -> locked 15 min; the 6th is refused even when right; PIN counters untouched; notice to the admins', async () => {
     const p = await person(A, 'worker', { pin: true, name: 'Karim Essai' });
