@@ -10,6 +10,7 @@
     "migrate": "tsx src/cli/migrate.ts",
     "create-company": "tsx src/cli/create-company.ts",
     "reset-owner": "tsx src/cli/reset-owner.ts",
+    "issue-credentials": "tsx src/cli/issue-credentials.ts",
     "seed-demo": "tsx src/cli/seed-demo.ts",
     "purge-events": "tsx src/cli/purge-events.ts",
     "purge-drive": "tsx src/cli/purge-drive.ts",
