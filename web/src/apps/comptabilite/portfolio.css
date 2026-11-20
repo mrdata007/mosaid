@@ -121,3 +121,8 @@
 .o-rp-aging {
   min-inline-size: 1280px;
 }
+
+/* the previous day's / month's figures while the next ones load */
+.o-rp-body[aria-busy='true'] {
+  opacity: 0.6;
+}

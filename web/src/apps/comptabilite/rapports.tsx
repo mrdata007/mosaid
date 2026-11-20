@@ -9,7 +9,7 @@ import { payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
-import { i18n } from '../../i18n';
+import { i18n, LOCALE } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
@@ -47,17 +47,37 @@ export function partnerPath(side: AgingSide, partnerId: string): string {
   return `/a/comptabilite/${side === 'customers' ? 'clients' : 'fournisseurs'}/${encodeURIComponent(partnerId)}`;
 }
 
-/** "20 %" from 2000 bp, "5,5 %" from 550 (a rate, not money). */
+const percent = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2, useGrouping: false });
+/** "20 %" from 2000 bp, "5,5 %" from 550 (a rate, not money; the catalogue's pattern). */
 export function rateText(bp: number): string {
-  return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
+  return i18n.t('rapports.vat.rate', { ns: 'compta', value: percent.format(bp / 100) });
 }
 
-/** The month before or after (pure): {year, month} with month 1..12. */
-export function shiftMonth(p: { year: number; month: number }, by: -1 | 1): { year: number; month: number } {
+/** The years vat.summary accepts (contract: 2000..2100). */
+export const YEAR_MIN = 2000;
+export const YEAR_MAX = 2100;
+type Period = { year: number; month: number };
+
+/** Can the month move that way without leaving the op's years? (pure) */
+export function canShift(p: Period, by: -1 | 1): boolean {
+  return by === -1 ? p.year > YEAR_MIN || p.month > 1 : p.year < YEAR_MAX || p.month < 12;
+}
+
+/** The month before or after (pure): {year, month} with month 1..12; stays put at the op's year limits. */
+export function shiftMonth(p: Period, by: -1 | 1): Period {
+  if (!canShift(p, by)) return p;
   const m = p.month + by;
   if (m < 1) return { year: p.year - 1, month: 12 };
   if (m > 12) return { year: p.year + 1, month: 1 };
   return { year: p.year, month: m };
+}
+
+/** A typed year: four digits within the op's years, else null (the shown period is kept). */
+export function parseYear(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d{4}$/.test(t)) return null;
+  const y = Number(t);
+  return y >= YEAR_MIN && y <= YEAR_MAX ? y : null;
 }
 
 /** This month in Casablanca (the VAT report's default). */
@@ -129,6 +149,16 @@ function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
   );
 }
 
+/** While another day / month loads (the previous figures stay on screen): said, and the table is dimmed (CSS). */
+function Refreshing({ on }: { on: boolean }) {
+  const label = useLabel();
+  return on ? (
+    <p className="o-pf-note" role="status">
+      {label(k('loading'))}
+    </p>
+  ) : null;
+}
+
 function Aging({ side }: { side: AgingSide }) {
   const a = useAction();
   const label = useLabel();
@@ -148,7 +178,10 @@ function Aging({ side }: { side: AgingSide }) {
           {label(k('aging.note'))}
         </p>
         <AsOfBar asOf={asOf} onChange={setAsOf} />
-        {body}
+        <Refreshing on={q.isFetching && !q.isPending} />
+        <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
+          {body}
+        </div>
       </div>
     </div>
   );
@@ -243,6 +276,52 @@ function VatTables({ v }: { v: Vat }) {
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
+/** The year typed as text, sent on blur / Enter; a wrong year is said and the period is kept. */
+function YearInput({ id, year, onChange }: { id: string; year: number; onChange: (y: number) => void }) {
+  const label = useLabel();
+  const [text, setText] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const commit = () => {
+    if (text === null) return;
+    const y = parseYear(text);
+    if (y === null) return setBad(true);
+    setBad(false);
+    setText(null);
+    if (y !== year) onChange(y);
+  };
+  return (
+    <>
+      <input
+        id={id}
+        className="o-field__input o-pf-days"
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        dir="ltr"
+        aria-invalid={bad || undefined}
+        aria-describedby={bad ? `${id}-bad` : undefined}
+        value={text ?? String(year)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setBad(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          }
+        }}
+      />
+      {bad && (
+        <div className="o-field__error" id={`${id}-bad`} role="alert">
+          {label(k('vat.badYear'))}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function RapportTaxes() {
   const a = useAction();
   const label = useLabel();
@@ -261,7 +340,7 @@ export function RapportTaxes() {
           {label(k('vat.note'))}
         </p>
         <div className="o-pf-bar">
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => setPeriod((p) => shiftMonth(p, -1))}>
+          <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, -1)} onClick={() => setPeriod((p) => shiftMonth(p, -1))}>
             {label(k('vat.previous'))}
           </button>
           <div className="o-field">
@@ -283,25 +362,17 @@ export function RapportTaxes() {
               {label(k('vat.year'))}
             </label>
             <div className="o-field__value">
-              <input
-                id={`${ids}-y`}
-                className="o-field__input o-pf-days"
-                type="number"
-                min={2000}
-                max={2100}
-                value={period.year}
-                onChange={(e) => {
-                  const y = Number(e.target.value);
-                  if (Number.isInteger(y) && y >= 2000 && y <= 2100) setPeriod((p) => ({ ...p, year: y }));
-                }}
-              />
+              <YearInput key={period.year} id={`${ids}-y`} year={period.year} onChange={(y) => setPeriod((p) => ({ ...p, year: y }))} />
             </div>
           </div>
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => setPeriod((p) => shiftMonth(p, 1))}>
+          <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, 1)} onClick={() => setPeriod((p) => shiftMonth(p, 1))}>
             {label(k('vat.next'))}
           </button>
         </div>
-        {body}
+        <Refreshing on={q.isFetching && !q.isPending} />
+        <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
+          {body}
+        </div>
       </div>
     </div>
   );

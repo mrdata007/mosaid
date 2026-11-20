@@ -664,13 +664,25 @@
       "tool": "Outil"
     },
     "banner": {
-      "revoked": "Cette connexion est coupée : l'assistant ne peut plus rien lire."
+      "revoked": "Cette connexion est coupée : l'assistant ne peut plus accéder à vos données."
     },
     "revoke": "Couper la connexion",
     "revokeTitle": "Couper la connexion IA",
-    "revokeBody": "« {{label}} » ({{assistant}}) ne pourra plus lire vos données. Pour le relier de nouveau, il faudra refaire l'accord depuis l'assistant.",
+    "revokeBody": "« {{label}} » ({{assistant}}) ne pourra plus accéder à vos données. Pour le relier de nouveau, il faudra refaire l'accord depuis l'assistant.",
     "revokeBack": "Garder",
     "revoked": "Connexion coupée",
+    "revokeForbidden": "Ce compte ne peut pas couper de connexion IA (téléphone d'atelier).",
+    "revokeNetwork": "Pas de réponse du serveur : la connexion n'a peut-être pas été coupée. Réessayez.",
+    "result": {
+      "ok": "Réussi",
+      "pending": "En cours",
+      "approved": "Accordé",
+      "denied": "Refusé",
+      "rate_limited": "Limite atteinte",
+      "internal": "Erreur",
+      "forbidden_role": "Droit manquant",
+      "not_found": "Introuvable"
+    },
     "event": {
       "tool_call": "Appel d'outil",
       "linked": "Reliée",
@@ -686,7 +698,8 @@
       "args": "Paramètres",
       "rows": "Lignes",
       "duration": "Durée",
-      "result": "Résultat"
+      "result": "Résultat",
+      "ms": "{{value}} ms"
     }
   }
 }

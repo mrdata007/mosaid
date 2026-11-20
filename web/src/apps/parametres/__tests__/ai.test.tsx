@@ -16,7 +16,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { companyServer } from '../../fixtures';
 import { visibleMenu } from '../../registry';
-import { assistantText, connectionState } from '../ai';
+import { assistantText, connectionState, logAssistantText, resultText } from '../ai';
 import { PARAMETRES } from '../app';
 
 const VIEWS: ViewRenderers = {
@@ -62,6 +62,8 @@ const LOG: OpOutput<typeof aiToolCallsList> = [
     durationMs: 40,
     createdId: null,
   },
+  { id: 8, at: '2026-11-19T09:00:00.000Z', userId: ME, displayName: 'Samir Démo', deviceId: DEV.claude, vendor: 'claude', clientName: 'Claude', event: 'tool_call', tool: 'list_orders', ops: [], argsSummary: null, result: 'rate_limited', rowCount: null, bytes: null, durationMs: null, createdId: null },
+  { id: 7, at: '2026-11-19T08:00:00.000Z', userId: ME, displayName: 'Samir Démo', deviceId: DEV.claude, vendor: 'claude', clientName: 'Claude', event: 'tool_call', tool: 'list_items', ops: [], argsSummary: null, result: 'some_new_code', rowCount: null, bytes: null, durationMs: null, createdId: null },
 ];
 
 function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
@@ -94,8 +96,17 @@ describe('S4 rules', () => {
     expect(connectionState({ revokedAt: '2026-11-19T00:00:00Z', expiresAt: '2099-01-01T00:00:00Z' }, now)).toBe('revoked');
     expect(connectionState({ revokedAt: null, expiresAt: '2026-11-19T00:00:00Z' }, now)).toBe('expired');
     expect(connectionState({ revokedAt: null, expiresAt: '2026-12-01T00:00:00Z' }, now)).toBe('active');
+    expect(connectionState({ revokedAt: null, expiresAt: '' }, now)).toBe('expired');
+    expect(connectionState({ revokedAt: null, expiresAt: 'jamais' }, now)).toBe('expired');
     expect(assistantText({ vendor: 'claude', clientName: 'Claude' })).toBe('Claude');
     expect(assistantText({ vendor: 'claude', clientName: 'Claude Desktop' })).toBe('Claude (Claude Desktop)');
+    expect(assistantText({ vendor: 'inspector', clientName: 'x' })).toBe('MCP Inspector (x)');
+    expect(logAssistantText({ vendor: 'chatgpt', clientName: null })).toBe('ChatGPT');
+    expect(logAssistantText({ vendor: 'other_ai', clientName: null })).toBe('other_ai');
+    expect(logAssistantText({ vendor: null, clientName: 'Outil' })).toBe('Outil');
+    expect(resultText('ok')).toBe('Réussi');
+    expect(resultText('rate_limited')).toBe('Limite atteinte');
+    expect(resultText('weird_code')).toBe('weird_code');
   });
 
   it('every member has Mes connexions IA; the company list and the log need ai_log.view', () => {
@@ -126,6 +137,26 @@ describe('S4 Mes connexions IA', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Couper la connexion' }));
     expect(await screen.findByText('Connexion coupée')).toBeInTheDocument();
     expect(calls(aiConnectionsRevokeMine.name).map((c) => c.input)).toEqual([{ deviceId: DEV.claude }]);
+  });
+
+  it("another person's connection id: not among mine, no button", async () => {
+    const { calls } = renderAt(`/a/parametres/mes-connexions-ia/${DEV.other}`);
+    // the record is looked up in ai_connections.mine only: absent there, the form's not-found page
+    await waitFor(() => expect(document.querySelector('.o-form-view .o-state--empty')).not.toBeNull());
+    expect(calls(aiConnectionsList.name)).toHaveLength(0);
+    expect(screen.queryByText('Claude de Nadia')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Couper la connexion' })).toBeNull();
+  });
+
+  it('the shop phone is refused: said plainly, sent once', async () => {
+    const { user, calls } = renderAt('/a/parametres/mes-connexions-ia', { first: [failure(aiConnectionsRevokeMine, 403, 'forbidden_role')] });
+    await user.click(await screen.findByText('Claude du bureau'));
+    await user.click(await screen.findByRole('button', { name: 'Couper la connexion' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Couper la connexion IA' });
+    expect(dialog).toHaveTextContent('ne pourra plus accéder à vos données');
+    await user.click(within(dialog).getByRole('button', { name: 'Couper la connexion' }));
+    expect(await screen.findByText(/ne peut pas couper de connexion IA/)).toBeInTheDocument();
+    expect(calls(aiConnectionsRevokeMine.name)).toHaveLength(1);
   });
 
   it('a connection already cut has no button', async () => {
@@ -159,8 +190,10 @@ describe('S4 Connexions IA and Journal IA (ai_log.view)', () => {
   it('the log: who, the tool, the result; limit 200 asked', async () => {
     const { calls } = renderAt('/a/parametres/journal-ia', { permissions: ['ai_log.view'] });
     expect(await screen.findByText('list_invoices')).toBeInTheDocument();
-    expect(screen.getByText("Appel d'outil")).toBeInTheDocument();
-    expect(screen.getByText('ok')).toBeInTheDocument();
+    expect(screen.getAllByText("Appel d'outil")).toHaveLength(3);
+    expect(screen.getByText('Réussi')).toBeInTheDocument();
+    expect(screen.getByText('Limite atteinte')).toBeInTheDocument();
+    expect(screen.getByText('some_new_code')).toBeInTheDocument();
     expect(calls(aiToolCallsList.name)[0]!.input).toEqual({ limit: 200, before: null });
   });
 

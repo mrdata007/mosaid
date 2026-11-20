@@ -15,7 +15,7 @@ import { appRoutes } from '../../../router';
 import { ShellConfigProvider } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
 import { COMPTABILITE, visibleMenu } from '../../registry';
-import { partnerPath, rateText, shiftMonth, thisMonth } from '../rapports';
+import { canShift, parseYear, partnerPath, rateText, shiftMonth, thisMonth } from '../rapports';
 
 type Aging = OpOutput<typeof receivablesAging>;
 const ID = { atlas: '11111111-1111-4111-8111-111111111111', nameless: '22222222-2222-4222-8222-222222222222', bois: '33333333-3333-4333-8333-333333333333' } as const;
@@ -84,6 +84,20 @@ describe('S6 report rules', () => {
     expect(thisMonth(new Date('2026-11-30T23:30:00Z'))).toEqual({ year: 2026, month: 12 });
   });
 
+  it('the month never leaves the years vat.summary takes (2000..2100); a typed year is four digits in them', () => {
+    expect(shiftMonth({ year: 2100, month: 12 }, 1)).toEqual({ year: 2100, month: 12 });
+    expect(shiftMonth({ year: 2000, month: 1 }, -1)).toEqual({ year: 2000, month: 1 });
+    expect(canShift({ year: 2100, month: 12 }, 1)).toBe(false);
+    expect(canShift({ year: 2100, month: 11 }, 1)).toBe(true);
+    expect(canShift({ year: 2000, month: 1 }, -1)).toBe(false);
+    expect(canShift({ year: 2000, month: 2 }, -1)).toBe(true);
+    expect(parseYear(' 2025 ')).toBe(2025);
+    expect(parseYear('202')).toBeNull();
+    expect(parseYear('2101')).toBeNull();
+    expect(parseYear('1999')).toBeNull();
+    expect(parseYear('20a5')).toBeNull();
+  });
+
   it('the three reports are menu entries of the pilot build, each behind its op code', () => {
     const ids = (granted: string[]) => JSON.stringify(visibleMenu(COMPTABILITE, new Set(granted)));
     expect(ids(['payments.view'])).toContain('"balance-clients"');
@@ -115,6 +129,21 @@ describe('S6 Balance âgée des clients', () => {
     const day = screen.getByRole('textbox', { name: 'Au' });
     await user.type(day, '31/10/2026{Enter}');
     await waitFor(() => expect(calls(receivablesAging.name).map((c) => c.input)).toContainEqual({ asOf: '2026-10-31' }));
+  });
+
+  it('a wrong day is refused (nothing sent); a cleared day goes back to today (asOf null)', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/balance-clients');
+    await screen.findByRole('link', { name: 'Atlas Négoce' });
+    const day = screen.getByRole('textbox', { name: 'Au' });
+    await user.type(day, '31/02/2026{Enter}');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(calls(receivablesAging.name).map((c) => c.input)).toEqual([{ asOf: null }]);
+    await user.clear(day);
+    await user.type(day, '15/10/2026{Enter}');
+    await waitFor(() => expect(calls(receivablesAging.name).map((c) => c.input)).toContainEqual({ asOf: '2026-10-15' }));
+    await user.clear(day);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(calls(receivablesAging.name).at(-1)!.input).toEqual({ asOf: null }));
   });
 
   it('without the customer screen rights the name is plain text', async () => {
@@ -168,6 +197,32 @@ describe('S6 Rapport de taxes', () => {
     expect(first).toEqual(thisMonth());
     await user.click(screen.getByRole('button', { name: 'Mois précédent' }));
     await waitFor(() => expect(calls(vatSummary.name).map((c) => c.input)).toContainEqual(shiftMonth(first, -1)));
+  });
+
+  it('a typed year is sent on Enter; a wrong one is said and nothing is sent; the next month stops at December 2100', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/rapport-taxes');
+    await screen.findByRole('region', { name: 'TVA du mois' });
+    const year = screen.getByRole('textbox', { name: 'Année' });
+    await user.clear(year);
+    await user.type(year, '202');
+    expect(year).toHaveValue('202');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Année entre 2000 et 2100, sur 4 chiffres.')).toBeInTheDocument();
+    const before = calls(vatSummary.name).length;
+    await user.clear(year);
+    await user.type(year, '2100{Enter}');
+    await waitFor(() => expect(calls(vatSummary.name).length).toBeGreaterThan(before));
+    expect((calls(vatSummary.name).at(-1)!.input as { year: number }).year).toBe(2100);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Mois' }), '12');
+    await waitFor(() => expect(calls(vatSummary.name).at(-1)!.input).toEqual({ year: 2100, month: 12 }));
+    expect(screen.getByRole('button', { name: 'Mois suivant' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mois précédent' })).toBeEnabled();
+  });
+
+  it('without vat.view the screen is refused and vat.summary never called', async () => {
+    const { calls } = renderAt('/a/comptabilite/rapport-taxes', { permissions: ['payments.view', 'supplier_payments.view'] });
+    await waitFor(() => expect(document.querySelector('[data-no-access]')).not.toBeNull());
+    expect(calls(vatSummary.name)).toHaveLength(0);
   });
 
   it('a month with nothing says so', async () => {

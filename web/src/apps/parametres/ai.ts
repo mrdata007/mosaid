@@ -21,15 +21,32 @@ export type AiConnection = OpOutput<typeof aiConnectionsMine>[number];
 export type AiToolCall = OpOutput<typeof aiToolCallsList>[number];
 export type ConnectionState = 'active' | 'expired' | 'revoked';
 
-/** Cut, past its end, or live (pure; the server's timestamps). */
+/** Cut, past its end, or live (pure; the server's timestamps). An end that cannot be read is never shown as live. */
 export function connectionState(c: Pick<AiConnection, 'revokedAt' | 'expiresAt'>, now = Date.now()): ConnectionState {
   if (c.revokedAt) return 'revoked';
-  return Date.parse(c.expiresAt) <= now ? 'expired' : 'active';
+  const end = Date.parse(c.expiresAt);
+  return Number.isNaN(end) || end <= now ? 'expired' : 'active';
 }
+
+/** A word of the catalogue under ai.<group>.<code>; an unknown code shows as the server sent it. */
+function codeWord(group: 'vendor' | 'result', code: string): string {
+  const key = `ai.${group}.${code}`;
+  return i18n.exists(key, { ns: 'parametres' }) ? String(i18n.t(key as never, { ns: 'parametres' })) : code;
+}
+
+/** The AI log's assistant: the vendor word, then the client when it says more (null parts left out). */
+export function logAssistantText(r: Pick<AiToolCall, 'vendor' | 'clientName'>): string | null {
+  const v = r.vendor ? codeWord('vendor', r.vendor) : null;
+  if (!v) return r.clientName;
+  return r.clientName && r.clientName !== v ? `${v} (${r.clientName})` : v;
+}
+
+/** The AI log's result in words (ok, denied, rate_limited, ...); unknown: the server's word. */
+export const resultText = (result: string) => codeWord('result', result);
 
 /** The assistant's name: the vendor word, then the client the person approved (e.g. "Claude (Claude Desktop)"). */
 export function assistantText(c: Pick<AiConnection, 'vendor' | 'clientName'>): string {
-  const v = i18n.t(`ai.vendor.${c.vendor}`, { ns: 'parametres' });
+  const v = codeWord('vendor', c.vendor);
   return c.clientName && c.clientName !== v ? `${v} (${c.clientName})` : v;
 }
 
@@ -101,7 +118,7 @@ export const AI_CONNECTIONS_LIST = defineLocalList({
   rowOpens: false,
 });
 
-const RESULT_TONE: Record<string, BadgeTone> = { ok: 'success', denied: 'danger', error: 'danger' };
+const RESULT_TONE: Record<string, BadgeTone> = { ok: 'success', approved: 'success', pending: 'info', denied: 'danger', internal: 'danger', rate_limited: 'warning' };
 const eventText = (r: AiToolCall) => i18n.t(`ai.event.${r.event}`, { ns: 'parametres' });
 
 export const AI_LOG_LIST = defineLocalList({
@@ -111,19 +128,19 @@ export const AI_LOG_LIST = defineLocalList({
   columns: [
     { id: 'at', labelKey: k('log.at'), widget: 'date', value: (r) => r.at, sort: 'at', width: 170 },
     { id: 'person', labelKey: k('log.person'), widget: 'text', value: (r) => r.displayName, sort: 'person', width: 180 },
-    { id: 'assistant', labelKey: k('log.assistant'), widget: 'text', value: (r) => r.clientName ?? r.vendor, width: 180 },
+    { id: 'assistant', labelKey: k('log.assistant'), widget: 'text', value: logAssistantText, width: 180 },
     { id: 'event', labelKey: k('log.event'), widget: 'text', value: eventText, width: 150 },
     { id: 'tool', labelKey: k('log.tool'), widget: 'text', value: (r) => r.tool, sort: 'tool', grow: true },
     { id: 'args', labelKey: k('log.args'), widget: 'text', value: (r) => r.argsSummary, optional: 'hide', width: 220 },
     { id: 'rows', labelKey: k('log.rows'), widget: 'text', value: (r) => (r.rowCount === null ? null : String(r.rowCount)), optional: 'show', width: 90 },
-    { id: 'duration', labelKey: k('log.duration'), widget: 'text', value: (r) => (r.durationMs === null ? null : `${r.durationMs} ms`), optional: 'hide', width: 100 },
+    { id: 'duration', labelKey: k('log.duration'), widget: 'text', value: (r) => (r.durationMs === null ? null : i18n.t('ai.log.ms', { ns: 'parametres', value: r.durationMs })), optional: 'hide', width: 100 },
     {
       id: 'result',
       labelKey: k('log.result'),
       widget: 'badge',
       value: (r) => r.result,
-      // the server's word as it is (ok, denied, error, ...)
-      badge: (r) => ({ tone: RESULT_TONE[r.result] ?? 'neutral', s: r.result === 'ok' ? 'ok' : 'warn', labelKey: k('log.result'), text: r.result }),
+      // the known words in French, any other as the server sent it
+      badge: (r) => ({ tone: RESULT_TONE[r.result] ?? 'neutral', s: r.result === 'ok' ? 'ok' : 'warn', labelKey: k('log.result'), text: resultText(r.result) }),
       width: 120,
     },
   ],
@@ -193,6 +210,8 @@ export const MY_CONNECTION_FORM: FormDef<AiConnection, Record<string, never>> = 
             run: (cl, x) => cl.callOp(aiConnectionsRevokeMine, { deviceId: x.deviceId }),
             // cut meanwhile (another tab, an admin): read again
             reloadOn: ['not_found'],
+            // the shop phone may not; nothing came back: said plainly
+            errorKeys: { forbidden_role: k('revokeForbidden'), network: k('revokeNetwork') },
             doneKey: k('revoked'),
           },
         ]
