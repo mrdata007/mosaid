@@ -292,9 +292,9 @@ const filled = (c: ImportCell | undefined): boolean => c !== undefined && c !== 
 
 /**
  * The footer lines of a list of staged lines (BUG-4), by line -> the label shown:
- *   - a line whose first filled MAPPED cell is a total label ("TOTAL", "Total clients exportés",
- *     a PURE one, TOTAL_LABEL: "Total Maroc" / "TOTAL QUARTZ 5W30" are kept; a filled code / ICE beside it keeps it too,
- *     "Sous-total") and whose other filled mapped cells are all amounts / numbers (or none). Mapped
+ *   - a line whose first filled MAPPED cell is a pure total label (TOTAL_LABEL: "TOTAL", "Total
+ *     clients exportés", "Sous-total"; never "Total Maroc" / "TOTAL QUARTZ 5W30") and whose other
+ *     filled mapped cells are all amounts / numbers (or none: a filled code / ICE keeps the line). Mapped
  *     columns only: the others' cells are dropped at the first test (0196), the run must read the same;
  *   - at the very end of the file (the list must hold its last line), a note under the table: the
  *     lines where exactly one mapped column is filled, with text (at most TRAILING_MAX), set apart from
