@@ -298,7 +298,7 @@ describe('T27: CSV export rows (admin), journal holds the count only', () => {
     const j = await auditRows(e);
     expect(j).toEqual([{ action: 'demo.export', company_id: null, target: null, reason: 'export pour la campagne d’appels', before: null, after: { count: rows.length, since: null }, staff_id: admId }]);
     const ev = await eventRow(e);
-    expect(ev[0]!.result).toEqual({ count: rows.length, since: null });
+    expect(ev[0]!.result).toEqual({ count: rows.length, since: null, upto: expect.any(String) });
     const stored = JSON.stringify([j, ev]);
     for (const r of rows) {
       expect(stored).not.toContain(String(r.email));
@@ -320,6 +320,18 @@ describe('T27: CSV export rows (admin), journal holds the count only', () => {
     expect(await exportRows(adm, e)).toEqual(first);
     expect(await auditRows(e)).toHaveLength(1);
     expect(await codeOf(exportRows(adm, e, '2026-01-01'))).toBe('invalid_event');
+  });
+
+  it('replay never returns a request received after the first export (QA STOP 3 S3-2)', async () => {
+    const e = randomUUID();
+    const first = await exportRows(adm, e);
+    await prospect('Tardif', 'clock_timestamp()');
+    const again = await exportRows(adm, e);
+    expect(again).toEqual(first);
+    expect(again.some((r) => r.first_name === 'Tardif')).toBe(false);
+    expect(await auditRows(e)).toHaveLength(1);
+    // a new export (new event, its own journal row) does see it
+    expect((await exportRows(adm, randomUUID())).some((r) => r.first_name === 'Tardif')).toBe(true);
   });
 
   it('reason refused -> invalid_input, no journal, no event (the rows never leave the database)', async () => {

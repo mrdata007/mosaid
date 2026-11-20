@@ -16,11 +16,15 @@ export interface DemoRow {
 
 export const CSV_HEADER = ['Reçue le', 'Prénom', 'Nom', 'Email', 'Taille', 'Entreprise', 'ICE', 'Rôle', 'Source'];
 
-/** One CSV cell: quoted, quotes doubled, and a leading = + - @ (or tab / CR) neutralised so a
- *  spreadsheet never runs it as a formula (CSV injection). */
+/** A formula sign (= + - @, or their fullwidth forms) after any leading white space, or a leading tab / CR / LF
+ *  (QA STOP 3 S3-3: OWASP's list, wider than what Excel / LibreOffice run on a CSV import today). */
+const FORMULA_START = /^(?:[\s 　﻿]*[=+\-@＝＋－＠]|[\t\r\n])/u;
+
+/** One CSV cell: quoted, quotes doubled, and a formula start neutralised with a leading ' so a spreadsheet never
+ *  runs it as a formula (CSV injection). */
 export function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : v instanceof Date ? v.toISOString() : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (FORMULA_START.test(s)) s = `'${s}`;
   return `"${s.replace(/"/g, '""')}"`;
 }
 

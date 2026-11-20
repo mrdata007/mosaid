@@ -24,8 +24,9 @@
 --                                                              columns, for toCsv); the journal row and
 --                                                              admin_events hold the COUNT and the since
 --                                                              day only, never a person. Replay (same
---                                                              event + content): the rows are read again,
---                                                              no second journal row.
+--                                                              event + content): the first export's rows
+--                                                              again (received up to its time, at most
+--                                                              its count), no second journal row.
 --      ai_usage_by_company(token, month)              lecture   per company: calls, ok / failed, tokens,
 --                                                              cost micro-USD, current limit, % used
 --      ai_usage_company(token, company, month)        lecture   one company: per task + model, per day
@@ -165,21 +166,37 @@ CREATE FUNCTION staff.demo_export_once(p_token_hash text, p_event uuid, p_since 
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
+  #variable_conflict use_column
   DECLARE
     v uuid := staff._require(p_token_hash, 'admin');
     h text := staff._sha256(jsonb_build_object('since', p_since, 'reason', p_reason)::text);
     r jsonb;
     n integer;
+    upto timestamptz;
+    cap integer;
   BEGIN
     r := staff._event_begin(p_event, 'demo_export', h, v);
+    -- QA STOP 3 S3-2: a replay returns what the first export returned (rows received up to its time, at most its
+    -- count, fewer once purged), never a request received since: otherwise one journal row would cover any
+    -- number of later reads of new prospects.
+    IF r IS NULL THEN
+      upto := now();
+    ELSE
+      upto := (r ->> 'upto')::timestamptz;
+      cap := (r ->> 'count')::integer;
+      IF upto IS NULL OR cap IS NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    END IF;
     RETURN QUERY
-      SELECT * FROM app.admin_list_demo_requests(CASE WHEN p_since IS NULL THEN NULL ELSE p_since::timestamp AT TIME ZONE 'Africa/Casablanca' END);
+      SELECT l.* FROM app.admin_list_demo_requests(CASE WHEN p_since IS NULL THEN NULL ELSE p_since::timestamp AT TIME ZONE 'Africa/Casablanca' END) l
+       WHERE l.created_at <= upto
+       ORDER BY l.created_at DESC
+       LIMIT cap;
     GET DIAGNOSTICS n = ROW_COUNT;
     IF r IS NULL THEN
-      -- the count and the day only: never a name, an e-mail, an ICE
+      -- the count, the day and the cut-off time only: never a name, an e-mail, an ICE
       PERFORM staff._audit('staff', v, 'demo.export', NULL, NULL, p_reason, NULL,
                            jsonb_build_object('count', n, 'since', p_since), p_event);
-      PERFORM staff._event_done(p_event, 'demo_export', h, v, jsonb_build_object('count', n, 'since', p_since));
+      PERFORM staff._event_done(p_event, 'demo_export', h, v, jsonb_build_object('count', n, 'since', p_since, 'upto', upto));
     END IF;
     RETURN;
   END

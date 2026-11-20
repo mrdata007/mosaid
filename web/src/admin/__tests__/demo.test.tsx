@@ -4,7 +4,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { csvFileName } from '../demo/DemoPage';
-import { saveCsv } from '../demo/download';
+import { BOM, saveCsv } from '../demo/download';
 import { fail, ok, renderAdmin, sessionAs, type Handler } from './kit';
 
 const REASON = 'rappel fait, rendez-vous lundi';
@@ -164,6 +164,14 @@ describe('CSV export (admin)', () => {
     expect(created).toEqual(['x.csv']);
     expect(document.querySelector('a[download]')).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalled();
+  });
+
+  it('saveCsv: the saved file starts with the UTF-8 BOM bytes, once (S3-1)', async () => {
+    for (const text of ['Reçue;é\r\n', BOM + 'Reçue;é\r\n']) {
+      const bytes = new Uint8Array(await saveCsv(text, 'x.csv').arrayBuffer());
+      expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+      expect([...bytes.slice(3, 6)]).not.toEqual([0xef, 0xbb, 0xbf]);
+    }
   });
 
   it('the file name is the Casablanca day', () => {
