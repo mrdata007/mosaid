@@ -117,6 +117,7 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   insufficient_stock: () => 'stock insuffisant',
   no_stock_item: () => "cet article n'est pas suivi en stock",
   immutable_row: () => 'élément verrouillé : non modifiable',
+  import_column_pruned: () => "cette colonne n'a pas été gardée après le test : renvoyez le fichier pour l'utiliser",
   import_busy: () => 'un autre import de ce type est en cours : réessayez dans un instant',
   stale: () => 'les données ont changé entre-temps : relancez le test',
   invalid_transition: () => "cette étape n'est plus possible : relancez le test",

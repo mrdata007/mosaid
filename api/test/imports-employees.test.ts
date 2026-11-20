@@ -420,7 +420,11 @@ describe('personal data', () => {
     expect(rows.rows.map((r) => r.code)).toEqual([null, 'invalid_value', null, 'duplicate_in_file', 'invalid_input']);
     expect(holdsCin(JSON.stringify(rows))).toEqual([]);
     const report2 = await h.app.inject({ method: 'GET', url: `/v1/imports/${jobId}/report`, headers: bearer(owner) });
-    expect(holdsCin(report2.rawPayload.toString('utf8'))).toEqual([]);
+    // BUG-12 (0196, imports.refused_cells): after the run the author's own refused lines come back as he typed
+    // them (CIN included) so he can fix and send them again; the accepted lines never
+    const xml2 = report2.rawPayload.toString('utf8');
+    expect(xml2).toContain('Perso Deux');
+    expect(xml2).not.toContain('Perso Un');
     const stored = await h.t.asAdmin((q) =>
       q<{ s: string }>(`SELECT coalesce(params::text, '') || ' ' || coalesce(row_key, '') || ' ' || coalesce(code, '') AS s FROM import_job_rows WHERE job_id = $1`, [jobId]),
     );

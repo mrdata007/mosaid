@@ -295,14 +295,14 @@ describe('check (dry run) and run', () => {
       ['error', true],
     ]);
     // the refused-lines file after Importer: the mapped columns of the refused lines, + the reason ("ligne N : …");
-    // the job has ended, so its cells come from imports.rows: the personal column stays masked
+    // the job has ended: its refused lines come from imports.refused_cells (0196), as the author typed them
     const rep = await app.inject({ method: 'GET', url: `/v1/imports/${jobId}/report`, headers: bearer(owner) });
     expect(rep.statusCode).toBe(200);
     const xml = rep.rawPayload.toString('utf8');
     for (const v of ['Atlas Mauvais ICE', '00123456700009', 'Atlas Double', 'Atlas CIN', 'Motif du refus (Mosaid)', 'ligne 4 : ']) expect(xml, v).toContain(v);
     expect(xml).not.toContain('Atlas Un<');
     expect(xml).not.toContain('Atlas Trois');
-    expect(xml).not.toContain(CIN);
+    expect(xml).toContain(CIN); // the author's own refused line, unmasked (BUG-12)
     const replay = await post(`/v1/imports/${jobId}/run`, owner, { fromRow: 0, mappingHash: hash });
     expect(replay.body).toMatchObject({ replay: true, status: 'done', counts: { created: 3, error: 4 } });
     expect(await customersNamed(A.companyId, 'Atlas%')).toBe(before + 3);

@@ -76,7 +76,8 @@ describe('personal data (STOP 5 fixes)', () => {
     const stored = await h.t.asAdmin((q) => q<{ p: string }>(`SELECT coalesce(params::text, '') AS p FROM import_job_rows WHERE job_id = $1`, [id]));
     expect(stored.some((s) => has(s.p, 'MY889900'))).toBe(false);
     const rep = await h.app.inject({ method: 'GET', url: `/v1/imports/${id}/report`, headers: bearer(owner) });
-    expect(has(rep.rawPayload.toString('utf8'), 'MY889900')).toBe(false);
+    // the refused-lines file is the author's own lines as typed (BUG-12, imports.refused_cells): unmasked there
+    expect(has(rep.rawPayload.toString('utf8'), 'MY889900')).toBe(true);
   });
 
   it('H4: a CIN-shaped header cell is masked before it is stored and shown', async () => {

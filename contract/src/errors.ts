@@ -185,6 +185,8 @@ export const DB_CODES = [
   'worker_busy',
   // 0195: another import of the same company and target is running a chunk right now (409)
   'import_busy',
+  // 0196: a remap to a column whose cells were not kept after the first test (unmapped then) (409)
+  'import_column_pruned',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

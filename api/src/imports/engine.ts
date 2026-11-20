@@ -73,6 +73,7 @@ const OPS = {
   permissions: internal('me.permissions'),
   list: internal('imports.list'),
   cancel: internal('imports.cancel'),
+  refused: internal('imports.refused_cells'),
 } as const;
 const OWN: ReadonlySet<RegistryEntry> = new Set(Object.values(OPS));
 
@@ -282,8 +283,9 @@ const filled = (c: ImportCell | undefined): boolean => c !== undefined && c !== 
 
 /**
  * The footer lines of a list of staged lines (BUG-4), by line -> the label shown:
- *   - a line whose first filled cell (any column) is a total label ("TOTAL", "Total clients exportés",
- *     "Sous-total") and whose other filled MAPPED cells are all amounts / numbers (or none);
+ *   - a line whose first filled MAPPED cell is a total label ("TOTAL", "Total clients exportés",
+ *     "Sous-total") and whose other filled mapped cells are all amounts / numbers (or none). Mapped
+ *     columns only: the others' cells are dropped at the first test (0196), the run must read the same;
  *   - at the very end of the file (the list must hold its last line), a note under the table: the
  *     lines where exactly one mapped column is filled, with text (at most TRAILING_MAX), set apart from
  *     the data by an empty line (skipped too), the file mapping 2 columns or more. A name-only line
@@ -293,15 +295,17 @@ export function footerLines(meta: AnyImportTarget['meta'], head: Pick<ImportJobH
   const out = new Map<number, string>();
   const mapped = Object.entries(head.mapping).filter((e): e is [string, number] => typeof e[1] === 'number');
   const kind = new Map(meta.fields.map((f) => [f.key, f.kind]));
+  const columns = [...new Set(mapped.map(([, col]) => col))].sort((a, b) => a - b);
+  const firstCol = (row: Row): number => columns.find((col) => filled(row.cells[col])) ?? -1;
   const label = (row: Row): string | null => {
-    const first = row.cells.find((c) => filled(c));
-    return first === undefined ? null : cellText(first);
+    const col = firstCol(row);
+    return col < 0 ? null : cellText(row.cells[col]!);
   };
   for (const row of rows) {
     const l = label(row);
     if (l === null || !TOTAL_LABEL.test(fold(l))) continue;
-    const firstCol = row.cells.findIndex((c) => filled(c));
-    const others = mapped.filter(([, col]) => col !== firstCol && filled(row.cells[col]));
+    const first = firstCol(row);
+    const others = mapped.filter(([, col]) => col !== first && filled(row.cells[col]));
     if (others.every(([key]) => NUMERIC_KINDS.has(kind.get(key) ?? ''))) out.set(row.line, l.slice(0, 80));
   }
   const last = rows[rows.length - 1];
@@ -690,9 +694,9 @@ type ReportLine = {
  * The refused-lines file (BUG-3, BUG-12): ONLY the refused lines (a skipped footer line is not one),
  * each with its cells as the author typed them, in the MAPPED columns of the file, file order — so he
  * can fix them and send the file again (the route adds the reason column). Author only (imports.head /
- * imports.rows answer not_found to anyone else). The cells are the stored ones, unmasked, while the job
- * is open (imports.cells); once it has ended (run done, the cells kept for the refused lines until the
- * 24 h purge) imports.rows is the only reader and it masks personal columns: those stay masked.
+ * imports.rows answer not_found to anyone else). The cells are the stored ones, unmasked: imports.cells
+ * while the job is open, imports.refused_cells once it has ended (0196: the author's refused lines, kept
+ * until the 24 h purge; none after it, or for a cancelled job).
  */
 export async function reportLines(deps: EngineDeps, token: string, jobId: string): Promise<{ target: AnyImportTarget; headers: string[]; fileName: string; lines: ReportLine[] }> {
   const head = (await runOp(deps.exec, OPS.head, token, { jobId })) as ImportJobHead;
@@ -706,14 +710,13 @@ export async function reportLines(deps: EngineDeps, token: string, jobId: string
     async (tx) => {
       const lines: ReportLine[] = [];
       const columns = [...new Set(Object.values(head.mapping).filter((c): c is number => typeof c === 'number'))].sort((a, b) => a - b);
-      const raw = open ? new Map(((await tx.run(OPS.cells, { jobId })) as Row[]).map((r) => [r.line, r.cells])) : null;
+      const raw = new Map(((await tx.run(open ? OPS.cells : OPS.refused, { jobId })) as Row[]).map((r) => [r.line, r.cells]));
       for (let offset = 0; offset < head.rowCount; offset += 200) {
         const page = (await tx.run(OPS.rows, { jobId, onlyErrors: true, offset, limit: 200 })) as { total: number; rows: ReportLine[] };
         for (const r of page.rows) {
           if (r.status !== 'error' || skipped(r.code)) continue;
-          // imports.rows gives the file's line; imports.cells the staged one. An ended job: imports.rows'
-          // cells, masked again with the target's own field list (imports.rows masks from the contract catalogue)
-          const own = raw ? (raw.get(r.line - head.headerRow + 1) ?? null) : r.cells === null ? null : maskCells(target.meta, head.mapping, r.cells, head.headers);
+          // imports.rows gives the file's line; imports.cells / imports.refused_cells the staged one
+          const own = raw.get(r.line - head.headerRow + 1) ?? null;
           lines.push({ ...r, cells: own === null || own === undefined ? null : columns.map((c) => own[c] ?? null) });
         }
         if (offset + 200 >= page.total) break;

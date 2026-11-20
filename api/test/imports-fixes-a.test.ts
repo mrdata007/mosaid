@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { CUSTOMER_OPEN_ITEMS_IMPORT_META, CUSTOMERS_IMPORT_META, importMessage, isNotImportedHeader, type ImportUploadFileInfo, type ImportUploadAnswer } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { blankLine } from '../src/imports/engine.js';
+import { blankLine, footerLines } from '../src/imports/engine.js';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
 import { csvFile, startHarness, type Harness } from './fixtures/imports-harness.js';
@@ -194,5 +194,50 @@ describe('BUG-8 / BUG-7 / BUG-6 details', () => {
     const open = suggestMapping(CUSTOMER_OPEN_ITEMS_IMPORT_META, ['N° facture', 'Client', 'Date', 'Montant TTC'], perms);
     expect(open.suggested).toMatchObject({ reference: 0, partner: 1, date: 2, amount: 3 });
     expect(open.missing).toEqual([]);
+  });
+});
+
+describe('after builder D (0196): refused cells, pruned columns, footers in mapped columns', () => {
+  it('the refused-lines file after a run (employees) shows the CIN as the author typed it', async () => {
+    const owner = h.tok(h.A, 'owner');
+    const id = randomUUID();
+    const LONG = 'N'.repeat(81); // 80 characters at most: refused
+    const up = await h.upload(owner, id, csvFile(['Nom', 'Matricule', 'CIN'], [[LONG, 'RF2', 'AB771122'], ['Emp Rapport Un', 'RF1', 'CD441133']]), 'employees', 'employes.csv');
+    expect(up.status, JSON.stringify(up.body)).toBe(200);
+    const hash = await h.mapJob(owner, id, { displayName: 0, matricule: 1, idNumber: 2 });
+    await h.checkAll(owner, id);
+    await h.runAll(owner, id, hash);
+    const res = await h.app.inject({ method: 'GET', url: `/v1/imports/${id}/report`, headers: bearer(owner) });
+    expect(res.statusCode).toBe(200);
+    const back = await parseUpload(res.rawPayload, { maxRows: 5000 });
+    expect(back.rows.map((r) => r.slice(0, 3))).toEqual([[LONG, 'RF2', 'AB771122']]);
+    // the screen's read still masks it
+    expect(JSON.stringify(await h.rowsOf(owner, id))).not.toContain('AB771122');
+  });
+
+  it('a remap to a column dropped at the first test: 409 import_column_pruned, said in French', async () => {
+    const owner = h.tok(h.A, 'owner');
+    const id = randomUUID();
+    expect((await h.upload(owner, id, csvFile(['Nom', 'Ville', 'Téléphone'], [['Elague Un', 'Fès', '0612345678']]), 'customers', 'elague.csv')).status).toBe(200);
+    await h.mapJob(owner, id, { name: 0, city: 1 });
+    await h.checkAll(owner, id);
+    const r = await h.op('imports.set_mapping', owner, { jobId: id, mapping: { name: 0, city: 1, phone: 2 }, options: {} });
+    expect(r.status).toBe(409);
+    expect(r.body.code).toBe('import_column_pruned');
+    expect(importMessage('import_column_pruned')).toBe("cette colonne n'a pas été gardée après le test : renvoyez le fichier pour l'utiliser");
+    await h.op('imports.cancel', owner, { jobId: id });
+  });
+
+  it('footerLines reads the total label in mapped columns only (the others are dropped after the first test)', () => {
+    const head = { mapping: { name: 1, paymentTermsDays: 2 }, rowCount: 3 };
+    const rows = [
+      { line: 2, cells: ['note', 'Atlas', 30] },
+      { line: 3, cells: ['TOTAL', 'Client Total Sud', null] }, // "TOTAL" in an unmapped column: a real line
+      { line: 4, cells: [null, 'Sous-total', 30] },
+    ];
+    expect([...footerLines(CUSTOMERS_IMPORT_META, head, rows)]).toEqual([[4, 'Sous-total']]);
+    // the same lines as the run sees them once the unmapped column is gone: same answer
+    const pruned = rows.map((r) => ({ ...r, cells: [null, ...r.cells.slice(1)] }));
+    expect([...footerLines(CUSTOMERS_IMPORT_META, head, pruned)]).toEqual([[4, 'Sous-total']]);
   });
 });
