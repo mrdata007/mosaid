@@ -38,7 +38,9 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
 // filtered through memberships of the current company).
 // tender_notices / notice_import_runs (0135): the public tender notices shared by every company (no company
 // column by design); read policy tenders.view of the caller's company.
-const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users', 'tender_notices', 'notice_import_runs']);
+// demo_requests (0190): public-site requests, no company, one policy TO app_owner for its definer
+// functions, no app_user / app_auth privilege.
+const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users', 'tender_notices', 'notice_import_runs', 'demo_requests']);
 
 let t: TestDb;
 let A: SeededCompany;

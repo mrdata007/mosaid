@@ -30,6 +30,7 @@ import type { ToolDeps } from './mcp/tools.js';
 import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
+import { registerDemoRequestRoute } from './public/demo-request.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -175,6 +176,16 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
+  });
+
+  // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and
+  // error shapes. No session, no cookie read.
+  void app.register(async (scope) => {
+    registerDemoRequestRoute(scope, {
+      pool: deps.db,
+      origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+    });
   });
 
   // Marchés AI (0140 / 0141): reading of a tender file and go / no-go advice, as proposals only.
