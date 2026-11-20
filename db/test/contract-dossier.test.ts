@@ -198,10 +198,10 @@ describe('worked example (to the centime)', () => {
     expect(Number(act)).toBe(total);
   });
 
-  it('events: payment due of D1 (net 8 640 000), caution release 2027-06-30; oldest first', async () => {
+  it('events: payment due of D1 (still to collect 3 640 000 = outstanding), caution release 2027-06-30; oldest first', async () => {
     const d = await dossier(A.as('owner'));
     const kinds = d.events.map((e) => [e.kind, e.on, e.amountCentimes]);
-    expect(kinds).toContainEqual(['payment_due', '2026-05-14', 8_640_000]);
+    expect(kinds).toContainEqual(['payment_due', '2026-05-14', 3_640_000]);
     expect(kinds).toContainEqual(['caution_release', '2027-06-30', 870_000]);
     const dates = d.events.map((e) => e.on);
     expect([...dates].sort()).toEqual(dates);
@@ -217,6 +217,39 @@ describe('worked example (to the centime)', () => {
 });
 
 describe('rights and walls', () => {
+  it('QA: a role with contracts.view but not tenders.view sees the blocked total, not the caution lines', async () => {
+    const reader = await t.asAdmin(async (q) => {
+      const role = (await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, 'Lecteur marchés') RETURNING id::text AS id`, [A.co.companyId]))[0]!.id;
+      await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'contracts.view')`, [A.co.companyId, role]);
+      const u = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Lecteur') RETURNING id::text AS id`))[0]!.id;
+      await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.co.companyId, u, role]);
+      return u;
+    });
+    const d = await dossier({ userId: reader, companyId: A.co.companyId });
+    expect(d.blocked).toMatchObject({ cautionsCentimes: 870_000, totalCentimes: 1_830_000, cautions: [] });
+    expect(d.costs).toBeNull();
+  });
+
+  it('QA: a caution with mainlevée asked stays blocked and keeps its release date', async () => {
+    await t.asAdmin((q) => q(`UPDATE guarantees SET status = 'mainlevee_demandee', release_asked_on = '2026-04-01' WHERE id = $1`, [G]));
+    const d = await dossier(A.as('owner'));
+    expect(d.blocked.cautionsCentimes).toBe(870_000);
+    expect(d.events.map((e) => [e.kind, e.on])).toContainEqual(['caution_release', '2027-06-30']);
+    await t.asAdmin((q) => q(`UPDATE guarantees SET status = 'active', release_asked_on = NULL WHERE id = $1`, [G]));
+  });
+
+  it('QA: once fully paid (net of retenue), no payment-due line is left', async () => {
+    const inv = (await t.asAdmin((q) => q<{ i: string }>(`SELECT invoice_id::text AS i FROM decomptes WHERE contract_id = $1 AND number = 1`, [K])))[0]!.i;
+    await A.call(
+      A.as('admin'),
+      `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)`,
+      [A.p.customer, 3_640_000, '2026-05-10', JSON.stringify([{ document_id: inv, amount_centimes: 3_640_000 }])],
+    );
+    const d = await dossier(A.as('owner'));
+    expect(d.billing).toMatchObject({ paidCentimes: 8_640_000, outstandingCentimes: 0 });
+    expect(d.events.some((e) => e.kind === 'payment_due')).toBe(false);
+  });
+
   it('without costs.view (ventes, admin): every figure but costs = null', async () => {
     for (const r of ['ventes', 'admin'] as const) {
       const d = await dossier(A.as(r));

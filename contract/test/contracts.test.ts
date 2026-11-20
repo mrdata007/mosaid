@@ -25,7 +25,7 @@ describe('contracts ops', () => {
   it('are all registered once, with unique names', () => {
     const names = CONTRACTS_OPS.map((o) => o.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(36);
+    expect(names).toHaveLength(37);
     for (const o of CONTRACTS_OPS) expect(ALL_OPS).toContain(o);
     expect(new Set(ALL_OPS.map((o) => o.name)).size).toBe(ALL_OPS.length);
   });

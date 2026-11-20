@@ -10,7 +10,9 @@
 --            credit notes - paid), summed; billedBp = billed TTC / current TTC (bp, NULL when current is 0).
 --   blocked  retenue held = retenue_garantie holdbacks of posted invoices not yet released; cautions at
 --            the bank = guarantees of this contract, or of its tender with no contract of their own, in
---            active / a_liberer / mainlevee_demandee (the "Argent bloqué en banque" statuses of 0068).
+--            active / a_liberer / mainlevee_demandee (the "Argent bloqué en banque" statuses of 0068). The
+--            caution lines (bank, reference) only for tenders.view (the guarantees' own read right); the
+--            total for every contracts.view reader.
 --   costs    ONLY for costs.view (NULL otherwise, nothing fetched): the project's costs as
 --            app.project_actuals counts them (company cost basis): labour (step taps + validated timesheet
 --            lines), materials (stock moves on the project: site-store uses, direct-site receipts, i.e.
@@ -20,8 +22,9 @@
 --            marginToday = billed HT - total; expectedMargin = current HT - planned cost (the project
 --            budget lines, NULL when the project has none); bp figures on the HT base, NULL on a 0 base.
 --   events   the next dates, oldest first, at most 20: works end (open contracts), payment due (posted
---            décompte invoices not paid: the public clock's due date, else the invoice due date), retenue
---            release, caution set-up / release. late = before today (Casablanca).
+--            décompte invoices with money still to collect, the same figure as outstanding; the public
+--            clock's due date, else the invoice due date), retenue release, caution set-up / release
+--            (mainlevée asked included). late = before today (Casablanca).
 
 CREATE FUNCTION app.contract_dossier(p_contract uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -103,6 +106,11 @@ CREATE FUNCTION app.contract_dossier(p_contract uuid) RETURNS jsonb
      WHERE g.company_id = c AND g.status IN ('active', 'a_liberer', 'mainlevee_demandee')
        AND (g.contract_id = k.id OR (g.contract_id IS NULL AND k.tender_id IS NOT NULL AND g.tender_id = k.tender_id));
 
+    -- the guarantees themselves are a tenders.view read (0068): without it, the total only
+    IF NOT app.has_permission('tenders.view') THEN
+      v_cautions := '[]'::jsonb;
+    END IF;
+
     IF app.has_permission('costs.view') THEN
       a := app.project_actuals(k.project_id);
       SELECT coalesce(sum(o.amount_centimes) FILTER (WHERE o.kind = 'subcontracting'), 0)::bigint INTO v_sub
@@ -130,12 +138,20 @@ CREATE FUNCTION app.contract_dossier(p_contract uuid) RETURNS jsonb
       SELECT 'works_end'::text AS kind, dl.planned_end AS on_date, NULL::uuid AS ref_id, NULL::integer AS decompte_number, NULL::bigint AS amount
        WHERE dl.planned_end IS NOT NULL AND k.status IN ('notifie', 'en_cours', 'ajourne')
       UNION ALL
-      SELECT 'payment_due', coalesce(pd.due_on, i.due_date), d.id, d.number,
-             (SELECT greatest(i.ttc_centimes - coalesce(sum(h.amount_centimes), 0), 0) FROM public.invoice_holdbacks h WHERE h.invoice_id = i.id)::bigint
+      SELECT 'payment_due', coalesce(pd.due_on, i.due_date), d.id, d.number, r.left_centimes
         FROM public.decomptes d
         JOIN public.invoices i ON i.company_id = d.company_id AND i.id = d.invoice_id AND i.status = 'posted'
+        CROSS JOIN LATERAL (
+          SELECT greatest(i.ttc_centimes
+                          - coalesce((SELECT sum(h.amount_centimes) FROM public.invoice_holdbacks h WHERE h.invoice_id = i.id), 0)
+                          - coalesce((SELECT sum(cn.ttc_centimes) FROM public.invoices cn
+                                       WHERE cn.company_id = c AND cn.corrects_invoice_id = i.id AND cn.kind = 'credit_note' AND cn.status = 'posted'), 0)
+                          - coalesce((SELECT sum(al.amount_centimes) FROM public.payment_allocations al
+                                        JOIN public.payments p ON p.id = al.payment_id
+                                       WHERE al.invoice_id = i.id AND al.released_at IS NULL AND p.status NOT IN ('bounced', 'cancelled')), 0),
+                          0)::bigint AS left_centimes) r
         LEFT JOIN LATERAL app._payment_delay(d.id) pd ON k.client_kind = 'public'
-       WHERE d.company_id = c AND d.contract_id = k.id AND app._invoice_paid_on(i.id) IS NULL
+       WHERE d.company_id = c AND d.contract_id = k.id AND r.left_centimes > 0
          AND coalesce(pd.due_on, i.due_date) IS NOT NULL
       UNION ALL
       SELECT 'retenue_release', h.expected_release_on, h.decompte_id, d.number, h.amount_centimes
@@ -149,7 +165,7 @@ CREATE FUNCTION app.contract_dossier(p_contract uuid) RETURNS jsonb
              CASE WHEN g.status = 'a_constituer' THEN g.expected_setup_on ELSE g.expected_release_on END,
              g.id, NULL, g.amount_centimes
         FROM public.guarantees g
-       WHERE g.company_id = c AND g.status IN ('a_constituer', 'active', 'a_liberer')
+       WHERE g.company_id = c AND g.status IN ('a_constituer', 'active', 'a_liberer', 'mainlevee_demandee')
          AND (g.contract_id = k.id OR (g.contract_id IS NULL AND k.tender_id IS NOT NULL AND g.tender_id = k.tender_id))
          AND CASE WHEN g.status = 'a_constituer' THEN g.expected_setup_on ELSE g.expected_release_on END IS NOT NULL
     )
