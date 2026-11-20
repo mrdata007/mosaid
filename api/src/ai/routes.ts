@@ -185,6 +185,9 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
     const timer = setTimeout(() => ac.abort(), timeoutMs);
     const unknown = (u: ModelUsage) => u.inputTokens + u.outputTokens + u.cacheWriteTokens + u.cacheReadTokens === 0;
     try {
+      // Marchés runs on Claude only (0214 prices a Gemini model for the inbox reader, so the database
+      // alone no longer refuses one in a switch): any other model fails here, before a call, unbilled.
+      if (!PRICED_MODELS.has(req.model)) throw new ModelCallError('model_error', NO_USAGE);
       return await client.complete(req, ac.signal);
     } catch (e) {
       const code = e instanceof ModelCallError ? e.code : ac.signal.aborted ? 'model_timeout' : 'model_error';

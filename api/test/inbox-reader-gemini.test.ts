@@ -76,7 +76,14 @@ function fakeGemini(reply: () => GeminiReply) {
     const r = reply();
     if (r === 'network') return Promise.reject(new Error(`down ${GEMINI_KEY}`));
     if (r === 'hang') return new Promise((_res, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))));
-    return Promise.resolve({ ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body });
+    return Promise.resolve({
+      ok: r.status >= 200 && r.status < 300,
+      status: r.status,
+      json: async () => {
+        if (r.body === 'BAD_JSON') throw new SyntaxError('not json');
+        return r.body;
+      },
+    });
   };
   return { fetchFn, calls };
 }
@@ -294,6 +301,35 @@ describe('Gemini first, Opus as backup (worker)', () => {
     expect(await row(item)).toMatchObject({ status: 'received', attempts: 1, ai_reserved_at: null });
     expect((await usageRows()).length).toBe(n);
     await done(item);
+  });
+
+  it('Gemini unusable answer (billed) then Opus down: not_read bad_answer, the next rounds pay nobody again', async () => {
+    const item = await send('chef_chantier', [jpeg()]);
+    const n = (await usageRows()).length;
+    const g = fakeGemini(() => ({ status: 200, body: interaction('pas du JSON') }));
+    const c = fakeClaude(async () => {
+      throw new Anthropic.APIConnectionError({ message: 'down' });
+    });
+    expect((await run(g.fetchFn, c.api))[item]).toBe('not_read');
+    expect(await row(item)).toMatchObject({ status: 'not_read', check_reason: 'bad_answer', ai_reserved_at: null });
+    expect((await usageRows()).slice(n)).toMatchObject([{ model: NEON, outcome: 'echec' }]);
+    await run(g.fetchFn, c.api);
+    expect([g.calls.length, c.calls.length]).toEqual([1, 1]);
+  });
+
+  it('odd Gemini answers (200 with no JSON body, no output step, unknown status) go to Opus', async () => {
+    const bodies: GeminiReply[] = [
+      { status: 200, body: 'BAD_JSON' },
+      { status: 200, body: { status: 'completed', steps: [], usage: { total_input_tokens: 2000 } } },
+      { status: 200, body: { status: 'requires_action', steps: [] } },
+    ];
+    for (const b of bodies) {
+      const item = await send('chef_chantier', [jpeg()]);
+      const g = fakeGemini(() => b);
+      const c = fakeClaude(async () => message(JSON.stringify(answer(`O-${randomUUID().slice(0, 6)}`))));
+      expect((await run(g.fetchFn, c.api))[item]).toBe('drafted');
+      expect(c.calls).toHaveLength(1);
+    }
   });
 
   it("Gemini's worst case is what the budget reserves: one micro-dollar short = no call at all", async () => {

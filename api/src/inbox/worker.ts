@@ -118,6 +118,7 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
     let billing: ReaderBilling | undefined;
     let reserveId: string | null = null;
     let res: ReaderResult | undefined;
+    let finalCode: string | null = null;
     while (reader && !res) {
       billing = reader.billing;
       reserveId = null;
@@ -153,12 +154,17 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
         kind = e.code;
         if (reader.backup && TO_BACKUP.has(e.code)) {
           deps.log?.info({ itemId, kind }, 'inbox_reader_backup');
+          // A refusal / unusable answer is final for the first reader: if the backup then fails only
+          // for now (error, timeout), the item is not tried again by itself (a retry would pay the
+          // first reader again for the same answer).
+          if (NOT_READ.has(e.code)) finalCode = e.code;
           reader = reader.backup;
           continue;
         }
-        if (NOT_READ.has(e.code)) {
+        const code = NOT_READ.has(e.code) ? e.code : finalCode;
+        if (code) {
           deps.log?.error({ itemId, kind }, 'inbox_job_failed');
-          await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, e.code]);
+          await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, code]);
           return 'not_read';
         }
         throw e;
