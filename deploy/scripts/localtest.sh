@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Full local rehearsal of the deploy (A11), on any machine with Docker. Nothing goes online:
-# names are *.mosaid.localhost (Caddy's own local certificates, no Let's Encrypt), ports 18080 /
-# 18443 on this machine only, the "backup box" is a local volume.
+# names are *.mosaid.localhost (Caddy's own local certificates, no Let's Encrypt), free ports
+# picked at start (HTTP_PORT / HTTPS_PORT to force) on this machine only, the "backup box" is a local volume.
 #   1. generate a throw-away env file + test keys in deploy/.localtest/ (git-ignored)
 #   2. build the images, start the stack (migrations as erp_migrator, API as erp_api)
+#   2b. update path: the superuser "roles" step creates a new NOLOGIN role added after install
 #   3. smoke test through Caddy (login page, headers, /healthz)
 #   4. demo company + one photo + one Drive file through the real API
 #   5. nightly backup job (encrypted dump + Drive copy -> fake box)
@@ -14,11 +15,21 @@ export MSYS_NO_PATHCONV=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"  # pwd -W: C:/... path for docker.exe under Git Bash
 DEPLOY="$(cd "$HERE/.." && { pwd -W 2>/dev/null || pwd; })"  # pwd -W: C:/... path for docker.exe under Git Bash
 LT="$DEPLOY/.localtest"
-export MOSAID_PROJECT=mosaid-lt
+# Unique per checkout, so several sessions can run this side by side and one run's cleanup never
+# touches another's stack: project, drill project, backup-box volume and ports are all derived from
+# the path of this checkout. Overrides: MOSAID_PROJECT, DRILL_PROJECT, MOSAID_FAKEBOX, HTTP_PORT, HTTPS_PORT.
+SUFFIX="$(printf '%s' "$DEPLOY" | cksum | awk '{printf "%06x", $1 % 16777216}')"
+export MOSAID_PROJECT="${MOSAID_PROJECT:-mosaid-lt-$SUFFIX}"
 export MOSAID_ENV_FILE="$LT/test.env"
 export MOSAID_COMPOSE_EXTRA="$DEPLOY/test/compose.localtest.yml"
-export DRILL_PROJECT=mosaid-lt-drill
+export DRILL_PROJECT="${DRILL_PROJECT:-$MOSAID_PROJECT-drill}"
+export MOSAID_FAKEBOX="${MOSAID_FAKEBOX:-mosaid-localtest-fakebox-$SUFFIX}"
+free_port() { node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})"; }
+HTTP_PORT="${HTTP_PORT:-$(free_port)}"
+HTTPS_PORT="${HTTPS_PORT:-$(free_port)}"
 OPS=mosaid-ops:local
+others="$(docker compose ls --format json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).map(p=>p.Name).filter(n=>/^mosaid-lt/.test(n)&&!n.startsWith(process.env.MOSAID_PROJECT)).join(' '))}catch{}})" || true)"
+[[ -z "$others" ]] || echo "note: other local test stacks are running ($others); this run uses its own names and ports, theirs are left alone"
 step() { printf '\n===== %s\n' "$*"; }
 DC=(docker compose -p "$MOSAID_PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
 cleanup() {
@@ -30,7 +41,7 @@ cleanup() {
   if [[ "${LOCALTEST_KEEP:-0}" != 1 ]]; then
     step "cleanup"
     "${DC[@]}" --profile ops down -v --remove-orphans >/dev/null 2>&1 || true
-    docker volume rm mosaid-localtest-fakebox >/dev/null 2>&1 || true
+    docker volume rm "$MOSAID_FAKEBOX" >/dev/null 2>&1 || true
     rm -rf "$LT"
     echo "test containers, volumes and deploy/.localtest removed"
   fi
@@ -46,9 +57,9 @@ APP_DOMAIN=app.mosaid.localhost
 API_DOMAIN=api.mosaid.localhost
 MCP_DOMAIN=mcp.mosaid.localhost
 ACME_EMAIL=localtest@example.invalid
-WEB_ORIGINS=https://app.mosaid.localhost:18443
-HTTP_PORT=18080
-HTTPS_PORT=18443
+WEB_ORIGINS=https://app.mosaid.localhost:$HTTPS_PORT
+HTTP_PORT=$HTTP_PORT
+HTTPS_PORT=$HTTPS_PORT
 POSTGRES_PASSWORD=$(rnd base64url)
 ERP_MIGRATOR_PASSWORD=$(rnd base64url)
 ERP_API_PASSWORD=$(rnd base64url)
@@ -69,10 +80,33 @@ step "2. build images + start the stack"
 "${DC[@]}" --profile ops build --quiet
 docker run --rm "$OPS" age-keygen > "$LT/backup-key.txt" 2>/dev/null
 echo "AGE_RECIPIENT=$(grep -o 'age1[0-9a-z]*' "$LT/backup-key.txt" | head -n 1)" >> "$MOSAID_ENV_FILE"
-docker volume create mosaid-localtest-fakebox >/dev/null
-docker run --rm -u 0 -v mosaid-localtest-fakebox:/remote "$OPS" chown 1000:1000 /remote
+docker volume create "$MOSAID_FAKEBOX" >/dev/null
+docker run --rm -u 0 -v "$MOSAID_FAKEBOX":/remote "$OPS" chown 1000:1000 /remote
 "$DEPLOY/mosaid.sh" restart
 "$DEPLOY/mosaid.sh" ps
+
+step "2b. update path: a NOLOGIN role added AFTER the first install (deploy/roles.sql step)"
+# Simulates a later migration that needs a new role: erp_migrator has no CREATEROLE, so only the
+# superuser "roles" step (run by `up` / `restart` before the migrations) can create it.
+psql_su() { "${DC[@]}" exec -T db psql -X -At -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 "$@"; }
+sed "s/'app_mailer'\]/'app_mailer', 'app_lt_future']/; s/app_mailer TO erp_migrator/app_mailer, app_lt_future TO erp_migrator/" "$DEPLOY/roles.sql" > "$LT/roles-future.sql"
+grep -q app_lt_future "$LT/roles-future.sql" || { echo "  test setup: roles-future.sql was not built"; exit 1; }
+[[ -z "$(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname='app_lt_future'")" ]] || { echo "  role already there: bad start"; exit 1; }
+echo "  erp_migrator can create a role itself? (must be no)"
+if "${DC[@]}" exec -T -e PGPASSWORD="$(grep '^ERP_MIGRATOR_PASSWORD=' "$MOSAID_ENV_FILE" | cut -d= -f2-)" db psql -X -q -h 127.0.0.1 -U erp_migrator -d erp -c "CREATE ROLE app_lt_nope NOLOGIN" >/dev/null 2>&1; then
+  echo "  erp_migrator CAN create roles: the premise of the test is wrong"; exit 1
+fi
+echo "  no: ok"
+for pass in 1 2; do   # twice: the second run must change nothing and not fail
+  MOSAID_ROLES_SQL="$LT/roles-future.sql" "$DEPLOY/mosaid.sh" roles
+done
+got="$(psql_su -c "SELECT rolcanlogin::text || ',' || rolbypassrls::text FROM pg_roles WHERE rolname='app_lt_future'")"
+[[ "$got" == "false,false" ]] || { echo "  app_lt_future missing or wrong flags: [$got]"; exit 1; }
+adm="$(psql_su -c "SELECT m.admin_option::text FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid JOIN pg_roles u ON u.oid=m.member WHERE r.rolname='app_lt_future' AND u.rolname='erp_migrator'")"
+[[ "$adm" == true ]] || { echo "  erp_migrator has no ADMIN OPTION on app_lt_future: [$adm]"; exit 1; }
+echo "  new NOLOGIN role created, erp_migrator has ADMIN OPTION, second run harmless: ok"
+psql_su -c "REVOKE app_lt_future FROM erp_migrator; DROP ROLE app_lt_future" >/dev/null
+"$DEPLOY/mosaid.sh" roles   # the real roles.sql on the migrated stack, as every update does
 
 step "3. smoke test through Caddy"
 SMOKE_RESOLVE=127.0.0.1 SMOKE_INSECURE=1 "$HERE/smoke.sh"
@@ -90,9 +124,9 @@ echo "uploaded: 1 catalog photo + Drive file $DRILL_FILE_ID (sha256 $DRILL_FILE_
 step "5. nightly backup job"
 "$DEPLOY/mosaid.sh" backup
 echo "fake box content:"
-docker run --rm -v mosaid-localtest-fakebox:/remote "$OPS" sh -c 'cd /remote && find . -type f | sort | sed "s/^/  /"'
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" sh -c 'cd /remote && find . -type f | sort | sed "s/^/  /"'
 echo "plain text in the box? (must be empty):"
-docker run --rm -v mosaid-localtest-fakebox:/remote "$OPS" sh -c 'grep -rl "essai de restauration\|Atelier\|PGDMP" /remote || echo "  none"'
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" sh -c 'grep -rl "essai de restauration\|Atelier\|PGDMP" /remote || echo "  none"'
 
 step "5a. dead-man check right after a good backup"
 "$DEPLOY/mosaid.sh" check-backup
