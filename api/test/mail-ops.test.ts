@@ -63,6 +63,28 @@ describe('mail.settings_* / mail.prefs_* / mail.outbox_list', () => {
   });
 });
 
+describe('the unsubscribe page, end to end (server + auth.mail_unsubscribe)', () => {
+  it('POST with a signed link opts the customer out; GET alone changes nothing', async () => {
+    const secret = 's'.repeat(40);
+    const { signToken } = await import('../src/mail/unsub.js');
+    const { MAIL_UNSUB_ROUTE } = await import('../src/public/mail-unsubscribe.js');
+    const srv = buildServer({ db: poolFor(t), config: testConfig({ mailUnsubscribeSecret: secret }), sessions });
+    await srv.ready();
+    try {
+      await t.asAdmin((q) => q(`UPDATE customers SET email = 'client@exemple.ma', email_optout_at = NULL WHERE id = $1`, [customer]));
+      const tok = signToken({ kind: 'customer', company: A.companyId, id: customer }, secret);
+      const opt = async () => (await t.asAdmin((q) => q<{ o: string | null }>('SELECT email_optout_at::text AS o FROM customers WHERE id = $1', [customer])))[0]!.o;
+      expect((await srv.inject({ method: 'GET', url: `${MAIL_UNSUB_ROUTE}?t=${encodeURIComponent(tok)}` })).statusCode).toBe(200);
+      expect(await opt()).toBeNull();
+      const r = await srv.inject({ method: 'POST', url: MAIL_UNSUB_ROUTE, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: `t=${encodeURIComponent(tok)}` });
+      expect(r.statusCode).toBe(200);
+      expect(await opt()).not.toBeNull();
+    } finally {
+      await srv.close();
+    }
+  });
+});
+
 describe('customers.set_mail / customers.get_mail', () => {
   it('a seller sets and reads the e-mail, language and opt-out', async () => {
     const set = await call('customers.set_mail', tok(A, 'ventes'), { customerId: customer, email: 'client@exemple.ma', language: 'ar', optedOut: false });

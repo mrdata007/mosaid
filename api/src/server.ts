@@ -190,14 +190,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   });
 
   // Unsubscribe link of the automatic e-mails (design 2026-11-20): own scope for its form parser.
-  // No session, no cookie read; app.mail_unsubscribe (0203) runs as app_auth.
+  // No session, no cookie read; auth.mail_unsubscribe (0203) runs as app_auth.
   void app.register(async (scope) => {
     registerMailUnsubscribeRoute(scope, {
       secret: config.mailUnsubscribeSecret,
       apply: async (t) => {
         await inTransaction(deps.db, async (conn) => {
           await conn.query('SET LOCAL ROLE app_auth');
-          await conn.query('SELECT app.mail_unsubscribe($1, $2::uuid, $3::uuid)', [t.kind, t.company, t.id]);
+          await conn.query('SELECT auth.mail_unsubscribe($1, $2::uuid, $3::uuid)', [t.kind, t.company, t.id]);
         });
       },
     });
