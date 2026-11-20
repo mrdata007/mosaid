@@ -1,0 +1,108 @@
+// Import target T4 "Factures impayées d'ouverture" (plan 2026-11-19 §3 T4; Ali Q3: an OPENING BALANCE):
+// the columns as the web and the API see them. One target per side (customer_open_items /
+// supplier_open_items). The line rules live in api/src/imports/targets/open-items.ts.
+// All or nothing (one transaction, ≤ 1 000 lines); the options "date de reprise" and "total attendu"
+// are typed on the screen (OpenItemsImportOptions in the API target).
+import { LEGAL_ID_HEADER_SYNONYMS } from '../legal-ids.js';
+import type { ImportFieldDef, ImportTargetMeta } from './fields.js';
+
+/** Lines per opening-invoice file (one transaction). */
+export const OPEN_ITEMS_MAX_ROWS = 1000;
+
+function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
+  const customer = side === 'customer';
+  const fields: ImportFieldDef[] = [
+    {
+      key: 'reference',
+      labelFr: 'N° de facture',
+      labelAr: 'رقم الفاتورة',
+      aliases: ['N° facture', 'No facture', 'Numéro de facture', 'Numéro facture', 'Facture', 'Référence', 'Reference', 'Réf', 'Invoice', 'Invoice number', 'Number', 'الفاتورة'],
+      required: true,
+      kind: 'code',
+      example: customer ? 'FA-2025-0142' : 'FF-2025-0077',
+      help: customer
+        ? "Numéro de l'ancien logiciel, unique dans la société."
+        : "Numéro de l'ancien logiciel ; enregistré « <n°> — <fournisseur> » (deux fournisseurs peuvent avoir le même numéro).",
+    },
+    {
+      key: 'partner',
+      labelFr: customer ? 'Client' : 'Fournisseur',
+      labelAr: customer ? 'الزبون' : 'المورد',
+      aliases: customer
+        ? ['Nom du client', 'Nom client', 'Customer', 'Partenaire', 'Partner', 'Raison sociale', 'العميل']
+        : ['Nom du fournisseur', 'Nom fournisseur', 'Supplier', 'Vendor', 'Partenaire', 'Partner', 'Raison sociale'],
+      required: true,
+      kind: 'text',
+      example: customer ? 'Atlas Négoce' : 'Sud Matériaux',
+      help: "Nom exact de la fiche dans Mosaid (utilisé quand l'ICE est vide).",
+    },
+    {
+      key: 'ice',
+      labelFr: 'ICE',
+      aliases: [...LEGAL_ID_HEADER_SYNONYMS.ice, customer ? 'ICE client' : 'ICE fournisseur'],
+      kind: 'ice',
+      example: '001234567000089',
+      help: "15 chiffres. Si rempli, la fiche est cherchée par l'ICE d'abord.",
+    },
+    {
+      key: 'date',
+      labelFr: 'Date',
+      labelAr: 'التاريخ',
+      aliases: ['Date facture', 'Date de facture', 'Date de la facture', 'Invoice date', 'تاريخ الفاتورة'],
+      required: true,
+      kind: 'date',
+      example: '2025-11-30',
+      help: 'Au plus tard la date de reprise. JJ/MM/AAAA ou AAAA-MM-JJ.',
+    },
+    {
+      key: 'dueDate',
+      labelFr: 'Échéance',
+      labelAr: 'تاريخ الاستحقاق',
+      aliases: ['Date échéance', "Date d'échéance", 'Date limite', 'Due date', 'استحقاق'],
+      kind: 'date',
+      example: '2025-12-30',
+      help: 'Pas avant la date de la facture.',
+    },
+    {
+      key: 'amount',
+      labelFr: 'Reste à payer',
+      labelAr: 'المبلغ المتبقي',
+      aliases: ['Reste dû', 'Restant dû', 'Montant dû', 'Montant restant', 'Solde', 'Solde dû', 'Reste', 'Amount due', 'Residual', 'Montant résiduel', 'الباقي'],
+      required: true,
+      kind: 'money',
+      example: '12 500,00',
+      help: 'Montant TTC encore dû, en dirhams, plus grand que 0.',
+    },
+  ];
+  if (!customer) {
+    fields.push({
+      key: 'supplierRef',
+      labelFr: 'N° facture fournisseur',
+      aliases: ['Référence fournisseur', 'Réf fournisseur', 'Facture fournisseur', 'Vendor reference', 'Bill reference'],
+      kind: 'code',
+      example: 'F-2025-301',
+      help: 'Le numéro imprimé par le fournisseur (vide : le N° de facture).',
+    });
+  }
+  return fields;
+}
+
+export const CUSTOMER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
+  key: 'customer_open_items',
+  labelFr: "Factures clients impayées d'ouverture",
+  pack: false,
+  maxRows: OPEN_ITEMS_MAX_ROWS,
+  partial: false,
+  needs: ['sales.post'],
+  fields: Object.freeze(openItemFields('customer')),
+});
+
+export const SUPPLIER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
+  key: 'supplier_open_items',
+  labelFr: "Factures fournisseurs impayées d'ouverture",
+  pack: false,
+  maxRows: OPEN_ITEMS_MAX_ROWS,
+  partial: false,
+  needs: ['purchases.post'],
+  fields: Object.freeze(openItemFields('supplier')),
+});

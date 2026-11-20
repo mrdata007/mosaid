@@ -6,3 +6,7 @@ export * from './csv.js';
 // S1 (engine): the target catalogue shared with the web, and the line messages.
 export * from './fields.js';
 export * from './messages.js';
+// Wave 2 targets' metas (T4 opening invoices, T6 price rules, T7 tender lines).
+export * from './meta-openings.js';
+export * from './meta-price-rules.js';
+export * from './meta-tender-lines.js';

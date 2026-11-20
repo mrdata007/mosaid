@@ -8,6 +8,9 @@
 import { z } from 'zod';
 import type { ImportCell } from './cells.js';
 import type { HeaderSpec } from './headers.js';
+import { CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META } from './meta-openings.js';
+import { PRICE_RULES_IMPORT_META } from './meta-price-rules.js';
+import { TENDER_LINES_IMPORT_META } from './meta-tender-lines.js';
 
 /** Every target the plan names (section 3). The database accepts any `^[a-z][a-z_]{1,39}$`; the API only its registered ones. */
 export const IMPORT_TARGET_KEYS = [
@@ -68,7 +71,12 @@ export const IMPORT_CHUNK_ROWS = 100;
  * The targets of this build. S1 ships none (the engine is proved with a test-only target); S2+ add
  * one entry each.
  */
-export const IMPORT_TARGET_METAS: Readonly<Record<string, ImportTargetMeta>> = Object.freeze({});
+export const IMPORT_TARGET_METAS: Readonly<Record<string, ImportTargetMeta>> = Object.freeze({
+  customer_open_items: CUSTOMER_OPEN_ITEMS_IMPORT_META,
+  supplier_open_items: SUPPLIER_OPEN_ITEMS_IMPORT_META,
+  price_rules: PRICE_RULES_IMPORT_META,
+  tender_lines: TENDER_LINES_IMPORT_META,
+});
 
 /** Targets a caller may use: data.import is already checked; every `needs` code held; pack ones only while the pack is on. */
 export function visibleTargets(metas: readonly ImportTargetMeta[], permissions: ReadonlySet<string>, packOn: boolean): ImportTargetMeta[] {

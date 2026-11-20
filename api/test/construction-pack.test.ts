@@ -237,3 +237,48 @@ describe('checker subjects', () => {
     expect(listed.sort()).toEqual([...CONSTRUCTION_PACK_CHECK_SUBJECTS].sort());
   });
 });
+
+describe('the real bordereau import target (T7, tender_lines)', () => {
+  it('pack off: pack_off on upload, template, check, run, and on the op; hidden from imports.targets; a general target unchanged; on again: the run works', async () => {
+    const { IMPORT_TARGETS } = await import('../src/imports/targets/index.js');
+    const real = buildServer({ db: pool, config: testConfig(), sessions, importTargets: IMPORT_TARGETS });
+    await real.ready();
+    try {
+      const owner = tok(Z, 'owner');
+      const call2 = async (name: string, payload: object = {}) => {
+        const res = await real.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(owner), payload });
+        return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string } };
+      };
+      const tender = (await call2('tenders.create', { clientEventId: randomUUID(), reference: 'AO 77/2031', buyerName: 'Commune Test', object: 'Pistes rurales', nature: 'travaux' })).body
+        .data as { id: string };
+      const file = Buffer.from('N° prix;Désignation;Unité;Quantité;Prix unitaire HT;TVA %\r\n1;Décapage;m2;100;12;20\r\n', 'utf8');
+      const up = (id = randomUUID()) =>
+        real.inject({ method: 'POST', url: `/v1/imports?id=${id}&target=tender_lines`, headers: { ...bearer(owner), 'content-type': 'text/csv' }, payload: file });
+      const codeOf = (r: { statusCode: number; json: () => unknown }) => [r.statusCode, (r.json() as { code?: string }).code];
+      const jobId = randomUUID();
+      expect((await up(jobId)).statusCode).toBe(200);
+      const mapping = { priceNo: 0, designation: 1, unit: 2, quantity: 3, unitPrice: 4, vatRate: 5 };
+      const hash = ((await call2('imports.set_mapping', { jobId, mapping, options: { tenderId: tender.id } })).body.data as { mappingHash: string }).mappingHash;
+      const check = await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } });
+      expect(check.statusCode).toBe(200);
+      expect((await call2('company.set_construction_pack', { on: false })).body.data).toEqual({ on: false });
+      try {
+        expect(codeOf(await up())).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'GET', url: '/v1/imports/templates/tender_lines', headers: bearer(owner) }))).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } }))).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } }))).toEqual([403, 'pack_off']);
+        expect(await call2('tender_lines.import', { tenderId: tender.id, lines: [{ designation: 'X' }] })).toEqual(PACK_OFF);
+        const targets = (await call2('imports.targets')).body.data as { key: string }[];
+        expect(targets.map((x) => x.key)).not.toContain('tender_lines');
+        expect(targets.map((x) => x.key)).toContain('customer_open_items');
+        expect((await real.inject({ method: 'GET', url: '/v1/imports/templates/customer_open_items', headers: bearer(owner) })).statusCode).toBe(200);
+      } finally {
+        expect((await call2('company.set_construction_pack', { on: true })).body.data).toEqual({ on: true });
+      }
+      const run = await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } });
+      expect([run.statusCode, (run.json() as { counts: unknown }).counts]).toEqual([200, { created: 1 }]);
+    } finally {
+      await real.close();
+    }
+  });
+});
