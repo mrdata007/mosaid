@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { batchesSuggest, deliveriesGet, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { batchesSuggest, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -41,7 +41,7 @@ const VIEWS: ViewRenderers = {
 const STOREKEEPER = ['stock.view_movements', 'stock.post', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'sales.view', 'sales.post', 'partners.view'];
 const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions; apps?: typeof apps } = {}) {
   const inv = inventaireServer(opts.server);
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(), ...inv.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
@@ -49,7 +49,7 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
-      <ShellConfigProvider apps={apps} views={VIEWS}>
+      <ShellConfigProvider apps={opts.apps ?? apps} views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
@@ -255,6 +255,40 @@ describe('deliveries', () => {
   it('list shows the printed BL number; a posted note offers Imprimer', async () => {
     renderAt('/a/inventaire/livraisons');
     expect(await screen.findByRole('row', { name: /BL-2026-0211/ })).toBeInTheDocument();
+  });
+
+  // audit L5 (0220): the note names its order and its live invoice, each a link to its own screen.
+  const INVOICE_ID = '00000000-0000-4000-8000-00000000fa12';
+  const invoicedNote = () => ({ ...inventaireServer().deliveries.get(INV_DELIVERIES.posted)!, toInvoice: false, invoices: [{ id: INVOICE_ID, displayNumber: 'FA-2026-0012', status: 'posted' as const }] });
+
+  it("L5 form: Document d'origine opens the order, Facture opens the invoice", async () => {
+    const note = invoicedNote();
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { first: [fixture(deliveriesGet, note)] });
+    expect(await screen.findByRole('link', { name: 'FA-2026-0012' })).toHaveAttribute('href', `/a/comptabilite/factures/${INVOICE_ID}`);
+    expect(screen.getByRole('link', { name: 'BC-2026-0002' })).toHaveAttribute('href', `/a/ventes/commandes/${note.salesOrderId!}`);
+  });
+
+  it("L5 form: a note on no invoice shows no Facture field; a note without order no Document d'origine", async () => {
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`);
+    await screen.findByRole('button', { name: 'Annuler' });
+    expect(screen.queryByText('Facture')).toBeNull();
+    expect(screen.queryByText("Document d'origine")).toBeNull();
+  });
+
+  it('L5 list: the invoice cell is a link to the invoice (a draft says "Facture brouillon"); a click opens the invoice, not the note', async () => {
+    const { locationId: _l, lines: _x, returns: _r, ...row } = { ...invoicedNote(), invoices: [{ id: INVOICE_ID, displayNumber: null, status: 'draft' as const }] };
+    const page = { rows: [row], total: 1, groups: [], totals: null };
+    const { router, user } = renderAt('/a/inventaire/livraisons', { first: [fixture(deliveriesList, page)] });
+    const tr = await screen.findByRole('row', { name: /BL-2026-0211/ });
+    expect(within(tr).getByRole('link', { name: 'BC-2026-0002' })).toHaveAttribute('href', `/a/ventes/commandes/${row.salesOrderId!}`);
+    await user.click(within(tr).getByRole('link', { name: 'Facture brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/comptabilite/factures/${INVOICE_ID}`));
+  });
+
+  it('L5: no screen for the invoice in this build -> the number as plain text, no link', async () => {
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { first: [fixture(deliveriesGet, invoicedNote())], apps: apps.filter((a) => a.id !== 'comptabilite') });
+    expect(await screen.findByText('FA-2026-0012')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'FA-2026-0012' })).toBeNull();
   });
 });
 

@@ -132,6 +132,11 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     return null;
   };
 
+  const noteInvoices = (noteId: string): DeliveryRow['invoices'] => {
+    const inv = linked.has(noteId) ? invoices.get(linked.get(noteId)!) : undefined;
+    return inv && inv.status !== 'cancelled' ? [{ id: inv.id, displayNumber: inv.displayNumber, status: inv.status }] : [];
+  };
+
   const rowOf = (order: DemoOrder, note: DemoOrder['deliveries'][number]): DeliveryRow => ({
     id: note.id,
     number: note.displayNumber ? Number(note.displayNumber.slice(-4)) : null,
@@ -142,8 +147,11 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     customerId: order.customerId,
     customerName: order.customerName,
     salesOrderId: order.id,
+    salesOrderDisplayNumber: order.displayNumber,
     toInvoice: note.status === 'posted' && !linked.has(note.id) && order.invoiceStatus === 'to_invoice',
     createdAt: '2026-11-16T11:00:00Z',
+    // 0220: the live invoice the note was invoiced on (cancel_draft unlinks it)
+    invoices: noteInvoices(note.id),
   });
 
   const allNotes = () => orders.all().flatMap((o) => (o.status === 'cancelled' ? [] : o.deliveries.map((n) => rowOf(o, n))));

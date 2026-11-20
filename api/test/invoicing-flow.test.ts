@@ -105,6 +105,9 @@ describe('À facturer: order -> delivery note -> invoice', () => {
       status: 'posted',
       number: 1,
       toInvoice: true,
+      salesOrderId: orderId,
+      salesOrderDisplayNumber: expect.stringMatching(/^BC-\d{4}-\d{4,}$/),
+      invoices: [],
       lines: [expect.objectContaining({ itemId: L.cat.wood, qty: '2.000' })],
     });
     expect(await toInvoice()).toContain(dn);
@@ -120,6 +123,11 @@ describe('À facturer: order -> delivery note -> invoice', () => {
 
     const { id: inv } = await data<{ id: string }>('invoices.create_from_deliveries', ventes, { clientEventId: randomUUID(), deliveryNoteIds: [dn] });
     expect(await toInvoice()).not.toContain(dn);
+    // 0220: the note names its live invoice (a draft: no printed number yet), on get and on the list row.
+    const noteInvoices = async () => (await data<{ invoices: unknown[] }>('deliveries.get', ventes, { deliveryNoteId: dn })).invoices;
+    expect(await noteInvoices()).toEqual([{ id: inv, displayNumber: null, status: 'draft' }]);
+    const listed = await data<{ rows: { id: string; invoices: unknown[] }[] }>('deliveries.list', ventes, { filters: ['posted'] });
+    expect(listed.rows.find((r) => r.id === dn)?.invoices).toEqual([{ id: inv, displayNumber: null, status: 'draft' }]);
     // A draft invoice already counts (Fable, W12a review): the order is no longer "à facturer".
     expect(await orderRow()).toMatchObject({ invoiceStatus: 'fully_invoiced', toInvoiceHtCentimes: 0 });
     expect(await ordersToInvoice()).not.toContain(orderId);
@@ -146,6 +154,7 @@ describe('À facturer: order -> delivery note -> invoice', () => {
       search: { field: 'number', text: got.displayNumber },
     });
     expect(found).toMatchObject({ total: 1, rows: [{ id: inv }] });
+    expect(await noteInvoices()).toEqual([{ id: inv, displayNumber: got.displayNumber, status: 'posted' }]);
     // A posted note that is invoiced cannot be cancelled.
     const cancel = await op('deliveries.cancel', ventes, { deliveryNoteId: dn, reason: 'erreur' });
     expect(cancel.status).toBe(409);

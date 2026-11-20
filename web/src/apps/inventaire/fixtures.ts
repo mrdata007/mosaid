@@ -171,8 +171,11 @@ function delivery(n: number, s: { status: Delivery['status']; customer: number; 
     customerId: invCustomerId(s.customer),
     customerName: CUSTOMERS[s.customer - 1]!,
     salesOrderId: s.order ? id('8020', n) : null,
+    salesOrderDisplayNumber: s.order ? `BC-2026-${String(n).padStart(4, '0')}` : null,
     toInvoice: s.status === 'posted',
     createdAt: `${s.date}T09:00:00Z`,
+    // 0220: no note of these fixtures is on an invoice yet (posted ones are "à facturer")
+    invoices: [],
     locationId: locId(s.location ?? 1),
     lines: s.lines.map(([item, qty], i) => ({
       id: invDeliveryLineId(n, i + 1),
