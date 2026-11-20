@@ -270,7 +270,14 @@ describe('owner recovery by a code', () => {
     // set_pin of the browser above ended the phone's session: log the phone in again.
     const again = await post(app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: '729461' });
     ownerA = { ...ownerA, token: String(again.body.token) };
-    expect((await op('recovery.get', {}, ownerA.token!)).body.data).toMatchObject({ emailVerified: true });
+    expect((await op('recovery.get', {}, ownerA.token!)).body.data).toMatchObject({ emailVerified: true, channel: 'sms' });
+    // 0157: verified but SMS still chosen -> the e-mail gets nothing; the owner picks e-mail.
+    sent.length = 0;
+    await b.post('/v1/web/recovery/start', { contact: 'patron@example.test' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([]);
+    expect((await op('recovery.set_channel', { channel: 'email' }, ownerA.token!)).status).toBe(200);
+    expect((await op('recovery.get', {}, ownerA.token!)).body.data).toMatchObject({ channel: 'email' });
     sent.length = 0;
     await b.post('/v1/web/recovery/start', { contact: ' PATRON@example.test ' });
     await new Promise((r) => setTimeout(r, 0));

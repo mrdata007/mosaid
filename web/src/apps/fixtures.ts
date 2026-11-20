@@ -1,74 +1,30 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import {
-  companySetConstructionPack,
-  CONSTRUCTION_PACK_CODES,
-  companySetInvoiceNumberFormat,
-  companySetInvoicingLive,
-  companySetLockConfirmedOrders,
-  devicesList,
-  meCompany,
-  mePermissions,
-  planStatus,
-  voiceStatus,
-  noticesMine,
-  recoveryGet,
-  type OpOutput,
-} from "@erp/contract";
-import { fixture, type FixtureEntry } from "../api/transport";
+import { companySetConstructionPack, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
+import { fixture, type FixtureEntry } from '../api/transport';
 
-export const DEMO_COMPANY_ID = "00000000-0000-4000-8000-000000000001";
-export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000002";
+export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
+export const DEMO_USER_ID = '00000000-0000-4000-8000-000000000002';
 
-export const DEMO_PERMISSIONS = [
-  "sales.view",
-  "sales.manage",
-  "sales.post",
-  "partners.view",
-  "partners.edit",
-];
+export const DEMO_PERMISSIONS = ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit'];
 
 export type DemoPlan = OpOutput<typeof planStatus>;
 
 /** A paying company (the default of every screen test and gate: no strip, no lock page). */
-export const PLAN_ACTIVE: DemoPlan = {
-  state: "active",
-  access: "full",
-  daysLeft: null,
-  trialEndsOn: null,
-  isOwner: true,
-};
+export const PLAN_ACTIVE: DemoPlan = { state: 'active', access: 'full', daysLeft: null, trialEndsOn: null, isOwner: true };
 
 /** plan.status as the API answers it (0060); non-owners get null dates, as the server hides them. */
-export function demoPlan(
-  p: {
-    access?: DemoPlan["access"];
-    state?: DemoPlan["state"];
-    daysLeft?: number | null;
-    isOwner?: boolean;
-  } = {},
-): DemoPlan {
+export function demoPlan(p: { access?: DemoPlan['access']; state?: DemoPlan['state']; daysLeft?: number | null; isOwner?: boolean } = {}): DemoPlan {
   const isOwner = p.isOwner ?? true;
-  const state = p.state ?? "trial";
-  const daysLeft = state === "trial" && isOwner ? (p.daysLeft ?? 30) : null;
-  const end =
-    daysLeft === null
-      ? null
-      : new Date(Date.UTC(2026, 10, 18 + daysLeft)).toISOString().slice(0, 10);
-  return {
-    state,
-    access: p.access ?? "full",
-    daysLeft,
-    trialEndsOn: end,
-    isOwner,
-  };
+  const state = p.state ?? 'trial';
+  const daysLeft = state === 'trial' && isOwner ? (p.daysLeft ?? 30) : null;
+  const end = daysLeft === null ? null : new Date(Date.UTC(2026, 10, 18 + daysLeft)).toISOString().slice(0, 10);
+  return { state, access: p.access ?? 'full', daysLeft, trialEndsOn: end, isOwner };
 }
 
 /** plan.status; several plans answer in turn (the last repeats), e.g. full then read_only after a refusal. */
 export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
-  return (plans.length ? plans : [PLAN_ACTIVE]).map((p) =>
-    fixture(planStatus, p),
-  );
+  return (plans.length ? plans : [PLAN_ACTIVE]).map((p) => fixture(planStatus, p));
 }
 
 /**
@@ -77,48 +33,34 @@ export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
  * is answered here too, without the pack's codes while the pack is off (as the server does).
  */
 export function companyServer(
-  init: {
-    lockConfirmedOrders?: boolean;
-    pricesIncludeVat?: boolean;
-    invoicingLive?: boolean;
-    isOwner?: boolean;
-    constructionPack?: boolean;
-    permissions?: string[];
-  } = {},
+  init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean; isOwner?: boolean; constructionPack?: boolean; permissions?: string[]; recoveryEmail?: string | null } = {},
 ): FixtureEntry[] {
   const state = {
     lockConfirmedOrders: init.lockConfirmedOrders ?? false,
     invoicingLive: init.invoicingLive ?? false,
-    format: "{kind_prefix}-{year}-{number:0000}",
+    format: '{kind_prefix}-{year}-{number:0000}',
     constructionPack: init.constructionPack ?? true,
+    recoveryEmail: init.recoveryEmail ?? null,
+    recoveryChannel: 'sms' as 'sms' | 'email',
   };
   const isOwner = init.isOwner ?? true;
   const fail = (status: number, code: string) => ({ status, body: { code } });
   return [
     // 0156: the owner's recovery contacts (Paramètres généraux) and the systray notices (none in the demo)
+    { op: recoveryGet, answer: () => (isOwner ? { status: 200, body: { data: { phoneTail: '5678', email: state.recoveryEmail, emailVerified: state.recoveryEmail !== null, channel: state.recoveryChannel } } } : fail(403, 'forbidden_role')) },
+    // 0157: SMS or e-mail (e-mail only once verified: here, once set)
     {
-      op: recoveryGet,
-      answer: () =>
-        isOwner
-          ? {
-              status: 200,
-              body: {
-                data: { phoneTail: "5678", email: null, emailVerified: false },
-              },
-            }
-          : fail(403, "forbidden_role"),
+      op: recoverySetChannel,
+      answer: (raw) => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        const c = (raw as { channel: 'sms' | 'email' }).channel;
+        if (c === 'email' && state.recoveryEmail === null) return fail(409, 'email_unverified');
+        state.recoveryChannel = c;
+        return { status: 200, body: { data: { ok: true } } };
+      },
     },
     fixture(noticesMine, []),
-    fixture(meCompany, () => ({
-      id: DEMO_COMPANY_ID,
-      name: "Atelier Démo",
-      invoicingLive: state.invoicingLive,
-      pricesIncludeVat: init.pricesIncludeVat ?? false,
-      lockConfirmedOrders: state.lockConfirmedOrders,
-      invoiceNumberFormat: state.format,
-      isOwner,
-      constructionPack: state.constructionPack,
-    })),
+    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: state.invoicingLive, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: state.format, isOwner, constructionPack: state.constructionPack })),
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;
       return { ok: true as const };
@@ -127,7 +69,7 @@ export function companyServer(
     {
       op: companySetInvoicingLive,
       answer: (raw) => {
-        if (!isOwner) return fail(403, "forbidden_role");
+        if (!isOwner) return fail(403, 'forbidden_role');
         state.invoicingLive = (raw as { on: boolean }).on;
         return { status: 200, body: { data: { ok: true } } };
       },
@@ -135,34 +77,21 @@ export function companyServer(
     {
       op: companySetConstructionPack,
       answer: (raw) => {
-        if (!isOwner) return fail(403, "forbidden_role");
+        if (!isOwner) return fail(403, 'forbidden_role');
         state.constructionPack = (raw as { on: boolean }).on;
         return { status: 200, body: { data: { on: state.constructionPack } } };
       },
     },
     ...(init.permissions
-      ? [
-          fixture(mePermissions, () =>
-            state.constructionPack
-              ? [...init.permissions!]
-              : init.permissions!.filter(
-                  (c) => !CONSTRUCTION_PACK_CODES.includes(c),
-                ),
-          ),
-        ]
+      ? [fixture(mePermissions, () => (state.constructionPack ? [...init.permissions!] : init.permissions!.filter((c) => !CONSTRUCTION_PACK_CODES.includes(c))))]
       : []),
     {
       op: companySetInvoiceNumberFormat,
       answer: (raw) => {
         const format = (raw as { format: string }).format;
-        if (!isOwner) return fail(403, "forbidden_role");
-        if (state.invoicingLive) return fail(409, "format_locked");
-        if (
-          !format.includes("{kind_prefix}") ||
-          !format.includes("{year}") ||
-          !/\{number(:0+)?\}/.test(format)
-        )
-          return fail(400, "invalid_event");
+        if (!isOwner) return fail(403, 'forbidden_role');
+        if (state.invoicingLive) return fail(409, 'format_locked');
+        if (!format.includes('{kind_prefix}') || !format.includes('{year}') || !/\{number(:0+)?\}/.test(format)) return fail(400, 'invalid_event');
         state.format = format;
         return { status: 200, body: { data: { ok: true } } };
       },
@@ -170,42 +99,24 @@ export function companyServer(
   ];
 }
 
-export function demoFixtures(
-  opts: {
-    plan?: DemoPlan[];
-    lockConfirmedOrders?: boolean;
-    invoicingLive?: boolean;
-  } = {},
-): FixtureEntry[] {
+export function demoFixtures(opts: { plan?: DemoPlan[]; lockConfirmedOrders?: boolean; invoicingLive?: boolean } = {}): FixtureEntry[] {
   return [
     fixture(mePermissions, DEMO_PERMISSIONS),
     // voice slice 5: the Voix card in Paramètres généraux (owner view: spend shown)
-    fixture(voiceStatus, {
-      voice: "badr",
-      language: "ary",
-      packVersion: "v1",
-      names: true,
-      listening: false,
-      consented: false,
-      spentMicroUsd: 400_000,
-      capMicroUsd: 2_000_000,
-    }),
-    ...companyServer({
-      lockConfirmedOrders: opts.lockConfirmedOrders,
-      invoicingLive: opts.invoicingLive,
-    }),
+    fixture(voiceStatus, { voice: 'badr', language: 'ary', packVersion: 'v1', names: true, listening: false, consented: false, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 }),
+    ...companyServer({ lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }),
     ...planFixtures(...(opts.plan ?? [])),
     fixture(devicesList, [
       {
-        id: "00000000-0000-4000-8000-000000000003",
-        label: "PC bureau",
+        id: '00000000-0000-4000-8000-000000000003',
+        label: 'PC bureau',
         userId: DEMO_USER_ID,
-        displayName: "Samir Démo",
+        displayName: 'Samir Démo',
         isShop: false,
-        kind: "web",
-        enrolledAt: "2026-11-17T08:00:00Z",
+        kind: 'web',
+        enrolledAt: '2026-11-17T08:00:00Z',
         revokedAt: null,
-        lastSessionAt: "2026-11-17T09:30:00Z",
+        lastSessionAt: '2026-11-17T09:30:00Z',
       },
     ]),
   ];
