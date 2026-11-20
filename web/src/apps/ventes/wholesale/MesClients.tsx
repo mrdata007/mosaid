@@ -20,6 +20,7 @@ import { parseQty, qtyInput } from '../../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import { colourLabel } from './credit';
+import { repHoldOf, RepHoldBadge, RepHoldStrip, useRepHolds } from './CreditHold';
 import { wholesaleError } from './errors';
 import { useItemPackaging } from './lines';
 import { unitOptionsFor } from './packaging';
@@ -49,6 +50,8 @@ function ColourChip({ colour }: { colour: RepCustomer['colour'] }) {
 function CustomerCards({ onOpen }: { onOpen: (id: string) => void }) {
   const label = useLabel();
   const q = useOp(repCustomers, {});
+  // 0186: the rep's own held customers, one call for the whole list (read-only)
+  const holds = useRepHolds();
   const [text, setText] = useState('');
   if (q.isPending) return <Loading rows={4} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -65,6 +68,7 @@ function CustomerCards({ onOpen }: { onOpen: (id: string) => void }) {
               <span className="o-rep-card__name">{c.name}</span>
               <ColourChip colour={c.colour} />
             </span>
+            <RepHoldBadge hold={repHoldOf(holds.data, c.id)} />
             <span className="o-wholesale-muted">{[c.city, c.zoneName].filter(Boolean).join(' · ')}</span>
             <span>{i18n.t('reps.mine.balance', { ns: 'ventes', amount: formatMoney(c.openBalanceCentimes) })}</span>
             {c.visitNote && <span className="o-wholesale-muted">{c.visitNote}</span>}
@@ -82,6 +86,7 @@ function CustomerPage({ customerId, onNew, onQuote }: { customerId: string; onNe
   const customers = useOp(repCustomers, {});
   const quotes = useOp(repQuotes, {});
   const orders = useOp(repOrders, {});
+  const holds = useRepHolds();
   if (customers.isPending) return <Loading rows={3} />;
   if (customers.isError) return <ErrorState error={customers.error} onRetry={() => void customers.refetch()} />;
   const c = customers.data.find((x) => x.id === customerId);
@@ -96,6 +101,7 @@ function CustomerPage({ customerId, onNew, onQuote }: { customerId: string; onNe
           <span className="o-rep-card__name">{c.name}</span>
           <ColourChip colour={c.colour} />
         </span>
+        <RepHoldBadge hold={repHoldOf(holds.data, c.id)} />
         <span className="o-wholesale-muted">{[c.city, c.zoneName].filter(Boolean).join(' · ')}</span>
         {c.phone && (
           <a href={`tel:${c.phone}`} className="o-wholesale-muted">
@@ -204,6 +210,8 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
   const [picking, setPicking] = useState(initial.length === 0 && editable);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 0186: a held customer: the red strip; drafting and sending to the office stay allowed
+  const hold = repHoldOf(useRepHolds().data, customerId);
   // the clientEventId of the last write that got no answer: the same content resent keeps it (replay-safe)
   const pending = useRef<{ key: string; id: string } | null>(null);
 
@@ -272,6 +280,7 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
 
   return (
     <>
+      <RepHoldStrip hold={hold} />
       <div className="o-rep-card__top">
         <span className="o-rep-card__name">{customerName}</span>
         <span className="o-wholesale-muted">{label(k(submitted ? 'state.submitted' : editable ? 'state.draft' : 'readOnly'))}</span>

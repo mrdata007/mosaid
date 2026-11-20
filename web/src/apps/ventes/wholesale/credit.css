@@ -249,3 +249,17 @@
   min-block-size: 72px;
   resize: vertical;
 }
+
+/* 0186 rep screens (M-V-40): the badge and the reason on a held customer's card */
+.o-credit-hold-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: #58151c;
+  overflow-wrap: anywhere;
+}
+
+.o-credit-hold-card__reason {
+  min-inline-size: 0;
+}

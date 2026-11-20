@@ -4,7 +4,7 @@
 // allowed. The rep "Karim Terrain" owns the first two demo customers; rep.quote_create / update / submit are
 // replay-safe as the API (same clientEventId + same content -> the first answer).
 // 0186 manual credit hold: customers.credit_hold (sales.view) / set_credit_hold (replay-safe, reason required; a new
-// reason on a held customer replaces it) and holdGuard,
+// reason on a held customer replaces it), rep.credit_holds (own scope only) and holdGuard,
 // which makes quotes.confirm / accept and deliveries.post answer 409 credit_hold for a customer on hold.
 import {
   companySetCreditWarnPct,
@@ -19,6 +19,7 @@ import {
   deliveryZonesList,
   deliveryZonesSave,
   membersPick,
+  repCreditHolds,
   repCustomers,
   repOrders,
   repQuoteCreate,
@@ -176,7 +177,9 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
       op: customersCreditHold,
       answer: (input) => {
         const i = input as OpInput<typeof customersCreditHold>;
-        if (opts.permissions && !opts.permissions.includes('sales.view')) return { status: 403, body: { code: 'forbidden_role' } };
+        // the API: sales.view / payments.view, or a rep (sales.own) for a customer of his own scope
+        const p = opts.permissions;
+        if (p && !p.includes('sales.view') && !p.includes('payments.view') && !(p.includes('sales.own') && mine(i.customerId))) return { status: 403, body: { code: 'forbidden_role' } };
         const h = holds.get(i.customerId);
         return { status: 200, body: { data: { customerId: i.customerId, onHold: !!h, reason: h?.reason ?? null, since: h?.since ?? null, byName: h?.byName ?? null } } };
       },
@@ -193,6 +196,8 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
         });
       },
     },
+    // rep.credit_holds: the held customers of the rep's own scope only (read-only)
+    fixture(repCreditHolds, () => [...holds].filter(([id]) => mine(id)).map(([customerId, h]) => ({ customerId, reason: h.reason, since: h.since }))),
     fixture(companySetCreditWarnPct, (i) => ((warnPct = i.pct), { ok: true as const })),
     fixture(customersSetSalesperson, (i) => (salesperson.set(i.customerId, i.userId), { ok: true as const })),
     fixture(customersSetVisit, (i) => (visits.set(i.customerId, { zoneId: i.zoneId, note: i.visitNote }), { ok: true as const })),

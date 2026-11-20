@@ -1091,7 +1091,9 @@
         "not_found": "Client introuvable : rechargez la page.",
         "invalid_event": "Le blocage a peut-être déjà été enregistré : rechargez la page et vérifiez.",
         "generic": "Le changement n’a pas pu être enregistré. Réessayez."
-      }
+      },
+      "repStrip": "Client bloqué pour crédit : {{reason}} — la commande ne pourra pas être confirmée ni livrée",
+      "repStripNoReason": "Client bloqué pour crédit — la commande ne pourra pas être confirmée ni livrée"
     }
   },
   "reps": {

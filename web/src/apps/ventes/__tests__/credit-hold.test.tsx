@@ -3,7 +3,7 @@
 // orange alert once confirmed) and the draft delivery note; Confirmer and Valider refused with the French
 // sentence; the customer form's badge, Débloquer (credit.manage only) and the dialog (reason required, then the
 // PIN, the same clientEventId across the step-up).
-import { customersCreditHold, customersGet, customersSetCreditHold, deliveriesGet, deliveriesPost, itemsList, mePermissions, quotesConfirm, quotesCreate, quotesGet, quotesUpdate, type OpInput } from '@erp/contract';
+import { customersCreditHold, customersGet, repCreditHolds, customersSetCreditHold, deliveriesGet, deliveriesPost, itemsList, mePermissions, quotesConfirm, quotesCreate, quotesGet, quotesUpdate, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -25,7 +25,7 @@ import { demoOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.
 import { DEMO_CUSTOMERS, demoQuote, salesServer } from '../fixtures';
 import { productsServer } from '../produits.fixtures';
 import { alertApplies } from '../wholesale/credit';
-import { creditRepsServer, customerFrom, holdGuard, withRepFields } from '../wholesale/credit-reps.fixtures';
+import { creditRepsServer, customerFrom, holdGuard, OTHER_CUSTOMER, REP_CUSTOMERS, withRepFields } from '../wholesale/credit-reps.fixtures';
 import { holdLines, holdRefusal, reasonInput, renewsEvent, sinceText } from '../wholesale/CreditHold';
 import { wholesaleServer } from '../wholesale/fixtures';
 
@@ -38,6 +38,7 @@ const QUOTE = '00000000-0000-4000-8000-000000000950';
 const ATLAS = DEMO_CUSTOMERS[0]!.id;
 const OFFICE = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view', 'partners.edit', 'payments.view', 'credit.manage', 'pricelists.manage', 'stock.view_movements', 'stock.post', 'sales.post'];
 const NO_CREDIT = OFFICE.filter((c) => c !== 'credit.manage');
+const REP = ['sales.own', 'sale_prices.view', 'chatter.post'];
 const CREDIT_HOLD_TEXT = 'Client bloqué pour crédit : la commande ne peut pas être confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.';
 
 function renderAt(path: string, opts: { permissions?: string[]; holds?: Record<string, string>; first?: FixtureEntry[] } = {}) {
@@ -214,20 +215,44 @@ describe('credit hold on screen (fixtures)', () => {
     expect(credit.holds.has(ATLAS)).toBe(false);
   });
 
-  it('the mock answers credit_hold with the API guard (sales.view); a new reason on a held customer replaces it', async () => {
+  it('the mock answers credit_hold with the API guard (sales.view, or a rep for his own customer); a new reason on a held customer replaces it', async () => {
     const credit = creditRepsServer({ holds: { [ATLAS]: 'Ancien motif' }, permissions: ['sales.own'] });
     const read = credit.entries.find((e) => e.op === customersCreditHold)!;
-    expect(read.answer({ customerId: ATLAS })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(read.answer({ customerId: OTHER_CUSTOMER.id })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(read.answer({ customerId: ATLAS })).toMatchObject({ status: 200 });
+    expect(creditRepsServer({ permissions: ['partners.view'] }).entries.find((e) => e.op === customersCreditHold)!.answer({ customerId: ATLAS })).toMatchObject({ status: 403 });
     const office = creditRepsServer({ holds: { [ATLAS]: 'Ancien motif' }, permissions: ['sales.view'] });
     const set = office.entries.find((e) => e.op === customersSetCreditHold)!;
     set.answer({ clientEventId: '00000000-0000-4000-8000-000000009999', customerId: ATLAS, onHold: true, reason: 'Nouveau motif' });
     expect(office.holds.get(ATLAS)!.reason).toBe('Nouveau motif');
   });
 
-  it('a rep (sales.own, no sales.view) never asks for the hold: Mes clients sends no credit_hold', async () => {
-    const { calls } = renderAt('/a/ventes/mes-clients', { permissions: ['sales.own', 'sale_prices.view', 'chatter.post'] });
-    await screen.findAllByRole('button', { name: DEMO_CUSTOMERS[0]!.name }, { timeout: 15_000 });
+  it('rep (Mes clients): one rep.credit_holds call; badge + reason on his own held customer only; never customers.credit_hold', async () => {
+    const holds = { [REP_CUSTOMERS[0]!.id]: 'Chèque impayé', [OTHER_CUSTOMER.id]: 'Autre vendeur' };
+    const { user, calls } = renderAt('/a/ventes/mes-clients', { permissions: REP, holds });
+    const own = await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }, { timeout: 15_000 });
+    const badge = await within(own).findByTestId('rep-credit-hold');
+    expect(badge).toHaveTextContent('Bloqué (crédit)');
+    expect(badge).toHaveTextContent('Chèque impayé');
+    expect(screen.getAllByTestId('rep-credit-hold')).toHaveLength(1);
+    expect(within(screen.getByRole('button', { name: REP_CUSTOMERS[1]!.name })).queryByTestId('rep-credit-hold')).toBeNull();
+    expect(screen.queryByText('Autre vendeur')).toBeNull();
+    expect(calls('rep.credit_holds')).toHaveLength(1);
+    // Ma commande: the red strip; drafting stays open; no set / lift on rep screens
+    await user.click(own);
+    expect(await screen.findByTestId('rep-credit-hold')).toHaveTextContent('Chèque impayé');
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
+    expect(await screen.findByTestId('credit-hold')).toHaveTextContent('Client bloqué pour crédit : Chèque impayé — la commande ne pourra pas être confirmée ni livrée');
+    expect(await screen.findByRole('searchbox', { name: 'Rechercher un produit' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Bloquer|Débloquer/ })).toBeNull();
     expect(calls('customers.credit_hold')).toHaveLength(0);
+    expect(calls('customers.set_credit_hold')).toHaveLength(0);
+  });
+
+  it('the mock: rep.credit_holds lists his own held customers only', () => {
+    const credit = creditRepsServer({ holds: { [REP_CUSTOMERS[1]!.id]: 'A', [OTHER_CUSTOMER.id]: 'B' } });
+    const read = credit.entries.find((e) => e.op === repCreditHolds)!;
+    expect(read.answer({})).toEqual({ status: 200, body: { data: [{ customerId: REP_CUSTOMERS[1]!.id, reason: 'A', since: '2026-11-20T09:30' }] } });
   });
 
   it('no gear entry without credit.manage', async () => {

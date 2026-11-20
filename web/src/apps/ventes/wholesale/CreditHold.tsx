@@ -1,11 +1,12 @@
 // 0186 — the manual credit hold. While a customer is on hold the server refuses confirming an order and posting a
 // delivery note (409 credit_hold, said by errors.creditHold); quotes, invoicing what was delivered and payments stay
-// allowed. Read: customers.credit_hold (sales.view only: office forms, never the rep screens). Write:
+// allowed. Read: customers.credit_hold (sales.view: the office forms); rep.credit_holds (sales.own: the rep's own
+// held customers, read-only, one call for Mes clients and Ma commande; no set / lift on rep screens). Write:
 // customers.set_credit_hold (credit.manage, reason 1..500, fresh PIN asked by the API client on pin_required).
 // Replay rule as comptabilite/money.tsx: the dialog makes its clientEventId when it opens and sends the same id
 // again after a network failure or a cancelled PIN; only a refusal certain to have written nothing renews it.
 // Odoo look: the red strip is Odoo's `.alert.alert-danger` above the sheet.
-import { customersCreditHold, customersSetCreditHold, type OpOutput } from '@erp/contract';
+import { customersCreditHold, customersSetCreditHold, repCreditHolds, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../../api/errors';
@@ -206,4 +207,44 @@ export function CustomerHoldAction({ rec, onClose }: { rec: { id: string }; onCl
   const q = useCreditHold(rec.id);
   if (q.isPending && q.fetchStatus !== 'idle') return null;
   return <CreditHoldDialog customerId={rec.id} onHold={!(q.data?.onHold ?? false)} onClose={onClose} />;
+}
+
+// ---- rep screens (M-V-40): read-only -------------------------------------------------------------
+
+export type RepHold = OpOutput<typeof repCreditHolds>[number];
+
+/** rep.credit_holds once for the rep's screens (the cards and the draft share the cached answer). */
+export function useRepHolds() {
+  const may = usePermissions().has('sales.own');
+  return useOp(repCreditHolds, {}, { enabled: may });
+}
+
+/** The rep's held customer, or null (not listed = not held, or not his). */
+export const repHoldOf = (holds: readonly RepHold[] | undefined, customerId: string): RepHold | null => holds?.find((h) => h.customerId === customerId) ?? null;
+
+/** "Client bloqué pour crédit : <reason> — la commande ne pourra pas être confirmée ni livrée". */
+export const repStripText = (h: RepHold): string => (h.reason ? t('repStrip', { reason: h.reason }) : t('repStripNoReason'));
+
+/** The red "Bloqué (crédit)" badge and the reason on a rep's customer card. */
+export function RepHoldBadge({ hold }: { hold: RepHold | null }) {
+  const label = useLabel();
+  if (!hold) return null;
+  return (
+    <span className="o-credit-hold-card" data-testid="rep-credit-hold">
+      <span className="o-credit-hold__badge">{label(k('badge'))}</span>
+      {hold.reason && <span className="o-credit-hold-card__reason">{hold.reason}</span>}
+    </span>
+  );
+}
+
+/** The red strip above the rep's draft: he can still draft and send it to the office. */
+export function RepHoldStrip({ hold }: { hold: RepHold | null }) {
+  if (!hold) return null;
+  return (
+    <div className="o-credit-hold" role="alert" data-testid="credit-hold">
+      <div className="o-credit-hold__text">
+        <div className="o-credit-hold__reason">{repStripText(hold)}</div>
+      </div>
+    </div>
+  );
 }
