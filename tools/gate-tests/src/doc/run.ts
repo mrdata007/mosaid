@@ -5,6 +5,7 @@
  *                  [--confirm-spend] [--max-usd 10] [--compare <earlier report .json>[,<another>]]
  *
  * --models mistral: the Mistral ladder (Small 4 -> Large 4) on the EU endpoint, needs MISTRAL_API_KEY.
+ * --cascade: option A, Sonnet reads all, Opus re-reads only what the fixed rule in cascade.ts flags (see cascade-run.ts).
  * --compare: puts an earlier run's models in a side-by-side table in the report (scores re-used, nothing re-run).
  *
  * The set comes from --set, else env MOSAID_DOC_SET, else C:\dev\erp-data\training\real_moroccan_docs.
@@ -37,8 +38,9 @@ import {
 } from './cost.js';
 import { DEFAULT_DOC_SET, loadDocSet, pagesDir, type DocWithPages } from './labels.js';
 import { DEFAULT_PYTHON, pillowLoader, readDoc, type LoadImage } from './reader.js';
+import { cascadeEstimate, FIRST, runCascade, SECOND } from './cascade-run.js';
 import { readDocMistral, type FetchFn } from './mistral.js';
-import { renderReport, verdictOf, type DocRow, type ModelResult } from './report.js';
+import { renderReport, totalSpent, verdictOf, type DocRow, type ModelResult } from './report.js';
 import { scoreDoc, summarize } from './score.js';
 
 export interface RunDeps {
@@ -91,11 +93,15 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
       'max-usd': { type: 'string', default: '10' },
       'confirm-spend': { type: 'boolean', default: false },
       compare: { type: 'string' },
+      cascade: { type: 'boolean', default: false },
     },
   });
   const setDir = values.set ?? deps.env.MOSAID_DOC_SET ?? DEFAULT_DOC_SET;
-  const models =
-    values.models === undefined
+  const cascade = values.cascade === true;
+  if (cascade && values.models !== undefined) throw new Error('--cascade picks its own models; drop --models');
+  const models = cascade
+    ? [FIRST, SECOND]
+    : values.models === undefined
       ? [...LADDER]
       : values.models === 'mistral'
         ? [...MISTRAL_LADDER]
@@ -148,6 +154,11 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   deps.log(
     `  Image tokens are exact for the size sent (long edge <= 2576 px, <= 4784 tokens per page); text assumed ~${n(EST_PROMPT_TOKENS_PER_DOC)} in + ~${n(EST_OUTPUT_TOKENS_PER_DOC)} out per document.`,
   );
+  if (cascade) {
+    const c = cascadeEstimate(docs);
+    deps.log(`  --cascade: step 1 ${FIRST} on all documents about ${formatUSD(c.first)}; step 2 ${SECOND} only on flagged documents,`);
+    deps.log(`  between $0 and ${formatUSD(c.secondAll)} (all flagged). Step 2 starts only if its own estimate fits under --max-usd.`);
+  }
   if (usesMistral) {
     deps.log('  Mistral: EU endpoint, prices x1.1; image tokens are an upper bound (16 px patches), the API returns the real count.');
   }
@@ -172,7 +183,14 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   let winner: string | null = null;
   let stopReason = 'every model tried';
 
-  ladder: for (const model of models) {
+  if (cascade) {
+    const out = await runCascade({ client: client!, docs, pagesDir: dir, loadImage, maxUsd, log: deps.log, error: deps.error ?? ((s: string) => console.error(s)) });
+    results.push(...out.results);
+    winner = out.winner;
+    stopReason = out.stopReason;
+  }
+
+  ladder: for (const model of cascade ? [] : models) {
     deps.log('');
     deps.log(`== ${model} ==`);
     const rows: DocRow[] = [];
@@ -258,7 +276,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   writeFileSync(jsonPath, JSON.stringify({ winner, stopReason, maxPages, results, compare: values.compare ?? null }, null, 2));
   deps.log('');
   deps.log(winner === null ? `No model passed (${stopReason}).` : `Cheapest model that passes: ${winner}`);
-  deps.log(`Total cost: ${formatUSD(results.reduce((s, r) => s + r.costUSD, 0))}`);
+  deps.log(`Total cost: ${formatUSD(totalSpent(results))}`);
   deps.log(`Wrote ${mdPath}`);
   deps.log(`Wrote ${jsonPath}`);
   return 0;

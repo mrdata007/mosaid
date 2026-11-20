@@ -5,9 +5,10 @@ import { z } from 'zod';
 import { MAX_OUTPUT_TOKENS } from './cost.js';
 import { DOC_TYPES } from './labels.js';
 import type { DocAnswer } from './score.js';
+import type { Signals } from './cascade.js';
 
 export type ReadResult =
-  | { ok: true; answer: DocAnswer; inputTokens: number; outputTokens: number }
+  | { ok: true; answer: DocAnswer; inputTokens: number; outputTokens: number; signals?: Signals }
   | {
       ok: false;
       reason: 'refusal' | 'parse_failed' | 'api_error' | 'image_error';
@@ -46,6 +47,24 @@ export const PROMPT = [
   '  null if absent or not in dirhams.',
   'Do not guess: use null when a value is not readable.',
 ].join('\n');
+
+/** Cascade mode (option A): the same answer plus the signals the escalation rule checks (cascade.ts). */
+export const CascadeSchema = DocSchema.extend({
+  title_printed: z.string().nullable(),
+  total_ht: z.number().nullable(),
+  tva: z.number().nullable(),
+  confidence: z.enum(['high', 'medium', 'low']),
+});
+
+export const CASCADE_PROMPT = [
+  PROMPT,
+  '- title_printed: the title of the main document exactly as printed (for example "FACTURE", "BON DE LIVRAISON"); null if none.',
+  '- total_ht: the total before tax in dirhams as a number; null if absent.',
+  '- tva: the total VAT amount in dirhams as a number; null if absent.',
+  '- confidence: "high" only if every value above was clearly readable and you are sure of the document type; otherwise "medium" or "low".',
+].join('\n');
+
+export type ReadMode = 'plain' | 'cascade';
 
 /** JPEG bytes of one page, resized to width x height. */
 export type LoadImage = (path: string, width: number, height: number) => Buffer;
@@ -89,6 +108,7 @@ export async function readDoc(
   model: string,
   pages: PageToSend[],
   loadImage: LoadImage,
+  mode: ReadMode = 'plain',
 ): Promise<ReadResult> {
   const fail = (reason: 'refusal' | 'parse_failed' | 'api_error' | 'image_error', detail: string, i = 0, o = 0) =>
     ({ ok: false, reason, detail, inputTokens: i, outputTokens: o }) as const;
@@ -111,8 +131,8 @@ export async function readDoc(
     const message = await client.messages.parse({
       model,
       max_tokens: MAX_OUTPUT_TOKENS,
-      output_config: { format: zodOutputFormat(DocSchema), effort: 'high' },
-      messages: [{ role: 'user', content: [...images, { type: 'text', text: PROMPT }] }],
+      output_config: { format: zodOutputFormat(mode === 'cascade' ? CascadeSchema : DocSchema), effort: 'high' },
+      messages: [{ role: 'user', content: [...images, { type: 'text', text: mode === 'cascade' ? CASCADE_PROMPT : PROMPT }] }],
     });
     const i = message.usage.input_tokens;
     const o = message.usage.output_tokens;
@@ -120,8 +140,13 @@ export async function readDoc(
     if (message.parsed_output === null) {
       return fail('parse_failed', `no structured output (stop_reason: ${String(message.stop_reason)})`, i, o);
     }
-    const p = message.parsed_output;
+    const p = message.parsed_output as z.infer<typeof DocSchema> & Partial<Signals>;
+    const signals: Signals | undefined =
+      mode === 'cascade'
+        ? { confidence: p.confidence ?? 'low', title_printed: p.title_printed ?? null, total_ht: p.total_ht ?? null, tva: p.tva ?? null }
+        : undefined;
     return {
+      ...(signals === undefined ? {} : { signals }),
       ok: true,
       answer: {
         doc_type: p.doc_type,
