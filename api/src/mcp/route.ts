@@ -14,8 +14,9 @@ import type { McpConfig } from '../config.js';
 import type { DbPool } from '../db.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { CHALLENGE_SCOPES, resourceMetadataUrl } from '../oauth/metadata.js';
+import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { connectorVerifier } from './session.js';
-import { buildMcpServer, DRAFT_TOOL_OPS, type ToolDeps } from './tools.js';
+import { buildMcpServer, DRAFT_TOOL_OPS, MCP_INTERNAL_OPS, type ToolDeps } from './tools.js';
 
 export interface McpRouteDeps {
   pool: DbPool;
@@ -65,7 +66,14 @@ const forbidden = (reply: FastifyReply, message: string) =>
 export function registerMcpRoute(app: FastifyInstance, deps: McpRouteDeps): void {
   const { mcp } = deps;
   const publicHost = new URL(mcp.issuer).hostname;
-  const toolDeps: ToolDeps = { pool: deps.pool, mcp, now: deps.now, registry: deps.registry, ...(deps.audit ? { audit: deps.audit } : {}) };
+  // The public ops plus the few internal ones only the read tools use (0224: connectors.produced_items).
+  const registry = new Map(deps.registry);
+  for (const name of MCP_INTERNAL_OPS) {
+    const e = INTERNAL_REGISTRY.get(name);
+    if (!e) throw new Error(`mcp_internal_op_missing:${name}`);
+    registry.set(name, e);
+  }
+  const toolDeps: ToolDeps = { pool: deps.pool, mcp, now: deps.now, registry, ...(deps.audit ? { audit: deps.audit } : {}) };
   const handler = createMcpHandler(() => buildMcpServer(toolDeps), { legacy: 'stateless', responseMode: 'json', maxRequestBodySize: BODY_MAX });
   const node = toNodeHandler(handler, { maxRequestBodySize: BODY_MAX });
   const metadataUrl = resourceMetadataUrl(mcp);

@@ -16,8 +16,8 @@ import { makePinHasher } from '../src/auth/pin.js';
 import type { McpConfig } from '../src/config.js';
 import type { DbPool } from '../src/db.js';
 import { beginCall, endCall } from '../src/mcp/audit.js';
-import { DRAFT_TOOL_OPS, DRAFT_WRITE_OPS, INSTRUCTIONS, READ_TOOL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
-import { REGISTRY } from '../src/registry/index.js';
+import { DRAFT_TOOL_OPS, DRAFT_WRITE_OPS, INSTRUCTIONS, MCP_INTERNAL_OPS, READ_TOOL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { countingHasher, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
 import { poolFor, testConfig } from './helpers.js';
@@ -79,7 +79,8 @@ describe('tool allow-list (meta)', () => {
     const writes = new Set<string>();
     for (const [tool, ops] of Object.entries(TOOL_OPS)) {
       for (const name of ops) {
-        const e = REGISTRY.get(name);
+        // 0224: the only internal ops allowed are MCP_INTERNAL_OPS (read-only, not public).
+        const e = REGISTRY.get(name) ?? ((MCP_INTERNAL_OPS as readonly string[]).includes(name) ? INTERNAL_REGISTRY.get(name) : undefined);
         expect([tool, name, Boolean(e), e?.op.stepUp]).toEqual([tool, name, true, false]);
         if (!isRead(name)) writes.add(name);
       }

@@ -4,6 +4,8 @@
 export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
+  // 0224 (internal, MCP read tools only)
+  'connectors.produced_items',
   'people.list',
   // 0201 (automatic e-mails)
   'customers.get_mail',

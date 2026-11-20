@@ -132,6 +132,16 @@ export const connectorsRequestGet = defineOp({
   }),
 });
 
+/**
+ * 0224 (MCP read tools only, through the /mcp route's registry): the items that ever had a production run.
+ * The connector hides their stock value and unit cost (they carry the runs' labour).
+ */
+export const connectorsProducedItems = defineOp({
+  name: 'connectors.produced_items',
+  input: z.strictObject({}),
+  output: z.strictObject({ ids: z.array(z.string()) }),
+});
+
 /** The PIN again (the normal 5-minute step-up), then the one-time code. */
 export const connectorsApprove = defineOp({
   name: 'connectors.approve',
@@ -147,6 +157,12 @@ export const connectorsDeny = defineOp({
 });
 
 export const CONNECTORS_INTERNAL_ENTRIES = [
+  registerOp(connectorsProducedItems, {
+    sql: `SELECT coalesce(array_agg(x::text), '{}') AS ids FROM app.produced_item_ids() x`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) => ({ ids: ((rows[0]?.ids as string[] | null) ?? []).map(String) }),
+  }),
   registerOp(connectorsRequestGet, {
     sql: `SELECT * FROM app.connector_request($1)`,
     params: (i) => [i.requestHash],

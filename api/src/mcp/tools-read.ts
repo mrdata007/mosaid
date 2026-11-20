@@ -27,6 +27,7 @@ export const READ_TOOL_OPS = {
     'receipts.list',
     'chantiers.list',
     'drive_documents.list',
+    'connectors.produced_items',
   ],
   lister: [
     'customers.list',
@@ -42,6 +43,7 @@ export const READ_TOOL_OPS = {
     'receipts.list',
     'chantiers.list',
     'drive_documents.list',
+    'connectors.produced_items',
   ],
   consulter: [
     'customers.get',
@@ -59,6 +61,7 @@ export const READ_TOOL_OPS = {
     'drive_documents.get',
     'site_requests.get',
     'runs.get',
+    'connectors.produced_items',
   ],
   totaux: [
     'quotes.aggregate',
@@ -75,9 +78,9 @@ export const READ_TOOL_OPS = {
   tva_resume: ['vat.summary'],
   caisses: ['cash.registers'],
   paiements: ['payments.list', 'payments.get', 'supplier_payments.list', 'supplier_payments.get'],
-  stock: ['stock.on_hand', 'stock.items', 'stock.reorder', 'stock.moves', 'transfers.list', 'items.purchase_history'],
+  stock: ['stock.on_hand', 'stock.items', 'stock.reorder', 'stock.moves', 'transfers.list', 'items.purchase_history', 'connectors.produced_items'],
   chantiers: ['chantiers.list', 'chantiers.get', 'site_requests.list'],
-  production: ['runs.list', 'runs.get'],
+  production: ['runs.list', 'runs.get', 'connectors.produced_items'],
   projets: ['projects.list', 'projects.get', 'projects.aggregate'],
   marches: ['tenders.list', 'tenders.get', 'tenders.aggregate', 'guarantees.list', 'guarantees.get'],
   search: [
@@ -94,6 +97,7 @@ export const READ_TOOL_OPS = {
     'receipts.list',
     'chantiers.list',
     'drive_documents.list',
+    'connectors.produced_items',
   ],
   fetch: [
     'customers.get',
@@ -111,6 +115,7 @@ export const READ_TOOL_OPS = {
     'drive_documents.get',
     'site_requests.get',
     'runs.get',
+    'connectors.produced_items',
   ],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -498,6 +503,43 @@ export function hideRunValue(r: Row): Row {
   return r;
 }
 
+/** The ops whose rows can carry a manufactured item's value or unit cost (0224). */
+const MFG_COST_OPS = new Set(['stock.items', 'items.get', 'stock.moves', 'runs.get']);
+
+/** A row about an item made by a production run: value and unit cost removed (they carry the runs' labour). */
+const dropCost = (r: unknown, itemKey: string, made: ReadonlySet<string>): unknown => {
+  if (!r || typeof r !== 'object' || !made.has(String((r as Row)[itemKey]))) return r;
+  const { valueCentimes: _v, unitCostCentimes: _u, ...rest } = r as Row;
+  return rest;
+};
+
+/**
+ * 0224 (lead, for Ali): every op result that can show an item's stock value or unit cost goes through
+ * here; items that EVER had a production run (connectors.produced_items) lose both. Asked once per tool call.
+ */
+export function hideMfgCosts(call: OpCall): OpCall {
+  let made: Promise<ReadonlySet<string>> | null = null;
+  const produced = () => (made ??= call('connectors.produced_items', {}).then((o) => new Set((o as { ids: string[] }).ids)));
+  return async (name, input) => {
+    const out = await call(name, input);
+    if (!MFG_COST_OPS.has(name) || out === null || typeof out !== 'object') return out;
+    const ids = await produced();
+    const o = out as Row;
+    switch (name) {
+      case 'items.get':
+        return dropCost(o, 'id', ids);
+      case 'stock.items':
+        return Array.isArray(o.rows) ? { ...o, rows: o.rows.map((r) => dropCost(r, 'id', ids)) } : o;
+      case 'stock.moves':
+        return Array.isArray(o.rows) ? { ...o, rows: o.rows.map((r) => dropCost(r, 'itemId', ids)) } : o;
+      case 'runs.get':
+        return Array.isArray(o.usages) ? { ...o, usages: o.usages.map((r) => dropCost(r, 'itemId', ids)) } : o;
+      default:
+        return o;
+    }
+  };
+}
+
 interface Paging {
   page: number;
   lignes: number;
@@ -676,7 +718,7 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
     work: (args: z.output<S>, call: OpCall) => Promise<ToolOut>,
   ) => {
     server.registerTool(name, { title, description, inputSchema: inputSchema as never, annotations: READ_ANNOTATIONS }, (async (args: z.output<S>, ctx: { http?: { authInfo?: Parameters<typeof runReadTool>[1] } }) =>
-      runReadTool(deps, ctx.http?.authInfo, name, READ_TOOL_OPS[name], args, (call) => work(args, call))) as never);
+      runReadTool(deps, ctx.http?.authInfo, name, READ_TOOL_OPS[name], args, (call) => work(args, hideMfgCosts(call)))) as never);
   };
 
   // mosaid_contexte -------------------------------------------------------------------------------
