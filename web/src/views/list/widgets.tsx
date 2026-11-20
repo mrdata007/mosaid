@@ -1,12 +1,15 @@
 // Cell widgets of the list (plan W7): text, date, money, number, badge, avatar, activity, handle, star.
 // Numbers and dates go through Intl (fr-MA); amounts are the database's centimes, shown as they are.
+import { Fragment } from 'react';
+import { Link } from 'react-router';
+import { grantedRecordPath } from '../../apps/record-links';
 import { Money } from '../../i18n/Money';
 import { LOCALE } from '../../i18n';
 import { Shape } from '../../mosaid/Shape';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
 import { StarIcon } from '../icons';
 import { ActivityClock } from './ActivityClock';
-import type { ColumnDef } from './types';
+import type { CellLink, ColumnDef } from './types';
 
 const TZ = 'Africa/Casablanca';
 const qtyFmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
@@ -29,8 +32,36 @@ export function formatDateValue(v: string): string {
   return Number.isNaN(d.getTime()) ? v : dateTimeFmt.format(d);
 }
 
+const LINK_SEP = ', ';
+
+/** The records a cell names (ColumnDef.links, audit L5): a link only to a screen the person may open, else plain text. */
+function CellLinks({ links }: { links: readonly CellLink[] }) {
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  return (
+    <span className="o-cell__links">
+      {links.map((l, i) => {
+        const to = grantedRecordPath(apps, granted, l.kind, l.id);
+        return (
+          <Fragment key={`${l.kind}-${l.id}`}>
+            {i > 0 && LINK_SEP}
+            {to ? (
+              <Link className="o-cell__link" to={to} onClick={(e) => e.stopPropagation()}>
+                {l.text}
+              </Link>
+            ) : (
+              <span>{l.text}</span>
+            )}
+          </Fragment>
+        );
+      })}
+    </span>
+  );
+}
+
 export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
   const label = useLabel();
+  if (col.links) return <CellLinks links={col.links(row)} />;
   const v = col.value(row);
   switch (col.widget) {
     case 'money':

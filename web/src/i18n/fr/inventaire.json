@@ -163,8 +163,13 @@
     },
     "fields": {
       "customer": "Adresse de livraison",
-      "location": "Emplacement d'origine"
+      "location": "Emplacement d'origine",
+      "invoice": "Facture"
     },
+    "columns": {
+      "invoice": "Facture"
+    },
+    "invoiceDraft": "Facture brouillon",
     "cancel": {
       "bodyDraft": "Ce bon de livraison n'a encore rien fait sortir du stock : il sera simplement annulé.",
       "bodyPosted": "Les produits reviendront en stock. Impossible si une facture en cours y est liée."

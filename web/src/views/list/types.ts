@@ -2,6 +2,7 @@
 import { defineOp, listPage, z, type ImportTargetKey, type OpDef, type OpOutput } from '@erp/contract';
 import type { ComponentType } from 'react';
 import type { PermissionCode } from '../../apps/permissions';
+import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
 import type { ListQueryLike, SearchDef } from '../search/model';
@@ -11,6 +12,13 @@ export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 
 
 /** number = a quantity (decimal string from the server), right-aligned, 2 decimals as the reference. */
 export type Widget = 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
+
+/** One record a cell names (audit L5): drawn as a link only when the person may open its screen (apps/record-links.ts). */
+export interface CellLink {
+  kind: RecordKind;
+  id: string;
+  text: string;
+}
 
 /** The rows of a ListPage answer. */
 export type RowOf<T extends OpDef> = OpOutput<T> extends { rows: (infer R)[] } ? R : never;
@@ -49,6 +57,11 @@ export interface ColumnDef<Row> {
   stub?: boolean;
   /** Permissions the column needs (me.permissions); without them it is not drawn, not even in the optional menu. */
   needs?: readonly PermissionCode[];
+  /**
+   * text: the records the cell names, each a link to its screen when the person holds the target app's and action's
+   * codes (registry grantsApp / grantsAction), plain text otherwise; a click on a link does not open the row.
+   */
+  links?: (row: Row) => readonly CellLink[];
 }
 
 /** What a live selection action's dialog gets: the chosen rows' ids (in the list's order) and a way to close. */
