@@ -139,13 +139,13 @@ describe('BUG-4: total and footer lines are skipped, never created', () => {
     );
     expect((await h.upload(owner, id, file, 'customers', 'pied.csv')).status).toBe(200);
     const hash = await h.mapJob(owner, id, { name: 0, ice: 1, city: 2, paymentTermsDays: 3 });
-    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 2, warning: 3 });
+    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 3, warning: 2 });
     const rows = await h.rowsOf(owner, id);
     expect(rows.rows.map((r) => [r.line, r.status, r.code])).toEqual([
       [2, 'ok', null],
       [3, 'warning', 'footer_skipped'],
       [4, 'ok', null],
-      [5, 'warning', 'footer_skipped'],
+      [5, 'ok', 'blank_line'], // BUG-7: an empty line is skipped without a word
       [6, 'warning', 'footer_skipped'],
     ]);
     expect(importMessage('footer_skipped', rows.rows[4]!.params as never)).toBe('ligne ignorée : ligne de total ou de bas de tableau (« Total clients exportés »), pas une fiche');

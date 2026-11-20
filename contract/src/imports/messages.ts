@@ -32,6 +32,8 @@ export const IMPORT_ENGINE_CODES = [
   'formula_no_value',
   // a hidden column of the sheet, left out of the import ({column})
   'hidden_column_ignored',
+  // an empty line inside the data (BUG-7): skipped without a word, never a refusal
+  'blank_line',
 ] as const;
 export type ImportEngineCode = (typeof IMPORT_ENGINE_CODES)[number];
 
@@ -82,6 +84,7 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   // for the file reader (parse.ts): where the too-long cell is ({line}, {column} = its header or letter, {max})
   cell_too_long: (p) =>
     `cellule trop longue${p.line ? ` ligne ${p.line}` : ''}${p.column ? `, colonne « ${p.column} »` : ''}${p.max ? ` (${p.max} caractères au plus)` : ''}`,
+  blank_line: () => 'ligne vide ignorée',
   hidden_column_ignored: (p) => `colonne masquée${p.column ? ` « ${p.column} »` : ''} ignorée (affichez-la dans Excel pour l'importer)`,
   // the same codes as the screens (a selection; any other code falls back to the generic sentence)
   forbidden_role: () => "vous n'avez pas le droit de créer cet élément",

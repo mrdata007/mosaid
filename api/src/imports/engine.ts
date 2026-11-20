@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import {
   cellText,
   fold,
+  isFormulaNoValue,
   isPersonalHeader,
   maskCells,
   maskHeader,
@@ -267,6 +268,11 @@ async function runSteps(tx: BatchTx, deps: EngineDeps, steps: readonly ImportSte
 
 /** The code of a total / footer line: shown, never a record, never a refusal that blocks the file. */
 export const FOOTER = 'footer_skipped';
+/** BUG-7: an empty line anywhere in the data: skipped without a word (test: ok; run: not imported). */
+export const BLANK = 'blank_line';
+/** Lines that are neither a record nor a refusal. */
+export const SKIPPED: ReadonlySet<string> = new Set([FOOTER, BLANK]);
+const skipped = (code: string | null | undefined): boolean => code !== null && code !== undefined && SKIPPED.has(code);
 const TOTAL_LABEL = /^(?:sous[\s-]*(?:total|totaux)|total(?:\s+g[eé]n[eé]ral)?|totaux|grand\s+total|montant\s+total)(?![\p{L}\d])/iu;
 const NUMERIC_KINDS: ReadonlySet<string> = new Set(['money', 'decimal', 'integer']);
 /** At most this many name-only lines at the end of a file are taken for a footer. */
@@ -321,13 +327,24 @@ export function footerLines(meta: AnyImportTarget['meta'], head: Pick<ImportJobH
   return out;
 }
 
-/** Parses staged lines: a masked personal value is refused before the target sees it; a footer is skipped. */
+/** True when no mapped column of the line holds anything (BUG-7: skipped without a word, wherever it is). */
+export function blankLine(mapping: ImportJobHead['mapping'], cells: readonly ImportCell[]): boolean {
+  return Object.values(mapping).every((col) => typeof col !== 'number' || !filled(cells[col]));
+}
+
+/**
+ * Parses staged lines: an empty line is skipped, a footer too; a formula with no saved value in a mapped
+ * column (BUG-7) and a masked personal value are refused before the target sees the line.
+ */
 function parseRows(target: AnyImportTarget, head: ImportJobHead, rows: readonly Row[], lookups: unknown, options: unknown): Parsed[] {
   const footers = footerLines(target.meta, head, rows);
   return rows.map((row) => {
     const cells = fieldCells(head.mapping, row.cells);
+    if (blankLine(head.mapping, row.cells)) return { row, cells, parsed: { ok: false, issues: [{ code: BLANK }] } };
     const foot = footers.get(row.line);
     if (foot !== undefined) return { row, cells, parsed: { ok: false, issues: [{ code: FOOTER, params: foot ? { value: foot } : {} }] } };
+    const formula = target.meta.fields.find((f) => isFormulaNoValue(cells[f.key] ?? null));
+    if (formula) return { row, cells, parsed: { ok: false, issues: [{ code: 'formula_no_value', params: { field: formula.labelFr } }] } };
     const masked = maskedPersonalFields(target.meta, cells);
     if (masked.length > 0) {
       const field = target.meta.fields.find((f) => f.key === masked[0])?.labelFr ?? masked[0]!;
@@ -355,13 +372,17 @@ function prepared(target: AnyImportTarget, head: ImportJobHead, list: Parsed[], 
 const masks = (meta: AnyImportTarget['meta'], cells: FieldCells, list: readonly ImportIssue[] | undefined) =>
   (list ?? []).map((w) => ({ code: w.code, params: maskParams(meta, cells, w.params) }));
 
-/** A footer line's result: a remark in the test (it never blocks the file), "not imported" in the run. */
-function footerResult(meta: AnyImportTarget['meta'], p: Parsed, phase: 'check' | 'run', issue: ImportIssue): ImportLineResult {
+/**
+ * A skipped line's result (never blocks the file): a footer is a remark in the test, an empty line is ok
+ * there (nothing to say); both are "not imported" in the run.
+ */
+function skipResult(meta: AnyImportTarget['meta'], p: Parsed, phase: 'check' | 'run', issue: ImportIssue): ImportLineResult {
+  if (issue.code === BLANK) return { line: p.row.line, status: phase === 'check' ? 'ok' : 'error', code: BLANK, params: null };
   return { line: p.row.line, status: phase === 'check' ? 'warning' : 'error', code: FOOTER, params: maskParams(meta, p.cells, issue.params) };
 }
 
-/** A refusal that counts: any error but a skipped footer line. */
-export const blocking = (r: Pick<ImportLineResult, 'status' | 'code'>): boolean => r.status === 'error' && r.code !== FOOTER;
+/** A refusal that counts: any error but a skipped (footer / empty) line. */
+export const blocking = (r: Pick<ImportLineResult, 'status' | 'code'>): boolean => r.status === 'error' && !skipped(r.code);
 
 /** The value of a cell as a message shows it: text, at most 60 characters. */
 function shownValue(v: ImportCell | undefined): string | null {
@@ -425,7 +446,7 @@ async function processLine(c: ChunkCtx, p: Parsed): Promise<ImportLineResult> {
   const meta = target.meta;
   const { row, cells, parsed } = p;
   const refused = (issue: ImportIssue): ImportLineResult => ({ line: row.line, status: 'error', code: issue.code, params: maskParams(meta, cells, issue.params) });
-  if (!parsed.ok && parsed.issues[0]?.code === FOOTER) return footerResult(meta, p, phase, parsed.issues[0]);
+  if (!parsed.ok && skipped(parsed.issues[0]?.code)) return skipResult(meta, p, phase, parsed.issues[0]!);
   if (!parsed.ok) return refused(parsed.issues[0] ?? { code: 'invalid_value' });
   const fileIssue = c.fileIssues.get(row.line);
   if (fileIssue) return refused(fileIssue);
@@ -486,12 +507,12 @@ async function processWhole(c: ChunkCtx, list: Parsed[]): Promise<ImportLineResu
   const meta = target.meta;
   const lineResults = list.map((p): ImportLineResult | null => {
     const issue = !p.parsed.ok ? (p.parsed.issues[0] ?? { code: 'invalid_value' }) : c.fileIssues.get(p.row.line);
-    if (issue?.code === FOOTER) return footerResult(meta, p, phase, issue);
+    if (issue && skipped(issue.code)) return skipResult(meta, p, phase, issue);
     return issue ? { line: p.row.line, status: 'error', code: issue.code, params: maskParams(meta, p.cells, issue.params) } : null;
   });
   const valid = list.filter((_, i) => lineResults[i] === null);
-  // footer lines are neither a record nor a refusal: the file is judged without them
-  const footers = lineResults.filter((r) => r?.code === FOOTER).length;
+  // footer and empty lines are neither a record nor a refusal: the file is judged without them
+  const footers = lineResults.filter((r) => skipped(r?.code)).length;
   const allLines = (status: 'ok' | 'created' | 'already_imported' | 'error' | 'warning', extra: Partial<ImportLineResult> = {}) =>
     list.map((p, i): ImportLineResult => {
       const own = lineResults[i];
@@ -536,11 +557,11 @@ class FileRefused extends Error {
 
 /** afterRun's refusal on a chunk's results: the issue on the first line, every other line blocked. */
 function refusedByAfterRun(results: ImportLineResult[], issue: { code: string; params: Record<string, string | number | null> | null }): ImportLineResult[] {
-  const first = results.findIndex((r) => r.code !== FOOTER);
+  const first = results.findIndex((r) => !skipped(r.code));
   return results.map((r, i): ImportLineResult =>
     i === first
       ? { line: r.line, status: 'error', code: issue.code, params: issue.params, key: r.key ?? null }
-      : r.status === 'error' || r.code === FOOTER
+      : r.status === 'error' || skipped(r.code)
         ? r
         : { line: r.line, status: 'warning', code: 'blocked_by_other_line', key: r.key ?? null, warnings: r.warnings ?? null },
   );
@@ -599,7 +620,7 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
     else for (const p of slice) results.push(await processLine(ctx, p));
     // the last word, in the transaction of the chunk that ends the file
     if (target.afterRun && fromRow + begin.rows.length === head.rowCount && !results.some(blocking)) {
-      const done = new Set(results.filter((r) => r.status !== 'error' && r.code !== FOOTER).map((r) => r.line));
+      const done = new Set(results.filter((r) => r.status !== 'error' && !skipped(r.code)).map((r) => r.line));
       const issue = await target.afterRun(ctxL, okLines(head, slice.filter((p) => done.has(p.row.line))), options);
       if (issue) {
         const refusedResults = refusedByAfterRun(results, { code: issue.code, params: issue.params ? maskParams(target.meta, {}, issue.params) : null });
@@ -632,8 +653,8 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
       // all or nothing: nothing was written. The outcome is recorded as a check of the whole file, so
       // the job is checked with its errors and run stays refused until the file is fixed.
       const results = e.results.map((r): ImportLineResult =>
-        r.code === FOOTER
-          ? { ...r, status: 'warning' }
+        skipped(r.code)
+          ? { ...r, status: r.code === BLANK ? 'ok' : 'warning' }
           : r.status === 'error'
             ? r
             : { line: r.line, status: 'warning', code: 'blocked_by_other_line', key: r.key ?? null, warnings: r.warnings ?? null },
@@ -689,7 +710,7 @@ export async function reportLines(deps: EngineDeps, token: string, jobId: string
       for (let offset = 0; offset < head.rowCount; offset += 200) {
         const page = (await tx.run(OPS.rows, { jobId, onlyErrors: true, offset, limit: 200 })) as { total: number; rows: ReportLine[] };
         for (const r of page.rows) {
-          if (r.status !== 'error' || r.code === FOOTER) continue;
+          if (r.status !== 'error' || skipped(r.code)) continue;
           // imports.rows gives the file's line; imports.cells the staged one. An ended job: imports.rows'
           // cells, masked again with the target's own field list (imports.rows masks from the contract catalogue)
           const own = raw ? (raw.get(r.line - head.headerRow + 1) ?? null) : r.cells === null ? null : maskCells(target.meta, head.mapping, r.cells, head.headers);

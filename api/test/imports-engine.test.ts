@@ -336,12 +336,12 @@ describe('check (dry run) and run', () => {
     const file = csv(['Pied Un;001234567000489;', 'Pied Deux;001234567000490;', 'TOTAL;;', ';;', 'Total clients exportés : 2;;']);
     expect((await upload(owner, id, file, 'test_block')).status).toBe(200);
     const h = await mapJob(owner, id);
-    expect((await checkAll(owner, id)).counts).toEqual({ ok: 2, warning: 3 });
+    expect((await checkAll(owner, id)).counts).toEqual({ ok: 3, warning: 2 });
     expect((await rowsOf(owner, id)).rows.map((x) => [x.line, x.status, x.code])).toEqual([
       [2, 'ok', null],
       [3, 'ok', null],
       [4, 'warning', 'footer_skipped'],
-      [5, 'warning', 'footer_skipped'],
+      [5, 'ok', 'blank_line'], // BUG-7: an empty line, skipped without a word
       [6, 'warning', 'footer_skipped'],
     ]);
     const end = await runAll(owner, id, h);

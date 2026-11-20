@@ -22,7 +22,9 @@ import {
   ImportRunBody,
   ImportTemplateParams,
   ImportUploadQuery,
+  ImportUploadReparse,
   importMessage,
+  isFormulaNoValue,
   visibleTargets,
   type ImportFileErrorCode,
 } from '@erp/contract';
@@ -52,6 +54,8 @@ export interface ImportRouteDeps {
 }
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/** The upload's query: the job, plus the person's "read again" choices (BUG-1 header line, BUG-2 sheet). */
+const UploadQuery = ImportUploadQuery.extend(ImportUploadReparse.shape);
 const tooLarge = (): Error => Object.assign(new Error('too_large'), { statusCode: 413 });
 
 /** HTTP status of a refused file (D3): 413 too large, 429 parser busy, else 400. */
@@ -117,7 +121,9 @@ export const REASON_HEADER = 'Motif du refus (Mosaid)';
 
 /** One line of the refused-lines file: its cells as typed, then "ligne N : why". */
 export function reportRow(l: { line: number; cells: (string | number | boolean | null)[] | null; code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }, width: number): WriteCell[] {
-  return [...Array.from({ length: width }, (_, i) => l.cells?.[i] ?? null), `ligne ${l.line} : ${lineMessages(l)}`];
+  // a formula with no saved value went in empty (BUG-7): it goes back empty
+  const cell = (c: string | number | boolean | null | undefined) => (c === undefined || isFormulaNoValue(c) ? null : c);
+  return [...Array.from({ length: width }, (_, i) => cell(l.cells?.[i])), `ligne ${l.line} : ${lineMessages(l)}`];
 }
 
 /** The headers every answer of the import scopes carries (downloads included). */
@@ -150,7 +156,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       const token = sessionToken(req, deps.cookies);
       const session = token ? await inTransaction(deps.pool, (conn) => deps.sessions(conn, token)) : null;
       if (!session || !token) return reply.code(401).send({ code: 'no_session' });
-      const q = ImportUploadQuery.safeParse(req.query ?? {});
+      const q = UploadQuery.safeParse(req.query ?? {});
       if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
       await precheckUpload(engine, token, q.data.id, q.data.target);
       return payload;
@@ -171,20 +177,27 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
     scope.post('/v1/imports', { config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
       const token = sessionToken(req, deps.cookies);
       if (!token) return reply.code(401).send({ code: 'no_session' });
-      const q = ImportUploadQuery.safeParse(req.query ?? {});
+      const q = UploadQuery.safeParse(req.query ?? {});
       if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
       const bytes = req.body;
       if (!Buffer.isBuffer(bytes) || bytes.length === 0) return reply.code(400).send({ code: 'empty_file' });
       const target = targetOf(engine, q.data.target);
       let sheet;
       try {
-        sheet = await parseUpload(bytes, { maxRows: target.meta.maxRows });
+        sheet = await parseUpload(bytes, {
+          maxRows: target.meta.maxRows,
+          preferSheet: q.data.sheet,
+          headerRow: q.data.headerRow,
+          headerFields: target.meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases] })),
+        });
       } catch (e) {
         if (!(e instanceof ImportFileError)) throw e;
         req.log.info({ jobId: q.data.id, target: q.data.target, refused: e.code }, 'import_file_refused');
-        return reply.code(fileErrorStatus(e.code)).send({ code: e.code });
+        // params say where (cell_too_long: line, column header, max), never a cell value
+        return reply.code(fileErrorStatus(e.code)).send(e.params ? { code: e.code, params: e.params } : { code: e.code });
       }
-      return stageUpload(engine, token, q.data, bytes, sheet);
+      const answer = await stageUpload(engine, token, { id: q.data.id, target: q.data.target, name: q.data.name }, bytes, sheet);
+      return { ...answer, sheets: sheet.sheets, headerRow: sheet.headerRow, headerChoices: sheet.headerChoices, hiddenColumns: sheet.hiddenColumns };
     });
   });
 

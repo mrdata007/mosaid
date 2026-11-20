@@ -67,7 +67,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       key: 'amount',
       labelFr: 'Reste à payer',
       labelAr: 'المبلغ المتبقي',
-      aliases: ['Reste dû', 'Restant dû', 'Montant dû', 'Montant restant', 'Solde', 'Solde dû', 'Reste', 'Amount due', 'Residual', 'Montant résiduel', 'الباقي'],
+      aliases: ['Reste dû', 'Restant dû', 'Montant dû', 'Montant restant', 'Solde', 'Solde dû', 'Reste', 'Amount due', 'Residual', 'Montant résiduel', 'الباقي', 'Montant TTC', 'Total TTC', 'Net à payer'],
       required: true,
       kind: 'money',
       example: '12 500,00',
