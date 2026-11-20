@@ -9,6 +9,7 @@ import { LoginIdentifier } from '@erp/contract';
 import { ApiFailure } from '../api/errors';
 import { AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
+import { ForgotPasswordLink } from './PasswordResetPage';
 import { useSession } from './session';
 
 /** The sentence of a refused password login (the server's code; anything else: the shared auth messages). */
@@ -99,6 +100,8 @@ export function PasswordLoginForm() {
       <button className="mo-auth__submit" type="submit" disabled={!ready || busy}>
         {t('password.submit')}
       </button>
+      {/* 0194: shown only when the server can send e-mail codes */}
+      <ForgotPasswordLink />
     </form>
   );
 }

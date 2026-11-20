@@ -1,7 +1,7 @@
 // Systray bell (0156): the owner's and the admins' notices — a person locked out after 5 wrong PINs (for
 // how long, or until unlocked), an owner who recovered his account by a code; 0193: an access sheet used
 // (account activated), a new browser confirmed by its first PIN, a password lock, a password changed. Drawn only when the caller
-// has notices (a worker never has any). Opening the menu marks them read; a row opens the person.
+// has notices (0194: a person also sees his own: email_cleared opens Mon profil). Opening the menu marks them read; a row opens the person.
 // Times: relative, from the server's instant (chatter/time.ts, Casablanca).
 import type { noticesMine, OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,6 +35,8 @@ export function noticeText(t: TFunction<'shell'>, n: Pick<Notice, 'kind' | 'subj
       return t('notices.newBrowser', { name });
     case 'password_changed':
       return t('notices.passwordChanged', { name });
+    case 'email_cleared':
+      return t('notices.emailCleared');
     case 'password_locked':
       return n.lockMinutes === null ? t('notices.passwordLockedUntilUnlocked', { name }) : t('notices.passwordLockedFor', { name, count: n.lockMinutes });
     case 'member_locked':
@@ -82,7 +84,7 @@ export function NoticeMenu() {
           {rows.map((n) => (
             <Link
               key={n.id}
-              to={`/a/parametres/utilisateurs/${encodeURIComponent(n.subjectUserId)}`}
+              to={n.kind === 'email_cleared' ? '/profil' : `/a/parametres/utilisateurs/${encodeURIComponent(n.subjectUserId)}`}
               className="o-activity-menu__group o-notice"
               data-unread={n.read ? undefined : 'true'}
               role="menuitem"

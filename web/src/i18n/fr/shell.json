@@ -32,7 +32,8 @@
     "passwordLockedFor_one": "{{name}} est bloqué {{count}} minute (5 mots de passe faux)",
     "passwordLockedFor_other": "{{name}} est bloqué {{count}} minutes (5 mots de passe faux)",
     "passwordLockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (mots de passe faux)",
-    "passwordChanged": "{{name}} a changé son mot de passe"
+    "passwordChanged": "{{name}} a changé son mot de passe",
+    "emailCleared": "Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil"
   },
   "sections": "Menus de l'application",
   "catalogueApps": {
@@ -69,5 +70,14 @@
     "iot": "IoT",
     "applications": "Applications",
     "parametres": "Paramètres"
+  },
+  "profile": "Mon profil",
+  "owner": {
+    "adminsTitle": "Qui a un rôle d'administrateur et depuis quand",
+    "adminsHelp": "Votre compte est activé. Ces personnes peuvent gérer les utilisateurs de la société. Vous pouvez changer leur rôle dans Paramètres › Utilisateurs.",
+    "adminsRow": "{{name}} : {{role}}, depuis le {{date}}",
+    "dismiss": "J'ai compris",
+    "notActivated": "{{name}} : le propriétaire n'a pas encore activé son compte.",
+    "notActivatedHelp": "Mosaid lui remettra sa fiche d'accès après l'avoir rappelé sur son numéro."
   }
 }

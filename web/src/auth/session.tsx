@@ -9,7 +9,7 @@ import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi } from './web-api';
 
-export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover';
+export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
 
 /** Wrong PINs in a row before the database locks the person (0038: locks at 5). */
 export const MAX_TRIES = 5;
