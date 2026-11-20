@@ -68,8 +68,13 @@ describe('contracts.dossier', () => {
       paidCentimes: 0,
       outstandingCentimes: 0,
       invoiceCount: 0,
+      attachementCount: 0,
+      workDoneHtCentimes: null,
+      workDoneRevisionHtCentimes: null,
+      workNotBilledHtCentimes: null,
+      billedAheadHtCentimes: null,
     });
-    expect(d.costs).toMatchObject({ totalCentimes: 0, marginTodayCentimes: 0, marginTodayBp: null, contractHtCentimes: 29_000_000, plannedCostCentimes: null, expectedMarginCentimes: null });
+    expect(d.costs).toMatchObject({ totalCentimes: 0, marginBase: 'billed', marginBaseHtCentimes: 0, marginTodayCentimes: 0, marginTodayBp: null, contractHtCentimes: 29_000_000, plannedCostCentimes: null, expectedMarginCentimes: null });
   });
 
   it('ventes (no costs.view): costs null, the rest the same', async () => {
