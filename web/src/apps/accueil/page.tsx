@@ -49,7 +49,7 @@ const SHEETS_INPUT = { projectId: null, statuses: ['signe' as const], from: null
 /** Material requests still 'demande': the list's total only. */
 const REQUESTS_INPUT = { filters: ['demande'] as 'demande'[], groupBy: null, search: null, sort: { field: 'date' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, projectId: null };
 /** Papers expiring within 30 days or expired (Pièces de la société, same filters): the total only. */
-const PAPERS_INPUT = { filters: ['expiring', 'expired'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expires' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null };
+const PAPERS_INPUT = { filters: ['expiring', 'expired'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expires' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false };
 
 function Line({ line }: { line: TileLine }) {
   const { t } = useTranslation('accueil');
