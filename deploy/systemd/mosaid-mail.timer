@@ -1,0 +1,12 @@
+# Every day at 08:00 server time (Africa/Casablanca). Not enabled by install.sh (see the service).
+# Persistent: a run missed while the server was off happens at boot; the outbox keeps it once-only.
+[Unit]
+Description=Mosaid automatic e-mails
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

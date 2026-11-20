@@ -1,0 +1,20 @@
+# The automatic e-mails (design docs/superpowers/specs/2026-11-20-email-notifications-design.md): payment
+# reminders, quote follow-ups and statements to customers, the owner summary, the Marchés digests.
+# Each e-mail goes out once per period (the outbox); a company whose master switch is off is never touched;
+# without the Brevo keys, MAIL_UNSUBSCRIBE_SECRET or MAIL_PUBLIC_URL the job only previews.
+# Copied by install.sh but NOT enabled: switch it on only when Ali turns the e-mails on, once
+# DATABASE_MAILER_URL (deploy/mailer-login.sql) is in the env file:
+#   sudo systemctl enable --now mosaid-mail.timer
+# Dry run by hand: deploy/mosaid.sh send-notifications --dry-run
+[Unit]
+Description=Mosaid automatic e-mails
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh send-notifications
+TimeoutStartSec=1h

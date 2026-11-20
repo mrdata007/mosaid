@@ -11,7 +11,8 @@
 //   RECOVERY_EMAIL_FROM  sender address, as {{from}} in the template (optional)
 //   RECOVERY_SMS_FROM    sender number / name, as {{from}} (optional)
 //   RECOVERY_*_FORMAT    json (default) or form (application/x-www-form-urlencoded, e.g. Twilio)
-// Placeholders: {{to}} {{text}} {{subject}} {{from}} {{key}} in the body; each value is JSON-escaped
+// Placeholders: {{to}} {{text}} {{subject}} {{from}} {{key}} in the body, and {{fromName}} {{replyTo}}
+// (automatic e-mails, api/src/mail/mailer.ts; default 'Mosaid' and {{from}}); each value is JSON-escaped
 // (json) or URL-encoded (form) where it goes, so a value can never break the body or add a field.
 // In the header line: {{key}} (the key as is) or {{key64}} (base64 of the key: HTTP Basic with a key
 // written "user:password", e.g. Twilio's "AccountSid:AuthToken"). The template is checked at start.
@@ -45,11 +46,15 @@ export const RECOVERY_SUBJECT = 'Mosaid : code de récupération';
 export const recoveryText = (code: string) =>
   `Mosaid : votre code de récupération est ${code}. Il expire dans 10 minutes. Ne le donnez à personne.`;
 
-const PLACEHOLDER = /\{\{(to|text|subject|from|key)\}\}/g;
+const PLACEHOLDER = /\{\{(to|text|subject|from|key|fromName|replyTo)\}\}/g;
+
+/** Values of a template. fromName / replyTo (automatic e-mails, 2026-11-20) default to 'Mosaid' / from. */
+export type FillValues = Record<'to' | 'text' | 'subject' | 'from' | 'key', string> & Partial<Record<'fromName' | 'replyTo', string>>;
 
 /** The template with every placeholder replaced by its JSON-escaped (json) or URL-encoded (form) value. */
-export function fill(template: string, v: Record<'to' | 'text' | 'subject' | 'from' | 'key', string>, format: 'json' | 'form' = 'json'): string {
-  return template.replace(PLACEHOLDER, (_m, name: keyof typeof v) => (format === 'form' ? encodeURIComponent(v[name]) : JSON.stringify(v[name]).slice(1, -1)));
+export function fill(template: string, v: FillValues, format: 'json' | 'form' = 'json'): string {
+  const all: Record<string, string> = { ...v, fromName: v.fromName ?? 'Mosaid', replyTo: v.replyTo ?? v.from };
+  return template.replace(PLACEHOLDER, (_m, name: string) => (format === 'form' ? encodeURIComponent(all[name]!) : JSON.stringify(all[name]).slice(1, -1)));
 }
 
 /** The header value: {{key}} as is, {{key64}} base64 of the key (HTTP Basic). */
