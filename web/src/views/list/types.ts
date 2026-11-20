@@ -119,6 +119,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.
    */
   importTarget?: ImportTargetKey;
+  /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
+  groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
 }
 
 /** A page cut in the web from a small whole set (ListViewDef.source 'local'). */

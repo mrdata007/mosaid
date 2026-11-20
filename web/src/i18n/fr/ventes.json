@@ -35,7 +35,11 @@
     "listesPrix": "Listes de prix",
     "limitesRemise": "Limites de remise",
     "conditionnements": "Conditionnements",
-    "codesBarres": "Codes-barres d'emballage"
+    "codesBarres": "Codes-barres d'emballage",
+    "mesClients": "Mes clients",
+    "porteeVendeurs": "Portée des vendeurs",
+    "zonesLivraison": "Zones de livraison",
+    "alerteCredit": "Alerte de crédit"
   },
   "devis": {
     "columns": {
@@ -205,7 +209,8 @@
         "customer": "Client",
         "status": "Statut",
         "month": "Date de la commande : Mois",
-        "year": "Date de la commande : Année"
+        "year": "Date de la commande : Année",
+        "salesperson": "Vendeur"
       }
     }
   },
@@ -1009,5 +1014,204 @@
     "percentSign": "%",
     "grams": "g",
     "gramsValue": "{{g}} g"
+  },
+  "credit": {
+    "tab": "Comptabilité",
+    "section": "Limites de crédit",
+    "limit": "Limite de crédit",
+    "maxDays": "Jours de retard max.",
+    "noLimit": "Aucune limite",
+    "noCheck": "Pas de contrôle",
+    "limitHelp": "Avertissement seulement : au-delà, le devis affiche une alerte orange et reste confirmable. Pour arrêter les commandes, bloquez le client.",
+    "save": "Enregistrer",
+    "saved": "Enregistré",
+    "daysValue_one": "{{count}} jour",
+    "daysValue_other": "{{count}} jours",
+    "termsNote": "Délai de plus de {{days}} jours : voir le comptable.",
+    "colour": {
+      "green": "Dans la limite",
+      "orange": "Proche de la limite",
+      "red": "Limite atteinte ou retard"
+    },
+    "alert": {
+      "limit": "{{name}} a atteint sa limite de crédit de : {{limit}}",
+      "total": "Montant total dû (y compris ce document) : {{total}}",
+      "days": "{{name}} a une facture en retard de {{days}} jours (maximum : {{max}} jours).",
+      "bounced": "Un chèque ou une LCN impayé n’est pas encore réglé.",
+      "colourOnly": "{{name}} a atteint sa limite de crédit ou a un retard de paiement."
+    },
+    "card": {
+      "title": "Crédit du client",
+      "bar": "Encours du client par rapport à sa limite",
+      "invoices": "Factures ouvertes",
+      "instruments": "Chèques et LCN en attente",
+      "delivered": "Livré non facturé",
+      "orders": "Commandes ouvertes",
+      "onAccount": "Acomptes et avoirs",
+      "exposure": "Encours total",
+      "noneLate": "Aucune facture en retard",
+      "oldestLate": "Plus ancien retard : {{days}} jours",
+      "warnPct": "orange à partir de {{pct}} % de la limite",
+      "bounced_one": "{{count}} impayé ({{amount}}), compté dans la facture rouverte.",
+      "bounced_other": "{{count}} impayés ({{amount}}), comptés dans les factures rouvertes.",
+      "unsettled": "Pas encore réglé."
+    },
+    "settings": {
+      "title": "Alerte de crédit",
+      "help": "Un client passe à l’orange à partir de ce pourcentage de sa limite de crédit. Au-delà de la limite, le devis affiche une alerte : rien n’est bloqué. Le changement demande votre code PIN.",
+      "label": "Orange à partir de",
+      "suffix": "% de la limite",
+      "save": "Enregistrer",
+      "saved": "Enregistré",
+      "invalid": "Un nombre entier de 1 à 100.",
+      "default": "Aucun client encore : la valeur par défaut est {{pct}} %."
+    },
+    "hold": {
+      "badge": "Bloqué (crédit)",
+      "strip": "Client bloqué pour crédit : {{reason}}",
+      "since": "Depuis le {{since}} · par {{name}}",
+      "sinceOnly": "Depuis le {{since}}",
+      "help": "Tant que le client est bloqué, ses commandes ne peuvent pas être confirmées ni livrées. Les devis, la facturation de ce qui est livré et les paiements restent possibles.",
+      "hold": "Bloquer le client",
+      "lift": "Débloquer",
+      "holdTitle": "Bloquer le client",
+      "liftTitle": "Débloquer le client",
+      "reason": "Motif",
+      "holdPlaceholder": "Ex. : chèque impayé, en attente de règlement",
+      "liftPlaceholder": "Ex. : règlement reçu",
+      "required": "Le motif est obligatoire.",
+      "pinNote": "Votre code PIN sera demandé.",
+      "confirmHold": "Bloquer",
+      "confirmLift": "Débloquer",
+      "retry": "Réessayer",
+      "cancel": "Annuler",
+      "held": "Client bloqué pour crédit",
+      "lifted": "Client débloqué",
+      "errors": {
+        "pin": "Code PIN non confirmé : rien n’a été changé.",
+        "network": "Pas de connexion. Réessayez : le même envoi sera reconnu.",
+        "forbidden": "Seuls le gérant et le responsable crédit peuvent bloquer ou débloquer un client.",
+        "not_found": "Client introuvable : rechargez la page.",
+        "invalid_event": "Le blocage a peut-être déjà été enregistré : rechargez la page et vérifiez.",
+        "generic": "Le changement n’a pas pu être enregistré. Réessayez."
+      },
+      "repStrip": "Client bloqué pour crédit : {{reason}} — la commande ne pourra pas être confirmée ni livrée",
+      "repStripNoReason": "Client bloqué pour crédit — la commande ne pourra pas être confirmée ni livrée"
+    }
+  },
+  "reps": {
+    "salesperson": "Vendeur",
+    "errors": {
+      "already_decided": "Ce devis est déjà envoyé au bureau.",
+      "empty_document": "Ajoutez au moins un produit.",
+      "owner_role_locked": "Le rôle du propriétaire voit tous les clients : il ne se change pas."
+    },
+    "customer": {
+      "section": "Vendeur et tournée",
+      "salesperson": "Vendeur",
+      "nobody": "Aucun vendeur",
+      "zone": "Zone",
+      "noZone": "Aucune zone",
+      "visitNote": "Note de visite",
+      "save": "Enregistrer"
+    },
+    "scopes": {
+      "title": "Portée des vendeurs",
+      "help": "Quels clients un vendeur voit sur son téléphone : seulement les siens (par défaut) ou tous. Une personne sans réglage suit son rôle. Le bureau des ventes voit toujours tous les clients.",
+      "roles": "Rôles",
+      "people": "Personnes",
+      "columns": {
+        "role": "Rôle",
+        "scope": "Clients vus",
+        "person": "Personne",
+        "own": "Réglage propre",
+        "effective": "Effectif"
+      },
+      "scope": {
+        "own": "Ses clients",
+        "all": "Tous les clients"
+      },
+      "notSet": "Non réglé",
+      "fromRole": "Comme son rôle",
+      "emptyRoles": "Aucun rôle.",
+      "emptyPeople": "Aucune personne."
+    },
+    "zones": {
+      "title": "Zones de livraison",
+      "help": "Les zones servent à classer les clients par tournée de visite et de livraison.",
+      "columns": {
+        "position": "Ordre",
+        "name": "Zone",
+        "active": "Active"
+      },
+      "empty": "Aucune zone pour l’instant.",
+      "newName": "Nouvelle zone",
+      "add": "Ajouter",
+      "save": "Enregistrer"
+    },
+    "mine": {
+      "title": "Mes clients",
+      "online": "Connexion nécessaire : la commande part au bureau quand vous l’envoyez.",
+      "search": "Rechercher un client",
+      "empty": "Aucun client",
+      "emptyHelp": "Le bureau vous attribue vos clients.",
+      "noMatch": "Aucun client ne correspond.",
+      "notMine": "Ce client ou ce devis n’est pas dans votre liste.",
+      "balance": "Solde ouvert : {{amount}}",
+      "newOrder": "Nouvelle commande",
+      "quotes": "Devis",
+      "orders": "Commandes",
+      "noQuote": "Aucun devis.",
+      "noOrder": "Aucune commande.",
+      "draftName": "Brouillon",
+      "state": {
+        "draft": "Brouillon",
+        "submitted": "Envoyé au bureau",
+        "sent": "Envoyé au client",
+        "confirmed": "Confirmé",
+        "closed": "Clos"
+      },
+      "orderState": {
+        "open": "En cours",
+        "closed": "Terminée",
+        "cancelled": "Annulée"
+      },
+      "readOnly": "Lecture seule",
+      "noLine": "Aucun produit pour l’instant.",
+      "addProduct": "Ajouter un produit",
+      "product": "Rechercher un produit",
+      "noProduct": "Aucun produit ne correspond.",
+      "unit": "Unité",
+      "qty": "Quantité",
+      "less": "Moins",
+      "more": "Plus",
+      "remove": "Retirer",
+      "noPrice": "Pas de prix : voir le bureau",
+      "overLimit": "Remise au-delà de votre limite (maximum {{max}} % sous le prix proposé).",
+      "cannotSend": "Une ligne n’a pas de prix ou une quantité invalide.",
+      "totals": "Total HT {{ht}} · TTC {{ttc}}",
+      "save": "Enregistrer le brouillon",
+      "submit": "Envoyer au bureau",
+      "savedDone": "Brouillon enregistré",
+      "submittedDone": "Envoyé au bureau : il le confirmera.",
+      "back": "Mes clients",
+      "backCustomer": "Retour au client",
+      "minusSign": "−",
+      "plusSign": "+",
+      "removeSign": "×"
+    }
+  },
+  "mail": {
+    "tab": "E-mails",
+    "email": "E-mail",
+    "language": "Langue",
+    "fr": "Français",
+    "ar": "العربية",
+    "optout": "Ne pas envoyer d'e-mails automatiques",
+    "help": "Rappels de paiement, relances de devis et relevés de compte, quand l'envoi automatique est activé dans Paramètres.",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "bad": "Cette adresse e-mail n'est pas acceptée.",
+    "error": "L'enregistrement n'a pas abouti. Réessayez."
   }
 }

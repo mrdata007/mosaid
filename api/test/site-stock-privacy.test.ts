@@ -1,6 +1,7 @@
 // 0170 through the API: every read that exposes site store quantities, for a site-scoped caller
-// (the chef_chantier template, member of site A; a member-only custom role) versus office roles
-// (owner, magasin, admin: unchanged). Site B's store never shows up for the chief, its quantity is not
+// (the chef_chantier template, member of site A; a custom pointeur role with a site code) versus office
+// roles (owner, magasin, admin: unchanged) and a member without a site code (unchanged: membership never
+// removes access, Ali 2026-11-19). Site B's store never shows up for the chief, its quantity is not
 // in the chief's totals; the office roles still see both sites.
 //   stock.on_hand, stock.moves, stock.items, items.get, items.list, stock.reorder, transfers.list,
 //   transfers.get, batches.list, batches.suggest; locationId of site B -> 404 for the chief (0104).
@@ -24,7 +25,8 @@ let glue = '';
 let lot = '';
 let transferA = '';
 let transferB = '';
-let pointeur = ''; // member-only custom role (stock.view_movements, no site code), member of A
+let pointeur = ''; // custom role attendance.draft + stock.view_movements + stock_value.view, member of A
+let lecteur = ''; // custom role stock.view_movements, no site code, member of A: not site-scoped
 
 const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
 const sessions: SessionResolver = async (_c, token) => {
@@ -85,13 +87,17 @@ beforeAll(async () => {
   transferA = await tid(storeA);
   transferB = await tid(storeB);
   const role = (await t.asUser(as('owner'), (q) => q<{ id: string }>(`SELECT app.create_role('Pointeur K')::text AS id`)))[0]!.id;
-  await t.asUser(as('owner'), (q) => q(`SELECT app.set_role_permissions($1, '{stock.view_movements}')`, [role]));
+  await t.asUser(as('owner'), (q) => q(`SELECT app.set_role_permissions($1, '{attendance.draft,stock.view_movements,stock_value.view}')`, [role]));
   pointeur = (await t.asUser(as('owner'), (q) => q<{ id: string }>(`SELECT app.create_member('Pointeur K', '+212600000981', $1, $2)::text AS id`, [role, `file:${randomUUID()}`])))[0]!.id;
+  const role2 = (await t.asUser(as('owner'), (q) => q<{ id: string }>(`SELECT app.create_role('Lecteur K')::text AS id`)))[0]!.id;
+  await t.asUser(as('owner'), (q) => q(`SELECT app.set_role_permissions($1, '{stock.view_movements}')`, [role2]));
+  lecteur = (await t.asUser(as('owner'), (q) => q<{ id: string }>(`SELECT app.create_member('Lecteur K', '+212600000982', $1, $2)::text AS id`, [role2, `file:${randomUUID()}`])))[0]!.id;
   await data('chantiers.set_members', o, {
     projectId: siteA,
     members: [
       { userId: C.co.userIds.chef_chantier, role: 'chef' },
       { userId: pointeur, role: 'lecture' },
+      { userId: lecteur, role: 'lecture' },
     ],
   });
 });
@@ -115,6 +121,13 @@ describe('stock.on_hand', () => {
       expect([r, locs.includes(storeA), locs.includes(storeB)]).toEqual([r, true, true]);
       expect((await data<Page<{ qtyBase: string }>>('stock.on_hand', tok(r), { locationId: storeB, search: { field: 'item', text: 'wood' } })).rows.map((x) => x.qtyBase)).toEqual(['11.000']);
     }
+  });
+
+  it('a member of site A without a site code: both sites, as before (membership never removes access)', async () => {
+    const k = tokUser(lecteur);
+    const locs = (await data<Page<{ locationId: string }>>('stock.on_hand', k, { limit: 80 })).rows.map((x) => x.locationId);
+    expect([locs.includes(storeA), locs.includes(storeB)]).toEqual([true, true]);
+    expect((await data<Page<{ qtyBase: string }>>('stock.on_hand', k, { locationId: storeB, search: { field: 'item', text: 'wood' } })).rows.map((x) => x.qtyBase)).toEqual(['11.000']);
   });
 });
 
@@ -143,6 +156,18 @@ describe('stock.items / items.get / items.list (totals)', () => {
     };
     expect(await qty(tok('chef_chantier'))).toEqual(['89.000', '89.000', '89.000', '89.000', '89.000', 2]); // receipt + transfer in to A
     for (const r of OFFICE) expect([r, ...(await qty(tok(r)))]).toEqual([r, '100.000', '100.000', '100.000', '100.000', '100.000', 3]);
+  });
+
+  it('stock money: a site-scoped role with stock_value.view gets no item value (depot = quantities only); the owner does', async () => {
+    const value = async (k: string) => {
+      const row = (await data<Page<{ id: string; valueCentimes: number | null }>>('stock.items', k, { limit: 80 })).rows.find((r) => r.id === C.cat.wood)!;
+      const one = await data<{ valueCentimes: number | null }>('items.get', k, { itemId: C.cat.wood });
+      return [row.valueCentimes, one.valueCentimes];
+    };
+    expect(await value(tokUser(pointeur))).toEqual([null, null]);
+    const owner = await value(tok('owner'));
+    expect(owner[0]).not.toBeNull();
+    expect(owner[1]).toBe(owner[0]);
   });
 });
 
@@ -188,6 +213,29 @@ describe('batches.list / batches.suggest', () => {
     for (const r of OFFICE) {
       expect([r, await lotQty(tok(r))]).toEqual([r, '20.000']);
       expect([r, (await suggestB(tok(r))).map((x) => [x.batchId, x.qtyBase])]).toEqual([r, [[lot, '4.000']]]);
+    }
+  });
+});
+
+describe('a transfer with one end in a site of the caller (Ali 2026-11-19)', () => {
+  it('site A -> site B is listed for the chief of A; depot -> B still is not; B quantities stay hidden', async () => {
+    await t.asUser(as('owner'), (q) => q('SELECT app.transfer_stock($1, $2, $3, NULL, 2)', [C.cat.wood, storeA, storeB]));
+    const ab = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`SELECT transfer_id::text AS id FROM stock_movements WHERE location_id = $1 AND movement_type = 'transfer_out' AND item_id = $2`, [storeA, C.cat.wood]),
+      )
+    )[0]!.id;
+    for (const k of chiefs()) {
+      const ids = (await data<Page<{ id: string }>>('transfers.list', k, { limit: 80 })).rows.map((r) => r.id);
+      expect(ids).toContain(ab);
+      expect(ids).not.toContain(transferB);
+      expect(await data<{ id: string } | null>('transfers.get', k, { transferId: ab })).toMatchObject({ id: ab, qtyBase: '2.000' });
+      const locs = (await data<Page<{ locationId: string }>>('stock.on_hand', k, { limit: 80 })).rows.map((r) => r.locationId);
+      expect(locs).not.toContain(storeB);
+    }
+    for (const r of OFFICE) {
+      const ids = (await data<Page<{ id: string }>>('transfers.list', tok(r), { limit: 80 })).rows.map((x) => x.id);
+      expect([r, ids.includes(ab), ids.includes(transferB)]).toEqual([r, true, true]);
     }
   });
 });

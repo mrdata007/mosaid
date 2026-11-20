@@ -107,6 +107,24 @@ services:
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       # MCP plan (M4): empty = no MCP / OAuth route. Read by the API once the MCP slice is merged.
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
+      # Marchés AI: Claude API key. Empty = the AI routes answer 503 ai_unavailable (no paid call).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Owner recovery codes (0157): SMS / e-mail providers. Empty URL = that channel off.
+      RECOVERY_SMS_URL: ${RECOVERY_SMS_URL:-}
+      RECOVERY_SMS_KEY: ${RECOVERY_SMS_KEY:-}
+      RECOVERY_SMS_AUTH: ${RECOVERY_SMS_AUTH:-}
+      RECOVERY_SMS_BODY: ${RECOVERY_SMS_BODY:-}
+      RECOVERY_SMS_FROM: ${RECOVERY_SMS_FROM:-}
+      RECOVERY_SMS_FORMAT: ${RECOVERY_SMS_FORMAT:-}
+      RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}
+      RECOVERY_EMAIL_URL: ${RECOVERY_EMAIL_URL:-}
+      RECOVERY_EMAIL_KEY: ${RECOVERY_EMAIL_KEY:-}
+      RECOVERY_EMAIL_AUTH: ${RECOVERY_EMAIL_AUTH:-}
+      RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
+      RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
+      # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
+      MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - files:/data/files
@@ -151,6 +169,7 @@ services:
     cpus: 1
     pids_limit: 200
     environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in the env file}
       APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in the env file}
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in the env file}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in the env file}
@@ -196,6 +215,17 @@ services:
       BACKUP_KEEP_REMOTE_DAYS: ${BACKUP_KEEP_REMOTE_DAYS:-30}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
+      # Automatic e-mails (deploy/mosaid.sh send-notifications, design 2026-11-20). Empty = the job only
+      # previews. DATABASE_MAILER_URL: the erp_mailer login of deploy/mailer-login.sql.
+      DATABASE_MAILER_URL: ${DATABASE_MAILER_URL:-}
+      MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
+      MAIL_PUBLIC_URL: ${MAIL_PUBLIC_URL:-}
+      RECOVERY_EMAIL_URL: ${RECOVERY_EMAIL_URL:-}
+      RECOVERY_EMAIL_KEY: ${RECOVERY_EMAIL_KEY:-}
+      RECOVERY_EMAIL_AUTH: ${RECOVERY_EMAIL_AUTH:-}
+      RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
+      RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}
       # Dead-man: alert when the last good backup is older than this (check-backup.sh), and an
       # optional outside heartbeat pinged after each good backup (healthchecks.io-style URL).
       BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-26}

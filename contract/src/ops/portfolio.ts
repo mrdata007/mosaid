@@ -1,0 +1,254 @@
+// Wholesale G5 (0167, REVIEW STOP: money): the cheques / LCN portfolio, the bank deposit slip
+// ("bordereau de remise", REM-YYYY-NNNN), the customer statement and the list of late supplier bills.
+//   - A payment's dueDate is the "date d'encaissement convenue" (agreed cashing day). Never a "garantie".
+//   - A slip holds incoming cheques / LCN still 'recorded' and on no other live slip (else 409
+//     instrument_unavailable). Cash deposits are not in v1.
+//   - bank_deposits.done (payments.record + PIN, one clientEventId per slip) numbers the slip and moves
+//     every cheque to 'deposited' through the payment status path (as payments.set_status does).
+//   - bills.late_list: bills settled (or still open) MORE than N1 / N2 days after their invoice date
+//     (company settings, 60 / 120 by default). A list for the accountant: no fine, no rate.
+// Amounts in centimes. Dates YYYY-MM-DD; times are Casablanca wall-clock text from the server.
+import { z } from 'zod';
+import { defineOp } from '../op.js';
+import { Id, IdAnswer, Ok } from './common.js';
+import { IsoDate } from './sales.js';
+
+const Method = z.enum(['cash', 'cheque', 'transfer', 'lcn']);
+const PayStatus = z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']);
+const SlipStatus = z.enum(['draft', 'done', 'cancelled']);
+
+// ---- portfolio --------------------------------------------------------------------------------
+
+export const InstrumentRow = z.strictObject({
+  paymentId: Id,
+  direction: z.enum(['in', 'out']),
+  method: z.enum(['cheque', 'lcn']),
+  year: z.number().int(),
+  number: z.number().int(),
+  instrumentNumber: z.string().nullable(),
+  bankName: z.string().nullable(),
+  drawerName: z.string().nullable(),
+  amountCentimes: z.number().int(),
+  paidOn: IsoDate,
+  /** The agreed cashing day, or the day received when none was agreed (a cheque without one). */
+  dueDate: IsoDate,
+  /** The agreed cashing day as typed ("date d'encaissement convenue"); null when none. */
+  agreedDueDate: IsoDate.nullable(),
+  status: PayStatus,
+  statusChangedOn: IsoDate,
+  /** The customer (in) or the supplier (out). */
+  partnerId: Id,
+  partnerName: z.string(),
+  /** Days past dueDate at asOf, for an instrument still pending (recorded / deposited); else null. */
+  daysLate: z.number().int().nullable(),
+  /** The live slip the instrument is on (draft or done), if any. */
+  bankDepositId: Id.nullable(),
+  bankDepositStatus: SlipStatus.nullable(),
+  bankDepositNumber: z.string().nullable(),
+});
+
+/**
+ * Cheques and LCN of ONE direction: in = received from customers (payments.view), out = given to
+ * suppliers (supplier_payments.view). due: week = pending with the agreed day from asOf to the Sunday
+ * of that week; late = pending, agreed day before asOf; bounced. depositable = in, recorded, on no
+ * slip (what a new slip may take). asOf defaults to today (Casablanca).
+ */
+export const instrumentsList = defineOp({
+  name: 'instruments.list',
+  input: z.strictObject({
+    direction: z.enum(['in', 'out']).default('in'),
+    statuses: z.array(PayStatus).max(5).nullable().default(null),
+    due: z.enum(['week', 'late', 'bounced']).nullable().default(null),
+    customerId: Id.nullable().default(null),
+    supplierId: Id.nullable().default(null),
+    depositable: z.boolean().default(false),
+    asOf: IsoDate.nullable().default(null),
+  }),
+  output: z.array(InstrumentRow),
+});
+
+// ---- bank deposit slip ------------------------------------------------------------------------
+
+export const BankDepositRow = z.strictObject({
+  id: Id,
+  status: SlipStatus,
+  /** REM-YYYY-NNNN, given when the slip is done; null for a draft or a cancelled draft. */
+  displayNumber: z.string().nullable(),
+  bankName: z.string().nullable(),
+  bankAccount: z.string().nullable(),
+  depositedOn: IsoDate.nullable(),
+  totalCentimes: z.number().int(),
+  lineCount: z.number().int(),
+  createdAtLocal: z.string(),
+  doneAtLocal: z.string().nullable(),
+});
+
+/** payments.view. Every slip of the company, newest first; status filters. */
+export const bankDepositsList = defineOp({
+  name: 'bank_deposits.list',
+  input: z.strictObject({ status: SlipStatus.nullable().default(null) }),
+  output: z.array(BankDepositRow),
+});
+
+export const BankDepositLine = z.strictObject({
+  paymentId: Id,
+  method: Method,
+  instrumentNumber: z.string().nullable(),
+  bankName: z.string().nullable(),
+  drawerName: z.string().nullable(),
+  /** Agreed cashing day ("date d'encaissement convenue"); null when none. */
+  dueDate: IsoDate.nullable(),
+  paidOn: IsoDate,
+  amountCentimes: z.number().int(),
+  /** The payment's status now (deposited once the slip is done; it may move on to cleared / bounced). */
+  status: PayStatus,
+  customerId: Id,
+  customerName: z.string(),
+});
+
+/** payments.view. One slip with its lines (a cancelled draft shows the lines it held). Unknown / other company -> 404. */
+export const bankDepositsGet = defineOp({
+  name: 'bank_deposits.get',
+  input: z.strictObject({ id: Id }),
+  output: z.strictObject({
+    id: Id,
+    status: SlipStatus,
+    displayNumber: z.string().nullable(),
+    bankName: z.string().nullable(),
+    bankAccount: z.string().nullable(),
+    depositedOn: IsoDate.nullable(),
+    totalCentimes: z.number().int(),
+    note: z.string().nullable(),
+    createdAtLocal: z.string(),
+    doneAtLocal: z.string().nullable(),
+    cancelledAtLocal: z.string().nullable(),
+    lines: z.array(BankDepositLine),
+  }),
+});
+
+/**
+ * payments.record, no PIN (a draft moves no money). No id = a new draft: bank name / account default
+ * to the company's legal details unless sent. With id: only the keys sent change; paymentIds, when
+ * sent, REPLACES the lines. Each payment: incoming cheque / LCN, 'recorded', on no other live slip
+ * (else 409 instrument_unavailable); unknown -> 404. Not a draft -> 409 invalid_transition.
+ */
+export const bankDepositsSave = defineOp({
+  name: 'bank_deposits.save',
+  input: z.strictObject({
+    id: Id.optional(),
+    bankName: z.string().trim().max(100).nullable().optional(),
+    bankAccount: z.string().trim().max(60).nullable().optional(),
+    depositedOn: IsoDate.nullable().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    paymentIds: z.array(Id).max(500).optional(),
+  }),
+  output: IdAnswer,
+});
+
+/** payments.record. Cancel a DRAFT slip: its cheques are free again. Not a draft -> 409 invalid_transition. */
+export const bankDepositsCancel = defineOp({
+  name: 'bank_deposits.cancel',
+  input: z.strictObject({ id: Id }),
+  output: Ok,
+});
+
+/**
+ * payments.record + PIN. The slip goes to the bank on depositedOn (not before a cheque's last change,
+ * not in the future: invalid_date): numbered REM-YYYY-NNNN (year of that day), every cheque ->
+ * 'deposited'. Same clientEventId again -> the same id, nothing done twice (other content ->
+ * invalid_event). Not a draft -> 409 already_decided; no line -> empty_document; a cheque that moved
+ * meanwhile -> 409 instrument_unavailable.
+ */
+export const bankDepositsDone = defineOp({
+  name: 'bank_deposits.done',
+  input: z.strictObject({ clientEventId: Id, id: Id, depositedOn: IsoDate }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+// ---- customer statement -----------------------------------------------------------------------
+
+export const StatementLine = z.strictObject({
+  date: IsoDate,
+  /** payment_bounced / payment_cancelled: the earlier payment line given back (a debit) on that day. */
+  kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled']),
+  documentId: Id,
+  /** Printed number of an invoice / credit note; YYYY-NNNN for a payment; null for an opening balance. */
+  number: z.string().nullable(),
+  method: Method.nullable(),
+  instrumentNumber: z.string().nullable(),
+  /** The payment's status today (a payment line of a bounced cheque says bounced). */
+  paymentStatus: PayStatus.nullable(),
+  dueDate: IsoDate.nullable(),
+  debitCentimes: z.number().int(),
+  creditCentimes: z.number().int(),
+  /** Running balance after this line (opening included); positive = the customer owes. */
+  balanceCentimes: z.number().int(),
+});
+
+/** payments.view. The customer's account from `from` to `to`: opening balance, every line, closing balance. */
+export const customersStatement = defineOp({
+  name: 'customers.statement',
+  input: z.strictObject({ customerId: Id, from: IsoDate, to: IsoDate }),
+  output: z.strictObject({
+    customerId: Id,
+    customerName: z.string(),
+    from: IsoDate,
+    to: IsoDate,
+    openingCentimes: z.number().int(),
+    closingCentimes: z.number().int(),
+    lines: z.array(StatementLine),
+  }),
+});
+
+// ---- late supplier bills ----------------------------------------------------------------------
+
+export const LateBillRow = z.strictObject({
+  billId: Id,
+  kind: z.enum(['invoice', 'opening']),
+  supplierId: Id,
+  supplierName: z.string(),
+  supplierRef: z.string().nullable(),
+  year: z.number().int().nullable(),
+  number: z.number().int().nullable(),
+  invoiceDate: IsoDate,
+  dueDate: IsoDate.nullable(),
+  totalCentimes: z.number().int(),
+  /** Still to pay at asOf (0 when settled). */
+  openCentimes: z.number().int(),
+  /** The day it was fully settled (payment or credit note), null while open. */
+  settledOn: IsoDate.nullable(),
+  /** From the invoice date to settledOn (or to asOf while open). */
+  daysToPay: z.number().int(),
+  band: z.enum(['over_first', 'over_second']),
+});
+
+/**
+ * supplier_payments.view. Bills paid, or still unpaid at asOf, more than firstDays (and more than
+ * secondDays: band over_second) after their invoice date; from = only bills dated from that day.
+ * The two numbers are company settings (company.set_late_bill_days). A list for the accountant.
+ */
+export const billsLateList = defineOp({
+  name: 'bills.late_list',
+  input: z.strictObject({ asOf: IsoDate.nullable().default(null), from: IsoDate.nullable().default(null) }),
+  output: z.strictObject({ asOf: IsoDate, firstDays: z.number().int(), secondDays: z.number().int(), rows: z.array(LateBillRow) }),
+});
+
+/** company.edit, no PIN (like the other company.edit settings). 1 <= firstDays < secondDays <= 3650; else invalid_event. */
+export const companySetLateBillDays = defineOp({
+  name: 'company.set_late_bill_days',
+  input: z.strictObject({ firstDays: z.number().int().min(1).max(3650), secondDays: z.number().int().min(1).max(3650) }),
+  output: Ok,
+});
+
+export const PORTFOLIO_OPS = [
+  instrumentsList,
+  bankDepositsList,
+  bankDepositsGet,
+  bankDepositsSave,
+  bankDepositsCancel,
+  bankDepositsDone,
+  customersStatement,
+  billsLateList,
+  companySetLateBillDays,
+] as const;

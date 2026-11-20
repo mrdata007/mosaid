@@ -197,6 +197,19 @@ Ids continue the M-MP series. Odoo look, built on the existing notice cards, lis
 
 Web files: new `web/src/apps/marches/reco.tsx`, `reco-logic.ts`, `reco-fixtures.ts`, `analyse.tsx`, `reco.css`; touched `app.ts`, `screens.ts`, `config.tsx`, `notices.tsx` (tab), `i18n/ns/marches`, `accueil/logic.ts`, `accueil/page.tsx`. **One web writer at a time on these.**
 
+### 3.5b Revision 2026-11-19 — shaped like LinkedIn Jobs' recommendations (Ali: "build like linkedin recommending jobs")
+
+Replaces the M-MP-07 / M-MP-08 behaviour above where they differ. Same scoring engine, server-side and explainable, same cold-start rules; Odoo look with the Mosaid brand, no LinkedIn branding or assets. No AI layer (Q5: not now). Contract: `contract/src/ops/reco.ts`.
+
+| Piece | What |
+|---|---|
+| **Feed "Recommandés pour vous"** (M-MP-07) | Vertical list of notice cards: buyer, object (2 lines), place, J-n chip, estimate and caution (TTC), match badge *Très bon match* (≥ 75) / *Bon match* (50–74) / *Match faible*, line "6 critères sur 8 correspondent" (`matchCount / criteriaCount`), badge **Nouveau** when read since the person's previous visit (`marches_reco.seen`, per-user cursor). Tabs Pour vous · Suivis · Masqués · Écartés (rules). Sort Pertinence (default) / Date limite / Plus récents. Filter chips: natures, Nouveaux, Cette semaine. |
+| **Split view** (M-MP-08) | Desktop: list left, notice detail right with "Pourquoi cet avis vous est recommandé" (✓ / ✗ / ? lines, grey inconnu) and **Avis similaires** (`marches_reco.similar`: same nature, ≥ 2 shared significant words) at the bottom. Phone: tap opens the detail. |
+| **Quick actions** | **Suivre** (mark `suivi`, feeds Suivis) · **Masquer / Pas intéressé** (mark `masque`, optional reason: pas mon métier / trop loin / trop grand / trop petit / délai trop court / autre) · **Créer l'appel d'offres** (existing `tenders.create_from_notice`). Marks replace the plan's `ecarte` / `plus_tard`. |
+| **Feedback tunes the ranking** | 9th criterion **`retours`** (10 points, importance like the others): notices similar to ones the company followed or made a tender from count for, similar to hidden ones count against; `(liked + 1) / (liked + hidden + 2)`, inconnu with no feedback. A hide reason narrows "similar": trop loin → same place words; trop grand / trop petit → estimate at or above / below the hidden one's; délai trop court → ignored (min days covers it); else → shared object words. Reason line: "Vous avez suivi des avis similaires (3)". |
+| **Alertes** | Saved searches per person (words, region, natures, size), ≤ 20 each; "n nouveaux" per alert since it was last opened; total on the Accueil tile (`digest.alertsNew`) and as a badge on the Marchés menu. No email / SMS now. Personal: another person of the same company never sees them. Migration **0182_marches_reco_alerts** (0182 freed: no AI layer). |
+| **Profile completeness** | "Profil complété à 60 %" with the next field to fill, linking to Profil de recherche (`profile_get.completenessPct / nextStep`). |
+
 ### 3.6 The optional AI layer, and its cost
 
 **What it does:** on a person's press, one call explains the current top picks (at most 5) in simple French: why each fits, what to check first. It **never** ranks, scores, filters or decides; the order and the scores are the rules'. No automatic or scheduled call exists.

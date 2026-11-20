@@ -38,6 +38,9 @@ export const PERMISSION_CODES = [
   'tenders.view',
   'tenders.manage',
   'tenders.submit',
+  'contracts.view',
+  'contracts.manage',
+  'contracts.post',
   'projects.close',
   'partners.view',
   'partners.edit',
@@ -62,6 +65,8 @@ export const PERMISSION_CODES = [
   'users.manage',
   'chatter.post',
   'pricelists.manage',
+  'credit.manage',
+  'sales.own',
   'connectors.link',
   // 0115 Boîte de réception: send papers, open the inbox, process its items
   'inbox.submit',

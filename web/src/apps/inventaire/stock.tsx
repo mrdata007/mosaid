@@ -15,6 +15,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
+import { usePermissions } from '../../shell/context';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, useProduct, type Product, type ProductDraft } from '../ventes/produits.form';
 import { PICKING_STATE } from './receptions';
@@ -29,6 +30,25 @@ type ReorderRow = OpOutput<typeof stockReorder>[number];
 
 /** A list filtered on one item: the search facet "Produit: <code>" (the op's item search matches code or name). */
 export const itemSearch = (code: string) => `q=${encodeURIComponent(`item:${code}`)}`;
+
+/**
+ * 0170 (Ali 2026-11-19): a site person (site codes, no sites.view_all; the server's app.stock_site_scoped
+ * from the same codes) reads the stores of its own sites and the depot only, so its totals and "under the
+ * minimum" count those stores only: the lists say so. Owner and office roles: no label.
+ */
+export function isStockSiteScoped(granted: ReadonlySet<string>): boolean {
+  return !granted.has('sites.view_all') && (granted.has('sites.view') || granted.has('site_requests.draft') || granted.has('attendance.draft'));
+}
+
+export function SiteScopeBanner() {
+  const granted = usePermissions();
+  if (!isStockSiteScoped(granted)) return null;
+  return (
+    <p className="o-form-banner o-stock-site-scope" role="status" data-tone="info">
+      {i18n.t('stock.siteScoped', { ns: 'inventaire' })}
+    </p>
+  );
+}
 
 // ---- Analyse › Stock (I-40) ----------------------------------------------------------------------------
 
@@ -77,6 +97,7 @@ export const STOCK_LIST = defineList({
   // a new product is made in Ventes / Achats (items.save needs a photo on create)
   createStub: true,
   importTarget: 'stock_opening',
+  banner: SiteScopeBanner,
 });
 
 // ---- Analyse › Emplacements (I-41) ---------------------------------------------------------------------
@@ -213,6 +234,7 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   actionMenu: [],
   noCreate: true,
   createStub: true,
+  banner: SiteScopeBanner,
 });
 
 // ---- Produits: the Ventes product form with the stock smart buttons (I-31) ------------------------------

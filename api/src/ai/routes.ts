@@ -18,6 +18,7 @@
 // Logs carry ids and codes only, never document text, prompt or answer.
 import { AiRunAnswer, AiTenderGoBody, AiTenderReadBody } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { inflateSync } from 'node:zlib';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { runOp, type SessionResolver } from '../executor.js';
@@ -26,7 +27,7 @@ import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { loadPacksFor, packVersionString } from '../../../knowledge/src/load.js';
-import { NO_USAGE, ModelCallError, type ModelAnswer, type ModelClient, type ModelDocument, type ModelUsage } from './client.js';
+import { NO_USAGE, ModelCallError, PRICED_MODELS as PRICED, estimateUsage, type ModelAnswer, type ModelClient, type ModelDocument, type ModelUsage } from './client.js';
 import { buildGoPrompt, GO_MAX_OUTPUT_TOKENS, parseGoAdvice } from './go-advice.js';
 import { buildTenderReadPrompt, parseTenderReading, READ_MAX_OUTPUT_TOKENS } from './tender-read.js';
 
@@ -51,20 +52,46 @@ export const READ_MAX_BYTES = 20 * 1024 * 1024;
 /** All pages of one reading together: keeps the input under the budget's worst case (0141: 400 000 tokens, ~3 000 a page). */
 export const READ_MAX_PAGES = 100;
 
-/** Pages of a PDF as its objects say (/Type /Page, not /Pages). 0 when they are compressed: then the byte cap is the bound. */
-export function countPdfPages(data: Buffer): number {
-  return (data.toString('latin1').match(/\/Type\s*\/Page(?![a-z])/g) ?? []).length;
-}
+const PAGE_OBJECT = /\/Type\s*\/Page(?![a-z])/g;
+/** Bounds for inflating object streams (a "zip bomb" PDF stops here and counts as unreadable). */
+const INFLATE_MAX_ONE = 8 * 1024 * 1024;
+const INFLATE_MAX_ALL = 32 * 1024 * 1024;
 
 /**
- * A call that timed out (or died) without telling its tokens may still be billed: count it at a
- * cautious estimate (input ~ text + PDF bytes / 3, output = the cap), never at zero (QA fix).
+ * Pages of a PDF as its objects say (/Type /Page, not /Pages), including the objects packed in compressed
+ * object streams (PDF 1.5+, where a plain search finds none). 0 = could not count: the caller refuses the
+ * file, so the 100-page cap is never passed blindly.
  */
-export function estimateUsage(req: { system: string; cacheable: string; perCall: string; instruction: string; documents: { data: Buffer }[]; maxOutputTokens: number }): ModelUsage {
-  const text = req.system.length + req.cacheable.length + req.perCall.length + req.instruction.length;
-  const bytes = req.documents.reduce((n, d) => n + d.data.length, 0);
-  return { inputTokens: Math.min(1_000_000, Math.ceil(text / 3 + bytes / 3)), outputTokens: req.maxOutputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 };
+export function countPdfPages(data: Buffer): number {
+  const text = data.toString('latin1');
+  const plain = (text.match(PAGE_OBJECT) ?? []).length;
+  if (plain > 0) return plain;
+  let pages = 0;
+  let inflated = 0;
+  const STREAM = /stream\r?\n/g;
+  for (let m = STREAM.exec(text); m !== null; m = STREAM.exec(text)) {
+    if (text.slice(m.index - 9, m.index) === 'end') continue;
+    const dict = text.slice(Math.max(0, m.index - 600), m.index);
+    const open = dict.lastIndexOf('<<');
+    if (open < 0 || !/\/Type\s*\/ObjStm/.test(dict.slice(open)) || !/\/FlateDecode/.test(dict.slice(open))) continue;
+    const start = m.index + m[0].length;
+    const end = text.indexOf('endstream', start);
+    if (end < 0) break;
+    try {
+      const out = inflateSync(data.subarray(start, end), { maxOutputLength: INFLATE_MAX_ONE });
+      inflated += out.length;
+      if (inflated > INFLATE_MAX_ALL) return 0;
+      pages += (out.toString('latin1').match(PAGE_OBJECT) ?? []).length;
+    } catch {
+      // A stream that does not inflate (or is too big) is skipped.
+    }
+    STREAM.lastIndex = end + 9;
+  }
+  return pages;
 }
+
+// The timeout estimate lives in client.ts (shared by every provider); kept exported here for callers.
+export { estimateUsage };
 
 interface BeginAnswer {
   proposalId: string;
@@ -78,7 +105,7 @@ interface BeginAnswer {
 }
 
 /** Models whose price the database knows (0140 app._ai_price). Another name from the provider is logged as the switch's model. */
-const PRICED_MODELS = new Set(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+const PRICED_MODELS = new Set<string>(PRICED);
 const priced = (answered: string | null, asked: string): string => (answered !== null && PRICED_MODELS.has(answered) ? answered : asked);
 
 export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
@@ -233,7 +260,10 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
       for (const d of b.documents ?? []) {
         const doc = await readPdf(req, token, d.id);
         total += doc.data.length;
-        pages += countPdfPages(doc.data);
+        const docPages = countPdfPages(doc.data);
+        // Pages that cannot be counted: refused (the cap is never passed blindly).
+        if (docPages === 0) return fail('document_unreadable');
+        pages += docPages;
         if (total > READ_MAX_BYTES || pages > READ_MAX_PAGES) return fail('too_large');
         documents.push(doc);
       }

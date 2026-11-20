@@ -93,7 +93,18 @@ export const customersList = defineOp({ name: 'customers.list', input: Customers
 export const customersGet = defineOp({
   name: 'customers.get',
   input: z.strictObject({ customerId: Id }),
-  output: CustomerListRow.extend({ checkStatus: CheckStatus }).nullable(),
+  output: CustomerListRow.extend({
+    checkStatus: CheckStatus,
+    /**
+     * 0166 (GW3): the customer's rep (Vendeur), delivery zone and visit note. Always sent by the API;
+     * optional only so older fixtures still parse.
+     */
+    salespersonUserId: Id.nullable().optional(),
+    salespersonName: z.string().nullable().optional(),
+    zoneId: Id.nullable().optional(),
+    zoneName: z.string().nullable().optional(),
+    visitNote: z.string().nullable().optional(),
+  }).nullable(),
 });
 
 /**

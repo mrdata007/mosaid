@@ -81,6 +81,8 @@ export interface LinesDef<D, L> {
   stubLinks: LabelKey[];
   /** The add link's words when the lines are not products (e.g. DO-11 "Ajouter une ligne"); default "Ajouter un produit". */
   addKey?: LabelKey;
+  /** The rows are given (e.g. GW5: one per delivery note line of a bon de retour): no add link, no trash. */
+  fixed?: boolean;
   /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
   lineReadOnly?: (line: L) => boolean;
   /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */
@@ -135,7 +137,7 @@ export interface ErrorDialog<R> {
 }
 
 /** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
-export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq' | 'tender';
+export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq' | 'tender' | 'delivery_return';
 
 /** One line of the previewed document, as the database gives it. */
 export interface PreviewLine {
@@ -228,6 +230,11 @@ export interface FormDef<R, D, L = unknown> {
   picture?: (draft: D) => 'company' | 'person';
   /** A line above the sheet about the record's state (e.g. a customer's Checker status), or null. */
   banner?: (rec: R, ctx: FormContext) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null;
+  /**
+   * A block of its own above the sheet, under the banner (e.g. GW2c: Odoo's orange credit alert V-46, read
+   * from its own op): rendered for a saved record only.
+   */
+  notice?: ComponentType<{ rec: R }>;
   /** The ribbon across the sheet's top end corner (catalogue C-11: PARTIEL, EN PAIEMENT, PAYÉ), or null. */
   ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */

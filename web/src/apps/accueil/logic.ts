@@ -1,24 +1,26 @@
 // Accueil (owner home, plan 4b Block 4 L3, Ali decision 19 "just make it simple"): the pure part. Which figures
 // to ask for (by right only, so no call is refused), the tiles made from the server's answers (a null section or
 // a figure not asked = no tile, never a 0), the list each tile opens, and the "page d'accueil" preference.
-import type { accountingDashboard, OpOutput, purchaseOrdersKpis, tendersList } from '@erp/contract';
-import { grants } from '../permissions';
-import { findAction, grantsAction, type AppDef } from '../registry';
+import type { accountingDashboard, marchesRecoDigest, OpOutput, purchaseOrdersKpis, tendersList } from '@erp/contract';
+import { findAction, grantsAction, grantsApp, type AppDef } from '../registry';
 
 export type Dashboard = OpOutput<typeof accountingDashboard>;
 export type PoKpis = OpOutput<typeof purchaseOrdersKpis>;
 export type TenderRow = OpOutput<typeof tendersList>['rows'][number];
+/** Marchés recommandés (plan 2026-11-19 marches-recommendations §3.5): the tile's one call. */
+export type RecoDigest = OpOutput<typeof marchesRecoDigest>;
 
-export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'tenders' | 'purchases' | 'stock' | 'sites' | 'photos';
-export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'tenders', 'purchases', 'stock', 'sites', 'photos'];
+export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'tenders' | 'reco' | 'purchases' | 'stock' | 'sites' | 'photos';
+export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites', 'photos'];
 
-export type TileIcon = 'invoice' | 'bill' | 'cash' | 'check' | 'clock' | 'truck' | 'layers' | 'building' | 'person';
+export type TileIcon = 'invoice' | 'bill' | 'cash' | 'check' | 'clock' | 'star' | 'truck' | 'layers' | 'building' | 'person';
 export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
   owed: 'invoice',
   owe: 'bill',
   cash: 'cash',
   check: 'check',
   tenders: 'clock',
+  reco: 'star',
   purchases: 'truck',
   stock: 'layers',
   sites: 'building',
@@ -27,11 +29,22 @@ export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
 
 /** One small line under the big figure; the page words it (accueil:line.<key>). */
 export interface TileLine {
-  key: 'invoices' | 'bills' | 'late' | 'cashRegisters' | 'bank' | 'checks' | 'orders' | 'lowStock' | 'sites' | 'photos';
+  key: 'invoices' | 'bills' | 'late' | 'cashRegisters' | 'bank' | 'checks' | 'orders' | 'lowStock' | 'sites' | 'photos' | 'papersToRenew' | 'busyWeeks' | 'cautions' | 'cautionsBlocked' | 'setProfile' | 'alertsNew';
   count?: number;
   centimes?: number;
   date?: string;
   danger?: boolean;
+  /** cautions: the ceiling beside the blocked amount ("blocked / ceiling"). */
+  ceilingCentimes?: number;
+}
+
+/** One pick of the week on the reco tile (score and J-n from the server). */
+export interface Pick {
+  id: string;
+  object: string;
+  score: number;
+  daysLeft: number | null;
+  chip: TenderRow['deadlineChip'];
 }
 
 export interface Deadline {
@@ -50,6 +63,8 @@ export interface Tile {
   danger?: boolean;
   lines: TileLine[];
   deadlines?: Deadline[];
+  /** reco: the top 3 picks of the week. */
+  picks?: Pick[];
   /** The existing list this tile opens; null when that screen is not built or not granted. */
   to: string | null;
 }
@@ -98,6 +113,8 @@ export interface Sources {
   checks?: number;
   kpis?: PoKpis;
   tenders?: TenderRow[];
+  /** marches_reco.digest (asked with tenders.view, like tenders.list). */
+  reco?: RecoDigest;
   /** Items below their minimum (stock.reorder rows). */
   lowStock?: number;
   sites?: number;
@@ -119,6 +136,8 @@ export const TARGETS: Readonly<Record<TileId, Target>> = {
   check: { app: 'verification', action: 'attente' },
   // Marchés › Échéances (M-MP-03): the tenders' dates
   tenders: { app: 'marches', action: 'echeances' },
+  // Marchés › Recommandés (M-MP-07)
+  reco: { app: 'marches', action: 'recommandes' },
   purchases: { app: 'achats', action: 'bons', query: 'f=to_receive' },
   stock: { app: 'inventaire', action: 'reassort' },
   sites: { app: 'projet', action: 'projets', query: 'f=accepted' },
@@ -129,7 +148,7 @@ export const TARGETS: Readonly<Record<TileId, Target>> = {
 export function targetUrl(apps: readonly AppDef[], granted: ReadonlySet<string>, t: Target): string | null {
   const found = findAction(apps, t.app, t.action);
   // the app's own right too (e.g. Marchés needs tenders.view, its actions need nothing more)
-  if (!found || !grants(granted, found.app.needs) || !grantsAction(granted, found.action)) return null;
+  if (!found || !grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return null;
   return `/a/${t.app}/${t.action}${t.query ? `?${t.query}` : ''}`;
 }
 
@@ -176,6 +195,7 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
   }
   if (s.checks !== undefined) tiles.push({ id: 'check', big: { kind: 'count', n: s.checks }, lines: [{ key: 'checks', count: s.checks }], to: to('check') });
   if (s.tenders !== undefined) tiles.push({ id: 'tenders', big: null, lines: [], deadlines: nextDeadlines(s.tenders), to: to('tenders') });
+  if (s.reco !== undefined) tiles.push(recoTile(s.reco, to('reco')));
   if (s.kpis) {
     const k = s.kpis;
     const n = k.waiting + k.late;
@@ -192,6 +212,37 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
   // a reminder, not a figure to watch: only while some photo is still to take
   if (s.photos !== undefined && s.photos > 0) tiles.push({ id: 'photos', big: { kind: 'count', n: s.photos }, lines: [{ key: 'photos', count: s.photos }], to: to('photos') });
   return tiles;
+}
+
+/** A notice's object cut on a word for the tile. */
+export function cutObject(text: string | null, max = 48): string {
+  const s = (text ?? '').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/**
+ * Marchés recommandés: big figure = the picks of the week (tier at least À étudier), the top 3 with score and J-n,
+ * then new matches of the saved searches, papers to renew, busy weeks, cautions blocked / ceiling. No profile = one line, no figure.
+ */
+export function recoTile(d: RecoDigest, to: string | null): Tile {
+  const alerts: TileLine[] = d.alertsNew > 0 ? [{ key: 'alertsNew', count: d.alertsNew }] : [];
+  if (!d.hasProfile) return { id: 'reco', big: null, lines: [{ key: 'setProfile' }, ...alerts], to };
+  const c = d.cautions;
+  const lines: TileLine[] = [
+    ...alerts,
+    ...(d.paperAlerts > 0 ? [{ key: 'papersToRenew' as const, count: d.paperAlerts, danger: true }] : []),
+    ...(d.busyWeeks > 0 ? [{ key: 'busyWeeks' as const, count: d.busyWeeks }] : []),
+    ...(c.ceilingCentimes !== null
+      ? [{ key: 'cautions' as const, centimes: c.blockedCentimes, ceilingCentimes: c.ceilingCentimes, danger: c.headroomCentimes !== null && c.headroomCentimes < 0 }]
+      : c.blockedCentimes > 0
+        ? [{ key: 'cautionsBlocked' as const, centimes: c.blockedCentimes }]
+        : []),
+  ];
+  const picks = d.picks.slice(0, 3).map((p) => ({ id: p.noticeId, object: cutObject(p.object), score: p.score, daysLeft: p.daysLeft, chip: p.deadlineChip }));
+  return { id: 'reco', big: { kind: 'count', n: d.picks.length + d.morePicks }, lines, picks, to };
 }
 
 // ---- "page d'accueil": start-pref.ts (first load: the home route reads it) ----------------------------------

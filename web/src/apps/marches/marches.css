@@ -506,6 +506,11 @@
   padding: 16px;
 }
 
+/* a page table runs edge to edge like every list (it keeps the 16 px text gutter itself) */
+.o-mp-page .o-content > .o-list__scroll {
+  margin-inline: -16px;
+}
+
 .o-mp-month {
   display: inline-flex;
   align-items: center;
@@ -634,6 +639,81 @@
 /* MP1b: the late-filing mark on a card (the chip's orange), under the facts */
 .o-mp-card__late {
   align-self: flex-start;
+}
+
+/* MP3 contracts and décomptes: deadline facts, tab heads, the ours / buyer comparison with its gap rows. */
+.o-mp-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 12px;
+}
+
+.o-mp-facts dt {
+  font-size: 12px;
+  color: var(--o-color-muted);
+}
+
+.o-mp-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.o-mp-facts dd[data-tone="red"] {
+  color: var(--o-mp-red);
+}
+
+.o-mp-tab__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 12px 4px;
+}
+
+.o-mp-foot--total th,
+.o-mp-foot--total td {
+  font-weight: 700;
+}
+
+.o-mp-dec__side {
+  text-align: center;
+  border-block-end: 2px solid var(--o-color-border);
+}
+
+.o-mp-dec__side[data-side="buyer"] {
+  background: var(--o-mp-grey-bg);
+}
+
+.o-mp-dec__gap td {
+  background: var(--o-mp-orange-bg);
+}
+
+.o-mp-dec__totals th .o-mp-chip {
+  margin-inline-start: 8px;
+}
+
+.o-mp-dec__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 8px 16px;
+}
+
+.o-mp-qty {
+  inline-size: 100px;
+  text-align: end;
+}
+
+.o-list__cell[data-tone="red"] {
+  color: var(--o-mp-red);
+  font-weight: 600;
+}
+
+.o-mp-pay__help,
+.o-mp-hb-open {
+  margin-block: 8px;
 }
 
 /* Marchés AI (0141): the IA tab, the read dialog, the proposal review (split view like M-MP-12), the costs page. */
@@ -884,4 +964,92 @@
   margin: 0;
   font-size: 20px;
   font-weight: 600;
+}
+
+/* M-MP-22 Dossier du marché (dossier.tsx): key figures, then sections in two columns (one on a phone). */
+.o-mp-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 16px 24px;
+}
+.o-mp-dossier__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.o-mp-dossier__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.o-mp-dossier__object {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--o-color-muted, #6b7280);
+}
+.o-mp-dossier__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.o-mp-dossier__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 4px;
+}
+.o-mp-dossier__card-label {
+  font-size: 0.85rem;
+  color: var(--o-color-muted, #6b7280);
+}
+.o-mp-dossier__card-value {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.o-mp-dossier__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px 24px;
+}
+.o-mp-dossier__section {
+  min-width: 0;
+}
+.o-mp-dossier__table {
+  width: 100%;
+}
+.o-mp-dossier__table th {
+  text-align: start;
+  font-weight: normal;
+}
+.o-mp-dossier__total th,
+.o-mp-dossier__total td {
+  font-weight: 600;
+  border-top: 1px solid var(--o-color-border);
+}
+.o-mp-dossier__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.o-mp-dossier__list {
+  margin: 8px 0;
+  padding-inline-start: 18px;
+}
+.o-mp-dossier__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  margin: 4px 0;
+}
+.o-mp-dossier__list li[data-late] {
+  color: var(--o-color-danger, #b91c1c);
+}
+@media (max-width: 480px) {
+  .o-mp-dossier__grid {
+    grid-template-columns: 1fr;
+  }
 }

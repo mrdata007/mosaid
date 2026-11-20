@@ -126,3 +126,31 @@
 .mo-admin__app-link {
   text-decoration: none;
 }
+
+/* 0156: the owner's recovery e-mail (Paramètres généraux) */
+.mo-admin__recovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  align-items: center;
+  margin-block-start: var(--mo-s-2);
+}
+
+.mo-admin__recovery label {
+  flex-basis: 100%;
+}
+
+.mo-admin__recovery .o-field__input {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+/* 0157: SMS or e-mail for the owner's recovery code; the SMS warning on its own line */
+.mo-admin__recovery-channel {
+  margin-block-start: var(--mo-s-3);
+}
+
+.mo-admin__warn {
+  display: block;
+  color: var(--mo-text-2);
+}

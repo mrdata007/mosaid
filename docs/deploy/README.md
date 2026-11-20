@@ -13,7 +13,7 @@ The day a server exists, Ali provides part 1, then one command runs the install.
 | # | Quoi / What | Où ça va / Where it goes | Notes |
 |---|---|---|---|
 | 1 | **Un serveur** Ubuntu 24.04 (VPS), 2 vCPU / 4 Go RAM / 80 Go disque minimum, accès SSH root, **son adresse IP** | — | Choisi et payé par Ali. *Chosen and paid by Ali.* |
-| 2 | **Accès DNS de `mosaid.ma`** (après l'attribution ANRT / registrar) | 3 enregistrements, voir 3 | *DNS access after the ANRT registration.* |
+| 2 | **Accès DNS de `mosaid.ma`** (après l'attribution ANRT / registrar) | 5 enregistrements, voir 3 | *DNS access after the ANRT registration.* |
 | 3 | **Une adresse e-mail** lue par Ali | `ACME_EMAIL` | Let's Encrypt y prévient avant l'expiration d'un certificat. *Certificate expiry notices.* |
 | 4 | **La clé maître Drive** (`FILES_MASTER_KEY`) | fichier secret du serveur + **2 copies chez Ali** (gestionnaire de mots de passe + papier imprimé dans un lieu sûr) | Décision 3. **Clé perdue = tous les fichiers Drive perdus.** *Lost key = every Drive file lost.* |
 | 5 | **La clé de sauvegarde** (paire `age`) | la partie **publique** (`age1...`) -> `AGE_RECIPIENT` sur le serveur ; la partie **privée** (`AGE-SECRET-KEY-...`) **reste chez Ali seulement** (2 copies) | Sans elle, aucune sauvegarde de la base ne peut être relue. *Without it no database backup can be read.* |
@@ -64,11 +64,13 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
 
 ## 3. Étapes manuelles / Manual steps (dans l'ordre / in order)
 
-1. **DNS** (chez le registrar de `mosaid.ma`), 3 enregistrements A vers l'IP du serveur
+1. **DNS** (chez le registrar de `mosaid.ma`), 5 enregistrements A vers l'IP du serveur
    (et AAAA si le serveur a une IPv6) :
 
    | Nom / Name | Type | Valeur / Value |
    |---|---|---|
+   | `mosaid.ma` | A | IP du serveur (site public, page `/bot/` du lecteur d'avis) |
+   | `www.mosaid.ma` | A | IP du serveur (renvoie vers `mosaid.ma`) |
    | `app.mosaid.ma` | A | IP du serveur |
    | `api.mosaid.ma` | A | IP du serveur |
    | `mcp.mosaid.ma` | A | IP du serveur |
@@ -97,6 +99,7 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
 
 ```
 Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, application web)
+                     |-- mosaid.ma      : site public (dossier landing/, fichiers seulement) ; www -> mosaid.ma
                      |-- app.mosaid.ma  : fichiers de l'app + /v1 et /healthz -> api
                      |-- api.mosaid.ma  : tout -> api (application téléphone)
                      |-- mcp.mosaid.ma  : /mcp, /.well-known, /oauth -> api ; le reste 404

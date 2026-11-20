@@ -80,10 +80,12 @@ export function checkPortalPath(p: string): string {
   return p;
 }
 
+/** Our public bot page (Ali, 2026-11-19): who we are, how slowly we read, how to reach us (landing/bot/). */
+export const BOT_INFO_URL = 'https://mosaid.ma/bot/';
+
 /**
  * The honest user agent: our name and a public page saying who we are and how to reach us. No person's
- * name or e-mail. [Ali] The page is to be chosen (plan §10 question 12); without it the importer does
- * not run.
+ * name or e-mail. The page must be live before the first visit (the MI0 probe checks it).
  */
 export function userAgent(infoUrl: string | undefined): string {
   if (!infoUrl || !/^https:\/\/[A-Za-z0-9.-]+(\/[^\s()]*)?$/.test(infoUrl) || /@/.test(infoUrl)) {

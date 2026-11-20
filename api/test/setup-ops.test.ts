@@ -174,6 +174,17 @@ const postedDn = async () => {
   await asOwner('SELECT app.post_delivery_note($1)::text AS id', [d]);
   return d;
 };
+// 0168: a posted note and its line; a draft bon de retour of 1 on it.
+const dnForReturn = async () => {
+  const dn = await postedDn();
+  const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM delivery_note_lines WHERE delivery_note_id = $1', [dn])))[0]!.id;
+  return { dn, line };
+};
+const draftBr = async () => {
+  const { dn, line } = await dnForReturn();
+  const id = await asOwner(`SELECT app.create_delivery_return($1, $2::jsonb, 'refus')::text AS id`, [dn, JSON.stringify([{ delivery_note_line_id: line, qty: 1 }])]);
+  return { id, line };
+};
 
 // Plan 4b W12a: chatter on an item (every member may see it; writes need chatter.post).
 const ITEM = () => ({ recordType: 'item', recordId: cat.wood });
@@ -294,6 +305,18 @@ const noticeOf = async () => {
   noticeIdProbe = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM tender_notices WHERE portal_ref = '424242'`)))[0]!.id;
   return noticeIdProbe;
 };
+/** A saved search of A's owner (0182), made directly in the database (the owner's earlier ones are cleared first:
+ *  at most 20 per person, and the sweeps make two per role). */
+const recoAlert = async () => {
+  await t.asAdmin((q) => q('DELETE FROM tender_reco_alerts WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner]));
+  return asOwner(`SELECT app.reco_alert_save_once(gen_random_uuid(), NULL, $1::jsonb, NULL)::text AS id`, [JSON.stringify({ label: `Probe ${uniq()}`, natures: ['travaux'] })]);
+};
+const HISTORY_PROBE = { decidedOn: '2026-01-10', nature: 'travaux', buyerName: 'Commune', object: 'Probe', result: 'perdu' };
+/** An old result of A (0181), made directly in the database. */
+const historyEntry = () =>
+  asOwner(`SELECT app.tender_history_save_once(gen_random_uuid(), NULL, $1::jsonb)::text AS id`, [
+    JSON.stringify({ decided_on: '2026-01-10', nature: 'travaux', buyer_name: 'Commune', object: 'Probe', result: 'perdu' }),
+  ]);
 const mpLine = async () => asOwner(`SELECT app.tender_line_save($1, NULL, '{"designation": "Probe", "quantity": 1}'::jsonb)::text AS id`, [await mpTender()]);
 const mpLot = async () =>
   asOwner(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [await mpTender(), JSON.stringify({ lot_no: ++mpLotNo, object: 'Lot' })]);
@@ -327,6 +350,8 @@ const newRule = async () =>
   asOwner('SELECT app.save_price_list_rule($1::jsonb)::text AS id', [
     JSON.stringify({ price_list_id: await newPriceList(), item_id: cat.wood, fixed_price_centimes: 100 }),
   ]);
+// Wholesale G5 (0167): a fresh draft deposit slip (cancel probes need a draft each time).
+const newSlip = () => asOwner('SELECT app.save_bank_deposit($1::jsonb)::text AS id', ['{}']);
 const newCustomerPrice = async () =>
   asOwner('SELECT app.save_customer_price($1::jsonb)::text AS id', [JSON.stringify({ customer_id: await newCustomer(), item_id: cat.wood, price_centimes: 100 })]);
 
@@ -354,6 +379,13 @@ const BODIES: Record<string, () => Promise<object>> = {
   'people.set_role': async () => ({ userId: await member(), roleId: A.roleIds.rep }),
   'people.reset_pin': async () => memberWithPhone(),
   'people.unlock': async () => memberWithPhone(),
+  // 0156
+  'people.unlock_now': async () => ({ userId: await member() }),
+  'notices.mine': async () => ({}),
+  'notices.read': async () => ({}),
+  'recovery.get': async () => ({}),
+  'recovery.set_email': async () => ({ email: `r-${uniq()}@example.test` }),
+  'recovery.set_channel': async () => ({ channel: 'sms' }),
   // Admin ops (0106)
   'people.rename': async () => ({ userId: await member(), displayName: `N ${uniq()}` }),
   'people.set_face': async () => {
@@ -780,6 +812,55 @@ const BODIES: Record<string, () => Promise<object>> = {
   'guarantees.mark_released': async () => ({ guaranteeId: await mpGuarantee(true) }),
   'guarantees.mark_called': async () => ({ guaranteeId: await mpGuarantee(true), note: 'Probe' }),
   'guarantees.request_check': async () => ({ guaranteeId: await mpGuarantee(true) }),
+  // MP3 contracts (0130-0134): unknown ids where the permission check is all that matters (a role
+  // with the code gets 404 / a business answer); contracts.create makes a real contract.
+  'contracts.list': async () => ({ filters: ['en_cours', 'public', 'late'], groupBy: 'status', search: { field: 'number', text: 'm' } }),
+  'contracts.get': async () => ({ contractId: randomUUID() }),
+  'contracts.dossier': async () => ({ contractId: randomUUID() }),
+  'contracts.create_from_tender': async () => ({ clientEventId: randomUUID(), tenderId: randomUUID(), number: `M ${uniq()}`, approvalNotifiedOn: '2026-01-05', executionDays: 90 }),
+  'contracts.create': async () => ({
+    clientEventId: randomUUID(),
+    number: `M ${uniq()}`,
+    object: 'Probe',
+    nature: 'travaux',
+    clientKind: 'public',
+    customerId: customer,
+    approvalNotifiedOn: '2026-01-05',
+    executionDays: 90,
+    lines: [{ kind: 'prix', priceNo: '1', designation: 'Probe', unit: 'm3', quantity: 10, unitPriceCentimes: 5000, vatRateBp: 2000 }],
+  }),
+  'contracts.update': async () => ({ contractId: randomUUID(), fields: { object: 'Probe' } }),
+  'contracts.update_terms': async () => ({ contractId: randomUUID(), terms: { paymentDays: 60 } }),
+  'contracts.request_terms_check': async () => ({ contractId: randomUUID() }),
+  'contracts.set_status': async () => ({ contractId: randomUUID(), status: 'resilie', note: 'Probe' }),
+  'contract_term_sets.list': async () => ({}),
+  'contract_term_sets.save': async () => ({ termSetId: randomUUID(), terms: { paymentDays: 60 } }),
+  'contract_lines.list': async () => ({ contractId: randomUUID() }),
+  'service_orders.list': async () => ({ contractId: randomUUID() }),
+  'service_orders.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), fields: { kind: 'autre', notifiedOn: '2026-01-05' } }),
+  'service_orders.delete': async () => ({ serviceOrderId: randomUUID() }),
+  'amendments.list': async () => ({ contractId: randomUUID() }),
+  'amendments.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), fields: { reason: 'Probe', amountChangeHtCentimes: 100 } }),
+  'amendments.approve': async () => ({ amendmentId: randomUUID() }),
+  'receptions.list': async () => ({ contractId: randomUUID() }),
+  'receptions.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), kind: 'provisoire', fields: { receivedOn: '2026-06-01' } }),
+  'contract_guarantees.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), kind: 'autre', fields: { amountCentimes: 100 } }),
+  'attachements.list': async () => ({ contractId: randomUUID() }),
+  'attachements.get': async () => ({ attachementId: randomUUID() }),
+  'attachements.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), fields: { periodFrom: '2026-02-01', periodTo: '2026-02-28' } }),
+  'attachements.file': async () => ({ attachementId: randomUUID() }),
+  'attachements.accept': async () => ({ attachementId: randomUUID() }),
+  'decomptes.list': async () => ({ filters: ['brouillon', 'public'], groupBy: 'contract', search: { field: 'contract', text: 'm' } }),
+  'decomptes.get': async () => ({ decompteId: randomUUID() }),
+  'decomptes.create': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), periodTo: '2026-02-28' }),
+  'decomptes.save': async () => ({ decompteId: randomUUID(), fields: { penaltyDaysOurs: 0 } }),
+  'decomptes.propose': async () => ({ decompteId: randomUUID() }),
+  'decomptes.record_approved': async () => ({ decompteId: randomUUID(), approvedOn: '2026-03-10', buyerNetCumCentimes: 100 }),
+  'decomptes.request_check': async () => ({ decompteId: randomUUID() }),
+  'decomptes.create_invoice': async () => ({ clientEventId: randomUUID(), decompteId: randomUUID() }),
+  'holdbacks.list': async () => ({ state: 'open' }),
+  'public_payments.list': async () => ({ state: 'late' }),
+  'payment_clocks.save': async () => ({ decompteId: randomUUID(), filedOn: '2026-03-01' }),
   'company_qualifications.list': async () => ({}),
   'company_qualifications.save': async () => ({ fields: { sectorCode: 'A', class: '3' } }),
   'company_qualifications.delete': async () => ({ qualificationId: await mpQual() }),
@@ -793,6 +874,40 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'tender_notices.status': async () => ({}),
   'tenders.create_from_notice': async () => ({ clientEventId: randomUUID(), noticeId: await noticeOf() }),
+  // Marchés recommendations (0180): the save always brings new content at the current rev (a real write).
+  'marches_reco.profile_get': async () => ({}),
+  'marches_reco.profile_save': async () => ({
+    natures: ['travaux'],
+    estimateMinCentimes: null,
+    estimateMaxCentimes: null,
+    cautionCeilingCentimes: null,
+    minDays: 5,
+    maxSameWeek: 2,
+    weights: { mots: 1, qualification: 1, zone: 1, taille: 1, charge: 1, caution: 1, papiers: 1, historique: 1, retours: 1 },
+    terms: [{ kind: 'domaine', label: `Probe ${uniq()}`, words: ['voirie'], regionCode: null }],
+    expectedRev: (await t.asAdmin((q) => q<{ r: number }>('SELECT coalesce((SELECT rev FROM tender_reco_profiles WHERE company_id = $1), 0) AS r', [A.companyId])))[0]!.r,
+  }),
+  'marches_reco.list': async () => ({ scope: 'pour_vous', sort: 'recent', natures: ['travaux'] }),
+  'marches_reco.get': async () => ({ noticeId: await noticeOf() }),
+  'marches_reco.mark': async () => ({ noticeId: await noticeOf(), mark: 'masque', reason: 'trop_loin' }),
+  'marches_reco.unmark': async () => ({ noticeId: await noticeOf() }),
+  'marches_reco.paper_alerts': async () => ({}),
+  'marches_reco.capacity': async () => ({}),
+  'marches_reco.digest': async () => ({}),
+  'marches_reco.seen': async () => ({}),
+  'marches_reco.similar': async () => ({ noticeId: await noticeOf() }),
+  // Alertes (0182): personal; the owner's alert is another person's for every other role (404 not_found).
+  'marches_reco.alerts_list': async () => ({}),
+  'marches_reco.alert_save': async () => ({ clientEventId: randomUUID(), fields: { label: `Probe ${uniq()}`, words: ['voirie'] } }),
+  'marches_reco.alert_delete': async () => ({ alertId: await recoAlert() }),
+  'marches_reco.alert_open': async () => ({ alertId: await recoAlert() }),
+  // Analyse (0181)
+  'marches_reco.history_list': async () => ({ filters: ['perdu', 'travaux'], groupBy: 'result', search: { field: 'words', text: 'probe' } }),
+  'marches_reco.history_save': async () => ({ clientEventId: randomUUID(), fields: HISTORY_PROBE }),
+  'marches_reco.history_import': async () => ({ clientEventId: randomUUID(), rows: [HISTORY_PROBE] }),
+  'marches_reco.history_delete': async () => ({ entryId: await historyEntry() }),
+  'marches_reco.patterns': async () => ({}),
+  'marches_reco.price_position': async () => ({}),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
   'packagings.list': async () => ({}),
@@ -812,6 +927,53 @@ const BODIES: Record<string, () => Promise<object>> = {
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
+  // Wholesale G5 (0167)
+  'instruments.list': async () => ({}),
+  'bank_deposits.list': async () => ({}),
+  'bank_deposits.get': async () => ({ id: await newSlip() }),
+  'bank_deposits.save': async () => ({ note: 'Probe' }),
+  'bank_deposits.cancel': async () => ({ id: await newSlip() }),
+  // Unknown slip -> not_found, past the permission check.
+  'bank_deposits.done': async () => ({ clientEventId: randomUUID(), id: randomUUID(), depositedOn: '2026-01-15' }),
+  'customers.statement': async () => ({ customerId: customer, from: '2026-01-01', to: '2026-01-31' }),
+  'bills.late_list': async () => ({}),
+  'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
+  // Bon de retour (0168)
+  'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
+  'delivery_returns.get': async () => ({ deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.create': async () => {
+    const { dn, line } = await dnForReturn();
+    return { clientEventId: randomUUID(), deliveryNoteId: dn, reason: 'refus', lines: [{ deliveryNoteLineId: line, qty: 1 }] };
+  },
+  'delivery_returns.update': async () => {
+    const { id, line } = await draftBr();
+    return { deliveryReturnId: id, reason: 'erreur', lines: [{ deliveryNoteLineId: line, qty: 1, returnTo: 'damaged' }] };
+  },
+  'delivery_returns.post': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.cancel': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
+  // Wholesale G3 (0165)
+  'customers.exposure': async () => ({ customerId: customer }),
+  'customers.credit_check': async () => ({ customerId: customer, extraCentimes: 100 }),
+  'customers.credit_colour': async () => ({ customerId: customer }),
+  'customers.set_credit': async () => ({ clientEventId: randomUUID(), customerId: customer, creditLimitCentimes: null, maxOverdueDays: null }),
+  'customers.credit_hold': async () => ({ customerId: customer }),
+  'rep.credit_holds': async () => ({}),
+  'customers.set_credit_hold': async () => ({ clientEventId: randomUUID(), customerId: customer, onHold: false, reason: 'Test' }),
+  'company.set_credit_warn_pct': async () => ({ pct: 80 }),
+  // Wholesale G4 (0166). Rep writes on an unknown customer / quote: not_found past the guard.
+  'customers.set_salesperson': async () => ({ customerId: customer, userId: null }),
+  'customers.set_visit': async () => ({ customerId: customer, zoneId: null, visitNote: null }),
+  'delivery_zones.list': async () => ({}),
+  'delivery_zones.save': async () => ({ name: `Zone ${uniq()}` }),
+  'rep_scopes.list': async () => ({}),
+  'rep_scopes.set': async () => ({ userId: A.userIds.rep, scope: 'own' }),
+  'rep.customers': async () => ({}),
+  'rep.quotes': async () => ({}),
+  'rep.orders': async () => ({}),
+  'rep.quote_get': async () => ({ quoteId: randomUUID() }),
+  'rep.quote_create': async () => ({ clientEventId: randomUUID(), customerId: randomUUID(), lines: [] }),
+  'rep.quote_update': async () => ({ clientEventId: randomUUID(), quoteId: randomUUID(), lines: [] }),
+  'rep.quote_submit': async () => ({ clientEventId: randomUUID(), quoteId: randomUUID() }),
   // Voice (0110)
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
@@ -872,6 +1034,14 @@ const BODIES: Record<string, () => Promise<object>> = {
   'imports.set_mapping': async () => ({ jobId: randomUUID(), mapping: { name: 0 }, options: {} }),
   'imports.cancel': async () => ({ jobId: randomUUID() }),
   'partners.index': async () => ({ kind: 'customers' }),
+  // Automatic e-mails (0201 / 0202): bodies every allowed role may send (a switch set to false needs no right).
+  'customers.set_mail': async () => ({ customerId: await newCustomer(), email: null, language: 'fr', optedOut: false }),
+  'customers.get_mail': async () => ({ customerId: customer }),
+  'mail.settings_get': async () => ({}),
+  'mail.settings_set': async () => ({ fields: { c1On: false } }),
+  'mail.prefs_get': async () => ({}),
+  'mail.prefs_set': async () => ({ fields: { marchesDigest: false } }),
+  'mail.outbox_list': async () => ({ limit: 10 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -1096,6 +1266,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'site_requests.draft': 'site_requests',
     'tenders.create': 'tenders',
     'price_lists.save': 'price_lists',
+    'bank_deposits.save': 'bank_deposits',
+    'delivery_returns.create': 'delivery_returns',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

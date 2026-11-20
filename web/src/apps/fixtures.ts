@@ -1,6 +1,6 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import { companySetConstructionPack, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, type OpOutput } from '@erp/contract';
+import { companySetConstructionPack, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../api/transport';
 
 export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
@@ -33,17 +33,33 @@ export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
  * is answered here too, without the pack's codes while the pack is off (as the server does).
  */
 export function companyServer(
-  init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean; isOwner?: boolean; constructionPack?: boolean; permissions?: string[] } = {},
+  init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean; isOwner?: boolean; constructionPack?: boolean; permissions?: string[]; recoveryEmail?: string | null } = {},
 ): FixtureEntry[] {
   const state = {
     lockConfirmedOrders: init.lockConfirmedOrders ?? false,
     invoicingLive: init.invoicingLive ?? false,
     format: '{kind_prefix}-{year}-{number:0000}',
     constructionPack: init.constructionPack ?? true,
+    recoveryEmail: init.recoveryEmail ?? null,
+    recoveryChannel: 'sms' as 'sms' | 'email',
   };
   const isOwner = init.isOwner ?? true;
   const fail = (status: number, code: string) => ({ status, body: { code } });
   return [
+    // 0156: the owner's recovery contacts (Paramètres généraux) and the systray notices (none in the demo)
+    { op: recoveryGet, answer: () => (isOwner ? { status: 200, body: { data: { phoneTail: '5678', email: state.recoveryEmail, emailVerified: state.recoveryEmail !== null, channel: state.recoveryChannel } } } : fail(403, 'forbidden_role')) },
+    // 0157: SMS or e-mail (e-mail only once verified: here, once set)
+    {
+      op: recoverySetChannel,
+      answer: (raw) => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        const c = (raw as { channel: 'sms' | 'email' }).channel;
+        if (c === 'email' && state.recoveryEmail === null) return fail(409, 'email_unverified');
+        state.recoveryChannel = c;
+        return { status: 200, body: { data: { ok: true } } };
+      },
+    },
+    fixture(noticesMine, []),
     fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: state.invoicingLive, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: state.format, isOwner, constructionPack: state.constructionPack })),
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;

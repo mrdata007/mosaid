@@ -66,7 +66,7 @@ describe('ListQuery (quotes.list)', () => {
 
   it('only the posting ops ask for a fresh PIN', () => {
     const sales = ALL_OPS.filter((o) => /^(quotes|orders|invoices|customers|checks|vat|deliveries)\./.test(o.name));
-    expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['deliveries.cancel', 'deliveries.post', 'invoices.post']);
+    expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['customers.set_credit', 'customers.set_credit_hold', 'deliveries.cancel', 'deliveries.post', 'invoices.post']); // 0165: the credit limit; 0186: the credit hold (PIN)
     expect(sales.some((o) => o.shop)).toBe(false);
   });
 });

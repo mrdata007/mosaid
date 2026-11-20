@@ -13,6 +13,9 @@ export interface DocRow {
   costUSD: number;
   /** Failure code only (refusal, parse_failed, api_error, image_error); no API text. */
   error?: string;
+  /** Option A only: sent to the second model, and the rule's reason codes (no document content). */
+  escalated?: boolean;
+  reasons?: string[];
 }
 
 export type Verdict = 'PASS' | 'FAIL' | 'INCOMPLETE';
@@ -29,7 +32,16 @@ export interface ModelResult {
   outputTokens: number;
   costUSD: number;
   pagesSent: number;
+  /** Option A only: documents sent to the second model, and how often each rule code fired. */
+  escalated?: number;
+  reasonCounts?: Record<string, number>;
+  /** false when this result's cost is already inside another result (option A step 1 inside the combined reader). */
+  costCounted?: boolean;
 }
+
+/** What a run really spent: each call once. */
+export const totalSpent = (results: ModelResult[]): number =>
+  results.filter((r) => r.costCounted !== false).reduce((s, r) => s + r.costUSD, 0);
 
 /**
  * PASS / FAIL only when every document got a real answer from the model and the run was not cut.
@@ -69,6 +81,14 @@ export function renderModel(m: ModelResult): string {
     `Documents read: ${m.docs.length}, pages sent: ${m.pagesSent}`,
     `Tokens: ${m.inputTokens.toLocaleString('en-US')} in + ${m.outputTokens.toLocaleString('en-US')} out`,
     `Cost: ${formatUSD(m.costUSD)} total, ${formatUSD(perDoc)} per document, ${formatUSD(perPage)} per page`,
+    ...(m.escalated === undefined
+      ? []
+      : [
+          `Sent to the second model: ${m.escalated}/${m.docs.length} (${Object.entries(m.reasonCounts ?? {})
+            .map(([k, v]) => `${k} ${v}`)
+            .join(', ') || 'none'})`,
+          `Escalated rows: ${m.docs.filter((d) => d.escalated).map((d) => `${d.row} (${(d.reasons ?? []).join('+')})`).join(', ') || 'none'}`,
+        ]),
     '',
     '### Scores, all rows (decides PASS / FAIL)',
     '',
@@ -90,14 +110,40 @@ export function renderModel(m: ModelResult): string {
   return out.join('\n');
 }
 
-export function renderReport(results: ModelResult[], winner: string | null, stopReason: string): string {
-  const total = results.reduce((s, r) => s + r.costUSD, 0);
+/** One line per model, earlier run first: verdict, cost per document and the five field rates. */
+export function renderComparison(earlier: ModelResult[], current: ModelResult[]): string[] {
+  const line = (m: ModelResult, when: string): string => {
+    const perDoc = m.docs.length === 0 ? 0 : m.costUSD / m.docs.length;
+    const rates = FIELDS.map((f) => {
+      const r = m.all[f].rate;
+      const below = r !== null && r < PASS_MARKS[f];
+      return below ? `**${pct(r)}**` : pct(r);
+    });
+    const sent = m.escalated === undefined ? '-' : `${m.escalated}/${m.docs.length} (${pct(m.docs.length === 0 ? null : m.escalated / m.docs.length)})`;
+    return `| ${m.model} | ${when} | ${m.verdict} | ${formatUSD(perDoc)} | ${rates.join(' | ')} | ${sent} |`;
+  };
+  return [
+    '## Side by side',
+    '',
+    `| Model | Run | Result | Cost per document | ${FIELDS.map((f) => `${FIELD_NAMES[f]} (>= ${pct(PASS_MARKS[f])})`).join(' | ')} | Sent to Opus |`,
+    `|---|---|---|---|${FIELDS.map(() => '---').join('|')}|---|`,
+    ...earlier.map((m) => line(m, 'earlier')),
+    ...current.map((m) => line(m, 'this run')),
+    '',
+    'Bold = below the pass mark. Earlier rows are copied from the earlier report, not re-run.',
+    '',
+  ];
+}
+
+export function renderReport(results: ModelResult[], winner: string | null, stopReason: string, earlier: ModelResult[] = []): string {
+  const total = totalSpent(results);
   return [
     '# G-doc: document reading gate test',
     '',
     `Result: ${winner === null ? `no model passed (${stopReason})` : `${winner} is the cheapest model that passes`}`,
     `Total spent: ${formatUSD(total)}`,
     '',
+    ...(earlier.length > 0 ? renderComparison(earlier, results) : []),
     'This report holds scores, tokens and cost only: no page content, names or numbers from the documents.',
     '',
     ...results.map(renderModel),

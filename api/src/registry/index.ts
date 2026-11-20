@@ -11,6 +11,7 @@ import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
 import { CATALOG_ENTRIES } from './catalog.js';
 import { CHATTER_ENTRIES } from './chatter.js';
 import { CONNECTORS_ENTRIES, CONNECTORS_INTERNAL_ENTRIES } from './connectors.js';
+import { CONTRACTS_ENTRIES } from './contracts.js';
 import { CORE_ENTRIES } from './core.js';
 import { CRM_ENTRIES } from './crm.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
@@ -28,12 +29,18 @@ import { PRODUCTION_ENTRIES } from './production.js';
 import { PROJECTS_ENTRIES } from './projects.js';
 import { TENDERS_ENTRIES } from './tenders.js';
 import { NOTICES_ENTRIES } from './notices.js';
+import { RECO_ENTRIES } from './reco.js';
 import { PURCHASING_ENTRIES } from './purchasing.js';
+import { RETURNS_ENTRIES } from './returns.js';
 import { SALES_ENTRIES } from './sales.js';
 import { SITES_ENTRIES } from './sites.js';
 import { STOCK_ENTRIES } from './stock.js';
 import { WHOLESALE_ENTRIES } from './wholesale.js';
+import { PORTFOLIO_ENTRIES } from './portfolio.js';
+import { CREDIT_ENTRIES } from './credit.js';
+import { REPS_ENTRIES } from './reps.js';
 import { VOICE_ENTRIES } from './voice.js';
+import { MAIL_ENTRIES } from './mail.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -60,9 +67,16 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PROJECTS_ENTRIES,
   ...ATTENDANCE_ENTRIES,
   ...TENDERS_ENTRIES,
+  ...CONTRACTS_ENTRIES,
   ...NOTICES_ENTRIES,
+  ...RECO_ENTRIES,
   ...WHOLESALE_ENTRIES,
+  ...PORTFOLIO_ENTRIES,
+  ...RETURNS_ENTRIES,
+  ...CREDIT_ENTRIES,
+  ...REPS_ENTRIES,
   ...VOICE_ENTRIES,
+  ...MAIL_ENTRIES,
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
   ...AI_ENTRIES,

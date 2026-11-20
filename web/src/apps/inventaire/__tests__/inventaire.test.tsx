@@ -28,7 +28,7 @@ import { StockEvent, withStockEvent } from '../events';
 import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
 import { receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
-import { stockSmartButtons, type StockProduct } from '../stock';
+import { isStockSiteScoped, stockSmartButtons, type StockProduct } from '../stock';
 import { moveDraft, saveMove, validateMove } from '../transferts';
 
 const VIEWS: ViewRenderers = {
@@ -314,5 +314,26 @@ describe('fixtures', () => {
     const kept = onlyMissing(inv.entries, [fixture(mePermissions, [])]);
     expect(kept).toHaveLength(inv.entries.length);
     expect(onlyMissing(inv.entries, inv.entries)).toEqual([]);
+  });
+});
+
+describe('0170 site-scope label on Réassort / Stock (Ali 2026-11-19)', () => {
+  it('a site code without sites.view_all -> scoped; sites.view_all, owner-like or office codes -> not', () => {
+    expect(isStockSiteScoped(new Set(['sites.view', 'stock.view_movements']))).toBe(true);
+    expect(isStockSiteScoped(new Set(['site_requests.draft']))).toBe(true);
+    expect(isStockSiteScoped(new Set(['attendance.draft']))).toBe(true);
+    expect(isStockSiteScoped(new Set(['sites.view', 'sites.view_all']))).toBe(false);
+    expect(isStockSiteScoped(new Set(STOREKEEPER))).toBe(false);
+  });
+
+  it('the site chief sees the label above the Réassort rows; the storekeeper does not', async () => {
+    renderAt('/a/inventaire/reassort', { permissions: ['stock.view_movements', 'sites.view'] });
+    expect(await screen.findByText(/Totaux de vos chantiers et du dépôt seulement/)).toBeInTheDocument();
+  });
+
+  it('no label for the storekeeper', async () => {
+    renderAt('/a/inventaire/reassort', { permissions: ['stock.view_movements'] });
+    await waitFor(() => expect(document.body.textContent).toContain('Aucun enregistrement trouvé'));
+    expect(screen.queryByText(/Totaux de vos chantiers/)).toBeNull();
   });
 });

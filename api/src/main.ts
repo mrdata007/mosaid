@@ -1,7 +1,10 @@
 // Process entry: read config, open the pool, listen. Stops cleanly on SIGINT / SIGTERM.
 import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
+import { realModelClient } from './ai/anthropic.js';
 import { checkMasterKey } from './files/keycheck.js';
+import { devLogRecoverySender } from './auth/recovery.js';
+import { httpRecoverySender } from './auth/recovery-http.js';
 import { diskStore } from './files/store.js';
 import { FakeDocReader } from './inbox/reader.js';
 import { startInboxWorker } from './inbox/worker.js';
@@ -25,7 +28,13 @@ try {
   await db.end();
   process.exit(1);
 }
-const app = buildServer({ db, config });
+// Marchés AI: a real (paid) model client only when the key is set; the log says on / off, never the key.
+const aiClient = config.anthropicApiKey ? realModelClient(config.anthropicApiKey) : null;
+console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
+// 0157: the providers of the env file (RECOVERY_SMS_* / RECOVERY_EMAIL_*); none = the dev server on
+// loopback logs the code, any other server answers 503 recovery_unavailable.
+const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email: null }, undefined, config.cookieSecure ? null : devLogRecoverySender());
+const app = buildServer({ db, config, aiClient, recoverySender });
 // Inbox reader (0115): off unless INBOX_READER says otherwise; 'fake' is refused in production.
 const stopInbox =
   config.inboxReader === 'fake'

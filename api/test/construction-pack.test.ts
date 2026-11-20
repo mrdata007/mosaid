@@ -28,7 +28,7 @@ let app: ReturnType<typeof buildServer>;
 let site = '';
 let tenderCheck = '';
 
-const PACK_CODES = ['attendance.approve', 'attendance.draft', 'site_requests.draft', 'sites.manage', 'sites.view', 'sites.view_all', 'tenders.manage', 'tenders.submit', 'tenders.view'];
+const PACK_CODES = ['attendance.approve', 'attendance.draft', 'site_requests.draft', 'sites.manage', 'sites.view', 'sites.view_all', 'tenders.manage', 'tenders.submit', 'tenders.view', 'contracts.view', 'contracts.manage', 'contracts.post'];
 
 const contexts = new Map<string, { s: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
@@ -142,6 +142,13 @@ describe('switching the pack', () => {
     expect(await call('site_requests.list', owner, {})).toEqual(PACK_OFF);
     expect(await call('attendance.my_sites', tok(C, 'chef_chantier'), {})).toEqual(PACK_OFF);
     expect(await call('tenders.list', owner, {})).toEqual(PACK_OFF);
+    // Marchés MP3 (0176): contracts, décomptes, payments, the invoice from a décompte
+    expect(await call('contracts.list', owner, {})).toEqual(PACK_OFF);
+    expect(await call('decomptes.list', owner, {})).toEqual(PACK_OFF);
+    expect(await call('public_payments.list', owner, {})).toEqual(PACK_OFF);
+    // Dossier du marché (0185)
+    expect(await call('contracts.dossier', owner, { contractId: randomUUID() })).toEqual(PACK_OFF);
+    expect(await call('decomptes.create_invoice', owner, { clientEventId: randomUUID(), decompteId: randomUUID(), invoiceDate: '2026-03-15' })).toEqual(PACK_OFF);
     expect(await call('vault.expiring', owner, {})).toEqual(PACK_OFF);
     expect(await call('workers.proposals', owner, {})).toEqual(PACK_OFF);
     // main after 0175: public tender notices (0135) and the Marchés AI proposals (0141)

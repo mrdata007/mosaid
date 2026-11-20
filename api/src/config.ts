@@ -1,7 +1,9 @@
 // Server configuration, read from the environment once at start and validated.
 // An error names the variable, never its value (values may be passwords or keys).
 import { z } from '@erp/contract';
+import { bothOrNeither, providerFromEnv, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
+import { MIN_SECRET_LENGTH } from './mail/unsub.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -47,6 +49,25 @@ const EnvSchema = z.object({
   // production, TRUST_PROXY is off and every WEB_ORIGINS entry is http on loopback.
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
   NODE_ENV: z.string().optional(),
+  // Marchés AI (0140/0141): the Claude API key. Absent or empty = no model client (the AI routes
+  // answer 503 ai_unavailable). Set = calls are possible, but only for a company whose switch is on,
+  // inside its budget. Never logged, never in git.
+  ANTHROPIC_API_KEY: z.string().optional(),
+  // Owner recovery codes (0157): one SMS and one e-mail provider, an HTTPS JSON API each (see
+  // api/src/auth/recovery-http.ts for the templates). Empty URL = that channel off. No provider at all
+  // = the recovery routes answer 503 recovery_unavailable (the dev server on loopback logs the code).
+  RECOVERY_SMS_URL: z.string().optional(),
+  RECOVERY_SMS_KEY: z.string().optional(),
+  RECOVERY_SMS_AUTH: z.string().optional(),
+  RECOVERY_SMS_BODY: z.string().optional(),
+  RECOVERY_SMS_FROM: z.string().optional(),
+  RECOVERY_SMS_FORMAT: z.string().optional(),
+  RECOVERY_EMAIL_FORMAT: z.string().optional(),
+  RECOVERY_EMAIL_URL: z.string().optional(),
+  RECOVERY_EMAIL_KEY: z.string().optional(),
+  RECOVERY_EMAIL_AUTH: z.string().optional(),
+  RECOVERY_EMAIL_BODY: z.string().optional(),
+  RECOVERY_EMAIL_FROM: z.string().optional(),
   // AI connectors (MCP plan M1). MCP_PUBLIC_URL = the issuer origin, e.g. https://mcp.mosaid.ma (the
   // connector URL people paste is <it>/mcp). Empty = no MCP or OAuth route is registered at all.
   MCP_PUBLIC_URL: z.string().default(''),
@@ -76,6 +97,14 @@ const EnvSchema = z.object({
   MCP_DRAFTS_PER_MIN: z.coerce.number().int().min(1).default(10),
   MCP_DRAFTS_PER_DAY: z.coerce.number().int().min(1).default(100),
   MCP_REGISTER_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
+  // Public site (mosaid.ma): exact origins allowed to send POST /v1/public/demo-request (CORS on that
+  // route only), comma-separated. https, or http on loopback for a local test.
+  PUBLIC_SITE_ORIGINS: z.string().default('https://mosaid.ma'),
+  // Demo requests: tries per IP address and hour (good, bad and honeypot all count).
+  DEMO_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(10),
+  // Automatic e-mails (design 2026-11-20): the key that signs the unsubscribe links. Absent = the
+  // unsubscribe route answers 503 (and the send-notifications job only previews). 32 characters at least.
+  MAIL_UNSUBSCRIBE_SECRET: z.string().optional(),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -145,9 +174,19 @@ export interface Config {
   cookieSecure: boolean;
   /** AI connectors; absent or null = off. */
   mcp?: McpConfig | null;
+  /** 0157: the owner-recovery code providers (RECOVERY_SMS_* / RECOVERY_EMAIL_*); absent = none. */
+  recovery?: RecoveryProviders;
+  /** Marchés AI: Claude API key (ANTHROPIC_API_KEY); null or absent = no model client. */
+  anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
   inboxReader?: 'off' | 'fake';
   inboxPollMs?: number;
+  /** Origins of the public site allowed to post a demo request; absent = ['https://mosaid.ma']. */
+  publicSiteOrigins?: readonly string[];
+  /** Demo requests per IP and hour; absent = 10. */
+  demoIpMaxPerHour?: number;
+  /** Signs the automatic e-mails' unsubscribe links; absent = /v1/public/mail-unsubscribe answers 503. */
+  mailUnsubscribeSecret?: string;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -232,7 +271,24 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // the Drive key; dev / tests on loopback keep "starts, Drive answers 500".
   if (!filesMasterKey && !bad.includes('FILES_MASTER_KEY') && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('FILES_MASTER_KEY');
   const mcp = mcpConfig(e, webOrigins, bad);
+  const recovery: RecoveryProviders = { sms: null, email: null };
+  for (const [k, prefix] of [['sms', 'RECOVERY_SMS'], ['email', 'RECOVERY_EMAIL']] as const) {
+    try {
+      const vars = Object.fromEntries(Object.entries(e).filter(([n]) => n.startsWith(`${prefix}_`)).map(([n, v]) => [n, typeof v === 'string' ? v : undefined]));
+      recovery[k] = providerFromEnv(prefix, vars, !cookieSecure);
+    } catch (err) {
+      bad.push((err as Error).message);
+    }
+  }
+  // Both providers or neither (a single one would leave the other channel's owners with no code).
+  const half = bothOrNeither(recovery);
+  if (half && !bad.includes(half)) bad.push(half);
+  const publicSiteOrigins = e.PUBLIC_SITE_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  // https only in production (the 303 of a no-JS post goes there); http on loopback for a local test.
+  if (publicSiteOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) bad.push('PUBLIC_SITE_ORIGINS');
   if (e.INBOX_READER === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('INBOX_READER');
+  const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
+  if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -253,7 +309,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     webOrigins,
     cookieSecure,
     mcp,
+    recovery,
+    anthropicApiKey: e.ANTHROPIC_API_KEY?.trim() ? e.ANTHROPIC_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,
     inboxPollMs: e.INBOX_POLL_MS,
+    publicSiteOrigins,
+    demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,
+    ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }

@@ -11,6 +11,7 @@
 // (orders.close stays in the contract; it comes back with the delivery screens as "Solder le reliquat").
 // V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
+import { OrderCreditAlert } from './wholesale/CreditAlert';
 import { packagingCellOf } from './wholesale/lines';
 import { percentText } from './wholesale/pricing';
 import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from '@erp/contract';
@@ -106,6 +107,8 @@ export const unlockAction: FormAction<Order> = a('unlock', {
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
   usesCompany: true,
+  // GW2c (V-46): the credit alert while the order is open (its own amount excluded from the open orders)
+  notice: OrderCreditAlert,
   sheetBadge: (r) => (r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null),
   // V-03: "Nouveau" on an order starts a new quotation
   newPath: '/a/ventes/devis/new',
@@ -183,6 +186,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   ],
   right: [
     { id: 'orderDate', labelKey: 'ventes:commandeForm.orderDate', widget: 'date', get: (_d, r) => r?.orderDate ?? null, readOnly: () => true },
+    // GW3: the order's Vendeur (0166), read-only, once the server sends it
+    { id: 'salesperson', labelKey: 'ventes:reps.salesperson', widget: 'char', get: (_d, r) => r?.salespersonName ?? '', readOnly: () => true, hidden: (r) => !r?.salespersonName },
     { id: 'paymentTerms', labelKey: 'ventes:commandeForm.paymentTerms', widget: 'many2one', get: () => null, stub: true },
   ],
   tabs: [

@@ -3,8 +3,7 @@
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { grants } from '../apps/permissions';
-import { findAction, grantsAction, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
+import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
@@ -177,7 +176,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const found = findAction(apps, params.app ?? '', params.action ?? '');
-  if (!found || !grants(granted, found.app.needs) || !grantsAction(granted, found.action)) return <Navigate to="/" replace />;
+  if (!found || !grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <Navigate to="/" replace />;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
       <Suspense fallback={<Loading rows={6} />}>

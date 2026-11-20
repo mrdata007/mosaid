@@ -38,7 +38,9 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
 // filtered through memberships of the current company).
 // tender_notices / notice_import_runs (0135): the public tender notices shared by every company (no company
 // column by design); read policy tenders.view of the caller's company.
-const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users', 'tender_notices', 'notice_import_runs']);
+// demo_requests (0190): public-site requests, no company, one policy TO app_owner for its definer
+// functions, no app_user / app_auth privilege.
+const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users', 'tender_notices', 'notice_import_runs', 'demo_requests']);
 
 let t: TestDb;
 let A: SeededCompany;
@@ -231,13 +233,25 @@ describe('sensitive columns', () => {
     // expenses.view. item_sale_prices (0061) — sale_prices.view. tenders, tender_lots,
     // tender_price_lines, guarantees (0068) — tenders.view. price_list_rules,
     // customer_item_prices (0089) — sale_prices.view. tender_notices (0135) — tenders.view.
+    // tender_reco_profiles (0180: size range, caution ceiling), tender_reco_alerts (0182: size range), tender_history_entries (0181: amounts) — tenders.view.
     // opportunities (0145, expected revenue) — crm.view (+ own cards unless crm.view_all).
+    // customers.credit_limit_centimes (0165) — partners.view (a setting on the customer card; the exposure
+    // figures are payments.view, read through app.customer_exposure). bank_deposits, bank_deposit_lines (0167) — payments.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
+      'bank_deposit_lines',
+      'bank_deposits',
       'cash_movements',
+      'contract_amendments',
+      'contract_price_lines',
+      'contracts',
       'customer_item_prices',
+      'customers',
+      'decompte_adjustments',
+      'decomptes',
       'expenses',
       'guarantees',
+      'invoice_holdbacks',
       'invoice_lines',
       'invoices',
       'item_costs',
@@ -257,9 +271,12 @@ describe('sensitive columns', () => {
       'sales_orders',
       'supplier_invoice_lines',
       'supplier_invoices',
+      'tender_history_entries',
       'tender_lots',
       'tender_notices',
       'tender_price_lines',
+      'tender_reco_alerts',
+      'tender_reco_profiles',
       'tenders',
     ]);
   });

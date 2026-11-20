@@ -98,9 +98,21 @@ export const INVOICING_ENTRIES = [
                            'createdAt', d.created_at, 'locationId', d.location_id,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
-                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
-                                      'qty', l.qty::text, 'salesOrderLineId', l.sales_order_line_id) ORDER BY l.position)
-                               FROM public.delivery_note_lines l WHERE l.company_id = d.company_id AND l.delivery_note_id = d.id), '[]'::json))
+                                      'id', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'qty', l.qty::text, 'salesOrderLineId', l.sales_order_line_id,
+                                      'returnedQty', coalesce(rt.returned_qty, 0)::numeric(14,3)::text,
+                                      'draftReturnQty', coalesce(rt.draft_qty, 0)::numeric(14,3)::text) ORDER BY l.position)
+                               FROM public.delivery_note_lines l
+                               LEFT JOIN app.delivery_note_line_returns(ARRAY(SELECT x.id FROM public.delivery_note_lines x
+                                                                              WHERE x.company_id = d.company_id AND x.delivery_note_id = d.id)) rt
+                                      ON rt.delivery_note_line_id = l.id
+                              WHERE l.company_id = d.company_id AND l.delivery_note_id = d.id), '[]'::json),
+                           -- 0168: the note's bons de retour
+                           'returns', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'id', r.id, 'displayNumber', app._dr_display_number(r.year, r.number), 'status', r.status,
+                                      'returnDate', r.return_date) ORDER BY r.created_at, r.id)
+                               FROM public.delivery_returns r WHERE r.company_id = d.company_id AND r.delivery_note_id = d.id), '[]'::json))
                     FROM public.delivery_notes d
                     JOIN public.customers c ON c.company_id = d.company_id AND c.id = d.customer_id
                    WHERE d.company_id = app.current_company_id() AND d.id = $1) AS note

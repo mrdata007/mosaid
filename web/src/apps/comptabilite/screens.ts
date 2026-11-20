@@ -13,6 +13,11 @@ import { PARAMETRES, TAXES_LIST } from './configuration';
 import { ComptaDashboard } from './dashboard';
 import { BILL_FORM, FACTURES_FOURNISSEURS_LIST, FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, REFUND_FORM, REMBOURSEMENTS_LIST, supplierFormDef } from './fournisseurs';
 import './money.css';
+import { FacturesHorsDelai } from './hors-delai';
+import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
+import './portfolio.css';
+import { ReleveClient } from './releve';
+import { REMISE_FORM, REMISES_LIST } from './remises';
 
 export const SCREENS: AppScreens = {
   'tableau-de-bord': { page: ComptaDashboard },
@@ -25,5 +30,9 @@ export const SCREENS: AppScreens = {
   remboursements: { list: REMBOURSEMENTS_LIST, form: REFUND_FORM },
   parametres: { settings: PARAMETRES },
   taxes: { list: TAXES_LIST },
+  portefeuille: { list: PORTEFEUILLE_LIST, kanban: PORTEFEUILLE_KANBAN },
+  remises: { list: REMISES_LIST, form: REMISE_FORM },
+  'releve-client': { page: ReleveClient },
+  'factures-hors-delai': { page: FacturesHorsDelai },
   fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: supplierFormDef(CLIENT_FORM as never) },
 };

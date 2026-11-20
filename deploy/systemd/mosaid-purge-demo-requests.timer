@@ -1,0 +1,11 @@
+# Every night at 01:45 server time (Africa/Casablanca), after the Drive purge and before the 02:30 backup.
+[Unit]
+Description=Mosaid nightly purge of old demo requests
+
+[Timer]
+OnCalendar=*-*-* 01:45:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

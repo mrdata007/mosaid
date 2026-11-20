@@ -4,7 +4,7 @@
 //   - default on for a new company; app.construction_pack_on() reads the session's company only
 //   - app.set_construction_pack: owner only (admin / users.manage holder -> forbidden_role), NULL ->
 //     invalid_event, same value -> no audit row; off then on keeps every row (nothing deleted)
-//   - app.construction_pack_codes(): the 9 pack codes, all real permission codes
+//   - app.construction_pack_codes(): the 12 pack codes (0176: + contracts.*), all real permission codes
 import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -122,12 +122,12 @@ describe('the switch', () => {
     expect(await flag(A.co.companyId)).toBe(true);
   });
 
-  it('pack codes: 9 codes, every one a real permission', async () => {
+  it('pack codes: 12 codes (0176 adds contracts.*), every one a real permission', async () => {
     const r = await t.asAdmin((q) =>
       q<{ c: string; known: boolean }>('SELECT c, EXISTS (SELECT 1 FROM permissions p WHERE p.code = c) AS known FROM unnest(app.construction_pack_codes()) AS c'),
     );
     expect(r.map((x) => x.c).sort()).toEqual(
-      ['attendance.approve', 'attendance.draft', 'site_requests.draft', 'sites.manage', 'sites.view', 'sites.view_all', 'tenders.manage', 'tenders.submit', 'tenders.view'].sort(),
+      ['attendance.approve', 'attendance.draft', 'site_requests.draft', 'sites.manage', 'sites.view', 'sites.view_all', 'tenders.manage', 'tenders.submit', 'tenders.view', 'contracts.view', 'contracts.manage', 'contracts.post'].sort(),
     );
     expect(r.every((x) => x.known)).toBe(true);
   });

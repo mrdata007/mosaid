@@ -87,8 +87,10 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
   return fixture(ordersAggregate, (q) => {
     // the period (both ends kept) as the server's order-date condition
     const rows = all.filter((r) => orderMatches(r, q.filters, q.search, true) && (q.dateFrom === null || r.orderDate >= q.dateFrom) && (q.dateTo === null || r.orderDate <= q.dateTo));
+    // GW3 (V-14): two invented salespeople, by the customer's place in the demo list
+    const sp = (r: Row) => (DEMO_CUSTOMERS.findIndex((c) => c.id === r.customerId) % 2 === 0 ? { key: uuid(4100), label: 'Karim Terrain' } : { key: uuid(4101), label: 'Samir Démo' });
     const keyOf = (r: Row, dim: string) =>
-      dim === 'status' ? { key: r.status, label: r.status } : dim === 'customer' ? { key: r.customerId, label: r.customerName } : dim === 'month' ? { key: r.orderDate.slice(0, 7), label: r.orderDate.slice(0, 7) } : { key: r.orderDate.slice(0, 4), label: r.orderDate.slice(0, 4) };
+      dim === 'salesperson' ? sp(r) : dim === 'status' ? { key: r.status, label: r.status } : dim === 'customer' ? { key: r.customerId, label: r.customerName } : dim === 'month' ? { key: r.orderDate.slice(0, 7), label: r.orderDate.slice(0, 7) } : { key: r.orderDate.slice(0, 4), label: r.orderDate.slice(0, 4) };
     const cells = new Map<string, OpOutput<typeof ordersAggregate>['cells'][number]>();
     for (const r of rows) {
       const rk = keyOf(r, q.rows);

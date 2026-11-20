@@ -11,6 +11,7 @@ import { dbSessions } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
+import { registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
@@ -32,6 +33,8 @@ import type { ToolDeps } from './mcp/tools.js';
 import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
+import { registerDemoRequestRoute } from './public/demo-request.js';
+import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -52,6 +55,8 @@ export interface ServerDeps {
   cimdFetch?: CimdFetcher;
   /** AI connectors: the AI log writer (tests make it fail). Default: the database. */
   mcpAudit?: ToolDeps['audit'];
+  /** 0156: sends the owner's recovery code. Absent = owner recovery answers 503 recovery_unavailable. */
+  recoverySender?: RecoverySender | null;
   /** Marchés AI (0141): the model client. Default null = AI off on this server (503 ai_unavailable). Tests: a fake. */
   aiClient?: ModelClient | null;
   /** Marchés AI: folder of the sector packs. Default: the repository's knowledge/. */
@@ -155,6 +160,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now, cookies });
     registerWebRoutes(scope, { pool: deps.db, pins, config, cookies });
+    registerRecoveryRoutes(scope, {
+      pool: deps.db,
+      config,
+      cookies,
+      sender: deps.recoverySender ?? null,
+      logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
+    });
   });
 
   // Own scope: its raw-bytes body parser applies to the file routes only.
@@ -195,6 +207,30 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
+  });
+
+  // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and
+  // error shapes. No session, no cookie read.
+  void app.register(async (scope) => {
+    registerDemoRequestRoute(scope, {
+      pool: deps.db,
+      origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+    });
+  });
+
+  // Unsubscribe link of the automatic e-mails (design 2026-11-20): own scope for its form parser.
+  // No session, no cookie read; auth.mail_unsubscribe (0203) runs as app_auth.
+  void app.register(async (scope) => {
+    registerMailUnsubscribeRoute(scope, {
+      secret: config.mailUnsubscribeSecret,
+      apply: async (t) => {
+        await inTransaction(deps.db, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          await conn.query('SELECT auth.mail_unsubscribe($1, $2::uuid, $3::uuid)', [t.kind, t.company, t.id]);
+        });
+      },
+    });
   });
 
   // Marchés AI (0140 / 0141): reading of a tender file and go / no-go advice, as proposals only.

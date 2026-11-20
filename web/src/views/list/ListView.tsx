@@ -92,7 +92,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const source = def.source;
   // 'local': the op answers the whole set once (one cache entry), the page is cut here; 'none': no op at all
   const noOp = source?.kind === 'none' || source?.kind === 'empty';
-  const q = useOp(def.op, (source ? {} : query) as OpInput<typeof def.op>, { keepPrevious: true, enabled: !noOp });
+  // a 'local' op may still take more input beside the ListQuery (useInput, e.g. M-C-80 Portefeuille: direction / due)
+  const q = useOp(def.op, (source ? { ...def.useInput?.() } : query) as OpInput<typeof def.op>, { keepPrevious: true, enabled: !noOp });
   const page = (
     noOp ? NO_ROWS : source?.kind === 'local' ? (q.data === undefined ? undefined : { ...source.page(q.data, query), groups: [], totals: null }) : q.data
   ) as Page<never> | undefined; // rows typed by the definition (defineList)
@@ -257,7 +258,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           onToggleOptional={toggleOptional}
           rows={rows}
           rowId={def.rowId}
-          groups={groupBy ? page.groups : null}
+          groups={groupBy ? (def.groupLabel ? page.groups.map((g) => ({ ...g, label: def.groupLabel!(groupBy, g.key, g.label) })) : page.groups) : null}
           GroupRows={GroupRows}
           totals={page.totals}
           expanded={expanded}

@@ -9,7 +9,11 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
-import { CustomerPricesPanel } from './wholesale/CustomerPricesPanel';
+import { termsNote } from './wholesale/credit';
+import { CustomerMailPanel } from './CustomerMailPanel';
+import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
+import { CustomerHoldAction, CustomerHoldNotice } from './wholesale/CreditHold';
+import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
@@ -155,6 +159,8 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   banner: checkBanner,
+  // 0186: the red "Bloqué (crédit)" strip (reason, since, who; Débloquer for credit.manage)
+  notice: CustomerHoldNotice,
   smartButtons: customerSmartButtons,
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'customer', recordId: r.id }),
@@ -180,14 +186,16 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   steps: [],
   extraSteps: [],
   actions: () => [],
-  // K-10 gear: Archiver (live, customers.update active) · Dupliquer · Supprimer · … (stubs)
+  // K-10 gear: Archiver (live, customers.update active) · Bloquer le client (0186) · Dupliquer · Supprimer · … (stubs)
   gear(r) {
     if (!r) return [];
     const stub = (id: string): FormAction<Customer> => ({ id, labelKey: `ventes:clientForm.actions.${id}` as FormAction<Customer>['labelKey'], stub: true });
     const archive: FormAction<Customer> = r.active
       ? { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: false } }) }
       : { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: true } }) };
-    return [archive, stub('duplicate'), stub('delete')];
+    // 0186: Bloquer le client (manual credit hold: reason, then the PIN); credit.manage only
+    const hold: FormAction<Customer> = { id: 'creditHold', labelKey: 'ventes:credit.hold.hold', needs: ['credit.manage'], dialog: CustomerHoldAction };
+    return [archive, hold, stub('duplicate'), stub('delete')];
   },
   topRadio: { id: 'kind', labelKey: 'ventes:clientForm.kind', widget: 'selection', get: (d) => d.kind, set: (d, v) => ({ ...d, kind: v === 'individual' ? 'individual' : 'company' }), useOptions: kindOptions },
   titleField: { id: 'name', labelKey: 'ventes:clientForm.name', widget: 'char', required: true, placeholderKey: 'ventes:clientForm.namePlaceholder', get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) },
@@ -202,7 +210,17 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     legalId('professionalTax', 'ventes:clientForm.professionalTax'),
     char('legalName', 'ventes:clientForm.legalName'),
   ],
-  right: [char('phone', 'ventes:clientForm.phone'), char('paymentTermsDays', 'ventes:clientForm.paymentTerms')],
-  // GW2 (V-45): tab Ventes & Achats = the customer's price list + its own prices (sale_prices.view; saved customers)
-  tabs: [{ id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, needs: ['sale_prices.view'], panel: CustomerPricesPanel }],
+  right: [
+    char('phone', 'ventes:clientForm.phone'),
+    // GW2c: terms over 120 days -> a note sending the person to the accountant (no rule of law in the code)
+    { ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'), useHint: (d) => termsNote(d.paymentTermsDays), hintStyle: 'note' },
+  ],
+  // GW2 (V-45) + GW3: tab Ventes & Achats = Vendeur, Zone, Note de visite, then the customer's price list and
+  // prices (sale_prices.view); GW2c: tab Comptabilité = the credit limits and the credit card (payments.view)
+  tabs: [
+    { id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, panel: CustomerSalesPanel },
+    { id: 'accounting', labelKey: 'ventes:credit.tab', when: (r) => r !== null, needs: ['payments.view'], panel: CustomerCreditPanel },
+    // Automatic e-mails (2026-11-20): the address, language and opt-out (customers.get_mail / set_mail).
+    { id: 'mail', labelKey: 'ventes:mail.tab', when: (r) => r !== null, needs: ['partners.view'], panel: CustomerMailPanel },
+  ],
 };

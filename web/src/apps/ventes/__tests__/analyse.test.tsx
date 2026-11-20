@@ -3,7 +3,7 @@
 // again (orders of the period, cancelled left out; 0058), never through the fixture's aggregate answer: the
 // screen must show exactly those sums, and the requests must carry the facets (kept across the views).
 import { mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,7 +95,9 @@ describe('period of the date filter', () => {
     const s = analyseSearch(TODAY, { orders: true });
     // a stub filter or group-by cannot be switched on, even from a hand-made URL
     expect(aggregateQuery(def, { ...EMPTY_VIEW_STATE, filters: ['quotes', 'fully_invoiced', 'to_invoice'] }, TODAY).filters).toEqual(['to_invoice']);
-    expect(toggleGroupBy(s, EMPTY_VIEW_STATE, 'salesperson').groupBy).toEqual([]);
+    expect(toggleGroupBy(s, EMPTY_VIEW_STATE, 'team').groupBy).toEqual([]);
+    // GW3: Vendeur is live (0166 orders.aggregate dimension salesperson)
+    expect(toggleGroupBy(s, EMPTY_VIEW_STATE, 'salesperson').groupBy).toEqual(['salesperson']);
     // choosing a month replaces "365 derniers jours" (the op takes one period)
     const month = toggleFilter(s, { ...EMPTY_VIEW_STATE, filters: ['orders', 'date:365d'] }, 'date:2026-10');
     expect(month.filters).toEqual(['orders', 'date:2026-10']);
@@ -185,14 +187,17 @@ describe('Analyse des ventes par clients (V-16)', () => {
   });
 });
 
-describe('V-14 / V-15 (no op yet)', () => {
-  it('pilot build: not in the menu; opened by URL = "not built", nothing asked', async () => {
+describe('V-14 (live since 0166) / V-15 (no op yet)', () => {
+  it('pilot build: Vendeurs in the menu, asked by salesperson; Produits not in the menu, "not built" by URL', async () => {
     const menu = JSON.stringify(visibleMenu(VENTES, new Set(['sales.view'])));
     expect(menu).toContain('analyse-ventes');
     expect(menu).toContain('analyse-clients');
-    expect(menu).not.toContain('analyse-vendeurs');
+    expect(menu).toContain('analyse-vendeurs');
     expect(menu).not.toContain('analyse-produits');
-    const { calls } = renderAt('/a/ventes/analyse-vendeurs');
+    const v = renderAt('/a/ventes/analyse-vendeurs');
+    await waitFor(() => expect(v.calls()[0]).toMatchObject({ rows: 'salesperson' }));
+    cleanup();
+    const { calls } = renderAt('/a/ventes/analyse-produits');
     expect(await screen.findByText('Cet écran arrive bientôt.')).toBeInTheDocument();
     expect(calls()).toHaveLength(0);
     expect(APPS).toContain(VENTES);

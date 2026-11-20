@@ -19,3 +19,6 @@ web/test-results/
 web/playwright-report/
 web/tsconfig.tsbuildinfo
 test-reports/
+
+# landing page reference screenshots (other sites) - never committed
+landing/.ref/

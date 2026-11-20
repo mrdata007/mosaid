@@ -33,7 +33,7 @@ let noAi: ReturnType<typeof buildServer>;
 
 const KROOT = fileURLToPath(new URL('../../knowledge', import.meta.url));
 const PACKS = packVersionString(loadPacksFor(KROOT, ['btp']));
-const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\nRC test AO 7/2030\n%%EOF\n');
+const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n2 0 obj\n<< /Type /Page >>\nendobj\nRC test AO 7/2030\n%%EOF\n');
 
 /** The fake model: answers from a queue, keeps every request it got. */
 const seen: ModelRequest[] = [];
