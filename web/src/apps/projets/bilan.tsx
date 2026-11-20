@@ -38,14 +38,10 @@ export function bilanRows(s: Sheet): { id: string; planned: number | null; actua
   ];
 }
 
-/** The journal's record types under the names recordPath may know them by (the server's name first). */
-const RECORD_ALIASES: Record<string, string> = { project_task: 'task', production_run: 'run' };
-
 /** Where a journal row's record opens (pure): null for the project itself and for a type the web has no screen for. */
 export function journalPath(it: { recordType: string; recordId: string }, projectId: string): string | null {
   if (it.recordType === 'project' && it.recordId === projectId) return null;
-  const alias = RECORD_ALIASES[it.recordType];
-  return recordPath(it.recordType, it.recordId) ?? (alias ? recordPath(alias, it.recordId) : null);
+  return recordPath(it.recordType, it.recordId);
 }
 
 /** Where a cost line's document opens (pure): the supplier bill, or the expense once the web has its screen. */

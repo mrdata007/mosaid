@@ -130,7 +130,7 @@ export function requestActions(r: SiteRequest | null): FormAction<SiteRequest>[]
 
 export function requestSmartButtons(r: SiteRequest): SmartButton[] {
   const out: SmartButton[] = [{ id: 'site', labelKey: ck('request.smart.site'), count: null, icon: 'document', to: `/a/chantiers/chantiers/${r.projectId}`, fit: true }];
-  if (r.purchaseOrderId) out.push({ id: 'po', labelKey: ck('request.smart.po'), count: null, icon: 'sales', to: `/a/achats/bons/${r.purchaseOrderId}`, fit: true });
+  if (r.purchaseOrderId) out.push({ id: 'po', labelKey: ck('request.smart.po'), count: null, icon: 'sales', to: `/a/achats/bons/${r.purchaseOrderId}`, fit: true, needs: ['purchases.view'] });
   // one transfer: opens it in Inventaire (stock.view_movements); several: the Transferts tab lists each with its link
   if (r.transferIds.length > 0) out.push({ id: 'transfers', labelKey: ck('request.smart.transfers'), count: r.transferIds.length, icon: 'truck', ...(r.transferPath ? { to: r.transferPath } : { inert: true }) });
   return out;
@@ -290,16 +290,17 @@ export function transferLinesOf(r: SiteRequest, baseUnitOf: (itemId: string) => 
       key: String(l.position),
       label: lineLabel(l),
       itemId: l.itemId,
-      qty: transferQtyFor({ qty: askedQty, unitId: l.unitId }, l.itemId ? baseUnitOf(l.itemId) : null),
+      qty: transferQtyFor({ qty: askedQty, unitId: l.unitId }, l.itemId ? baseUnitOf(l.itemId) : null, l.itemId !== null),
       askedQty,
       askedUnitId: l.unitId,
+      askedHadItem: l.itemId !== null,
     };
   });
 }
 
 /** The line after the office picks another item: its quantity starts again from what was asked, in the new base unit (pure). */
 export function transferItemChange(l: TransferLineDraft, itemId: string | null, baseUnitOf: (itemId: string) => string | null): TransferLineDraft {
-  return { ...l, itemId, qty: transferQtyFor({ qty: l.askedQty, unitId: l.askedUnitId }, itemId ? baseUnitOf(itemId) : null) };
+  return { ...l, itemId, qty: transferQtyFor({ qty: l.askedQty, unitId: l.askedUnitId }, itemId ? baseUnitOf(itemId) : null, l.askedHadItem) };
 }
 
 /** What the site asked, as it asked it ("20 sac"), shown beside each transfer line. */

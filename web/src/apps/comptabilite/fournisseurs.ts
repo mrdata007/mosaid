@@ -124,6 +124,8 @@ export interface BillLine {
   vat: string;
   /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
   itemId?: string | null;
+  /** B1: every line of a bill that has item lines is read-only (a mixed bill is refused as a whole on save). */
+  locked?: boolean;
 }
 
 export interface BillDraft {
@@ -158,6 +160,7 @@ export function billDraft(rec: Bill | null, seed: () => string = () => crypto.ra
       vatRateBp: l.vatRateBp === null ? null : String(l.vatRateBp),
       vat: money(l.vatCentimes),
       itemId: l.itemId,
+      locked: rec!.lines.some((x) => x.itemId !== null),
     })),
   };
 }
@@ -426,7 +429,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       newLine: () => ({ key: `new-${++lineSeq}`, description: '', qty: '', total: '', vatRateBp: null, vat: '' }),
       stubLinks: [],
       // B1: a line with an item (from a purchase order / receipt) is not edited in place: its match would be lost
-      lineReadOnly: (l) => Boolean(l.itemId),
+      lineReadOnly: (l) => Boolean(l.itemId) || l.locked === true,
       columns: [
         { id: 'description', labelKey: b('line.description'), widget: 'char', get: (l) => l.description, set: (l, v) => editLine(l, { description: String(v ?? '') }) },
         { id: 'qty', labelKey: b('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => editLine(l, { qty: String(v ?? '') }) },

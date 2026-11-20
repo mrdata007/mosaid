@@ -108,14 +108,17 @@ export interface TransferLineDraft {
   /** What the site asked, as typed in the form ("20", in askedUnitId). */
   askedQty: string;
   askedUnitId: string | null;
+  /** The request line named an item itself (a text-only line has no unit to trust, see transferQtyFor). */
+  askedHadItem: boolean;
 }
 
 /**
  * The quantity a transfer line starts with (pure, B2): the quantity asked when it is already in the item's base unit
  * (or the site gave no unit), else '' so the office types it in the base unit shown beside it. Never converted here.
  */
-export function transferQtyFor(asked: { qty: string; unitId: string | null }, baseUnitId: string | null): string {
-  if (asked.unitId === null || (baseUnitId !== null && asked.unitId === baseUnitId)) return asked.qty;
+export function transferQtyFor(asked: { qty: string; unitId: string | null }, baseUnitId: string | null, hadItem = true): string {
+  // a text-only line ("20 palettes", no item, no unit) has no unit to trust: the office types the quantity (B2)
+  if ((asked.unitId === null && hadItem) || (baseUnitId !== null && asked.unitId === baseUnitId)) return asked.qty;
   return '';
 }
 

@@ -526,7 +526,7 @@ export const tenderCautionsPath = (reference: string) => `/a/marches/cautions?q=
 
 export function tenderSmartButtons(r: Tender): SmartButton[] {
   return [
-    { id: 'documents', labelKey: mk('smart.documents'), count: r.documentCount, icon: 'document', ...(r.driveFolderId ? { to: `/a/documents/documents?ws=${r.driveFolderId}` } : { inert: true }) },
+    { id: 'documents', labelKey: mk('smart.documents'), count: r.documentCount, icon: 'document', ...(r.driveFolderId ? { to: `/a/documents/documents?ws=${r.driveFolderId}`, needs: ['drive.view'] as const } : { inert: true }) },
     // L11: the cautions of this tender (the list's "Appel d'offres" search facet: the reference, removable)
     { id: 'caution', labelKey: mk('smart.caution'), count: r.guaranteeCount, icon: 'invoice', to: tenderCautionsPath(r.reference) },
   ];

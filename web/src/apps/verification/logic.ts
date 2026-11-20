@@ -16,7 +16,7 @@
 // invalid_event (no "Réessayer"; reload and look again).
 import { checksGet, checksWaiting, defineOp, z, type OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
-import { recordPath } from '../documents/logic';
+import { recordPath } from '../record-links';
 
 /** checks.waiting with subjectType open (any text). */
 export const checksWaitingAny = defineOp({

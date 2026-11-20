@@ -21,6 +21,7 @@ export function useAllMine() {
   const client = useApiClient();
   return useQuery<AllMine, ApiFailure>({
     queryKey: [activitiesMine.name, { allPages: true }],
+    staleTime: 60_000,
     queryFn: () => loadAllMine((offset) => client.callOp(activitiesMine, { filters: [], groupBy: null, search: null, sort: { field: 'due_date', dir: 'asc' }, offset, limit: MINE_PAGE })),
   });
 }

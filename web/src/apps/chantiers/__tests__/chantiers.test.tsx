@@ -73,7 +73,7 @@ describe('B2 transfer lines (pure): the quantity sent is in the item base unit',
       req([line(1, itemId(1), '20.000', unitId(1), 'sac'), line(2, itemId(1), '2.000', unitId(3), 'barre'), line(3, null, '5.000', null, null), line(4, null, '3.000', unitId(2), 'm³'), line(5, itemId(2), '1.500', null, null)]),
       base,
     );
-    expect(out.map((l) => l.qty)).toEqual(['20', '', '5', '', '1,5']);
+    expect(out.map((l) => l.qty)).toEqual(['20', '', '', '', '1,5']);
     expect(out[1]).toMatchObject({ askedQty: '2', askedUnitId: unitId(3) });
   });
 
@@ -82,6 +82,18 @@ describe('B2 transfer lines (pure): the quantity sent is in the item base unit',
     expect(transferItemChange({ ...l!, qty: '7' }, itemId(2), base).qty).toBe('');
     expect(transferItemChange({ ...l!, qty: '' }, itemId(1), base).qty).toBe('20');
     expect(transferQtyFor({ qty: '4', unitId: null }, unitId(2))).toBe('4');
+  });
+
+  it('a text-only line (no item, no unit: "20 palettes") never copies its quantity once an item is picked', () => {
+    const [l] = transferLinesOf(req([line(1, null, '20.000', null, null)]), base);
+    expect(l).toMatchObject({ qty: '', askedHadItem: false });
+    expect(transferItemChange(l!, itemId(1), base).qty).toBe('');
+    expect(transferQtyFor({ qty: '20', unitId: null }, unitId(1), false)).toBe('');
+  });
+
+  it('the purchase-order button needs purchases.view (a site chief has none)', () => {
+    const r = { projectId: siteId(1), purchaseOrderId: 'po1', transferIds: [] } as unknown as SiteRequest;
+    expect(requestSmartButtons(r).find((b) => b.id === 'po')).toMatchObject({ needs: ['purchases.view'] });
   });
 
   it('L10 smart button Transferts: one openable transfer opens it, else inert', () => {
@@ -476,6 +488,7 @@ describe('material requests', () => {
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
     expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     await waitFor(() => expect(calls(siteRequestsToTransfer.name)).toHaveLength(1));
     const sent = calls(siteRequestsToTransfer.name)[0]!.input as OpInput<typeof siteRequestsToTransfer>;
@@ -503,6 +516,7 @@ describe('material requests', () => {
     expect(within(dialog).getByTestId('base-unit-1')).toHaveTextContent('m³');
     expect(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Ciment CPJ45 50 kg' })).toHaveValue('');
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
     expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
@@ -510,7 +524,7 @@ describe('material requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     await waitFor(() => expect(calls(siteRequestsToTransfer.name)).toHaveLength(1));
     const sent = calls(siteRequestsToTransfer.name)[0]!.input as OpInput<typeof siteRequestsToTransfer>;
-    // 1,5 m³ of sand (typed in its base unit), never the 20 asked in sacs; the unit-less line keeps its 5
+    // 1,5 m³ of sand (typed in its base unit), never the 20 asked in sacs; the text-only line (no unit) is typed too: 5
     expect(sent.lines).toEqual([
       { itemId: itemId(2), batchId: null, qtyBase: 1.5 },
       { itemId: itemId(3), batchId: null, qtyBase: 5 },
@@ -523,6 +537,7 @@ describe('material requests', () => {
     await user.click(screen.getByRole('button', { name: 'Transférer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Transférer du dépôt au chantier' });
     await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(await screen.findByRole('tab', { name: 'Transferts' }));

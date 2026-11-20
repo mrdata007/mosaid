@@ -80,6 +80,12 @@ describe('B1 editing a bill made from a purchase order', () => {
     expect(BILL_FORM.lines!.lineReadOnly!(BILL_FORM.lines!.newLine())).toBe(false);
   });
 
+  it('a mixed bill (item line + typed line): every line is read only, a typed-only bill stays editable', () => {
+    const mixed = bill([{ itemId: ITEM }, {}]);
+    expect(billDraft(mixed).lines.every((l) => BILL_FORM.lines!.lineReadOnly!(l))).toBe(true);
+    expect(billDraft(bill([{}])).lines.some((l) => BILL_FORM.lines!.lineReadOnly!(l))).toBe(false);
+  });
+
   it('a bill of typed lines only: untouched = null, edited = the typed lines', async () => {
     const typed = bill([{}]);
     const { client, calls } = recorder();
