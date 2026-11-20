@@ -25,6 +25,8 @@ export const PRICES: Record<string, Price> = {
   'mistral-large-4-0': { in: 0.7 * MISTRAL_EU_FACTOR, out: 2.1 * MISTRAL_EU_FACTOR },
   // Gemini 4 Neon, paid standard tier, aistudio.google.com/docs/pricing read 2026-11-20. Output includes thinking.
   'gemini-4-neon': { in: 3, out: 15 },
+  // Gemini 4 Hydrogen, paid standard tier, aistudio.google.com/docs/pricing read 2026-11-20. Output includes thinking.
+  'gemini-4-hydrogen': { in: 1.5, out: 7.5 },
 };
 
 /** Cheapest first; G-doc stops at the first model that passes. */
