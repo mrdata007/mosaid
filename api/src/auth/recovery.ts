@@ -11,7 +11,9 @@
 // real SMS / e-mail provider, Ali's choice). The dev server on loopback logs the code (main.ts).
 // E-mail only (no SMS provider, Ali 2026-11-20): a contact that is not an e-mail is refused before any
 // lookup (409 recovery_email_only, the same for every phone number: nothing tells whether it is an
-// owner's); an owner whose channel is SMS gets the plain { ok: true } and no code, as any unknown contact.
+// owner's). 0221: the database is told (4th argument): with no SMS a verified e-mail starts a recovery
+// even when the owner once chose SMS; a verified e-mail is everyone's default route.
+// recovery.set_channel 'sms' on such a server: 409 recovery_email_only (opRefusedByServer, server.ts).
 //   POST /v1/web/recovery/channels -> { sms, email } (no cookie): what the web may offer.
 import { randomInt } from 'node:crypto';
 import { RECOVERY_CODE_SECONDS, WebEmailCheckBody, WebRecoveryFinishBody, WebRecoveryStartBody } from '@erp/contract';
@@ -35,6 +37,17 @@ export interface RecoverySender {
   send(m: RecoveryMessage): Promise<void>;
   /** The channels it can send on (httpRecoverySender sets it); absent = both. */
   readonly channels?: ReadonlySet<'sms' | 'email'>;
+}
+
+/**
+ * An op this server refuses before its SQL because of what it can send (null = let it run). 0221:
+ * recovery.set_channel 'sms' with no SMS provider would leave the owner with no working route.
+ */
+export function opRefusedByServer(name: string, input: unknown, sender: RecoverySender | null): string | null {
+  if (name !== 'recovery.set_channel') return null;
+  const channel = (input as { channel?: unknown } | null)?.channel;
+  // Only an e-mail-only server: with no sender at all nothing is sent anyway (503 on the recovery routes).
+  return channel === 'sms' && sender !== null && !senderChannels(sender).sms ? 'recovery_email_only' : null;
 }
 
 /** Which channels this server can send codes on (none without a sender). */
@@ -123,10 +136,12 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     const contact = normaliseContact(b.contact);
     if (contact) {
       const rows = await authTx(pool, (c) =>
-        c.query<{ channel: 'sms' | 'email'; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3)', [
+        c.query<{ channel: 'sms' | 'email'; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3, $4)', [
           contact,
           sha256hex(token),
           codeHash(token, code),
+          // 0221: no SMS here -> a verified e-mail is the route whatever the stored choice.
+          channels.sms,
         ]),
       );
       const r = rows[0];

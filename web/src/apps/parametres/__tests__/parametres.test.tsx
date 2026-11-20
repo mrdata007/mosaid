@@ -5,7 +5,7 @@
 // PIN), the company and the general page; a new person (phone, face, role) and the shop phone account.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename } from '@erp/contract';
+import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename, recoveryGet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -507,14 +507,23 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(calls('recovery.set_channel')).toHaveLength(0);
   });
 
-  it('e-mail only server, verified e-mail but SMS still chosen: told to pick e-mail; picking it calls recovery.set_channel', async () => {
-    const { user, calls } = renderAt('/a/parametres/general', { recoveryEmail: 'patron@example.test', recoveryChannels: { sms: false, email: true } });
-    expect(await screen.findByText(/choisissez l'e-mail ci-dessous/)).toBeInTheDocument();
-    expect(screen.queryByText(/Ajoutez et vérifiez un e-mail/)).toBeNull();
+  it('e-mail only server, verified e-mail but SMS once stored: the e-mail is shown as the route (0221), no set_channel needed', async () => {
+    const { calls } = renderAt('/a/parametres/general', { recoveryEmail: 'patron@example.test', recoveryChannels: { sms: false, email: true } });
+    const mail = await screen.findByRole('radio', { name: /^E-mail/ });
+    await waitFor(() => expect(mail).toBeChecked());
     expect(screen.getByRole('radio', { name: /SMS \(pas disponible/ })).toBeDisabled();
-    await user.click(screen.getByRole('radio', { name: /^E-mail/ }));
-    await waitFor(() => expect(calls('recovery.set_channel').map((c) => c.input)).toContainEqual({ channel: 'email' }));
-    await waitFor(() => expect(screen.queryByText(/choisissez l'e-mail ci-dessous/)).toBeNull());
+    expect(screen.getByRole('radio', { name: /SMS \(pas disponible/ })).not.toBeChecked();
+    expect(screen.queryByText(/Ajoutez et vérifiez un e-mail/)).toBeNull();
+    expect(calls('recovery.set_channel')).toHaveLength(0);
+  });
+
+  it('0221: e-mail chosen but the new address not verified yet -> "no code can be sent" until it is', async () => {
+    renderAt('/a/parametres/general', {
+      recoveryChannels: { sms: true, email: true },
+      first: [fixture(recoveryGet, { phoneTail: '5678', email: 'neuf@example.test', emailVerified: false, channel: 'email' })],
+    });
+    expect(await screen.findByText(/aucun code de récupération ne peut être envoyé/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /SMS au téléphone …5678/ })).toBeEnabled();
   });
 
   it('a server with both providers: the SMS choice stays as before', async () => {

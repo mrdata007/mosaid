@@ -496,7 +496,7 @@ describe('0156 owner recovery', () => {
     await user.type(field, 'patron@example.test');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     // Same sentence for any e-mail (known or not), with the hint for an owner who has none verified.
-    expect(await screen.findByText(/Si cet e-mail est l'e-mail vérifié et choisi d'un propriétaire/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si cet e-mail est l'e-mail vérifié d'un propriétaire/)).toBeInTheDocument();
     expect(transport.calls.filter((c) => c.name === 'POST /v1/web/recovery/start').map((c) => c.input)).toEqual([{ contact: 'patron@example.test' }]);
   });
 

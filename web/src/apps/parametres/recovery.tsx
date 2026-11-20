@@ -4,7 +4,8 @@
 // he typed back the code sent to it (POST /v1/web/recovery/email/start + /finish). No other admin is needed.
 // 0157: the owner picks SMS or e-mail (ChannelChoice); only that channel gets codes.
 // E-mail only (Ali 2026-11-20: no SMS provider on the server, POST /v1/web/recovery/channels): the SMS choice
-// is off, an owner with no verified e-mail is told to add one, and one still on SMS is told to pick e-mail.
+// is off, an owner with no verified e-mail is told to add one; a verified e-mail is shown as the route
+// (0221: the server uses it whatever was stored). An e-mail route waiting for its check is said to be none.
 import { recoveryGet, recoverySetChannel, recoverySetEmail, RecoveryEmail } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -189,7 +190,9 @@ function ChannelChoice({
 }) {
   const { t } = useTranslation('parametres');
   const set = useOpMutation(recoverySetChannel);
-  const chosen = set.isPending && set.variables ? set.variables.channel : channel;
+  const stored = set.isPending && set.variables ? set.variables.channel : channel;
+  // 0221: with no SMS on the server a verified e-mail is the route whatever was stored: shown as such.
+  const chosen = smsOff ? (emailReady ? 'email' : null) : stored;
   const pick = (c: 'sms' | 'email') => {
     if (c === chosen || set.isPending) return;
     set.mutate({ channel: c }, { onSettled: onDone });
@@ -203,9 +206,9 @@ function ChannelChoice({
           {t('recovery.emailNeeded')}
         </div>
       )}
-      {smsOff && emailReady && chosen === 'sms' && (
+      {!smsOff && stored === 'email' && !emailReady && (
         <div className="o-settings__desc mo-admin__warn" role="status">
-          {t('recovery.emailPick')}
+          {t('recovery.emailPending')}
         </div>
       )}
       <label className="mo-admin__choice">
