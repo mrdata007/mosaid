@@ -11,6 +11,10 @@
 //   6. more than 20 % unreadable (checked as we go once 10 are read, and at the end) -> 'portal_changed':
 //      NOTHING of this run is published. Else everything read is published in one transaction (also
 //      when the night stopped early for budget / window / refusal: what was fully read is good).
+// With the TGR permission override (permission.ts, NOTICE_ROBOTS_OVERRIDE): step 3 still asks robots.txt
+// and logs it, but a refused / unreadable robots.txt or a "Disallow" no longer stops the notice pages (list
+// + detail only); and the FIRST refusal (403 / 429 / captcha / block page) halts the import at once, until
+// a person looks and runs it with --resume (no waiting for three nights).
 // Raw pages are kept NOTICE_RAW_DIR/<day>/<org>_<ref>.html for 30 days (parser repair), then removed.
 // Every stop is an alert line on stderr; the exit code stays 0 (the scheduler is not a pager).
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
@@ -19,6 +23,7 @@ import { casablancaDay, inWindow, noticeDetailPath, REFUSAL_REASONS, type Import
 import type { Clock, PoliteFetcher, StopReason } from './fetcher.js';
 import { parseListPage, parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
 import { parseRobots } from './robots.js';
+import { describeOverride, type RobotsOverride } from './permission.js';
 import type { NoticeStore } from './store.js';
 
 export type RunStop = StopReason | 'robots_unreadable' | 'portal_changed' | 'halted' | 'error';
@@ -34,6 +39,8 @@ export interface ImportDeps {
   rawDir: string | null;
   log: (line: string) => void;
   alert: (line: string) => void;
+  /** The recorded TGR permission (the fetcher must have been built with it too); absent = off. */
+  override?: RobotsOverride | null;
 }
 
 export interface ImportSummary {
@@ -97,11 +104,16 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
   let stopped: RunStop | null = null;
   try {
     // 3. robots.txt
+    if (deps.override) deps.log(describeOverride(deps.override));
     const rb = await fetcher.robotsTxt();
     if (rb.kind === 'stop') stopped = rb.reason;
+    else if (rb.kind === 'ok') fetcher.setRobots(parseRobots(rb.body));
+    // Under the override (Ali, 2026-11-20): a 403 / block page on robots.txt is logged and the list is
+    // tried once (refused there too = halted); a 429 ("slow down") always stops.
+    else if (rb.kind === 'refused' && rb.why === '429') stopped = 'blocked';
+    else if (deps.override) deps.log(`robots.txt ${rb.kind === 'refused' ? `refused (${rb.why})` : rb.kind}: logged; notice pages only, under the override`);
     else if (rb.kind === 'refused') stopped = 'blocked';
-    else if (rb.kind === 'unreadable') stopped = 'robots_unreadable';
-    else fetcher.setRobots(parseRobots(rb.body));
+    else stopped = 'robots_unreadable';
 
     // 4. list pages
     const keys: NoticeKey[] = [];
@@ -177,6 +189,11 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     deps.alert(`ALERT notice import failed: ${err instanceof Error ? err.message : 'unknown'}`);
   }
   summary.requests = fetcher.requests;
+  // Under the override the first refusal halts at once (Ali, 2026-11-20): no second try another night.
+  if (deps.override && stopped === 'blocked') {
+    deps.alert('ALERT notice import HALTED: the portal refused us (403 / 429 / captcha / block page) while under the TGR permission override; a person must look, then run once with --resume');
+    stopped = 'halted';
+  }
   summary.stopped = stopped;
   await store.end(run, summary.requests, summary.knownBefore, summary.unreadable, stopped);
   if (stopped !== null) {
@@ -186,7 +203,7 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
   }
   deps.log(
     `notice import: requests ${summary.requests}, listed ${summary.listed}, already known ${summary.knownBefore}, read ${summary.read}, ` +
-      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, stopped ${stopped ?? 'no'}`,
+      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, under override ${fetcher.overridden}, stopped ${stopped ?? 'no'}`,
   );
   return summary;
 }
