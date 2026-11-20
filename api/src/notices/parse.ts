@@ -139,6 +139,11 @@ export function parseListPage(html: string): NoticeKey[] {
   return out;
 }
 
+/** A notice page that links its lot page (PopUpDetailLots): the notice is split into lots. */
+export function hasLotsLink(html: string): boolean {
+  return /index\.php\?page=commun\.PopUpDetailLots&(?:amp;)?orgAccronyme=/i.test(html);
+}
+
 // ---- strict values -----------------------------------------------------------------------------
 
 /** "1 404 000,00 DH" -> 140400000. Spaces / no-break spaces / dots group thousands; comma = decimals. */
