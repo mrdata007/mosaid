@@ -1,6 +1,6 @@
 // The import screen in the app (shell, router, session, step-up dialog) over the invented import server
 // (fixtures.ts): the gear, suggestions, the required-field block, the test with "erreurs seulement", the
-// import with the PIN asked mid-way, resume after a reload, the same job id on an upload retry.
+// import with the PIN asked mid-way, resume after a reload, the same job id on an upload retry and on a re-pick.
 import { IMPORT_TARGET_METAS, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -285,7 +285,7 @@ describe('QA (stop 3) fixes', () => {
 });
 
 describe('fix round A (QA 2026-11-20)', () => {
-  it('BUG-2 / BUG-1: the sheet read is a choice; choosing another sends the same file again as a new job', async () => {
+  it('BUG-2 / BUG-1: the sheet read is a choice; choosing another re-reads the same file on the SAME job (0219: no new upload of the day)', async () => {
     const sheets = [
       { name: 'Archive 2019', hidden: true, empty: false },
       { name: 'Feuil1', hidden: false, empty: false },
@@ -300,10 +300,29 @@ describe('fix round A (QA 2026-11-20)', () => {
     await user.selectOptions(sheet, 'Archive 2019');
     await waitFor(() => expect(server.calls.uploads).toHaveLength(2));
     expect(server.calls.uploads[1]).toContain('sheet=Archive%202019');
-    expect(server.calls.uploads[1]).not.toContain(`id=${DEMO_JOB}`);
-    // the old job is cancelled once the new one is in, and the address moves to the new job
-    await waitFor(() => expect(calls('imports.cancel')).toHaveLength(1));
-    await waitFor(() => expect(router.state.location.search).not.toContain(DEMO_JOB));
+    expect(server.calls.uploads[1]).toContain(`id=${DEMO_JOB}`);
+    expect(server.calls.uploads[1]).toContain('repick=1');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Feuille' })).toHaveValue('Archive 2019'));
+    // another header line: the same job again, the sheet kept
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Ligne des titres' }), '2');
+    await waitFor(() => expect(server.calls.uploads).toHaveLength(3));
+    expect(server.calls.uploads[2]).toContain(`id=${DEMO_JOB}`);
+    expect(server.calls.uploads[2]).toContain('repick=1');
+    expect(server.calls.uploads[2]).toContain('sheet=Archive%202019');
+    expect(server.calls.uploads[2]).toContain('headerRow=2');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ligne des titres' })).toHaveValue('2'));
+    // nothing cancelled, the address stays on the job
+    expect(calls('imports.cancel')).toHaveLength(0);
+    expect(router.state.location.search).toContain(DEMO_JOB);
+  });
+
+  it('0219: after a reload the chosen sheet and header line come back from the job (the file is gone: no choice offered)', async () => {
+    // a job id this tab never uploaded (as after a reload: the file is not in memory any more)
+    const reloaded = '7c1d2e3f-4a5b-4c6d-8e7f-901234567890';
+    renderAt(`/a/contacts/contacts?import=${reloaded}`, { jobId: reloaded, start: { status: 'uploaded', nextRow: 0, sheetName: 'Archive 2019', headerRow: 3 } });
+    expect(await screen.findByText('Feuille lue : Archive 2019')).toBeInTheDocument();
+    expect(screen.getByText('Titres lus à la ligne 3 du fichier')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Feuille' })).toBeNull();
   });
 
   it('BUG-10 / BUG-7 / BUG-8: empty, footer and existing lines are not counted as imported; the empty line is not shown; "Test terminé" at 100 %', async () => {

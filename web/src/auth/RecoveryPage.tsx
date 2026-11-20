@@ -2,7 +2,10 @@
 // e-mail of his account, gets a 6-digit code there, types it in this same browser, then chooses a new PIN
 // (ChoosePinPage, through refresh: the browser is now his device with the PIN right). No other admin is
 // needed. The server answers the same for any contact (it never tells whether it is an owner's).
-import { useState, type FormEvent } from 'react';
+// E-mail only (no SMS provider on the server, POST /v1/web/recovery/channels): the page asks for the
+// verified e-mail, and a phone number gets the plain "add and verify an e-mail" sentence (the same for
+// every number, here and on the server: 409 recovery_email_only).
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
@@ -18,13 +21,34 @@ export function RecoveryPage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Until the server says otherwise (or if it cannot say): phone or e-mail, as before.
+  const [emailOnly, setEmailOnly] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    s.auth.recoveryChannels().then(
+      (c) => live && setEmailOnly(c.email && !c.sms),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [s.auth]);
 
   const fail = (err: unknown) =>
-    setError(err instanceof ApiFailure && err.code === 'recovery_unavailable' ? t('recover.unavailable') : t(authErrorKey(err)));
+    setError(
+      err instanceof ApiFailure && err.code === 'recovery_unavailable'
+        ? t('recover.unavailable')
+        : err instanceof ApiFailure && err.code === 'recovery_email_only'
+          ? t('recover.emailOnly')
+          : t(authErrorKey(err)),
+    );
 
   async function sendCode(e: FormEvent) {
     e.preventDefault();
     if (busy || contact.trim().length < 5) return;
+    // Only the typed text decides (never whether an account exists).
+    if (emailOnly && !contact.includes('@')) return setError(t('recover.emailOnly'));
     setBusy(true);
     setError(null);
     try {
@@ -63,9 +87,9 @@ export function RecoveryPage() {
     <AuthCard title={t('recover.title')}>
       {step === 'contact' ? (
         <form onSubmit={sendCode} noValidate>
-          <p className="mo-auth__help">{t('recover.help')}</p>
+          <p className="mo-auth__help">{emailOnly ? t('recover.helpEmailOnly') : t('recover.help')}</p>
           <div className="mo-auth__field">
-            <label htmlFor="mo-recover-contact">{t('recover.contact')}</label>
+            <label htmlFor="mo-recover-contact">{emailOnly ? t('recover.contactEmailOnly') : t('recover.contact')}</label>
             <input
               id="mo-recover-contact"
               className="mo-auth__input"
@@ -87,7 +111,7 @@ export function RecoveryPage() {
         </form>
       ) : (
         <form onSubmit={checkCode} noValidate>
-          <p className="mo-auth__help">{t('recover.sent')}</p>
+          <p className="mo-auth__help">{emailOnly ? t('recover.sentEmailOnly') : t('recover.sent')}</p>
           <PinField label={t('recover.code')} value={code} onChange={setCode} invalid={error !== null} autoFocus />
           <AuthError text={error} />
           <button className="mo-auth__submit" type="submit" disabled={busy || code.length !== PIN_LENGTH}>

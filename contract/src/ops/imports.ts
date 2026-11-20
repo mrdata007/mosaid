@@ -165,6 +165,18 @@ export const importsStage = defineOp({
   output: z.strictObject({ id: Id, created: z.boolean(), staged: z.number().int() }),
 });
 
+/**
+ * 0222: the same file read again (another sheet / header line) on the caller's own unrun job, in place: no
+ * new job, so no upload of the day used. Same target + same file hash, else invalid_event; another
+ * person's / company's job: not_found; ran or ended: invalid_transition. `restaged` false = the same
+ * reading as stored (a retry): nothing changed; true = lines dropped, mapping reset, status uploaded.
+ */
+export const importsRestage = defineOp({
+  name: 'imports.restage',
+  input: importsStage.input.omit({ fileName: true }),
+  output: z.strictObject({ id: Id, restaged: z.boolean() }),
+});
+
 export const importsStageRows = defineOp({
   name: 'imports.stage_rows',
   input: z.strictObject({ jobId: Id, firstLine: z.number().int().min(2), rows: z.array(z.array(ImportCellValue).max(IMPORT_MAX_COLUMNS)).min(1).max(1000) }),
@@ -271,7 +283,13 @@ export const importsRefsFind = defineOp({
 // ---- routes (api/src/imports/routes.ts) -----------------------------------------------------------
 
 /** POST /v1/imports?id=&target=&name=  (body = the file bytes). */
-export const ImportUploadQuery = z.strictObject({ id: Id, target: ImportTargetKeyText, name: z.string().max(200).optional() });
+export const ImportUploadQuery = z.strictObject({
+  id: Id,
+  target: ImportTargetKeyText,
+  name: z.string().max(200).optional(),
+  /** 0222: `1` = the same file read again (another sheet / header line) on this existing job, in place. */
+  repick: z.literal('1').optional(),
+});
 export const ImportJobParams = z.strictObject({ id: Id });
 export const ImportTemplateParams = z.strictObject({ target: ImportTargetKeyText });
 /** POST /v1/imports/:id/check */
