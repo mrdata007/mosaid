@@ -51,7 +51,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.error('sweep refused: DATABASE_NOTICE_URL is not a database on this computer (local test copy only)');
       process.exit(1);
     }
-    limits = { ...SWEEP_LIMITS, minIntervalMs: Math.max(SWEEP_LIMITS.minIntervalMs, limits.minIntervalMs) };
+    // the environment may still make it smaller (a short trial): NOTICE_MAX_REQUESTS / NOTICE_MAX_LIST_PAGES
+    const lower = (key: string, ceiling: number) => {
+      const v = Number(process.env[key]);
+      return Number.isFinite(v) && v >= 1 ? Math.min(ceiling, Math.floor(v)) : ceiling;
+    };
+    limits = {
+      ...SWEEP_LIMITS,
+      minIntervalMs: Math.max(SWEEP_LIMITS.minIntervalMs, limits.minIntervalMs),
+      maxRequests: lower('NOTICE_MAX_REQUESTS', SWEEP_LIMITS.maxRequests),
+      maxListPages: lower('NOTICE_MAX_LIST_PAGES', SWEEP_LIMITS.maxListPages),
+    };
     console.log(`full sweep: ${override.full_sweep}; at most ${limits.maxRequests} pages, ${limits.minIntervalMs / 1000} s apart`);
   }
   const db = await openAdminDb(dbUrl);
@@ -69,7 +79,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         log,
         alert: (l) => console.error(l),
         override,
-        ...(sweep ? { publishEvery: 50 } : {}),
+        ...(sweep ? { publishEvery: 50, stopAfterClosed: 20 } : {}),
       },
       { resume: process.argv.includes('--resume') },
     );

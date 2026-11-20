@@ -276,6 +276,23 @@ describe('a night of import with the override', () => {
     expect(s.published).toEqual({ new: 10, known: 0 });
   });
 
+  it('the full sweep stops reading after N closed notices in a row (the list runs latest deadline first)', async () => {
+    const ok = await fixture('detail-ok.html');
+    const closed = ok.replace(/09\/12\/2030/g, '09/12/2029');
+    expect(closed).not.toBe(ok);
+    const m = memStore();
+    const clock = new FakeClock(casablancaAt(1));
+    const base = portal(ROBOTS_403, ok);
+    const p = fakePortal((path) => (/refConsultation=90000([4-9]|10)\b/.test(path) || path.includes('900010') ? { body: closed } : base(path)), clock);
+    const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
+    const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST), log: () => {} });
+    const s = await runImport({ store: m.store, fetcher, clock, limits: lim, listPath: LIST, rawDir: null, log: () => {}, alert: () => {}, override: OVERRIDE, stopAfterClosed: 3 });
+    expect(s.stopped).toBeNull();
+    // 3 open, then 3 closed in a row: stop (notices 7-10 never asked)
+    expect(p.calls.filter((c) => c.path.includes('EntrepriseDetailsConsultation'))).toHaveLength(6);
+    expect(m.published).toHaveLength(6);
+  });
+
   it('the sweep writes only to a database on this computer; the record says who allowed it', async () => {
     expect(isLocalDatabaseUrl('postgres://u:p@localhost:5432/erp')).toBe(true);
     expect(isLocalDatabaseUrl('postgresql://u:p@127.0.0.1:28543/erp')).toBe(true);

@@ -42,6 +42,8 @@ export interface ImportDeps {
   alert: (line: string) => void;
   /** Publish every this many notices (the full sweep); absent = once, at the end of the night. */
   publishEvery?: number;
+  /** Stop reading notices after this many closed ones in a row (the full sweep: the list runs latest deadline first). */
+  stopAfterClosed?: number;
   /** The recorded TGR permission (the fetcher must have been built with it too); absent = off. */
   override?: RobotsOverride | null;
 }
@@ -138,6 +140,7 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
       summary.published = { new: (summary.published?.new ?? 0) + p.new, known: (summary.published?.known ?? 0) + p.known };
       notices.length = 0;
     };
+    let closedRun = 0;
     const known = new Set(stopped === null ? await store.known(keys.map((k) => `${k.org}/${k.ref}`)) : []);
     summary.knownBefore = known.size;
     for (const k of keys) {
@@ -162,6 +165,15 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
           await writeFile(join(dir, `${k.org}_${k.ref}.html`), r.body, 'utf8');
         }
         if (n.parse_status === 'illisible') summary.unreadable++;
+        // the full sweep: past the open notices (latest deadline first) -> stop reading
+        if (deps.stopAfterClosed) {
+          closedRun = n.submission_deadline_local !== null && n.submission_deadline_local.slice(0, 10) < today ? closedRun + 1 : 0;
+          if (closedRun >= deps.stopAfterClosed) {
+            notices.push(n);
+            deps.log(`notice import: ${closedRun} closed notices in a row, the open ones are all read`);
+            break;
+          }
+        }
         notices.push(n);
         // Its lot page (one plain GET), when it has lots and the permission record allows lot pages. A page
         // we cannot get leaves the lots empty (the notice is still published); a refusal stops the night.
