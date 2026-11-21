@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, expect, it } from 'vitest';
-import { seedCompany, type SeededCompany } from '../src/seed.js';
+import { seedCompany, seedPartners, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
 
 let db: TestDb;
@@ -58,4 +58,22 @@ it('retains a failed statement with an exact closing discrepancy', async () => {
   const saved = await stage(a,randomUUID(),'17753000',modified);
   const result = await db.asUser(owner(a),q=>q('SELECT status, checks FROM app.bank_statements_list() WHERE id=$1',[saved[0]!.id]));
   expect(result[0]).toMatchObject({status:'needs_check',checks:expect.arrayContaining([{issue:'closing',gap:'18000'}])});
+});
+
+it('suggests both exact payments, excludes partial amounts and foreign ids, and writes no matches', async () => {
+  const { customer } = await seedPartners(db,a);
+  const candidates: string[] = [];
+  for (const amount of [6000000,6000000,5999999]) {
+    const [p] = await db.asUser(owner(a), q => q<{id:string}>(
+      "SELECT app.record_customer_payment($1,'transfer',$2,'2026-11-01') AS id", [customer,amount]));
+    if (amount===6000000) candidates.push(p!.id);
+  }
+  const [line] = await db.asUser(owner(a), q => q<{id:string}>(`
+    SELECT l.id FROM app.bank_statements_list() s, LATERAL app.bank_lines(s.id) l
+    WHERE s.status='balanced' AND l.line_no=1`));
+  const suggest = (c: SeededCompany) => db.asUser(owner(c), q =>
+    q<{target_id:string}>('SELECT target_id FROM app.bank_proposals($1)', [line!.id]));
+  expect((await suggest(a)).map(r=>r.target_id).sort()).toEqual(candidates.sort());
+  expect(await suggest(b)).toEqual([]);
+  expect(await db.asAdmin(q=>q('SELECT count(*)::int AS n FROM bank_matches'))).toEqual([{n:0}]);
 });
