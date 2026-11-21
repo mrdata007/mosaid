@@ -30,6 +30,7 @@ const TTS_MODEL = arg('tts-model') ?? 'gemini-3.8-flash-tts';
 const RESUME = process.argv.includes('--resume');
 const ROUND2 = process.argv.includes('--round2');
 const ROUND3 = process.argv.includes('--round3');
+const SILENCE_MS = arg('silence-ms') ? Number(arg('silence-ms')) : null;
 const SYSTEM_PROMPT = ROUND3 ? SYSTEM_PROMPT_R3 : ROUND2 ? SYSTEM_PROMPT_R2 : SP1;
 const TOOL_DECLARATIONS = ROUND3 ? TOOL_DECLARATIONS_R3 : ROUND2 ? TOOL_DECLARATIONS_R2 : TD1;
 const runTool = ROUND3 ? runToolR3 : ROUND2 ? runToolR2 : RT1;
@@ -236,6 +237,7 @@ async function ask(q: Question, pcm: Buffer): Promise<LiveResult> {
         tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
         inputAudioTranscription: {},
         outputAudioTranscription: {},
+        ...(SILENCE_MS ? { realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: SILENCE_MS, prefixPaddingMs: 100 } } } : {}),
       },
     }),
   );

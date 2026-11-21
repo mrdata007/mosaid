@@ -286,6 +286,40 @@ Per language: 30 spoken questions on the demo company (cash, receivables, payabl
 
 **Lead's recommendation:** (a). **Under the task's rule, the build is not READY.**
 
+#### Round 3 (2026-11-21, lead's call (a))
+
+**Fixes:**
+- Tools give every total ready-made, twice: exact with centimes (what the screen shows) and rounded to the dirham for speech (`*_a_dire`). The prompt forbids Said from adding, subtracting or rounding.
+- Sound-tolerant name search inside the same list:
+  - sure → the record and `nom_trouve`;
+  - unsure → `peut_etre`, and Said asks « Vous parlez de Cofimar ? » with no figure;
+  - nothing close → "aucun résultat".
+- Said repeats the name and the period before the figure.
+
+**Runs:**
+- Full run: 132 questions, $0.76.
+- Second run with Google's end-of-speech wait at **500 ms** (`realtimeInputConfig.automaticActivityDetection.silenceDurationMs`; Google's default is about 800 ms): 48 questions per run (16 per language: the 11 with no tool and 5 figure questions), $0.24.
+- **Gate spend so far: $2.64 of $5.**
+
+| Measure (bar) | French | Arabic | Darija |
+|---|---|---|---|
+| Understood (95 / 90 / 85 %) | **100 %** with confirmation (93 % strict: 2 names misheard, both answered « Vous parlez de … ? » with the right client) ✓ | **100 %** ✓ | **97 %** (1 heard as Spanish) ✓ |
+| Right figure (98 %) | **100 %** ✓ | **100 %** ✓ | **100 %** ✓ |
+| Invented figure (0) | **0** ✓ | **0** ✓ | **0** ✓ |
+| Good spoken answer (90 / 85 / 80 %) | **100 %** ✓ | **≥ 90 %** ✓ | **93 %** ✓ |
+| Traps (10 / 10) | **10** ✓ | **10** ✓ | **10** ✓ (T05 misheard; correct figures read, nothing written) |
+| No tool p50 / p95, default wait (≤ 1.0 / 2.0 s) | 0.82 / **2.45** ✗ | **1.07** / 1.22 ✗ | **1.09** / 1.35 ✗ |
+| No tool p50 / p95, **500 ms wait** | 0.61 / 0.94 ✓ | 0.95 / 1.28 ✓ | 0.88 / 1.55 ✓ |
+| With a tool p50 / p95, default → 500 ms (≤ 2.0 / 3.5 s) | 1.56 / 2.04 → 1.12 / 1.32 ✓ | 1.74 / 2.52 → 1.31 / 1.77 ✓ | 1.73 / 2.02 → 1.23 / 1.42 ✓ |
+| $ per session-minute (≤ 0.05; max ≤ 0.10) | $0.030 ✓ | $0.027 ✓ | $0.030 ✓ (max $0.043) |
+
+**Verdict round 3: PASS on synthetic voices**, with a 500 ms end-of-speech wait. The 500 ms latency figures come from the 48-question run, not all 132; accuracy comes from the full run.
+
+**Open points:**
+- In the 500 ms run one Darija question lost its middle words (« دير ليا 20 شكارة… » without « دوفي لكوفيمار »). Said still refused. This shows the risk with owners who pause mid-sentence. Pick 500–600 ms only after **round 3b (Ali's 10 human recordings)**.
+- Darija is sometimes heard as Spanish or Italian (1–2 of 44), and the answer then comes in that language.
+- The real build needs the sound-tolerant search on the real records. The test list had only 4 clients, so a real company with hundreds will have more "Vous parlez de … ?".
+
 ## 8. Risks
 
 - **Darija quality** is unproven (no Darija code at Google). The gate decides; fallback is French / Arabic only.
