@@ -125,6 +125,15 @@ services:
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
       # Marchés AI: Claude API key. Empty = the AI routes answer 503 ai_unavailable (no paid call).
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Inbox reader (0200/0219) and voice chat (0225): off by default. GEMINI_API_KEY is needed for
+      # INBOX_READER=gemini and VOICE_CHAT=gemini; never logged.
+      INBOX_READER: ${INBOX_READER:-off}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      VOICE_CHAT: ${VOICE_CHAT:-off}
+      VOICE_CHAT_SESSION_SECONDS: ${VOICE_CHAT_SESSION_SECONDS:-300}
+      VOICE_CHAT_DAY_MINUTES: ${VOICE_CHAT_DAY_MINUTES:-20}
+      VOICE_CHAT_MONTH_MINUTES: ${VOICE_CHAT_MONTH_MINUTES:-60}
+      VOICE_CHAT_MAX_LIVE: ${VOICE_CHAT_MAX_LIVE:-20}
       # Owner recovery codes (0157): SMS / e-mail providers. Empty URL = that channel off.
       RECOVERY_SMS_URL: ${RECOVERY_SMS_URL:-}
       RECOVERY_SMS_KEY: ${RECOVERY_SMS_KEY:-}

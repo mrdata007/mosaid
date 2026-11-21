@@ -8,7 +8,7 @@
 // and the tickets never appear in a log or a frame.
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket, type RawData } from 'ws';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
@@ -36,6 +36,9 @@ const logs: string[] = [];
 const frames: string[] = [];
 const tickets: string[] = [];
 let clockOffset = 0;
+/** Every socket and every started conversation of the current test, closed in afterEach. */
+const sockets: WebSocket[] = [];
+const started: string[] = [];
 
 /** The fake Gemini of the current test, behind one client given to the server. */
 let fake = fakeLiveClient();
@@ -67,6 +70,7 @@ async function start(b: Browser = web): Promise<{ sessionId: string; ticket: str
   expect(r.status, JSON.stringify(r.body)).toBe(200);
   const body = r.body as { sessionId: string; ticket: string; maxSeconds: number };
   tickets.push(body.ticket);
+  started.push(body.sessionId);
   return body;
 }
 
@@ -80,6 +84,7 @@ interface Client {
 
 function connect(headers: Record<string, string>): Client {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/v1/voice-chat/ws`, { headers });
+  sockets.push(ws);
   const json: Record<string, unknown>[] = [];
   const audio: Buffer[] = [];
   const waiters: (() => void)[] = [];
@@ -192,6 +197,16 @@ beforeAll(async () => {
   other = await webLogin();
   await t.asUser(C.as('owner'), (q) => q(`SELECT app.create_cash_register('Caisse vocale')`));
   expect((await post(app, '/v1/op/company.enable_voice_chat', { noticeVersion: '2026-11-21' }, owner.token!)).status).toBe(200);
+});
+
+// One failed test must not leave its conversation live: the next test's start would get 409
+// voice_chat_busy. Drop every socket still open, then wait (best effort) for its conversation to end.
+afterEach(async () => {
+  for (const ws of sockets.splice(0)) if (ws.readyState !== WebSocket.CLOSED) ws.terminate();
+  for (const id of started.splice(0)) {
+    await until(async () => Boolean((await sessionRow(id))[0]?.ended_at), 5000).catch(() => {});
+  }
+  clockOffset = 0;
 });
 
 afterAll(async () => {
@@ -316,6 +331,35 @@ describe('the socket handshake: closed 1008, Google never contacted', () => {
   });
 });
 
+describe('reply language (round 3b): the fake Gemini receives the owner app language as the default', () => {
+  it('voice_language ary -> Said is told to answer in Darija by default, and never from a transcript or a name; fr -> French', async () => {
+    const setLang = (l: string | null) =>
+      t.asAdmin((q) => q(`UPDATE memberships SET voice_language = $3 WHERE company_id = $1 AND user_id = $2`, [C.co.companyId, C.co.userIds.owner, l]));
+    const before = (
+      await t.asAdmin((q) => q<{ l: string | null }>(`SELECT voice_language AS l FROM memberships WHERE company_id = $1 AND user_id = $2`, [C.co.companyId, C.co.userIds.owner]))
+    )[0]!.l;
+    try {
+      for (const [lang, want, not] of [
+        ['ary', 'parle-lui en darija marocaine', 'parle-lui en français'],
+        ['fr', 'parle-lui en français', 'parle-lui en darija marocaine'],
+      ] as const) {
+        await setLang(lang);
+        const f = useFake({ script: [] });
+        const { c, sessionId } = await talkTo();
+        const sys = f.opened[0]!.systemText;
+        expect(sys).toContain(want);
+        expect(sys).not.toContain(not);
+        expect(sys).toContain("Réponds dans la langue qu'il a PARLÉE");
+        expect(sys).toContain('une transcription, un nom propre');
+        c.ws.send(JSON.stringify({ type: 'stop' }));
+        await closedOnce(sessionId);
+      }
+    } finally {
+      await setLang(before);
+    }
+  });
+});
+
 describe('a conversation (fake Gemini)', () => {
   it('happy path: start -> socket -> tool call -> answer -> stop; one ai_usage row, the session closed, the tool logged', async () => {
     const f = useFake({ tool: { name: 'caisses', args: {} } });
@@ -331,12 +375,17 @@ describe('a conversation (fake Gemini)', () => {
     mic(c, 32_000);
     await c.waitFor('thinking');
     await c.waitFor('turn_complete');
+    // the fake completes its turn without waiting for the tool: on a slow database the answer comes after
+    await until(async () => f.toolAnswers.length > 0, 10_000);
     // mic frames reached the fake untouched; its 600 ms of 24 kHz audio reached the browser
     expect(f.mic).toBe(32_000);
     expect(c.audio.reduce((s, b) => s + b.length, 0)).toBe(Math.round(24_000 * 0.6) * 2);
     // the tool ran on the real database through the voice audit
     expect(JSON.stringify(f.toolAnswers)).toContain('Caisse vocale');
-    const calls = await t.asAdmin((q) => q<{ tool: string; result: string; vendor: string }>('SELECT tool, result, vendor FROM ai_tool_calls WHERE voice_session_id = $1', [sessionId]));
+    const calls = await until(async () => {
+      const r = await t.asAdmin((q) => q<{ tool: string; result: string; vendor: string }>('SELECT tool, result, vendor FROM ai_tool_calls WHERE voice_session_id = $1', [sessionId]));
+      return r.length > 0 ? r : null;
+    });
     expect(calls).toEqual([{ tool: 'caisses', result: 'ok', vendor: 'mosaid_voice' }]);
     c.ws.send(JSON.stringify({ type: 'stop' }));
     expect(await c.waitFor('end')).toEqual({ type: 'end', reason: 'user_stop' });

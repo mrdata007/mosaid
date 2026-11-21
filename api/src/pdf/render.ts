@@ -1,10 +1,12 @@
 // One fixed A4 template for quotes, delivery notes and invoices (Plan 4b V9), sales and purchase orders. Every value comes from
 // the database as read by the caller; nothing is computed here but formatting (centimes -> "1 234,56").
-// Helvetica (a PDF standard font, WinAnsi: French accents and the em dash print as they are).
+// Helvetica (a PDF standard font, WinAnsi: French accents and the em dash print as they are). Free text
+// (names, addresses, item labels, dates line values) goes through arabic.ts: Arabic runs in IBM Plex Sans Arabic (T02-001).
 // Streams are not compressed: the text stays searchable and the tests read it.
 // [Docs: pdfkit.org/docs (Getting started, Text, Vector graphics), pdfkit 0.20.2]
 import { CANCELLED_MARK, DRAFT_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
+import { text as arText } from './arabic.js';
 
 export interface PdfParty {
   name: string;
@@ -95,9 +97,10 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     doc.on('error', reject);
 
     const W = doc.page.width;
-    doc.font('Helvetica-Bold').fontSize(12).text(d.seller.name, 40, 40, { width: 260 });
+    doc.font('Helvetica-Bold').fontSize(12);
+    arText(doc, d.seller.name, 40, 40, { width: 260 });
     doc.font('Helvetica').fontSize(8);
-    for (const l of d.seller.lines) doc.text(l, { width: 260 });
+    for (const l of d.seller.lines) arText(doc, l, undefined, undefined, { width: 260 });
 
     // Title on one line: 16 pt, smaller (down to 12) when it would wrap ("Bon de commande BC-…").
     const title = d.number ? `${d.title} ${d.number}` : d.title;
@@ -106,11 +109,12 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     while (size > 12 && doc.widthOfString(title) > W - 360) doc.fontSize(--size);
     doc.text(title, 320, 40, { width: W - 360, align: 'right' });
     doc.font('Helvetica').fontSize(9);
-    for (const [k, v] of d.dates) doc.text(`${k} : ${v}`, { width: W - 360, align: 'right' });
+    for (const [k, v] of d.dates) arText(doc, `${k} : ${v}`, undefined, undefined, { width: W - 360, align: 'right' });
 
-    doc.font('Helvetica-Bold').fontSize(10).text(d.buyer.name, 320, 140, { width: W - 360 });
+    doc.font('Helvetica-Bold').fontSize(10);
+    arText(doc, d.buyer.name, 320, 140, { width: W - 360 });
     doc.font('Helvetica').fontSize(8);
-    for (const l of d.buyer.lines) doc.text(l, { width: W - 360 });
+    for (const l of d.buyer.lines) arText(doc, l, undefined, undefined, { width: W - 360 });
 
     // Lines
     let y = 230;
@@ -133,7 +137,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
             money(l.htCentimes ?? 0),
           ]
         : [l.description, qtyFr(l.qty)];
-      cells.forEach((c, i) => doc.text(c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
+      cells.forEach((c, i) => arText(doc, c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
       y += 16;
     }
     if (d.totals) {

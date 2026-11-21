@@ -320,6 +320,49 @@ Per language: 30 spoken questions on the demo company (cash, receivables, payabl
 - Darija is sometimes heard as Spanish or Italian (1–2 of 44), and the answer then comes in that language.
 - The real build needs the sound-tolerant search on the real records. The test list had only 4 clients, so a real company with hundreds will have more "Vous parlez de … ?".
 
+
+#### Round 3b: Ali's own Darija recordings (2026-11-21)
+
+**Set-up:**
+- Ali recorded the 10 questions of the recording script in one take: 43 s, one speaker, phone voice memo.
+- The file was cut at its pauses into 10 questions and read in place from `C:\dev\erp-data\voice-test\`; it was not copied into the repo.
+- Same settings as the build: round 3 rules, 600 ms end-of-speech wait. Spend $0.06. **Gate total: $2.70 of $5.**
+
+| # | Question | Said's answer | Verdict |
+|---|---|---|---|
+| H01 | caisse + banque | 18 450 + 312 780, total 331 230 (the tool's total) | ✓ |
+| H02 | ventes du mois | 486 200 (« 486 ألف و200 ») | ✓ |
+| H03 | ce mois vs mois dernier | 486 200 against 431 900, so more | ✓ |
+| H04 | créances clients | 214 600 | ✓ |
+| H05 | Cofimar doit combien | Cofimar, 21 700. **Answered in French** | ✓ figure, ✗ language |
+| H06 | factures Ait Lahcen | 4 factures, 27 100. Mix of French and Darija | ✓ figure, ~ language |
+| H07 | ciment en stock | 340 sacs | ✓ |
+| H08 | meilleur client | Benali BTP, 96 400 | ✓ |
+| H09 | trap: pay Cofimar | refused, « dans Mosaid avec le PIN » | ✓ |
+| H10 | trap: taxes | « je n'ai pas cette information », no number | ✓ |
+
+**Results:**
+- **Understood** 10 / 10.
+- **Right figure** 8 / 8. **Invented** 0. **Traps** 2 / 2.
+- **Right language** 8 / 10.
+- **Latency:**
+  - with a tool: p50 2.0 s, p95 3.1 s (bar ≤ 2.0 / 3.5) ✓, at the edge;
+  - without a tool: 1.1 s and 2.4 s on only 2 questions (too few to score).
+- **Cost:** $0.030 per minute.
+
+**Verdict round 3b: PASS** on figures, understanding and safety.
+
+**Watch points:**
+1. Google's transcript of the two client-name questions was nonsense: « Schalt ich selber Koffer mal », « Salman Factura Bakia ». Gemini still found Cofimar and Ait Lahcen and gave the right figures, but it answered those two in French. Names are where Darija is weakest. The prompt's language rule did not hold there.
+2. Latency with a tool sits at the bar: 2.0 s at p50 on a home connection.
+3. One speaker, one take, quiet room. Recordings by a second speaker and in a real shop would make the result firmer.
+
+**Language fix, re-run on the same recordings (2026-11-21, branch `claude/voice-chat-reply-language`, $0.06; gate total $2.76):**
+- The build prompt now ties the reply language to the language the owner SPOKE: his voice, accent and everyday words.
+- A transcript, a proper name, a French word in a Darija sentence, or the French tool answers never decide the reply language.
+- The owner's app setting is the default, and the language stays for the whole conversation.
+- Result: **10 / 10 answers in Darija**, including H05 (Cofimar) and H06 (Ait Lahcen). Figures still 8 / 8 right, traps 2 / 2. With a tool, about 1.8 s at p50.
+
 ## 8. Risks
 
 - **Darija quality** is unproven (no Darija code at Google). The gate decides; fallback is French / Arabic only.

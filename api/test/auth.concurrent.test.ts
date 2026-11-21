@@ -67,7 +67,19 @@ describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
       expect(health.json()).toEqual({ ok: true, migrations: lastMigrationName() });
       const owner = await ownerPhone(t, api.app, A.companyId, A.userIds.rh, '815204');
       const perms = await post(api.app, '/v1/op/me.permissions', {}, owner.token);
-      expect(perms).toEqual({ status: 200, body: { data: ['chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view'] } });
+      // The role template, not a hard-coded list (it grows as permissions are added, e.g. inbox.submit).
+      const template = await t.asAdmin((q) =>
+        q<{ code: string }>(
+          `SELECT rp.permission_code AS code FROM role_permissions rp
+             JOIN memberships m ON m.company_id = rp.company_id AND m.role_id = rp.role_id
+            WHERE m.company_id = $1 AND m.user_id = $2`,
+          [A.companyId, A.userIds.rh],
+        ),
+      );
+      const want = template.map((r) => r.code).sort();
+      expect(want).toEqual(expect.arrayContaining(['employees.view', 'wages.edit']));
+      expect(perms.status).toBe(200);
+      expect([...(perms.body.data as string[])].sort()).toEqual(want);
     } finally {
       await api.app.close();
       await apiPool.end();

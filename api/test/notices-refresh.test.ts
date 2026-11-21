@@ -3,7 +3,7 @@
 // lots and tries again a failed lot page; same pace, caps and stops; a refusal there halts too.
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { centimesAsNumbers, createTestDb, type TestDb } from '../../db/src/testing.js';
 import { CEILINGS, casablancaHour, noticeDetailPath, noticeLotsPath, userAgent, type ImportLimits } from '../src/notices/config.js';
 import { PoliteFetcher, type Clock, type FetchFn } from '../src/notices/fetcher.js';
 import { runImport } from '../src/notices/importer.js';
@@ -71,7 +71,7 @@ const notice = (ref: string, over: Record<string, unknown> = {}) => ({
   missing: ['estimate'],
   ...over,
 });
-const row = async (ref: string) => (await t.asAdmin((q) => q<Record<string, unknown>>('SELECT * FROM tender_notices WHERE portal_ref = $1', [ref])))[0]!;
+const row = async (ref: string) => centimesAsNumbers((await t.asAdmin((q) => q<Record<string, unknown>>('SELECT * FROM tender_notices WHERE portal_ref = $1', [ref])))[0]!);
 const lotCount = async (ref: string) =>
   (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM tender_notice_lots l JOIN tender_notices n ON n.id = l.notice_id WHERE n.portal_ref = $1', [ref])))[0]!.n;
 

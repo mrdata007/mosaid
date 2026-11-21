@@ -105,6 +105,19 @@ describe('PDFs', () => {
     expect(text).toContain('Client 1 SARL');
   });
 
+  it('T02-001: an Arabic item label goes through the route and embeds IBM Plex Sans Arabic', async () => {
+    const ventes = tok(A, 'ventes');
+    const { id } = await op<{ id: string }>('quotes.create', ventes, {
+      customerId: A.p.customer,
+      lines: [{ ...line(1, 1000), description: 'طاولة خشب البلوط 180 cm' }],
+    });
+    const r = await pdf(ventes, 'quote', id);
+    expect(r.statusCode).toBe(200);
+    const raw = (await download(ventes, (r.json() as { fileId: string }).fileId)).rawPayload.toString('latin1');
+    expect(raw).toMatch(/\/BaseFont \/[A-Z]{6}\+IBMPlexSansArabic-Regular/);
+    expect(pdfText(Buffer.from(raw, 'latin1'))).toContain('Client 1 SARL');
+  });
+
   it('cancelled quote: ANNULÉ mark (not BROUILLON); without a number if cancelled as a draft, with it if it was sent', async () => {
     const ventes = tok(A, 'ventes');
     const textOf = async (id: string) => {
