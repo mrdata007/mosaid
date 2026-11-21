@@ -34,7 +34,12 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['tender_price_lines', 'estimated_cost_centimes'],
   // sage-task-1
   ['worker_proposal_ids', 'id_number'],
+  ['bank_accounts', 'rib_enc'],
 ];
+
+// sage-task-1: X0 does not create bank.view. The dedicated bank trigger only
+// records explicit safe fields. B1 adds the rule when bank.view exists.
+const AUDIT_READ_RULE_EXEMPTIONS = new Set(['bank_accounts']);
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
 // filtered through memberships of the current company).
@@ -224,7 +229,7 @@ describe('sensitive columns', () => {
               OR p.oid IN ('app.audit_row()'::regprocedure, 'app.audit_row_masked()'::regprocedure))
          AND NOT EXISTS (SELECT 1 FROM public.audit_read_rules r WHERE r.table_name = c.relname::text)
        ORDER BY 1`, [[...new Set(SENSITIVE_COLUMNS.map(([table]) => table))]]);
-    return rows.map((row) => row.table_name);
+    return rows.map((row) => row.table_name).filter((table) => !AUDIT_READ_RULE_EXEMPTIONS.has(table));
   }
 
   it('every audited table in SENSITIVE_COLUMNS has an audit read rule', async () => {

@@ -101,7 +101,7 @@ beforeAll(async () => {
   // Error lines only: a 500 then names its SQLSTATE (errCode) in the read-only test's message.
   app = buildServer({
     db: pool,
-    config: testConfig({ logLevel: 'error' }),
+    config: testConfig({ logLevel: 'error', filesMasterKey: { id: 'test-matrix', key: Buffer.alloc(32, 42) } }),
     sessions,
     logStream: new Writable({ write(c, _e, cb) { errorLogs.push(String(c)); cb(); } }),
   });
@@ -1054,6 +1054,16 @@ const BODIES: Record<string, () => Promise<object>> = {
   'mail.prefs_get': async () => ({}),
   'mail.prefs_set': async () => ({ fields: { marchesDigest: false } }),
   'mail.outbox_list': async () => ({ limit: 10 }),
+  // sage-task-1
+  'bank_accounts.list': async () => ({}),
+  'bank_accounts.add': async () => ({
+    clientEventId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive', rib: 'TEST 0000 0000',
+  }),
+  'bank_accounts.edit': async () => ({
+    clientEventId: randomUUID(), accountId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive',
+  }),
+  'bank_accounts.deactivate': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
+  'bank_accounts.set_default': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

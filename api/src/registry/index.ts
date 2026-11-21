@@ -42,6 +42,8 @@ import { REPS_ENTRIES } from './reps.js';
 import { VOICE_ENTRIES, VOICE_INTERNAL_ENTRIES } from './voice.js';
 import { VOICE_CHAT_ENTRIES, VOICE_CHAT_INTERNAL_ENTRIES } from './voice-chat.js';
 import { MAIL_ENTRIES } from './mail.js';
+// sage-task-1
+import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -84,6 +86,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...AI_ENTRIES,
   ...CRM_ENTRIES,
   ...IMPORTS_ENTRIES,
+  // sage-task-1
+  ...BANK_ACCOUNTS_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

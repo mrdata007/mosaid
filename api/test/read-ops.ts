@@ -272,5 +272,7 @@ export const READ_OPS = new Set([
   'imports.get',
   'imports.rows',
   'partners.index',
+  // sage-task-1
+  'bank_accounts.list',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

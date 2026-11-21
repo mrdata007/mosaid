@@ -137,6 +137,8 @@ export const AUDITED_TABLES = [
   'invoice_holdbacks',
   'payment_clocks',
   'payment_clock_suspensions',
+  // sage-task-1
+  'bank_accounts',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
@@ -324,7 +326,8 @@ describe('audit meta', () => {
            JOIN pg_class c ON c.oid = tg.tgrelid
            JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = 'public' AND NOT tg.tgisinternal
-            AND tg.tgfoid = 'app.audit_row'::regproc`,
+            AND (tg.tgfoid = 'app.audit_row'::regproc
+                 OR tg.tgfoid = 'app.audit_bank_account'::regproc)`,
       ),
     );
     const withTrigger = new Set(rows.map((r) => r.table_name));

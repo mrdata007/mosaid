@@ -1,6 +1,8 @@
 // Types and helpers for the operation registry (the lists themselves live in src/registry/, which
 // the meta-test scans: nothing there but op definitions with literal SQL).
 import type { OpDef, z } from '@erp/contract';
+import type { DbConn } from './db.js';
+import type { MasterKey } from './files/crypto.js';
 
 /**
  * Who the DATABASE lets through (declared here for the tests, never checked by the API):
@@ -15,10 +17,17 @@ import type { OpDef, z } from '@erp/contract';
  */
 export type Guard = 'member' | 'member_no_shop' | 'owner' | 'users_admin' | { readonly permission: string };
 
+export interface OpPreparation {
+  readonly conn: DbConn;
+  readonly companyId: string;
+  readonly filesMasterKey: MasterKey | null;
+}
+
 export interface RegistryEntry {
   readonly op: OpDef;
   readonly sql: string;
   readonly params: (input: never) => unknown[];
+  readonly prepare?: (input: never, ctx: OpPreparation) => Promise<unknown[]>;
   readonly map?: (rows: Record<string, unknown>[]) => unknown;
   readonly guard: Guard;
 }
@@ -29,15 +38,18 @@ export function registerOp<I extends z.ZodType, O extends z.ZodType>(
   op: OpDef<I, O>,
   impl: {
     sql: string;
-    params: (input: z.output<I>) => unknown[];
     map?: (rows: Record<string, unknown>[]) => z.input<O>;
     guard: Guard;
-  },
+  } & (
+    | { params: (input: z.output<I>) => unknown[]; prepare?: never }
+    | { params?: never; prepare: (input: z.output<I>, ctx: OpPreparation) => Promise<unknown[]> }
+  ),
 ): RegistryEntry {
   return Object.freeze({
     op: op as unknown as OpDef,
     sql: impl.sql,
-    params: impl.params as (input: never) => unknown[],
+    params: impl.params ?? (() => { throw new Error('op_requires_preparation'); }),
+    ...(impl.prepare ? { prepare: impl.prepare } : {}),
     guard: impl.guard,
     ...(impl.map ? { map: impl.map } : {}),
   });
