@@ -347,6 +347,12 @@ export const MATRIX: readonly Probe[] = [
   { code: 'crm.configure', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_lost_reason_save(NULL, 'Probe', true)`) },
   // 0195: the pre-upload check (a new job id: limits only)
   { code: 'data.import', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.import_upload_check(gen_random_uuid(), 'customers')`) },
+  // sage-task-3
+  { code: 'bank.view', deny: 'forbidden_role', kind: 'call', run: q => q('SELECT * FROM app.bank_statements_list()') },
+  { code: 'bank.import', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
+    PERFORM app.bank_statement_grid_once(gen_random_uuid(),gen_random_uuid(),current_date,current_date,0,0,'[]');
+    EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
+  { code: 'bank.reconcile', deny: 'forbidden_role', kind: 'call', run: q => q("SELECT app.require_permission('bank.reconcile')") },
 ];
 
 let t: TestDb;

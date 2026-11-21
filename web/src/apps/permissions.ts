@@ -78,6 +78,8 @@ export const PERMISSION_CODES = [
   'crm.configure',
   // 0195 Imports Excel / CSV (the "Importer" button)
   'data.import',
+  // sage-task-3
+  'bank.view', 'bank.import', 'bank.reconcile',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
