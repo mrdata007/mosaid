@@ -321,7 +321,7 @@ body { padding-top: 0; }
 
 /* ---------- Facts band ---------- */
 .facts { background: var(--indigo); color: #fff; padding-block: var(--sec); }
-.fact { display: grid; grid-template-columns: clamp(96px, 15vw, 216px) 1fr; align-items: center; gap: clamp(20px, 2.56vw, 37px); min-height: clamp(48px, 6.18vw, 89px); }
+.fact { display: grid; grid-template-columns: clamp(150px, 38vw, 560px) 1fr; align-items: center; gap: clamp(20px, 2.56vw, 37px); min-height: clamp(48px, 6.18vw, 89px); }
 .fact + .fact { margin-top: clamp(24px, 2.06vw, 30px); padding-top: clamp(24px, 2.06vw, 29px); border-top: 1px solid rgba(255, 255, 255, .3); }
 .fact b { justify-self: start; font: 800 var(--h1)/.8 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; white-space: nowrap; }
 .fact span { font: 500 clamp(22px, 2.5vw, 36px)/1.2 var(--head); font-stretch: 100%; text-align: start; }
