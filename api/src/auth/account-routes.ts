@@ -38,7 +38,7 @@ import { cookieValue, type WebCookies } from '../http.js';
 import { passwordProblem } from './common-passwords.js';
 import { normalisePassword, type PasswordHasher } from './password.js';
 import { PASSWORD_IP_MAX_DEFAULT } from './password-routes.js';
-import { normaliseContact, type RecoverySender } from './recovery.js';
+import { normaliseContact, requestMailLang, type RecoverySender } from './recovery.js';
 import { newToken, sha256hex } from './session.js';
 
 /** Default of RESET_IP_MAX_PER_HOUR: password reset requests per IP and hour. */
@@ -173,8 +173,9 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): 
       if (r) {
         // Not awaited: the answer takes the same time for a known and an unknown contact; a sender that
         // throws at once never becomes a 500 that only known contacts would get.
+        const lang = requestMailLang(req);
         void Promise.resolve()
-          .then(() => sender.send({ channel: 'email', to: r.destination, code }))
+          .then(() => sender.send({ channel: 'email', to: r.destination, code, lang, purpose: 'password_reset' }))
           .catch((err: unknown) => deps.logError(`recovery_send_failed:email${sendStatus(err)}`));
       }
     }
