@@ -30,7 +30,9 @@ export type EndReason =
   | 'session_invalid'
   | 'shutdown'
   | 'protocol'
-  | 'slow_network';
+  | 'slow_network'
+  | 'voice_chat_off'
+  | 'forbidden_role';
 
 export interface FinishInfo {
   seconds: number;
@@ -48,6 +50,12 @@ export interface BridgeDeps {
   runTool(call: LiveToolCall, signal: AbortSignal): Promise<Record<string, unknown>>;
   finish(info: FinishInfo): Promise<void>;
   maxSeconds: number;
+  /**
+   * May the conversation go on? Asked every LIMITS.recheckSeconds (security review 2026-11-21): the web
+   * session, the owner role, the device and the company switch. An end reason = end now. Never throws
+   * (a failed check answers 'session_invalid': fail closed).
+   */
+  check?: () => Promise<EndReason | null>;
   now?: () => number;
   log?: (msg: string, fields: Record<string, unknown>) => void;
 }
@@ -62,6 +70,7 @@ export const LIMITS = {
   idleSeconds: 30,
   warnSeconds: 20,
   toolCallsPerConversation: 40,
+  recheckSeconds: 10,
 };
 
 const MIC_BYTES_PER_S = 32_000;
@@ -86,6 +95,8 @@ export class VoiceBridge {
   private warned = false;
   private readonly cancelled = new Set<string>();
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastCheck = 0;
+  private checking = false;
   private readonly now: () => number;
 
   constructor(
@@ -237,7 +248,18 @@ export class VoiceBridge {
       this.warned = true;
       this.browser.sendJson({ type: 'ending', secondsLeft: Math.ceil(left) });
     }
-    if ((t - this.lastActivity) / 1000 >= LIMITS.idleSeconds) void this.end('idle');
+    if ((t - this.lastActivity) / 1000 >= LIMITS.idleSeconds) return void this.end('idle');
+    if (this.deps.check && !this.checking && (t - (this.lastCheck || this.startedAt)) / 1000 >= LIMITS.recheckSeconds) {
+      this.lastCheck = t;
+      this.checking = true;
+      void this.deps
+        .check()
+        .catch((): EndReason => 'session_invalid')
+        .then((reason) => {
+          this.checking = false;
+          if (reason) void this.end(reason);
+        });
+    }
   }
 }
 

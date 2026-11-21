@@ -438,7 +438,7 @@ describe('the voice tool log (ai_tool_calls, vendor mosaid_voice)', () => {
   const toolEnd = async (token: string, id: string, result = 'ok') =>
     (await asAuth<{ ok: boolean }>(`SELECT auth.voice_tool_end($1, $2, $3, NULL, 3, 120, 45) AS ok`, [sha(token), id, result]))[0]!.ok;
   const calls = (voice: string) =>
-    admin<{ result: string; vendor: string; client_name: string; device_id: string; user_id: string; args_summary: string; row_count: number | null }>(
+    admin<{ result: string; vendor: string; client_name: string; device_id: string; user_id: string; args_summary: string | null; row_count: number | null }>(
       `SELECT result, vendor, client_name, device_id::text AS device_id, user_id::text AS user_id, args_summary, row_count
          FROM ai_tool_calls WHERE voice_session_id = $1 ORDER BY id`,
       [voice],
@@ -467,7 +467,7 @@ describe('the voice tool log (ai_tool_calls, vendor mosaid_voice)', () => {
     await unguarded(`DELETE FROM ai_tool_calls WHERE company_id = $1`, [A.companyId]);
   });
 
-  it('begin -> a pending row of the conversation (mosaid_voice, the web device), summary cut at 300; end -> its result, once', async () => {
+  it('begin -> a pending row of the conversation (mosaid_voice, the web device), NO spoken summary stored (security review); end -> its result, once', async () => {
     const s = await begin();
     const r = await toolBegin(ownerToken, s.session_id, [8, 40, 300], 'x'.repeat(400));
     expect(r).toHaveLength(1);
@@ -478,7 +478,7 @@ describe('the voice tool log (ai_tool_calls, vendor mosaid_voice)', () => {
       client_name: 'Parler à Said',
       device_id: A.deviceId,
       user_id: A.userIds.owner,
-      args_summary: 'x'.repeat(300),
+      args_summary: null,
       row_count: null,
     });
     expect(await toolEnd(ownerToken, r[0]!.call_id!)).toBe(true);

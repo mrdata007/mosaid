@@ -114,7 +114,7 @@ describe('voice-chat protocol', () => {
     }
     expect(startErrorMessage('constructor')).toBe('Said ne peut pas parler pour le moment. Réessayez.');
     expect(endReasonMessage('user_stop')).toBeNull();
-    for (const r of ['cap', 'idle', 'browser_closed', 'upstream_closed', 'upstream_goaway', 'upstream_error', 'setup_failed', 'session_invalid', 'shutdown', 'protocol', 'slow_network']) {
+    for (const r of ['cap', 'idle', 'browser_closed', 'upstream_closed', 'upstream_goaway', 'upstream_error', 'setup_failed', 'session_invalid', 'shutdown', 'protocol', 'slow_network', 'voice_chat_off', 'forbidden_role']) {
       expect(endReasonMessage(r)).toMatch(/\S/);
     }
     expect(endReasonMessage('upstream_goaway')).toBe('Said ne peut pas parler pour le moment. Réessayez.');

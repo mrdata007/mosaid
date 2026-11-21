@@ -16,7 +16,7 @@ import type { SessionResolver } from '../executor.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { dbSessions, sha256hex } from '../auth/session.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
-import { fingerprint, summary } from '../mcp/audit.js';
+import { fingerprint } from '../mcp/audit.js';
 import { errorSentence } from '../mcp/format-fr.js';
 import type { ToolDeps } from '../mcp/run.js';
 import { MCP_INTERNAL_OPS } from '../mcp/tools.js';
@@ -177,6 +177,8 @@ export interface VoiceAuditOptions {
  * BEFORE the work, its result after; no row, no answer (runReadTool). The limits are counted by the
  * database under a row lock on the conversation, so they hold across processes and restarts.
  * Keyed by the web session token's hash, as the connector's is keyed by the OAuth token's.
+ * No spoken text is stored: the tool, its ops and a fingerprint of the arguments only (security review
+ * 2026-11-21: a client name said aloud must not be kept).
  */
 export function voiceAudit(o: VoiceAuditOptions): NonNullable<ToolDeps['audit']> {
   const limits = o.limits ?? VOICE_LIMITS;
@@ -185,7 +187,7 @@ export function voiceAudit(o: VoiceAuditOptions): NonNullable<ToolDeps['audit']>
       const rows = await authTx(pool, (c) =>
         c.query<{ call_id: string | null; limited: string | null }>(
           'SELECT call_id::text AS call_id, limited FROM auth.voice_tool_begin($1, $2::uuid, $3, $4::text[], $5, $6, $7, $8, $9, $10)',
-          [sha256hex(token), o.voiceSessionId, tool, [...ops], fingerprint(tool, args), summary(args), ip, limits.perMinute, limits.perConversation, limits.companyPerDay],
+          [sha256hex(token), o.voiceSessionId, tool, [...ops], fingerprint(tool, args), null, ip, limits.perMinute, limits.perConversation, limits.companyPerDay],
         ),
       );
       const r = rows[0];

@@ -65,6 +65,8 @@ const END: Record<string, string | null> = {
   shutdown: 'Mosaid redémarre. Réessayez dans un instant.',
   protocol: 'La conversation a été coupée (erreur technique). Réessayez.',
   slow_network: 'Connexion trop lente : la conversation a été arrêtée.',
+  voice_chat_off: "Parler à Said vient d'être coupé dans Réglages : la conversation est arrêtée.",
+  forbidden_role: 'Seul le propriétaire peut parler à Said : la conversation est arrêtée.',
   connection_lost: 'La connexion avec Said a été coupée. Réessayez.',
 };
 

@@ -424,19 +424,46 @@ describe('a conversation (fake Gemini)', () => {
     expect((await closedOnce(sessionId)).reason).toBe('browser_closed');
   });
 
-  it('logout mid-talk -> the conversation ends at the next tool call (session_invalid)', async () => {
+  it('logout mid-talk -> the conversation ends AT ONCE (session_invalid), before any further audio', async () => {
     const f = useFake({ tool: { name: 'caisses', args: {} } });
     const b = await webLogin();
     const { c, sessionId } = await talkTo(b);
     expect((await b.post('/v1/web/logout', {})).status).toBe(200);
-    mic(c, 32_000);
     expect(await c.waitFor('end')).toEqual({ type: 'end', reason: 'session_invalid' });
+    mic(c, 32_000); // too late: nothing reaches Google
     expect(f.toolAnswers).toEqual([]); // no figure went back to Google
-    // The finish op runs as the caller: with the session gone it cannot (logged), and the database
-    // closes the conversation at its worst case at the company's next begin (_voice_chat_dead).
-    await until(async () => logs.some((l) => l.includes('voice_chat_finish_failed') && l.includes(sessionId)));
-    // free the company for the next test: as if 11 minutes had passed
-    await t.asAdmin((q) => q(`UPDATE voice_chat_sessions SET started_at = now() - interval '11 minutes' WHERE id = $1`, [sessionId]));
+    // 0226: the server books by the (revoked) session's token hash: the real usage, once, at once;
+    // never the worst case later, and the company is not left "busy".
+    const row = await closedOnce(sessionId);
+    expect(row.reason).toBe('session_invalid');
+    expect(logs.some((l) => l.includes('voice_chat_finish_failed'))).toBe(false);
+  });
+
+  it('the owner turns the switch off mid-talk -> every live conversation of the company ends at once (voice_chat_off)', async () => {
+    useFake({ script: [] });
+    const { c, sessionId } = await talkTo();
+    expect((await post(app, '/v1/op/company.disable_voice_chat', {}, owner.token!)).status).toBe(200);
+    try {
+      expect(await c.waitFor('end')).toEqual({ type: 'end', reason: 'voice_chat_off' });
+      expect((await closedOnce(sessionId)).reason).toBe('voice_chat_off');
+    } finally {
+      await t.asAdmin((q) => q(`UPDATE companies SET voice_chat = true WHERE id = $1`, [C.co.companyId]));
+    }
+  });
+
+  it('a change the server did not see (switch off in the database, role dropped) ends the talk at the next 10 s check', async () => {
+    useFake({ script: [] });
+    const { c, sessionId } = await talkTo();
+    await t.asAdmin((q) => q(`UPDATE companies SET voice_chat = false WHERE id = $1`, [C.co.companyId]));
+    try {
+      mic(c, 3200); // keeps the talk from going idle
+      clockOffset = 11_000; // the bridge clock passes the 10 s re-check
+      expect(await c.waitFor('end')).toEqual({ type: 'end', reason: 'voice_chat_off' });
+      expect((await closedOnce(sessionId)).reason).toBe('voice_chat_off');
+    } finally {
+      clockOffset = 0;
+      await t.asAdmin((q) => q(`UPDATE companies SET voice_chat = true WHERE id = $1`, [C.co.companyId]));
+    }
   });
 
   it('the key and the tickets never appear in a log or a frame', () => {

@@ -394,8 +394,9 @@ GRANT EXECUTE ON FUNCTION app.voice_chat_status(text, integer, integer) TO app_u
 -- ---------------------------------------------------------------------------------------------
 -- ai_tool_calls.voice_session_id = the conversation a voice tool call ran in (frozen by the guard,
 -- restated from 0160). vendor 'mosaid_voice', client_name 'Parler à Said', device_id = the web device,
--- so the owner's AI log screen shows them beside the connector's. args_summary <= 300 characters (the
--- only spoken content stored), as for the connector.
+-- so the owner's AI log screen shows them beside the connector's. args_summary is NEVER stored for voice
+-- (security review 2026-11-21: names said aloud must not be kept; "nothing spoken is stored" stays
+-- true): only the tool, its ops and the arguments' fingerprint. p_summary is accepted and ignored.
 --
 -- auth.voice_tool_begin(token_hash, voice_session, tool, ops, fingerprint, summary, ip, per_minute,
 -- per_conversation, company_per_day) (app_auth): the WEB session (auth.session_context of the token
@@ -478,7 +479,7 @@ CREATE FUNCTION auth.voice_tool_begin(p_token_hash text, p_voice_session uuid, p
         INSERT INTO public.ai_tool_calls (company_id, user_id, device_id, vendor, client_name, event, tool, ops, args_fingerprint, args_summary,
                                           result, limit_key, finished_at, voice_session_id)
           VALUES (s.company_id, s.user_id, s.device_id, 'mosaid_voice', 'Parler à Said', 'tool_call', p_tool, coalesce(p_ops, '{}'),
-                  p_fingerprint, left(p_summary, 300), 'rate_limited', v_key, now(), s.id)
+                  p_fingerprint, NULL, 'rate_limited', v_key, now(), s.id)
           RETURNING id INTO v_id;
       END IF;
       RETURN QUERY SELECT v_id, 'rate_limited'::text;
@@ -487,7 +488,7 @@ CREATE FUNCTION auth.voice_tool_begin(p_token_hash text, p_voice_session uuid, p
     INSERT INTO public.ai_tool_calls (company_id, user_id, device_id, vendor, client_name, event, tool, ops, args_fingerprint, args_summary,
                                       result, voice_session_id)
       VALUES (s.company_id, s.user_id, s.device_id, 'mosaid_voice', 'Parler à Said', 'tool_call', p_tool, coalesce(p_ops, '{}'),
-              p_fingerprint, left(p_summary, 300), 'pending', s.id)
+              p_fingerprint, NULL, 'pending', s.id)
       RETURNING id INTO v_id;
     RETURN QUERY SELECT v_id, NULL::text;
   END

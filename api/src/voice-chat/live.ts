@@ -182,8 +182,11 @@ export function liveClient(factory: WsFactory, apiKey: string, setupTimeoutMs = 
         ws.onopen = () => ws.send(JSON.stringify(setupMessage(setup)));
         ws.onerror = () => closeOnce('upstream_error');
         ws.onclose = () => closeOnce('upstream_closed');
+        // One queue, in arrival order (security review 2026-11-21): a Blob message is read asynchronously,
+        // so handling each on its own promise could play audio chunks out of order.
+        let queue: Promise<void> = Promise.resolve();
         ws.onmessage = (ev) => {
-          void textOf(ev.data).then((raw) => {
+          queue = queue.then(() => textOf(ev.data)).catch(() => null).then((raw) => {
             if (raw === null || closed) return;
             let m: Record<string, any>;
             try {
@@ -214,7 +217,7 @@ export function liveClient(factory: WsFactory, apiKey: string, setupTimeoutMs = 
               if (sc.turnComplete) h.onTurnComplete();
             }
             if (m.goAway) closeOnce('upstream_goaway');
-          });
+          }).catch(() => {}); // a throwing handler must not stop the queue
         };
       });
     },

@@ -10,7 +10,7 @@ import { registerAccountRoutes } from './auth/account-routes.js';
 import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
 import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
-import { dbSessions } from './auth/session.js';
+import { dbSessions, sha256hex } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
@@ -28,7 +28,7 @@ import { registerPdfRoutes } from './pdf/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, type SessionResolver } from './executor.js';
-import { sessionToken, webCookies } from './http.js';
+import { bearerToken, cookieValue, sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
 import { speechFromConfig, type SpeechProvider } from './voice/provider.js';
@@ -169,6 +169,24 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   }
   void app.register(cookie);
   void app.register(webGuardPlugin, { origins: config.webOrigins, cookies });
+
+  // Parler à Said (security review 2026-11-21): a logout, or the company switch turned off, ends the live
+  // conversations at once (the bridge also re-checks every 10 s). The request still carries the old
+  // cookie / Bearer token here, so its hash names the conversations to end.
+  if (voiceHub) {
+    const hub = voiceHub;
+    app.addHook('onResponse', async (req, reply) => {
+      if (reply.statusCode >= 400 || hub.live === 0) return;
+      const url = req.routeOptions.url;
+      const isLogout = url === '/v1/web/logout' || url === '/v1/auth/logout';
+      const isDisable = url === '/v1/op/:name' && (req.params as { name?: string }).name === 'company.disable_voice_chat';
+      if (!isLogout && !isDisable) return;
+      const token = cookieValue(req, cookies.session) ?? bearerToken(req.headers.authorization);
+      if (!token) return;
+      if (isLogout) hub.endBySessionHash(sha256hex(token));
+      else await hub.endCompanyOf(token);
+    });
+  }
 
   app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ code: 'not_found' }));
 

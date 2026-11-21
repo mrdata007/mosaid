@@ -4,7 +4,7 @@
 // summed per generation step; no usage -> an estimate, not zero; limits on what the browser may send;
 // the cap timer warns then ends; the real client puts the key in a header only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIMITS, VoiceBridge, type BrowserLink, type FinishInfo } from '../src/voice-chat/bridge.js';
+import { LIMITS, VoiceBridge, type BrowserLink, type EndReason, type FinishInfo } from '../src/voice-chat/bridge.js';
 import { END_OF_SPEECH_MS, fakeLiveClient, liveClient, LIVE_URL, parseUsage, setupMessage, type LiveSetup, type WsLike } from '../src/voice-chat/live.js';
 
 const SETUP: LiveSetup = { model: 'gemini-3.8-live', voiceName: 'Orus', systemText: 'Tu es Saïd.', tools: [{ name: 'caisses', description: 'Caisses', parameters: { type: 'object', properties: {} } }] };
@@ -276,5 +276,57 @@ describe('live client', () => {
     vi.useRealTimers();
     const factory = (): WsLike => ({ readyState: 1, bufferedAmount: 0, send: () => {}, close: () => {}, onopen: null, onmessage: null, onerror: null, onclose: null });
     await expect(liveClient(factory, 'k', 20).open(SETUP, {} as never, new AbortController().signal)).rejects.toThrow('live_setup_failed');
+  });
+});
+
+describe('security review fixes (2026-11-21)', () => {
+  it('re-checks every 10 s and ends with the reason the check gives; a failing check ends it (fail closed)', async () => {
+    for (const [answers, want] of [
+      [[null, 'forbidden_role'], 'forbidden_role'],
+      [[null, 'voice_chat_off'], 'voice_chat_off'],
+      [['throw'], 'session_invalid'],
+    ] as const) {
+      const b = browser();
+      const finishes: FinishInfo[] = [];
+      let n = 0;
+      const check = vi.fn(async (): Promise<EndReason | null> => {
+        const a = answers[Math.min(n++, answers.length - 1)];
+        if (a === 'throw') throw new Error('db down');
+        return a ?? null;
+      });
+      const bridge = new VoiceBridge(b, { live: fakeLiveClient({ script: [] }), setup: SETUP, runTool: async () => ({}), finish: async (f) => void finishes.push(f), maxSeconds: 300, check });
+      await bridge.start();
+      await talk(bridge, 9_000);
+      expect(check).not.toHaveBeenCalled(); // not before 10 s
+      for (let s = 0; s < 25 && finishes.length === 0; s++) await talk(bridge, 1000);
+      expect(finishes).toHaveLength(1);
+      expect(finishes[0]!.reason).toBe(want);
+      expect(b.json.at(-1)).toEqual({ type: 'end', reason: want });
+    }
+  });
+
+  it('Google messages are handled in arrival order even when one arrives as a Blob (no audio reordering)', async () => {
+    vi.useRealTimers();
+    let ws!: WsLike;
+    const factory = (): WsLike => {
+      ws = { readyState: 1, bufferedAmount: 0, send: () => {}, close: () => {}, onopen: null, onmessage: null, onerror: null, onclose: null };
+      queueMicrotask(() => ws.onopen?.());
+      return ws;
+    };
+    const order: number[] = [];
+    const p = liveClient(factory, 'k').open(
+      SETUP,
+      { onAudio: (b) => order.push(b[0]!), onInterrupted() {}, onToolCalls() {}, onToolCancel() {}, onUsage() {}, onTurnComplete() {}, onClosed() {} },
+      new AbortController().signal,
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    ws.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) });
+    await p;
+    const audio = (byte: number) => JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.from([byte, 0]).toString('base64') } }] } } });
+    ws.onmessage?.({ data: new Blob([audio(1)]) }); // read asynchronously
+    ws.onmessage?.({ data: audio(2) }); // a plain string, ready at once
+    ws.onmessage?.({ data: new Blob([audio(3)]) });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(order).toEqual([1, 2, 3]);
   });
 });
