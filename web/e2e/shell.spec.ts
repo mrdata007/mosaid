@@ -1,7 +1,8 @@
 // W6 in the built app (API answered by fixtures): keyboard order and visible focus, and gate 3 baselines
 // of the home grid and an empty app, at both sizes, left-to-right and right-to-left.
 import { expect, test, type Page } from '@playwright/test';
-import { FORM_QUOTES, mockApi } from './mock-api';
+import { demoQuotes, quotesFixture } from '../src/apps/ventes/fixtures';
+import { defaultOps, FORM_QUOTES, mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-18T09:00:00Z'));
@@ -55,6 +56,8 @@ for (const rtl of [false, true]) {
 
   test(`baseline: empty app${tag}`, async ({ page }) => {
     await ready(page, `/a/ventes/commandes${q}`);
+    await expect(page.locator('tr.o-list__row').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot(`empty-app${tag}.png`);
   });
 }
@@ -77,4 +80,20 @@ test('a deep-linked quote returns to its list and the grid stays reachable', asy
   await expect(page).toHaveURL(/\/apps$/);
   await page.getByRole('button', { name: 'Retour', exact: true }).click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis$/);
+});
+
+test('preview and record Back preserve the quote list filters', async ({ page }) => {
+  const draft = { ...demoQuotes(1)[0]!, id: FORM_QUOTES.draft, status: 'draft' as const };
+  const list = quotesFixture([draft]);
+  await mockApi(page, { ops: [list, ...defaultOps().filter(entry => entry.op !== list.op)] });
+  await ready(page, '/a/ventes/devis?f=draft');
+  await page.locator('tr.o-list__row').first().click();
+  const record = page.url();
+  await page.getByRole('button', { name: 'Aperçu', exact: true }).click();
+  await expect(page).toHaveURL(record + '/apercu');
+  const back = page.getByRole('link', { name: 'Retour', exact: true });
+  await back.click();
+  await expect(page).toHaveURL(record);
+  await back.click();
+  await expect(page).toHaveURL(/\/a\/ventes\/devis\?f=draft$/);
 });

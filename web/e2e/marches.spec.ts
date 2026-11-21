@@ -77,12 +77,14 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     expect(ops(seen, 'tenders.set_stage')).toHaveLength(0);
     // a drop between open stages is sent, then the columns are read again
     const card2 = page.getByRole('region', { name: 'Repéré' }).getByRole('article', { name: 'AO 21/2026' });
+    // The first drag can scroll the board sideways. Start the next gesture on its visible card.
+    await card2.scrollIntoViewIfNeeded();
     const a = (await card2.boundingBox())!;
     const b = (await page.getByRole('region', { name: 'Étude' }).boundingBox())!;
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 5 });
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height - 10, { steps: 15 });
+    await page.mouse.move(b.x + b.width / 2, Math.min(b.y + b.height, page.viewportSize()!.height) - 10, { steps: 15 });
     await page.mouse.up();
     await expect(page.getByRole('region', { name: 'Étude' }).getByRole('article', { name: 'AO 21/2026' })).toBeVisible();
     expect(ops(seen, 'tenders.set_stage')[0]!.body).toEqual({ tenderId: tenderId(1), stage: 'etude' });

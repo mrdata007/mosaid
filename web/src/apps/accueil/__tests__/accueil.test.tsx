@@ -359,8 +359,11 @@ describe('Accueil page', () => {
     expect(within(grid).getByRole('link', { name: 'Accueil' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     await router.navigate('/a/accueil/accueil');
-    await user.click(await screen.findByRole('checkbox', { name: 'Ouvrir cette page à la connexion' }));
-    expect(readHomeStart()).toBe('apps');
+    await tileIds();
+    const preference = await screen.findByRole('checkbox', { name: 'Ouvrir cette page à la connexion' });
+    expect(preference).toBeChecked();
+    await user.click(preference);
+    await waitFor(() => expect(readHomeStart()).toBe('apps'));
   });
 
   it('without the choice, / is the app grid with Accueil first', async () => {

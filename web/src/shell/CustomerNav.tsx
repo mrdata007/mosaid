@@ -78,13 +78,17 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const list = permittedOrigin(from) && from !== loc.pathname + loc.search ? from : base;
   const preview = Boolean(record?.endsWith('/apercu'));
   const gridOrigin = permittedOrigin(loc.state?.gridOrigin) ? loc.state.gridOrigin : null;
-  const back = preview
-    ? loc.pathname.slice(0, -'/apercu'.length)
-    : record
-      ? list
-      : new URLSearchParams(loc.search).has('import')
-        ? base
-        : '/apps';
+  function backDestination() {
+    if (preview) return loc.pathname.slice(0, -'/apercu'.length);
+    if (record) return list;
+    const params = new URLSearchParams(loc.search);
+    const detail = params.has('import') ? 'import' : app?.id === 'verification' && params.has('c') ? 'c' : null;
+    if (detail) {
+      params.delete(detail);
+      return params.size ? base + '?' + params : base;
+    }
+    return '/apps';
+  }
   const renderApp = (a: (typeof allowed)[number]) => (
     <Link
       key={a.id}
@@ -141,7 +145,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             <ChevronIcon />
           </button>
         ) : (
-          <Link className="design-back" aria-label={t('back')} title={t('back')} to={back} state={preview ? loc.state : undefined}>
+          <Link className="design-back" aria-label={t('back')} title={t('back')} to={backDestination()} state={preview ? loc.state : undefined}>
             <ChevronIcon />
           </Link>
         )}
