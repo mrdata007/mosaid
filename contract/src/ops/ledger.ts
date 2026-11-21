@@ -1,6 +1,6 @@
 // The general ledger (database 0230-0243, plan 2026-11-20-plan-ledger-cgnc.md D8 / D9, Task 14): the chart, the
 // journals, entries, the accountant's reports, the checks, month locks, year close, the activation and the manual /
-// setup writes. The VAT return, the relevé of deductions, the declaration and the opening VAT credit (Task 13) are not here yet.
+// setup writes. The VAT return, the relevé, its CSV, the declaration and the opening VAT are at the end (0241).
 //
 // Rights (all checked in the database): ledger.view reads everything; ledger.setup saves accounts, rules, settings, the
 // item nature and the account of a bill line; ledger.post_manual makes / reverses a manual entry; periods.close locks a
@@ -491,6 +491,83 @@ export const ledgerPause = defineOp({ name: 'ledger.pause', input: z.strictObjec
 /** Owner. Replays what was typed during the pause; ledger_mismatch (with detail) if the checks differ. Answer = the company id. */
 export const ledgerResume = defineOp({ name: 'ledger.resume', input: z.strictObject({ clientEventId: Id }), output: IdAnswer, stepUp: true });
 
+// ---- VAT (database 0241) ----------------------------------------------------------------------------
+
+const VatPeriodKind = z.enum(['monthly', 'quarterly']);
+/** period = the month (1..12) or the quarter (1..4); kind null = the company's VAT period setting. */
+const VatPeriodInput = { year: Year, period: z.number().int().min(1).max(12), kind: VatPeriodKind.nullable().default(null) };
+
+/** ledger.view. The lines of one VAT return (side collected / withheld / deductible / lost / excluded / total) with the flags the screen shows in red. */
+export const ledgerVatReturn = defineOp({
+  name: 'ledger.vat_return',
+  input: z.strictObject(VatPeriodInput),
+  output: z.array(
+    z.strictObject({ side: z.string(), line: z.string(), vatRateBp: z.number().int().nullable(), baseCentimes: Centimes, vatCentimes: Centimes, flag: z.string().nullable() }),
+  ),
+});
+
+/** ledger.view. The relevé des déductions: one row per bill payment or expense and rate; rows lacking ICE / IF / number are status 'excluded' with `missing`. */
+export const ledgerVatDeductions = defineOp({
+  name: 'ledger.vat_deductions',
+  input: z.strictObject(VatPeriodInput),
+  output: z.array(
+    z.strictObject({
+      orderNo: z.number().int(),
+      status: z.string(),
+      missing: z.string().nullable(),
+      kind: z.string(),
+      invoiceNo: z.string().nullable(),
+      invoiceNoInternal: z.boolean(),
+      description: z.string().nullable(),
+      htCentimes: Centimes,
+      vatCentimes: Centimes,
+      lostCentimes: Centimes,
+      ttcCentimes: Centimes,
+      supplierIf: z.string().nullable(),
+      supplierIce: z.string().nullable(),
+      supplierName: z.string().nullable(),
+      vatRateBp: z.number().int(),
+      paymentMode: z.string().nullable(),
+      paymentDate: IsoDate.nullable(),
+      invoiceDate: IsoDate.nullable(),
+      flag: z.string().nullable(),
+    }),
+  ),
+});
+
+/** ledger.view. The relevé as CSV text (';' separated, deducted rows only). A separate read op: the screen saves the text as a file. */
+export const ledgerVatDeductionsCsv = defineOp({
+  name: 'ledger.vat_deductions_csv',
+  input: z.strictObject(VatPeriodInput),
+  output: z.strictObject({ csv: z.string() }),
+});
+
+/**
+ * periods.close, PIN. Declare one VAT period: freezes the figures and posts the settlement entry on its last day. Periods go in order
+ * (invalid_transition), the day's month must be open (409 period_locked), blocking differences -> 409 ledger_mismatch (detail
+ * `vat_releve` when the relevé does not match the deducted VAT). Replay = the same id; other content = invalid_event.
+ */
+export const ledgerVatDeclare = defineOp({
+  name: 'ledger.vat_declare',
+  input: z.strictObject({ clientEventId: Id, year: Year, period: z.number().int().min(1).max(12) }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** ledger.setup, PIN. The VAT hidden in an opening open item (kind invoice = customer opening, supplier_invoice = supplier opening), 0 <= vat <= total. document_linked once a declared return counted it. */
+export const ledgerOpeningVatSet = defineOp({
+  name: 'ledger.opening_vat_set',
+  input: z.strictObject({
+    clientEventId: Id,
+    kind: z.enum(['invoice', 'supplier_invoice']),
+    documentId: Id,
+    vatCentimes: z.number().int().min(0).max(100_000_000_000_000),
+    rateBp: z.number().int().min(0).max(10000),
+  }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
 export const LEDGER_OPS = [
   ledgerAccounts,
   ledgerJournals,
@@ -501,6 +578,9 @@ export const LEDGER_OPS = [
   ledgerPartnerLedger,
   ledgerBalanceSheet,
   ledgerCpc,
+  ledgerVatReturn,
+  ledgerVatDeductions,
+  ledgerVatDeductionsCsv,
   ledgerPeriods,
   ledgerChecks,
   ledgerPartnerChecks,
@@ -517,6 +597,8 @@ export const LEDGER_OPS = [
   ledgerVatWithholdingCancel,
   ledgerPostManual,
   ledgerReverse,
+  ledgerVatDeclare,
+  ledgerOpeningVatSet,
   ledgerPeriodLock,
   ledgerPeriodUnlock,
   ledgerYearClose,

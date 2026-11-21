@@ -34,6 +34,11 @@ import {
   ledgerSettings,
   ledgerSettingsSave,
   ledgerTrialBalance,
+  ledgerVatDeclare,
+  ledgerVatDeductions,
+  ledgerVatDeductionsCsv,
+  ledgerVatReturn,
+  ledgerOpeningVatSet,
   ledgerVatWithholdingCancel,
   ledgerVatWithholdingRecord,
   ledgerYearClose,
@@ -134,6 +139,24 @@ export const LEDGER_ENTRIES = [
     params: (i) => [i.from, i.to],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
+  }),
+  registerOp(ledgerVatReturn, {
+    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_vat_return($1::integer, $2::integer, $3::text) x`,
+    params: (i) => [i.year, i.period, i.kind],
+    guard: { permission: 'ledger.view' },
+    map: rowsOf,
+  }),
+  registerOp(ledgerVatDeductions, {
+    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.order_no), '[]'::jsonb) AS rows FROM app.ledger_vat_deductions($1::integer, $2::integer, $3::text) x`,
+    params: (i) => [i.year, i.period, i.kind],
+    guard: { permission: 'ledger.view' },
+    map: rowsOf,
+  }),
+  registerOp(ledgerVatDeductionsCsv, {
+    sql: `SELECT app.ledger_vat_deductions_csv($1::integer, $2::integer, $3::text) AS csv`,
+    params: (i) => [i.year, i.period, i.kind],
+    guard: { permission: 'ledger.view' },
+    map: (rows) => ({ csv: String(rows[0]?.csv ?? '') }),
   }),
   registerOp(ledgerPeriods, {
     sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_periods() x`,
@@ -264,6 +287,18 @@ export const LEDGER_ENTRIES = [
   }),
 
   // ---- periods (periods.close; the owner too for unlock / reopen / activation) ---------------------
+  registerOp(ledgerVatDeclare, {
+    sql: `SELECT app.declare_vat_return_once($1, $2::integer, $3::integer)::text AS id`,
+    params: (i) => [i.clientEventId, i.year, i.period],
+    guard: { permission: 'periods.close' },
+    map: idOf,
+  }),
+  registerOp(ledgerOpeningVatSet, {
+    sql: `SELECT app.set_opening_vat_once($1, $2, $3, $4, $5::integer)::text AS id`,
+    params: (i) => [i.clientEventId, i.kind, i.documentId, i.vatCentimes, i.rateBp],
+    guard: { permission: 'ledger.setup' },
+    map: idOf,
+  }),
   registerOp(ledgerPeriodLock, {
     sql: `SELECT app.lock_period_once($1, $2::integer, $3::integer)::text AS id`,
     params: (i) => [i.clientEventId, i.year, i.month],

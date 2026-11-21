@@ -77,9 +77,9 @@ beforeAll(async () => {
   pool = poolFor(t, 4);
   const registry: Registry = new Map(REGISTRY);
   // a function that raises ledger_mismatch with a DETAIL, and one raising another code with a DETAIL (must not leak)
-  for (const [name, code] of [['mismatch', 'ledger_mismatch'], ['locked', 'period_locked']] as const) {
+  for (const [name, code] of [['mismatch', 'ledger_mismatch'], ['locked', 'period_locked'], ['releve', 'ledger_mismatch']] as const) {
     const def = defineOp({ name: `test.raise_${name}`, input: z.strictObject({}), output: z.unknown() });
-    registry.set(def.name, registerOp(def, { sql: `DO $$ BEGIN RAISE EXCEPTION '${code}' USING DETAIL = 'receivables (attendu 1, comptabilite 2)'; END $$`, params: () => [], guard: 'member', map: (r) => r }));
+    registry.set(def.name, registerOp(def, { sql: `DO $$ BEGIN RAISE EXCEPTION '${code}' USING DETAIL = '${name === 'releve' ? 'vat_releve' : 'receivables (attendu 1, comptabilite 2)'}'; END $$`, params: () => [], guard: 'member', map: (r) => r }));
   }
   app = buildServer({ db: pool, config: testConfig(), registry, sessions });
   await app.ready();
@@ -107,6 +107,9 @@ const readBodies = (): Record<string, object> => ({
   'ledger.partner_ledger': { kind: 'customer', partnerId: L.p.customer, from: '2025-01-01', to: '2025-12-31' },
   'ledger.balance_sheet': { asOf: '2025-12-31' },
   'ledger.cpc': { from: '2025-01-01', to: '2025-12-31' },
+  'ledger.vat_return': { year: 2025, period: 1 },
+  'ledger.vat_deductions': { year: 2025, period: 1 },
+  'ledger.vat_deductions_csv': { year: 2025, period: 1 },
   'ledger.periods': {},
   'ledger.checks': {},
   'ledger.partner_checks': { kind: 'customer' },
@@ -126,6 +129,8 @@ const writeBodies = (): Record<string, object> => ({
   'ledger.vat_withholding_cancel': { clientEventId: randomUUID(), id: randomUUID(), reason: 'test' },
   'ledger.post_manual': { clientEventId: randomUUID(), journal: 'OD', date: '2025-03-11', label: 'x', lines: [{ account: accountCode, debit: 1 }, { account: '7111', credit: 1 }] },
   'ledger.reverse': { clientEventId: randomUUID(), entryId: randomUUID(), date: '2025-03-12', reason: 'test' },
+  'ledger.vat_declare': { clientEventId: randomUUID(), year: 2025, period: 1 },
+  'ledger.opening_vat_set': { clientEventId: randomUUID(), kind: 'invoice', documentId: randomUUID(), vatCentimes: 0, rateBp: 2000 },
   'ledger.period_lock': { clientEventId: randomUUID(), year: 2025, month: 1 },
   'ledger.period_unlock': { clientEventId: randomUUID(), year: 2025, month: 1, reason: 'test' },
   'ledger.year_close': { clientEventId: randomUUID(), fiscalYearId: randomUUID() },
@@ -138,15 +143,15 @@ const writeBodies = (): Record<string, object> => ({
 });
 
 describe('the contract: what is a ledger op', () => {
-  it('15 reads and 19 writes (VAT return, relevé, declaration, opening VAT wait for Task 13)', () => {
+  it('18 reads and 21 writes (the VAT return, relevé, CSV, declaration and opening VAT included)', () => {
     expect(LEDGER_READS.map((o) => o.name).sort()).toEqual(
       [
         'ledger.accounts', 'ledger.journals', 'ledger.entries', 'ledger.entry_get', 'ledger.account_lines', 'ledger.trial_balance',
-        'ledger.partner_ledger', 'ledger.balance_sheet', 'ledger.cpc', 'ledger.periods', 'ledger.checks', 'ledger.partner_checks',
+        'ledger.partner_ledger', 'ledger.balance_sheet', 'ledger.cpc', 'ledger.vat_return', 'ledger.vat_deductions', 'ledger.vat_deductions_csv', 'ledger.periods', 'ledger.checks', 'ledger.partner_checks',
         'ledger.close_checklist', 'ledger.rules', 'ledger.settings',
       ].sort(),
     );
-    expect(LEDGER_WRITES).toHaveLength(19);
+    expect(LEDGER_WRITES).toHaveLength(21);
     expect(LEDGER_WRITES.map((o) => o.name)).toContain('ledger.activate_check');
     expect(LEDGER_WRITES.map((o) => o.name)).toContain('contracts.holdback_release');
   });
@@ -353,6 +358,40 @@ describe('ledger_mismatch carries which checks failed', () => {
     expect(r.status).toBe(409);
     expect(r.body).toEqual({ code: 'ledger_mismatch', detail: 'receivables (attendu 1, comptabilite 2)' });
     expect(await op('test.raise_locked', own)).toEqual({ status: 409, body: { code: 'period_locked' } });
+  });
+});
+
+describe('VAT ops', () => {
+  it('reads: finance ok (return lines, relevé rows, CSV header), office 403', async () => {
+    const f = tok(L, 'finance');
+    const ret = await op('ledger.vat_return', f, { year: 2025, period: 1 });
+    expect(ret.status, JSON.stringify(ret.body)).toBe(200);
+    expect(Array.isArray(ret.body.data)).toBe(true);
+    expect((await op('ledger.vat_deductions', f, { year: 2025, period: 1, kind: 'monthly' })).status).toBe(200);
+    const csv = await data<{ csv: string }>('ledger.vat_deductions_csv', f, { year: 2025, period: 1 });
+    expect(csv.csv.startsWith('ordre;facture;')).toBe(true);
+    for (const name of ['ledger.vat_return', 'ledger.vat_deductions', 'ledger.vat_deductions_csv']) {
+      expect([name, await op(name, tok(L, 'office'), { year: 2025, period: 1 })]).toEqual([name, forbidden]);
+      expect([name, (await op(name, SHOP, { year: 2025, period: 1 })).status]).toEqual([name, 403]);
+    }
+    expect((await op('ledger.vat_return', f, { year: 2025, period: 13 })).body.code).toBe('invalid_input');
+  });
+
+  it('declare: owner only (finance 403), twice with the same event = same id, other content = invalid_event; opening VAT unknown document -> 404, office 403', async () => {
+    const body = { clientEventId: randomUUID(), year: 2025, period: 1 };
+    expect(await op('ledger.vat_declare', tok(L, 'finance'), body)).toEqual(forbidden);
+    const first = await op('ledger.vat_declare', tok(L, 'owner'), body);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(await op('ledger.vat_declare', tok(L, 'owner'), body)).toEqual(first);
+    expect(await op('ledger.vat_declare', tok(L, 'owner'), { ...body, period: 2 })).toEqual({ status: 400, body: { code: 'invalid_event' } });
+    const ov = { clientEventId: randomUUID(), kind: 'invoice', documentId: randomUUID(), vatCentimes: 0, rateBp: 2000 };
+    expect((await op('ledger.opening_vat_set', tok(L, 'finance'), ov)).status).toBe(404);
+    expect(await op('ledger.opening_vat_set', tok(L, 'office'), ov)).toEqual(forbidden);
+    expect(await op('ledger.opening_vat_set', tok(L, 'finance', false), ov)).toEqual({ status: 401, body: { code: 'pin_required' } });
+  });
+
+  it('ledger_mismatch with detail vat_releve passes through to the client', async () => {
+    expect(await op('test.raise_releve', tok(L, 'owner'))).toEqual({ status: 409, body: { code: 'ledger_mismatch', detail: 'vat_releve' } });
   });
 });
 
