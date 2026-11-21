@@ -1,4 +1,13 @@
 {
+  "appearance": "Apparence",
+  "light": "Mode clair",
+  "dark": "Mode sombre",
+  "rail": "Afficher ou réduire le menu",
+  "back": "Retour",
+  "navigation": "Navigation",
+  "searchShort": "Rechercher…",
+  "openApp": "Ouvrir {{name}}",
+  "subscription": "Abonnement",
   "home": "Menu d'accueil",
   "apps": "Applications",
   "userMenu": "Menu utilisateur",

@@ -23,7 +23,7 @@ test.describe('DO-01 / DO-02 Documents', () => {
   test('the tile opens the kanban: folders, cards with the type icon, the meter from drive.usage; no file fetched', async ({ page }) => {
     const seen = await mockApi(page, { permissions: OWNER });
     await page.goto('/');
-    await page.getByRole('link', { name: 'Documents' }).click();
+    await page.getByRole('link', { name: 'Documents', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/documents\/documents$/);
     await expect(panel(page).getByRole('button', { name: /^RH/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();

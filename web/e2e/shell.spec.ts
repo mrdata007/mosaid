@@ -1,9 +1,10 @@
 // W6 in the built app (API answered by fixtures): keyboard order and visible focus, and gate 3 baselines
 // of the home grid and an empty app, at both sizes, left-to-right and right-to-left.
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi } from './mock-api';
+import { FORM_QUOTES, mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-18T09:00:00Z'));
   await mockApi(page);
 });
 
@@ -13,21 +14,20 @@ async function ready(page: Page, path: string) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test('keyboard: Tab goes navbar first, then the grid; every stop shows a focus ring', async ({ page, isMobile }) => {
+test('keyboard: Tab reaches the toolbar and Applications, with visible focus at every stop', async ({ page, isMobile }) => {
   test.skip(isMobile, 'keyboard on the desktop frame');
   await ready(page, '/');
   const stops: { name: string; ring: string }[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
     stops.push(
       await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
-        return { name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '', ring: getComputedStyle(el).boxShadow };
+        return { name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '', ring: getComputedStyle(el).outlineStyle };
       }),
     );
   }
-  // systray: Activités (live since W12), then the user menu; the grid starts with Accueil
-  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Activités', 'Menu utilisateur', 'Accueil']);
+  expect(stops.map((s) => s.name)).toEqual(['Rechercher une fiche (Ctrl+K)', 'Mode clair', 'Mode sombre', 'Activités', 'Menu utilisateur', "Menu d'accueil"]);
   for (const s of stops) expect(s.ring).not.toBe('none');
 });
 
@@ -67,4 +67,14 @@ test('phone: the app sections are in one menu button', async ({ page, isMobile }
   await expect(page.getByRole('menuitem', { name: 'Devis' })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('a deep-linked quote returns to its list and the grid stays reachable', async ({ page }) => {
+  await ready(page, '/a/ventes/devis/' + FORM_QUOTES.draft);
+  await page.getByRole('link', { name: 'Retour', exact: true }).click();
+  await expect(page).toHaveURL(/\/a\/ventes\/devis$/);
+  await page.getByRole('link', { name: "Menu d'accueil" }).click();
+  await expect(page).toHaveURL(/\/apps$/);
+  await page.getByRole('button', { name: 'Retour', exact: true }).click();
+  await expect(page).toHaveURL(/\/a\/ventes\/devis$/);
 });

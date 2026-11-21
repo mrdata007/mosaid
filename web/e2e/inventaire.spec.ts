@@ -32,7 +32,7 @@ test.describe('I-01 Vue d’ensemble', () => {
   test('the tile opens the cards; "N À traiter" leads to the drafts', async ({ page }) => {
     await inventaire(page);
     await page.goto('/');
-    await page.getByRole('link', { name: 'Inventaire' }).click();
+    await page.getByRole('link', { name: 'Inventaire', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/apercu$/);
     const receipts = page.getByRole('article', { name: 'Réceptions' });
     await expect(receipts.getByRole('link', { name: '2 à traiter' })).toBeVisible();
@@ -48,8 +48,8 @@ test.describe('I-01 Vue d’ensemble', () => {
   test('a person without stock.view_movements has no Inventaire tile', async ({ page }) => {
     await inventaire(page, { permissions: ['sales.view', 'purchases.view'] });
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Ventes' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Inventaire' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Ventes', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Inventaire', exact: true })).toHaveCount(0);
   });
 });
 

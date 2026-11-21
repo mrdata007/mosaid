@@ -15,6 +15,7 @@ export function Counter() {
   return (
     <Link className="o-navbar__item o-navbar__icon" to="/a/verification/attente" aria-label={t('systray.label', { count: n })} title={t('systray.label', { count: n })}>
       <CheckIcon />
+      <span className="design-review-label">{t('systray.label', { count: n })}</span>
       <span className="o-systray-counter">{n}</span>
     </Link>
   );

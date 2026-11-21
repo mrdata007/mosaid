@@ -1,0 +1,190 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useMatch, useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { firstAction, grantsAction, visibleApps } from '../apps/registry';
+import { useSession } from '../auth/session';
+import { useLabel, usePermissions, useShellConfig } from './context';
+import { AppGlyph, ChevronIcon, MosaidMark } from '../views/icons-shell';
+import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
+import { useMediaQuery } from '../styles/useMediaQuery';
+import { currentTheme, selectTheme } from '../styles/appearance';
+import { CheckerBadge } from '../apps/verification/CheckerBadge';
+import logo from '../assets/mosaid-logo.svg';
+import sun from '../assets/theme/sun.svg';
+import moon from '../assets/theme/moon.svg';
+import signOut from '../assets/theme/log-out.svg';
+import type { ReactNode } from 'react';
+
+function Appearance() {
+  const { t } = useTranslation('shell');
+  const [active, setActive] = useState(currentTheme);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setActive(currentTheme()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="design-appearance" role="group" aria-label={t('appearance')}>
+      {(['light', 'dark'] as const).map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          aria-label={t(mode)}
+          title={t(mode)}
+          aria-pressed={mode === active}
+          onClick={() => {
+            selectTheme(mode);
+            setActive(mode);
+          }}
+        >
+          <img src={mode === 'light' ? sun : moon} alt={''} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function CustomerNav({ utilities, sections, search }: { utilities: ReactNode; sections: ReactNode; search: () => void }) {
+  const { t, i18n } = useTranslation('shell');
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  const label = useLabel();
+  const session = useSession();
+  const loc = useLocation();
+  const navigate = useNavigate();
+  const [today] = useState(() => new Date());
+  const wide = !useMediaQuery('(width < 64em)');
+  const match = useMatch('/a/:app/:action/*');
+  const allowed = visibleApps(apps, granted);
+  const app = allowed.find((a) => a.id === match?.params.app);
+  const action = match?.params.action;
+  const record = match?.params['*'];
+  const grid = loc.pathname === '/' || loc.pathname === '/apps';
+  const title =
+    (app ? label(app.nameKey) : undefined) ??
+    (loc.pathname === '/profil' ? t('profile') : loc.pathname === '/abonnement' ? t('subscription') : t('apps'));
+  const [folded, setFolded] = useState(false);
+  const base = app && action ? `/a/${app.id}/${action}` : '/apps';
+  const from = loc.state?.from;
+  // A smart button can open a record from a different app. Check its origin against current grants.
+  const permittedOrigin = (value: unknown): value is string => {
+    if (typeof value !== 'string') return false;
+    const path = value.split(/[?#]/, 1)[0]!.split('/');
+    const source = allowed.find((item) => item.id === path[2]);
+    if (path[0] !== '' || path[1] !== 'a' || !source || !path[3]) return false;
+    const destination = Object.hasOwn(source.actions, path[3]) && source.actions[path[3]];
+    return !!destination && grantsAction(granted, destination);
+  };
+  const list = permittedOrigin(from) && from !== loc.pathname + loc.search ? from : base;
+  const preview = Boolean(record?.endsWith('/apercu'));
+  const gridOrigin = permittedOrigin(loc.state?.gridOrigin) ? loc.state.gridOrigin : null;
+  const back = preview
+    ? loc.pathname.slice(0, -'/apercu'.length)
+    : record
+      ? list
+      : new URLSearchParams(loc.search).has('import')
+        ? base
+        : '/apps';
+  const renderApp = (a: (typeof allowed)[number]) => (
+    <Link
+      key={a.id}
+      to={`/a/${a.id}/${firstAction(a, granted)}`}
+      title={label(a.nameKey)}
+      aria-label={t('openApp', { name: label(a.nameKey) })}
+      aria-current={a.id === app?.id ? 'page' : undefined}
+    >
+      <AppGlyph icon={a.icon} />
+      <span>{label(a.nameKey)}</span>
+    </Link>
+  );
+  return (
+    <>
+      <header className="o-navbar design-header">
+        <div className="design-heading">
+          <strong>
+            {app ? (
+              <Link className="o-navbar__brand" to={`/a/${app.id}/${firstAction(app, granted)}`}>
+                {title}
+              </Link>
+            ) : (
+              title
+            )}
+          </strong>
+          {grid || app?.id === 'accueil' ? (
+            <time>
+              {new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', {
+                dateStyle: 'long',
+                timeZone: 'Africa/Casablanca',
+              }).format(today)}
+            </time>
+          ) : null}
+        </div>
+        <button className="design-search" type="button" onClick={search} aria-label={t('search.menu')}>
+          <SearchIcon />
+          <span>{t('searchShort')}</span>
+        </button>
+        <div id="design-voice-slot" />
+        <div className="o-navbar__systray">
+          <Appearance />
+          {utilities}
+        </div>
+      </header>
+      <nav className="design-path" aria-label={t('apps')}>
+        {grid ? (
+          <button
+            aria-label={t('back')}
+            className="design-back"
+            disabled={!gridOrigin}
+            type="button"
+            onClick={() => gridOrigin && navigate(gridOrigin)}
+          >
+            <ChevronIcon />
+          </button>
+        ) : (
+          <Link className="design-back" aria-label={t('back')} title={t('back')} to={back} state={preview ? loc.state : undefined}>
+            <ChevronIcon />
+          </Link>
+        )}
+        <Link
+          className="design-home"
+          to="/apps"
+          state={grid ? loc.state : { gridOrigin: loc.pathname + loc.search }}
+          aria-current={grid ? 'page' : undefined}
+          aria-label={t('home')}
+        >
+          {wide ? <GridIcon /> : <MosaidMark />}
+          {t('apps')}
+        </Link>
+        {sections}
+        {!wide && (
+          <div className="design-mobile-checks">
+            <CheckerBadge />
+          </div>
+        )}
+      </nav>
+      <aside className="design-rail" data-folded={folded || undefined} aria-label={t('apps')}>
+        <div className="design-brand">
+          <img src={logo} alt={'Mosaid'} />
+          <button type="button" title={t('rail')} aria-label={t('rail')} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+            <SidebarIcon />
+          </button>
+        </div>
+        <nav className="design-destinations" aria-label={t('sections')}>
+          {allowed.filter((a) => a.id !== 'parametres').map(renderApp)}
+        </nav>
+        {wide && (
+          <div className="design-review">
+            <CheckerBadge />
+          </div>
+        )}
+        <div className="design-rail-foot">
+          {allowed.filter((a) => a.id === 'parametres').map(renderApp)}
+          <button type="button" title={t('logout')} onClick={() => void session.logout()}>
+            <img src={signOut} alt={''} />
+            <span>{t('logout')}</span>
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}

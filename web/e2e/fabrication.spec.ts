@@ -32,7 +32,7 @@ test.describe('F-00 / F-01 Ordres de fabrication', () => {
   test('the tile opens the runs on À faire (open runs only)', async ({ page }) => {
     await fabrication(page);
     await page.goto('/');
-    await page.getByRole('link', { name: 'Fabrication' }).click();
+    await page.getByRole('link', { name: 'Fabrication', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/fabrication\/ordres$/);
     await expect(page.getByRole('row', { name: /Table chêne 180/ })).toHaveCount(2);
     await expect(page.getByRole('row', { name: /Meuble vasque/ })).toHaveCount(0);
@@ -43,8 +43,8 @@ test.describe('F-00 / F-01 Ordres de fabrication', () => {
   test('a person without production codes has no Fabrication tile', async ({ page }) => {
     await fabrication(page, { permissions: ['stock.view_movements', 'production.draft', 'sales.view'] });
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Ventes' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Fabrication' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Ventes', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Fabrication', exact: true })).toHaveCount(0);
   });
 
   test('Nouveau: a run of 3 tables -> runs.create once, the run opens En cours', async ({ page }) => {

@@ -178,7 +178,7 @@ test.describe('0106 Sociétés: legal details', () => {
   test('a wrong ICE is said in French; a good one asks the PIN and goes to the Checker', async ({ page }) => {
     const seen = await open(page, '/a/parametres/societes');
     await page.getByText('Atelier Démo', { exact: true }).click();
-    await expect(page.getByText(/Toute modification des informations légales part au Vérificateur/)).toBeVisible();
+    await expect(page.getByText(/Toute modification des informations légales est soumise au Vérificateur/)).toBeVisible();
     const ice = page.getByRole('textbox', { name: 'ICE' });
     await expect(ice).toHaveValue('001234567000089');
     await ice.fill('12345');

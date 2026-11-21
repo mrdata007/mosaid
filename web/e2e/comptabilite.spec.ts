@@ -19,7 +19,7 @@ test.describe('C-01 Tableau de bord', () => {
   test('the tile opens the cards; each count leads to the list with its filter', async ({ page }) => {
     await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto('/');
-    await page.getByRole('link', { name: 'Comptabilité' }).click();
+    await page.getByRole('link', { name: 'Comptabilité', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/tableau-de-bord$/);
     const sales = page.getByRole('article', { name: 'Factures clients' });
     await expect(sales.locator('[data-stat="unpaid"]')).toContainText('7 Factures impayées');

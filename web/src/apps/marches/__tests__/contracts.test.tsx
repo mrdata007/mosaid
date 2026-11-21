@@ -134,7 +134,7 @@ describe('M-MP-20 / 21 contracts', () => {
     for (const t of ['Bordereau', 'Ordres de service', 'Attachements', 'Décomptes', 'Avenants', 'Cautions', 'Réceptions', 'Paiements']) expect(screen.getByRole('tab', { name: t })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Décomptes\s*2/ })).toHaveAttribute('href', `/a/marches/decomptes?contract=${contractId(1)}`);
     expect(screen.getByRole('link', { name: /Factures\s*1/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Projet/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: /Projet/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Cautions\s*1/ })).toBeInTheDocument();
     expect((screen.getByLabelText('Retenue de garantie') as HTMLInputElement).value).toBe('10');
     expect((screen.getByLabelText('Pénalité de retard') as HTMLInputElement).value).toBe('1');

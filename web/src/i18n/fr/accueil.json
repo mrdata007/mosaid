@@ -1,4 +1,19 @@
 {
+  "month": "Mois",
+  "overview": "Vue d’ensemble de votre activité",
+  "openQuotes": "Voir les devis",
+  "salesHt": "Ventes HT (DH)",
+  "unbilled": "Reste à facturer (DH)",
+  "months": "{{n}} mois",
+  "noSales": "Aucune vente sur cette période.",
+  "receivables": "Encaissements clients",
+  "overdue": "En retard",
+  "current": "À échéance",
+  "seeAll": "Voir tout",
+  "reference": "Référence",
+  "buyer": "Acheteur",
+  "deadline": "Échéance",
+  "moreFigures": "Autres chiffres",
   "app": "Accueil",
   "menu": {
     "accueil": "Accueil"

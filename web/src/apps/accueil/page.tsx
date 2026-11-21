@@ -2,22 +2,69 @@
 // existing list (Stock bas: the reorder list). Only the ops this person may call are asked (logic.wanted); a null section or a figure not asked
 // has no tile (never a 0). Loading: one skeleton; a failed figure: its tile is left out and one line offers
 // Réessayer; no tile at all: the empty state. "Ouvrir cette page à la connexion" = a browser screen preference.
-import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  meCompany,
+  accountingDashboard,
+  activitiesMySummary,
+  attendanceList,
+  driveDocumentsList,
+  employeesMissingPhoto,
+  marchesRecoDigest,
+  projectsList,
+  purchaseOrdersKpis,
+  siteRequestsList,
+  stockReorder,
+  tendersList,
+} from '@erp/contract';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { createPortal } from 'react-dom';
+import bannerArt from '../../assets/dashboard-bars.webp';
+import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, PaperclipIcon, PersonIcon, StackIcon, StarIcon, TruckIcon } from '../../views/icons';
+import {
+  BuildingIcon,
+  CheckIcon,
+  ClockIcon,
+  InOutIcon,
+  InvoiceIcon,
+  LayersIcon,
+  PaperclipIcon,
+  PersonIcon,
+  StackIcon,
+  StarIcon,
+  TruckIcon,
+} from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { TalkToSaid } from '../../voice-chat/TalkToSaid';
 import { checksWaitingAny } from '../verification/logic';
-import { dueActivities, homeTiles, SHEETS_CAP, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Pick, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
+import {
+  dueActivities,
+  homeTiles,
+  SHEETS_CAP,
+  markAccueilSeen,
+  readHomeStart,
+  TARGETS,
+  targetUrl,
+  TILE_ICON,
+  wanted,
+  writeHomeStart,
+  type Deadline,
+  type Pick,
+  type Sources,
+  type Tile,
+  type TileIcon,
+  type TileLine,
+} from './logic';
 import './accueil.css';
+
+const SalesPanel = lazy(() => import('./SalesPanel').then((m) => ({ default: m.SalesPanel })));
 
 const ICONS: Record<TileIcon, (p: { className?: string }) => ReactNode> = {
   invoice: InvoiceIcon,
@@ -122,6 +169,45 @@ function TileView({ tile }: { tile: Tile }) {
   const { t } = useTranslation('accueil');
   const Icon = ICONS[TILE_ICON[tile.id]];
   const title = t(`tile.${tile.id}`);
+  if (tile.deadlines && !showStubs())
+    return (
+      <li className="design-panel design-records" data-tile={tile.id}>
+        <header>
+          <h2>{title}</h2>
+          {tile.to && <Link to={tile.to}>{t('seeAll')}</Link>}
+        </header>
+        {tile.deadlines.length ? (
+          <div className="design-records-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('reference')}</th>
+                  <th>{t('buyer')}</th>
+                  <th>{t('deadline')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tile.deadlines.map((d) => (
+                  <tr key={d.id}>
+                    <th scope="row">
+                      <Link to={'/a/marches/appels-offres/' + d.id}>
+                        <bdi>{d.reference}</bdi>
+                      </Link>
+                    </th>
+                    <td>{d.buyerName}</td>
+                    <td>
+                      <Chip d={d} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>{t('line.noDeadline')}</p>
+        )}
+      </li>
+    );
   const inner = (
     <>
       <span className="o-accueil__head">
@@ -195,10 +281,13 @@ function StartToggle() {
 
 export function AccueilPage() {
   const { t } = useTranslation('accueil');
+  const { t: shellText } = useTranslation('shell');
   const a = useAction();
   const granted = usePermissions();
   const { apps } = useShellConfig();
   const w = wanted(granted);
+  const company = useOp(meCompany, {}, { enabled: !showStubs() });
+  const voiceSlot = document.getElementById('design-voice-slot');
   useEffect(() => markAccueilSeen(), []);
 
   const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
@@ -252,6 +341,7 @@ export function AccueilPage() {
       papersExpired: w.papers ? expired.data?.total : undefined,
     };
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
+    const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
     if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
@@ -265,21 +355,78 @@ export function AccueilPage() {
             </button>
           </p>
         )}
-        <ul className="o-accueil__grid" aria-label={t('tiles')}>
-          {tiles.map((tile) => (
-            <TileView key={tile.id} tile={tile} />
-          ))}
-        </ul>
+        {showStubs() ? (
+          <ul className="o-accueil__grid" aria-label={t('tiles')}>
+            {tiles.map((tile) => (
+              <TileView key={tile.id} tile={tile} />
+            ))}
+          </ul>
+        ) : (
+          <>
+            <div className="design-banner">
+              <div>
+                <span>{company.data?.name ?? t('title')}</span>
+                <h1>{t('overview')}</h1>
+                <Link to={granted.has('sales.view') ? '/a/ventes/devis' : '/apps'}>{granted.has('sales.view') ? t('openQuotes') : shellText('apps')}</Link>
+              </div>
+              <img src={bannerArt} alt={''} />
+            </div>
+            <ul className="o-accueil__grid design-metrics" aria-label={t('tiles')}>
+              {headlineTiles.map((tile) => (
+                <TileView key={tile.id} tile={tile} />
+              ))}
+            </ul>
+            {granted.has('sales.view') && (
+              <div className="design-analysis">
+                <Suspense fallback={<Loading rows={3} />}>
+                  <SalesPanel />
+                </Suspense>
+                {s.dashboard?.sales && (
+                  <section className="design-panel design-summary">
+                    <h2>{t('receivables')}</h2>
+                    <strong>
+                      <Money centimes={s.dashboard.sales.unpaid.centimes} />
+                    </strong>
+                    <p>{t('line.invoices', { count: s.dashboard.sales.unpaid.count })}</p>
+                    <div>
+                      {(['overdue', 'current'] as const).map((key) => {
+                        const sales = s.dashboard!.sales!;
+                        const amount = key === 'overdue' ? sales.overdue.centimes : Math.max(0, sales.unpaid.centimes - sales.overdue.centimes);
+                        return (
+                          <div className="design-track" key={key}>
+                            <label>
+                              <span>{t(key)}</span>
+                              <Money centimes={amount} />
+                              <progress max={Math.max(1, sales.unpaid.centimes)} value={Math.max(0, amount)} />
+                            </label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+            <ul className="o-accueil__grid design-other-tiles" aria-label={t('moreFigures')}>
+              {tiles
+                .filter((tile) => !headlineTiles.includes(tile))
+                .map((tile) => (
+                  <TileView key={tile.id} tile={tile} />
+                ))}
+            </ul>
+          </>
+        )}
       </>
     );
   };
 
   return (
     <div className="o-accueil-view">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />
+      {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
-        <TalkToSaid />
+        {voiceSlot ? createPortal(<TalkToSaid />, voiceSlot) : <TalkToSaid />}
         {body()}
+        {!showStubs() && <StartToggle />}
       </div>
     </div>
   );
