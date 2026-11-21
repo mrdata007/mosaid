@@ -1,0 +1,62 @@
+/* "Parler à Said" (plan §3.6): the mic button band on Accueil and the Réglages line. Logical properties only. */
+.mo-talk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block-end: 16px;
+}
+
+.mo-talk__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+}
+
+.mo-talk__icon {
+  inline-size: 20px;
+  block-size: 20px;
+  fill: currentcolor;
+  stroke: currentcolor;
+}
+
+.mo-talk[data-phase='listening'] .mo-talk__btn,
+.mo-talk[data-phase='speaking'] .mo-talk__btn {
+  box-shadow: 0 0 0 3px var(--o-color-action-focus);
+}
+
+.mo-talk__countdown {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-danger);
+}
+
+.mo-talk__weak {
+  color: var(--o-color-muted);
+}
+
+.mo-talk__msg {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--o-color-text-danger);
+}
+
+.mo-talk__notice {
+  margin: 0;
+  max-inline-size: 60ch;
+  line-height: 1.5;
+}
+
+.mo-talk-setting__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 8px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-talk__btn {
+    transition: none;
+  }
+}
