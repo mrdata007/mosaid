@@ -246,6 +246,9 @@ describe('advances (D7 b)', () => {
     expect((await settlement(A, rMay)).lines).toEqual(['Cr 34582 10909', 'Dr 4455 10909']);
     expect(await balance(A, '34582')).toBe(0);
     await expectLedgerClean(t, owner(A));
+    // the union carries the VAT rows: both returns have their entry (the May one nets to 0 but has lines)
+    const row = await t.asUser(owner(A), (q) => q<{ expected: string; actual: string }>(`SELECT expected_centimes::text AS expected, actual_centimes::text AS actual FROM app.ledger_checks() WHERE code = 'vat_returns_entry'`));
+    expect(row).toEqual([{ expected: '2', actual: '2' }]);
   });
 
   it('the same advance with no rate typed: April 20000 at 20 % with flag advance_rate_unconfirmed; allocated to the 10 % invoice in May: May -9091', async () => {

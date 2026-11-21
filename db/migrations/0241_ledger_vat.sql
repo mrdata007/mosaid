@@ -1774,8 +1774,12 @@ CREATE FUNCTION app._ledger_checks_vat(p_as_of date DEFAULT NULL)
     IF NOT FOUND OR NOT v_set.live THEN
       RETURN;
     END IF;
+    -- A settlement entry exists whenever one line of the return is not zero (an advance moving 34582 to 4455 nets the totals to 0
+    -- but still has lines), or a total is not zero.
     SELECT count(*) FILTER (WHERE r.collected_centimes <> 0 OR r.deductible_centimes <> 0 OR r.withheld_centimes <> 0 OR r.lost_centimes <> 0
-                                  OR r.credit_used_centimes <> 0 OR r.due_centimes <> 0 OR r.credit_centimes <> 0),
+                                  OR r.credit_used_centimes <> 0 OR r.due_centimes <> 0 OR r.credit_centimes <> 0
+                                  OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.lines) e
+                                              WHERE e ->> 'side' IN ('collected', 'withheld', 'deductible', 'lost') AND coalesce((e ->> 'vat_centimes')::bigint, 0) <> 0)),
            count(*) FILTER (WHERE r.entry_id IS NOT NULL)
       INTO v_exp, v_act
       FROM public.vat_returns r WHERE r.company_id = v_company AND (p_as_of IS NULL OR r.period_end <= p_as_of);
@@ -1788,7 +1792,8 @@ CREATE FUNCTION app._ledger_checks_vat(p_as_of date DEFAULT NULL)
     v_exp := v_exp - coalesce((SELECT sum(r.withheld_centimes) FROM public.vat_returns r
                                 WHERE r.company_id = v_company AND (p_as_of IS NULL OR r.period_end <= p_as_of)), 0);
     SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
-      FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = v_acc AND (p_as_of IS NULL OR l.entry_date <= p_as_of);
+      FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = v_acc
+         AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))));  -- as-of checks skip the year-end zeroing (3ded2abb)
     RETURN QUERY SELECT 'vat_withheld_account'::text, 'TVA retenue à la source : compte = retenues - déclarées (information)'::text,
                         v_exp, v_act, v_act - v_exp, false;
   END
