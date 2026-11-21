@@ -276,6 +276,47 @@ describe('machine checks', () => {
       A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [d, JSON.stringify({ adjustments: [{ code: 'avance_remboursement', sign: 1, amount_cum_ours: 1 }] })]),
     ).rejects.toThrow('invalid_event');
   });
+
+  it('T08-002: negative revision_prix (sign: -1) succeeds even when works = 0 or works < revision, flooring retenue at 0, and computes exact HT/VAT/TTC/net', async () => {
+    const K = await createContract(t, A);
+    const L = await priceLines(t, K);
+    const d = await A.val<string>(A.as('ventes'), 'SELECT app.decompte_create($1, $2::jsonb)::text AS v', [K, JSON.stringify({ period_to: '2026-02-28' })]);
+
+    // Case 1: works = 0, negative revision_prix (-5 000 c HT):
+    // HT = -5 000, VAT (20%) = -1 000, TTC = -6 000, retenue floored at 0 (never negative), net = -6 000.
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [
+      d,
+      JSON.stringify({
+        adjustments: [{ code: 'revision_prix', label: 'Révision négative', sign: -1, amount_cum_ours: 5_000 }],
+      }),
+    ]);
+    let c = await compute(d, 'ours');
+    expect([c.cum.ht, c.cum.vat, c.cum.ttc, c.cum.retenue, c.cum.retenue_uncapped, c.cum.net]).toEqual([-5_000, -1_000, -6_000, 0, 0, -6_000]);
+
+    // Case 2: works = 10 000 (qty 2 * 5 000), negative revision_prix (-15 000):
+    // HT = -5 000, VAT = -1 000, TTC = -6 000, retenue = 0, net = -6 000.
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [
+      d,
+      JSON.stringify({
+        lines: [{ price_line_id: L.l1, qty_cum_ours: 2 }],
+        adjustments: [{ code: 'revision_prix', label: 'Révision négative', sign: -1, amount_cum_ours: 15_000 }],
+      }),
+    ]);
+    c = await compute(d, 'ours');
+    expect([c.cum.ht, c.cum.vat, c.cum.ttc, c.cum.retenue, c.cum.net]).toEqual([-5_000, -1_000, -6_000, 0, -6_000]);
+
+    // Case 3: works = 2 000 000 (qty 400 * 5 000), negative revision_prix (-100 000):
+    // HT = 1 900 000, VAT (20%) = 380 000, TTC = 2 280 000, retenue (10% TTC) = 228 000, net = 2 052 000.
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [
+      d,
+      JSON.stringify({
+        lines: [{ price_line_id: L.l1, qty_cum_ours: 400 }],
+        adjustments: [{ code: 'revision_prix', label: 'Révision négative', sign: -1, amount_cum_ours: 100_000 }],
+      }),
+    ]);
+    c = await compute(d, 'ours');
+    expect([c.cum.ht, c.cum.vat, c.cum.ttc, c.cum.retenue, c.cum.net]).toEqual([1_900_000, 380_000, 2_280_000, 228_000, 2_052_000]);
+  });
 });
 
 describe('invoice from a décompte', () => {

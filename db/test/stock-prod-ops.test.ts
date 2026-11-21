@@ -234,3 +234,68 @@ describe('stock count in a depot', () => {
     await expect(count(L.as('owner'), uuid(), L.cat.wood, store, null, 1)).rejects.toThrow('invalid_movement');
   });
 });
+
+describe('0236: inactive locations refused on post / transfer / scrap / count', () => {
+  it('rejects inactive locations (from, to, count, scrap, post) while allowing reversal of historical movements', async () => {
+    const o = L.as('owner');
+    const archived = (
+      await admin<{ id: string }>(
+        `INSERT INTO locations (company_id, kind, name, active) VALUES ($1, 'warehouse', 'Dépôt archivé', true) RETURNING id::text AS id`,
+        [L.co.companyId],
+      )
+    )[0]!.id;
+    // Seed a historical movement before archiving so we can test outbound transfer, scrap, count, and reversal.
+    const histMove = await val<string>(
+      o,
+      `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 4, 4000, 'test', NULL)::text AS v`,
+      [L.cat.screw, archived],
+    );
+    await admin('UPDATE locations SET active = false WHERE id = $1', [archived]);
+
+    const n = await moves(L);
+    // post_stock_movement into inactive location -> invalid_movement
+    await expect(
+      val(o, `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 2, 2000, 'test', NULL)::text AS v`, [L.cat.screw, archived]),
+    ).rejects.toThrow('invalid_movement');
+    // transfer into inactive location -> invalid_movement
+    await expect(
+      val(o, `SELECT app.transfer_stock_once($1, $2, $3, $4, NULL, 1)::text AS v`, [uuid(), L.cat.wood, L.cat.warehouse, archived]),
+    ).rejects.toThrow('invalid_movement');
+    // transfer out of inactive location -> invalid_movement
+    await expect(
+      val(o, `SELECT app.transfer_stock_once($1, $2, $3, $4, NULL, 1)::text AS v`, [uuid(), L.cat.screw, archived, L.cat.warehouse]),
+    ).rejects.toThrow('invalid_movement');
+    // scrap out of inactive location -> invalid_movement
+    await expect(
+      val(o, `SELECT app.scrap_stock_once($1, $2, $3, NULL, 1, 'cassé')::text AS v`, [uuid(), L.cat.screw, archived]),
+    ).rejects.toThrow('invalid_movement');
+    // count on inactive location (different qty AND same qty) -> invalid_movement
+    await expect(
+      val(o, `SELECT app.count_stock_once($1, $2, $3, NULL, 10)::text AS v`, [uuid(), L.cat.screw, archived]),
+    ).rejects.toThrow('invalid_movement');
+    await expect(
+      val(o, `SELECT app.count_stock_once($1, $2, $3, NULL, 4)::text AS v`, [uuid(), L.cat.screw, archived]),
+    ).rejects.toThrow('invalid_movement');
+    // scrap when the company's damaged location is inactive -> not_found
+    await admin('UPDATE locations SET active = false WHERE id = $1', [L.cat.damaged]);
+    try {
+      await expect(
+        val(o, `SELECT app.scrap_stock_once($1, $2, $3, NULL, 1, 'cassé')::text AS v`, [uuid(), L.cat.wood, L.cat.warehouse]),
+      ).rejects.toThrow('not_found');
+    } finally {
+      await admin('UPDATE locations SET active = true WHERE id = $1', [L.cat.damaged]);
+    }
+    expect(await moves(L)).toBe(n);
+
+    // Reversing a historical movement posted before the location was archived still works.
+    const rev = await val<string>(o, `SELECT app.reverse_stock_movement_once($1, $2, 'erreur historique')::text AS v`, [uuid(), histMove]);
+    expect(rev).toBeTruthy();
+    expect(await level(L.cat.screw, archived)).toBe('0.000');
+
+    // Re-activating the location allows movements again.
+    await admin('UPDATE locations SET active = true WHERE id = $1', [archived]);
+    const tr = await val<string>(o, `SELECT app.transfer_stock_once($1, $2, $3, $4, NULL, 1)::text AS v`, [uuid(), L.cat.wood, L.cat.warehouse, archived]);
+    expect(tr).toBeTruthy();
+    expect(await level(L.cat.wood, archived)).toBe('1.000');
+  });
+});

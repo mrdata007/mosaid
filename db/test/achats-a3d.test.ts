@@ -333,8 +333,9 @@ describe('bill from an order (received, not billed)', () => {
     await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [b1]));
     await receive(L, po, s!, L.cat.screw, 150);
     const b2 = await billFromPo(L, po);
-    expect((await billLines(b2)).map((l) => [l.qty, l.t, l.v])).toEqual([['150.000', '550', '50']]);
-    expect(await billHead(b2)).toMatchObject({ t: '550', v: '50', s: 'needs_check' }); // no reference / date yet
+    // Cumulative rounding (0248): PO line is 1099 / 100, b1 billed 550 / 50 -> b2 gets 549 / 50 (sum = 1099 / 100).
+    expect((await billLines(b2)).map((l) => [l.qty, l.t, l.v])).toEqual([['150.000', '549', '50']]);
+    expect(await billHead(b2)).toMatchObject({ t: '549', v: '50', s: 'needs_check' }); // no reference / date yet
   });
 
   it('a typed line: pro rata of its TTC and VAT (0025 receipt rule); a rejected bill frees its quantity', async () => {
@@ -349,6 +350,143 @@ describe('bill from an order (received, not billed)', () => {
     await t.asUser(L.as('admin'), (q) => q('SELECT app.reject_supplier_invoice($1)', [b]));
     const again = await billFromPo(L, po);
     expect((await billLines(again)).map((l) => [l.qty, l.t])).toEqual([['1.000', '333']]);
+  });
+
+  it('cumulative rounding across 3 partial bills (typed_total and unit_price): sum matches PO line to the centime (X2-003)', async () => {
+    // 1. typed_total: 0.333 @ 100c TTC / 17c VAT, received and billed in 3 x 0.111
+    const poTyped = await createPo(L, [typed(L, 0.333, 100, 17)]);
+    await send(L, poTyped);
+    const [lt] = await poLineIds(poTyped);
+    const typedBills: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      await receive(L, poTyped, lt!, L.cat.wood, 0.111);
+      typedBills.push(await billFromPo(L, poTyped));
+    }
+    const typedRes = await Promise.all(typedBills.map((b) => billLines(b)));
+    const typedTtcSum = typedRes.reduce((acc, ls) => acc + Number(ls[0]!.t), 0);
+    const typedVatSum = typedRes.reduce((acc, ls) => acc + Number(ls[0]!.v), 0);
+    expect([typedTtcSum, typedVatSum]).toEqual([100, 17]);
+    expect(typedRes.map((ls) => [ls[0]!.t, ls[0]!.v])).toEqual([
+      ['33', '6'],
+      ['34', '5'],
+      ['33', '6'],
+    ]);
+
+    // 2. unit_price (HT): 0.333 @ 335c + 20% VAT -> PO 134c TTC / 22c VAT, received and billed in 3 x 0.111
+    const poPriced = await createPo(L, [priced(L, 'wood', 'piece', 0.333, 335, 2000)]);
+    await send(L, poPriced);
+    const [lp] = await poLineIds(poPriced);
+    expect((await lines(poPriced))[0]).toMatchObject({ t: '134', v: '22', s: 'unit_price' });
+
+    await receive(L, poPriced, lp!, L.cat.wood, 0.111);
+    const pb1 = await billFromPo(L, poPriced, { supplier_ref: 'FA-P1', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [pb1]));
+
+    await receive(L, poPriced, lp!, L.cat.wood, 0.111);
+    const pb2Rejected = await billFromPo(L, poPriced);
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.reject_supplier_invoice($1)', [pb2Rejected]));
+    const pb2 = await billFromPo(L, poPriced); // stays needs_check (non-rejected)
+
+    await receive(L, poPriced, lp!, L.cat.wood, 0.111);
+    const pb3 = await billFromPo(L, poPriced);
+
+    const pricedRes = await Promise.all([pb1, pb2, pb3].map((b) => billLines(b)));
+    const pricedTtcSum = pricedRes.reduce((acc, ls) => acc + Number(ls[0]!.t), 0);
+    const pricedVatSum = pricedRes.reduce((acc, ls) => acc + Number(ls[0]!.v), 0);
+    expect([pricedTtcSum, pricedVatSum]).toEqual([134, 22]);
+    expect(pricedRes.map((ls) => [ls[0]!.t, ls[0]!.v])).toEqual([
+      ['44', '7'],
+      ['45', '8'],
+      ['45', '7'],
+    ]);
+
+    // 3. unit_price (TTC company): 0.333 @ 301c incl. 20% VAT -> 3 x 0.111 sums exactly to PO line
+    const poTtc = await createPo(T, [priced(T, 'wood', 'piece', 0.333, 301, 2000)]);
+    await send(T, poTtc);
+    const [poTtcLine] = await lines(poTtc);
+    const [lttc] = await poLineIds(poTtc);
+    const ttcBills: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      await receive(T, poTtc, lttc!, T.cat.wood, 0.111);
+      ttcBills.push(await billFromPo(T, poTtc));
+    }
+    const ttcRes = await Promise.all(ttcBills.map((b) => billLines(b)));
+    expect(ttcRes.reduce((acc, ls) => acc + Number(ls[0]!.t), 0)).toBe(Number(poTtcLine!.t));
+    expect(ttcRes.reduce((acc, ls) => acc + Number(ls[0]!.v), 0)).toBe(Number(poTtcLine!.v));
+  });
+
+
+  it('0249: an earlier bill line with no total counts at its share of the order line, never 0 (no overbilling)', async () => {
+    // typed line: 3 pieces, TTC 1000 / VAT 167.
+    const po = await createPo(L, [typed(L, 3, 1000, 167)]);
+    await send(L, po);
+    const [w] = await poLineIds(po);
+    const setLine = (bill: string, total: number | null, vat: number | null) =>
+      t.asAdmin((q) => q('UPDATE supplier_invoice_lines SET line_total_centimes = $2, vat_centimes = $3 WHERE supplier_invoice_id = $1', [bill, total, vat]));
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b1 = await billFromPo(L, po);
+    expect((await billLines(b1)).map((l) => [l.qty, l.t, l.v])).toEqual([['1.000', '333', '56']]);
+    await setLine(b1, null, null); // qty kept, totals wiped (b1 stays needs_check)
+    expect((await billLines(b1)).map((l) => [l.qty, l.t, l.v])).toEqual([['1.000', null, null]]);
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b2 = await billFromPo(L, po);
+    // b1 counts as round(1000 x 1/3) = 333 / round(167 x 1/3) = 56; target for 2 pieces 667 / 111 -> 334 / 55.
+    // (0248 counted b1 as 0 and gave b2 the whole 667 / 111.)
+    expect((await billLines(b2)).map((l) => [l.qty, l.t, l.v])).toEqual([['1.000', '334', '55']]);
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b3 = await billFromPo(L, po);
+    // last piece: target = the order line (1000 / 167) - (333 + 334) / (56 + 55) = 333 / 56.
+    expect((await billLines(b3)).map((l) => [l.qty, l.t, l.v])).toEqual([['1.000', '333', '56']]);
+    expect(333 + 334 + 333).toBe(1000);
+    // A null VAT with a known total: counted at its share, capped at that total.
+    await setLine(b1, 20, null);
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.reject_supplier_invoice($1)', [b3]));
+    const b3bis = await billFromPo(L, po);
+    // b1 = 20 / min(20, 56) = 20, b2 = 334 / 55 -> 1000 - 354 = 646, 167 - 75 = 92.
+    expect((await billLines(b3bis)).map((l) => [l.qty, l.t, l.v])).toEqual([['1.000', '646', '92']]);
+  });
+
+  it('0249: earlier bills above the target -> the next bill gets TTC 0 and VAT 0, never negative', async () => {
+    const po = await createPo(L, [typed(L, 3, 1000, 167)]);
+    await send(L, po);
+    const [w] = await poLineIds(po);
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b1 = await billFromPo(L, po);
+    // The supplier billed 900 / 150 for the first piece (target 333 / 56).
+    await t.asAdmin((q) => q('UPDATE supplier_invoice_lines SET line_total_centimes = 900, vat_centimes = 150 WHERE supplier_invoice_id = $1', [b1]));
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b2 = await billFromPo(L, po);
+    // target for 2 pieces 667 / 111, already 900 / 150 -> 0 / 0.
+    expect((await billLines(b2)).map((l) => [l.qty, l.t, l.v])).toEqual([['1.000', '0', '0']]);
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b3 = await billFromPo(L, po);
+    // last piece: 1000 - 900 - 0 = 100; VAT min(100, 167 - 150) = 17.
+    expect((await billLines(b3)).map((l) => [l.qty, l.t, l.v])).toEqual([['1.000', '100', '17']]);
+  });
+
+  it('0249: three partial bills of a priced line sum exactly to the order total, to the centime', async () => {
+    // 3 pieces @ 333 HT + 20%: order line HT 999, VAT 199.8 -> 200, TTC 1199.
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 3, 333)]);
+    await send(L, po);
+    const [w] = await poLineIds(po);
+    expect((await lines(po))[0]).toMatchObject({ t: '1199', v: '200' });
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b1 = await billFromPo(L, po, { supplier_ref: 'FA-0249-1', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [b1]));
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b2 = await billFromPo(L, po);
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b3 = await billFromPo(L, po);
+    const got = await Promise.all([b1, b2, b3].map(async (b) => (await billLines(b)).map((l) => [l.t, l.v])[0]));
+    // 1 piece 400 / 67; 2 pieces 799 / 133 -> 399 / 66; 3 pieces 1199 / 200 -> 400 / 67.
+    expect(got).toEqual([
+      ['400', '67'],
+      ['399', '66'],
+      ['400', '67'],
+    ]);
+    const heads = await Promise.all([b1, b2, b3].map((b) => billHead(b)));
+    expect(heads.reduce((a, h) => a + Number(h.t), 0)).toBe(1199);
+    expect(heads.reduce((a, h) => a + Number(h.v), 0)).toBe(200);
   });
 
   it('replay: the same event -> the same bill (even with nothing left); other content -> invalid_event', async () => {
