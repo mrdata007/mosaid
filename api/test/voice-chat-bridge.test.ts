@@ -330,3 +330,21 @@ describe('security review fixes (2026-11-21)', () => {
     expect(order).toEqual([1, 2, 3]);
   });
 });
+
+describe('re-review fix (2026-11-21): a hung check ends the conversation', () => {
+  it('a check that never answers counts as session_invalid after 5 s', async () => {
+    const b = browser();
+    const finishes: FinishInfo[] = [];
+    const check = vi.fn((): Promise<EndReason | null> => new Promise(() => {})); // hangs forever
+    const bridge = new VoiceBridge(b, { live: fakeLiveClient({ script: [] }), setup: SETUP, runTool: async () => ({}), finish: async (f) => void finishes.push(f), maxSeconds: 300, check });
+    await bridge.start();
+    await talk(bridge, 10_000); // the check starts at 10 s
+    expect(check).toHaveBeenCalledTimes(1);
+    await talk(bridge, 4_000);
+    expect(finishes).toHaveLength(0); // still waiting under 5 s
+    await talk(bridge, 2_000);
+    expect(finishes).toHaveLength(1);
+    expect(finishes[0]!.reason).toBe('session_invalid');
+    expect(b.json.at(-1)).toEqual({ type: 'end', reason: 'session_invalid' });
+  });
+});

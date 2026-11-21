@@ -71,6 +71,7 @@ export const LIMITS = {
   warnSeconds: 20,
   toolCallsPerConversation: 40,
   recheckSeconds: 10,
+  checkTimeoutMs: 5_000,
 };
 
 const MIC_BYTES_PER_S = 32_000;
@@ -252,13 +253,17 @@ export class VoiceBridge {
     if (this.deps.check && !this.checking && (t - (this.lastCheck || this.startedAt)) / 1000 >= LIMITS.recheckSeconds) {
       this.lastCheck = t;
       this.checking = true;
-      void this.deps
-        .check()
-        .catch((): EndReason => 'session_invalid')
-        .then((reason) => {
-          this.checking = false;
-          if (reason) void this.end(reason);
-        });
+      // A hung check (database stuck) must not stop the next ones: past LIMITS.checkTimeoutMs it counts
+      // as 'session_invalid' and the conversation ends (fail closed; re-review 2026-11-21).
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<EndReason>((resolve) => {
+        timer = setTimeout(() => resolve('session_invalid'), LIMITS.checkTimeoutMs);
+      });
+      void Promise.race([this.deps.check().catch((): EndReason => 'session_invalid'), timeout]).then((reason) => {
+        clearTimeout(timer);
+        this.checking = false;
+        if (reason) void this.end(reason);
+      });
     }
   }
 }
