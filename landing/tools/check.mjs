@@ -77,5 +77,12 @@ ok('phone: menu closes after a link', !(await p.isVisible('#mpanel summary >> nt
 const small = await p.evaluate(() => [...document.querySelectorAll('a, button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 24 && !e.closest('.foot ul, .foot__legal, .mega'); }).map((e) => e.textContent.trim().slice(0, 30)));
 ok('phone: tap targets at least 24 px', small.length === 0, small.join(' | '));
 ok('no JS errors', errors.length === 0, errors.join(' | '));
+{
+  // Cache busting: every CSS / JS link must carry the current ?v= stamp (tools/version-assets.mjs)
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./version-assets.mjs', import.meta.url)), '--check'], { encoding: 'utf8' });
+  ok('CSS / JS links carry the current ?v= stamp (run tools/version-assets.mjs)', r.status === 0, (r.stdout || '').split(/\r?\n/).filter((l) => l.startsWith('STALE')).join(' | '));
+}
 console.log(res.join('\n'));
 await b.close();
