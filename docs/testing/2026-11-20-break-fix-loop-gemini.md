@@ -66,7 +66,7 @@ Next round on the merged main. Stop when a full round has 0 S1 and 0 S2 open (GA
 1. **One finding = one branch** `gemini/fix-<id>` (e.g. `gemini/fix-T03-012`), from current local `main`, in its own git worktree under `C:\dev\moussaid\.claude\worktrees\gemini-fix-<id>`. **Never two fixers on the same files at once.** Check `test-reports/fixes/LEDGER.md` first and claim your files there.
 2. **Test first:** write a test that fails because of the bug, then fix the code, then see it pass.
 3. **Find the root cause.** Don't hide a symptom in the screen if the server is wrong. Money, stock, rights and VAT must be enforced in SQL/API, not only in the web.
-4. **Database changes:** a new migration file, never an edit to an existing one. **Your migration numbers are 0230–0299**, take the next free one from `LEDGER.md` and write it there before you start. Migrations may run in any order; bump `api/test/health.test.ts` to your number only if it is now the highest.
+4. **Database changes:** a new migration file, never an edit to an existing one. **Your migration numbers are 0400–0449** (0230–0251 were used by round 1), take the next free one from `LEDGER.md` and write it there before you start. Migrations may run in any order; bump `api/test/health.test.ts` to your number only if it is now the highest.
 5. **Follow the repo rules:** read `CLAUDE.md` (root) first: op registry, `*_once` with `clientEventId` for replays, step-up PIN on money ops, the construction-pack rule, French text in `web/src/i18n/fr/*.json` (Arabic in `ar/`), no new libraries without a GAP note.
 6. **Run tests:** the repo has **no root workspace**; each package installs and tests on its own:
    ```bash
