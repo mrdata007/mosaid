@@ -10,7 +10,7 @@ describe('styles (Mosaid v1.0 design system)', () => {
     const css = read('src/styles/tokens.css');
     expect(css).toContain('--mo-indigo: #3B2BF5;');
     expect(css).toContain('--mo-band: #1C1466;');
-    expect(css).toContain('--mo-ground: #EEEEF4;');
+    expect(css).toContain('--mo-ground: #F7F7FB;');
     expect(css).toContain('--mo-font-ui: "Archivo", "IBM Plex Sans Arabic"');
     expect(css).toContain('[data-theme="dark"]');
     expect(css).toContain('prefers-reduced-motion: reduce');

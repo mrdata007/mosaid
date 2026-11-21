@@ -17,13 +17,13 @@
   --mo-ink: #0E0E14;           /* primary text. On white = 19.24:1 */
   --mo-link: #2D1FD0;          /* links & clickable refs. On white = 8.9:1 */
 
-  /* ---------- Neutrals ---------- */
-  --mo-ground: #EEEEF4;        /* app canvas behind home grid, form sheets, bordered tables */
-  --mo-paper: #F3F3F8;         /* secondary canvas, table headers, sidebars */
+  /* ---------- Neutrals (crisp light SaaS ground aligned with mosaid.ma) ---------- */
+  --mo-ground: #F7F7FB;        /* app canvas behind home dashboard, form sheets, tables */
+  --mo-paper: #F1F1F8;         /* secondary canvas, table headers, sidebars */
   --mo-surface: #FFFFFF;       /* sheets, cards, control panel, dialogs */
   --mo-surface-2: #F8F8FC;     /* hover rows, inset inputs, subtle fills */
-  --mo-border: #D9DAE6;        /* structural 1 px borders on cards, sheets, tables */
-  --mo-line: #DADBE6;          /* alias kept for existing consumers */
+  --mo-border: #E3E4EE;        /* crisp 1 px hairline borders on cards, sheets, tables */
+  --mo-line: #E3E4EE;          /* alias kept for existing consumers */
   --mo-border-strong: #85879C; /* input & checkbox borders = 3.53:1 on white */
   --mo-line-strong: var(--mo-border-strong);
   --mo-text: var(--mo-ink);

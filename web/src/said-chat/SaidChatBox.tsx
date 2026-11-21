@@ -1,19 +1,21 @@
-// Floating Said text chat panel (0430):
+// Floating Said AI Copilot panel (0430):
 // - Lazy-loaded only when the user opens the chat button (keeps first-load JS under 250 kB).
-// - Streams answers over SSE from POST /v1/said-chat/ask with caller's cookie + X-Mosaid-Web.
+// - Clean light copilot header with Mosaid avatar, live dot, read-only badge, tool-check pills,
+//   and integrated pill composer with inline send/stop button.
+// - Streams SSE from POST /v1/said-chat/ask with caller's cookie + X-Mosaid-Web.
 // - Short history kept in React tab state only (never written to browser storage; gone on reload).
-// - Supports French, Arabic, and Darija; Moroccan Western digits; "Said réfléchit…" state + Stop button.
 import '../i18n/ns/saidChat';
 import { WEB_HEADER } from '@erp/contract';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CloseIcon } from '../views/icons-shell';
+import { ArrowUpIcon, CloseIcon, MosaidMark } from '../views/icons-shell';
 import './said-chat.css';
 
 export interface ChatTurn {
   id: number;
   role: 'user' | 'assistant';
   text: string;
+  tools?: string[];
   error?: boolean;
 }
 
@@ -131,6 +133,7 @@ export default function SaidChatBox({ onClose, initialTurns }: SaidChatBoxProps)
       const dec = new TextDecoder();
       let buf = '';
       let assistantStarted = false;
+      const usedTools: string[] = [];
 
       const appendDelta = (delta: string) => {
         if (!delta) return;
@@ -138,7 +141,10 @@ export default function SaidChatBox({ onClose, initialTurns }: SaidChatBoxProps)
         setActiveTool(null);
         if (!assistantStarted) {
           assistantStarted = true;
-          setTurns((prev) => [...prev, { id: assistantId, role: 'assistant', text: delta }]);
+          setTurns((prev) => [
+            ...prev,
+            { id: assistantId, role: 'assistant', text: delta, tools: usedTools.length > 0 ? [...usedTools] : undefined },
+          ]);
         } else {
           setTurns((prev) => prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + delta } : m)));
         }
@@ -155,7 +161,9 @@ export default function SaidChatBox({ onClose, initialTurns }: SaidChatBoxProps)
           setThinking(true);
         } else if (event === 'tool') {
           setThinking(true);
-          setActiveTool(typeof data.name === 'string' ? data.name : null);
+          const name = typeof data.name === 'string' ? data.name : null;
+          setActiveTool(name);
+          if (name && !usedTools.includes(name)) usedTools.push(name);
         } else if (event === 'delta') {
           appendDelta(typeof data.text === 'string' ? data.text : '');
         } else if (event === 'error') {
@@ -212,9 +220,15 @@ export default function SaidChatBox({ onClose, initialTurns }: SaidChatBoxProps)
   return (
     <section className="o-said-panel" role="dialog" aria-label={t('title')}>
       <header className="o-said-panel__head">
-        <div className="o-said-panel__title-wrap">
-          <h2 className="o-said-panel__title">{t('title')}</h2>
-          <p className="o-said-panel__sub">{t('subtitle')}</p>
+        <div className="o-said-panel__identity">
+          <span className="o-said-panel__avatar" aria-hidden="true">
+            <MosaidMark className="o-said-panel__mark" />
+            <span className="o-said-panel__dot" />
+          </span>
+          <div className="o-said-panel__title-wrap">
+            <h2 className="o-said-panel__title">{t('title')}</h2>
+            <p className="o-said-panel__sub">{t('subtitle')}</p>
+          </div>
         </div>
         <div className="o-said-panel__head-actions">
           {turns.length > 0 && (
@@ -251,6 +265,15 @@ export default function SaidChatBox({ onClose, initialTurns }: SaidChatBoxProps)
               key={m.id}
               className={`o-said-msg o-said-msg--${m.role}${m.error ? ' o-said-msg--error' : ''}`}
             >
+              {m.tools && m.tools.length > 0 && (
+                <div className="o-said-tools">
+                  {m.tools.map((toolName) => (
+                    <span key={toolName} className="o-said-tool-pill">
+                      {t('toolChecked', { tool: toolName })}
+                    </span>
+                  ))}
+                </div>
+              )}
               <p className="o-said-msg__bubble">{m.text}</p>
             </div>
           ))
@@ -263,30 +286,36 @@ export default function SaidChatBox({ onClose, initialTurns }: SaidChatBoxProps)
         )}
       </div>
 
-      <p className="o-said-panel__privacy">{t('privacy')}</p>
-
-      <form className="o-said-panel__form" onSubmit={onSubmit}>
-        <textarea
-          ref={inputRef}
-          className="o-said-panel__input"
-          rows={1}
-          value={input}
-          disabled={streaming}
-          placeholder={t('placeholder')}
-          aria-label={t('placeholder')}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        {streaming ? (
-          <button type="button" className="o-btn o-btn--danger" onClick={stop}>
-            {t('stop')}
-          </button>
-        ) : (
-          <button type="submit" className="o-btn o-btn--primary" disabled={input.trim().length === 0}>
-            {t('send')}
-          </button>
-        )}
-      </form>
+      <div className="o-said-panel__foot">
+        <form className="o-said-composer" onSubmit={onSubmit}>
+          <textarea
+            ref={inputRef}
+            className="o-said-composer__input"
+            rows={2}
+            value={input}
+            disabled={streaming}
+            placeholder={t('placeholder')}
+            aria-label={t('placeholder')}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          {streaming ? (
+            <button type="button" className="o-said-composer__stop" onClick={stop}>
+              {t('stop')}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="o-said-composer__send"
+              aria-label={t('send')}
+              disabled={input.trim().length === 0}
+            >
+              <ArrowUpIcon />
+            </button>
+          )}
+        </form>
+        <p className="o-said-panel__privacy">{t('privacy')}</p>
+      </div>
     </section>
   );
 }

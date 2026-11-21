@@ -1,8 +1,8 @@
-// Home (Mosaid v1.1 Premium): company name + warm greeting + quick-search bar + permission-gated
-// key figures (cash today, unpaid invoices, supplier bills, today's tasks) above bordered app tiles.
-// Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
+// Home (Mosaid v1.2 Premium SaaS): left-aligned Qonto/Stripe-style executive header with company name
+// & live date + right-aligned search bar, semantic KPI cards with icons & status pills, and crafted
+// horizontal app cards with distinct icons & subtitles. Apps still lazy-load on hover/focus.
 import type { accountingDashboard, activitiesMySummary, meCompany, OpOutput } from '@erp/contract';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useLazyOp } from '../api/query';
@@ -10,7 +10,16 @@ import { CATALOGUE_TILES } from '../apps/catalogue';
 import { firstAction, visibleApps, type AppDef } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Money } from '../i18n/Money';
-import { AppGlyph, SearchShellIcon, StubAppIcon } from '../views/icons-shell';
+import {
+  AppGlyph,
+  ChevronIcon,
+  ClockIcon,
+  KpiBillIcon,
+  KpiCashIcon,
+  KpiInvoiceIcon,
+  SearchShellIcon,
+  StubAppIcon,
+} from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
 import { prefetchApp } from './ActionPage';
@@ -22,13 +31,13 @@ const loadCompany = () => loadHomeOps().then((m) => m.meCompany);
 const loadDashboard = () => loadHomeOps().then((m) => m.accountingDashboard);
 const loadActivities = () => loadHomeOps().then((m) => m.activitiesMySummary);
 
-/** Our drawn icon of the app (W10c-5), else the generic glyph. Decorative: the caption names the app. */
+/** Our drawn icon of the app (W10c-5), else a distinct per-app glyph. Decorative: the caption names the app. */
 export function AppIcon({ app, className }: { app: AppDef; className?: string }) {
   const url = appIconUrl(app.id);
   return url ? (
     <img className={className ? `o-app__img ${className}` : 'o-app__img'} src={url} alt={''} draggable={false} />
   ) : (
-    <AppGlyph icon={app.icon} className={className} />
+    <AppGlyph icon={app.icon} appId={app.id} className={className} />
   );
 }
 
@@ -36,15 +45,17 @@ interface HomeKpiCard {
   id: string;
   label: string;
   value: ReactNode;
-  sub?: string;
+  pill?: string;
   to: string;
-  tone?: 'danger' | 'warn';
+  icon: ReactNode;
+  accent: 'ok' | 'indigo' | 'violet' | 'amber';
+  pillTone?: 'ok' | 'warn' | 'danger' | 'neutral';
 }
 
 function CompanyEyebrow() {
   const company = useLazyOp<typeof meCompany>('me.company', loadCompany, {});
   const name = (company.data as OpOutput<typeof meCompany> | undefined)?.name;
-  return name ? <p className="o-home__company">{name}</p> : null;
+  return name ? <span className="o-home__company">{name}</span> : null;
 }
 
 function DashboardKpiCards({ granted }: { granted: ReadonlySet<string> }) {
@@ -74,6 +85,10 @@ function DashboardKpiCards({ granted }: { granted: ReadonlySet<string> }) {
       id: 'cash',
       label: t('homeKpi.cash'),
       value: <Money centimes={d.cash.cashCentimes} />,
+      pill: t('homeKpi.cashOk'),
+      pillTone: 'ok',
+      accent: 'ok',
+      icon: <KpiCashIcon />,
       to: '/a/compta/cash',
     });
   }
@@ -84,9 +99,11 @@ function DashboardKpiCards({ granted }: { granted: ReadonlySet<string> }) {
       id: 'unpaid',
       label: t('homeKpi.unpaid'),
       value: <Money centimes={d.sales.unpaid.centimes} />,
-      sub: lateCount > 0 ? t('homeKpi.tasksOverdue', { count: lateCount }) : t('homeKpi.unpaidCount', { count: d.sales.unpaid.count }),
+      pill: lateCount > 0 ? t('homeKpi.tasksOverdue', { count: lateCount }) : t('homeKpi.unpaidCount', { count: d.sales.unpaid.count }),
+      pillTone: lateCount > 0 ? 'warn' : 'neutral',
+      accent: 'indigo',
+      icon: <KpiInvoiceIcon />,
       to: '/a/compta/invoices',
-      tone: lateCount > 0 ? 'warn' : undefined,
     });
   }
 
@@ -96,19 +113,31 @@ function DashboardKpiCards({ granted }: { granted: ReadonlySet<string> }) {
       id: 'bills',
       label: t('homeKpi.bills'),
       value: <Money centimes={d.bills.unpaid.centimes} />,
-      sub: lateCount > 0 ? t('homeKpi.tasksOverdue', { count: lateCount }) : t('homeKpi.unpaidCount', { count: d.bills.unpaid.count }),
+      pill: lateCount > 0 ? t('homeKpi.tasksOverdue', { count: lateCount }) : t('homeKpi.unpaidCount', { count: d.bills.unpaid.count }),
+      pillTone: lateCount > 0 ? 'danger' : 'neutral',
+      accent: 'violet',
+      icon: <KpiBillIcon />,
       to: '/a/compta/bills',
-      tone: lateCount > 0 ? 'danger' : undefined,
     });
   }
 
   return (
     <>
       {cards.map((c) => (
-        <Link key={c.id} className="o-home__kpi" data-tone={c.tone} to={c.to}>
+        <Link key={c.id} className="o-home__kpi" data-accent={c.accent} to={c.to}>
+          <div className="o-home__kpi-top">
+            <span className="o-home__kpi-icon" aria-hidden="true">
+              {c.icon}
+            </span>
+            <ChevronIcon className="o-home__kpi-arrow" />
+          </div>
           <span className="o-home__kpi-label">{c.label}</span>
           <span className="o-home__kpi-value">{c.value}</span>
-          {c.sub && <span className="o-home__kpi-sub">{c.sub}</span>}
+          {c.pill && (
+            <span className="o-home__kpi-pill" data-tone={c.pillTone}>
+              {c.pill}
+            </span>
+          )}
         </Link>
       ))}
     </>
@@ -133,19 +162,27 @@ function TasksKpiCard() {
   const overdue = rows.reduce((sum, r) => sum + r.overdue, 0);
   const today = rows.reduce((sum, r) => sum + r.today, 0);
   const totalDue = overdue + today;
-  const sub = overdue > 0 ? t('homeKpi.tasksOverdue', { count: overdue }) : undefined;
+  const pill = overdue > 0 ? t('homeKpi.tasksOverdue', { count: overdue }) : t('homeKpi.tasksOk');
 
   return (
-    <Link className="o-home__kpi" data-tone={overdue > 0 ? 'danger' : undefined} to="/a/ventes/quotations">
+    <Link className="o-home__kpi" data-accent="amber" to="/a/ventes/quotations">
+      <div className="o-home__kpi-top">
+        <span className="o-home__kpi-icon" aria-hidden="true">
+          <ClockIcon />
+        </span>
+        <ChevronIcon className="o-home__kpi-arrow" />
+      </div>
       <span className="o-home__kpi-label">{t('homeKpi.tasks')}</span>
       <span className="o-home__kpi-value">{totalDue > 0 ? String(totalDue) : t('homeKpi.tasksNone')}</span>
-      {sub && <span className="o-home__kpi-sub">{sub}</span>}
+      <span className="o-home__kpi-pill" data-tone={overdue > 0 ? 'danger' : 'ok'}>
+        {pill}
+      </span>
     </Link>
   );
 }
 
 export function HomeGrid() {
-  const { t } = useTranslation('shell');
+  const { t, i18n } = useTranslation('shell');
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const label = useLabel();
@@ -153,66 +190,102 @@ export function HomeGrid() {
   const shown = visibleApps(apps, granted);
   if (shown.length === 0) return <Empty />;
 
+  const [today] = useState(() => new Date());
   const firstName = session.displayName?.trim().split(/\s+/)[0];
   const wantsDashboard = granted.has('cash.view') || granted.has('invoice.view') || granted.has('bill.view');
+  const todayLabel = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Africa/Casablanca',
+  }).format(today);
 
-  const live = (a: AppDef) => (
-    <li key={a.id}>
-      <Link
-        className="o-app"
-        data-hue={a.hue}
-        to={`/a/${a.id}/${firstAction(a, granted) ?? ''}`}
-        onPointerEnter={() => prefetchApp(a)}
-        onFocus={() => prefetchApp(a)}
-      >
-        <span className="o-app__icon">
-          <AppIcon app={a} />
-        </span>
-        <span className="o-app__caption">{label(a.nameKey)}</span>
-      </Link>
-    </li>
-  );
+  const appSubtitle = (id: string): string | null => {
+    const key = `appSubs.${id}` as const;
+    return i18n.exists(`shell:${key}`) ? t(key as never) : null;
+  };
+
+  const live = (a: AppDef) => {
+    const sub = appSubtitle(a.id);
+    return (
+      <li key={a.id}>
+        <Link
+          className="o-app"
+          data-hue={a.hue}
+          to={`/a/${a.id}/${firstAction(a, granted) ?? ''}`}
+          onPointerEnter={() => prefetchApp(a)}
+          onFocus={() => prefetchApp(a)}
+        >
+          <span className="o-app__icon">
+            <AppIcon app={a} />
+          </span>
+          <span className="o-app__meta">
+            <span className="o-app__caption">{label(a.nameKey)}</span>
+            {sub && <span className="o-app__sub">{sub}</span>}
+          </span>
+          <ChevronIcon className="o-app__arrow" />
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <section className="o-home" aria-label={t('apps')}>
-      <div className="o-home__hero">
-        {granted.size > 0 && <CompanyEyebrow />}
-        <h1 className="o-home__greeting">{firstName ? t('greeting', { name: firstName }) : t('greetingGeneric')}</h1>
-        <button
-          type="button"
-          className="o-home__search"
-          onClick={() => window.dispatchEvent(new CustomEvent('mosaid:search'))}
-        >
-          <SearchShellIcon className="o-home__search-icon" />
-          <span className="o-home__search-text">{t('search.placeholder')}</span>
-          <kbd className="o-home__search-kbd">{t('shortcut')}</kbd>
-        </button>
-      </div>
-      {granted.size > 0 && (
-        <div className="o-home__kpis" role="region" aria-label={t('homeKpi.region')}>
-          {wantsDashboard && <DashboardKpiCards granted={granted} />}
-          <TasksKpiCard />
+      <div className="o-home__inner">
+        <header className="o-home__hero">
+          <div className="o-home__intro">
+            <div className="o-home__eyebrow">
+              {granted.size > 0 && <CompanyEyebrow />}
+              <span className="o-home__date">{todayLabel}</span>
+            </div>
+            <h1 className="o-home__greeting">{firstName ? t('greeting', { name: firstName }) : t('greetingGeneric')}</h1>
+          </div>
+          <button
+            type="button"
+            className="o-home__search"
+            onClick={() => window.dispatchEvent(new CustomEvent('mosaid:search'))}
+          >
+            <SearchShellIcon className="o-home__search-icon" />
+            <span className="o-home__search-text">{t('search.placeholder')}</span>
+            <kbd className="o-home__search-kbd">{t('shortcut')}</kbd>
+          </button>
+        </header>
+
+        {granted.size > 0 && (
+          <div className="o-home__section" role="region" aria-label={t('homeKpi.region')}>
+            <h2 className="o-home__section-title">{t('homeSections.overview')}</h2>
+            <div className="o-home__kpis">
+              {wantsDashboard && <DashboardKpiCards granted={granted} />}
+              <TasksKpiCard />
+            </div>
+          </div>
+        )}
+
+        <div className="o-home__section">
+          <h2 className="o-home__section-title">{t('homeSections.apps')}</h2>
+          <ul className="o-apps">
+            {showStubs()
+              ? CATALOGUE_TILES.map((c) => {
+                  const built = shown.find((a) => a.id === c.id);
+                  return built ? (
+                    live(built)
+                  ) : (
+                    <li key={c.id}>
+                      <span className="o-app" data-hue={c.hue} data-stub="" aria-disabled="true">
+                        <span className="o-app__icon">
+                          <StubAppIcon />
+                        </span>
+                        <span className="o-app__meta">
+                          <span className="o-app__caption">{label(c.labelKey)}</span>
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })
+              : shown.map(live)}
+          </ul>
         </div>
-      )}
-      <ul className="o-apps">
-        {showStubs()
-          ? CATALOGUE_TILES.map((c) => {
-              const built = shown.find((a) => a.id === c.id);
-              return built ? (
-                live(built)
-              ) : (
-                <li key={c.id}>
-                  <span className="o-app" data-hue={c.hue} data-stub="" aria-disabled="true">
-                    <span className="o-app__icon">
-                      <StubAppIcon />
-                    </span>
-                    <span className="o-app__caption">{label(c.labelKey)}</span>
-                  </span>
-                </li>
-              );
-            })
-          : shown.map(live)}
-      </ul>
+      </div>
     </section>
   );
 }

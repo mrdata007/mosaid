@@ -34,7 +34,91 @@ export function ChevronIcon({ className }: P) {
   );
 }
 
-export function AppGlyph({ icon, className }: P & { icon: AppIcon }) {
+export function AppGlyph({ icon, appId, className }: P & { icon: AppIcon; appId?: string }) {
+  switch (appId) {
+    case 'accueil':
+      return (
+        <svg {...base} className={className}>
+          <rect {...stroke} x="2" y="2" width="5" height="5" rx="1.2" />
+          <rect {...stroke} x="9" y="2" width="5" height="3.5" rx="1.2" />
+          <rect {...stroke} x="9" y="7.5" width="5" height="6.5" rx="1.2" />
+          <rect {...stroke} x="2" y="9" width="5" height="5" rx="1.2" />
+        </svg>
+      );
+    case 'crm':
+      return (
+        <svg {...base} className={className}>
+          <circle {...stroke} cx="8" cy="8" r="5.8" />
+          <circle {...stroke} cx="8" cy="8" r="2.6" />
+          <circle cx="8" cy="8" r="0.9" fill="currentColor" />
+        </svg>
+      );
+    case 'projet':
+      return (
+        <svg {...base} className={className}>
+          <rect {...stroke} x="2" y="2.5" width="12" height="11" rx="1.5" />
+          <path {...stroke} d="M6 2.5v11M10 2.5v7.5" />
+        </svg>
+      );
+    case 'marches':
+      return (
+        <svg {...base} className={className}>
+          <path {...stroke} d="M3.5 2h6l3 3v9h-9z" />
+          <path {...stroke} d="M9.5 2v3h3M5.8 8.2h4.4M5.8 11h2.8" />
+          <circle {...stroke} cx="10.8" cy="11.2" r="1.4" />
+        </svg>
+      );
+    case 'chantiers':
+      return (
+        <svg {...base} className={className}>
+          <path {...stroke} d="M2 13.5h12M3.5 13.5V6l4.5-3.5L12.5 6v7.5" />
+          <path {...stroke} d="M6.5 13.5V9.5h3v4" />
+        </svg>
+      );
+    case 'employes':
+      return (
+        <svg {...base} className={className}>
+          <circle {...stroke} cx="6.2" cy="5.2" r="2.2" />
+          <path {...stroke} d="M2 13.2a4.2 4.2 0 0 1 8.4 0" />
+          <circle {...stroke} cx="11.6" cy="5.8" r="1.6" />
+          <path {...stroke} d="M11 9.5a3 3 0 0 1 3 3.2" />
+        </svg>
+      );
+    case 'pointage':
+      return (
+        <svg {...base} className={className}>
+          <circle {...stroke} cx="8" cy="8.2" r="5.6" />
+          <path {...stroke} d="M8 5.2v3l2 1.4M6 1.8h4" />
+        </svg>
+      );
+    case 'verification':
+      return (
+        <svg {...base} className={className}>
+          <path {...stroke} d="M8 1.8l5 2v4.2c0 3.2-2.1 5.4-5 6.3-2.9-.9-5-3.1-5-6.3V3.8z" />
+          <path {...stroke} d="M5.8 8.2l1.6 1.6 3-3.2" />
+        </svg>
+      );
+    case 'inbox':
+      return (
+        <svg {...base} className={className}>
+          <rect {...stroke} x="2" y="3" width="12" height="10" rx="1.6" />
+          <path {...stroke} d="M2.5 4.2L8 8.4l5.5-4.2" />
+        </svg>
+      );
+    case 'fabrication':
+      return (
+        <svg {...base} className={className}>
+          <path {...stroke} d="M2 13.5V7l4 2.5V7l4 2.5V5.5h4v8z" />
+        </svg>
+      );
+    case 'poste':
+      return (
+        <svg {...base} className={className}>
+          <rect {...stroke} x="2" y="2.5" width="12" height="8.5" rx="1.4" />
+          <path {...stroke} d="M5.5 13.5h5M8 11v2.5" />
+        </svg>
+      );
+  }
   switch (icon) {
     case 'sales':
       return (
@@ -71,6 +155,42 @@ export function AppGlyph({ icon, className }: P & { icon: AppIcon }) {
         </svg>
       );
   }
+}
+
+export function KpiCashIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="2" y="3.5" width="12" height="9" rx="1.6" />
+      <circle {...stroke} cx="8" cy="8" r="2" />
+      <path {...stroke} d="M4.2 6v4M11.8 6v4" />
+    </svg>
+  );
+}
+
+export function KpiInvoiceIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3.5 2h9v12l-2.2-1.4L8 14l-2.3-1.4L3.5 14z" />
+      <path {...stroke} d="M5.8 5.5h4.4M5.8 8.3h3.2" />
+    </svg>
+  );
+}
+
+export function KpiBillIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2 5.5h12v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5z" />
+      <path {...stroke} d="M2 5.5l1.5-3h9l1.5 3M6 8.8h4" />
+    </svg>
+  );
+}
+
+export function ArrowUpIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M8 12.5V3.5M4 7.5L8 3.5l4 4" />
+    </svg>
+  );
 }
 
 /** Generic tile icon for catalogued apps not built yet (replica build stubs). */

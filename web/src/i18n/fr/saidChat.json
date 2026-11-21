@@ -10,6 +10,7 @@
   "placeholder": "Posez une question en français, arabe ou darija…",
   "thinking": "Said réfléchit…",
   "toolRunning": "Consultation : {{tool}}…",
+  "toolChecked": "✓ {{tool}}",
   "welcome": "Bonjour ! Posez-moi une question sur vos caisses, factures impayées, chèques ou stock. Je consulte uniquement vos chiffres sans rien modifier.",
   "privacy": "Conversation éphémère : rien n'est enregistré sur le serveur.",
   "suggestions": {

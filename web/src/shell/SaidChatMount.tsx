@@ -4,18 +4,11 @@ import type { saidChatStatus } from '@erp/contract';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLazyOp } from '../api/query';
+import { MosaidMark } from '../views/icons-shell';
 import { usePermissions } from './context';
 
 const loadStatusOp = () => import('./said-chat-op').then((m) => m.saidChatStatus);
 const LazySaidChatBox = lazy(() => import('../said-chat/SaidChatBox'));
-
-function ChatIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-  );
-}
 
 function SaidChatTrigger() {
   const { t } = useTranslation('shell');
@@ -39,7 +32,10 @@ function SaidChatTrigger() {
       aria-label={t('saidFabAria')}
       onClick={() => setOpen(true)}
     >
-      <ChatIcon />
+      <span className="o-said-fab__avatar" aria-hidden="true">
+        <MosaidMark className="o-said-fab__mark" />
+        <span className="o-said-fab__dot" />
+      </span>
       <span>{t('saidFab')}</span>
     </button>
   );

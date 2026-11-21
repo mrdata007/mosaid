@@ -1,4 +1,5 @@
-/* Floating Said text chat panel (0430): logical properties for automatic RTL flip,
+/* Modern AI Copilot Said text chat panel (0430): clean light header with Mosaid avatar,
+   tool-check pills, integrated pill composer, logical properties for automatic RTL flip,
    1px crisp border + subtle floating shadow, 150-200ms transitions, reduced-motion respected. */
 
 .o-said-panel {
@@ -8,8 +9,8 @@
   z-index: 190;
   display: flex;
   flex-direction: column;
-  inline-size: min(25rem, calc(100vw - 2 * var(--mo-s-5)));
-  block-size: min(36rem, calc(100dvh - var(--mo-navbar-h) - 2 * var(--mo-s-5)));
+  inline-size: min(26.5rem, calc(100vw - 2 * var(--mo-s-5)));
+  block-size: min(38rem, calc(100dvh - var(--mo-navbar-h) - 2 * var(--mo-s-5)));
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--mo-r-lg);
   background: var(--o-color-surface);
@@ -42,8 +43,44 @@
   justify-content: space-between;
   gap: var(--mo-s-3);
   padding: var(--mo-s-4) var(--mo-s-5);
-  background: var(--mo-band);
-  color: var(--mo-nav-text);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+}
+
+.o-said-panel__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-inline-size: 0;
+}
+
+.o-said-panel__avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mo-s-9);
+  block-size: var(--mo-s-9);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-indigo);
+  color: var(--o-color-on-primary);
+}
+
+.o-said-panel__mark {
+  inline-size: var(--mo-s-5);
+  block-size: auto;
+}
+
+.o-said-panel__dot {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: var(--mo-s-3);
+  block-size: var(--mo-s-3);
+  border: var(--mo-s-1) solid var(--o-color-surface);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-ok);
 }
 
 .o-said-panel__title-wrap {
@@ -59,19 +96,19 @@
   font-size: var(--mo-text-lg);
   font-weight: var(--mo-weight-display);
   line-height: var(--mo-leading-tight);
-  color: var(--mo-nav-text);
+  color: var(--o-color-text-strong);
 }
 
 .o-said-panel__sub {
   margin: 0;
   font-size: var(--mo-text-xs);
-  color: var(--mo-nav-muted);
+  color: var(--o-color-muted);
 }
 
 .o-said-panel__head-actions {
   display: flex;
   align-items: center;
-  gap: var(--mo-s-2);
+  gap: var(--mo-s-1);
   flex: none;
 }
 
@@ -85,20 +122,21 @@
   border: 0;
   border-radius: var(--o-btn-radius);
   background: transparent;
-  color: var(--mo-nav-text);
+  color: var(--o-color-muted);
   font-size: var(--mo-text-xs);
-  font-weight: var(--mo-weight-medium);
+  font-weight: var(--mo-weight-bold);
   cursor: pointer;
-  transition: background-color var(--mo-fast) var(--mo-ease);
+  transition: background-color var(--mo-fast) var(--mo-ease), color var(--mo-fast) var(--mo-ease);
 }
 
 .o-said-panel__icon-btn:hover {
-  background: var(--mo-nav-hover);
+  background: var(--o-color-hover);
+  color: var(--o-color-text-strong);
 }
 
 .o-said-panel__icon-btn:focus-visible {
   outline: none;
-  box-shadow: var(--mo-focus-on-dark);
+  box-shadow: var(--mo-focus);
 }
 
 .o-said-panel__body {
@@ -109,14 +147,14 @@
   flex-direction: column;
   gap: var(--mo-s-4);
   padding: var(--mo-s-5);
-  background: var(--o-color-paper);
+  background: var(--mo-ground);
 }
 
 .o-said-msg {
   display: flex;
   flex-direction: column;
   gap: var(--mo-s-2);
-  max-inline-size: 88%;
+  max-inline-size: 90%;
 }
 
 .o-said-msg--user {
@@ -127,9 +165,27 @@
   align-self: flex-start;
 }
 
+.o-said-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+}
+
+.o-said-tool-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--mo-s-1) var(--mo-s-3);
+  border: var(--o-hairline) solid var(--mo-ok-border);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-ok-bg);
+  color: var(--mo-ok-ink);
+  font-size: var(--mo-text-xs);
+  font-weight: var(--mo-weight-bold);
+}
+
 .o-said-msg__bubble {
   margin: 0;
-  padding: var(--mo-s-3) var(--mo-s-4);
+  padding: var(--mo-s-4);
   border-radius: var(--mo-r-md);
   font-size: var(--mo-text-md);
   line-height: var(--mo-leading);
@@ -139,7 +195,7 @@
 }
 
 .o-said-msg--user .o-said-msg__bubble {
-  background: var(--o-color-primary);
+  background: var(--mo-indigo);
   color: var(--o-color-on-primary);
 }
 
@@ -166,7 +222,7 @@
   background: var(--mo-info-bg);
   color: var(--mo-info-ink);
   font-size: var(--mo-text-xs);
-  font-weight: var(--mo-weight-medium);
+  font-weight: var(--mo-weight-bold);
 }
 
 .o-said-suggestions {
@@ -178,10 +234,11 @@
 .o-said-suggestion {
   padding: var(--mo-s-3) var(--mo-s-4);
   border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-btn-radius);
+  border-radius: var(--mo-r-md);
   background: var(--o-color-surface);
   color: var(--o-color-text-strong);
   font-size: var(--mo-text-sm);
+  font-weight: var(--mo-weight-medium);
   text-align: start;
   cursor: pointer;
   transition: border-color var(--mo-fast) var(--mo-ease), background-color var(--mo-fast) var(--mo-ease);
@@ -193,43 +250,96 @@
   background: var(--o-color-hover);
 }
 
-.o-said-panel__privacy {
-  margin: 0;
-  padding: var(--mo-s-2) var(--mo-s-5);
-  border-block-start: var(--o-hairline) solid var(--o-color-border);
-  background: var(--o-color-surface);
-  color: var(--o-color-muted);
-  font-size: var(--mo-text-xs);
-}
-
-.o-said-panel__form {
+.o-said-panel__foot {
   display: flex;
-  align-items: flex-end;
-  gap: var(--mo-s-3);
+  flex-direction: column;
+  gap: var(--mo-s-2);
   padding: var(--mo-s-4) var(--mo-s-5);
   border-block-start: var(--o-hairline) solid var(--o-color-border);
   background: var(--o-color-surface);
 }
 
-.o-said-panel__input {
+.o-said-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mo-s-2);
+  padding: var(--mo-s-2) var(--mo-s-2) var(--mo-s-2) var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border-strong);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  transition: border-color var(--mo-fast) var(--mo-ease), box-shadow var(--mo-fast) var(--mo-ease);
+}
+
+.o-said-composer:focus-within {
+  border-color: var(--o-color-primary);
+  box-shadow: var(--mo-focus);
+}
+
+.o-said-composer__input {
   flex: 1;
   min-inline-size: 0;
-  min-block-size: var(--mo-s-10);
-  max-block-size: 7rem;
-  padding: var(--mo-s-3) var(--mo-s-4);
-  border: var(--o-hairline) solid var(--o-color-border-strong);
-  border-radius: var(--o-btn-radius);
-  background: var(--o-color-surface);
+  min-block-size: var(--mo-s-9);
+  max-block-size: 6.5rem;
+  padding-block: var(--mo-s-2);
+  border: 0;
+  background: transparent;
   color: var(--o-color-text-strong);
   font: inherit;
+  font-size: var(--mo-text-sm);
   line-height: var(--mo-leading);
   resize: none;
 }
 
-.o-said-panel__input:focus-visible {
+.o-said-composer__input:focus {
   outline: none;
-  border-color: var(--o-color-primary);
-  box-shadow: var(--mo-focus);
+}
+
+.o-said-composer__send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mo-s-9);
+  block-size: var(--mo-s-9);
+  border: 0;
+  border-radius: var(--mo-r-full);
+  background: var(--mo-indigo);
+  color: var(--o-color-on-primary);
+  cursor: pointer;
+  transition: background-color var(--mo-fast) var(--mo-ease), transform var(--mo-fast) var(--mo-ease);
+}
+
+.o-said-composer__send svg {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
+.o-said-composer__send:hover:not(:disabled) {
+  background: var(--mo-indigo-hover);
+}
+
+.o-said-composer__send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.o-said-composer__stop {
+  flex: none;
+  min-block-size: var(--mo-s-9);
+  padding-inline: var(--mo-s-4);
+  border: 0;
+  border-radius: var(--mo-r-full);
+  background: var(--mo-danger);
+  color: var(--o-color-on-primary);
+  font-size: var(--mo-text-xs);
+  font-weight: var(--mo-weight-bold);
+  cursor: pointer;
+}
+
+.o-said-panel__privacy {
+  margin: 0;
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-xs);
+  text-align: center;
 }
 
 @media (width < 40em) {
