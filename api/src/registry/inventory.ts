@@ -252,7 +252,9 @@ export const INVENTORY_ENTRIES = [
           lf AS (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
           base AS (
             SELECT m.id, m.seq, m.occurred_at, m.movement_type::text AS type, m.item_id, i.code AS item_code, i.name AS item_name,
-                   u.code AS unit_code, m.location_id, loc.name AS location_name, m.batch_id, b.batch_number, m.qty_base,
+                   u.code AS unit_code, m.location_id,
+                   coalesce(loc.name, app.shown_transfer_location_name(m.transfer_id, m.location_id)) AS location_name,
+                   m.batch_id, b.batch_number, m.qty_base,
                    m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, m.reason, v.value_centimes,
                    CASE WHEN NOT app.has_permission('purchases.view') THEN NULL
                         WHEN m.source_type = 'site_direct'
@@ -280,7 +282,7 @@ export const INVENTORY_ENTRIES = [
                AND (NOT ('outgoing' = ANY ($1::text[])) OR m.qty_base < 0)
                AND ($3::text IS NULL
                     OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
-                    OR ($3::text = 'location' AND strpos(lower(coalesce(loc.name, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'location' AND strpos(lower(coalesce(loc.name, app.shown_transfer_location_name(m.transfer_id, m.location_id), '')), lower($4::text)) > 0)
                     OR ($3::text = 'batch' AND strpos(lower(coalesce(b.batch_number, '')), lower($4::text)) > 0)
                     OR ($3::text = 'reason' AND strpos(lower(coalesce(m.reason, '')), lower($4::text)) > 0))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN m.item_id::text
@@ -353,14 +355,17 @@ export const INVENTORY_ENTRIES = [
           base AS (
             SELECT o.transfer_id AS id, o.seq, o.occurred_at, (o.movement_type = 'to_damaged') AS to_damaged, o.item_id,
                    i.code AS item_code, i.name AS item_name, u.code AS unit_code,
-                   o.location_id AS from_id, lf.name AS from_name, n.location_id AS to_id, lt.name AS to_name,
+                   o.location_id AS from_id,
+                   coalesce(lf.name, app.shown_transfer_location_name(o.transfer_id, o.location_id), '') AS from_name,
+                   n.location_id AS to_id,
+                   coalesce(lt.name, app.shown_transfer_location_name(n.transfer_id, n.location_id), '') AS to_name,
                    o.batch_id, b.batch_number, n.qty_base, o.reason
               FROM g, public.stock_movements o
               JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
               JOIN public.items i ON i.company_id = o.company_id AND i.id = o.item_id
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
-              JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
-              JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
+              LEFT JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
+              LEFT JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
               LEFT JOIN public.batches b ON b.company_id = o.company_id AND b.id = o.batch_id
              WHERE o.company_id = app.current_company_id()
                AND o.transfer_id IS NOT NULL AND o.qty_base < 0
@@ -369,7 +374,7 @@ export const INVENTORY_ENTRIES = [
                     OR ('to_damaged' = ANY ($1::text[]) AND o.movement_type = 'to_damaged'))
                AND ($3::text IS NULL
                     OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
-                    OR ($3::text = 'location' AND (strpos(lower(lf.name), lower($4::text)) > 0 OR strpos(lower(lt.name), lower($4::text)) > 0)))
+                    OR ($3::text = 'location' AND (strpos(lower(coalesce(lf.name, app.shown_transfer_location_name(o.transfer_id, o.location_id), '')), lower($4::text)) > 0 OR strpos(lower(coalesce(lt.name, app.shown_transfer_location_name(n.transfer_id, n.location_id), '')), lower($4::text)) > 0)))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN o.item_id::text
                     WHEN 'from_location' THEN o.location_id::text ELSE n.location_id::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -414,15 +419,18 @@ export const INVENTORY_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object('id', o.transfer_id, 'occurredAt', o.occurred_at, 'toDamaged', o.movement_type = 'to_damaged',
                                            'itemId', o.item_id, 'itemCode', i.code, 'itemName', i.name, 'unitCode', u.code,
-                                           'fromLocationId', o.location_id, 'fromLocationName', lf.name, 'toLocationId', n.location_id,
-                                           'toLocationName', lt.name, 'batchId', o.batch_id, 'batchNumber', b.batch_number,
+                                           'fromLocationId', o.location_id,
+                                           'fromLocationName', coalesce(lf.name, app.shown_transfer_location_name(o.transfer_id, o.location_id), ''),
+                                           'toLocationId', n.location_id,
+                                           'toLocationName', coalesce(lt.name, app.shown_transfer_location_name(n.transfer_id, n.location_id), ''),
+                                           'batchId', o.batch_id, 'batchNumber', b.batch_number,
                                            'qtyBase', n.qty_base::text, 'reason', o.reason)
                     FROM public.stock_movements o
                     JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
                     JOIN public.items i ON i.company_id = o.company_id AND i.id = o.item_id
                     JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
-                    JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
-                    JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
+                    LEFT JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
+                    LEFT JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
                     LEFT JOIN public.batches b ON b.company_id = o.company_id AND b.id = o.batch_id
                    WHERE o.company_id = app.current_company_id() AND o.transfer_id = $1 AND o.qty_base < 0
                    LIMIT 1) AS transfer
