@@ -316,6 +316,35 @@ describe('the socket handshake: closed 1008, Google never contacted', () => {
   });
 });
 
+describe('reply language (round 3b): the fake Gemini receives the owner app language as the default', () => {
+  it('voice_language ary -> Said is told to answer in Darija by default, and never from a transcript or a name; fr -> French', async () => {
+    const setLang = (l: string | null) =>
+      t.asAdmin((q) => q(`UPDATE memberships SET voice_language = $3 WHERE company_id = $1 AND user_id = $2`, [C.co.companyId, C.co.userIds.owner, l]));
+    const before = (
+      await t.asAdmin((q) => q<{ l: string | null }>(`SELECT voice_language AS l FROM memberships WHERE company_id = $1 AND user_id = $2`, [C.co.companyId, C.co.userIds.owner]))
+    )[0]!.l;
+    try {
+      for (const [lang, want, not] of [
+        ['ary', 'parle-lui en darija marocaine', 'parle-lui en français'],
+        ['fr', 'parle-lui en français', 'parle-lui en darija marocaine'],
+      ] as const) {
+        await setLang(lang);
+        const f = useFake({ script: [] });
+        const { c, sessionId } = await talkTo();
+        const sys = f.opened[0]!.systemText;
+        expect(sys).toContain(want);
+        expect(sys).not.toContain(not);
+        expect(sys).toContain("Réponds dans la langue qu'il a PARLÉE");
+        expect(sys).toContain('une transcription, un nom propre');
+        c.ws.send(JSON.stringify({ type: 'stop' }));
+        await closedOnce(sessionId);
+      }
+    } finally {
+      await setLang(before);
+    }
+  });
+});
+
 describe('a conversation (fake Gemini)', () => {
   it('happy path: start -> socket -> tool call -> answer -> stop; one ai_usage row, the session closed, the tool logged', async () => {
     const f = useFake({ tool: { name: 'caisses', args: {} } });
