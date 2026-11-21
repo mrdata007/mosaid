@@ -94,9 +94,9 @@ CREATE FUNCTION app.tg_ledger_settings_paused_guard() RETURNS trigger
 CREATE TRIGGER ledger_settings_paused_guard BEFORE UPDATE OF stock_posting ON public.ledger_settings
   FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_settings_paused_guard();
 
--- Security read H2: once a company has been activated (live OR paused) nothing can be typed into the carried-in past. While
--- the ledger is live the posters refuse it (period_locked); while it is PAUSED the triggers are silent, so these BEFORE
--- triggers say the same thing at entry time. Covered: invoices / credit notes / customer openings (becoming posted), the
+-- Security read H2 / verdict X1: once a company has been activated (live OR paused) nothing can be typed into the carried-in
+-- past. Live, most posters refuse it (period_locked) but the stock poster would skip it as before_start and leave the stock
+-- check red for good; paused, every trigger is silent. These BEFORE triggers refuse it at entry time in both states. Covered: invoices / credit notes / customer openings (becoming posted), the
 -- release of a retenue, payment status rows, cash box moves that post by themselves (opening, to_bank, from_bank,
 -- count_adjustment), stock movements, VAT withholdings (record and cancel), supplier openings. NOT covered on purpose: supplier
 -- bills and expenses dated before the start (live they slide to the first open day; the replay of a resume does the same).
@@ -108,8 +108,9 @@ CREATE FUNCTION app.tg_ledger_pause_past_guard() RETURNS trigger
     v_set  public.ledger_settings;
     v_date date;
   BEGIN
-    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = NEW.company_id;
-    IF NOT FOUND OR v_set.live OR v_set.books_start IS NULL THEN
+    -- FOR SHARE: the same lock the posters take, so a pause in flight is seen.
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = NEW.company_id FOR SHARE;
+    IF NOT FOUND OR v_set.books_start IS NULL THEN
       RETURN NEW;
     END IF;
     IF TG_TABLE_NAME = 'invoices' THEN
@@ -516,6 +517,9 @@ CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
       SELECT p.source_type, p.source_id, p.source_event
         FROM app._ledger_pending_events(p_company) p
        WHERE p.event_date >= p_from OR p.source_type IN ('supplier_invoice', 'expense')   -- bills / expenses typed during a pause slide (H2)
+          -- cash rows that only get a skip row (written by an expense / a payment), whatever their date (X2)
+          OR (p.source_type = 'cash_movement' AND EXISTS (SELECT 1 FROM public.cash_movements m
+                                                           WHERE m.id = p.source_id AND m.kind IN ('expense', 'reversal', 'payment_in', 'payment_out')))
        ORDER BY p.event_date, p.rnk, p.ord1, p.ord2, p.source_type, p.source_id
     LOOP
       PERFORM app._ledger_event_post(r.source_type, r.source_id, r.source_event);
@@ -717,6 +721,7 @@ CREATE FUNCTION app.ledger_activate(p_books_start date, p_recovers_vat boolean, 
     v_t0       timestamptz := clock_timestamp();
     v_carry    integer := 0;
     v_replayed integer := 0;
+    v_totals   jsonb := '[]'::jsonb;
     v_all      jsonb;
     v_bad      jsonb;
     v_ok       boolean;
@@ -759,12 +764,19 @@ CREATE FUNCTION app.ledger_activate(p_books_start date, p_recovers_vat boolean, 
       PERFORM app._ledger_ensure_period(v_company, (p_books_start + interval '1 year')::date);
       -- Steps 3 and 4.
       v_carry := app._ledger_carry_in(v_company, p_books_start);
+      SELECT coalesce(jsonb_agg(jsonb_build_object('account', q.code, 'name', q.name, 'debit', q.dr, 'credit', q.cr) ORDER BY q.code), '[]'::jsonb) INTO v_totals
+        FROM (SELECT a.code, a.name, sum(l.debit_centimes)::bigint AS dr, sum(l.credit_centimes)::bigint AS cr
+                FROM public.ledger_lines l
+                JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+                JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+               WHERE l.company_id = v_company AND e.source_type = 'ledger_carry_in'
+               GROUP BY a.code, a.name) q;
       v_replayed := app._ledger_replay(v_company, p_books_start);
       -- Step 5.
       SELECT c.p_all, c.p_bad INTO v_all, v_bad FROM app._ledger_checks_json() c;
       v_ok := jsonb_array_length(v_bad) = 0;
       v_res := jsonb_build_object('ok', v_ok, 'dry_run', p_dry_run, 'books_start', p_books_start,
-                                  'carry_in_entries', v_carry, 'events_replayed', v_replayed,
+                                  'carry_in_entries', v_carry, 'carry_in_totals', v_totals, 'events_replayed', v_replayed,
                                   'checks', v_all, 'diffs', v_bad);
       IF p_dry_run THEN
         RAISE EXCEPTION 'dry run' USING ERRCODE = 'P0A01';

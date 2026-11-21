@@ -428,9 +428,19 @@ describe('per_move mode', () => {
   });
 });
 
+/** The poster's before_start branch is only reachable with the entry guard of 0237 switched off (the guard refuses such a movement). */
+async function unguarded<T>(fn: () => Promise<T>): Promise<T> {
+  await rows('ALTER TABLE stock_movements DISABLE TRIGGER ledger_pause_guard');
+  try {
+    return await fn();
+  } finally {
+    await rows('ALTER TABLE stock_movements ENABLE TRIGGER ledger_pause_guard');
+  }
+}
+
 describe('stock before books_start (verdict F1)', () => {
   it('the first month entry counts against 8900 only the openings dated on/after books_start; the carry-in owns the earlier stock', async () => {
-    const pre = await mv(S, 'opening', S.cat.wood, 2, 20000, '2025-02-10T10:00:00Z');
+    const pre = await unguarded(() => mv(S, 'opening', S.cat.wood, 2, 20000, '2025-02-10T10:00:00Z'));
     expect(await reason(pre)).toBe('before_start');
     // the carry-in of Task 8, simulated: books the pre-start stock at books_start
     await rows(
@@ -457,7 +467,7 @@ describe('basis, switch and isolation', () => {
   });
 
   it('a movement dated before books_start -> no entry, reason before_start (the check shows it until the carry-in of Task 8 books it)', async () => {
-    const old = await mv(X, 'receipt', X.cat.wood, 1, 5000, '2024-06-01T10:00:00Z');
+    const old = await unguarded(() => mv(X, 'receipt', X.cat.wood, 1, 5000, '2024-06-01T10:00:00Z'));
     expect(await entriesOf(old)).toEqual([]);
     expect(await reason(old)).toBe('before_start');
     expect((await stockChecks(X)).find((x) => x.code === 'stock:3111')!.diff_centimes).toBe('-5000');

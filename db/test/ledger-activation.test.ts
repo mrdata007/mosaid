@@ -36,7 +36,7 @@ interface Co extends InvoicingCo {
 // helpers (same shapes as the Task 4-7 tests)
 // ---------------------------------------------------------------------------------------------
 
-const instrument = (): string => JSON.stringify({ number: `N-${randomUUID().slice(0, 6)}`, bank_name: 'Banque Test' });
+const instrument = (extra: object = {}): string => JSON.stringify({ number: `N-${randomUUID().slice(0, 6)}`, bank_name: 'Banque Test', ...extra });
 const custPay = (c: InvoicingCo, method: string, amount: number, on: string, opts: { instr?: string; box?: string | null; allocs?: object[] } = {}): Promise<string> =>
   val<string>(
     c.as('office'),
@@ -49,6 +49,14 @@ const suppPay = (c: InvoicingCo, method: string, amount: number, on: string): Pr
     `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`,
     [c.p.supplier, method, amount, on],
   );
+const suppPayI = (c: InvoicingCo, method: string, amount: number, on: string, instr: string): Promise<string> =>
+  val<string>(
+    c.as('admin'),
+    `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`,
+    [c.p.supplier, method, amount, on, instr],
+  );
+const setStatusAdmin = (c: InvoicingCo, payment: string, status: string, on: string): Promise<unknown> =>
+  t.asUser(c.as('admin'), (q) => q(`SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)`, [payment, status, on]));
 const setStatus = (c: InvoicingCo, payment: string, status: string, on: string): Promise<unknown> =>
   t.asUser(c.as('office'), (q) => q(`SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)`, [payment, status, on]));
 const postInv = async (c: InvoicingCo, lines: object[], date: string, customer = c.p.customer): Promise<string> => {
@@ -167,6 +175,7 @@ interface Activation {
   dry_run: boolean;
   books_start: string;
   carry_in_entries: number;
+  carry_in_totals: { account: string; debit: number; credit: number }[];
   events_replayed: number;
   checks: { code: string; diff: number; blocking: boolean }[];
   diffs: { code: string; diff: number }[];
@@ -622,7 +631,14 @@ describe('pause and resume', () => {
     await expect(val(c.as('office'), `SELECT app.set_customer_opening_balance($1, 45000, '2025-12-01', '2025-12-01')::text AS v`, [c.p.customer])).rejects.toThrow('period_locked');
     // a supplier bill dated before the start is allowed (it slides, as when live)
     const late = await bill(c, 1200, 200, freeLine(1200, 200), '2025-12-15');
+    // so is a cash expense: its cash row only gets a skip row at the replay (verdict X2)
+    await val(c.as('admin'), `SELECT app.post_cash_movement($1, 'opening', 100000, '2026-01-02')::text AS v`, [c.box]);
+    const cashExp = await expense(c, { expense_date: '2025-12-10', paid_from: 'cash', cash_register_id: c.box });
     await t.asUser(c.owner, (q) => q('SELECT app.ledger_resume_once($1)', [randomUUID()]));
+    const ce = (await rows<{ d: string; doc: string }>(`SELECT entry_date::text AS d, doc_date::text AS doc FROM ledger_entries WHERE company_id = $1 AND source_type = 'expense' AND source_id = $2`, [co, cashExp]))[0]!;
+    expect(ce).toEqual({ d: '2026-01-01', doc: '2025-12-10' });
+    expect((await allChecks(c.owner)).find((x) => x.code === 'events_posted')!.diff).toBe('0');
+    expect((await allChecks(c.owner)).find((x) => x.code === 'cash:' + c.box)!.diff).toBe('0');
     expect((await settings(co)).live).toBe(true);
     const e = (await rows<{ d: string; doc: string }>(`SELECT entry_date::text AS d, doc_date::text AS doc FROM ledger_entries WHERE company_id = $1 AND source_type = 'supplier_invoice' AND source_id = $2`, [co, late]))[0]!;
     expect(e).toEqual({ d: '2026-01-01', doc: '2025-12-15' });
@@ -708,6 +724,121 @@ describe('expense cancelled after a carried-in confirm', () => {
     expect(r.find((x) => x.code === 'purchase_vat_docs')!.diff).toBe('0');
     expect(await badChecks(c.owner)).toEqual([]);
     await expectLedgerClean(t, c.owner);
+  });
+});
+
+describe('typed after go-live, dated before it (verdict X1), live', () => {
+  it('a stock movement dated before the start is refused (period_locked) in both stock modes while live; checks clean', async () => {
+    for (const mode of ['monthly', 'per_move'] as const) {
+      const c = await fresh();
+      await rows(`UPDATE ledger_settings SET stock_posting = $2 WHERE company_id = $1`, [c.co.companyId, mode]);
+      await mv(c, 'receipt', c.cat.wood, 10, 100000, '2025-06-01T10:00:00Z');
+      await activate(c.owner);
+      await expect(mv(c, 'receipt', c.cat.wood, 1, 5000, '2025-10-01T10:00:00Z')).rejects.toThrow('period_locked');
+      await expect(mv(c, 'delivery', c.cat.wood, 1, null, '2025-10-01T10:00:00Z')).rejects.toThrow('period_locked');
+      expect(await badChecks(c.owner)).toEqual([]);
+      await mv(c, 'receipt', c.cat.wood, 1, 5000, '2026-02-01T10:00:00Z');
+      expect(await badChecks(c.owner)).toEqual([]);
+    }
+  });
+
+  it('a supplier bill dated before the start while live slides to the first open day; a payment and a cash opening are refused', async () => {
+    const c = await fresh();
+    await activate(c.owner);
+    const late = await bill(c, 1200, 200, goodsLine(c, 1200, 200), '2025-12-15');
+    const e = (await rows<{ d: string }>(`SELECT entry_date::text AS d FROM ledger_entries WHERE company_id = $1 AND source_id = $2`, [c.co.companyId, late]))[0]!;
+    expect(e.d).toBe('2026-01-01');
+    await expect(custPay(c, 'transfer', 1000, '2025-12-20')).rejects.toThrow('period_locked');
+    await expect(val(c.as('admin'), `SELECT app.post_cash_movement($1, 'opening', 100, '2025-12-01')::text AS v`, [c.box])).rejects.toThrow('period_locked');
+    expect(await badChecks(c.owner)).toEqual([]);
+  });
+});
+
+describe('carry-in of every family, open on the start (pilot cases)', () => {
+  const totals = (r: Activation): Record<string, string> => Object.fromEntries(r.carry_in_totals.map((x) => [x.account, `${x.debit}/${x.credit}`]));
+
+  it('LCN in hand (3425), cheque deposited (51112), LCN deposited (51132): carried, then cleared after and back to 0', async () => {
+    const c = await fresh();
+    const lcnHand = await custPay(c, 'lcn', 30000, '2025-10-01', { instr: instrument({ due_date: '2026-03-01' }) });
+    const lcnDep = await custPay(c, 'lcn', 20000, '2025-10-02', { instr: instrument({ due_date: '2026-03-01' }) });
+    await setStatus(c, lcnDep, 'deposited', '2025-12-20');
+    const chqDep = await custPay(c, 'cheque', 10000, '2025-11-01', { instr: instrument() });
+    await setStatus(c, chqDep, 'deposited', '2025-12-22');
+    const r = await dry(c.owner);
+    expect(r.ok).toBe(true);
+    expect(totals(r)['51112']).toBe('10000/0');
+    expect(totals(r)['51132']).toBe('20000/0');
+    await activate(c.owner);
+    const co = c.co.companyId;
+    expect(await balance(co, '3425', { customer: c.p.customer })).toBe(30000);
+    expect(await balance(co, '51112')).toBe(10000);
+    expect(await balance(co, '51132')).toBe(20000);
+    expect(await badChecks(c.owner)).toEqual([]);
+    await setStatus(c, lcnHand, 'cleared', '2026-02-01');
+    await setStatus(c, lcnDep, 'cleared', '2026-02-02');
+    await setStatus(c, chqDep, 'cleared', '2026-02-03');
+    expect(await balance(co, '3425')).toBe(0);
+    expect(await balance(co, '51112')).toBe(0);
+    expect(await balance(co, '51132')).toBe(0);
+    expect(await badChecks(c.owner)).toEqual([]);
+    await expectLedgerClean(t, c.owner);
+  });
+
+  it('supplier cheque issued (51419) and LCN to pay (4415) open on the start, cleared after: back to 0', async () => {
+    const c = await fresh();
+    const chq = await suppPayI(c, 'cheque', 40000, '2025-12-01', instrument());
+    const lcn = await suppPayI(c, 'lcn', 25000, '2025-12-02', instrument({ due_date: '2026-03-01' }));
+    const r = await dry(c.owner);
+    expect(r.ok).toBe(true);
+    expect(totals(r)['51419']).toBe('0/40000');
+    await activate(c.owner);
+    const co = c.co.companyId;
+    expect(await balance(co, '51419')).toBe(-40000);
+    expect(await balance(co, '4415', { supplier: c.p.supplier })).toBe(-25000);
+    expect(await badChecks(c.owner)).toEqual([]);
+    await setStatusAdmin(c, chq, 'cleared', '2026-02-01');
+    await setStatusAdmin(c, lcn, 'cleared', '2026-02-02');
+    expect(await balance(co, '51419')).toBe(0);
+    expect(await balance(co, '4415')).toBe(0);
+    expect(await badChecks(c.owner)).toEqual([]);
+  });
+
+  it('VAT withheld before the start is netted; one cancelled after the start posts its mirror', async () => {
+    const c = await fresh();
+    const inv = await postInv(c, [serviceLine(100000, 'Pose')], '2025-03-01');
+    const w = (
+      await rows<{ id: string }>(
+        `INSERT INTO ledger_vat_withholdings (company_id, invoice_id, amount_centimes, withheld_on, certificate_ref, created_by) VALUES ($1, $2, 12000, '2025-05-01', 'ATT-8', $3) RETURNING id::text AS id`,
+        [c.co.companyId, inv, c.co.userIds.owner],
+      )
+    )[0]!.id;
+    expect((await dry(c.owner)).ok).toBe(true);
+    await activate(c.owner);
+    const co = c.co.companyId;
+    expect(await balance(co, '3421', { customer: c.p.customer })).toBe(120000 - 12000);
+    expect(await reasonOf(co, 'vat_withholding', w, 'record')).toBe('before_start');
+    expect(await badChecks(c.owner)).toEqual([]);
+    await val(c.as('office'), 'SELECT app.cancel_vat_withholding_once($1, $2, $3)::text AS v', [randomUUID(), w, 'erreur']);
+    expect(await balance(co, '3421', { customer: c.p.customer })).toBe(120000);
+    expect(await reasonOf(co, 'vat_withholding', w, 'cancel')).toBe('posted');
+    expect(await badChecks(c.owner)).toEqual([]);
+  });
+
+  it('an unallocated customer payment and a supplier advance before the start: credit on 3421, debit on 4411, per-partner drill-down at 0', async () => {
+    const c = await fresh();
+    await custPay(c, 'transfer', 50000, '2025-11-01');
+    await suppPay(c, 'transfer', 30000, '2025-11-02');
+    const r = await dry(c.owner);
+    expect(r.ok).toBe(true);
+    expect(totals(r)['3421']).toBe('0/50000');
+    expect(totals(r)['4411']).toBe('30000/0');
+    await activate(c.owner);
+    const co = c.co.companyId;
+    expect(await balance(co, '3421', { customer: c.p.customer })).toBe(-50000);
+    expect(await balance(co, '4411', { supplier: c.p.supplier })).toBe(30000);
+    expect(await badChecks(c.owner)).toEqual([]);
+    const cust = await t.asUser(c.owner, (q) => q<{ diff_centimes: string }>(`SELECT diff_centimes::text FROM app.ledger_checks_by_partner('customer')`));
+    expect(cust.map((x) => x.diff_centimes)).toEqual(['0']);
   });
 });
 
