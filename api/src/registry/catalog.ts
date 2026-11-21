@@ -30,7 +30,7 @@ export const CATALOG_ENTRIES = [
   registerOp(itemsList, {
     sql: `SELECT i.id::text AS id, i.code, i.name, i.photo_path, i.base_unit_id::text AS base_unit_id,
                  i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active, i.invoice_policy,
-                 CASE WHEN (SELECT app.has_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft', 'production.draft']))
+                 CASE WHEN (SELECT app.has_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']))
                         THEN coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
                                         WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::text END AS qty_base,
                  -- 0061: sale price in the company's current mode, sale_prices.view (never the shop account's)

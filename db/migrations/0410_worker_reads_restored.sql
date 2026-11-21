@@ -1,25 +1,79 @@
 -- 0410: loosen X1-005 (0402) where it was too strict (lead ruling 2026-11-21, product calls handed
--- over by Ali). 0402 is not edited; this migration replaces two of its pieces and adds the sliding
--- PIN window (3).
+-- over by Ali). 0402 is not edited; this migration replaces two of its pieces, adds the worker read
+-- helpers and the sliding PIN window.
 --
 -- 1. locations_select back to the 0230 rule: a chantier store is hidden only by
 --    app.hidden_stock_locations() (0170 / 0171 / 0230: site-scoped callers, other sites' stores).
 --    Office roles (rh, driver, worker, ...) read every company location again, as before 0402.
--- 2. app.list_employee_faces(): the worker role (production.draft) on a personal login reads the
---    poste "Qui êtes-vous" picker again. The faces carry no money (id, name, photo path only).
+-- 2. Worker read helpers. The worker template holds one code, production.draft; it is the marker
+--    "works on the shop floor" for READS ONLY (runs, stock quantities, the faces picker):
+--      app.holds_worker_marker() -> boolean: the caller's active role holds production.draft. Unlike
+--        app.has_permission it does NOT drop the code on an AI connector device: production.draft is
+--        not connector_safe because it WRITES; as a read marker the connector reads what the same
+--        person reads on the phone (as every member did before 0402). Never use it to allow a write.
+--      app.has_any_permission_or_worker(text[]) -> boolean, app.require_any_permission_or_worker(text[])
+--        -> void (raises forbidden_role): has_any_permission(codes) OR the marker.
+-- 3. app.list_employee_faces(): the worker on a personal login reads the poste "Qui êtes-vous"
+--    picker again. The faces carry no money (id, name, photo path only).
+-- 4. auth.renew_step_up: the sliding PIN window (below).
 --
 -- Kept from 0402: app.has_any_permission / require_any_permission, post_stock_movement_once,
 -- project_tasks_select (a worker sees only its own assigned tasks), and the chatter_members,
 -- ai_budget_state and ai_connector_settings gates.
 --
--- The API side of the ruling (no migration needed): runs.list / runs.get and stock.on_hand,
--- stock.items, batches.list accept production.draft again (quantities only; value, unit cost,
--- labour and wages stay behind stock_value.view / costs.view / wages.view); items.list shows
--- qtyBase to production.draft. items.get, stock.reorder and batches.suggest stay closed to it.
+-- API side (registry SQL): runs.list / runs.get, stock.on_hand, stock.items and batches.list gate on
+-- app.require_any_permission_or_worker; items.list qtyBase on app.has_any_permission_or_worker.
+-- Quantities only: value, unit cost, labour and wages stay behind stock_value.view / costs.view /
+-- wages.view. items.get, stock.reorder and batches.suggest stay closed to the worker.
 
 ALTER POLICY locations_select ON public.locations
   USING (company_id = (SELECT app.current_company_id())
          AND NOT (id = ANY ((SELECT app.hidden_stock_locations())::uuid[])));
+
+CREATE FUNCTION app.holds_worker_marker() RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT EXISTS (
+      SELECT 1
+        FROM public.memberships m
+        JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+        JOIN public.role_permissions rp ON rp.company_id = r.company_id AND rp.role_id = r.id
+       WHERE m.company_id = app.current_company_id()
+         AND m.user_id = app.current_user_id()
+         AND m.active
+         AND r.active
+         AND rp.permission_code = 'production.draft'
+    )
+  $$;
+ALTER FUNCTION app.holds_worker_marker() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.holds_worker_marker() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.holds_worker_marker() TO app_user;
+
+CREATE FUNCTION app.has_any_permission_or_worker(p_codes text[]) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT app.has_any_permission(p_codes) OR app.holds_worker_marker()
+  $$;
+ALTER FUNCTION app.has_any_permission_or_worker(text[]) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.has_any_permission_or_worker(text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.has_any_permission_or_worker(text[]) TO app_user;
+
+CREATE FUNCTION app.require_any_permission_or_worker(p_codes text[]) RETURNS void
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app.require_member();
+    IF NOT app.has_any_permission_or_worker(p_codes) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+  END
+  $$;
+ALTER FUNCTION app.require_any_permission_or_worker(text[]) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.require_any_permission_or_worker(text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.require_any_permission_or_worker(text[]) TO app_user;
 
 CREATE OR REPLACE FUNCTION app.list_employee_faces() RETURNS TABLE (id uuid, display_name text, face_photo_path text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -28,7 +82,7 @@ CREATE OR REPLACE FUNCTION app.list_employee_faces() RETURNS TABLE (id uuid, dis
   BEGIN
     PERFORM app.require_member();
     IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = app.current_user_id() AND u.is_shop_account)
-       AND NOT app.has_any_permission(ARRAY['employees.view', 'production.manage', 'attendance.draft', 'production.draft']) THEN
+       AND NOT app.has_any_permission_or_worker(ARRAY['employees.view', 'production.manage', 'attendance.draft']) THEN
       RAISE EXCEPTION 'forbidden_role';
     END IF;
     RETURN QUERY
@@ -39,7 +93,8 @@ CREATE OR REPLACE FUNCTION app.list_employee_faces() RETURNS TABLE (id uuid, dis
   END
   $$;
 
--- 3. Sliding PIN window (Ali 2026-11-21: "not on every action, not too often"). The API's
+
+-- 4. Sliding PIN window (Ali 2026-11-21: "not on every action, not too often"). The API's
 --    STEP_UP_MS is 60 minutes; a step-up op that passes the PIN gate calls this inside its own
 --    transaction (kept only if the op commits), so the window restarts at each protected action.
 --    Renews only a live, non-shared, non-shop session whose PIN is still inside the same 60 minutes

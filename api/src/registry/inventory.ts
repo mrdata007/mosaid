@@ -64,6 +64,8 @@ const STOCK_READ_PERMS = [
 // 0410 (lead ruling on X1-005): the worker role (production.draft) reads stock QUANTITIES again on
 // stock.on_hand, stock.items and batches.list (value and unit cost stay behind stock_value.view /
 // costs.view in the CASEs, as before). items.get, stock.reorder and batches.suggest keep STOCK_READ_PERMS.
+// The SQL checks the worker through app.require_any_permission_or_worker (0410): production.draft is a
+// read marker there, so an AI connector reads what the same person reads on the phone.
 const STOCK_QTY_READ_PERMS = [...STOCK_READ_PERMS, 'production.draft'] as const;
 
 // runs.list / runs.get: production.draft (the worker) reads runs again; labour stays behind costs.view
@@ -72,7 +74,7 @@ const RUNS_READ_PERMS = ['production.manage', 'production.confirm', 'costs.view'
 
 export const INVENTORY_ENTRIES = [
   registerOp(stockOnHand, {
-    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft', 'production.draft']) AS ok),
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
           lf AS (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
           base AS (
             SELECT l.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, l.location_id,
@@ -130,7 +132,7 @@ export const INVENTORY_ENTRIES = [
   // item_costs total: that table's policy shows it with stock_value.view only, never to a site-scoped caller (app.can_see_stock_value, 0170), and the CASE keeps it
   // null (not 0) for everyone else. unitCostCentimes: see the note above INVENTORY_ENTRIES.
   registerOp(stockItems, {
-    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft', 'production.draft']) AS ok),
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
           low AS (SELECT s.item_id FROM app.low_stock_items() s),
           base AS (
             SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base, i.invoice_policy,
@@ -466,7 +468,7 @@ export const INVENTORY_ENTRIES = [
   }),
 
   registerOp(batchesList, {
-    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft', 'production.draft']) AS ok),
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
           base AS (
             SELECT b.id, b.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, b.batch_number, b.expiry_date, b.created_at,
                    coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
@@ -528,7 +530,7 @@ export const INVENTORY_ENTRIES = [
   }),
 
   registerOp(runsList, {
-    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['production.manage', 'production.confirm', 'costs.view', 'production.draft']) AS ok),
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['production.manage', 'production.confirm', 'costs.view']) AS ok),
           base AS (
             SELECT r.id, r.number, r.year, r.status::text AS status, r.product_id, p.name AS product_name, r.quantity, r.output_qty,
                    r.is_abnormal, r.needs_check, r.project_id, pj.name AS project_name, un.code AS unit_code, r.created_at, r.closed_at
@@ -588,7 +590,7 @@ export const INVENTORY_ENTRIES = [
   // has_permission('costs.view') (a correlated sub-select, evaluated only for that branch); everyone
   // else gets null. The output value holds labour too: costs.view AND stock_value.view.
   registerOp(runsGet, {
-    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['production.manage', 'production.confirm', 'costs.view', 'production.draft']) AS ok),
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['production.manage', 'production.confirm', 'costs.view']) AS ok),
           r AS (
             SELECT r.*, p.name AS product_name, pj.name AS project_name, un.code AS unit_code,
                    (SELECT app.has_permission('costs.view')) AS cv,
