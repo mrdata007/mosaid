@@ -7,6 +7,7 @@ import {
   billsGet,
   billsList,
   cashRegisters,
+  cashRegistersCreate,
   paymentsGet,
   paymentsList,
   supplierPaymentsGet,
@@ -16,7 +17,7 @@ import {
   vatSummary,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { int, pageOf, str, strOrNull } from '../rows.js';
+import { idOf, int, pageOf, str, strOrNull } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -434,5 +435,12 @@ export const ACCOUNTING_ENTRIES = [
     params: () => [],
     guard: { permission: 'cash.view' },
     map: (rows) => arr(col(rows, 'list')) as never,
+  }),
+
+  registerOp(cashRegistersCreate, {
+    sql: 'SELECT app.create_cash_register_once($1::uuid, $2::text, $3::text)::text AS id',
+    params: (i) => [i.clientEventId, i.name, i.photoPath],
+    guard: { permission: 'cash.manage' },
+    map: idOf,
   }),
 ];

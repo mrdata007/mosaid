@@ -4,7 +4,7 @@
 // and credit notes are invoices.list / invoices.get (invoicing.ts, filters 'invoices' / 'credit_notes').
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { GroupKey, Id, listPage, listQuery, Timestamp } from './common.js';
+import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Timestamp } from './common.js';
 import { DocumentPayment, PaymentState } from './invoicing.js';
 import { IsoDate } from './sales.js';
 
@@ -195,6 +195,18 @@ export const cashRegisters = defineOp({
   ),
 });
 
+/** cash.manage (PIN required, replay-safe). Create a cash register (0032 / 0400). */
+export const cashRegistersCreate = defineOp({
+  name: 'cash.create_register',
+  stepUp: true,
+  input: z.strictObject({
+    clientEventId: Id,
+    name: z.string().trim().min(1).max(120),
+    photoPath: PhotoPath.nullable().default(null),
+  }),
+  output: IdAnswer,
+});
+
 const CountSum = z.strictObject({ count: z.number().int(), centimes: z.number().int() });
 
 /**
@@ -229,4 +241,5 @@ export const ACCOUNTING_OPS = [
   payablesAging,
   vatSummary,
   cashRegisters,
+  cashRegistersCreate,
 ] as const;
