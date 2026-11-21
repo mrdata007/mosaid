@@ -48,7 +48,7 @@ function stage(f: Fixture, lines: GridRows = rows, closing = '17735000', event =
 }
 
 const linesOf = (f: Fixture, statement: string) =>
-  call<{ id: string; label: string }>(f, 'SELECT id,label FROM app.bank_lines($1)', [statement]);
+  call<{ id: string; label: string; accountant_review:boolean }>(f, 'SELECT id,label,accountant_review FROM app.bank_lines($1)', [statement]);
 const statementOf = (f: Fixture, id: string) =>
   call<{ status: string; checks: object[] }>(f, 'SELECT status,checks FROM app.bank_statements_list() WHERE id=$1', [id]);
 const propose = (f: Fixture, id: string) =>
@@ -225,9 +225,9 @@ it('suggests an opposite-side rejection and bounces a cheque on the bank date on
 
 it('sets aside CNSS debits at import and allows an unmatched ordinary line to be flagged by a person', async () => {
   const f = await fixture();
-  const [tax, other] = await linesOf(f, await stage(f, [['2025-11-01', 'PRELEVEMENT CNSS FICTIF', '-100', null],
+  const [tax, other] = await linesOf(f, await stage(f, [['2025-11-01', 'PRELEVEMENT CNSS 0000 1111 2222 3333 4444 5555', '-100', null],
   ['2025-11-02', 'AUTRE', '-200', null]], '11999700'));
-  expect(await call(f, 'SELECT app.bank_accountant_flag($1) AS flag', [tax!.id])).toEqual([{ flag: true }]);
+  expect(tax!.accountant_review).toBe(true);
   await expect(one(f, 'SELECT app.bank_accountant_once($1,$2,false) AS id', [randomUUID(), tax!.id])).rejects.toThrow('invalid_transition');
   await one(f, 'SELECT app.bank_accountant_once($1,$2,true) AS id', [randomUUID(), other!.id]);
   await expect(confirm(f, other!.id, [link(randomUUID(), '1')])).rejects.toThrow('invalid_transition');

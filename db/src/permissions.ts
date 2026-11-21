@@ -142,7 +142,7 @@ export const PERMISSIONS: readonly Permission[] = [
   // sage-task-3
   { code: 'bank.view', requires: ['cash.view', 'payments.view', 'supplier_payments.view'], shopSafe: false, connectorSafe: false },
   { code: 'bank.import', requires: ['bank.view'], shopSafe: false, connectorSafe: false },
-  { code: 'bank.reconcile', requires: ['bank.view', 'payments.record', 'supplier_payments.record', 'cash.manage'], shopSafe: false, connectorSafe: false },
+  { code: 'bank.reconcile', requires: ['bank.view', 'payments.record', 'supplier_payments.record'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);

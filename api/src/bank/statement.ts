@@ -9,6 +9,7 @@ const fields = [
   { key: 'debit', aliases: ['Débit'] },
   { key: 'credit', aliases: ['Crédit'] },
   { key: 'amount', aliases: ['Montant', 'Montant MAD'] },
+  { key: 'currency', aliases: ['Devise', 'Code devise', 'Currency'] },
   { key: 'balance', aliases: ['Solde', 'Solde après opération', 'Solde progressif'] },
 ];
 
@@ -24,6 +25,10 @@ function invalid(): never {
 }
 
 function money(value: ImportCell): bigint {
+  if (typeof value === 'string') {
+    if (/^\(\s*[+-]/.test(value)) invalid();
+    if (/^\+\d/.test(value)) value = value.slice(1);
+  }
   const parsed = parseMoney(value);
   if (!parsed.ok) invalid();
   return BigInt(parsed.centimes);
@@ -46,6 +51,7 @@ export async function readStatement(bytes: Buffer): Promise<StatementLine[]> {
   for (const row of rows) {
     if (row.every(cell => cell === null)) continue;
     const cell = (key: string) => row[columns.get(key) ?? -1] ?? null;
+    if (columns.has('currency') && !['MAD', 'DH', 'DHS'].includes(String(cell('currency')).toUpperCase())) invalid();
     const date = parseDate(cell('date'));
     const label = cell('label');
     if (!date.ok || typeof label !== 'string' || isFormulaNoValue(label)) invalid();

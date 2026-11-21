@@ -15,8 +15,15 @@ beforeAll(async () => {
   const a = await seedCompany(t, 'API relevés fictifs A');
   const b = await seedCompany(t, 'API relevés fictifs B');
   const session = (company: typeof a, userId = company.userIds.owner) => ({ companyId: company.companyId, userId, deviceId: company.deviceId, pinVerifiedAt: new Date() });
+  for (const [person, permission] of [['rh','bank.reconcile'],['office','cash.manage']] as const) {
+    await t.asUser(session(a), async q => {
+      const [role] = await q<{id:string}>('SELECT app.create_role($1,NULL,false) AS id', ['Test '+permission]);
+      await q('SELECT app.set_role_permissions($1,$2::text[])', [role!.id,[permission]]);
+      await q('SELECT app.set_member_role($1,$2)', [a.userIds[person],role!.id]);
+    });
+  }
   pool = poolFor(t);
-  app = buildServer({ db: pool, config: testConfig(), sessions: fakeSessions({ a: session(a), b: session(b), stale: { ...session(a), pinVerifiedAt: null }, worker: session(a, a.userIds.worker) }) });
+  app = buildServer({ db: pool, config: testConfig(), sessions: fakeSessions({ a: session(a), b: session(b), stale: { ...session(a), pinVerifiedAt: null }, reconciler: session(a,a.userIds.rh), cashier: session(a,a.userIds.office), worker: session(a, a.userIds.worker) }) });
   const key = randomUUID();
   await t.asAdmin(async q => {
     await q('INSERT INTO company_file_keys(id,company_id,wrapped_key) VALUES ($1,$2,$3)', [key, a.companyId, 'test:' + Buffer.alloc(60).toString('base64')]);
@@ -45,7 +52,9 @@ it('requires a fresh PIN and bank reconciliation rights for confirm and undo', a
   const body = { clientEventId: randomUUID(), lineId: randomUUID(), items: [{ kind: 'payment', id: randomUUID(), amount: '100', action: 'clear' }] };
   for (const [name, input] of [['confirm', body], ['undo', { clientEventId: randomUUID(), matchId: randomUUID() }]] as const) {
     expect((await op('bank_statements.' + name, 'stale', input)).json().code).toBe('pin_required');
-    expect((await op('bank_statements.' + name, 'worker', input)).json().code).toBe('forbidden_role');
+    for (const token of ['worker','reconciler','cashier']) {
+      expect((await op('bank_statements.' + name, token, input)).json().code).toBe('forbidden_role');
+    }
   }
 });
 

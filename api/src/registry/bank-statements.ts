@@ -12,7 +12,7 @@ export const BANK_STATEMENT_ENTRIES = [
   registerOp(bankStatementLines, {
     guard: view, params: i => [i.statementId],
     sql: `SELECT id::text,line_no AS line,booked_on::text AS date,label,amount_centimes::text AS amount,
-      printed_centimes::text AS balance,app.bank_accountant_flag(id) AS "accountantReview" FROM app.bank_lines($1)`,
+      printed_centimes::text AS balance,accountant_review AS "accountantReview" FROM app.bank_lines($1)`,
   }),
   registerOp(bankStatementProposals, {
     guard: view, params: i => [i.lineId],

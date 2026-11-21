@@ -32,3 +32,11 @@ describe('synthetic MAD bank layouts', () => {
     await expect(readStatement(Buffer.from(input))).rejects.toThrow();
   });
 });
+
+it('accepts an explicit positive sign in MAD and refuses a foreign currency or contradictory sign', async () => {
+  const csv = (value: string, currency: string) =>
+    Buffer.from('Date;Libellé;Montant;Devise\r\n01/11/2026;Opération fictive;' + value + ';' + currency);
+  expect((await readStatement(csv('+0,01', 'MAD')))[0]?.amount).toBe(1n);
+  await expect(readStatement(csv('1,00', 'EUR'))).rejects.toThrow();
+  await expect(readStatement(csv('(-1,00)', 'MAD'))).rejects.toThrow();
+});
