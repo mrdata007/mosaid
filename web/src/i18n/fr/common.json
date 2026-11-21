@@ -21,7 +21,7 @@
     "creditHold": "Client bloqué pour crédit : la commande ne peut pas être confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.",
     "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "notFound": "Cet enregistrement n'existe pas ou n'est plus disponible.",
-    "busy": "Trop de demandes. Attendez une minute puis réessayez.",
+    "busy": "Le serveur est occupé ou trop sollicité en ce moment. Réessayez dans un instant.",
     "generic": "Une erreur est survenue. Réessayez.",
     "requestId": "Référence : {{id}}"
   }

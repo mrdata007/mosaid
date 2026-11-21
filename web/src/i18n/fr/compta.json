@@ -10,8 +10,7 @@
     "ledger_cli_required": "L'activation est trop longue pour cette fenêtre (plus de 15 secondes). Rien n'a été enregistré : demandez-nous de la lancer depuis le serveur (commande ledger-activate).",
     "ledger_not_live": "La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause.",
     "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
-    "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré."
-,
+    "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré.",
     "control_account": "Ce compte (stock, caisse, chèques ou effets en portefeuille) ne reçoit pas d'écriture manuelle : il suit les documents. Choisissez un autre compte."
   },
   "menu": {
