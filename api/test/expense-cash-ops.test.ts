@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
@@ -231,8 +231,39 @@ describe('cash.*', () => {
   });
 });
 
-// The two ledger assertions of the plan's Task 16 Step 1 need the ledger (Blocks B / C); the lead adds them.
-describe('ledger (added after Blocks B / C)', () => {
-  it.todo('an expense confirmed through the op posts its ledger entry (expenses.confirm -> ledger_entries row for the expense, then expectLedgerClean)');
-  it.todo('cash.count with a difference posts the adjustment entry (cash_shortage / cash_surplus rule, then expectLedgerClean)');
+// The two ledger assertions of the plan's Task 16 Step 1: the expense one is filled by Task 5 (0234), the cash.count one waits
+// for Task 6 (the cash movements post there).
+describe('ledger', () => {
+  it('an expense confirmed through the op posts its ledger entry (journal CS, Dr the category account, Cr the cash box), then the ledger is clean', async () => {
+    // Books start after the expenses the earlier tests confirmed (2026-10-01), so only this one is in the books.
+    await ledgerOn(t, L.co.companyId, '2026-10-02');
+    const id = await proposed();
+    await data('expenses.confirm', admin(), { clientEventId: randomUUID(), expenseId: id, fields: { ...FIELDS(), expenseDate: '2026-10-05' } });
+    const lines = await t.asAdmin((q) =>
+      q<{ journal: string; day: string; side: string; code: string; amount: string; cash: string | null }>(
+        `SELECT j.code AS journal, e.entry_date::text AS day, CASE WHEN l.debit_centimes > 0 THEN 'Dr' ELSE 'Cr' END AS side, a.code,
+                greatest(l.debit_centimes, l.credit_centimes)::text AS amount, l.cash_register_id::text AS cash
+           FROM ledger_entries e
+           JOIN ledger_journals j ON j.id = e.journal_id
+           JOIN ledger_lines l ON l.entry_id = e.id
+           JOIN ledger_accounts a ON a.id = l.account_id
+          WHERE e.company_id = $1 AND e.source_type = 'expense' AND e.source_id = $2 AND e.source_event = 'confirm'
+          ORDER BY l.line_no`,
+        [L.co.companyId, id],
+      ),
+    );
+    // no supplier on the expense: its VAT stays in the charge; the category is not mapped: the default charge account
+    expect(lines.map((l) => `${l.journal} ${l.day} ${l.side} ${l.code} ${l.amount}`)).toEqual([
+      'CS 2026-10-05 Dr 61251 24000',
+      'CS 2026-10-05 Cr 5161 24000',
+    ]);
+    expect(lines[1]!.cash).toBe(reg);
+    await expectLedgerClean(t, { userId: L.co.userIds.owner, companyId: L.co.companyId });
+    const checks = await t.asUser({ userId: L.co.userIds.owner, companyId: L.co.companyId }, (q) =>
+      q<{ code: string; diff: string }>('SELECT code, diff_centimes::text AS diff FROM app._ledger_checks_purchases()'),
+    );
+    expect(checks.filter((c) => c.diff !== '0')).toEqual([]);
+  });
+
+  it.todo('cash.count with a difference posts the adjustment entry (cash_shortage / cash_surplus rule, then expectLedgerClean) - Task 6');
 });
