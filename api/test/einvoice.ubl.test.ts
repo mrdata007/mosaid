@@ -251,6 +251,14 @@ describe('einvoice helpers', () => {
     expect(escapeXml('line1\u0000\u0008\t\nline2')).toBe('line1\t\nline2');
   });
 
+  it('strips lone UTF-16 surrogates in escapeXml without breaking valid surrogate pairs', () => {
+    expect(escapeXml('hello \uD800 world')).toBe('hello  world');
+    expect(escapeXml('hello \uDC00 world')).toBe('hello  world');
+    expect(escapeXml('reversed \uDC00\uD800 pair')).toBe('reversed  pair');
+    expect(escapeXml('emoji 😀 & crane 🏗️')).toBe('emoji 😀 &amp; crane 🏗️');
+    expect(escapeXml('\uD800\uD83D\uDE00\uDC00')).toBe('😀');
+  });
+
   it('formats integer centimes to exact 2-decimal strings without floats', () => {
     expect(centimesToDecimal(0)).toBe('0.00');
     expect(centimesToDecimal(1)).toBe('0.01');
@@ -495,6 +503,264 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     const xml = invoiceToUbl(input);
     expect(xml).toContain('<cbc:ID>E</cbc:ID>');
     expect(xml).toContain('<cbc:TaxExemptionReason>Exonération art. 91 CGI</cbc:TaxExemptionReason>');
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('refuses negative monetary centimes on header, lines, and vatTotals (including CreditNote)', () => {
+    const assertInvalid = (input: EinvoiceInput, label: string) => {
+      try {
+        invoiceToUbl(input);
+        expect.unreachable(`Expected einvoice_invalid_input for ${label}`);
+      } catch (err) {
+        expect(err).toBeInstanceOf(EinvoiceError);
+        expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+      }
+    };
+
+    // Negative CreditNote (double-negative)
+    assertInvalid(
+      makeTask4CreditNote({
+        htCentimes: -50000,
+        vatCentimes: -10000,
+        ttcCentimes: -60000,
+        lines: [
+          {
+            position: 1,
+            description: 'Retour Ciment',
+            qty: '5.000',
+            unitUblCode: 'C62',
+            unitPriceCentimes: 10000,
+            vatRateBp: 2000,
+            htCentimes: -50000,
+            vatCentimes: -10000,
+            ttcCentimes: -60000,
+          },
+        ],
+        vatTotals: [{ vatRateBp: 2000, htCentimes: -50000, vatCentimes: -10000 }],
+      }),
+      'negative credit note header/lines/vatTotals',
+    );
+
+    // Negative line.unitPriceCentimes (BR-27 violation)
+    const base = makeTask4Invoice();
+    assertInvalid(
+      {
+        ...base,
+        lines: base.lines.map((l, idx) => (idx === 0 ? { ...l, unitPriceCentimes: -100 } : l)),
+      },
+      'negative line.unitPriceCentimes',
+    );
+
+    // Negative line.htCentimes balanced by another line so header sums still match
+    assertInvalid(
+      makeTask4Invoice({
+        htCentimes: 50000,
+        vatCentimes: 10000,
+        ttcCentimes: 60000,
+        lines: [
+          {
+            position: 1,
+            description: 'Article',
+            qty: '1.000',
+            unitUblCode: 'C62',
+            unitPriceCentimes: 100000,
+            vatRateBp: 2000,
+            htCentimes: 100000,
+            vatCentimes: 20000,
+            ttcCentimes: 120000,
+          },
+          {
+            position: 2,
+            description: 'Remise négative',
+            qty: '1.000',
+            unitUblCode: 'C62',
+            unitPriceCentimes: 50000,
+            vatRateBp: 2000,
+            htCentimes: -50000,
+            vatCentimes: -10000,
+            ttcCentimes: -60000,
+          },
+        ],
+        vatTotals: [{ vatRateBp: 2000, htCentimes: 50000, vatCentimes: 10000 }],
+      }),
+      'negative line.htCentimes',
+    );
+
+    // Negative vt.htCentimes / vt.vatCentimes balanced across vatTotals
+    assertInvalid(
+      makeTask4Invoice({
+        htCentimes: 100000,
+        vatCentimes: 20000,
+        ttcCentimes: 120000,
+        lines: [
+          {
+            position: 1,
+            description: 'Article',
+            qty: '1.000',
+            unitUblCode: 'C62',
+            unitPriceCentimes: 100000,
+            vatRateBp: 2000,
+            htCentimes: 100000,
+            vatCentimes: 20000,
+            ttcCentimes: 120000,
+          },
+        ],
+        vatTotals: [
+          { vatRateBp: 2000, htCentimes: 150000, vatCentimes: 30000 },
+          { vatRateBp: 2000, htCentimes: -50000, vatCentimes: -10000 },
+        ],
+      }),
+      'negative vatTotals amounts',
+    );
+  });
+
+  it('refuses empty vatTotals even when invoice totals are 0', () => {
+    const input = makeTask4Invoice({
+      displayNumber: 'FA-2026-0097',
+      htCentimes: 0,
+      vatCentimes: 0,
+      ttcCentimes: 0,
+      lines: [
+        {
+          position: 1,
+          description: 'Échantillon gratuit',
+          qty: '1.000',
+          unitUblCode: 'C62',
+          unitPriceCentimes: 0,
+          vatRateBp: 0,
+          htCentimes: 0,
+          vatCentimes: 0,
+          ttcCentimes: 0,
+        },
+      ],
+      vatTotals: [],
+    });
+    try {
+      invoiceToUbl(input);
+      expect.unreachable('Expected einvoice_invalid_input for empty vatTotals');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+    }
+  });
+
+  it('never emits TaxExemptionReason on standard-rated VAT subtotals (vatRateBp > 0)', async () => {
+    const input = makeTask4Invoice({
+      displayNumber: 'FA-2026-0096',
+      htCentimes: 100000,
+      vatCentimes: 20000,
+      ttcCentimes: 120000,
+      lines: [
+        {
+          position: 1,
+          description: 'Prestation taxable 20%',
+          qty: '1.000',
+          unitUblCode: 'C62',
+          unitPriceCentimes: 100000,
+          vatRateBp: 2000,
+          htCentimes: 100000,
+          vatCentimes: 20000,
+          ttcCentimes: 120000,
+          vatExemptionNote: 'Note erronée sur taux standard',
+        },
+      ],
+      vatTotals: [
+        {
+          vatRateBp: 2000,
+          htCentimes: 100000,
+          vatCentimes: 20000,
+          vatExemptionNote: 'Note erronée sur taux standard',
+        },
+      ],
+    });
+    const xml = invoiceToUbl(input);
+    const taxTotal = firstTagText(xml, 'cac:TaxTotal')!;
+    const subtotals = allTagBlocks(taxTotal, 'cac:TaxSubtotal');
+    expect(subtotals).toHaveLength(1);
+    expect(firstTagText(subtotals[0]!, 'cbc:ID')).toBe('S');
+    expect(subtotals[0]!).not.toContain('<cbc:TaxExemptionReason>');
+
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('splits mixed 0% lines (E with vatExemptionNote + Z without) into separate E and Z TaxSubtotals and validates XSD', async () => {
+    const input = makeTask4Invoice({
+      displayNumber: 'FA-2026-0095',
+      htCentimes: 250000,
+      vatCentimes: 20000,
+      ttcCentimes: 270000,
+      lines: [
+        {
+          position: 1,
+          description: 'Prestation standard 20%',
+          qty: '1.000',
+          unitUblCode: 'C62',
+          unitPriceCentimes: 100000,
+          vatRateBp: 2000,
+          htCentimes: 100000,
+          vatCentimes: 20000,
+          ttcCentimes: 120000,
+        },
+        {
+          position: 2,
+          description: 'Exportation exonérée',
+          qty: '1.000',
+          unitUblCode: 'C62',
+          unitPriceCentimes: 90000,
+          vatRateBp: 0,
+          htCentimes: 90000,
+          vatCentimes: 0,
+          ttcCentimes: 90000,
+          vatExemptionNote: 'Exonération art. 92 CGI (export)',
+        },
+        {
+          position: 3,
+          description: 'Fourniture taux zéro sans note',
+          qty: '1.000',
+          unitUblCode: 'C62',
+          unitPriceCentimes: 60000,
+          vatRateBp: 0,
+          htCentimes: 60000,
+          vatCentimes: 0,
+          ttcCentimes: 60000,
+        },
+      ],
+      // Single 0% row as returned by public.invoice_vat_totals
+      vatTotals: [
+        { vatRateBp: 2000, htCentimes: 100000, vatCentimes: 20000 },
+        { vatRateBp: 0, htCentimes: 150000, vatCentimes: 0 },
+      ],
+    });
+
+    const xml = invoiceToUbl(input);
+
+    // Every line's ClassifiedTaxCategory/ID must have a matching TaxSubtotal
+    const lineBlocks = allTagBlocks(xml, 'cac:InvoiceLine');
+    const lineCats = lineBlocks.map((b) => firstTagText(firstTagText(b, 'cac:ClassifiedTaxCategory')!, 'cbc:ID'));
+    expect(lineCats).toEqual(['S', 'E', 'Z']);
+
+    const taxTotal = firstTagText(xml, 'cac:TaxTotal')!;
+    const subtotals = allTagBlocks(taxTotal, 'cac:TaxSubtotal');
+    expect(subtotals).toHaveLength(3);
+
+    const parsedSubs = subtotals.map((s) => ({
+      catId: firstTagText(firstTagText(s, 'cac:TaxCategory')!, 'cbc:ID'),
+      ht: decimalToCentimes(firstTagText(s, 'cbc:TaxableAmount')!),
+      vat: decimalToCentimes(firstTagText(s, 'cbc:TaxAmount')!),
+      pct: firstTagText(s, 'cbc:Percent'),
+      reason: firstTagText(s, 'cbc:TaxExemptionReason'),
+    }));
+
+    expect(parsedSubs).toEqual([
+      { catId: 'S', ht: 100000, vat: 20000, pct: '20', reason: null },
+      { catId: 'E', ht: 90000, vat: 0, pct: '0', reason: 'Exonération art. 92 CGI (export)' },
+      { catId: 'Z', ht: 60000, vat: 0, pct: '0', reason: null },
+    ]);
+
     const res = await validateAgainstUbl(xml, 'invoice');
     expect(res.errors).toEqual([]);
     expect(res.valid).toBe(true);
