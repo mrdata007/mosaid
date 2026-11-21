@@ -42,12 +42,12 @@
   --o-color-danger-ink: var(--mo-danger-ink);
   --o-color-check-border: var(--mo-border-strong);
 
-  /* ---- Deep Mosaid Indigo top bar ---- */
-  --o-color-navbar-bg: var(--mo-band);
+  /* ---- Crisp Stripe/Linear top bar (surface in light & dark, indigo mark) ---- */
+  --o-color-navbar-bg: var(--mo-nav-bg);
   --o-color-navbar-text: var(--mo-nav-text);
-  --o-color-navbar-muted: var(--mo-band-muted);
-  --o-color-navbar-hover: var(--mo-band-hover);
-  --o-color-navbar-accent: var(--mo-indigo-300);
+  --o-color-navbar-muted: var(--mo-nav-muted);
+  --o-color-navbar-hover: var(--mo-nav-hover);
+  --o-color-navbar-accent: var(--mo-indigo);
 
   /* ---- Home app grid ---- */
   --o-color-home-bg: var(--mo-ground);

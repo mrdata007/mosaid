@@ -24,7 +24,7 @@
   overflow: auto;
 }
 
-/* ---------- navbar (deep Mosaid indigo band) ---------- */
+/* ---------- navbar (crisp Stripe/Linear light surface with electric indigo Mosaid mark) ---------- */
 .o-navbar {
   display: flex;
   align-items: center;
@@ -32,6 +32,7 @@
   flex: none;
   block-size: var(--o-navbar-h);
   padding: var(--o-navbar-pad-block) var(--o-navbar-pad-inline);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
   background: var(--o-color-navbar-bg);
   color: var(--o-color-navbar-text);
 }
@@ -75,12 +76,13 @@
 }
 
 .o-navbar__item:focus-visible {
-  box-shadow: var(--o-focus-on-dark);
+  box-shadow: var(--mo-focus);
 }
 
 .o-navbar__back {
-  background: var(--o-color-navbar-hover);
-  color: var(--o-color-navbar-text);
+  border: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
 }
 
 .o-navbar__back-icon,
@@ -105,14 +107,13 @@
 .o-navbar__sep {
   inline-size: var(--o-hairline);
   block-size: var(--mo-s-5);
-  background: var(--o-color-navbar-muted);
-  opacity: 0.35;
+  background: var(--o-color-border);
   flex: none;
 }
 
 .o-navbar__home .o-navbar__mark {
   inline-size: var(--o-navbar-app-icon);
-  color: var(--o-color-brand-mark);
+  color: var(--mo-indigo);
 }
 
 .o-navbar__brand {
@@ -977,7 +978,7 @@ html:lang(ar) .o-home__section-title {
   border: var(--o-hairline) solid var(--mo-indigo);
   border-radius: var(--mo-r-full);
   background: var(--mo-band);
-  color: var(--mo-nav-text);
+  color: var(--mo-on-band);
   font-family: var(--mo-font-display);
   font-size: var(--mo-text-sm);
   font-weight: var(--mo-weight-bold);
@@ -994,7 +995,7 @@ html:lang(ar) .o-home__section-title {
   block-size: var(--mo-s-8);
   border-radius: var(--mo-r-full);
   background: var(--mo-indigo);
-  color: var(--mo-nav-text);
+  color: var(--mo-on-band);
 }
 
 .o-said-fab__mark {
@@ -1232,6 +1233,11 @@ html:lang(ar) .o-home__section-title {
   inline-size: 20rem;
 }
 
+.o-home__toolbar .o-btn--primary {
+  border-radius: var(--mo-r-full);
+  padding-inline: var(--mo-s-5);
+}
+
 @media (width < 48em) {
   .o-home__toolbar {
     flex-wrap: wrap;
@@ -1253,7 +1259,7 @@ html:lang(ar) .o-home__section-title {
   border: var(--o-hairline) solid var(--mo-band);
   border-radius: var(--o-home-radius);
   background: linear-gradient(145deg, var(--mo-band), var(--mo-band-hover));
-  color: var(--mo-nav-text);
+  color: var(--mo-on-band);
   text-decoration: none;
   overflow: hidden;
   transition: transform var(--mo-fast) var(--mo-ease), border-color var(--mo-fast) var(--mo-ease);
@@ -1276,7 +1282,7 @@ html:lang(ar) .o-home__section-title {
   display: inline-flex;
   align-items: center;
   gap: var(--mo-s-2);
-  color: var(--mo-nav-muted);
+  color: var(--mo-on-band-muted);
   font-size: var(--mo-text-xs);
   font-weight: var(--mo-weight-bold);
   letter-spacing: 0.03em;
@@ -1292,7 +1298,7 @@ html:lang(ar) .o-home__section-title {
 .o-home__spotlight-arrow {
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);
-  color: var(--mo-nav-muted);
+  color: var(--mo-on-band-muted);
   transition: transform var(--mo-fast) var(--mo-ease);
 }
 
@@ -1303,10 +1309,11 @@ html:lang(ar) .o-home__section-title {
 .o-home__spotlight-val {
   font-family: var(--mo-font-display);
   font-size: var(--mo-text-2xl);
-  font-weight: var(--mo-weight-display);
+  font-weight: var(--mo-weight-bold);
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
   line-height: var(--mo-leading-tight);
-  color: var(--mo-nav-text);
+  color: var(--mo-on-band);
 }
 
 .o-home__spotlight-bar {
@@ -1314,7 +1321,7 @@ html:lang(ar) .o-home__section-title {
   gap: var(--mo-s-1);
   block-size: var(--mo-s-2);
   border-radius: var(--mo-r-full);
-  background: color-mix(in srgb, var(--mo-nav-text) 16%, transparent);
+  background: color-mix(in srgb, var(--mo-on-band) 16%, transparent);
   overflow: hidden;
 }
 
@@ -1334,7 +1341,7 @@ html:lang(ar) .o-home__section-title {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--mo-s-2);
-  color: var(--mo-nav-muted);
+  color: var(--mo-on-band-muted);
   font-size: var(--mo-text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -1346,7 +1353,7 @@ html:lang(ar) .o-home__section-title {
 }
 
 .o-home__spotlight-kv strong {
-  color: var(--mo-nav-text);
+  color: var(--mo-on-band);
   font-weight: var(--mo-weight-bold);
 }
 
@@ -1380,7 +1387,105 @@ html:lang(ar) .o-home__section-title {
 .o-bento__foot-val {
   font-family: var(--mo-font-display);
   font-size: var(--mo-text-md);
-  font-weight: var(--mo-weight-display);
+  font-weight: var(--mo-weight-bold);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--o-color-text-strong);
+}
+
+/* ---------- Stripe-caliber precision SVG area curve + proportional flow rows ---------- */
+.o-area-wrap {
+  inline-size: 100%;
+  block-size: 6.5rem;
+}
+
+.o-area-svg {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.o-area-line {
+  fill: none;
+  stroke: var(--mo-indigo);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.o-area-dot {
+  fill: var(--o-color-surface);
+  stroke: var(--mo-indigo);
+  stroke-width: 2.2;
+}
+
+.o-area-dot[data-tone="ok"] { stroke: var(--mo-ok); }
+.o-area-dot[data-tone="violet"] { stroke: var(--mo-app-violet); }
+.o-area-dot[data-tone="warn"] { stroke: var(--mo-warn); }
+
+.o-flow-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.o-flow-row {
+  display: grid;
+  grid-template-columns: auto minmax(6.5rem, auto) minmax(4rem, 1fr) 2.5rem auto;
+  align-items: center;
+  gap: var(--mo-s-3);
+  padding-block: var(--mo-s-3);
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+  text-decoration: none;
+  color: var(--o-color-text-strong);
+  transition: background-color var(--mo-fast) var(--mo-ease);
+}
+
+.o-flow-row:first-child {
+  border-block-start: 0;
+}
+
+.o-flow-row:hover {
+  background: var(--o-color-hover);
+}
+
+.o-flow-row__label {
+  font-size: var(--mo-text-sm);
+  font-weight: var(--mo-weight-medium);
+  color: var(--o-color-text-strong);
+}
+
+.o-flow-row__track {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--mo-s-2);
+  border-radius: var(--mo-r-full);
+  background: var(--o-color-paper);
+  overflow: hidden;
+}
+
+.o-flow-row__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--mo-r-full);
+  background: var(--mo-indigo);
+}
+
+.o-flow-row__fill[data-tone="ok"] { background: var(--mo-ok); }
+.o-flow-row__fill[data-tone="violet"] { background: var(--mo-app-violet); }
+.o-flow-row__fill[data-tone="warn"] { background: var(--mo-warn); }
+
+.o-flow-row__share {
+  text-align: end;
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--o-color-muted);
+}
+
+.o-flow-row__val {
+  min-inline-size: 7rem;
+  text-align: end;
+  font-size: var(--mo-text-sm);
+  font-weight: var(--mo-weight-bold);
   font-variant-numeric: tabular-nums;
   color: var(--o-color-text-strong);
 }
@@ -1407,13 +1512,13 @@ html:lang(ar) .o-home__section-title {
 .o-donut__track {
   fill: none;
   stroke: var(--o-color-paper);
-  stroke-width: 11;
+  stroke-width: 7.5;
 }
 
 .o-donut__seg {
   fill: none;
   stroke: var(--mo-indigo);
-  stroke-width: 11;
+  stroke-width: 7.5;
   stroke-linecap: round;
 }
 
@@ -1432,7 +1537,8 @@ html:lang(ar) .o-home__section-title {
 .o-donut__num {
   font-family: var(--mo-font-display);
   font-size: var(--mo-text-xl);
-  font-weight: var(--mo-weight-display);
+  font-weight: var(--mo-weight-bold);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--o-color-text-strong);
@@ -1478,7 +1584,15 @@ html:lang(ar) .o-home__section-title {
   color: var(--o-color-muted);
 }
 
+.o-donut-legend__pct {
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--o-color-muted);
+}
+
 .o-donut-legend__val {
+  min-inline-size: 1.5rem;
+  text-align: end;
   font-variant-numeric: tabular-nums;
   color: var(--o-color-text-strong);
 }
@@ -1508,7 +1622,7 @@ html:lang(ar) .o-home__section-title {
 .o-act-meter__bar {
   display: flex;
   gap: var(--mo-s-1);
-  block-size: var(--mo-s-3);
+  block-size: var(--mo-s-2);
   border-radius: var(--mo-r-full);
   overflow: hidden;
   background: var(--o-color-paper);
@@ -1543,5 +1657,6 @@ html:lang(ar) .o-home__section-title {
     grid-template-columns: 1fr;
   }
 }
+
 
 

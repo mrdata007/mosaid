@@ -30,10 +30,12 @@
   --mo-text-2: #3E4052;        /* secondary text = 10.3:1 */
   --mo-muted: #5A5C70;         /* labels, meta = 6.56:1 on white, 5.93:1 on paper */
   --mo-subtle: #6F7186;        /* placeholders only = 4.79:1 */
-  --mo-nav-bg: var(--mo-band);
-  --mo-nav-text: #FFFFFF;
-  --mo-nav-muted: var(--mo-band-muted);
-  --mo-nav-hover: var(--mo-band-hover);
+  --mo-nav-bg: var(--mo-surface);
+  --mo-nav-text: var(--mo-ink);
+  --mo-nav-muted: var(--mo-muted);
+  --mo-nav-hover: var(--mo-paper);
+  --mo-on-band: #FFFFFF;
+  --mo-on-band-muted: var(--mo-band-muted);
 
   /* ---------- Status: a colour AND a shape AND a word, never colour alone ---------- */
   --mo-ok: #0B7A4B;            /* shape fill + text on white = 5.39:1 */

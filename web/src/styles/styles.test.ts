@@ -27,7 +27,7 @@ describe('styles (Mosaid v1.0 design system)', () => {
     const css = read('src/styles/brand-map.css');
     expect(css).not.toContain('#017e84');
     expect(css).toContain('--o-color-primary: var(--mo-indigo);');
-    expect(css).toContain('--o-color-navbar-bg: var(--mo-band);');
+    expect(css).toContain('--o-color-navbar-bg: var(--mo-nav-bg);');
     expect(css).toContain('--o-color-link: var(--mo-link);');
     expect(css).toContain('--o-color-home-bg: var(--mo-ground);');
     expect(css).toContain('--o-shadow-app-icon: none;');

@@ -1,6 +1,6 @@
-// Home Bento Analytics (Mosaid v1.3): zero-dependency crisp SVG charts inspired by modern SaaS
-// bento dashboards. 100% derived from real permission-gated accountingDashboard & activitiesMySummary
-// figures — never invented, lazy-loaded to protect the 250 kB first-load JS budget.
+// Home Bento Analytics (Mosaid v1.5 Stripe-Caliber): zero-dependency precision SVG area/curve chart,
+// hairline-separated proportional balance rows, ultra-crisp 7.5px donut ring with percentages,
+// and daily activities meter. 100% derived from real permission-gated ops, lazy-loaded (~2.3 kB gzip).
 import type { accountingDashboard, activitiesMySummary, OpOutput } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -14,7 +14,7 @@ const loadActivities = () => loadHomeOps().then((m) => m.activitiesMySummary);
 type Dash = OpOutput<typeof accountingDashboard>;
 type Acts = OpOutput<typeof activitiesMySummary>;
 
-interface BarItem {
+interface FlowRow {
   id: string;
   label: string;
   centimes: number;
@@ -22,31 +22,63 @@ interface BarItem {
   to: string;
 }
 
+/** Builds a smooth cubic-Bezier SVG path through (x, y) points for a Stripe-style area curve. */
+function smoothPath(pts: ReadonlyArray<{ x: number; y: number }>): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M ${pts[0]!.x} ${pts[0]!.y}`;
+  let d = `M ${pts[0]!.x} ${pts[0]!.y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i]!;
+    const p1 = pts[i + 1]!;
+    const mx = (p0.x + p1.x) / 2;
+    d += ` C ${mx} ${p0.y}, ${mx} ${p1.y}, ${p1.x} ${p1.y}`;
+  }
+  return d;
+}
+
 function CashflowCard({ d, granted }: { d: Dash; granted: ReadonlySet<string> }) {
   const { t } = useTranslation('shell');
-  const bars: BarItem[] = [];
+  const rows: FlowRow[] = [];
 
   if (d.cash && granted.has('cash.view')) {
     if (d.cash.bankCentimes !== null) {
-      bars.push({ id: 'bank', label: t('homeCharts.bank'), centimes: Math.max(0, d.cash.bankCentimes), tone: 'indigo', to: '/a/compta/cash' });
+      rows.push({ id: 'bank', label: t('homeCharts.bank'), centimes: Math.max(0, d.cash.bankCentimes), tone: 'indigo', to: '/a/compta/cash' });
     }
-    bars.push({ id: 'cash', label: t('homeCharts.cash'), centimes: Math.max(0, d.cash.cashCentimes), tone: 'ok', to: '/a/compta/cash' });
+    rows.push({ id: 'cash', label: t('homeCharts.cash'), centimes: Math.max(0, d.cash.cashCentimes), tone: 'ok', to: '/a/compta/cash' });
   }
   if (d.sales && granted.has('invoice.view')) {
-    bars.push({ id: 'receivables', label: t('homeCharts.receivables'), centimes: Math.max(0, d.sales.unpaid.centimes), tone: 'violet', to: '/a/compta/invoices' });
+    rows.push({ id: 'receivables', label: t('homeCharts.receivables'), centimes: Math.max(0, d.sales.unpaid.centimes), tone: 'violet', to: '/a/compta/invoices' });
   }
   if (d.bills?.unpaid && granted.has('bill.view')) {
-    bars.push({ id: 'payables', label: t('homeCharts.payables'), centimes: Math.max(0, d.bills.unpaid.centimes), tone: 'warn', to: '/a/compta/bills' });
+    rows.push({ id: 'payables', label: t('homeCharts.payables'), centimes: Math.max(0, d.bills.unpaid.centimes), tone: 'warn', to: '/a/compta/bills' });
   }
 
-  if (bars.length === 0) return null;
+  if (rows.length === 0) return null;
 
-  const maxVal = Math.max(...bars.map((b) => b.centimes), 1);
+  const maxVal = Math.max(...rows.map((r) => r.centimes), 1);
+  const sumVal = Math.max(rows.reduce((s, r) => s + r.centimes, 0), 1);
   const liquidCentimes = (d.cash?.cashCentimes ?? 0) + (d.cash?.bankCentimes ?? 0);
-  const netCentimes = liquidCentimes + (d.sales?.unpaid.centimes ?? 0) - (d.bills?.unpaid?.centimes ?? 0);
-
   const payables = d.bills?.unpaid?.centimes ?? 0;
+  const netCentimes = liquidCentimes + (d.sales?.unpaid.centimes ?? 0) - payables;
   const coverage = payables > 0 ? (liquidCentimes / payables).toFixed(1).replace('.', ',') : null;
+
+  // Plot precision area curve across the available financial pillars (viewBox 480x110)
+  const W = 480;
+  const H = 104;
+  const padX = 28;
+  const padTop = 14;
+  const padBot = 10;
+  const spanX = rows.length > 1 ? (W - padX * 2) / (rows.length - 1) : 0;
+  const pts = rows.map((r, i) => ({
+    x: rows.length > 1 ? Math.round(padX + i * spanX) : W / 2,
+    y: Math.round(padTop + (1 - r.centimes / maxVal) * (H - padTop - padBot)),
+    row: r,
+  }));
+  const lineD = smoothPath(pts);
+  const areaD =
+    pts.length > 1
+      ? `${lineD} L ${pts[pts.length - 1]!.x} ${H} L ${pts[0]!.x} ${H} Z`
+      : '';
 
   return (
     <article className="o-bento__card o-bento__card--wide">
@@ -65,29 +97,45 @@ function CashflowCard({ d, granted }: { d: Dash; granted: ReadonlySet<string> })
         )}
       </div>
 
-      <div className="o-chart-bars" role="img" aria-label={t('homeCharts.cashflowTitle')}>
-        <svg className="o-chart-bars__grid" viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="0" y1="20" x2="400" y2="20" className="o-chart-gridline" />
-          <line x1="0" y1="56" x2="400" y2="56" className="o-chart-gridline" />
-          <line x1="0" y1="92" x2="400" y2="92" className="o-chart-gridline" />
-          <line x1="0" y1="128" x2="400" y2="128" className="o-chart-gridline" />
-        </svg>
-        <div className="o-chart-bars__cols">
-          {bars.map((b) => {
-            const pct = Math.max(10, Math.round((b.centimes / maxVal) * 100));
-            return (
-              <Link key={b.id} to={b.to} className="o-chart-bar">
-                <span className="o-chart-bar__val">
-                  <Money centimes={b.centimes} />
-                </span>
-                <span className="o-chart-bar__track">
-                  <span className="o-chart-bar__fill" data-tone={b.tone} style={{ blockSize: `${pct}%` }} />
-                </span>
-                <span className="o-chart-bar__label">{b.label}</span>
-              </Link>
-            );
-          })}
+      {pts.length > 1 && (
+        <div className="o-area-wrap" role="img" aria-label={t('homeCharts.cashflowTitle')}>
+          <svg className="o-area-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="moAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--mo-indigo)" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="var(--mo-indigo)" stopOpacity="0.01" />
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="22" x2={W} y2="22" className="o-chart-gridline" />
+            <line x1="0" y1="62" x2={W} y2="62" className="o-chart-gridline" />
+            <line x1="0" y1="102" x2={W} y2="102" className="o-chart-gridline" />
+            <path d={areaD} fill="url(#moAreaGrad)" />
+            <path d={lineD} className="o-area-line" />
+            {pts.map((p) => (
+              <circle key={p.row.id} cx={p.x} cy={p.y} r="4.2" className="o-area-dot" data-tone={p.row.tone} />
+            ))}
+          </svg>
         </div>
+      )}
+
+      <div className="o-flow-list">
+        {rows.map((r) => {
+          const pct = Math.max(4, Math.round((r.centimes / maxVal) * 100));
+          const share = Math.round((r.centimes / sumVal) * 100);
+          return (
+            <Link key={r.id} to={r.to} className="o-flow-row">
+              <span className="o-donut-dot" data-tone={r.tone} />
+              <span className="o-flow-row__label">{r.label}</span>
+              <span className="o-flow-row__track" aria-hidden="true">
+                <span className="o-flow-row__fill" data-tone={r.tone} style={{ inlineSize: `${pct}%` }} />
+              </span>
+              <span className="o-flow-row__share">{t('homeCharts.pct', { value: share })}</span>
+              <strong className="o-flow-row__val">
+                <Money centimes={r.centimes} />
+              </strong>
+            </Link>
+          );
+        })}
       </div>
 
       <div className="o-bento__foot">
@@ -118,9 +166,10 @@ function InvoiceHealthCard({ d, acts, granted }: { d?: Dash; acts?: Acts; grante
   const draftCount = d?.sales?.draft.count ?? 0;
   const totalCount = onTimeCount + overdueCount + draftCount;
 
-  const r = 42;
+  const r = 44;
   const circ = 2 * Math.PI * r;
   const seg = (n: number) => (totalCount > 0 ? (n / totalCount) * circ : 0);
+  const pctOf = (n: number) => (totalCount > 0 ? Math.round((n / totalCount) * 100) : 0);
   const onTimeLen = seg(onTimeCount);
   const overdueLen = seg(overdueCount);
   const draftLen = seg(draftCount);
@@ -189,16 +238,19 @@ function InvoiceHealthCard({ d, acts, granted }: { d?: Dash; acts?: Acts; grante
               <li className="o-donut-legend__row">
                 <span className="o-donut-dot" data-tone="indigo" />
                 <span className="o-donut-legend__name">{t('homeCharts.onTime')}</span>
+                <span className="o-donut-legend__pct">{t('homeCharts.pct', { value: pctOf(onTimeCount) })}</span>
                 <strong className="o-donut-legend__val">{String(onTimeCount)}</strong>
               </li>
               <li className="o-donut-legend__row">
                 <span className="o-donut-dot" data-tone="danger" />
                 <span className="o-donut-legend__name">{t('homeCharts.overdue')}</span>
+                <span className="o-donut-legend__pct">{t('homeCharts.pct', { value: pctOf(overdueCount) })}</span>
                 <strong className="o-donut-legend__val">{String(overdueCount)}</strong>
               </li>
               <li className="o-donut-legend__row">
                 <span className="o-donut-dot" data-tone="warn" />
                 <span className="o-donut-legend__name">{t('homeCharts.drafts')}</span>
+                <span className="o-donut-legend__pct">{t('homeCharts.pct', { value: pctOf(draftCount) })}</span>
                 <strong className="o-donut-legend__val">{String(draftCount)}</strong>
               </li>
             </ul>

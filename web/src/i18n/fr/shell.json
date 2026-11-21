@@ -30,6 +30,7 @@
     "netPosition": "Solde prévisionnel",
     "coverage": "Couverture dettes",
     "coverageValue": "{{value}}×",
+    "pct": "{{value}}%",
     "openTreasury": "Voir la trésorerie",
     "healthTitle": "Santé des factures",
     "healthSub": "Répartition du portefeuille clients",
