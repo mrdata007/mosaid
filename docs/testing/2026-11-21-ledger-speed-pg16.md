@@ -203,3 +203,26 @@ declaration and writes nothing).
 Limits: the generated data has no payment allocated to a supplier bill and no VAT on expenses (the script posts `'[]'` allocations and VAT 0), so the
 deductible side is empty in the timings above (its speed-up is shown by the relevé 4.18 -> 0.03 s, which was the per-bill loop over 2 913 bills); its
 equality is covered by the random test, not by the 20 000-event run. One machine, one data shape, results plus or minus 2x.
+
+## Fix A + B together (after renumbering)
+
+Tip 921e0a0e (ledger migrations 0300-0313, speed fixes A and B merged). Throw-away Docker `postgres:16` (16.16, port 54409, default settings, removed afterwards).
+Same generator as above (20 000 events: 5 727 invoices, 2 913 bills, 5 582 payments, 9 143 stock moves; 16 592 ledger entries / 45 309 lines after activation).
+**The PC was at 70-100 % CPU from other jobs (two python processes) during every run below: read the numbers as plus or minus 2-3x, and as worse than a quiet machine.**
+One run each unless said. Activation: dry run then real run in the same connection (wizard path).
+
+| call (20 000 events) | seconds | note |
+|---|---|---|
+| activation dry run | 137 (run 2), 180 (run 1), 120 (re-run on a clone) | Fix A quiet/busy figure was 46; this is over the 60 s target, but the machine was saturated |
+| activation real, right after the dry run, same session | 120 (run 2), 165 (run 1) | Fix A table: 65 |
+| ledger_checks right after activation / warm | 0.54 / 0.51 (run 2); 1.15 / 1.23 (run 1) | all blocking checks green |
+| lock one month (month 1, oldest open) | 1.04 (run 2); 2.1-2.3 (months 1, 2, run 1 DB) | |
+| VAT return read, month 10, nothing declared | 0.37 (run 2), 0.87 (run 1) | |
+| VAT return read, month 10, months 1-9 declared | 0.31 | |
+| VAT declaration months 1 / 2 / 3 / 4 | 1.02 / 1.20 / 1.11 / 1.35 | |
+| VAT declaration months 5 / 6 / 7 / 8 / 9 | 2.20 / 2.79 / 2.46 / 1.63 / 1.55 | |
+| VAT declaration, month 10 | 1.51 | after months 1-9 declared |
+
+Run 1 = first generated database (all steps in one go); run 2 = second generated database (activation, checks, lock, VAT read); the declarations come from run 1
+(in run 2 the lock came first and the declarations were refused because the month was already locked: an order effect of the script, not a bug).
+Reads and declarations stay under 3 s in month 10 (Fix B target 5 s: met). Activation did not reach the Fix A figure on this saturated machine; to be re-timed on a quiet one.
