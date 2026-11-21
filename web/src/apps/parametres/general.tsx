@@ -21,6 +21,7 @@ import { ActivityTypesBox } from './activity-types';
 import { MailSection } from './notifications';
 import { RecoveryBox } from './recovery';
 import { VoiceSection } from './voice';
+import { LanguageButtons } from '../../i18n/LanguageSwitch';
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
 export const SETTINGS_LINKS = [
@@ -258,6 +259,11 @@ export function GeneralSettingsPage() {
           ))}
         </nav>
         <div className="o-settings__main">
+          <Section id="language" title={t('voice.languageTitle')}>
+            <Box title={t('voice.languageTitle')} desc={t('voice.languageHelp')}>
+              <LanguageButtons />
+            </Box>
+          </Section>
           {manage && <UsersSection />}
           <CompanySection canEdit={companyEdit} />
           <PackSection />

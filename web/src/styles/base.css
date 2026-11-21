@@ -16,6 +16,10 @@ html {
   text-size-adjust: 100%;
 }
 
+html[lang="ar"] {
+  font-family: "IBM Plex Sans Arabic", var(--o-font);
+}
+
 body {
   margin: 0;
   min-block-size: 100dvh;
