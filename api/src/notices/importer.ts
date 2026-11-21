@@ -40,6 +40,10 @@ export interface ImportDeps {
   rawDir: string | null;
   log: (line: string) => void;
   alert: (line: string) => void;
+  /** Publish every this many notices (the full sweep); absent = once, at the end of the night. */
+  publishEvery?: number;
+  /** Stop reading notices after this many closed ones in a row (the full sweep: the list runs latest deadline first). */
+  stopAfterClosed?: number;
   /** The recorded TGR permission (the fetcher must have been built with it too); absent = off. */
   override?: RobotsOverride | null;
 }
@@ -124,6 +128,16 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     if (stopped === null) {
       const lr = await readNoticeList(fetcher, deps.listPath, { maxRequests: limits.maxListPages, wanted: Infinity, pager: !!deps.override?.pager_form });
       keys = lr.keys;
+      deps.log(
+        `notice import: list ${lr.keys.length} notices on ${lr.pages.length} page(s), ended: ${lr.ended}` +
+          (lr.at ? ` (page ${lr.at.page ?? '?'} of ${lr.at.pages ?? '?'})` : ''),
+      );
+      // keep the last list page for repair (raw pages folder only)
+      if (deps.rawDir && lr.pages.length > 0) {
+        const dir = join(deps.rawDir, today);
+        await mkdir(dir, { recursive: true });
+        await writeFile(join(dir, `list-last-${lr.pages.length}.html`), lr.pages[lr.pages.length - 1]!, 'utf8');
+      }
       if (lr.firstPage === 'disallowed') stopped = 'robots_disallowed';
       else if (lr.firstPage === 'error') stopped = 'error';
       else if (lr.stop) stopped = lr.stop;
@@ -131,6 +145,13 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     summary.listed = keys.length;
 
     // 5. detail pages of the new notices
+    const publishBatch = async () => {
+      const p = await store.publish(run, notices);
+      summary.published = { new: (summary.published?.new ?? 0) + p.new, known: (summary.published?.known ?? 0) + p.known };
+      notices.length = 0;
+    };
+    let closedRun = 0;
+    let unavailableRun = 0;
     const known = new Set(stopped === null ? await store.known(keys.map((k) => `${k.org}/${k.ref}`)) : []);
     summary.knownBefore = known.size;
     for (const k of keys) {
@@ -144,10 +165,26 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
       if (r.kind === 'disallowed') continue;
       summary.read++;
       if (r.kind === 'error') {
+        // The portal says it is unavailable (502 / 503 / 504, or no answer): three in a row -> stop for
+        // now, politely (not a refusal, nothing halted); a next run picks up where this one stopped.
+        const unavailable = r.status === null || r.status === 502 || r.status === 503 || r.status === 504;
+        if (unavailable) {
+          // not a page we could not read: the portal itself is away (never counts for the 20 % rule)
+          summary.read--;
+          unavailableRun++;
+          if (unavailableRun >= 3) {
+            deps.alert('ALERT notice import: the portal answers "unavailable" (502 / 503 / 504 / no answer) three times in a row; stopped for now');
+            stopped = 'error';
+            break;
+          }
+          continue;
+        }
+        unavailableRun = 0;
         // A page we could not GET (404, 500, timeout, too big) counts as unreadable for the 20 % rule
         // but is NOT published: its key stays unknown and is asked again another night.
         summary.unreadable++;
       } else {
+        unavailableRun = 0;
         const n = parseNoticePage(k, r.body);
         if (deps.rawDir) {
           const dir = join(deps.rawDir, today);
@@ -155,6 +192,15 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
           await writeFile(join(dir, `${k.org}_${k.ref}.html`), r.body, 'utf8');
         }
         if (n.parse_status === 'illisible') summary.unreadable++;
+        // the full sweep: past the open notices (latest deadline first) -> stop reading
+        if (deps.stopAfterClosed) {
+          closedRun = n.submission_deadline_local !== null && n.submission_deadline_local.slice(0, 10) < today ? closedRun + 1 : 0;
+          if (closedRun >= deps.stopAfterClosed) {
+            notices.push(n);
+            deps.log(`notice import: ${closedRun} closed notices in a row, the open ones are all read`);
+            break;
+          }
+        }
         notices.push(n);
         // Its lot page (one plain GET), when it has lots and the permission record allows lot pages. A page
         // we cannot get leaves the lots empty (the notice is still published); a refusal stops the night.
@@ -173,6 +219,12 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
         stopped = 'portal_changed';
         break;
       }
+      // A long run (the full sweep) publishes as it goes: a crash loses at most one batch, and a new run
+      // skips what is already stored. Each batch passed the 20 % rule when it was published.
+      if (deps.publishEvery && notices.length >= deps.publishEvery) {
+        await publishBatch();
+        deps.log(`notice import: ${summary.published?.new ?? 0} new so far (read ${summary.read}, requests ${fetcher.requests})`);
+      }
     }
 
     // 6. publish (or not)
@@ -180,7 +232,7 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
       stopped = 'portal_changed';
     }
     if (stopped !== 'portal_changed' && notices.length > 0) {
-      summary.published = await store.publish(run, notices);
+      await publishBatch();
     }
 
     // 7. 0218: with what is left of the night's budget, refresh once the open notices read before the

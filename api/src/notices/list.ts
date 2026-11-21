@@ -16,6 +16,10 @@ export interface ListRead {
   firstPage: 'ok' | 'disallowed' | 'error';
   firstStatus: number | null;
   usedPager: boolean;
+  /** Why the list ended: the last page reached, a page with no new notice, no page-turning form on the page, a page not readable, a stop, or enough notices / list requests. */
+  ended: 'last_page' | 'no_new' | 'no_form' | 'error' | 'stop' | 'enough';
+  /** The page shown and the number of pages, as the last list page said (pager only). */
+  at: { page: number | null; pages: number | null } | null;
 }
 
 export async function readNoticeList(
@@ -23,7 +27,7 @@ export async function readNoticeList(
   listPath: string,
   opts: { maxRequests: number; wanted: number; pager: boolean },
 ): Promise<ListRead> {
-  const out: ListRead = { keys: [], pages: [], stop: null, firstPage: 'ok', firstStatus: 200, usedPager: false };
+  const out: ListRead = { keys: [], pages: [], stop: null, firstPage: 'ok', firstStatus: 200, usedPager: false, ended: 'enough', at: null };
   const seen = new Set<string>();
   const add = (body: string) => {
     let added = 0;
@@ -53,14 +57,16 @@ export async function readNoticeList(
   };
 
   let body = take(await f.get(listPath.replace('{page}', '1')), true);
-  if (body === null || add(body) === 0) return out;
+  if (body === null) return { ...out, ended: out.stop ? 'stop' : 'error' };
+  if (add(body) === 0) return { ...out, ended: 'no_new' };
   let requests = 1;
 
   if (!opts.pager) {
     for (let page = 2; requests < opts.maxRequests && out.keys.length < opts.wanted; page++) {
       requests++;
       const b = take(await f.get(listPath.replace('{page}', String(page))), false);
-      if (b === null || add(b) === 0) break;
+      if (b === null) return { ...out, ended: out.stop ? 'stop' : 'error' };
+      if (add(b) === 0) return { ...out, ended: 'no_new' };
     }
     return out;
   }
@@ -69,16 +75,23 @@ export async function readNoticeList(
   const action = (b: string) => readPagerForm(b);
   let form = action(body);
   let sized = false;
+  if (!form) return { ...out, ended: 'no_form' };
   while (form && requests < opts.maxRequests && out.keys.length < opts.wanted) {
-    if (form.pages !== null && form.page !== null && form.page >= form.pages && sized) break;
+    out.at = { page: form.page, pages: form.pages };
+    if (form.pages !== null && form.page !== null && form.page >= form.pages && sized) return { ...out, ended: 'last_page' };
     const click = sized ? nextPageBody(form) : pageSizeBody(form, '50');
     if (!isPagerClick(click)) break;
     requests++;
     out.usedPager = true;
     body = take(await f.postPager(form.action, click, isPagerClick), false);
     sized = true;
-    if (body === null || add(body) === 0) break;
+    if (body === null) return { ...out, ended: out.stop ? 'stop' : 'error' };
+    if (add(body) === 0) {
+      const f2 = action(body);
+      return { ...out, ended: 'no_new', at: f2 ? { page: f2.page, pages: f2.pages } : out.at };
+    }
     form = action(body);
+    if (!form) return { ...out, ended: 'no_form' };
   }
   return out;
 }

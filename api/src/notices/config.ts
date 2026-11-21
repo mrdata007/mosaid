@@ -55,6 +55,29 @@ export const CEILINGS: Readonly<ImportLimits> = Object.freeze({
   requestTimeoutMs: 30_000,
 });
 
+/**
+ * The one-off full sweep (Ali, 2026-11-20: "import all", into a local test copy only): every open notice,
+ * any hour, beyond the nightly ceilings. The pace never changes (10 s, one page at a time) and the first
+ * refusal still halts. Only with full_sweep in the permission record and a local database (sweep command).
+ */
+export const SWEEP_LIMITS: Readonly<ImportLimits> = Object.freeze({
+  ...CEILINGS,
+  maxRequests: 12_000,
+  maxListPages: 200,
+  windowStartHour: 0,
+  windowEndHour: 24,
+});
+
+/** The sweep writes only to a database on this computer. */
+export function isLocalDatabaseUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return /^postgres(ql)?:$/.test(u.protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Stopped for the night on these; three nights in a row = halted until a person looks (--resume). */
 export const REFUSAL_REASONS = ['blocked', 'robots_unreadable', 'off_host_redirect'] as const;
 

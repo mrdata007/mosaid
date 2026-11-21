@@ -7,7 +7,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOT_INFO_URL, CEILINGS, casablancaHour, noticeDetailPath, noticeLotsPath, userAgent, type ImportLimits } from '../src/notices/config.js';
+import { BOT_INFO_URL, CEILINGS, SWEEP_LIMITS, casablancaHour, isLocalDatabaseUrl, noticeDetailPath, noticeLotsPath, userAgent, type ImportLimits } from '../src/notices/config.js';
 import { PoliteFetcher, isChallenge, type Clock, type FetchFn } from '../src/notices/fetcher.js';
 import { runImport } from '../src/notices/importer.js';
 import type { ParsedNotice } from '../src/notices/parse.js';
@@ -254,6 +254,72 @@ describe('a night of import with the override', () => {
 
     const resumed = await night(portal({ body: 'User-agent: *\nAllow: /\n' }, ok), OVERRIDE, m, true);
     expect(resumed.s.stopped).toBeNull();
+  });
+
+  it('the full sweep publishes as it goes (every N notices), the same notices in the end', async () => {
+    const ok = await fixture('detail-ok.html');
+    const m = memStore();
+    const batches: number[] = [];
+    const publish = m.store.publish.bind(m.store);
+    m.store.publish = async (run, ns) => {
+      batches.push(ns.length);
+      return publish(run, ns);
+    };
+    const clock = new FakeClock(casablancaAt(1));
+    const p = fakePortal(portal(ROBOTS_403, ok), clock);
+    const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
+    const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST), log: () => {} });
+    const s = await runImport({ store: m.store, fetcher, clock, limits: lim, listPath: LIST, rawDir: null, log: () => {}, alert: () => {}, override: OVERRIDE, publishEvery: 4 });
+    expect(s.stopped).toBeNull();
+    expect(batches).toEqual([4, 4, 2]);
+    expect(m.published).toHaveLength(10);
+    expect(s.published).toEqual({ new: 10, known: 0 });
+  });
+
+  it('the portal "unavailable" (503) three times in a row: stop for now, not halted, nothing more asked', async () => {
+    const ok = await fixture('detail-ok.html');
+    const m = memStore();
+    const clock = new FakeClock(casablancaAt(1));
+    const base = portal(ROBOTS_403, ok);
+    const p = fakePortal((path) => (/refConsultation=90000[3-9]/.test(path) ? { status: 503, body: 'Service Unavailable' } : base(path)), clock);
+    const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
+    const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST), log: () => {} });
+    const alerts: string[] = [];
+    const s = await runImport({ store: m.store, fetcher, clock, limits: lim, listPath: LIST, rawDir: null, log: () => {}, alert: (a) => alerts.push(a), override: OVERRIDE });
+    expect(s.stopped).toBe('error');
+    expect(p.calls.filter((c) => c.path.includes('EntrepriseDetailsConsultation'))).toHaveLength(2 + 3);
+    expect(m.published).toHaveLength(2); // what was read is kept
+    expect(alerts.some((a) => a.includes('unavailable'))).toBe(true);
+    expect(m.runs.at(-1)!.status).toBe('error'); // not halted: the next run goes on
+  });
+
+  it('the full sweep stops reading after N closed notices in a row (the list runs latest deadline first)', async () => {
+    const ok = await fixture('detail-ok.html');
+    const closed = ok.replace(/09\/12\/2030/g, '09/12/2029');
+    expect(closed).not.toBe(ok);
+    const m = memStore();
+    const clock = new FakeClock(casablancaAt(1));
+    const base = portal(ROBOTS_403, ok);
+    const p = fakePortal((path) => (/refConsultation=90000([4-9]|10)\b/.test(path) || path.includes('900010') ? { body: closed } : base(path)), clock);
+    const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
+    const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST), log: () => {} });
+    const s = await runImport({ store: m.store, fetcher, clock, limits: lim, listPath: LIST, rawDir: null, log: () => {}, alert: () => {}, override: OVERRIDE, stopAfterClosed: 3 });
+    expect(s.stopped).toBeNull();
+    // 3 open, then 3 closed in a row: stop (notices 7-10 never asked)
+    expect(p.calls.filter((c) => c.path.includes('EntrepriseDetailsConsultation'))).toHaveLength(6);
+    expect(m.published).toHaveLength(6);
+  });
+
+  it('the sweep writes only to a database on this computer; the record says who allowed it', async () => {
+    expect(isLocalDatabaseUrl('postgres://u:p@localhost:5432/erp')).toBe(true);
+    expect(isLocalDatabaseUrl('postgresql://u:p@127.0.0.1:28543/erp')).toBe(true);
+    expect(isLocalDatabaseUrl('postgres://u:p@db.mosaid.ma:5432/erp')).toBe(false);
+    expect(isLocalDatabaseUrl('postgres://u:p@10.0.0.5/erp')).toBe(false);
+    expect(isLocalDatabaseUrl('not a url')).toBe(false);
+    const raw = await readFile(new URL('../../deploy/notices/robots-override.json', import.meta.url), 'utf8');
+    expect(parseOverride(raw).full_sweep).toMatch(/local test copy only/);
+    expect(SWEEP_LIMITS.minIntervalMs).toBe(10_000);
+    expect(() => parseOverride(JSON.stringify({ ...OVERRIDE, full_sweep: '' }))).toThrow(/config_invalid/);
   });
 
   it('override on: a 429 on robots.txt ("slow down") still stops and halts, nothing more asked', async () => {
