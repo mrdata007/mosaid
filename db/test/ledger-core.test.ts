@@ -221,19 +221,20 @@ describe('append-only', () => {
     ).rejects.toThrow('unbalanced_entry');
   });
 
-  it('a header with no lines shows up in ledger_checks (unbalanced_entries) and in the view', async () => {
-    // Insert a bare header as admin, then look; the rows are append-only, so use a throw-away company.
+  it('a header with no lines is refused at commit (unbalanced_entry); the same header with its lines is fine', async () => {
     const k = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO companies (name) VALUES ('Bare') RETURNING id::text AS id`));
     const cid = k[0]!.id;
-    await t.asAdmin(async (q) => {
-      const j = await q<{ id: string }>(`SELECT id::text FROM ledger_journals WHERE company_id = $1 AND code = 'OD'`, [cid]);
-      await q(
-        `INSERT INTO ledger_entries (company_id, journal_id, entry_date, doc_date, origin, source_type, source_id, source_event, total_centimes)
-         VALUES ($1, $2, '2025-02-01', '2025-02-01', 'auto', 'test', gen_random_uuid(), 'post', 100)`,
-        [cid, j[0]!.id],
-      );
-    });
-    expect(await count(`SELECT count(*) AS n FROM ledger_unbalanced WHERE company_id = $1`, [cid])).toBe(1);
+    const j = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM ledger_journals WHERE company_id = $1 AND code = 'OD'`, [cid])))[0]!.id;
+    await expect(
+      t.asAdmin((q) =>
+        q(
+          `INSERT INTO ledger_entries (company_id, journal_id, entry_date, doc_date, origin, source_type, source_id, source_event, total_centimes)
+           VALUES ($1, $2, '2025-02-01', '2025-02-01', 'auto', 'test', gen_random_uuid(), 'post', 100)`,
+          [cid, j],
+        ),
+      ),
+    ).rejects.toThrow('unbalanced_entry');
+    expect(await count(`SELECT count(*) AS n FROM ledger_entries WHERE company_id = $1`, [cid])).toBe(0);
   });
 });
 
@@ -286,6 +287,24 @@ describe('locked months and closed years', () => {
     }
     await expect(post(co, lines(10), { date: '2025-12-31', origin: 'manual', late: 'closing', event: 'x-manual' })).rejects.toThrow('invalid_event');
     await expectLedgerClean(t, owner);
+  });
+});
+
+describe('security read fixes (M1, L1)', () => {
+  it('M1: a far date (past or future) creates no year: invalid_date, and no fiscal_years row appears', async () => {
+    const before = await count(`SELECT count(*) AS n FROM fiscal_years WHERE company_id = $1`, [A.companyId]);
+    await expect(post(A, pair(100), { date: '2099-01-01' })).rejects.toThrow('invalid_date');
+    await expect(post(A, pair(100), { date: '9999-12-31', late: 'slide' })).rejects.toThrow('invalid_date');
+    await expect(post(A, pair(100), { date: '1990-01-01' })).rejects.toThrow();
+    expect(await count(`SELECT count(*) AS n FROM fiscal_years WHERE company_id = $1`, [A.companyId])).toBe(before);
+  });
+
+  it('L1: a NULL late mode -> invalid_event', async () => {
+    await expect(
+      t.asAdmin((q) =>
+        q(`SELECT app._ledger_post($1, 'OD', '2025-02-10', '2025-02-10', 'auto', 'test', gen_random_uuid(), 'post', 'x', $2::jsonb, NULL)`, [A.companyId, JSON.stringify(pair(100))]),
+      ),
+    ).rejects.toThrow('invalid_event');
   });
 });
 

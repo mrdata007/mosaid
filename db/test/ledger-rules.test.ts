@@ -183,10 +183,97 @@ describe('rules: defaults and resolution', () => {
     // a non-control key is free to move
     await saveRule(own, 'sales_no_item', [null, null], null, await idOf(C, '7121'));
     expect((await resolve(C, 'sales_no_item')).code).toBe('7121');
-    // 5161 (cash) has no lines: free
-    await saveRule(own, 'cash', [null, null], null, await idOf(C, '5141'));
+    // 5161 (cash) has no lines: free, within the cash class (516)
+    const cash2 = (await saveAcc(own, { code: '516101', name: 'Caisse chantier' }))[0]!.id;
+    await saveRule(own, 'cash', [null, null], null, cash2);
     await saveRule(own, 'cash', [null, null], null, await idOf(C, '5161'));
     await expectLedgerClean(t, own);
+  });
+});
+
+describe('security read fixes (H1, H2, M3, L3, L7, M6)', () => {
+  it('H1: creating, changing and removing a scoped rule are all audited (old / new row); seeding a company is quiet', async () => {
+    const o = as(B, 'owner');
+    const sup = (await seedPartners(t, B)).supplier;
+    const aud = async (): Promise<string[]> =>
+      (await rows<{ action: string }>(`SELECT action FROM audit_log WHERE company_id = $1 AND table_name = 'ledger_account_rules' ORDER BY id`, [B.companyId])).map((r) => r.action);
+    expect(await aud()).toEqual([]); // the seed wrote 50+ rules and not one audit line
+    const acc1 = await idOf(B, '6131');
+    const acc2 = await idOf(B, '6132');
+    await saveRule(o, 'purchase_no_item', ['supplier', sup], null, acc1);
+    await saveRule(o, 'purchase_no_item', ['supplier', sup], null, acc2);
+    await saveRule(o, 'purchase_no_item', ['supplier', sup], null, null);
+    expect(await aud()).toEqual(['insert', 'update', 'delete']);
+    const upd = (await rows<{ old_row: { account_id: string }; new_row: { account_id: string } }>(
+      `SELECT old_row, new_row FROM audit_log WHERE company_id = $1 AND table_name = 'ledger_account_rules' AND action = 'update'`, [B.companyId]))[0]!;
+    expect([upd.old_row.account_id, upd.new_row.account_id]).toEqual([acc1, acc2]);
+  });
+
+  it('H1: a sub-account creation and a settings change are audited too', async () => {
+    const o = owner();
+    const id = (await saveAcc(o, { code: '514199', name: 'Compte test audit' }))[0]!.id;
+    expect((await rows<{ n: string }>(`SELECT count(*)::text AS n FROM audit_log WHERE company_id = $1 AND table_name = 'ledger_accounts' AND row_id = $2 AND action = 'insert'`, [A.companyId, id]))[0]!.n).toBe('1');
+    await saveSettings(o, { vat_prorata_bp: 9000 });
+    const a = (await rows<{ old_row: { vat_prorata_bp: number }; new_row: { vat_prorata_bp: number } }>(
+      `SELECT old_row, new_row FROM audit_log WHERE company_id = $1 AND table_name = 'ledger_settings' ORDER BY id DESC LIMIT 1`, [A.companyId]))[0]!;
+    expect([a.old_row.vat_prorata_bp, a.new_row.vat_prorata_bp]).toEqual([10000, 9000]);
+    await saveSettings(o, { vat_prorata_bp: 10000 });
+  });
+
+  it('H2: once a VAT return exists the VAT settings are frozen (invalid_transition); other settings stay free', async () => {
+    const o = as(C, 'owner');
+    await t.asAdmin(async (q) => {
+      await q('CREATE TABLE public.vat_returns (company_id uuid NOT NULL)'); // Task 13 creates the real table
+      await q('ALTER TABLE public.vat_returns OWNER TO app_owner');
+      await q('INSERT INTO public.vat_returns (company_id) VALUES ($1)', [C.companyId]);
+    });
+    try {
+      await expect(saveSettings(o, { vat_regime: 'debit' })).rejects.toThrow('invalid_transition');
+      await expect(saveSettings(o, { vat_prorata_bp: 5000, penalty_vat_due: false })).rejects.toThrow('invalid_transition');
+      await saveSettings(o, { vat_regime: 'encaissement' }); // same value: allowed
+      await saveSettings(o, { default_item_nature: 'goods' }); // not a VAT setting
+    } finally {
+      await t.asAdmin((q) => q('DROP TABLE public.vat_returns'));
+    }
+    await saveSettings(o, { vat_regime: 'debit' });
+    await saveSettings(o, { vat_regime: 'encaissement' });
+  });
+
+  it('M3: a key only takes an account of its class; partner keys need a partner account of the right kind', async () => {
+    const o = owner();
+    await expect(saveRule(o, 'cash', [null, null], null, await idOf(A, '7111'))).rejects.toThrow('invalid_event');
+    await expect(saveRule(o, 'stock_goods', [null, null], null, await idOf(A, '6126'))).rejects.toThrow('invalid_event');
+    await expect(saveRule(o, 'customers', [null, null], null, await idOf(A, '6126'))).rejects.toThrow('invalid_event');
+    await expect(saveRule(o, 'customers', [null, null], null, await idOf(A, '4411'))).rejects.toThrow('invalid_event'); // a supplier account
+    await expect(saveRule(o, 'suppliers', [null, null], null, await idOf(A, '3421'))).rejects.toThrow('invalid_event');
+    await expect(saveRule(o, 'vat_due', [null, null], null, await idOf(A, '7111'))).rejects.toThrow('invalid_event');
+    // sub-accounts of the right class are fine
+    const sub = (await saveAcc(o, { code: '342199', name: 'Clients divers' }))[0]!.id;
+    await saveRule(o, 'customers', [null, null], null, sub);
+    await saveRule(o, 'customers', [null, null], null, await idOf(A, '3421'));
+  });
+
+  it('L3: an account with a balance cannot be deactivated', async () => {
+    const o = owner();
+    const id = (await saveAcc(o, { code: '613188', name: 'Loyer test solde' }))[0]!.id;
+    const counter = await idOf(A, '7111');
+    await rows(`SELECT app._ledger_post($1, 'OD', '2025-02-14', '2025-02-14', 'auto', 'test', gen_random_uuid(), 'post', 'x', $2::jsonb, 'refuse')`,
+      [A.companyId, JSON.stringify([{ account_id: id, debit: 70 }, { account_id: counter, credit: 70 }])]);
+    await expect(saveAcc(o, { active: false }, id)).rejects.toThrow('account_in_use');
+  });
+
+  it('L7: the default table cannot be edited; M6: a stale or hand-typed nature setting does not open the guard', async () => {
+    const CATWOOD = cat.wood;
+    await expect(t.asAdmin(async (q) => { await q('SET LOCAL ROLE app_owner'); return q(`UPDATE ledger_rule_defaults SET code = '1'`); })).rejects.toThrow('immutable_row');
+    await expect(
+      t.asAdmin(async (q) => {
+        await q('SET LOCAL ROLE app_owner');
+        await q('SELECT app._item_nature($1)', [CATWOOD]);
+        const n = await q<{ id: string }>(`SELECT id::text FROM ledger_item_natures WHERE item_id = $1`, [CATWOOD]);
+        await q(`SELECT set_config('app.ledger_nature_set', $1, true)`, [n[0]!.id]); // the old style: the row id alone
+        return q(`UPDATE ledger_item_natures SET nature = 'goods' WHERE id = $1`, [n[0]!.id]);
+      }),
+    ).rejects.toThrow('immutable_row');
   });
 });
 

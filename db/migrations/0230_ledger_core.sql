@@ -296,6 +296,22 @@ CREATE TRIGGER ledger_lines_balanced AFTER INSERT ON public.ledger_lines
   REFERENCING NEW TABLE AS new_lines
   FOR EACH STATEMENT EXECUTE FUNCTION app.tg_ledger_lines_balanced();
 
+-- Security read M4: a header with no line is refused at commit (the statement trigger above covers lines that
+-- exist; this one covers the header that never got any). Deferred: _ledger_post inserts the header first.
+CREATE FUNCTION app.tg_ledger_entry_has_lines() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.ledger_lines l WHERE l.company_id = NEW.company_id AND l.entry_id = NEW.id) THEN
+      RAISE EXCEPTION 'unbalanced_entry';
+    END IF;
+    RETURN NULL;
+  END
+  $$;
+CREATE CONSTRAINT TRIGGER ledger_entries_has_lines AFTER INSERT ON public.ledger_entries
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_entry_has_lines();
+
 CREATE VIEW public.ledger_unbalanced WITH (security_invoker = true) AS
   SELECT e.company_id, e.id AS entry_id, e.total_centimes,
          coalesce(s.dr, 0)::bigint AS debit_centimes, coalesce(s.cr, 0)::bigint AS credit_centimes
@@ -413,6 +429,10 @@ CREATE FUNCTION app._ledger_ensure_period(p_company uuid, p_date date) RETURNS u
     v_year  uuid;
     v_bs    date;
   BEGIN
+    -- Security read M1: no year is ever created for a far date (a typo or an overflow).
+    IF p_date IS NULL OR p_date < DATE '2000-01-01' OR p_date > app.today() + interval '2 years' THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
     SELECT p.id INTO v_id FROM public.fiscal_periods p
      WHERE p.company_id = p_company AND p_date BETWEEN p.start_date AND p.end_date;
     IF v_id IS NOT NULL THEN
@@ -493,7 +513,7 @@ CREATE FUNCTION app._ledger_post(
        OR p_journal IS NULL OR p_origin IS NULL OR jsonb_typeof(p_lines) IS DISTINCT FROM 'array' THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    IF p_late NOT IN ('refuse', 'slide', 'closing') OR (p_late = 'closing' AND p_origin NOT IN ('closing', 'carry_forward', 'accrual', 'opening', 'month_end')) THEN
+    IF p_late IS NULL OR p_late NOT IN ('refuse', 'slide', 'closing') OR (p_late = 'closing' AND p_origin NOT IN ('closing', 'carry_forward', 'accrual', 'opening', 'month_end')) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
 
@@ -615,7 +635,8 @@ CREATE FUNCTION app._ledger_post(
     INSERT INTO public.ledger_entries AS e (company_id, journal_id, entry_date, doc_date, origin, source_type, source_id,
                                             source_event, label, crossed_year, total_centimes, created_by)
     VALUES (p_company, v_journal, v_d, coalesce(p_doc_date, p_date), p_origin, p_source_type, p_source_id,
-            p_source_event, left(coalesce(p_label, ''), 500), v_crossed, v_dr, app.current_user_id())
+            p_source_event, left(coalesce(p_label, ''), 500), v_crossed, v_dr,
+            (SELECT m.user_id FROM public.memberships m WHERE m.company_id = p_company AND m.user_id = app.current_user_id()))
     ON CONFLICT (company_id, source_type, source_id, source_event) DO NOTHING
     RETURNING e.id INTO v_entry;
     IF v_entry IS NULL THEN
@@ -687,6 +708,7 @@ CREATE FUNCTION app.ledger_checks(p_as_of date DEFAULT NULL)
 ALTER FUNCTION app.tg_ledger_immutable() OWNER TO app_owner;
 ALTER FUNCTION app.tg_ledger_entries_update() OWNER TO app_owner;
 ALTER FUNCTION app.tg_ledger_lines_balanced() OWNER TO app_owner;
+ALTER FUNCTION app.tg_ledger_entry_has_lines() OWNER TO app_owner;
 ALTER FUNCTION app._seed_ledger_core(uuid) OWNER TO app_owner;
 ALTER FUNCTION app.tg_company_ledger_core() OWNER TO app_owner;
 ALTER FUNCTION app._ledger_year_start(integer, date) OWNER TO app_owner;
@@ -698,6 +720,7 @@ ALTER FUNCTION app.ledger_checks(date) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.tg_ledger_immutable() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.tg_ledger_entries_update() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.tg_ledger_lines_balanced() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.tg_ledger_entry_has_lines() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._seed_ledger_core(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.tg_company_ledger_core() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_year_start(integer, date) FROM PUBLIC;

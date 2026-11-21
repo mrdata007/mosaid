@@ -36,7 +36,11 @@
 CREATE TABLE public.ledger_rule_defaults (
   key            text PRIMARY KEY,
   code           text NOT NULL CHECK (code ~ '^[0-9]{1,10}$'),
-  vat_deductible boolean NOT NULL DEFAULT true
+  vat_deductible boolean NOT NULL DEFAULT true,
+  -- Security read M3: the account classes a key may point at (NULL = any postable account) and the partner kind the
+  -- account must carry. Data, so no account number sits in a function body.
+  allowed_prefixes text[],
+  partner_kind     text CHECK (partner_kind IN ('customer', 'supplier'))
 );
 ALTER TABLE public.ledger_rule_defaults OWNER TO app_owner;
 ALTER TABLE public.ledger_rule_defaults ENABLE ROW LEVEL SECURITY;
@@ -61,6 +65,28 @@ INSERT INTO public.ledger_rule_defaults (key, code) VALUES
   ('cash_shortage', '3497'), ('cash_surplus', '4497'), ('opening_balance', '8900'),
   ('result_profit', '1191'), ('result_loss', '1199');
 
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{342}', partner_kind = 'customer' WHERE key IN ('customers', 'customer_notes', 'customer_holdbacks');
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{442}', partner_kind = 'customer' WHERE key = 'customer_advances';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{441}', partner_kind = 'supplier' WHERE key IN ('suppliers', 'supplier_notes', 'supplier_accruals');
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{341}', partner_kind = 'supplier' WHERE key = 'supplier_advances';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{516}' WHERE key = 'cash';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{514}' WHERE key IN ('bank', 'cheques_issued');
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{511}' WHERE key IN ('cheques_in_hand', 'cheques_deposited', 'notes_deposited');
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{31}' WHERE key LIKE 'stock\_%';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{34,44}' WHERE key LIKE 'vat\_%';
+
+-- Never edited after the migration (like the CGNC tables).
+CREATE FUNCTION app.tg_rule_defaults_immutable() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    RAISE EXCEPTION 'immutable_row';
+  END
+  $$;
+CREATE TRIGGER ledger_rule_defaults_immutable BEFORE UPDATE OR DELETE ON public.ledger_rule_defaults
+  FOR EACH ROW EXECUTE FUNCTION app.tg_rule_defaults_immutable();
+
 -- ---------------------------------------------------------------------------------------------
 -- 2. Company rules
 -- ---------------------------------------------------------------------------------------------
@@ -83,6 +109,7 @@ CREATE TABLE public.ledger_account_rules (
   vat_rate_bp    integer CHECK (vat_rate_bp BETWEEN 0 AND 10000),
   account_id     uuid NOT NULL,
   vat_deductible boolean NOT NULL DEFAULT true,
+  from_seed      boolean NOT NULL DEFAULT false,
   UNIQUE (company_id, id),
   CHECK ((scope_type IS NULL) = (scope_id IS NULL)),
   CHECK (key NOT LIKE 'stock\_%' OR scope_type IS DISTINCT FROM 'item'),
@@ -114,6 +141,10 @@ CREATE POLICY ledger_item_natures_select ON public.ledger_item_natures FOR SELEC
 GRANT SELECT ON public.ledger_account_rules, public.ledger_item_natures TO app_user;
 
 -- Rules are seeds that people edit: audit changes (not the seeding).
+-- Security read H1: every write of a rule is audited, its creation too (old and new row are in the audit line); only
+-- the seeding (from_seed, set by app._seed_ledger_rules, never by a caller) stays quiet.
+CREATE TRIGGER audit_row_ins AFTER INSERT ON public.ledger_account_rules
+  FOR EACH ROW WHEN (NOT NEW.from_seed) EXECUTE FUNCTION app.audit_row();
 CREATE TRIGGER audit_row AFTER UPDATE OR DELETE ON public.ledger_account_rules
   FOR EACH ROW EXECUTE FUNCTION app.audit_row();
 CREATE TRIGGER audit_row AFTER UPDATE OR DELETE ON public.ledger_item_natures
@@ -125,7 +156,10 @@ CREATE FUNCTION app.tg_ledger_item_natures_guard() RETURNS trigger
   SET search_path = app, public, pg_temp
   AS $$
   BEGIN
-    IF TG_OP = 'UPDATE' AND current_setting('app.ledger_nature_set', true) = NEW.id::text
+    -- Security read M6: the function sets the row id AND the current transaction id; a setting left over from
+    -- another transaction does not match. A role that can UPDATE the table can also drop this trigger, so this is
+    -- defence in depth, not a wall.
+    IF TG_OP = 'UPDATE' AND current_setting('app.ledger_nature_set', true) = NEW.id::text || ':' || txid_current()::text
        AND (to_jsonb(OLD) - 'nature') = (to_jsonb(NEW) - 'nature') THEN
       RETURN NEW;
     END IF;
@@ -143,8 +177,8 @@ CREATE FUNCTION app._seed_ledger_rules(p_company uuid) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
-    INSERT INTO public.ledger_account_rules (company_id, key, account_id, vat_deductible)
-    SELECT p_company, d.key, a.id, d.vat_deductible
+    INSERT INTO public.ledger_account_rules (company_id, key, account_id, vat_deductible, from_seed)
+    SELECT p_company, d.key, a.id, d.vat_deductible, true
       FROM public.ledger_rule_defaults d
       JOIN public.ledger_accounts a ON a.company_id = p_company AND a.code = d.code
     ON CONFLICT DO NOTHING
@@ -218,6 +252,8 @@ CREATE FUNCTION app.save_ledger_rule(p_key text, p_scope_type text, p_scope_id u
     v_id      uuid;
     v_balance bigint;
     v_ok      boolean;
+    v_prefixes text[];
+    v_pk      text;
   BEGIN
     PERFORM app.require_permission('ledger.setup');
     IF p_key IS NULL OR NOT EXISTS (SELECT 1 FROM public.ledger_rule_defaults d WHERE d.key = p_key)
@@ -244,6 +280,11 @@ CREATE FUNCTION app.save_ledger_rule(p_key text, p_scope_type text, p_scope_id u
       END IF;
     END IF;
 
+    -- Security read M2 + H2: the company's switch row FOR UPDATE first (postings in flight finish, new ones wait), so the
+    -- balance check below cannot race a posting; no other business lock follows. STEP-UP WRITE: the API op
+    -- (ledger.rule_save, Task 14) must be stepUp: true; this function only checks ledger.setup. Every change is audited
+    -- with old and new row (audit_row).
+    PERFORM 1 FROM public.ledger_settings s WHERE s.company_id = v_company FOR UPDATE;
     SELECT x.* INTO v_cur FROM public.ledger_account_rules x
      WHERE x.company_id = v_company AND x.key = p_key
        AND coalesce(x.scope_type, '') = coalesce(p_scope_type, '')
@@ -269,6 +310,12 @@ CREATE FUNCTION app.save_ledger_rule(p_key text, p_scope_type text, p_scope_id u
     END IF;
     IF v_acc.is_group OR NOT v_acc.active THEN
       RAISE EXCEPTION 'account_not_postable';
+    END IF;
+    -- Security read M3: the account must be of the key's class (and carry the partner kind the key needs).
+    SELECT d.allowed_prefixes, d.partner_kind INTO v_prefixes, v_pk FROM public.ledger_rule_defaults d WHERE d.key = p_key;
+    IF (v_prefixes IS NOT NULL AND NOT EXISTS (SELECT 1 FROM unnest(v_prefixes) AS pf WHERE left(v_acc.code, length(pf)) = pf))
+       OR (v_pk IS NOT NULL AND v_acc.partner_kind IS DISTINCT FROM v_pk) THEN
+      RAISE EXCEPTION 'invalid_event';
     END IF;
 
     IF v_cur.id IS NOT NULL THEN
@@ -357,6 +404,12 @@ CREATE OR REPLACE FUNCTION app.save_ledger_account(p_id uuid, p_fields jsonb) RE
     END IF;
     IF v_active IS NOT NULL AND NOT v_active AND v_acc.active
        AND EXISTS (SELECT 1 FROM public.ledger_account_rules r WHERE r.company_id = v_company AND r.account_id = v_acc.id) THEN
+      RAISE EXCEPTION 'account_in_use';
+    END IF;
+    -- Security read L3: an account that still has a balance cannot be switched off.
+    IF v_active IS NOT NULL AND NOT v_active AND v_acc.active
+       AND (SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) FROM public.ledger_lines l
+             WHERE l.company_id = v_company AND l.account_id = v_acc.id) <> 0 THEN
       RAISE EXCEPTION 'account_in_use';
     END IF;
     IF v_code IS NOT NULL AND v_code <> v_acc.code THEN
@@ -450,7 +503,9 @@ CREATE FUNCTION app.set_item_ledger_nature_once(p_event uuid, p_item_id uuid, p_
     IF NOT EXISTS (SELECT 1 FROM public.items i WHERE i.company_id = v_company AND i.id = p_item_id) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company FOR SHARE;
+    -- Security read M2: FOR UPDATE (not SHARE) so the value read below cannot race a posting; _ledger_post then takes
+    -- its own SHARE lock on the same row in this transaction. STEP-UP WRITE: the API op (Task 14) adds the PIN.
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company FOR UPDATE;
     r := app._item_nature(p_item_id);
     IF r.nature <> p_nature THEN
       -- value the books hold for this item
@@ -465,7 +520,7 @@ CREATE FUNCTION app.set_item_ledger_nature_once(p_event uuid, p_item_id uuid, p_
         END IF;
         v_value := coalesce(v_value, 0);
       END IF;
-      PERFORM set_config('app.ledger_nature_set', r.id::text, true);
+      PERFORM set_config('app.ledger_nature_set', r.id::text || ':' || txid_current()::text, true);
       UPDATE public.ledger_item_natures n SET nature = p_nature WHERE n.company_id = v_company AND n.id = r.id;
       PERFORM set_config('app.ledger_nature_set', '', true);
       IF v_set.live AND v_value > 0 THEN
@@ -496,7 +551,10 @@ CREATE FUNCTION app.save_ledger_settings(p_fields jsonb) RETURNS void
     v         jsonb;
     n         bigint;
     v_from    date;
+    o         public.ledger_settings;
+    v_has_return boolean := false;
   BEGIN
+    -- STEP-UP WRITE (Task 14: ledger.settings_save must be stepUp: true). Every change is audited with old and new row.
     PERFORM app.require_permission('ledger.setup');
     IF p_fields IS NULL OR jsonb_typeof(p_fields) <> 'object' THEN
       RAISE EXCEPTION 'invalid_event';
@@ -505,6 +563,12 @@ CREATE FUNCTION app.save_ledger_settings(p_fields jsonb) RETURNS void
     SELECT * INTO s FROM public.ledger_settings x WHERE x.company_id = v_company FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
+    END IF;
+    o := s;
+    -- Security read H2: once a VAT return exists the VAT settings are frozen (plan D7). TODO Task 13: vat_returns is
+    -- created there (company_id column); until then the guard is dormant, and Task 13 must keep it.
+    IF to_regclass('public.vat_returns') IS NOT NULL THEN
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.vat_returns WHERE company_id = $1)' INTO v_has_return USING v_company;
     END IF;
     FOR k, v IN SELECT * FROM jsonb_each(p_fields) LOOP
       CASE k
@@ -567,6 +631,14 @@ CREATE FUNCTION app.save_ledger_settings(p_fields jsonb) RETURNS void
           RAISE EXCEPTION 'invalid_event';
       END CASE;
     END LOOP;
+    IF v_has_return AND (s.vat_regime, s.vat_period, s.instrument_vat_date, s.vat_prorata_bp, s.advance_vat_rate_bp,
+                         s.default_exemption_kind, s.cash_deduction_mode, s.cash_deduction_day_limit_centimes,
+                         s.cash_deduction_month_limit_centimes, s.penalty_vat_due)
+       IS DISTINCT FROM (o.vat_regime, o.vat_period, o.instrument_vat_date, o.vat_prorata_bp, o.advance_vat_rate_bp,
+                         o.default_exemption_kind, o.cash_deduction_mode, o.cash_deduction_day_limit_centimes,
+                         o.cash_deduction_month_limit_centimes, o.penalty_vat_due) THEN
+      RAISE EXCEPTION 'invalid_transition';
+    END IF;
     UPDATE public.ledger_settings x SET
       fiscal_start_month = s.fiscal_start_month, stock_posting = s.stock_posting, vat_regime = s.vat_regime,
       vat_period = s.vat_period, instrument_vat_date = s.instrument_vat_date, vat_prorata_bp = s.vat_prorata_bp,
@@ -580,6 +652,7 @@ CREATE FUNCTION app.save_ledger_settings(p_fields jsonb) RETURNS void
   $$;
 
 ALTER FUNCTION app.tg_ledger_item_natures_guard() OWNER TO app_owner;
+ALTER FUNCTION app.tg_rule_defaults_immutable() OWNER TO app_owner;
 ALTER FUNCTION app._seed_ledger_rules(uuid) OWNER TO app_owner;
 ALTER FUNCTION app.tg_company_ledger_rules() OWNER TO app_owner;
 ALTER FUNCTION app._ledger_rule(uuid, text, text, uuid, integer) OWNER TO app_owner;
@@ -592,6 +665,7 @@ ALTER FUNCTION app.set_item_ledger_nature_once(uuid, uuid, text) OWNER TO app_ow
 ALTER FUNCTION app.save_ledger_settings(jsonb) OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION app.tg_ledger_item_natures_guard() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.tg_rule_defaults_immutable() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._seed_ledger_rules(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.tg_company_ledger_rules() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_rule(uuid, text, text, uuid, integer) FROM PUBLIC;
