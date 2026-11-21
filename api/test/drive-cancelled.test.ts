@@ -124,4 +124,52 @@ describe('0107 cancelled documents through the API', () => {
     });
     expect((await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM drive_documents WHERE id = $1', [ro.doc])))[0]!.n).toBe(1);
   });
+
+  it('0242 unlinked trashed document is deletable and permanently deleted; non-trashed unlinked & kept docs refused (T11-001)', async () => {
+    const owner = A.as('owner');
+    const folder = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM drive_folders WHERE company_id = $1 AND system_key = 'ventes'`, [A.co.companyId])))[0]!.id;
+    const file = randomUUID();
+    const key = await one<string>(owner, 'SELECT key_id::text AS v FROM app.drive_upload_key(gen_random_uuid(), $1)', [`k1:${'A'.repeat(80)}`]);
+    await one(owner, `SELECT app.register_file($1, 'drive', 'application/pdf', 100, $2, 'aesgcm-v1', $3)::text AS v`, [file, sha(file), key]);
+    const unlinked = await one<string>(owner, `SELECT app.drive_create_document_once($1, $2, $3, $4, NULL, NULL, NULL, NULL, NULL)::text AS v`, [
+      randomUUID(),
+      folder,
+      'Sans lien corbeille',
+      file,
+    ]);
+
+    // Not trashed yet -> deletable: false and 409 document_linked.
+    expect((await call('drive_documents.get', tok(A, 'owner'), { id: unlinked })).body.data).toMatchObject({
+      id: unlinked,
+      linkedType: null,
+      trashedAt: null,
+      deletable: false,
+    });
+    expect(await call('drive_documents.delete_permanently', tok(A, 'owner'), { id: unlinked, confirmPermanent: true })).toEqual({
+      status: 409,
+      body: { code: 'document_linked' },
+    });
+
+    // Trash it -> deletable: true, requires PIN & drive.manage, then 200 ok.
+    expect((await call('drive_documents.trash', tok(A, 'owner'), { id: unlinked })).status).toBe(200);
+    expect((await call('drive_documents.get', tok(A, 'owner'), { id: unlinked })).body.data).toMatchObject({
+      id: unlinked,
+      linkedType: null,
+      deletable: true,
+    });
+    const body = { id: unlinked, confirmPermanent: true, clientEventId: randomUUID() };
+    expect((await call('drive_documents.delete_permanently', tok(A, 'owner', false), body)).body.code).toBe('pin_required');
+    expect(await call('drive_documents.delete_permanently', tok(A, 'ventes'), body)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect((await call('drive_documents.delete_permanently', tok(A, 'owner'), body)).status).toBe(200);
+    expect((await call('drive_documents.delete_permanently', tok(A, 'owner'), body)).status).toBe(200);
+    expect((await call('drive_documents.get', tok(A, 'owner'), { id: unlinked })).body.data).toBeNull();
+
+    // Kept accounting record (cancelled sales order) is still refused with 409 document_linked.
+    const { doc: kept } = await cancelledOrderDoc(A, 'Commande annulée conservée', true);
+    expect(await call('drive_documents.delete_permanently', tok(A, 'owner'), { id: kept, confirmPermanent: true })).toEqual({
+      status: 409,
+      body: { code: 'document_linked' },
+    });
+  });
 });
+
