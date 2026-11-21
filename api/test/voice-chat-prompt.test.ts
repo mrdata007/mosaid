@@ -26,6 +26,16 @@ describe('systemPrompt', () => {
     expect(p({ language: 'fr' })).toContain("Si tu n'es pas sûr de la langue, réponds en français.");
   });
 
+  it('round 3b: the reply language is the one SPOKEN, never a transcript, a name or the tools French; the app setting is the default; kept all along', () => {
+    const t = p({ language: 'ary' });
+    expect(t).toContain("Réponds dans la langue qu'il a PARLÉE, telle que tu l'entends dans sa voix");
+    for (const s of ['une transcription', 'un nom propre (Cofimar', 'la langue des réponses des outils', 'reste de la darija : réponds en darija']) expect(t).toContain(s);
+    expect(t).toContain('le patron a choisi la darija : par défaut, parle-lui en darija marocaine.');
+    expect(p({ language: 'fr' })).toContain('le patron a choisi le français : par défaut, parle-lui en français.');
+    expect(p({ language: 'fr' })).not.toContain('a choisi la darija');
+    expect(t).toContain('Garde la même langue pendant toute la conversation');
+  });
+
   it('figures: only from tools, said as given, never computed; both amounts for a comparison', () => {
     const x = p();
     expect(x).toContain("Ne donne jamais un chiffre qui ne vient pas d'une réponse d'outil");

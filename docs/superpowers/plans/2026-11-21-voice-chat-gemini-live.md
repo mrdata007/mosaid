@@ -357,6 +357,12 @@ Per language: 30 spoken questions on the demo company (cash, receivables, payabl
 2. Latency with a tool sits at the bar: 2.0 s at p50 on a home connection.
 3. One speaker, one take, quiet room. Recordings by a second speaker and in a real shop would make the result firmer.
 
+**Language fix, re-run on the same recordings (2026-11-21, branch `claude/voice-chat-reply-language`, $0.06; gate total $2.76):**
+- The build prompt now ties the reply language to the language the owner SPOKE: his voice, accent and everyday words.
+- A transcript, a proper name, a French word in a Darija sentence, or the French tool answers never decide the reply language.
+- The owner's app setting is the default, and the language stays for the whole conversation.
+- Result: **10 / 10 answers in Darija**, including H05 (Cofimar) and H06 (Ait Lahcen). Figures still 8 / 8 right, traps 2 / 2. With a tool, about 1.8 s at p50.
+
 ## 8. Risks
 
 - **Darija quality** is unproven (no Darija code at Google). The gate decides; fallback is French / Arabic only.

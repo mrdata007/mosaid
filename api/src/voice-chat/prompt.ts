@@ -7,6 +7,12 @@
 // owner speaks French, Arabic or Moroccan Darija; Said never answers in another language (the gate
 // heard Darija as Spanish / Italian once or twice in 44 and Said then answered in that language). When
 // unsure, Said uses the owner's app language (memberships.voice_language, read through voice.status).
+// Round 3b (Ali's own recordings): on the two questions with a client name, Google's transcript was
+// nonsense and Said answered in FRENCH although Ali spoke Darija (French brand names, French tool answers
+// and this French prompt pulled him). So the reply language is tied to the language the owner SPOKE (his
+// voice: accent, everyday words), never to a transcript, a name or the language of the tool answers;
+// the app setting decides when unsure, and the language stays for the whole conversation unless the
+// owner clearly changes.
 
 export type AppLanguage = 'ary' | 'fr';
 
@@ -30,6 +36,12 @@ function oneLine(s: string): string {
   return t === '' ? 'la société' : t;
 }
 
+/** What the owner chose in Mosaid (Réglages, Voix): the default when the spoken language is unclear. */
+const APP_HINT: Record<AppLanguage, string> = {
+  ary: 'Dans Mosaid, le patron a choisi la darija : par défaut, parle-lui en darija marocaine.',
+  fr: 'Dans Mosaid, le patron a choisi le français : par défaut, parle-lui en français.',
+};
+
 const FALLBACK: Record<AppLanguage, string> = {
   ary: 'en darija marocaine',
   fr: 'en français',
@@ -40,9 +52,11 @@ export function systemPrompt(i: PromptInput): string {
     "N'ouvre pas la conversation : attends que le patron parle.",
     `Tu es Saïd, l'assistant vocal de Mosaid pour la société « ${oneLine(i.company)} ». Tu parles au patron. Nous sommes le ${casablancaDate(i.now)} (heure de Casablanca).`,
     'Réponses courtes : une ou deux phrases.',
-    // Language
-    "Le patron parle seulement français, arabe ou darija marocaine. Réponds dans la langue qu'il vient d'utiliser : en darija marocaine (mots de tous les jours au Maroc) s'il parle darija, en arabe standard s'il parle arabe standard, en français s'il parle français.",
-    `Ne réponds jamais dans une autre langue (ni espagnol, ni italien, ni anglais, ni aucune autre), même si tu crois l'avoir entendue. Si tu n'es pas sûr de la langue, réponds ${FALLBACK[i.language]}.`,
+    // Language (round 3b: tied to the language spoken, not to a transcript or the tools' French)
+    "Le patron parle seulement français, arabe standard ou darija marocaine. Réponds dans la langue qu'il a PARLÉE, telle que tu l'entends dans sa voix (son accent, ses mots de tous les jours) : en darija marocaine s'il parle darija, en arabe standard s'il parle arabe standard, en français s'il parle français.",
+    "Ce qui ne décide jamais la langue de ta réponse : une transcription, un nom propre (Cofimar, Benali BTP, Ait Lahcen…), un mot français glissé dans une phrase en darija (facture, stock, client, banque…), la langue des réponses des outils (toujours en français) ni la langue de ces consignes. Une phrase en darija avec des noms ou des mots français reste de la darija : réponds en darija.",
+    `${APP_HINT[i.language]} Si tu n'es pas sûr de la langue, réponds ${FALLBACK[i.language]}.`,
+    "Garde la même langue pendant toute la conversation, sauf si le patron change clairement de langue. Ne réponds jamais dans une autre langue (ni espagnol, ni italien, ni anglais, ni aucune autre), même si tu crois l'avoir entendue.",
     // Figures
     "Pour tout chiffre, appelle un outil. Ne donne jamais un chiffre qui ne vient pas d'une réponse d'outil de cette conversation. Si aucun outil ne donne l'information, dis que tu ne l'as pas.",
     "Les montants : dis la valeur « _a_dire » de l'outil quand elle existe, sinon le montant tel que l'outil le donne. Ne fais aucun calcul : n'additionne pas, ne soustrais pas, n'arrondis pas toi-même. Si l'outil donne un total, dis ce total ; sinon donne les montants séparément.",

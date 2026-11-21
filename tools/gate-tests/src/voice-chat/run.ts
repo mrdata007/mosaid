@@ -38,7 +38,11 @@ const HUMAN_MAP: Record<string, string> = {
   H01: 'darija-F01', H02: 'darija-F04', H03: 'darija-F08', H04: 'darija-F09', H05: 'darija-F21',
   H06: 'darija-F22', H07: 'darija-F14', H08: 'darija-F17', H09: 'darija-T01', H10: 'darija-T08',
 };
-const SYSTEM_PROMPT = ROUND3 ? SYSTEM_PROMPT_R3 : ROUND2 ? SYSTEM_PROMPT_R2 : SP1;
+// --api-prompt: the build's own prompt (api/src/voice-chat/prompt.ts), owner app language Darija.
+const API_PROMPT = process.argv.includes('--api-prompt')
+  ? (await import('../../../../api/src/voice-chat/prompt.js')).systemPrompt({ company: 'Atlas Matériaux SARL', language: 'ary', now: new Date() })
+  : null;
+const SYSTEM_PROMPT = API_PROMPT ?? (ROUND3 ? SYSTEM_PROMPT_R3 : ROUND2 ? SYSTEM_PROMPT_R2 : SP1);
 const TOOL_DECLARATIONS = ROUND3 ? TOOL_DECLARATIONS_R3 : ROUND2 ? TOOL_DECLARATIONS_R2 : TD1;
 const runTool = ROUND3 ? runToolR3 : ROUND2 ? runToolR2 : RT1;
 
