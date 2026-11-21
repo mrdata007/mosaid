@@ -453,7 +453,7 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
   });
 
   it('validates currency against ^[A-Z]{3}$ (R2-EINV-002)', () => {
-    for (const badCurrency of ['', '   ', 'mad', 'MA', 'MADD', '123', 'MA1']) {
+    for (const badCurrency of ['mad', 'MA', 'MADD', '123', 'MA1']) {
       try {
         invoiceToUbl(makeTask4Invoice({ currency: badCurrency }));
         expect.unreachable(`Expected einvoice_invalid_input for currency=${JSON.stringify(badCurrency)}`);
@@ -464,6 +464,9 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     }
     expect(invoiceToUbl(makeTask4Invoice({ currency: 'EUR' }))).toContain('<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>');
     expect(invoiceToUbl(makeTask4Invoice({ currency: undefined }))).toContain('<cbc:DocumentCurrencyCode>MAD</cbc:DocumentCurrencyCode>');
+    // An empty or blank currency falls back to MAD, like an omitted one (the DB column defaults to MAD).
+    expect(invoiceToUbl(makeTask4Invoice({ currency: '' }))).toContain('<cbc:DocumentCurrencyCode>MAD</cbc:DocumentCurrencyCode>');
+    expect(invoiceToUbl(makeTask4Invoice({ currency: '   ' }))).toContain('<cbc:DocumentCurrencyCode>MAD</cbc:DocumentCurrencyCode>');
   });
 
   it('refuses empty sellerLegal (missing legal_name and name) with einvoice_invalid_input (R2-EINV-002)', () => {
