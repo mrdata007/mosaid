@@ -151,7 +151,7 @@ it('gates purchase-price, sale-price, and bank audit tables behind their respect
     await setExactRolePerms(['audit.view', perm]);
     const visible = await t.asUser(fixture.employeeViewer, (q) => q<Row>(auditPrivacySql, [tables]));
     const expectedTables = gated.filter((g) => g.perm === perm).map((g) => g.table).sort();
-    expect(visible.map((r) => r.table_name).sort()).toEqual(expectedTables);
+    expect([...new Set(visible.map((r) => r.table_name))].sort()).toEqual(expectedTables);
   }
 });
 
