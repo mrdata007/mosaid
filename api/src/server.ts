@@ -293,7 +293,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // 0155: the shared device's face photos (device cookie, no session: outside the file routes' scope).
   void app.register(async (scope) => {
-    registerSharedFaceRoutes(scope, { pool: deps.db, files, cookies, readIpMax: config.opIpMax });
+    registerSharedFaceRoutes(scope, { pool: deps.db, files, cookies, readIpMax: config.opIpMax, masterKey: config.filesMasterKey ?? null });
   });
 
   // Names spoken at run time (voice slice 6): own scope, JSON body of 4 KB at most.

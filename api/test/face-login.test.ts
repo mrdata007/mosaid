@@ -3,7 +3,7 @@
 // photo; a face not on the tiles; a person not on the device; wrong PINs until lock-out (counted
 // before compared, shared with the person's own phone); one person at a time; re-enrolment.
 // Placeholder bytes only: no real photo anywhere in this file.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { makePinHasher } from '../src/auth/pin.js';
 import type { DbPool } from '../src/db.js';
+import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
 import { countingHasher, enrolAndLogin, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
@@ -149,7 +150,7 @@ beforeAll(async () => {
   B = await seedCompany(t, 'Chantier B');
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-face-'));
-  app = buildServer({ db: pool, config: testConfig({ pinPepper: PEPPER, filesDir: dir }), pins });
+  app = buildServer({ db: pool, config: testConfig({ pinPepper: PEPPER, filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), pins });
   await app.ready();
   ownerA = await ownerPhone(t, app, A.companyId, A.userIds.owner, '483920');
   ownerB = await ownerPhone(t, app, B.companyId, B.userIds.owner, '483920');

@@ -2,7 +2,7 @@
 // way to make a worker without a face), the silhouette served from the file route (bytes written on first
 // read, matched by sha256), workers.list photoMissing, employees.missing_photo (employees.edit only, company
 // wall), and a real face through the form clearing it. Placeholder bytes only: no real photo here.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
+import { parseMasterKey } from '../src/files/crypto.js';
 import { SILHOUETTE_PNG, SILHOUETTE_SHA256 } from '../src/files/silhouette.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
@@ -56,7 +57,7 @@ beforeAll(async () => {
   B = await seedCompany(t, 'Photo B');
   dir = mkdtempSync(join(tmpdir(), 'erp-photo-ph-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions });
   await app.ready();
 });
 afterAll(async () => {

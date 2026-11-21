@@ -2,7 +2,7 @@
 // (refused while it runs, back afterwards, ended early by people.unlock_now); a notice to the owner
 // (notices.mine / notices.read); the owner's own recovery by a code (/v1/web/recovery/*), the code
 // captured by a fake sender (nothing is ever sent). Placeholder photo bytes and contacts only.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { makePinHasher } from '../src/auth/pin.js';
 import { normaliseContact, type RecoveryMessage } from '../src/auth/recovery.js';
 import type { DbPool } from '../src/db.js';
+import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
 import { enrolAndLogin, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
@@ -112,7 +113,7 @@ beforeAll(async () => {
   A = await seedCompany(t, 'Atelier A');
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-lock-'));
-  const config = testConfig({ pinPepper: PEPPER, filesDir: dir });
+  const config = testConfig({ pinPepper: PEPPER, filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! });
   app = buildServer({ db: pool, config, pins, recoverySender: { send: (m) => (sent.push(m), Promise.resolve()) } });
   bare = buildServer({ db: pool, config, pins });
   emailOnly = buildServer({ db: pool, config, pins, recoverySender: { channels: new Set(['email'] as const), send: (m) => (sent.push(m), Promise.resolve()) } });

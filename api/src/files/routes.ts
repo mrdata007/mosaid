@@ -113,11 +113,15 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const inboxKeyEntry = INTERNAL_REGISTRY.get('files.inbox_key');
   const registerInboxEntry = INTERNAL_REGISTRY.get('files.register_inbox');
   const openInboxEntry = INTERNAL_REGISTRY.get('files.open_inbox');
+  const faceKeyEntry = INTERNAL_REGISTRY.get('files.face_key');
+  const registerFaceEntry = INTERNAL_REGISTRY.get('files.register_face');
+  const openFaceEntry = INTERNAL_REGISTRY.get('files.open_face');
   const placeholderEntry = INTERNAL_REGISTRY.get('files.face_placeholder');
   if (
     !placeholderEntry ||
     !registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !checkPhotoEntry || !usageEntry ||
-    !inboxKeyEntry || !registerInboxEntry || !openInboxEntry
+    !inboxKeyEntry || !registerInboxEntry || !openInboxEntry ||
+    !faceKeyEntry || !registerFaceEntry || !openFaceEntry
   ) {
     throw new Error('files ops missing');
   }
@@ -284,6 +288,47 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     return { id, mime, bytes: data.length };
   }
 
+  /** A face photo (0401): image only, encrypted with the company's key before touching disk. */
+  async function faceUpload(req: FastifyRequest, token: string, id: string): Promise<{ id: string; mime: string; bytes: number }> {
+    const data = req.body;
+    if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
+    const mime = sniffMime(data);
+    if (!mime || mime === 'application/pdf') throw new ApiError(400, 'invalid_file');
+    const m = master(req);
+    const session = await inTransaction(deps.pool, (conn) => deps.sessions(conn, token));
+    if (!session) throw new ApiError(401, 'no_session');
+    const candidateId = randomUUID();
+    const candidate = wrapKey(m, session.companyId, candidateId, newDataKey());
+    const key = (await runOp(exec, faceKeyEntry!, token, { candidateId, candidateWrapped: candidate })) as {
+      keyId: string;
+      wrappedKey: string;
+      companyId: string;
+    };
+    if (key.companyId !== session.companyId) throw new ApiError(500, 'internal');
+    const dk = dataKey(req, key.companyId, key.keyId, key.wrappedKey);
+    const sha256 = createHash('sha256').update(data).digest('hex');
+    async function* once(): AsyncGenerator<Buffer> {
+      yield data as Buffer;
+    }
+    let staged: Awaited<ReturnType<FileStore['stageStream']>>;
+    try {
+      staged = await deps.files.stageStream(encryptStream(once(), dk, id));
+    } finally {
+      dk.fill(0);
+    }
+    try {
+      const row = (await runOp(exec, registerFaceEntry!, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
+        id: string;
+        companyId: string;
+      };
+      await staged.commit(row.companyId, row.id);
+    } catch (e) {
+      await staged.discard();
+      throw e;
+    }
+    return { id, mime, bytes: data.length };
+  }
+
   app.post('/v1/files', { config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
@@ -291,6 +336,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
     if (q.data.kind === 'drive') return driveUpload(req, token, q.data.id);
     if (q.data.kind === 'inbox') return inboxUpload(req, token, q.data.id);
+    if (q.data.kind === 'face') return faceUpload(req, token, q.data.id);
     const data = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
     const mime = sniffMime(data);
@@ -417,6 +463,10 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (row.kind === 'inbox') {
       const opened = (await runOp(exec, openInboxEntry!, token, { id: p.data.id })) as { keyId: string; wrappedKey: string };
       return sendDecrypted(req, reply, row, p.data.id, { ...opened, name: `piece-${p.data.id.slice(0, 8)}` });
+    }
+    if (row.kind === 'face' && row.enc !== 'none') {
+      const opened = (await runOp(exec, openFaceEntry!, token, { id: p.data.id })) as { keyId: string; wrappedKey: string };
+      return sendDecrypted(req, reply, row, p.data.id, { ...opened, name: `visage-${p.data.id.slice(0, 8)}` });
     }
     if (row.kind === 'drive' || row.enc !== 'none') return driveDownload(req, reply, token, row, p.data.id);
     // 0198: the company's silhouette ("photo à prendre") is made by the database alone; its bytes are ours.
