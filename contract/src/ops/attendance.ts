@@ -197,7 +197,6 @@ export const attendanceSheetValidate = defineOp({
   name: 'attendance.sheet_validate',
   input: z.strictObject({ sheetId: Id }),
   output: Ok,
-  stepUp: true,
 });
 
 /** attendance.approve. signe -> rejete with a reason. */

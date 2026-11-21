@@ -69,12 +69,11 @@ describe('ListQuery (quotes.list)', () => {
     expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
       'customers.set_credit',
       'customers.set_credit_hold',
-      'customers.set_price_list',
       'deliveries.cancel',
       'deliveries.post',
       'invoices.post',
       'vat.save_rate',
-    ]); // 0165: credit limit; 0186: credit hold; 0217: VAT rates; 0402: customer price list
+    ]); // 0165: credit limit; 0186: credit hold; 0217: VAT rates
     expect(sales.some((o) => o.shop)).toBe(false);
   });
 });

@@ -23,9 +23,15 @@ export interface Session {
   userId: string;
   companyId: string;
   deviceId: string;
-  /** Last PIN check of this session (login or step-up); null for shop phones. */
+  /** Last PIN check of this session (login, step-up, or a protected op that renewed it); null for shop phones. */
   pinVerifiedAt: Date | null;
   isShop: boolean;
+  /**
+   * Renews the PIN window (sliding, Ali 2026-11-21): called inside the request's transaction, before
+   * SET LOCAL ROLE app_user, when a step-up op passes the PIN gate. Kept only if the op commits.
+   * Only dbSessions sets it; MCP / voice / test resolvers leave it out (nothing to renew).
+   */
+  renewStepUp?: (conn: DbConn) => Promise<void>;
 }
 
 /**
@@ -34,8 +40,14 @@ export interface Session {
  */
 export type SessionResolver = (conn: DbConn, token: string) => Promise<Session | null>;
 
-/** A step-up op needs a PIN check this recent. */
-export const STEP_UP_MS = 5 * 60 * 1000;
+/**
+ * A step-up op needs a PIN check this recent: 60 minutes, SLIDING (Ali 2026-11-21: "not on every
+ * action, not too often"). Each step-up op that commits inside the window renews it
+ * (auth.renew_step_up, 0410, which applies the same 60 minutes), so a person working steadily types the
+ * PIN about once per working session. After 60 minutes without a protected op, after logout or on a
+ * new device, the PIN is asked again. Shared shop / site phones never hold a PIN (null).
+ */
+export const STEP_UP_MS = 60 * 60 * 1000;
 
 const ONLINE_ONLY_BANK_WRITES = new Set([
   bankAccountsAdd.name, bankAccountsEdit.name, bankAccountsDeactivate.name, bankAccountsSetDefault.name,
@@ -155,7 +167,7 @@ export interface GateOp {
 /**
  * The caller checks that need no query: a shared shop phone runs only the ops meant for it (0041
  * review; the database's draft-only role stays the second lock); a step-up op needs a PIN check in the
- * last 5 minutes. For runOp, runBatch's entry, and every step of a batch.
+ * last STEP_UP_MS (60 minutes, sliding: enterAsCaller renews it). For runOp, runBatch's entry, and every step of a batch.
  */
 export function checkCaller(session: Session, op: GateOp, now: Date): void {
   if (session.isShop && !op.shop) throw new ApiError(403, 'forbidden_role');
@@ -178,6 +190,8 @@ export async function enterAsCaller(
   const session = await deps.sessions(conn, token);
   if (!session) throw new ApiError(401, 'no_session');
   checkCaller(session, op, deps.now());
+  // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
+  if (op.stepUp && session.renewStepUp) await session.renewStepUp(conn);
   await setUserContext(conn, session);
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);

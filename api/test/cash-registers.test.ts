@@ -22,7 +22,7 @@ beforeAll(async () => {
     companyId: c.companyId,
     userId: c.userIds[role],
     deviceId: c.deviceId,
-    pinVerifiedAt: fresh ? now : new Date(now.getTime() - 10 * 60_000),
+    pinVerifiedAt: fresh ? now : new Date(now.getTime() - 61 * 60_000),
   });
   app = buildServer({
     db: pool,

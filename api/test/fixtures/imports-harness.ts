@@ -40,7 +40,7 @@ export async function startHarness(names: [string, string]): Promise<Harness> {
   const sessions: SessionResolver = async (_c, token) => {
     const c = contexts.get(token);
     if (!c) return null;
-    return { ...c.s, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) };
+    return { ...c.s, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) };
   };
   const logStream = new Writable({
     write(chunk, _enc, cb) {

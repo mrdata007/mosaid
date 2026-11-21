@@ -27,7 +27,7 @@ const sessions: SessionResolver = async (_c, token) => contexts.get(token) ?? nu
 /** fresh = PIN typed just now; else 10 minutes ago (stale for a step-up op). */
 const tok = (c: SeededCompany, role: Role, fresh = false): string => {
   const k = `${c.companyId}.${role}.${fresh}`;
-  contexts.set(k, { userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId, isShop: false, pinVerifiedAt: new Date(Date.now() - (fresh ? 0 : 10 * 60_000)) });
+  contexts.set(k, { userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId, isShop: false, pinVerifiedAt: new Date(Date.now() - (fresh ? 0 : 61 * 60_000)) });
   return k;
 };
 async function op(name: string, token: string, payload: object = {}, server = app) {

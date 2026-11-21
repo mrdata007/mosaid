@@ -551,13 +551,13 @@ describe('people.issue_credentials: other company, owner seat, roles, plan (T6)'
     }
   });
 
-  it('step-up: a PIN older than 5 minutes -> 401 pin_required (nothing hashed into the database)', async () => {
+  it('step-up: a PIN older than 60 minutes -> 401 pin_required (nothing hashed into the database)', async () => {
     const p = await person();
-    clock += 10 * 60_000;
+    clock += 61 * 60_000;
     try {
       expect(await post(app, '/v1/auth/credentials', { userId: p.id }, admin.token)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     } finally {
-      clock -= 10 * 60_000;
+      clock -= 61 * 60_000;
     }
     expect((await sql('SELECT 1 FROM auth.credentials WHERE user_id = $1 AND pw_hash IS NOT NULL', [p.id])).length).toBe(0);
   });
@@ -585,9 +585,9 @@ describe('people.issue_credentials: other company, owner seat, roles, plan (T6)'
 });
 
 describe('step-up still required (T7)', () => {
-  it('after password + code, a step-up op older than 5 min -> pin_required; connector approve too', async () => {
+  it('after password + code, a step-up op older than 60 min -> pin_required; connector approve too', async () => {
     const a = await activate();
-    clock += 10 * 60_000;
+    clock += 61 * 60_000;
     try {
       expect(await a.b.post('/v1/op/devices.revoke', { deviceId: randomUUID() })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
       const approve = INTERNAL_REGISTRY.get('connectors.approve')!;
@@ -598,7 +598,7 @@ describe('step-up still required (T7)', () => {
       // The code again (step-up) -> the op passes the step-up gate (then the database answers).
       expect((await a.b.post('/v1/auth/step-up', { pin: a.pin })).status).toBe(200);
     } finally {
-      clock -= 10 * 60_000;
+      clock -= 61 * 60_000;
     }
   });
 });
@@ -759,11 +759,11 @@ describe('STOP 1 fixes through HTTP', () => {
     const junk = await app.inject({ method: 'POST', url: '/v1/auth/credentials', headers: { authorization: `Bearer ${'x'.repeat(43)}` }, payload: { userId: p.id } });
     expect([junk.statusCode, (junk.json() as { code: string }).code]).toEqual([401, 'no_session']);
     // A stale PIN.
-    clock += 10 * 60_000;
+    clock += 61 * 60_000;
     try {
       expect(await post(app, '/v1/auth/credentials', { userId: p.id }, admin.token)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     } finally {
-      clock -= 10 * 60_000;
+      clock -= 61 * 60_000;
     }
     expect(passwords.hashes).toBe(h0);
     // A worker with a fresh PIN (no users.manage).

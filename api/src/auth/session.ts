@@ -30,7 +30,13 @@ export const dbSessions: SessionResolver = async (conn: DbConn, token: string): 
   );
   const r = rows[0];
   if (!r) return null;
+  const hash = sha256hex(token);
   return {
+    // Sliding PIN window (0410): a committed step-up op moves pin_verified_at to now(); the database
+    // refuses to renew a PIN already older than the window, a shop session, or a revoked one.
+    renewStepUp: async (c: DbConn) => {
+      await c.query('SELECT auth.renew_step_up($1)', [hash]);
+    },
     userId: r.user_id,
     companyId: r.company_id,
     deviceId: r.device_id,

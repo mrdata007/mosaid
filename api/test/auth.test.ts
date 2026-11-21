@@ -283,20 +283,70 @@ describe('shop phones', () => {
 });
 
 describe('step-up', () => {
-  it('right after login -> ok; PIN check 6 minutes old -> 401 pin_required; after /v1/auth/step-up -> ok', async () => {
+  it('right after login -> ok; PIN check 61 minutes old -> 401 pin_required; after /v1/auth/step-up -> ok', async () => {
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
     const token = keep(String(l.body.token));
     const make = () => post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.checker, isShop: false, label: 'p' }, token);
     expect((await make()).status).toBe(200);
 
     await t.asAdmin((q) =>
-      q(`UPDATE auth.sessions SET pin_verified_at = now() - interval '6 minutes' WHERE token_hash = $1`, [sha(token)]),
+      q(`UPDATE auth.sessions SET pin_verified_at = now() - interval '61 minutes' WHERE token_hash = $1`, [sha(token)]),
     );
     expect(await make()).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await post(h.app, '/v1/auth/step-up', { pin: '000001' }, token)).toEqual({ status: 401, body: { code: 'invalid_login' } });
     expect(await make()).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await post(h.app, '/v1/auth/step-up', { pin: OWNER_PIN }, token)).toEqual({ status: 200, body: { ok: true } });
     expect((await make()).status).toBe(200);
+  });
+
+  it('sliding window (0410, 60 min): a protected op at 59 min passes and renews; 61 min after the last protected op asks again; logout clears it', async () => {
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
+    const token = keep(String(l.body.token));
+    const make = () => post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.checker, isShop: false, label: 'p' }, token);
+    const ageMinutes = async () =>
+      Number((await t.asAdmin((q) => q<{ m: string }>('SELECT extract(epoch FROM now() - pin_verified_at) / 60 AS m FROM auth.sessions WHERE token_hash = $1', [sha(token)])))[0]!.m);
+    const setAge = (min: number) =>
+      t.asAdmin((q) => q(`UPDATE auth.sessions SET pin_verified_at = now() - make_interval(mins => $2) WHERE token_hash = $1`, [sha(token), min]));
+
+    // 59 minutes after the PIN: the op passes and the window restarts (pin_verified_at moved to now).
+    await setAge(59);
+    expect((await make()).status).toBe(200);
+    expect(await ageMinutes()).toBeLessThan(1);
+    // Working steadily: 59 minutes after that protected op, again fine, again renewed.
+    await setAge(59);
+    expect((await make()).status).toBe(200);
+    expect(await ageMinutes()).toBeLessThan(1);
+
+    // A read op is not a protected action: it never renews the window.
+    await setAge(30);
+    expect((await post(h.app, '/v1/op/people.list', {}, token)).status).toBe(200);
+    expect(await ageMinutes()).toBeGreaterThan(29);
+
+    // 61 minutes after the last protected op: the PIN is asked again, and nothing is renewed.
+    await setAge(61);
+    expect(await make()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await ageMinutes()).toBeGreaterThan(60);
+    // A refused op (here: a wrong target) inside the window does not renew it either (rolled back).
+    await setAge(40);
+    expect((await post(h.app, '/v1/auth/enrolments', { forUserId: '00000000-0000-4000-8000-000000000000', isShop: false, label: 'p' }, token)).status).not.toBe(200);
+    expect(await ageMinutes()).toBeGreaterThan(39);
+
+    // Logout: the session is gone, a new login asks the PIN (pin_verified_at = the login itself).
+    await setAge(5);
+    expect((await post(h.app, '/v1/auth/logout', {}, token)).status).toBe(200);
+    expect(await make()).toEqual({ status: 401, body: { code: 'no_session' } });
+    // The database refuses to renew a revoked session even if called directly.
+    await t.asAdmin((q) => q('SELECT auth.renew_step_up($1)', [sha(token)]));
+    expect(await ageMinutes()).toBeGreaterThan(4);
+  });
+
+  it('auth.renew_step_up never revives a PIN older than 60 minutes', async () => {
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
+    const token = keep(String(l.body.token));
+    await t.asAdmin((q) => q(`UPDATE auth.sessions SET pin_verified_at = now() - interval '61 minutes' WHERE token_hash = $1`, [sha(token)]));
+    await t.asAdmin((q) => q('SELECT auth.renew_step_up($1)', [sha(token)]));
+    const r = await t.asAdmin((q) => q<{ stale: boolean }>(`SELECT pin_verified_at < now() - interval '60 minutes' AS stale FROM auth.sessions WHERE token_hash = $1`, [sha(token)]));
+    expect(r[0]!.stale).toBe(true);
   });
 
   it('step-up attempts count toward the lock', async () => {

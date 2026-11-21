@@ -30,7 +30,7 @@ let app: ReturnType<typeof buildServer>;
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
   const x = contexts.get(token);
-  return x ? { ...x.ctx, pinVerifiedAt: new Date(Date.now() - (x.fresh ? 0 : 10 * 60_000)) } : null;
+  return x ? { ...x.ctx, pinVerifiedAt: new Date(Date.now() - (x.fresh ? 0 : 61 * 60_000)) } : null;
 };
 const tok = (co: SeededCompany, role: Role, fresh = true) => {
   const k = `${co.companyId}.${role}.${fresh}`;

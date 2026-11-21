@@ -28,7 +28,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
-  return c ? { ...c.ctx, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 6 * 60_000)) } : null;
+  return c ? { ...c.ctx, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) } : null;
 };
 const tokFor = (c: InvoicingCo, userId: string, fresh = true) => {
   const k = `${c.co.companyId}.${userId}.${fresh}`;

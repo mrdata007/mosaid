@@ -22,7 +22,7 @@ export const stockPost = defineOp({
     projectId: Id.nullable().optional(),
   }),
   output: IdAnswer,
-  stepUp: true,
+  // No PIN (Ali 2026-11-21: routine op; stock.post permission + audit). Replay-safe by clientEventId.
 });
 
 // ---- Inventaire writes (0054: the existing functions wrapped for an idempotent clientEventId, as the

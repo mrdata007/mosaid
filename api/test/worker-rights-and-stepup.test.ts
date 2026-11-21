@@ -1,10 +1,15 @@
-// X1-005 + R2-T05-002 (0402):
-//   - Step-up PIN (401 pin_required with stale PIN) on all newly gated money-touching ops.
+// X1-005 + R2-T05-002 (0402), loosened by 0410 (lead ruling + Ali 2026-11-21 on the PIN):
+//   - Step-up PIN (401 pin_required with a stale PIN) only on the rare, high-stakes ops: employees.set_wage,
+//     discount_limits.set, guarantees.mark_released / mark_called, amendments.approve,
+//     decomptes.record_approved. The routine ones (stock.post, attendance.sheet_validate, price lists,
+//     customer prices) ask no PIN.
 //   - stock.post replay safety with clientEventId (same payload -> same id, no double post; other payload -> 400 invalid_event).
-//   - Worker read rights: 403 forbidden_role on runs.list/get, stock.on_hand/items/reorder, items.get,
-//     batches.list/suggest, members.pick, ai.budget, ai_connectors.settings, personal employees.faces;
-//     items.list nulls qtyBase; locations.list hides chantier site stores; tasks.list/get shows only
-//     worker's own assigned task; shopfloor.board, usages.propose, and shop employees.faces still work.
+//   - Worker (production.draft) reads runs.list/get, stock.on_hand/items, batches.list, items.list qtyBase and
+//     personal employees.faces again, never money (labour, value, unit cost, sale price: null). Still 403 on
+//     items.get, stock.reorder, batches.suggest, members.pick, ai.budget, ai_connectors.settings.
+//   - locations.list: chantier stores follow 0230 (hidden only from site-scoped callers): the worker sees them.
+//   - tasks.list/get shows only the worker's own assigned task; shopfloor.board, usages.propose and shop
+//     employees.faces still work.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -42,7 +47,7 @@ const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: b
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
   if (!c) return null;
-  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) };
+  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) };
 };
 const tok = (role: Role, fresh = true): string => {
   const k = `${A.companyId}.${role}.${fresh}`;
@@ -109,20 +114,11 @@ afterAll(async () => {
   await t.db.close();
 });
 
-describe('X1-005 Part A: stale PIN -> 401 pin_required on all money-touching ops', () => {
+describe('X1-005 Part A: stale PIN -> 401 pin_required on the rare, high-stakes ops', () => {
   const staleOwner = () => tok('owner', false);
   const cases: [string, () => object][] = [
     ['employees.set_wage', () => ({ employeeId: prod.e1, hourlyCostCentimes: 5000 })],
-    ['stock.post', () => ({ clientEventId: randomUUID(), itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 })],
     ['discount_limits.set', () => ({ roleId: A.roleIds.rep, userId: null, maxDiscountBp: 500 })],
-    ['price_lists.save', () => ({ name: 'Tarif Stale' })],
-    ['price_lists.archive', () => ({ id: randomUUID() })],
-    ['price_list_rules.save', () => ({ priceListId: randomUUID(), itemId: cat.wood, minQty: 1, fixedPriceCentimes: 1000 })],
-    ['price_list_rules.delete', () => ({ id: randomUUID() })],
-    ['customer_prices.save', () => ({ customerId: partners.customer, itemId: cat.wood, priceCentimes: 1000 })],
-    ['customer_prices.delete', () => ({ id: randomUUID() })],
-    ['customers.set_price_list', () => ({ customerId: partners.customer, priceListId: null })],
-    ['attendance.sheet_validate', () => ({ sheetId: randomUUID() })],
     ['guarantees.mark_released', () => ({ guaranteeId: randomUUID() })],
     ['guarantees.mark_called', () => ({ guaranteeId: randomUUID(), note: 'called' })],
     ['amendments.approve', () => ({ amendmentId: randomUUID() })],
@@ -135,6 +131,26 @@ describe('X1-005 Part A: stale PIN -> 401 pin_required on all money-touching ops
       expect(r).toEqual({ status: 401, body: { code: 'pin_required' } });
     });
   }
+
+  // Ali 2026-11-21: routine ops never ask the PIN (their permission and the audit trail protect them).
+  const routine: [string, () => object][] = [
+    ['stock.post', () => ({ clientEventId: randomUUID(), itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 })],
+    ['price_lists.save', () => ({ name: `Tarif ${randomUUID().slice(0, 8)}` })],
+    ['price_lists.archive', () => ({ id: randomUUID() })],
+    ['price_list_rules.save', () => ({ priceListId: randomUUID(), itemId: cat.wood, minQty: 1, fixedPriceCentimes: 1000 })],
+    ['price_list_rules.delete', () => ({ id: randomUUID() })],
+    ['customer_prices.save', () => ({ customerId: partners.customer, itemId: cat.wood, priceCentimes: 1000 })],
+    ['customer_prices.delete', () => ({ id: randomUUID() })],
+    ['customers.set_price_list', () => ({ customerId: partners.customer, priceListId: null })],
+    ['attendance.sheet_validate', () => ({ sheetId: randomUUID() })],
+  ];
+  for (const [opName, payload] of routine) {
+    it(`${opName} with a stale PIN -> no pin_required (the op itself answers)`, async () => {
+      const r = await call(opName, staleOwner(), payload());
+      expect([opName, r.body.code]).not.toEqual([opName, 'pin_required']);
+      expect(r.status).not.toBe(401);
+    });
+  }
 });
 
 describe('R2-T05-002: stock.post replay safety with clientEventId', () => {
@@ -142,14 +158,15 @@ describe('R2-T05-002: stock.post replay safety with clientEventId', () => {
     const owner = tok('owner', true);
     const ev = randomUUID();
     const body = { clientEventId: ev, itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 10, totalValueCentimes: 10_000 };
+    const woodQty = async () => Number((await data<{ id: string; qtyBase: string | null }[]>('items.list', owner, {})).find((i) => i.id === cat.wood)!.qtyBase);
+    const before = await woodQty();
 
     const first = await data<{ id: string }>('stock.post', owner, body);
     const again = await data<{ id: string }>('stock.post', owner, body);
     expect(again.id).toBe(first.id);
 
-    // Total wood qty should be 50 (initial) + 10 (posted once) = 60, not 70.
-    const items = await data<{ id: string; qtyBase: string | null }[]>('items.list', owner, {});
-    expect(Number(items.find((i) => i.id === cat.wood)!.qtyBase)).toBe(60);
+    // Posted once: + 10, not + 20 (the routine stock.post cases above may have added stock before).
+    expect(await woodQty()).toBe(before + 10);
 
     // Same clientEventId with different qty -> 400 invalid_event.
     const diff = await call('stock.post', owner, { ...body, qtyBase: 11 });
@@ -159,18 +176,12 @@ describe('R2-T05-002: stock.post replay safety with clientEventId', () => {
 
 describe('X1-005 Part B: worker read rights restricted to job essentials', () => {
   const workerForbidden: [string, () => object][] = [
-    ['runs.list', () => ({})],
-    ['runs.get', () => ({ runId })],
-    ['stock.on_hand', () => ({})],
-    ['stock.items', () => ({})],
     ['items.get', () => ({ itemId: cat.wood })],
     ['stock.reorder', () => ({})],
-    ['batches.list', () => ({})],
     ['batches.suggest', () => ({ itemId: cat.wood, locationId: cat.warehouse, qtyBase: 1 })],
     ['members.pick', () => ({ q: null })],
     ['ai.budget', () => ({})],
     ['ai_connectors.settings', () => ({})],
-    ['employees.faces', () => ({})],
   ];
 
   for (const [opName, payload] of workerForbidden) {
@@ -180,20 +191,24 @@ describe('X1-005 Part B: worker read rights restricted to job essentials', () =>
     });
   }
 
-  it('items.list: worker gets catalog metadata with qtyBase=null and salePriceCentimes=null; owner gets qtyBase', async () => {
+  it('items.list: worker gets the quantity (0410) but salePriceCentimes=null; owner gets the same quantity', async () => {
     const wItems = await data<{ id: string; name: string; qtyBase: string | null; salePriceCentimes: number | null }[]>('items.list', tok('worker', true), {});
     const wWood = wItems.find((i) => i.id === cat.wood)!;
     expect(wWood).toBeTruthy();
-    expect(wWood.qtyBase).toBeNull();
+    expect(Number(wWood.qtyBase)).toBeGreaterThan(0);
     expect(wWood.salePriceCentimes).toBeNull();
+    const oWood = (await data<{ id: string; qtyBase: string | null }[]>('items.list', tok('owner', true), {})).find((i) => i.id === cat.wood)!;
+    expect(wWood.qtyBase).toBe(oWood.qtyBase);
 
     const oItems = await data<{ id: string; qtyBase: string | null }[]>('items.list', tok('owner', true), {});
     expect(Number(oItems.find((i) => i.id === cat.wood)!.qtyBase)).toBeGreaterThan(0);
   });
 
-  it('locations.list: worker never sees chantier site stores; owner does', async () => {
-    const wLocs = await data<{ id: string; kind: string }[]>('locations.list', tok('worker', true), {});
-    expect(wLocs.some((l) => l.kind === 'site')).toBe(false);
+  it('locations.list (0410 = 0230): the worker, rh and driver see the chantier store like the owner (not site-scoped)', async () => {
+    for (const role of ['worker', 'rh', 'driver'] as const) {
+      const locs = await data<{ id: string; kind: string }[]>('locations.list', tok(role, true), {});
+      expect([role, locs.some((l) => l.kind === 'site')]).toEqual([role, true]);
+    }
 
     const oLocs = await data<{ id: string; kind: string }[]>('locations.list', tok('owner', true), {});
     expect(oLocs.some((l) => l.kind === 'site')).toBe(true);
@@ -208,6 +223,37 @@ describe('X1-005 Part B: worker read rights restricted to job essentials', () =>
 
     expect(await data('tasks.get', w, { taskId: taskMine })).toMatchObject({ id: taskMine, title: 'Ma tâche' });
     expect(await data('tasks.get', w, { taskId: taskOther })).toBeNull();
+  });
+
+  it('worker reads run and stock QUANTITIES but never money (labour, value, unit cost, sale price)', async () => {
+    const w = tok('worker', true);
+    const money = /"\w*Centimes":-?\d/; // every money field present must be null
+    const runs = await data<{ rows: { id: string; quantity: string }[] }>('runs.list', w, {});
+    expect(runs.rows.find((r) => r.id === runId)).toMatchObject({ quantity: '2.000' });
+    expect(JSON.stringify(runs)).not.toMatch(money);
+    const run = await data<{ id: string; quantity: string; labourCentimes: number | null; outputValueCentimes: number | null; work: { labourCentimes: number | null }[] }>('runs.get', w, { runId });
+    expect(run).toMatchObject({ id: runId, quantity: '2.000', labourCentimes: null, outputValueCentimes: null });
+    expect(run.work.every((x) => x.labourCentimes === null)).toBe(true);
+    expect(JSON.stringify(run)).not.toMatch(money);
+    // The owner sees the same run with its labour figure (costs.view): the mask is per caller.
+    expect((await data<{ labourCentimes: number | null }>('runs.get', tok('owner', true), { runId })).labourCentimes).not.toBeNull();
+
+    const onHand = await data<{ rows: { itemId: string; locationId: string; qtyBase: string }[] }>('stock.on_hand', w, {});
+    expect(Number(onHand.rows.find((r) => r.itemId === cat.wood && r.locationId === cat.warehouse)!.qtyBase)).toBeGreaterThan(0);
+    expect(JSON.stringify(onHand)).not.toMatch(money);
+    const items = await data<{ rows: { id: string; qtyBase: string; valueCentimes: number | null; unitCostCentimes: number | null; salePriceCentimes: number | null }[] }>('stock.items', w, {});
+    const wood = items.rows.find((r) => r.id === cat.wood)!;
+    expect(Number(wood.qtyBase)).toBeGreaterThan(0);
+    expect([wood.valueCentimes, wood.unitCostCentimes, wood.salePriceCentimes]).toEqual([null, null, null]);
+    expect(JSON.stringify(items)).not.toMatch(money);
+    const ownWood = (await data<{ rows: { id: string; valueCentimes: number | null }[] }>('stock.items', tok('owner', true), {})).rows.find((r) => r.id === cat.wood)!;
+    expect(ownWood.valueCentimes).not.toBeNull();
+    const batches = await data<{ rows: unknown[] }>('batches.list', w, {});
+    expect(JSON.stringify(batches)).not.toMatch(money);
+
+    // The poste "Qui êtes-vous" picker on a personal worker login (0410).
+    const faces = await data<{ id: string }[]>('employees.faces', w, {});
+    expect(faces.length).toBeGreaterThan(0);
   });
 
   it('worker still works on shopfloor.board & usages.propose; shop phone still reads employees.faces', async () => {

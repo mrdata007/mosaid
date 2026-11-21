@@ -147,11 +147,10 @@ export const priceListsSave = defineOp({
     validTo: IsoDate.nullable().optional(),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /** pricelists.manage. active = false and not the default any more (= price_lists.save { id, active: false }). */
-export const priceListsArchive = defineOp({ name: 'price_lists.archive', input: z.strictObject({ id: Id }), output: Ok, stepUp: true });
+export const priceListsArchive = defineOp({ name: 'price_lists.archive', input: z.strictObject({ id: Id }), output: Ok });
 
 /**
  * sale_prices.view. Every live rule of the list with the price it gives its own item today, in the
@@ -200,11 +199,10 @@ export const priceListRulesSave = defineOp({
     position: z.number().int().min(1).max(100000).optional(),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /** pricelists.manage. The rule stops applying (kept for the lines that name it). */
-export const priceListRulesDelete = defineOp({ name: 'price_list_rules.delete', input: z.strictObject({ id: Id }), output: Ok, stepUp: true });
+export const priceListRulesDelete = defineOp({ name: 'price_list_rules.delete', input: z.strictObject({ id: Id }), output: Ok });
 
 export const CustomerPriceRow = z.strictObject({
   id: Id,
@@ -243,17 +241,15 @@ export const customerPricesSave = defineOp({
     validTo: IsoDate.nullable().optional(),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
-export const customerPricesDelete = defineOp({ name: 'customer_prices.delete', input: z.strictObject({ id: Id }), output: Ok, stepUp: true });
+export const customerPricesDelete = defineOp({ name: 'customer_prices.delete', input: z.strictObject({ id: Id }), output: Ok });
 
 /** pricelists.manage. The customer's list (V-45); null = the company's default list. */
 export const customersSetPriceList = defineOp({
   name: 'customers.set_price_list',
   input: z.strictObject({ customerId: Id, priceListId: Id.nullable() }),
   output: Ok,
-  stepUp: true,
 });
 
 /**
