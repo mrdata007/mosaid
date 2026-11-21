@@ -249,6 +249,8 @@ export const READ_OPS = new Set([
   'rep.quote_get',
   // Voice (0110)
   'voice.status',
+  // Parler à Said (0225)
+  'voice_chat.status',
   // AI connectors (0098)
   'ai_connectors.settings',
   'ai_connections.list',

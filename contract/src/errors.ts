@@ -195,6 +195,11 @@ export const DB_CODES = [
   'import_busy',
   // 0196: a remap to a column whose cells were not kept after the first test (unmapped then) (409)
   'import_column_pruned',
+  // 0225 Parler à Said (409): the company's switch is off; a conversation of the company is already
+  // open; this month's (or today's) conversation minutes are used up.
+  'voice_chat_off',
+  'voice_chat_busy',
+  'voice_minutes_reached',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];
