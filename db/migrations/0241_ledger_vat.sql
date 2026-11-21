@@ -146,6 +146,27 @@ CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.vat_returns
 -- The exemption kind of a 0 % line follows (invoice, position) as well as the line id.
 ALTER TABLE public.ledger_document_options ADD COLUMN invoice_id uuid;
 ALTER TABLE public.ledger_document_options ADD COLUMN line_desc text;
+ALTER TABLE public.ledger_document_options ADD COLUMN supplier_doc_ref text CHECK (supplier_doc_ref IS NULL OR (btrim(supplier_doc_ref) <> '' AND length(supplier_doc_ref) <= 100));
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN SELECT c.conname FROM pg_constraint c
+            WHERE c.conrelid = 'public.ledger_document_options'::regclass AND c.contype = 'c'
+              AND (c.conname = 'ledger_document_options_target_check' OR c.conname = 'ledger_document_options_shape_check') LOOP
+    EXECUTE format('ALTER TABLE public.ledger_document_options DROP CONSTRAINT %I', r.conname);
+  END LOOP;
+END
+$$;
+ALTER TABLE public.ledger_document_options
+  ADD CONSTRAINT ledger_document_options_target_check CHECK (target_type IN ('invoice', 'invoice_line', 'payment', 'supplier_invoice', 'expense'));
+ALTER TABLE public.ledger_document_options
+  ADD CONSTRAINT ledger_document_options_shape_check CHECK (
+    CASE WHEN target_type IN ('invoice', 'supplier_invoice') THEN credit_note_reason IS NOT NULL AND exemption_kind IS NULL AND advance_vat_rate_bp IS NULL AND supplier_doc_ref IS NULL
+         WHEN target_type = 'invoice_line' THEN exemption_kind IS NOT NULL AND credit_note_reason IS NULL AND advance_vat_rate_bp IS NULL AND supplier_doc_ref IS NULL
+         WHEN target_type = 'expense' THEN supplier_doc_ref IS NOT NULL AND credit_note_reason IS NULL AND exemption_kind IS NULL AND advance_vat_rate_bp IS NULL
+         ELSE advance_vat_rate_bp IS NOT NULL AND credit_note_reason IS NULL AND exemption_kind IS NULL AND supplier_doc_ref IS NULL
+    END);
 ALTER TABLE public.ledger_document_options ADD COLUMN line_position integer CHECK (line_position IS NULL OR line_position >= 1);
 CREATE INDEX ledger_document_options_line_idx ON public.ledger_document_options (company_id, invoice_id, line_position)
   WHERE invoice_id IS NOT NULL;
@@ -382,6 +403,8 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
     v_sum_a    bigint;
     v_sum_rnd  numeric;
     v_pen      bigint;
+    v_pen_full bigint;
+    v_full     boolean;
     v_tot_a    bigint;
     v_s        bigint;
     v_rates    integer[];
@@ -480,21 +503,28 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
       CONTINUE WHEN v_n = 0;
 
       -- Penalty: the set-off counts as a payment, on the day of the first counted payment.
+      -- The penalty holdback always counts toward "fully paid" (the last allocation takes the rest); its own share is declared at the
+      -- first payment only while penalty_vat_due is on (verdict Task 13 F1: off means "with the last payment", never "not at all").
       v_pen := 0;
-      IF d.kind = 'invoice' AND g.penalty_vat_due THEN
-        SELECT coalesce(max(h.amount_centimes), 0) INTO v_pen FROM public.invoice_holdbacks h
+      v_pen_full := 0;
+      IF d.kind = 'invoice' THEN
+        SELECT coalesce(max(h.amount_centimes), 0) INTO v_pen_full FROM public.invoice_holdbacks h
          WHERE h.company_id = p_company AND h.invoice_id = d.id AND h.kind = 'penalite' AND h.amount_centimes > 0;
+        IF g.penalty_vat_due THEN
+          v_pen := v_pen_full;
+        END IF;
       END IF;
       v_tot_a := v_sum_a + v_pen;
+      v_full := v_sum_a + v_pen_full >= v_tp;
       -- A décompte invoice with a withholding holdback, fully paid, and no recorded withholding counted: its VAT is never declared.
-      IF d.kind = 'invoice' AND v_tot_a >= v_tp AND v_rs > 0 AND NOT EXISTS (
+      IF d.kind = 'invoice' AND v_full AND v_rs > 0 AND NOT EXISTS (
            SELECT 1 FROM public.ledger_vat_withholdings w
             WHERE w.company_id = p_company AND w.invoice_id = d.id AND w.withheld_on >= b AND w.withheld_on <= p_as_of
               AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)) THEN
         r_line := 'flag:withholding_not_recorded'; r_rate := 0; r_base := 0; r_vat := v_rs; r_flag := 'withholding_not_recorded';
         RETURN NEXT;
       END IF;
-      v_s := CASE WHEN v_tot_a >= v_tp THEN v_vp
+      v_s := CASE WHEN v_full THEN v_vp
                   ELSE (v_sum_rnd + round(v_pen::numeric * v_vp / v_tp))::bigint END;
 
       IF d.kind = 'opening' THEN
@@ -527,7 +557,7 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
       FOR i IN 1 .. coalesce(array_length(v_rates, 1), 0) LOOP
         r_line := CASE WHEN d.kind = 'opening' THEN 'old_invoice' WHEN v_rates[i] = 0 THEN 'exempt:' || v_kinds[i] ELSE 'sales' END;
         r_rate := v_rates[i];
-        r_base := CASE WHEN v_tot_a >= v_tp THEN v_bases[i] ELSE round(v_bases[i]::numeric * v_tot_a / v_tp)::bigint END;
+        r_base := CASE WHEN v_full THEN v_bases[i] ELSE round(v_bases[i]::numeric * v_tot_a / v_tp)::bigint END;
         r_vat := v_shares[i];
         r_flag := v_flag;
         RETURN NEXT;
@@ -816,6 +846,13 @@ CREATE FUNCTION app._ledger_vat_cum(p_company uuid, p_as_of date, p_decl date)
                WHERE x.r_excluded IS NULL
                GROUP BY x.r_rate, x.r_assets, x.r_prorata) k
        GROUP BY k.rate, k.assets;
+    -- VAT of a bill / expense the relevé refuses (no ICE / IF / number): it leaves 3455x for vat_lost_charge in the settlement, and the
+    -- catch-up brings it back the month the data is typed. Old opening bills never put VAT on 3455x: not here.
+    RETURN QUERY
+      SELECT 'lost'::text, 'excluded:' || CASE WHEN x.r_assets THEN 'assets' ELSE 'charges' END, x.r_rate, 0::bigint, sum(x.r_vat)::bigint, NULL::text
+        FROM jsonb_to_recordset(v_ded) AS x (r_kind text, r_rate integer, r_assets boolean, r_vat bigint, r_excluded text)
+       WHERE x.r_excluded IS NOT NULL AND x.r_kind IN ('bill', 'expense')
+       GROUP BY x.r_rate, x.r_assets;
     RETURN QUERY
       SELECT 'excluded'::text, 'documents'::text, 0, sum(x.r_base)::bigint, sum(x.r_vat)::bigint, 'missing_fields'::text
         FROM jsonb_to_recordset(v_ded) AS x (r_base bigint, r_vat bigint, r_excluded text) WHERE x.r_excluded IS NOT NULL
@@ -974,6 +1011,7 @@ CREATE FUNCTION app._ledger_vat_figures(p_company uuid, p_year integer, p_period
                   FROM app._ledger_vat_cum(p_company, v_end, v_prev) y GROUP BY y.side, y.line, y.vat_rate_bp) c
           FULL JOIN (SELECT x.side, x.line, x.vat_rate_bp, sum(x.base_centimes)::bigint AS b, sum(x.vat_centimes)::bigint AS v
                        FROM jsonb_to_recordset(v_prevj) AS x (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint)
+                      WHERE x.side <> 'flag'
                       GROUP BY x.side, x.line, x.vat_rate_bp) p
             ON c.side = p.side AND c.line = p.line AND c.vat_rate_bp = p.vat_rate_bp
       ) z
@@ -1019,7 +1057,7 @@ CREATE FUNCTION app.ledger_vat_return(p_year integer, p_period integer, p_kind t
   $$;
 
 CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, p_period integer, p_kind text DEFAULT NULL)
-  RETURNS TABLE (order_no integer, status text, missing text, kind text, invoice_no text, description text, ht_centimes bigint,
+  RETURNS TABLE (order_no integer, status text, missing text, kind text, invoice_no text, invoice_no_internal boolean, description text, ht_centimes bigint,
                  vat_centimes bigint, lost_centimes bigint, ttc_centimes bigint, supplier_if text, supplier_ice text, supplier_name text,
                  vat_rate_bp integer, payment_mode text, payment_date date, invoice_date date, flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -1060,7 +1098,8 @@ CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, 
       SELECT (row_number() OVER (ORDER BY y.eff, y.doc, y.rate))::integer,
              CASE WHEN y.excluded IS NULL THEN 'deducted' ELSE 'excluded' END,
              y.excluded, y.kind,
-             CASE WHEN y.kind = 'expense' THEN e.year::text || '/' || e.number::text ELSE sv.supplier_ref END,
+             CASE WHEN y.kind = 'expense' THEN coalesce(ox.supplier_doc_ref, e.year::text || '/' || e.number::text) ELSE sv.supplier_ref END,
+             (y.kind = 'expense' AND ox.supplier_doc_ref IS NULL),
              CASE WHEN y.kind = 'expense' THEN coalesce(ec.name, 'Dépense')
                   ELSE coalesce((SELECT l.description FROM public.supplier_invoice_lines l
                                   WHERE l.company_id = p_company AND l.supplier_invoice_id = sv.id AND l.description IS NOT NULL
@@ -1076,6 +1115,7 @@ CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, 
                                                 lost bigint, excluded text, flag text)
         LEFT JOIN public.supplier_invoices sv ON y.kind IN ('bill', 'old_bill') AND sv.company_id = p_company AND sv.id = y.doc
         LEFT JOIN public.expenses e ON y.kind = 'expense' AND e.company_id = p_company AND e.id = y.doc
+        LEFT JOIN public.ledger_document_options ox ON ox.company_id = p_company AND ox.target_type = 'expense' AND ox.target_id = e.id
         LEFT JOIN public.expense_categories ec ON ec.company_id = p_company AND ec.id = e.category_id
         LEFT JOIN public.suppliers sp ON sp.company_id = p_company AND sp.id = coalesce(sv.supplier_id, e.supplier_id)
         LEFT JOIN public.payments pm ON pm.company_id = p_company AND pm.id = y.pay
@@ -1086,7 +1126,7 @@ CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, 
 -- ledger.view. The relevé: one row per bill payment or expense and rate, the fields of D7 (13 + the lost part). Rows of a document that
 -- lacks its ICE, IF or invoice number have status 'excluded' and say what is missing: they are NOT in the deducted VAT.
 CREATE FUNCTION app.ledger_vat_deductions(p_year integer, p_period integer, p_kind text DEFAULT NULL)
-  RETURNS TABLE (order_no integer, status text, missing text, kind text, invoice_no text, description text, ht_centimes bigint,
+  RETURNS TABLE (order_no integer, status text, missing text, kind text, invoice_no text, invoice_no_internal boolean, description text, ht_centimes bigint,
                  vat_centimes bigint, lost_centimes bigint, ttc_centimes bigint, supplier_if text, supplier_ice text, supplier_name text,
                  vat_rate_bp integer, payment_mode text, payment_date date, invoice_date date, flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -1096,6 +1136,14 @@ CREATE FUNCTION app.ledger_vat_deductions(p_year integer, p_period integer, p_ki
     PERFORM app.require_permission('ledger.view');
     RETURN QUERY SELECT * FROM app._ledger_vat_deduction_items(app.current_company_id(), p_year, p_period, p_kind);
   END
+  $$;
+
+-- Centimes as dirhams with two decimals and a decimal comma (the separator is ';'): 500000 -> 5000,00.
+CREATE FUNCTION app._ledger_csv_amount(p_centimes bigint) RETURNS text
+  LANGUAGE sql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT CASE WHEN p_centimes < 0 THEN '-' ELSE '' END || (abs(p_centimes) / 100)::text || ',' || lpad((abs(p_centimes) % 100)::text, 2, '0')
   $$;
 
 -- One CSV cell: quotes doubled, a leading = + - @ tab or CR neutralised with an apostrophe (formula injection), always quoted.
@@ -1116,10 +1164,11 @@ CREATE FUNCTION app.ledger_vat_deductions_csv(p_year integer, p_period integer, 
     v_out text;
   BEGIN
     PERFORM app.require_permission('ledger.view');
-    SELECT 'ordre;facture;description;ht;tva;ttc;if;ice;fournisseur;taux;mode_paiement;date_paiement;date_facture' || chr(10)
+    SELECT 'ordre;facture;numero_interne;description;ht;tva;ttc;if;ice;fournisseur;taux;mode_paiement;date_paiement;date_facture' || chr(10)
            || coalesce(string_agg(
-                x.order_no::text || ';' || app._ledger_csv_text(x.invoice_no) || ';' || app._ledger_csv_text(x.description) || ';'
-                || x.ht_centimes::text || ';' || x.vat_centimes::text || ';' || x.ttc_centimes::text || ';'
+                x.order_no::text || ';' || app._ledger_csv_text(x.invoice_no) || ';' || CASE WHEN x.invoice_no_internal THEN 'oui' ELSE 'non' END || ';'
+                || app._ledger_csv_text(x.description) || ';'
+                || app._ledger_csv_amount(x.ht_centimes) || ';' || app._ledger_csv_amount(x.vat_centimes) || ';' || app._ledger_csv_amount(x.ttc_centimes) || ';'
                 || app._ledger_csv_text(x.supplier_if) || ';' || app._ledger_csv_text(x.supplier_ice) || ';' || app._ledger_csv_text(x.supplier_name) || ';'
                 || x.vat_rate_bp::text || ';' || x.payment_mode || ';' || x.payment_date::text || ';' || coalesce(x.invoice_date::text, ''),
                 chr(10) ORDER BY x.order_no), '')
@@ -1293,6 +1342,14 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
                                                  'excluded', x.r_excluded, 'flag', x.r_flag)), '[]'::jsonb)
       INTO v_ded FROM app._ledger_vat_ded_delta(v_company, v_start, v_end) x;
 
+    -- Lines and relevé are read in two statements: refuse when a concurrent change made them disagree (security read L1 / verdict S2).
+    -- Relevé net VAT (before the prorata) = deducted + VAT lost to the prorata.
+    IF coalesce((SELECT sum((x.r_vat - x.r_lost)) FROM app._ledger_vat_ded_delta(v_company, v_start, v_end) x WHERE x.r_excluded IS NULL), 0)
+       IS DISTINCT FROM
+       coalesce((SELECT sum(x.vat_centimes) FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_centimes bigint)
+                  WHERE x.side = 'deductible' OR (x.side = 'lost' AND x.line LIKE 'prorata:%')), 0) THEN
+      RAISE EXCEPTION 'busy';
+    END IF;
     -- Settlement entry.
     v_lostacc := (app._ledger_rule(v_company, 'vat_lost_charge')).account_id;
     FOR r IN SELECT x.side, x.line, x.vat_rate_bp AS rate, x.vat_centimes AS vat
@@ -1539,18 +1596,21 @@ CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_t
     sinv      public.supplier_invoices;
     ln        public.invoice_lines;
     pay       public.payments;
+    ex        public.expenses;
     v_rate    integer;
     v_id      uuid;
     v_decl    date;
+    v_reg     text;
   BEGIN
     IF p_target_type IS NULL OR p_option IS NULL OR p_value IS NULL
        OR NOT ((p_target_type = 'invoice' AND p_option = 'credit_note_reason')
             OR (p_target_type = 'supplier_invoice' AND p_option = 'credit_note_reason')
             OR (p_target_type = 'invoice_line' AND p_option = 'exemption_kind')
+            OR (p_target_type = 'expense' AND p_option = 'supplier_doc_ref')
             OR (p_target_type = 'payment' AND p_option = 'advance_vat_rate_bp')) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    v_right := CASE p_target_type WHEN 'payment' THEN 'payments.record' WHEN 'supplier_invoice' THEN 'purchases.post' ELSE 'sales.manage' END;
+    v_right := CASE p_target_type WHEN 'payment' THEN 'payments.record' WHEN 'supplier_invoice' THEN 'purchases.post' WHEN 'expense' THEN 'expenses.confirm' ELSE 'sales.manage' END;
     IF NOT (app.has_permission('ledger.setup') OR app.has_permission(v_right)) THEN
       PERFORM app.require_permission('ledger.setup');
     END IF;
@@ -1600,8 +1660,21 @@ CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_t
         RAISE EXCEPTION 'invalid_event';
       END IF;
       SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = ln.invoice_id FOR UPDATE;
-      IF inv.status <> 'draft' THEN
-        RAISE EXCEPTION 'already_decided';
+      IF inv.status::text <> 'draft' THEN
+        -- A posted invoice may be corrected until a declared return has counted it (verdict Task 13 F4): debit regime = a return ends
+        -- on or after the invoice date; encaissement = a payment of it counted in a declared period.
+        IF inv.status::text <> 'posted' THEN
+          RAISE EXCEPTION 'already_decided';
+        END IF;
+        v_decl := app._ledger_vat_declared_through(v_company);
+        v_reg := (app._ledger_vat_cfg(v_company, inv.invoice_date)).vat_regime;
+        IF v_decl IS NOT NULL AND (
+             (v_reg = 'debit' AND inv.invoice_date <= v_decl)
+             OR (v_reg <> 'debit' AND EXISTS (SELECT 1 FROM public.payment_allocations al
+                                               WHERE al.company_id = v_company AND al.invoice_id = inv.id
+                                                 AND app._ledger_vat_pay_eff(al.company_id, al.payment_id) <= v_decl))) THEN
+          RAISE EXCEPTION 'document_linked';
+        END IF;
       END IF;
       -- The draft's lines are deleted and re-inserted at each save (0029): the option also remembers (invoice, position), and the
       -- VAT sheet joins it to the live line by id or by that pair (app._ledger_vat_exempt_kind).
@@ -1610,6 +1683,24 @@ CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_t
       ON CONFLICT (company_id, target_type, target_id) DO UPDATE SET exemption_kind = EXCLUDED.exemption_kind,
         invoice_id = EXCLUDED.invoice_id, line_position = EXCLUDED.line_position, line_desc = EXCLUDED.line_desc,
         created_at = now()
+      RETURNING id INTO v_id;
+    ELSIF p_target_type = 'expense' THEN
+      -- The receipt number of an expense (the supplier's own document number), for the relevé. Frozen once a declared return
+      -- ends on or after the expense date (verdict Task 13 F3).
+      SELECT * INTO ex FROM public.expenses x WHERE x.company_id = v_company AND x.id = p_target_id FOR UPDATE;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+      IF btrim(p_value) = '' OR length(p_value) > 100 OR ex.status::text NOT IN ('confirmed', 'cancelled') THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      v_decl := app._ledger_vat_declared_through(v_company);
+      IF v_decl IS NOT NULL AND v_decl >= ex.expense_date THEN
+        RAISE EXCEPTION 'document_linked';
+      END IF;
+      INSERT INTO public.ledger_document_options (company_id, target_type, target_id, supplier_doc_ref)
+      VALUES (v_company, 'expense', p_target_id, btrim(p_value))
+      ON CONFLICT (company_id, target_type, target_id) DO UPDATE SET supplier_doc_ref = EXCLUDED.supplier_doc_ref
       RETURNING id INTO v_id;
     ELSE
       SELECT * INTO pay FROM public.payments x WHERE x.company_id = v_company AND x.id = p_target_id;
@@ -1728,6 +1819,7 @@ ALTER FUNCTION app.ledger_vat_return(integer, integer, text) OWNER TO app_owner;
 ALTER FUNCTION app.ledger_vat_deductions(integer, integer, text) OWNER TO app_owner;
 ALTER FUNCTION app.ledger_vat_deductions_csv(integer, integer, text) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_csv_text(text) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_csv_amount(bigint) OWNER TO app_owner;
 ALTER FUNCTION app.set_opening_vat_once(uuid, text, uuid, bigint, integer) OWNER TO app_owner;
 ALTER FUNCTION app.declare_vat_return_once(uuid, integer, integer) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_period_declared(uuid, uuid) OWNER TO app_owner;
@@ -1754,6 +1846,7 @@ REVOKE EXECUTE ON FUNCTION app.ledger_vat_return(integer, integer, text) FROM PU
 REVOKE EXECUTE ON FUNCTION app.ledger_vat_deductions(integer, integer, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.ledger_vat_deductions_csv(integer, integer, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_csv_text(text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_csv_amount(bigint) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.set_opening_vat_once(uuid, text, uuid, bigint, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.declare_vat_return_once(uuid, integer, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_checks_vat(date) FROM PUBLIC;

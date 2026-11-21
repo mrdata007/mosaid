@@ -398,11 +398,13 @@ describe('VAT withheld at source, penalty, retenue de garantie (D7 d, e, f)', ()
     await expectLedgerClean(t, owner(D));
   });
 
-  it('with penalty_vat_due off: no 476, life total 199524', async () => {
+  it('with penalty_vat_due off: April 191429 (no 476 at the first payment), the last allocation takes the rest (June +3809), life total 200000', async () => {
     const { D, inv, hb } = await decompteCo({ penalty_vat_due: false });
     const [, apr, may, jun] = await runDecompteLife(D, inv, hb);
     expect(lineVat(apr!, 'collected', 'sales', 2000)).toBe(41429);
-    expect(total(apr!, 'collected') + total(may!, 'collected') + total(jun!, 'collected')).toBe(199524);
+    expect(total(apr!, 'collected')).toBe(191429);
+    expect(total(jun!, 'collected')).toBe(3809);
+    expect(total(apr!, 'collected') + total(may!, 'collected') + total(jun!, 'collected')).toBe(200000);
   });
 
   it('the withholding is counted on its date and taken back on the cancel date; cancel refused once a declared return contains it', async () => {
@@ -646,8 +648,8 @@ describe('relevé des déductions (Simpl-TVA)', () => {
     const csv = await val<string>(owner(R), 'SELECT app.ledger_vat_deductions_csv(2025, 3) AS v');
     const lines = csv.split('\n');
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toBe('ordre;facture;description;ht;tva;ttc;if;ice;fournisseur;taux;mode_paiement;date_paiement;date_facture');
-    expect(lines[1]).toContain('"Plomberie";60000;12000;72000;"12345678";');
+    expect(lines[0]).toBe('ordre;facture;numero_interne;description;ht;tva;ttc;if;ice;fournisseur;taux;mode_paiement;date_paiement;date_facture');
+    expect(lines[1]).toContain('"Plomberie";600,00;120,00;720,00;"12345678";');
     expect(lines[1]).not.toContain('Sans ICE');
     // the declaration freezes the relevé with the return
     const r = await declare(R, 2025, 3);
@@ -981,7 +983,7 @@ describe('security read fixes (Task 13)', () => {
     await pay(C, b, 600000, '2025-03-10', 'cash', C.register);
     const csv = await val<string>(owner(C), 'SELECT app.ledger_vat_deductions_csv(2025, 3) AS v');
     const row = csv.split('\n')[1]!;
-    expect(row).toContain(';500000;83333;600000;');
+    expect(row).toContain(';5000,00;833,33;6000,00;');
     expect(row).toContain(`"'@SUM(A1)"`);
     expect(row).toContain(`"'=cmd|""x"""`);
   });
@@ -1011,5 +1013,93 @@ describe('security read fixes (Task 13)', () => {
     const apr2 = await figs(D, 2025, 4);
     expect(apr2.find((x) => x.side === 'flag')).toBeUndefined();
     expect(total(apr2, 'collected')).toBe(200000);
+  });
+});
+
+describe('verdict Task 13 F1-F5, S1, S2', () => {
+  it('F2: a bill refused by the relevé (no ICE) moves its VAT from 34552 to vat_lost_charge; the ICE typed next month brings it back and deducts it', async () => {
+    const R = await fresh({ booksStart: '2025-03-01' });
+    const sup2 = (
+      await rows<{ id: string }>(`INSERT INTO suppliers (company_id, name, photo_path, tax_id, created_by) VALUES ($1, 'Sans ICE', 'p.jpg', '777', $2) RETURNING id::text`, [
+        R.co.companyId,
+        R.co.userIds.owner,
+      ])
+    )[0]!.id;
+    const b = await bill(R, 120000, 20000, '2025-03-05', undefined, { supplier_id: sup2 });
+    await suppPayTo(R, sup2, b, 120000, '2025-03-20');
+    const mar = await figs(R, 2025, 3);
+    expect(total(mar, 'deductible')).toBe(0);
+    expect(lineVat(mar, 'lost', 'excluded:charges', 2000)).toBe(20000);
+    const rMar = await declare(R, 2025, 3);
+    expect((await settlement(R, rMar)).lines).toEqual(['Cr 34552 20000', 'Dr 6165 20000']);
+    expect(await balance(R, '34552')).toBe(0);
+    expect((await releve(R, 2025, 3)).map((x) => [x.status, x.missing])).toEqual([['excluded', 'ICE manquant']]);
+    await rows(`UPDATE suppliers SET ice = '001234567000089' WHERE id = $1`, [sup2]);
+    const apr = await figs(R, 2025, 4);
+    expect(total(apr, 'deductible')).toBe(20000);
+    expect(lineVat(apr, 'lost', 'excluded:charges', 2000)).toBe(-20000);
+    await declare(R, 2025, 4);
+    expect(await balance(R, '6165')).toBe(0);
+    await expectLedgerClean(t, owner(R));
+  });
+
+  it('F3: an expense with a supplier and no receipt number is deducted and marked internal; the receipt number typed is shown, not marked; frozen after a return', async () => {
+    const E = await fresh({ booksStart: '2025-03-01' });
+    const ex = await expense(E, { expense_date: '2025-03-12' });
+    const row = (await releve(E, 2025, 3))[0]!;
+    expect(row.status).toBe('deducted');
+    expect(row.invoice_no).toMatch(/^2025\/\d+$|^\d{4}\/\d+$/);
+    const internal = (): Promise<{ n: boolean; no: string }[]> =>
+      t.asUser(owner(E), (q) => q<{ n: boolean; no: string }>(`SELECT invoice_no_internal AS n, invoice_no AS no FROM app.ledger_vat_deductions(2025, 3)`));
+    expect((await internal())[0]!.n).toBe(true);
+    const csv0 = await val<string>(owner(E), 'SELECT app.ledger_vat_deductions_csv(2025, 3) AS v');
+    expect(csv0.split('\n')[1]).toContain(';oui;');
+    await t.asUser(owner(E), (q) => q(`SELECT app.set_ledger_document_option_once($1, 'expense', $2, 'supplier_doc_ref', 'TK-0042')`, [randomUUID(), ex]));
+    expect(await internal()).toEqual([{ n: false, no: 'TK-0042' }]);
+    expect((await val<string>(owner(E), 'SELECT app.ledger_vat_deductions_csv(2025, 3) AS v')).split('\n')[1]).toContain(';"TK-0042";non;');
+    await expect(t.asUser(owner(E), (q) => q(`SELECT app.set_ledger_document_option_once($1, 'expense', $2, 'supplier_doc_ref', '  ')`, [randomUUID(), ex]))).rejects.toThrow('invalid_event');
+    await declare(E, 2025, 3);
+    await expect(t.asUser(owner(E), (q) => q(`SELECT app.set_ledger_document_option_once($1, 'expense', $2, 'supplier_doc_ref', 'TK-9')`, [randomUUID(), ex]))).rejects.toThrow('document_linked');
+  });
+
+  it('F4: the exemption kind of a posted invoice line can be corrected until a declared return counted it (debit and encaissement)', async () => {
+    const X = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
+    const inv = await postInv(X, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
+    const [l1] = await invoiceLineIds(inv);
+    expect(lineBase(await figs(X, 2025, 3), 'collected', 'exempt:art92_with_deduction')).toBe(30000);
+    await setKind(X, l1!, 'art94_suspension');
+    const f = await figs(X, 2025, 3);
+    expect(lineBase(f, 'collected', 'exempt:art94_suspension')).toBe(30000);
+    expect(lineBase(f, 'collected', 'exempt:art92_with_deduction')).toBe(0);
+    await declare(X, 2025, 3);
+    await expect(setKind(X, l1!, 'art91_without_deduction')).rejects.toThrow('document_linked');
+    // encaissement: refused once a payment of the invoice counted in a declared period
+    const E = await fresh({ booksStart: '2025-03-01' });
+    const inv2 = await postInv(E, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
+    const [m1] = await invoiceLineIds(inv2);
+    await setKind(E, m1!, 'art94_suspension');
+    await declare(E, 2025, 3); // nothing paid yet: not counted
+    await setKind(E, m1!, 'art91_without_deduction');
+    await custPay(E, 'transfer', 42000, '2025-04-05', { allocs: [{ document_id: inv2, amount_centimes: 42000 }] });
+    await declare(E, 2025, 4);
+    await expect(setKind(E, m1!, 'out_of_scope')).rejects.toThrow('document_linked');
+  });
+
+  it('F5: the CSV writes dirhams with two decimals and a decimal comma', async () => {
+    const C = await fresh({ booksStart: '2025-03-01' });
+    const b = await bill(C, 123457, 20576, '2025-03-05');
+    await pay(C, b, 123457, '2025-03-10');
+    const row = (await val<string>(owner(C), 'SELECT app.ledger_vat_deductions_csv(2025, 3) AS v')).split('\n')[1]!;
+    expect(row).toContain(';1028,81;205,76;1234,57;');
+  });
+
+  it('S1: the withholding_not_recorded flag stays after a return that shows it', async () => {
+    const { D, inv } = await decompteCo();
+    await custPay(D, 'transfer', 1050000, '2025-04-10', { allocs: [{ document_id: inv, amount_centimes: 1050000 }] });
+    await declare(D, 2025, 3);
+    expect(await figs(D, 2025, 4)).toEqual(expect.arrayContaining([expect.objectContaining({ side: 'flag', vat: '150000' })]));
+    await declare(D, 2025, 4);
+    const may = await figs(D, 2025, 5);
+    expect(may.find((x) => x.side === 'flag')?.vat).toBe('150000');
   });
 });
