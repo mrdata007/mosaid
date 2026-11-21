@@ -565,3 +565,44 @@ describe('roles and the company wall', () => {
     expect(await op('contracts.update', bOwner, { contractId: K, fields: { object: 'x' } })).toEqual(refused('not_found', 404));
   });
 });
+
+describe('T08-002: negative revision_prix adjustment in decomptes.save', () => {
+  it('accepts sign: -1 for revision_prix with zero/small works (retenue floored at 0) and larger works with exact centime math', async () => {
+    const K = (await data<{ id: string }>('contracts.create', ventes(), createBody({ number: 'M-NEG-REV' }))).id;
+    const L = await priceLines(K);
+    const D = (await data<{ id: string }>('decomptes.create', ventes(), { clientEventId: randomUUID(), contractId: K, periodTo: '2026-02-28' })).id;
+
+    // Works = 0, negative revision_prix (-5 000 c HT): previously crashed with HTTP 500.
+    const r1 = await op('decomptes.save', ventes(), {
+      decompteId: D,
+      adjustments: [{ code: 'revision_prix', label: 'Révision négative', sign: -1, amountCumOursCentimes: 5_000 }],
+    });
+    expect(r1).toEqual({ status: 200, body: { data: { ok: true } } });
+    let d = await data<Row & { ours: { cumulative: Totals & { revisionHt: number }; period: Totals & { revisionHt: number } }; adjustments: Row[] }>('decomptes.get', ventes(), { decompteId: D });
+    expect(d.ours.cumulative).toMatchObject({ worksHt: 0, revisionHt: -5_000, ht: -5_000, vat: -1_000, ttc: -6_000, retenue: 0, net: -6_000 });
+    expect(d.adjustments.find((a) => a.code === 'revision_prix')).toMatchObject({ sign: -1, amountCumOurs: 5_000 });
+    expect(d.adjustments.find((a) => a.code === 'retenue_garantie')).toMatchObject({ sign: -1, amountCumOurs: 0 });
+
+    // Works = 10 000 c (2 * 5 000) < negative revision (-15 000 c): net HT = -5 000, VAT = -1 000, TTC = -6 000, retenue = 0, net = -6 000.
+    const r2 = await op('decomptes.save', ventes(), {
+      decompteId: D,
+      lines: [{ priceLineId: L.l1, qtyCumOurs: 2 }],
+      adjustments: [{ code: 'revision_prix', label: 'Révision négative', sign: -1, amountCumOursCentimes: 15_000 }],
+    });
+    expect(r2).toEqual({ status: 200, body: { data: { ok: true } } });
+    d = await data<Row & { ours: { cumulative: Totals & { revisionHt: number }; period: Totals & { revisionHt: number } }; adjustments: Row[] }>('decomptes.get', ventes(), { decompteId: D });
+    expect(d.ours.cumulative).toMatchObject({ worksHt: 10_000, revisionHt: -15_000, ht: -5_000, vat: -1_000, ttc: -6_000, retenue: 0, net: -6_000 });
+
+    // Works = 2 000 000 c (400 * 5 000) > negative revision (-100 000 c):
+    // HT = 1 900 000, VAT (20%) = 380 000, TTC = 2 280 000, retenue (10% TTC) = 228 000, net = 2 052 000.
+    const r3 = await op('decomptes.save', ventes(), {
+      decompteId: D,
+      lines: [{ priceLineId: L.l1, qtyCumOurs: 400 }],
+      adjustments: [{ code: 'revision_prix', label: 'Révision négative', sign: -1, amountCumOursCentimes: 100_000 }],
+    });
+    expect(r3).toEqual({ status: 200, body: { data: { ok: true } } });
+    d = await data<Row & { ours: { cumulative: Totals & { revisionHt: number }; period: Totals & { revisionHt: number } }; adjustments: Row[] }>('decomptes.get', ventes(), { decompteId: D });
+    expect(d.ours.cumulative).toMatchObject({ worksHt: 2_000_000, revisionHt: -100_000, ht: 1_900_000, vat: 380_000, ttc: 2_280_000, retenue: 228_000, net: 2_052_000 });
+    expect(d.ours.period).toMatchObject({ worksHt: 2_000_000, revisionHt: -100_000, ht: 1_900_000, vat: 380_000, ttc: 2_280_000, retenue: 228_000, net: 2_052_000 });
+  });
+});
