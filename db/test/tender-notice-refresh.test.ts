@@ -3,12 +3,14 @@
 // a failed lot page tried once more. Invented notices only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { centimesAsNumbers, createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 let t: TestDb;
 let A: SeededCompany;
 const as = (co: SeededCompany, role: Role): UserCtx => ({ userId: co.userIds[role], companyId: co.companyId });
-const admin = <R>(sql: string, params: unknown[] = []) => t.asAdmin((q) => q<R & Record<string, unknown>>(sql, params));
+// Raw rows: bigint centimes as numbers on node-pg too (PGlite already gives numbers).
+const admin = async <R>(sql: string, params: unknown[] = []) =>
+  (await t.asAdmin((q) => q<R & Record<string, unknown>>(sql, params))).map(centimesAsNumbers);
 const importer = <R>(sql: string, params: unknown[] = []) =>
   t.asAdmin(async (q) => {
     await q('SET LOCAL ROLE app_notice_importer');
@@ -110,7 +112,7 @@ describe('0218: the follow copies the lots', () => {
   it('lots without cautions: the notice caution stays on the tender', async () => {
     const tid = await follow(await noticeId('4002'));
     expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM tender_lots WHERE tender_id = $1', [tid]))[0]!.n).toBe(2);
-    expect((await admin<{ c: number }>('SELECT caution_centimes AS c FROM tenders WHERE id = $1', [tid]))[0]!.c).toBe(500_000);
+    expect((await admin<{ c: number }>('SELECT caution_centimes::int AS c FROM tenders WHERE id = $1', [tid]))[0]!.c).toBe(500_000);
     const g = await admin<{ lot: boolean }>(`SELECT lot_id IS NOT NULL AS lot FROM guarantees WHERE tender_id = $1 AND kind = 'provisoire'`, [tid]);
     expect(g).toEqual([{ lot: false }]);
   });
@@ -118,7 +120,7 @@ describe('0218: the follow copies the lots', () => {
   it("only some lots show a caution: the notice's own caution is kept, never lost and never counted twice", async () => {
     await publish([notice('4008', { caution_centimes: 10_000_000, lots: [lot(1, { caution_centimes: 4_000_000 }), lot(2, { caution_centimes: null })] })]);
     const tid = await follow(await noticeId('4008'));
-    expect((await admin<{ c: number }>('SELECT caution_centimes AS c FROM tenders WHERE id = $1', [tid]))[0]!.c).toBe(10_000_000);
+    expect((await admin<{ c: number }>('SELECT caution_centimes::int AS c FROM tenders WHERE id = $1', [tid]))[0]!.c).toBe(10_000_000);
     const lots = await admin<{ lot_no: number; caution_centimes: number | null }>(
       'SELECT lot_no, caution_centimes FROM tender_lots WHERE tender_id = $1 ORDER BY lot_no',
       [tid],

@@ -315,7 +315,7 @@ describe('grants', () => {
         SELECT p.oid::regprocedure::text AS sig, has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user,
                has_function_privilege('app_auth', p.oid, 'EXECUTE') AS app_auth, p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-         WHERE n.nspname = 'auth' AND p.proname IN ('connector_begin_draft', '_draft_event_id') ORDER BY 1`),
+         WHERE n.nspname = 'auth' AND p.proname IN ('connector_begin_draft', '_draft_event_id') ORDER BY p.oid::regprocedure::text COLLATE "C"`),
     );
     expect(rows.map((r) => [r.sig.split('(')[0], r.app_user, r.app_auth, r.owner])).toEqual([
       ['auth._draft_event_id', false, false, 'app_owner'],
