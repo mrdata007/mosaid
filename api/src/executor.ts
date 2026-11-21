@@ -61,7 +61,11 @@ export const STEP_UP_MS = 60 * 60 * 1000;
  */
 export const ACCOUNT_STEP_UP_MS = 5 * 60 * 1000;
 
-/** Step-up ops that change a login factor, a recovery channel or an access grant: ACCOUNT_STEP_UP_MS. */
+/**
+ * Step-up ops that change a login factor, a recovery channel, an access grant, a person's or a role's
+ * rights: ACCOUNT_STEP_UP_MS (fresh PIN, never renewed). Rare admin actions (lead ruling after the
+ * independent PIN review, 2026-11-21), so a fresh PIN there respects Ali's "not annoying" rule.
+ */
 export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'people.reset_pin',
   'people.unlock',
@@ -72,6 +76,17 @@ export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'recovery.set_email',
   'enrolments.create',
   'connectors.approve',
+  'company.set_ai_connectors',
+  'people.issue_credentials',
+  'people.create',
+  'people.create_shop',
+  'people.set_active',
+  'people.set_role',
+  'roles.create',
+  'roles.set_permissions',
+  'roles.set_active',
+  'devices.revoke',
+  'enrolments.cancel',
 ]);
 
 const ONLINE_ONLY_BANK_WRITES = new Set([
@@ -227,6 +242,8 @@ export async function enterAsCaller(
   if (!session) throw new ApiError(401, 'no_session');
   checkCaller(session, op, deps.now());
   // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
+  // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
+  // nothing (a replay of the same clientEventId, a value set to what it already was).
   if (op.stepUp && !ACCOUNT_STEP_UP_OPS.has(op.name) && session.renewStepUp) await session.renewStepUp(conn);
   await setUserContext(conn, session);
   const access = await applyPlanGate(conn, op.name, opts, input);

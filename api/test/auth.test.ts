@@ -389,6 +389,9 @@ describe('step-up', () => {
     // The business op renewed the sliding window; account security still asks for the PIN.
     expect(await credentials()).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await enrol()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    // ... and so do the rights ops (PIN review ruling): role of a person, permissions of a role.
+    expect(await post(h.app, '/v1/op/people.set_role', { userId: A.userIds.checker, roleId: A.roleIds.rep }, token)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await post(h.app, '/v1/op/roles.set_permissions', { roleId: A.roleIds.rep, codes: ['sales.own'] }, token)).toEqual({ status: 401, body: { code: 'pin_required' } });
     // PIN typed again: account security passes.
     expect(await post(h.app, '/v1/auth/step-up', { pin: OWNER_PIN }, token)).toEqual({ status: 200, body: { ok: true } });
     expect((await enrol()).status).toBe(200);

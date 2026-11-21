@@ -42,8 +42,17 @@ describe('step-up windows', () => {
     expect(gate(session(4), 'people.reset_pin')).toBe('ok');
   });
 
+  it('the admin rights ops are account security too (PIN review ruling)', () => {
+    for (const name of ['people.set_role', 'roles.set_permissions', 'roles.create', 'roles.set_active', 'people.create', 'people.create_shop', 'people.set_active', 'devices.revoke', 'enrolments.cancel', 'company.set_ai_connectors', 'people.issue_credentials']) {
+      expect([name, ACCOUNT_STEP_UP_OPS.has(name)]).toEqual([name, true]);
+    }
+  });
+
   it('a business renewal never counts for account ops; it does for business ops', () => {
     expect(gate(session(30, 1), 'people.reset_pin')).toBe('pin_required');
+    // 6-minute-old PIN, window renewed by a business op a minute ago: the rights ops still ask.
+    expect(gate(session(6, 1), 'people.set_role')).toBe('pin_required');
+    expect(gate(session(6, 1), 'roles.set_permissions')).toBe('pin_required');
     expect(gate(session(90, 59), 'employees.set_wage')).toBe('ok');
     expect(gate(session(90, 61), 'employees.set_wage')).toBe('pin_required');
   });
