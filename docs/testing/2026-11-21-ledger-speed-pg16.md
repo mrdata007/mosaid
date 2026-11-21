@@ -134,8 +134,8 @@ What changed:
    (owner app_owner, owns the tables); it works inside a transaction and a sub-transaction on PG16 and on PGlite (all ledger tests green on both).
    No index or trigger rewrite: with current statistics the report's plans (balance guard, FK check, `ledger_source_events` lookup) are index scans.
 2. Month lock (0238): the gate before the flip still runs the full check set. The recheck after the flip is now `app._ledger_mismatch_detail_lock`:
-   core rows (balanced, unbalanced), sales, purchases, stock, activation, periods. Left out: treasury and VAT areas (a lock writes only the stock
-   month entry, the advances entries and the numbers; those areas read accounts the lock does not write, and the gate before already read them).
+   core rows (balanced, unbalanced), sales, purchases, treasury, stock, activation, periods. Left out: the VAT area only (a lock never writes
+   `vat_returns`, the only table its blocking row reads; the gate before the flip already ran it).
    Test `Fix A: the check after the flip ...` (ledger-periods): clean books give NULL, a real difference (700 on receivables) is reported with the
    same text as the full check.
 3. Stock check (0238 `_ledger_checks_stock`): the Casablanca day of each movement is computed once in a materialized CTE instead of once per nature and per sum.
@@ -157,3 +157,49 @@ Targets: 20 000-event dry run under 60 s (46, busy: met); month lock under 3 s (
 A first 5 000 run made while the PC was busy gave dry 21.7 / 51 s and real after dry 30 s: the same code, so treat busy numbers with care.
 Events replayed: 6 916 (5 000 run) and 27 612 (20 000 run). Checks after every activation: no blocking row red.
 Not changed here: the VAT figures (H2), owned by the parallel 0241 work.
+## Fix B: VAT figures computed once per call (worktree C:\dev\moussaid-ledger-speed-b, branch night-shift/2026-11-20-ledger-speed-b)
+
+Migration 0241 edited in place. Measured on a throw-away Docker `postgres:16` (16.16, port 54406, default settings, removed afterwards),
+data from the same script as above (`perf-pre.mts` generator, 20 000 events, 16 592 ledger entries after a stock activation), same database
+copied twice (`CREATE DATABASE ... TEMPLATE`): "before" = the 0241 of commit 03b600fa, "after" = the new functions applied over it.
+Machine quiet (nothing else heavy running during the two runs). Seconds, one run each.
+
+| call (20 000 events) | before | after |
+|---|---|---|
+| VAT return read, month 1, nothing declared | 1.00 | 0.07 |
+| VAT return read, month 4, nothing declared | 7.07 | 0.15 |
+| VAT return read, month 10, nothing declared | **23.29** | **0.27** |
+| VAT return read, month 4, months 1-3 declared | 5.00 | 0.08 |
+| VAT return read, month 10, months 1-9 declared | 5.47 | 0.15 |
+| relevé read, month 4 / 10 | 1.43 / 4.18 | 0.03 / 0.03 |
+| CSV, month 4 / 10 | 2.05 / 4.09 | 0.03 / 0.03 |
+| declare month 1 / 2 / 3 | 3.01 / 4.89 / 6.61 | 0.47 / 0.51 / 0.57 |
+| declare month 4 | **14.05** | **0.54** |
+| declare month 5 / 6 / 7 / 8 / 9 | 15.96 / 14.75 / 14.37 / 16.71 / 17.56 | 0.68 / 0.71 / 0.79 / 0.70 / 0.72 |
+| declare month 10 | **26.97** | **0.89** |
+
+Target (both under 5 s in month 10): met, 0.27 s read and 0.89 s declaration.
+Same figures: after the ten declarations the frozen lines (sorted, md5), deductions (md5) and all totals of the ten returns are identical
+before and after (collected 5 962 194, 5 598 163, ... 5 944 466; script `measure.mts`, summary line `SUMMARY`).
+
+What changed (all in 0241):
+- `_ledger_vat_sales` and `_ledger_vat_ded_rows` are set-based (no loop over documents, no query per bill / invoice / payment): settings by date as
+  ranges (`_ledger_vat_cfgs`), payment dates for all payments in one pass (`_ledger_vat_pays`), the per-bill running parts (cumulative allocation,
+  rounding, cash ceiling share, largest-remainder split) as window functions ordered like the old loop.
+- A read / declaration computes the end-of-period pass once (`_ledger_vat_compute`) and hands it on as jsonb to the aggregation and to the relevé
+  (`_ledger_vat_ded_period`); before, a read with undeclared months in between computed the deductible rows 4 times and the sales twice, a declaration
+  the deductible rows twice. The CSV and the relevé run the deductible pass once (twice before).
+- The declaration reads the FULL check set once, before it writes (under the advisory lock), and after the insert only the checks the settlement can
+  move (`_ledger_mismatch_detail_vat`: balanced, unbalanced_entries, vat_returns_entry, period rows).
+- Two plan traps found on the way, both fixed with function settings (`SET enable_nestloop = off`, `SET jit = off` on the two big functions):
+  the planner sees the CTEs as one row and chose a nested loop that filtered 10 million row pairs (15 s); and with nested loops off the cost estimate is huge
+  so JIT compiled for 3 s of a 4 s run (146 ms with JIT off).
+
+Tests: `db/test/ledger-vat.test.ts` unchanged, 49/49 on PGlite and on PG16; new `db/test/ledger-vat-speed.test.ts` (3 random companies compare
+the new rows with the old loops, kept as a test-only copy in `db/test/fixtures/ledger-vat-reference.sql`, at six month ends, with a settings change
+after two declared months; read through the gap path = read after declaration; a check that turns red only after the settlement refuses the
+declaration and writes nothing).
+
+Limits: the generated data has no payment allocated to a supplier bill and no VAT on expenses (the script posts `'[]'` allocations and VAT 0), so the
+deductible side is empty in the timings above (its speed-up is shown by the relevé 4.18 -> 0.03 s, which was the per-bill loop over 2 913 bills); its
+equality is covered by the random test, not by the 20 000-event run. One machine, one data shape, results plus or minus 2x.
