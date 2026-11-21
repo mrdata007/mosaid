@@ -18,6 +18,7 @@ import { bearer, poolFor, testConfig } from './helpers.js';
 let t: TestDb;
 let L: InvoicingCo;
 let B: InvoicingCo;
+let G: InvoicingCo; // ledger on (Task 6)
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let reg = '';
@@ -73,6 +74,8 @@ beforeAll(async () => {
   t = await createTestDb();
   L = await seedInvoicing(t, 'Atelier EC-L', { live: true });
   B = await seedInvoicing(t, 'Atelier EC-B', { live: true });
+  G = await seedInvoicing(t, 'Atelier EC-G', { live: true });
+  await ledgerOn(t, G.co.companyId);
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
@@ -231,8 +234,7 @@ describe('cash.*', () => {
   });
 });
 
-// The two ledger assertions of the plan's Task 16 Step 1: the expense one is filled by Task 5 (0234), the cash.count one waits
-// for Task 6 (the cash movements post there).
+// The two ledger assertions of the plan's Task 16 Step 1: the expense one is filled by Task 5 (0234), the cash.count one by Task 6 (0235).
 describe('ledger', () => {
   it('an expense confirmed through the op posts its ledger entry (journal CS, Dr the category account, Cr the cash box), then the ledger is clean', async () => {
     // Books start after the expenses the earlier tests confirmed (2026-10-01), so only this one is in the books.
@@ -265,5 +267,36 @@ describe('ledger', () => {
     expect(checks.filter((c) => c.diff !== '0')).toEqual([]);
   });
 
-  it.todo('cash.count with a difference posts the adjustment entry (cash_shortage / cash_surplus rule, then expectLedgerClean) - Task 6');
+  it('cash.count with a difference posts the adjustment entry (shortage -> Dr 3497 / Cr 5161, surplus -> Dr 5161 / Cr 4497), no difference posts nothing; ledger checks stay clean', async () => {
+    const g = (role: Role) => tok(G, role);
+    const r = (await data<{ id: string }>('cash.register_create', g('admin'), { clientEventId: randomUUID(), name: 'Caisse ledger' })).id;
+    await data('cash.move', g('admin'), { clientEventId: randomUUID(), registerId: r, kind: 'opening', amountCentimes: 76000, occurredOn: '2026-09-01' });
+    const entryOf = async (movement: string): Promise<string[]> =>
+      (
+        await t.asAdmin((q) =>
+          q<{ txt: string }>(
+            `SELECT CASE WHEN l.debit_centimes > 0 THEN 'Dr ' || a.code || ' ' || l.debit_centimes ELSE 'Cr ' || a.code || ' ' || l.credit_centimes END AS txt
+               FROM ledger_entries e JOIN ledger_lines l ON l.entry_id = e.id JOIN ledger_accounts a ON a.id = l.account_id
+              WHERE e.source_type = 'cash_movement' AND e.source_id = $1`,
+            [movement],
+          ),
+        )
+      )
+        .map((x) => x.txt)
+        .sort();
+    const entries = (): Promise<number> => n('SELECT count(*)::int AS n FROM ledger_entries WHERE company_id = $1', [G.co.companyId]);
+    const short = await data<{ id: string }>('cash.count', g('admin'), { clientEventId: randomUUID(), registerId: r, countedCentimes: 75500 });
+    expect(await entryOf(short.id)).toEqual(['Cr 5161 500', 'Dr 3497 500']);
+    const extra = await data<{ id: string }>('cash.count', g('admin'), { clientEventId: randomUUID(), registerId: r, countedCentimes: 75800 });
+    expect(await entryOf(extra.id)).toEqual(['Cr 4497 300', 'Dr 5161 300']);
+    const before = await entries();
+    const same = await data<{ id: string }>('cash.count', g('admin'), { clientEventId: randomUUID(), registerId: r, countedCentimes: 75800 });
+    expect(same.id).toBe(r); // no difference: no movement, no entry
+    expect(await entries()).toBe(before);
+    const checks = await t.asUser({ userId: G.co.userIds.owner, companyId: G.co.companyId }, (q) =>
+      q<{ code: string; diff: string }>('SELECT code, diff_centimes::text AS diff FROM app._ledger_checks_treasury(NULL)'),
+    );
+    expect(checks.find((x) => x.code === `cash:${r}`)!.diff).toBe('0');
+    await expectLedgerClean(t, { userId: G.co.userIds.owner, companyId: G.co.companyId });
+  });
 });

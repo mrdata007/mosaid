@@ -344,12 +344,13 @@ describe('guards', () => {
     await expectClean(M);
   });
 
-  it('the receivables check sees a difference: a customer payment is a document the books do not hold yet (Task 6 posts it)', async () => {
+  it('a customer payment now posts (Task 6): the receivables check stays at 0 with a transfer of 5000 in the books', async () => {
     await post(N, [serviceLine(40000, 'Check')], '2025-08-01');
     const pay = await val<string>(N.as('office'), `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, 5000, '2025-08-02'::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`, [N.p.customer]);
     expect(pay).toMatch(/^[0-9a-f-]{36}$/);
     const r = await salesChecks(owner(N));
-    expect(r.find((x) => x.code === 'receivables')!.diff).toBe('5000'); // Task 6 will post payments; until then the check says so
+    expect(r.find((x) => x.code === 'receivables')!.diff).toBe('0'); // Dr 5141 / Cr 3421 written by 0235
+    await expectLedgerClean(t, owner(N));
   });
 });
 
