@@ -68,3 +68,57 @@ export const packSchema = z.strictObject({
   owner_questions: z.array(ownerQuestionSchema).default([]),
 });
 export type Pack = z.infer<typeof packSchema>;
+
+// ---- Arabic companion pack (pack.ar.yaml) -----------------------------------------------------------
+
+export const glossaryTermArSchema = z.strictObject({
+  term: nonEmpty,
+  term_ar: nonEmpty,
+  meaning_ar: nonEmpty,
+  also_ar: z.array(z.string()).default([]),
+});
+export type GlossaryTermAr = z.infer<typeof glossaryTermArSchema>;
+
+export const docFieldArSchema = z.strictObject({
+  key: nonEmpty,
+  label_ar: nonEmpty,
+});
+export type DocFieldAr = z.infer<typeof docFieldArSchema>;
+
+export const docCheckArSchema = z.strictObject({
+  id: nonEmpty,
+  label_ar: nonEmpty,
+});
+export type DocCheckAr = z.infer<typeof docCheckArSchema>;
+
+export const docTypeArSchema = z.strictObject({
+  code: nonEmpty,
+  label_ar: nonEmpty,
+  looks_like_ar: nonEmpty,
+  fields: z.array(docFieldArSchema),
+  checks: z.array(docCheckArSchema).default([]),
+});
+export type DocTypeAr = z.infer<typeof docTypeArSchema>;
+
+export const tradeRuleArSchema = z.strictObject({
+  id: nonEmpty,
+  text_ar: nonEmpty,
+  source_ar: nonEmpty,
+});
+export type TradeRuleAr = z.infer<typeof tradeRuleArSchema>;
+
+export const ownerQuestionArSchema = z.strictObject({
+  id: nonEmpty,
+  text_ar: nonEmpty,
+});
+export type OwnerQuestionAr = z.infer<typeof ownerQuestionArSchema>;
+
+export const packArSchema = z.strictObject({
+  sector: z.enum(SECTOR_CODES),
+  version: nonEmpty,
+  glossary: z.array(glossaryTermArSchema).default([]),
+  doc_types: z.array(docTypeArSchema).default([]),
+  rules: z.array(tradeRuleArSchema).default([]),
+  owner_questions: z.array(ownerQuestionArSchema).default([]),
+});
+export type PackAr = z.infer<typeof packArSchema>;
