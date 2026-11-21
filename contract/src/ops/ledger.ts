@@ -12,7 +12,7 @@
 // carry clientEventId (same id + same content = the same answer, nothing done twice; other content = invalid_event);
 // account / rule / settings saves and pause take none (the same input twice gives the same state).
 //
-// Money: integer centimes. Dates: 'YYYY-MM-DD'. Errors: 409 period_locked / year_closed (a document or entry dated in a
+// Money: integer centimes (report totals, journal entry totals and lines: exact base-10 strings). Dates: 'YYYY-MM-DD'. Errors: 409 period_locked / year_closed (a document or entry dated in a
 // locked month / closed year: not worth retrying, pick another day), 409 ledger_mismatch (the body carries `detail`:
 // which checks differ), 409 ledger_not_live, 409 account_in_use, 409 ledger_cli_required (the activation took more than
 // the API's 15 s: nothing recorded, run `npm run ledger-activate` on the server), 400 unbalanced_entry /
@@ -24,7 +24,7 @@ import { Id, IdAnswer, Ok } from './common.js';
 import { IsoDate } from './sales.js';
 
 const Centimes = z.number().int();
-/** Exact integer centimes serialized as a base-10 string for aggregate report totals (never loses IEEE 754 precision beyond 2^53-1). */
+/** Exact integer centimes serialized as a base-10 string for report totals and journal entries (never loses IEEE 754 precision beyond 2^53-1). */
 const ExactCentimes = z.string().regex(/^-?\d+$/);
 const Year = z.number().int().min(2000).max(2100);
 const Month = z.number().int().min(1).max(12);
@@ -68,7 +68,7 @@ export const LedgerEntryRow = z.strictObject({
   docDate: IsoDate,
   origin: z.string(),
   label: z.string(),
-  totalCentimes: Centimes,
+  totalCentimes: ExactCentimes,
   sourceType: z.string().nullable(),
   sourceId: Id.nullable(),
   sourceEvent: z.string().nullable(),
@@ -87,15 +87,15 @@ export const LedgerEntryLine = z.strictObject({
   accountId: Id,
   accountCode: z.string(),
   accountName: z.string(),
-  debitCentimes: Centimes,
-  creditCentimes: Centimes,
+  debitCentimes: ExactCentimes,
+  creditCentimes: ExactCentimes,
   label: z.string().nullable(),
   customerId: Id.nullable(),
   supplierId: Id.nullable(),
   projectId: Id.nullable(),
   cashRegisterId: Id.nullable(),
   vatRateBp: z.number().int().nullable(),
-  vatBaseCentimes: Centimes.nullable(),
+  vatBaseCentimes: ExactCentimes.nullable(),
 });
 export const ledgerEntryGet = defineOp({
   name: 'ledger.entry_get',
@@ -110,7 +110,7 @@ export const ledgerEntryGet = defineOp({
     docDate: IsoDate,
     origin: z.string(),
     label: z.string(),
-    totalCentimes: Centimes,
+    totalCentimes: ExactCentimes,
     sourceType: z.string().nullable(),
     sourceId: Id.nullable(),
     sourceEvent: z.string().nullable(),

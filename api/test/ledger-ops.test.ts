@@ -204,12 +204,13 @@ describe('reads: finance ok, office 403, and nothing is written', () => {
   });
 
   it('the figures come through: the entry is listed and read, the trial balance and the account lines carry it', async () => {
-    const entries = await data<{ id: string; totalCentimes: number; journal: string; cursor: string }[]>('ledger.entries', tok(L, 'finance'), { journal: 'OD', from: '2025-03-01', to: '2025-03-31' });
-    expect(entries.find((e) => e.id === entryId)).toMatchObject({ totalCentimes: 12345, journal: 'OD' });
-    const e = await data<{ lines: { accountCode: string; debitCentimes: number; creditCentimes: number }[] }>('ledger.entry_get', tok(L, 'finance'), { id: entryId });
-    expect(e.lines.map((l) => [l.accountCode, l.debitCentimes, l.creditCentimes])).toEqual([
-      [accountCode, 12345, 0],
-      ['7111', 0, 12345],
+    const entries = await data<{ id: string; totalCentimes: string; journal: string; cursor: string }[]>('ledger.entries', tok(L, 'finance'), { journal: 'OD', from: '2025-03-01', to: '2025-03-31' });
+    expect(entries.find((e) => e.id === entryId)).toMatchObject({ totalCentimes: '12345', journal: 'OD' });
+    const e = await data<{ totalCentimes: string; lines: { accountCode: string; debitCentimes: string; creditCentimes: string; vatBaseCentimes: string | null }[] }>('ledger.entry_get', tok(L, 'finance'), { id: entryId });
+    expect(e.totalCentimes).toBe('12345');
+    expect(e.lines.map((l) => [l.accountCode, l.debitCentimes, l.creditCentimes, l.vatBaseCentimes])).toEqual([
+      [accountCode, '12345', '0', null],
+      ['7111', '0', '12345', null],
     ]);
     const lines = await data<{ debitCentimes: string; runningCentimes: string }[]>('ledger.account_lines', tok(L, 'finance'), { accountId, from: '2025-01-01', to: '2025-12-31' });
     expect(lines.some((l) => l.debitCentimes === '12345' && l.runningCentimes === '12345')).toBe(true);
@@ -714,6 +715,60 @@ describe('Codex review fixes (Findings 3, 5, 7 at the API boundary)', () => {
       expect(bsRes.statusCode).toBe(200);
       const bsRows = bsRes.json<{ data: { label: string; amountCentimes: string }[] }>().data;
       expect(bsRows.find((r) => r.label === 'TOTAL ACTIF')!.amountCentimes).toBe('9100000000000000');
+    } finally {
+      await localApp.close();
+    }
+  });
+
+  it('Finding 7 (re-review): one manual entry of 91 x 100_000_000_000_000 per side is created, listed and opened with exact string centimes', async () => {
+    const BigCo = await seedInvoicing(t, 'Atelier BigEntry', { live: true });
+    await ledgerOn(t, BigCo.co.companyId, '2025-01-01');
+    const bigTok = 'big-entry-owner';
+    const localApp = buildServer({
+      db: pool,
+      config: testConfig(),
+      sessions: async (_conn, token) =>
+        token === bigTok
+          ? { userId: BigCo.co.userIds.owner, companyId: BigCo.co.companyId, deviceId: BigCo.co.deviceId, pinVerifiedAt: new Date(), isShop: false }
+          : null,
+    });
+    await localApp.ready();
+    const call = (name: string, payload: object) =>
+      localApp.inject({ method: 'POST', url: `/v1/op/${name}`, headers: { authorization: `Bearer ${bigTok}` }, payload });
+    try {
+      const lines = Array.from({ length: 91 }, () => [
+        { account: '5141', debit: 100_000_000_000_000 },
+        { account: '1111', credit: 100_000_000_000_000 },
+      ]).flat();
+      const w = await call('ledger.post_manual', { clientEventId: randomUUID(), journal: 'OD', date: '2025-06-15', label: 'Big entry', lines });
+      expect([w.statusCode, w.statusCode === 200 ? '' : w.body]).toEqual([200, '']);
+      const id = w.json<{ data: { id: string } }>().data.id;
+      const docsBefore = await t.asAdmin((q) => q<{ n: string }>('SELECT count(*)::text AS n FROM invoices WHERE company_id = $1', [BigCo.co.companyId]));
+
+      const list = await call('ledger.entries', { journal: 'OD', from: '2025-06-01', to: '2025-06-30' });
+      expect([list.statusCode, list.statusCode === 200 ? '' : list.body]).toEqual([200, '']);
+      const row = list.json<{ data: { id: string; totalCentimes: string }[] }>().data.find((r) => r.id === id)!;
+      expect(row.totalCentimes).toBe('9100000000000000');
+
+      const get = await call('ledger.entry_get', { id });
+      expect([get.statusCode, get.statusCode === 200 ? '' : get.body]).toEqual([200, '']);
+      const entry = get.json<{ data: { totalCentimes: string; lines: { accountCode: string; debitCentimes: string; creditCentimes: string }[] } }>().data;
+      expect(entry.totalCentimes).toBe('9100000000000000');
+      // the 91 pairs merge into one line per account (0300); debits = credits exactly, as strings, past 2^53
+      expect(entry.lines.map((l) => [l.accountCode, l.debitCentimes, l.creditCentimes])).toEqual([
+        ['5141', '9100000000000000', '0'],
+        ['1111', '0', '9100000000000000'],
+      ]);
+      const sum = (k: 'debitCentimes' | 'creditCentimes') => entry.lines.reduce((s, l) => s + BigInt(l[k]), 0n);
+      expect(sum('debitCentimes')).toBe(sum('creditCentimes'));
+      expect(Number.isSafeInteger(Number(entry.totalCentimes))).toBe(false);
+
+      // SQL holds the same exact figure
+      const db = await t.asAdmin((q) => q<{ total: string }>('SELECT total_centimes::text AS total FROM ledger_entries WHERE id = $1', [id]));
+      expect(db[0]!.total).toBe('9100000000000000');
+      const tb = await call('ledger.trial_balance', { from: '2025-01-01', to: '2025-12-31' });
+      expect(tb.json<{ data: { accountCode: string; periodDebit: string }[] }>().data.find((r) => r.accountCode === '5141')!.periodDebit).toBe('9100000000000000');
+      expect(await t.asAdmin((q) => q<{ n: string }>('SELECT count(*)::text AS n FROM invoices WHERE company_id = $1', [BigCo.co.companyId]))).toEqual(docsBefore);
     } finally {
       await localApp.close();
     }

@@ -86,7 +86,7 @@ export const LEDGER_ENTRIES = [
   registerOp(ledgerEntries, {
     sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('cursor', x.row_cursor, 'id', x.entry_id, 'seq', x.seq, 'journal', x.journal, 'number', x.number,
                                                        'fiscal_year_start', x.fiscal_year_start, 'entry_date', x.entry_date, 'doc_date', x.doc_date,
-                                                       'origin', x.origin, 'label', x.label, 'total_centimes', x.total_centimes, 'source_type', x.source_type,
+                                                       'origin', x.origin, 'label', x.label, 'total_centimes', x.total_centimes::text, 'source_type', x.source_type,
                                                        'source_id', x.source_id, 'source_event', x.source_event, 'reverses_id', x.reverses_id,
                                                        'crossed_year', x.crossed_year)), '[]'::jsonb) AS rows
             FROM app.ledger_entries_list($1::text, $2::date, $3::date, $4::text, $5::integer) x`,
@@ -95,7 +95,13 @@ export const LEDGER_ENTRIES = [
     map: rowsOf,
   }),
   registerOp(ledgerEntryGet, {
-    sql: `SELECT app.ledger_entry($1::uuid) AS entry`,
+    // Money as exact base-10 strings (jsonb keeps the numeric exact; ->> gives its text): a merged line can exceed 2^53.
+    sql: `SELECT CASE WHEN e IS NULL THEN NULL ELSE e || jsonb_build_object(
+                   'total_centimes', e ->> 'total_centimes',
+                   'lines', (SELECT coalesce(jsonb_agg(l || jsonb_build_object('debit_centimes', l ->> 'debit_centimes', 'credit_centimes', l ->> 'credit_centimes',
+                                                                                'vat_base_centimes', l ->> 'vat_base_centimes') ORDER BY o), '[]'::jsonb)
+                               FROM jsonb_array_elements(e -> 'lines') WITH ORDINALITY AS t(l, o))) END AS entry
+            FROM (SELECT app.ledger_entry($1::uuid) AS e) x`,
     params: (i) => [i.id],
     guard: { permission: 'ledger.view' },
     map: (rows) => {
