@@ -352,7 +352,7 @@ CREATE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_target_type 
     END IF;
 
     IF p_target_type = 'invoice' THEN
-      SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = p_target_id;
+      SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = p_target_id FOR UPDATE;
       IF NOT FOUND THEN
         RAISE EXCEPTION 'not_found';
       END IF;
@@ -374,7 +374,7 @@ CREATE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_target_type 
       IF p_value NOT IN ('art92_with_deduction', 'art94_suspension', 'art91_without_deduction', 'out_of_scope') OR ln.vat_rate_bp <> 0 THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
-      SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = ln.invoice_id;
+      SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = ln.invoice_id FOR UPDATE;
       IF inv.status <> 'draft' THEN
         RAISE EXCEPTION 'already_decided';
       END IF;
@@ -389,6 +389,11 @@ CREATE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_target_type 
       END IF;
       IF pay.direction <> 'in' OR p_value !~ '^[0-9]{1,5}$' THEN
         RAISE EXCEPTION 'invalid_event';
+      END IF;
+      -- Security read M1 / verdict F1: frozen once the payment is bounced / cancelled. No lock on ledger rows: Task 6 posts a
+      -- payment at record time with no VAT rate; the real lock is the declared VAT return (Task 13 TODO below).
+      IF pay.status IN ('bounced', 'cancelled') THEN
+        RAISE EXCEPTION 'invalid_transition';
       END IF;
       v_rate := p_value::integer;
       IF NOT EXISTS (SELECT 1 FROM public.vat_rates r WHERE r.company_id = v_company AND r.rate_bp = v_rate AND r.active) THEN

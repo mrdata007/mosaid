@@ -365,6 +365,24 @@ describe('document options on a payment (advance rate)', () => {
     await expect(setOption(P.as('office'), 'payment', pay, 'credit_note_reason', 'return')).rejects.toThrow('invalid_event');
     await expect(setOption(P.as('checker'), 'payment', pay, 'advance_vat_rate_bp', '1000')).rejects.toThrow('forbidden_role');
   });
+
+  it('the rate is frozen once the payment is bounced / cancelled, ; a ledger row naming it does not lock it', async () => {
+    const mk = (amount: number): Promise<string> =>
+      val<string>(P.as('office'), `SELECT app.record_customer_payment($1, 'cheque'::app.payment_method, $2, '2025-02-03'::date, '{"number":"CH-1","bank_name":"Banque Test"}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`, [P.p.customer, amount]);
+    const setStatus = (id: string, status: string): Promise<unknown> =>
+      t.asUser(P.as('office'), (q) => q('SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)', [id, status, '2025-02-04']));
+    const cancelled = await mk(1000);
+    await setStatus(cancelled, 'cancelled');
+    await expect(setOption(P.as('office'), 'payment', cancelled, 'advance_vat_rate_bp', '1000')).rejects.toThrow('invalid_transition');
+    const bounced = await mk(2000);
+    await setStatus(bounced, 'bounced');
+    await expect(setOption(P.as('office'), 'payment', bounced, 'advance_vat_rate_bp', '1000')).rejects.toThrow('invalid_transition');
+    const posted = await mk(3000);
+    await setOption(P.as('office'), 'payment', posted, 'advance_vat_rate_bp', '1000');
+    // a source-event row written through the ledger's own helper (the path Task 6 will use)
+    await t.asAdmin((q) => q(`SELECT app._ledger_skip($1, 'payment_status', $2, 'status:1', 'test')`, [P.co.companyId, posted]));
+    await setOption(P.as('office'), 'payment', posted, 'advance_vat_rate_bp', '700'); // ledger rows do not lock the rate (verdict F1)
+  });
 });
 
 describe('rights and companies', () => {
