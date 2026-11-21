@@ -10,7 +10,7 @@ import { registerAccountRoutes } from './auth/account-routes.js';
 import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
 import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
-import { dbSessions } from './auth/session.js';
+import { dbSessions, sha256hex } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
@@ -28,7 +28,7 @@ import { registerPdfRoutes } from './pdf/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, type SessionResolver } from './executor.js';
-import { sessionToken, webCookies } from './http.js';
+import { bearerToken, cookieValue, sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
 import { speechFromConfig, type SpeechProvider } from './voice/provider.js';
@@ -41,6 +41,8 @@ import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
+import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
+import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -78,13 +80,27 @@ export interface ServerDeps {
   knowledgeRoot?: string;
   /** Excel / CSV imports (0195): the targets. Default: IMPORT_TARGETS. Tests add a test-only target. */
   importTargets?: ReadonlyMap<string, AnyImportTarget>;
+  /**
+   * Parler à Said (0225): the Gemini Live client. main.ts builds the real (paid) one only when
+   * VOICE_CHAT=gemini. Default: the fake when VOICE_CHAT=fake, none otherwise. Tests pass a fake.
+   */
+  liveClient?: LiveClient | null;
+  /** Tests only: shorter voice-chat waits (ticket, first frame) and a movable clock for the bridges. */
+  voiceChatTimings?: { ticketMs?: number; firstFrameMs?: number; clock?: () => number };
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const { config } = deps;
   const speech = deps.speech === undefined ? speechFromConfig(config.elevenLabsApiKey ?? null) : deps.speech;
   // voice.status tells the web whether new names can be spoken (spec §6.5: no key -> speaker hidden).
-  const registry = withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null);
+  const voiceChat = config.voiceChat ?? 'off';
+  const voiceCaps = voiceChatCaps(config);
+  // voice_chat.status tells the web whether this server can talk at all (VOICE_CHAT not off) and its caps.
+  const registry = withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+    available: voiceChat !== 'off',
+    dayMinutes: voiceCaps.dayMinutes,
+    monthMinutes: voiceCaps.monthMinutes,
+  });
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
@@ -120,6 +136,30 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     }
   });
 
+  // Parler à Said (0225): only when VOICE_CHAT is not off. The socket plugin goes first: before every
+  // route (an upgrade to any other route is closed at once) and before the cookie / guard hooks (its
+  // onRequest marks an upgrade, so an upgrade the guard or a rate limit refuses has its socket
+  // destroyed instead of left open). The routes come after the rate-limit plugin.
+  let voiceHub: VoiceChatHub | null = null;
+  if (voiceChat !== 'off') {
+    const live = deps.liveClient ?? (voiceChat === 'fake' ? fakeLiveClient() : null);
+    // Fail closed: 'gemini' with no client given (main.ts builds it) would never talk.
+    if (!live) throw new Error('voice_chat_no_live_client');
+    voiceHub = new VoiceChatHub({
+      pool: deps.db,
+      registry,
+      sessions,
+      now,
+      cookies,
+      webOrigins: config.webOrigins,
+      caps: voiceCaps,
+      live,
+      ipMax: config.filesIpMax,
+      ...(deps.voiceChatTimings ?? {}),
+    });
+    registerVoiceChatSocketPlugin(app, voiceHub);
+  }
+
   // Cookies (browser login, Plan 4b W-D3), then the CSRF guard: both load in this order and apply to
   // every route (the guard needs req.cookies). [Docs: github.com/fastify/fastify-cookie README,
   // v11.1.5 declares fastify 5.x]
@@ -129,6 +169,24 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   }
   void app.register(cookie);
   void app.register(webGuardPlugin, { origins: config.webOrigins, cookies });
+
+  // Parler à Said (security review 2026-11-21): a logout, or the company switch turned off, ends the live
+  // conversations at once (the bridge also re-checks every 10 s). The request still carries the old
+  // cookie / Bearer token here, so its hash names the conversations to end.
+  if (voiceHub) {
+    const hub = voiceHub;
+    app.addHook('onResponse', async (req, reply) => {
+      if (reply.statusCode >= 400 || hub.live === 0) return;
+      const url = req.routeOptions.url;
+      const isLogout = url === '/v1/web/logout' || url === '/v1/auth/logout';
+      const isDisable = url === '/v1/op/:name' && (req.params as { name?: string }).name === 'company.disable_voice_chat';
+      if (!isLogout && !isDisable) return;
+      const token = cookieValue(req, cookies.session) ?? bearerToken(req.headers.authorization);
+      if (!token) return;
+      if (isLogout) hub.endBySessionHash(sha256hex(token));
+      else await hub.endCompanyOf(token);
+    });
+  }
 
   app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ code: 'not_found' }));
 
@@ -295,6 +353,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ipMax: config.filesIpMax,
     });
   });
+
+  // Parler à Said: POST /v1/voice-chat/start and the socket (off: not registered, 404).
+  if (voiceHub) {
+    const hub = voiceHub;
+    void app.register(async (scope) => {
+      registerVoiceChatRoutes(scope, hub);
+    });
+  }
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp
   // never read cookies; the consent routes take the browser's session cookie only.

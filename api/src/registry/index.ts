@@ -40,6 +40,7 @@ import { PORTFOLIO_ENTRIES } from './portfolio.js';
 import { CREDIT_ENTRIES } from './credit.js';
 import { REPS_ENTRIES } from './reps.js';
 import { VOICE_ENTRIES, VOICE_INTERNAL_ENTRIES } from './voice.js';
+import { VOICE_CHAT_ENTRIES, VOICE_CHAT_INTERNAL_ENTRIES } from './voice-chat.js';
 import { MAIL_ENTRIES } from './mail.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
@@ -76,6 +77,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CREDIT_ENTRIES,
   ...REPS_ENTRIES,
   ...VOICE_ENTRIES,
+  ...VOICE_CHAT_ENTRIES,
   ...MAIL_ENTRIES,
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
@@ -91,6 +93,7 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...DOCUMENTS_INTERNAL_ENTRIES,
   ...DRIVE_INTERNAL_ENTRIES,
   ...VOICE_INTERNAL_ENTRIES,
+  ...VOICE_CHAT_INTERNAL_ENTRIES,
   ...CONNECTORS_INTERNAL_ENTRIES,
   ...INBOX_INTERNAL_ENTRIES,
   ...AI_INTERNAL_ENTRIES,

@@ -4,7 +4,6 @@
 // SQL here); what the op leaves null for the role stays absent (never 0). Free text goes through
 // field() (300 characters). Left out on purpose: employees, wages, people, roles, devices,
 // attendance, chatter notes and projects.journal (projects.manage; note bodies), Drive file contents (titles only).
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from '@erp/contract';
 import { ApiError, mapDbError } from '../errors.js';
 import { date, dh, field, labelOf, pct, qty, valueOf, word, yearNumber } from './format-fr.js';
@@ -477,7 +476,7 @@ export function clean(v: unknown): unknown {
   return undefined;
 }
 
-const webBase = (deps: ToolDeps): string => new URL(deps.mcp.consentUrl).origin;
+const webBase = (deps: ToolDeps): string => deps.host?.webBase ?? new URL(deps.mcp.consentUrl).origin;
 const idOf = (kind: Kind, r: Row): string => String(r[kind.idKey] ?? r.id ?? '');
 
 function rowOut(deps: ToolDeps, kind: Kind, r: Row): Row {
@@ -709,7 +708,12 @@ const paging = (a: { page?: number | undefined; lignes?: number | undefined }): 
 
 // ---- the tools -----------------------------------------------------------------------------------
 
-export function registerReadTools(server: McpServer, deps: ToolDeps): void {
+/** Anything that registers tools like McpServer does (the MCP server, or the voice chat's collector). */
+export interface ToolRegistrar {
+  registerTool(name: string, config: { title: string; description: string; inputSchema: never; annotations: typeof READ_ANNOTATIONS }, handler: never): unknown;
+}
+
+export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
   const tool = <S extends z.ZodType>(
     name: keyof typeof READ_TOOL_OPS,
     title: string,
