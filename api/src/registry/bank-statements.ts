@@ -12,7 +12,7 @@ export const BANK_STATEMENT_ENTRIES = [
   registerOp(bankStatementLines, {
     guard: view, params: i => [i.statementId],
     sql: `SELECT id::text,line_no AS line,booked_on::text AS date,label,amount_centimes::text AS amount,
-      printed_centimes::text AS balance,accountant_review AS "accountantReview" FROM app.bank_lines($1)`,
+      printed_centimes::text AS balance,accountant_review AS "accountantReview",keyword_flag AS "keywordFlag" FROM app.bank_lines($1)`,
   }),
   registerOp(bankStatementProposals, {
     guard: view, params: i => [i.lineId],
@@ -27,7 +27,7 @@ export const BANK_STATEMENT_ENTRIES = [
   registerOp(statementAccounts, { guard: view, params: () => [], sql: 'SELECT id::text,label FROM app.statement_accounts()' }),
   registerOp(bankMatches, {
     guard: view, params: i => [i.lineId], sql:`SELECT id::text AS "matchId",target_kind AS kind,
-    target_id::text AS id,amount_centimes::text AS amount,action FROM app.bank_line_matches($1)`}),
+    target_id::text AS id,amount_centimes::text AS amount,action,manual_override AS "manualOverride" FROM app.bank_line_matches($1)`}),
   registerOp(bankConfirm, {
     guard: { permission: 'bank.reconcile' }, params: i => [i.clientEventId, i.lineId, JSON.stringify(i.items)],
     sql: 'SELECT app.bank_confirm_once($1,$2,$3)::text AS id', map: idOf
@@ -45,7 +45,7 @@ export const BANK_STATEMENT_ENTRIES = [
     sql: 'SELECT app.bank_mark_personal_once($1,$2)::text AS id', map: idOf
   }),
   registerOp(bankAccountant, {
-    guard: { permission: 'bank.reconcile' }, params: i => [i.clientEventId, i.lineId, i.flag],
+    guard: { permission: 'cash.manage' }, params: i => [i.clientEventId, i.lineId, i.flag],
     sql: 'SELECT app.bank_accountant_once($1,$2,$3)::text AS id', map: idOf
   }),
   registerOp(bankWindow, {

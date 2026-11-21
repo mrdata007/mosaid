@@ -813,6 +813,16 @@
     "partialInstrument": "Rapprocher tout ou partie d’un paiement",
     "finalCentime": "Confirmer le dernier centime et passer le chèque ou l’effet au statut encaissé",
     "undoWarning": "L’annulation retire seulement ce lien. Le statut du paiement reste inchangé et les affectations libérées le restent.",
-    "pendingAccountant": "À traiter par le comptable"
+    "pendingAccountant": "À traiter par le comptable",
+    "manualOverride": "rapprochement manuel",
+    "confirmSlip": "Confirmer l’encaissement du bordereau",
+    "confirmBounce": "Confirmer le rejet de l’instrument",
+    "cancelEffect": "Annuler",
+    "instrumentsCleared": "Ces chèques ou effets passeront au statut encaissé.",
+    "instrumentBounced": "Ce chèque ou effet sera rejeté :",
+    "reopened": "Les montants suivants seront de nouveau dus sur ces factures :",
+    "noReopen": "Aucune facture ne sera rouverte.",
+    "unavailable": "Paiement indisponible.",
+    "splitSlip": "Un bordereau de plus de 50 instruments doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément."
   }
 }

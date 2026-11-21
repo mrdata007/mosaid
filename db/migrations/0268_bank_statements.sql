@@ -44,8 +44,8 @@ CREATE TABLE public.bank_statement_lines (
   amount_centimes bigint NOT NULL CHECK (amount_centimes <> 0),
   printed_centimes bigint,
   personal boolean NOT NULL,
-  accountant_required boolean NOT NULL,
-  accountant_review boolean NOT NULL CHECK (NOT accountant_required OR accountant_review),
+  keyword_flag boolean NOT NULL,
+  accountant_review boolean NOT NULL CHECK (NOT keyword_flag OR accountant_review),
   line_hash bytea NOT NULL,
   PRIMARY KEY (company_id,id),
   UNIQUE (company_id,statement_id,line_no),
@@ -72,7 +72,7 @@ CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.bank_stateme
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.bank_statement_lines
   FOR EACH ROW EXECUTE FUNCTION app.audit_row_masked('label','line_hash');
 CREATE TRIGGER immutable_line BEFORE UPDATE ON public.bank_statement_lines
-  FOR EACH ROW EXECUTE FUNCTION app.tg_append_only('personal','accountant_review');
+  FOR EACH ROW EXECUTE FUNCTION app.tg_append_only('personal','accountant_review','keyword_flag');
 CREATE TRIGGER immutable_statement BEFORE UPDATE ON public.bank_statements
   FOR EACH ROW EXECUTE FUNCTION app.tg_append_only('status','checks');
 
@@ -87,7 +87,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION app.bank_lines(p_statement uuid) RETURNS TABLE
-  (id uuid, line_no integer, booked_on date, label text, amount_centimes bigint, printed_centimes bigint, accountant_review boolean)
+  (id uuid, line_no integer, booked_on date, label text, amount_centimes bigint, printed_centimes bigint, accountant_review boolean, keyword_flag boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
 BEGIN
   PERFORM app.require_permission('bank.view');
@@ -95,7 +95,7 @@ BEGIN
     CASE WHEN l.personal AND NOT EXISTS (
       SELECT FROM public.permissions p WHERE p.code='payroll.view' AND app.has_permission(p.code)
     ) THEN 'Virement — masqué' ELSE l.label END,
-    l.amount_centimes,l.printed_centimes,l.accountant_review FROM public.bank_statement_lines l
+    l.amount_centimes,l.printed_centimes,l.accountant_review,l.keyword_flag FROM public.bank_statement_lines l
     WHERE l.company_id = app.current_company_id() AND l.statement_id=p_statement ORDER BY l.line_no;
 END $$;
 
@@ -117,9 +117,10 @@ DECLARE
   amount bigint;
   printed bigint;
   description text;
+  normalized_label text;
   digest bytea;
   private_line boolean;
-  accountant_required boolean;
+  keyword_flag boolean;
   employee_tokens text[];
 BEGIN
   PERFORM app.require_permission('bank.import');
@@ -166,15 +167,18 @@ BEGIN
       WHERE l.company_id=c AND s.account_id=p_account AND s.id<>v AND s.status<>'void'
       AND l.line_hash=digest) THEN RAISE EXCEPTION 'duplicate_document'; END IF;
     -- Classify the original before discarding any RIB. Store only the routing flag.
-    accountant_required := translate(lower(description),'àâéèêëîïôùûç','aaeeeeiiouuc') ~
-      '\m(frais|commissions?|agios|cnss|impots?|taxes?|escompte|echeance[[:space:]]+(de[[:space:]]+)?(pret|credit|emprunt))\M';
+    keyword_flag := translate(lower(description),'àâéèêëîïôùûç','aaeeeeiiouuc') ~
+      '\m(frais|commissions?|agios|cnss|impots?|taxes?|escompte|tva|timbre|dgi|remboursement[[:space:]]+(de[[:space:]]+)?pret|ech[[:space:]]+pret|echeance[[:space:]]+(de[[:space:]]+)?(pret|credit|emprunt))\M';
     -- No employee RIB field exists on main. Mask RIB-like numbers for every
     -- viewer, including payroll, and discard the original digits from labels.
-    private_line := length(regexp_replace(translate(description,'٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹０１２３４５６７８９','012345678901234567890123456789'), '[^0-9]','','g'))>=24;
+    normalized_label := translate(description,'٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹０１２３４５６７８９','012345678901234567890123456789');
+    private_line := normalized_label ~ '\m[A-Z]{2}[0-9]{2}([A-Z0-9]{11,30}|([ -][A-Z0-9]{4}){2,7}[ -][A-Z0-9]{1,4})\M'
+      OR normalized_label ~* '\m(compte|rib|iban)\M[[:space:]#:.-]*(n[°º][[:space:]]*)?[0-9]([ .-]?[0-9]){9,}'
+      OR normalized_label ~ '[0-9]([^[:alnum:]]*[0-9]){23}';
     IF private_line THEN description := 'Virement — masqué'; END IF;
     private_line := private_line OR description LIKE '%Virement — masqué%' OR coalesce(employee_tokens && regexp_split_to_array(lower(description),'[^[:alnum:]]+'),false);
-    INSERT INTO public.bank_statement_lines(company_id,statement_id,line_no,booked_on,label,amount_centimes,printed_centimes,personal,accountant_required,accountant_review,line_hash)
-      VALUES(c,v,pos,day,description,amount,printed,private_line,accountant_required,accountant_required,digest);
+    INSERT INTO public.bank_statement_lines(company_id,statement_id,line_no,booked_on,label,amount_centimes,printed_centimes,personal,keyword_flag,accountant_review,line_hash)
+      VALUES(c,v,pos,day,description,amount,printed,private_line,keyword_flag,keyword_flag,digest);
     balance := balance+amount;
     IF day NOT BETWEEN p_start AND p_end THEN issues := issues || jsonb_build_object('issue','date','line',pos); END IF;
     IF printed<>balance THEN issues := issues || jsonb_build_object('issue','running','line',pos,'gap',(printed-balance)::text); END IF;

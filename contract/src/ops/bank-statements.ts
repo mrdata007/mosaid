@@ -21,7 +21,7 @@ export const bankStatementsList = defineOp({
 });
 export const bankStatementLines = defineOp({
   name: 'bank_statements.lines', input: statement,
-  output: z.array(z.strictObject({ id, line: z.int().positive(), date: day, label: z.string(), amount: cents, balance: cents.nullable(), accountantReview: z.boolean() })),
+  output: z.array(z.strictObject({ id, line: z.int().positive(), date: day, label: z.string(), amount: cents, balance: cents.nullable(), accountantReview: z.boolean(), keywordFlag: z.boolean() })),
 });
 export const bankStatementGrid = defineOp({
   name: 'bank_statements.grid',
@@ -53,7 +53,7 @@ export const bankUndo = defineOp({ name: 'bank_statements.undo', stepUp: true, i
 export const bankVoid = defineOp({ name: 'bank_statements.void', stepUp: true, input: event.extend({ statementId: id }), output: result });
 export const bankMarkPersonal = defineOp({ name: 'bank_statements.personal', input: event.extend({ lineId: id }), output: result });
 export const statementAccounts = defineOp({ name: 'bank_statements.accounts', input: z.strictObject({}), output: z.array(result.extend({ label: z.string() })) });
-export const bankMatches = defineOp({ name: 'bank_statements.matches', input: line, output: z.array(allocation.extend({ matchId: id })) });
+export const bankMatches = defineOp({ name: 'bank_statements.matches', input: line, output: z.array(allocation.extend({ matchId: id, manualOverride: z.boolean() })) });
 export const bankAccountant = defineOp({ name: 'bank_statements.accountant', stepUp: true, input: event.extend({ lineId: id, flag: z.boolean() }), output: result });
 export const bankWindow = defineOp({ name: 'bank_statements.window', stepUp: true, input: event.extend({ days: z.int().min(0).max(366) }), output: result });
 export const BANK_STATEMENT_OPS = [bankStatementsList, bankStatementLines, bankStatementProposals, bankStatementGrid, bankConfirm, bankUndo, bankVoid, bankMarkPersonal, statementAccounts, bankMatches, bankAccountant, bankWindow] as const;

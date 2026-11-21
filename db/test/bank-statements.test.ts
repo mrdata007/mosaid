@@ -227,7 +227,7 @@ it('sets aside CNSS debits at import and allows an unmatched ordinary line to be
   const [tax, other] = await linesOf(f, await stage(f, [['2025-11-01', 'PRELEVEMENT CNSS 0000 1111 2222 3333 4444 5555', '-100', null],
   ['2025-11-02', 'AUTRE', '-200', null]], '11999700'));
   expect(tax!.accountant_review).toBe(true);
-  await expect(one(f, 'SELECT app.bank_accountant_once($1,$2,false) AS id', [randomUUID(), tax!.id])).rejects.toThrow('invalid_transition');
+  await one(f, 'SELECT app.bank_accountant_once($1,$2,false) AS id', [randomUUID(), tax!.id]);
   await one(f, 'SELECT app.bank_accountant_once($1,$2,true) AS id', [randomUUID(), other!.id]);
   await expect(confirm(f, other!.id, [link(randomUUID(), '1')])).rejects.toThrow('invalid_transition');
 });
@@ -238,7 +238,7 @@ it.each(['cheque', 'lcn'])('links a partial %s, then explicitly clears the remai
   const payment = await one(f, "SELECT app.record_customer_payment($1,$2,100,'2025-11-01',$3) AS id",
     [customer, method, JSON.stringify({ number:'FICTIF123', bank_name:'Test', drawer_name:'Fictif', due_date:'2025-11-01' })]);
   const [early, first, last] = await linesOf(f, await stage(f, [
-    ['2025-11-01','Essai','1',null], ['2025-11-02','FICTIF123','99',null], ['2025-11-03','FICTIF123','1',null]], '12000101'));
+    ['2025-11-01','Essai','99',null], ['2025-11-02','FICTIF123','99',null], ['2025-11-03','FICTIF123','1',null]], '12000199'));
   const status = () => call(f,'SELECT status FROM payments WHERE id=$1',[payment]);
   const clear = (amount: string) => ({ ...link(payment, amount), action:'clear' });
   await expect(confirm(f,first!.id,[clear('99')])).rejects.toThrow('invalid_amount');
@@ -252,6 +252,33 @@ it.each(['cheque', 'lcn'])('links a partial %s, then explicitly clears the remai
   const match = await one(f,'SELECT id FROM app.bank_line_matches($1)',[last!.id]);
   await expect(one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),match])).rejects.toThrow('invalid_transition');
   const partial = await one(f,'SELECT id FROM app.bank_line_matches($1)',[first!.id]);
-  await one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),partial]);
+  await expect(one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),partial])).rejects.toThrow('invalid_transition');
+  expect(await call(f, 'SELECT amount_centimes::text AS amount FROM app.bank_line_matches($1)',[first!.id])).toEqual([{amount:'99'}]);
+  expect(await call(f,'SELECT amount_centimes::text AS amount FROM app.bank_line_matches($1)',[last!.id])).toEqual([{amount:'1'}]);
+  expect(await propose(f,early!.id)).toEqual([]);
+  expect(await call(f,'SELECT manual_override FROM app.bank_line_matches($1)',[first!.id])).toEqual([{manual_override:true}]);
+  expect(await call(f,'SELECT manual_override FROM app.bank_line_matches($1)',[last!.id])).toEqual([{manual_override:false}]);
+  expect(await call(f, "SELECT new_row->>'manual_override' AS flag FROM audit_log WHERE table_name='bank_matches' AND row_id=$1",[partial])).toEqual([{flag:'true'}]);
   expect(await status()).toEqual([{status:'cleared'}]);
+});
+
+it('masks account identifiers but preserves ordinary references', async () => {
+  const f = await fixture();
+  const labels = ['VIR FR76ABCDEF12345', 'compte : 1234567890', 'RIB 12345678901', 'IBAN: 1234567890', 'FR76 ABCD E123 456', 'Compte n° 1234567890', 'REF-12345678901', 'AB12 CLIENT FACTURE'];
+  const id = await stage(f, labels.map(label => ['2025-11-02',label,'1',null]), '12000008');
+  expect((await linesOf(f,id)).map(l => l.label)).toEqual([...Array(6).fill('Virement — masqué'), ...labels.slice(6)]);
+  expect(await call(f, "SELECT DISTINCT new_row->>'label' AS label FROM audit_log WHERE table_name='bank_statement_lines'")).toEqual([{label:'[masqué]'}]);
+});
+
+it('routes accountant keywords and audits releasing a transport fee for matching', async () => {
+  const f = await fixture();
+  const labels = ['TVA','timbre','DGI','remboursement prêt','ECH PRET','frais de transport'];
+  const lines = await linesOf(f,await stage(f,labels.map(label=>['2025-11-01',label,'1',null]),'12000006'));
+  expect(lines.every(l=>l.accountant_review)).toBe(true);
+  const line = lines[5]!.id;
+  const {customer}=await seedPartners(db,f.company);
+  const pay=await one(f,"SELECT app.record_customer_payment($1,'transfer',1,'2025-11-01') AS id",[customer]);
+  await one(f,'SELECT app.bank_accountant_once($1,$2,false) AS id',[randomUUID(),line]);
+  expect(await propose(f,line)).toContainEqual({target_id:pay,action:'link'});
+  expect(await call(f,"SELECT new_row->>'accountant_review' AS flag FROM audit_log WHERE table_name='bank_statement_lines' AND row_id=$1 AND action='update'",[line])).toEqual([{flag:'false'}]);
 });

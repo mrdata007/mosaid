@@ -18,7 +18,7 @@ beforeAll(async () => {
   for (const [person, permission] of [['rh','bank.reconcile'],['office','cash.manage']] as const) {
     await t.asUser(session(a), async q => {
       const [role] = await q<{id:string}>('SELECT app.create_role($1,NULL,false) AS id', ['Test '+permission]);
-      await q('SELECT app.set_role_permissions($1,$2::text[])', [role!.id,[permission]]);
+      await q('SELECT app.set_role_permissions($1,$2::text[])', [role!.id,permission==='cash.manage' ? [permission,'bank.view'] : [permission]]);
       await q('SELECT app.set_member_role($1,$2)', [a.userIds[person],role!.id]);
     });
   }
@@ -87,6 +87,9 @@ it('previews a CSV through the application and enforces the binary cap', async (
   const bytes = Buffer.from('Date;Libellé;Montant\n03/11/2026;Essai;-0,01');
   expect((await upload(bytes,'worker')).statusCode).toBe(403);
   expect((await upload(bytes)).json()).toMatchObject({fileSha256:expect.stringMatching(/^[a-f0-9]{64}$/),rows:[['2026-11-03','Essai','-1',null]]});
+  const labels=['FR76ABCDEF12345','compte : 1234567890','RIB 12345678901','IBAN: 1234567890','FR76 ABCD E123 456', 'Compte n° 1234567890', 'REF-12345678901', 'AB12 CLIENT FACTURE'];
+  const masked=await upload(Buffer.from('Date;Libellé;Montant\n'+labels.map(label=>'03/11/2026;'+label+';1,00').join('\n')));
+  expect(masked.json().rows.map((row:string[])=>row[1])).toEqual([...Array(6).fill('Virement — masqué'),...labels.slice(6)]);
   expect((await upload(Buffer.alloc(5*1024*1024+1))).statusCode).toBe(413);
 });
 
@@ -102,4 +105,17 @@ it('saves a reviewed grid above 64 KiB, then refuses the uploaded file fingerpri
   expect((await op('bank_statements.grid','a',input)).json()).toEqual(saved.json());
   const dup = await op('bank_statements.grid','a',{...input,clientEventId:randomUUID(),rows});
   expect(dup.json().code).toBe('duplicate_document');
+});
+
+it('allows a bank reader with cash.manage to release only a keyword flag and records a replay once', async () => {
+  const statement = await op('bank_statements.grid','a',{accountId, clientEventId:randomUUID(),start:'2025-01-01',end:'2025-01-31',
+    opening:'0',closing:'-12',rows:[['2025-01-05','frais de transport','-12',null]]});
+  const rows=await op('bank_statements.lines','cashier',{statementId:statement.json().data.id});
+  const [line]=rows.json().data;
+  expect(line).toMatchObject({accountantReview:true,keywordFlag:true});
+  const release={clientEventId:randomUUID(),lineId:line.id,flag:false};
+  for (const token of ['reconciler','worker']) expect((await op('bank_statements.accountant',token,release)).statusCode).toBe(403);
+  for(let n=0;n<2;n++) expect((await op('bank_statements.accountant','cashier',release)).statusCode).toBe(200);
+  await op('bank_statements.accountant','a',{...release,clientEventId:randomUUID(),flag:true});
+  expect((await op('bank_statements.accountant','cashier',{...release,clientEventId:randomUUID()})).statusCode).toBe(403);
 });

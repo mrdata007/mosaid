@@ -18,9 +18,13 @@ const previewGate = { name: 'bank_statements.preview', shop: false, stepUp: fals
 
 // Keep the accounting cue when dropping a RIB, so SQL can still route the line.
 function previewLabel(label: string): string {
-  if ((label.match(/\p{Nd}/gu)?.length ?? 0) < 24) return label;
+  const digits = label.normalize('NFKC').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) % 16));
+  const iban = /\b[A-Z]{2}[0-9]{2}(?:[A-Z0-9]{11,30}|(?:[ -][A-Z0-9]{4}){2,7}[ -][A-Z0-9]{1,4})\b/;
+  const labelled = /\b(?:compte|rib|iban)\b[\s#:.-]*(?:n[°º]\s*)?[0-9](?:[ .-]?[0-9]){9,}/i;
+  const rib = /\p{Nd}(?:[^\p{L}\p{N}]*\p{Nd}){23}/u;
+  if (!iban.test(digits) && !labelled.test(digits) && !rib.test(digits)) return label;
   const folded = label.normalize('NFD').replace(/\p{M}/gu, '');
-  const cue = folded.match(/\b(frais|commissions?|agios|cnss|impots?|taxes?|escompte|echeance\s+(?:de\s+)?(?:pret|credit|emprunt))\b/i);
+  const cue = folded.match(/\b(frais|commissions?|agios|cnss|impots?|taxes?|escompte|tva|timbre|dgi|remboursement\s+(?:de\s+)?pret|ech\s+pret|echeance\s+(?:de\s+)?(?:pret|credit|emprunt))\b/i);
   return cue ? cue[0] + ' Virement — masqué' : 'Virement — masqué';
 }
 

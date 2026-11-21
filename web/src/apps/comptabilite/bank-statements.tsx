@@ -1,7 +1,7 @@
 import {
   bankAccountant, bankConfirm, bankMarkPersonal, bankMatches, bankStatementGrid, bankStatementLines,
   bankStatementProposals, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, parseCsv, parseMoney,
-  statementAccounts, paymentsList, supplierPaymentsList, type OpInput,
+  statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
@@ -11,6 +11,7 @@ import { useSession } from '../../auth/session';
 import { ApiFailure } from '../../api/errors';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
+import { Dialog } from '../../views/dialog/Dialog';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 
@@ -173,7 +174,36 @@ function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean
   </details>;
 }
 
-function Matches({ lineId, balanced, flagged, incoming }: { lineId: string; balanced: boolean; flagged: boolean; incoming: boolean }) {
+type Choice = OpOutput<typeof bankStatementProposals>[number];
+
+function InstrumentDialog({ choice, incoming, onConfirm, onClose }: {
+  choice: Choice; incoming: boolean; onConfirm: () => void; onClose: () => void;
+}) {
+  const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
+  const deposit = choice.kind === 'deposit';
+  const slip = useOp(bankDepositsGet, { id: choice.id }, { enabled: deposit });
+  // A debit on the bank statement returns a customer's incoming cheque.
+  const payment = useOp(incoming ? supplierPaymentsGet : paymentsGet, { paymentId: choice.id }, { enabled: !deposit });
+  const error = deposit ? slip.error : payment.error;
+  const tooLarge = deposit && (slip.data?.lines.length ?? 0) > 50;
+  const ready = deposit ? !!slip.data?.lines.length && !slip.isFetching && !tooLarge : !!payment.data && !payment.isFetching;
+  const allocations = payment.data?.allocations.filter(a => !a.released) ?? [];
+  return <Dialog title={t(deposit ? 'confirmSlip' : 'confirmBounce')} onClose={onClose}
+    buttons={[{ label: t('cancelEffect'), onClick: onClose }, { label: t('confirm'), primary: true, disabled: !ready || !!error, onClick: onConfirm }]}>
+    {error ? <ErrorState error={error} /> : deposit ? slip.data ? <>
+      <p>{t('instrumentsCleared')}</p>
+      <ul>{slip.data.lines.map(l => <li key={l.paymentId}>{l.instrumentNumber || l.paymentId}{separator}{amountText(String(l.amountCentimes))}</li>)}</ul>
+      <p>{t('noReopen')}</p>
+      {tooLarge && <p>{t('splitSlip')}</p>}
+    </> : <Loading /> : payment.isSuccess ? payment.data ? <>
+      <p>{t('instrumentBounced')} {payment.data.instrumentNumber || choice.reference}</p>
+      {allocations.length ? <><p>{t('reopened')}</p><ul>{allocations.map(a =>
+        <li key={a.documentId}>{a.displayNumber || a.documentId}{separator}{amountText(String(a.amountCentimes))}</li>)}</ul></> : <p>{t('noReopen')}</p>}
+    </> : <p>{t('unavailable')}</p> : <Loading />}
+  </Dialog>;
+}
+
+function Matches({ lineId, balanced, flagged, keywordFlag, incoming }: { lineId: string; balanced: boolean; flagged: boolean; keywordFlag: boolean; incoming: boolean }) {
   const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
   const client = useApiClient();
   const perms = usePermissions();
@@ -181,26 +211,33 @@ function Matches({ lineId, balanced, flagged, incoming }: { lineId: string; bala
   const choices = useOp(bankStatementProposals, { lineId }, { enabled: balanced });
   const matches = useOp(bankMatches, { lineId });
   const write = useBankWrite();
+  const [effect, setEffect] = useState<Choice | null>(null);
+  function confirmChoice(p: Choice) {
+    setEffect(null);
+    void write.run(JSON.stringify([lineId, p]), clientEventId => client.callOp(bankConfirm, {
+      clientEventId, lineId, items: [{ kind: p.kind, id: p.id, action: p.action, amount: p.amount }]
+    }));
+  }
   return <section aria-label={t('choices')}>
     {balanced && choices.isError && <ErrorState error={choices.error} />}
     {balanced && choices.isSuccess && choices.data.length === 0 && <p>{t('none')}</p>}
     {choices.data?.map(p => <p key={p.kind + p.id + p.action}>
       <strong>{t(p.kind)} {p.reference}</strong>{separator}{amountText(p.amount)}{separator}{t(p.action)}
-      {mayConfirm && <button type="button" className="o-btn" disabled={write.busy} onClick={() => void write.run(
-        JSON.stringify([lineId, p]), clientEventId => client.callOp(bankConfirm, {
-          clientEventId, lineId,
-          items: [{ kind: p.kind, id: p.id, action: p.action, amount: p.amount }]
-        }))}>{t('confirm')}</button>}
+      {mayConfirm && <button type="button" className="o-btn" disabled={write.busy} onClick={() => {
+        if (p.action === 'bounce' || p.kind === 'deposit') setEffect(p);
+        else confirmChoice(p);
+      }}>{t('confirm')}</button>}
     </p>)}
+    {effect && <InstrumentDialog choice={effect} incoming={incoming} onClose={() => setEffect(null)} onConfirm={() => confirmChoice(effect)} />}
     {matches.isError && <ErrorState error={matches.error} />}
     {matches.isSuccess && matches.data.length === 0 && <p role="status">{t('pendingAccountant')}</p>}
-    {matches.data?.map(m => <p key={m.matchId}>{t('matched')}{separator}{t(m.kind)}{separator}{amountText(m.amount)}{separator}{t(m.action)}
+    {matches.data?.map(m => <p key={m.matchId}>{t('matched')}{separator}{t(m.kind)}{separator}{amountText(m.amount)}{separator}{t(m.action)}{m.manualOverride && <strong>{separator}{t('manualOverride')}</strong>}
       {mayConfirm && m.action === 'link' && <span><span>{t('undoWarning')} </span><button type="button" disabled={write.busy}
         onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button></span>}
     </p>)}
     {mayConfirm && balanced && !flagged && <ManualPayment lineId={lineId} incoming={incoming} />}
     {flagged && <p role="status">{t('accountant')}</p>}
-    {mayConfirm && <button type="button" disabled={write.busy} onClick={() => void write.run('accountant' + lineId + !flagged,
+    {(mayConfirm || (flagged && keywordFlag && perms.has('cash.manage'))) && <button type="button" disabled={write.busy} onClick={() => void write.run('accountant' + lineId + !flagged,
       clientEventId => client.callOp(bankAccountant, { clientEventId, lineId, flag: !flagged }))}>{t(flagged ? 'release' : 'accountant')}</button>}
     {perms.has('bank.import') && <button type="button" disabled={write.busy}
       onClick={() => void write.run('personal' + lineId, clientEventId => client.callOp(bankMarkPersonal, { clientEventId, lineId }))}>{t('personal')}</button>}
@@ -220,6 +257,7 @@ export function BankStatements() {
   const [lineId, setLineId] = useState('');
   const selected = statements.data?.find(s => s.id === id);
   const lines = useOp(bankStatementLines, { statementId: id }, { enabled: Boolean(selected) });
+  const selectedLine = lines.data?.find(l => l.id === lineId);
   const select = (value: string) => { setId(value); setLineId(''); };
   return <div className="o-pf-view"><ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
     <div className="o-content o-pf-content">
@@ -231,6 +269,7 @@ export function BankStatements() {
             {accounts.data?.find(a => a.id === s.accountId)?.label ?? t('account')}{separator}{s.start}{dateRange}{s.end}{separator}{t(s.status)}
           </button></li>)}</ul>}
       {selected && <>
+        <p>{t('splitSlip')}</p>
         <p>{t('opening')} {amountText(selected.opening)}{separator}{t('closing')} {amountText(selected.closing)}</p>
         {selected.checks.map((issue, i) => <p role="status" key={i}>{t(`issue_${issue.issue}` as const)}
           {'line' in issue && ' · ' + issue.line}{'gap' in issue && ' · ' + amountText(issue.gap)}</p>)}
@@ -238,7 +277,8 @@ export function BankStatements() {
           <table className="o-list"><thead><tr><th>{t('date')}</th><th>{t('label')}</th><th>{t('amount')}</th></tr></thead>
             <tbody>{lines.data.map(l => <tr key={l.id}><td>{l.date}</td><td><button className="o-link" type="button"
               onClick={() => setLineId(l.id)}>{l.label}</button></td><td>{amountText(l.amount)}</td></tr>)}</tbody></table>}
-        {lineId && <Matches key={lineId} lineId={lineId} incoming={BigInt(lines.data?.find(l => l.id === lineId)?.amount ?? '0') > 0n} flagged={lines.data?.find(l => l.id === lineId)?.accountantReview ?? false} balanced={selected.status === 'balanced'} />}
+        {selectedLine && <Matches key={selectedLine.id} lineId={selectedLine.id} incoming={BigInt(selectedLine.amount) > 0n}
+          keywordFlag={selectedLine.keywordFlag} flagged={selectedLine.accountantReview} balanced={selected.status === 'balanced'} />}
         {perms.has('bank.reconcile') && perms.has('cash.manage') && selected.status !== 'void' &&
           <details><summary>{t('voidAction')}</summary><button type="button" disabled={write.busy}
             onClick={() => void write.run('void' + id, clientEventId => client.callOp(bankVoid, { clientEventId, statementId: id }))}>{t('confirmVoid')}</button></details>}

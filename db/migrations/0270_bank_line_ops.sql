@@ -1,8 +1,9 @@
 -- Only reconciliation facts are written here. The existing payment function
 -- owns the state transition, status history and allocation releases.
-ALTER TABLE public.bank_matches ADD COLUMN signals text[] NOT NULL DEFAULT '{}';
+ALTER TABLE public.bank_matches ADD COLUMN signals text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN manual_override boolean NOT NULL DEFAULT false;
 
-CREATE FUNCTION app._bank_apply_item(l public.bank_statement_lines,p_kind text,p_id uuid,p_amount bigint,p_action text,p_deposit uuid)
+CREATE FUNCTION app._bank_apply_item(l public.bank_statement_lines,p_kind text,p_id uuid,p_amount bigint,p_action text,p_deposit uuid,p_manual boolean)
 RETURNS void LANGUAGE plpgsql VOLATILE SET search_path=app,public,pg_temp AS $$
 DECLARE
   p public.payments;
@@ -58,9 +59,9 @@ BEGIN
     PERFORM app.set_payment_status(p_id,CASE WHEN p_action='clear' THEN 'cleared'::app.payment_status ELSE 'bounced'::app.payment_status END,l.booked_on);
   END IF;
   INSERT INTO public.bank_matches(company_id,line_id,payment_id,expense_id,movement_id,deposit_id,
-    amount_centimes,action,confirmed_by,signals)
+    amount_centimes,action,confirmed_by,manual_override,signals)
     VALUES(c,l.id,CASE WHEN p_kind='payment' THEN p_id END,CASE WHEN p_kind='expense' THEN p_id END,
-      CASE WHEN p_kind='cash_movement' THEN p_id END,p_deposit,p_amount,p_action,app.current_user_id(),
+      CASE WHEN p_kind='cash_movement' THEN p_id END,p_deposit,p_amount,p_action,app.current_user_id(),p_manual,
       ARRAY[CASE WHEN p_amount=available THEN 'full_remaining_amount' ELSE 'partial_amount' END]);
 END $$;
 
@@ -80,6 +81,8 @@ DECLARE
   member record;
   n integer := 0;
   slip_total numeric;
+  offered text[];
+  manual boolean;
 BEGIN
   PERFORM app.require_permission('bank.reconcile');
   PERFORM app.require_permission('cash.manage');
@@ -96,12 +99,15 @@ BEGIN
   IF s.status<>'balanced' OR l.accountant_review THEN RAISE EXCEPTION 'invalid_transition'; END IF;
   SELECT abs(l.amount_centimes::numeric)-coalesce(sum(m.amount_centimes),0) INTO remaining
     FROM public.bank_matches m WHERE m.company_id=c AND m.line_id=l.id AND m.undone_at IS NULL;
+  -- Snapshot once, before a split or slip changes the remaining balances.
+  SELECT ARRAY(SELECT x.target_kind || ':' || x.target_id FROM app.bank_line_choices(p_line) x) INTO offered;
   FOR item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
     IF jsonb_typeof(item) IS DISTINCT FROM 'object' OR coalesce(item->>'amount','') !~ '^[1-9][0-9]{0,18}$'
        OR (item->>'id') IS NULL OR (item->>'action') IS NULL THEN RAISE EXCEPTION 'invalid_input'; END IF;
     target := (item->>'id')::uuid; amount := (item->>'amount')::bigint;
     IF amount>remaining THEN RAISE EXCEPTION 'invalid_amount'; END IF;
     remaining := remaining-amount;
+    manual := NOT ((item->>'kind') || ':' || target = ANY(offered));
     IF item->>'kind'='deposit' THEN
       SELECT * INTO d FROM public.bank_deposits x WHERE x.company_id=c AND x.id=target AND x.status='done';
       IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
@@ -112,13 +118,13 @@ BEGIN
         n:=n+1;
         IF n>50 THEN RAISE EXCEPTION 'invalid_input'; END IF;
         slip_total:=slip_total+member.amount_centimes;
-        PERFORM app._bank_apply_item(l,'payment',member.payment_id,member.amount_centimes,'clear',d.id);
+        PERFORM app._bank_apply_item(l,'payment',member.payment_id,member.amount_centimes,'clear',d.id,manual);
       END LOOP;
       IF slip_total<>amount THEN RAISE EXCEPTION 'invalid_amount'; END IF;
     ELSE
       n:=n+1;
       IF n>50 THEN RAISE EXCEPTION 'invalid_input'; END IF;
-      PERFORM app._bank_apply_item(l,item->>'kind',target,amount,item->>'action',NULL);
+      PERFORM app._bank_apply_item(l,item->>'kind',target,amount,item->>'action',NULL,manual);
     END IF;
   END LOOP;
   IF remaining=0 AND NOT EXISTS (SELECT FROM public.bank_statement_lines x WHERE x.company_id=c AND x.statement_id=s.id
@@ -148,14 +154,18 @@ BEGIN
   -- A status-changing undo needs a money decision. Never silently leave a
   -- posted clearance or a released allocation behind a successful undo.
   IF m.undone_at IS NOT NULL OR m.action<>'link' THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+  IF m.payment_id IS NOT NULL AND EXISTS (
+    SELECT FROM public.bank_matches cleared WHERE cleared.company_id=c AND cleared.payment_id=m.payment_id
+      AND cleared.action='clear' AND cleared.undone_at IS NULL
+  ) THEN RAISE EXCEPTION 'invalid_transition'; END IF;
   UPDATE public.bank_matches SET undone_at=now(),undone_by=app.current_user_id() WHERE company_id=c AND id=p_match;
   UPDATE public.bank_statements s SET status='balanced' FROM public.bank_statement_lines l
     WHERE l.company_id=c AND l.id=m.line_id AND s.company_id=c AND s.id=l.statement_id AND s.status='reconciled';
   RETURN app._event_end(p_event,'bank_undo',h,p_match);
 END $$;
 
-ALTER FUNCTION app._bank_apply_item(public.bank_statement_lines,text,uuid,bigint,text,uuid) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._bank_apply_item(public.bank_statement_lines,text,uuid,bigint,text,uuid) FROM PUBLIC;
+ALTER FUNCTION app._bank_apply_item(public.bank_statement_lines,text,uuid,bigint,text,uuid,boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._bank_apply_item(public.bank_statement_lines,text,uuid,bigint,text,uuid,boolean) FROM PUBLIC;
 DO $$
 DECLARE fn text;
 BEGIN
@@ -207,12 +217,12 @@ BEGIN
     ORDER BY p.id;
 END $$;
 
-CREATE FUNCTION app.bank_line_matches(p_line uuid) RETURNS TABLE(id uuid,target_kind text,target_id uuid,amount_centimes bigint,action text)
+CREATE FUNCTION app.bank_line_matches(p_line uuid) RETURNS TABLE(id uuid,target_kind text,target_id uuid,amount_centimes bigint,action text,manual_override boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
 BEGIN
   PERFORM app.require_permission('bank.view');
   RETURN QUERY SELECT m.id,CASE WHEN m.payment_id IS NOT NULL THEN 'payment' WHEN m.expense_id IS NOT NULL THEN 'expense' ELSE 'cash_movement' END,
-    coalesce(m.payment_id,m.expense_id,m.movement_id),m.amount_centimes,m.action FROM public.bank_matches m
+    coalesce(m.payment_id,m.expense_id,m.movement_id),m.amount_centimes,m.action,m.manual_override FROM public.bank_matches m
     WHERE m.company_id=app.current_company_id() AND m.line_id=p_line AND m.undone_at IS NULL
       AND (m.expense_id IS NULL OR app.has_permission('expenses.view')) ORDER BY m.confirmed_at,m.id;
 END $$;
@@ -265,7 +275,7 @@ CREATE FUNCTION app.bank_accountant_once(p_event uuid,p_line uuid,p_flag boolean
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
 DECLARE c uuid:=app.current_company_id(); h text:=md5(jsonb_build_array(p_line,p_flag)::text); v uuid;
 BEGIN
-  PERFORM app.require_permission('bank.reconcile');
+  PERFORM app.require_permission('bank.view');
   PERFORM app.require_permission('cash.manage');
   v:=app._event_begin(p_event,'bank_accountant',h);
   IF v IS NOT NULL THEN RETURN v; END IF;
@@ -274,9 +284,9 @@ BEGIN
   IF EXISTS (SELECT FROM public.bank_matches m WHERE m.company_id=c AND m.line_id=p_line AND m.undone_at IS NULL) THEN
     RAISE EXCEPTION 'invalid_transition';
   END IF;
-  IF NOT p_flag AND EXISTS (SELECT FROM public.bank_statement_lines l WHERE l.company_id=c AND l.id=p_line
-    AND l.accountant_required) THEN RAISE EXCEPTION 'invalid_transition'; END IF;
-  UPDATE public.bank_statement_lines SET accountant_review=p_flag WHERE company_id=c AND id=p_line;
+  IF p_flag OR NOT EXISTS (SELECT FROM public.bank_statement_lines l WHERE l.company_id=c AND l.id=p_line
+    AND l.keyword_flag) THEN PERFORM app.require_permission('bank.reconcile'); END IF;
+  UPDATE public.bank_statement_lines SET accountant_review=p_flag,keyword_flag=false WHERE company_id=c AND id=p_line;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   RETURN app._event_end(p_event,'bank_accountant',h,p_line);
 END $$;
