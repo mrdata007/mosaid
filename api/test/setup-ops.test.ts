@@ -1073,6 +1073,12 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'bank_accounts.deactivate': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
   'bank_accounts.set_default': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
+  // sage-task-3
+  'bank_statements.list': async () => ({}),
+  'bank_statements.lines': async () => ({ statementId: randomUUID() }),
+  'bank_statements.proposals': async () => ({ lineId: randomUUID() }),
+  'bank_statements.grid': async () => ({ clientEventId: randomUUID(), accountId: randomUUID(), start: '2026-01-01',
+    end: '2026-01-31', opening: '0', closing: '0', rows: [] }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

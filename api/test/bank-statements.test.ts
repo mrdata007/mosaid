@@ -1,0 +1,42 @@
+import { randomUUID } from 'node:crypto';
+import { beforeAll, afterAll, expect, it } from 'vitest';
+import { seedCompany } from '../../db/src/seed.js';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { buildServer } from '../src/server.js';
+import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+
+let t: TestDb;
+let pool: ReturnType<typeof poolFor>;
+let app: ReturnType<typeof buildServer>;
+const accountId=randomUUID();
+const event=randomUUID();
+beforeAll(async()=>{
+  t=await createTestDb();
+  const a=await seedCompany(t,'API relevés fictifs A');
+  const b=await seedCompany(t,'API relevés fictifs B');
+  const session=(company:typeof a,userId=company.userIds.owner)=>({companyId:company.companyId,userId,deviceId:company.deviceId,pinVerifiedAt:new Date()});
+  pool=poolFor(t);
+  app=buildServer({db:pool,config:testConfig(),sessions:fakeSessions({a:session(a),b:session(b),worker:session(a,a.userIds.worker)})});
+  const key=randomUUID();
+  await t.asAdmin(async q=>{
+    await q('INSERT INTO company_file_keys(id,company_id,wrapped_key) VALUES ($1,$2,$3)',[key,a.companyId,'test:'+Buffer.alloc(60).toString('base64')]);
+    await q("INSERT INTO bank_accounts(company_id,id,label,bank_name,rib_key_id,rib_enc,rib_last4) VALUES ($1,$2,'Test','Fictif',$3,$4,'1111')",
+      [a.companyId,accountId,key,Buffer.concat([Buffer.from('MSDRV1\0\0'),Buffer.alloc(56)])]);
+  });
+});
+afterAll(async()=>{await app?.close();await pool?.end();await t?.db.close();});
+
+const op=(name:string,token:string,payload:object)=>app.inject({method:'POST',url:'/v1/op/'+name,headers:bearer(token),payload});
+it('enforces tenant and importer permission and returns the original id on replay', async()=>{
+  const input={accountId,clientEventId:event,start:'2026-11-01',end:'2026-11-30',opening:'0',closing:'125',rows:[['2026-11-01','Fictif','125','125']]};
+  expect((await op('bank_statements.grid','worker',input)).statusCode).toBe(403);
+  expect((await op('bank_statements.grid','b',input)).statusCode).toBe(404);
+  const created=await op('bank_statements.grid','a',input);
+  expect(created.statusCode).toBe(200);
+  expect((await op('bank_statements.grid','a',input)).json()).toEqual(created.json());
+  const statementId=created.json().data.id;
+  expect((await op('bank_statements.lines','b',{statementId})).json().data).toEqual([]);
+  const rows=(await op('bank_statements.lines','a',{statementId})).json().data;
+  expect(rows).toMatchObject([{amount:'125',label:'Fictif'}]);
+  expect((await op('bank_statements.proposals','worker',{lineId:rows[0].id})).statusCode).toBe(403);
+});
