@@ -320,6 +320,55 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     );
   }
 
+  // 5. Verify stored integer totals match (never recompute; refuse inconsistent stored figures).
+  if (
+    !Number.isSafeInteger(input.htCentimes) ||
+    !Number.isSafeInteger(input.vatCentimes) ||
+    !Number.isSafeInteger(input.ttcCentimes)
+  ) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Invoice totals must be integer centimes');
+  }
+  if (input.htCentimes + input.vatCentimes !== input.ttcCentimes) {
+    throw new EinvoiceError(
+      'einvoice_invalid_input',
+      `Totals mismatch: ht (${input.htCentimes}) + vat (${input.vatCentimes}) !== ttc (${input.ttcCentimes})`,
+    );
+  }
+  let lineHtSum = 0;
+  for (const line of input.lines) {
+    if (!Number.isSafeInteger(line.htCentimes)) {
+      throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} htCentimes must be an integer`);
+    }
+    lineHtSum += line.htCentimes;
+  }
+  if (lineHtSum !== input.htCentimes) {
+    throw new EinvoiceError(
+      'einvoice_invalid_input',
+      `Line HT sum (${lineHtSum}) does not equal invoice HT (${input.htCentimes})`,
+    );
+  }
+  let vatSubHtSum = 0;
+  let vatSubVatSum = 0;
+  for (const vt of input.vatTotals) {
+    if (!Number.isSafeInteger(vt.htCentimes) || !Number.isSafeInteger(vt.vatCentimes)) {
+      throw new EinvoiceError('einvoice_invalid_input', 'vatTotals amounts must be integer centimes');
+    }
+    vatSubHtSum += vt.htCentimes;
+    vatSubVatSum += vt.vatCentimes;
+  }
+  if (vatSubVatSum !== input.vatCentimes) {
+    throw new EinvoiceError(
+      'einvoice_invalid_input',
+      `vatTotals VAT sum (${vatSubVatSum}) does not equal invoice VAT (${input.vatCentimes})`,
+    );
+  }
+  if (vatSubHtSum !== input.htCentimes) {
+    throw new EinvoiceError(
+      'einvoice_invalid_input',
+      `vatTotals HT sum (${vatSubHtSum}) does not equal invoice HT (${input.htCentimes})`,
+    );
+  }
+
   const currency = nonEmpty(input.currency) ?? DGI_PROFILE.defaultCurrencyCode;
   const rootTag = isCreditNote ? 'CreditNote' : 'Invoice';
   const rootNs = isCreditNote ? NS_CREDIT_NOTE : NS_INVOICE;

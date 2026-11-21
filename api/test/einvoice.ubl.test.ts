@@ -376,6 +376,69 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     }
   });
 
+  it('refuses line HT sum mismatch against invoice HT total with einvoice_invalid_input', () => {
+    const base = makeTask4Invoice();
+    const tamperedLines = base.lines.map((l, idx) =>
+      idx === 0 ? { ...l, htCentimes: l.htCentimes + 1, ttcCentimes: l.ttcCentimes + 1 } : l,
+    );
+    try {
+      invoiceToUbl({ ...base, lines: tamperedLines });
+      expect.unreachable('Expected einvoice_invalid_input for line HT sum mismatch');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+    }
+  });
+
+  it('refuses vatTotals VAT sum mismatch against invoice VAT total with einvoice_invalid_input', () => {
+    const base = makeTask4Invoice();
+    const tamperedVatTotals = base.vatTotals.map((vt, idx) =>
+      idx === 0 ? { ...vt, vatCentimes: vt.vatCentimes + 1 } : vt,
+    );
+    try {
+      invoiceToUbl({ ...base, vatTotals: tamperedVatTotals });
+      expect.unreachable('Expected einvoice_invalid_input for vatTotals VAT sum mismatch');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+    }
+  });
+
+  it('refuses HT + VAT !== TTC mismatch with einvoice_invalid_input', () => {
+    const base = makeTask4Invoice();
+    try {
+      invoiceToUbl({ ...base, ttcCentimes: base.ttcCentimes + 1 });
+      expect.unreachable('Expected einvoice_invalid_input for HT + VAT !== TTC');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+    }
+  });
+
+  it('escapes DOCTYPE and XML entity text in inputs and still validates against OASIS XSD', async () => {
+    const xxePayload = '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>&xxe;';
+    const base = makeTask4Invoice();
+    const input = makeTask4Invoice({
+      paymentTermsText: xxePayload,
+      buyerLegal: {
+        ...FAKE_BUYER,
+        name: xxePayload,
+        legal_name: xxePayload,
+      },
+      lines: base.lines.map((l, idx) => (idx === 0 ? { ...l, description: xxePayload } : l)),
+    });
+    const xml = invoiceToUbl(input);
+
+    expect(xml).not.toContain('<!DOCTYPE');
+    expect(xml).not.toContain('<!ENTITY');
+    expect(xml).not.toContain('&xxe;');
+    expect(xml).toContain(escapeXml(xxePayload));
+
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
   it('copies stored centimes verbatim without recomputing from qty * unitPrice', async () => {
     // Example: stored HT = 333 centimes, stored VAT = 67 centimes (even if unitPrice*qty or round(333*0.20)=67)
     // Intentionally test a 1-centime difference (e.g. décompte running-total VAT = 68 instead of 67).
