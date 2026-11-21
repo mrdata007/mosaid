@@ -8,6 +8,7 @@ import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states
 import { PermissionsProvider, usePermissions } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
+import { SaidChatMount } from './SaidChatMount';
 import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
 import './shell.css';
@@ -33,6 +34,9 @@ function Frame() {
           <Outlet />
         </ErrorBoundary>
       </main>
+      <ErrorBoundary fallback={() => null}>
+        <SaidChatMount />
+      </ErrorBoundary>
     </div>
   );
 }

@@ -1,0 +1,28 @@
+{
+  "fab": "Said",
+  "fabAria": "Ouvrir le chat avec Said",
+  "title": "Said",
+  "subtitle": "Questions sur vos chiffres (lecture seule)",
+  "close": "Fermer",
+  "clear": "Effacer",
+  "stop": "Arrêter",
+  "send": "Envoyer",
+  "placeholder": "Posez une question en français, arabe ou darija…",
+  "thinking": "Said réfléchit…",
+  "toolRunning": "Consultation : {{tool}}…",
+  "welcome": "Bonjour ! Posez-moi une question sur vos caisses, factures impayées, chèques ou stock. Je consulte uniquement vos chiffres sans rien modifier.",
+  "privacy": "Conversation éphémère : rien n'est enregistré sur le serveur.",
+  "suggestions": {
+    "cash": "Combien en caisse aujourd'hui ?",
+    "unpaid": "Quelles factures clients sont impayées ?",
+    "checks": "Des chèques à déposer bientôt ?"
+  },
+  "errors": {
+    "budget": "Le budget IA de l'entreprise est atteint pour ce mois. Augmentez le plafond dans Paramètres ou réessayez le mois prochain.",
+    "rateLimit": "Vous avez atteint la limite de questions autorisées. Réessayez un peu plus tard.",
+    "forbidden": "Vous n'avez pas accès au chat Said.",
+    "readOnly": "Le compte est en lecture seule : le chat Said est temporairement indisponible.",
+    "network": "Connexion interrompue. Réessayez.",
+    "generic": "Impossible d'obtenir une réponse pour le moment."
+  }
+}

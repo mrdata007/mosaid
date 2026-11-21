@@ -1,30 +1,45 @@
-# READY — Mosaid Web App Redesign (`gemini/app-design`)
+# READY — Mosaid Web App Redesign & Said Chat Box (`gemini/app-design`)
 
 **Date:** 2026-11-21  
-**Branch:** `gemini/app-design` (branched from `main` at `aab6d55`)  
+**Branch:** `gemini/app-design` (merged with latest `main` at `aab6d55`)  
 **Design Plan:** [web/DESIGN-PLAN.md](DESIGN-PLAN.md)  
-**Scope:** `web/` only (zero server, migration, or package changes).
+**Scope:**
+- **Part 1 — Premium Look (`web/`):** Visual polish to Linear / Pennylane / Qonto / Stripe Dashboard level, Premium Home screen with company name + permission-gated key figures, unified button/badge/table/form tokens across light & dark, FR & AR RTL, zero new npm packages.
+- **Part 2 — Said Chat Box (`db/`, `contract/`, `api/`, `deploy/`, `web/`):** Floating text chat box with Said backed by Gemini (`SAID_CHAT=off|fake|gemini`, OFF by default), reusing the exact 9 read-only tools from voice chat under the caller's own rights in a `READ ONLY` transaction (`pinVerifiedAt = null`), owner + admins only, `ai_usage` + per-user rate limits (30/hr, 200/day), zero conversation text stored on server, streaming SSE + Stop button, lazy-loaded under the 250 kB first-load budget.
 
 ---
 
 ## 1. What Changed
 
+### Part 1 — Premium Look & Navigation (`web/`)
 - **Mosaid Design Tokens (`web/src/styles/tokens.css`, `brand-map.css`, `odoo-metrics.css`, `base.css`, `fonts.css`):**
-  - Switched typography to **Archivo** variable font (reusing `landing/fonts/archivo-latin-var.woff2`, zero new packages, zero external downloads) + **IBM Plex Sans Arabic** for Arabic.
-  - Replaced legacy Odoo-17 `#017e84` teal and heavy 6-layer grey shadows with Mosaid Indigo (`#3B2BF5`), Deep Mosaid Indigo top bar (`#1C1466`), cool-paper ground (`#EEEEF4`), borders-first surfaces (`1px solid #D9DAE6`), and landing-aligned radii (`6 / 8 / 14 / 18 / 999px`).
-  - Added full **Light & Dark mode** tokens (`[data-theme="dark"]`, WCAG AA verified) with an opt-in **Mode sombre / Mode clair** toggle in the User Menu (`web/src/lib/theme.ts`).
-  - Enforced Arabic RTL typography (`:lang(ar)` zero letter-spacing, no uppercase, comfortable `1.65` line-height, `.mo-mirror` icon flipping, LTR-isolated `.mo-money` figures).
-- **Navigation Upgrade (`web/src/shell/Navbar.tsx`, `HomeGrid.tsx`, `shell.css`, `icons-shell.tsx`):**
-  - **Visible Back button (`← Retour` desktop / `44×44px` `←` arrow phone, flips to `→` in RTL)** on every non-home screen, deterministically navigating to the parent screen (Record → List with preserved filters → Home Grid `/`) so deep links never trap users.
-  - **Always-reachable Home (App Grid) button (`⊞ Accueil` desktop / `44×44px` `⊞` button phone)** in the deep-indigo top bar.
-  - **Home App Grid:** Warm greeting (`Bonjour, {name}`), prominent quick-search bar (`Ctrl K`), and crisp 1 px-bordered white app tiles with soft hue-tinted icon wells.
-- **Components & Low-Literacy Usability:**
-  - **Status badges (`list.css`):** Always-on Mosaid status shapes (`●`, `▲`, `■`, `↻`, dashed two-tone draft) inside soft high-contrast tinted pills — never colour alone.
-  - **Primary buttons (`ListView.tsx`, `ViewControlPanel.tsx`, `states.css`):** Clear `+` icon next to `Nouveau`, crisp borders on secondary buttons, pressed feedback, `44px` phone tap targets.
-  - **Phone tables (`ListTable.tsx`, `list.css`):** Below `40em`, tables transform into scannable bordered stacked cards with horizontal sort chips and row selection checkboxes — zero horizontal page scroll.
-  - **Forms (`form.css`):** Pill-segmented indigo statusbar, bordered white sheet on `--mo-ground`, clear bordered editable inputs with indigo focus rings.
-  - **PIN Step-Up Dialog (`StepUpDialog.tsx`, `auth.css`):** Circular indigo Lock badge header, large `52px` PIN input, full-width `48px` primary confirm button with checkmark icon, blurred backdrop.
-  - **Settings & Empty States (`settings.css`, `states.css`, `dialog.css`):** Subtle `--mo-paper` section bands in Settings, bordered empty-state cards, `18px` radius dialogs.
+  - **Archivo** variable font (reusing `landing/fonts/archivo-latin-var.woff2`) + **IBM Plex Sans Arabic** for Arabic; tight type scale, tabular numerals, crisp `1px` borders, subtle layered floating shadows (`--mo-e-2`, `--mo-e-3`) only on floating layers (dialogs, menus, floating chat), smooth `150ms–200ms` transitions respecting `prefers-reduced-motion`.
+  - Full **Light & Dark mode** (`[data-theme="dark"]`, WCAG AA) with User Menu toggle (`web/src/lib/theme.ts`).
+  - Arabic RTL layout & typography (`:lang(ar)` zero letter-spacing, no uppercase, comfortable `1.65` line-height, `.mo-mirror` icon flipping, logical CSS properties everywhere).
+- **Premium Home Screen (`web/src/shell/HomeGrid.tsx`, `home-ops.ts`, `shell.css`, `fr/shell.json`):**
+  - Displays the **company name** (`me.company`) eyebrow pill above the warm greeting (`Bonjour, {name}`) and pill quick-search bar (`Ctrl K`).
+  - Shows **3–4 permission-gated key figure cards** (Caisse aujourd'hui, Factures impayées, Factures fournisseurs, Tâches du jour) with loading skeletons, Moroccan `DH` formatting, and direct navigation links.
+- **Consistency Pass:**
+  - Unified button system in `web/src/views/states/states.css`: `.o-btn--primary`, `.o-btn--secondary`, `.o-btn--quiet`, `.o-btn--danger`.
+  - `Empty` state (`states.tsx`) supports a short line + one clear primary action button.
+  - Replaced light/dark-breaking `color-mix(..., white/black)` badge overrides in `marches.css` and hardcoded Bootstrap hex colours in `wholesale.css` with Mosaid design tokens; removed non-floating hover shadow in `accueil.css`.
+- **Navigation Upgrade (`Navbar.tsx`, `HomeGrid.tsx`, `shell.css`):**
+  - Visible Back button (`← Retour` desktop / `44×44px` `←` phone, flipped in RTL) + always-reachable Home (`⊞ Accueil`) button on every screen.
+
+### Part 2 — Said Chat Box (`db/`, `contract/`, `api/`, `deploy/`, `web/`)
+- **Database (`db/migrations/0430_said_chat.sql`):**
+  - Adds `public.said_chat_turns` with RLS, extends `public.ai_usage` (`task = 'said_chat'`, `said_turn_id`), updates `app._ai_worst_case` & `app._ai_committed`.
+  - Adds `app._said_chat_allowed` (`app.is_owner() OR app.has_permission('users.manage')`, excludes shop accounts & shop/connector devices), `app.said_chat_status`, `app.said_chat_begin` (per-user advisory lock for 30/hr & 200/day rate limits + company AI budget lock), `auth.said_chat_finish_by_token`, and `auth.said_tool_begin`/`auth.said_tool_end` (`vendor = 'mosaid_chat'`, `args_summary = NULL` — zero text stored).
+- **Contract (`contract/src/ops/said-chat.ts`, `ai.ts`, `index.ts`):**
+  - Defines `saidChatStatus`, internal `saidChatBegin`, `SaidChatAskBody`, and extends `aiUsageSummary` task enum with `'said_chat'`.
+- **API (`api/src/said-chat/{prompt,tools,model,routes}.ts`, `registry/said-chat.ts`, `config.ts`, `errors.ts`, `server.ts`):**
+  - `SAID_CHAT=off|fake|gemini` (OFF by default; `fake` refused in production/`COOKIE_SECURE=true`; `gemini` requires `GEMINI_API_KEY` server-side only).
+  - `POST /v1/said-chat/ask` streams SSE (`meta`, `status`, `tool`, `delta`, `done`, `error`) using the exact 9 read-only tools from `api/src/voice-chat/tools.ts`, running with caller's own rights in a `READ ONLY` transaction (`pinVerifiedAt = null`), wrapping tool outputs as `untrusted_data` (prompt-injection guard), refusing write requests (explaining PIN in Mosaid), and logging zero conversation text.
+- **Deploy (`deploy/mosaid.env.example`, `deploy/docker-compose.prod.yml`):**
+  - Added `SAID_CHAT=off` (and optional limit env vars) to both `mosaid.env.example` and the `api` service environment in `docker-compose.prod.yml`.
+- **Web (`web/src/shell/SaidChatMount.tsx`, `said-chat-op.ts`, `web/src/said-chat/{SaidChatBox.tsx,said-chat.css}`, `i18n/{fr,ar}/saidChat.json`, `i18n/ns/saidChat.ts`):**
+  - Floating bottom-corner `Said` button (`inset-inline-end`, flips automatically in AR RTL), shown only to owner/admins when `SAID_CHAT` is enabled.
+  - Lazy-loaded panel (`3.4 kB` gzip lazy chunk) with SSE streaming, `"Said réfléchit…"` / `"سعيد يفكر…"` status pill, Stop button (`AbortController`), short in-tab history only (gone on reload, zero browser storage), Moroccan Western digits, and clear FR/AR budget-exceeded & rate-limit messages.
 
 ---
 
@@ -32,22 +47,24 @@
 
 | Check | Result | Notes |
 |---|---|---|
-| `npm run lint` (`oxlint` + `stylelint`) | **PASS (0 warnings, 0 errors)** | Checked 635 JS/TS files + all CSS files (logical properties & token-only rules enforced) |
-| `npm run typecheck` (`tsc --noEmit`) | **PASS (0 errors)** | |
-| `npm run build` + bundle budget | **PASS — 198.4 kB gzip** | Under the **250.0 kB** first-load budget (+1.1 kB vs 197.3 kB baseline); `no-admin-in-app` clean across 193 files |
-| `npm test` (full Vitest suite) | **1908 / 1924 passed** (114 / 120 files); **78 / 78** core tests (`styles`, `shell`, `auth`, `no-token-storage`) passed | Remaining 14 pre-existing failures are VM timezone (`UTC` vs `Africa/Casablanca` in `demo`, `rapports`, `pointage/logic`, `chatter`) and jsdom `voice/names` blob mocks, untouched by this branch |
-| Playwright E2E — `smoke`, `shell`, `list`, `form`, `auth` (desktop + phone) | **PASS — 52 / 52 (47 passed, 5 platform-skipped)** | Visual baselines updated after inspecting screenshots |
-| Playwright E2E — `ventes-factures`, `inventaire`, `marches`, `parametres` (desktop) | **48 / 50 passed** | `ventes-factures`, `inventaire`, `marches` 100% pass; 2 pre-existing `parametres` strict-mode/async assertions |
+| `npm run typecheck` (monorepo) | **PASS (0 errors)** | Checked `db`, `contract`, `api`, `web`, `knowledge` |
+| `npm --prefix contract test` | **PASS — 228 / 228** | Includes `said_chat.status` & `aiUsageSummary` schema checks |
+| `db` tests (`rls-meta`, `said-chat`, `voice-chat`) | **PASS — 45 / 45** | `rls-meta` 7/7, `said-chat` 6/6, `voice-chat` 32/32 |
+| `api` tests (`registry-meta`, `said-chat`) | **PASS — 17 / 17** | `registry-meta` 7/7, `said-chat` 10/10 (fake model: roles, write refusal, budget 409, rate limit 429, prompt-injection guard, zero text stored, `SAID_CHAT=off` 404) |
+| `web` tests (`saidChat`, `no-mad`, `no-token-storage`, `lazy-ns`, `styles`, `lint-rules`, `bundle-budget`, `no-admin-in-app`) | **PASS — 100%** | `saidChat.test.tsx` 3/3, `no-mad` 2/2, `no-token-storage` 2/2, `lazy-ns` 45/45, `styles` 6/6, `lint-rules` 5/5 |
+| `npm --prefix web run lint` (`oxlint` + `stylelint`) | **PASS (0 warnings, 0 errors)** | Logical properties, token-only CSS, no JSX literals enforced |
+| `npm --prefix web run build` + bundle budget | **PASS — 200.7 kB gzip** | Well under **250.0 kB** first-load budget (`SaidChatBox` lazy-loaded at 3.4 kB gzip); `no-admin-in-app` clean across 201 files |
+| Playwright E2E (`smoke.spec.ts`, `shell.spec.ts`, desktop + phone) | **PASS — 15 / 15** (3 platform-skipped) | Visual baselines updated after inspecting screenshots |
 
 ---
 
-## 3. Before / After Screenshots (`test-reports/app-design/`)
+## 3. Screenshots (`test-reports/app-design/`)
 
-Captured across **8 screens × 2 viewports (desktop 1280×631 @1.5×, phone 390×844 @2×) × 2 directions (FR LTR, AR RTL) = 64 PNGs** (32 before, 32 after):
+Captured across **9 screens × 2 viewports (desktop, phone) × 2 directions (FR LTR, AR RTL)**:
 
 | # | Screen | Before (`test-reports/app-design/before/`) | After (`test-reports/app-design/after/`) |
 |---|---|---|---|
-| 1 | Home App Grid (`/`) | `01-home-{desktop,phone}-{fr,ar}.png` | `01-home-{desktop,phone}-{fr,ar}.png` |
+| 1 | Premium Home (company name + 4 KPIs + app grid + Said FAB) | `01-home-{desktop,phone}-{fr,ar}.png` | `01-home-{desktop,phone}-{fr,ar}.png` |
 | 2 | List — Ventes › Devis (`/a/ventes/devis`) | `02-list-{desktop,phone}-{fr,ar}.png` | `02-list-{desktop,phone}-{fr,ar}.png` |
 | 3 | Quote Form (`/a/ventes/devis/:id`) | `03-quote-{desktop,phone}-{fr,ar}.png` | `03-quote-{desktop,phone}-{fr,ar}.png` |
 | 4 | Invoice Form (`/a/ventes/factures/:id`) | `04-invoice-{desktop,phone}-{fr,ar}.png` | `04-invoice-{desktop,phone}-{fr,ar}.png` |
@@ -55,3 +72,4 @@ Captured across **8 screens × 2 viewports (desktop 1280×631 @1.5×, phone 390�
 | 6 | Tenders (`/a/marches/appels-offres?view=list`) | `06-tenders-{desktop,phone}-{fr,ar}.png` | `06-tenders-{desktop,phone}-{fr,ar}.png` |
 | 7 | Settings (`/a/parametres/general`) | `07-settings-{desktop,phone}-{fr,ar}.png` | `07-settings-{desktop,phone}-{fr,ar}.png` |
 | 8 | PIN Step-Up Dialog (`StepUpDialog`) | `08-pin-dialog-{desktop,phone}-{fr,ar}.png` | `08-pin-dialog-{desktop,phone}-{fr,ar}.png` |
+| 9 | Said Chat Box (open panel, streaming Q&A, FR LTR & AR RTL) | — *(new feature)* | `09-said-chat-{desktop,phone}-{fr,ar}.png` |

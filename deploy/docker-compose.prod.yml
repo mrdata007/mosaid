@@ -134,6 +134,11 @@ services:
       VOICE_CHAT_DAY_MINUTES: ${VOICE_CHAT_DAY_MINUTES:-20}
       VOICE_CHAT_MONTH_MINUTES: ${VOICE_CHAT_MONTH_MINUTES:-60}
       VOICE_CHAT_MAX_LIVE: ${VOICE_CHAT_MAX_LIVE:-20}
+      # Said text chat (0430): off by default; uses GEMINI_API_KEY when set to gemini.
+      SAID_CHAT: ${SAID_CHAT:-off}
+      SAID_CHAT_HOUR_LIMIT: ${SAID_CHAT_HOUR_LIMIT:-30}
+      SAID_CHAT_DAY_LIMIT: ${SAID_CHAT_DAY_LIMIT:-200}
+      SAID_CHAT_MAX_OUTPUT_TOKENS: ${SAID_CHAT_MAX_OUTPUT_TOKENS:-1024}
       # Owner recovery codes (0157): SMS / e-mail providers. Empty URL = that channel off.
       RECOVERY_SMS_URL: ${RECOVERY_SMS_URL:-}
       RECOVERY_SMS_KEY: ${RECOVERY_SMS_KEY:-}

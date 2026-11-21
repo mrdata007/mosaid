@@ -48,8 +48,8 @@
 }
 
 a.o-accueil__tile:hover {
-  border-color: var(--o-color-border-strong);
-  box-shadow: var(--o-shadow-dropdown);
+  border-color: var(--o-color-primary);
+  background: var(--o-color-hover);
 }
 
 a.o-accueil__tile:focus-visible {

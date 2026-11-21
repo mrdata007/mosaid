@@ -133,6 +133,12 @@ const EnvSchema = z.object({
   VOICE_CHAT_DAY_MINUTES: z.coerce.number().int().min(1).max(1440).default(20),
   VOICE_CHAT_MONTH_MINUTES: z.coerce.number().int().min(1).max(44640).default(60),
   VOICE_CHAT_MAX_LIVE: z.coerce.number().int().min(1).max(1000).default(20),
+  // Chat Said (0430): 'off' (default) | 'fake' (dev/tests only) | 'gemini' (paid per answer, needs GEMINI_API_KEY).
+  SAID_CHAT: z.enum(['off', 'fake', 'gemini']).default('off'),
+  SAID_CHAT_HOUR_LIMIT: z.coerce.number().int().min(1).max(1000).default(30),
+  SAID_CHAT_DAY_LIMIT: z.coerce.number().int().min(1).max(10000).default(200),
+  SAID_CHAT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(64).max(8192).default(1024),
+  SAID_CHAT_MAX_TOOL_ROUNDS: z.coerce.number().int().min(1).max(12).default(5),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -235,6 +241,15 @@ export interface Config {
   voiceChatMonthMinutes?: number;
   /** Conversations live at once on this server; absent = 20. */
   voiceChatMaxLive?: number;
+  /** Chat Said (SAID_CHAT); absent = off. */
+  saidChat?: 'off' | 'fake' | 'gemini';
+  /** Per-user hourly / daily question caps; absent = 30 / 200. */
+  saidChatHourLimit?: number;
+  saidChatDayLimit?: number;
+  /** Per-answer output token cap; absent = 1024. */
+  saidChatMaxOutputTokens?: number;
+  /** Max tool-calling rounds per answer; absent = 5. */
+  saidChatMaxToolRounds?: number;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -344,6 +359,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // Same rules for Parler à Said: the fake never on a production server; the paid one needs its key.
   if (e.VOICE_CHAT === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('VOICE_CHAT');
   if (e.VOICE_CHAT === 'gemini' && !e.GEMINI_API_KEY?.trim()) bad.push('VOICE_CHAT', 'GEMINI_API_KEY');
+  if (e.SAID_CHAT === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('SAID_CHAT');
+  if (e.SAID_CHAT === 'gemini' && !e.GEMINI_API_KEY?.trim()) bad.push('SAID_CHAT', 'GEMINI_API_KEY');
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
@@ -381,6 +398,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     voiceChatDayMinutes: e.VOICE_CHAT_DAY_MINUTES,
     voiceChatMonthMinutes: e.VOICE_CHAT_MONTH_MINUTES,
     voiceChatMaxLive: e.VOICE_CHAT_MAX_LIVE,
+    saidChat: e.SAID_CHAT,
+    saidChatHourLimit: e.SAID_CHAT_HOUR_LIMIT,
+    saidChatDayLimit: e.SAID_CHAT_DAY_LIMIT,
+    saidChatMaxOutputTokens: e.SAID_CHAT_MAX_OUTPUT_TOKENS,
+    saidChatMaxToolRounds: e.SAID_CHAT_MAX_TOOL_ROUNDS,
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }

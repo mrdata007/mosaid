@@ -2,18 +2,18 @@
    (no Odoo reference): the status colours are the copied pill colours (brand-map), lightened / darkened here for
    text and backgrounds (the Mosaid-only status pairs stay off, styles test); logical properties only. */
 :root {
-  --o-mp-green-line: var(--o-color-badge-success);
-  --o-mp-green: color-mix(in srgb, var(--o-color-badge-success) 60%, black);
-  --o-mp-green-bg: color-mix(in srgb, var(--o-color-badge-success) 14%, white);
-  --o-mp-orange-line: var(--o-color-badge-warning);
-  --o-mp-orange: color-mix(in srgb, var(--o-color-badge-warning) 55%, black);
-  --o-mp-orange-bg: color-mix(in srgb, var(--o-color-badge-warning) 16%, white);
-  --o-mp-red-line: var(--o-color-badge-danger);
-  --o-mp-red: color-mix(in srgb, var(--o-color-badge-danger) 75%, black);
-  --o-mp-red-bg: color-mix(in srgb, var(--o-color-badge-danger) 12%, white);
-  --o-mp-grey-line: var(--o-color-muted);
-  --o-mp-grey: var(--o-color-text);
-  --o-mp-grey-bg: var(--o-color-hover);
+  --o-mp-green-line: var(--mo-ok-border);
+  --o-mp-green: var(--mo-ok-ink);
+  --o-mp-green-bg: var(--mo-ok-bg);
+  --o-mp-orange-line: var(--mo-warn-border);
+  --o-mp-orange: var(--mo-warn-ink);
+  --o-mp-orange-bg: var(--mo-warn-bg);
+  --o-mp-red-line: var(--mo-danger-border);
+  --o-mp-red: var(--mo-danger-ink);
+  --o-mp-red-bg: var(--mo-danger-bg);
+  --o-mp-grey-line: var(--mo-neutral-border);
+  --o-mp-grey: var(--mo-neutral-ink);
+  --o-mp-grey-bg: var(--mo-neutral-bg);
 }
 
 .o-mp-board-content {

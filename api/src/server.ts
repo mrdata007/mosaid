@@ -43,6 +43,8 @@ import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
 import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
+import type { ChatModelClient } from './said-chat/model.js';
+import { registerSaidChatRoutes, saidChatCaps, withSaidChatStatus } from './said-chat/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -87,6 +89,8 @@ export interface ServerDeps {
   liveClient?: LiveClient | null;
   /** Tests only: shorter voice-chat waits (ticket, first frame) and a movable clock for the bridges. */
   voiceChatTimings?: { ticketMs?: number; firstFrameMs?: number; clock?: () => number };
+  /** Chat Said (0430): optional custom/fake streaming model client for tests. */
+  saidChatClient?: ChatModelClient | null;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -95,12 +99,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // voice.status tells the web whether new names can be spoken (spec §6.5: no key -> speaker hidden).
   const voiceChat = config.voiceChat ?? 'off';
   const voiceCaps = voiceChatCaps(config);
-  // voice_chat.status tells the web whether this server can talk at all (VOICE_CHAT not off) and its caps.
-  const registry = withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
-    available: voiceChat !== 'off',
-    dayMinutes: voiceCaps.dayMinutes,
-    monthMinutes: voiceCaps.monthMinutes,
-  });
+  const saidChat = config.saidChat ?? 'off';
+  const saidCaps = saidChatCaps(config);
+  // voice_chat.status & said_chat.status tell the web whether this server has them on and their caps.
+  const registry = withSaidChatStatus(
+    withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+      available: voiceChat !== 'off',
+      dayMinutes: voiceCaps.dayMinutes,
+      monthMinutes: voiceCaps.monthMinutes,
+    }),
+    { available: saidChat !== 'off', caps: saidCaps },
+  );
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
@@ -359,6 +368,22 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const hub = voiceHub;
     void app.register(async (scope) => {
       registerVoiceChatRoutes(scope, hub);
+    });
+  }
+
+  // Chat Said (0430): POST /v1/said-chat/ask SSE stream (off: not registered, 404).
+  if (saidChat !== 'off') {
+    void app.register(async (scope) => {
+      registerSaidChatRoutes(scope, {
+        pool: deps.db,
+        config,
+        sessions,
+        now,
+        cookies,
+        registry,
+        ipMax: config.filesIpMax,
+        ...(deps.saidChatClient !== undefined ? { modelClient: deps.saidChatClient } : {}),
+      });
     });
   }
 

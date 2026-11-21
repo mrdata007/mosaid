@@ -114,8 +114,8 @@
   /* ---------- Elevation (borders first; shadows only for floating layers) ---------- */
   --mo-e-0: none;
   --mo-e-1: none;
-  --mo-e-2: 0 8px 24px -4px rgb(14 14 20 / 14%), 0 0 0 1px var(--mo-border);
-  --mo-e-3: 0 24px 60px -12px rgb(14 14 20 / 32%), 0 0 0 1px var(--mo-border);
+  --mo-e-2: 0 2px 6px -1px rgb(14 14 20 / 6%), 0 12px 28px -6px rgb(14 14 20 / 14%), 0 0 0 1px var(--mo-border);
+  --mo-e-3: 0 4px 12px -2px rgb(14 14 20 / 10%), 0 24px 56px -12px rgb(14 14 20 / 28%), 0 0 0 1px var(--mo-border);
   --mo-shadow-float: var(--mo-e-2);
   --mo-shadow-dialog: var(--mo-e-3);
   --mo-e-key: inset 0 -4px 0 rgb(14 14 20 / 10%);
@@ -126,10 +126,10 @@
   --mo-focus-on-dark: 0 0 0 2px var(--mo-band), 0 0 0 4px var(--mo-indigo-300);
   --mo-focus-touch: 0 0 0 3px var(--mo-surface), 0 0 0 7px var(--mo-indigo);
 
-  /* ---------- Motion ---------- */
+  /* ---------- Motion (smooth 150–200 ms, reduced-motion respected) ---------- */
   --mo-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --mo-fast: 120ms;
-  --mo-slow: 220ms;
+  --mo-fast: 150ms;
+  --mo-slow: 200ms;
 
   /* ---------- Density: office (default) ---------- */
   --mo-font-size: var(--mo-text-md);

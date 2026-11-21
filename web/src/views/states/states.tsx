@@ -18,12 +18,25 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function Empty({ title, help }: { title?: string; help?: string }) {
+export function Empty({
+  title,
+  help,
+  action,
+}: {
+  title?: string;
+  help?: string;
+  action?: { label: string; onClick: () => void };
+}) {
   const { t } = useTranslation();
   return (
     <div className="o-state o-state--empty">
       <p className="o-state__title">{title ?? t('states.empty')}</p>
       {help && <p className="o-state__help">{help}</p>}
+      {action && (
+        <button type="button" className="o-btn o-btn--primary" onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

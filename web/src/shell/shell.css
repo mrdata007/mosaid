@@ -327,6 +327,21 @@
   text-align: center;
 }
 
+.o-home__company {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--mo-s-1) var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-full);
+  background: var(--o-color-surface);
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-xs);
+  font-weight: var(--mo-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .o-home__greeting {
   margin: 0;
   font-family: var(--mo-font-display);
@@ -385,6 +400,73 @@ html:lang(ar) .o-home__greeting {
   font-size: var(--mo-text-xs);
   font-family: inherit;
   flex: none;
+}
+
+.o-home__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--o-home-kpi-min, 12rem), 1fr));
+  gap: var(--mo-s-4);
+  max-inline-size: var(--o-home-w);
+  margin: 0 auto var(--mo-s-7);
+}
+
+.o-home__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-2);
+  padding: var(--mo-s-5);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-home-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  text-decoration: none;
+  transition: border-color var(--mo-fast) var(--mo-ease), background-color var(--mo-fast) var(--mo-ease);
+}
+
+.o-home__kpi:hover,
+.o-home__kpi:focus-visible {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-hover);
+}
+
+.o-home__kpi-label {
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-xs);
+  font-weight: var(--mo-weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.o-home__kpi-value {
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-xl);
+  font-weight: var(--mo-weight-display);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mo-leading-tight);
+  color: var(--o-color-text-strong);
+}
+
+.o-home__kpi-sub {
+  font-size: var(--mo-text-xs);
+  font-weight: var(--mo-weight-medium);
+  color: var(--o-color-muted);
+}
+
+.o-home__kpi[data-tone="warn"] .o-home__kpi-sub {
+  color: var(--mo-warn-ink);
+}
+
+.o-home__kpi[data-tone="danger"] .o-home__kpi-sub {
+  color: var(--mo-danger-ink);
+}
+
+.o-skeleton--kpi-label {
+  inline-size: 55%;
+  block-size: var(--mo-s-4);
+}
+
+.o-skeleton--kpi-val {
+  inline-size: 80%;
+  block-size: var(--mo-s-7);
 }
 
 .o-apps {
@@ -724,3 +806,41 @@ html:lang(ar) .o-home__greeting {
   font-size: inherit;
   font-weight: var(--o-font-weight-strong);
 }
+
+/* 0430: Floating Said chat trigger (flips automatically in RTL via inset-inline-end) */
+.o-said-fab {
+  position: fixed;
+  inset-block-end: var(--mo-s-5);
+  inset-inline-end: var(--mo-s-5);
+  z-index: 185;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--mo-s-10);
+  padding: var(--mo-s-3) var(--mo-s-5);
+  border: var(--o-hairline) solid var(--o-color-primary);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-band);
+  color: var(--mo-nav-text);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-bold);
+  box-shadow: var(--mo-shadow-float);
+  cursor: pointer;
+  transition: background-color var(--mo-fast) var(--mo-ease), transform var(--mo-fast) var(--mo-ease);
+}
+
+.o-said-fab:hover {
+  background: var(--o-color-primary);
+  transform: translateY(calc(-1 * var(--mo-s-1)));
+}
+
+.o-said-fab:active {
+  transform: translateY(0);
+}
+
+.o-said-fab:focus-visible {
+  outline: none;
+  box-shadow: var(--mo-focus);
+}
+

@@ -7,6 +7,21 @@
   "greeting": "Bonjour, {{name}}",
   "greetingGeneric": "Vos applications",
   "shortcut": "Ctrl K",
+  "saidFab": "Said",
+  "saidFabAria": "Ouvrir le chat avec Said",
+  "homeKpi": {
+    "region": "Chiffres clés",
+    "cash": "Caisse aujourd'hui",
+    "unpaid": "Factures impayées",
+    "unpaidCount_one": "{{count}} facture",
+    "unpaidCount_other": "{{count}} factures",
+    "tasks": "Tâches du jour",
+    "tasksNone": "Aucune tâche",
+    "tasksOverdue_one": "{{count}} en retard",
+    "tasksOverdue_other": "{{count}} en retard",
+    "bills": "Factures fournisseurs",
+    "checks": "Chèques à suivre"
+  },
   "theme": {
     "dark": "Mode sombre",
     "light": "Mode clair"

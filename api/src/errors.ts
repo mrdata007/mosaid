@@ -112,6 +112,7 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode }
   // 0225: a paid AI begin function checks the plan itself (no spending on an unpaid account) and
   // raises the plan gate's own codes.
   if (sqlstate === 'P0001' && (message === 'account_read_only' || message === 'account_blocked')) return { status: 403, code: message };
+  if (sqlstate === 'P0001' && message === 'rate_limited') return { status: 429, code: 'rate_limited' };
   // read_only_sql_transaction: the company's trial is over (0060); runOp made the transaction READ ONLY.
   if (sqlstate === '25006') return { status: 403, code: 'account_read_only' };
   // insufficient_privilege: a grant or a row-level policy said no.

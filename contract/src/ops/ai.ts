@@ -190,7 +190,7 @@ export const aiUsageSummary = defineOp({
     months: z.array(
       z.strictObject({
         month: z.string(),
-        task: AiTask,
+        task: z.enum(['tender_read', 'tender_go', 'inbox_read', 'voice_chat', 'said_chat']),
         model: z.string(),
         calls: z.number().int(),
         inputTokens: z.number().int(),
@@ -201,7 +201,7 @@ export const aiUsageSummary = defineOp({
     recent: z.array(
       z.strictObject({
         id: Id,
-        task: AiTask,
+        task: z.enum(['tender_read', 'tender_go', 'inbox_read', 'voice_chat', 'said_chat']),
         model: z.string(),
         proposalId: Id.nullable(),
         inputTokens: z.number().int(),

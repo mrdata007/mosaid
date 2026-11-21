@@ -156,6 +156,28 @@
   color: var(--o-color-primary-press);
 }
 
+.o-btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--o-color-text);
+}
+
+.o-btn--quiet:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--o-color-hover);
+  color: var(--o-color-text-strong);
+}
+
+.o-btn--danger {
+  border-color: var(--mo-danger);
+  background: var(--mo-danger);
+  color: var(--o-color-on-primary);
+}
+
+.o-btn--danger:hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--mo-danger-ink);
+  background: var(--mo-danger-ink);
+}
+
 .o-btn__icon {
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);

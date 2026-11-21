@@ -3,70 +3,70 @@
 
 /* M-: a line under the server's proposal (or its list price skipped): orange underline + text */
 .o-lines td[data-mark='warning'] {
-  box-shadow: inset 0 -2px 0 var(--o-warning, #e99d00);
+  box-shadow: inset 0 -2px 0 var(--mo-warn);
 }
 
 .o-lines td[data-mark='warning'] .o-field__input,
 .o-lines td[data-mark='warning'] > span {
-  color: #a66a00;
+  color: var(--mo-warn-ink);
 }
 
 .o-lines__said {
   display: block;
-  color: #d23f3a;
-  font-size: 12px;
+  color: var(--mo-danger);
+  font-size: var(--mo-text-xs);
 }
 
 .o-wholesale-pricing {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-  min-height: 32px;
+  gap: var(--mo-s-4);
+  margin-block-start: var(--mo-s-3);
+  min-block-size: var(--mo-s-8);
 }
 
 .o-wholesale-pricing__state {
-  color: #495057;
-  font-size: 13px;
+  color: var(--mo-muted);
+  font-size: var(--mo-text-sm);
 }
 
 .o-wholesale-pricing__error {
-  color: #d23f3a;
-  font-size: 13px;
+  color: var(--mo-danger);
+  font-size: var(--mo-text-sm);
 }
 
 .o-wholesale-remise {
   display: grid;
-  gap: 12px;
+  gap: var(--mo-s-4);
 }
 
 .o-wholesale-remise__row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--mo-s-3);
 }
 
 .o-wholesale-remise__input {
-  width: 80px;
+  inline-size: 80px;
 }
 
 .o-wholesale-table {
-  width: 100%;
+  inline-size: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--mo-text-md);
 }
 
 .o-wholesale-table th {
-  color: #495057;
-  font-weight: 400;
+  color: var(--mo-muted);
+  font-weight: var(--mo-weight-bold);
   text-align: start;
-  padding: 8px 4.8px;
-  border-bottom: 1px solid #dee2e6;
+  padding: var(--mo-s-3) var(--mo-s-2);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
 }
 
 .o-wholesale-table td {
-  padding: 8px 4.8px;
-  border-bottom: 1px solid #dee2e6;
+  padding: var(--mo-s-3) var(--mo-s-2);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
   vertical-align: middle;
 }
 
@@ -80,36 +80,36 @@
 }
 
 .o-wholesale-table tr[data-clickable]:hover {
-  background: rgb(0 0 0 / 4%);
+  background: var(--o-color-hover);
 }
 
 .o-wholesale-muted {
-  color: rgb(73 80 87 / 76%);
+  color: var(--mo-muted);
 }
 
 .o-wholesale-warning {
-  color: #a66a00;
+  color: var(--mo-warn-ink);
 }
 
 .o-wholesale-section {
-  margin: 16px 0 8px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #495057;
+  margin: var(--mo-s-5) 0 var(--mo-s-3);
+  font-size: var(--mo-text-sm);
+  font-weight: var(--mo-weight-display);
+  color: var(--mo-muted);
   text-transform: uppercase;
 }
 
 .o-wholesale-actions {
   display: flex;
-  gap: 12px;
+  gap: var(--mo-s-4);
   align-items: center;
-  margin-top: 8px;
+  margin-block-start: var(--mo-s-3);
 }
 
 .o-wholesale-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--mo-s-2);
   align-items: center;
 }
 
@@ -117,14 +117,14 @@
 .o-wholesale-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 9.8px;
-  border: 1px solid #8f8f8f;
-  border-radius: 800px;
-  background: #d7d7d7;
-  color: #3d3d3d;
-  font-size: 12px;
-  font-weight: 500;
+  gap: var(--mo-s-2);
+  padding: var(--mo-s-1) var(--mo-s-3);
+  border: var(--o-hairline) solid var(--mo-neutral-border);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-neutral-bg);
+  color: var(--mo-neutral-ink);
+  font-size: var(--mo-text-xs);
+  font-weight: var(--mo-weight-medium);
 }
 
 .o-wholesale-tag button {

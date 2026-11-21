@@ -26,8 +26,8 @@ test('keyboard: Tab goes navbar first, then the grid; every stop shows a focus r
       }),
     );
   }
-  // navbar (Home, Search, Activités, User), then home quick-search, then first app tile (Accueil)
-  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Rechercher une fiche', 'Activités', 'Menu utilisateur', 'Un numéro (DV-2026-0211) ou un nom…Ctrl K', 'Accueil']);
+  // navbar (Home, Search, Activités, User), then home quick-search, then first KPI card (Tâches du jour)
+  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Rechercher une fiche', 'Activités', 'Menu utilisateur', 'Un numéro (DV-2026-0211) ou un nom…Ctrl K', 'Tâches du jourAucune tâche']);
   for (const s of stops) expect(s.ring).not.toBe('none');
 });
 
