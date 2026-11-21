@@ -55,6 +55,11 @@ export interface ActionDef {
   needs: PermissionCode[];
   /** At least one of these too (e.g. the Comptabilité home: any of its sections), besides `needs`. */
   anyOf?: PermissionCode[];
+  /**
+   * The pricing plan the screen's ops need (0420): hidden when the company's plan is lower (the shell
+   * adds planLockedToken(tier) to the granted set; without it, e.g. in a test, the screen shows).
+   */
+  plan?: 'pro' | 'marches';
   /** Views this action offers, first = default. Empty = not built yet (empty state). */
   views: ViewType[];
   /** The reference's view buttons in its order (default: list, kanban, calendar, pivot, graph, activity). */
@@ -263,8 +268,12 @@ export function grantsApp(granted: ReadonlySet<string>, a: Pick<AppDef, 'needs' 
   return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
 }
 
-/** The action's `needs` and, when it has one, at least one of `anyOf`. */
-export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf'>): boolean {
+/** Put in the granted set by the shell when the company's plan does not include `tier` (never a permission code). */
+export const planLockedToken = (tier: 'pro' | 'marches'): string => `plan-locked:${tier}`;
+
+/** The action's `needs` and, when it has one, at least one of `anyOf`; not when its plan is locked. */
+export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf' | 'plan'>): boolean {
+  if (a.plan && granted.has(planLockedToken(a.plan))) return false;
   return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
 }
 
@@ -335,8 +344,9 @@ export const COMPTABILITE: AppDef = {
     // Mosaid (wholesale GW4): M-C-80 Portefeuille (cheques / LCN by agreed cashing day; list + kanban by state),
     // M-C-81 Remises en banque (deposit slips), M-C-82 Relevé client (on screen), M-C-83 Factures hors délai
     rapprocher: compta('compta:menu.rapprocher', ['bank.view']),
-    portefeuille: compta('compta:menu.portefeuille', ['payments.view'], ['list', 'kanban'], ['list', 'kanban']),
-    remises: compta('compta:menu.remises', ['payments.view'], ['list'], ['list']),
+    // their ops (instruments.*, bank_deposits.*) need the Pro plan: hidden on Atelier
+    portefeuille: { ...compta('compta:menu.portefeuille', ['payments.view'], ['list', 'kanban'], ['list', 'kanban']), plan: 'pro' },
+    remises: { ...compta('compta:menu.remises', ['payments.view'], ['list'], ['list']), plan: 'pro' },
     'releve-client': compta('compta:menu.releve-client', ['payments.view']),
     'factures-hors-delai': compta('compta:menu.factures-hors-delai', ['supplier_payments.view']),
     // audit S6: the aged balances (receivables.aging / payables.aging) and the month's VAT (vat.summary), read only

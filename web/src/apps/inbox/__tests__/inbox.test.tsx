@@ -12,7 +12,7 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n } from '../../../i18n';
 import frInbox from '../../../i18n/fr/inbox.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
@@ -96,6 +96,9 @@ describe('rules', () => {
     expect(reasonKey('brand_new_code')).toBe('unknown');
     // Every reason code the server may send has a French label (0200 added the paid reader's).
     expect(reasonKey('apply_failed')).toBe('apply_failed');
+    // 0422: the plan's monthly AI document quota gets its own label, not "À vérifier (ai_doc_quota)"
+    expect(reasonKey('ai_doc_quota')).toBe('ai_doc_quota');
+    expect(i18n.t('inbox:reason.ai_doc_quota')).toMatch(/^Quota mensuel de documents IA atteint/);
     for (const c of INBOX_REASONS) expect((frInbox.reason as Record<string, string>)[c], c).toBeTruthy();
     expect(fileProblem({ type: 'image/gif', size: 10 })).toBe('invalid_file');
     expect(fileProblem({ type: 'application/pdf', size: 5 * 1024 * 1024 + 1 })).toBe('too_large');

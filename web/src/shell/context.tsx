@@ -1,10 +1,12 @@
 // What the shell needs from outside: the apps (registry), who may see what (me.permissions) and the
 // renderers of each view type (list in W7, kanban / calendar / … later). Tests inject their own.
-import { mePermissions } from '@erp/contract';
+import { mePermissions, planLegacy, type OpOutput } from '@erp/contract';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 import { useOp } from '../api/query';
-import { APPS, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
+import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
+import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';
 
@@ -39,17 +41,78 @@ export function usePermissions(): ReadonlySet<string> {
   return useContext(PermissionsContext);
 }
 
-/** Loads me.permissions once; the shell renders only when it is known. */
+/** The plan tokens the shell adds to the granted set (registry planLockedToken): none while the tier is unknown. */
+function planTokens(tier: string | undefined): string[] {
+  if (tier === 'atelier') return [planLockedToken('pro'), planLockedToken('marches')];
+  if (tier === 'pro') return [planLockedToken('marches')];
+  return [];
+}
+
+/** The permission codes of a granted set (without the shell's plan tokens). */
+export function codeCount(granted: ReadonlySet<string>): number {
+  let n = 0;
+  for (const c of granted) if (!c.startsWith('plan-locked:')) n++;
+  return n;
+}
+
+/** Loads me.permissions once; the shell renders only when it is known. Adds the plan tokens (plan.status tier). */
 export function PermissionsProvider({ children }: { children: ReactNode }) {
   const q = useOp(mePermissions, {});
-  const set = useMemo(() => new Set(q.data ?? []), [q.data]);
+  const tier = usePlan()?.tier;
+  const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier)]), [q.data, tier]);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <PermissionsContext.Provider value={set}>
-      <div id="app-permissions" data-count={set.size} hidden />
+      <div id="app-permissions" data-count={codeCount(set)} hidden />
       {children}
     </PermissionsContext.Provider>
+  );
+}
+
+// ---- Données de votre ancienne formule (0424, plan.legacy) ----------------------------------------
+// After a downgrade the locked modules' menus stay hidden. Their records stay readable: plan.legacy names
+// the modules with records and the person's own codes there. Home lists those apps under one heading;
+// inside such an app (its route), the codes are added back so its screens open. Every write there is
+// refused by the API (403 plan_module_locked).
+
+export type LegacyModules = OpOutput<typeof planLegacy>;
+
+/** The apps of each locked module (a chantier's people are in Pointage). */
+export const LEGACY_MODULE_APPS: Record<LegacyModules[number]['module'], readonly string[]> = {
+  marches: ['marches'],
+  crm: ['crm'],
+  fabrication: ['fabrication'],
+  chantiers: ['chantiers', 'pointage'],
+  projets: ['projet'],
+};
+
+const LegacyContext = createContext<LegacyModules>([]);
+
+/** The locked modules with records (empty on Marchés, while loading, or when the API did not answer). */
+export function useLegacyModules(): LegacyModules {
+  return useContext(LegacyContext);
+}
+
+/** The codes of the legacy modules whose apps include `appId`. */
+export function legacyCodesFor(legacy: LegacyModules, appId: string): string[] {
+  return legacy.filter((m) => LEGACY_MODULE_APPS[m.module].includes(appId)).flatMap((m) => m.codes);
+}
+
+/** Inside the frame (router): loads plan.legacy when the plan is below Marchés; adds back the codes on a legacy app's route. */
+export function LegacyPermissions({ children }: { children: ReactNode }) {
+  const tier = usePlan()?.tier;
+  const q = useOp(planLegacy, {}, { enabled: tier === 'atelier' || tier === 'pro' });
+  const legacy = useMemo(() => (q.data ?? []).filter((m) => m.codes.length > 0), [q.data]);
+  const granted = usePermissions();
+  const appId = /^\/a\/([^/]+)/.exec(useLocation().pathname)?.[1] ?? null;
+  const extra = appId ? legacyCodesFor(legacy, appId) : [];
+  const key = extra.join(',');
+  const merged = useMemo(() => (key ? new Set([...granted, ...key.split(',')]) : granted), [granted, key]);
+  return (
+    <LegacyContext.Provider value={legacy}>
+      <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>
+    </LegacyContext.Provider>
   );
 }
 

@@ -260,6 +260,28 @@
   list-style: none;
 }
 
+/* 0424: the apps of a module the plan no longer includes (read only), under their own heading */
+.o-home__legacy {
+  inline-size: var(--o-home-w);
+  margin: 0 auto var(--o-home-pad-block);
+}
+
+.o-home__legacy-title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--o-color-text);
+}
+
+.o-home__legacy-help {
+  margin: 0.25rem 0 0;
+  color: var(--o-color-muted);
+}
+
+.o-home__legacy .o-apps {
+  inline-size: auto;
+  margin-block: 1rem 0;
+}
+
 .o-app {
   display: flex;
   flex-direction: column;

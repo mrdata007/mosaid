@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link, Outlet, useMatch, useRouteError } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
-import { PermissionsProvider, usePermissions } from './context';
+import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
 import { usePlan } from '../plan/context';
@@ -21,18 +21,20 @@ function Frame() {
     void import('./ops-count').then((m) => setOps(m.OPS_COUNT));
   }, []);
   return (
-    <div id="app" className="o-webclient" data-ops={ops} data-permissions={granted.size}>
+    <div id="app" className="o-webclient" data-ops={ops} data-permissions={codeCount(granted)}>
       <PlanStrip />
-      <Navbar />
-      <main className="o-action-manager">
-        {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
-        <ErrorBoundary fallback={() => null}>
-          <OwnerNotices />
-        </ErrorBoundary>
-        <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
-          <Outlet />
-        </ErrorBoundary>
-      </main>
+      <LegacyPermissions>
+        <Navbar />
+        <main className="o-action-manager">
+          {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
+          <ErrorBoundary fallback={() => null}>
+            <OwnerNotices />
+          </ErrorBoundary>
+          <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
+            <Outlet />
+          </ErrorBoundary>
+        </main>
+      </LegacyPermissions>
     </div>
   );
 }
