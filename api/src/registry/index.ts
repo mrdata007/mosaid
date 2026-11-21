@@ -45,6 +45,8 @@ import { MAIL_ENTRIES } from './mail.js';
 // sage-task-1
 import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
 import { LEDGER_ENTRIES } from './ledger.js';
+// sage-task-3
+import { BANK_STATEMENT_ENTRIES } from './bank-statements.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -90,6 +92,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...IMPORTS_ENTRIES,
   // sage-task-1
   ...BANK_ACCOUNTS_ENTRIES,
+  // sage-task-3
+  ...BANK_STATEMENT_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

@@ -134,6 +134,10 @@ describe('RLS meta', () => {
   const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids', 'demo_requests']);
   // sage-task-1: bank accounts use forced RLS and definer-only access.
   OWNER_POLICY.add('bank_accounts');
+  // sage-task-3
+  OWNER_POLICY.add('bank_statements');
+  OWNER_POLICY.add('bank_statement_lines');
+  OWNER_POLICY.add('bank_matches');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

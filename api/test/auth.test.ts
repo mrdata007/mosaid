@@ -3,6 +3,7 @@
 // revoked sessions, other company's device, SQL text in inputs, and no secret in any log line.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PERMISSION_CODES } from '../../db/src/permissions.js';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { isWeakPin, makePinHasher } from '../src/auth/pin.js';
@@ -414,7 +415,7 @@ describe('logs', () => {
 });
 
 describe('create-company and reset-owner (server commands)', () => {
-  it('create-company -> owner phone -> PIN -> login -> all 79 codes (0045: chatter.post; 0064: drive.*; 0066: tasks.manage, timesheets.*; 0068: tenders.*; 0079: sites.*, site_requests.draft; 0080: attendance.*; 0089: pricelists.manage; 0098: connectors.link; 0115: inbox.*; 0130: contracts.*; 0145: crm.*; 0165: credit.manage; 0166: sales.own; 0195: data.import; 0230: ledger.view, ledger.post_manual, ledger.setup, periods.close); locked owner -> reset-owner -> new phone works', async () => {
+  it('grants the owner the full permission catalogue at login and after owner reset', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
@@ -426,7 +427,8 @@ describe('create-company and reset-owner (server commands)', () => {
     expect((await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('274910') })).status).toBe(200);
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274910' });
     const token = keep(String(l.body.token));
-    expect(((await permissions(token)).body.data as string[]).length).toBe(79);
+    const catalogue = [...PERMISSION_CODES].sort();
+    expect([...(await permissions(token)).body.data as string[]].sort()).toEqual(catalogue);
 
     for (let i = 0; i < 5; i++) await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274911' });
     expect((await permissions(token)).status).toBe(401);
@@ -439,7 +441,7 @@ describe('create-company and reset-owner (server commands)', () => {
     const fresh = await enrolAndLogin(h.app, code, keep('630418'));
     keep(fresh.secret);
     keep(fresh.token!);
-    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(79);
+    expect([...(await permissions(fresh.token!)).body.data as string[]].sort()).toEqual(catalogue);
   });
 
   it('adminEnrolment refuses a user outside the company', async () => {

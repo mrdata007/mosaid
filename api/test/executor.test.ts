@@ -56,10 +56,9 @@ describe('executor', () => {
     expect(res.json()).toEqual({ data: ['production.draft'] });
   });
 
-  it('me.permissions as owner -> all 79 codes (0041: devices.manage removed; 0045: chatter.post; 0064: drive.*; 0066: tasks.manage, timesheets.*; 0068: tenders.*; 0079: sites.*, site_requests.draft; 0080: attendance.*; 0089: pricelists.manage; 0098: connectors.link; 0115: inbox.*; 0130: contracts.*; 0145: crm.*; 0165: credit.manage; 0166: sales.own; 0195: data.import; 0230: ledger.view, ledger.post_manual, ledger.setup, periods.close)', async () => {
+  it('returns the full permission catalogue for the owner', async () => {
     const res = await op('me.permissions', 'tok-owner-a');
     const data = (res.json() as { data: string[] }).data;
-    expect(data).toHaveLength(79);
     expect([...data].sort()).toEqual([...PERMISSION_CODES].sort());
   });
 

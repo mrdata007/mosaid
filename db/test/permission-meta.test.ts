@@ -35,6 +35,8 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   // sage-task-1
   ['worker_proposal_ids', 'id_number'],
   ['bank_accounts', 'rib_enc'],
+  // sage-task-3
+  ['bank_statement_lines', 'label'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is

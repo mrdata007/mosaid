@@ -83,6 +83,8 @@ export const PERMISSION_CODES = [
   'ledger.post_manual',
   'ledger.setup',
   'periods.close',
+  // sage-task-3
+  'bank.view', 'bank.import', 'bank.reconcile',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
