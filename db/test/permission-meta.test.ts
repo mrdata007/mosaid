@@ -298,6 +298,7 @@ describe('sensitive columns', () => {
       'ledger_lines',
       'ledger_opening_vat',
       'ledger_settings',
+      'ledger_source_line_postings',
       'ledger_vat_settings_history',
       'ledger_vat_withholdings',
       'opportunities',

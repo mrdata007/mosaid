@@ -548,6 +548,7 @@ CREATE TABLE public.ledger_source_line_postings (
   created_at      timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (company_id, source_type, source_line_id),
   FOREIGN KEY (company_id, entry_id) REFERENCES public.ledger_entries (company_id, id),
+  FOREIGN KEY (company_id, project_id) REFERENCES public.projects (company_id, id),
   FOREIGN KEY (company_id, account_id) REFERENCES public.ledger_accounts (company_id, id),
   FOREIGN KEY (company_id, vat_account_id) REFERENCES public.ledger_accounts (company_id, id)
 );
