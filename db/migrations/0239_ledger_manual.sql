@@ -22,8 +22,7 @@
 --     document -> invalid_event); a reversal cannot be reversed (invalid_event); once (already_reversed); the date is not in
 --     the future, not before the entry's date, in an open month. The mirror has the same journal, origin and tags, its
 --     reverses_id points to the entry (source_type 'ledger_reversal', source_id = the event id, source_event 'reverse').
---   app.ledger_checks_by_partner(as_of)   ledger.view: per customer / supplier, what the partner accounts hold in the books,
---     how much of it is manual lines, and the rest (what documents explain). Read only, never locks.
+--   (the per-partner drill-down app.ledger_checks_by_partner(kind, as_of) is defined in 0237, Task 8)
 --   Both writers need the ledger live (ledger_not_live) and are idempotent per event (client_events, no CHECK list on kinds).
 --
 -- Choices where the plan left room (written down in STATUS.md by the lead):
@@ -304,40 +303,9 @@ CREATE FUNCTION app.reverse_ledger_entry_once(p_event uuid, p_entry_id uuid, p_d
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 4. Per-partner view of the receivables / payables checks
+-- 4. Per-partner view of the receivables / payables checks: app.ledger_checks_by_partner(kind, as_of) lives in 0237 (Task 8).
+--    Manual partner lines are counted on both sides there, so a manual line shows with diff 0.
 -- ---------------------------------------------------------------------------------------------
-
--- Per customer / supplier: ledger_centimes = what the partner accounts hold (customers: debit - credit; suppliers: credit -
--- debit), manual_centimes = the part that comes from manual entries (origin 'manual', reversals included),
--- documents_centimes = the rest, what invoices, bills and payments explain. Partners with nothing on either side are left out.
-CREATE FUNCTION app.ledger_checks_by_partner(p_as_of date DEFAULT NULL)
-  RETURNS TABLE (partner_kind text, partner_id uuid, ledger_centimes bigint, manual_centimes bigint, documents_centimes bigint)
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  #variable_conflict use_column
-  DECLARE
-    v_company uuid := app.current_company_id();
-  BEGIN
-    PERFORM app.require_permission('ledger.view');
-    RETURN QUERY
-      SELECT q.kind, q.pid, sum(q.v)::bigint,
-             coalesce(sum(q.v) FILTER (WHERE q.is_manual), 0)::bigint,
-             (sum(q.v) - coalesce(sum(q.v) FILTER (WHERE q.is_manual), 0))::bigint
-        FROM (SELECT a.partner_kind AS kind,
-                     CASE a.partner_kind WHEN 'customer' THEN l.customer_id ELSE l.supplier_id END AS pid,
-                     CASE a.partner_kind WHEN 'customer' THEN l.debit_centimes - l.credit_centimes ELSE l.credit_centimes - l.debit_centimes END AS v,
-                     (e.origin = 'manual') AS is_manual
-                FROM public.ledger_lines l
-                JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
-                JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind IS NOT NULL
-               WHERE l.company_id = v_company AND (p_as_of IS NULL OR l.entry_date <= p_as_of)) q
-       WHERE q.pid IS NOT NULL
-       GROUP BY q.kind, q.pid
-      HAVING sum(q.v) <> 0 OR coalesce(sum(q.v) FILTER (WHERE q.is_manual), 0) <> 0
-       ORDER BY q.kind, q.pid;
-  END
-  $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Owners and grants
@@ -346,11 +314,8 @@ CREATE FUNCTION app.ledger_checks_by_partner(p_as_of date DEFAULT NULL)
 ALTER FUNCTION app.tg_ledger_reverses() OWNER TO app_owner;
 ALTER FUNCTION app.post_ledger_entry_once(uuid, text, date, text, text, jsonb) OWNER TO app_owner;
 ALTER FUNCTION app.reverse_ledger_entry_once(uuid, uuid, date, text) OWNER TO app_owner;
-ALTER FUNCTION app.ledger_checks_by_partner(date) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.tg_ledger_reverses() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.post_ledger_entry_once(uuid, text, date, text, text, jsonb) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.reverse_ledger_entry_once(uuid, uuid, date, text) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app.ledger_checks_by_partner(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.post_ledger_entry_once(uuid, text, date, text, text, jsonb) TO app_user;
 GRANT EXECUTE ON FUNCTION app.reverse_ledger_entry_once(uuid, uuid, date, text) TO app_user;
-GRANT EXECUTE ON FUNCTION app.ledger_checks_by_partner(date) TO app_user;

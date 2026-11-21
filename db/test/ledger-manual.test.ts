@@ -135,14 +135,14 @@ describe('post_ledger_entry_once', () => {
     expect(await lines(id)).toEqual(['Cr 3421 50000', 'Dr 6182 50000']);
     expect(await check(ctx, 'receivables')).toEqual({ expected: -50000, actual: -50000, diff: 0 });
     const bp = await t.asUser(ctx, (q) =>
-      q<{ partner_kind: string; partner_id: string; ledger_centimes: string; manual_centimes: string; documents_centimes: string }>(
-        `SELECT partner_kind, partner_id::text, ledger_centimes::text, manual_centimes::text, documents_centimes::text
-           FROM app.ledger_checks_by_partner() WHERE partner_id = $1`,
+      q<{ partner_id: string; expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+        `SELECT partner_id::text, expected_centimes::text, actual_centimes::text, diff_centimes::text
+           FROM app.ledger_checks_by_partner('customer') WHERE partner_id = $1`,
         [PA.customer],
       ),
     );
     expect(bp).toEqual([
-      { partner_kind: 'customer', partner_id: PA.customer, ledger_centimes: '-50000', manual_centimes: '-50000', documents_centimes: '0' },
+      { partner_id: PA.customer, expected_centimes: '-50000', actual_centimes: '-50000', diff_centimes: '0' },
     ]);
     await fails(post(ctx, randomUUID(), 'OD', '2025-03-12', [dr('6182', 50000), cr('3421', 50000)], 'Sans client'), 'invalid_event');
     await expectLedgerClean(t, ctx);
@@ -153,12 +153,12 @@ describe('post_ledger_entry_once', () => {
     await post(ctx, randomUUID(), 'OD', '2025-03-13', [dr('4411', 20000, { supplier_id: PA.supplier }), cr('7181', 20000)], 'Abandon de dette fournisseur');
     expect(await check(ctx, 'payables')).toEqual({ expected: -20000, actual: -20000, diff: 0 });
     const bp = await t.asUser(ctx, (q) =>
-      q<{ partner_kind: string; ledger_centimes: string; manual_centimes: string }>(
-        `SELECT partner_kind, ledger_centimes::text, manual_centimes::text FROM app.ledger_checks_by_partner() WHERE partner_id = $1`,
+      q<{ expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+        `SELECT expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks_by_partner('supplier') WHERE partner_id = $1`,
         [PA.supplier],
       ),
     );
-    expect(bp).toEqual([{ partner_kind: 'supplier', ledger_centimes: '-20000', manual_centimes: '-20000' }]);
+    expect(bp).toEqual([{ expected_centimes: '-20000', actual_centimes: '-20000', diff_centimes: '0' }]);
     await fails(post(ctx, randomUUID(), 'OD', '2025-03-13', [dr('4411', 20000, { customer_id: PA.customer }), cr('7181', 20000)]), 'invalid_event');
     await expectLedgerClean(t, ctx);
   });
@@ -322,14 +322,14 @@ describe('reverses_id token (security read M1)', () => {
 
 describe('ledger_checks_by_partner', () => {
   it("needs ledger.view and returns only the caller's company", async () => {
-    await expect(t.asUser(as(A, 'office'), (q) => q(`SELECT * FROM app.ledger_checks_by_partner()`))).rejects.toThrow(/forbidden_role/);
-    const b = await t.asUser(as(B, 'owner'), (q) => q<{ partner_id: string }>(`SELECT partner_id::text FROM app.ledger_checks_by_partner()`));
+    await expect(t.asUser(as(A, 'office'), (q) => q(`SELECT * FROM app.ledger_checks_by_partner('customer')`))).rejects.toThrow(/forbidden_role/);
+    const b = await t.asUser(as(B, 'owner'), (q) => q<{ partner_id: string }>(`SELECT partner_id::text FROM app.ledger_checks_by_partner('customer')`));
     expect(b).toEqual([]);
   });
 
   it('as of a date: a manual line dated after it is not counted', async () => {
     const r = await t.asUser(as(A, 'owner'), (q) =>
-      q<{ ledger_centimes: string }>(`SELECT ledger_centimes::text FROM app.ledger_checks_by_partner('2025-03-11') WHERE partner_id = $1`, [PA.customer]),
+      q<{ actual_centimes: string }>(`SELECT actual_centimes::text FROM app.ledger_checks_by_partner('customer', '2025-03-11') WHERE partner_id = $1`, [PA.customer]),
     );
     expect(r).toEqual([]);
   });
