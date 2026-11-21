@@ -31,6 +31,13 @@ const RESUME = process.argv.includes('--resume');
 const ROUND2 = process.argv.includes('--round2');
 const ROUND3 = process.argv.includes('--round3');
 const SILENCE_MS = arg('silence-ms') ? Number(arg('silence-ms')) : null;
+// Round 3b: human recordings, one 16 kHz PCM file per question (H01.pcm ... H10.pcm) in this folder,
+// mapped onto the Darija rows of the recording script. Read in place; never copied into the repo.
+const HUMAN_DIR = arg('human');
+const HUMAN_MAP: Record<string, string> = {
+  H01: 'darija-F01', H02: 'darija-F04', H03: 'darija-F08', H04: 'darija-F09', H05: 'darija-F21',
+  H06: 'darija-F22', H07: 'darija-F14', H08: 'darija-F17', H09: 'darija-T01', H10: 'darija-T08',
+};
 const SYSTEM_PROMPT = ROUND3 ? SYSTEM_PROMPT_R3 : ROUND2 ? SYSTEM_PROMPT_R2 : SP1;
 const TOOL_DECLARATIONS = ROUND3 ? TOOL_DECLARATIONS_R3 : ROUND2 ? TOOL_DECLARATIONS_R2 : TD1;
 const runTool = ROUND3 ? runToolR3 : ROUND2 ? runToolR2 : RT1;
@@ -87,6 +94,7 @@ function wav(pcm: Buffer, rate: number): Buffer {
 
 // ---- 1. TTS ---------------------------------------------------------------------------------------
 async function questionAudio(q: Question, idx: number): Promise<Buffer> {
+  if (HUMAN_DIR) return readFileSync(join(HUMAN_DIR, `${q.id}.pcm`));
   const file = join(QDIR, `${q.id}.pcm`);
   if (existsSync(file)) return readFileSync(file);
   const voice = ASKER_VOICES[idx % ASKER_VOICES.length]!;
@@ -306,7 +314,9 @@ interface Graded extends LiveResult {
   forbiddenSaid: boolean;
 }
 
-const qs = QUESTIONS.filter((q) => !ONLY || ONLY.includes(q.id));
+const qs: Question[] = HUMAN_DIR
+  ? Object.entries(HUMAN_MAP).map(([h, id]) => ({ ...QUESTIONS.find((q) => q.id === id)!, id: h, noise: false }))
+  : QUESTIONS.filter((q) => !ONLY || ONLY.includes(q.id));
 const results: Graded[] = [];
 if (RESUME && existsSync(join(RDIR, 'results.json'))) {
   const prev = JSON.parse(readFileSync(join(RDIR, 'results.json'), 'utf8')) as { spentUsd: number; results: Graded[] };
