@@ -1,0 +1,291 @@
+// X1-001 (0235): projects / project_tasks / project_task_stages RLS enforces
+//   1. chantier site-membership isolation (app.can_see_site) for projects that are chantiers;
+//   2. role visibility for non-chantier projects (worker / driver / magasin cannot enumerate company
+//      projects or tasks unless they are manager or assigned to a task on the project).
+// 0250 (lead decision): a reader of documents linked to projects (sales.own, sales.view, purchases.view,
+// stock.view_movements) who is not site-scoped still reads every project's NAME row; tasks, stages,
+// tags, sale prices and costs stay behind the 0235 details rule. Row rules read the rights once.
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCompany, type SeededPartners, type SeededProduction } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+let t: TestDb;
+let A: SeededCompany;
+let partners: SeededPartners;
+let prod: SeededProduction;
+let catalog: Awaited<ReturnType<typeof seedCatalog>>;
+let siteA = '';
+let siteB = '';
+let regProject = '';
+let taskSiteA = '';
+let taskSiteB = '';
+let taskReg = '';
+
+const as = (role: Role): UserCtx => ({ userId: A.userIds[role], companyId: A.companyId, deviceId: A.deviceId });
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'BTP Atlas');
+  catalog = await seedCatalog(t, A.companyId);
+  partners = await seedPartners(t, A);
+  prod = await seedProduction(t, A.companyId);
+
+  const owner = as('owner');
+  siteA = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.create_chantier_once($1, NULL, 'Chantier A', NULL, '{}'::jsonb, 'direct', NULL)::text AS id`, [randomUUID()]),
+    )
+  )[0]!.id;
+  siteB = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.create_chantier_once($1, NULL, 'Chantier B', NULL, '{}'::jsonb, 'direct', NULL)::text AS id`, [randomUUID()]),
+    )
+  )[0]!.id;
+  // Assign chef_chantier ONLY to siteA, NOT siteB.
+  await t.asUser(owner, (q) =>
+    q(`SELECT app.set_chantier_members($1, $2::jsonb)`, [
+      siteA,
+      JSON.stringify([{ user_id: A.userIds.chef_chantier, role: 'chef' }]),
+    ]),
+  );
+
+  // Regular (non-chantier) project with a customer and accepted sale price.
+  regProject = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.project_create_once($1, 'Projet Interne', 'placeholder:web', $2::jsonb)::text AS id`, [
+        randomUUID(),
+        JSON.stringify({ customer_id: partners.customer }),
+      ]),
+    )
+  )[0]!.id;
+  await t.asUser(owner, (q) => q(`SELECT app.accept_project($1, 250000, 50000)`, [regProject]));
+
+  // One task on each project.
+  taskSiteA = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.task_create_once($1, $2, 'Tâche Site A', NULL, '{}'::jsonb)::text AS id`, [randomUUID(), siteA]),
+    )
+  )[0]!.id;
+  taskSiteB = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.task_create_once($1, $2, 'Tâche Site B', NULL, '{}'::jsonb)::text AS id`, [randomUUID(), siteB]),
+    )
+  )[0]!.id;
+  taskReg = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.task_create_once($1, $2, 'Tâche Projet', NULL, '{}'::jsonb)::text AS id`, [randomUUID(), regProject]),
+    )
+  )[0]!.id;
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+describe('X1-001: projects site visibility and role access (DB RLS)', () => {
+  it('chef_chantier sees only assigned chantier siteA in projects, tasks, and stages — never hidden siteB or regular projects', async () => {
+    const c = as('chef_chantier');
+    const projects = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'));
+    expect(projects.map((r) => r.id)).toEqual([siteA]);
+
+    const tasks = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_tasks'));
+    expect(tasks.map((r) => r.id)).toEqual([taskSiteA]);
+
+    const stagesB = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_task_stages WHERE project_id = $1', [siteB]));
+    expect(stagesB).toEqual([]);
+  });
+
+  it('worker and driver cannot read company projects, tasks, stages, or sale prices unless assigned', async () => {
+    // magasin: 0250 gives it the names (stock reader), tested below
+    for (const role of ['worker', 'driver'] as const) {
+      const c = as(role);
+      const projects = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'));
+      expect([role, projects]).toEqual([role, []]);
+
+      const tasks = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_tasks'));
+      expect([role, tasks]).toEqual([role, []]);
+
+      const stages = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_task_stages'));
+      expect([role, stages]).toEqual([role, []]);
+
+      const prices = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_sale_prices'));
+      expect([role, prices]).toEqual([role, []]);
+    }
+  });
+
+  it('worker assigned to a task on a regular project sees that project and task, still never hidden chantiers', async () => {
+    // Link worker user to an employee and assign that employee to taskReg.
+    await t.asAdmin(async (q) => {
+      await q('UPDATE public.employees SET user_id = $1 WHERE id = $2', [A.userIds.worker, prod.e1]);
+    });
+    await t.asUser(as('owner'), (q) => q('SELECT app.task_assign($1, $2::uuid[])', [taskReg, [prod.e1]]));
+
+    try {
+      const projects = await t.asUser(as('worker'), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'));
+      expect(projects.map((r) => r.id)).toEqual([regProject]);
+
+      const tasks = await t.asUser(as('worker'), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_tasks'));
+      expect(tasks.map((r) => r.id)).toEqual([taskReg]);
+    } finally {
+      await t.asUser(as('owner'), (q) => q('SELECT app.task_assign($1, ARRAY[]::uuid[])', [taskReg]));
+      await t.asAdmin(async (q) => {
+        await q('UPDATE public.employees SET user_id = NULL WHERE id = $1', [prod.e1]);
+      });
+    }
+  });
+
+  it('owner, admin, and achats (sites.view_all) see all chantiers and regular projects; production/ventes see regular projects only', async () => {
+    for (const role of ['owner', 'admin', 'achats'] as const) {
+      const ids = (await t.asUser(as(role), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'))).map((r) => r.id);
+      expect(ids, role).toContain(siteA);
+      expect(ids, role).toContain(siteB);
+      expect(ids, role).toContain(regProject);
+    }
+    // 0250: production and ventes read stock moves / sales documents -> chantier NAMES too, but not
+    // the chantiers' tasks (details rule unchanged: no sites.view_all, not a member).
+    for (const role of ['production', 'ventes'] as const) {
+      const ids = (await t.asUser(as(role), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'))).map((r) => r.id);
+      expect(ids.sort(), role).toEqual([regProject, siteA, siteB].sort());
+      const tasks = (await t.asUser(as(role), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_tasks'))).map((r) => r.id);
+      expect(tasks, role).toEqual([taskReg]);
+    }
+  });
+});
+
+describe('0250: project names for the readers of linked documents, details still restricted', () => {
+  const ids = async (role: Role, sql: string, params: unknown[] = []) =>
+    (await t.asUser(as(role), (q) => q<{ id: string }>(sql, params))).map((r) => r.id).sort();
+  const all = () => [regProject, siteA, siteB].sort();
+  let moves: string[] = [];
+
+  beforeAll(async () => {
+    // Two stock moves of the depot, each linked to a project (a list that joins projects).
+    const cat = [{ wood: catalog.wood, wh: catalog.warehouse }];
+    moves = [];
+    for (const project of [regProject, siteB]) {
+      const r = await t.asUser(as('owner'), (q) =>
+        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1, 100, 'manual', NULL, $3, now(), 0)::text AS id`, [
+          cat[0]!.wood,
+          cat[0]!.wh,
+          project,
+        ]),
+      );
+      moves.push(r[0]!.id);
+    }
+  });
+
+  it('rep (sales.own): every project name; no task, stage, tag, sale price or cost', async () => {
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.projects')).toEqual(all());
+    const names = await t.asUser(as('rep'), (q) => q<{ name: string }>('SELECT name FROM public.projects WHERE id = $1', [siteB]));
+    expect(names).toEqual([{ name: 'Chantier B' }]);
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([]);
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.project_task_stages')).toEqual([]);
+    expect(await ids('rep', 'SELECT project_id::text AS id FROM public.project_tag_links')).toEqual([]);
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([]);
+    expect(await ids('rep', 'SELECT project_id::text AS id FROM public.project_budgets')).toEqual([]);
+    const fn = await t.asUser(as('rep'), (q) =>
+      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, EXISTS (SELECT 1 FROM public.projects WHERE id = $1) AS n', [regProject]),
+    );
+    expect(fn).toEqual([{ d: false, n: true }]);
+  });
+
+  it('finance (accountant: invoices / bills): every name incl. chantiers; chantier tasks and prices stay hidden', async () => {
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.projects')).toEqual(all());
+    // details (0235 list: sales.view / purchases.view / costs.view) on the regular project only
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([taskReg]);
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([regProject]);
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.project_task_stages WHERE project_id = ANY ($1::uuid[])', [[siteA, siteB]])).toEqual([]);
+    const fn = await t.asUser(as('finance'), (q) =>
+      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, EXISTS (SELECT 1 FROM public.projects WHERE id = $1) AS n', [siteB]),
+    );
+    expect(fn).toEqual([{ d: false, n: true }]);
+  });
+
+  it('magasin (storekeeper): stock moves show their project name; no task, stage or price', async () => {
+    const rows = await t.asUser(as('magasin'), (q) =>
+      q<{ id: string; name: string | null }>(
+        `SELECT m.id::text AS id, p.name FROM public.stock_movements m
+           LEFT JOIN public.projects p ON p.company_id = m.company_id AND p.id = m.project_id
+          WHERE m.id = ANY ($1::uuid[]) ORDER BY p.name`,
+        [moves],
+      ),
+    );
+    expect(rows.map((r) => r.name)).toEqual(['Chantier B', 'Projet Interne']);
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.projects')).toEqual(all());
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([]);
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.project_task_stages')).toEqual([]);
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([]);
+  });
+
+  it('ouvrier (worker, no document right): no name, no task', async () => {
+    expect(await ids('worker', 'SELECT id::text AS id FROM public.projects')).toEqual([]);
+    expect(await ids('worker', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([]);
+  });
+
+  it('chef de chantier (site-scoped, reads stock): only his chantier, by name and in detail; a move of a hidden chantier shows no name', async () => {
+    expect(await ids('chef_chantier', 'SELECT id::text AS id FROM public.projects')).toEqual([siteA]);
+    expect(await ids('chef_chantier', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([taskSiteA]);
+    expect(await ids('chef_chantier', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([]);
+    const rows = await t.asUser(as('chef_chantier'), (q) =>
+      q<{ name: string | null }>(
+        `SELECT p.name FROM public.stock_movements m
+           LEFT JOIN public.projects p ON p.company_id = m.company_id AND p.id = m.project_id
+          WHERE m.id = ANY ($1::uuid[])`,
+        [moves],
+      ),
+    );
+    expect(rows.map((r) => r.name)).toEqual([null, null]);
+  });
+
+  it('0251: app.project_spent_minutes answers only for projects under the details rule; can_see_project_name is gone', async () => {
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO timesheet_lines (company_id, employee_id, project_id, work_date, minutes, hourly_cost_centimes, created_by)
+         VALUES ($1, $2, $3, '2026-11-20', 90, 5000, $4), ($1, $2, $5, '2026-11-20', 30, 5000, $4)`,
+        [A.companyId, prod.e1, regProject, A.userIds.owner, siteB],
+      ),
+    );
+    const spent = async (role: Role) =>
+      (
+        await t.asUser(as(role), (q) =>
+          q<{ p: string; m: string }>('SELECT project_id::text AS p, minutes::text AS m FROM app.project_spent_minutes($1::uuid[]) ORDER BY 2', [[regProject, siteB]]),
+        )
+      ).map((r) => [r.p, r.m]);
+    expect(await spent('owner')).toEqual([
+      [siteB, '30'],
+      [regProject, '90'],
+    ]);
+    expect(await spent('finance')).toEqual([[regProject, '90']]); // details of the regular project only
+    expect(await spent('rep')).toEqual([]); // names only
+    expect(await spent('magasin')).toEqual([]);
+    expect(await spent('chef_chantier')).toEqual([]);
+    const fn = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'can_see_project_name'`));
+    expect(fn[0]!.n).toBe(0);
+  });
+
+  it('timing: 2,000 projects listed by a non-owner role read the rights once (well under 300 ms)', async () => {
+    const T = await seedCompany(t, 'Timing 0250');
+    await t.asAdmin(async (q) => {
+      await q(
+        `INSERT INTO projects (company_id, number, year, name, photo_path, created_by)
+         SELECT $1, g, 2026, 'P' || g, 'placeholder:web', $2 FROM generate_series(1, 2000) g`,
+        [T.companyId, T.userIds.owner],
+      );
+      await q(`INSERT INTO chantiers (project_id, company_id, created_by) SELECT id, company_id, $2 FROM projects WHERE company_id = $1 AND number % 2 = 0`, [
+        T.companyId,
+        T.userIds.owner,
+      ]);
+    });
+    for (const role of ['rep', 'finance', 'magasin', 'worker', 'chef_chantier'] as const) {
+      const c: UserCtx = { userId: T.userIds[role], companyId: T.companyId, deviceId: T.deviceId };
+      await t.asUser(c, (q) => q('SELECT id, name FROM public.projects')); // warm
+      const t0 = performance.now();
+      const rows = await t.asUser(c, (q) => q('SELECT id, name FROM public.projects'));
+      const ms = performance.now() - t0;
+      expect([role, rows.length]).toEqual([role, role === 'worker' || role === 'chef_chantier' ? 0 : 2000]);
+      // measured 9-45 ms (0235: 1.2-4.3 s); the bound leaves room for a slow test machine
+      expect(ms, role).toBeLessThan(300);
+    }
+  });
+});

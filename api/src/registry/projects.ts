@@ -56,21 +56,34 @@ export const PROJECTS_ENTRIES = [
   // $1 filters, $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir, $7 offset,
   // $8 limit, $9 tagId, $10 / $11 open one group.
   registerOp(projectsList, {
-    sql: `WITH base AS (
-            SELECT p.id, p.number, p.year, p.name, p.photo_path, p.status::text AS status, p.health, p.customer_id, cu.name AS customer_name,
-                   p.manager_user_id, mu.display_name AS manager_name, p.allocated_minutes, p.accepted_at, p.closed_at, p.created_at
+    // 0250 / 0251: a project seen by NAME only (a reader of its documents, not the details rule) shows
+    // only id, number / year, name, status and createdAt; every other field is blanked here, in base, so
+    // search, groups and filters cannot reveal it either. 'placeholder:web' = PHOTO_PLACEHOLDER_WEB (no substitution in sql).
+    sql: `WITH det AS MATERIALIZED (SELECT v AS id FROM app.visible_projects(false) v),
+          base AS (
+            SELECT p.id, p.number, p.year, p.name, CASE WHEN dt.id IS NOT NULL THEN p.photo_path ELSE 'placeholder:web' END AS photo_path,
+                   p.status::text AS status, CASE WHEN dt.id IS NOT NULL THEN p.health END AS health,
+                   CASE WHEN dt.id IS NOT NULL THEN p.customer_id END AS customer_id,
+                   CASE WHEN dt.id IS NOT NULL THEN cu.name END AS customer_name,
+                   CASE WHEN dt.id IS NOT NULL THEN p.manager_user_id END AS manager_user_id,
+                   CASE WHEN dt.id IS NOT NULL THEN mu.display_name END AS manager_name,
+                   CASE WHEN dt.id IS NOT NULL THEN p.allocated_minutes END AS allocated_minutes,
+                   CASE WHEN dt.id IS NOT NULL THEN p.accepted_at END AS accepted_at,
+                   CASE WHEN dt.id IS NOT NULL THEN p.closed_at END AS closed_at,
+                   p.created_at, dt.id IS NOT NULL AS det
               FROM public.projects p
+              LEFT JOIN det dt ON dt.id = p.id
               LEFT JOIN public.customers cu ON cu.company_id = p.company_id AND cu.id = p.customer_id
               LEFT JOIN public.users mu ON mu.id = p.manager_user_id
              WHERE p.company_id = app.current_company_id()
                AND (NOT ($1::text[] && ARRAY['open', 'draft', 'accepted', 'closed', 'cancelled'])
                     OR ('open' = ANY ($1::text[]) AND p.status IN ('draft', 'accepted'))
                     OR p.status::text = ANY ($1::text[]))
-               AND (NOT 'mine' = ANY ($1::text[]) OR p.manager_user_id = app.current_user_id())
+               AND (NOT 'mine' = ANY ($1::text[]) OR (dt.id IS NOT NULL AND p.manager_user_id = app.current_user_id()))
                AND ($9::uuid IS NULL OR EXISTS (SELECT 1 FROM public.project_tag_links l WHERE l.project_id = p.id AND l.tag_id = $9::uuid))
                AND ($3::text IS NULL
                     OR ($3::text = 'name' AND strpos(lower(p.name), lower($4::text)) > 0)
-                    OR ($3::text = 'customer' AND strpos(lower(coalesce(cu.name, '')), lower($4::text)) > 0))
+                    OR ($3::text = 'customer' AND dt.id IS NOT NULL AND strpos(lower(coalesce(cu.name, '')), lower($4::text)) > 0))
           ),
           keyed AS (
             SELECT b.*, CASE $2::text WHEN 'status' THEN b.status WHEN 'health' THEN b.health
@@ -92,7 +105,7 @@ export const PROJECTS_ENTRIES = [
               FROM filtered b
           ),
           page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
-          spent AS MATERIALIZED (SELECT * FROM app.project_spent_minutes(ARRAY(SELECT page.id FROM page)))
+          spent AS MATERIALIZED (SELECT * FROM app.project_spent_minutes(ARRAY(SELECT page.id FROM page WHERE page.det)))
           SELECT (SELECT count(*)::int FROM filtered) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM filtered) AS totals,
                  (SELECT json_agg(json_build_object(
@@ -127,33 +140,42 @@ export const PROJECTS_ENTRIES = [
     map: pageOf,
   }),
 
+  // 0251: counts follow the details rule (a name-only reader counts nothing).
   registerOp(projectsAggregate, {
     sql: `SELECT coalesce((SELECT json_agg(json_build_object('status', x.s, 'count', x.n) ORDER BY x.s)
                             FROM (SELECT p.status::text AS s, count(*)::int AS n FROM public.projects p
-                                   WHERE p.company_id = app.current_company_id() GROUP BY 1) x), '[]'::json) AS by_status,
+                                   WHERE p.company_id = app.current_company_id() AND p.id IN (SELECT app.visible_projects(false)) GROUP BY 1) x), '[]'::json) AS by_status,
                  coalesce((SELECT json_agg(json_build_object('health', x.h, 'count', x.n) ORDER BY x.h NULLS LAST)
                             FROM (SELECT p.health AS h, count(*)::int AS n FROM public.projects p
-                                   WHERE p.company_id = app.current_company_id() GROUP BY 1) x), '[]'::json) AS by_health`,
+                                   WHERE p.company_id = app.current_company_id() AND p.id IN (SELECT app.visible_projects(false)) GROUP BY 1) x), '[]'::json) AS by_health`,
     params: () => [],
     guard: 'member_no_shop',
     map: (rows) => ({ byStatus: arr(rows, 'by_status'), byHealth: arr(rows, 'by_health') }),
   }),
 
   registerOp(projectsGet, {
-    sql: `WITH p AS (
-            SELECT p.id, p.company_id, p.number, p.year, p.name, p.photo_path, p.status, p.health, p.customer_id, p.manager_user_id,
-                   p.allocated_minutes, p.accepted_at, p.closed_at, p.created_at, p.description, p.task_label, p.cancel_reason,
-                   cu.name AS customer_name, mu.display_name AS manager_name
-              FROM public.projects p
+    // 0250 / 0251: a project seen by NAME only shows id, number / year, name, status and createdAt;
+    // everything else is blanked (null, '' or 0; the can* flags stay: they are the caller's rights).
+    sql: `WITH det AS MATERIALIZED (SELECT coalesce(app.can_see_project($1::uuid), false) AS ok),
+          p AS (
+            SELECT p.id, p.company_id, p.number, p.year, p.name,
+                   CASE WHEN d.ok THEN p.photo_path ELSE 'placeholder:web' END AS photo_path, p.status,
+                   CASE WHEN d.ok THEN p.health END AS health, CASE WHEN d.ok THEN p.customer_id END AS customer_id,
+                   CASE WHEN d.ok THEN p.manager_user_id END AS manager_user_id, CASE WHEN d.ok THEN p.allocated_minutes END AS allocated_minutes,
+                   CASE WHEN d.ok THEN p.accepted_at END AS accepted_at, CASE WHEN d.ok THEN p.closed_at END AS closed_at, p.created_at,
+                   CASE WHEN d.ok THEN p.description ELSE '' END AS description, CASE WHEN d.ok THEN p.task_label END AS task_label,
+                   CASE WHEN d.ok THEN p.cancel_reason END AS cancel_reason,
+                   CASE WHEN d.ok THEN cu.name END AS customer_name, CASE WHEN d.ok THEN mu.display_name END AS manager_name, d.ok AS det
+              FROM det d
+              JOIN public.projects p ON p.company_id = app.current_company_id() AND p.id = $1::uuid
               LEFT JOIN public.customers cu ON cu.company_id = p.company_id AND cu.id = p.customer_id
               LEFT JOIN public.users mu ON mu.id = p.manager_user_id
-             WHERE p.company_id = app.current_company_id() AND p.id = $1::uuid
           )
           SELECT (SELECT json_build_object(
                     'id', p.id, 'number', p.number, 'year', p.year, 'name', p.name, 'photoPath', p.photo_path, 'status', p.status,
                     'health', p.health, 'customerId', p.customer_id, 'customerName', p.customer_name,
                     'managerUserId', p.manager_user_id, 'managerName', p.manager_name, 'allocatedMinutes', p.allocated_minutes,
-                    'spentMinutes', coalesce((SELECT s.minutes FROM app.project_spent_minutes(ARRAY[p.id]) s), 0),
+                    'spentMinutes', CASE WHEN p.det THEN coalesce((SELECT s.minutes FROM app.project_spent_minutes(ARRAY[p.id]) s), 0) ELSE 0 END,
                     'openTaskCount', (SELECT count(*)::int FROM public.project_tasks t
                                        WHERE t.company_id = p.company_id AND t.project_id = p.id AND t.state NOT IN ('done', 'cancelled') AND NOT t.archived),
                     'tagIds', coalesce((SELECT json_agg(l.tag_id ORDER BY l.tag_id) FROM public.project_tag_links l WHERE l.project_id = p.id), '[]'::json),
@@ -163,15 +185,15 @@ export const PROJECTS_ENTRIES = [
                     'saleVatCentimes', (SELECT CASE WHEN v.sale_price_centimes IS NULL THEN NULL ELSE v.sale_vat_centimes END
                                           FROM public.project_sale_prices v WHERE v.id = p.id),
                     'taskCount', (SELECT count(*)::int FROM public.project_tasks t WHERE t.company_id = p.company_id AND t.project_id = p.id AND NOT t.archived),
-                    'quoteCount', CASE WHEN app.has_permission('sales.view')
+                    'quoteCount', CASE WHEN p.det AND app.has_permission('sales.view')
                                        THEN (SELECT count(*)::int FROM public.quotes q WHERE q.company_id = p.company_id AND q.project_id = p.id) END,
-                    'orderCount', CASE WHEN app.has_permission('sales.view')
+                    'orderCount', CASE WHEN p.det AND app.has_permission('sales.view')
                                        THEN (SELECT count(*)::int FROM public.sales_orders o WHERE o.company_id = p.company_id AND o.project_id = p.id) END,
-                    'invoiceCount', CASE WHEN app.has_permission('sales.view')
+                    'invoiceCount', CASE WHEN p.det AND app.has_permission('sales.view')
                                          THEN (SELECT count(*)::int FROM public.invoices i
                                                 WHERE i.company_id = p.company_id AND i.project_id = p.id AND i.kind = 'invoice' AND i.status = 'posted') END,
-                    'documentCount', (SELECT count(*)::int FROM public.drive_documents d
-                                       WHERE d.company_id = p.company_id AND d.linked_type = 'project' AND d.linked_id = p.id AND d.trashed_at IS NULL),
+                    'documentCount', CASE WHEN p.det THEN (SELECT count(*)::int FROM public.drive_documents d
+                                       WHERE d.company_id = p.company_id AND d.linked_type = 'project' AND d.linked_id = p.id AND d.trashed_at IS NULL) ELSE 0 END,
                     'canManage', app.has_permission('projects.manage'),
                     'canClose', app.has_permission('projects.close'),
                     'canManageTasks', app.has_permission('tasks.manage'),

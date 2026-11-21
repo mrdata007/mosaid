@@ -89,11 +89,19 @@ describe('the pack op list', () => {
     }
     // what the gate covers today (a new op of the pack shows up here once its prefix is listed)
     expect(names.filter(isConstructionPackOp).length).toBeGreaterThanOrEqual(70);
-    // chatter: refused only on a pack record type
-    expect(isConstructionPackCall('chatter.thread', { recordType: 'tender', recordId: randomUUID() })).toBe(true);
-    expect(isConstructionPackCall('chatter.thread', { recordType: 'guarantee', recordId: randomUUID() })).toBe(true);
-    expect(isConstructionPackCall('chatter.thread', { recordType: 'invoice', recordId: randomUUID() })).toBe(false);
-    expect(isConstructionPackCall('quotes.list', { recordType: 'tender' })).toBe(false);
+    // record-linked ops (chatter, notes, activities, followers, drive): refused only on a pack record type
+    for (const op of ['chatter.thread', 'chatter.summary', 'notes.post', 'activities.for_record', 'activities.plan', 'followers.list', 'followers.follow', 'followers.unfollow', 'followers.add', 'followers.remove', 'drive.record_documents', 'drive_documents.link']) {
+      expect(isConstructionPackCall(op, { recordType: 'tender', recordId: randomUUID() }), `${op}:tender`).toBe(true);
+      expect(isConstructionPackCall(op, { recordType: 'guarantee', recordId: randomUUID() }), `${op}:guarantee`).toBe(true);
+      expect(isConstructionPackCall(op, { recordType: 'invoice', recordId: randomUUID() }), `${op}:invoice`).toBe(false);
+    }
+    for (const op of ['drive_documents.create', 'drive_documents.list']) {
+      expect(isConstructionPackCall(op, { linked: { recordType: 'tender', recordId: randomUUID() } }), `${op}:tender`).toBe(true);
+      expect(isConstructionPackCall(op, { linked: { recordType: 'guarantee', recordId: randomUUID() } }), `${op}:guarantee`).toBe(true);
+      expect(isConstructionPackCall(op, { linked: { recordType: 'customer', recordId: randomUUID() } }), `${op}:customer`).toBe(false);
+      expect(isConstructionPackCall(op, { linked: null }), `${op}:null`).toBe(false);
+    }
+    expect(isConstructionPackCall('quotes.list', {})).toBe(false);
     // imports (0195): an imports.* call naming a pack target
     for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target }), target).toBe(true);
     expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target: 'customers' })).toBe(false);
@@ -192,6 +200,41 @@ describe('switching the pack', () => {
     expect({ status: pdf.statusCode, code: (pdf.json() as { code?: string }).code }).toEqual({ status: 403, code: 'pack_off' });
     expect(await call('chatter.thread', owner, { recordType: 'tender', recordId: randomUUID() })).toEqual(PACK_OFF);
     expect(await call('chatter.summary', owner, { recordType: 'guarantee', recordId: randomUUID() })).toEqual(PACK_OFF);
+    // T01-002 / X1-003: notes, activities, followers, and drive record-linked ops also enforce pack_off on pack record types
+    const actTypeId = (await data<{ id: string }[]>('activity_types.list', owner))[0]!.id;
+    for (const recordType of ['tender', 'guarantee'] as const) {
+      const ref = { recordType, recordId: randomUUID() };
+      expect(await call('notes.post', owner, { ...ref, body: 'Note bloquée', clientEventId: randomUUID() }), `notes.post:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('activities.for_record', owner, ref), `activities.for_record:${recordType}`).toEqual(PACK_OFF);
+      expect(
+        await call('activities.plan', owner, { ...ref, activityTypeId: actTypeId, dueDate: '2026-06-15', assignedUserId: C.co.userIds.owner, clientEventId: randomUUID() }),
+        `activities.plan:${recordType}`,
+      ).toEqual(PACK_OFF);
+      expect(await call('followers.list', owner, ref), `followers.list:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('followers.follow', owner, ref), `followers.follow:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('followers.unfollow', owner, ref), `followers.unfollow:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('followers.add', owner, { ...ref, userId: C.co.userIds.admin }), `followers.add:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('followers.remove', owner, { ...ref, userId: C.co.userIds.admin }), `followers.remove:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('drive.record_documents', owner, ref), `drive.record_documents:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('drive_documents.link', owner, { id: randomUUID(), ...ref }), `drive_documents.link:${recordType}`).toEqual(PACK_OFF);
+      expect(
+        await call('drive_documents.create', owner, { clientEventId: randomUUID(), folderId: randomUUID(), name: 'Doc.pdf', fileId: randomUUID(), linked: ref }),
+        `drive_documents.create:${recordType}`,
+      ).toEqual(PACK_OFF);
+      expect(await call('drive_documents.list', owner, { linked: ref }), `drive_documents.list:${recordType}`).toEqual(PACK_OFF);
+    }
+    // Non-construction record types (e.g. customer) still succeed while the pack is off
+    const custRef = { recordType: 'customer' as const, recordId: C.p.customer };
+    expect((await call('notes.post', owner, { ...custRef, body: 'Note client OK', clientEventId: randomUUID() })).status).toBe(200);
+    expect((await call('activities.for_record', owner, custRef)).status).toBe(200);
+    expect((await call('activities.plan', owner, { ...custRef, activityTypeId: actTypeId, dueDate: '2026-06-15', assignedUserId: C.co.userIds.owner, clientEventId: randomUUID() })).status).toBe(200);
+    expect((await call('followers.list', owner, custRef)).status).toBe(200);
+    expect((await call('followers.follow', owner, custRef)).status).toBe(200);
+    expect((await call('followers.unfollow', owner, custRef)).status).toBe(200);
+    expect((await call('followers.add', owner, { ...custRef, userId: C.co.userIds.admin })).status).toBe(200);
+    expect((await call('followers.remove', owner, { ...custRef, userId: C.co.userIds.admin })).status).toBe(200);
+    expect((await call('drive.record_documents', owner, custRef)).status).toBe(200);
+    expect((await call('drive_documents.list', owner, { linked: custRef })).status).toBe(200);
     // plan.status and the other general reads still answer
     expect((await call('plan.status', owner, {})).status).toBe(200);
     expect((await call('projects.list', owner, {})).status).toBe(200);

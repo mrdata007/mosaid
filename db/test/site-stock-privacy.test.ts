@@ -88,6 +88,32 @@ describe('who is site-scoped', () => {
   });
 });
 
+describe('locations (0230)', () => {
+  const locIds = async (who: UserCtx) =>
+    (await t.asUser(who, (q) => q<{ id: string }>('SELECT id::text FROM locations ORDER BY 1'))).map((r) => r.id);
+  const allLocIds = async () =>
+    (await admin<{ id: string }>('SELECT id::text FROM locations WHERE company_id = $1 ORDER BY 1', [C.co.companyId])).map((r) => r.id);
+
+  it('site-scoped: own site + non-site stores, never the hidden site store', async () => {
+    const all = await allLocIds();
+    expect(all).toContain(C.cat.warehouse);
+    expect(all).toContain(storeA);
+    expect(all).toContain(storeB);
+    const want = all.filter((id) => id !== storeB);
+    for (const who of [C.as('chef_chantier'), phone, valuesChief]) {
+      expect(await locIds(who)).toEqual(want);
+    }
+  });
+
+  it('office roles and a member without a site code: unchanged (every company location)', async () => {
+    const all = await allLocIds();
+    for (const r of OFFICE) {
+      expect([r, await locIds(C.as(r))]).toEqual([r, all]);
+    }
+    expect(await locIds(memberOnly)).toEqual(all);
+  });
+});
+
 describe('stock_levels', () => {
   it('site-scoped: own site + depot rows, never the other site; totals are over what it may see', async () => {
     const all = await allLevelLocs();
@@ -269,6 +295,12 @@ describe('transfers with one end in a site of the caller (Ali 2026-11-19)', () =
     expect(await valueIds(valuesChief)).not.toContain(ab.id);
     expect(await visible(C.as('magasin'))).toEqual(expect.arrayContaining(legs.map((l) => l.id)));
     expect(await levelLocs(C.as('chef_chantier'))).not.toContain(storeB); // the quantities of B stay hidden
+    const chiefLocs = (await t.asUser(C.as('chef_chantier'), (q) => q<{ id: string }>('SELECT id::text FROM locations'))).map((r) => r.id);
+    expect(chiefLocs).not.toContain(storeB); // locations stays hidden even when a transfer exists
+    const abTid = (await admin<{ t: string }>('SELECT transfer_id::text AS t FROM stock_movements WHERE id = $1', [ab.id]))[0]!.t;
+    const depotBTid = (await admin<{ t: string }>('SELECT transfer_id::text AS t FROM stock_movements WHERE id = $1', [depotB.id]))[0]!.t;
+    expect(await val<string | null>(C.as('chef_chantier'), 'SELECT app.shown_transfer_location_name($1, $2) AS v', [abTid, storeB])).toMatch(/Barrage Bin El Ouidane/);
+    expect(await val<string | null>(C.as('chef_chantier'), 'SELECT app.shown_transfer_location_name($1, $2) AS v', [depotBTid, storeB])).toBeNull();
   });
 });
 

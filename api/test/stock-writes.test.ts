@@ -220,3 +220,104 @@ describe('error map', () => {
     expect(mapDbError({ code: '22003', message: 'numeric field overflow' })).toEqual({ status: 400, code: 'invalid_input' });
   });
 });
+
+describe('0236: inactive locations refused on stock.post / transfer / scrap / count', () => {
+  it('refuses movements and counts on archived locations with 400 invalid_movement while allowing stock.reverse', async () => {
+    const who = tok(L, 'owner');
+    const archived = (
+      await sql<{ id: string }>(
+        `INSERT INTO locations (company_id, kind, name, active) VALUES ($1, 'warehouse', 'Dépôt archivé API', true) RETURNING id::text AS id`,
+        [L.co.companyId],
+      )
+    )[0]!.id;
+    const hist = await op('stock.post', who, {
+      itemId: L.cat.screw,
+      locationId: archived,
+      type: 'opening',
+      qtyBase: 3,
+      totalValueCentimes: 300,
+    });
+    expect(hist.status).toBe(200);
+    const histId = hist.body.data!.id as string;
+
+    await sql('UPDATE locations SET active = false WHERE id = $1', [archived]);
+    const n = await moves();
+
+    expect(
+      code(
+        await op('stock.post', who, {
+          itemId: L.cat.screw,
+          locationId: archived,
+          type: 'receipt',
+          qtyBase: 2,
+          totalValueCentimes: 200,
+        }),
+      ),
+    ).toEqual([400, 'invalid_movement']);
+    expect(
+      code(
+        await op('stock.transfer', who, {
+          clientEventId: randomUUID(),
+          itemId: L.cat.wood,
+          fromLocationId: L.cat.warehouse,
+          toLocationId: archived,
+          qtyBase: 1,
+        }),
+      ),
+    ).toEqual([400, 'invalid_movement']);
+    expect(
+      code(
+        await op('stock.transfer', who, {
+          clientEventId: randomUUID(),
+          itemId: L.cat.screw,
+          fromLocationId: archived,
+          toLocationId: L.cat.warehouse,
+          qtyBase: 1,
+        }),
+      ),
+    ).toEqual([400, 'invalid_movement']);
+    expect(
+      code(
+        await op('stock.scrap', who, {
+          clientEventId: randomUUID(),
+          itemId: L.cat.screw,
+          fromLocationId: archived,
+          qtyBase: 1,
+          reason: 'cassé',
+        }),
+      ),
+    ).toEqual([400, 'invalid_movement']);
+    expect(
+      code(
+        await op('stock.count', who, {
+          clientEventId: randomUUID(),
+          itemId: L.cat.screw,
+          locationId: archived,
+          batchId: null,
+          countedQtyBase: 5,
+        }),
+      ),
+    ).toEqual([400, 'invalid_movement']);
+    expect(
+      code(
+        await op('stock.count', who, {
+          clientEventId: randomUUID(),
+          itemId: L.cat.screw,
+          locationId: archived,
+          batchId: null,
+          countedQtyBase: 3,
+        }),
+      ),
+    ).toEqual([400, 'invalid_movement']);
+    expect(await moves()).toBe(n);
+
+    // Reversing a historical movement on an archived location still works.
+    const rev = await op('stock.reverse', who, {
+      clientEventId: randomUUID(),
+      movementId: histId,
+      reason: 'correction historique',
+    });
+    expect(rev.status).toBe(200);
+    expect(await level(L.cat.screw, archived)).toBe('0.000');
+  });
+});
