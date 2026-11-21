@@ -174,7 +174,7 @@ afterAll(async () => {
 });
 
 describe('allow-list', () => {
-  it('every mapped op exists, is a read and has no stepUp; quotes.margin_analysis is mapped, projects.journal is not', () => {
+  it('every mapped op exists, is a read and has no stepUp; quotes.margin_analysis and projects.journal are not mapped', () => {
     for (const [tool, ops] of Object.entries(READ_TOOL_OPS)) {
       for (const name of ops) {
         const e = REGISTRY.get(name) ?? ((MCP_INTERNAL_OPS as readonly string[]).includes(name) ? INTERNAL_REGISTRY.get(name) : undefined);
@@ -204,7 +204,7 @@ describe('allow-list', () => {
       ].sort(),
     );
     const all = Object.values(READ_TOOL_OPS).flat() as string[];
-    for (const left of ['employees.list', 'people.list', 'roles.list', 'devices.list', 'attendance.list', 'chatter.summary', 'drive_versions.list', 'workers.list']) {
+    for (const left of ['employees.list', 'people.list', 'roles.list', 'devices.list', 'attendance.list', 'chatter.summary', 'drive_versions.list', 'workers.list', 'quotes.margin_analysis', 'projects.journal']) {
       expect([left, all.includes(left)]).toEqual([left, false]);
     }
   });
@@ -271,15 +271,27 @@ describe('each tool once (owner): French, DH, dates, printed numbers + ids', () 
     expect(nf).toMatchObject({ isError: true, text: 'Introuvable dans Mosaid.' });
   });
 
-  it('totaux: quotes by status, purchase KPIs, quote margins (costs: decision 6)', async () => {
+  it('totaux: quotes by status, purchase KPIs; marges_devis is refused and not offered (0223/0224)', async () => {
     const r = await callTool('owner', 'totaux', { type: 'devis', par: 'statut' });
     expect(r.text).toContain('- brouillon : 1 document(s) ; HT 10 333,33 DH ; TTC 12 400,00 DH');
     const k = await callTool('owner', 'totaux', { type: 'indicateurs_achats' });
     expect(k.text).toContain('Demandes de prix à envoyer : 1');
-    const m = await callTool('owner', 'totaux', { type: 'marges_devis' });
-    expect(m.isError).toBe(false);
-    // Only quotes made from an estimate carry a cost: none here (the role matrix checks who may read it).
-    expect(m.text).toBe('marges devis par statut :\n(aucune donnée)');
+    // R2-T17-001: even when a quote has estimate_cost_centimes (materials + production labour),
+    // totaux(type: "marges_devis") is not offered and is refused without leaking any cost or margin.
+    const list = await modern(app, access.owner!, 'tools/list');
+    const totauxTool = (list.body.result as { tools: { name: string; description?: string; inputSchema?: { properties?: { type?: { enum?: string[] } } } }[] }).tools.find(
+      (x) => x.name === 'totaux',
+    )!;
+    expect(totauxTool.description).not.toContain('marges_devis');
+    expect(totauxTool.inputSchema?.properties?.type?.enum).not.toContain('marges_devis');
+    await t.asAdmin((q) => q('UPDATE quotes SET estimate_cost_centimes = 600000, margin_bp = 4000 WHERE id = $1', [quote]));
+    try {
+      const m = await modern(app, access.owner!, 'tools/call', { name: 'totaux', arguments: { type: 'marges_devis' } });
+      expect(m.body.error ?? (m.body.result as { isError?: boolean })?.isError).toBeTruthy();
+      expect(m.raw).not.toMatch(/600000|6 000,00|costCentimes|marginCentimes|estimateCostCentimes/);
+    } finally {
+      await t.asAdmin((q) => q('UPDATE quotes SET estimate_cost_centimes = NULL, margin_bp = NULL WHERE id = $1', [quote]));
+    }
   });
 
   it('creances_clients / dettes_fournisseurs / compta_tableau_de_bord / tva_resume / caisses / paiements', async () => {
@@ -397,16 +409,6 @@ const CASES: Case[] = [
     tool: 'totaux',
     args: () => ({ type: 'devis' }),
     op: 'quotes.aggregate',
-    input: () => ({ rows: 'status', filters: [] }),
-    opRows: (d) => (d as { cells: Data[] }).cells,
-    toolRows: (s) => (s as { cellules: Data[] }).cellules,
-    key: 'rowKey',
-  },
-  {
-    name: 'totaux marges_devis',
-    tool: 'totaux',
-    args: () => ({ type: 'marges_devis' }),
-    op: 'quotes.margin_analysis',
     input: () => ({ rows: 'status', filters: [] }),
     opRows: (d) => (d as { cells: Data[] }).cells,
     toolRows: (s) => (s as { cellules: Data[] }).cellules,
@@ -715,5 +717,23 @@ describe('0224: hideMfgCosts', () => {
     expect(await call('items.get', {})).toEqual({ id: 'made' });
     expect(await call('customers.list', {})).toEqual({ rows: [] });
     expect(asked).toBe(1);
+  });
+
+  it('clean drops costCentimes, marginCentimes, estimateCostCentimes, estimate_cost_centimes while keeping unitCostCentimes on bought items', () => {
+    expect(
+      clean({
+        id: 'q1',
+        htCentimes: 100_000,
+        costCentimes: 60_000,
+        marginCentimes: 40_000,
+        estimateCostCentimes: 60_000,
+        estimate_cost_centimes: 60_000,
+        unitCostCentimes: 1_500,
+      }),
+    ).toEqual({
+      id: 'q1',
+      htCentimes: 100_000,
+      unitCostCentimes: 1_500,
+    });
   });
 });

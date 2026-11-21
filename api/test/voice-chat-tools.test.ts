@@ -102,12 +102,13 @@ describe('VOICE_TOOLS', () => {
     }
   });
 
-  it('none of its ops is stepUp; every op exists', () => {
+  it('none of its ops is stepUp; every op exists; quotes.margin_analysis is never reachable', () => {
     for (const name of VOICE_TOOLS) {
       for (const op of READ_TOOL_OPS[name]) {
         const e = all.get(op);
         expect([op, e !== undefined]).toEqual([op, true]);
         expect([op, e!.op.stepUp === true]).toEqual([op, false]);
+        expect(op).not.toBe('quotes.margin_analysis');
       }
     }
   });
@@ -145,6 +146,7 @@ describe('runVoiceTool refusals', () => {
       ['lister', { type: 'inconnu' }],
       ['caisses', { extra: 1 }],
       ['totaux', 'texte'],
+      ['totaux', { type: 'marges_devis' }],
     ] as const) {
       const r = await runVoiceTool(name, args, ctxOf(tools));
       expect([name, r]).toEqual([name, { text: BAD_SENTENCE, isError: true }]);
@@ -257,6 +259,10 @@ describe('functionDeclarations', () => {
     expect(consulter.properties.id!.format).toBeUndefined();
     const lister = decls.find((d) => d.name === 'lister')!.parameters as { properties: Record<string, { description?: string }> };
     expect(lister.properties.lignes!.description).toContain('10 au plus');
+    const totaux = decls.find((d) => d.name === 'totaux')!;
+    expect(totaux.description).not.toContain('marges_devis');
+    const totauxType = (totaux.parameters as { properties: Record<string, { enum?: string[] }> }).properties.type!;
+    expect(totauxType.enum).not.toContain('marges_devis');
   });
 
   it('toGeminiSchema: nullable unions, const, type arrays', () => {
