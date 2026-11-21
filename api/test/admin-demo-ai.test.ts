@@ -56,6 +56,8 @@ beforeAll(async () => {
     ids[p.ice] = r[0]!.id;
   }
   co = await seedCompany(t, 'IA Gamma SARL');
+  // 0422: with no budget row the limit is the plan's (Pro: 12 USD); pinned, the usage tests count on it
+  await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'pro' WHERE id = $1`, [co.companyId]));
   await t.asAdmin(async (q) => {
     await q('SET LOCAL session_replication_role = replica');
     for (const [task, model, cost, outcome] of [
@@ -220,7 +222,7 @@ describe('T28: AI usage — numbers only', () => {
     expect(r.body.rows).toEqual([
       {
         companyId: co.companyId, companyName: 'IA Gamma SARL', calls: 2, okCalls: 1, failedCalls: 1, inputTokens: 3000, outputTokens: 600,
-        cacheWriteTokens: 0, cacheReadTokens: 0, costMicroUsd: 5_000_000, limitMicroUsd: 10_000_000, pctUsed: 50,
+        cacheWriteTokens: 0, cacheReadTokens: 0, costMicroUsd: 5_000_000, limitMicroUsd: 12_000_000, pctUsed: 41.7,
       },
     ]);
     expect(r.raw).not.toContain(PROPOSAL);
@@ -231,7 +233,7 @@ describe('T28: AI usage — numbers only', () => {
   it('GET /ai/usage/:companyId: per task + model and per day; no proposal id, no user id', async () => {
     const r = await call(A.app, 'GET', `/admin/v1/ai/usage/${co.companyId}`, { cookie: lectCookie });
     expect(r.status, r.raw).toBe(200);
-    expect(r.body).toMatchObject({ companyId: co.companyId, companyName: 'IA Gamma SARL', limitMicroUsd: 10_000_000, costMicroUsd: 5_000_000 });
+    expect(r.body).toMatchObject({ companyId: co.companyId, companyName: 'IA Gamma SARL', limitMicroUsd: 12_000_000, costMicroUsd: 5_000_000 });
     expect(r.body.byTaskModel).toEqual([
       { task: 'tender_read', model: 'claude-sonnet-5-5', calls: 1, okCalls: 1, failedCalls: 0, inputTokens: 1500, outputTokens: 300, cacheWriteTokens: 0, cacheReadTokens: 0, costMicroUsd: 4_000_000 },
       { task: 'tender_go', model: 'claude-haiku-5-5', calls: 1, okCalls: 0, failedCalls: 1, inputTokens: 1500, outputTokens: 300, cacheWriteTokens: 0, cacheReadTokens: 0, costMicroUsd: 1_000_000 },

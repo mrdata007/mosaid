@@ -418,6 +418,8 @@ describe('create-company and reset-owner (server commands)', () => {
   it('grants the owner the full permission catalogue at login and after owner reset', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
+    // A new company starts on Pro (0420); on Marchés nothing is left out of me.permissions.
+    await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'marches' WHERE id = $1`, [c.companyId]));
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
     expect(roles[0]!.n).toBe(13); // 0079: + chef_chantier
     // The last 6 digits of his phone are refused as a PIN.
