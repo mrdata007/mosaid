@@ -325,7 +325,7 @@ Per language: 30 spoken questions on the demo company (cash, receivables, payabl
 
 **Set-up:**
 - Ali recorded the 10 questions of the recording script in one take: 43 s, one speaker, phone voice memo.
-- The file was cut at its pauses into 10 questions and read in place from `C:\dev\erp-dataoice-test\`; it was not copied into the repo.
+- The file was cut at its pauses into 10 questions and read in place from `C:\dev\erp-data\voice-test\`; it was not copied into the repo.
 - Same settings as the build: round 3 rules, 600 ms end-of-speech wait. Spend $0.06. **Gate total: $2.70 of $5.**
 
 | # | Question | Said's answer | Verdict |
