@@ -390,6 +390,15 @@ CREATE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_target_type 
       IF pay.direction <> 'in' OR p_value !~ '^[0-9]{1,5}$' THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
+      -- Security read M1: the rate is frozen once the payment is bounced / cancelled or the books hold anything of it
+      -- (any ledger entry or source-event row naming this payment id, whatever its source type: Task 6 will post payments).
+      IF pay.status IN ('bounced', 'cancelled') THEN
+        RAISE EXCEPTION 'invalid_transition';
+      END IF;
+      IF EXISTS (SELECT 1 FROM public.ledger_source_events e WHERE e.company_id = v_company AND e.source_id = p_target_id)
+         OR EXISTS (SELECT 1 FROM public.ledger_entries e WHERE e.company_id = v_company AND e.source_id = p_target_id) THEN
+        RAISE EXCEPTION 'document_linked';
+      END IF;
       v_rate := p_value::integer;
       IF NOT EXISTS (SELECT 1 FROM public.vat_rates r WHERE r.company_id = v_company AND r.rate_bp = v_rate AND r.active) THEN
         RAISE EXCEPTION 'invalid_rate';
