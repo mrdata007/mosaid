@@ -16,6 +16,11 @@ import './money.css';
 import { FacturesHorsDelai } from './hors-delai';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
+import './ledger.css';
+import { Journaux, PlanComptable } from './ledger.chart';
+import { Pieces } from './ledger.pieces';
+import { BalanceGenerale, Bilan, CompteResultat, GrandLivre } from './ledger.reports';
+import { Verrouillage } from './ledger.lock';
 import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
 import { ReleveClient } from './releve';
 import { REMISE_FORM, REMISES_LIST } from './remises';
@@ -38,5 +43,13 @@ export const SCREENS: AppScreens = {
   'balance-clients': { page: BalanceClients },
   'balance-fournisseurs': { page: BalanceFournisseurs },
   'rapport-taxes': { page: RapportTaxes },
+  'plan-comptable': { page: PlanComptable },
+  journaux: { page: Journaux },
+  pieces: { page: Pieces },
+  'grand-livre': { page: GrandLivre },
+  'balance-generale': { page: BalanceGenerale },
+  bilan: { page: Bilan },
+  'compte-resultat': { page: CompteResultat },
+  verrouillage: { page: Verrouillage },
   fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: supplierFormDef(CLIENT_FORM as never) },
 };

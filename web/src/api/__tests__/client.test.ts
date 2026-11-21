@@ -123,6 +123,13 @@ describe('callOp', () => {
     expect(t.count).toBe(1);
   });
 
+  it('ledger_mismatch keeps the detail (which checks differ); other bodies carry none', async () => {
+    const f = await failureOf(createClient(raw(409, { code: 'ledger_mismatch', detail: 'receivables (attendu 1, comptabilité 2)' })).callOp(mePermissions, {}));
+    expect(f).toMatchObject({ status: 409, code: 'ledger_mismatch', detail: 'receivables (attendu 1, comptabilité 2)' });
+    const g = await failureOf(createClient(raw(409, { code: 'period_locked' })).callOp(mePermissions, {}));
+    expect(g.detail).toBeUndefined();
+  });
+
   it('500 internal keeps the requestId', async () => {
     const f = await failureOf(createClient(raw(500, { code: 'internal', requestId: 'req-42' })).callOp(mePermissions, {}));
     expect(f).toMatchObject({ status: 500, code: 'internal', requestId: 'req-42' });

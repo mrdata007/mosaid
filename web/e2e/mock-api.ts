@@ -6,6 +6,7 @@ import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from
 import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
+import { ledgerServer, type LedgerOptions } from '../src/apps/comptabilite/ledger.fixtures';
 import { portfolioServer, type PortfolioOptions } from '../src/apps/comptabilite/portfolio.fixtures';
 import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
 import { driveServer, type DriveOptions } from '../src/apps/documents/fixtures';
@@ -64,6 +65,8 @@ export interface MockOptions {
   orders?: DemoOrder[];
   /** W5 Drive server options (the caller's codes and role for the folder rules, quota). */
   drive?: DriveOptions;
+  /** Ledger server options (state live / off / paused, settings, checks). */
+  ledger?: LedgerOptions;
   /** GW4 portfolio server options (today, the late-bill thresholds). */
   portfolio?: PortfolioOptions;
   /** The sales server of the quote forms (default formServer()); e.g. the CRM writes its draft quotes into it. */
@@ -96,6 +99,8 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     ...drive.entries,
     // GW4: cheques / LCN portfolio, deposit slips, customer statement, late supplier bills
     ...portfolioServer(opts.portfolio).entries,
+    // Ledger (plan Ledger Task 15): chart, entries, reports, months, checks, VAT, the writes
+    ...ledgerServer(opts.ledger).entries,
   ];
 }
 

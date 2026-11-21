@@ -12,12 +12,13 @@ import { useOp } from '../../api/query';
 import { i18n, LOCALE } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { DateInput } from '../../views/form/DateInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
+import { VatDeductionsTab, VatReturnTab } from './ledger.vat';
 import { todayIso } from './money';
 import '../../views/form/form.css';
 import '../../views/list/list.css';
@@ -322,7 +323,40 @@ function YearInput({ id, year, onChange }: { id: string; year: number; onChange:
   );
 }
 
+type VatTab = 'month' | 'return' | 'releve';
+
+/** Rapport de taxes: the month's VAT table, and (with ledger.view) the VAT return and the relevé des déductions of the ledger. */
 export function RapportTaxes() {
+  const a = useAction();
+  const label = useLabel();
+  const ledger = usePermissions().has('ledger.view');
+  const [tab, setTab] = useState<VatTab>('month');
+  const tabs: VatTab[] = ledger ? ['month', 'return', 'releve'] : ['month'];
+  if (tab === 'month' && tabs.length === 1) return <RapportTaxesMonth />;
+  return (
+    <div className="o-pf-view">
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <div className="o-content o-pf-content">
+        <div className="o-notebook">
+          <div className="o-notebook__tabs" role="tablist" aria-label={label(k('vat.tabs'))}>
+            {tabs.map((t) => (
+              <button key={t} type="button" role="tab" id={`vat-tab-${t}`} aria-selected={tab === t} aria-controls={`vat-panel-${t}`} className="o-notebook__tab" onClick={() => setTab(t)}>
+                {label(`compta:ledger.vat.tab.${t}` as LabelKey)}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id={`vat-panel-${tab}`} aria-labelledby={`vat-tab-${tab}`} className="o-notebook__panel">
+            {tab === 'month' && <RapportTaxesMonth embedded />}
+            {tab === 'return' && <VatReturnTab />}
+            {tab === 'releve' && <VatDeductionsTab />}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RapportTaxesMonth({ embedded = false }: { embedded?: boolean }) {
   const a = useAction();
   const label = useLabel();
   const ids = useId();
@@ -332,10 +366,8 @@ export function RapportTaxes() {
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else body = <VatTables v={q.data} />;
-  return (
-    <div className="o-pf-view">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
-      <div className="o-content o-pf-content">
+  const content = (
+    <>
         <p className="o-pf-legal" role="note">
           {label(k('vat.note'))}
         </p>
@@ -373,7 +405,13 @@ export function RapportTaxes() {
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
           {body}
         </div>
-      </div>
+    </>
+  );
+  if (embedded) return content;
+  return (
+    <div className="o-pf-view">
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <div className="o-content o-pf-content">{content}</div>
     </div>
   );
 }

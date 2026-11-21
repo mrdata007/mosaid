@@ -35,6 +35,7 @@ import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
 import { AttachFileDialog, ConfirmBillDialog } from './bills.dialogs';
+import { billLedgerActions } from './ledger.fields';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
@@ -398,7 +399,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     smartButtons: (r) =>
       paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),
     actions: billActions,
-    gear: (r) => (r && r.payments.some((p) => !p.released) ? [releaseAction] : []),
+    gear: (r) => (r ? [...(r.payments.some((p) => !p.released) ? [releaseAction] : []), ...billLedgerActions(r)] : []),
     left: [
       { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
       field('supplierRef', b('fields.reference'), 'char'),
