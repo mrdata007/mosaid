@@ -57,11 +57,39 @@ type LazyCatalogues = {
 export type LazyNamespace = keyof LazyCatalogues;
 type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shell; plan: typeof plan; admin: typeof admin } & LazyCatalogues;
 
+import { applyDirection, saveLanguage, type AppLanguage } from './direction';
+
 export const defaultNS = 'common';
 /** The catalogue as typed for the keys (all of it); at run time an app's part is complete once its screens loaded. */
 export const resources = { fr: { common, auth, shell, plan, ...labels } } as unknown as { readonly fr: Catalogues };
 export const LOCALE = 'fr-MA';
 export type Namespace = keyof Catalogues;
+
+const AR_LOADERS: Record<LazyNamespace, () => Promise<{ default: Record<string, unknown> }>> = {
+  views: () => import('./ar/views.json'),
+  ventes: () => import('./ar/ventes.json'),
+  compta: () => import('./ar/compta.json'),
+  achats: () => import('./ar/achats.json'),
+  inventaire: () => import('./ar/inventaire.json'),
+  fabrication: () => import('./ar/fabrication.json'),
+  documents: () => import('./ar/documents.json'),
+  projet: () => import('./ar/projet.json'),
+  marches: () => import('./ar/marches.json'),
+  verification: () => import('./ar/verification.json'),
+  chantiers: () => import('./ar/chantiers.json'),
+  contacts: () => import('./ar/contacts.json'),
+  employes: () => import('./ar/employes.json'),
+  parametres: () => import('./ar/parametres.json'),
+  accueil: () => import('./ar/accueil.json'),
+  pointage: () => import('./ar/pointage.json'),
+  crm: () => import('./ar/crm.json'),
+  inbox: () => import('./ar/inbox.json'),
+  poste: () => import('./ar/poste.json'),
+};
+
+const loadedNamespaces = new Set<LazyNamespace>();
+const loadedArNamespaces = new Set<LazyNamespace>();
+let arCorePromise: Promise<void> | null = null;
 
 export const i18n = i18next.createInstance();
 void i18n.use(initReactI18next).init({
@@ -73,9 +101,59 @@ void i18n.use(initReactI18next).init({
   initAsync: false,
   interpolation: { escapeValue: false }, // React escapes already
   returnNull: false,
+  react: { bindI18n: 'languageChanged loaded', bindI18nStore: 'added' },
 });
+
+async function loadArabicCore(): Promise<void> {
+  if (!arCorePromise) {
+    arCorePromise = Promise.all([
+      import('./ar/common.json'),
+      import('./ar/auth.json'),
+      import('./ar/shell.json'),
+      import('./ar/plan.json'),
+      import('virtual:i18n-labels-ar'),
+    ]).then(([arCommon, arAuth, arShell, arPlan, arLabels]) => {
+      i18n.addResourceBundle('ar', 'common', arCommon.default, true, true);
+      i18n.addResourceBundle('ar', 'auth', arAuth.default, true, true);
+      i18n.addResourceBundle('ar', 'shell', arShell.default, true, true);
+      i18n.addResourceBundle('ar', 'plan', arPlan.default, true, true);
+      for (const [ns, data] of Object.entries(arLabels.default)) {
+        i18n.addResourceBundle('ar', ns, data, true, false);
+      }
+    });
+  }
+  await arCorePromise;
+}
+
+async function loadArabicNamespace(ns: LazyNamespace): Promise<void> {
+  if (loadedArNamespaces.has(ns)) return;
+  const mod = await AR_LOADERS[ns]();
+  loadedArNamespaces.add(ns);
+  i18n.addResourceBundle('ar', ns, mod.default, true, true);
+}
 
 /** Adds an app's full catalogue over its first-load labels (ns/<ns>.ts). */
 export function addNamespace<N extends LazyNamespace>(ns: N, data: LazyCatalogues[N]): void {
+  loadedNamespaces.add(ns);
   i18n.addResourceBundle('fr', ns, data, true, true);
+  if (i18n.language === 'ar') {
+    void loadArabicNamespace(ns);
+  }
+}
+
+export function currentLanguage(): AppLanguage {
+  return i18n.language === 'ar' ? 'ar' : 'fr';
+}
+
+/** Switches the UI language ('fr' or 'ar'), lazily loading Arabic catalogues and applying dir="rtl" / lang. */
+export async function setLanguage(lng: AppLanguage, doc?: Document, search?: string): Promise<void> {
+  if (lng === 'ar') {
+    await loadArabicCore();
+    await Promise.all([...loadedNamespaces].map(loadArabicNamespace));
+  }
+  saveLanguage(lng);
+  const targetDoc = doc ?? (typeof document !== 'undefined' ? document : undefined);
+  const targetSearch = search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  if (targetDoc) applyDirection(targetDoc, targetSearch, lng);
+  await i18n.changeLanguage(lng);
 }

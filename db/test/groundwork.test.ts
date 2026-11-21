@@ -69,8 +69,9 @@ describe('template roles from template_role_permissions (0019)', () => {
     // 60 from 0068 (tenders.view, tenders.manage, tenders.submit); 61 from 0089 (pricelists.manage); 62 from 0098 (connectors.link, no template);
     // 65 from 0115 (inbox.submit, inbox.view, inbox.process); 68 from 0130 (contracts.view, contracts.manage, contracts.post); 72 from 0145 (crm.view, crm.view_all, crm.manage, crm.configure);
     // 73 from 0165 (credit.manage); 74 from 0166 (sales.own); 75 from 0195 (data.import, admin template).
-    expect(PERMISSION_CODES.length).toBe(75);
-    expect((await codes('admin')).length).toBe(75 - 5 - 1);
+    // sage-task-3 adds three bank permissions to the admin template.
+    expect(PERMISSION_CODES.length).toBe(78);
+    expect((await codes('admin')).length).toBe(78 - 5 - 1);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);

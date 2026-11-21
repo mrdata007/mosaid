@@ -139,6 +139,10 @@ export const PERMISSIONS: readonly Permission[] = [
   // own op still checks its own code. Template admin only (owner holds every code); never a shop phone,
   // never an AI connector.
   { code: 'data.import', requires: [], shopSafe: false, connectorSafe: false },
+  // sage-task-3
+  { code: 'bank.view', requires: ['cash.view', 'payments.view', 'supplier_payments.view'], shopSafe: false, connectorSafe: false },
+  { code: 'bank.import', requires: ['bank.view'], shopSafe: false, connectorSafe: false },
+  { code: 'bank.reconcile', requires: ['bank.view', 'payments.record', 'supplier_payments.record'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -282,6 +286,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'inbox.process',
     // 0165
     'credit.manage',
+    // sage-task-3
+    'bank.view', 'bank.import', 'bank.reconcile',
   ],
   rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit'],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).

@@ -18,7 +18,8 @@
 // written "user:password", e.g. Twilio's "AccountSid:AuthToken"). The template is checked at start.
 // Presets for Twilio (SMS) and Brevo (e-mail): deploy/mosaid.env.example. 2xx = sent; anything else, or 10 s without an answer, is a failure (the
 // route logs recovery_send_failed:<channel>; the code, the address and the key are never logged).
-import type { RecoveryMessage, RecoverySender } from './recovery.js';
+import type { MailLang } from '../mail/templates.js';
+import type { AuthCodePurpose, RecoveryMessage, RecoverySender } from './recovery.js';
 
 export type Channel = 'sms' | 'email';
 
@@ -43,8 +44,51 @@ export const DEFAULT_EMAIL_BODY = '{"to":"{{to}}","subject":"{{subject}}","text"
 export const DEFAULT_AUTH = 'Authorization: Bearer {{key}}';
 
 export const RECOVERY_SUBJECT = 'Mosaid : code de récupération';
-export const recoveryText = (code: string) =>
-  `Mosaid : votre code de récupération est ${code}. Il expire dans 10 minutes. Ne le donnez à personne.`;
+export const RECOVERY_SUBJECT_AR = 'Mosaid : رمز الاسترداد';
+
+const AUTH_SUBJECTS: Record<AuthCodePurpose, Record<MailLang, string>> = {
+  recovery: {
+    fr: RECOVERY_SUBJECT,
+    ar: RECOVERY_SUBJECT_AR,
+  },
+  email_verify: {
+    fr: 'Mosaid : code de vérification de votre e-mail',
+    ar: 'Mosaid : رمز التحقق من بريدك الإلكتروني',
+  },
+  password_reset: {
+    fr: 'Mosaid : code de réinitialisation du mot de passe',
+    ar: 'Mosaid : رمز إعادة تعيين كلمة المرور',
+  },
+};
+
+export function authCodeSubject(purpose: AuthCodePurpose = 'recovery', lang: MailLang = 'fr'): string {
+  return AUTH_SUBJECTS[purpose][lang];
+}
+
+export function authCodeText(code: string, purpose: AuthCodePurpose = 'recovery', lang: MailLang = 'fr'): string {
+  if (lang === 'ar') {
+    switch (purpose) {
+      case 'email_verify':
+        return `Mosaid : رمز التحقق من بريدك الإلكتروني هو ${code}. تنتهي صلاحيته خلال 10 دقائق. لا تشاركه مع أي شخص.`;
+      case 'password_reset':
+        return `Mosaid : رمز إعادة تعيين كلمة المرور الخاصة بك هو ${code}. تنتهي صلاحيته خلال 10 دقائق. لا تشاركه مع أي شخص.`;
+      case 'recovery':
+      default:
+        return `Mosaid : رمز الاسترداد الخاص بك هو ${code}. تنتهي صلاحيته خلال 10 دقائق. لا تشاركه مع أي شخص.`;
+    }
+  }
+  switch (purpose) {
+    case 'email_verify':
+      return `Mosaid : votre code de vérification d'e-mail est ${code}. Il expire dans 10 minutes. Ne le donnez à personne.`;
+    case 'password_reset':
+      return `Mosaid : votre code de réinitialisation du mot de passe est ${code}. Il expire dans 10 minutes. Ne le donnez à personne.`;
+    case 'recovery':
+    default:
+      return `Mosaid : votre code de récupération est ${code}. Il expire dans 10 minutes. Ne le donnez à personne.`;
+  }
+}
+
+export const recoveryText = (code: string, lang: MailLang = 'fr') => authCodeText(code, 'recovery', lang);
 
 const PLACEHOLDER = /\{\{(to|text|subject|from|key|fromName|replyTo)\}\}/g;
 
@@ -143,7 +187,9 @@ export function httpRecoverySender(
       const c = m.channel === 'sms' ? p.sms : p.email;
       if (!c && fallback) return fallback.send(m);
       if (!c) throw new Error(`recovery_channel_off:${m.channel}`);
-      const v = { to: m.to, text: recoveryText(m.code), subject: RECOVERY_SUBJECT, from: c.from, key: c.key };
+      const lang = m.lang ?? 'fr';
+      const purpose = m.purpose ?? 'recovery';
+      const v = { to: m.to, text: authCodeText(m.code, purpose, lang), subject: authCodeSubject(purpose, lang), from: c.from, key: c.key };
       const res = await fetcher(c.url, {
         method: 'POST',
         // The header gets the raw key (or its base64); the body gets JSON-escaped / URL-encoded values.
