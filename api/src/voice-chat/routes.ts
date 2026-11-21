@@ -29,7 +29,7 @@ import { sha256hex } from '../auth/session.js';
 import { authTx } from '../oauth/store.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
-import { voiceChatStatusEntry } from '../registry/voice-chat.js';
+import { companyEnableVoiceChatEntry, voiceChatStatusEntry } from '../registry/voice-chat.js';
 import { LIMITS, VoiceBridge, type BrowserLink, type EndReason, type FinishInfo } from './bridge.js';
 import type { FunctionDeclaration, LiveClient } from './live.js';
 import { systemPrompt, type AppLanguage } from './prompt.js';
@@ -45,17 +45,21 @@ export const LIVE_VOICES: Record<'badr' | 'ghalia', string> = { badr: 'Orus', gh
 
 export type VoiceChatMode = 'off' | 'fake' | 'gemini';
 
-/** voice_chat.status answering with this server's flag and caps (the plain REGISTRY holds `available: false`). */
+/** voice_chat.status and company.enable_voice_chat bound to this server's flag and caps (plain REGISTRY holds `available: false`). */
 export function withVoiceChatStatus(
   registry: ReadonlyMap<string, RegistryEntry>,
   o: { available: boolean; dayMinutes: number; monthMinutes: number },
 ): ReadonlyMap<string, RegistryEntry> {
-  const current = registry.get('voice_chat.status');
-  if (!current) return registry;
-  const entry = voiceChatStatusEntry({ available: o.available, model: VOICE_CHAT_MODEL, dayMinutes: o.dayMinutes, monthMinutes: o.monthMinutes });
-  if (current.op !== entry.op) return registry;
+  const status = registry.get('voice_chat.status');
+  const enable = registry.get('company.enable_voice_chat');
+  const statusEntry = voiceChatStatusEntry({ available: o.available, model: VOICE_CHAT_MODEL, dayMinutes: o.dayMinutes, monthMinutes: o.monthMinutes });
+  const enableEntry = companyEnableVoiceChatEntry(o.available);
+  const swapStatus = status !== undefined && status.op === statusEntry.op;
+  const swapEnable = enable !== undefined && enable.op === enableEntry.op;
+  if (!swapStatus && !swapEnable) return registry;
   const copy = new Map(registry);
-  copy.set('voice_chat.status', entry);
+  if (swapStatus) copy.set('voice_chat.status', statusEntry);
+  if (swapEnable) copy.set('company.enable_voice_chat', enableEntry);
   return copy;
 }
 
