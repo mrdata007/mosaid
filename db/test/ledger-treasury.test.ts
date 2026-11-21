@@ -559,7 +559,8 @@ describe('security read fixes', () => {
     expect(await entriesOf(Y.co.companyId, 'vat_withholding', w)).toHaveLength(1);
   });
 
-  it.todo('Task 13: cancel_vat_withholding_once -> document_linked once a declared VAT return counted it; the VAT sheet nets it at cancelled_on');
+  // Task 13 (0241): cancel_vat_withholding_once -> document_linked once a declared return contains it, and the VAT sheet nets it at
+  // cancelled_on: tested in ledger-vat.test.ts.
 });
 
 describe('guards', () => {

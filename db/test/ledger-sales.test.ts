@@ -181,7 +181,8 @@ describe('invoice entry', () => {
     expect(texts(e)).toEqual(['Cr 4455 2000', 'Cr 7124 10000', 'Cr 7124 30000', 'Dr 3421 42000'].sort());
     expect(e!.lines.find((x) => x.txt === 'Cr 7124 30000')!.rate).toBe(0); // 0 % line: revenue tagged rate 0, no VAT line for it
     expect(e!.lines.filter((x) => x.txt.startsWith('Cr 4455')).map((x) => [x.rate, x.base])).toEqual([[2000, '10000']]);
-    await expect(setOption(M.as('office'), 'invoice_line', zero!, 'exemption_kind', 'out_of_scope')).rejects.toThrow('already_decided');
+    // Task 13 (0241): a posted line can still be re-tagged until a declared return counted it
+    await setOption(M.as('office'), 'invoice_line', zero!, 'exemption_kind', 'out_of_scope');
     await expectClean(M);
   });
 
