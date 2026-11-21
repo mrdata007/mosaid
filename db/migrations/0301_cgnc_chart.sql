@@ -1,4 +1,4 @@
--- 0231: the CGNC chart of accounts, per company (plan 2026-11-20, Task 2; normal review + the accountant signs the list).
+-- 0301: the CGNC chart of accounts, per company (plan 2026-11-20, Task 2; normal review + the accountant signs the list).
 --
 -- 1. cgnc_accounts (global, read-only reference): the Moroccan chart, classes 1 to 8, from db/data/cgnc.csv
 --    (generated INSERTs between the two marker lines below; db/scripts/cgnc-to-sql.ts, checked by a test).
@@ -11,7 +11,7 @@
 -- 3. app._seed_ledger_accounts(company): copies the chart into ledger_accounts (levels 1-3 are groups, every 4- and
 --    5-digit account is postable; template rows from_template = true) and adds the technical ones (technical = true).
 --    Parent = the longest existing shorter code. Run by a trigger on company creation and a back-fill.
---    The AFTER INSERT audit trigger of 0230 now also skips technical rows (seeding is not an edit).
+--    The AFTER INSERT audit trigger of 0300 now also skips technical rows (seeding is not an edit).
 -- 4. app.save_ledger_account(p_id, p_fields): ledger.setup. Creates a sub-account under an existing 4- or 5-digit
 --    account (digits only, at most 10, name 1-200), or edits a company-made one (name, active, code). Template and
 --    technical rows -> immutable_row. A code change on an account with lines or sub-accounts -> account_in_use.

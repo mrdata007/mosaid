@@ -1,4 +1,4 @@
-// The general ledger ops (Task 14, plan 2026-11-20-plan-ledger-cgnc.md D8 / D9; database 0230-0243). Reads: fixed SELECTs on the
+// The general ledger ops (Task 14, plan 2026-11-20-plan-ledger-cgnc.md D8 / D9; database 0300-0313). Reads: fixed SELECTs on the
 // ledger tables (row security: ledger.view) or on the database's own report functions (each runs app.require_permission
 // itself); the tables are read behind a MATERIALIZED require_permission CTE so a role without ledger.view gets
 // forbidden_role, not an empty answer. NO read writes. Writes: one app.* call each; every one is stepUp in the contract (the

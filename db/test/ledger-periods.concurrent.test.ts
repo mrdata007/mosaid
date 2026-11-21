@@ -1,6 +1,6 @@
-// Ledger Task 10 (0238), PG 16 ONLY (skipped on PGlite, which has one connection):
+// Ledger Task 10 (0308), PG 16 ONLY (skipped on PGlite, which has one connection):
 //   1. a posting and a lock of the same month: the posting read the month as open, waits for the lock, and fails period_locked
-//      (the guard trigger of 0238); never an unnumbered entry in a locked month;
+//      (the guard trigger of 0308); never an unnumbered entry in a locked month;
 //   3. a lock of month N+1 and an unlock of month N: serialised, the lock then fails invalid_transition.
 //   2. a stock movement that commits while the lock has already computed its target: the month stays at zero difference (the
 //      check keeps only what the lock's snapshot saw) and the next month's entry carries the movement.

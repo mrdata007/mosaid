@@ -1,5 +1,5 @@
 // `npm run ledger-activate -- --company <uuid> --user <owner uuid> --books-start YYYY-MM-01 --recovers-vat yes|no --operator "<name>" [--dry-run] [--event <uuid>]`
-// Switches a company's ledger on (app.ledger_activate_once, 0237) or, with --dry-run, does everything and rolls it back
+// Switches a company's ledger on (app.ledger_activate_once, 0307) or, with --dry-run, does everything and rolls it back
 // (app.ledger_activate, dry run: prints the carry-in totals and the checks). For a company with history: the API cuts a
 // request at 15 s (executor.ts) and answers ledger_cli_required; this command has NO time limit. Run by us on the server,
 // as the migration login (DATABASE_ADMIN_URL), like create-company. It acts AS the named owner: one transaction, SET LOCAL

@@ -342,7 +342,7 @@ export const COMPTABILITE: AppDef = {
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
-    // The ledger (db 0230-0243, plan Ledger Task 15): no menu entry without ledger.view; each screen is a page of its own
+    // The ledger (db 0300-0313, plan Ledger Task 15): no menu entry without ledger.view; each screen is a page of its own
     'plan-comptable': compta('compta:menu.plan-comptable', ['ledger.view']),
     journaux: compta('compta:menu.journaux', ['ledger.view']),
     pieces: compta('compta:menu.pieces', ['ledger.view']),

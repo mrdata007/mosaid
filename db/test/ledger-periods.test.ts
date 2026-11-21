@@ -1,4 +1,4 @@
-// Ledger Task 10 (0238): fiscal months, legal numbers, advances to 4421, month-end stock entry with a key per lock,
+// Ledger Task 10 (0308): fiscal months, legal numbers, advances to 4421, month-end stock entry with a key per lock,
 // year close (accrual, closing entry, a-nouveaux pair) and reopen.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (Task 10, D3 monthly mode, D4 customer advances, D5).
 // Made-up amounts, fixed past dates (2025). Every case ends with expectLedgerClean (blocking rows only).

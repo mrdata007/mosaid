@@ -1,4 +1,4 @@
--- 0236: stock and production post to the ledger (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 7, D3 + D4).
+-- 0306: stock and production post to the ledger (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 7, D3 + D4).
 --
 -- Pure builder + thin poster + trigger, like every ledger source:
 --  1. app._ledger_lines_stock_movement(id) returns jsonb - PURE as to the books (writes nothing in the ledger; the only

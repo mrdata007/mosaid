@@ -414,7 +414,7 @@ describe('logs', () => {
 });
 
 describe('create-company and reset-owner (server commands)', () => {
-  it('create-company -> owner phone -> PIN -> login -> all 79 codes (0045: chatter.post; 0064: drive.*; 0066: tasks.manage, timesheets.*; 0068: tenders.*; 0079: sites.*, site_requests.draft; 0080: attendance.*; 0089: pricelists.manage; 0098: connectors.link; 0115: inbox.*; 0130: contracts.*; 0145: crm.*; 0165: credit.manage; 0166: sales.own; 0195: data.import; 0230: ledger.view, ledger.post_manual, ledger.setup, periods.close); locked owner -> reset-owner -> new phone works', async () => {
+  it('create-company -> owner phone -> PIN -> login -> all 79 codes (0045: chatter.post; 0064: drive.*; 0066: tasks.manage, timesheets.*; 0068: tenders.*; 0079: sites.*, site_requests.draft; 0080: attendance.*; 0089: pricelists.manage; 0098: connectors.link; 0115: inbox.*; 0130: contracts.*; 0145: crm.*; 0165: credit.manage; 0166: sales.own; 0195: data.import; 0300: ledger.view, ledger.post_manual, ledger.setup, periods.close); locked owner -> reset-owner -> new phone works', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));

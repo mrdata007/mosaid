@@ -9,7 +9,7 @@ import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type Seed
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 export const AUDITED_TABLES = [
-  // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
+  // Ledger (0300): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',
   'fiscal_years',

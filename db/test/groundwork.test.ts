@@ -68,7 +68,7 @@ describe('template roles from template_role_permissions (0019)', () => {
     // sites.manage, site_requests.draft); 57 from 0080 (attendance.draft, attendance.approve);
     // 60 from 0068 (tenders.view, tenders.manage, tenders.submit); 61 from 0089 (pricelists.manage); 62 from 0098 (connectors.link, no template);
     // 65 from 0115 (inbox.submit, inbox.view, inbox.process); 68 from 0130 (contracts.view, contracts.manage, contracts.post); 72 from 0145 (crm.view, crm.view_all, crm.manage, crm.configure);
-    // 73 from 0165 (credit.manage); 74 from 0166 (sales.own); 75 from 0195 (data.import, admin template); 79 from 0230 (ledger.view, ledger.post_manual, ledger.setup, periods.close; none in admin).
+    // 73 from 0165 (credit.manage); 74 from 0166 (sales.own); 75 from 0195 (data.import, admin template); 79 from 0300 (ledger.view, ledger.post_manual, ledger.setup, periods.close; none in admin).
     expect(PERMISSION_CODES.length).toBe(79);
     expect((await codes('admin')).length).toBe(79 - 9 - 1);
     expect(await codes('owner')).toEqual([]);

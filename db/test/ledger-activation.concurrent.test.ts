@@ -1,4 +1,4 @@
-// Ledger Task 8 (0237), PG 16 ONLY (skipped on PGlite, which has one connection):
+// Ledger Task 8 (0307), PG 16 ONLY (skipped on PGlite, which has one connection):
 // activation while a payment and a stock receipt are in flight, each ends with exactly ONE entry and nobody deadlocks.
 //   1. in flight BEFORE: a payment and a receipt are written and not yet committed (their ledger triggers see the ledger off
 //      and hold the settings row FOR SHARE); the activation waits for them (FOR UPDATE), they commit, it then replays them.

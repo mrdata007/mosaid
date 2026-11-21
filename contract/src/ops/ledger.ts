@@ -1,6 +1,6 @@
-// The general ledger (database 0230-0243, plan 2026-11-20-plan-ledger-cgnc.md D8 / D9, Task 14): the chart, the
+// The general ledger (database 0300-0313, plan 2026-11-20-plan-ledger-cgnc.md D8 / D9, Task 14): the chart, the
 // journals, entries, the accountant's reports, the checks, month locks, year close, the activation and the manual /
-// setup writes. The VAT return, the relevé, its CSV, the declaration and the opening VAT are at the end (0241).
+// setup writes. The VAT return, the relevé, its CSV, the declaration and the opening VAT are at the end (0311).
 //
 // Rights (all checked in the database): ledger.view reads everything; ledger.setup saves accounts, rules, settings, the
 // item nature and the account of a bill line; ledger.post_manual makes / reverses a manual entry; periods.close locks a
@@ -491,7 +491,7 @@ export const ledgerPause = defineOp({ name: 'ledger.pause', input: z.strictObjec
 /** Owner. Replays what was typed during the pause; ledger_mismatch (with detail) if the checks differ. Answer = the company id. */
 export const ledgerResume = defineOp({ name: 'ledger.resume', input: z.strictObject({ clientEventId: Id }), output: IdAnswer, stepUp: true });
 
-// ---- VAT (database 0241) ----------------------------------------------------------------------------
+// ---- VAT (database 0311) ----------------------------------------------------------------------------
 
 const VatPeriodKind = z.enum(['monthly', 'quarterly']);
 /** period = the month (1..12) or the quarter (1..4); kind null = the company's VAT period setting. */

@@ -1,4 +1,4 @@
-// Ledger Task 3 (0232): posting rules, frozen item nature (and its reclass entry), company settings.
+// Ledger Task 3 (0302): posting rules, frozen item nature (and its reclass entry), company settings.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md + the QA notes T6-T10 (customer_advances / supplier_advances,
 // cheques_issued as a control key, stock_posting switch, reclass in both modes, no account code in function bodies).
 // Stock values are stored values (opening movements); "today" is the database's app.today().
@@ -220,7 +220,7 @@ describe('security read fixes (H1, H2, M3, L3, L7, M6)', () => {
     await saveSettings(o, { vat_prorata_bp: 10000 });
   });
 
-  it('H2 (rewritten with Task 13, 0241): after a declared VAT return the VAT settings still change, from the first period not yet declared; other settings stay free', async () => {
+  it('H2 (rewritten with Task 13, 0311): after a declared VAT return the VAT settings still change, from the first period not yet declared; other settings stay free', async () => {
     const o = as(C, 'owner');
     await t.asUser(o, (q) => q('SELECT app.declare_vat_return_once($1, 2025, 1)', [randomUUID()]));
     await saveSettings(o, { vat_regime: 'debit' });
@@ -479,8 +479,8 @@ describe('isolation, rights, no account number in function bodies', () => {
     await expect(t.asUser(owner(), (q) => q('SELECT 1 FROM ledger_rule_defaults'))).rejects.toThrow(/permission denied/);
   });
 
-  it('no 4- to 6-digit account number is quoted inside any function body of 0230, 0231, 0232 (they live in the seed tables)', () => {
-    for (const f of ['0230_ledger_core.sql', '0231_cgnc_chart.sql', '0232_ledger_rules.sql']) {
+  it('no 4- to 6-digit account number is quoted inside any function body of 0300, 0301, 0302 (they live in the seed tables)', () => {
+    for (const f of ['0300_ledger_core.sql', '0301_cgnc_chart.sql', '0302_ledger_rules.sql']) {
       const sql = readFileSync(`${MIGRATIONS_DIR}${f}`, 'utf-8');
       const bodies = [...sql.matchAll(/\$\$([\s\S]*?)\$\$/g)].map((m) => m[1]!);
       expect(bodies.length).toBeGreaterThan(0);

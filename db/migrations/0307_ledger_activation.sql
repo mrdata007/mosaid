@@ -1,4 +1,4 @@
--- 0237: books start, activation, replay, pause (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 8 + D6; REVIEW STOP: money, history).
+-- 0307: books start, activation, replay, pause (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 8 + D6; REVIEW STOP: money, history).
 --
 -- LOCK RULE (plan, Global Constraints): the ledger takes ledger_settings (FOR SHARE) and one fiscal_periods row (FOR SHARE)
 -- wherever a fact row is written, in the middle of business transactions, not last. So any function that locks
@@ -10,7 +10,7 @@
 -- What this file adds
 --  1. ledger_activations (one row per company: books_start, owner's VAT answer, the result of the run).
 --  2. app._ledger_pending_events(company): every event the 8 source tables expect in ledger_source_events (the list the
---     triggers of 0233-0236 follow), minus the ones that already have a row there. Used by the carry-in, the replay and the
+--     triggers of 0303-0306 follow), minus the ones that already have a row there. Used by the carry-in, the replay and the
 --     events_posted check, so the three always agree on what "handled" means (a skip row counts as handled).
 --  3. app._ledger_carry_in(company, start) (D6 step 3). Everything dated BEFORE books_start becomes numbered-at-once opening
 --     entries (journal AN, origin opening, dated books_start, source type ledger_carry_in) against the opening account:
@@ -28,17 +28,17 @@
 --     books_start and the carry-in key, nothing else. Every event dated before the start is then marked before_start.
 --  4. app._ledger_replay(company, from) (D6 step 4 and the pause exit): every pending event dated on or after `from`, in date
 --     order, originals before reversals (an expense's confirm before its cancel, a movement before its reversal), through the
---     POSTERS of 0233-0236 (never the pure parts). An expense cancel whose confirm was carried in (no entry) reverses the
+--     POSTERS of 0303-0306 (never the pure parts). An expense cancel whose confirm was carried in (no entry) reverses the
 --     confirm's lines (see 5).
---  5. app._ledger_lines_expense restated (0234 is another lane's file; ONE change, in the cancel branch): a cancel whose
+--  5. app._ledger_lines_expense restated (0304 is another lane's file; ONE change, in the cancel branch): a cancel whose
 --     confirm is marked before_start has no entry to swap, so it swaps the lines the confirm builder returns now. Without it
---     that cancel stays unhandled forever (events_posted red). Everything else is the 0234 body, unchanged.
+--     that cancel stays unhandled forever (events_posted red). Everything else is the 0304 body, unchanged.
 --  6. app.ledger_activate(start, recovers_vat, dry_run), app.ledger_activate_once(event, start, recovers_vat),
 --     app.ledger_pause(), app.ledger_resume_once(event). Owner only (activation also needs periods.close). A dry run does all
 --     the work inside a sub-transaction and rolls it back, then returns the checks; a real run that is not clean raises
 --     ledger_mismatch (nothing is recorded, the same request can be retried after the fix).
 --  7. app._ledger_checks_activation(as_of): rows events_posted (blocking) and opening_account (the balance of 8900, NOT blocking
---     here: it blocks the first year close, Task 10). The lead adds ONE line to app.ledger_checks in 0243 (see STATUS).
+--     here: it blocks the first year close, Task 10). The lead adds ONE line to app.ledger_checks in 0313 (see STATUS).
 --  8. app.ledger_checks_by_partner(kind[, as_of]): drill-down of receivables / payables per partner.
 --  9. A guard trigger on ledger_settings: no stock-mode change while paused (live = false after books_start was set).
 --
@@ -169,7 +169,7 @@ CREATE TRIGGER ledger_pause_guard BEFORE INSERT OR UPDATE OF status ON public.su
 -- 3. The events the triggers expect, and which of them have no source-event row yet
 -- ---------------------------------------------------------------------------------------------
 
--- One row per (source type, source id, event). The list follows the triggers of 0233-0236 exactly:
+-- One row per (source type, source id, event). The list follows the triggers of 0303-0306 exactly:
 --   invoice/post (status posted), invoice_holdback/release (retenue_garantie with released_on), supplier_invoice/confirm,
 --   expense/confirm (confirmed, or cancelled after a confirm) and expense/cancel, payment/status:<seq> (every history row),
 --   cash_movement/move (every row), stock_movement/move (every row), vat_withholding/record and /cancel.
@@ -269,7 +269,7 @@ CREATE FUNCTION app._ledger_event_post(p_type text, p_id uuid, p_event text) RET
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 4. Expense cancel after a carried-in confirm (restated from 0234; the cancel branch only)
+-- 4. Expense cancel after a carried-in confirm (restated from 0304; the cancel branch only)
 -- ---------------------------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION app._ledger_lines_expense(p_id uuid, p_event text) RETURNS jsonb
@@ -308,7 +308,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_expense(p_id uuid, p_event text) RE
       v_day := app._casablanca_day(e.cancelled_at);
       IF v_entry IS NULL THEN
         -- Task 8: the confirm was carried in at activation (before books_start, no entry): the cancel reverses what the
-        -- confirm builder returns now. Any other missing confirm keeps the 0234 answer (NULL: nothing to reverse yet).
+        -- confirm builder returns now. Any other missing confirm keeps the 0304 answer (NULL: nothing to reverse yet).
         IF NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
                         WHERE ev.company_id = e.company_id AND ev.source_type = 'expense' AND ev.source_id = e.id
                           AND ev.source_event = 'confirm' AND ev.reason = 'before_start') THEN
@@ -539,7 +539,7 @@ CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
       IF v_n % 1000 = 0 THEN
         ANALYZE public.ledger_entries; ANALYZE public.ledger_lines; ANALYZE public.ledger_source_events;
       END IF;
-      -- A cancel with no confirm entry to reverse writes no row of its own (0234): inside a replay the confirm came first, so
+      -- A cancel with no confirm entry to reverse writes no row of its own (0304): inside a replay the confirm came first, so
       -- if it is still missing there is nothing to reverse and the event is handled.
       IF r.source_type = 'expense' AND r.source_event = 'cancel'
          AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
@@ -554,7 +554,7 @@ CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 7. Checks of this task (area function; the lead adds one line to app.ledger_checks in 0243)
+-- 7. Checks of this task (area function; the lead adds one line to app.ledger_checks in 0313)
 -- ---------------------------------------------------------------------------------------------
 
 --   events_posted    source rows of the 8 source tables with no ledger_source_events row (a skip row counts as handled). Blocking.
@@ -589,7 +589,7 @@ CREATE FUNCTION app._ledger_checks_activation(p_as_of date DEFAULT NULL)
   $$;
 
 -- Drill-down of receivables ('customer') or payables ('supplier') per partner: what the documents say, what the books say.
--- Same formulas as the receivables / payables rows of ledger_checks (0243); only partners with a figure are listed.
+-- Same formulas as the receivables / payables rows of ledger_checks (0313); only partners with a figure are listed.
 CREATE FUNCTION app.ledger_checks_by_partner(p_kind text, p_as_of date DEFAULT NULL)
   RETURNS TABLE (partner_id uuid, partner_name text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint)
   LANGUAGE plpgsql STABLE SECURITY DEFINER

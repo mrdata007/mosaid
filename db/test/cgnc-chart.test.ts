@@ -1,4 +1,4 @@
-// Ledger Task 2 (0231): the CGNC chart per company, the four technical accounts, sub-accounts.
+// Ledger Task 2 (0301): the CGNC chart per company, the four technical accounts, sub-accounts.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md. Names are the official CGNC wording of
 // db/data/cgnc.csv (with "T.V.A." written "TVA"); where it differs from the plan's spot-check text, the file wins.
 import { randomUUID } from 'node:crypto';
@@ -56,7 +56,7 @@ afterAll(async () => {
 
 describe('the chart file and the migration', () => {
   it('the migration block is exactly what the script makes from the CSV', () => {
-    const sql = readFileSync(`${MIGRATIONS_DIR}0231_cgnc_chart.sql`, 'utf-8').replace(/\r\n/g, '\n');
+    const sql = readFileSync(`${MIGRATIONS_DIR}0301_cgnc_chart.sql`, 'utf-8').replace(/\r\n/g, '\n');
     expect(extractBlock(sql)).toBe(renderCgncBlock(CSV));
   });
 

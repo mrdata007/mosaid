@@ -4,7 +4,7 @@
 export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
-  // Ledger Task 14 (0230-0243): reads only; the dry run ledger.activate_check is a WRITE (never commits) and is not here
+  // Ledger Task 14 (0300-0313): reads only; the dry run ledger.activate_check is a WRITE (never commits) and is not here
   'ledger.accounts',
   'ledger.journals',
   'ledger.entries',
@@ -23,7 +23,7 @@ export const READ_OPS = new Set([
   'ledger.close_checklist',
   'ledger.rules',
   'ledger.settings',
-  // 0242 (expenses)
+  // 0312 (expenses)
   'expenses.list',
   'expenses.get',
   // 0224 (internal, MCP read tools only)

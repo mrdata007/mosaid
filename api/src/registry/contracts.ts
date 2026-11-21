@@ -637,7 +637,7 @@ export const CONTRACTS_ENTRIES = [
   }),
 
   // ---- holdbacks ----------------------------------------------------------------------------------
-  // Release of a retenue de garantie (0233, ledger Task 14): replay-safe, contracts.post, PIN.
+  // Release of a retenue de garantie (0303, ledger Task 14): replay-safe, contracts.post, PIN.
   registerOp(contractsHoldbackRelease, {
     sql: `SELECT app.release_holdback_once($1, $2, $3::date)::text AS id`,
     params: (i) => [i.clientEventId, i.holdbackId, i.releasedOn],

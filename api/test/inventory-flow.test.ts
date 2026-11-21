@@ -227,7 +227,7 @@ describe('Fabrication reads', () => {
     );
     expect(own.outputValueCentimes).toBe(Number(out[0]!.v));
 
-    // finance: costs.view AND (0230, with ledger.view) stock_value.view -> labour and output value like the owner.
+    // finance: costs.view AND (0300, with ledger.view) stock_value.view -> labour and output value like the owner.
     const fin = await data<RunGet>('runs.get', tok(L, 'finance'), { runId: run });
     expect([fin.minutes, fin.labourCentimes, fin.outputValueCentimes]).toEqual([60, Number(sm[0]!.l), Number(out[0]!.v)]);
     const times = await t.asUser(as(L, 'worker'), (q) => q<{ m: string }>('SELECT sum(minutes)::text AS m FROM app.run_step_times($1)', [run]));

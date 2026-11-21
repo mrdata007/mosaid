@@ -1,4 +1,4 @@
-// Ledger Task 7 (0236): stock and production post to the ledger, once a month (default) or per movement.
+// Ledger Task 7 (0306): stock and production post to the ledger, once a month (default) or per movement.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, D3 + D4 + Task 7.
 // Money is the stored value of each movement (hand-computed below, never recomputed by the ledger).
 //   monthly, March 2025: goods opening 50 000 + receipt 100 000 - delivery 40 000 = 110 000 (3111);
@@ -230,7 +230,7 @@ describe('monthly mode (default)', () => {
     await expectStockClean(M);
   });
 
-  // Task 10 (0238): the month lock calls the function with its own log id, so its key is lock:<log id> (a fresh key per lock; the
+  // Task 10 (0308): the month lock calls the function with its own log id, so its key is lock:<log id> (a fresh key per lock; the
   // unlock reverses the entry). The two-argument call used here keeps the key 'lock' and, on a month already locked, still writes a
   // month_end entry numbered at once. A call with a fresh key then finds the books at the target and writes nothing more.
   it('on an already locked month the entry goes in as a month_end entry and is numbered at once', async () => {
@@ -433,7 +433,7 @@ describe('per_move mode', () => {
   });
 });
 
-/** The poster's before_start branch is only reachable with the entry guard of 0237 switched off (the guard refuses such a movement). */
+/** The poster's before_start branch is only reachable with the entry guard of 0307 switched off (the guard refuses such a movement). */
 async function unguarded<T>(fn: () => Promise<T>): Promise<T> {
   await rows('ALTER TABLE stock_movements DISABLE TRIGGER ledger_pause_guard');
   try {

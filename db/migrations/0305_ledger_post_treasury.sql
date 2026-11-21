@@ -1,7 +1,7 @@
--- 0235: payments, cheques, LCN, cash box and VAT withheld at source post themselves
+-- 0305: payments, cheques, LCN, cash box and VAT withheld at source post themselves
 -- (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 6; REVIEW STOP: money).
 --
--- Same pattern as 0233: a PURE builder app._ledger_lines_<source>(id) returns the entry as jsonb and writes no
+-- Same pattern as 0303: a PURE builder app._ledger_lines_<source>(id) returns the entry as jsonb and writes no
 -- ledger row; a thin poster app._ledger_from_<source>(id) hands it to app._ledger_post; an AFTER trigger named
 -- `ledger_post` calls the poster inside the business transaction (it reads ledger_settings.live FOR SHARE first:
 -- off -> nothing, no source-event row). None of the internal functions is granted.

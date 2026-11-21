@@ -122,25 +122,25 @@ export const DB_CODES = [
   'forbidden_role',
   'format_locked',
   'immutable_row',
-  // 0230 ledger: an entry that does not balance (400), a line on a group / inactive account (400), a
+  // 0300 ledger: an entry that does not balance (400), a line on a group / inactive account (400), a
   // document dated in a locked month (409) or in a closed year (409)
   'unbalanced_entry',
   'account_not_postable',
   'period_locked',
   'year_closed',
-  // 0238: a blocking ledger check differs at a month lock / year close (409); the ledger is not switched on (409)
+  // 0308: a blocking ledger check differs at a month lock / year close (409); the ledger is not switched on (409)
   'ledger_mismatch',
   'ledger_not_live',
-  // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
+  // 0301: a ledger account with lines or sub-accounts whose code is changed (409)
   'account_in_use',
   // Task 14: the activation (or its dry run) did not finish inside the API's 15 s cut: nothing recorded; run it from the
   // server with `npm run ledger-activate` (api package), which has no time limit (409, not worth retrying here)
   'ledger_cli_required',
-  // 0232: a posting rule key that has no row (400: a company setup problem, never silently another account)
+  // 0302: a posting rule key that has no row (400: a company setup problem, never silently another account)
   'rule_missing',
-  // 0237 activation: the cost basis does not fit the VAT answer (400), the checks are not clean (409)
+  // 0307 activation: the cost basis does not fit the VAT answer (400), the checks are not clean (409)
   'basis_conflict',
-  // 0239: a manual line on a control account - stock, cash, cheques, notes in hand (400)
+  // 0309: a manual line on a control account - stock, cash, cheques, notes in hand (400)
   'control_account',
   'insufficient_cash',
   'insufficient_stock',

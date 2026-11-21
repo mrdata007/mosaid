@@ -1,4 +1,4 @@
--- 0242: replay-safe writes for expenses and cash (ledger plan Task 16, REVIEW STOP: money). The
+-- 0312: replay-safe writes for expenses and cash (ledger plan Task 16, REVIEW STOP: money). The
 -- existing functions (confirm_expense 0034, cancel_expense 0035, create_cash_register /
 -- post_cash_movement / count_cash / set_bank_balance 0032) take no client event id, so the API had
 -- no op for them. These wrappers add one WITHOUT changing a rule (0047 / 0052 / 0054 / 0074

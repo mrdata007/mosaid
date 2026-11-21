@@ -1,4 +1,4 @@
--- 0241: VAT return, relevé des déductions, declaration, opening VAT
+-- 0311: VAT return, relevé des déductions, declaration, opening VAT
 -- (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 13, D7; REVIEW STOP: money).
 --
 -- LOCK RULE (plan, Global Constraints): nothing here locks ledger_settings or a fiscal period FOR UPDATE. The declaration takes a
@@ -32,10 +32,10 @@
 --     line by (invoice, position) when a draft is saved again: lines are deleted and re-inserted at each save, 0029).
 --  2. app.ledger_vat_return(year, period), app.ledger_vat_deductions(year, period) (the relevé), app.ledger_vat_deductions_csv,
 --     app.declare_vat_return_once (kind ledger_vat_declare) with the settlement entry (journal OD, origin vat, last day of the period).
---  3. app._ledger_checks_vat(as_of) (rows vat_returns_entry blocking, vat_withheld_account information); the lead unions it into 0243.
---  RESTATED (CREATE OR REPLACE, bodies copied from the last version): app.save_ledger_settings (0232), app.set_ledger_document_option_once
---  (0234: document_linked once a declared return covers the payment; invoice_id / line_position on a line option),
---  app.cancel_vat_withholding_once (0235: document_linked once a declared return contains it), app._ledger_period_declared (0238 stub).
+--  3. app._ledger_checks_vat(as_of) (rows vat_returns_entry blocking, vat_withheld_account information); the lead unions it into 0313.
+--  RESTATED (CREATE OR REPLACE, bodies copied from the last version): app.save_ledger_settings (0302), app.set_ledger_document_option_once
+--  (0304: document_linked once a declared return covers the payment; invoice_id / line_position on a line option),
+--  app.cancel_vat_withholding_once (0305: document_linked once a declared return contains it), app._ledger_period_declared (0308 stub).
 --
 -- Choices where the plan left room (all in STATUS.md): VAT periods are calendar months / quarters (period 1-12 / 1-4 of the year);
 -- the credit carried is the debit balance of the vat_credit account (3456) at the end of the period, so a credit typed by the
@@ -1519,7 +1519,7 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
 -- 9. Restated functions (bodies copied from their last version; each change is marked)
 -- ---------------------------------------------------------------------------------------------
 
--- 0232 save_ledger_settings: the permanent VAT freeze of security read H2 is replaced by the history above.
+-- 0302 save_ledger_settings: the permanent VAT freeze of security read H2 is replaced by the history above.
 CREATE OR REPLACE FUNCTION app.save_ledger_settings(p_fields jsonb) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -1653,7 +1653,7 @@ CREATE OR REPLACE FUNCTION app.save_ledger_settings(p_fields jsonb) RETURNS void
   END
   $$;
 
--- 0235 cancel_vat_withholding_once: document_linked once a declared return contains the withholding (Task 6 TODO).
+-- 0305 cancel_vat_withholding_once: document_linked once a declared return contains the withholding (Task 6 TODO).
 CREATE OR REPLACE FUNCTION app.cancel_vat_withholding_once(p_event uuid, p_id uuid, p_reason text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -1696,7 +1696,7 @@ CREATE OR REPLACE FUNCTION app.cancel_vat_withholding_once(p_event uuid, p_id uu
   END
   $$;
 
--- 0234 set_ledger_document_option_once: document_linked once a declared return counted the payment; the exemption kind of a line also
+-- 0304 set_ledger_document_option_once: document_linked once a declared return counted the payment; the exemption kind of a line also
 -- keeps (invoice, position).
 CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_target_type text, p_target_id uuid, p_option text, p_value text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -1849,7 +1849,7 @@ CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_t
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 10. A month whose VAT return is declared (replaces the stub of 0238)
+-- 10. A month whose VAT return is declared (replaces the stub of 0308)
 -- ---------------------------------------------------------------------------------------------
 
 -- True when a declared return's period overlaps the month. Used by unlock_period_once (document_linked).
@@ -1864,7 +1864,7 @@ CREATE OR REPLACE FUNCTION app._ledger_period_declared(p_company uuid, p_period_
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 11. Checks of this area (the lead adds one line to 0243)
+-- 11. Checks of this area (the lead adds one line to 0313)
 -- ---------------------------------------------------------------------------------------------
 
 -- Same columns as app.ledger_checks. diff = actual - expected. Nothing for a company whose ledger is off.

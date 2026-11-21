@@ -1,7 +1,7 @@
--- 0238: fiscal months, legal numbers, year close with accruals and a-nouveaux
+-- 0308: fiscal months, legal numbers, year close with accruals and a-nouveaux
 -- (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 10, D3 monthly mode, D4 customer advances, D5; REVIEW STOP: money).
 --
--- LOCK RULE (plan, Global Constraints; same sentence as 0230 and 0237): the ledger takes ledger_settings (FOR SHARE) and one
+-- LOCK RULE (plan, Global Constraints; same sentence as 0300 and 0307): the ledger takes ledger_settings (FOR SHARE) and one
 -- fiscal_periods row (FOR SHARE) wherever a fact row is written, in the middle of business transactions, not last. So any
 -- function that locks ledger_settings or a fiscal period FOR UPDATE (activation, settings save, lock / unlock / close) takes
 -- NO other business lock after it. Here, in this order everywhere: ledger_settings (FOR SHARE: a nature change or a settings
@@ -40,9 +40,9 @@
 --     them with each entry's own origin (the reports' _ledger_is_pair and the payables check read the origin) and its own number
 --     rule (a reversal is numbered at once when the original was).
 --  7. app.ledger_periods() and app.ledger_close_checklist(year): reads (no lock, no row created).
---     app._ledger_checks_periods(as_of): rows number_gaps (blocking) and unnumbered_locked (information); the lead unions it into 0243.
+--     app._ledger_checks_periods(as_of): rows number_gaps (blocking) and unnumbered_locked (information); the lead unions it into 0313.
 --  8. A second writer for REVERSALS only, app._ledger_reverse_entry (it sets reverses_id, which _ledger_post cannot). Task 11's
---     manual reversal is its own function in 0239.
+--     manual reversal is its own function in 0309.
 --  9. A guard trigger on ledger_entries: an entry of any source type but the period functions' own can never be inserted into a locked
 --     month, even by a writer that read the month as open before waiting for a lock (the concurrent case): it fails period_locked.
 --
@@ -116,7 +116,7 @@ CREATE FUNCTION app.tg_ledger_entries_period_guard() RETURNS trigger
 CREATE TRIGGER ledger_entries_period_guard BEFORE INSERT ON public.ledger_entries
   FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_entries_period_guard();
 
--- Declared VAT return on a month: none exists before Task 13 (0241), which restates this function.
+-- Declared VAT return on a month: none exists before Task 13 (0311), which restates this function.
 CREATE FUNCTION app._ledger_period_declared(p_company uuid, p_period_id uuid) RETURNS boolean
   LANGUAGE sql STABLE
   SET search_path = app, public, pg_temp
@@ -125,7 +125,7 @@ CREATE FUNCTION app._ledger_period_declared(p_company uuid, p_period_id uuid) RE
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 3. Stock: month entry with a key per lock, and the checks (restated from 0236)
+-- 3. Stock: month entry with a key per lock, and the checks (restated from 0306)
 -- ---------------------------------------------------------------------------------------------
 
 -- What the month's lock posted for the stock (see header, point 5). NULL for a month locked any other way (test helper).
@@ -137,7 +137,7 @@ ALTER TABLE public.fiscal_periods ADD COLUMN lock_seq bigint;
 DROP FUNCTION app._ledger_post_stock_month(uuid, uuid);
 
 -- Source key (stock_month, period id, lock) when called with two arguments (as before), (stock_month, period id, lock:<log id>)
--- when the month lock passes its log id. Everything else is the 0236 body.
+-- when the month lock passes its log id. Everything else is the 0306 body.
 
 CREATE FUNCTION app._ledger_post_stock_month(p_company uuid, p_period_id uuid, p_lock uuid DEFAULT NULL) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -228,7 +228,7 @@ CREATE FUNCTION app._ledger_post_stock_month(p_company uuid, p_period_id uuid, p
   END
   $$;
 
--- _ledger_checks_stock: 0236 body, plus the created-after-the-lock filter of the monthly expected value (verdict-t7 F2).
+-- _ledger_checks_stock: 0306 body, plus the created-after-the-lock filter of the monthly expected value (verdict-t7 F2).
 CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
   RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -259,7 +259,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
     ELSE
       v_cut := p_as_of;
     END IF;
-    -- 0238 (verdict F2 / C3, security read H1): a month locked by app.lock_period_once stores, per stock account, the target its
+    -- 0308 (verdict F2 / C3, security read H1): a month locked by app.lock_period_once stores, per stock account, the target its
     -- entry brought the books to. The check expects exactly that (corrected for the item-nature reclass entries made after, and dated after, the lock), so
     -- a movement created later, committing during the lock, or edited afterwards (project_id) never changes the expected value;
     -- the next month entry takes it. A month locked any other way (no stored target) keeps the plain movement rule.
@@ -1132,7 +1132,7 @@ CREATE FUNCTION app.ledger_close_checklist(p_fiscal_year_id uuid)
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 11b. Check rows of this area (the lead adds ONE line to 0243: ... FROM app._ledger_checks_periods(p_as_of) a)
+-- 11b. Check rows of this area (the lead adds ONE line to 0313: ... FROM app._ledger_checks_periods(p_as_of) a)
 -- ---------------------------------------------------------------------------------------------
 
 -- number_gaps (blocking): journals and years whose legal numbers are not 1..n without a hole. It ignores p_as_of on purpose: after

@@ -1,4 +1,4 @@
--- 0239: manual ledger entries, reversal, per-partner check (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md,
+-- 0309: manual ledger entries, reversal, per-partner check (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md,
 -- Task 11 + D5 "Manual entries and partner accounts"; REVIEW STOP Block E: money + rights).
 --
 -- LOCK RULE (plan, Global Constraints): the ledger takes ledger_settings (FOR SHARE) and one fiscal_periods row
@@ -22,11 +22,11 @@
 --     document -> invalid_event); a reversal cannot be reversed (invalid_event); once (already_reversed); the date is not in
 --     the future, not before the entry's date, in an open month. The mirror has the same journal, origin and tags, its
 --     reverses_id points to the entry (source_type 'ledger_reversal', source_id = the event id, source_event 'reverse').
---   (the per-partner drill-down app.ledger_checks_by_partner(kind, as_of) is defined in 0237, Task 8)
+--   (the per-partner drill-down app.ledger_checks_by_partner(kind, as_of) is defined in 0307, Task 8)
 --   Both writers need the ledger live (ledger_not_live) and are idempotent per event (client_events, no CHECK list on kinds).
 --
 -- Choices where the plan left room (written down in STATUS.md by the lead):
---  * reverses_id: app._ledger_post (0230, the one writer) has no parameter for it and entries are append-only. A BEFORE INSERT
+--  * reverses_id: app._ledger_post (0300, the one writer) has no parameter for it and entries are append-only. A BEFORE INSERT
 --    trigger (ledger_reverses) fills it, only for source_type 'ledger_reversal', only from a row of the private table
 --    app.ledger_reversal_tokens (no grant to app_user) that reverse_ledger_entry_once writes in the same transaction and the
 --    trigger consumes. Any other insert with that source_type fails invalid_event; no session variable has any effect. _ledger_post is not restated here.
@@ -34,7 +34,7 @@
 --  * no partner lines in AN (see above). Old customer / supplier balances that are not in Mosaid go in OD dated books_start
 --    against 8900, with the partner on the line (partner lines stay refused in AN).
 --  * AN by hand (post, and reversal of an `opening` entry) only inside the first fiscal year (date before the start of the
---    second one, from books_start and fiscal_start_month): 0240 _ledger_is_pair drops opening + AN entries dated on the first
+--    second one, from books_start and fiscal_start_month): 0310 _ledger_is_pair drops opening + AN entries dated on the first
 --    day of a later year from the reports. Later years open through the year close (Task 10).
 --  * the ledger_reverses trigger guards source_type 'ledger_reversal' only (Task 10 names its own 'period_reversal').
 
@@ -124,7 +124,7 @@ CREATE FUNCTION app.post_ledger_entry_once(p_event uuid, p_journal text, p_date 
       RAISE EXCEPTION 'invalid_event';
     END IF;
 
-    -- AN by hand is the go-live opening only, inside the first fiscal year (0240 _ledger_is_pair would hide a later one).
+    -- AN by hand is the go-live opening only, inside the first fiscal year (0310 _ledger_is_pair would hide a later one).
     IF p_journal = 'AN' AND p_date >= (app._ledger_year_start(v_set.fiscal_start_month, v_set.books_start) + interval '1 year')::date THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
@@ -303,7 +303,7 @@ CREATE FUNCTION app.reverse_ledger_entry_once(p_event uuid, p_entry_id uuid, p_d
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 4. Per-partner view of the receivables / payables checks: app.ledger_checks_by_partner(kind, as_of) lives in 0237 (Task 8).
+-- 4. Per-partner view of the receivables / payables checks: app.ledger_checks_by_partner(kind, as_of) lives in 0307 (Task 8).
 --    Manual partner lines are counted on both sides there, so a manual line shows with diff 0.
 -- ---------------------------------------------------------------------------------------------
 

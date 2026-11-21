@@ -152,7 +152,7 @@ describe('items.get', () => {
 
   it('permission nulls: value, unit cost, moves and qtySold each null (not 0) without their code', async () => {
     const pick = (g: Item | null) => [g!.valueCentimes, g!.unitCostCentimes, g!.movesIn, g!.movesOut, g!.qtySold];
-    // finance: costs.view + sales.view + (0230, with ledger.view) stock_value.view, no stock.view_movements:
+    // finance: costs.view + sales.view + (0300, with ledger.view) stock_value.view, no stock.view_movements:
     // sees value and unit cost like the owner, no move counts
     const own = pick(await get(L, 'owner', L.cat.wood));
     expect(pick(await get(L, 'finance', L.cat.wood))).toEqual([own[0], own[1], null, null, '5.500']);
@@ -185,7 +185,7 @@ describe('stock.items unitCostCentimes', () => {
     const ic = await sql<{ v: string }>('SELECT round(total_value_centimes / total_qty_base)::text AS v FROM item_costs WHERE item_id = $1', [L.cat.wood]);
     expect(await unitCost('owner')).toBe(Number(ic[0]!.v));
     expect(await unitCost('owner')).toBe(10257);
-    // finance holds stock_value.view since 0230 (ledger.view requires it, plan D8): it sees the cost like the owner.
+    // finance holds stock_value.view since 0300 (ledger.view requires it, plan D8): it sees the cost like the owner.
     expect(await unitCost('finance')).toBe(10257);
     for (const role of ['rep', 'admin', 'ventes', 'worker'] as const) expect([role, await unitCost(role)]).toEqual([role, null]);
   });

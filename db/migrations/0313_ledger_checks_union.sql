@@ -1,4 +1,4 @@
--- 0243_ledger_checks_union.sql
+-- 0313_ledger_checks_union.sql
 -- Integration of Tasks 4, 5, 6 (and 7): the ONLY file that restates app.ledger_checks. Later tasks ship their own
 -- app._ledger_checks_<area> function and the lead adds one UNION line here (edited in place while the range is unmerged).
 --   core rows (balanced, unbalanced_entries) UNION ALL _ledger_checks_sales / _purchases / _treasury / _stock / _activation (Task 8: events_posted, opening_account) / _periods (Task 10: number_gaps, unnumbered_locked) / _vat (Task 13: vat_returns_entry, vat_withheld_account).
@@ -7,8 +7,8 @@
 -- Restated here (verdict-t6 I2 / I3, verdict-t5 L1 / L2):
 --   _ledger_checks_sales      receivables: payment status AS OF the date, VAT withholdings (withheld <= D, cancelled <= D back)
 --   _ledger_checks_purchases  payables: same as-of shape; new blocking row purchase_vat_docs
--- The 0232 allowed_prefixes (sales_* {71}, contract_penalties {6}, purchase item and discount keys {61},
--- purchase_no_item / expense_default {2,6}) are edited in 0232 itself: ledger_rule_defaults is immutable after 0232.
+-- The 0302 allowed_prefixes (sales_* {71}, contract_penalties {6}, purchase item and discount keys {61},
+-- purchase_no_item / expense_default {2,6}) are edited in 0302 itself: ledger_rule_defaults is immutable after 0302.
 
 -- ---------------------------------------------------------------------------------------------
 -- app.ledger_checks: core rows + every area

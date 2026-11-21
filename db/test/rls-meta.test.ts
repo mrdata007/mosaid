@@ -21,9 +21,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields',
   'tender_notices', 'tender_notice_lots', 'notice_import_runs', 'moratory_rates', 'demo_requests',
   'cgnc_accounts', 'ledger_extra_accounts', 'ledger_rule_defaults', 'cgnc_report_lines']);
-// cgnc_report_lines (0240): bilan / CPC layout, same rule as cgnc_accounts.
-// ledger_rule_defaults (0232): default account of each rule key, same rule.
-// cgnc_accounts / ledger_extra_accounts (0231): the official chart and the 4 technical accounts, global reference data
+// cgnc_report_lines (0310): bilan / CPC layout, same rule as cgnc_accounts.
+// ledger_rule_defaults (0302): default account of each rule key, same rule.
+// cgnc_accounts / ledger_extra_accounts (0301): the official chart and the 4 technical accounts, global reference data
 // copied into each company's ledger_accounts; RLS on, no policy, no grant to app_user.
 // moratory_rates (0134): the national quarterly late-payment rate; RLS on, read by any signed-in
 // member, no app_user write (admin CLI only).

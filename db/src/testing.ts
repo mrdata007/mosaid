@@ -144,7 +144,7 @@ export async function createTestDb(): Promise<TestDb> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Ledger helpers (0230). Test data only.
+// Ledger helpers (0300). Test data only.
 // ---------------------------------------------------------------------------------------------
 
 /** Switches a company's ledger on without the activation wizard (Task 8 adds it): books start + live. */

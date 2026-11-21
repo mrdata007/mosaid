@@ -1,5 +1,5 @@
-// Ledger Task 1 (0230): core tables, the one writer, the balance guard, append-only rules, first checks, rights.
-// Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md. The real chart comes in 0231, so this test makes
+// Ledger Task 1 (0300): core tables, the one writer, the balance guard, append-only rules, first checks, rights.
+// Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md. The real chart comes in 0301, so this test makes
 // its own accounts (digit codes, as the table requires): 9901 and 9902 postable, 9903 a group, 9904 a customer
 // account. Fixed past dates; March 2025 is the month this file locks.
 import { randomUUID } from 'node:crypto';
@@ -286,7 +286,7 @@ describe('locked months and closed years', () => {
       expect(id2).toBeTruthy();
     }
     await expect(post(co, lines(10), { date: '2025-12-31', origin: 'manual', late: 'closing', event: 'x-manual' })).rejects.toThrow('invalid_event');
-    // Task 10 (0238, security read M3): only the period functions' own source types reach a locked month, whatever the origin
+    // Task 10 (0308, security read M3): only the period functions' own source types reach a locked month, whatever the origin
     await expect(post(co, lines(10), { date: '2025-12-31', origin: 'opening', late: 'closing', event: 'x-ordinary', journal: 'AN' })).rejects.toThrow('period_locked');
     await expectLedgerCoreClean(t, owner);
   });
@@ -311,7 +311,7 @@ describe('security read fixes (M1, L1)', () => {
 });
 
 describe('ledger_checks', () => {
-  it('returns the 2 core rows, both 0 (the area rows are added by 0243), also inside a READ ONLY transaction', async () => {
+  it('returns the 2 core rows, both 0 (the area rows are added by 0313), also inside a READ ONLY transaction', async () => {
     const rows = await t.asUser(as(A, 'owner'), (q) => q<{ code: string; diff_centimes: string; blocking: boolean }>(`SELECT code, diff_centimes::text, blocking FROM app.ledger_checks() WHERE code IN ('balanced', 'unbalanced_entries')`));
     expect(rows).toEqual([
       { code: 'balanced', diff_centimes: '0', blocking: true },

@@ -1,4 +1,4 @@
-// Ledger plan Task 16 (0242, REVIEW STOP: money): the expense and cash ops that had no API.
+// Ledger plan Task 16 (0312, REVIEW STOP: money): the expense and cash ops that had no API.
 //   expenses.list / get (expenses.view), expenses.confirm / reject / cancel (expenses.confirm),
 //   cash.move / count / register_create / bank_balance_set (cash.manage), PIN on the writes.
 //   Each write: the right role works; the wrong role -> 403 forbidden_role; same clientEventId again
@@ -237,7 +237,7 @@ describe('cash.*', () => {
   });
 });
 
-// The two ledger assertions of the plan's Task 16 Step 1: the expense one is filled by Task 5 (0234), the cash.count one by Task 6 (0235).
+// The two ledger assertions of the plan's Task 16 Step 1: the expense one is filled by Task 5 (0304), the cash.count one by Task 6 (0305).
 describe('ledger', () => {
   it('an expense confirmed through the op posts its ledger entry (journal CS, Dr the category account, Cr the cash box), then the ledger is clean', async () => {
     // Own company, ledger on first, then the box (opened after go-live: an earlier opening has no carry-in until Task 8).

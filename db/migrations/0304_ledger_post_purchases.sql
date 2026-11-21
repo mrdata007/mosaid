@@ -1,7 +1,7 @@
--- 0234: supplier bills and expenses post themselves (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 5;
+-- 0304: supplier bills and expenses post themselves (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 5;
 -- REVIEW STOP: money).
 --
--- Same pattern as 0233: AFTER trigger `ledger_post` inside the business transaction, a PURE builder
+-- Same pattern as 0303: AFTER trigger `ledger_post` inside the business transaction, a PURE builder
 -- app._ledger_lines_<source>(id) that returns the entry as jsonb and writes no ledger row, and a thin poster
 -- app._ledger_from_<source>(id) that hands it to app._ledger_post. None is granted. The trigger reads ledger_settings
 -- FOR SHARE first (off -> nothing, no source-event row). LOCK RULE: nothing here locks ledger_settings or a fiscal period
@@ -32,7 +32,7 @@
 --                  then cancel).
 -- Amounts are the stored ones; nothing is recomputed or rounded here.
 --
--- Also: ledger_line_accounts + app.set_bill_line_account_once; app.set_ledger_document_option_once restated from 0233
+-- Also: ledger_line_accounts + app.set_bill_line_account_once; app.set_ledger_document_option_once restated from 0303
 -- with a fourth target `supplier_invoice` (credit-note reason of a supplier credit note); app._ledger_checks_purchases
 -- (rows payables, purchase_vat, and the information row expenses_on_default_account; same columns as app.ledger_checks,
 -- which the lead unions later).
@@ -91,7 +91,7 @@ ALTER TABLE public.ledger_document_options
          ELSE advance_vat_rate_bp IS NOT NULL AND credit_note_reason IS NULL AND exemption_kind IS NULL
     END);
 
--- 0233's function, + target `supplier_invoice` (option credit_note_reason; a draft supplier credit note; right purchases.post).
+-- 0303's function, + target `supplier_invoice` (option credit_note_reason; a draft supplier credit note; right purchases.post).
 CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_target_type text, p_target_id uuid, p_option text, p_value text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp

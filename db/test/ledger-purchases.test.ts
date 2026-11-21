@@ -1,4 +1,4 @@
-// Ledger Task 5 (0234): supplier bills, supplier credit notes, supplier openings and expenses post to the ledger.
+// Ledger Task 5 (0304): supplier bills, supplier credit notes, supplier openings and expenses post to the ledger.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (Task 5 + D4 purchases / expenses rows). Made-up amounts,
 // fixed past dates. Every case ends with the purchase checks (app._ledger_checks_purchases, tested directly: the lead
 // unions it into ledger_checks later) and expectLedgerClean.
@@ -66,7 +66,7 @@ async function entryOf(company: string, sourceType: string, sourceId: string, ev
   };
 }
 const texts = (e: Entry | null): string[] => (e ? e.lines.map((x) => x.txt).sort() : []);
-// Bills and expenses only: since Task 6 (0235) the cash box opening and the payments post too.
+// Bills and expenses only: since Task 6 (0305) the cash box opening and the payments post too.
 const countEntries = async (company: string): Promise<number> =>
   Number(
     (await rows<{ n: string }>(`SELECT count(*)::text AS n FROM ledger_entries WHERE company_id = $1 AND source_type IN ('supplier_invoice', 'expense')`, [company]))[0]!.n,
@@ -531,8 +531,8 @@ describe('rights, isolation, the closed doors', () => {
     expect(await countEntries(E.co.companyId)).toBe(0);
   });
 
-  it('no 4- to 6-digit account number is quoted inside a function body of 0234 (they live in the seed tables)', () => {
-    const sql = readFileSync(`${MIGRATIONS_DIR}0234_ledger_post_purchases.sql`, 'utf-8');
+  it('no 4- to 6-digit account number is quoted inside a function body of 0304 (they live in the seed tables)', () => {
+    const sql = readFileSync(`${MIGRATIONS_DIR}0304_ledger_post_purchases.sql`, 'utf-8');
     const bodies = [...sql.matchAll(/\$\$([\s\S]*?)\$\$/g)].map((m) => m[1]!);
     expect(bodies.length).toBeGreaterThan(0);
     for (const b of bodies) expect(b.match(/'[0-9]{4,6}'/g)).toBeNull();

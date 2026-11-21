@@ -1,7 +1,7 @@
-// Ledger Task 12 (0240): trial balance, grand livre, journal listing, livre des tiers, bilan and CPC.
+// Ledger Task 12 (0310): trial balance, grand livre, journal listing, livre des tiers, bilan and CPC.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (Task 12, D5 as-of rules, D7 reports).
 // Ledger postings from documents do not exist yet (Tasks 4-7), so every fixture entry is posted by hand through the
-// one writer app._ledger_post, as Block A's tests do. The fixture of company A (real chart from 0231):
+// one writer app._ledger_post, as Block A's tests do. The fixture of company A (real chart from 0301):
 //   2025: AN opening (go-live, with 8900 not zero), 2 sales, 1 purchase, 2 customer payments (one is an advance:
 //         customer 3 ends in credit), 1 charge, a supplier payment, the closing entry (result 40000 -> 1191),
 //         the a-nouveaux pair (zeroing 2025-12-31 + AN opening 2026-01-01, origin carry_forward)

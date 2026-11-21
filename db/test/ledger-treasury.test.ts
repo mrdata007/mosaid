@@ -1,4 +1,4 @@
-// Ledger Task 6 (0235): payments, cheques, LCN, cash box and VAT withheld at source post to the ledger.
+// Ledger Task 6 (0305): payments, cheques, LCN, cash box and VAT withheld at source post to the ledger.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (Task 6 + D4 "Payments, cheques, LCN" and "Cash box").
 // Ledger on, made-up amounts, fixed past dates. Every case ends with the treasury checks
 // (app._ledger_checks_treasury, tested directly: the lead unions it into ledger_checks later) and expectLedgerClean.
@@ -559,7 +559,7 @@ describe('security read fixes', () => {
     expect(await entriesOf(Y.co.companyId, 'vat_withholding', w)).toHaveLength(1);
   });
 
-  // Task 13 (0241): cancel_vat_withholding_once -> document_linked once a declared return contains it, and the VAT sheet nets it at
+  // Task 13 (0311): cancel_vat_withholding_once -> document_linked once a declared return contains it, and the VAT sheet nets it at
   // cancelled_on: tested in ledger-vat.test.ts.
 });
 
@@ -622,7 +622,7 @@ describe('guards', () => {
   });
 });
 
-describe('receivables and payables read the payment status as of the date (integration, 0243)', () => {
+describe('receivables and payables read the payment status as of the date (integration, 0313)', () => {
   const rec = async (asOf: string | null, code = 'receivables'): Promise<string> =>
     (
       await t.asUser(owner(R), (q) =>

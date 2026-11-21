@@ -1,6 +1,6 @@
--- 0230: ledger core (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 1; REVIEW STOP: money structure, rights).
+-- 0300: ledger core (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 1; REVIEW STOP: money structure, rights).
 --
--- The general ledger's skeleton: the company's chart (empty until 0231 copies the CGNC), 7 fixed journals,
+-- The general ledger's skeleton: the company's chart (empty until 0301 copies the CGNC), 7 fixed journals,
 -- append-only entries and lines, the source-event log, fiscal years and months, the company switches, and
 -- the ONE writer app._ledger_post. Nothing posts yet (Tasks 4-8 add the triggers on the fact tables).
 --

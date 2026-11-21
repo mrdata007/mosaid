@@ -1,8 +1,8 @@
-// Ledger Task 11 (0239): manual entries, reversal, opening balance, per-partner check.
+// Ledger Task 11 (0309): manual entries, reversal, opening balance, per-partner check.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (Task 11, D5 "Manual entries and partner accounts").
 // Made-up amounts, fixed past dates. Company A is live; B is another live company (isolation); O is off.
-// The receivables / payables rows already count manual partner lines on the expected side (0243 as of this branch):
-// the bad-debt and supplier cases below assert it ("0243 manual-partner effect").
+// The receivables / payables rows already count manual partner lines on the expected side (0313 as of this branch):
+// the bad-debt and supplier cases below assert it ("0313 manual-partner effect").
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany, type SeededPartners } from '../src/seed.js';
@@ -129,7 +129,7 @@ describe('post_ledger_entry_once', () => {
     expect(await countEntries(A.companyId)).toBe(before);
   });
 
-  it('bad debt: Dr 6182 / Cr 3421 with the customer -> posted; receivables check stays 0 (0243 manual-partner effect); by_partner shows the line', async () => {
+  it('bad debt: Dr 6182 / Cr 3421 with the customer -> posted; receivables check stays 0 (0313 manual-partner effect); by_partner shows the line', async () => {
     const ctx = as(A, 'owner');
     const id = await post(ctx, randomUUID(), 'OD', '2025-03-12', [dr('6182', 50000), cr('3421', 50000, { customer_id: PA.customer })], 'Créance irrécouvrable');
     expect(await lines(id)).toEqual(['Cr 3421 50000', 'Dr 6182 50000']);
@@ -148,7 +148,7 @@ describe('post_ledger_entry_once', () => {
     await expectLedgerClean(t, ctx);
   });
 
-  it('a supplier line on 4411 with the supplier -> posted; payables check stays 0 (0243 manual-partner effect); a customer on a supplier account -> invalid_event', async () => {
+  it('a supplier line on 4411 with the supplier -> posted; payables check stays 0 (0313 manual-partner effect); a customer on a supplier account -> invalid_event', async () => {
     const ctx = as(A, 'owner');
     await post(ctx, randomUUID(), 'OD', '2025-03-13', [dr('4411', 20000, { supplier_id: PA.supplier }), cr('7181', 20000)], 'Abandon de dette fournisseur');
     expect(await check(ctx, 'payables')).toEqual({ expected: -20000, actual: -20000, diff: 0 });

@@ -139,7 +139,7 @@ export const PERMISSIONS: readonly Permission[] = [
   // own op still checks its own code. Template admin only (owner holds every code); never a shop phone,
   // never an AI connector.
   { code: 'data.import', requires: [], shopSafe: false, connectorSafe: false },
-  // Ledger (0230, plan 2026-11-20): the general ledger and the accountant's reports. ledger.view reads every
+  // Ledger (0300, plan 2026-11-20): the general ledger and the accountant's reports. ledger.view reads every
   // ledger table (it reaches costs and stock value, so it requires them: admin does not get it); ledger.post_manual
   // writes manual entries; ledger.setup the chart, rules and settings; periods.close locks months, closes years,
   // declares VAT and activates. Template finance gets the first three; owners the rest.
@@ -290,7 +290,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'inbox.process',
     // 0165
     'credit.manage',
-    // 0230: the ledger (stock_value.view is what ledger.view requires on top of the codes above)
+    // 0300: the ledger (stock_value.view is what ledger.view requires on top of the codes above)
     'stock_value.view',
     'ledger.view',
     'ledger.post_manual',

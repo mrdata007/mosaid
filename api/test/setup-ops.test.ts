@@ -578,7 +578,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
-  // 0242: expenses and cash ops (unknown ids -> not_found after the permission check).
+  // 0312: expenses and cash ops (unknown ids -> not_found after the permission check).
   'expenses.list': async () => ({}),
   'expenses.get': async () => ({ id: randomUUID() }),
   'expenses.confirm': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID() }),
@@ -588,7 +588,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
   'cash.register_create': async () => ({ clientEventId: randomUUID(), name: `Caisse ${uniq()}` }),
   'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
-  // Ledger Task 14 (0230-0243): reads, and writes on unknown ids (not_found / invalid_event past the permission check).
+  // Ledger Task 14 (0300-0313): reads, and writes on unknown ids (not_found / invalid_event past the permission check).
   'ledger.accounts': async () => ({}),
   'ledger.journals': async () => ({}),
   'ledger.entries': async () => ({ from: '2026-01-01', to: '2026-01-31' }),

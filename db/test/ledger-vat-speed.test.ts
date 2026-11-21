@@ -1,4 +1,4 @@
-// Ledger speed fix B (0241): the VAT figures are computed once per call, set-based. Same figures to the centime as the old loops.
+// Ledger speed fix B (0311): the VAT figures are computed once per call, set-based. Same figures to the centime as the old loops.
 //  1. random companies: the new _ledger_vat_sales / _ledger_vat_ded_rows return the same rows as the old per-document loops
 //     (test-only copy in fixtures/ledger-vat-reference.sql, functions app._ref_vat_*), at every month end;
 //  2. the read of a period through the "undeclared periods in between" path equals the read of the same period after the

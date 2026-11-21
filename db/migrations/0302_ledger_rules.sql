@@ -1,10 +1,10 @@
--- 0232: posting rules, frozen item nature, company settings (plan 2026-11-20, Task 3; REVIEW STOP of Block A:
+-- 0302: posting rules, frozen item nature, company settings (plan 2026-11-20, Task 3; REVIEW STOP of Block A:
 -- the nature change posts money; the accountant signs the defaults).
 --
 -- LOCK RULE (plan): app.save_ledger_settings locks ledger_settings FOR UPDATE and takes no other business lock after it.
 --
 -- 1. ledger_rule_defaults (global): the default account (by code) of every rule key, [Verify] with the accountant.
---    Account numbers live in this table, in cgnc.csv / ledger_extra_accounts (0231) and nowhere in a function body.
+--    Account numbers live in this table, in cgnc.csv / ledger_extra_accounts (0301) and nowhere in a function body.
 -- 2. ledger_account_rules (company): key -> account, optionally narrowed by scope (expense category, supplier, cash
 --    register, item) or by VAT rate; vat_deductible on purchase / expense rules. Seeded per company (trigger + back-fill).
 --    The fixed list of keys is a CHECK. QA additions to the plan: keys customer_advances (4421) and supplier_advances
@@ -16,7 +16,7 @@
 -- 4. app.save_ledger_rule: ledger.setup; the default row of a key cannot be removed or blanked (invalid_event); the target
 --    must be a postable, active account; a control key cannot be re-pointed while its current account has a balance
 --    (account_in_use); stock keys take no item scope. A scoped rule is removed by passing a NULL account.
--- 5. app.save_ledger_account restated from 0231 (+ an account used by a rule cannot be deactivated: account_in_use).
+-- 5. app.save_ledger_account restated from 0301 (+ an account used by a rule cannot be deactivated: account_in_use).
 -- 6. ledger_item_natures + app._item_nature(item): the nature of each stock item, frozen at its first use (D3).
 --    app.set_item_ledger_nature_once(event, item, nature): ledger.setup (the API adds the PIN); the only way to change
 --    it; posts the reclass entry (Dr new stock account / Cr old one) when the ledger is live and the item has value.
@@ -78,7 +78,7 @@ UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6,7}' WHERE key LIKE
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{34,44}' WHERE key LIKE 'vat\_%' AND key <> 'vat_lost_charge';
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6}' WHERE key = 'vat_lost_charge';
 -- Integration (Task 4 / 5 verdicts): the revenue and charge keys take only the classes the checks count, so a wrong
--- mapping cannot turn a blocking check red. (The defaults table is immutable, so this is edited here, not in 0243.)
+-- mapping cannot turn a blocking check red. (The defaults table is immutable, so this is edited here, not in 0313.)
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{71}' WHERE key LIKE 'sales\_%';
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6}' WHERE key = 'contract_penalties';
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{61}'
@@ -356,7 +356,7 @@ CREATE FUNCTION app.save_ledger_rule(p_key text, p_scope_type text, p_scope_id u
   END
   $$;
 
--- 0231's function, + an account used by a rule cannot be deactivated.
+-- 0301's function, + an account used by a rule cannot be deactivated.
 CREATE OR REPLACE FUNCTION app.save_ledger_account(p_id uuid, p_fields jsonb) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp

@@ -1,4 +1,4 @@
-// Ledger Task 13 (0241): VAT return, relevé des déductions, declaration, opening VAT, settings by period.
+// Ledger Task 13 (0311): VAT return, relevé des déductions, declaration, opening VAT, settings by period.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (Task 13 + D7). Made-up amounts, fixed past dates (2025), ledger on.
 // Every case that posts documents ends with expectLedgerClean (blocking rows) unless a company holds opening items that were
 // typed before the books start (no activation carry-in in these tests): those use expectLedgerCoreClean.

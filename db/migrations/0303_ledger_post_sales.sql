@@ -1,4 +1,4 @@
--- 0233: sales post themselves (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 4; REVIEW STOP: money).
+-- 0303: sales post themselves (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 4; REVIEW STOP: money).
 --
 -- Invoices, credit notes, customer opening balances and the holdbacks of marché invoices write their ledger entry
 -- inside the business transaction (AFTER trigger `ledger_post`, plan D2). Pattern from this task on: a PURE builder

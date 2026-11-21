@@ -1,4 +1,4 @@
--- TEST-ONLY reference for ledger-vat-speed.test.ts: the per-document loops of 0241 as they were before speed fix B (commit 03b600fa),
+-- TEST-ONLY reference for ledger-vat-speed.test.ts: the per-document loops of 0311 as they were before speed fix B (commit 03b600fa),
 -- renamed app._ref_vat_sales / app._ref_vat_ded_rows. They are NOT in any migration and never run in production.
 CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
   RETURNS TABLE (r_line text, r_rate integer, r_base bigint, r_vat bigint, r_flag text)

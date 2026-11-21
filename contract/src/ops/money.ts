@@ -289,7 +289,7 @@ export const billsRequestCheck = defineOp({
   output: z.strictObject({ checkId: Id }),
 });
 
-// ---- expenses and cash (0242, REVIEW STOP: money; ledger plan Task 16) ---------------------------
+// ---- expenses and cash (0312, REVIEW STOP: money; ledger plan Task 16) ---------------------------
 
 const ExpenseStatus = z.enum(['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']);
 const Centimes = z.number().int().min(0).max(1_000_000_000_000);

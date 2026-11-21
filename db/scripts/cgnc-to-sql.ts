@@ -1,5 +1,5 @@
-// Turns db/data/cgnc.csv (code;name;level) into the INSERTs of migration 0231 (between the two marker lines).
-// Run: npx tsx scripts/cgnc-to-sql.ts          rewrites the block in db/migrations/0231_cgnc_chart.sql
+// Turns db/data/cgnc.csv (code;name;level) into the INSERTs of migration 0301 (between the two marker lines).
+// Run: npx tsx scripts/cgnc-to-sql.ts          rewrites the block in db/migrations/0301_cgnc_chart.sql
 //      npx tsx scripts/cgnc-to-sql.ts --check  exits 1 when the migration and the CSV disagree
 // The CSV comes from the official CGNC (see the header of the migration); it is signed off by the accountant.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ export function extractBlock(sql: string): string {
 
 if (process.argv[1]?.endsWith('cgnc-to-sql.ts')) {
   const csvPath = fileURLToPath(new URL('../data/cgnc.csv', import.meta.url));
-  const sqlPath = fileURLToPath(new URL('../migrations/0231_cgnc_chart.sql', import.meta.url));
+  const sqlPath = fileURLToPath(new URL('../migrations/0301_cgnc_chart.sql', import.meta.url));
   const csv = readFileSync(csvPath, 'utf-8');
   const sql = readFileSync(sqlPath, 'utf-8').replace(/\r\n/g, '\n');
   const fresh = renderCgncBlock(csv);

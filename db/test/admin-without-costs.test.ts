@@ -31,7 +31,7 @@ function reaching(roots: readonly string[]): string[] {
 }
 
 const REMOVED = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
-// 0230: the ledger codes require costs.view / stock_value.view, so admin does not get them either.
+// 0300: the ledger codes require costs.view / stock_value.view, so admin does not get them either.
 const LEDGER = ['ledger.post_manual', 'ledger.setup', 'ledger.view', 'periods.close'];
 // Codes added by migrations after 0037: absent from a database migrated only up to 0037.
 const ADDED_AFTER_0037 = ['users.manage', 'chatter.post', 'drive.view', 'drive.upload', 'drive.manage', 'sites.view', 'sites.view_all', 'sites.manage', 'site_requests.draft', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'attendance.draft', 'attendance.approve', 'tenders.view', 'tenders.manage', 'tenders.submit', 'pricelists.manage', 'connectors.link', 'inbox.submit', 'inbox.view', 'inbox.process', 'crm.view', 'crm.view_all', 'crm.manage', 'crm.configure', 'contracts.view', 'contracts.manage', 'contracts.post', 'credit.manage', 'sales.own', 'data.import', ...LEDGER];
@@ -52,7 +52,7 @@ describe('admin template (src/permissions.ts)', () => {
   it('owner and finance unchanged: owner every code, finance keeps costs.view', () => {
     expect(sorted(TEMPLATE_ROLES.owner)).toEqual(sorted(PERMISSION_CODES));
     expect(TEMPLATE_ROLES.finance).toContain('costs.view');
-    // 0230: finance gains stock_value.view with ledger.view (QA decision: the bilan shows it anyway).
+    // 0300: finance gains stock_value.view with ledger.view (QA decision: the bilan shows it anyway).
     expect(TEMPLATE_ROLES.finance).toContain('stock_value.view');
   });
 });

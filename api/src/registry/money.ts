@@ -149,7 +149,7 @@ export const MONEY_ENTRIES = [
     map: (rows) => ({ checkId: str(rows[0]?.check_id) }),
   }),
 
-  // 0242: expenses and cash (the original functions had no op). Reads under RLS; writes one app.*_once each.
+  // 0312: expenses and cash (the original functions had no op). Reads under RLS; writes one app.*_once each.
   registerOp(expensesList, {
     sql: `WITH g AS (SELECT app.require_permission('expenses.view') AS ok)
           SELECT g.ok IS NULL AS checked,

@@ -1,4 +1,4 @@
-// Ledger Task 8 (0237): books start, carry-in, activation, replay, pause / resume.
+// Ledger Task 8 (0307): books start, carry-in, activation, replay, pause / resume.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (D6, Task 8). Made-up amounts, fixed past dates.
 //
 // Company H has a history in 2024 (written with the ledger OFF) and events in 2026; books start 2026-01-01:

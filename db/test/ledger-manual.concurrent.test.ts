@@ -1,4 +1,4 @@
-// Ledger Task 11 (0239), PG 16 ONLY (skipped on PGlite): two reversals of the same entry at once, from two connections.
+// Ledger Task 11 (0309), PG 16 ONLY (skipped on PGlite): two reversals of the same entry at once, from two connections.
 // One succeeds, the other answers already_reversed (never a unique-violation 500); one mirror entry exists. Test values only.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

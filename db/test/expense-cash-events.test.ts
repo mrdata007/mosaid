@@ -1,4 +1,4 @@
-// 0242 (REVIEW STOP: money): replay-safe wrappers confirm_expense_once, cancel_expense_once,
+// 0312 (REVIEW STOP: money): replay-safe wrappers confirm_expense_once, cancel_expense_once,
 // create_cash_register_once, post_cash_movement_once, count_cash_once, set_bank_balance_once.
 //   Same permission as the original (office: forbidden_role before the event), same event + same
 //   content -> the first result and nothing written twice, other content or another kind -> invalid_event,

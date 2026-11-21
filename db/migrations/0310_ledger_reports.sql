@@ -1,4 +1,4 @@
--- 0240: ledger reports (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 12; normal review, the accountant signs the layout).
+-- 0310: ledger reports (plan docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md, Task 12; normal review, the accountant signs the layout).
 --
 -- Read functions over ledger_lines, all SECURITY DEFINER, STABLE, permission ledger.view, company filtered inside:
 --   app.ledger_trial_balance(p_from, p_to, p_level)             balance generale
@@ -8,7 +8,7 @@
 --   app.ledger_partner_lines(kind, partner, from, to)           livre des tiers, running balance
 --   app.ledger_balance_sheet(as_of), app.ledger_cpc(from, to)   bilan and CPC working views from cgnc_report_lines
 -- None of them locks, writes or creates a row (no FOR SHARE, no lazy year creation): they run in READ ONLY
--- transactions. They use the two indexes of 0230 (company, account, entry_date) and (company, entry).
+-- transactions. They use the two indexes of 0300 (company, account, entry_date) and (company, entry).
 --
 -- AS-OF RULES (D5 / D7):
 --  * Balance-sheet classes (1-5, 8) are cumulative from the first entry (books_start); classes 6 and 7 count

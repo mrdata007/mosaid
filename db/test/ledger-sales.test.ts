@@ -1,4 +1,4 @@
-// Ledger Task 4 (0233): invoices, credit notes, openings and marché holdbacks post to the ledger.
+// Ledger Task 4 (0303): invoices, credit notes, openings and marché holdbacks post to the ledger.
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md (Task 4 + D4 sales rows). Ledger on, prices without VAT
 // (so the figures are the plan's), made-up amounts, fixed past dates. Every case ends with the sales checks
 // (app._ledger_checks_sales, tested directly: the lead unions it into ledger_checks later) and expectLedgerClean.
@@ -181,7 +181,7 @@ describe('invoice entry', () => {
     expect(texts(e)).toEqual(['Cr 4455 2000', 'Cr 7124 10000', 'Cr 7124 30000', 'Dr 3421 42000'].sort());
     expect(e!.lines.find((x) => x.txt === 'Cr 7124 30000')!.rate).toBe(0); // 0 % line: revenue tagged rate 0, no VAT line for it
     expect(e!.lines.filter((x) => x.txt.startsWith('Cr 4455')).map((x) => [x.rate, x.base])).toEqual([[2000, '10000']]);
-    // Task 13 (0241): a posted line can still be re-tagged until a declared return counted it
+    // Task 13 (0311): a posted line can still be re-tagged until a declared return counted it
     await setOption(M.as('office'), 'invoice_line', zero!, 'exemption_kind', 'out_of_scope');
     await expectClean(M);
   });
@@ -350,7 +350,7 @@ describe('guards', () => {
     const pay = await val<string>(N.as('office'), `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, 5000, '2025-08-02'::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`, [N.p.customer]);
     expect(pay).toMatch(/^[0-9a-f-]{36}$/);
     const r = await salesChecks(owner(N));
-    expect(r.find((x) => x.code === 'receivables')!.diff).toBe('0'); // Dr 5141 / Cr 3421 written by 0235
+    expect(r.find((x) => x.code === 'receivables')!.diff).toBe('0'); // Dr 5141 / Cr 3421 written by 0305
     await expectLedgerClean(t, owner(N));
   });
 });

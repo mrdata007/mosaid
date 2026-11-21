@@ -49,10 +49,10 @@ const CONFLICT: readonly DbCode[] = [
   'file_in_use',
   'format_locked',
   'immutable_row',
-  // 0230 ledger: a locked month / a closed year (the user picks another day)
+  // 0300 ledger: a locked month / a closed year (the user picks another day)
   'period_locked',
   'year_closed',
-  // 0238: a blocking check differs at a lock / close; the ledger is not switched on (409)
+  // 0308: a blocking check differs at a lock / close; the ledger is not switched on (409)
   'ledger_mismatch',
   'ledger_not_live',
   'account_in_use',
@@ -127,7 +127,7 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; 
   if (sqlstate === '22P02') return { status: 400, code: 'invalid_input' };
   // numeric_value_out_of_range: a number too big for its column that passed the input schema.
   if (sqlstate === '22003') return { status: 400, code: 'invalid_input' };
-  // deadlock_detected / lock_not_available: nothing was written, the caller can simply try again (0238 locks).
+  // deadlock_detected / lock_not_available: nothing was written, the caller can simply try again (0308 locks).
   if (sqlstate === '40P01' || sqlstate === '55P03') return { status: 409, code: 'busy' };
   return null;
 }
