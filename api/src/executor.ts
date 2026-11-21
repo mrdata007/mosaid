@@ -14,6 +14,7 @@
 // single runOp would. Do not copy any of it.
 import type { DbConn, DbPool } from './db.js';
 import { CHECK_BY_ID_OPS, CONSTRUCTION_PACK_CHECK_SUBJECTS, isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed, type ApiErrorCode } from '@erp/contract';
+import { bankAccountsAdd, bankAccountsDeactivate, bankAccountsEdit, bankAccountsSetDefault } from '@erp/contract';
 import { ApiError, mapDbError } from './errors.js';
 import type { MasterKey } from './files/crypto.js';
 import type { RegistryEntry } from './op-registry.js';
@@ -35,6 +36,10 @@ export type SessionResolver = (conn: DbConn, token: string) => Promise<Session |
 
 /** A step-up op needs a PIN check this recent. */
 export const STEP_UP_MS = 5 * 60 * 1000;
+
+const ONLINE_ONLY_BANK_WRITES = new Set([
+  bankAccountsAdd.name, bankAccountsEdit.name, bankAccountsDeactivate.name, bankAccountsSetDefault.name,
+]);
 
 export interface ExecDeps {
   pool: DbPool;
@@ -271,6 +276,7 @@ export async function runBatch<T>(
         session,
         async run(entry, input) {
           if (!opts.allowEntry(entry)) throw new Error(`batch_entry_refused:${entry.op.name}`);
+          if (ONLINE_ONLY_BANK_WRITES.has(entry.op.name)) throw new ApiError(409, 'bank_write_online_only');
           const parsed = entry.op.input.safeParse(input);
           if (!parsed.success) throw new ApiError(400, 'invalid_input');
           checkCaller(session, entry.op, deps.now());

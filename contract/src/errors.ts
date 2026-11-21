@@ -67,6 +67,8 @@ export const API_ONLY_CODES = [
   'voice_names_off',
   'voice_budget_reached',
   'voice_provider_error', 'voice_name_busy',
+  // sage-task-1
+  'bank_write_online_only',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

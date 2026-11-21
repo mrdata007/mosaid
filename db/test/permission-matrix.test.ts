@@ -553,7 +553,7 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     await expect(t.asUser(hr, (q) => q('SELECT app.set_employee_hourly_cost($1, 1)', [e]))).rejects.toThrow('forbidden_role');
   });
 
-  it('office (wages.edit): 6000 -> 9000 shows in employee_costs and in the audit trail; bad amount / other company refused', async () => {
+  it('office (wages.edit): 9000 shows in employee_costs and the audit trail masks the change', async () => {
     const office = ctx(W, 'office');
     await t.asUser(office, (q) => q('SELECT app.set_employee_hourly_cost($1, 9000)', [wProd.e1]));
     const costs = await t.asUser(office, (q) =>
@@ -561,15 +561,15 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     );
     expect(costs[0]!.c).toBe('9000');
     const audit = await t.asUser(ctx(W, 'owner'), (q) =>
-      q<{ old_row: { hourly_cost_centimes: number }; new_row: { hourly_cost_centimes: number }; user_id: string }>(
+      q<{ old_row: { hourly_cost_centimes: string }; new_row: { hourly_cost_centimes: string }; user_id: string }>(
         `SELECT old_row, new_row, user_id::text FROM audit_log
           WHERE table_name = 'employees' AND action = 'update' AND row_id = $1 ORDER BY id`,
         [wProd.e1],
       ),
     );
     expect(audit.length).toBe(1);
-    expect(audit[0]!.old_row.hourly_cost_centimes).toBe(6000);
-    expect(audit[0]!.new_row.hourly_cost_centimes).toBe(9000);
+    expect(audit[0]!.old_row.hourly_cost_centimes).toBe('[masqué]');
+    expect(audit[0]!.new_row.hourly_cost_centimes).toBe('[masqué]');
     expect(audit[0]!.user_id).toBe(W.userIds.office);
 
     await expect(t.asUser(office, (q) => q('SELECT app.set_employee_hourly_cost($1, -1)', [wProd.e1]))).rejects.toThrow('invalid_amount');

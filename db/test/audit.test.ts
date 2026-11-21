@@ -218,15 +218,16 @@ describe('audit trail', () => {
     expect((await auditRows('project_budgets', prj)).map((r) => r.action)).toEqual(['insert']);
   });
 
-  it('employees.hourly_cost_centimes 6000 -> 9000 -> one row with both values', async () => {
+  it('records a wage-only update with private employee fields masked in both snapshots', async () => {
     const before = (await auditRows('employees', prod.e1)).length;
     await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_employee_hourly_cost($1, 9000)', [prod.e1]));
     const rows = await auditRows('employees', prod.e1);
     expect(rows.length).toBe(before + 1);
     const last = rows[rows.length - 1]!;
     expect(last).toMatchObject({ action: 'update', user_id: A.userIds.owner });
-    expect(last.old_row?.hourly_cost_centimes).toBe(6000);
-    expect(last.new_row?.hourly_cost_centimes).toBe(9000);
+    const masked = { id_number: '[masqué]', hourly_cost_centimes: '[masqué]', day_rate_centimes: '[masqué]' };
+    expect(last.old_row).toMatchObject(masked);
+    expect(last.new_row).toMatchObject(masked);
   });
 
   it('a confirmed material usage -> material_usages (update) and stock_movements (insert), device_id filled', async () => {
@@ -327,6 +328,7 @@ describe('audit meta', () => {
            JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = 'public' AND NOT tg.tgisinternal
             AND (tg.tgfoid = 'app.audit_row'::regproc
+                 OR tg.tgfoid = 'app.audit_row_masked'::regproc
                  OR tg.tgfoid = 'app.audit_bank_account'::regproc)`,
       ),
     );

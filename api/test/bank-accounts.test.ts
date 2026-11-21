@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { runBatch } from '../src/executor.js';
 import { decryptStream, unwrapKey } from '../src/files/crypto.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
+import { testTarget } from './fixtures/import-test-target.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 
 let t: TestDb;
@@ -14,6 +15,7 @@ let pool: ReturnType<typeof poolFor>;
 let app: ReturnType<typeof buildServer>;
 let a: SeededCompany;
 let b: SeededCompany;
+let importer: SeededCompany;
 const master = { id: 'test-bank', key: Buffer.alloc(32, 11) };
 const now = new Date('2026-11-21T11:00:00Z');
 const rib = '000000000000000000006789';
@@ -25,6 +27,7 @@ beforeAll(async () => {
   t = await createTestDb();
   a = await seedCompany(t, 'Essai API banque A');
   b = await seedCompany(t, 'Essai API banque B');
+  importer = await seedCompany(t, 'Essai API import bancaire');
   pool = poolFor(t);
   const owner = (c: SeededCompany) => ({ companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId, pinVerifiedAt: now });
   for (const [role, permission] of [['rh', 'cash.manage'], ['office', 'cash.view']] as const) {
@@ -38,8 +41,12 @@ beforeAll(async () => {
     db: pool, now: () => now,
     config: testConfig({ filesMasterKey: master, logLevel: 'info' }),
     logStream: new Writable({ write(chunk, _enc, done) { log.push(String(chunk)); done(); } }),
+    importTargets: new Map([['bank_probe', {
+      ...testTarget('bank_probe'),
+      beforeLines: () => [{ op: 'bank_accounts.add', input: newAccount('Import fictif') }],
+    }]]),
     sessions: fakeSessions({
-      ownerA: owner(a), ownerB: owner(b),
+      ownerA: owner(a), ownerB: owner(b), importOwner: owner(importer),
       staleA: { ...owner(a), pinVerifiedAt: null },
       workerA: { ...owner(a), userId: a.userIds.worker },
       cashManagerA: { ...owner(a), userId: a.userIds.rh },
@@ -131,33 +138,74 @@ it('encrypts and replays by content, isolates companies, and exposes only the la
   }
 });
 
-it('applies each prepared bank operation’s PIN and plan gates inside a batch', async () => {
-  const entry = REGISTRY.get('bank_accounts.add')!;
-  const payload = newAccount('Compte lot fictif');
-  const session = { companyId: b.companyId, userId: b.userIds.owner, deviceId: b.deviceId };
-  const deps = {
-    pool,
-    now: () => now,
-    filesMasterKey: master,
-    sessions: fakeSessions({ freshB: { ...session, pinVerifiedAt: now }, staleB: session }),
-  };
+const bankState = (companyId: string) => t.asAdmin((q) => q(`
+  SELECT (SELECT count(*)::text FROM public.bank_accounts WHERE company_id = $1) AS accounts,
+         (SELECT count(*)::text FROM public.company_file_keys WHERE company_id = $1) AS keys,
+         (SELECT count(*)::text FROM public.client_events WHERE company_id = $1 AND kind LIKE 'bank_account%') AS events,
+         (SELECT count(*)::text FROM public.audit_log WHERE company_id = $1 AND table_name = 'bank_accounts') AS audit
+`, [companyId]));
+
+it('refuses every bank write in a committing batch before validating inputs or preparing keys', async () => {
+  const added = await op('bank_accounts.add', 'ownerB', newAccount('Compte de lot fictif'));
+  expect(added.status).toBe(200);
+  const { id: accountId } = added.body.data as { id: string };
+  const session = { companyId: b.companyId, userId: b.userIds.owner, deviceId: b.deviceId, pinVerifiedAt: now };
+  const deps = { pool, now: () => now, filesMasterKey: master, sessions: fakeSessions({ freshB: session }) };
   const batch = { name: 'test.bank_batch', shop: false, stepUp: false };
-  const run = (token: string) =>
-    runBatch(deps, token, batch, {}, (tx) => tx.run(entry, payload), { commit: false, allowEntry: (op) => op === entry });
-  await expect(run('staleB')).rejects.toMatchObject({ code: 'pin_required' });
-  await expect(run('freshB')).resolves.toEqual({ id: expect.any(String) });
-  expect(await op('bank_accounts.list', 'ownerB')).toEqual({ status: 200, body: { data: [] } });
-  const [companyB] = await t.asAdmin((q) => q<{ previous: string; ends_on: string | null }>(
-    'SELECT plan_state::text AS previous, trial_ends_on::text AS ends_on FROM public.companies WHERE id = $1', [b.companyId],
-  ));
-  try {
-    await t.asAdmin((q) => q(`UPDATE public.companies SET plan_state = 'trial',
-      trial_ends_on = app._casablanca_day(now()) - 1 WHERE id = $1`, [b.companyId]));
-    await expect(run('freshB')).rejects.toMatchObject({ code: '25006' });
-    await t.asAdmin((q) => q("UPDATE public.companies SET plan_state = 'locked' WHERE id = $1", [b.companyId]));
-    await expect(run('freshB')).rejects.toMatchObject({ code: 'account_blocked' });
-  } finally {
-    await t.asAdmin((q) => q('UPDATE public.companies SET plan_state = $2, trial_ends_on = $3 WHERE id = $1',
-      [b.companyId, companyB!.previous, companyB!.ends_on]));
+  const statusInput = () => ({ accountId, clientEventId: randomUUID() });
+  const requests = [
+    ['bank_accounts.add', newAccount('Ajout fictif')],
+    ['bank_accounts.edit', { ...newAccount('Édition fictive'), accountId }],
+    ['bank_accounts.set_default', statusInput()],
+    ['bank_accounts.deactivate', statusInput()],
+  ] as const;
+  const steps = requests.map(([name, payload]) => {
+    const base = REGISTRY.get(name)!;
+    const prepare = base.prepare ? vi.fn(base.prepare) : undefined;
+    return { entry: prepare ? { ...base, prepare } : base, payload, prepare };
+  });
+  const list = REGISTRY.get('bank_accounts.list')!;
+  const before = await bankState(b.companyId);
+  const beforeList = (await op('bank_accounts.list', 'ownerB')).body.data;
+  const { refused, read } = await runBatch(deps, 'freshB', batch, {}, async (tx) => {
+    const refused = [];
+    for (const { entry, payload } of steps) {
+      refused.push(await tx.attempt(() => tx.run(entry, payload)));
+      refused.push(await tx.attempt(() => tx.run(entry, null)));
+    }
+    return { refused, read: await tx.run(list, {}) };
+  }, { commit: true, allowEntry: (entry) => entry === list || steps.some((step) => step.entry === entry) });
+
+  expect(refused).toEqual(Array.from({ length: 8 }, () => ({ ok: false, status: 409, code: 'bank_write_online_only' })));
+  for (const { prepare } of steps) {
+    if (prepare) expect(prepare).not.toHaveBeenCalled();
   }
+  expect(read).toEqual(beforeList);
+  expect(await bankState(b.companyId)).toEqual(before);
+
+  expect(await op('bank_accounts.set_default', 'ownerB', statusInput())).toEqual({ status: 200, body: { data: { id: accountId } } });
+  expect(await op('bank_accounts.deactivate', 'ownerB', statusInput())).toEqual({ status: 200, body: { data: { id: accountId } } });
+});
+
+it('refuses bank operations reaching the real HTTP import check and leaves no bank state', async () => {
+  const payload = Buffer.from('Nom;ICE\nImport fictif;\n');
+  const headers = { ...bearer('importOwner'), 'content-type': 'text/csv' };
+  const unsupported = await app.inject({
+    method: 'POST', url: `/v1/imports?id=${randomUUID()}&target=bank_accounts&name=f.csv`, headers, payload,
+  });
+  expect({ status: unsupported.statusCode, body: unsupported.json() }).toEqual({ status: 404, body: { code: 'not_found' } });
+
+  const id = randomUUID();
+  const up = await app.inject({
+    method: 'POST', url: `/v1/imports?id=${id}&target=bank_probe&name=f.csv`, headers, payload,
+  });
+  expect(up.statusCode, up.body).toBe(200);
+  const mapping = await op('imports.set_mapping', 'importOwner', { jobId: id, mapping: { name: 0 }, options: {} });
+  expect(mapping.status).toBe(200);
+  const before = await bankState(importer.companyId);
+  const check = await app.inject({
+    method: 'POST', url: `/v1/imports/${id}/check`, headers: bearer('importOwner'), payload: { fromRow: 0 },
+  });
+  expect({ status: check.statusCode, body: check.json() }).toEqual({ status: 409, body: { code: 'bank_write_online_only' } });
+  expect(await bankState(importer.companyId)).toEqual(before);
 });

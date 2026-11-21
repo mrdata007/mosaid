@@ -14,7 +14,7 @@ export const auditPrivacySql = `
     ORDER BY id
 `;
 
-async function assignRole(t: TestDb, company: SeededCompany, role: 'worker' | 'rh' | 'office', codes: string[]): Promise<void> {
+async function assignRole(t: TestDb, company: SeededCompany, role: 'worker' | 'rh' | 'office' | 'finance', codes: string[]): Promise<void> {
   const owner = { companyId: company.companyId, userId: company.userIds.owner };
   const [created] = await t.asUser(owner, (q) =>
     q<{ id: string }>('SELECT app.create_role($1, NULL, false)::text AS id', [`Essai audit ${role}`]),
@@ -29,6 +29,7 @@ export async function seedAuditPrivacy(t: TestDb) {
   await assignRole(t, a, 'worker', ['audit.view']);
   await assignRole(t, a, 'rh', ['wages.view', 'employees.edit']);
   await assignRole(t, a, 'office', ['employees.view']);
+  await assignRole(t, a, 'finance', ['audit.view', 'cash.manage']);
 
   await t.asAdmin(async (q) => {
     for (const company of [a, b]) {
@@ -68,5 +69,6 @@ export async function seedAuditPrivacy(t: TestDb) {
     reader: { companyId: a.companyId, userId: a.userIds.worker, deviceId: a.deviceId },
     employeeEditor: { companyId: a.companyId, userId: a.userIds.rh, deviceId: a.deviceId },
     employeeViewer: { companyId: a.companyId, userId: a.userIds.office, deviceId: a.deviceId },
+    cashAuditor: { companyId: a.companyId, userId: a.userIds.finance, deviceId: a.deviceId },
   };
 }
