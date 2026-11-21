@@ -6,7 +6,7 @@
 //   name; tasks, minutes, prices and costs stay behind the details rule.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCatalog, seedCompany, seedPartners, type Role, type SeededCompany, type SeededPartners } from '../../db/src/seed.js';
+import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCompany, type SeededPartners, type SeededProduction } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
@@ -16,6 +16,7 @@ import { bearer, poolFor, testConfig } from './helpers.js';
 let t: TestDb;
 let A: SeededCompany;
 let partners: SeededPartners;
+let prod: SeededProduction;
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let siteA = '';
@@ -48,6 +49,7 @@ beforeAll(async () => {
   A = await seedCompany(t, 'BTP Atlas');
   await seedCatalog(t, A.companyId);
   partners = await seedPartners(t, A);
+  prod = await seedProduction(t, A.companyId);
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
@@ -276,3 +278,114 @@ describe('0251: a sales.own-only rep gets the name and nothing else; aggregate c
     expect(await total('chef_chantier')).toEqual([1, 1]); // his chantier
   });
 });
+
+describe('R2-T12-001 (0404): API project, task, and timesheet RPCs enforce chantier site-membership isolation', () => {
+  let pmToken = '';
+  let closableVisible = '';
+
+  async function postOp(name: string, token: string, payload: object) {
+    return app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+  }
+
+  beforeAll(async () => {
+    const owner = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
+    const pmRoleId = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('PM Site Scoped API')::text AS id`))
+    )[0]!.id;
+    await t.asUser(owner, (q) =>
+      q(`SELECT app.set_role_permissions($1, $2::text[])`, [
+        pmRoleId,
+        ['projects.manage', 'tasks.manage', 'costs.view', 'timesheets.log', 'timesheets.approve', 'projects.close'],
+      ]),
+    );
+    const pmUserId = randomUUID();
+    await t.asAdmin(async (q) => {
+      await q(`INSERT INTO public.users (id, display_name) VALUES ($1, 'PM Scoped API')`, [pmUserId]);
+      await q(`INSERT INTO public.memberships (company_id, user_id, role_id, active) VALUES ($1, $2, $3, true)`, [
+        A.companyId,
+        pmUserId,
+        pmRoleId,
+      ]);
+    });
+    // Member of siteA ONLY, NOT siteB, and NO sites.view_all.
+    await data('chantiers.set_members', tok('owner'), {
+      projectId: siteA,
+      members: [
+        { userId: A.userIds.chef_chantier, role: 'chef' },
+        { userId: pmUserId, role: 'chef' },
+      ],
+    });
+    pmToken = `${A.companyId}.pm_scoped`;
+    contexts.set(pmToken, { userId: pmUserId, companyId: A.companyId, deviceId: A.deviceId, isShop: false });
+
+    closableVisible = (
+      await data<{ id: string }>('projects.create', tok('owner'), {
+        clientEventId: randomUUID(),
+        name: 'Projet Closable API',
+      })
+    ).id;
+    await data('projects.accept', tok('owner'), {
+      projectId: closableVisible,
+      salePriceCentimes: 120000,
+      saleVatCentimes: 20000,
+    });
+  });
+
+  it('returns 404 not_found on hidden chantier B for journal, sheet, cost_lines, update, set_health, tasks.create, timesheets.log, projects.close', async () => {
+    const calls: [string, object][] = [
+      ['projects.journal', { projectId: siteB }],
+      ['projects.sheet', { projectId: siteB }],
+      ['projects.cost_lines', { projectId: siteB }],
+      ['projects.update', { projectId: siteB, fields: { description: 'tampered' } }],
+      ['projects.set_health', { projectId: siteB, health: 'off_track' }],
+      ['tasks.create', { clientEventId: randomUUID(), projectId: siteB, title: 'Injected' }],
+      ['tasks.update', { taskId: taskSiteB, fields: { title: 'Tampered' } }],
+      [
+        'timesheets.log',
+        {
+          clientEventId: randomUUID(),
+          employeeId: prod.e1,
+          projectId: siteB,
+          workDate: '2026-11-20',
+          minutes: 60,
+          note: 'injected',
+        },
+      ],
+      ['projects.close', { projectId: siteB }],
+    ];
+    for (const [op, payload] of calls) {
+      const res = await postOp(op, pmToken, payload);
+      expect([op, res.statusCode, (res.json() as { code?: string }).code]).toEqual([op, 404, 'not_found']);
+    }
+  });
+
+  it('succeeds on visible chantier siteA and regular projects for the same operations', async () => {
+    const journal = await data<unknown[]>('projects.journal', pmToken, { projectId: siteA });
+    expect(journal.length).toBeGreaterThan(0);
+    const sheet = await data<Record<string, unknown>>('projects.sheet', pmToken, { projectId: siteA });
+    expect(sheet).toHaveProperty('actual');
+    const costLines = await data<unknown[]>('projects.cost_lines', pmToken, { projectId: siteA });
+    expect(Array.isArray(costLines)).toBe(true);
+    await data('projects.update', pmToken, { projectId: siteA, fields: { description: 'Maj PM' } });
+    await data('projects.set_health', pmToken, { projectId: siteA, health: 'on_track' });
+    const task = await data<{ id: string }>('tasks.create', pmToken, {
+      clientEventId: randomUUID(),
+      projectId: siteA,
+      title: 'Tâche PM API',
+    });
+    expect(task.id).toBeTruthy();
+    await data('tasks.update', pmToken, { taskId: task.id, fields: { title: 'Tâche PM API 2' } });
+    const ts = await data<{ id: string }>('timesheets.log', pmToken, {
+      clientEventId: randomUUID(),
+      employeeId: prod.e1,
+      projectId: siteA,
+      taskId: task.id,
+      workDate: '2026-11-20',
+      minutes: 45,
+      note: 'ok',
+    });
+    expect(ts.id).toBeTruthy();
+    await data('projects.close', pmToken, { projectId: closableVisible });
+  });
+});
+
