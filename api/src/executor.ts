@@ -13,7 +13,18 @@
 // it, and every step of a batch passes the same per-op checks (checkCaller, plan / pack gates) as a
 // single runOp would. Do not copy any of it.
 import type { DbConn, DbPool } from './db.js';
-import { CHECK_BY_ID_OPS, CONSTRUCTION_PACK_CHECK_SUBJECTS, isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed, type ApiErrorCode } from '@erp/contract';
+import {
+  CHECK_BY_ID_OPS,
+  CONSTRUCTION_PACK_CHECK_SUBJECTS,
+  isConstructionPackCall,
+  MARCHES_CHECK_SUBJECTS,
+  PLAN_BLOCKED_ALLOW,
+  planReadOnlyWriteAllowed,
+  planTierAllows,
+  requiredPlanForOp,
+  type ApiErrorCode,
+  type PlanTierValue,
+} from '@erp/contract';
 import { bankAccountsAdd, bankAccountsDeactivate, bankAccountsEdit, bankAccountsSetDefault } from '@erp/contract';
 import { ApiError, mapDbError } from './errors.js';
 import type { MasterKey } from './files/crypto.js';
@@ -145,6 +156,28 @@ export async function applyPackGate(conn: DbConn, opName: string, input: unknown
   if (s[0] && CONSTRUCTION_PACK_CHECK_SUBJECTS.includes(s[0].subject_type)) throw new ApiError(403, 'pack_off');
 }
 
+/**
+ * The pricing plan module gate (0420), after the pack gate: an op whose module requires 'pro' or
+ * 'marches' (contract/src/ops/plan.ts), or a Checker check on a Marchés subject, while the company's
+ * plan_tier is lower -> 403 plan_module_locked, before its SQL runs. Atelier ops: no query.
+ */
+export async function applyPlanModuleGate(conn: DbConn, opName: string, input: unknown = undefined): Promise<void> {
+  const byCheck = CHECK_BY_ID_OPS.includes(opName);
+  const needed = requiredPlanForOp(opName, input);
+  if (!byCheck && !needed) return;
+  const r = await conn.query<{ tier: string }>('SELECT app.company_plan_tier() AS tier');
+  const actual = (r[0]?.tier ?? 'pro') as PlanTierValue;
+  if (needed) {
+    if (!planTierAllows(actual, needed)) throw new ApiError(403, 'plan_module_locked');
+    return;
+  }
+  if (planTierAllows(actual, 'marches')) return;
+  const id = (input as { checkId?: unknown } | null)?.checkId;
+  if (typeof id !== 'string') return;
+  const s = await conn.query<{ subject_type: string }>('SELECT c.subject_type FROM public.text_checks c WHERE c.id = $1', [id]);
+  if (s[0] && MARCHES_CHECK_SUBJECTS.includes(s[0].subject_type)) throw new ApiError(403, 'plan_module_locked');
+}
+
 /** What the entry gates need to know of an op: a registry entry's OpDef, or a batch's own name. */
 export interface GateOp {
   readonly name: string;
@@ -164,8 +197,8 @@ export function checkCaller(session: Session, op: GateOp, now: Date): void {
 
 /**
  * THE entry sequence, inside the request's transaction: session (401 no_session) -> shop refusal and
- * PIN (checkCaller) -> SET LOCAL ROLE app_user + context -> plan gate -> pack gate. Returns the session
- * and the plan access applied.
+ * PIN (checkCaller) -> SET LOCAL ROLE app_user + context -> plan gate -> pack gate -> plan module gate.
+ * Returns the session and the plan access applied.
  */
 export async function enterAsCaller(
   conn: DbConn,
@@ -181,6 +214,7 @@ export async function enterAsCaller(
   await setUserContext(conn, session);
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);
+  await applyPlanModuleGate(conn, op.name, input);
   return { session, access };
 }
 
@@ -284,6 +318,7 @@ export async function runBatch<T>(
           // read-only plan already made the whole transaction READ ONLY at entry).
           if (access !== 'full') await applyPlanGate(conn, entry.op.name, opts, parsed.data);
           await applyPackGate(conn, entry.op.name, parsed.data);
+          await applyPlanModuleGate(conn, entry.op.name, parsed.data);
           const rows = await opStatement(deps, conn, session, entry, parsed.data);
           return outputOf(entry, rows);
         },

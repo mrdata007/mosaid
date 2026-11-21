@@ -108,6 +108,9 @@ beforeAll(async () => {
     sessions,
     logStream: new Writable({ write(c, _e, cb) { errorLogs.push(String(c)); cb(); } }),
   });
+  // plans: the 14-role matrix creates 30+ throwaway members on company A; raise the test-only cap
+  // here (real 5/12/25 limits are tested in db/test/pricing-plans.test.ts and api/test/pricing-plans.test.ts).
+  await t.asAdmin((q) => q(`UPDATE public.plan_tiers SET max_logins = 500 WHERE code = 'marches'`));
   await app.ready();
 });
 
@@ -368,6 +371,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
   'plan.status': async () => ({}),
+  // plans
+  'plan.summary': async () => ({}),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {

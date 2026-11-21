@@ -4,7 +4,7 @@
 // and the AI assistants (connectors: switches come with the MCP web step, drawn disabled with a plain note). The
 // sidebar links to the app settings that already exist (Ventes V-20, Comptabilité C-60): no second copy of them.
 // Every other P-01 section (langues, discussion, intégrations …) has nothing behind it: not drawn.
-import { companySetConstructionPack, devicesList, meCompany, mePermissions, peopleList } from '@erp/contract';
+import { companySetConstructionPack, devicesList, meCompany, mePermissions, peopleList, planSummary } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -207,6 +207,34 @@ function ConnectorsSection() {
   );
 }
 
+/** Read-only pricing plan summary (0420): current tier, logins used/max, AI docs this month, and mailto link. */
+export function PlanSection() {
+  const { t } = useTranslation('parametres');
+  const q = useOp(planSummary, {});
+  if (q.isPending) return <Loading rows={1} />;
+  if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const { planTier, maxLogins, activeLogins, monthlyAiDocs, extraAiDocs, usedAiDocs } = q.data;
+  const totalQuota = monthlyAiDocs + extraAiDocs;
+  return (
+    <Section id="plan" title={t('general.planSection')}>
+      <Box title={t('general.planCurrent', { tier: t(`general.planTier.${planTier}`) })} desc={t('general.planHelp')}>
+        <div className="o-settings__desc">{t('general.planLogins', { used: activeLogins, max: maxLogins })}</div>
+        <div className="o-settings__desc">
+          {t('general.planAiDocs', { used: usedAiDocs, quota: totalQuota })}
+          {extraAiDocs > 0 ? ` (${t('general.planAiDocsExtra', { extra: extraAiDocs })})` : ''}
+        </div>
+        <a
+          className="o-settings__link mo-admin__go"
+          href={`mailto:contact@mosaid.ma?subject=${encodeURIComponent('Changement de formule Mosaid')}`}
+        >
+          <ArrowRightIcon className="o-settings__link-icon" />
+          {t('general.planChange')}
+        </a>
+      </Box>
+    </Section>
+  );
+}
+
 export function GeneralSettingsPage() {
   const { t } = useTranslation('parametres');
   const tv = useTranslation('views').t;
@@ -258,6 +286,7 @@ export function GeneralSettingsPage() {
           ))}
         </nav>
         <div className="o-settings__main">
+          <PlanSection />
           {manage && <UsersSection />}
           <CompanySection canEdit={companyEdit} />
           <PackSection />
