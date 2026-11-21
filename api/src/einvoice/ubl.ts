@@ -395,7 +395,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   }
 
   const currency =
-    input.currency === undefined || input.currency === null
+    input.currency === undefined || input.currency === null || input.currency.trim() === ''
       ? DGI_PROFILE.defaultCurrencyCode
       : input.currency.trim();
   if (!CURRENCY_RE.test(currency)) {
