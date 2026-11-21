@@ -86,14 +86,14 @@ describe('Achats reads', () => {
       q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 1400, 'TVA 14 %', true) ON CONFLICT DO NOTHING`, [L.co.companyId]),
     );
     await t.asAdmin((q) =>
-      q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 700, 'TVA 7 %', true) ON CONFLICT DO NOTHING`, [B.co.companyId]),
+      q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 1234, 'TVA 12,34 %', true) ON CONFLICT DO NOTHING`, [B.co.companyId]),
     );
 
     const achatsRes = await op('vat.rates', tok(L, 'achats'));
     expect(achatsRes.status).toBe(200);
     const rates = achatsRes.body.data as unknown as { rateBp: number; label: string | null; active: boolean }[];
     expect(rates.map((r) => r.rateBp)).toContain(1400);
-    expect(rates.map((r) => r.rateBp)).not.toContain(700);
+    expect(rates.map((r) => r.rateBp)).not.toContain(1234);
 
     const workerRes = await op('vat.rates', tok(L, 'worker'));
     expect(workerRes.status).toBe(200);
