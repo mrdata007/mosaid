@@ -380,239 +380,264 @@ CREATE FUNCTION app._ledger_vat_cash_over(p_company uuid, p_supplier uuid, p_dat
 -- ---------------------------------------------------------------------------------------------
 -- 3. Collected VAT, cumulative from books_start to p_as_of (D7 a-f)
 -- ---------------------------------------------------------------------------------------------
+--
+-- SPEED (ledger speed fix B). The figures below used to loop over every document with one to three queries per row and to run again
+-- for each of the days a period needs. They are now set-based: one statement per function reads the settings by date
+-- (_ledger_vat_cfgs), the payment dates (_ledger_vat_pays) and every document once; the running parts of a bill (the cumulative
+-- allocation, the largest-remainder split) are window functions ordered like the old loop. Same figures to the centime
+-- (db/test/ledger-vat-speed.test.ts compares the rows with the old loop on random companies). A period read or a declaration runs
+-- the cumulative passes once per call and hands the result on (jsonb), never again.
+
+-- The VAT settings by date as ranges (what _ledger_vat_cfg answers one day at a time): a row holds on f <= day < t; the first row
+-- also holds on every earlier day; without a history row the company's current settings hold on every day.
+CREATE FUNCTION app._ledger_vat_cfgs(p_company uuid)
+  RETURNS TABLE (f date, t date, vat_regime text, instrument_vat_date text, vat_prorata_bp integer, advance_vat_rate_bp integer,
+                 default_exemption_kind text, penalty_vat_due boolean)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT CASE WHEN row_number() OVER (ORDER BY h.effective_from) = 1 THEN '-infinity'::date ELSE h.effective_from END,
+           coalesce(lead(h.effective_from) OVER (ORDER BY h.effective_from), 'infinity'::date),
+           h.vat_regime::text, h.instrument_vat_date::text, h.vat_prorata_bp, h.advance_vat_rate_bp, h.default_exemption_kind::text,
+           h.penalty_vat_due
+      FROM public.ledger_vat_settings_history h WHERE h.company_id = p_company
+    UNION ALL
+    SELECT '-infinity'::date, 'infinity'::date, s.vat_regime::text, s.instrument_vat_date::text, s.vat_prorata_bp, s.advance_vat_rate_bp,
+           s.default_exemption_kind::text, s.penalty_vat_due
+      FROM public.ledger_settings s
+     WHERE s.company_id = p_company AND NOT EXISTS (SELECT 1 FROM public.ledger_vat_settings_history h WHERE h.company_id = p_company)
+  $$;
+
+-- The day every payment counts for VAT (see _ledger_vat_pay_eff) and the first day it was bounced or cancelled (_ledger_vat_pay_end),
+-- for all payments of the company in one pass.
+CREATE FUNCTION app._ledger_vat_pays(p_company uuid)
+  RETURNS TABLE (payment_id uuid, eff date, ended date)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    WITH c AS (SELECT * FROM app._ledger_vat_cfgs(p_company)),
+         h AS (SELECT sh.payment_id AS pid,
+                      min(sh.on_day) FILTER (WHERE sh.status::text = 'cleared') AS cleared,
+                      min(sh.on_day) FILTER (WHERE sh.status::text IN ('bounced', 'cancelled')) AS ended
+                 FROM public.payment_status_history sh WHERE sh.company_id = p_company GROUP BY sh.payment_id)
+    SELECT p.id,
+           CASE WHEN p.method::text IN ('cheque', 'lcn') AND c.instrument_vat_date = 'recorded' THEN p.paid_on ELSE h.cleared END,
+           h.ended
+      FROM public.payments p
+      LEFT JOIN c ON p.paid_on >= c.f AND p.paid_on < c.t
+      LEFT JOIN h ON h.pid = p.id
+     WHERE p.company_id = p_company
+  $$;
 
 -- Lines: sales (per rate), exempt:<kind> (0 % bases), advance, old_invoice, withheld_collected, withheld.
 CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
   RETURNS TABLE (r_line text, r_rate integer, r_base bigint, r_vat bigint, r_flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
+  SET enable_nestloop = off   -- the planner sees the CTEs as one row and picks a nested loop over thousands of rows (15 s); hash joins read each table once
+  SET jit = off               -- with nested loops off the cost estimate is huge and JIT compiles for seconds (3 s of a 4 s run)
   AS $$
+  #variable_conflict use_column
   DECLARE
-    b          date;
-    d          record;
-    a          record;
-    g          public.ledger_vat_settings_history;
-    v_cn_ttc   bigint;
-    v_cn_vat   bigint;
-    v_t        bigint;
-    v_v        bigint;
-    v_rs       bigint;
-    v_tp       bigint;
-    v_vp       bigint;
-    v_n        integer;
-    v_sum_a    bigint;
-    v_sum_rnd  numeric;
-    v_pen      bigint;
-    v_pen_full bigint;
-    v_full     boolean;
-    v_tot_a    bigint;
-    v_s        bigint;
-    v_rates    integer[];
-    v_vats     bigint[];
-    v_bases    bigint[];
-    v_kinds    text[];
-    v_shares   bigint[];
-    v_flag     text;
-    v_rate     integer;
-    v_ov       public.ledger_opening_vat;
-    v_alloc    bigint;
-    v_un       bigint;
-    v_vat      bigint;
-    i          integer;
+    v_b date;
   BEGIN
-    SELECT s.books_start INTO b FROM public.ledger_settings s WHERE s.company_id = p_company;
-    IF b IS NULL THEN
+    SELECT s.books_start INTO v_b FROM public.ledger_settings s WHERE s.company_id = p_company;
+    IF v_b IS NULL OR p_as_of < v_b THEN
       RETURN;
     END IF;
-
-    -- Regime debit: the VAT lines of the documents of the period (credit notes negative).
     RETURN QUERY
-      SELECT CASE WHEN x.rate = 0 THEN 'exempt:' || x.kind ELSE 'sales' END, x.rate, sum(x.base)::bigint, sum(x.vat)::bigint, NULL::text
+    WITH cfg AS MATERIALIZED (SELECT * FROM app._ledger_vat_cfgs(p_company)),
+    pay AS MATERIALIZED (SELECT * FROM app._ledger_vat_pays(p_company)),
+    -- Regime debit: the VAT lines of the documents of the period (credit notes negative).
+    deb AS (
+      SELECT CASE WHEN x.rate = 0 THEN 'exempt:' || x.kind ELSE 'sales' END AS line, x.rate, sum(x.base)::bigint AS base, sum(x.vat)::bigint AS vat,
+             NULL::text AS flag
         FROM (
           SELECT l.vat_rate_bp AS rate,
                  CASE WHEN l.vat_rate_bp = 0
-                      THEN coalesce(app._ledger_vat_exempt_kind(i.company_id, l.id, l.invoice_id, l.position, l.description),
-                                    (app._ledger_vat_cfg(i.company_id, i.invoice_date)).default_exemption_kind) END AS kind,
+                      THEN coalesce(app._ledger_vat_exempt_kind(i.company_id, l.id, l.invoice_id, l.position, l.description), c.default_exemption_kind) END AS kind,
                  CASE WHEN i.kind::text = 'credit_note' THEN -l.ht_centimes ELSE l.ht_centimes END AS base,
                  CASE WHEN i.kind::text = 'credit_note' THEN -l.vat_centimes ELSE l.vat_centimes END AS vat
             FROM public.invoices i
+            JOIN cfg c ON i.invoice_date >= c.f AND i.invoice_date < c.t AND c.vat_regime = 'debit'
             JOIN public.invoice_lines l ON l.company_id = i.company_id AND l.invoice_id = i.id
            WHERE i.company_id = p_company AND i.status::text = 'posted' AND i.kind::text IN ('invoice', 'credit_note')
-             AND i.invoice_date >= b AND i.invoice_date <= p_as_of
-             AND (app._ledger_vat_cfg(i.company_id, i.invoice_date)).vat_regime = 'debit'
+             AND i.invoice_date >= v_b AND i.invoice_date <= p_as_of
         ) x
-       GROUP BY x.rate, x.kind;
-
+       GROUP BY x.rate, x.kind
+    ),
     -- Regime encaissement: per document, the VAT settled at p_as_of (0036 rule, D7 a, c, d, e, f).
-    FOR d IN
-      SELECT i.id, i.kind::text AS kind, i.invoice_date, i.ttc_centimes AS ttc, i.vat_centimes AS vat
+    doc AS MATERIALIZED (
+      SELECT i.id, i.kind::text AS kind, i.ttc_centimes AS ttc, i.vat_centimes AS vat,
+             c.penalty_vat_due AS pen_due, c.default_exemption_kind AS dek, c.advance_vat_rate_bp AS adv
         FROM public.invoices i
-       WHERE i.company_id = p_company AND i.status::text = 'posted' AND i.kind::text IN ('invoice', 'opening')
-         AND i.invoice_date <= p_as_of
-         AND (app._ledger_vat_cfg(i.company_id, i.invoice_date)).vat_regime = 'encaissement'
-       ORDER BY i.invoice_date, i.id
-    LOOP
-      g := app._ledger_vat_cfg(p_company, d.invoice_date);
-      v_flag := NULL;
-      SELECT coalesce(sum(c.ttc_centimes), 0), coalesce(sum(c.vat_centimes), 0) INTO v_cn_ttc, v_cn_vat
-        FROM public.invoices c
-       WHERE c.company_id = p_company AND c.kind::text = 'credit_note' AND c.status::text = 'posted'
-         AND c.corrects_invoice_id = d.id AND c.invoice_date <= p_as_of;
-      v_t := d.ttc - v_cn_ttc;
-      v_v := d.vat - v_cn_vat;
-      IF d.kind = 'opening' THEN
-        SELECT * INTO v_ov FROM public.ledger_opening_vat o WHERE o.company_id = p_company AND o.invoice_id = d.id;
-        IF FOUND THEN
-          v_v := least(v_ov.vat_centimes, d.ttc);
-          v_rate := v_ov.vat_rate_bp;
-        ELSE
-          v_rate := g.advance_vat_rate_bp;
-          v_v := round(d.ttc::numeric * v_rate / (10000 + v_rate))::bigint;
-          v_flag := 'opening_vat_unconfirmed';
-        END IF;
-        v_t := d.ttc;
-      END IF;
-
-      -- VAT withheld at source on this invoice: the recorded withholdings counted at p_as_of, else the décompte's holdback.
-      v_rs := 0;
-      IF d.kind = 'invoice' THEN
-        SELECT coalesce(sum(w.amount_centimes), 0) INTO v_rs FROM public.ledger_vat_withholdings w
-         WHERE w.company_id = p_company AND w.invoice_id = d.id AND w.withheld_on >= b AND w.withheld_on <= p_as_of
-           AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of);
-        IF v_rs = 0 THEN
-          SELECT coalesce(max(h.amount_centimes), 0) INTO v_rs FROM public.invoice_holdbacks h
-           WHERE h.company_id = p_company AND h.invoice_id = d.id AND h.kind = 'retenue_source' AND h.amount_centimes > 0;
-        END IF;
-      END IF;
-      v_tp := v_t - v_rs;
-      v_vp := greatest(v_v - v_rs, 0);
-      CONTINUE WHEN v_tp <= 0;
-
-      SELECT count(*), coalesce(sum(al.amount_centimes), 0),
-             coalesce(sum(round(al.amount_centimes::numeric * v_vp / v_tp)), 0)
-        INTO v_n, v_sum_a, v_sum_rnd
-        FROM public.payment_allocations al
-        CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff,
-                                   app._ledger_vat_pay_end(al.company_id, al.payment_id) AS ended) x
-       WHERE al.company_id = p_company AND al.invoice_id = d.id
-         AND x.eff IS NOT NULL AND x.eff >= b AND x.eff <= p_as_of
+        JOIN cfg c ON i.invoice_date >= c.f AND i.invoice_date < c.t AND c.vat_regime = 'encaissement'
+       WHERE i.company_id = p_company AND i.status::text = 'posted' AND i.kind::text IN ('invoice', 'opening') AND i.invoice_date <= p_as_of
+    ),
+    cn AS (
+      SELECT k.corrects_invoice_id AS id, sum(k.ttc_centimes)::bigint AS ttc, sum(k.vat_centimes)::bigint AS vat
+        FROM public.invoices k
+       WHERE k.company_id = p_company AND k.kind::text = 'credit_note' AND k.status::text = 'posted' AND k.invoice_date <= p_as_of
+         AND k.corrects_invoice_id IN (SELECT doc.id FROM doc)
+       GROUP BY k.corrects_invoice_id
+    ),
+    wh AS (
+      SELECT w.invoice_id AS id, sum(w.amount_centimes)::bigint AS s, count(*) AS n
+        FROM public.ledger_vat_withholdings w
+       WHERE w.company_id = p_company AND w.invoice_id IN (SELECT doc.id FROM doc) AND w.withheld_on >= v_b AND w.withheld_on <= p_as_of
+         AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
+       GROUP BY w.invoice_id
+    ),
+    hb AS (
+      SELECT h.invoice_id AS id,
+             coalesce(max(h.amount_centimes) FILTER (WHERE h.kind = 'retenue_source' AND h.amount_centimes > 0), 0)::bigint AS rs,
+             coalesce(max(h.amount_centimes) FILTER (WHERE h.kind = 'penalite' AND h.amount_centimes > 0), 0)::bigint AS pen
+        FROM public.invoice_holdbacks h
+       WHERE h.company_id = p_company AND h.invoice_id IN (SELECT doc.id FROM doc)
+       GROUP BY h.invoice_id
+    ),
+    s2 AS MATERIALIZED (
+      SELECT d.id, d.kind, d.dek, d.pen_due,
+             CASE WHEN d.kind = 'opening' THEN d.ttc ELSE d.ttc - coalesce(cn.ttc, 0) END AS t,
+             CASE WHEN d.kind = 'opening'
+                  THEN CASE WHEN ov.id IS NOT NULL THEN least(ov.vat_centimes, d.ttc)
+                            ELSE round(d.ttc::numeric * d.adv / (10000 + d.adv))::bigint END
+                  ELSE d.vat - coalesce(cn.vat, 0) END AS v,
+             CASE WHEN d.kind = 'opening' THEN coalesce(ov.vat_rate_bp, d.adv) END AS orate,
+             CASE WHEN d.kind = 'opening' AND ov.id IS NULL THEN 'opening_vat_unconfirmed' END AS flag,
+             -- VAT withheld at source on this invoice: the recorded withholdings counted at p_as_of, else the décompte's holdback.
+             CASE WHEN d.kind <> 'invoice' THEN 0::bigint WHEN coalesce(wh.s, 0) = 0 THEN coalesce(hb.rs, 0) ELSE wh.s END AS rs,
+             CASE WHEN d.kind = 'invoice' THEN coalesce(hb.pen, 0) ELSE 0::bigint END AS pen_full,
+             coalesce(wh.n, 0) AS wh_n
+        FROM doc d
+        LEFT JOIN cn ON cn.id = d.id
+        LEFT JOIN wh ON wh.id = d.id
+        LEFT JOIN hb ON hb.id = d.id
+        LEFT JOIN public.ledger_opening_vat ov ON ov.company_id = p_company AND ov.invoice_id = d.id AND d.kind = 'opening'
+    ),
+    s3 AS MATERIALIZED (
+      SELECT q.*, q.t - q.rs AS tp, greatest(q.v - q.rs, 0) AS vp FROM s2 q WHERE q.t - q.rs > 0
+    ),
+    al AS (
+      SELECT a.invoice_id AS id, a.amount_centimes AS amt
+        FROM public.payment_allocations a
+        JOIN pay x ON x.payment_id = a.payment_id
+       WHERE a.company_id = p_company AND a.invoice_id IN (SELECT s3.id FROM s3)
+         AND x.eff IS NOT NULL AND x.eff >= v_b AND x.eff <= p_as_of
          AND (x.ended IS NULL OR x.ended > p_as_of)
-         AND (al.released_at IS NULL
-              OR (coalesce(al.released_on, app._casablanca_day(al.released_at)) > p_as_of
-                  AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > x.eff));
-      CONTINUE WHEN v_n = 0;
-
-      -- Penalty: the set-off counts as a payment, on the day of the first counted payment.
-      -- The penalty holdback always counts toward "fully paid" (the last allocation takes the rest); its own share is declared at the
-      -- first payment only while penalty_vat_due is on (verdict Task 13 F1: off means "with the last payment", never "not at all").
-      v_pen := 0;
-      v_pen_full := 0;
-      IF d.kind = 'invoice' THEN
-        SELECT coalesce(max(h.amount_centimes), 0) INTO v_pen_full FROM public.invoice_holdbacks h
-         WHERE h.company_id = p_company AND h.invoice_id = d.id AND h.kind = 'penalite' AND h.amount_centimes > 0;
-        IF g.penalty_vat_due THEN
-          v_pen := v_pen_full;
-        END IF;
-      END IF;
-      v_tot_a := v_sum_a + v_pen;
-      v_full := v_sum_a + v_pen_full >= v_tp;
-      -- A décompte invoice with a withholding holdback, fully paid, and no recorded withholding counted: its VAT is never declared.
-      IF d.kind = 'invoice' AND v_full AND v_rs > 0 AND NOT EXISTS (
-           SELECT 1 FROM public.ledger_vat_withholdings w
-            WHERE w.company_id = p_company AND w.invoice_id = d.id AND w.withheld_on >= b AND w.withheld_on <= p_as_of
-              AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)) THEN
-        r_line := 'flag:withholding_not_recorded'; r_rate := 0; r_base := 0; r_vat := v_rs; r_flag := 'withholding_not_recorded';
-        RETURN NEXT;
-      END IF;
-      v_s := CASE WHEN v_full THEN v_vp
-                  ELSE (v_sum_rnd + round(v_pen::numeric * v_vp / v_tp))::bigint END;
-
-      IF d.kind = 'opening' THEN
-        v_rates := ARRAY[v_rate]; v_vats := ARRAY[v_v]; v_bases := ARRAY[d.ttc - v_v]; v_kinds := ARRAY[NULL::text];
-      ELSE
-        SELECT array_agg(y.rate ORDER BY y.rate, y.kind NULLS FIRST), array_agg(y.v ORDER BY y.rate, y.kind NULLS FIRST),
-               array_agg(y.b ORDER BY y.rate, y.kind NULLS FIRST), array_agg(y.kind ORDER BY y.rate, y.kind NULLS FIRST)
-          INTO v_rates, v_vats, v_bases, v_kinds
-          FROM (
-            SELECT z.rate, z.kind, sum(z.vat)::bigint AS v, sum(z.ht)::bigint AS b
-              FROM (
-                SELECT l.vat_rate_bp AS rate,
-                       CASE WHEN l.vat_rate_bp = 0
-                            THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position, l.description), g.default_exemption_kind) END AS kind,
-                       l.vat_centimes AS vat, l.ht_centimes AS ht
-                  FROM public.invoice_lines l WHERE l.company_id = p_company AND l.invoice_id = d.id
-                UNION ALL
-                SELECT l.vat_rate_bp,
-                       CASE WHEN l.vat_rate_bp = 0
-                            THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position, l.description), g.default_exemption_kind) END,
-                       -l.vat_centimes, -l.ht_centimes
-                  FROM public.invoices c
-                  JOIN public.invoice_lines l ON l.company_id = c.company_id AND l.invoice_id = c.id
-                 WHERE c.company_id = p_company AND c.corrects_invoice_id = d.id AND c.kind::text = 'credit_note'
-                   AND c.status::text = 'posted' AND c.invoice_date <= p_as_of
-              ) z GROUP BY z.rate, z.kind
-          ) y;
-      END IF;
-      v_shares := app._ledger_vat_split(v_s, v_vats);
-      FOR i IN 1 .. coalesce(array_length(v_rates, 1), 0) LOOP
-        r_line := CASE WHEN d.kind = 'opening' THEN 'old_invoice' WHEN v_rates[i] = 0 THEN 'exempt:' || v_kinds[i] ELSE 'sales' END;
-        r_rate := v_rates[i];
-        r_base := CASE WHEN v_full THEN v_bases[i] ELSE round(v_bases[i]::numeric * v_tot_a / v_tp)::bigint END;
-        r_vat := v_shares[i];
-        r_flag := v_flag;
-        RETURN NEXT;
-      END LOOP;
-    END LOOP;
-
+         AND (a.released_at IS NULL
+              OR (coalesce(a.released_on, app._casablanca_day(a.released_at)) > p_as_of
+                  AND coalesce(a.released_on, app._casablanca_day(a.released_at)) > x.eff))
+    ),
+    s4 AS MATERIALIZED (
+      SELECT q.*, g.sum_a, g.sum_rnd,
+             -- The penalty holdback always counts toward "fully paid" (the last allocation takes the rest); its own share is declared
+             -- at the first payment only while penalty_vat_due is on (verdict Task 13 F1: off means "with the last payment").
+             CASE WHEN q.pen_due THEN q.pen_full ELSE 0::bigint END AS pen
+        FROM s3 q
+        JOIN (SELECT a.id, sum(a.amt)::bigint AS sum_a, sum(round(a.amt::numeric * z.vp / z.tp)) AS sum_rnd
+                FROM al a JOIN s3 z ON z.id = a.id GROUP BY a.id) g ON g.id = q.id
+    ),
+    s5 AS MATERIALIZED (
+      SELECT q.*, q.sum_a + q.pen AS tot_a, (q.sum_a + q.pen_full >= q.tp) AS is_full,
+             CASE WHEN q.sum_a + q.pen_full >= q.tp THEN q.vp
+                  ELSE (q.sum_rnd + round(q.pen::numeric * q.vp / q.tp))::bigint END AS sv
+        FROM s4 q
+    ),
+    ln AS (
+      SELECT z.id, z.rate, z.kind, sum(z.vat)::bigint AS v, sum(z.ht)::bigint AS b
+        FROM (
+          SELECT s.id, l.vat_rate_bp AS rate,
+                 CASE WHEN l.vat_rate_bp = 0
+                      THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position, l.description), s.dek) END AS kind,
+                 l.vat_centimes AS vat, l.ht_centimes AS ht
+            FROM s5 s JOIN public.invoice_lines l ON l.company_id = p_company AND l.invoice_id = s.id
+           WHERE s.kind <> 'opening'
+          UNION ALL
+          SELECT s.id, l.vat_rate_bp,
+                 CASE WHEN l.vat_rate_bp = 0
+                      THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position, l.description), s.dek) END,
+                 -l.vat_centimes, -l.ht_centimes
+            FROM s5 s
+            JOIN public.invoices k ON k.company_id = p_company AND k.corrects_invoice_id = s.id AND k.kind::text = 'credit_note'
+                                  AND k.status::text = 'posted' AND k.invoice_date <= p_as_of
+            JOIN public.invoice_lines l ON l.company_id = k.company_id AND l.invoice_id = k.id
+           WHERE s.kind <> 'opening'
+        ) z GROUP BY z.id, z.rate, z.kind
+    ),
+    arr AS (
+      SELECT y.id, array_agg(y.rate ORDER BY y.rate, y.kind NULLS FIRST) AS rates, array_agg(y.v ORDER BY y.rate, y.kind NULLS FIRST) AS vats,
+             array_agg(y.b ORDER BY y.rate, y.kind NULLS FIRST) AS bases, array_agg(y.kind ORDER BY y.rate, y.kind NULLS FIRST) AS kinds
+        FROM ln y GROUP BY y.id
+    ),
+    fin AS (
+      SELECT s.id, s.kind, s.flag, s.is_full, s.tot_a, s.tp, s.sv,
+             CASE WHEN s.kind = 'opening' THEN ARRAY[s.orate] ELSE r.rates END AS rates,
+             CASE WHEN s.kind = 'opening' THEN ARRAY[s.v] ELSE r.vats END AS vats,
+             CASE WHEN s.kind = 'opening' THEN ARRAY[s.t - s.v] ELSE r.bases END AS bases,
+             CASE WHEN s.kind = 'opening' THEN ARRAY[NULL::text] ELSE r.kinds END AS kinds
+        FROM s5 s LEFT JOIN arr r ON r.id = s.id
+    ),
+    fin2 AS (
+      SELECT f.*, app._ledger_vat_split(f.sv, f.vats) AS shares FROM fin f
+    ),
     -- (b) Advances: the part of a counted customer payment not allocated at p_as_of, taxed on its day at its own rate.
-    FOR a IN
-      SELECT p.id, p.amount_centimes AS amt, x.eff
+    adv AS MATERIALIZED (
+      SELECT p.id, p.amount_centimes AS amt, x.eff, c.advance_vat_rate_bp AS cadv
         FROM public.payments p
-        CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(p.company_id, p.id) AS eff,
-                                   app._ledger_vat_pay_end(p.company_id, p.id) AS ended) x
-       WHERE p.company_id = p_company AND p.direction = 'in' AND x.eff IS NOT NULL AND x.eff >= b AND x.eff <= p_as_of
+        JOIN pay x ON x.payment_id = p.id
+        JOIN cfg c ON x.eff >= c.f AND x.eff < c.t AND c.vat_regime = 'encaissement'
+       WHERE p.company_id = p_company AND p.direction = 'in' AND x.eff IS NOT NULL AND x.eff >= v_b AND x.eff <= p_as_of
          AND (x.ended IS NULL OR x.ended > p_as_of)
-         AND (app._ledger_vat_cfg(p.company_id, x.eff)).vat_regime = 'encaissement'
-       ORDER BY x.eff, p.id
-    LOOP
-      SELECT coalesce(sum(al.amount_centimes), 0) INTO v_alloc
-        FROM public.payment_allocations al
-        JOIN public.invoices iv ON iv.company_id = al.company_id AND iv.id = al.invoice_id
-       WHERE al.company_id = p_company AND al.payment_id = a.id AND iv.status::text = 'posted' AND iv.invoice_date <= p_as_of
-         AND (al.released_at IS NULL
-              OR (coalesce(al.released_on, app._casablanca_day(al.released_at)) > p_as_of
-                  AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > a.eff));
-      v_un := a.amt - v_alloc;
-      CONTINUE WHEN v_un <= 0;
-      g := app._ledger_vat_cfg(p_company, a.eff);
-      SELECT o.advance_vat_rate_bp INTO v_rate FROM public.ledger_document_options o
-       WHERE o.company_id = p_company AND o.target_type = 'payment' AND o.target_id = a.id;
-      IF v_rate IS NULL THEN
-        v_rate := g.advance_vat_rate_bp;
-        v_flag := 'advance_rate_unconfirmed';
-      ELSE
-        v_flag := NULL;
-      END IF;
-      v_vat := round(v_un::numeric * v_rate / (10000 + v_rate))::bigint;
-      r_line := 'advance'; r_rate := v_rate; r_base := v_un - v_vat; r_vat := v_vat; r_flag := v_flag;
-      RETURN NEXT;
-    END LOOP;
-
+    ),
+    aal AS (
+      SELECT a.payment_id AS id, sum(a.amount_centimes)::bigint AS s
+        FROM public.payment_allocations a
+        JOIN adv ON adv.id = a.payment_id
+        JOIN public.invoices iv ON iv.company_id = a.company_id AND iv.id = a.invoice_id
+       WHERE a.company_id = p_company AND iv.status::text = 'posted' AND iv.invoice_date <= p_as_of
+         AND (a.released_at IS NULL
+              OR (coalesce(a.released_on, app._casablanca_day(a.released_at)) > p_as_of
+                  AND coalesce(a.released_on, app._casablanca_day(a.released_at)) > adv.eff))
+       GROUP BY a.payment_id
+    ),
+    adv2 AS (
+      SELECT q.*, round(q.un::numeric * q.rate / (10000 + q.rate))::bigint AS vat
+        FROM (SELECT a.id, a.amt - coalesce(g.s, 0) AS un, coalesce(o.advance_vat_rate_bp, a.cadv) AS rate,
+                     CASE WHEN o.advance_vat_rate_bp IS NULL THEN 'advance_rate_unconfirmed' END AS flag
+                FROM adv a
+                LEFT JOIN aal g ON g.id = a.id
+                LEFT JOIN public.ledger_document_options o ON o.company_id = p_company AND o.target_type = 'payment' AND o.target_id = a.id) q
+       WHERE q.un > 0
+    )
+    SELECT d.line, d.rate, d.base, d.vat, d.flag FROM deb d
+    UNION ALL
+    SELECT 'flag:withholding_not_recorded'::text, 0, 0::bigint, s.rs, 'withholding_not_recorded'::text
+      FROM s5 s
+     WHERE s.kind = 'invoice' AND s.is_full AND s.rs > 0 AND s.wh_n = 0
+    UNION ALL
+    SELECT CASE WHEN f.kind = 'opening' THEN 'old_invoice' WHEN f.rates[gs.i] = 0 THEN 'exempt:' || f.kinds[gs.i] ELSE 'sales' END,
+           f.rates[gs.i],
+           CASE WHEN f.is_full THEN f.bases[gs.i] ELSE round(f.bases[gs.i]::numeric * f.tot_a / f.tp)::bigint END,
+           f.shares[gs.i], f.flag
+      FROM fin2 f CROSS JOIN LATERAL generate_series(1, coalesce(array_length(f.rates, 1), 0)) AS gs (i)
+    UNION ALL
+    SELECT 'advance'::text, a.rate, a.un - a.vat, a.vat, a.flag FROM adv2 a
+    UNION ALL
     -- (d) VAT withheld at source, on its own date: collected (encaissement documents) and already paid (all documents).
-    RETURN QUERY
-      SELECT 'withheld_collected'::text, 0, 0::bigint, sum(w.amount_centimes)::bigint, NULL::text
-        FROM public.ledger_vat_withholdings w
-        JOIN public.invoices i ON i.company_id = w.company_id AND i.id = w.invoice_id
-       WHERE w.company_id = p_company AND w.withheld_on >= b AND w.withheld_on <= p_as_of
-         AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
-         AND (app._ledger_vat_cfg(i.company_id, i.invoice_date)).vat_regime = 'encaissement'
-      HAVING sum(w.amount_centimes) > 0;
-    RETURN QUERY
-      SELECT 'withheld'::text, 0, 0::bigint, sum(w.amount_centimes)::bigint, NULL::text
-        FROM public.ledger_vat_withholdings w
-       WHERE w.company_id = p_company AND w.withheld_on >= b AND w.withheld_on <= p_as_of
-         AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
-      HAVING sum(w.amount_centimes) > 0;
+    SELECT 'withheld_collected'::text, 0, 0::bigint, sum(w.amount_centimes)::bigint, NULL::text
+      FROM public.ledger_vat_withholdings w
+      JOIN public.invoices i ON i.company_id = w.company_id AND i.id = w.invoice_id
+      JOIN cfg c ON i.invoice_date >= c.f AND i.invoice_date < c.t AND c.vat_regime = 'encaissement'
+     WHERE w.company_id = p_company AND w.withheld_on >= v_b AND w.withheld_on <= p_as_of
+       AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
+    HAVING sum(w.amount_centimes) > 0
+    UNION ALL
+    SELECT 'withheld'::text, 0, 0::bigint, sum(w.amount_centimes)::bigint, NULL::text
+      FROM public.ledger_vat_withholdings w
+     WHERE w.company_id = p_company AND w.withheld_on >= v_b AND w.withheld_on <= p_as_of
+       AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
+    HAVING sum(w.amount_centimes) > 0;
   END
   $$;
 
@@ -620,47 +645,22 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
 -- 4. Deductible VAT, one row per payment allocation (bills) or per expense, cumulative to p_as_of
 -- ---------------------------------------------------------------------------------------------
 
-CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
+CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date)
   RETURNS TABLE (r_kind text, r_doc uuid, r_pay uuid, r_eff date, r_rate integer, r_assets boolean, r_base bigint, r_vat bigint,
                  r_lost bigint, r_prorata integer, r_excluded text, r_flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
+  SET enable_nestloop = off   -- the planner sees the CTEs as one row and picks a nested loop over thousands of rows (15 s); hash joins read each table once
+  SET jit = off               -- with nested loops off the cost estimate is huge and JIT compiles for seconds (3 s of a 4 s run)
   AS $$
+  #variable_conflict use_column
   DECLARE
-    b          date;
-    d          record;
-    a          record;
-    v_acc_all  uuid[];
-    v_acc_ass  uuid[];
-    v_rates    integer[];
-    v_assets   boolean[];
-    v_vats     bigint[];
-    v_bases    bigint[];
-    v_n        integer;
-    v_cn_total bigint;
-    v_t        bigint;
-    v_v        bigint;
-    v_flag     text;
-    v_cum_a    bigint;
-    v_rnd      numeric;
-    v_s_prev   bigint;
-    v_s_cum    bigint;
-    v_share    bigint;
-    v_l_prev   bigint;
-    v_l_cum    bigint;
-    v_over     bigint;
-    v_lost_i   bigint;
-    v_sp       bigint[];
-    v_sc       bigint[];
-    v_lp       bigint[];
-    v_lc       bigint[];
-    v_miss     text;
-    v_ov       public.ledger_opening_vat;
-    v_ids      uuid[];
-    i          integer;
+    v_b       date;
+    v_acc_all uuid[];
+    v_acc_ass uuid[];
   BEGIN
-    SELECT s.books_start INTO b FROM public.ledger_settings s WHERE s.company_id = p_company;
-    IF b IS NULL THEN
+    SELECT s.books_start INTO v_b FROM public.ledger_settings s WHERE s.company_id = p_company;
+    IF v_b IS NULL OR p_as_of < v_b THEN
       RETURN;
     END IF;
     SELECT coalesce(array_agg(DISTINCT r.account_id), '{}') INTO v_acc_all FROM public.ledger_account_rules r
@@ -668,158 +668,196 @@ CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date, p_decl da
     SELECT coalesce(array_agg(DISTINCT r.account_id), '{}') INTO v_acc_ass FROM public.ledger_account_rules r
      WHERE r.company_id = p_company AND r.key = 'vat_deductible_assets';
 
+    RETURN QUERY
+    WITH cfg AS MATERIALIZED (SELECT * FROM app._ledger_vat_cfgs(p_company)),
+    pay AS MATERIALIZED (SELECT * FROM app._ledger_vat_pays(p_company)),
     -- Bills: by the allocations of cleared payments (same rule as sales); cash above the ceiling loses its VAT share.
-    FOR d IN
-      SELECT s.id, s.kind::text AS kind, s.supplier_id, s.supplier_ref, s.invoice_date, s.total_centimes AS total
+    al AS MATERIALIZED (
+      SELECT a.id AS aid, a.supplier_invoice_id AS doc, a.amount_centimes AS amt, a.payment_id AS pid, x.eff, p.method::text AS method,
+             p.paid_on, p.amount_centimes AS pamt, p.created_at AS pts
+        FROM public.payment_allocations a
+        JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
+        JOIN pay x ON x.payment_id = a.payment_id
+       WHERE a.company_id = p_company AND a.supplier_invoice_id IS NOT NULL
+         AND x.eff IS NOT NULL AND x.eff >= v_b AND x.eff <= p_as_of
+         AND (x.ended IS NULL OR x.ended > p_as_of)
+         AND (a.released_at IS NULL
+              OR (coalesce(a.released_on, app._casablanca_day(a.released_at)) > p_as_of
+                  AND coalesce(a.released_on, app._casablanca_day(a.released_at)) > x.eff))
+    ),
+    bill AS MATERIALIZED (
+      SELECT s.id, s.kind::text AS kind, s.supplier_id, s.supplier_ref, s.invoice_date AS idate, s.total_centimes AS total
         FROM public.supplier_invoices s
        WHERE s.company_id = p_company AND s.status::text = 'confirmed' AND s.kind::text IN ('invoice', 'opening')
-         AND s.invoice_date <= p_as_of
-       ORDER BY s.invoice_date, s.id
-    LOOP
-      v_flag := NULL;
-      v_miss := NULL;
-      IF d.kind = 'opening' THEN
-        SELECT * INTO v_ov FROM public.ledger_opening_vat o WHERE o.company_id = p_company AND o.supplier_invoice_id = d.id;
-        IF FOUND THEN
-          v_rates := ARRAY[v_ov.vat_rate_bp]; v_assets := ARRAY[false]; v_vats := ARRAY[least(v_ov.vat_centimes, d.total)];
-          v_bases := ARRAY[d.total - least(v_ov.vat_centimes, d.total)];
-        ELSE
-          v_rates := ARRAY[0]; v_assets := ARRAY[false]; v_vats := ARRAY[0::bigint]; v_bases := ARRAY[d.total];
-          v_flag := 'opening_vat_unconfirmed';
-        END IF;
-        v_t := d.total;
-        v_miss := app._ledger_vat_missing(p_company, d.supplier_id, NULL, false);
-      ELSE
-        SELECT coalesce(array_agg(c.id), '{}') INTO v_ids FROM public.supplier_invoices c
-         WHERE c.company_id = p_company AND c.corrects_id = d.id AND c.kind::text = 'credit_note' AND c.status::text = 'confirmed'
-           AND c.invoice_date <= p_as_of;
-        SELECT array_agg(y.rate ORDER BY y.rate, y.assets), array_agg(y.assets ORDER BY y.rate, y.assets),
-               array_agg(y.v ORDER BY y.rate, y.assets), array_agg(y.b ORDER BY y.rate, y.assets)
-          INTO v_rates, v_assets, v_vats, v_bases
-          FROM (
-            SELECT l.vat_rate_bp AS rate, (l.account_id = ANY (v_acc_ass)) AS assets,
-                   sum(l.debit_centimes - l.credit_centimes)::bigint AS v,
-                   sum(CASE WHEN l.debit_centimes > 0 THEN 1 ELSE -1 END * coalesce(l.vat_base_centimes, 0))::bigint AS b
-              FROM public.ledger_entries e
-              JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
-             WHERE e.company_id = p_company AND e.origin = 'auto' AND e.source_type = 'supplier_invoice' AND e.source_event = 'confirm'
-               AND (e.source_id = d.id OR e.source_id = ANY (v_ids))
-               AND l.account_id = ANY (v_acc_all) AND l.vat_rate_bp IS NOT NULL
-             GROUP BY l.vat_rate_bp, (l.account_id = ANY (v_acc_ass))
-          ) y;
-        CONTINUE WHEN v_rates IS NULL;
-        SELECT coalesce(sum(c.total_centimes), 0) INTO v_cn_total FROM public.supplier_invoices c WHERE c.id = ANY (v_ids);
-        v_t := d.total - v_cn_total;
-        v_miss := app._ledger_vat_missing(p_company, d.supplier_id, d.supplier_ref, true);
-      END IF;
-      SELECT coalesce(sum(x), 0) INTO v_v FROM unnest(v_vats) x;
-      CONTINUE WHEN v_t <= 0;
-      v_n := array_length(v_rates, 1);
-      v_cum_a := 0; v_rnd := 0; v_s_prev := 0; v_l_prev := 0; v_l_cum := 0;
-      v_sp := array_fill(0::bigint, ARRAY[v_n]); v_lp := array_fill(0::bigint, ARRAY[v_n]);
-
-      FOR a IN
-        SELECT al.id AS aid, al.amount_centimes AS amt, al.payment_id AS pid, x.eff, p.method::text AS method,
-               p.paid_on, p.amount_centimes AS pamt, p.created_at AS pts
-          FROM public.payment_allocations al
-          JOIN public.payments p ON p.company_id = al.company_id AND p.id = al.payment_id
-          CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff,
-                                     app._ledger_vat_pay_end(al.company_id, al.payment_id) AS ended) x
-         WHERE al.company_id = p_company AND al.supplier_invoice_id = d.id
-           AND x.eff IS NOT NULL AND x.eff >= b AND x.eff <= p_as_of
-           AND (x.ended IS NULL OR x.ended > p_as_of)
-           AND (al.released_at IS NULL
-                OR (coalesce(al.released_on, app._casablanca_day(al.released_at)) > p_as_of
-                    AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > x.eff))
-         ORDER BY x.eff, p.created_at, al.id
-      LOOP
-        v_cum_a := v_cum_a + a.amt;
-        v_rnd := v_rnd + round(a.amt::numeric * v_v / v_t);
-        v_s_cum := CASE WHEN v_cum_a >= v_t THEN v_v ELSE v_rnd::bigint END;
-        v_share := v_s_cum - v_s_prev;
-        v_over := 0;
-        IF a.method = 'cash' THEN
-          v_over := app._ledger_vat_cash_over(p_company, d.supplier_id, a.paid_on, a.pts, a.pid, a.pamt);
-        END IF;
-        v_lost_i := CASE WHEN v_over > 0 THEN round(v_share::numeric * v_over / a.pamt)::bigint ELSE 0 END;
-        v_l_cum := v_l_cum + v_lost_i;
-        v_sc := app._ledger_vat_split(v_s_cum, v_vats);
-        v_lc := app._ledger_vat_split(v_l_cum, v_vats);
-        FOR i IN 1 .. v_n LOOP
-          r_kind := CASE WHEN d.kind = 'opening' THEN 'old_bill' ELSE 'bill' END;
-          r_doc := d.id; r_pay := a.pid; r_eff := a.eff; r_rate := v_rates[i]; r_assets := v_assets[i];
-          r_base := (CASE WHEN v_cum_a >= v_t THEN v_bases[i] ELSE round(v_bases[i]::numeric * v_cum_a / v_t)::bigint END)
-                    - (CASE WHEN v_cum_a - a.amt >= v_t THEN v_bases[i] ELSE round(v_bases[i]::numeric * (v_cum_a - a.amt) / v_t)::bigint END);
-          r_vat := v_sc[i] - v_sp[i];
-          r_lost := v_lc[i] - v_lp[i];
-          r_prorata := (app._ledger_vat_cfg(p_company, a.eff)).vat_prorata_bp;
-          r_excluded := v_miss;
-          r_flag := v_flag;
-          RETURN NEXT;
-        END LOOP;
-        v_s_prev := v_s_cum; v_sp := v_sc; v_lp := v_lc;
-      END LOOP;
-    END LOOP;
-
+         AND s.invoice_date <= p_as_of AND s.id IN (SELECT al.doc FROM al)
+    ),
+    cn AS MATERIALIZED (
+      SELECT c.id AS cid, c.corrects_id AS bid, c.total_centimes AS total
+        FROM public.supplier_invoices c
+        JOIN bill ON bill.id = c.corrects_id AND bill.kind = 'invoice'
+       WHERE c.company_id = p_company AND c.kind::text = 'credit_note' AND c.status::text = 'confirmed' AND c.invoice_date <= p_as_of
+    ),
+    bl AS (
+      SELECT m.bid, l.vat_rate_bp AS rate, (l.account_id = ANY (v_acc_ass)) AS assets,
+             sum(l.debit_centimes - l.credit_centimes)::bigint AS v,
+             sum(CASE WHEN l.debit_centimes > 0 THEN 1 ELSE -1 END * coalesce(l.vat_base_centimes, 0))::bigint AS b
+        FROM (SELECT bill.id AS sid, bill.id AS bid FROM bill WHERE bill.kind = 'invoice'
+              UNION ALL
+              SELECT cn.cid, cn.bid FROM cn) m
+        JOIN public.ledger_entries e ON e.company_id = p_company AND e.origin = 'auto' AND e.source_type = 'supplier_invoice'
+                                    AND e.source_event = 'confirm' AND e.source_id = m.sid
+        JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+       WHERE l.account_id = ANY (v_acc_all) AND l.vat_rate_bp IS NOT NULL
+       GROUP BY m.bid, l.vat_rate_bp, (l.account_id = ANY (v_acc_ass))
+    ),
+    barr AS (
+      SELECT y.bid, array_agg(y.rate ORDER BY y.rate, y.assets) AS rates, array_agg(y.assets ORDER BY y.rate, y.assets) AS assets,
+             array_agg(y.v ORDER BY y.rate, y.assets) AS vats, array_agg(y.b ORDER BY y.rate, y.assets) AS bases
+        FROM bl y GROUP BY y.bid
+    ),
+    cnt AS (SELECT cn.bid, sum(cn.total)::bigint AS total FROM cn GROUP BY cn.bid),
+    bfin0 AS (
+      SELECT d.id, d.kind, d.supplier_id, d.idate,
+             CASE WHEN d.kind = 'opening' THEN CASE WHEN ov.id IS NOT NULL THEN ARRAY[ov.vat_rate_bp] ELSE ARRAY[0] END ELSE r.rates END AS rates,
+             CASE WHEN d.kind = 'opening' THEN ARRAY[false] ELSE r.assets END AS assets,
+             CASE WHEN d.kind = 'opening' THEN CASE WHEN ov.id IS NOT NULL THEN ARRAY[least(ov.vat_centimes, d.total)] ELSE ARRAY[0::bigint] END
+                  ELSE r.vats END AS vats,
+             CASE WHEN d.kind = 'opening' THEN CASE WHEN ov.id IS NOT NULL THEN ARRAY[d.total - least(ov.vat_centimes, d.total)] ELSE ARRAY[d.total] END
+                  ELSE r.bases END AS bases,
+             CASE WHEN d.kind = 'opening' THEN d.total ELSE d.total - coalesce(t.total, 0) END AS t,
+             CASE WHEN d.kind = 'opening' AND ov.id IS NULL THEN 'opening_vat_unconfirmed' END AS flag,
+             -- What a supplier document lacks for the Simpl-TVA relevé (NULL = complete): same text as _ledger_vat_missing.
+             nullif(array_to_string(ARRAY[
+               CASE WHEN sp.id IS NULL OR btrim(coalesce(sp.ice, '')) = '' THEN 'ICE manquant' END,
+               CASE WHEN sp.id IS NULL OR btrim(coalesce(sp.tax_id, '')) = '' THEN 'IF manquant' END,
+               CASE WHEN d.kind <> 'opening' AND btrim(coalesce(d.supplier_ref, '')) = '' THEN 'N° de facture manquant' END], ', '), '') AS miss
+        FROM bill d
+        LEFT JOIN barr r ON r.bid = d.id
+        LEFT JOIN cnt t ON t.bid = d.id
+        LEFT JOIN public.ledger_opening_vat ov ON ov.company_id = p_company AND ov.supplier_invoice_id = d.id AND d.kind = 'opening'
+        LEFT JOIN public.suppliers sp ON sp.company_id = p_company AND sp.id = d.supplier_id
+    ),
+    bfin AS MATERIALIZED (
+      SELECT f.*, array_length(f.rates, 1) AS n, (SELECT coalesce(sum(x), 0) FROM unnest(f.vats) x)::bigint AS v
+        FROM bfin0 f WHERE f.rates IS NOT NULL AND f.t > 0
+    ),
+    l1 AS (
+      SELECT f.id AS doc, f.kind, f.idate, f.t, f.v, f.n, f.rates, f.assets, f.vats, f.bases, f.flag, f.miss,
+             a.aid, a.amt, a.pid, a.eff, a.pts, a.pamt,
+             (sum(a.amt) OVER w)::bigint AS cum_a,
+             sum(round(a.amt::numeric * f.v / f.t)) OVER w AS rnd,
+             CASE WHEN a.method = 'cash' THEN app._ledger_vat_cash_over(p_company, f.supplier_id, a.paid_on, a.pts, a.pid, a.pamt) ELSE 0::bigint END AS over
+        FROM al a JOIN bfin f ON f.id = a.doc
+      WINDOW w AS (PARTITION BY f.id ORDER BY a.eff, a.pts, a.aid ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+    ),
+    l2 AS (
+      SELECT q.*, CASE WHEN q.cum_a >= q.t THEN q.v ELSE q.rnd::bigint END AS s_cum FROM l1 q
+    ),
+    l3 AS (
+      SELECT q.*, q.s_cum - coalesce(lag(q.s_cum) OVER w, 0) AS share
+        FROM l2 q
+      WINDOW w AS (PARTITION BY q.doc ORDER BY q.eff, q.pts, q.aid)
+    ),
+    l4 AS (
+      SELECT q.*, CASE WHEN q.over > 0 THEN round(q.share::numeric * q.over / q.pamt)::bigint ELSE 0::bigint END AS lost_i FROM l3 q
+    ),
+    l5 AS (
+      SELECT q.*, (sum(q.lost_i) OVER w)::bigint AS l_cum
+        FROM l4 q
+      WINDOW w AS (PARTITION BY q.doc ORDER BY q.eff, q.pts, q.aid ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+    ),
+    l6 AS (
+      SELECT q.*, app._ledger_vat_split(q.s_cum, q.vats) AS sc, app._ledger_vat_split(q.l_cum, q.vats) AS lc FROM l5 q
+    ),
+    l7 AS (
+      SELECT q.*, coalesce(lag(q.sc) OVER w, array_fill(0::bigint, ARRAY[q.n])) AS sp,
+             coalesce(lag(q.lc) OVER w, array_fill(0::bigint, ARRAY[q.n])) AS lp
+        FROM l6 q
+      WINDOW w AS (PARTITION BY q.doc ORDER BY q.eff, q.pts, q.aid)
+    ),
+    brow AS (
+      SELECT CASE WHEN l.kind = 'opening' THEN 'old_bill' ELSE 'bill' END AS r_kind, l.doc AS r_doc, l.pid AS r_pay, l.eff AS r_eff,
+             l.rates[gs.i] AS r_rate, l.assets[gs.i] AS r_assets,
+             (CASE WHEN l.cum_a >= l.t THEN l.bases[gs.i] ELSE round(l.bases[gs.i]::numeric * l.cum_a / l.t)::bigint END)
+               - (CASE WHEN l.cum_a - l.amt >= l.t THEN l.bases[gs.i] ELSE round(l.bases[gs.i]::numeric * (l.cum_a - l.amt) / l.t)::bigint END) AS r_base,
+             l.sc[gs.i] - l.sp[gs.i] AS r_vat, l.lc[gs.i] - l.lp[gs.i] AS r_lost,
+             c.vat_prorata_bp AS r_prorata, l.miss AS r_excluded, l.flag AS r_flag,
+             1 AS g, l.idate AS k1, l.doc AS k2, l.eff AS k3, l.pts AS k4, l.aid AS k5, gs.i::bigint AS k6, 0 AS k7
+        FROM l7 l
+        CROSS JOIN LATERAL generate_series(1, l.n) AS gs (i)
+        LEFT JOIN cfg c ON l.eff >= c.f AND l.eff < c.t
+    ),
     -- Expenses: paid on the spot, so deducted on their own date; a cancelled one nets to zero from its cancel day.
-    FOR d IN
-      SELECT e.id, e.supplier_id, e.expense_date, e.paid_from, e.total_centimes AS total, e.number, e.year, e.status::text AS status,
-             e.category_id, coalesce(e.decided_at, e.proposed_at) AS ts,
+    ex AS MATERIALIZED (
+      SELECT e.id, e.supplier_id, e.expense_date, e.paid_from, e.total_centimes AS total, coalesce(e.decided_at, e.proposed_at) AS ts,
              CASE WHEN e.status::text = 'cancelled' THEN app._casablanca_day(e.cancelled_at) END AS cancel_day
         FROM public.expenses e
        WHERE e.company_id = p_company AND e.status::text IN ('confirmed', 'cancelled')
-         AND e.expense_date >= b AND e.expense_date <= p_as_of
-       ORDER BY e.expense_date, e.id
-    LOOP
-      SELECT array_agg(y.rate ORDER BY y.rate, y.assets), array_agg(y.assets ORDER BY y.rate, y.assets),
-             array_agg(y.v ORDER BY y.rate, y.assets), array_agg(y.b ORDER BY y.rate, y.assets)
-        INTO v_rates, v_assets, v_vats, v_bases
-        FROM (
-          SELECT l.vat_rate_bp AS rate, (l.account_id = ANY (v_acc_ass)) AS assets,
-                 sum(l.debit_centimes - l.credit_centimes)::bigint AS v,
-                 sum(CASE WHEN l.debit_centimes > 0 THEN 1 ELSE -1 END * coalesce(l.vat_base_centimes, 0))::bigint AS b
-            FROM public.ledger_entries e
-            JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
-           WHERE e.company_id = p_company AND e.origin = 'auto' AND e.source_type = 'expense' AND e.source_id = d.id
-             AND ((e.source_event = 'confirm') OR (e.source_event = 'cancel' AND d.cancel_day <= p_as_of))
-             AND l.account_id = ANY (v_acc_all) AND l.vat_rate_bp IS NOT NULL
-           GROUP BY l.vat_rate_bp, (l.account_id = ANY (v_acc_ass))
-          HAVING sum(l.debit_centimes - l.credit_centimes) <> 0
-        ) y;
-      CONTINUE WHEN v_rates IS NULL;
-      v_miss := app._ledger_vat_missing(p_company, d.supplier_id, NULL, false);
-      v_over := 0;
-      IF d.paid_from = 'cash' AND d.supplier_id IS NOT NULL AND d.total > 0 THEN
-        v_over := app._ledger_vat_cash_over(p_company, d.supplier_id, d.expense_date, d.ts, d.id, d.total);
-      END IF;
-      FOR i IN 1 .. array_length(v_rates, 1) LOOP
-        r_kind := 'expense'; r_doc := d.id; r_pay := NULL; r_eff := d.expense_date; r_rate := v_rates[i]; r_assets := v_assets[i];
-        r_base := v_bases[i]; r_vat := v_vats[i];
-        r_lost := CASE WHEN v_over > 0 THEN round(v_vats[i]::numeric * v_over / d.total)::bigint ELSE 0 END;
-        r_prorata := (app._ledger_vat_cfg(p_company, d.expense_date)).vat_prorata_bp;
-        r_excluded := v_miss;
-        r_flag := NULL;
-        RETURN NEXT;
-      END LOOP;
-    END LOOP;
+         AND e.expense_date >= v_b AND e.expense_date <= p_as_of
+    ),
+    el AS MATERIALIZED (
+      SELECT x.id, l.vat_rate_bp AS rate, (l.account_id = ANY (v_acc_ass)) AS assets,
+             sum(l.debit_centimes - l.credit_centimes)::bigint AS v,
+             sum(CASE WHEN l.debit_centimes > 0 THEN 1 ELSE -1 END * coalesce(l.vat_base_centimes, 0))::bigint AS b
+        FROM ex x
+        JOIN public.ledger_entries e ON e.company_id = p_company AND e.origin = 'auto' AND e.source_type = 'expense' AND e.source_id = x.id
+                                    AND ((e.source_event = 'confirm') OR (e.source_event = 'cancel' AND x.cancel_day <= p_as_of))
+        JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+       WHERE l.account_id = ANY (v_acc_all) AND l.vat_rate_bp IS NOT NULL
+       GROUP BY x.id, l.vat_rate_bp, (l.account_id = ANY (v_acc_ass))
+      HAVING sum(l.debit_centimes - l.credit_centimes) <> 0
+    ),
+    exo AS MATERIALIZED (
+      SELECT x.id, x.expense_date, x.total,
+             CASE WHEN x.paid_from = 'cash' AND x.supplier_id IS NOT NULL AND x.total > 0
+                  THEN app._ledger_vat_cash_over(p_company, x.supplier_id, x.expense_date, x.ts, x.id, x.total) ELSE 0::bigint END AS over,
+             nullif(array_to_string(ARRAY[
+               CASE WHEN sp.id IS NULL OR btrim(coalesce(sp.ice, '')) = '' THEN 'ICE manquant' END,
+               CASE WHEN sp.id IS NULL OR btrim(coalesce(sp.tax_id, '')) = '' THEN 'IF manquant' END], ', '), '') AS miss
+        FROM ex x
+        LEFT JOIN public.suppliers sp ON sp.company_id = p_company AND sp.id = x.supplier_id
+       WHERE x.id IN (SELECT el.id FROM el)
+    ),
+    erow AS (
+      SELECT 'expense'::text AS r_kind, o.id AS r_doc, NULL::uuid AS r_pay, o.expense_date AS r_eff, g.rate AS r_rate, g.assets AS r_assets,
+             g.b AS r_base, g.v AS r_vat,
+             CASE WHEN o.over > 0 THEN round(g.v::numeric * o.over / o.total)::bigint ELSE 0::bigint END AS r_lost,
+             c.vat_prorata_bp AS r_prorata, o.miss AS r_excluded, NULL::text AS r_flag,
+             2 AS g, o.expense_date AS k1, o.id AS k2, NULL::date AS k3, NULL::timestamptz AS k4, NULL::uuid AS k5, g.rate::bigint AS k6,
+             CASE WHEN g.assets THEN 1 ELSE 0 END AS k7
+        FROM el g
+        JOIN exo o ON o.id = g.id
+        LEFT JOIN cfg c ON o.expense_date >= c.f AND o.expense_date < c.t
+    )
+    SELECT z.r_kind, z.r_doc, z.r_pay, z.r_eff, z.r_rate, z.r_assets, z.r_base, z.r_vat, z.r_lost, z.r_prorata, z.r_excluded, z.r_flag
+      FROM (SELECT * FROM brow UNION ALL SELECT * FROM erow) z
+     ORDER BY z.g, z.k1, z.k2, z.k3, z.k4, z.k5, z.k6, z.k7;
   END
   $$;
 
--- Cumulative figure lines: side (collected / withheld / deductible / lost / excluded), line, rate, base, vat, flag.
-CREATE FUNCTION app._ledger_vat_cum(p_company uuid, p_as_of date, p_decl date)
+-- The rows above as one jsonb array (the form every pass is handed on in).
+CREATE FUNCTION app._ledger_vat_ded_json(p_company uuid, p_as_of date) RETURNS jsonb
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) FROM app._ledger_vat_ded_rows(p_company, p_as_of) x
+  $$;
+
+-- Cumulative figure lines: side (collected / withheld / deductible / lost / excluded), line, rate, base, vat, flag. p_ded = the
+-- deductible rows at p_as_of (_ledger_vat_ded_json), computed by the caller so it can reuse them.
+CREATE FUNCTION app._ledger_vat_cum(p_company uuid, p_as_of date, p_ded jsonb)
   RETURNS TABLE (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint, flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_ded jsonb;
+    v_ded jsonb := coalesce(p_ded, '[]'::jsonb);
   BEGIN
     RETURN QUERY
       SELECT CASE WHEN x.r_line = 'withheld' THEN 'withheld' WHEN x.r_line LIKE 'flag:%' THEN 'flag' ELSE 'collected' END, x.r_line, x.r_rate,
              sum(x.r_base)::bigint, sum(x.r_vat)::bigint, nullif(string_agg(DISTINCT x.r_flag, ','), '')
         FROM app._ledger_vat_sales(p_company, p_as_of) x
        GROUP BY 1, 2, 3;
-    SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_ded FROM app._ledger_vat_ded_rows(p_company, p_as_of, p_decl) x;
     -- Deductible: per (rate, class, prorata in force on the day it counts): cash loss first, then the prorata.
     RETURN QUERY
       SELECT 'deductible'::text, CASE WHEN k.assets THEN 'assets' ELSE 'charges' END, k.rate, k.base,
@@ -864,53 +902,169 @@ CREATE FUNCTION app._ledger_vat_cum(p_company uuid, p_as_of date, p_decl date)
 -- 5. The figures of one period (cumulative at its end minus what earlier declared returns froze)
 -- ---------------------------------------------------------------------------------------------
 
--- Rows of the relevé for one period: cumulative per (kind, document, payment, rate, class) minus the frozen deductions of the earlier
--- declared returns, so a late payment appears in the return that counts it.
-CREATE FUNCTION app._ledger_vat_ded_delta(p_company uuid, p_start date, p_end date)
-  RETURNS TABLE (r_kind text, r_doc uuid, r_pay uuid, r_eff date, r_rate integer, r_assets boolean, r_base bigint, r_vat bigint,
-                 r_lost bigint, r_excluded text, r_flag text)
+-- Rows of the relevé for one period, as a jsonb array (kind, doc, pay, eff, rate, assets, base, vat, lost, excluded, flag): cumulative
+-- per (kind, document, payment, rate, class) minus the frozen deductions of the earlier declared returns, so a late payment appears in
+-- the return that counts it. p_cur = the cumulative rows at p_end, p_pre = those at p_start - 1 (only read when undeclared periods lie
+-- between): the caller hands them in when it has them, else they are computed here.
+CREATE FUNCTION app._ledger_vat_ded_period(p_company uuid, p_start date, p_end date, p_cur jsonb DEFAULT NULL, p_pre jsonb DEFAULT NULL)
+  RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_prev date;
+    v_prev  date;
+    v_cur   jsonb := coalesce(p_cur, app._ledger_vat_ded_json(p_company, p_end));
     v_prevj jsonb;
-    v_zero uuid := '00000000-0000-0000-0000-000000000000';
+    v_zero  uuid := '00000000-0000-0000-0000-000000000000';
+    v_out   jsonb;
   BEGIN
     v_prev := (SELECT max(r.period_end) FROM public.vat_returns r WHERE r.company_id = p_company AND r.period_end < p_start);
     -- Frozen deductions of the declared returns, or (undeclared periods in between) the cumulative rows of the day before.
     IF v_prev IS NULL OR v_prev < p_start - 1 THEN
       SELECT coalesce(jsonb_agg(jsonb_build_object('kind', x.r_kind, 'doc', x.r_doc, 'pay', x.r_pay, 'rate', x.r_rate, 'assets', x.r_assets,
                                                    'excluded', x.r_excluded, 'base', x.r_base, 'vat', x.r_vat, 'lost', x.r_lost)), '[]'::jsonb)
-        INTO v_prevj FROM app._ledger_vat_ded_rows(p_company, p_start - 1, v_prev) x;
+        INTO v_prevj
+        FROM jsonb_to_recordset(coalesce(p_pre, app._ledger_vat_ded_json(p_company, p_start - 1)))
+             AS x (r_kind text, r_doc uuid, r_pay uuid, r_rate integer, r_assets boolean, r_excluded text, r_base bigint, r_vat bigint, r_lost bigint);
     ELSE
       SELECT coalesce(jsonb_agg(d), '[]'::jsonb) INTO v_prevj
         FROM public.vat_returns r CROSS JOIN LATERAL jsonb_array_elements(r.deductions) d
        WHERE r.company_id = p_company AND r.period_end < p_start;
     END IF;
-    RETURN QUERY
-      WITH cum AS (
-        SELECT x.r_kind AS k, x.r_doc AS doc, coalesce(x.r_pay, v_zero) AS pk, x.r_rate AS rate, x.r_assets AS assets,
-               (x.r_excluded IS NOT NULL) AS isex,
-               sum(x.r_base)::bigint AS b, sum(x.r_vat)::bigint AS v, sum(x.r_lost)::bigint AS l, max(x.r_eff) AS eff,
-               max(x.r_excluded) AS ex, nullif(string_agg(DISTINCT x.r_flag, ','), '') AS flag
-          FROM app._ledger_vat_ded_rows(p_company, p_end, v_prev) x
-         GROUP BY x.r_kind, x.r_doc, coalesce(x.r_pay, v_zero), x.r_rate, x.r_assets, (x.r_excluded IS NOT NULL)
-      ), prev AS (
-        SELECT y.kind AS k, y.doc, coalesce(y.pay, v_zero) AS pk, y.rate, y.assets, (y.excluded IS NOT NULL) AS isex,
-               sum(y.base)::bigint AS b, sum(y.vat)::bigint AS v, sum(y.lost)::bigint AS l
-          FROM jsonb_to_recordset(v_prevj) AS y (kind text, doc uuid, pay uuid, rate integer, assets boolean, excluded text, base bigint, vat bigint, lost bigint)
-         GROUP BY y.kind, y.doc, coalesce(y.pay, v_zero), y.rate, y.assets, (y.excluded IS NOT NULL)
-      )
-      SELECT coalesce(c.k, p.k), coalesce(c.doc, p.doc), nullif(coalesce(c.pk, p.pk), v_zero), coalesce(c.eff, p_end),
-             coalesce(c.rate, p.rate), coalesce(c.assets, p.assets),
-             (coalesce(c.b, 0) - coalesce(p.b, 0))::bigint, (coalesce(c.v, 0) - coalesce(p.v, 0))::bigint,
-             (coalesce(c.l, 0) - coalesce(p.l, 0))::bigint, c.ex,
-             nullif(concat_ws(',', c.flag, CASE WHEN coalesce(c.eff, p_end) <= (p_end - interval '12 months')::date THEN 'over_12_months' END), '')
-        FROM cum c
-        FULL JOIN prev p ON c.k = p.k AND c.doc = p.doc AND c.pk = p.pk AND c.rate = p.rate AND c.assets = p.assets AND c.isex = p.isex
-       WHERE (coalesce(c.b, 0) - coalesce(p.b, 0) <> 0 OR coalesce(c.v, 0) - coalesce(p.v, 0) <> 0 OR coalesce(c.l, 0) - coalesce(p.l, 0) <> 0)
-         AND (coalesce(c.isex, p.isex) = false OR coalesce(c.v, 0) - coalesce(p.v, 0) > 0);
+    SELECT coalesce(jsonb_agg(jsonb_build_object('kind', q.k, 'doc', q.doc, 'pay', q.pay, 'eff', q.eff, 'rate', q.rate, 'assets', q.assets,
+                                                 'base', q.b, 'vat', q.v, 'lost', q.l, 'excluded', q.ex, 'flag', q.flag)), '[]'::jsonb)
+      INTO v_out
+      FROM (
+        WITH cum AS (
+          SELECT x.r_kind AS k, x.r_doc AS doc, coalesce(x.r_pay, v_zero) AS pk, x.r_rate AS rate, x.r_assets AS assets,
+                 (x.r_excluded IS NOT NULL) AS isex,
+                 sum(x.r_base)::bigint AS b, sum(x.r_vat)::bigint AS v, sum(x.r_lost)::bigint AS l, max(x.r_eff) AS eff,
+                 max(x.r_excluded) AS ex, nullif(string_agg(DISTINCT x.r_flag, ','), '') AS flag
+            FROM jsonb_to_recordset(v_cur) AS x (r_kind text, r_doc uuid, r_pay uuid, r_eff date, r_rate integer, r_assets boolean, r_base bigint,
+                                                 r_vat bigint, r_lost bigint, r_excluded text, r_flag text)
+           GROUP BY x.r_kind, x.r_doc, coalesce(x.r_pay, v_zero), x.r_rate, x.r_assets, (x.r_excluded IS NOT NULL)
+        ), prev AS (
+          SELECT y.kind AS k, y.doc, coalesce(y.pay, v_zero) AS pk, y.rate, y.assets, (y.excluded IS NOT NULL) AS isex,
+                 sum(y.base)::bigint AS b, sum(y.vat)::bigint AS v, sum(y.lost)::bigint AS l
+            FROM jsonb_to_recordset(v_prevj) AS y (kind text, doc uuid, pay uuid, rate integer, assets boolean, excluded text, base bigint, vat bigint, lost bigint)
+           GROUP BY y.kind, y.doc, coalesce(y.pay, v_zero), y.rate, y.assets, (y.excluded IS NOT NULL)
+        )
+        SELECT coalesce(c.k, p.k) AS k, coalesce(c.doc, p.doc) AS doc, nullif(coalesce(c.pk, p.pk), v_zero) AS pay, coalesce(c.eff, p_end) AS eff,
+               coalesce(c.rate, p.rate) AS rate, coalesce(c.assets, p.assets) AS assets,
+               (coalesce(c.b, 0) - coalesce(p.b, 0))::bigint AS b, (coalesce(c.v, 0) - coalesce(p.v, 0))::bigint AS v,
+               (coalesce(c.l, 0) - coalesce(p.l, 0))::bigint AS l, c.ex AS ex,
+               nullif(concat_ws(',', c.flag, CASE WHEN coalesce(c.eff, p_end) <= (p_end - interval '12 months')::date THEN 'over_12_months' END), '') AS flag
+          FROM cum c
+          FULL JOIN prev p ON c.k = p.k AND c.doc = p.doc AND c.pk = p.pk AND c.rate = p.rate AND c.assets = p.assets AND c.isex = p.isex
+         WHERE (coalesce(c.b, 0) - coalesce(p.b, 0) <> 0 OR coalesce(c.v, 0) - coalesce(p.v, 0) <> 0 OR coalesce(c.l, 0) - coalesce(p.l, 0) <> 0)
+           AND (coalesce(c.isex, p.isex) = false OR coalesce(c.v, 0) - coalesce(p.v, 0) > 0)
+      ) q;
+    RETURN v_out;
+  END
+  $$;
+
+-- The figures of one UNDECLARED period, computed once: o_fig = the lines of the period then the 'total' rows (jsonb array of
+-- side, line, vat_rate_bp, base_centimes, vat_centimes, flag), o_ded = its relevé rows (_ledger_vat_ded_period). One cumulative pass
+-- at the end of the period (and one at the day before when undeclared periods lie between). Internal: no permission check.
+CREATE FUNCTION app._ledger_vat_compute(p_company uuid, p_year integer, p_period integer, p_kind text, OUT o_fig jsonb, OUT o_ded jsonb)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    s        public.ledger_settings;
+    v_start  date;
+    v_end    date;
+    v_prev   date;
+    v_prevj  jsonb;
+    v_dpre   jsonb;
+    v_dend   jsonb;
+    v_old    jsonb;
+    v_rows   jsonb;
+    v_coll   bigint;
+    v_ded    bigint;
+    v_lost   bigint;
+    v_wh     bigint;
+    v_avail  bigint;
+    v_base   bigint;
+    v_used   bigint;
+    v_credit_acc uuid;
+  BEGIN
+    SELECT * INTO s FROM public.ledger_settings x WHERE x.company_id = p_company;
+    v_start := app._ledger_vat_pstart(p_kind, p_year, p_period);
+    v_end := app._ledger_vat_pend(p_kind, p_year, p_period);
+    IF v_end < s.books_start THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
+    v_prev := (SELECT max(r.period_end) FROM public.vat_returns r WHERE r.company_id = p_company AND r.period_end < v_start);
+    -- What came before: the frozen lines of the declared returns, or, when undeclared periods lie between (a view of a later
+    -- period, which cannot be declared yet), the cumulative figure of the day before the period (what those periods would hold).
+    IF v_prev IS NULL OR v_prev < v_start - 1 THEN
+      IF v_start - 1 >= s.books_start THEN
+        v_dpre := app._ledger_vat_ded_json(p_company, v_start - 1);
+        SELECT coalesce(jsonb_agg(jsonb_build_object('side', c.side, 'line', c.line, 'vat_rate_bp', c.vat_rate_bp,
+                                                     'base_centimes', c.base_centimes, 'vat_centimes', c.vat_centimes)), '[]'::jsonb)
+          INTO v_prevj FROM app._ledger_vat_cum(p_company, v_start - 1, v_dpre) c;
+      ELSE
+        v_dpre := '[]'::jsonb;
+        v_prevj := '[]'::jsonb;
+      END IF;
+    ELSE
+      SELECT coalesce(jsonb_agg(jsonb_build_object('side', x.side, 'line', x.line, 'vat_rate_bp', x.vat_rate_bp,
+                                                   'base_centimes', x.base_centimes, 'vat_centimes', x.vat_centimes)), '[]'::jsonb)
+        INTO v_prevj
+        FROM public.vat_returns r
+        CROSS JOIN LATERAL jsonb_to_recordset(r.lines) AS x (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint, flag text)
+       WHERE r.company_id = p_company AND r.period_end < v_start;
+    END IF;
+
+    v_dend := app._ledger_vat_ded_json(p_company, v_end);
+    o_ded := app._ledger_vat_ded_period(p_company, v_start, v_end, v_dend, v_dpre);
+
+    -- Items paid more than 12 months before the end of the period and counted only now: flag on their (rate, class) row.
+    SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_object('rate', x.rate, 'line', CASE WHEN x.assets THEN 'assets' ELSE 'charges' END)), '[]'::jsonb)
+      INTO v_old FROM jsonb_to_recordset(o_ded) AS x (rate integer, assets boolean, excluded text, flag text)
+     WHERE x.excluded IS NULL AND x.flag LIKE '%over_12_months%';
+
+    SELECT coalesce(jsonb_agg(jsonb_build_object('side', z.side, 'line', z.line, 'vat_rate_bp', z.rate, 'base_centimes', z.base,
+                                                 'vat_centimes', z.vat, 'flag', z.flag) ORDER BY z.side, z.line, z.rate), '[]'::jsonb)
+      INTO v_rows
+      FROM (
+        SELECT coalesce(c.side, p.side) AS side, coalesce(c.line, p.line) AS line, coalesce(c.vat_rate_bp, p.vat_rate_bp) AS rate,
+               (coalesce(c.base_centimes, 0) - coalesce(p.b, 0))::bigint AS base, (coalesce(c.vat_centimes, 0) - coalesce(p.v, 0))::bigint AS vat,
+               CASE WHEN coalesce(c.line, p.line) = 'exempt:art91_without_deduction'
+                         AND (app._ledger_vat_cfg(p_company, v_end)).vat_prorata_bp = 10000
+                    THEN concat_ws(',', c.flag, 'art91_prorata_100')
+                    WHEN coalesce(c.side, p.side) = 'deductible'
+                         AND EXISTS (SELECT 1 FROM jsonb_to_recordset(v_old) AS o (rate integer, line text)
+                                      WHERE o.rate = coalesce(c.vat_rate_bp, p.vat_rate_bp) AND o.line = coalesce(c.line, p.line))
+                    THEN concat_ws(',', c.flag, 'over_12_months')
+                    ELSE c.flag END AS flag
+          FROM (SELECT y.side, y.line, y.vat_rate_bp, sum(y.base_centimes)::bigint AS base_centimes, sum(y.vat_centimes)::bigint AS vat_centimes,
+                       nullif(string_agg(DISTINCT y.flag, ','), '') AS flag
+                  FROM app._ledger_vat_cum(p_company, v_end, v_dend) y GROUP BY y.side, y.line, y.vat_rate_bp) c
+          FULL JOIN (SELECT x.side, x.line, x.vat_rate_bp, sum(x.base_centimes)::bigint AS b, sum(x.vat_centimes)::bigint AS v
+                       FROM jsonb_to_recordset(v_prevj) AS x (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint)
+                      WHERE x.side <> 'flag'
+                      GROUP BY x.side, x.line, x.vat_rate_bp) p
+            ON c.side = p.side AND c.line = p.line AND c.vat_rate_bp = p.vat_rate_bp
+      ) z
+     WHERE z.base <> 0 OR z.vat <> 0;
+
+    SELECT coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'collected'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'deductible'), 0),
+           coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'lost'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'withheld'), 0)
+      INTO v_coll, v_ded, v_lost, v_wh
+      FROM jsonb_to_recordset(v_rows) AS x (side text, vat_centimes bigint);
+    v_credit_acc := (app._ledger_rule(p_company, 'vat_credit')).account_id;
+    SELECT greatest(coalesce(sum(l.debit_centimes - l.credit_centimes), 0), 0) INTO v_avail
+      FROM public.ledger_lines l WHERE l.company_id = p_company AND l.account_id = v_credit_acc AND l.entry_date <= v_end;
+    v_base := v_coll - v_ded - v_wh;
+    v_used := least(v_avail, greatest(v_base, 0));
+    o_fig := v_rows || (SELECT jsonb_agg(jsonb_build_object('side', t.side, 'line', t.line, 'vat_rate_bp', 0, 'base_centimes', 0::bigint,
+                                                            'vat_centimes', t.amt, 'flag', NULL::text) ORDER BY t.ord)
+                          FROM (VALUES (1, 'total', 'collected', v_coll), (2, 'total', 'deductible', v_ded), (3, 'total', 'lost', v_lost),
+                                       (4, 'total', 'withheld', v_wh), (5, 'total', 'credit_used', v_used),
+                                       (6, 'total', 'due', greatest(v_base - v_used, 0)), (7, 'total', 'credit', greatest(-v_base, 0)))
+                               AS t (ord, side, line, amt));
   END
   $$;
 
@@ -924,21 +1078,8 @@ CREATE FUNCTION app._ledger_vat_figures(p_company uuid, p_year integer, p_period
   DECLARE
     s        public.ledger_settings;
     v_kind   text;
-    v_start  date;
-    v_end    date;
-    v_prev   date;
     v_ret    public.vat_returns;
-    v_rows   jsonb;
-    v_prevj  jsonb;
-    v_old    jsonb;
-    v_coll   bigint;
-    v_ded    bigint;
-    v_lost   bigint;
-    v_wh     bigint;
-    v_avail  bigint;
-    v_base   bigint;
-    v_used   bigint;
-    v_credit_acc uuid;
+    v_fig    jsonb;
   BEGIN
     SELECT * INTO s FROM public.ledger_settings x WHERE x.company_id = p_company;
     IF NOT FOUND OR NOT s.live THEN
@@ -962,79 +1103,10 @@ CREATE FUNCTION app._ledger_vat_figures(p_company uuid, p_year integer, p_period
                        ('total', 'credit', v_ret.credit_centimes)) AS t (side, line, amt);
       RETURN;
     END IF;
-    v_start := app._ledger_vat_pstart(v_kind, p_year, p_period);
-    v_end := app._ledger_vat_pend(v_kind, p_year, p_period);
-    IF v_end < s.books_start THEN
-      RAISE EXCEPTION 'invalid_date';
-    END IF;
-    v_prev := (SELECT max(r.period_end) FROM public.vat_returns r WHERE r.company_id = p_company AND r.period_end < v_start);
-    -- What came before: the frozen lines of the declared returns, or, when undeclared periods lie between (a view of a later
-    -- period, which cannot be declared yet), the cumulative figure of the day before the period (what those periods would hold).
-    IF v_prev IS NULL OR v_prev < v_start - 1 THEN
-      IF v_start - 1 >= s.books_start THEN
-        SELECT coalesce(jsonb_agg(jsonb_build_object('side', c.side, 'line', c.line, 'vat_rate_bp', c.vat_rate_bp,
-                                                     'base_centimes', c.base_centimes, 'vat_centimes', c.vat_centimes)), '[]'::jsonb)
-          INTO v_prevj FROM app._ledger_vat_cum(p_company, v_start - 1, v_prev) c;
-      ELSE
-        v_prevj := '[]'::jsonb;
-      END IF;
-    ELSE
-      SELECT coalesce(jsonb_agg(jsonb_build_object('side', x.side, 'line', x.line, 'vat_rate_bp', x.vat_rate_bp,
-                                                   'base_centimes', x.base_centimes, 'vat_centimes', x.vat_centimes)), '[]'::jsonb)
-        INTO v_prevj
-        FROM public.vat_returns r
-        CROSS JOIN LATERAL jsonb_to_recordset(r.lines) AS x (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint, flag text)
-       WHERE r.company_id = p_company AND r.period_end < v_start;
-    END IF;
-
-    -- Items paid more than 12 months before the end of the period and counted only now: flag on their (rate, class) row.
-    SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_object('rate', x.r_rate, 'line', CASE WHEN x.r_assets THEN 'assets' ELSE 'charges' END)), '[]'::jsonb)
-      INTO v_old FROM app._ledger_vat_ded_delta(p_company, v_start, v_end) x
-     WHERE x.r_excluded IS NULL AND x.r_flag LIKE '%over_12_months%';
-
-    SELECT coalesce(jsonb_agg(jsonb_build_object('side', z.side, 'line', z.line, 'vat_rate_bp', z.rate, 'base_centimes', z.base,
-                                                 'vat_centimes', z.vat, 'flag', z.flag) ORDER BY z.side, z.line, z.rate), '[]'::jsonb)
-      INTO v_rows
-      FROM (
-        SELECT coalesce(c.side, p.side) AS side, coalesce(c.line, p.line) AS line, coalesce(c.vat_rate_bp, p.vat_rate_bp) AS rate,
-               (coalesce(c.base_centimes, 0) - coalesce(p.b, 0))::bigint AS base, (coalesce(c.vat_centimes, 0) - coalesce(p.v, 0))::bigint AS vat,
-               CASE WHEN coalesce(c.line, p.line) = 'exempt:art91_without_deduction'
-                         AND (app._ledger_vat_cfg(p_company, v_end)).vat_prorata_bp = 10000
-                    THEN concat_ws(',', c.flag, 'art91_prorata_100')
-                    WHEN coalesce(c.side, p.side) = 'deductible'
-                         AND EXISTS (SELECT 1 FROM jsonb_to_recordset(v_old) AS o (rate integer, line text)
-                                      WHERE o.rate = coalesce(c.vat_rate_bp, p.vat_rate_bp) AND o.line = coalesce(c.line, p.line))
-                    THEN concat_ws(',', c.flag, 'over_12_months')
-                    ELSE c.flag END AS flag
-          FROM (SELECT y.side, y.line, y.vat_rate_bp, sum(y.base_centimes)::bigint AS base_centimes, sum(y.vat_centimes)::bigint AS vat_centimes,
-                       nullif(string_agg(DISTINCT y.flag, ','), '') AS flag
-                  FROM app._ledger_vat_cum(p_company, v_end, v_prev) y GROUP BY y.side, y.line, y.vat_rate_bp) c
-          FULL JOIN (SELECT x.side, x.line, x.vat_rate_bp, sum(x.base_centimes)::bigint AS b, sum(x.vat_centimes)::bigint AS v
-                       FROM jsonb_to_recordset(v_prevj) AS x (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint)
-                      WHERE x.side <> 'flag'
-                      GROUP BY x.side, x.line, x.vat_rate_bp) p
-            ON c.side = p.side AND c.line = p.line AND c.vat_rate_bp = p.vat_rate_bp
-      ) z
-     WHERE z.base <> 0 OR z.vat <> 0;
-
+    SELECT c.o_fig INTO v_fig FROM app._ledger_vat_compute(p_company, p_year, p_period, v_kind) c;
     RETURN QUERY
       SELECT x.side, x.line, x.vat_rate_bp, x.base_centimes, x.vat_centimes, x.flag
-        FROM jsonb_to_recordset(v_rows) AS x (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint, flag text);
-
-    SELECT coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'collected'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'deductible'), 0),
-           coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'lost'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.side = 'withheld'), 0)
-      INTO v_coll, v_ded, v_lost, v_wh
-      FROM jsonb_to_recordset(v_rows) AS x (side text, vat_centimes bigint);
-    v_credit_acc := (app._ledger_rule(p_company, 'vat_credit')).account_id;
-    SELECT greatest(coalesce(sum(l.debit_centimes - l.credit_centimes), 0), 0) INTO v_avail
-      FROM public.ledger_lines l WHERE l.company_id = p_company AND l.account_id = v_credit_acc AND l.entry_date <= v_end;
-    v_base := v_coll - v_ded - v_wh;
-    v_used := least(v_avail, greatest(v_base, 0));
-    RETURN QUERY
-      SELECT t.side, t.line, 0, 0::bigint, t.amt, NULL::text
-        FROM (VALUES ('total', 'collected', v_coll), ('total', 'deductible', v_ded), ('total', 'lost', v_lost), ('total', 'withheld', v_wh),
-                     ('total', 'credit_used', v_used), ('total', 'due', greatest(v_base - v_used, 0)),
-                     ('total', 'credit', greatest(-v_base, 0))) AS t (side, line, amt);
+        FROM jsonb_to_recordset(v_fig) AS x (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint, flag text);
   END
   $$;
 
@@ -1089,10 +1161,7 @@ CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, 
     IF FOUND THEN
       v_items := v_ret.deductions;
     ELSE
-      SELECT coalesce(jsonb_agg(jsonb_build_object('kind', x.r_kind, 'doc', x.r_doc, 'pay', x.r_pay, 'eff', x.r_eff, 'rate', x.r_rate,
-                                                   'assets', x.r_assets, 'base', x.r_base, 'vat', x.r_vat, 'lost', x.r_lost,
-                                                   'excluded', x.r_excluded, 'flag', x.r_flag)), '[]'::jsonb)
-        INTO v_items FROM app._ledger_vat_ded_delta(p_company, v_start, v_end) x;
+      v_items := app._ledger_vat_ded_period(p_company, v_start, v_end);
     END IF;
     RETURN QUERY
       SELECT (row_number() OVER (ORDER BY y.eff, y.doc, y.rate))::integer,
@@ -1254,6 +1323,41 @@ CREATE FUNCTION app.set_opening_vat_once(p_event uuid, p_kind text, p_document_i
 -- 8. Declaration and settlement entry
 -- ---------------------------------------------------------------------------------------------
 
+-- The blocking rows that differ as of a day, among the checks a VAT settlement entry (journal OD, origin vat, accounts 4455 / 3455x /
+-- 3456 / 4456 / 34581 / 34582 / vat_lost_charge) can move: the two core rows, vat_returns_entry, the period rows. Same text as
+-- app._ledger_mismatch_detail (at most 8: code, expected, actual), NULL when none. The declaration reads the FULL set once before it
+-- writes and only this set after (the other areas read other accounts and documents, which the settlement does not touch).
+CREATE FUNCTION app._ledger_mismatch_detail_vat(p_as_of date) RETURNS text
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_dr      bigint;
+    v_cr      bigint;
+    v_bad     bigint;
+    v_out     text;
+  BEGIN
+    PERFORM app.require_permission('ledger.view');
+    SELECT coalesce(sum(l.debit_centimes), 0), coalesce(sum(l.credit_centimes), 0) INTO v_dr, v_cr
+      FROM public.ledger_lines l
+     WHERE l.company_id = v_company AND (p_as_of IS NULL OR l.entry_date <= p_as_of);
+    SELECT count(*) INTO v_bad
+      FROM public.ledger_unbalanced u
+      JOIN public.ledger_entries e ON e.company_id = u.company_id AND e.id = u.entry_id
+     WHERE u.company_id = v_company AND (p_as_of IS NULL OR e.entry_date <= p_as_of);
+    SELECT string_agg(x.code || ' (attendu ' || x.expected_centimes || ', comptabilité ' || x.actual_centimes || ')', '; ' ORDER BY x.code)
+      INTO v_out
+      FROM (SELECT c.code, c.expected_centimes, c.actual_centimes
+              FROM (SELECT 'balanced'::text AS code, v_dr AS expected_centimes, v_cr AS actual_centimes, v_cr - v_dr AS diff_centimes
+                    UNION ALL SELECT 'unbalanced_entries', 0::bigint, v_bad, v_bad
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_vat(p_as_of) a WHERE a.blocking
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_periods(p_as_of) a WHERE a.blocking) c
+             WHERE c.diff_centimes <> 0 ORDER BY c.code LIMIT 8) x;
+    RETURN v_out;
+  END
+  $$;
+
 -- periods.close. Freezes the figures of one period in vat_returns and posts the settlement entry on its last day (journal OD,
 -- origin vat; the day's month must be open: period_locked). Periods go in order from the one that contains books_start
 -- (invalid_transition). The entry (D7): Dr 4455 for collected VAT on invoices (Cr when a late event takes some back), Dr / Cr
@@ -1335,9 +1439,8 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
       RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
 
-    SELECT jsonb_agg(jsonb_build_object('side', f.side, 'line', f.line, 'vat_rate_bp', f.vat_rate_bp, 'base_centimes', f.base_centimes,
-                                        'vat_centimes', f.vat_centimes, 'flag', f.flag))
-      INTO v_fig FROM app._ledger_vat_figures(v_company, p_year, p_period) f;
+    -- The figures and the relevé rows of the period, computed once (one cumulative pass).
+    SELECT c.o_fig, c.o_ded INTO v_fig, v_ded FROM app._ledger_vat_compute(v_company, p_year, p_period, v_kind) c;
     SELECT coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'collected'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'deductible'), 0),
            coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'lost'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'withheld'), 0),
            coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'credit_used'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'due'), 0),
@@ -1345,10 +1448,6 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
       INTO v_coll, v_dedt, v_lost, v_wh, v_used, v_due, v_credit
       FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_centimes bigint)
      WHERE x.side = 'total';
-    SELECT coalesce(jsonb_agg(jsonb_build_object('kind', x.r_kind, 'doc', x.r_doc, 'pay', x.r_pay, 'eff', x.r_eff, 'rate', x.r_rate,
-                                                 'assets', x.r_assets, 'base', x.r_base, 'vat', x.r_vat, 'lost', x.r_lost,
-                                                 'excluded', x.r_excluded, 'flag', x.r_flag)), '[]'::jsonb)
-      INTO v_ded FROM app._ledger_vat_ded_delta(v_company, v_start, v_end) x;
 
     -- Lines and relevé are read in two statements: refuse when a concurrent change made them disagree (security read L1 / verdict S2).
     -- Relevé net VAT (before the prorata) = deducted + VAT lost to the prorata.
@@ -1404,8 +1503,9 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
     VALUES (v_id, v_company, p_year, p_period, v_kind, v_start, v_end, (app._ledger_vat_cfg(v_company, v_end)).vat_regime,
             coalesce((SELECT jsonb_agg(e) FROM jsonb_array_elements(coalesce(v_fig, '[]'::jsonb)) e WHERE e ->> 'side' <> 'total'), '[]'::jsonb),
             v_ded, v_coll, v_dedt, v_wh, v_lost, v_used, v_due, v_credit, v_entry, app.current_user_id());
-    -- If the settlement itself turned a check red, nothing is recorded.
-    v_code := app._ledger_mismatch_detail(v_end);
+    -- If the settlement itself turned a check red, nothing is recorded. Only the checks the settlement can move are read again (the
+    -- two core rows, this area, the period rows): the full set ran green just before, under the same advisory lock (speed fix B).
+    v_code := app._ledger_mismatch_detail_vat(v_end);
     IF v_code IS NOT NULL THEN
       RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
@@ -1830,10 +1930,15 @@ ALTER FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer, text) OWNE
 ALTER FUNCTION app._ledger_vat_missing(uuid, uuid, text, boolean) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_mode_code(text) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_cfgs(uuid) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_pays(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_sales(uuid, date) OWNER TO app_owner;
-ALTER FUNCTION app._ledger_vat_ded_rows(uuid, date, date) OWNER TO app_owner;
-ALTER FUNCTION app._ledger_vat_cum(uuid, date, date) OWNER TO app_owner;
-ALTER FUNCTION app._ledger_vat_ded_delta(uuid, date, date) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_ded_rows(uuid, date) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_ded_json(uuid, date) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_cum(uuid, date, jsonb) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_ded_period(uuid, date, date, jsonb, jsonb) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_compute(uuid, integer, integer, text) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_mismatch_detail_vat(date) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_figures(uuid, integer, integer, text) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_deduction_items(uuid, integer, integer, text) OWNER TO app_owner;
 ALTER FUNCTION app.ledger_vat_return(integer, integer, text) OWNER TO app_owner;
@@ -1857,10 +1962,15 @@ REVOKE EXECUTE ON FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_missing(uuid, uuid, text, boolean) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_mode_code(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_cfgs(uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_pays(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_sales(uuid, date) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._ledger_vat_ded_rows(uuid, date, date) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._ledger_vat_cum(uuid, date, date) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._ledger_vat_ded_delta(uuid, date, date) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_ded_rows(uuid, date) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_ded_json(uuid, date) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_cum(uuid, date, jsonb) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_ded_period(uuid, date, date, jsonb, jsonb) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_compute(uuid, integer, integer, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_mismatch_detail_vat(date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_figures(uuid, integer, integer, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_deduction_items(uuid, integer, integer, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.ledger_vat_return(integer, integer, text) FROM PUBLIC;

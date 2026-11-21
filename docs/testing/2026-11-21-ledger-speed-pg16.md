@@ -123,3 +123,50 @@ VAT read from month 8 and VAT declaration from month 5 at 20 000 events.
 - Limits of this run: one data shape (41 customers, 16 suppliers, all 2026), one machine, default Postgres settings; plan problems depend on the
   statistics left behind by earlier work in the database, so a production database with autovacuum history may differ at the start; the
   replay-in-one-transaction effect (H1) does not depend on that.
+
+## Fix B: VAT figures computed once per call (worktree C:\dev\moussaid-ledger-speed-b, branch night-shift/2026-11-20-ledger-speed-b)
+
+Migration 0241 edited in place. Measured on a throw-away Docker `postgres:16` (16.16, port 54406, default settings, removed afterwards),
+data from the same script as above (`perf-pre.mts` generator, 20 000 events, 16 592 ledger entries after a stock activation), same database
+copied twice (`CREATE DATABASE ... TEMPLATE`): "before" = the 0241 of commit 03b600fa, "after" = the new functions applied over it.
+Machine quiet (nothing else heavy running during the two runs). Seconds, one run each.
+
+| call (20 000 events) | before | after |
+|---|---|---|
+| VAT return read, month 1, nothing declared | 1.00 | 0.07 |
+| VAT return read, month 4, nothing declared | 7.07 | 0.15 |
+| VAT return read, month 10, nothing declared | **23.29** | **0.27** |
+| VAT return read, month 4, months 1-3 declared | 5.00 | 0.08 |
+| VAT return read, month 10, months 1-9 declared | 5.47 | 0.15 |
+| relevé read, month 4 / 10 | 1.43 / 4.18 | 0.03 / 0.03 |
+| CSV, month 4 / 10 | 2.05 / 4.09 | 0.03 / 0.03 |
+| declare month 1 / 2 / 3 | 3.01 / 4.89 / 6.61 | 0.47 / 0.51 / 0.57 |
+| declare month 4 | **14.05** | **0.54** |
+| declare month 5 / 6 / 7 / 8 / 9 | 15.96 / 14.75 / 14.37 / 16.71 / 17.56 | 0.68 / 0.71 / 0.79 / 0.70 / 0.72 |
+| declare month 10 | **26.97** | **0.89** |
+
+Target (both under 5 s in month 10): met, 0.27 s read and 0.89 s declaration.
+Same figures: after the ten declarations the frozen lines (sorted, md5), deductions (md5) and all totals of the ten returns are identical
+before and after (collected 5 962 194, 5 598 163, ... 5 944 466; script `measure.mts`, summary line `SUMMARY`).
+
+What changed (all in 0241):
+- `_ledger_vat_sales` and `_ledger_vat_ded_rows` are set-based (no loop over documents, no query per bill / invoice / payment): settings by date as
+  ranges (`_ledger_vat_cfgs`), payment dates for all payments in one pass (`_ledger_vat_pays`), the per-bill running parts (cumulative allocation,
+  rounding, cash ceiling share, largest-remainder split) as window functions ordered like the old loop.
+- A read / declaration computes the end-of-period pass once (`_ledger_vat_compute`) and hands it on as jsonb to the aggregation and to the relevé
+  (`_ledger_vat_ded_period`); before, a read with undeclared months in between computed the deductible rows 4 times and the sales twice, a declaration
+  the deductible rows twice. The CSV and the relevé run the deductible pass once (twice before).
+- The declaration reads the FULL check set once, before it writes (under the advisory lock), and after the insert only the checks the settlement can
+  move (`_ledger_mismatch_detail_vat`: balanced, unbalanced_entries, vat_returns_entry, period rows).
+- Two plan traps found on the way, both fixed with function settings (`SET enable_nestloop = off`, `SET jit = off` on the two big functions):
+  the planner sees the CTEs as one row and chose a nested loop that filtered 10 million row pairs (15 s); and with nested loops off the cost estimate is huge
+  so JIT compiled for 3 s of a 4 s run (146 ms with JIT off).
+
+Tests: `db/test/ledger-vat.test.ts` unchanged, 49/49 on PGlite and on PG16; new `db/test/ledger-vat-speed.test.ts` (3 random companies compare
+the new rows with the old loops, kept as a test-only copy in `db/test/fixtures/ledger-vat-reference.sql`, at six month ends, with a settings change
+after two declared months; read through the gap path = read after declaration; a check that turns red only after the settlement refuses the
+declaration and writes nothing).
+
+Limits: the generated data has no payment allocated to a supplier bill and no VAT on expenses (the script posts `'[]'` allocations and VAT 0), so the
+deductible side is empty in the timings above (its speed-up is shown by the relevé 4.18 -> 0.03 s, which was the per-bill loop over 2 913 bills); its
+equality is covered by the random test, not by the 20 000-event run. One machine, one data shape, results plus or minus 2x.
