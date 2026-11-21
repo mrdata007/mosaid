@@ -23,7 +23,20 @@ const NS_CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComp
 const NS_CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CURRENCY_RE = /^[A-Z]{3}$/;
 const DECIMAL_QTY_RE = /^\d+(?:\.\d+)?$/;
+
+function isValidIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const [yStr, mStr, dStr] = value.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const d = Number(dStr);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m - 1, d);
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
 
 /**
  * Escape XML 1.0 text and attribute characters.
@@ -296,17 +309,29 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   if (!docId) {
     throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have a displayNumber or year/number');
   }
-  if (!input.invoiceDate || !ISO_DATE_RE.test(input.invoiceDate)) {
+  if (!input.invoiceDate || !isValidIsoDate(input.invoiceDate)) {
     throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have a valid YYYY-MM-DD invoiceDate');
   }
-  if (input.dueDate && !ISO_DATE_RE.test(input.dueDate)) {
+  if (input.dueDate && !isValidIsoDate(input.dueDate)) {
     throw new EinvoiceError('einvoice_invalid_input', `Invalid dueDate: ${input.dueDate}`);
   }
-  if (input.deliveryDate && !ISO_DATE_RE.test(input.deliveryDate)) {
+  if (input.deliveryDate && !isValidIsoDate(input.deliveryDate)) {
     throw new EinvoiceError('einvoice_invalid_input', `Invalid deliveryDate: ${input.deliveryDate}`);
+  }
+  if (
+    input.correctedInvoiceDate !== null &&
+    input.correctedInvoiceDate !== undefined &&
+    input.correctedInvoiceDate !== ''
+  ) {
+    if (!isValidIsoDate(input.correctedInvoiceDate)) {
+      throw new EinvoiceError('einvoice_invalid_input', `Invalid correctedInvoiceDate: ${input.correctedInvoiceDate}`);
+    }
   }
   if (!input.sellerLegal || !input.buyerLegal) {
     throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have frozen sellerLegal and buyerLegal');
+  }
+  if (!nonEmpty(input.sellerLegal.legal_name) && !nonEmpty(input.sellerLegal.name)) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Posted document sellerLegal must include legal_name or name');
   }
   if (input.lines.length === 0) {
     throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have at least one line');
@@ -369,7 +394,13 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     );
   }
 
-  const currency = nonEmpty(input.currency) ?? DGI_PROFILE.defaultCurrencyCode;
+  const currency =
+    input.currency === undefined || input.currency === null
+      ? DGI_PROFILE.defaultCurrencyCode
+      : input.currency.trim();
+  if (!CURRENCY_RE.test(currency)) {
+    throw new EinvoiceError('einvoice_invalid_input', `Invalid ISO 4217 currency code: ${input.currency}`);
+  }
   const rootTag = isCreditNote ? 'CreditNote' : 'Invoice';
   const rootNs = isCreditNote ? NS_CREDIT_NOTE : NS_INVOICE;
 
@@ -402,7 +433,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     out.push('  <cac:BillingReference>');
     out.push('    <cac:InvoiceDocumentReference>');
     out.push(tag('      ', 'cbc:ID', origNumber));
-    if (input.correctedInvoiceDate && ISO_DATE_RE.test(input.correctedInvoiceDate)) {
+    if (input.correctedInvoiceDate) {
       out.push(tag('      ', 'cbc:IssueDate', input.correctedInvoiceDate));
     }
     out.push('    </cac:InvoiceDocumentReference>');

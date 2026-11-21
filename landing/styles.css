@@ -72,7 +72,7 @@ h1, h2 { font-family: var(--head); font-stretch: var(--wide); letter-spacing: -0
 .btn--ghost:hover { color: var(--indigo); }
 .btn--light { background: #fff; color: var(--ink); }
 .btn--light:hover { background: var(--indigo-100); }
-.link-arrow { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; font-size: 15px; }
+.link-arrow { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; font-weight: 500; font-size: 15px; }
 .link-arrow .icon { width: 16px; height: 16px; transition: transform .2s var(--ease); }
 .link-arrow:hover .icon { transform: translateX(3px); }
 [dir="rtl"] .link-arrow .icon, [dir="rtl"] .arrow-flip { transform: scaleX(-1); }

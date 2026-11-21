@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
-const hash = (f) => createHash('sha256').update(readFileSync(join(root, f))).digest('hex').slice(0, 8);
+const hash = (f) => createHash('sha256').update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
 const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(readdirSync(join(root, 'bot')).filter((f) => f.endsWith('.html')).map((f) => 'bot/' + f));
 let stale = 0;
 for (const page of pages) {
