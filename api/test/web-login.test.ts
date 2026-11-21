@@ -364,7 +364,7 @@ describe('operations with the session cookie', () => {
   it('step-up via cookie: stale PIN -> 401 pin_required; step-up without the header -> 403; with it -> ok, op runs', async () => {
     const owner = await signedIn(ownerA, A.userIds.owner, '483920', false); // his PIN, new browser
     const target = randomUUID();
-    clock += 61 * 60 * 1000;
+    clock += 120 * 60 * 1000; // fixed clock: well past the 60-minute window
     try {
       expect(await owner.post('/v1/op/devices.revoke', { deviceId: target })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
       expect(await owner.post('/v1/auth/step-up', { pin: '483920' }, { header: false })).toMatchObject({ status: 403, body: { code: 'bad_origin' } });
@@ -372,7 +372,7 @@ describe('operations with the session cookie', () => {
       expect(s).toMatchObject({ status: 200, body: { ok: true } });
       expect(s.headers['cache-control']).toBe('no-store');
     } finally {
-      clock -= 61 * 60 * 1000;
+      clock -= 120 * 60 * 1000; // fixed clock: well past the 60-minute window
     }
     // Fresh again in real time: the op itself runs (unknown device -> 404 from the database).
     expect(await owner.post('/v1/op/devices.revoke', { deviceId: target })).toMatchObject({ status: 404, body: { code: 'not_found' } });
