@@ -627,12 +627,13 @@
   border-block-end: 0;
 }
 
-/* ---------- badges: solid pill, white text, measured fills (W-D4b) ---------- */
+/* ---------- badges: soft tinted pill + always-on Mosaid shape + high-contrast ink (never colour alone) ---------- */
 .o-badge {
   display: inline-flex;
   align-items: center;
   gap: var(--mo-s-2);
   padding: var(--o-badge-pad-block) var(--o-badge-pad-inline);
+  border: var(--o-hairline) solid var(--o-color-badge-neutral-border);
   border-radius: var(--o-badge-radius);
   font-size: var(--o-badge-font);
   font-weight: var(--o-font-weight-strong);
@@ -646,21 +647,47 @@
   color: var(--o-color-badge-neutral-text);
 }
 
-.o-badge[data-tone="success"] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
-.o-badge[data-tone="info"] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-badge[data-tone="primary"] { background: var(--o-color-badge-primary); color: var(--o-color-badge-text); }
-.o-badge[data-tone="danger"] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
-.o-badge[data-tone="warning"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
-
-/* Mosaid layer (status shape inside the reference pill): off on copied screens until Block 4 */
-.o-badge .mo-shape {
-  display: none;
-  inline-size: 1em;
-  block-size: 1em;
+.o-badge[data-tone="success"] {
+  background: var(--o-color-badge-success);
+  color: var(--o-color-badge-success-text);
+  border-color: var(--o-color-badge-success-border);
 }
 
-[data-mo-layer] .o-badge .mo-shape {
-  display: inline;
+.o-badge[data-tone="info"] {
+  background: var(--o-color-badge-info);
+  color: var(--o-color-badge-info-text);
+  border-color: var(--o-color-badge-info-border);
+}
+
+.o-badge[data-tone="primary"] {
+  background: var(--o-color-badge-primary);
+  color: var(--o-color-badge-primary-text);
+  border-color: var(--o-color-badge-primary-border);
+}
+
+.o-badge[data-tone="danger"] {
+  background: var(--o-color-badge-danger);
+  color: var(--o-color-badge-danger-text);
+  border-color: var(--o-color-badge-danger-border);
+}
+
+.o-badge[data-tone="warning"] {
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
+  border-color: var(--o-color-badge-warning-border);
+}
+
+.o-badge[data-tone="draft"] {
+  background: var(--o-color-badge-draft);
+  color: var(--o-color-badge-draft-text);
+  border: var(--mo-draft-border);
+}
+
+/* Status shape is always visible alongside the word (colour + shape + word). */
+.o-badge .mo-shape {
+  display: inline-block;
+  inline-size: 1em;
+  block-size: 1em;
 }
 
 .o-cell__avatar {
@@ -686,17 +713,137 @@
   block-size: var(--o-icon);
 }
 
-@media (width < 48em) {
-  .o-list {
-    table-layout: auto;
+/* ---------- phone (< 40em): stacked scannable cards instead of horizontal scrolling ---------- */
+@media (width < 40em) {
+  .o-list-view > .o-content {
+    background: var(--o-color-page);
+    padding: var(--mo-s-3);
+  }
+
+  .o-list,
+  .o-list tbody {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .o-list colgroup,
+  .o-list tfoot {
+    display: none;
+  }
+
+  .o-list thead {
+    display: block;
+    margin-block-end: var(--mo-s-3);
+  }
+
+  .o-list thead tr {
+    display: flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    overflow-x: auto;
+    padding-block-end: var(--mo-s-1);
+    border: 0;
+  }
+
+  .o-list thead th {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    block-size: auto;
+    padding: var(--mo-s-2) var(--mo-s-3);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: var(--mo-r-full);
+    background: var(--o-color-surface);
+    font-size: var(--mo-text-xs);
+    white-space: nowrap;
+  }
+
+  .o-list thead th.o-list__opt {
+    display: none;
+  }
+
+  .o-list__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--mo-s-2) var(--mo-s-3);
+    block-size: auto;
+    margin-block-end: var(--o-card-gap);
+    padding: var(--o-card-pad);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: var(--o-home-radius);
+    background: var(--o-color-surface);
+  }
+
+  .o-list__row[aria-selected="true"] {
+    border-color: var(--o-color-row-selected-border);
+    background: var(--o-color-row-selected-bg);
+  }
+
+  .o-list__row > td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-3);
+    padding: 0;
+    border: 0;
+    grid-column: 1 / -1;
+    white-space: normal;
+    text-align: start;
+  }
+
+  .o-list__row > td.o-list__opt,
+  .o-list__row > td:empty {
+    display: none;
+  }
+
+  .o-list__row > td.o-list__check {
+    grid-column: 1 / 2;
+    padding: 0;
+  }
+
+  .o-list__row > td[data-strong="true"] {
+    grid-column: 2 / 3;
+    font-size: var(--mo-text-lg);
+    font-weight: var(--o-font-weight-strong);
+    color: var(--o-color-text-strong);
+  }
+
+  .o-list__row > td[data-widget="badge"] {
+    grid-column: 3 / 4;
+    justify-content: flex-end;
+  }
+
+  .o-list__row > td[data-label]:not([data-strong="true"], [data-widget="badge"])::before {
+    content: attr(data-label);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-medium);
+    color: var(--o-color-muted);
+    flex: none;
+  }
+
+  .o-list__row > td[data-num="true"] {
+    font-weight: var(--o-font-weight-strong);
+    color: var(--o-color-text-strong);
+  }
+
+  .o-list__group {
+    display: block;
+    block-size: auto;
+    margin-block: var(--mo-s-3) var(--mo-s-2);
+    border-radius: var(--o-btn-radius);
+  }
+
+  .o-list__group > td {
+    display: inline-flex;
+    border: 0;
   }
 }
 
-/* phone: the measured width, shrinking with the row (no reference at this width) */
+/* phone: search box fills available width */
 @media (width < 48em) {
   .o-searchview__box {
-    flex: 0 1 var(--o-search-w);
-    inline-size: var(--o-search-w);
+    flex: 1 1 auto;
+    inline-size: auto;
     min-inline-size: 0;
   }
 }

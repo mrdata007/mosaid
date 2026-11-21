@@ -30,7 +30,7 @@ describe('no token storage', () => {
       const text = readFileSync(f, 'utf8');
       const keys = [...text.matchAll(/(?:readPref|writePref)\(\s*`([^`]*)`/g)].map((m) => m[1]);
       expect(keys.length).toBeGreaterThan(0);
-      for (const k of keys) expect(k).toMatch(/\.(columns|favorites|hiddenOn|start|noticeSeen)$/);
+      for (const k of keys) expect(k).toMatch(/\.(columns|favorites|hiddenOn|start|noticeSeen|theme)$/);
       expect(text).not.toMatch(/(?:readPref|writePref)\([^)]*\b(pin|token|secret|session)/i);
     }
   });

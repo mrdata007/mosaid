@@ -15,6 +15,7 @@ import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, PrintIcon, TrashIcon } from '../icons';
+import { PlusIcon } from '../icons-shell';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery, type SearchState } from '../search/model';
@@ -306,18 +307,21 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             {def.noCreate ? null : def.createDialog ? (
               grants(granted, def.createNeeds ?? []) && (
                 <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
+                  <PlusIcon className="o-btn__icon" />
                   {t('new')}
                 </button>
               )
             ) : !def.createStub ? (
               grants(granted, def.createNeeds ?? []) && (
               <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
+                <PlusIcon className="o-btn__icon" />
                 {t('new')}
               </Link>
               )
             ) : (
               showStubs() && (
                 <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
+                  <PlusIcon className="o-btn__icon" />
                   {t('new')}
                 </button>
               )

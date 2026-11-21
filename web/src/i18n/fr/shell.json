@@ -1,6 +1,16 @@
 {
+  "brand": "mosaid",
   "home": "Menu d'accueil",
+  "homeShort": "Accueil",
+  "back": "Retour",
   "apps": "Applications",
+  "greeting": "Bonjour, {{name}}",
+  "greetingGeneric": "Vos applications",
+  "shortcut": "Ctrl K",
+  "theme": {
+    "dark": "Mode sombre",
+    "light": "Mode clair"
+  },
   "userMenu": "Menu utilisateur",
   "logout": "Se déconnecter",
   "notBuilt": "Cet écran arrive bientôt.",

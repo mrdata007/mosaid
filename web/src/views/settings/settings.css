@@ -78,7 +78,8 @@
   block-size: var(--o-settings-h2-h);
   margin: 0;
   padding: var(--o-settings-h2-pad-block) var(--o-settings-h2-pad-end) var(--o-settings-h2-pad-block) var(--o-settings-h2-pad-start);
-  background: var(--o-color-secondary-bg);
+  background: var(--o-color-paper);
+  border-block: var(--o-hairline) solid var(--o-color-border);
   color: var(--o-color-text-strong);
   font-size: var(--o-settings-h2-font);
   font-weight: var(--o-font-weight-strong);

@@ -9,6 +9,7 @@ import { Breadcrumbs, useAction } from '../shell/ActionPage';
 import { usePermissions } from '../shell/context';
 import { ControlPanel } from './ControlPanel';
 import { GearIcon } from './icons';
+import { PlusIcon } from './icons-shell';
 import { canImport } from './import/access';
 import { ImportGear } from './import/ImportGear';
 import { showStubs } from './replica';
@@ -29,11 +30,13 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, ne
         <>
           {canCreate && (
             <Link className="o-btn o-btn--primary" to={newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
+              <PlusIcon className="o-btn__icon" />
               {t('new')}
             </Link>
           )}
           {newStub && showStubs() && (
             <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
+              <PlusIcon className="o-btn__icon" />
               {t('new')}
             </button>
           )}

@@ -12,9 +12,11 @@ import { App } from './App';
 import { SessionGate } from './auth/SessionGate';
 import { applyDirection } from './i18n/direction';
 import { i18n } from './i18n';
+import { applyTheme } from './lib/theme';
 import { applyMoLayer } from './mosaid/layer';
 
 applyDirection(document, window.location.search);
+applyTheme(document);
 applyMoLayer(document);
 
 const root = document.getElementById('root');

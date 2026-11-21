@@ -129,3 +129,75 @@ export function MenuIcon({ className }: P) {
     </svg>
   );
 }
+
+/** 3x3 app grid icon for the always-reachable Home button in the top bar. */
+export function HomeGridIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="2" y="2" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="6.5" y="2" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="11" y="2" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="2" y="6.5" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="6.5" y="6.5" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="11" y="6.5" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="2" y="11" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="6.5" y="11" width="3" height="3" rx="0.8" fill="currentColor" />
+      <rect x="11" y="11" width="3" height="3" rx="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Back arrow (flips automatically in RTL via .mo-mirror). */
+export function BackArrowIcon({ className }: P) {
+  return (
+    <svg {...base} className={`mo-mirror ${className ?? ''}`}>
+      <path {...stroke} d="M13 8H3.5M7.5 3.5L3 8l4.5 4.5" />
+    </svg>
+  );
+}
+
+/** Search magnifier for the top bar and home quick-search bar. */
+export function SearchShellIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle {...stroke} cx="7.2" cy="7.2" r="4.6" />
+      <path {...stroke} d="M10.8 10.8L14 14" />
+    </svg>
+  );
+}
+
+/** Plus icon for primary "+ Nouveau" actions (low-literacy friendly). */
+export function PlusIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M8 3v10M3 8h10" />
+    </svg>
+  );
+}
+
+/** Checkmark icon for primary confirm/save actions. */
+export function CheckIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3 8.5l3.2 3.2L13 4.5" />
+    </svg>
+  );
+}
+
+export function SunIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle {...stroke} cx="8" cy="8" r="3" />
+      <path {...stroke} d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M13 9.8A5.5 5.5 0 0 1 6.2 3a5.5 5.5 0 1 0 6.8 6.8z" />
+    </svg>
+  );
+}
+

@@ -1,63 +1,65 @@
-/* Mosaid design tokens — v0.3 (2026-11-17)
-   Source of truth: design/tokens.css. preview/tokens.css is a copy for the preview server.
-   Spec and usage rules: design/DESIGN-SYSTEM.md.
+/* Mosaid design tokens — v1.0 (2026-11-21, web/DESIGN-PLAN.md)
+   Aligned with landing/styles.css: Archivo variable font + IBM Plex Sans Arabic, Mosaid Indigo (#3B2BF5),
+   deep indigo band (#1C1466), crisp 1 px borders instead of heavy shadows, Light & Dark modes (WCAG AA).
    All layout uses logical properties (inline-start/end) so dir="rtl" works without a second stylesheet. */
 
 :root {
-  /* ---------- Brand ---------- */
-  --mo-indigo: #3B2BF5;        /* primary action, selection, links. White text on it = 7.37:1 */
+  /* ---------- Brand & Chrome ---------- */
+  --mo-indigo: #3B2BF5;        /* primary action, selection, active states. #FFF on it = 7.37:1 */
   --mo-indigo-hover: #2D1FD0;
-  --mo-indigo-press: #2217A3;  /* also text on indigo-100 = 9.91:1 */
-  --mo-indigo-300: #A49DFB;    /* focus ring on dark surfaces = 8.06:1 on ink */
-  --mo-indigo-100: #E7E5FE;    /* selected row, facet, info pill background */
-  --mo-indigo-50: #F3F2FF;     /* hover wash */
-  --mo-ink: #0E0E14;           /* text, navbar. On white = 19.24:1 */
+  --mo-indigo-press: #2217A3;  /* text on indigo-100 = 9.91:1 */
+  --mo-indigo-300: #A49DFB;    /* focus ring on dark/band surfaces = 8.06:1 on ink, 7.15:1 on band */
+  --mo-indigo-100: #E7E5FE;    /* selected row, active facet, info pill background */
+  --mo-indigo-50: #F3F2FF;     /* subtle hover wash */
+  --mo-band: #1C1466;          /* deep Mosaid indigo top bar & accent headers. #FFF on it = 13.8:1 */
+  --mo-band-hover: #2B2187;    /* hover inside deep indigo top bar */
+  --mo-band-muted: #DCD9FF;    /* secondary text/icons on band = 10.2:1 */
+  --mo-ink: #0E0E14;           /* primary text. On white = 19.24:1 */
+  --mo-link: #2D1FD0;          /* links & clickable refs. On white = 8.9:1 */
 
   /* ---------- Neutrals ---------- */
-  --mo-paper: #F3F3F8;         /* app background behind sheets */
-  --mo-surface: #FFFFFF;       /* sheets, cards, control panel */
-  --mo-surface-2: #F8F8FC;     /* table header, hover row, inset areas */
-  --mo-line: #DADBE6;          /* dividers, card borders (decorative, 1.38:1) */
-  --mo-line-strong: #85879C;   /* input and checkbox borders = 3.53:1 on white */
+  --mo-ground: #EEEEF4;        /* app canvas behind home grid, form sheets, bordered tables */
+  --mo-paper: #F3F3F8;         /* secondary canvas, table headers, sidebars */
+  --mo-surface: #FFFFFF;       /* sheets, cards, control panel, dialogs */
+  --mo-surface-2: #F8F8FC;     /* hover rows, inset inputs, subtle fills */
+  --mo-border: #D9DAE6;        /* structural 1 px borders on cards, sheets, tables */
+  --mo-line: #DADBE6;          /* alias kept for existing consumers */
+  --mo-border-strong: #85879C; /* input & checkbox borders = 3.53:1 on white */
+  --mo-line-strong: var(--mo-border-strong);
   --mo-text: var(--mo-ink);
   --mo-text-2: #3E4052;        /* secondary text = 10.3:1 */
   --mo-muted: #5A5C70;         /* labels, meta = 6.56:1 on white, 5.93:1 on paper */
   --mo-subtle: #6F7186;        /* placeholders only = 4.79:1 */
-  --mo-nav-bg: var(--mo-ink);
+  --mo-nav-bg: var(--mo-band);
   --mo-nav-text: #FFFFFF;
-  --mo-nav-muted: #B4B5C8;     /* 9.51:1 on ink */
-  --mo-nav-hover: #24242F;
+  --mo-nav-muted: var(--mo-band-muted);
+  --mo-nav-hover: var(--mo-band-hover);
 
-  /* ---------- Status: a colour AND a shape, never one without the other ----------
-     done / ok      = green  + circle
-     watch / soon   = amber  + triangle
-     late / blocked = red    + square
-     in progress    = indigo + loop (two cycle arrows)
-     draft          = golden yellow-orange + document: TWO-TONE, light fill + dark outline (decided: the outline stays;
-                      a single darker orange would be the amber of "watch"). Draft pills also carry a DASHED border.
-     watch and draft are told apart by four things, hue being the weakest: shape (triangle / document),
-     tone (solid dark amber / light fill with dark outline), hue (32 deg / 44 deg), pill border (none / dashed).
-     A plain grey ring (.mo-dot) is not a status: it only means "empty slot" (step to come, PIN try left).
-     Green, amber and red are reserved for status. Never use them as decoration. */
+  /* ---------- Status: a colour AND a shape AND a word, never colour alone ---------- */
   --mo-ok: #0B7A4B;            /* shape fill + text on white = 5.39:1 */
   --mo-ok-ink: #075E39;        /* text on ok-bg = 6.79:1 */
   --mo-ok-bg: #DFF3E9;
-  --mo-warn: #C46A00;          /* shape fill = 3.88:1 on white, 3.51 on paper, 3.34 on warn-bg (graphics need 3:1). v0.3: moved from #C27400 towards orange, away from draft */
+  --mo-ok-border: #B7E3CE;
+  --mo-warn: #C46A00;          /* shape fill = 3.88:1 on white */
   --mo-warn-ink: #7A4700;      /* text on warn-bg = 6.62:1 */
-  --mo-warn-bg: #FDEBD8;       /* v0.3: was #FDEFD3; now peach, not cream, so it does not read as the draft tint */
+  --mo-warn-bg: #FDEBD8;
+  --mo-warn-border: #F5CFA4;
   --mo-danger: #C81E3A;        /* shape fill + text on white = 5.67:1 */
   --mo-danger-ink: #9E1029;    /* text on danger-bg = 6.91:1 */
   --mo-danger-bg: #FDE6EA;
+  --mo-danger-border: #F5BCC6;
   --mo-info: var(--mo-indigo);
   --mo-info-ink: var(--mo-indigo-press);
   --mo-info-bg: var(--mo-indigo-100);
-  --mo-draft: #FFC21F;         /* document fill. 1.62:1 on white: decoration only, never used without the outline below. v0.3: was #F5A60A, now lighter and yellower */
-  --mo-draft-ink: #6B4400;     /* document outline + text + dashed pill border: 8.56:1 on white, 7.74 on paper, 7.73 on draft-bg, 5.30 against the fill */
+  --mo-info-border: #C7C2FD;
+  --mo-draft: #FFC21F;         /* document fill (always with dark outline below) */
+  --mo-draft-ink: #6B4400;     /* document outline + text + dashed pill border: 7.73:1 on draft-bg */
   --mo-draft-bg: #FFF4BF;
-  --mo-draft-border: 1px dashed var(--mo-draft-ink);   /* draft pills, draft kanban cards and draft rows' status cell: "not final yet" */
+  --mo-draft-border: 1px dashed var(--mo-draft-ink);
   --mo-neutral: #5A5C70;
   --mo-neutral-ink: #3E4052;   /* on neutral-bg = 8.66:1 */
   --mo-neutral-bg: #ECECF2;
+  --mo-neutral-border: var(--mo-border);
 
   /* ---------- App tile hues (categorical; none is a status colour) ---------- */
   --mo-app-indigo: #3B2BF5;
@@ -67,22 +69,23 @@
   --mo-app-pink: #BE185D;
   --mo-app-slate: #475569;
 
-  /* ---------- Type ---------- */
-  --mo-font-ui: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mo-font-display: "Outfit", "IBM Plex Sans Arabic", system-ui, sans-serif; /* record titles, big numbers, wordmark (800) */
+  /* ---------- Type (matches landing/styles.css) ---------- */
+  --mo-font-ui: "Archivo", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mo-font-display: "Archivo", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --mo-stretch-head: 112%;
   --mo-weight-regular: 400;
   --mo-weight-medium: 500;
   --mo-weight-bold: 600;
   --mo-weight-display: 700;
   --mo-weight-wordmark: 800;
 
-  /* Office scale (base 14). Ratio ~1.2, snapped to whole pixels. */
-  --mo-text-xs: 12px;   /* meta, column headers, pills */
-  --mo-text-sm: 13px;   /* secondary cells, chatter meta */
-  --mo-text-md: 14px;   /* body, cells, inputs, buttons */
-  --mo-text-lg: 16px;   /* breadcrumbs, card titles */
-  --mo-text-xl: 20px;   /* section titles, KPI numbers */
-  --mo-text-2xl: 28px;  /* record title on a form sheet */
+  /* Office scale */
+  --mo-text-xs: 12px;
+  --mo-text-sm: 13px;
+  --mo-text-md: 14px;
+  --mo-text-lg: 16px;
+  --mo-text-xl: 20px;
+  --mo-text-2xl: 26px;
   --mo-leading-tight: 1.2;
   --mo-leading: 1.45;
 
@@ -90,75 +93,146 @@
   --mo-touch-text-sm: 16px;
   --mo-touch-text-md: 18px;
   --mo-touch-text-lg: 22px;
-  --mo-touch-num-md: 30px;   /* tile numbers, number pad keys */
-  --mo-touch-num-lg: 44px;   /* the one number a screen is about */
+  --mo-touch-num-md: 30px;
+  --mo-touch-num-lg: 44px;
 
   /* ---------- Space (4 px grid) ---------- */
   --mo-s-1: 2px;  --mo-s-2: 4px;  --mo-s-3: 8px;  --mo-s-4: 12px; --mo-s-5: 16px;
   --mo-s-6: 20px; --mo-s-7: 24px; --mo-s-8: 32px; --mo-s-9: 40px; --mo-s-10: 48px; --mo-s-11: 64px;
 
-  /* ---------- Radius: grows with the size of the thing ---------- */
-  --mo-r-xs: 4px;    /* checkbox, table thumbs, facet */
-  --mo-r-sm: 6px;    /* office buttons, inputs, pills in tables */
-  --mo-r-md: 10px;   /* kanban cards, dropdowns, smart buttons */
-  --mo-r-lg: 14px;   /* form sheet, dialogs */
+  /* ---------- Radius (aligned with landing --r-s / --r-m / --r-l) ---------- */
+  --mo-r-xs: 6px;    /* checkbox, table thumbs, facet */
+  --mo-r-sm: 8px;    /* buttons, inputs, navbar items */
+  --mo-r-s: 8px;
+  --mo-r-md: 14px;   /* cards, form sheets, home tiles, dropdowns */
+  --mo-r-m: 14px;
+  --mo-r-lg: 18px;   /* dialogs, modals, phone panels */
+  --mo-r-l: 18px;
   --mo-r-xl: 24px;   /* owner tiles, number pad keys, face photos */
   --mo-r-full: 999px;
 
-  /* ---------- Elevation ---------- */
-  --mo-e-0: none;                                                      /* office surfaces sit on borders, not shadows */
-  --mo-e-1: 0 1px 2px rgba(14, 14, 20, .06);                           /* sheet, card */
-  --mo-e-2: 0 6px 20px -4px rgba(14, 14, 20, .18), 0 0 0 1px var(--mo-line);   /* dropdown, popover */
-  --mo-e-3: 0 24px 56px -12px rgba(14, 14, 20, .35);                   /* dialog */
-  --mo-e-key: inset 0 -4px 0 rgba(14, 14, 20, .10);                    /* owner tiles and keys: a pressable bottom edge */
-  --mo-e-key-pressed: inset 0 2px 0 rgba(14, 14, 20, .10);
+  /* ---------- Elevation (borders first; shadows only for floating layers) ---------- */
+  --mo-e-0: none;
+  --mo-e-1: none;
+  --mo-e-2: 0 8px 24px -4px rgb(14 14 20 / 14%), 0 0 0 1px var(--mo-border);
+  --mo-e-3: 0 24px 60px -12px rgb(14 14 20 / 32%), 0 0 0 1px var(--mo-border);
+  --mo-shadow-float: var(--mo-e-2);
+  --mo-shadow-dialog: var(--mo-e-3);
+  --mo-e-key: inset 0 -4px 0 rgb(14 14 20 / 10%);
+  --mo-e-key-pressed: inset 0 2px 0 rgb(14 14 20 / 10%);
 
   /* ---------- Focus ---------- */
   --mo-focus: 0 0 0 2px var(--mo-surface), 0 0 0 4px var(--mo-indigo);
-  --mo-focus-on-dark: 0 0 0 2px var(--mo-ink), 0 0 0 4px var(--mo-indigo-300);
+  --mo-focus-on-dark: 0 0 0 2px var(--mo-band), 0 0 0 4px var(--mo-indigo-300);
   --mo-focus-touch: 0 0 0 3px var(--mo-surface), 0 0 0 7px var(--mo-indigo);
 
   /* ---------- Motion ---------- */
-  --mo-ease: cubic-bezier(.2, .7, .2, 1);
+  --mo-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --mo-fast: 120ms;
-  --mo-slow: 240ms;
+  --mo-slow: 220ms;
 
   /* ---------- Density: office (default) ---------- */
   --mo-font-size: var(--mo-text-md);
-  --mo-control-h: 34px;       /* buttons, inputs, view switcher */
-  --mo-row-h: 40px;           /* list rows */
-  --mo-navbar-h: 48px;
-  --mo-tap-min: 34px;
+  --mo-control-h: 36px;
+  --mo-row-h: 46px;
+  --mo-navbar-h: 52px;
+  --mo-tap-min: 36px;
   --mo-gutter: var(--mo-s-5);
 
   /* ---------- Layout ---------- */
-  --mo-sheet-max: 1140px;
+  --mo-sheet-max: 1180px;
   --mo-chatter-w: 400px;
-  --mo-bp-phone: 640px;       /* below: phone rules */
-  --mo-bp-chatter: 1360px;    /* above: chatter sits beside the sheet */
+  --mo-bp-phone: 640px;
+  --mo-bp-chatter: 1360px;
 }
 
-/* Owner / worker / shop-floor density. Put data-density="touch" on <html> or on any container. */
+/* ---------- Dark mode (opt-in via User Menu, WCAG AA verified) ---------- */
+[data-theme="dark"] {
+  --mo-indigo: #6358FF;        /* #FFF on #6358FF = 5.05:1 (AA) */
+  --mo-indigo-hover: #7A70FF;
+  --mo-indigo-press: #C4BFFF;  /* text on dark indigo-100 = 8.9:1 */
+  --mo-indigo-300: #A49DFB;
+  --mo-indigo-100: #26215C;
+  --mo-indigo-50: #1C1942;
+  --mo-band: #130E45;
+  --mo-band-hover: #231B6B;
+  --mo-band-muted: #C7C3FA;
+  --mo-ink: #F4F4FA;           /* on #1A1A28 = 16.5:1 */
+  --mo-link: #A49DFB;          /* on #1A1A28 = 7.6:1 */
+
+  --mo-ground: #0E0E14;
+  --mo-paper: #14141F;
+  --mo-surface: #1A1A28;
+  --mo-surface-2: #222234;
+  --mo-border: #2E2E45;
+  --mo-line: #2E2E45;
+  --mo-border-strong: #636580;
+  --mo-text: var(--mo-ink);
+  --mo-text-2: #C8CADB;        /* 10.6:1 */
+  --mo-muted: #9A9DB5;         /* 6.2:1 */
+  --mo-subtle: #8487A0;        /* 4.7:1 */
+
+  --mo-ok: #4ADE9E;
+  --mo-ok-ink: #7AE3B5;        /* on ok-bg = 9.8:1 */
+  --mo-ok-bg: #0D2E20;
+  --mo-ok-border: #19543B;
+  --mo-warn: #F5A623;
+  --mo-warn-ink: #FFC57A;      /* on warn-bg = 9.4:1 */
+  --mo-warn-bg: #362109;
+  --mo-warn-border: #663E12;
+  --mo-danger: #F85C75;
+  --mo-danger-ink: #FF94A6;    /* on danger-bg = 7.8:1 */
+  --mo-danger-bg: #381018;
+  --mo-danger-border: #6E1F2E;
+  --mo-info: #857DFF;
+  --mo-info-ink: #C4BFFF;      /* on info-bg = 8.9:1 */
+  --mo-info-bg: #211B59;
+  --mo-info-border: #3E349E;
+  --mo-draft: #FFC21F;
+  --mo-draft-ink: #FFE07D;     /* on draft-bg = 10.7:1 */
+  --mo-draft-bg: #332806;
+  --mo-draft-border: 1px dashed #D4A926;
+  --mo-neutral: #9A9DB5;
+  --mo-neutral-ink: #C8CADB;
+  --mo-neutral-bg: #252536;
+  --mo-neutral-border: #3B3B54;
+
+  --mo-app-indigo: #857DFF;
+  --mo-app-violet: #A78BFA;
+  --mo-app-blue: #60A5FA;
+  --mo-app-teal: #22D3EE;
+  --mo-app-pink: #F472B6;
+  --mo-app-slate: #94A3B8;
+
+  --mo-e-2: 0 12px 32px -4px rgb(0 0 0 / 50%), 0 0 0 1px var(--mo-border);
+  --mo-e-3: 0 28px 64px -12px rgb(0 0 0 / 65%), 0 0 0 1px var(--mo-border);
+  --mo-focus: 0 0 0 2px var(--mo-surface), 0 0 0 4px var(--mo-indigo-300);
+}
+
+/* Owner / worker / shop-floor density. */
 [data-density="touch"] {
   --mo-font-size: var(--mo-touch-text-md);
   --mo-control-h: 56px;
   --mo-row-h: 72px;
   --mo-navbar-h: 64px;
-  --mo-tap-min: 56px;        /* rule is >= 48 px; we build at 56 and never go under 48 */
+  --mo-tap-min: 56px;
   --mo-gutter: var(--mo-s-6);
 }
 
-/* Office screens on a phone or with a finger: same components, bigger targets. */
+/* Office screens on a phone or with a finger: bigger tap targets (>= 44 px). */
 @media (pointer: coarse), (max-width: 640px) {
   :root:not([data-density="touch"]) {
     --mo-control-h: 44px;
     --mo-row-h: 52px;
-    --mo-navbar-h: 52px;
+    --mo-navbar-h: 56px;
     --mo-tap-min: 44px;
     --mo-font-size: 15px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --mo-fast: 0ms; --mo-slow: 0ms; }
+  :root {
+    --mo-fast: 0ms;
+    --mo-slow: 0ms;
+  }
 }

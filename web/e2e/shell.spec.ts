@@ -17,7 +17,7 @@ test('keyboard: Tab goes navbar first, then the grid; every stop shows a focus r
   test.skip(isMobile, 'keyboard on the desktop frame');
   await ready(page, '/');
   const stops: { name: string; ring: string }[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
     stops.push(
       await page.evaluate(() => {
@@ -26,8 +26,8 @@ test('keyboard: Tab goes navbar first, then the grid; every stop shows a focus r
       }),
     );
   }
-  // systray: Activités (live since W12), then the user menu; the grid starts with Accueil
-  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Activités', 'Menu utilisateur', 'Accueil']);
+  // navbar (Home, Search, Activités, User), then home quick-search, then first app tile (Accueil)
+  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Rechercher une fiche', 'Activités', 'Menu utilisateur', 'Un numéro (DV-2026-0211) ou un nom…Ctrl K', 'Accueil']);
   for (const s of stops) expect(s.ring).not.toBe('none');
 });
 

@@ -1,11 +1,11 @@
-// Home (G-01): one tile per app the person may open — white tile, our icon in the app's hue, the caption.
-// Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
+// Home (Mosaid v1.0): warm greeting + quick-search bar above bordered app tiles on --mo-ground.
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { CATALOGUE_TILES } from '../apps/catalogue';
 import { firstAction, visibleApps, type AppDef } from '../apps/registry';
-import { AppGlyph, StubAppIcon } from '../views/icons-shell';
+import { useSession } from '../auth/session';
+import { AppGlyph, SearchShellIcon, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
 import { prefetchApp } from './ActionPage';
@@ -23,8 +23,11 @@ export function HomeGrid() {
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const label = useLabel();
+  const session = useSession();
   const shown = visibleApps(apps, granted);
   if (shown.length === 0) return <Empty />;
+
+  const firstName = session.displayName?.trim().split(/\s+/)[0];
 
   const live = (a: AppDef) => (
     <li key={a.id}>
@@ -39,6 +42,18 @@ export function HomeGrid() {
 
   return (
     <section className="o-home" aria-label={t('apps')}>
+      <div className="o-home__hero">
+        <h1 className="o-home__greeting">{firstName ? t('greeting', { name: firstName }) : t('greetingGeneric')}</h1>
+        <button
+          type="button"
+          className="o-home__search"
+          onClick={() => window.dispatchEvent(new CustomEvent('mosaid:search'))}
+        >
+          <SearchShellIcon className="o-home__search-icon" />
+          <span className="o-home__search-text">{t('search.placeholder')}</span>
+          <kbd className="o-home__search-kbd">{t('shortcut')}</kbd>
+        </button>
+      </div>
       <ul className="o-apps">
         {showStubs()
           ? CATALOGUE_TILES.map((c) => {

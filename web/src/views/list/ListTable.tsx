@@ -70,7 +70,18 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           <input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} />
         </td>
         {p.columns.map((c) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td
+            key={c.id}
+            className="o-list__cell"
+            data-col={c.id}
+            data-label={label(c.labelKey)}
+            data-widget={c.widget}
+            data-num={isNum(c) || undefined}
+            data-strong={c.strong || undefined}
+            data-emphasis={c.emphasis || undefined}
+            data-info={c.info?.(r) || undefined}
+            data-danger={c.danger?.(r) || undefined}
+          >
             <Cell col={c} row={r} />
           </td>
         ))}

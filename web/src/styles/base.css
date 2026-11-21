@@ -1,4 +1,4 @@
-/* Base rules for every screen. Logical properties only (stylelint), sizes and colours from the two maps. */
+/* Base rules for every screen. Logical properties only (stylelint), sizes and colours from the design tokens. */
 *,
 *::before,
 *::after {
@@ -12,8 +12,24 @@ html {
   line-height: var(--o-line-height);
   color: var(--o-color-text);
   background: var(--o-color-page);
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Arabic typography (matching landing/styles.css): Arabic letters join, so never add letter-spacing or uppercase; give lines more air. */
+:lang(ar) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html:lang(ar) {
+  font-size: 15px;
+  line-height: 1.65;
 }
 
 body {
@@ -38,7 +54,7 @@ textarea {
   color: inherit;
 }
 
-/* Links as the reference: the link colour, never the browser's underline (each screen styles its own hover). */
+/* Links: Mosaid link colour, never the browser's default underline (each screen styles its own hover). */
 a {
   color: var(--o-color-link);
   text-decoration: none;
@@ -52,7 +68,7 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-/* Icons that point (chevrons, arrows) turn round in right-to-left. */
+/* Icons that point (chevrons, back arrows) turn round in right-to-left. */
 [dir="rtl"] .mo-mirror {
   transform: scaleX(-1);
 }
@@ -60,4 +76,11 @@ a {
 .mo-wordmark {
   font-family: var(--mo-font-display);
   font-weight: var(--mo-weight-wordmark);
+  font-stretch: var(--mo-stretch-head);
+  letter-spacing: -0.02em;
+}
+
+html:lang(ar) .mo-wordmark {
+  font-stretch: 100%;
+  letter-spacing: 0;
 }

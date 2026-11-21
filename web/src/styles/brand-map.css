@@ -1,118 +1,128 @@
-/* Colour roles of the copied screens (plan W-D4b §1): every colour AS MEASURED in the catalogue
-   (00-global.md G-00 / G-00b and the <ID>.metrics.json files), with ONE brand swap: the reference's
-   brand purple becomes Mosaid Indigo (#714b67 -> --mo-indigo, #52374b -> --mo-indigo-hover,
-   #f1edf0 -> --mo-indigo-100). This file is the only one allowed to hold these values; components read
-   only --o-color-* / --o-shadow-* (here) and the --o-* sizes (metrics file). The same swap is written once
-   for gate 1 in tools/metrics.ts (SWAP).
-   Mosaid-only screens use the --mo-* tokens directly (--mo-nav-*, the --mo-*-bg status pairs, the
-   yellow draft pill); copied screens never do (grep test in styles.test.ts). */
+/* Semantic colour roles mapped to Mosaid v1.0 design tokens (web/DESIGN-PLAN.md).
+   Every component reads --o-color-* / --o-shadow-* here so Light & Dark themes and Mosaid brand
+   colours apply uniformly across every screen without one-off overrides. */
 :root {
-  /* ---- the one swap: reference brand purple -> Mosaid Indigo ---- */
-  --o-color-primary: var(--mo-indigo); /* ref #714b67: primary buttons, outline "Nouveau", filter facet, smart value */
-  --o-color-primary-hover: var(--mo-indigo-hover); /* ref #52374b */
-  --o-color-primary-press: var(--mo-indigo-hover); /* ref: hover and focus share #52374b */
-  --o-color-primary-light: var(--mo-indigo-100); /* ref #f1edf0: light-primary toggle */
+  /* ---- Brand & primary actions ---- */
+  --o-color-primary: var(--mo-indigo);
+  --o-color-primary-hover: var(--mo-indigo-hover);
+  --o-color-primary-press: var(--mo-indigo-press);
+  --o-color-primary-light: var(--mo-indigo-100);
   --o-color-on-primary: #ffffff;
-  --o-focus: var(--mo-focus); /* the focus ring is Mosaid's */
-  --o-color-brand-mark: var(--mo-indigo); /* the Mosaid mark at the navbar's start on the home grid */
+  --o-focus: var(--mo-focus);
+  --o-focus-on-dark: var(--mo-focus-on-dark);
+  --o-color-brand-mark: #ffffff;
 
-  /* ---- buttons (G-00b) ---- */
-  --o-color-secondary-bg: #e7e9ed;
-  --o-color-secondary-text: #374151;
-  --o-color-secondary-border: #e7e9ed;
+  /* ---- Secondary buttons (clean bordered surfaces) ---- */
+  --o-color-secondary-bg: var(--mo-surface);
+  --o-color-secondary-text: var(--mo-ink);
+  --o-color-secondary-border: var(--mo-border-strong);
 
-  /* ---- teal action role (stays as measured; turning it indigo = Ali's call, one line each) ---- */
-  --o-color-link: #017e84; /* links, breadcrumb parent, link buttons */
-  --o-color-action: #017e84; /* active view switch border, statusbar current step, group-by facet, field focus */
-  --o-color-action-bg: #e6f2f3; /* active view switch / current step / active toggle */
-  --o-color-action-focus: #74b4b9; /* focused search box border */
-  --o-color-info-amount: #0180a5; /* text-info amounts */
+  /* ---- Links & active states (Mosaid Indigo, replacing Odoo teal) ---- */
+  --o-color-link: var(--mo-link);
+  --o-color-action: var(--mo-indigo);
+  --o-color-action-bg: var(--mo-indigo-100);
+  --o-color-action-focus: var(--mo-indigo);
+  --o-color-info-amount: var(--mo-link);
 
-  /* ---- text and surfaces ---- */
-  --o-color-text: #374151;
-  --o-color-text-strong: #111827;
-  --o-color-muted: #5f636f;
-  --o-color-placeholder: #5f636f; /* not measured apart: the muted grey */
-  --o-color-page: #f9fafb;
-  --o-color-surface: #ffffff;
-  --o-color-surface-2: #f9fafb; /* pivot header cells, group rows */
-  --o-color-border: #d8dadd;
-  --o-color-border-strong: #d8dadd;
-  --o-color-separator: #e6e6e6; /* form group separator underline */
-  --o-color-hover: #e7e9ed; /* hover wash: not measured apart, the light grey of the buttons */
-  --o-color-danger: #dc3545; /* G-00 Danger: invalid field underline and message */
-  --o-color-check-border: rgb(0 0 0 / 25%); /* checkbox border (V-01 metrics) */
+  /* ---- Text and surfaces ---- */
+  --o-color-text: var(--mo-text-2);
+  --o-color-text-strong: var(--mo-ink);
+  --o-color-muted: var(--mo-muted);
+  --o-color-placeholder: var(--mo-subtle);
+  --o-color-page: var(--mo-ground);
+  --o-color-surface: var(--mo-surface);
+  --o-color-surface-2: var(--mo-surface-2);
+  --o-color-paper: var(--mo-paper);
+  --o-color-border: var(--mo-border);
+  --o-color-border-strong: var(--mo-border-strong);
+  --o-color-separator: var(--mo-border);
+  --o-color-hover: var(--mo-indigo-50);
+  --o-color-danger: var(--mo-danger);
+  --o-color-danger-bg: var(--mo-danger-bg);
+  --o-color-danger-ink: var(--mo-danger-ink);
+  --o-color-check-border: var(--mo-border-strong);
 
-  /* ---- navbar (G-02, V-01 / V-03 metrics: white, no border) ---- */
-  --o-color-navbar-bg: #ffffff;
-  --o-color-navbar-text: #374151;
-  --o-color-navbar-hover: #e7e9ed;
+  /* ---- Deep Mosaid Indigo top bar ---- */
+  --o-color-navbar-bg: var(--mo-band);
+  --o-color-navbar-text: var(--mo-nav-text);
+  --o-color-navbar-muted: var(--mo-band-muted);
+  --o-color-navbar-hover: var(--mo-band-hover);
+  --o-color-navbar-accent: var(--mo-indigo-300);
 
-  /* ---- home grid (G-01): plain background (company image = later option) ---- */
-  --o-color-home-bg: #e7e9ed;
-  --o-color-home-tile: #ffffff;
-  --o-color-home-caption: #374151; /* caption on the plain background: to be measured (W10b-9); the catalogued white is for the company image */
+  /* ---- Home app grid ---- */
+  --o-color-home-bg: var(--mo-ground);
+  --o-color-home-tile: var(--mo-surface);
+  --o-color-home-caption: var(--mo-ink);
 
-  /* ---- search facets (G-10) ---- */
-  --o-color-facet-bg: #e7e9ed;
-  --o-color-facet-text: #374151;
-  --o-color-facet-remove: #5f636f;
+  /* ---- Search facets ---- */
+  --o-color-facet-bg: var(--mo-indigo-50);
+  --o-color-facet-text: var(--mo-indigo-press);
+  --o-color-facet-remove: var(--mo-muted);
 
-  /* ---- list (G-15) ---- */
-  --o-color-row-selected-bg: #d1ecf1;
-  --o-color-row-selected-border: #bcd4d9;
-  /* selection pill "1 sélectionné(s) ×" (V-01-selection-bar.jpg; bg = teal light as catalogued). Text and border
-     are not in the catalogue's tables: sampled from the JPEG (darkest glyph pixel, border pixel row) until the
-     cataloguer measures them (listed in V-01-devis-list.gaps.md). */
-  --o-color-selection-text: #145d60;
-  --o-color-selection-border: #6d8585;
+  /* ---- List selection ---- */
+  --o-color-row-selected-bg: var(--mo-indigo-50);
+  --o-color-row-selected-border: var(--mo-indigo-300);
+  --o-color-selection-text: var(--mo-indigo-press);
+  --o-color-selection-border: var(--mo-indigo-300);
 
-  /* ---- status badges: solid pill, measured fills ---- */
-  --o-color-badge-text: #ffffff;
-  --o-color-badge-success: #28a745; /* Bon de commande */
-  --o-color-badge-info: #17a2b8; /* Devis */
-  --o-color-badge-primary: var(--o-color-primary); /* Devis envoyé: the reference's primary decoration (not yet seen by the cataloguer) */
-  --o-color-badge-danger: #d44c59; /* danger pill as measured in comptabilite.md / inventaire.md (Non payées, Annulé) */
-  --o-color-text-danger: #d44c59; /* C-10 overdue rows: number and "il y a N jours" (Odoo 17 text-danger) */
-  --o-color-badge-warning: #e99d00; /* warning pill (comptabilite.md, inventaire.md) */
-  --o-color-badge-warning-text: #000000; /* inventaire.md: black text on the warning pill */
-  --o-color-badge-neutral: #d8dadd; /* Annulé */
-  --o-color-badge-neutral-text: #000000; /* "dark text" (ventes.md) */
+  /* ---- Status badges: soft tinted pills + high-contrast ink + always-on shape ---- */
+  --o-color-badge-text: var(--mo-ok-ink);
+  --o-color-badge-success: var(--mo-ok-bg);
+  --o-color-badge-success-text: var(--mo-ok-ink);
+  --o-color-badge-success-border: var(--mo-ok-border);
+  --o-color-badge-info: var(--mo-info-bg);
+  --o-color-badge-info-text: var(--mo-info-ink);
+  --o-color-badge-info-border: var(--mo-info-border);
+  --o-color-badge-primary: var(--mo-info-bg);
+  --o-color-badge-primary-text: var(--mo-info-ink);
+  --o-color-badge-primary-border: var(--mo-info-border);
+  --o-color-badge-danger: var(--mo-danger-bg);
+  --o-color-badge-danger-text: var(--mo-danger-ink);
+  --o-color-badge-danger-border: var(--mo-danger-border);
+  --o-color-text-danger: var(--mo-danger);
+  --o-color-badge-warning: var(--mo-warn-bg);
+  --o-color-badge-warning-text: var(--mo-warn-ink);
+  --o-color-badge-warning-border: var(--mo-warn-border);
+  --o-color-badge-draft: var(--mo-draft-bg);
+  --o-color-badge-draft-text: var(--mo-draft-ink);
+  --o-color-badge-neutral: var(--mo-neutral-bg);
+  --o-color-badge-neutral-text: var(--mo-neutral-ink);
+  --o-color-badge-neutral-border: var(--mo-neutral-border);
 
-  /* ---- tags (taxes) ---- */
-  --o-color-counter-bg: #dc3545; /* systray counters (G-00 Danger, G-03) */
-  --o-color-activity-row-border: rgb(0 0 0 / 13%); /* G-03 Activités dropdown row bottom border */
-  --o-color-pivot-measure: rgb(55 65 81 / 76%); /* pivot measure row: #374151 at 76 % (G-00, V-01-devis-pivot metrics) */
-  --o-color-chart: #1f77b4; /* graph bars (V-01-devis-graph.metrics.json note: from the screenshot) */
-  --o-color-chart-grid: #e6e6e6; /* graph grid lines: not measured, the form separator grey */
-  --o-color-cal-week: #808080; /* calendar week numbers (V-01-devis-calendar metrics week_no) */
-  --o-color-cal-week-bg: #f2f2f2;
-  --o-color-cal-muted: #9ca3af; /* days of the other months: read from the screenshot (light grey), not measured */
-  --o-color-following: #28a745; /* chatter "Abonné(e)": green text (ventes.md V-03-chatter; G-00 Success) */
-  --o-color-avatar-bg: #017e84; /* drawn initials avatar of a person (no photo of people, DECISIONS 2026-11-18): the action teal */
-  --o-color-placeholder-art: #d8dadd; /* grey building / silhouette of a partner without picture (K-01, V-07): not measured apart, the border grey */
-  --o-color-tag-bg: #e6dddd;
-  --o-color-tag-text: #3c3c3c;
+  /* ---- Misc semantic roles ---- */
+  --o-color-counter-bg: var(--mo-danger);
+  --o-color-counter-text: #ffffff;
+  --o-color-activity-row-border: var(--mo-border);
+  --o-color-pivot-measure: var(--mo-text-2);
+  --o-color-chart: var(--mo-indigo);
+  --o-color-chart-grid: var(--mo-border);
+  --o-color-cal-week: var(--mo-muted);
+  --o-color-cal-week-bg: var(--mo-paper);
+  --o-color-cal-muted: var(--mo-subtle);
+  --o-color-following: var(--mo-ok);
+  --o-color-avatar-bg: var(--mo-indigo);
+  --o-color-placeholder-art: var(--mo-border);
+  --o-color-tag-bg: var(--mo-indigo-50);
+  --o-color-tag-text: var(--mo-indigo-press);
+  --o-color-lock-badge-bg: var(--mo-neutral-bg);
+  --o-color-lock-badge-text: var(--mo-neutral-ink);
 
-  /* ---- order "Verrouillé" pill: Odoo's secondary badge (not captured; plan 4b) ---- */
-  --o-color-lock-badge-bg: #e7e9ed; /* provisional: the secondary grey */
-  --o-color-lock-badge-text: #374151; /* provisional */
+  /* ---- Plan strips and offers ---- */
+  --o-color-plan-trial-bg: var(--mo-indigo);
+  --o-color-plan-trial-text: #ffffff;
+  --o-color-plan-read-only-bg: var(--mo-danger);
+  --o-color-plan-read-only-text: #ffffff;
+  --o-color-plan-offer-1: var(--mo-app-blue);
+  --o-color-plan-offer-2: var(--mo-indigo);
+  --o-color-plan-offer-3: var(--mo-band);
 
-  /* ---- plan strips and offers (Mosaid-only, plan 4b): read from the J01 screenshots, never measured ---- */
-  --o-color-plan-trial-bg: #a06c3a; /* provisional: J01-06 trial box (gold, sampled from the JPEG) */
-  --o-color-plan-trial-text: #ffffff; /* provisional */
-  --o-color-plan-read-only-bg: #8d2122; /* provisional: J01b-38 red box (sampled from the JPEG) */
-  --o-color-plan-read-only-text: #ffffff; /* provisional */
-  --o-color-plan-offer-1: #1ab0e8; /* provisional: J01-01 first card band (blue) */
-  --o-color-plan-offer-2: #f0787a; /* provisional: J01-01 second card band (salmon) */
-  --o-color-plan-offer-3: #00c5a1; /* provisional: J01-01 third card band (teal) */
+  /* ---- Borders-first elevation (shadows only on floating layers) ---- */
+  --o-shadow-dropdown: var(--mo-shadow-float);
+  --o-shadow-dialog: var(--mo-shadow-dialog);
+  --o-shadow-app-icon: none;
 
-  /* ---- shadows as measured ---- */
-  --o-shadow-dropdown: 0 4.8px 16px rgb(0 0 0 / 10%);
-  --o-shadow-dialog: 0 4.8px 16px rgb(0 0 0 / 10%);
-  --o-shadow-app-icon: inset 0 0 0 1px rgb(0 0 0 / 20%), 0 1px 1px rgb(0 0 0 / 2%), 0 2px 2px rgb(0 0 0 / 2%), 0 4px 4px rgb(0 0 0 / 2%), 0 8px 8px rgb(0 0 0 / 2%), 0 16px 16px rgb(0 0 0 / 2%);
-  /* Comptabilité C-01 journal cards (C-01-dashboard.metrics.json) */
-  --o-color-jcard-accent: #9872e6; /* left accent bar of the invoice / bill cards (colour index 11) */
-  --o-color-jcard-warning: #9a6b01; /* "Écarts dans la séquence" */
-  --o-color-jcard-chart: #e7e9ed; /* empty chart strip (no per-week figures) */
+  /* ---- Comptabilité journal cards ---- */
+  --o-color-jcard-accent: var(--mo-indigo);
+  --o-color-jcard-warning: var(--mo-warn-ink);
+  --o-color-jcard-chart: var(--mo-paper);
 }

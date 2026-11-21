@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
+import { CheckIcon, LockIcon } from '../views/icons-shell';
 import { AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { PIN_LENGTH, PinField } from './PinField';
@@ -54,6 +55,9 @@ export function StepUpDialog() {
   return (
     <div className="mo-dialog__backdrop">
       <div className="mo-dialog" role="dialog" aria-modal="true" aria-labelledby="mo-stepup-title" onKeyDown={onKeyDown}>
+        <div className="mo-dialog__badge" aria-hidden="true">
+          <LockIcon className="mo-dialog__badge-icon" />
+        </div>
         <h2 id="mo-stepup-title" className="mo-dialog__title">
           {t('stepUp.title')}
         </h2>
@@ -63,6 +67,7 @@ export function StepUpDialog() {
           <AuthError text={error} />
           <div className="mo-dialog__actions">
             <button className="mo-auth__submit" type="submit" disabled={pin.length !== PIN_LENGTH || busy}>
+              <CheckIcon className="mo-auth__btn-icon" />
               {t('pin.confirm')}
             </button>
             <button className="mo-auth__secondary" type="button" onClick={() => s.finishStepUp(false)}>

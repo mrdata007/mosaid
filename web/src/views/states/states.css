@@ -1,21 +1,30 @@
-/* Loading, empty, error, toast. Sizes and colours from the two maps only. */
+/* Loading, empty, error, toast, and shared buttons (Mosaid v1.0).
+   Sizes and colours from the design token maps only. */
 .o-state {
   display: grid;
   justify-items: center;
   gap: var(--mo-s-3);
-  padding: var(--mo-s-9) var(--o-cp-pad-inline);
+  max-inline-size: var(--o-home-search-max);
+  margin: var(--mo-s-7) auto;
+  padding: var(--mo-s-8) var(--mo-s-6);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-home-radius);
+  background: var(--o-color-surface);
   color: var(--o-color-muted);
   text-align: center;
 }
 
 .o-state__title {
   margin: 0;
+  font-family: var(--mo-font-display);
   font-size: var(--mo-text-lg);
+  font-weight: var(--mo-weight-bold);
   color: var(--o-color-text-strong);
 }
 
 .o-state__help {
   margin: 0;
+  color: var(--o-color-text);
 }
 
 .o-state__shape {
@@ -25,13 +34,19 @@
 
 .o-state--loading {
   justify-items: stretch;
+  max-inline-size: none;
+  margin: 0;
+  padding: var(--mo-s-6) var(--o-cp-pad-inline);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .o-skeleton {
   display: block;
   block-size: var(--o-skeleton-h);
   border-radius: var(--o-btn-radius);
-  background: linear-gradient(90deg, var(--o-color-surface-2), var(--o-color-border), var(--o-color-surface-2));
+  background: linear-gradient(90deg, var(--o-color-paper), var(--o-color-border), var(--o-color-paper));
   background-size: 200% 100%;
   animation: o-shimmer 1.2s linear infinite;
 }
@@ -61,9 +76,10 @@
   padding: var(--mo-s-4);
   background: var(--o-color-surface);
   border: var(--o-hairline) solid var(--o-color-border);
+  border-inline-start: var(--mo-s-2) solid var(--o-color-primary);
   border-radius: var(--o-dropdown-radius);
   box-shadow: var(--o-shadow-dropdown);
-  color: var(--o-color-text);
+  color: var(--o-color-text-strong);
 }
 
 .o-toast > span {
@@ -76,9 +92,14 @@
   inline-size: var(--mo-tap-min);
   block-size: var(--mo-tap-min);
   border: 0;
+  border-radius: var(--o-btn-radius);
   background: none;
   color: var(--o-color-muted);
   cursor: pointer;
+}
+
+.o-toast__close:hover {
+  background: var(--o-color-hover);
 }
 
 .o-toast__close svg {
@@ -86,12 +107,12 @@
   block-size: var(--o-icon-sm);
 }
 
-/* shared buttons */
+/* ---------- shared buttons (low-literacy friendly: clear icons + crisp press feedback) ---------- */
 .o-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--mo-s-2);
+  gap: var(--mo-s-3);
   min-block-size: var(--o-btn-h);
   padding: var(--o-btn-pad-block) var(--o-btn-pad-inline);
   border: var(--o-hairline) solid transparent;
@@ -100,6 +121,11 @@
   line-height: var(--o-line-height);
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color var(--mo-fast) var(--mo-ease), border-color var(--mo-fast) var(--mo-ease), transform var(--mo-fast) var(--mo-ease);
+}
+
+.o-btn:active:not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(var(--o-hairline));
 }
 
 .o-btn--primary {
@@ -108,7 +134,7 @@
   color: var(--o-color-on-primary);
 }
 
-.o-btn--primary:hover {
+.o-btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
   border-color: var(--o-color-primary-hover);
   background: var(--o-color-primary-hover);
 }
@@ -119,29 +145,29 @@
   color: var(--o-color-secondary-text);
 }
 
-.o-btn--secondary:hover {
-  border-color: var(--o-color-border-strong);
-  background: var(--o-color-border-strong);
+.o-btn--secondary:hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-hover);
 }
 
 .o-btn--light-primary {
   border-color: var(--o-color-primary);
   background: var(--o-color-primary-light);
-  color: var(--o-color-primary);
+  color: var(--o-color-primary-press);
 }
 
 .o-btn__icon {
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);
+  flex: none;
 }
 
-/* an open menu button (Actions) shows the active teal state, as the reference */
 .o-btn--secondary[aria-expanded="true"] {
   border-color: var(--o-color-action);
   background: var(--o-color-action-bg);
+  color: var(--o-color-primary-press);
 }
 
-/* a stub (aria-disabled, replica build only) is drawn exactly as the reference button; a busy button fades */
 .o-btn[aria-disabled="true"] {
   cursor: default;
 }
@@ -149,4 +175,10 @@
 .o-btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+@media (width < 48em) {
+  .o-btn {
+    min-block-size: var(--mo-tap-min);
+  }
 }

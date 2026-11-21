@@ -1,169 +1,56 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const web = process.cwd();
-const read = (p: string) => readFileSync(join(web, p));
+const read = (p: string) => readFileSync(join(web, p), 'utf8');
 
-describe('styles', () => {
-  it('tokens.css is byte-identical to design/tokens.css', () => {
-    expect(read('src/styles/tokens.css').equals(read('../design/tokens.css'))).toBe(true);
+describe('styles (Mosaid v1.0 design system)', () => {
+  it('tokens.css defines Mosaid brand colours, Archivo font, and Light + Dark modes', () => {
+    const css = read('src/styles/tokens.css');
+    expect(css).toContain('--mo-indigo: #3B2BF5;');
+    expect(css).toContain('--mo-band: #1C1466;');
+    expect(css).toContain('--mo-ground: #EEEEF4;');
+    expect(css).toContain('--mo-font-ui: "Archivo", "IBM Plex Sans Arabic"');
+    expect(css).toContain('[data-theme="dark"]');
+    expect(css).toContain('prefers-reduced-motion: reduce');
   });
 
-  it('metrics are measured: provisional only on the verdict F1-F3, V4 polish, V6, V8 and plan 4b values (read from JPEGs or not captured, cataloguer to measure); every variable has a value', () => {
-    const css = read('src/styles/odoo-metrics.css').toString('utf8');
-    const provisional = css
-      .split(/\r?\n/)
-      .filter((l) => /provisional/i.test(l))
-      .map((l) => /^\s*(--o-[a-z0-9-]+):/.exec(l)?.[1] ?? l.trim());
-    expect(provisional.sort()).toEqual(
-      [
-        '--o-activity-note-h',
-        '--o-activity-row-gap',
-        '--o-cal-chip-gap',
-        '--o-cal-chip-h',
-        '--o-cal-day-gap',
-        '--o-chatter-composer-max-h',
-        '--o-chatter-composer-tools-h',
-        '--o-chatter-composer-tools-inset',
-        '--o-chatter-composer-tools-pad',
-        '--o-dialog-close-pull',
-        // verdict V4 polish (W12-W14 list), read from the JPEGs
-        '--o-activity-plus',
-        '--o-cal-mini-dot-gap',
-        '--o-cal-mini-dot-h',
-        '--o-cal-mini-dot-w',
-        '--o-chatter-count-raise',
-        '--o-chatter-follower-pad-block',
-        '--o-dialog-close-icon',
-        '--o-dialog-close-stroke',
-        // V6 Produits: product card and sheet, read from V-10-produits-kanban.jpg / V-11-produit-form.jpg
-        '--o-kanban-product-h',
-        '--o-kanban-product-image',
-        '--o-kanban-product-gap',
-        '--o-kanban-star-w',
-        '--o-list-blank-row-h',
-        '--o-kanban-star-h',
-        '--o-product-star-w',
-        '--o-product-star-gap',
-        '--o-product-star-icon',
-        '--o-product-checks-gap',
-        '--o-product-check-next',
-        '--o-product-check-label-gap',
-        '--o-tab-fields-pad',
-        // V5-fix: the italic help under Politique de facturation, read from V-11-produit-form.jpg
-        '--o-field-note-gap',
-        '--o-smart-more-w',
-        '--o-smart-menu-w',
-        // V9: the e-mail composer preview, read from V-03-dialog-envoyer-par-email.jpg (no metrics file)
-        '--o-email-label-w',
-        '--o-email-row-gap',
-        '--o-email-body-pad-inline',
-        '--o-email-par-gap',
-        '--o-email-file-w',
-        '--o-email-file-pad',
-        '--o-email-file-gap',
-        '--o-email-file-icon',
-        '--o-email-pad-top',
-        '--o-email-body-pad-top',
-        '--o-email-body-min',
-        '--o-email-file-top',
-        // plan 4b Brief W: the "Verrouillé" pill (lock states never captured), V-20 values read from the JPEG,
-        // the plan strip (Mosaid-only, no reference)
-        '--o-lock-badge-font',
-        '--o-lock-badge-pad-block',
-        '--o-lock-badge-pad-inline',
-        '--o-lock-badge-gap',
-        '--o-settings-tab-gap',
-        '--o-settings-tab-icon',
-        '--o-settings-row-gap',
-        '--o-settings-boxes-pad-block-end',
-        '--o-settings-help',
-        '--o-settings-help-gap',
-        '--o-settings-help-font',
-        '--o-plan-strip-pad-block',
-        '--o-plan-strip-pad-inline',
-        '--o-plan-strip-gap',
-        // V5 À facturer: the Créer les factures dialog, the C-11 ribbon, the V-09 illustration (read from the JPEGs)
-        '--o-invoice-choice-label-w',
-        '--o-invoice-choice-row-gap',
-        '--o-invoice-choice-pad-top',
-        '--o-invoice-choice-pad-bottom',
-        '--o-ribbon-box',
-        '--o-ribbon-pad-block',
-        '--o-ribbon-shift',
-        '--o-help-art',
-      ].sort(),
-    );
+  it('fonts.css self-hosts Archivo variable font and IBM Plex Sans Arabic (no remote URLs)', () => {
+    const css = read('src/styles/fonts.css');
+    expect(css).toContain('archivo-latin-var.woff2');
+    expect(css).toContain('@fontsource/ibm-plex-sans-arabic/400.css');
+    expect(css).not.toMatch(/https?:\/\//);
+  });
+
+  it('brand-map.css maps --o-color-* roles to Mosaid tokens (no legacy Odoo teal)', () => {
+    const css = read('src/styles/brand-map.css');
+    expect(css).not.toContain('#017e84');
+    expect(css).toContain('--o-color-primary: var(--mo-indigo);');
+    expect(css).toContain('--o-color-navbar-bg: var(--mo-band);');
+    expect(css).toContain('--o-color-link: var(--mo-link);');
+    expect(css).toContain('--o-color-home-bg: var(--mo-ground);');
+    expect(css).toContain('--o-shadow-app-icon: none;');
+  });
+
+  it('odoo-metrics.css uses the Mosaid UI font token and every --o-* variable has a value', () => {
+    const css = read('src/styles/odoo-metrics.css');
+    expect(css).toContain('--o-font: var(--mo-font-ui);');
     const values = css.split('\n').filter((l) => /^\s*--o-[a-z0-9-]+:/.test(l));
     expect(values.length).toBeGreaterThan(80);
     for (const line of values) expect(line).toMatch(/:\s*\S.*;/);
   });
 
-  it('office screens use the measured system font stack (Segoe UI on Windows), no font of the reference', () => {
-    const css = read('src/styles/odoo-metrics.css').toString('utf8');
-    const font = /--o-font:\s*([^;]+);/.exec(css)?.[1] ?? '';
-    expect(font).toMatch(/^-apple-system, BlinkMacSystemFont, "Segoe UI"/);
-    expect(font.toLowerCase()).not.toContain('unicode support');
+  it('status badges always display the Mosaid status shape alongside text (never colour alone)', () => {
+    const list = read('src/views/list/list.css');
+    expect(list).toMatch(/\.o-badge \.mo-shape \{[^}]*display: inline-block;/);
+    expect(list).not.toMatch(/\.o-badge \.mo-shape \{[^}]*display: none;/);
   });
 
-  it('brand map = the measured colours with one swap: only the indigo family and the focus ring come from Mosaid', () => {
-    const css = read('src/styles/brand-map.css').toString('utf8');
-    const roles = Object.fromEntries(
-      css
-        .split(/\r?\n/)
-        .map((l) => /^\s*(--o-[a-z0-9-]+):\s*([^;]+);/.exec(l))
-        .filter((m): m is RegExpExecArray => m !== null)
-        .map((m) => [m[1], m[2]!.trim()]),
-    );
-    const mosaid = [...css.matchAll(/var\((--mo-[a-z0-9-]+)\)/g)].map((m) => m[1]);
-    expect(new Set(mosaid)).toEqual(new Set(['--mo-indigo', '--mo-indigo-hover', '--mo-indigo-100', '--mo-focus']));
-    // W-D4b §1 "stays as measured"
-    expect(roles['--o-color-navbar-bg']).toBe('#ffffff');
-    expect(roles['--o-color-page']).toBe('#f9fafb');
-    expect(roles['--o-color-border']).toBe('#d8dadd');
-    expect(roles['--o-color-secondary-bg']).toBe('#e7e9ed');
-    expect(roles['--o-color-text']).toBe('#374151');
-    expect(roles['--o-color-text-strong']).toBe('#111827');
-    expect(roles['--o-color-muted']).toBe('#5f636f');
-    expect(roles['--o-color-link']).toBe('#017e84');
-    expect(roles['--o-color-action-bg']).toBe('#e6f2f3');
-    expect(roles['--o-color-row-selected-bg']).toBe('#d1ecf1');
-    expect(roles['--o-color-badge-text']).toBe('#ffffff');
-    expect(roles['--o-color-badge-success']).toBe('#28a745');
-    expect(roles['--o-color-badge-info']).toBe('#17a2b8');
-    expect(roles['--o-color-badge-neutral']).toBe('#d8dadd');
-    expect(roles['--o-color-home-bg']).toBe('#e7e9ed');
-    expect(roles['--o-color-home-tile']).toBe('#ffffff');
-    // the one swap
-    expect(roles['--o-color-primary']).toBe('var(--mo-indigo)');
-    expect(roles['--o-color-primary-hover']).toBe('var(--mo-indigo-hover)');
-    expect(roles['--o-color-primary-light']).toBe('var(--mo-indigo-100)');
-  });
-
-  it('copied screens never read a Mosaid-only colour (--mo-nav-*, the --mo-*-bg status pairs, the draft pill)', () => {
-    // read = var(--mo-...) in CSS or a TSX style; comments may name them
-    const forbidden = /var\(\s*--mo-(nav-|(ok|warn|danger|info|draft|neutral)(-[a-z]+)?\)|e-[0-9]|focus-on-dark)/;
-    const roots = ['src/views', 'src/shell', 'src/apps'];
-    const files = [
-      'src/styles/brand-map.css',
-      'src/styles/base.css',
-      ...roots.flatMap((r) => (readdirSync(join(web, r), { recursive: true }) as string[]).map((f) => join(r, f))),
-    ].filter((f) => /\.(css|tsx?)$/.test(f) && !/__tests__/.test(f));
-    expect(files.length).toBeGreaterThan(20);
-    const hits = files.flatMap((f) =>
-      read(f)
-        .toString('utf8')
-        .split(/\r?\n/)
-        .map((line, i) => (forbidden.test(line) ? `${f}:${i + 1}: ${line.trim()}` : null))
-        .filter((x): x is string => x !== null),
-    );
-    expect(hits).toEqual([]);
-  });
-
-  it('the Mosaid layer is one switch, off unless VITE_MO_LAYER=1, and badges hide the shape without it', () => {
-    const list = read('src/views/list/list.css').toString('utf8');
-    expect(list).toMatch(/\.o-badge \.mo-shape \{[^}]*display: none;/);
-    expect(list).toMatch(/\[data-mo-layer\] \.o-badge \.mo-shape \{[^}]*display: inline;/);
+  it('base.css includes Arabic RTL typography safeguards (zero letter-spacing, no uppercase)', () => {
+    const base = read('src/styles/base.css');
+    expect(base).toContain(':lang(ar)');
+    expect(base).toContain('letter-spacing: 0;');
+    expect(base).toContain('[dir="rtl"] .mo-mirror');
   });
 });

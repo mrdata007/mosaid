@@ -50,15 +50,24 @@
 }
 
 .mo-auth__pin {
-  block-size: var(--mo-tap-min);
+  block-size: 52px;
   padding-inline: var(--mo-s-4);
-  font-size: var(--mo-text-xl);
-  letter-spacing: 0.4em;
+  font-size: var(--mo-text-2xl);
+  font-weight: var(--mo-weight-bold);
+  letter-spacing: 0.45em;
   text-align: center;
   direction: ltr;
   border: 1px solid var(--o-color-border-strong);
-  border-radius: var(--o-btn-radius);
+  border-radius: var(--mo-r-s);
+  background: var(--o-color-surface-2);
+  color: var(--o-color-text-strong);
+}
+
+.mo-auth__pin:focus {
+  border-color: var(--o-color-primary);
   background: var(--o-color-surface);
+  box-shadow: var(--o-focus);
+  outline: none;
 }
 
 .mo-auth__pin[aria-invalid="true"] {
@@ -69,6 +78,8 @@
   min-block-size: 1.45em;
   margin: 0 0 var(--mo-s-3);
   color: var(--mo-danger-ink);
+  font-weight: var(--mo-weight-medium);
+  text-align: center;
 }
 
 .mo-auth__error:empty {
@@ -77,13 +88,24 @@
 
 .mo-auth__submit,
 .mo-auth__secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mo-s-3);
   inline-size: 100%;
-  min-block-size: var(--mo-tap-min);
+  min-block-size: 48px;
   padding-inline: var(--o-btn-pad-inline);
   border: 1px solid transparent;
-  border-radius: var(--o-btn-radius);
-  font-weight: var(--o-btn-font-weight);
+  border-radius: var(--mo-r-s);
+  font-weight: var(--mo-weight-bold);
   cursor: pointer;
+  transition: background-color var(--mo-fast) var(--mo-ease), border-color var(--mo-fast) var(--mo-ease);
+}
+
+.mo-auth__btn-icon {
+  inline-size: 18px;
+  block-size: 18px;
+  flex: none;
 }
 
 .mo-auth__submit {
@@ -101,8 +123,14 @@
 }
 
 .mo-auth__secondary {
-  background: var(--o-color-secondary-bg);
-  color: var(--o-color-secondary-text);
+  border-color: var(--o-color-border-strong);
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+}
+
+.mo-auth__secondary:hover {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-hover);
 }
 
 .mo-dialog__backdrop {
@@ -111,7 +139,8 @@
   display: grid;
   place-items: center;
   padding: var(--mo-s-5);
-  background: rgb(14 14 20 / 45%);
+  background: rgb(14 14 20 / 55%);
+  backdrop-filter: blur(2px);
   /* above the app's dialogs (300): the PIN is asked over the dialog whose op needs it (W3 money dialogs, Avoir) */
   z-index: 400;
 }
@@ -120,14 +149,35 @@
   inline-size: min(100%, 400px);
   padding: var(--mo-s-7);
   background: var(--o-color-surface);
+  border: 1px solid var(--o-color-border);
   border-radius: var(--mo-r-lg);
   box-shadow: var(--mo-e-3);
 }
 
+.mo-dialog__badge {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  margin: 0 auto var(--mo-s-4);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-indigo-50);
+  border: 1px solid var(--mo-indigo-100);
+  color: var(--mo-indigo);
+}
+
+.mo-dialog__badge-icon {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
 .mo-dialog__title {
-  margin: 0 0 var(--mo-s-3);
-  font-size: var(--mo-text-lg);
+  margin: 0 0 var(--mo-s-2);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-xl);
+  font-weight: var(--mo-weight-display);
   color: var(--o-color-text-strong);
+  text-align: center;
 }
 
 .mo-dialog__actions {

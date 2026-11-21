@@ -1,4 +1,4 @@
-/* Dialog (G-13): sizes from the metrics file, colours from brand-map.css. */
+/* Dialog (Mosaid v1.0): crisp 1 px border, generous radius, clean close button. */
 .o-dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -7,7 +7,8 @@
   justify-content: center;
   align-items: flex-start;
   padding: var(--o-dialog-top) var(--o-cp-pad-inline);
-  background: color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
+  background: color-mix(in srgb, var(--o-color-text-strong) 50%, transparent);
+  backdrop-filter: blur(var(--mo-s-1));
 }
 
 .o-dialog-backdrop[data-centered] {
@@ -21,8 +22,9 @@
   max-block-size: calc(100dvh - 2 * var(--o-dialog-top));
   background: var(--o-color-surface);
   border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-dropdown-radius);
+  border-radius: var(--mo-r-lg);
   box-shadow: var(--o-shadow-dialog);
+  overflow: hidden;
 }
 
 .o-dialog__header {
@@ -35,6 +37,7 @@
 
 .o-dialog__title {
   margin: 0;
+  font-family: var(--mo-font-display);
   font-size: var(--o-dialog-title-font);
   font-weight: var(--o-font-weight-strong);
   line-height: var(--o-breadcrumb-line);
@@ -46,13 +49,19 @@
   place-items: center;
   inline-size: var(--o-dialog-close);
   block-size: var(--o-dialog-close);
-  /* F3: the close button hangs into the header padding, so the header is p 16 + title line (57) */
   margin-block: calc(-1 * var(--o-dialog-close-pull));
   margin-inline-end: calc(-1 * var(--o-dialog-close-pull));
   border: 0;
+  border-radius: var(--o-btn-radius);
   background: none;
   color: var(--o-color-muted);
   cursor: pointer;
+  transition: background-color var(--mo-fast) var(--mo-ease), color var(--mo-fast) var(--mo-ease);
+}
+
+.o-dialog__close:hover {
+  background: var(--o-color-hover);
+  color: var(--o-color-text-strong);
 }
 
 .o-dialog__close svg {
@@ -60,7 +69,6 @@
   block-size: var(--o-dialog-close-icon);
 }
 
-/* thin cross as the reference's (the box is larger, the line stays about 1.5 px) */
 .o-dialog__close svg path {
   stroke-width: var(--o-dialog-close-stroke);
 }
@@ -73,7 +81,16 @@
 .o-dialog__footer {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--o-cp-gap);
   padding: var(--o-dialog-footer-pad) var(--o-dialog-pad);
   border-block-start: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-surface-2);
+}
+
+@media (width < 48em) {
+  .o-dialog__close {
+    inline-size: var(--mo-tap-min);
+    block-size: var(--mo-tap-min);
+  }
 }
