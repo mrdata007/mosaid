@@ -4,3 +4,9 @@ declare module 'virtual:i18n-labels' {
   const labels: Record<string, Tree>;
   export default labels;
 }
+
+declare module 'virtual:i18n-labels-ar' {
+  type Tree = { [key: string]: string | Tree };
+  const labels: Record<string, Tree>;
+  export default labels;
+}

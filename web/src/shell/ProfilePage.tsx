@@ -16,6 +16,7 @@ import { withStepUp } from '../auth/step-up';
 import { WeakPasswordFailure } from '../auth/web-api';
 import '../views/settings/settings.css';
 import { ErrorState, Loading } from '../views/states/states';
+import { LanguageButtons } from '../i18n/LanguageSwitch';
 
 const isPinRequired = (e: unknown) => e instanceof ApiFailure && e.code === 'pin_required';
 
@@ -273,7 +274,7 @@ function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
 }
 
 export function ProfilePage() {
-  const { t } = useTranslation('auth');
+  const { t, i18n } = useTranslation('auth');
   const q = useOp(accountGet, {});
   const qc = useQueryClient();
   const mailOn = useMailAvailable();
@@ -287,6 +288,12 @@ export function ProfilePage() {
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
         <div className="o-settings__boxes mo-profile__boxes">
+          <section className="o-settings__box mo-profile__box" aria-labelledby="mo-profile-lang">
+            <h2 id="mo-profile-lang" className="o-settings__title">
+              {i18n.language === 'ar' ? 'لغة الواجهة' : "Langue de l'interface"}
+            </h2>
+            <LanguageButtons />
+          </section>
           <EmailSection email={q.data.email} verified={q.data.emailVerified} claim={q.data.emailClaim} mailOn={mailOn} onChanged={refresh} />
           <PasswordSection hasPassword={q.data.hasPassword} />
         </div>

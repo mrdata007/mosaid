@@ -12,6 +12,7 @@ import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './HomeGrid';
+import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
@@ -121,6 +122,7 @@ function UserMenu({ onSearch }: { onSearch: () => void }) {
           >
             {t('search.menu')}
           </button>
+          <LanguageMenuItem onDone={close} />
           <button
             type="button"
             role="menuitem"

@@ -1,0 +1,51 @@
+.mo-lang {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+  margin-block-start: var(--mo-s-3);
+}
+
+.mo-lang__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 36px;
+  padding-inline: var(--mo-s-5);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-radius-sm);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  font-weight: var(--o-font-weight-strong);
+  cursor: pointer;
+}
+
+.mo-lang__btn:hover {
+  background: var(--o-color-surface-2);
+}
+
+.mo-lang__btn[aria-pressed="true"] {
+  border-color: var(--mo-indigo);
+  background: var(--mo-indigo-100);
+  color: var(--mo-indigo-press);
+}
+
+.mo-lang__auth {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--mo-s-2);
+}
+
+.mo-lang__link {
+  border: none;
+  background: none;
+  padding-block: var(--mo-s-1);
+  padding-inline: var(--mo-s-2);
+  color: var(--o-color-link);
+  font-size: var(--mo-text-sm);
+  font-weight: var(--o-font-weight-strong);
+  cursor: pointer;
+}
+
+.mo-lang__link:hover {
+  text-decoration: underline;
+}
