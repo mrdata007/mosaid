@@ -11,7 +11,28 @@
   "saidFabAria": "Ouvrir le chat avec Said",
   "homeSections": {
     "overview": "Vue d'ensemble",
+    "analytics": "Tableaux de bord",
     "apps": "Vos applications"
+  },
+  "homeCharts": {
+    "cashflowTitle": "Trésorerie & flux",
+    "cashflowSub": "Liquidités disponibles, créances clients et dettes fournisseurs",
+    "liquidTotal": "Total liquidités",
+    "bank": "Banque",
+    "cash": "Caisse",
+    "receivables": "À encaisser",
+    "payables": "À payer",
+    "netPosition": "Solde prévisionnel",
+    "healthTitle": "Santé des factures",
+    "healthSub": "Répartition du portefeuille clients",
+    "invoicesCenter": "factures",
+    "onTime": "À échéance",
+    "overdue": "En retard",
+    "drafts": "Brouillons",
+    "activitiesTitle": "Activités & suivi",
+    "actOverdue": "En retard ({{count}})",
+    "actToday": "Aujourd'hui ({{count}})",
+    "actPlanned": "Planifiées ({{count}})"
   },
   "homeKpi": {
     "region": "Chiffres clés",

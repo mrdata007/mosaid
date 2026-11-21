@@ -2,7 +2,7 @@
 // & live date + right-aligned search bar, semantic KPI cards with icons & status pills, and crafted
 // horizontal app cards with distinct icons & subtitles. Apps still lazy-load on hover/focus.
 import type { accountingDashboard, activitiesMySummary, meCompany, OpOutput } from '@erp/contract';
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useLazyOp } from '../api/query';
@@ -25,6 +25,8 @@ import { Empty } from '../views/states/states';
 import { prefetchApp } from './ActionPage';
 import { appIconUrl } from './app-icons';
 import { useLabel, usePermissions, useShellConfig } from './context';
+
+const LazyHomeAnalytics = lazy(() => import('./HomeAnalytics'));
 
 const loadHomeOps = () => import('./home-ops');
 const loadCompany = () => loadHomeOps().then((m) => m.meCompany);
@@ -259,6 +261,12 @@ export function HomeGrid() {
               <TasksKpiCard />
             </div>
           </div>
+        )}
+
+        {wantsDashboard && (
+          <Suspense fallback={null}>
+            <LazyHomeAnalytics granted={granted} />
+          </Suspense>
         )}
 
         <div className="o-home__section">
