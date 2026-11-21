@@ -18,6 +18,7 @@ export const AUDITED_TABLES = [
   'ledger_account_rules',
   'ledger_item_natures',
   'ledger_document_options',
+  'ledger_vat_withholdings',
   // CRM (0145): cards carry an expected revenue.
   'opportunities',
   'companies',
