@@ -297,6 +297,29 @@ describe('rep drafts', () => {
     await expect(createOnce(c.as('ventes'), randomUUID(), CA, [serviceLine(1)])).rejects.toThrow('forbidden_role');
     await expect(createOnce(c.as('worker'), randomUUID(), CA, [serviceLine(1)])).rejects.toThrow('forbidden_role');
   });
+
+  it('replay with advancing deviceAt succeeds for create/update/submit while payload conflict still throws invalid_event (T21-001)', async () => {
+    const evCreate = randomUUID();
+    const q1 = await createOnce(repA, evCreate, CA, [serviceLine(7000)], '2026-11-20T22:18:00.000Z');
+    // Same business payload, newer deviceAt (or null) -> idempotent replay
+    expect(await createOnce(repA, evCreate, CA, [serviceLine(7000)], '2026-11-20T22:18:02.000Z')).toBe(q1);
+    expect(await createOnce(repA, evCreate, CA, [serviceLine(7000)], null)).toBe(q1);
+    // Different business payload (lines or customer) -> invalid_event
+    await expect(createOnce(repA, evCreate, CA, [serviceLine(7500)], '2026-11-20T22:18:02.000Z')).rejects.toThrow('invalid_event');
+    await expect(createOnce(repA, evCreate, CB, [serviceLine(7000)], '2026-11-20T22:18:02.000Z')).rejects.toThrow('invalid_event');
+
+    const evUpdate = randomUUID();
+    expect(await updateOnce(repA, evUpdate, q1, [serviceLine(8000)], '2026-11-20T22:19:00.000Z')).toBe(q1);
+    expect(await updateOnce(repA, evUpdate, q1, [serviceLine(8000)], '2026-11-20T22:19:03.000Z')).toBe(q1);
+    await expect(updateOnce(repA, evUpdate, q1, [serviceLine(8500)], '2026-11-20T22:19:03.000Z')).rejects.toThrow('invalid_event');
+
+    const q2 = await createOnce(repA, randomUUID(), CA, [serviceLine(9000)], '2026-11-20T22:19:10.000Z');
+    const evSubmit = randomUUID();
+    expect(await submitOnce(repA, evSubmit, q1, '2026-11-20T22:20:00.000Z')).toBe(q1);
+    expect(await submitOnce(repA, evSubmit, q1, '2026-11-20T22:20:04.000Z')).toBe(q1);
+    expect(await submitOnce(repA, evSubmit, q1, null)).toBe(q1);
+    await expect(submitOnce(repA, evSubmit, q2, '2026-11-20T22:20:04.000Z')).rejects.toThrow('invalid_event');
+  });
 });
 
 describe('delivery zones and visit note', () => {

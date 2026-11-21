@@ -252,4 +252,41 @@ describe('0107 deliberate permanent delete: only a record cancelled from its dra
     expect(log.filter((l) => l.action === 'purge')).toHaveLength(1);
     expect(JSON.stringify(log)).not.toContain('confidentiel');
   });
+
+  it('0242 unlinked trashed document can be permanently deleted; non-trashed unlinked & kept records stay refused (T11-001)', async () => {
+    expect(await one<boolean>(c.as('owner'), 'SELECT app.drive_doc_deletable(app.current_company_id(), NULL, NULL) AS v')).toBe(true);
+    // Another company's id still returns false.
+    expect(await one<boolean>(c.as('owner'), 'SELECT app.drive_doc_deletable($1, NULL, NULL) AS v', [B.companyId])).toBe(false);
+
+    const d = await doc(c.as('owner'), 'Fichier corbeille sans lien', null, 2500);
+    // Not trashed yet -> still refused.
+    await expect(del(c.as('owner'), d.doc)).rejects.toThrow(/document_linked/);
+
+    // Move to bin, then permanently delete.
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.drive_trash_document($1)', [d.doc]));
+    const used = Number((await admin<{ b: string }>('SELECT bytes_used::text AS b FROM company_storage WHERE company_id = $1', [c.co.companyId]))[0]!.b);
+    const ev = randomUUID();
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.drive_delete_permanently($1, true, $2)', [d.doc, ev]));
+    // Replay with same event id -> ok.
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.drive_delete_permanently($1, true, $2)', [d.doc, ev]));
+
+    expect(await count('SELECT count(*)::int AS n FROM drive_documents WHERE id = $1', [d.doc])).toBe(0);
+    expect(await count('SELECT count(*)::int AS n FROM drive_document_versions WHERE document_id = $1', [d.doc])).toBe(0);
+    expect(await count('SELECT count(*)::int AS n FROM files WHERE id = $1', [d.file])).toBe(0);
+    expect(await admin('SELECT reason FROM drive_purge_queue WHERE file_id = $1', [d.file])).toEqual([{ reason: 'deleted' }]);
+    expect(Number((await admin<{ b: string }>('SELECT bytes_used::text AS b FROM company_storage WHERE company_id = $1', [c.co.companyId]))[0]!.b)).toBe(used - 2500);
+    const log = await admin<{ user_id: string; action: string; detail: Record<string, unknown> }>(
+      'SELECT user_id::text, action, detail FROM drive_events WHERE document_id = $1 ORDER BY seq DESC',
+      [d.doc],
+    );
+    expect(log[0]).toEqual({ user_id: c.co.userIds.owner, action: 'purge', detail: { by: 'permanent_delete', files: 1, linked_type: null } });
+
+    // 10-year kept accounting record (posted invoice) is still refused.
+    const inv = await draftInvoice();
+    await approveInvoiceText(t, c, inv);
+    await postInvoice(t, c.as('office'), inv);
+    const dKept = await doc(c.as('owner'), 'Facture comptabilisée', ['invoice', inv]);
+    await expect(del(c.as('owner'), dKept.doc)).rejects.toThrow(/document_linked/);
+  });
 });
+

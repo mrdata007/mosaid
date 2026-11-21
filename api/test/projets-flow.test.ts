@@ -96,7 +96,10 @@ describe('projects', () => {
     const body = { clientEventId: ev, name: 'Villa Anfa', customerId: partners.customer, managerUserId: A.userIds.production, tagIds: [tag], allocatedMinutes: 600 };
     PRJ = (await data<{ id: string }>('projects.create', owner, body)).id;
     expect((await data<{ id: string }>('projects.create', owner, body)).id).toBe(PRJ);
-    const page = await data<Page<{ id: string; customerName: string | null; status: string; tagIds: string[]; managerName: string | null }>>('projects.list', tok(A, 'worker'), {
+    const workerPage = await data<Page<unknown>>('projects.list', tok(A, 'worker'), { filters: ['open'] });
+    expect(workerPage.rows).toEqual([]);
+    expect(await data('projects.get', tok(A, 'worker'), { projectId: PRJ })).toBeNull();
+    const page = await data<Page<{ id: string; customerName: string | null; status: string; tagIds: string[]; managerName: string | null }>>('projects.list', tok(A, 'production'), {
       filters: ['open'],
       groupBy: 'customer',
     });
@@ -105,7 +108,7 @@ describe('projects', () => {
     // ventes holds partners.view: the customer name shows.
     const pv = await data<Page<{ id: string; customerName: string | null }>>('projects.list', tok(A, 'ventes'), { search: { field: 'customer', text: 'client' } });
     expect(pv.rows.map((r) => [r.id, r.customerName])).toEqual([[PRJ, 'Client 1']]);
-    const g = await data<Record<string, unknown>>('projects.get', tok(A, 'worker'), { projectId: PRJ });
+    const g = await data<Record<string, unknown>>('projects.get', tok(A, 'production'), { projectId: PRJ });
     expect(g).toMatchObject({ photoPath: 'placeholder:web', salePriceCentimes: null, quoteCount: null, canManage: false, canSeeCosts: false, taskCount: 0 });
     const go = await data<Record<string, unknown>>('projects.get', owner, { projectId: PRJ });
     expect(go).toMatchObject({ quoteCount: 0, orderCount: 0, invoiceCount: 0, documentCount: 0, canManage: true, canClose: true, canManageTasks: true, canSeeCosts: true });
@@ -117,7 +120,7 @@ describe('projects', () => {
       saleVatCentimes: 100000,
     });
     await data('projects.set_health', owner, { projectId: PRJ, health: 'on_track' });
-    const agg = await data<{ byHealth: { health: string | null; count: number }[] }>('projects.aggregate', tok(A, 'worker'));
+    const agg = await data<{ byHealth: { health: string | null; count: number }[] }>('projects.aggregate', tok(A, 'production'));
     expect(agg.byHealth).toContainEqual({ health: 'on_track', count: 1 });
   });
 
@@ -134,7 +137,7 @@ describe('projects', () => {
 describe('tasks', () => {
   it('stages seeded; tasks at the end of the first stage; the drag places after a card; closed stage -> done', async () => {
     const pr = tok(A, 'production');
-    stages = await data<Stage[]>('task_stages.list', tok(A, 'worker'), { projectId: PRJ });
+    stages = await data<Stage[]>('task_stages.list', pr, { projectId: PRJ });
     expect(stages.map((s) => [s.name, s.position, s.isClosed])).toEqual([
       ['À faire', 1, false],
       ['En cours', 2, false],
@@ -144,7 +147,7 @@ describe('tasks', () => {
       T[k] = (await data<{ id: string }>('tasks.create', pr, { clientEventId: randomUUID(), projectId: PRJ, title: k, assigneeIds: [prod.e1], deadline: '2026-01-15' })).id;
     }
     await data('tasks.set_stage', pr, { taskId: T.Coulage, stageId: stages[0]!.id, afterTaskId: null });
-    const list = await data<Page<Task>>('tasks.list', tok(A, 'worker'), { projectId: PRJ });
+    const list = await data<Page<Task>>('tasks.list', pr, { projectId: PRJ });
     expect(list.rows.map((r) => [r.title, r.position])).toEqual([
       ['Coulage', 1],
       ['Coffrage', 2],
@@ -153,7 +156,7 @@ describe('tasks', () => {
     expect(list.rows[0]!.assignees).toEqual([{ employeeId: prod.e1, name: 'E1', facePhotoPath: 'test/e1.jpg' }]);
     expect(JSON.stringify(list.rows)).not.toMatch(/hourly|6000/);
     await data('tasks.set_stage', pr, { taskId: T.Coffrage, stageId: stages[2]!.id });
-    const done = await data<{ state: string; closedAt: string | null }>('tasks.get', tok(A, 'worker'), { taskId: T.Coffrage });
+    const done = await data<{ state: string; closedAt: string | null }>('tasks.get', pr, { taskId: T.Coffrage });
     expect(done).toMatchObject({ state: 'done' });
     expect(done.closedAt).not.toBeNull();
     // Failure: a stage of another project -> 404 (the web puts the card back).

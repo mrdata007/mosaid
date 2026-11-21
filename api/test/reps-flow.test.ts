@@ -150,4 +150,85 @@ describe('G4 reps through the API', () => {
     const [o] = await data<{ id: string }[]>('rep.orders', tok('rep'));
     expect(await data('orders.get', tok('ventes'), { orderId: o!.id })).toMatchObject({ salespersonUserId: L.co.userIds.rep, salespersonName: expect.any(String) });
   });
+
+  it('rep quote replay with advancing deviceAt succeeds while payload conflict returns 400 invalid_event (T21-001)', async () => {
+    const evCreate = randomUUID();
+    const { id: q1 } = await data<{ id: string }>('rep.quote_create', tok('rep'), {
+      clientEventId: evCreate,
+      customerId: CA,
+      lines: [line(10000)],
+      deviceAt: '2026-11-20T22:18:00.000Z',
+    });
+    expect(
+      await data('rep.quote_create', tok('rep'), {
+        clientEventId: evCreate,
+        customerId: CA,
+        lines: [line(10000)],
+        deviceAt: '2026-11-20T22:18:02.000Z',
+      }),
+    ).toEqual({ id: q1 });
+    expect(
+      await call('rep.quote_create', tok('rep'), {
+        clientEventId: evCreate,
+        customerId: CA,
+        lines: [line(11000)],
+        deviceAt: '2026-11-20T22:18:02.000Z',
+      }),
+    ).toEqual({ status: 400, body: { code: 'invalid_event' } });
+
+    const evUpdate = randomUUID();
+    expect(
+      await data('rep.quote_update', tok('rep'), {
+        clientEventId: evUpdate,
+        quoteId: q1,
+        lines: [line(12000)],
+        deviceAt: '2026-11-20T22:19:00.000Z',
+      }),
+    ).toEqual({ id: q1 });
+    expect(
+      await data('rep.quote_update', tok('rep'), {
+        clientEventId: evUpdate,
+        quoteId: q1,
+        lines: [line(12000)],
+        deviceAt: '2026-11-20T22:19:03.000Z',
+      }),
+    ).toEqual({ id: q1 });
+    expect(
+      await call('rep.quote_update', tok('rep'), {
+        clientEventId: evUpdate,
+        quoteId: q1,
+        lines: [line(13000)],
+        deviceAt: '2026-11-20T22:19:03.000Z',
+      }),
+    ).toEqual({ status: 400, body: { code: 'invalid_event' } });
+
+    const { id: q2 } = await data<{ id: string }>('rep.quote_create', tok('rep'), {
+      clientEventId: randomUUID(),
+      customerId: CA,
+      lines: [line(5000)],
+      deviceAt: '2026-11-20T22:19:10.000Z',
+    });
+    const evSubmit = randomUUID();
+    expect(
+      await data('rep.quote_submit', tok('rep'), {
+        clientEventId: evSubmit,
+        quoteId: q1,
+        deviceAt: '2026-11-20T22:20:00.000Z',
+      }),
+    ).toEqual({ id: q1 });
+    expect(
+      await data('rep.quote_submit', tok('rep'), {
+        clientEventId: evSubmit,
+        quoteId: q1,
+        deviceAt: '2026-11-20T22:20:04.000Z',
+      }),
+    ).toEqual({ id: q1 });
+    expect(
+      await call('rep.quote_submit', tok('rep'), {
+        clientEventId: evSubmit,
+        quoteId: q2,
+        deviceAt: '2026-11-20T22:20:04.000Z',
+      }),
+    ).toEqual({ status: 400, body: { code: 'invalid_event' } });
+  });
 });

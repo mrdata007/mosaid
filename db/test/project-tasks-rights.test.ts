@@ -21,7 +21,7 @@ async function val<T>(c: UserCtx, sql: string, params: unknown[] = []): Promise<
 }
 
 const stages = (project: string) =>
-  t.asUser(as(A, 'worker'), (q) =>
+  t.asUser(as(A, 'production'), (q) =>
     q<{ id: string; name: string; position: number; folded: boolean; is_closed: boolean }>(
       'SELECT id::text, name, position, folded, is_closed FROM project_task_stages WHERE project_id = $1 ORDER BY position',
       [project],
@@ -79,7 +79,7 @@ describe('projects: new fields and tags', () => {
       ['Terminé', 3, true, true],
     ]);
     const p = (
-      await t.asUser(as(A, 'worker'), (q) =>
+      await t.asUser(as(A, 'production'), (q) =>
         q<Record<string, unknown>>(
           `SELECT customer_id::text AS c, manager_user_id::text AS m, description AS d, allocated_minutes AS a, task_label AS l, health AS h,
                   (SELECT array_agg(tag_id::text) FROM project_tag_links WHERE project_id = p.id) AS tags
@@ -124,18 +124,34 @@ describe('tasks and stages', () => {
   let s: { id: string; name: string }[] = [];
   const ids: Record<string, string> = {};
 
-  it('rights per template role: create a task = tasks.manage; every member reads tasks and stages', async () => {
+  it('rights per template role: create a task = tasks.manage; project/office roles read tasks and stages (X1-001)', async () => {
+    const PROJECT_READ_CODES = [
+      'projects.manage',
+      'projects.assign_run',
+      'projects.close',
+      'tasks.manage',
+      'timesheets.log',
+      'production.manage',
+      'sales.view',
+      'purchases.view',
+      'costs.view',
+      'sites.view_all',
+      'partners.view',
+      'tenders.view',
+      'contracts.view',
+    ];
     s = await stages(PRJ);
     for (const r of ROLES) {
       const c = as(A, r);
       const allowed = TEMPLATE_ROLES[r].includes('tasks.manage');
+      const canSee = r === 'owner' || TEMPLATE_ROLES[r].some((code) => PROJECT_READ_CODES.includes(code));
       const res = newTask(c, PRJ, `Probe ${r}`);
       if (allowed) await expect(res, r).resolves.toMatch(/^[0-9a-f-]{36}$/);
       else await expect(res, r).rejects.toThrow('forbidden_role');
       const seen = await t.asUser(c, (q) => q('SELECT id FROM project_tasks WHERE project_id = $1', [PRJ]));
-      expect([r, seen.length > 0]).toEqual([r, true]);
+      expect([r, seen.length > 0]).toEqual([r, canSee]);
       const st = await t.asUser(c, (q) => q('SELECT id FROM project_task_stages WHERE project_id = $1', [PRJ]));
-      expect([r, st.length]).toEqual([r, 3]);
+      expect([r, st.length]).toEqual([r, canSee ? 3 : 0]);
     }
     const stageSave = (c: UserCtx) => t.asUser(c, (q) => q(`SELECT app.task_stage_save($1, NULL, 'Contrôle', false, false)`, [PRJ]));
     await expect(stageSave(as(A, 'ventes'))).rejects.toThrow('forbidden_role');
@@ -244,7 +260,7 @@ describe('tasks and stages', () => {
     await expect(t.asUser(owner, (q) => q(`SELECT app.task_update($1, '{"title": "x"}'::jsonb)`, [task]))).rejects.toThrow('project_closed');
     await expect(t.asUser(owner, (q) => q('SELECT app.task_set_stage($1, $2, NULL)', [task, st[1]!.id]))).rejects.toThrow('project_closed');
     await expect(t.asUser(owner, (q) => q(`SELECT app.task_stage_save($1, NULL, 'x', false, false)`, [p]))).rejects.toThrow('project_closed');
-    expect((await t.asUser(as(A, 'worker'), (q) => q('SELECT id FROM project_tasks WHERE project_id = $1', [p]))).length).toBe(1);
+    expect((await t.asUser(as(A, 'production'), (q) => q('SELECT id FROM project_tasks WHERE project_id = $1', [p]))).length).toBe(1);
   });
 });
 

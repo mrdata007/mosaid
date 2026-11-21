@@ -368,11 +368,15 @@ describe('project visibility and isolation', () => {
     }
   });
 
-  it('every member sees projects (pick by photo); sale price only owner / office / checker', async () => {
-    const seen = await t.asUser(ctx(A, 'worker'), (q) =>
+  it('privileged roles see projects; unprivileged worker sees 0 rows; sale price only owner / office / checker', async () => {
+    const workerSeen = await t.asUser(ctx(A, 'worker'), (q) =>
       q<{ id: string }>('SELECT id::text, name, photo_path, status FROM projects WHERE id = $1', [PRJ]),
     );
-    expect(seen.length).toBe(1);
+    expect(workerSeen.length).toBe(0);
+    const officeSeen = await t.asUser(ctx(A, 'office'), (q) =>
+      q<{ id: string }>('SELECT id::text, name, photo_path, status FROM projects WHERE id = $1', [PRJ]),
+    );
+    expect(officeSeen.length).toBe(1);
     await expect(t.asUser(ctx(A, 'worker'), (q) => q('SELECT sale_price_centimes FROM projects'))).rejects.toThrow(
       /permission denied/,
     );

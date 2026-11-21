@@ -89,4 +89,38 @@ describe('contracts.dossier', () => {
     expect(await dossier(tok(B, 'owner'))).toEqual({ status: 404, body: { code: 'not_found' } });
     expect(await dossier(tok(A, 'owner'), randomUUID())).toEqual({ status: 404, body: { code: 'not_found' } });
   });
+
+  it('T19-004: role with contracts.view but without tenders.view sees no caution events', async () => {
+    const userId = await t.asAdmin(async (q) => {
+      const role = (await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, 'Contracts Only') RETURNING id::text AS id`, [A.companyId]))[0]!.id;
+      await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'contracts.view')`, [A.companyId, role]);
+      const u = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Contracts Only User') RETURNING id::text AS id`))[0]!.id;
+      await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, u, role]);
+      return u;
+    });
+    const noTendersTok = `${A.companyId}.contracts_only`;
+    contexts.set(noTendersTok, { userId, companyId: A.companyId, deviceId: A.deviceId, isShop: false });
+
+    const gId = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM guarantees WHERE contract_id = $1 AND kind = 'definitive'`, [K])))[0]!.id;
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE guarantees SET status = 'active', bank = 'Banque Test', reference = 'CD-1', issued_on = '2026-01-20',
+                expected_release_on = '2027-06-30', amount_centimes = 870000 WHERE id = $1`,
+        [gId],
+      ),
+    );
+
+    const withPerm = await dossier(tok(A, 'owner'));
+    expect(withPerm.status).toBe(200);
+    const ownerEvents = withPerm.body.data!.events as { kind: string; refId: string | null }[];
+    expect(ownerEvents.some((e) => e.kind === 'caution_release' && e.refId === gId)).toBe(true);
+
+    const withoutPerm = await dossier(noTendersTok);
+    expect(withoutPerm.status).toBe(200);
+    const blocked = withoutPerm.body.data!.blocked as { cautions: unknown[]; cautionsCentimes: number };
+    expect(blocked.cautions).toEqual([]);
+    expect(blocked.cautionsCentimes).toBe(870_000);
+    const noPermEvents = withoutPerm.body.data!.events as { kind: string }[];
+    expect(noPermEvents.some((e) => e.kind === 'caution_setup' || e.kind === 'caution_release')).toBe(false);
+  });
 });

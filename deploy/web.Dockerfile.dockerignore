@@ -21,3 +21,7 @@ deploy/.localtest
 landing/tools
 landing/.ref
 landing/README.md
+# landing/: only the site itself is published (plans, notes, tools and reference captures stay out)
+landing/*.md
+landing/tools
+landing/.ref

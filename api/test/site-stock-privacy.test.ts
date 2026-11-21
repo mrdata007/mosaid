@@ -107,6 +107,23 @@ afterAll(async () => {
   await t.db.close();
 });
 
+describe('locations.list (0230)', () => {
+  it('chief: own site and depot, never hidden site B; office and member without site code: both sites', async () => {
+    for (const k of chiefs()) {
+      const ids = (await data<{ id: string }[]>('locations.list', k)).map((l) => l.id);
+      expect(ids).toContain(storeA);
+      expect(ids).toContain(C.cat.warehouse);
+      expect(ids).not.toContain(storeB);
+    }
+    for (const r of [...OFFICE, 'finance'] as Role[]) {
+      const ids = (await data<{ id: string }[]>('locations.list', tok(r))).map((l) => l.id);
+      expect([r, ids.includes(storeA), ids.includes(storeB), ids.includes(C.cat.warehouse)]).toEqual([r, true, true, true]);
+    }
+    const lecteurIds = (await data<{ id: string }[]>('locations.list', tokUser(lecteur))).map((l) => l.id);
+    expect([lecteurIds.includes(storeA), lecteurIds.includes(storeB)]).toEqual([true, true]);
+  });
+});
+
 describe('stock.on_hand', () => {
   it('chief: site A and depot, never site B; office: both sites', async () => {
     for (const k of chiefs()) {
@@ -229,9 +246,14 @@ describe('a transfer with one end in a site of the caller (Ali 2026-11-19)', () 
       const ids = (await data<Page<{ id: string }>>('transfers.list', k, { limit: 80 })).rows.map((r) => r.id);
       expect(ids).toContain(ab);
       expect(ids).not.toContain(transferB);
-      expect(await data<{ id: string } | null>('transfers.get', k, { transferId: ab })).toMatchObject({ id: ab, qtyBase: '2.000' });
+      const abRow = await data<{ id: string; qtyBase: string; fromLocationName: string; toLocationName: string } | null>('transfers.get', k, { transferId: ab });
+      expect(abRow).toMatchObject({ id: ab, qtyBase: '2.000' });
+      expect(abRow?.fromLocationName).toMatch(/Villa Aguelmam/);
+      expect(abRow?.toLocationName).toMatch(/Pont Oum Er-Rbia/);
       const locs = (await data<Page<{ locationId: string }>>('stock.on_hand', k, { limit: 80 })).rows.map((r) => r.locationId);
       expect(locs).not.toContain(storeB);
+      const listLocs = (await data<{ id: string }[]>('locations.list', k)).map((l) => l.id);
+      expect(listLocs).not.toContain(storeB);
     }
     for (const r of OFFICE) {
       const ids = (await data<Page<{ id: string }>>('transfers.list', tok(r), { limit: 80 })).rows.map((x) => x.id);
