@@ -186,3 +186,12 @@ html:lang(ar) .plan__num, html:lang(ar) .plan__num bdi { font-family: var(--head
   .cmp__cta { display: block; margin-top: 24px; }
   .cmp__cta .btn { width: 100%; }
 }
+
+/* Polish (landing/PLAN-polish.md) */
+@media (min-width: 1101px) { .extra h3 { min-height: 2.5em; } html:lang(ar) .extra h3 { min-height: 3em; } }
+.extra__price { min-height: 1.4em; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.extra__price--text { font-size: clamp(20px, 1.7vw, 24px); }
+.cmp__no { display: inline-block; width: 14px; height: 2px; border-radius: 2px; background: #9092A6; font-size: 0; vertical-align: middle; }
+.cmp__pick .cmp__no { background: #7C7E94; }
+.tf-compare .head-row .link-arrow .icon, [dir="rtl"] .tf-compare .head-row .link-arrow .icon { transform: rotate(-90deg); }
+.tf-compare .head-row .link-arrow:hover .icon, [dir="rtl"] .tf-compare .head-row .link-arrow:hover .icon { transform: rotate(-90deg) translateX(3px); }
