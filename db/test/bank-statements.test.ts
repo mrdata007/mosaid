@@ -264,8 +264,8 @@ it.each(['cheque', 'lcn'])('links a partial %s, then explicitly clears the remai
 
 it('masks account identifiers but preserves ordinary references', async () => {
   const f = await fixture();
-  const labels = ['VIR FR76ABCDEF12345', 'compte : 1234567890', 'RIB 12345678901', 'IBAN: 1234567890', 'FR76 ABCD E123 456', 'Compte n° 1234567890', 'REF-12345678901', 'AB12 CLIENT FACTURE'];
-  const id = await stage(f, labels.map(label => ['2025-11-02',label,'1',null]), '12000008');
+  const labels = ['VIR FR76ABCDEF12345', 'compte : 1234567890', 'RIB 12345678901', 'IBAN: 1234567890', 'FR76 ABCD E123 456', 'Compte n° 1234567890', 'REF-12345678901', 'AB12 CLIENT FACTURE', 'AB12 1234 5678 9'];
+  const id = await stage(f, labels.map(label => ['2025-11-02',label,'1',null]), '12000009');
   expect((await linesOf(f,id)).map(l => l.label)).toEqual([...Array(6).fill('Virement — masqué'), ...labels.slice(6)]);
   expect(await call(f, "SELECT DISTINCT new_row->>'label' AS label FROM audit_log WHERE table_name='bank_statement_lines'")).toEqual([{label:'[masqué]'}]);
 });

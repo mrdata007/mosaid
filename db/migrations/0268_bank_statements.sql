@@ -172,7 +172,7 @@ BEGIN
     -- No employee RIB field exists on main. Mask RIB-like numbers for every
     -- viewer, including payroll, and discard the original digits from labels.
     normalized_label := translate(description,'٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹０１２３４５６７８９','012345678901234567890123456789');
-    private_line := normalized_label ~ '\m[A-Z]{2}[0-9]{2}([A-Z0-9]{11,30}|([ -][A-Z0-9]{4}){2,7}[ -][A-Z0-9]{1,4})\M'
+    private_line := normalized_label ~ '\m[A-Z]{2}[0-9]{2}([A-Z0-9]{11,30}|([ -][A-Z0-9]{4}){2}[ -][A-Z0-9]{3}([ -]?[A-Z0-9]){0,19})\M'
       OR normalized_label ~* '\m(compte|rib|iban)\M[[:space:]#:.-]*(n[°º][[:space:]]*)?[0-9]([ .-]?[0-9]){9,}'
       OR normalized_label ~ '[0-9]([^[:alnum:]]*[0-9]){23}';
     IF private_line THEN description := 'Virement — masqué'; END IF;

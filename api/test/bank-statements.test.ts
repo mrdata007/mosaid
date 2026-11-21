@@ -87,7 +87,7 @@ it('previews a CSV through the application and enforces the binary cap', async (
   const bytes = Buffer.from('Date;Libellé;Montant\n03/11/2026;Essai;-0,01');
   expect((await upload(bytes,'worker')).statusCode).toBe(403);
   expect((await upload(bytes)).json()).toMatchObject({fileSha256:expect.stringMatching(/^[a-f0-9]{64}$/),rows:[['2026-11-03','Essai','-1',null]]});
-  const labels=['FR76ABCDEF12345','compte : 1234567890','RIB 12345678901','IBAN: 1234567890','FR76 ABCD E123 456', 'Compte n° 1234567890', 'REF-12345678901', 'AB12 CLIENT FACTURE'];
+  const labels=['FR76ABCDEF12345','compte : 1234567890','RIB 12345678901','IBAN: 1234567890','FR76 ABCD E123 456', 'Compte n° 1234567890', 'REF-12345678901', 'AB12 CLIENT FACTURE', 'AB12 1234 5678 9'];
   const masked=await upload(Buffer.from('Date;Libellé;Montant\n'+labels.map(label=>'03/11/2026;'+label+';1,00').join('\n')));
   expect(masked.json().rows.map((row:string[])=>row[1])).toEqual([...Array(6).fill('Virement — masqué'),...labels.slice(6)]);
   expect((await upload(Buffer.alloc(5*1024*1024+1))).statusCode).toBe(413);

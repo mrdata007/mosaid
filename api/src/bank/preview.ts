@@ -19,7 +19,7 @@ const previewGate = { name: 'bank_statements.preview', shop: false, stepUp: fals
 // Keep the accounting cue when dropping a RIB, so SQL can still route the line.
 function previewLabel(label: string): string {
   const digits = label.normalize('NFKC').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) % 16));
-  const iban = /\b[A-Z]{2}[0-9]{2}(?:[A-Z0-9]{11,30}|(?:[ -][A-Z0-9]{4}){2,7}[ -][A-Z0-9]{1,4})\b/;
+  const iban = /\b[A-Z]{2}[0-9]{2}(?:[A-Z0-9]{11,30}|(?:[ -][A-Z0-9]{4}){2}[ -][A-Z0-9]{3}(?:[ -]?[A-Z0-9]){0,19})\b/;
   const labelled = /\b(?:compte|rib|iban)\b[\s#:.-]*(?:n[°º]\s*)?[0-9](?:[ .-]?[0-9]){9,}/i;
   const rib = /\p{Nd}(?:[^\p{L}\p{N}]*\p{Nd}){23}/u;
   if (!iban.test(digits) && !labelled.test(digits) && !rib.test(digits)) return label;
