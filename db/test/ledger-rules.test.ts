@@ -277,6 +277,35 @@ describe('security read fixes (H1, H2, M3, L3, L7, M6)', () => {
   });
 });
 
+describe('Block A verdict F1 and the stock-account guard', () => {
+  it('F1: EVERY seeded rule default re-saves through save_ledger_rule (its own class check accepts its own default)', async () => {
+    const defs = await rows<{ key: string; code: string; vat_deductible: boolean }>('SELECT key, code, vat_deductible FROM ledger_rule_defaults ORDER BY key');
+    expect(defs.length).toBe(52);
+    for (const d of defs) {
+      await saveRule(owner(), d.key, [null, null], null, await idOf(A, d.code), d.vat_deductible);
+      expect([d.key, (await resolve(A, d.key)).code]).toEqual([d.key, d.code]);
+    }
+  });
+
+  it('a live company cannot switch off an account a stock / variation rule points at, nor map a rule to an inactive account', async () => {
+    const o = as(C, 'owner');
+    const stock = (await saveAcc(o, { code: '312399', name: 'Emballages (sous-compte)' }))[0]!.id;
+    await saveRule(o, 'stock_packaging', [null, null], null, stock);
+    await expect(saveAcc(o, { active: false }, stock)).rejects.toThrow('account_in_use');
+    const vr = (await saveAcc(o, { code: '611499', name: 'Variation marchandises (sous-compte)' }))[0]!.id;
+    await saveRule(o, 'var_goods', [null, null], null, vr);
+    await expect(saveAcc(o, { active: false }, vr)).rejects.toThrow('account_in_use');
+    // an inactive account is no target (the posting would fail and roll back the business event)
+    const off = (await saveAcc(o, { code: '611498', name: 'Sous-compte éteint' }))[0]!.id;
+    await saveAcc(o, { active: false }, off);
+    await expect(saveRule(o, 'var_goods', [null, null], null, off)).rejects.toThrow('account_not_postable');
+    await expect(saveRule(o, 'stock_packaging', [null, null], null, off)).rejects.toThrow('account_not_postable');
+    // back to the defaults
+    await saveRule(o, 'stock_packaging', [null, null], null, await idOf(C, '3123'));
+    await saveRule(o, 'var_goods', [null, null], null, await idOf(C, '6114'));
+  });
+});
+
 describe('settings', () => {
   it('defaults: stock_posting monthly, vat regime encaissement, cash ceilings 5 000 / 50 000 DH', async () => {
     const s = await rows<Record<string, unknown>>(`SELECT * FROM ledger_settings WHERE company_id = $1`, [B.companyId]);

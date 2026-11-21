@@ -73,7 +73,8 @@ UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{516}' WHERE key = 'c
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{514}' WHERE key IN ('bank', 'cheques_issued');
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{511}' WHERE key IN ('cheques_in_hand', 'cheques_deposited', 'notes_deposited');
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{31}' WHERE key LIKE 'stock\_%';
-UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{34,44}' WHERE key LIKE 'vat\_%';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{34,44}' WHERE key LIKE 'vat\_%' AND key <> 'vat_lost_charge';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6}' WHERE key = 'vat_lost_charge';
 
 -- Never edited after the migration (like the CGNC tables).
 CREATE FUNCTION app.tg_rule_defaults_immutable() RETURNS trigger
