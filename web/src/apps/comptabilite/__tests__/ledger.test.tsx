@@ -7,7 +7,9 @@ import { ledgerActivate, ledgerActivateCheck, ledgerPeriodLock, ledgerPostManual
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../../../views/states/states';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -22,8 +24,9 @@ import { depths, visibleAccounts } from '../ledger.chart';
 import { DEMO_ACCOUNTS, DEMO_CHECKS, DEMO_PERIODS, ledgerServer, type LedgerOptions } from '../ledger.fixtures';
 import { checkTone, laterLocked, monthOfPeriod, settingsPatch } from '../ledger.lock';
 import { checkEntry, emptyLine, manualLines, sourcePath, type DraftLine } from '../ledger.pieces';
-import { csvCell, fiscalYearStart, isFirstOfMonth, parsePercentBp, percentText, plainAmount, refusalFrom, refusalText, toCsv } from '../ledger.shared';
+import { amt, csvCell, formatMismatchDetail, fiscalYearStart, isFirstOfMonth, parsePercentBp, percentText, plainAmount, refusalFrom, refusalText, toCsv } from '../ledger.shared';
 import { currentVatPeriod } from '../ledger.vat';
+import { ConfirmDialog } from '../ledger.shared';
 
 const ALL = ['ledger.view', 'ledger.post_manual', 'ledger.setup', 'periods.close', 'partners.view', 'vat.view', 'payments.record', 'sales.manage', 'sales.view', 'payments.view', 'purchases.view'];
 const byCode = new Map(DEMO_ACCOUNTS.map((a) => [a.code, a]));
@@ -46,6 +49,7 @@ function renderAt(path: string, opts: { permissions?: string[]; owner?: boolean;
   return { router, server, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
+const closed = vi.fn();
 const flat = (el: HTMLElement) => (el.textContent ?? '').replace(/\s/g, ' ');
 const money = (c: number) => formatMoney(c).replace(/\s/g, ' ');
 
@@ -87,12 +91,15 @@ describe('manual entry rules (before anything is sent)', () => {
 
 describe('helpers', () => {
   it('amounts in an export are plain decimals, text that looks like a formula is quoted', () => {
-    expect(plainAmount(123450)).toBe('1234.50');
-    expect(plainAmount(-5)).toBe('-0.05');
+    expect(plainAmount(123450)).toBe('1234,50');
+    expect(plainAmount(-5)).toBe('-0,05');
     expect(csvCell('=SUM(A1)')).toBe("'=SUM(A1)");
     expect(csvCell('a;b')).toBe('"a;b"');
     expect(csvCell(-5, 'number')).toBe('-5');
-    expect(toCsv(['A (DH)'], [['x', '1.00']])).toBe('A (DH)\r\nx;1.00');
+    expect(toCsv(['A (DH)'], [['x', amt(100)]])).toBe('A (DH)\r\nx;1,00');
+    // a negative amount stays an amount (no apostrophe, decimal comma); text that looks like a formula is still quoted
+    expect(toCsv(['t', 'a'], [['=1+1', amt(-1250)]])).toBe("t;a\r\n'=1+1;-12,50");
+    expect(toCsv(['a'], [[amt(-5)], [amt(0)], [amt(1234567)]])).toBe('a\r\n-0,05\r\n0,00\r\n12345,67');
   });
   it('fiscal year start and first-of-month', () => {
     expect(fiscalYearStart('2026-11-21', 1)).toBe('2026-01-01');
@@ -105,7 +112,7 @@ describe('helpers', () => {
   it('a refusal says its code; ledger_mismatch lists the checks; the cli refusal is not retryable and speaks of the server', () => {
     expect(refusalFrom(new ApiFailure(409, 'ledger_mismatch', undefined, 'receivables (attendu 1, comptabilité 2); payables (attendu 3, comptabilité 4)'))).toEqual({
       code: 'ledger_mismatch',
-      detail: ['receivables (attendu 1, comptabilité 2)', 'payables (attendu 3, comptabilité 4)'],
+      detail: [`Clients : écritures contre documents (attendu ${formatMoney(1)}, comptabilité ${formatMoney(2)})`, `Fournisseurs : écritures contre documents (attendu ${formatMoney(3)}, comptabilité ${formatMoney(4)})`],
       retryable: false,
     });
     expect(refusalFrom(new ApiFailure(0, 'network')).retryable).toBe(true);
@@ -340,8 +347,8 @@ describe('Verrouillage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Verrouiller' }));
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveAttribute('data-code', 'ledger_mismatch');
-    expect(within(alert).getByText('payables (attendu 1, comptabilité 2)')).toBeInTheDocument();
-    expect(within(alert).getByText('receivables (attendu 3, comptabilité 4)')).toBeInTheDocument();
+    expect(within(alert).getByText(`Fournisseurs : écritures contre documents (attendu ${money(1)}, comptabilité ${money(2)})`)).toBeInTheDocument();
+    expect(within(alert).getByText(`Clients : écritures contre documents (attendu ${money(3)}, comptabilité ${money(4)})`)).toBeInTheDocument();
     expect(calls(ledgerPeriodLock.name)).toHaveLength(1);
     // the button still says Verrouiller (no retry loop, no automatic send)
     expect(within(dialog).getByRole('button', { name: 'Verrouiller' })).toBeEnabled();
@@ -451,5 +458,47 @@ describe('VAT tabs on Rapport de taxes', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Déclarer cette période' }));
     await waitFor(() => expect(calls('ledger.vat_declare')).toHaveLength(1));
     expect(calls('ledger.vat_declare')[0]!.input).toMatchObject({ year: expect.any(Number), period: expect.any(Number) });
+  });
+});
+
+describe('QA fixes', () => {
+  it('ledger_mismatch detail: codes in French, centimes in DH, both separators, unknown text kept', () => {
+    expect(formatMismatchDetail('receivables, payables')).toEqual(['Clients : écritures contre documents', 'Fournisseurs : écritures contre documents']);
+    expect(formatMismatchDetail('payables')).toEqual(['Fournisseurs : écritures contre documents']);
+    expect(formatMismatchDetail('payables (attendu 123450, comptabilité -5); receivables (attendu 0, comptabilité 100)')).toEqual([
+      `Fournisseurs : écritures contre documents (attendu ${formatMoney(123450)}, comptabilité ${formatMoney(-5)})`,
+      `Clients : écritures contre documents (attendu ${formatMoney(0)}, comptabilité ${formatMoney(100)})`,
+    ]);
+    expect(formatMismatchDetail('opening_balance (compte 8900) : solde 123450, attendu 0')).toEqual([`opening_balance (compte 8900) : solde ${formatMoney(123450)}, attendu ${formatMoney(0)}`]);
+    expect(formatMismatchDetail('classes 1 à 5 : total 123450, attendu 0')).toEqual([`classes 1 à 5 : total ${formatMoney(123450)}, attendu ${formatMoney(0)}`]);
+    expect(formatMismatchDetail('made_up_check, payables')).toEqual(['made_up_check, payables']);
+    expect(formatMismatchDetail('texte inconnu <b>x</b>')).toEqual(['texte inconnu <b>x</b>']);
+  });
+
+  it('invalid_event ends the sending state and the confirm button stays off (no resend loop)', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/verrouillage', { first: [failure(ledgerPeriodLock, 400, 'invalid_event')] });
+    await screen.findByRole('table', { name: /^Mois 01\/01\/2026/ });
+    await user.click(screen.getAllByRole('button', { name: 'Verrouiller' })[0]!);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Verrouiller' }));
+    await within(dialog).findByRole('alert');
+    expect(within(dialog).queryByRole('status')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Verrouiller' })).toBeDisabled();
+    expect(calls(ledgerPeriodLock.name)).toHaveLength(1);
+  });
+
+  it('while a write is in flight Annuler is off and Escape does not close the dialog', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <ToastProvider>
+          <ConfirmDialog title="T" body="B" confirm="Go" call={() => new Promise(() => undefined)} onClose={() => closed()} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Go' }));
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(closed).not.toHaveBeenCalled();
   });
 });

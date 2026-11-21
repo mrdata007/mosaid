@@ -443,6 +443,32 @@
         "deducted": "Déduite",
         "excluded": "Exclue"
       }
+    },
+    "mismatch": {
+      "pair": "{{check}} (attendu {{expected}}, comptabilité {{actual}})"
+    },
+    "checkCodes": {
+      "balanced": "Débits = crédits",
+      "balance": "Débits = crédits",
+      "unbalanced_entries": "Écritures déséquilibrées",
+      "receivables": "Clients : écritures contre documents",
+      "payables": "Fournisseurs : écritures contre documents",
+      "purchase_vat": "TVA récupérable : écritures contre documents",
+      "purchase_vat_docs": "TVA récupérable bornée par les documents",
+      "bank_vs_typed": "Banque contre solde saisi",
+      "expenses_on_default_account": "Dépenses sur le compte par défaut",
+      "events_posted": "Documents sans écriture",
+      "number_gaps": "Trous de numérotation",
+      "unnumbered_locked": "Écritures sans numéro dans un mois verrouillé",
+      "vat_returns_entry": "Déclarations de TVA : écriture de centralisation",
+      "vat_withheld_account": "TVA retenue à la source",
+      "vat_releve": "Relevé des déductions",
+      "opening_account": "Compte d'ouverture 8900",
+      "opening_balance": "Compte d'ouverture 8900",
+      "received_not_billed": "Réceptions sans facture",
+      "damaged_stock": "Stock abîmé",
+      "open_runs": "Fabrications en cours",
+      "income_tax": "Impôt sur les résultats"
     }
   },
   "menu": {

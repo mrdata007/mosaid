@@ -66,11 +66,11 @@ function AccountDialog({ account, onClose }: { account: Account | null; onClose:
   return (
     <Dialog
       title={label(lk(account ? 'chart.editTitle' : 'chart.newTitle'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       centered
       buttons={[
-        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.busy, onClick: submit },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.locked, onClick: submit },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money">

@@ -140,10 +140,10 @@ function NewEntryDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title={label(lk('entries.newTitle'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       buttons={[
-        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.busy || accountsQ.isPending, onClick: submit },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.locked || accountsQ.isPending, onClick: submit },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money o-lg-entry">
@@ -288,11 +288,11 @@ function ReverseDialog({ entry, onClose, onDone }: { entry: { id: string; entryD
   return (
     <Dialog
       title={label(lk('entries.reverseTitle'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       centered
       buttons={[
-        { label: label(w.retryable ? lk('retry') : lk('entries.reverse')), primary: true, disabled: w.busy || !date || !reason.trim(), onClick: submit },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: label(w.retryable ? lk('retry') : lk('entries.reverse')), primary: true, disabled: w.locked || !date || !reason.trim(), onClick: submit },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money">

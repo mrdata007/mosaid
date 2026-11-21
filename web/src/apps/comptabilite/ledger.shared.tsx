@@ -10,6 +10,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { formatMoney } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { useToast } from '../../views/states/states';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -59,9 +60,38 @@ export interface LedgerRefusal {
   retryable: boolean;
 }
 
+const CHECK_CODE = /^[a-z][a-z_0-9]*$/;
+const known = (code: string) => i18n.exists(`ledger.checkCodes.${code}`, { ns: 'compta' });
+const checkName = (code: string) => (known(code) ? i18n.t(`ledger.checkCodes.${code}` as 'app', { ns: 'compta' }) : code);
+/** Integers in the database's raw text are centimes: shown as DH (integers only, no float). */
+const money = (n: string) => formatMoney(Number(n));
+
+/**
+ * The API's ledger_mismatch detail in the words of the screen: check codes become their French name, centimes become DH.
+ * Accepts "; " and ", " separators ("receivables, payables" from the activation) and the "code (attendu N, comptabilité M)"
+ * form; text it does not know stays as the database wrote it (rendered as text by React).
+ */
+export function formatMismatchDetail(detail: string): string[] {
+  const out: string[] = [];
+  for (const raw of detail.split(/;\s*/).map((x) => x.trim()).filter(Boolean)) {
+    const pair = /^([a-z][a-z_0-9]*) \(attendu (-?\d+), comptabilit\S* (-?\d+)\)$/.exec(raw);
+    if (pair && known(pair[1]!)) {
+      out.push(i18n.t('ledger.mismatch.pair', { ns: 'compta', check: checkName(pair[1]!), expected: money(pair[2]!), actual: money(pair[3]!) }));
+      continue;
+    }
+    const codes = raw.split(/,\s*/);
+    if (codes.every((c) => CHECK_CODE.test(c) && known(c))) {
+      out.push(...codes.map(checkName));
+      continue;
+    }
+    out.push(raw.replace(/\b(solde|total|attendu) (-?\d+)\b/g, (_m, w: string, n: string) => `${w} ${money(n)}`));
+  }
+  return out;
+}
+
 export function refusalFrom(e: unknown): LedgerRefusal {
   if (!(e instanceof ApiFailure)) return { code: 'other', detail: [], retryable: false };
-  const detail = e.code === 'ledger_mismatch' && e.detail ? e.detail.split(/;\s*/).filter(Boolean) : [];
+  const detail = e.code === 'ledger_mismatch' && e.detail ? formatMismatchDetail(e.detail) : [];
   if (e.code === 'network' || e.status >= 500) return { code: 'network', detail, retryable: true };
   if (e.code === 'pin_required') return { code: 'pin', detail, retryable: true };
   if (e.status === 403) return { code: 'forbidden', detail, retryable: false };
@@ -132,7 +162,9 @@ export function useLedgerWrite(shared?: MoneyEvent) {
       setBusy(false);
     }
   }
-  return { busy, refusal, run, retryable: refusal?.retryable === true, clear: () => setRefusal(null) };
+  // invalid_event: this id already carries another content (it may have been written): never send it again from this dialog
+  const blocked = refusal?.code === 'invalid_event' || refusal?.code === 'already_decided';
+  return { busy, locked: busy || blocked, refusal, run, retryable: refusal?.retryable === true, clear: () => setRefusal(null) };
 }
 
 // ---- dates ---------------------------------------------------------------------------------------------
@@ -152,22 +184,30 @@ export const isFirstOfMonth = (iso: string | null): iso is string => iso !== nul
 
 // ---- CSV -------------------------------------------------------------------------------------------------
 
-/** An amount as a plain decimal for a spreadsheet: 123450 -> "1234.50" (no currency sign, the header says DH). */
+/** An amount as a plain decimal for a spreadsheet, with a decimal comma like the database's CSV: 123450 -> "1234,50", -5 -> "-0,05". */
 export function plainAmount(centimes: number): string {
   const sign = centimes < 0 ? '-' : '';
   const abs = Math.abs(centimes);
-  return `${sign}${Math.trunc(abs / 100)}.${pad(abs % 100)}`;
+  return `${sign}${Math.trunc(abs / 100)},${pad(abs % 100)}`;
 }
 
-/** One CSV cell: text starting with = + - @ gets a quote in front (a spreadsheet would run it as a formula); ';' " and newlines quoted. */
-export function csvCell(value: string | number, kind: 'text' | 'number' = 'text'): string {
+/** A money cell of a CSV row (centimes): written as a number, never as text. */
+export interface AmountCell {
+  amountCentimes: number;
+}
+export const amt = (amountCentimes: number): AmountCell => ({ amountCentimes });
+export type CsvValue = string | number | AmountCell;
+
+/** One CSV cell: text starting with = + - @ gets a quote in front (a spreadsheet would run it as a formula); amounts and numbers never; ';' " and newlines quoted. */
+export function csvCell(value: CsvValue, kind: 'text' | 'number' = 'text'): string {
+  if (typeof value === 'object') return plainAmount(value.amountCentimes);
   let s = String(value);
   if (kind === 'text' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[;"\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
-export function toCsv(header: string[], rows: (string | number)[][]): string {
-  const line = (cells: (string | number)[], head = false) => cells.map((c) => csvCell(c, head || typeof c === 'string' ? 'text' : 'number')).join(';');
+export function toCsv(header: string[], rows: CsvValue[][]): string {
+  const line = (cells: CsvValue[], head = false) => cells.map((c) => csvCell(c, head || typeof c === 'string' ? 'text' : 'number')).join(';');
   return [line(header, true), ...rows.map((r) => line(r))].join('\r\n');
 }
 
@@ -184,7 +224,7 @@ export function downloadCsv(filename: string, csv: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function exportCsv(filename: string, header: string[], rows: (string | number)[][]): void {
+export function exportCsv(filename: string, header: string[], rows: CsvValue[][]): void {
   downloadCsv(filename, toCsv(header, rows));
 }
 
@@ -260,11 +300,11 @@ export function ConfirmDialog({ title, body, confirm, reason, call, onClose, chi
   return (
     <Dialog
       title={title}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       centered
       buttons={[
-        { label: w.retryable ? label(lk('retry')) : confirm, primary: true, disabled: w.busy || !!missing, onClick: () => void w.run((id) => call(id, text.trim()), onClose) },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: w.retryable ? label(lk('retry')) : confirm, primary: true, disabled: w.locked || !!missing, onClick: () => void w.run((id) => call(id, text.trim()), onClose) },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money">

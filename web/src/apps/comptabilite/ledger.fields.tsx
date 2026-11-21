@@ -106,11 +106,11 @@ function AdvanceDialog({ rec, onClose }: { rec: Payment; onClose: () => void }) 
   return (
     <Dialog
       title={label(lk('fields.advance.title'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       centered
       buttons={[
-        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.busy, onClick: submit },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.locked, onClick: submit },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money">
@@ -152,11 +152,11 @@ function WithholdingDialog({ rec, onClose }: { rec: Invoice; onClose: () => void
   return (
     <Dialog
       title={label(lk('fields.withholding.title'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       centered
       buttons={[
-        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.busy, onClick: submit },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.locked, onClick: submit },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money">

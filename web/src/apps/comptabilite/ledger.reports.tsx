@@ -14,7 +14,7 @@ import { DateInput } from '../../views/form/DateInput';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
-import { cat, exportCsv, fiscalYearStart, LedgerPage, QueryBody, Field, lk, plainAmount } from './ledger.shared';
+import { amt, cat, exportCsv, fiscalYearStart, LedgerPage, QueryBody, Field, lk } from './ledger.shared';
 import { todayIso } from './money';
 import './ledger.css';
 import '../../views/form/form.css';
@@ -82,12 +82,12 @@ export function BalanceGenerale() {
       note={lk('balance.note')}
       buttons={
         <ExportButton
-          disabled={rows.length === 0}
+          disabled={rows.length === 0 || q.isFetching}
           onClick={() =>
             exportCsv(
               `balance-generale-${p.to}.csv`,
               [label(lk('balance.account')), label(lk('chart.name')), ...BALANCE_COLUMNS.map((c) => `${label(lk(`balance.${c}`))} (DH)`)],
-              rows.map((r) => [r.accountCode, r.accountName, ...BALANCE_COLUMNS.map((c) => plainAmount(r[c]))]),
+              rows.map((r) => [r.accountCode, r.accountName, ...BALANCE_COLUMNS.map((c) => amt(r[c]))]),
             )
           }
         />
@@ -347,7 +347,7 @@ function csvOf(label: (k: LabelKey) => string, file: string, lines: Line[]) {
   exportCsv(
     file,
     [label(lk('report.section')), label(lk('report.line')), `${label(lk('report.amount'))} (DH)`],
-    [...lines].sort((a, b) => a.ord - b.ord).map((l) => [sectionName(label, l.section), l.label, plainAmount(l.amountCentimes)]),
+    [...lines].sort((a, b) => a.ord - b.ord).map((l) => [sectionName(label, l.section), l.label, amt(l.amountCentimes)]),
   );
 }
 
@@ -357,7 +357,7 @@ export function Bilan() {
   const day = asOf ?? todayIso();
   const q = useOp(ledgerBalanceSheet, { asOf: day }, { keepPrevious: true });
   return (
-    <LedgerPage note={lk('bilan.note')} buttons={<ExportButton disabled={!q.data?.length} onClick={() => csvOf(label, `bilan-${day}.csv`, q.data ?? [])} />}>
+    <LedgerPage note={lk('bilan.note')} buttons={<ExportButton disabled={!q.data?.length || q.isFetching} onClick={() => csvOf(label, `bilan-${day}.csv`, q.data ?? [])} />}>
       <Dates to={day} setTo={setAsOf} />
       <QueryBody q={q} empty={label(lk('report.empty'))}>
         <ReportTable lines={q.data ?? []} titleKey="bilan.title" />
@@ -371,7 +371,7 @@ export function CompteResultat() {
   const p = usePeriod();
   const q = useOp(ledgerCpc, { from: p.from ?? '2000-01-01', to: p.to }, { enabled: p.ready && p.from !== null, keepPrevious: true });
   return (
-    <LedgerPage note={lk('cpc.note')} buttons={<ExportButton disabled={!q.data?.length} onClick={() => csvOf(label, `cpc-${p.to}.csv`, q.data ?? [])} />}>
+    <LedgerPage note={lk('cpc.note')} buttons={<ExportButton disabled={!q.data?.length || q.isFetching} onClick={() => csvOf(label, `cpc-${p.to}.csv`, q.data ?? [])} />}>
       <Dates {...p} />
       <QueryBody q={p.ready ? q : { ...q, isPending: true }} empty={label(lk('report.empty'))}>
         <ReportTable lines={q.data ?? []} titleKey="cpc.title" />

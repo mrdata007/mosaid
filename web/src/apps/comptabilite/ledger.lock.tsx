@@ -427,11 +427,11 @@ function ActivationDialog({ settings, onClose }: { settings: Settings; onClose: 
   return (
     <Dialog
       title={label(lk('wizard.title'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       buttons={[
-        ...(last ? [{ label: w.retryable ? label(lk('retry')) : label(lk('wizard.goLive')), primary: true, disabled: w.busy || !dryOk || w.refusal?.code === 'ledger_cli_required', onClick: goLive }] : [{ label: label(lk('wizard.next')), primary: true, disabled: w.busy || dry.busy || (step === 'dryrun' && !dryOk), onClick: () => void next() }]),
-        ...(idx > 0 ? [{ label: label(lk('wizard.back')), disabled: w.busy || dry.busy, onClick: () => setStep(STEPS[idx - 1]!) }] : []),
-        { label: label(lk('cancel')), onClick: onClose },
+        ...(last ? [{ label: w.retryable ? label(lk('retry')) : label(lk('wizard.goLive')), primary: true, disabled: w.locked || !dryOk || w.refusal?.code === 'ledger_cli_required', onClick: goLive }] : [{ label: label(lk('wizard.next')), primary: true, disabled: w.locked || dry.busy || (step === 'dryrun' && !dryOk), onClick: () => void next() }]),
+        ...(idx > 0 ? [{ label: label(lk('wizard.back')), disabled: w.locked || dry.busy, onClick: () => setStep(STEPS[idx - 1]!) }] : []),
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money o-lg-wizard">
@@ -630,10 +630,10 @@ function SettingsDialog({ settings, onClose }: { settings: Settings; onClose: ()
   return (
     <Dialog
       title={label(lk('settings.editTitle'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       buttons={[
-        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.busy, onClick: submit },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.locked, onClick: submit },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money">
@@ -682,11 +682,11 @@ function RuleDialog({ rule, onClose }: { rule: Rule; onClose: () => void }) {
   return (
     <Dialog
       title={label(lk('rules.editTitle'))}
-      onClose={onClose}
+      onClose={w.busy ? () => undefined : onClose}
       centered
       buttons={[
-        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.busy || accountsQ.isPending, onClick: submit },
-        { label: label(lk('cancel')), onClick: onClose },
+        { label: label(w.retryable ? lk('retry') : lk('save')), primary: true, disabled: w.locked || accountsQ.isPending, onClick: submit },
+        { label: label(lk('cancel')), disabled: w.busy, onClick: onClose },
       ]}
     >
       <div className="o-money">
