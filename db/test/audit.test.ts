@@ -164,6 +164,7 @@ const NOT_AUDITED: Record<string, string> = {
   ledger_entries: 'append-only; the source document is audited',
   ledger_lines: 'append-only; the source document is audited',
   ledger_source_events: 'append-only; the source document is audited',
+  ledger_source_line_postings: 'append-only (0315); each source line\'s posting, the source document is audited',
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
   run_step_totals: 'written once at close; the close is an audited production_runs row',
