@@ -516,6 +516,11 @@ CREATE FUNCTION app.set_item_ledger_nature_once(p_event uuid, p_item_id uuid, p_
     -- Security read M2: FOR UPDATE (not SHARE) so the value read below cannot race a posting; _ledger_post then takes
     -- its own SHARE lock on the same row in this transaction. STEP-UP WRITE: the API op (Task 14) adds the PIN.
     SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company FOR UPDATE;
+    -- Integration (verdict-t10): while the ledger is PAUSED (started, not live) a nature change would post nothing and the
+    -- resume replay would never book the move, so it is refused until the resume.
+    IF v_set.books_start IS NOT NULL AND NOT v_set.live THEN
+      RAISE EXCEPTION 'ledger_not_live';
+    END IF;
     r := app._item_nature(p_item_id);
     IF r.nature <> p_nature THEN
       -- value the books hold for this item

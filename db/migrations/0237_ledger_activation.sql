@@ -139,6 +139,14 @@ CREATE FUNCTION app.tg_ledger_pause_past_guard() RETURNS trigger
     IF v_date IS NOT NULL AND v_date < v_set.books_start THEN
       RAISE EXCEPTION 'period_locked';
     END IF;
+    -- Integration (verdict-t10 X1): while PAUSED a document dated in a LOCKED month would make the resume fail for good
+    -- (the replay posts it with late = refuse, and a month cannot be unlocked while paused). So it is refused here, for the
+    -- tables whose poster refuses. Stock movements (the poster slides them) are not refused.
+    IF v_date IS NOT NULL AND NOT v_set.live AND TG_TABLE_NAME <> 'stock_movements'
+       AND EXISTS (SELECT 1 FROM public.fiscal_periods p
+                    WHERE p.company_id = NEW.company_id AND p.status = 'locked' AND v_date BETWEEN p.start_date AND p.end_date) THEN
+      RAISE EXCEPTION 'period_locked';
+    END IF;
     RETURN NEW;
   END
   $$;

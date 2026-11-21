@@ -12,7 +12,7 @@
 //   Carry-in entries: customers, suppliers, stock, cash, instruments = 5.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDb, expectLedgerClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 
@@ -643,6 +643,29 @@ describe('pause and resume', () => {
     const e = (await rows<{ d: string; doc: string }>(`SELECT entry_date::text AS d, doc_date::text AS doc FROM ledger_entries WHERE company_id = $1 AND source_type = 'supplier_invoice' AND source_id = $2`, [co, late]))[0]!;
     expect(e).toEqual({ d: '2026-01-01', doc: '2025-12-15' });
     expect(await badChecks(c.owner)).toEqual([]);
+  });
+
+  it('integration X1: paused, a payment / invoice / cash move dated in a LOCKED month -> period_locked, so the resume never gets stuck; a nature change while paused -> ledger_not_live', async () => {
+    const c = await fresh();
+    await activate(c.owner, '2026-01-01');
+    const co = c.co.companyId;
+    await lockPeriodForTest(t, co, 2026, 2);
+    await t.asUser(c.owner, (q) => q('SELECT app.ledger_pause()'));
+    const draft = await createInvoice(t, c.as('office'), c.p.customer, [serviceLine(10000, 'Mois verrouillé')], '2026-02-10');
+    await approveInvoiceText(t, c, draft);
+    await expect(postInvoice(t, c.as('office'), draft, c.cat.warehouse)).rejects.toThrow('period_locked');
+    await expect(custPay(c, 'transfer', 1000, '2026-02-15')).rejects.toThrow('period_locked');
+    await expect(val(c.as('admin'), `SELECT app.post_cash_movement($1, 'opening', 100, '2026-02-12')::text AS v`, [c.box])).rejects.toThrow('period_locked');
+    // an open month is still fine while paused
+    const open = await postInv(c, [serviceLine(5000, 'Mois ouvert')], '2026-03-02');
+    // the item nature cannot change while paused
+    await expect(val(c.owner, `SELECT app.set_item_ledger_nature_once($1, $2, 'packaging')::text AS v`, [randomUUID(), c.cat.wood])).rejects.toThrow('ledger_not_live');
+    await t.asUser(c.owner, (q) => q('SELECT app.ledger_resume_once($1)', [randomUUID()]));
+    expect((await settings(co)).live).toBe(true);
+    expect(await reasonOf(co, 'invoice', open, 'post')).toBe('posted');
+    expect(await badChecks(c.owner)).toEqual([]);
+    // after the resume the nature change works again
+    expect(await val(c.owner, `SELECT app.set_item_ledger_nature_once($1, $2, 'packaging')::text AS v`, [randomUUID(), c.cat.wood])).toBeTruthy();
   });
 
   it('resume refuses while the checks differ (ledger_mismatch) and leaves the ledger paused', async () => {
