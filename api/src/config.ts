@@ -111,6 +111,8 @@ const EnvSchema = z.object({
   // Draft tools (M3), per connection, on top of the limits above.
   MCP_DRAFTS_PER_MIN: z.coerce.number().int().min(1).default(10),
   MCP_DRAFTS_PER_DAY: z.coerce.number().int().min(1).default(100),
+  MCP_COMPANY_DRAFTS_PER_MIN: z.coerce.number().int().min(1).default(30),
+  MCP_COMPANY_DRAFTS_PER_DAY: z.coerce.number().int().min(1).default(300),
   MCP_REGISTER_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
   // Public site (mosaid.ma): exact origins allowed to send POST /v1/public/demo-request (CORS on that
   // route only), comma-separated. https, or http on loopback for a local test.
@@ -163,6 +165,9 @@ export interface McpConfig {
   /** Draft tools per connection (M3), counted on top of the general limits. */
   draftsPerMinute: number;
   draftsPerDay: number;
+  /** Draft tools of the whole company, every connection (0223). */
+  companyDraftsPerMinute: number;
+  companyDraftsPerDay: number;
   registerIpMax: number;
 }
 
@@ -214,7 +219,7 @@ export interface Config {
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
 function mcpConfig(
-  e: { MCP_PUBLIC_URL: string; MCP_CONSENT_URL: string; MCP_REDIRECT_URIS: string; MCP_CIMD_HOSTS: string; MCP_DEV_LOOPBACK: string; MCP_CALLS_PER_MIN: number; MCP_CALLS_PER_DAY: number; MCP_COMPANY_CALLS_PER_DAY: number; MCP_DRAFTS_PER_MIN: number; MCP_DRAFTS_PER_DAY: number; MCP_REGISTER_IP_MAX_PER_MIN: number; HOST: string; NODE_ENV?: string | undefined; TRUST_PROXY: string },
+  e: { MCP_PUBLIC_URL: string; MCP_CONSENT_URL: string; MCP_REDIRECT_URIS: string; MCP_CIMD_HOSTS: string; MCP_DEV_LOOPBACK: string; MCP_CALLS_PER_MIN: number; MCP_CALLS_PER_DAY: number; MCP_COMPANY_CALLS_PER_DAY: number; MCP_DRAFTS_PER_MIN: number; MCP_DRAFTS_PER_DAY: number; MCP_COMPANY_DRAFTS_PER_MIN: number; MCP_COMPANY_DRAFTS_PER_DAY: number; MCP_REGISTER_IP_MAX_PER_MIN: number; HOST: string; NODE_ENV?: string | undefined; TRUST_PROXY: string },
   webOrigins: readonly string[],
   bad: string[],
 ): McpConfig | null {
@@ -260,6 +265,8 @@ function mcpConfig(
     companyCallsPerDay: e.MCP_COMPANY_CALLS_PER_DAY,
     draftsPerMinute: e.MCP_DRAFTS_PER_MIN,
     draftsPerDay: e.MCP_DRAFTS_PER_DAY,
+    companyDraftsPerMinute: e.MCP_COMPANY_DRAFTS_PER_MIN,
+    companyDraftsPerDay: e.MCP_COMPANY_DRAFTS_PER_DAY,
     registerIpMax: e.MCP_REGISTER_IP_MAX_PER_MIN,
   };
 }

@@ -165,7 +165,8 @@
     },
     "smart": {
       "order": "Bon de commande"
-    }
+    },
+    "project": "Projet"
   },
   "commandes": {
     "title": "Bons de commande",
@@ -650,6 +651,73 @@
       "other": "Refusé par le serveur : rechargez la page et vérifiez."
     }
   },
+  "newInvoice": {
+    "title": "Nouvelle facture",
+    "intro": "Une facture brouillon est créée, sans numéro. Elle se confirme ensuite depuis la facture (Confirmer). Les montants sont calculés par le serveur.",
+    "customer": "Client",
+    "search": "Nom, 2 lettres min.",
+    "loading": "Chargement…",
+    "none": "Aucun client trouvé.",
+    "failed": "La recherche n'a pas abouti : réessayez.",
+    "change": "Changer",
+    "invoiceDate": "Date de facturation",
+    "dueDate": "Date d'échéance",
+    "datesHint": "Dates facultatives : sans date de facturation, le jour de la confirmation est pris.",
+    "lines": "Lignes",
+    "head": {
+      "item": "Article",
+      "description": "Libellé",
+      "qty": "Quantité",
+      "unit": "Unité",
+      "price": "Prix unitaire",
+      "vat": "TVA"
+    },
+    "line": {
+      "item": "Article, ligne",
+      "description": "Libellé, ligne",
+      "qty": "Quantité, ligne",
+      "unit": "Unité, ligne",
+      "price": "Prix unitaire, ligne",
+      "vat": "TVA, ligne",
+      "remove": "Retirer la ligne"
+    },
+    "noItem": "Sans article",
+    "defaultUnit": "Unité de base",
+    "addLine": "Ajouter une ligne",
+    "remove": "Retirer",
+    "create": "Créer la facture brouillon",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "working": "Création en cours…",
+    "made": "Facture brouillon créée",
+    "problem": {
+      "customer": "Choisissez le client.",
+      "noLines": "Ajoutez au moins une ligne.",
+      "tooMany": "Trop de lignes (200 au plus).",
+      "description": "Chaque ligne sans article a besoin d'un libellé (300 caractères au plus).",
+      "qty": "Une quantité n'est pas un nombre plus grand que 0 avec 3 décimales au plus (99 999 999 999 au maximum).",
+      "price": "Un prix unitaire manque ou n'est pas un montant valable (ex. 1 250,50).",
+      "vat": "Choisissez le taux de TVA de chaque ligne.",
+      "dates": "L'échéance est avant la date de facturation.",
+      "priceDot": "Un prix comme « 12.500 » est ambigu : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500)."
+    },
+    "refusal": {
+      "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
+      "forbidden": "Vous n'avez pas le droit de créer des factures. Rien n'a été créé.",
+      "not_found": "Le client, un article ou une unité n'existe plus pour vous. Rien n'a été créé : corrigez et recommencez.",
+      "partner_mismatch": "Le client ne correspond pas. Rien n'a été créé.",
+      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été créé.",
+      "invalid_quantity": "Une quantité n'est pas valable. Rien n'a été créé.",
+      "invalid_amount": "Un prix n'est pas valable. Rien n'a été créé.",
+      "invalid_rate": "Un taux de TVA n'est plus actif pour votre société. Rien n'a été créé : choisissez-en un autre.",
+      "price_required": "Il manque un prix sur une ligne. Rien n'a été créé.",
+      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
+      "invalid_event": "Le serveur a refusé cette demande et une facture a peut-être déjà été créée : fermez, vérifiez la liste des factures, puis recommencez si besoin.",
+      "other": "Réponse inattendue du serveur : réessayez (aucune facture ne sera faite en double), ou fermez et vérifiez la liste des factures."
+    },
+    "closeToList": "Fermer et revoir la liste",
+    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le."
+  },
   "invoiceDialog": {
     "title": "Créer les factures",
     "field": "Créer une facture",
@@ -847,7 +915,26 @@
       "credit_batch_required": "Un article repris en stock suit des lots : cette note de crédit ne peut pas le remettre en stock d'ici. Annulez ce brouillon et refaites l'avoir sans retour en stock pour cet article.",
       "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les articles abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez."
-    }
+    },
+    "addLine": "Ajouter une ligne",
+    "saveErrors": {
+      "already_decided": "Cette facture n'est plus un brouillon (confirmée ou annulée entre-temps) : rechargez la page, rien n'a été modifié.",
+      "document_linked": "Les lignes d'une facture faite depuis des bons de livraison ne se modifient pas : seules les dates peuvent changer. Rien n'a été modifié.",
+      "over_invoiced": "Une ligne dépasse ce qui reste à facturer sur la commande. Rien n'a été modifié.",
+      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été modifié.",
+      "invalid_quantity": "Une quantité n'est pas valable (elle doit être plus grande que 0). Rien n'a été modifié.",
+      "invalid_amount": "Un prix n'est pas valable. Rien n'a été modifié.",
+      "invalid_rate": "Un taux de TVA n'est plus actif pour votre société : choisissez-en un autre. Rien n'a été modifié.",
+      "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié.",
+      "invalid_event": "Une ligne ne va pas avec sa commande (article changé) ou n'a pas de libellé. Rien n'a été modifié.",
+      "not_found": "La facture, un article ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
+      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé."
+    },
+    "priceDot": "Prix ambigu (« 12.500 ») : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
+    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
+    "savedRecheck": "Enregistré. Un libellé ou un taux de TVA a changé : le Vérificateur devra peut-être approuver la facture à nouveau (Confirmer proposera « Demander la vérification »).",
+    "descriptionKeptLines_one": "Ligne {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-le avant d'enregistrer.",
+    "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer."
   },
   "wholesale": {
     "line": {

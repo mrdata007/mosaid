@@ -26,6 +26,8 @@ describe('MCP settings', () => {
       companyCallsPerDay: 10000,
       draftsPerMinute: 10,
       draftsPerDay: 100,
+      companyDraftsPerMinute: 30,
+      companyDraftsPerDay: 300,
       registerIpMax: 10,
     });
   });

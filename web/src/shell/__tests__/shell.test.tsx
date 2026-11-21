@@ -88,11 +88,14 @@ describe('home grid and menus', () => {
       expect(within(tiles[10] as HTMLElement).getByRole('link', { name: 'Comptabilité' })).toBeInTheDocument();
       // W8: Projet (tile 13) is live for every member
       expect(within(tiles[12] as HTMLElement).getByRole('link', { name: 'Projet' })).toBeInTheDocument();
-      expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(30);
-      expect(grid.querySelectorAll('a.o-app')).toHaveLength(3);
+      // audit S4: Paramètres (tile 33) is live for every member (Mes connexions IA)
+      expect(within(tiles[32] as HTMLElement).getByRole('link', { name: 'Paramètres' })).toBeInTheDocument();
+      expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(29);
+      expect(grid.querySelectorAll('a.o-app')).toHaveLength(4);
       // W10c-5: the live Ventes tile shows our drawn icon; stub tiles keep the one neutral placeholder
       expect(tiles[7]!.querySelector('img.o-app__img')).not.toBeNull();
-      expect(grid.querySelectorAll('img.o-app__img')).toHaveLength(2);
+      // + the live Paramètres tile's own icon (audit S4)
+      expect(grid.querySelectorAll('img.o-app__img')).toHaveLength(3);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -101,8 +104,9 @@ describe('home grid and menus', () => {
   it('pilot build: only the apps the person may open (no stub tile)', async () => {
     renderShell('/', ['sales.view']);
     const grid = await screen.findByRole('region', { name: 'Applications' });
-    // Accueil (every member, first), Ventes and Comptabilité (Factures clients needs sales.view only), Projet (every member, W8)
-    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(4);
+    // Accueil (every member, first), Ventes and Comptabilité (Factures clients needs sales.view only), Projet (every member, W8),
+    // Paramètres (every member: Mes connexions IA, audit S4)
+    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(5);
   });
 
   it('with sales.view the Ventes tile opens its first action', async () => {

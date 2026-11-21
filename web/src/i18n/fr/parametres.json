@@ -7,7 +7,11 @@
     "roles": "Rôles",
     "appareils": "Appareils",
     "societes": "Sociétés",
-    "inscriptions": "Codes d'inscription"
+    "inscriptions": "Codes d'inscription",
+    "assistants-ia": "Assistants IA",
+    "mes-connexions-ia": "Mes connexions IA",
+    "connexions-ia": "Connexions IA",
+    "journal-ia": "Journal IA"
   },
   "recovery": {
     "section": "Récupération du compte",
@@ -582,6 +586,27 @@
     "copyByHandNote": "La copie n'a pas marché. Imprimez la fiche, ou recopiez le mot de passe à la main avant de fermer : il ne sera plus affiché.",
     "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support Mosaid peut lui donner des identifiants."
   },
+  "activityTypes": {
+    "section": "Activités",
+    "title": "Types d'activités",
+    "help": "Les types proposés quand on planifie une activité (Discussion), avec leur délai par défaut.",
+    "name": "Nom",
+    "defaultDays": "Délai par défaut (jours)",
+    "state": "État",
+    "on": "Actif",
+    "off": "Désactivé",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "edit": "Modifier",
+    "editOne": "Modifier {{name}}",
+    "add": "Ajouter un type",
+    "addTitle": "Nouveau type d'activité",
+    "editTitle": "Modifier le type d'activité",
+    "active": "Actif (proposé à la planification)",
+    "save": "Enregistrer",
+    "daysBad": "Le délai est un nombre de jours, de 0 à 365.",
+    "empty": "Aucun type d'activité."
+  },
   "mail": {
     "section": "E-mails automatiques",
     "companyTitle": "E-mails automatiques de la société",
@@ -623,5 +648,82 @@
     "mineNone": "Aucun résumé ne vous concerne.",
     "marchesDigest": "Recevoir le résumé des marchés",
     "ownerSummary": "Recevoir le résumé quotidien"
+  },
+  "ai": {
+    "vendor": {
+      "claude": "Claude",
+      "chatgpt": "ChatGPT",
+      "inspector": "MCP Inspector"
+    },
+    "scope": {
+      "read": "Lecture",
+      "draft": "Brouillons"
+    },
+    "state": {
+      "active": "Active",
+      "expired": "Expirée",
+      "revoked": "Coupée"
+    },
+    "columns": {
+      "label": "Connexion",
+      "person": "Personne",
+      "assistant": "Assistant",
+      "scopes": "Accès",
+      "createdAt": "Reliée le",
+      "lastUsedAt": "Dernière utilisation",
+      "expiresAt": "Expire le",
+      "state": "Statut"
+    },
+    "fields": {
+      "assistant": "Assistant",
+      "scopes": "Accès",
+      "state": "Statut",
+      "createdAt": "Reliée le",
+      "lastUsedAt": "Dernière utilisation",
+      "expiresAt": "Expire le"
+    },
+    "search": {
+      "label": "Connexion",
+      "person": "Personne",
+      "tool": "Outil"
+    },
+    "banner": {
+      "revoked": "Cette connexion est coupée : l'assistant ne peut plus accéder à vos données."
+    },
+    "revoke": "Couper la connexion",
+    "revokeTitle": "Couper la connexion IA",
+    "revokeBody": "« {{label}} » ({{assistant}}) ne pourra plus accéder à vos données. Pour le relier de nouveau, il faudra refaire l'accord depuis l'assistant.",
+    "revokeBack": "Garder",
+    "revoked": "Connexion coupée",
+    "revokeForbidden": "Ce compte ne peut pas couper de connexion IA (téléphone d'atelier).",
+    "revokeNetwork": "Pas de réponse du serveur : la connexion n'a peut-être pas été coupée. Réessayez.",
+    "result": {
+      "ok": "Réussi",
+      "pending": "En cours",
+      "approved": "Accordé",
+      "denied": "Refusé",
+      "rate_limited": "Limite atteinte",
+      "internal": "Erreur",
+      "forbidden_role": "Droit manquant",
+      "not_found": "Introuvable"
+    },
+    "event": {
+      "tool_call": "Appel d'outil",
+      "linked": "Reliée",
+      "revoked": "Coupée",
+      "replay": "Rejeu refusé"
+    },
+    "log": {
+      "at": "Date",
+      "person": "Personne",
+      "assistant": "Assistant",
+      "event": "Événement",
+      "tool": "Outil",
+      "args": "Paramètres",
+      "rows": "Lignes",
+      "duration": "Durée",
+      "result": "Résultat",
+      "ms": "{{value}} ms"
+    }
   }
 }

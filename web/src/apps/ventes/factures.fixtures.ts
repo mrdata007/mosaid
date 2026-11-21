@@ -7,7 +7,10 @@
 // draft, delivery_required for an item line naming neither an order line nor a note when no location is
 // given: 0077 moves no stock for order lines), cancel_draft, request_check,
 // credit_notes.create (a draft credit note of a posted invoice by its line ids, replay-safe, over_credit
-// above what the invoice still carries) and credit_notes.post (AV-… number). Making or
+// above what the invoice still carries) and credit_notes.post (AV-… number). N2: invoices.create with no order
+// (a free-form draft, the customer's name from the demo customers) and invoices.update on a draft (keys left out
+// unchanged, lines replaced, document_linked on lines of a draft made from notes; the order's ceiling is not
+// re-checked here: the api tests own it). Making or
 // cancelling a draft moves the order's Facturé / À facturer like the database does (drafts count as
 // invoiced). Every answer is parsed by the op's output schema. Test data only: the app never sums.
 import {
@@ -22,10 +25,12 @@ import {
   invoicesList,
   invoicesPost,
   invoicesRequestCheck,
+  invoicesUpdate,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
+import { demoCustomers } from './clients.fixtures';
 import { FORM_ORDERS, type DemoOrder, type OrdersState } from './commandes.fixtures';
 
 export type DemoInvoice = NonNullable<OpOutput<typeof invoicesGet>>;
@@ -127,6 +132,11 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     return null;
   };
 
+  const noteInvoices = (noteId: string): DeliveryRow['invoices'] => {
+    const inv = linked.has(noteId) ? invoices.get(linked.get(noteId)!) : undefined;
+    return inv && inv.status !== 'cancelled' ? [{ id: inv.id, displayNumber: inv.displayNumber, status: inv.status }] : [];
+  };
+
   const rowOf = (order: DemoOrder, note: DemoOrder['deliveries'][number]): DeliveryRow => ({
     id: note.id,
     number: note.displayNumber ? Number(note.displayNumber.slice(-4)) : null,
@@ -137,8 +147,11 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     customerId: order.customerId,
     customerName: order.customerName,
     salesOrderId: order.id,
+    salesOrderDisplayNumber: order.displayNumber,
     toInvoice: note.status === 'posted' && !linked.has(note.id) && order.invoiceStatus === 'to_invoice',
     createdAt: '2026-11-16T11:00:00Z',
+    // 0220: the live invoice the note was invoiced on (cancel_draft unlinks it)
+    invoices: noteInvoices(note.id),
   });
 
   const allNotes = () => orders.all().flatMap((o) => (o.status === 'cancelled' ? [] : o.deliveries.map((n) => rowOf(o, n))));
@@ -238,7 +251,9 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       deliveryNoteLineId: null,
       salesOrderLineId: l.salesOrderLineId ?? null,
     }));
-    const inv = draftOf({ id: i.customerId, name: order?.customerName ?? '' }, i.salesOrderId, i, lines);
+    const name = order?.customerName ?? demoCustomers().find((c) => c.id === i.customerId)?.name;
+    if (name === undefined) return fail(404, 'not_found');
+    const inv = draftOf({ id: i.customerId, name }, i.salesOrderId, i, lines);
     invoices.set(inv.id, inv);
     events.set(clientEventId, { hash, id: inv.id });
     if (order) {
@@ -290,6 +305,39 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     before.set(inv.id, ordersOf);
     for (const o of ordersOf) orders.put(invoicedOrder(orders.orderOf(o.id)!, inv, (l) => (onNote(l) ? Number(l.toInvoiceLineQty) : 0)));
     return data({ id: inv.id });
+  }
+
+  /** invoices.update (0076): a draft invoice only; a key left out = unchanged; `lines` replaces them all. */
+  const updates: OpInput<typeof invoicesUpdate>[] = [];
+  function update(i: OpInput<typeof invoicesUpdate>): Answer {
+    const inv = invoices.get(i.invoiceId);
+    if (!inv) return fail(404, 'not_found');
+    if (inv.status !== 'draft') return fail(409, 'already_decided');
+    if (inv.kind !== 'invoice') return fail(400, 'invalid_event');
+    const invoiceDate = i.invoiceDate !== undefined ? i.invoiceDate : inv.invoiceDate;
+    const dueDate = i.dueDate !== undefined ? i.dueDate : inv.dueDate;
+    if (invoiceDate && dueDate && dueDate < invoiceDate) return fail(400, 'invalid_date');
+    let lines = inv.lines;
+    if (i.lines) {
+      if (inv.lines.some((l) => l.deliveryNoteLineId)) return fail(409, 'document_linked');
+      lines = i.lines.map((l, n) => ({
+        lineId: invoiceLineId(inv.id, n + 1),
+        position: n + 1,
+        itemId: l.itemId ?? null,
+        description: l.description ?? '',
+        unitId: l.unitId ?? null,
+        qty: l.qty.toFixed(3),
+        unitPriceCentimes: l.unitPriceCentimes,
+        vatRateBp: l.vatRateBp,
+        ...amounts(l.qty, l.unitPriceCentimes, l.vatRateBp),
+        deliveryNoteLineId: null,
+        salesOrderLineId: l.salesOrderLineId ?? null,
+      }));
+    }
+    const sum = (key: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => lines.reduce((n, l) => n + l[key], 0);
+    invoices.set(inv.id, { ...inv, invoiceDate, dueDate, lines, htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes') });
+    updates.push(i);
+    return data({ ok: true });
   }
 
   function post(i: OpInput<typeof invoicesPost>): Answer {
@@ -419,6 +467,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     { op: invoicesCreate, answer: (i) => create(i as OpInput<typeof invoicesCreate>) },
     { op: invoicesCreateFromDeliveries, answer: (i) => createFromDeliveries(i as OpInput<typeof invoicesCreateFromDeliveries>) },
     fixture(invoicesGet, (i) => invoices.get(i.invoiceId) ?? null),
+    { op: invoicesUpdate, answer: (i) => update(i as OpInput<typeof invoicesUpdate>) },
     fixture(invoicesList, (q) => {
       let rows = [...invoices.values()].map(row);
       const status = q.filters.filter((f) => f === 'draft' || f === 'posted' || f === 'cancelled');
@@ -455,5 +504,5 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     },
   ];
 
-  return { entries, invoices, checkRequests, created: () => seq };
+  return { entries, invoices, checkRequests, updates, created: () => seq };
 }

@@ -486,7 +486,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           </div>
           )}
         </div>
-        {rec !== null && def.chatter && <Chatter record={def.chatter(rec)} />}
+        {rec !== null && def.chatter && grants(granted, def.chatterNeeds ?? []) && <Chatter record={def.chatter(rec)} />}
         </div>
       </div>
       {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}

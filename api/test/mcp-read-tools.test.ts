@@ -18,8 +18,9 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import { makePinHasher } from '../src/auth/pin.js';
 import type { DbPool } from '../src/db.js';
 import { field } from '../src/mcp/format-fr.js';
-import { clean, READ_TOOL_OPS } from '../src/mcp/tools-read.js';
-import { REGISTRY } from '../src/registry/index.js';
+import { clean, READ_TOOL_OPS, hideMfgCosts, hideRunValue } from '../src/mcp/tools-read.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
+import { MCP_INTERNAL_OPS } from '../src/mcp/tools.js';
 import { buildServer } from '../src/server.js';
 import { codeFor, countingHasher, enrolAndLogin, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
 import { poolFor, testConfig } from './helpers.js';
@@ -176,7 +177,7 @@ describe('allow-list', () => {
   it('every mapped op exists, is a read and has no stepUp; quotes.margin_analysis is mapped, projects.journal is not', () => {
     for (const [tool, ops] of Object.entries(READ_TOOL_OPS)) {
       for (const name of ops) {
-        const e = REGISTRY.get(name);
+        const e = REGISTRY.get(name) ?? ((MCP_INTERNAL_OPS as readonly string[]).includes(name) ? INTERNAL_REGISTRY.get(name) : undefined);
         expect([tool, name, Boolean(e), e?.op.stepUp, isRead(name)]).toEqual([tool, name, true, false, true]);
       }
     }
@@ -260,6 +261,12 @@ describe('each tool once (owner): French, DH, dates, printed numbers + ids', () 
     const run1 = await callTool('owner', 'consulter', { type: 'ordres_fabrication', id: run });
     expect(run1.text).toMatch(/^Ordre de fabrication \d{4}-\d{4} — P/);
     expect(JSON.stringify(run1.structured)).not.toContain('"work"');
+    // 0223: no labour, no wage, no output value (materials + labour) anywhere in a run, text or data.
+    for (const out of [JSON.stringify(run1.structured), run1.text]) {
+      expect(out).not.toMatch(/labour|outputValue|Main-d'œuvre|Valeur produite|wage/i);
+    }
+    const fetched = await callTool('owner', 'fetch', { id: `ordres_fabrication:${run}` });
+    expect(JSON.stringify(fetched)).not.toMatch(/labour|outputValue|Main-d'œuvre|Valeur produite/i);
     const nf = await callTool('owner', 'consulter', { type: 'devis', id: randomUUID() });
     expect(nf).toMatchObject({ isError: true, text: 'Introuvable dans Mosaid.' });
   });
@@ -301,6 +308,30 @@ describe('each tool once (owner): French, DH, dates, printed numbers + ids', () 
     const h = await callTool('owner', 'stock', { vue: 'historique_achats', article: C.cat.wood });
     expect(h.isError).toBe(false);
     expect((await callTool('owner', 'stock', { vue: 'historique_achats' })).isError).toBe(true);
+  });
+
+  it('0224: an item that is (or was) made by a production run shows no value nor unit cost; back to normal when not', async () => {
+    const product = await t.asAdmin((q) =>
+      q<{ id: string }>(`INSERT INTO products (company_id, name, photo_path) VALUES ($1, 'Table 0224', 'p/t.jpg') RETURNING id::text AS id`, [C.co.companyId]),
+    );
+    const link = (item: string | null) => t.asAdmin((q) => q(`UPDATE products SET stock_item_id = $2 WHERE id = $1`, [product[0]!.id, item]));
+    try {
+      await link(C.cat.wood);
+      const items = await callTool('owner', 'stock', { vue: 'articles' });
+      expect(items.text).toMatch(/WOOD — Planche bois — stock 100 piece/);
+      expect(items.text).not.toMatch(/WOOD — Planche bois — stock 100 piece — valeur/);
+      const wood = (items.structured as { resultats: Record<string, unknown>[] }).resultats.find((r) => r.id === C.cat.wood)!;
+      expect(wood).not.toHaveProperty('valueCentimes');
+      expect(wood).not.toHaveProperty('unitCostCentimes');
+      const one = await callTool('owner', 'consulter', { type: 'articles', id: C.cat.wood });
+      expect(JSON.stringify(one)).not.toMatch(/valueCentimes|unitCostCentimes|1 000,00 DH/);
+      const moves = await callTool('owner', 'stock', { vue: 'mouvements', texte: 'Planche' });
+      expect(JSON.stringify(moves.structured)).not.toContain('valueCentimes');
+    } finally {
+      await link(null);
+    }
+    const back = await callTool('owner', 'stock', { vue: 'articles' });
+    expect(back.text).toMatch(/WOOD — Planche bois — stock 100 piece — valeur 1 000,00 DH/);
   });
 
   it('chantiers, production, projets, marches', async () => {
@@ -347,8 +378,14 @@ interface Case {
 }
 const page = (d: unknown) => (d as { rows: Data[] }).rows;
 const res = (s: unknown) => (s as { resultats: Data[] }).resultats;
-const DROPPED = new Set(['photoPath', 'fileId', 'work', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
+const DROPPED = new Set(['photoPath', 'fileId', 'work', 'labourCentimes', 'outputValueCentimes', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
 const L20 = { filters: [], search: null, offset: 0, limit: 20 };
+let MADE = new Set<string>();
+const noMfgCost = (r: Data): Data => {
+  if (!MADE.has(String(r.id))) return r;
+  const { valueCentimes: _v, unitCostCentimes: _u, ...rest } = r;
+  return rest as Data;
+};
 
 const CASES: Case[] = [
   { name: 'rechercher clients', tool: 'rechercher', args: () => ({ type: 'clients', texte: 'Client' }), op: 'customers.list', input: () => ({ ...L20, search: { field: 'name', text: 'Client' } }), opRows: page, toolRows: res },
@@ -391,7 +428,8 @@ const CASES: Case[] = [
   { name: 'caisses', tool: 'caisses', args: () => ({}), op: 'cash.registers', input: () => ({}), opRows: (d) => d as Data[], toolRows: (s) => (s as { caisses: Data[] }).caisses },
   { name: 'paiements clients', tool: 'paiements', args: () => ({ sens: 'clients' }), op: 'payments.list', input: () => L20, opRows: page, toolRows: res },
   { name: 'paiements fournisseurs', tool: 'paiements', args: () => ({ sens: 'fournisseurs' }), op: 'supplier_payments.list', input: () => L20, opRows: page, toolRows: res },
-  { name: 'stock articles', tool: 'stock', args: () => ({ vue: 'articles' }), op: 'stock.items', input: () => L20, opRows: page, toolRows: res },
+  // 0224: items made by a production run lose value and unit cost in the tool (MADE is read before the matrix).
+  { name: 'stock articles', tool: 'stock', args: () => ({ vue: 'articles' }), op: 'stock.items', input: () => L20, opRows: (d) => page(d).map(noMfgCost), toolRows: res },
   { name: 'stock disponible', tool: 'stock', args: () => ({ vue: 'disponible' }), op: 'stock.on_hand', input: () => L20, opRows: page, toolRows: res, key: 'itemId' },
   { name: 'stock mouvements', tool: 'stock', args: () => ({ vue: 'mouvements' }), op: 'stock.moves', input: () => L20, opRows: page, toolRows: res },
   { name: 'chantiers liste', tool: 'chantiers', args: () => ({}), op: 'chantiers.list', input: () => L20, opRows: page, toolRows: res, key: 'projectId' },
@@ -427,6 +465,16 @@ function expectSameRow(label: string, toolRow: Data, opRow: Data) {
 }
 
 describe('role matrix: the tool = the op over /v1/op with the same person (phone session)', () => {
+  beforeAll(async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ id: string }>(
+        `SELECT item_id::text AS id FROM stock_movements WHERE company_id = $1 AND movement_type = 'production_output'
+         UNION SELECT stock_item_id::text FROM products WHERE company_id = $1 AND stock_item_id IS NOT NULL`,
+        [C.co.companyId],
+      ),
+    );
+    MADE = new Set(rows.map((r) => r.id));
+  });
   for (const role of ROLES) {
     it(`${role}: same rows, same hidden fields; refused -> French sentence`, async () => {
       for (const c of CASES) {
@@ -635,5 +683,37 @@ describe('construction pack off (0175)', () => {
     }
     const back = await callTool('owner', 'search', { query: 'Villa' });
     expect((back.structured as { results: { id: string }[] }).results.some((x) => x.id === `chantiers:${siteA}`)).toBe(true);
+  });
+});
+
+describe('0223: no labour through stock values', () => {
+  it('a production run move (output, usage, or a reversal) loses its value; other moves keep it', () => {
+    const base = { id: 'm', valueCentimes: 12_345 };
+    expect(hideRunValue({ ...base, type: 'production_output', sourceType: 'production_run' })).not.toHaveProperty('valueCentimes');
+    expect(hideRunValue({ ...base, type: 'issue_production', sourceType: 'production_run' })).not.toHaveProperty('valueCentimes');
+    expect(hideRunValue({ ...base, type: 'reversal', sourceType: 'reversal', reversesId: 'x' })).not.toHaveProperty('valueCentimes');
+    expect(hideRunValue({ ...base, type: 'receipt', sourceType: 'receipt', reversesId: null })).toHaveProperty('valueCentimes', 12_345);
+  });
+});
+
+describe('0224: hideMfgCosts', () => {
+  it('drops value and unit cost on produced items only, asks the list once per tool call', async () => {
+    let asked = 0;
+    const fake = async (name: string): Promise<unknown> => {
+      if (name === 'connectors.produced_items') {
+        asked++;
+        return { ids: ['made'] };
+      }
+      if (name === 'stock.items') return { rows: [{ id: 'made', valueCentimes: 1, unitCostCentimes: 2 }, { id: 'bought', valueCentimes: 3, unitCostCentimes: 4 }], total: 2 };
+      if (name === 'runs.get') return { id: 'r', usages: [{ itemId: 'made', valueCentimes: 5 }, { itemId: 'bought', valueCentimes: 6 }] };
+      if (name === 'items.get') return { id: 'made', valueCentimes: 7, unitCostCentimes: 8 };
+      return { rows: [] };
+    };
+    const call = hideMfgCosts(fake);
+    expect(await call('stock.items', {})).toEqual({ rows: [{ id: 'made' }, { id: 'bought', valueCentimes: 3, unitCostCentimes: 4 }], total: 2 });
+    expect(await call('runs.get', {})).toEqual({ id: 'r', usages: [{ itemId: 'made' }, { itemId: 'bought', valueCentimes: 6 }] });
+    expect(await call('items.get', {})).toEqual({ id: 'made' });
+    expect(await call('customers.list', {})).toEqual({ rows: [] });
+    expect(asked).toBe(1);
   });
 });

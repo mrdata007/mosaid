@@ -669,6 +669,17 @@
   gap: var(--mo-s-3);
 }
 
+/* Audit L5: a record the cell names (e.g. a delivery note's order and invoice), a link when it may be opened */
+.o-cell__link {
+  color: var(--o-color-link);
+  text-decoration: none;
+}
+
+.o-cell__link:hover,
+.o-cell__link:focus-visible {
+  text-decoration: underline;
+}
+
 .o-cell__handle {
   display: inline-block;
   inline-size: var(--o-icon);

@@ -27,6 +27,7 @@ export const READ_TOOL_OPS = {
     'receipts.list',
     'chantiers.list',
     'drive_documents.list',
+    'connectors.produced_items',
   ],
   lister: [
     'customers.list',
@@ -42,6 +43,7 @@ export const READ_TOOL_OPS = {
     'receipts.list',
     'chantiers.list',
     'drive_documents.list',
+    'connectors.produced_items',
   ],
   consulter: [
     'customers.get',
@@ -59,6 +61,7 @@ export const READ_TOOL_OPS = {
     'drive_documents.get',
     'site_requests.get',
     'runs.get',
+    'connectors.produced_items',
   ],
   totaux: [
     'quotes.aggregate',
@@ -75,9 +78,9 @@ export const READ_TOOL_OPS = {
   tva_resume: ['vat.summary'],
   caisses: ['cash.registers'],
   paiements: ['payments.list', 'payments.get', 'supplier_payments.list', 'supplier_payments.get'],
-  stock: ['stock.on_hand', 'stock.items', 'stock.reorder', 'stock.moves', 'transfers.list', 'items.purchase_history'],
+  stock: ['stock.on_hand', 'stock.items', 'stock.reorder', 'stock.moves', 'transfers.list', 'items.purchase_history', 'connectors.produced_items'],
   chantiers: ['chantiers.list', 'chantiers.get', 'site_requests.list'],
-  production: ['runs.list', 'runs.get'],
+  production: ['runs.list', 'runs.get', 'connectors.produced_items'],
   projets: ['projects.list', 'projects.get', 'projects.aggregate'],
   marches: ['tenders.list', 'tenders.get', 'tenders.aggregate', 'guarantees.list', 'guarantees.get'],
   search: [
@@ -94,6 +97,7 @@ export const READ_TOOL_OPS = {
     'receipts.list',
     'chantiers.list',
     'drive_documents.list',
+    'connectors.produced_items',
   ],
   fetch: [
     'customers.get',
@@ -111,6 +115,7 @@ export const READ_TOOL_OPS = {
     'drive_documents.get',
     'site_requests.get',
     'runs.get',
+    'connectors.produced_items',
   ],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -449,8 +454,10 @@ export const GET_TYPES = [...LIST_TYPES, 'demandes_chantier', 'ordres_fabricatio
 /** Keys never sent: file pointers, photos, per-employee work lines (wages), note bodies, UI flags. */
 // Never sent: exact keys, plus any key that names a photo, file, path, note body, secret or hash (a future
 // op field cannot slip through).
-const DROP_RE = /photo|file|path|body|secret|token|hash/i;
-const DROP = new Set(['photoPath', 'fileId', 'work', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
+// 0223 (lead, for Ali): never labour or wages, not even a run's output value (materials + labour: labour
+// would come back by subtraction from the usage values).
+const DROP_RE = /photo|file|path|body|secret|token|hash|labou?r|wage|salar|hourly|dayrate|outputvalue/i;
+const DROP = new Set(['photoPath', 'fileId', 'work', 'labourCentimes', 'outputValueCentimes', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
 
 /** A record as the op returned it: null / absent keys stay absent, strings cut at 300, at most 100 items per list. */
 export function clean(v: unknown): unknown {
@@ -481,6 +488,56 @@ function rowOut(deps: ToolDeps, kind: Kind, r: Row): Row {
 function lineOf(kind: Kind, r: Row): string {
   const f = kind.facts(r);
   return `- ${kind.title(r)}${f.length > 0 ? ` — ${f.join(' — ')}` : ''} (id : ${idOf(kind, r)})`;
+}
+
+/**
+ * 0223 (lead, for Ali): a production run's finished product enters stock at materials + labour, so its
+ * value (or a reversal's, which mirrors it) minus the run's usage values gives the labour back. Those
+ * moves are listed without a value.
+ */
+export function hideRunValue(r: Row): Row {
+  if (r.sourceType === 'production_run' || r.type === 'production_output' || r.type === 'reversal' || r.reversesId) {
+    const { valueCentimes: _v, ...rest } = r;
+    return rest;
+  }
+  return r;
+}
+
+/** The ops whose rows can carry a manufactured item's value or unit cost (0224). */
+const MFG_COST_OPS = new Set(['stock.items', 'items.get', 'stock.moves', 'runs.get']);
+
+/** A row about an item made by a production run: value and unit cost removed (they carry the runs' labour). */
+const dropCost = (r: unknown, itemKey: string, made: ReadonlySet<string>): unknown => {
+  if (!r || typeof r !== 'object' || !made.has(String((r as Row)[itemKey]))) return r;
+  const { valueCentimes: _v, unitCostCentimes: _u, ...rest } = r as Row;
+  return rest;
+};
+
+/**
+ * 0224 (lead, for Ali): every op result that can show an item's stock value or unit cost goes through
+ * here; items that EVER had a production run (connectors.produced_items) lose both. Asked once per tool call.
+ */
+export function hideMfgCosts(call: OpCall): OpCall {
+  let made: Promise<ReadonlySet<string>> | null = null;
+  const produced = () => (made ??= call('connectors.produced_items', {}).then((o) => new Set((o as { ids: string[] }).ids)));
+  return async (name, input) => {
+    const out = await call(name, input);
+    if (!MFG_COST_OPS.has(name) || out === null || typeof out !== 'object') return out;
+    const ids = await produced();
+    const o = out as Row;
+    switch (name) {
+      case 'items.get':
+        return dropCost(o, 'id', ids);
+      case 'stock.items':
+        return Array.isArray(o.rows) ? { ...o, rows: o.rows.map((r) => dropCost(r, 'id', ids)) } : o;
+      case 'stock.moves':
+        return Array.isArray(o.rows) ? { ...o, rows: o.rows.map((r) => dropCost(r, 'itemId', ids)) } : o;
+      case 'runs.get':
+        return Array.isArray(o.usages) ? { ...o, usages: o.usages.map((r) => dropCost(r, 'itemId', ids)) } : o;
+      default:
+        return o;
+    }
+  };
 }
 
 interface Paging {
@@ -661,7 +718,7 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
     work: (args: z.output<S>, call: OpCall) => Promise<ToolOut>,
   ) => {
     server.registerTool(name, { title, description, inputSchema: inputSchema as never, annotations: READ_ANNOTATIONS }, (async (args: z.output<S>, ctx: { http?: { authInfo?: Parameters<typeof runReadTool>[1] } }) =>
-      runReadTool(deps, ctx.http?.authInfo, name, READ_TOOL_OPS[name], args, (call) => work(args, call))) as never);
+      runReadTool(deps, ctx.http?.authInfo, name, READ_TOOL_OPS[name], args, (call) => work(args, hideMfgCosts(call)))) as never);
   };
 
   // mosaid_contexte -------------------------------------------------------------------------------
@@ -996,8 +1053,10 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
       switch (args.vue) {
         case 'articles':
           return listOut(deps, KINDS.articles!, await listPage(call, KINDS.articles!, { ...p, texte: args.texte, filtres: args.filtres }), p, what);
-        case 'mouvements':
-          return listOut(deps, moves, await listPage(call, moves, { ...p, texte: args.texte, filtres: args.filtres }), p, what);
+        case 'mouvements': {
+          const page = await listPage(call, moves, { ...p, texte: args.texte, filtres: args.filtres });
+          return listOut(deps, moves, { ...page, rows: page.rows.map(hideRunValue) }, p, what);
+        }
         case 'transferts':
           return listOut(deps, transfers, await listPage(call, transfers, { ...p, texte: args.texte, filtres: args.filtres }), p, what);
         case 'a_commander': {
@@ -1047,7 +1106,7 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
   tool(
     'production',
     'Production',
-    'Les ordres de fabrication : la liste (recherche par produit ou numéro ; filtres open, closed, cancelled, abnormal, needs_check) ou un ordre par son identifiant (étapes, consommations, coûts si votre rôle les voit).',
+    'Les ordres de fabrication : la liste (recherche par produit ou numéro ; filtres open, closed, cancelled, abnormal, needs_check) ou un ordre par son identifiant (étapes, temps, consommations ; jamais de main-d’œuvre ni de salaire).',
     z.strictObject({ id: idArg.optional(), texte: texteArg.optional(), filtres: filtresArg, page: pageArg, lignes: lignesArg }),
     async (args, call) => {
       const kind = KINDS.ordres_fabrication!;

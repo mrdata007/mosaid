@@ -157,8 +157,9 @@ export const SALES_ENTRIES = [
   }),
 
   registerOp(quotesCreate, {
-    sql: `SELECT app.create_quote($1, $2::jsonb, $3, $4::date)::text AS id`,
-    params: (i) => [i.customerId, linesJson(i.lines), i.projectId, i.validUntil],
+    // 0223: one function; with a clientEventId a repeat returns the same quote, without (NULL) a plain create as before.
+    sql: `SELECT app.create_quote_once($5::uuid, $1, $2::jsonb, $3, $4::date)::text AS id`,
+    params: (i) => [i.customerId, linesJson(i.lines), i.projectId, i.validUntil, i.clientEventId ?? null],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),

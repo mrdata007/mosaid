@@ -3,12 +3,16 @@
 // WhatsApp (drop), Activités; at the end: search, paperclip (the record's documents), followers, Suivre /
 // Abonné(e). Under it: the note composer, the planned activities, the thread. Every write is an op; the
 // database decides who may read and write (app.chatter_require). Buttons that need chatter.post are not
-// drawn when the summary says canPost = false.
+// drawn when the summary says canPost = false. A note can be deleted (notes.delete, after a confirmation) by
+// its author within 24 hours or by an owner; a planned activity's due date can be moved (activities.reschedule).
 import { useQueryClient } from '@tanstack/react-query';
 import {
   activitiesCancel,
   activitiesDone,
   activitiesForRecord,
+  activitiesMine,
+  activitiesMySummary,
+  activitiesReschedule,
   chatterSummary,
   chatterThread,
   followersAdd,
@@ -16,7 +20,9 @@ import {
   followersList,
   followersRemove,
   followersUnfollow,
+  meCompany,
   membersPick,
+  notesDelete,
   notesPost,
   type OpDef,
   type RecordType,
@@ -34,14 +40,16 @@ import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ActivityDialog } from './ActivityDialog';
 import { Thread, type ThreadItem } from './Thread';
+import { DateInput } from '../form/DateInput';
 import { formatDateValue } from '../list/widgets';
+import { mayDeleteNote } from './notes';
 import { initial } from './time';
 import './chatter.css';
 
 export type ChatterRecord = { recordType: z.infer<typeof RecordType>; recordId: string };
 
-/** Ops whose answers change after a chatter write (their cached answers are dropped). */
-const CHATTER_READS: readonly OpDef[] = [chatterSummary, chatterThread, activitiesForRecord, followersList];
+/** Ops whose answers change after a chatter write (their cached answers are dropped; the systray clock's too). */
+const CHATTER_READS: readonly OpDef[] = [chatterSummary, chatterThread, activitiesForRecord, followersList, activitiesMySummary, activitiesMine];
 const PAGE = 30;
 // the documents panel (Drive ops, upload code) loads only when the paperclip is opened
 const RecordDocuments = lazy(() => import('../../apps/documents/RecordDocuments').then((m) => ({ default: m.RecordDocuments })));
@@ -138,7 +146,7 @@ export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?
       )}
       {noteOpen && canPost && <NoteComposer record={record} author={session.displayName} onPosted={refresh} />}
       <PlannedActivities record={record} canPost={canPost} onChanged={refresh} />
-      <ThreadLoader record={record} q={q} now={now} />
+      <ThreadLoader record={record} q={q} now={now} canPost={canPost} onChanged={refresh} />
       {planning && <ActivityDialog record={record} me={session.displayName} now={now} onClose={() => setPlanning(false)} onSaved={() => void refresh()} />}
     </section>
   );
@@ -401,6 +409,7 @@ function PlannedActivities({ record, canPost, onChanged }: { record: ChatterReco
   const client = useApiClient();
   const list = useOp(activitiesForRecord, record);
   const [failure, setFailure] = useState<unknown>(null);
+  const [moving, setMoving] = useState<{ id: string; dueDate: string } | null>(null);
   if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data || list.data.length === 0) return null;
   const act = (p: Promise<unknown>) =>
@@ -430,6 +439,9 @@ function PlannedActivities({ record, canPost, onChanged }: { record: ChatterReco
                 <button type="button" className="o-chatter__link" onClick={() => act(client.callOp(activitiesDone, { activityId: a.id, feedback: null }))}>
                   {t('chatter.markDone')}
                 </button>
+                <button type="button" className="o-chatter__link" onClick={() => setMoving({ id: a.id, dueDate: a.dueDate })}>
+                  {t('chatter.reschedule.open')}
+                </button>
                 <button type="button" className="o-chatter__link" onClick={() => act(client.callOp(activitiesCancel, { activityId: a.id }))}>
                   {t('chatter.cancelActivity')}
                 </button>
@@ -439,14 +451,61 @@ function PlannedActivities({ record, canPost, onChanged }: { record: ChatterReco
         </div>
       ))}
       {failure !== null && <ErrorState error={failure} />}
+      {moving && <RescheduleDialog activity={moving} onClose={() => setMoving(null)} onSaved={onChanged} />}
     </div>
   );
 }
 
-/** First page from the cache (refreshed after each write); older pages on demand (keyset on at, id). */
-function ThreadLoader({ record, q, now }: { record: ChatterRecord; q: string | null; now: Date }) {
+/** Change a planned activity's due date (activities.reschedule: a key left null keeps its value). */
+function RescheduleDialog({ activity, onClose, onSaved }: { activity: { id: string; dueDate: string }; onClose: () => void; onSaved: () => Promise<unknown> }) {
   const { t } = useTranslation('views');
   const client = useApiClient();
+  const id = useId();
+  const [due, setDue] = useState(activity.dueDate);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const save = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await client.callOp(activitiesReschedule, { activityId: activity.id, dueDate: due, assignedUserId: null, summary: null });
+      await onSaved();
+      onClose();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={t('chatter.reschedule.title')}
+      onClose={onClose}
+      buttons={[
+        { label: t('chatter.reschedule.save'), primary: true, disabled: busy || due === '' || due === activity.dueDate, onClick: () => void save() },
+        { label: t('dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <div className="o-activity-form__group">
+        <label className="o-activity-form__label" htmlFor={id}>
+          {t('chatter.plan.due')}
+        </label>
+        <DateInput id={id} value={due} required invalid={false} onChange={(v) => setDue(v ?? '')} />
+      </div>
+      {failure !== null && <ErrorState error={failure} />}
+    </Dialog>
+  );
+}
+
+/** First page from the cache (refreshed after each write); older pages on demand (keyset on at, id). */
+function ThreadLoader({ record, q, now, canPost, onChanged }: { record: ChatterRecord; q: string | null; now: Date; canPost: boolean; onChanged: () => Promise<unknown> }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const session = useSession();
+  // owners may delete any note: me.company says who is one (asked only when the caller may write at all)
+  const company = useOp(meCompany, {}, { enabled: canPost });
+  const isOwner = company.data?.isOwner ?? false;
+  const [deleting, setDeleting] = useState<ThreadItem | null>(null);
   const first = useOp(chatterThread, { ...record, before: null, limit: PAGE, q });
   const [older, setOlder] = useState<{ key: string; items: ThreadItem[]; hasMore: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -476,13 +535,55 @@ function ThreadLoader({ record, q, now }: { record: ChatterRecord; q: string | n
 
   return (
     <>
-      <Thread items={items} now={now} recordType={record.recordType} />
+      <Thread
+        items={items}
+        now={now}
+        recordType={record.recordType}
+        canDelete={canPost ? (item) => mayDeleteNote(item, session.displayName, isOwner, now) : undefined}
+        onDelete={canPost ? setDeleting : undefined}
+      />
       {hasMore && (
         <button type="button" className="o-chatter__link o-chatter__more" disabled={loading} onClick={() => void more()}>
           {t('chatter.loadMore')}
         </button>
       )}
       {failure !== null && <ErrorState error={failure} />}
+      {deleting && <DeleteNoteDialog note={deleting} onClose={() => setDeleting(null)} onDeleted={onChanged} />}
     </>
+  );
+}
+
+/** "Supprimer cette note ?" then notes.delete; the database refuses anyone but the author (24 h) or an owner. */
+function DeleteNoteDialog({ note, onClose, onDeleted }: { note: ThreadItem; onClose: () => void; onDeleted: () => Promise<unknown> }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const remove = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await client.callOp(notesDelete, { noteId: note.id });
+      await onDeleted();
+      onClose();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={t('chatter.deleteNoteTitle')}
+      onClose={onClose}
+      buttons={[
+        { label: t('chatter.deleteNote'), primary: true, disabled: busy, onClick: () => void remove() },
+        { label: t('dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <p>{t('chatter.deleteNoteBody')}</p>
+      <p className="o-chatter__body">{note.body}</p>
+      {failure !== null && <ErrorState error={failure} />}
+    </Dialog>
   );
 }

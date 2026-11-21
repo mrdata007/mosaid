@@ -260,6 +260,39 @@ export function projectDraft(r: Project | null): ProjectDraft {
   };
 }
 
+/** What a won tender hands to a new project (navigation state `{ prefill }`, Marchés next.tsx): name, description, its customer if any. */
+export interface ProjectPrefill {
+  name: string;
+  description: string;
+  customer: { id: string; name: string } | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+
+/** The prefill of a new project from the navigation state, or null when it is not what a won tender writes (every field is checked). */
+export function parseProjectPrefill(state: unknown): ProjectPrefill | null {
+  const raw = state && typeof state === 'object' ? (state as { prefill?: unknown }).prefill : null;
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 5_000) return null;
+  try {
+    const v = JSON.parse(raw) as { name?: unknown; description?: unknown; customer?: { id?: unknown; name?: unknown } | null };
+    if (!isText(v.name, 120) || typeof v.description !== 'string' || v.description.length > 2_000) return null;
+    let customer: ProjectPrefill['customer'] = null;
+    if (v.customer !== null && v.customer !== undefined) {
+      if (!isText(v.customer.id, 40) || !UUID.test(v.customer.id) || !isText(v.customer.name, 200)) return null;
+      customer = { id: v.customer.id, name: v.customer.name };
+    }
+    return { name: v.name, description: v.description, customer };
+  } catch {
+    return null;
+  }
+}
+
+/** A new project started from a won tender: typed fields filled, the rest as a new project starts; saved by the person. */
+export function projectFromPrefill(base: ProjectDraft, p: ProjectPrefill): ProjectDraft {
+  return { ...base, name: p.name, description: p.description, customer: p.customer ? { value: p.customer.id, label: p.customer.name } : null };
+}
+
 /** The fields that changed, as projects.update takes them (a key absent = unchanged). */
 export function projectFields(d: ProjectDraft, r: Project | null) {
   const base = projectDraft(r);
@@ -376,6 +409,11 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
   titleField: { id: 'name', labelKey: pk('fields.name'), widget: 'char', required: true, placeholderKey: pk('create.placeholder'), get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v ?? '') }) },
   title: (r) => r?.name ?? null,
   toDraft: projectDraft,
+  // C1b: "Créer le projet" on a won tender (navigation state, never the URL)
+  prefill: (state, base) => {
+    const p = parseProjectPrefill(state);
+    return p ? projectFromPrefill(base, p) : null;
+  },
   validate: (d) => {
     const e: Record<string, 'required' | 'invalidNumber'> = {};
     if (!d.name.trim()) e.name = 'required';

@@ -21,6 +21,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { employeeBanner, isPhotoMissing, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
 import { NewEmployeePage } from './new';
 import { AddPhotoDialog } from './photo';
+import { HourlyCostAction } from './wage';
 import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
 
 const k = (s: string) => `employes:${s}` as LabelKey;
@@ -134,6 +135,7 @@ const kindOptions = (): Option[] => WORKER_KINDS.map((x) => ({ value: x, label: 
 const tradeOptions = (): Option[] => WORKER_TRADES.map((x) => ({ value: x, label: x }));
 const payOptions = (): Option[] => PAY_BASES.map((x) => ({ value: x, label: i18n.t(`payBasis.${x}`, { ns: 'employes' }) }));
 const EDIT = ['employees.edit'] as const;
+const WAGES_EDIT = ['wages.edit'] as const;
 
 export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
   key: 'employes.form',
@@ -157,12 +159,18 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
   steps: [],
   extraSteps: [],
   // 0198: an employee still on the silhouette: take the real photo (employees.edit)
-  actions: (w) => (w && w.active && isPhotoMissing(w) ? [{ id: 'addPhoto', labelKey: k('photo.add'), primary: true, needs: EDIT, dialog: AddPhotoDialog }] : []),
+  // C4: the hourly cost (employees.set_wage, wages.edit; the server never sends it back)
+  actions: (w) => [
+    ...(w && w.active && isPhotoMissing(w) ? [{ id: 'addPhoto', labelKey: k('photo.add'), primary: true, needs: EDIT, dialog: AddPhotoDialog }] : []),
+    ...(w && w.active ? [{ id: 'hourlyCost', labelKey: k('wage.action'), needs: WAGES_EDIT, dialog: HourlyCostAction }] : []),
+  ],
   banner(w) {
     const b = employeeBanner(w);
     return b ? { tone: b.tone, labelKey: k(b.key) } : null;
   },
   photo: (w) => photoUrl(w?.facePhotoPath),
+  // S3: notes and activities on the employee (chatter type 'employee': employees.view, as this form)
+  chatter: (w) => ({ recordType: 'employee', recordId: w.id }),
   titleField: { id: 'displayName', labelKey: k('fields.displayName'), widget: 'char', required: true, placeholderKey: k('fields.displayNamePlaceholder'), get: (d) => d.displayName, set: (d, v) => ({ ...d, displayName: String(v ?? '') }) },
   // E-10 gear: Imprimer | Archiver · Dupliquer · … — Archiver / Réactiver live (workers.save active)
   gear(w) {

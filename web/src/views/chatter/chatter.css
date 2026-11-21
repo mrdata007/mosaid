@@ -440,3 +440,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* S5: "Supprimer" on a note the caller may delete, after the time */
+.o-chatter__msg-delete {
+  margin-inline-start: var(--o-chatter-btn-gap);
+  font-size: var(--o-menu-header-font);
+}

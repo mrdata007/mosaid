@@ -11,6 +11,9 @@ export { DRAFT_TOOL_OPS, DRAFT_WRITE_OPS } from './tools-draft.js';
 export { READ_TOOL_OPS } from './tools-read.js';
 export type { ToolDeps } from './run.js';
 
+/** Internal (not public) ops the read tools may run; the /mcp route adds them to its registry. */
+export const MCP_INTERNAL_OPS = ['connectors.produced_items'] as const;
+
 /** Every tool -> its ops. */
 export const TOOL_OPS: Readonly<Record<string, readonly string[]>> = { ...READ_TOOL_OPS, ...DRAFT_TOOL_OPS };
 

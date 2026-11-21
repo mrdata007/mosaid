@@ -4,7 +4,9 @@
 // clientEventId: the state stops a replay (a second post answers already_decided: the screen reloads and shows
 // the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub
 // (a note is made from its order: Ventes › Commandes › Créer une livraison). A note's lines are read
-// only (no deliveries.update op). Columns without data in deliveries.list (De, Vers, Document d'origine) are stubs.
+// only (no deliveries.update op). Columns without data in deliveries.list (De, Vers) are stubs.
+// Audit L5 (0220): Document d'origine = the note's order and Facture = its live invoice(s), each a link only when the
+// person may open the target screen (apps/record-links.ts: the target app's and action's codes).
 // GW5: Fait = Retourner (sales.manage) opens the bon de retour dialog (retours.tsx); the lines show "Retourné" (the
 // server's posted returns) and the smart button "Retours" leads to the note's bons de retour. A note with a posted
 // return cannot be cancelled (document_linked, said in plain words by the cancel dialog).
@@ -18,8 +20,9 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
-import { defineList } from '../../views/list/types';
+import { defineList, type CellLink } from '../../views/list/types';
 import { useToast } from '../../views/states/states';
+import type { RecordKind } from '../record-links';
 import type { LabelKey } from '../registry';
 import { DeliveryHoldNotice } from '../ventes/wholesale/CreditHold';
 import { DeliveryInvoiceDialog } from '../ventes/factures.dialog';
@@ -36,6 +39,16 @@ const NO_ID = '00000000-0000-4000-8000-000000000000';
 /** The database's printed number (BL-YYYY-NNNN, 0056); "Brouillon" before posting. */
 export const deliveryNumber = (r: { displayNumber: string | null }) => r.displayNumber ?? i18n.t('picking.status.draft', { ns: 'inventaire' });
 
+type NoteInvoice = DeliveryRow['invoices'][number];
+/** A live invoice of the note (0220): its printed number, "Facture brouillon" before posting. */
+export const noteInvoiceText = (v: NoteInvoice) => v.displayNumber ?? i18n.t('deliveries.invoiceDraft', { ns: 'inventaire' });
+/** The note's order (Document d'origine): its printed number (BC-YYYY-NNNN), "Commande" if the server sent none. */
+const orderText = (r: { salesOrderDisplayNumber: string | null }) => r.salesOrderDisplayNumber ?? i18n.t('deliveries.smart.order', { ns: 'inventaire' });
+
+const link = (kind: RecordKind, id: string, text: string): CellLink => ({ kind, id, text });
+export const noteOriginLinks = (r: DeliveryRow): CellLink[] => (r.salesOrderId ? [link('sales_order', r.salesOrderId, orderText(r))] : []);
+export const noteInvoiceLinks = (r: DeliveryRow): CellLink[] => r.invoices.map((v) => link('invoice', v.id, noteInvoiceText(v)));
+
 export const LIVRAISONS_LIST = defineList({
   op: deliveriesList,
   key: 'inventaire.livraisons.list',
@@ -47,7 +60,8 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'to', labelKey: p('columns.to'), widget: 'text', value: () => null, width: 165, stub: true },
     { id: 'contact', labelKey: p('columns.contact'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.deliveryDate, sort: 'date', width: 137 },
-    { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 187, stub: true },
+    { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: (r) => (r.salesOrderId ? orderText(r) : null), links: noteOriginLinks, width: 187 },
+    { id: 'invoice', labelKey: k('columns.invoice'), widget: 'text', value: (r) => r.invoices.map(noteInvoiceText).join(', ') || null, links: noteInvoiceLinks, width: 140, optional: 'show' },
     { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 85 },
   ],
   search: {
@@ -236,7 +250,11 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   right: [
     { id: 'date', labelKey: p('fields.scheduled'), widget: 'date', get: (_d, r) => r?.deliveryDate ?? null, readOnly: ro, hidden: (r) => r?.status === 'posted' } satisfies DF,
     { id: 'doneDate', labelKey: p('fields.effective'), widget: 'date', get: (_d, r) => r?.deliveryDate ?? null, readOnly: ro, hidden: (r) => r?.status !== 'posted' } satisfies DF,
-    { id: 'origin', labelKey: p('columns.origin'), widget: 'char', get: () => null, stub: true } satisfies DF,
+    // audit L5: the order and the live invoice open their screens (a link only when the person may open it)
+    { id: 'origin', labelKey: p('columns.origin'), widget: 'many2one', opens: 'sales_order', get: (_d, r) => (r?.salesOrderId ? ({ value: r.salesOrderId, label: orderText(r) } satisfies Option) : null), readOnly: ro, hidden: (r) => !r?.salesOrderId } satisfies DF,
+    // 0220: a note is invoiced whole by one invoice (invoices.create_from_deliveries refuses a note already on a live
+    // one), so there is one at most; should there ever be more, the link opens the oldest and the label names them all.
+    { id: 'invoice', labelKey: k('fields.invoice'), widget: 'many2one', opens: 'invoice', get: (_d, r) => (r && r.invoices[0] ? ({ value: r.invoices[0].id, label: r.invoices.map(noteInvoiceText).join(', ') } satisfies Option) : null), readOnly: ro, hidden: (r) => !r?.invoices.length } satisfies DF,
   ],
   tabs: [
     { id: 'operations', labelKey: p('tabs.operations') },

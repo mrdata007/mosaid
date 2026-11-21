@@ -320,11 +320,11 @@ body { padding-top: 0; }
 .conn-cta { text-align: center; margin-top: clamp(40px, 4.6vw, 66px); }
 
 /* ---------- Facts band ---------- */
-.facts { background: var(--indigo-300); color: var(--band); padding-block: var(--sec); }
-.fact { display: flex; justify-content: space-between; align-items: center; gap: clamp(24px, 2.56vw, 37px); min-height: clamp(48px, 6.18vw, 89px); }
-.fact + .fact { margin-top: clamp(24px, 2.06vw, 30px); padding-top: clamp(24px, 2.06vw, 29px); border-top: 1px solid rgba(28, 20, 102, .28); }
-.fact b { font: 800 var(--h1)/.8 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; white-space: nowrap; }
-.fact span { font: 500 clamp(20px, 2.08vw, 30px)/1.25 var(--head); font-stretch: 100%; text-align: end; max-width: 760px; }
+.facts { background: var(--indigo); color: #fff; padding-block: var(--sec); }
+.fact { display: grid; grid-template-columns: clamp(150px, 38vw, 560px) 1fr; align-items: center; gap: clamp(20px, 2.56vw, 37px); min-height: clamp(48px, 6.18vw, 89px); }
+.fact + .fact { margin-top: clamp(24px, 2.06vw, 30px); padding-top: clamp(24px, 2.06vw, 29px); border-top: 1px solid rgba(255, 255, 255, .3); }
+.fact b { justify-self: start; font: 800 var(--h1)/.8 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; white-space: nowrap; }
+.fact span { font: 500 clamp(22px, 2.5vw, 36px)/1.2 var(--head); font-stretch: 100%; text-align: start; }
 
 /* ---------- Sliders ---------- */
 .slider { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-behavior: smooth; }
@@ -526,9 +526,9 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .ctile { font-size: 9.5px; }
   .ctile .icon { width: 24px; height: 24px; }
   .conn__hub img { box-shadow: 0 0 0 10px #fff; }
-  .fact { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .fact { grid-template-columns: 1fr; gap: 8px; }
   .fact b { line-height: 1; }
-  .fact span { font-size: 24px; line-height: 1.17; }
+  .fact span { font-size: 24px; line-height: 1.2; }
   .fact span { text-align: start; }
   .head-row { flex-direction: column; align-items: flex-start; margin-bottom: 28px; }
   .story { grid-template-columns: 1fr; min-height: 0; }

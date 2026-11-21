@@ -128,7 +128,7 @@ export async function beginDraft(
   const rows = await authTx(pool, (c) =>
     c.query<{ call_id: string | null; state: DraftState; event_id: string | null; created_id: string | null }>(
       `SELECT call_id::text AS call_id, state, event_id::text AS event_id, created_id::text AS created_id
-         FROM auth.connector_begin_draft($1, $2, $3::text[], $4, $5, $6, $7, $8, $9, $10, $11)`,
+         FROM auth.connector_begin_draft($1, $2, $3::text[], $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         sha256hex(token),
         tool,
@@ -141,6 +141,8 @@ export async function beginDraft(
         mcp.companyCallsPerDay,
         mcp.draftsPerMinute,
         mcp.draftsPerDay,
+        mcp.companyDraftsPerMinute,
+        mcp.companyDraftsPerDay,
       ],
     ),
   );

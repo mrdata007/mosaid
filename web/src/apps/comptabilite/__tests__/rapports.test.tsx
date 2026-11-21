@@ -1,0 +1,233 @@
+// Audit S6: Balance âgée des clients / fournisseurs (receivables.aging / payables.aging) and Rapport de taxes
+// (vat.summary). The rows are the server's, the amounts shown as they come (no total line: the ops give none), a
+// partner opens his record only for a person who may open it, and the action is refused without the op's code.
+import { mePermissions, payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { formatMoney } from '../../../i18n/format';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider } from '../../../shell/context';
+import { companyServer } from '../../fixtures';
+import { COMPTABILITE, visibleMenu } from '../../registry';
+import { canShift, parseYear, partnerPath, rateText, shiftMonth, thisMonth } from '../rapports';
+
+type Aging = OpOutput<typeof receivablesAging>;
+const ID = { atlas: '11111111-1111-4111-8111-111111111111', nameless: '22222222-2222-4222-8222-222222222222', bois: '33333333-3333-4333-8333-333333333333' } as const;
+const row = (partnerId: string, partnerName: string | null, total: number): Aging[number] => ({
+  partnerId,
+  partnerName,
+  totalOpenCentimes: total,
+  notDueCentimes: 10000,
+  d1To30Centimes: 20000,
+  d31To60Centimes: 0,
+  d61To90Centimes: 0,
+  d90PlusCentimes: 4321,
+  pendingInstrumentsCentimes: 5000,
+  unallocatedCentimes: 0,
+  creditCentimes: 0,
+});
+// a total the columns do not add up to: the web shows it as the server sent it, never its own sum
+const CUSTOMERS: Aging = [row(ID.atlas, 'Atlas Négoce', 1234567), row(ID.nameless, null, 999)];
+const SUPPLIERS: Aging = [row(ID.bois, 'Bois du Nord', 76543)];
+const VAT: OpOutput<typeof vatSummary> = {
+  lines: [
+    { side: 'collected', source: 'invoice', vatRateBp: 2000, baseHtCentimes: 500000, vatCentimes: 100000 },
+    { side: 'deductible', source: 'supplier_invoice', vatRateBp: 550, baseHtCentimes: 20000, vatCentimes: 1100 },
+    { side: 'deductible', source: 'new_kind', vatRateBp: 1000, baseHtCentimes: 100, vatCentimes: 10 },
+  ],
+  settled: [{ side: 'collected', vatCentimes: 80000 }],
+};
+
+const ACCOUNTANT = ['sales.view', 'partners.view', 'payments.view', 'supplier_payments.view', 'purchases.view', 'vat.view'];
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+  const transport = fixtureTransport(
+    [
+      ...(opts.first ?? []),
+      fixture(mePermissions, opts.permissions ?? ACCOUNTANT),
+      ...companyServer(),
+      fixture(receivablesAging, CUSTOMERS),
+      fixture(payablesAging, SUPPLIERS),
+      fixture(vatSummary, VAT),
+    ],
+    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+  );
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+const money = (c: number) => formatMoney(c).replace(/\s/g, ' ');
+const flat = (el: HTMLElement) => (el.textContent ?? '').replace(/\s/g, ' ');
+
+describe('S6 report rules', () => {
+  it('a partner opens his Comptabilité record; rates as percents; months wrap at the year', () => {
+    expect(partnerPath('customers', 'a b')).toBe('/a/comptabilite/clients/a%20b');
+    expect(partnerPath('suppliers', 'x')).toBe('/a/comptabilite/fournisseurs/x');
+    expect(rateText(2000).replace(/\s/g, ' ')).toBe('20 %');
+    expect(rateText(550).replace(/\s/g, ' ')).toBe('5,5 %');
+    expect(shiftMonth({ year: 2026, month: 1 }, -1)).toEqual({ year: 2025, month: 12 });
+    expect(shiftMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
+    expect(shiftMonth({ year: 2026, month: 5 }, 1)).toEqual({ year: 2026, month: 6 });
+    expect(thisMonth(new Date('2026-11-30T23:30:00Z'))).toEqual({ year: 2026, month: 12 });
+  });
+
+  it('the month never leaves the years vat.summary takes (2000..2100); a typed year is four digits in them', () => {
+    expect(shiftMonth({ year: 2100, month: 12 }, 1)).toEqual({ year: 2100, month: 12 });
+    expect(shiftMonth({ year: 2000, month: 1 }, -1)).toEqual({ year: 2000, month: 1 });
+    expect(canShift({ year: 2100, month: 12 }, 1)).toBe(false);
+    expect(canShift({ year: 2100, month: 11 }, 1)).toBe(true);
+    expect(canShift({ year: 2000, month: 1 }, -1)).toBe(false);
+    expect(canShift({ year: 2000, month: 2 }, -1)).toBe(true);
+    expect(parseYear(' 2025 ')).toBe(2025);
+    expect(parseYear('202')).toBeNull();
+    expect(parseYear('2101')).toBeNull();
+    expect(parseYear('1999')).toBeNull();
+    expect(parseYear('20a5')).toBeNull();
+  });
+
+  it('the three reports are menu entries of the pilot build, each behind its op code', () => {
+    const ids = (granted: string[]) => JSON.stringify(visibleMenu(COMPTABILITE, new Set(granted)));
+    expect(ids(['payments.view'])).toContain('"balance-clients"');
+    expect(ids(['payments.view'])).not.toContain('"balance-fournisseurs"');
+    expect(ids(['supplier_payments.view'])).toContain('"balance-fournisseurs"');
+    expect(ids(['vat.view'])).toContain('"rapport-taxes"');
+    expect(ids(['sales.view'])).not.toMatch(/balance-clients|rapport-taxes/);
+  });
+});
+
+describe('S6 Balance âgée des clients', () => {
+  it('one row per customer, the amounts as the server sent them, no total line; the name opens the customer', async () => {
+    const { calls } = renderAt('/a/comptabilite/balance-clients');
+    const link = await screen.findByRole('link', { name: 'Atlas Négoce' });
+    expect(link).toHaveAttribute('href', `/a/comptabilite/clients/${ID.atlas}`);
+    const table = screen.getByRole('table');
+    const rows = within(table).getAllByRole('row');
+    expect(rows).toHaveLength(3); // header + two customers, no total row
+    expect(flat(rows[1]!)).toContain(money(1234567));
+    expect(flat(rows[1]!)).toContain(money(4321));
+    expect(flat(rows[2]!)).toContain('Sans nom');
+    expect(within(table).queryByText(/total général/i)).toBeNull();
+    expect(calls(receivablesAging.name)[0]!.input).toEqual({ asOf: null });
+  });
+
+  it('a chosen day is sent as asOf', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/balance-clients');
+    await screen.findByRole('link', { name: 'Atlas Négoce' });
+    const day = screen.getByRole('textbox', { name: 'Au' });
+    await user.type(day, '31/10/2026{Enter}');
+    await waitFor(() => expect(calls(receivablesAging.name).map((c) => c.input)).toContainEqual({ asOf: '2026-10-31' }));
+  });
+
+  it('a wrong day is refused (nothing sent); a cleared day goes back to today (asOf null)', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/balance-clients');
+    await screen.findByRole('link', { name: 'Atlas Négoce' });
+    const day = screen.getByRole('textbox', { name: 'Au' });
+    await user.type(day, '31/02/2026{Enter}');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(calls(receivablesAging.name).map((c) => c.input)).toEqual([{ asOf: null }]);
+    await user.clear(day);
+    await user.type(day, '15/10/2026{Enter}');
+    await waitFor(() => expect(calls(receivablesAging.name).map((c) => c.input)).toContainEqual({ asOf: '2026-10-15' }));
+    await user.clear(day);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(calls(receivablesAging.name).at(-1)!.input).toEqual({ asOf: null }));
+  });
+
+  it('without the customer screen rights the name is plain text', async () => {
+    renderAt('/a/comptabilite/balance-clients', { permissions: ['payments.view'] });
+    expect(await screen.findByText('Atlas Négoce')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Atlas Négoce' })).toBeNull();
+  });
+
+  it('nobody owes: the empty state', async () => {
+    renderAt('/a/comptabilite/balance-clients', { first: [fixture(receivablesAging, [])] });
+    expect(await screen.findByText("Aucun client ne doit d'argent à cette date.")).toBeInTheDocument();
+  });
+
+  it('without payments.view the screen is refused and the op is never called', async () => {
+    const { calls } = renderAt('/a/comptabilite/balance-clients', { permissions: ['sales.view', 'supplier_payments.view'] });
+    await waitFor(() => expect(document.querySelector('[data-no-access]')).not.toBeNull());
+    expect(calls(receivablesAging.name)).toHaveLength(0);
+  });
+
+  it('a server failure shows the error state', async () => {
+    renderAt('/a/comptabilite/balance-clients', { first: [failure(receivablesAging, 403, 'forbidden_role')] });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('S6 Balance âgée des fournisseurs', () => {
+  it('one row per supplier, linked to the supplier', async () => {
+    const { calls } = renderAt('/a/comptabilite/balance-fournisseurs');
+    const link = await screen.findByRole('link', { name: 'Bois du Nord' });
+    expect(link).toHaveAttribute('href', `/a/comptabilite/fournisseurs/${ID.bois}`);
+    expect(flat(screen.getByRole('table'))).toContain(money(76543));
+    expect(calls(receivablesAging.name)).toHaveLength(0);
+  });
+});
+
+describe('S6 Rapport de taxes', () => {
+  it('the month asked, each line in words, the server amounts, an unknown source as sent; no total', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/rapport-taxes');
+    const lines = await screen.findByRole('region', { name: 'TVA du mois' });
+    expect(within(lines).getByText('Factures clients')).toBeInTheDocument();
+    expect(within(lines).getByText('Factures fournisseurs')).toBeInTheDocument();
+    expect(within(lines).getByText('new_kind')).toBeInTheDocument();
+    expect(within(lines).getAllByRole('row')).toHaveLength(4);
+    expect(flat(lines)).toContain(money(100000));
+    expect(flat(lines)).toContain('5,5 %');
+    const settled = screen.getByRole('region', { name: 'TVA réglée dans le mois' });
+    expect(flat(settled)).toContain(money(80000));
+    expect(within(settled).getAllByRole('row')).toHaveLength(2);
+    const first = calls(vatSummary.name)[0]!.input as { year: number; month: number };
+    expect(first).toEqual(thisMonth());
+    await user.click(screen.getByRole('button', { name: 'Mois précédent' }));
+    await waitFor(() => expect(calls(vatSummary.name).map((c) => c.input)).toContainEqual(shiftMonth(first, -1)));
+  });
+
+  it('a typed year is sent on Enter; a wrong one is said and nothing is sent; the next month stops at December 2100', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/rapport-taxes');
+    await screen.findByRole('region', { name: 'TVA du mois' });
+    const year = screen.getByRole('textbox', { name: 'Année' });
+    await user.clear(year);
+    await user.type(year, '202');
+    expect(year).toHaveValue('202');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Année entre 2000 et 2100, sur 4 chiffres.')).toBeInTheDocument();
+    const before = calls(vatSummary.name).length;
+    await user.clear(year);
+    await user.type(year, '2100{Enter}');
+    await waitFor(() => expect(calls(vatSummary.name).length).toBeGreaterThan(before));
+    expect((calls(vatSummary.name).at(-1)!.input as { year: number }).year).toBe(2100);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Mois' }), '12');
+    await waitFor(() => expect(calls(vatSummary.name).at(-1)!.input).toEqual({ year: 2100, month: 12 }));
+    expect(screen.getByRole('button', { name: 'Mois suivant' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mois précédent' })).toBeEnabled();
+  });
+
+  it('without vat.view the screen is refused and vat.summary never called', async () => {
+    const { calls } = renderAt('/a/comptabilite/rapport-taxes', { permissions: ['payments.view', 'supplier_payments.view'] });
+    await waitFor(() => expect(document.querySelector('[data-no-access]')).not.toBeNull());
+    expect(calls(vatSummary.name)).toHaveLength(0);
+  });
+
+  it('a month with nothing says so', async () => {
+    renderAt('/a/comptabilite/rapport-taxes', { first: [fixture(vatSummary, { lines: [], settled: [] })] });
+    expect(await screen.findByText('Aucune TVA ce mois-ci.')).toBeInTheDocument();
+    expect(screen.getByText('Aucun règlement avec TVA ce mois-ci.')).toBeInTheDocument();
+  });
+});
