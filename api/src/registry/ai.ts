@@ -77,7 +77,7 @@ export const AI_ENTRIES = [
     sql: `SELECT b.warn, b.blocked, b.can_read, b.can_advise, b.limit_micro_usd::bigint AS l, b.spent_micro_usd::bigint AS s
             FROM app.ai_budget_state() b`,
     params: () => [],
-    guard: 'member_no_shop',
+    guard: { permission: 'tenders.view' },
     map: (rows) => {
       const r = rows[0] ?? {};
       return {

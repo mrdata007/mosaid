@@ -33,7 +33,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction, setUserContext, stepUpFresh, type Session, type SessionResolver } from '../executor.js';
+import { inTransaction, setUserContext, accountStepUpFresh, type Session, type SessionResolver } from '../executor.js';
 import { cookieValue, type WebCookies } from '../http.js';
 import { passwordProblem } from './common-passwords.js';
 import { normalisePassword, type PasswordHasher } from './password.js';
@@ -83,7 +83,7 @@ async function freshSession(deps: AccountDeps, conn: DbConn, token: string): Pro
   const s = await deps.sessions(conn, token);
   if (!s) throw new ApiError(401, 'no_session');
   if (s.isShop) throw new ApiError(403, 'forbidden_role');
-  if (!stepUpFresh(s, deps.now())) throw new ApiError(401, 'pin_required');
+  if (!accountStepUpFresh(s, deps.now())) throw new ApiError(401, 'pin_required');
   return s;
 }
 

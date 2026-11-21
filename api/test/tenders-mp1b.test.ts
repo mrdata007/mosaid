@@ -329,4 +329,49 @@ describe('checks.decide expectedRev (stale)', () => {
     await data('checks.decide', tok(A, 'checker'), { checkId: qc, approve: true, note: null });
     expect((await data<Row[]>('company_qualifications.list', v)).find((x) => x.id === q)).toMatchObject({ checkState: 'approved' });
   });
+
+  it('R2-T15-001: approving stale tender_bid, guarantee, or company_qualification with expectedRev omitted -> 409 stale; rejecting still works', async () => {
+    const v = tok(A, 'ventes');
+    const c = tok(A, 'checker');
+
+    // 1. tender_bid
+    const T5 = (
+      await data<{ id: string }>('tenders.create', v, {
+        clientEventId: randomUUID(),
+        reference: 'AO STALE NORV',
+        buyerName: 'B',
+        object: 'O',
+        nature: 'travaux',
+        submissionDeadline: '2030-06-01T10:00',
+        cautionCentimes: 25000,
+      })
+    ).id;
+    await data('tender_lines.save', v, { tenderId: T5, fields: { designation: 'F', quantity: 1, unitPriceCentimes: 100, vatRateBp: 2000 } });
+    const { checkId: tc } = await data<{ checkId: string }>('tenders.request_check', v, { tenderId: T5 });
+    await admin(`UPDATE tenders SET bid_rev = bid_rev + 1 WHERE id = $1`, [T5]);
+    expect(await op('checks.decide', c, { checkId: tc, approve: true, note: null })).toEqual({ status: 409, body: { code: 'stale' } });
+    expect((await data<Row>('checks.get', c, { checkId: tc })).status).toBe('waiting');
+    await data('checks.decide', c, { checkId: tc, approve: false, note: 'Obsolète' });
+    expect((await data<Row>('checks.get', c, { checkId: tc })).status).toBe('rejected');
+
+    // 2. guarantee
+    const G5 = (await data<{ rows: Row[] }>('guarantees.list', v, { tenderId: T5 })).rows[0]!.id as string;
+    await data('guarantees.save', v, { clientEventId: randomUUID(), guaranteeId: G5, fields: { status: 'active', bank: 'BT', reference: 'R-STALE', issuedOn: '2026-11-02' } });
+    const { checkId: gc } = await data<{ checkId: string }>('guarantees.request_check', v, { guaranteeId: G5 });
+    await admin(`UPDATE guarantees SET rev = rev + 1 WHERE id = $1`, [G5]);
+    expect(await op('checks.decide', c, { checkId: gc, approve: true, note: null })).toEqual({ status: 409, body: { code: 'stale' } });
+    expect((await data<Row>('checks.get', c, { checkId: gc })).status).toBe('waiting');
+    await data('checks.decide', c, { checkId: gc, approve: false, note: 'Obsolète' });
+    expect((await data<Row>('checks.get', c, { checkId: gc })).status).toBe('rejected');
+
+    // 3. company_qualification
+    const q5 = (await data<{ id: string }>('company_qualifications.save', v, { fields: { sectorCode: 'Q2', class: '4' } })).id;
+    const { checkId: qc } = await data<{ checkId: string }>('company_qualifications.request_check', v, { qualificationId: q5 });
+    await admin(`UPDATE company_qualifications SET rev = rev + 1 WHERE id = $1`, [q5]);
+    expect(await op('checks.decide', c, { checkId: qc, approve: true, note: null })).toEqual({ status: 409, body: { code: 'stale' } });
+    expect((await data<Row>('checks.get', c, { checkId: qc })).status).toBe('waiting');
+    await data('checks.decide', c, { checkId: qc, approve: false, note: 'Obsolète' });
+    expect((await data<Row>('checks.get', c, { checkId: qc })).status).toBe('rejected');
+  });
 });
+

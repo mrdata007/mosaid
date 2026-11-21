@@ -21,7 +21,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction, stepUpFresh, type SessionResolver } from '../executor.js';
+import { inTransaction, accountStepUpFresh, type SessionResolver } from '../executor.js';
 import { cookieValue, type WebCookies } from '../http.js';
 import type { MailLang } from '../mail/templates.js';
 import { newToken, sha256hex } from './session.js';
@@ -214,7 +214,7 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     // 0194 STOP 3: a fresh PIN first (a code is mailed; the company's daily cap is in the database).
     const fresh = await inTransaction(pool, async (conn) => {
       const s = await deps.sessions(conn, token);
-      return s ? (stepUpFresh(s, deps.now()) ? 'ok' : 'pin_required') : 'no_session';
+      return s ? (accountStepUpFresh(s, deps.now()) ? 'ok' : 'pin_required') : 'no_session';
     });
     if (fresh !== 'ok') return reply.code(401).send({ code: fresh });
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');

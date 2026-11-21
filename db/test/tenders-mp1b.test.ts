@@ -311,4 +311,42 @@ describe('decide_text_check_at: the revision the Checker saw (stale)', () => {
     await expect(decide(as(B, 'owner'), c3, true, r3)).rejects.toThrow('not_found');
     expect(await status(c3)).toBe('waiting');
   });
+
+  it('R2-T15-001: stale tender_bid, guarantee, and company_qualification approvals without expectedRev (or via direct decide_text_check) -> stale; rejecting without expectedRev still works', async () => {
+    const directDecide = (c: UserCtx, check: string, approve: boolean) =>
+      call(c, 'SELECT app.decide_text_check($1, $2, $3)', [check, approve, approve ? null : 'Non']);
+
+    // 1. tender_bid
+    const T = await create(as(A, 'ventes'), { reference: 'STALE-NORV-1', buyer_name: 'B', object: 'O', nature: 'travaux', submission_deadline: '2030-01-01T10:00', caution_centimes: 20000 });
+    await line(as(A, 'ventes'), T, { designation: 'F', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+    const tc = await val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T]);
+    await admin(`UPDATE tenders SET bid_rev = bid_rev + 1 WHERE id = $1`, [T]);
+    await expect(decide(as(A, 'checker'), tc, true, null)).rejects.toThrow('stale');
+    await expect(directDecide(as(A, 'checker'), tc, true)).rejects.toThrow('stale');
+    expect(await status(tc)).toBe('waiting');
+    await decide(as(A, 'checker'), tc, false, null);
+    expect(await status(tc)).toBe('rejected');
+
+    // 2. guarantee
+    const G = (await admin<{ id: string }>('SELECT id::text FROM guarantees WHERE tender_id = $1', [T]))[0]!.id;
+    await call(as(A, 'ventes'), 'SELECT app.guarantee_save($1, $2::jsonb)', [G, JSON.stringify({ status: 'active', bank: 'BT', reference: 'R10', issued_on: '2026-11-02' })]);
+    const gc = await val<string>(as(A, 'ventes'), 'SELECT app.guarantee_request_check($1)::text AS v', [G]);
+    await admin(`UPDATE guarantees SET rev = rev + 1 WHERE id = $1`, [G]);
+    await expect(decide(as(A, 'checker'), gc, true, null)).rejects.toThrow('stale');
+    await expect(directDecide(as(A, 'checker'), gc, true)).rejects.toThrow('stale');
+    expect(await status(gc)).toBe('waiting');
+    await decide(as(A, 'checker'), gc, false, null);
+    expect(await status(gc)).toBe('rejected');
+
+    // 3. company_qualification
+    const Q = await val<string>(as(A, 'ventes'), 'SELECT app.company_qualification_save(NULL, $1::jsonb)::text AS v', [JSON.stringify({ sector_code: 'S2', class: '1' })]);
+    const qc = await val<string>(as(A, 'ventes'), 'SELECT app.company_qualification_request_check($1)::text AS v', [Q]);
+    await admin(`UPDATE company_qualifications SET rev = rev + 1 WHERE id = $1`, [Q]);
+    await expect(decide(as(A, 'checker'), qc, true, null)).rejects.toThrow('stale');
+    await expect(directDecide(as(A, 'checker'), qc, true)).rejects.toThrow('stale');
+    expect(await status(qc)).toBe('waiting');
+    await decide(as(A, 'checker'), qc, false, null);
+    expect(await status(qc)).toBe('rejected');
+  });
 });
+

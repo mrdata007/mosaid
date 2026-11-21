@@ -454,6 +454,7 @@ export const amendmentsApprove = defineOp({
   name: 'amendments.approve',
   input: z.strictObject({ amendmentId: Id, approvedOn: IsoDate.nullable().default(null) }),
   output: Ok,
+  stepUp: true,
 });
 
 // ---- receptions --------------------------------------------------------------------------------
@@ -795,6 +796,7 @@ export const decomptesRecordApproved = defineOp({
     adjustments: z.array(z.strictObject({ code: AdjustmentCode, amountCumBuyerCentimes: Money.nullable() })).max(50).optional(),
   }),
   output: Ok,
+  stepUp: true,
 });
 
 /** contracts.manage. The Checker compares the décompte with the buyer's paper (subject decompte_approved). */

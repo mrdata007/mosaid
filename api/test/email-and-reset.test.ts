@@ -205,9 +205,9 @@ const cred = async (id: string) =>
     )
   )[0]!;
 
-/** The PIN typed again more than 5 minutes ago (the step-up is stale). */
+/** The PIN typed again more than 60 minutes ago (the step-up is stale). */
 const staleStepUp = (b: Browser) =>
-  sql(`UPDATE auth.sessions SET pin_verified_at = now() - interval '6 minutes' WHERE token_hash = $1`, [sha(b.sessionToken!)]);
+  sql(`UPDATE auth.sessions SET pin_verified_at = now() - interval '61 minutes' WHERE token_hash = $1`, [sha(b.sessionToken!)]);
 
 /** Confirms a's current e-mail with the code the sender got. */
 async function confirmMail(a: Active): Promise<void> {

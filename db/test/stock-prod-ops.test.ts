@@ -10,7 +10,7 @@
 //   - company wall: the same event id in another company is another event
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
-import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveInvoiceText, chairLine, createInvoice, postInvoice, seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -297,5 +297,98 @@ describe('0236: inactive locations refused on post / transfer / scrap / count', 
     const tr = await val<string>(o, `SELECT app.transfer_stock_once($1, $2, $3, $4, NULL, 1)::text AS v`, [uuid(), L.cat.wood, L.cat.warehouse, archived]);
     expect(tr).toBeTruthy();
     expect(await level(L.cat.wood, archived)).toBe('1.000');
+  });
+});
+
+describe('0407: document postings refuse inactive locations inside _post_stock_movement (R2-T05-001)', () => {
+  it('refuses post_invoice, confirm_supplier_invoice, post_delivery_note, post_receipt on inactive location; reversal on now-inactive location still succeeds', async () => {
+    const o = L.as('owner');
+    const archived = (
+      await admin<{ id: string }>(
+        `INSERT INTO locations (company_id, kind, name, active) VALUES ($1, 'warehouse', 'Dépôt doc archivé', true) RETURNING id::text AS id`,
+        [L.co.companyId],
+      )
+    )[0]!.id;
+
+    // Seed stock on the location while it is still active so outbound document flows have sufficient stock,
+    // and post a delivery note before archiving so we can verify historical document cancellation too.
+    const histMove = await val<string>(
+      o,
+      `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5, 50000, 'test', NULL)::text AS v`,
+      [L.chair, archived],
+    );
+    const preDn = await val<string>(
+      o,
+      'SELECT app.create_delivery_note_once($1, $2, $3::jsonb, NULL, NULL, $4)::text AS v',
+      [uuid(), L.p.customer, JSON.stringify([{ item_id: L.chair, qty: 1 }]), archived],
+    );
+    await val<number>(o, 'SELECT app.post_delivery_note($1) AS v', [preDn]);
+    expect(await level(L.chair, archived)).toBe('4.000');
+
+    // Prepare draft documents targeting the location while active (or targeting it explicitly on post).
+    const inv = await createInvoice(t, L.as('office'), L.p.customer, [chairLine(L, 1, 10000)]);
+    await approveInvoiceText(t, L, inv);
+
+    const dn = await val<string>(
+      o,
+      'SELECT app.create_delivery_note_once($1, $2, $3::jsonb, NULL, NULL, $4)::text AS v',
+      [uuid(), L.p.customer, JSON.stringify([{ item_id: L.chair, qty: 1 }]), archived],
+    );
+
+    const rcpt = await val<string>(
+      L.as('magasin'),
+      `SELECT app.draft_receipt($1, $2, 'test/bl-arch.jpg', NULL, $3::jsonb)::text AS v`,
+      [uuid(), L.p.supplier, JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty: 2 }])],
+    );
+    await t.asUser(o, (q) =>
+      q('SELECT app.update_receipt_draft($1, $2::jsonb, $3::jsonb)', [
+        rcpt,
+        JSON.stringify({ location_id: archived }),
+        JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty: 2, line_total_centimes: 20000, vat_centimes: 0 }]),
+      ]),
+    );
+
+    const bill = await val<string>(
+      o,
+      `SELECT app.propose_supplier_invoice($1, 'test/bill-arch.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice'::app.payable_kind)::text AS v`,
+      [
+        uuid(),
+        JSON.stringify({
+          supplier_id: L.p.supplier,
+          supplier_ref: 'F-ARCH-0407',
+          invoice_date: '2026-01-15',
+          total_centimes: 20000,
+          vat_centimes: 0,
+        }),
+        JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty: 2, line_total_centimes: 20000, vat_centimes: 0 }]),
+      ],
+    );
+
+    // Archive the location.
+    await admin('UPDATE locations SET active = false WHERE id = $1', [archived]);
+    const n = await moves(L);
+
+    // 1. Counter-sale invoice auto-delivery targeting inactive location -> invalid_movement
+    await expect(postInvoice(t, L.as('office'), inv, archived)).rejects.toThrow('invalid_movement');
+
+    // 2. Supplier bill confirm with direct stock receipt into inactive location -> invalid_movement
+    await expect(val(o, 'SELECT app.confirm_supplier_invoice($1, $2) AS v', [bill, archived])).rejects.toThrow('invalid_movement');
+
+    // 3. Delivery note post out of inactive location -> invalid_movement
+    await expect(val(o, 'SELECT app.post_delivery_note($1) AS v', [dn])).rejects.toThrow('invalid_movement');
+
+    // 4. Receipt post into inactive location -> invalid_movement
+    await expect(val(o, 'SELECT app.post_receipt($1) AS v', [rcpt])).rejects.toThrow('invalid_movement');
+
+    // No stock movements were created by any of the refused document postings.
+    expect(await moves(L)).toBe(n);
+    expect(await level(L.chair, archived)).toBe('4.000');
+
+    // 5. Reversing a historical movement on the now-inactive location (both document cancel and manual reversal) STILL succeeds.
+    await val(o, 'SELECT app.cancel_delivery_note($1, $2)', [preDn, 'annulation historique']);
+    expect(await level(L.chair, archived)).toBe('5.000');
+    const rev = await val<string>(o, `SELECT app.reverse_stock_movement_once($1, $2, 'correction historique')::text AS v`, [uuid(), histMove]);
+    expect(rev).toBeTruthy();
+    expect(await level(L.chair, archived)).toBe('0.000');
   });
 });

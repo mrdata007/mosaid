@@ -12,6 +12,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
+import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -27,7 +28,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
-  return c ? { ...c.ctx, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 6 * 60_000)) } : null;
+  return c ? { ...c.ctx, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) } : null;
 };
 const tokFor = (c: InvoicingCo, userId: string, fresh = true) => {
   const k = `${c.co.companyId}.${userId}.${fresh}`;
@@ -79,7 +80,7 @@ beforeAll(async () => {
   B = await seedInvoicing(t, 'Admin ops B');
   dir = mkdtempSync(join(tmpdir(), 'erp-admin-ops-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions });
   await app.ready();
 });
 afterAll(async () => {

@@ -23,9 +23,20 @@ export interface Session {
   userId: string;
   companyId: string;
   deviceId: string;
-  /** Last PIN check of this session (login or step-up); null for shop phones. */
+  /** When the PIN was really typed in this session (login or step-up); null for shop phones. */
   pinVerifiedAt: Date | null;
   isShop: boolean;
+  /**
+   * Last business step-up op that renewed the sliding window (0410 auth.sessions.step_up_renewed_at);
+   * absent / null = never renewed. Never counts for ACCOUNT_STEP_UP_OPS.
+   */
+  stepUpRenewedAt?: Date | null;
+  /**
+   * Renews the PIN window (sliding, Ali 2026-11-21): called inside the request's transaction, before
+   * SET LOCAL ROLE app_user, when a step-up op passes the PIN gate. Kept only if the op commits.
+   * Only dbSessions sets it; MCP / voice / test resolvers leave it out (nothing to renew).
+   */
+  renewStepUp?: (conn: DbConn) => Promise<void>;
 }
 
 /**
@@ -34,8 +45,49 @@ export interface Session {
  */
 export type SessionResolver = (conn: DbConn, token: string) => Promise<Session | null>;
 
-/** A step-up op needs a PIN check this recent. */
-export const STEP_UP_MS = 5 * 60 * 1000;
+/**
+ * A step-up op needs a PIN check this recent: 60 minutes, SLIDING (Ali 2026-11-21: "not on every
+ * action, not too often"). Each step-up op that commits inside the window renews it
+ * (auth.renew_step_up, 0410, which applies the same 60 minutes), so a person working steadily types the
+ * PIN about once per working session. After 60 minutes without a protected op, after logout or on a
+ * new device, the PIN is asked again. Shared shop / site phones never hold a PIN (null).
+ */
+export const STEP_UP_MS = 60 * 60 * 1000;
+
+/**
+ * Account security keeps a FRESH PIN (lead 2026-11-21): the PIN typed within the last 5 minutes,
+ * never extended by the sliding window. For the routes that change login factors or the e-mail
+ * (password change, /v1/auth/credentials, recovery e-mail start, account e-mail) and the ops below.
+ */
+export const ACCOUNT_STEP_UP_MS = 5 * 60 * 1000;
+
+/**
+ * Step-up ops that change a login factor, a recovery channel, an access grant, a person's or a role's
+ * rights: ACCOUNT_STEP_UP_MS (fresh PIN, never renewed). Rare admin actions (lead ruling after the
+ * independent PIN review, 2026-11-21), so a fresh PIN there respects Ali's "not annoying" rule.
+ */
+export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
+  'people.reset_pin',
+  'people.unlock',
+  'people.unlock_now',
+  'people.unlock_password',
+  'people.set_face',
+  'recovery.set_channel',
+  'recovery.set_email',
+  'enrolments.create',
+  'connectors.approve',
+  'company.set_ai_connectors',
+  'people.issue_credentials',
+  'people.create',
+  'people.create_shop',
+  'people.set_active',
+  'people.set_role',
+  'roles.create',
+  'roles.set_permissions',
+  'roles.set_active',
+  'devices.revoke',
+  'enrolments.cancel',
+]);
 
 const ONLINE_ONLY_BANK_WRITES = new Set([
   bankAccountsAdd.name, bankAccountsEdit.name, bankAccountsDeactivate.name, bankAccountsSetDefault.name,
@@ -83,8 +135,16 @@ export async function setUserContext(conn: DbConn, s: Session): Promise<void> {
   );
 }
 
+/** Business step-up: the PIN typed, or the window renewed by a business step-up op, within STEP_UP_MS. */
 export function stepUpFresh(s: Session, now: Date): boolean {
-  return s.pinVerifiedAt !== null && now.getTime() - s.pinVerifiedAt.getTime() <= STEP_UP_MS;
+  if (s.pinVerifiedAt === null) return false;
+  const last = Math.max(s.pinVerifiedAt.getTime(), s.stepUpRenewedAt?.getTime() ?? 0);
+  return now.getTime() - last <= STEP_UP_MS;
+}
+
+/** Account-security step-up: the PIN itself typed within ACCOUNT_STEP_UP_MS (renewals never count). */
+export function accountStepUpFresh(s: Session, now: Date): boolean {
+  return s.pinVerifiedAt !== null && now.getTime() - s.pinVerifiedAt.getTime() <= ACCOUNT_STEP_UP_MS;
 }
 
 export type PlanAccess = 'full' | 'read_only' | 'blocked';
@@ -155,11 +215,14 @@ export interface GateOp {
 /**
  * The caller checks that need no query: a shared shop phone runs only the ops meant for it (0041
  * review; the database's draft-only role stays the second lock); a step-up op needs a PIN check in the
- * last 5 minutes. For runOp, runBatch's entry, and every step of a batch.
+ * last STEP_UP_MS (60 minutes, sliding: enterAsCaller renews it), or for ACCOUNT_STEP_UP_OPS the PIN
+ * itself typed in the last ACCOUNT_STEP_UP_MS (5 minutes). For runOp, runBatch's entry, and every step of a batch.
  */
 export function checkCaller(session: Session, op: GateOp, now: Date): void {
   if (session.isShop && !op.shop) throw new ApiError(403, 'forbidden_role');
-  if (op.stepUp && !stepUpFresh(session, now)) throw new ApiError(401, 'pin_required');
+  if (op.stepUp && !(ACCOUNT_STEP_UP_OPS.has(op.name) ? accountStepUpFresh(session, now) : stepUpFresh(session, now))) {
+    throw new ApiError(401, 'pin_required');
+  }
 }
 
 /**
@@ -178,6 +241,10 @@ export async function enterAsCaller(
   const session = await deps.sessions(conn, token);
   if (!session) throw new ApiError(401, 'no_session');
   checkCaller(session, op, deps.now());
+  // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
+  // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
+  // nothing (a replay of the same clientEventId, a value set to what it already was).
+  if (op.stepUp && !ACCOUNT_STEP_UP_OPS.has(op.name) && session.renewStepUp) await session.renewStepUp(conn);
   await setUserContext(conn, session);
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);

@@ -6,7 +6,7 @@
 //   name; tasks, minutes, prices and costs stay behind the details rule.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCatalog, seedCompany, seedPartners, type Role, type SeededCompany, type SeededPartners } from '../../db/src/seed.js';
+import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCompany, type SeededPartners, type SeededProduction } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
@@ -16,6 +16,7 @@ import { bearer, poolFor, testConfig } from './helpers.js';
 let t: TestDb;
 let A: SeededCompany;
 let partners: SeededPartners;
+let prod: SeededProduction;
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let siteA = '';
@@ -48,6 +49,7 @@ beforeAll(async () => {
   A = await seedCompany(t, 'BTP Atlas');
   await seedCatalog(t, A.companyId);
   partners = await seedPartners(t, A);
+  prod = await seedProduction(t, A.companyId);
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
@@ -276,3 +278,246 @@ describe('0251: a sales.own-only rep gets the name and nothing else; aggregate c
     expect(await total('chef_chantier')).toEqual([1, 1]); // his chantier
   });
 });
+
+describe('R2-T12-001 (0404): API project, task, and timesheet RPCs enforce chantier site-membership isolation', () => {
+  let pmToken = '';
+  let closableVisible = '';
+
+  async function postOp(name: string, token: string, payload: object) {
+    return app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+  }
+
+  beforeAll(async () => {
+    const owner = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
+    const pmRoleId = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('PM Site Scoped API')::text AS id`))
+    )[0]!.id;
+    await t.asUser(owner, (q) =>
+      q(`SELECT app.set_role_permissions($1, $2::text[])`, [
+        pmRoleId,
+        ['projects.manage', 'tasks.manage', 'costs.view', 'timesheets.log', 'timesheets.approve', 'projects.close'],
+      ]),
+    );
+    const pmUserId = randomUUID();
+    await t.asAdmin(async (q) => {
+      await q(`INSERT INTO public.users (id, display_name) VALUES ($1, 'PM Scoped API')`, [pmUserId]);
+      await q(`INSERT INTO public.memberships (company_id, user_id, role_id, active) VALUES ($1, $2, $3, true)`, [
+        A.companyId,
+        pmUserId,
+        pmRoleId,
+      ]);
+    });
+    // Member of siteA ONLY, NOT siteB, and NO sites.view_all.
+    await data('chantiers.set_members', tok('owner'), {
+      projectId: siteA,
+      members: [
+        { userId: A.userIds.chef_chantier, role: 'chef' },
+        { userId: pmUserId, role: 'chef' },
+      ],
+    });
+    pmToken = `${A.companyId}.pm_scoped`;
+    contexts.set(pmToken, { userId: pmUserId, companyId: A.companyId, deviceId: A.deviceId, isShop: false });
+
+    closableVisible = (
+      await data<{ id: string }>('projects.create', tok('owner'), {
+        clientEventId: randomUUID(),
+        name: 'Projet Closable API',
+      })
+    ).id;
+    await data('projects.accept', tok('owner'), {
+      projectId: closableVisible,
+      salePriceCentimes: 120000,
+      saleVatCentimes: 20000,
+    });
+  });
+
+  it('returns 404 not_found on hidden chantier B for journal, sheet, cost_lines, update, set_health, tasks.create, timesheets.log, projects.close', async () => {
+    const calls: [string, object][] = [
+      ['projects.journal', { projectId: siteB }],
+      ['projects.sheet', { projectId: siteB }],
+      ['projects.cost_lines', { projectId: siteB }],
+      ['projects.update', { projectId: siteB, fields: { description: 'tampered' } }],
+      ['projects.set_health', { projectId: siteB, health: 'off_track' }],
+      ['tasks.create', { clientEventId: randomUUID(), projectId: siteB, title: 'Injected' }],
+      ['tasks.update', { taskId: taskSiteB, fields: { title: 'Tampered' } }],
+      [
+        'timesheets.log',
+        {
+          clientEventId: randomUUID(),
+          employeeId: prod.e1,
+          projectId: siteB,
+          workDate: '2026-11-20',
+          minutes: 60,
+          note: 'injected',
+        },
+      ],
+      ['projects.close', { projectId: siteB }],
+    ];
+    for (const [op, payload] of calls) {
+      const res = await postOp(op, pmToken, payload);
+      expect([op, res.statusCode, (res.json() as { code?: string }).code]).toEqual([op, 404, 'not_found']);
+    }
+  });
+
+  it('succeeds on visible chantier siteA and regular projects for the same operations', async () => {
+    const journal = await data<unknown[]>('projects.journal', pmToken, { projectId: siteA });
+    expect(journal.length).toBeGreaterThan(0);
+    const sheet = await data<Record<string, unknown>>('projects.sheet', pmToken, { projectId: siteA });
+    expect(sheet).toHaveProperty('actual');
+    const costLines = await data<unknown[]>('projects.cost_lines', pmToken, { projectId: siteA });
+    expect(Array.isArray(costLines)).toBe(true);
+    await data('projects.update', pmToken, { projectId: siteA, fields: { description: 'Maj PM' } });
+    await data('projects.set_health', pmToken, { projectId: siteA, health: 'on_track' });
+    const task = await data<{ id: string }>('tasks.create', pmToken, {
+      clientEventId: randomUUID(),
+      projectId: siteA,
+      title: 'Tâche PM API',
+    });
+    expect(task.id).toBeTruthy();
+    await data('tasks.update', pmToken, { taskId: task.id, fields: { title: 'Tâche PM API 2' } });
+    const ts = await data<{ id: string }>('timesheets.log', pmToken, {
+      clientEventId: randomUUID(),
+      employeeId: prod.e1,
+      projectId: siteA,
+      taskId: task.id,
+      workDate: '2026-11-20',
+      minutes: 45,
+      note: 'ok',
+    });
+    expect(ts.id).toBeTruthy();
+    await data('projects.close', pmToken, { projectId: closableVisible });
+  });
+});
+
+
+describe('R2-T11-001 (0405): API chatter and linked Drive docs enforce app.can_see_project', () => {
+  let docSiteB = '';
+  let docReg = '';
+
+  const call = async (name: string, token: string, payload: object) => {
+    const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+    return { status: res.statusCode, body: res.json() as Record<string, unknown> };
+  };
+
+  const seedLinkedDoc = async (folder: string, name: string, recordId: string): Promise<string> => {
+    const ownerCtx = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
+    const fileId = randomUUID();
+    const sha = `${fileId.replace(/-/g, '')}${fileId.replace(/-/g, '')}`;
+    const key = (
+      await t.asUser(ownerCtx, (q) => q<{ v: string }>(`SELECT key_id::text AS v FROM app.drive_upload_key(gen_random_uuid(), $1)`, [`k1:${'A'.repeat(80)}`]))
+    )[0]!.v;
+    await t.asUser(ownerCtx, (q) =>
+      q(`SELECT app.register_file($1, 'drive', 'application/pdf', 100, $2, 'aesgcm-v1', $3)`, [fileId, sha, key]),
+    );
+    return (
+      await t.asUser(ownerCtx, (q) =>
+        q<{ id: string }>(`SELECT app.drive_create_document_once($1, $2, $3, $4, 'project', $5, NULL, NULL, NULL)::text AS id`, [
+          randomUUID(),
+          folder,
+          name,
+          fileId,
+          recordId,
+        ]),
+      )
+    )[0]!.id;
+  };
+
+  beforeAll(async () => {
+    const owner = tok('owner');
+    const ownerCtx = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
+    // Grant production projects.manage + tasks.manage + chatter.post + drive.view (explicitly NO sites.view_all).
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO public.role_permissions (company_id, role_id, permission_code)
+         SELECT $1, $2, p FROM unnest(ARRAY['projects.manage', 'sale_prices.view', 'tasks.manage', 'chatter.post', 'drive.view']) AS p
+         ON CONFLICT DO NOTHING`,
+        [A.companyId, A.roleIds.production],
+      ),
+    );
+    const activityTypeId = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM public.activity_types WHERE company_id = $1 AND key = 'todo' LIMIT 1`, [A.companyId]))
+    )[0]!.id;
+    const folder = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM public.drive_folders WHERE company_id = $1 AND system_key = 'projets'`, [A.companyId]))
+    )[0]!.id;
+    await t.asUser(ownerCtx, (q) =>
+      q(`SELECT app.drive_set_folder_access($1, $2::jsonb)`, [
+        folder,
+        JSON.stringify([{ role_id: A.roleIds.production, level: 'read' }]),
+      ]),
+    );
+
+    for (const [recordType, recordId, body] of [
+      ['project', siteB, 'Note confidentielle Chantier B'],
+      ['project_task', taskSiteB, 'Note confidentielle Tâche B'],
+      ['project', regProject, 'Note Projet Siège'],
+      ['project_task', taskReg, 'Note Tâche Siège'],
+    ] as const) {
+      await data('notes.post', owner, { recordType, recordId, body, clientEventId: randomUUID() });
+      await t.asUser(ownerCtx, (q) =>
+        q(`SELECT app.plan_activity($1, $2, $3, $4, '', current_date, $5, $6)`, [recordType, recordId, activityTypeId, `Act ${body}`, A.userIds.owner, randomUUID()]),
+      );
+    }
+
+    docSiteB = await seedLinkedDoc(folder, 'Secret Chantier B.pdf', siteB);
+    docReg = await seedLinkedDoc(folder, 'Doc Projet Siège.pdf', regProject);
+  });
+
+  it('production (no sites.view_all, non-member of siteB) is blocked from chatter.thread, notes.post, activities.for_record, and drive.record_documents for hidden chantier B and its tasks', async () => {
+    const prod = tok('production');
+
+    for (const [recordType, recordId] of [
+      ['project', siteB],
+      ['project_task', taskSiteB],
+    ] as const) {
+      expect(await call('chatter.thread', prod, { recordType, recordId }), `chatter.thread ${recordType}`).toMatchObject({
+        status: 404,
+        body: { code: 'not_found' },
+      });
+      expect(
+        await call('notes.post', prod, { recordType, recordId, body: 'Intrusion API', clientEventId: randomUUID() }),
+        `notes.post ${recordType}`,
+      ).toMatchObject({
+        status: 404,
+        body: { code: 'not_found' },
+      });
+      expect(await call('activities.for_record', prod, { recordType, recordId }), `activities.for_record ${recordType}`).toMatchObject({
+        status: 404,
+        body: { code: 'not_found' },
+      });
+      expect(await data<{ count: number; rows: unknown[] }>('drive.record_documents', prod, { recordType, recordId }), `drive.record_documents ${recordType}`).toEqual({
+        count: 0,
+        rows: [],
+      });
+    }
+  });
+
+  it('production still accesses chatter and linked Drive docs on visible regular project and task; owner still accesses siteB', async () => {
+    const prod = tok('production');
+    const owner = tok('owner');
+
+    for (const [recordType, recordId] of [
+      ['project', regProject],
+      ['project_task', taskReg],
+    ] as const) {
+      expect((await call('chatter.thread', prod, { recordType, recordId })).status).toBe(200);
+      expect((await call('notes.post', prod, { recordType, recordId, body: 'Note OK', clientEventId: randomUUID() })).status).toBe(200);
+      expect((await call('activities.for_record', prod, { recordType, recordId })).status).toBe(200);
+    }
+    const prodDocs = await data<{ count: number; rows: { id: string }[] }>('drive.record_documents', prod, { recordType: 'project', recordId: regProject });
+    expect(prodDocs.count).toBe(1);
+    expect(prodDocs.rows.map((r) => r.id)).toEqual([docReg]);
+
+    for (const [recordType, recordId] of [
+      ['project', siteB],
+      ['project_task', taskSiteB],
+    ] as const) {
+      expect((await call('chatter.thread', owner, { recordType, recordId })).status).toBe(200);
+      expect((await call('activities.for_record', owner, { recordType, recordId })).status).toBe(200);
+    }
+    const ownerDocs = await data<{ count: number; rows: { id: string }[] }>('drive.record_documents', owner, { recordType: 'project', recordId: siteB });
+    expect(ownerDocs.count).toBe(1);
+    expect(ownerDocs.rows.map((r) => r.id)).toEqual([docSiteB]);
+  });
+});
+

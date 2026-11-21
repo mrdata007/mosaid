@@ -40,12 +40,14 @@ function isValidIsoDate(value: string): boolean {
 
 /**
  * Escape XML 1.0 text and attribute characters.
- * Strips illegal XML 1.0 control characters (keeping TAB 0x09, LF 0x0A, CR 0x0D).
+ * Strips illegal XML 1.0 control characters (keeping TAB 0x09, LF 0x0A, CR 0x0D)
+ * and lone UTF-16 surrogates (preserving valid surrogate pairs such as emojis/astral chars).
  */
 export function escapeXml(value: string): string {
   return value
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, (m) => (m.length === 2 ? m : ''))
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -204,26 +206,75 @@ function renderTaxSubtotals(
   const i3 = `${indent}      `;
   const out: string[] = [];
 
-  for (const vt of vatTotals) {
-    const lineNote = lines.find((l) => l.vatRateBp === vt.vatRateBp && nonEmpty(l.vatExemptionNote))?.vatExemptionNote;
-    const reason = nonEmpty(vt.vatExemptionNote) ?? nonEmpty(lineNote);
-    const catId = taxCategoryId(vt.vatRateBp, reason);
-
+  const pushSubtotal = (
+    htCentimes: number,
+    vatCentimes: number,
+    vatRateBp: number,
+    catId: string,
+    exemptionReason: string | null,
+  ): void => {
     out.push(`${indent}<cac:TaxSubtotal>`);
-    out.push(tag(i1, 'cbc:TaxableAmount', centimesToDecimal(vt.htCentimes), { currencyID: currency }));
-    out.push(tag(i1, 'cbc:TaxAmount', centimesToDecimal(vt.vatCentimes), { currencyID: currency }));
+    out.push(tag(i1, 'cbc:TaxableAmount', centimesToDecimal(htCentimes), { currencyID: currency }));
+    out.push(tag(i1, 'cbc:TaxAmount', centimesToDecimal(vatCentimes), { currencyID: currency }));
     out.push(`${i1}<cac:TaxCategory>`);
     out.push(tag(i2, 'cbc:ID', catId));
-    out.push(tag(i2, 'cbc:Percent', bpToPercent(vt.vatRateBp)));
-    if (reason) {
-      out.push(tag(i2, 'cbc:TaxExemptionReason', reason));
+    out.push(tag(i2, 'cbc:Percent', bpToPercent(vatRateBp)));
+    if (vatRateBp === 0 && catId === DGI_PROFILE.taxCategories.exempt && exemptionReason) {
+      out.push(tag(i2, 'cbc:TaxExemptionReason', exemptionReason));
     }
     out.push(`${i2}<cac:TaxScheme>`);
     out.push(tag(i3, 'cbc:ID', DGI_PROFILE.taxSchemeId));
     out.push(`${i2}</cac:TaxScheme>`);
     out.push(`${i1}</cac:TaxCategory>`);
     out.push(`${indent}</cac:TaxSubtotal>`);
+  };
+
+  const zeroVatTotalsCount = vatTotals.filter((vt) => vt.vatRateBp === 0).length;
+
+  for (const vt of vatTotals) {
+    if (vt.vatRateBp > 0) {
+      pushSubtotal(vt.htCentimes, vt.vatCentimes, vt.vatRateBp, DGI_PROFILE.taxCategories.standard, null);
+      continue;
+    }
+
+    if (zeroVatTotalsCount === 1) {
+      const zeroLines = lines.filter((l) => l.vatRateBp === 0);
+      const exemptLines = zeroLines.filter((l) => nonEmpty(l.vatExemptionNote) !== null);
+      const zeroRatedLines = zeroLines.filter((l) => nonEmpty(l.vatExemptionNote) === null);
+
+      if (exemptLines.length > 0 && zeroRatedLines.length > 0) {
+        if (vt.vatCentimes !== 0) {
+          throw new EinvoiceError(
+            'einvoice_invalid_input',
+            `0% VAT subtotal must have vatCentimes === 0 when splitting E and Z categories, got ${vt.vatCentimes}`,
+          );
+        }
+        const exemptHt = exemptLines.reduce((sum, l) => sum + l.htCentimes, 0);
+        const zeroRatedHt = zeroRatedLines.reduce((sum, l) => sum + l.htCentimes, 0);
+        if (exemptHt + zeroRatedHt !== vt.htCentimes) {
+          throw new EinvoiceError(
+            'einvoice_invalid_input',
+            `0% line HT sum (${exemptHt + zeroRatedHt}) does not equal 0% vatTotals HT (${vt.htCentimes})`,
+          );
+        }
+        const reason = nonEmpty(vt.vatExemptionNote) ?? nonEmpty(exemptLines[0]!.vatExemptionNote);
+        pushSubtotal(exemptHt, 0, 0, DGI_PROFILE.taxCategories.exempt, reason);
+        pushSubtotal(zeroRatedHt, 0, 0, DGI_PROFILE.taxCategories.zeroRated, null);
+        continue;
+      }
+
+      const lineNote = exemptLines[0]?.vatExemptionNote;
+      const reason = nonEmpty(vt.vatExemptionNote) ?? nonEmpty(lineNote);
+      const catId = taxCategoryId(0, reason);
+      pushSubtotal(vt.htCentimes, vt.vatCentimes, 0, catId, reason);
+      continue;
+    }
+
+    const reason = nonEmpty(vt.vatExemptionNote);
+    const catId = taxCategoryId(0, reason);
+    pushSubtotal(vt.htCentimes, vt.vatCentimes, 0, catId, reason);
   }
+
   return out;
 }
 
@@ -336,6 +387,9 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   if (input.lines.length === 0) {
     throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have at least one line');
   }
+  if (input.vatTotals.length === 0) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have at least one VAT subtotal');
+  }
 
   const isCreditNote = input.kind === 'credit_note';
   if (isCreditNote && !nonEmpty(input.correctedInvoiceDisplayNumber)) {
@@ -345,13 +399,16 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     );
   }
 
-  // 5. Verify stored integer totals match (never recompute; refuse inconsistent stored figures).
+  // 5. Verify stored integer totals are non-negative and match (never recompute; refuse inconsistent stored figures).
   if (
     !Number.isSafeInteger(input.htCentimes) ||
     !Number.isSafeInteger(input.vatCentimes) ||
-    !Number.isSafeInteger(input.ttcCentimes)
+    !Number.isSafeInteger(input.ttcCentimes) ||
+    input.htCentimes < 0 ||
+    input.vatCentimes < 0 ||
+    input.ttcCentimes < 0
   ) {
-    throw new EinvoiceError('einvoice_invalid_input', 'Invoice totals must be integer centimes');
+    throw new EinvoiceError('einvoice_invalid_input', 'Invoice totals must be non-negative integer centimes');
   }
   if (input.htCentimes + input.vatCentimes !== input.ttcCentimes) {
     throw new EinvoiceError(
@@ -361,8 +418,17 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   }
   let lineHtSum = 0;
   for (const line of input.lines) {
-    if (!Number.isSafeInteger(line.htCentimes)) {
-      throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} htCentimes must be an integer`);
+    if (!Number.isSafeInteger(line.htCentimes) || line.htCentimes < 0) {
+      throw new EinvoiceError(
+        'einvoice_invalid_input',
+        `Line ${line.position} htCentimes must be a non-negative integer`,
+      );
+    }
+    if (!Number.isSafeInteger(line.unitPriceCentimes) || line.unitPriceCentimes < 0) {
+      throw new EinvoiceError(
+        'einvoice_invalid_input',
+        `Line ${line.position} unitPriceCentimes must be a non-negative integer`,
+      );
     }
     lineHtSum += line.htCentimes;
   }
@@ -375,8 +441,13 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   let vatSubHtSum = 0;
   let vatSubVatSum = 0;
   for (const vt of input.vatTotals) {
-    if (!Number.isSafeInteger(vt.htCentimes) || !Number.isSafeInteger(vt.vatCentimes)) {
-      throw new EinvoiceError('einvoice_invalid_input', 'vatTotals amounts must be integer centimes');
+    if (
+      !Number.isSafeInteger(vt.htCentimes) ||
+      !Number.isSafeInteger(vt.vatCentimes) ||
+      vt.htCentimes < 0 ||
+      vt.vatCentimes < 0
+    ) {
+      throw new EinvoiceError('einvoice_invalid_input', 'vatTotals amounts must be non-negative integer centimes');
     }
     vatSubHtSum += vt.htCentimes;
     vatSubVatSum += vt.vatCentimes;

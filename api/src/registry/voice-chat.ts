@@ -49,6 +49,28 @@ export function voiceChatStatusEntry(o: VoiceChatStatusOptions): RegistryEntry {
   });
 }
 
+/**
+ * company.enable_voice_chat. Refused with 403 voice_chat_off when VOICE_CHAT=off (the plain
+ * REGISTRY holds `available: false`; the server swaps in `available: true` when VOICE_CHAT is on).
+ * Checks app.is_owner() first so non-owners still get 403 forbidden_role.
+ */
+export function companyEnableVoiceChatEntry(available: boolean): RegistryEntry {
+  // Owner only (the database refuses anyone else: forbidden_role); stepUp in the contract.
+  return registerOp(companyEnableVoiceChat, {
+    sql: `SELECT app.set_company_voice_chat(true, $1) AS done`,
+    async prepare(i, { conn }) {
+      if (!available) {
+        const rows = await conn.query<{ ok: boolean }>('SELECT app.is_owner() AS ok');
+        if (!rows[0]?.ok) throw new ApiError(403, 'forbidden_role');
+        throw new ApiError(403, 'voice_chat_off');
+      }
+      return [i.noticeVersion];
+    },
+    guard: 'owner',
+    map: ok,
+  });
+}
+
 export const VOICE_CHAT_ENTRIES = [
   voiceChatStatusEntry({
     available: false,
@@ -56,13 +78,7 @@ export const VOICE_CHAT_ENTRIES = [
     dayMinutes: VOICE_CHAT_DEFAULT_DAY_MINUTES,
     monthMinutes: VOICE_CHAT_DEFAULT_MONTH_MINUTES,
   }),
-  // Owner only (the database refuses anyone else: forbidden_role); stepUp in the contract.
-  registerOp(companyEnableVoiceChat, {
-    sql: `SELECT app.set_company_voice_chat(true, $1) AS done`,
-    params: (i) => [i.noticeVersion],
-    guard: 'owner',
-    map: ok,
-  }),
+  companyEnableVoiceChatEntry(false),
   // Owner only; no PIN.
   registerOp(companyDisableVoiceChat, {
     sql: `SELECT app.set_company_voice_chat(false, NULL) AS done`,

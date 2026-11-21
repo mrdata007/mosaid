@@ -32,7 +32,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction, runOp, setUserContext, stepUpFresh, type SessionResolver } from '../executor.js';
+import { inTransaction, runOp, setUserContext, accountStepUpFresh, type SessionResolver } from '../executor.js';
 import { cookieValue, sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { passwordProblem } from './common-passwords.js';
@@ -188,7 +188,7 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
       const s = await deps.sessions(conn, token);
       if (!s) throw new ApiError(401, 'no_session');
       if (s.isShop) throw new ApiError(403, 'forbidden_role');
-      if (!stepUpFresh(s, deps.now())) throw new ApiError(401, 'pin_required');
+      if (!accountStepUpFresh(s, deps.now())) throw new ApiError(401, 'pin_required');
       await setUserContext(conn, s);
       const may = await conn.query<{ ok: boolean }>(`SELECT app.is_owner() OR app.has_permission('users.manage') AS ok`);
       if (may[0]?.ok !== true) throw new ApiError(403, 'forbidden_role');

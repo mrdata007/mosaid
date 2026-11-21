@@ -15,12 +15,12 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('wholesale contract', () => {
-  it('18 ops, all in ALL_OPS, none step-up; only the four G1 reads are for the shop phone', () => {
+  it('18 ops, all in ALL_OPS; only discount_limits.set is step-up (Ali 2026-11-21: price edits are routine); only the four G1 reads are for the shop phone', () => {
     expect(WHOLESALE_OPS.length).toBe(18);
     for (const o of WHOLESALE_OPS) {
       expect(ALL_OPS).toContain(o);
-      expect(o.stepUp).toBe(false);
     }
+    expect(WHOLESALE_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['discount_limits.set']);
     expect(WHOLESALE_OPS.filter((o) => o.shop).map((o) => o.name).sort()).toEqual(
       ['barcodes.list', 'items.find_by_code', 'items.packaging', 'packagings.list'].sort(),
     );

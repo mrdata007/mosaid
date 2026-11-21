@@ -34,7 +34,7 @@ export const CONNECTORS_ENTRIES = [
   registerOp(aiConnectorsSettings, {
     sql: `SELECT connectors_allowed, drafts_allowed, vendors, consent_version, consent_by_name, consent_at FROM app.ai_connector_settings()`,
     params: () => [],
-    guard: 'member_no_shop',
+    guard: 'owner',
     map: (rows) => {
       const r = rows[0] ?? {};
       return {

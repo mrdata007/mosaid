@@ -48,7 +48,7 @@ const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: b
 const sessions: SessionResolver = async (_conn, token) => {
   const c = contexts.get(token);
   if (!c) return null;
-  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) };
+  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) };
 };
 const tok = (c: SeededCompany, role: Role, fresh = true): string => {
   const k = `${c.companyId}.${role}.${fresh}`;
@@ -577,6 +577,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payables.aging': async () => ({ asOf: '2026-01-31' }),
   'vat.summary': async () => ({ year: 2026, month: 1 }),
   'cash.registers': async () => ({}),
+  'cash.create_register': async () => ({ clientEventId: randomUUID(), name: `Caisse ${uniq()}` }),
   'payments.record': async () => ({ clientEventId: randomUUID(), customerId: customer, method: 'transfer', amountCentimes: 1000, paidOn: '2026-01-15' }),
   'supplier_payments.record': async () => ({ clientEventId: randomUUID(), supplierId: supplier, method: 'transfer', amountCentimes: 1000, paidOn: '2026-01-15' }),
   'credit_notes.create': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }),
@@ -1095,6 +1096,7 @@ function allowedFor(r: Role, g: Guard): boolean {
   if (g === 'member' || g === 'member_no_shop') return true;
   if (g === 'owner') return r === 'owner';
   if (g === 'users_admin') return held.includes('users.manage');
+  if ('anyOf' in g) return r === 'owner' || g.anyOf.some((c) => held.includes(c));
   return held.includes(g.permission);
 }
 
@@ -1147,8 +1149,11 @@ describe('Task 4 cases through the API', () => {
     const r = await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece, photoPath: fileRef() });
     expect(r.status).toBe(200);
     const id = (r.body.data as { id: string }).id;
-    const items = (await op('items.list', SHOP)).body.data as { id: string; code: string; qtyBase: string }[];
+    const items = (await op('items.list', SHOP)).body.data as { id: string; code: string; qtyBase: string | null }[];
+    // The shop account here sits on the worker role: production.draft shows the quantity again (0410).
     expect(items.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
+    const officeItems = (await op('items.list', tok(A, 'office'))).body.data as { id: string; code: string; qtyBase: string | null }[];
+    expect(officeItems.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
     expect(await op('items.save', tok(A, 'worker'), { id, name: 'x' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('items.save', tok(B, 'office'), { id, name: 'x' })).toEqual({ status: 404, body: { code: 'not_found' } });
     // A photo that is not a file:<uuid> never reaches the database (0041).
@@ -1193,7 +1198,8 @@ describe('shop probe: every registry op as the shop phone', () => {
       got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
       // The shop account here sits on the worker role: a shop op its role lacks (receipts.draft needs
       // purchases.draft, held by Magasin) is refused by the database, with the same code.
-      want[e.op.name] = e.op.shop && allowedFor('worker', e.guard) ? 'ok' : '403 forbidden_role';
+      const shopAllowed = allowedFor('worker', e.guard) || (typeof e.guard === 'object' && 'anyOf' in e.guard && e.guard.allowShop === true);
+      want[e.op.name] = e.op.shop && shopAllowed ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
   }, 240_000); // one call per registry op (as the plan-gate sweeps): times out at 30 s under load
