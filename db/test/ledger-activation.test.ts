@@ -608,13 +608,36 @@ describe('pause and resume', () => {
     expect(await badChecks(c.owner)).toEqual([]);
   });
 
+  it('nothing dated before the start can be typed during a pause (period_locked), a late bill slides, and resume then succeeds', async () => {
+    const c = await fresh();
+    await activate(c.owner, '2026-01-01');
+    const co = c.co.companyId;
+    await t.asUser(c.owner, (q) => q('SELECT app.ledger_pause()'));
+    const draft = await createInvoice(t, c.as('office'), c.p.customer, [serviceLine(10000, 'Vieille')], '2025-11-05');
+    await approveInvoiceText(t, c, draft);
+    await expect(postInvoice(t, c.as('office'), draft, c.cat.warehouse)).rejects.toThrow('period_locked');
+    await expect(custPay(c, 'transfer', 1000, '2025-12-20')).rejects.toThrow('period_locked');
+    await expect(mv(c, 'receipt', c.cat.wood, 1, 5000, '2025-10-01T10:00:00Z')).rejects.toThrow('period_locked');
+    await expect(val(c.as('admin'), `SELECT app.post_cash_movement($1, 'opening', 100, '2025-12-01')::text AS v`, [c.box])).rejects.toThrow('period_locked');
+    await expect(val(c.as('office'), `SELECT app.set_customer_opening_balance($1, 45000, '2025-12-01', '2025-12-01')::text AS v`, [c.p.customer])).rejects.toThrow('period_locked');
+    // a supplier bill dated before the start is allowed (it slides, as when live)
+    const late = await bill(c, 1200, 200, freeLine(1200, 200), '2025-12-15');
+    await t.asUser(c.owner, (q) => q('SELECT app.ledger_resume_once($1)', [randomUUID()]));
+    expect((await settings(co)).live).toBe(true);
+    const e = (await rows<{ d: string; doc: string }>(`SELECT entry_date::text AS d, doc_date::text AS doc FROM ledger_entries WHERE company_id = $1 AND source_type = 'supplier_invoice' AND source_id = $2`, [co, late]))[0]!;
+    expect(e).toEqual({ d: '2026-01-01', doc: '2025-12-15' });
+    expect(await badChecks(c.owner)).toEqual([]);
+  });
+
   it('resume refuses while the checks differ (ledger_mismatch) and leaves the ledger paused', async () => {
     const c = await fresh();
     await activate(c.owner, '2026-01-01');
     const co = c.co.companyId;
     await t.asUser(c.owner, (q) => q('SELECT app.ledger_pause()'));
-    // a customer invoice typed during the pause but dated BEFORE the start: never booked, so it stays unhandled
-    await postInv(c, [serviceLine(10000, 'Vieille')], '2025-11-05');
+    // a synthetic correction on a customer account, with no document behind it
+    const acc = async (code: string): Promise<string> => (await rows<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = $2`, [co, code]))[0]!.id;
+    const lines = JSON.stringify([{ account_id: await acc('3421'), credit: 500, customer_id: c.p.customer }, { account_id: await acc('5141'), debit: 500 }]);
+    await t.asAdmin((q) => q(`SELECT app._ledger_post($1, 'OD', '2026-02-01', '2026-02-01', 'auto', 'test', $2, 'x', 'test', $3::jsonb, 'refuse')`, [co, randomUUID(), lines]));
     await expect(t.asUser(c.owner, (q) => q('SELECT app.ledger_resume_once($1)', [randomUUID()]))).rejects.toThrow('ledger_mismatch');
     expect((await settings(co)).live).toBe(false);
   });
@@ -666,19 +689,25 @@ describe('stock reversals in the replay and after the start', () => {
 });
 
 describe('expense cancelled after a carried-in confirm', () => {
-  it('a cash expense confirmed in 2025 and cancelled in 2026 reverses its own lines: events handled, cash and checks right', async () => {
+  it('an expense with VAT confirmed in 2025 (cash and bank) and cancelled in 2026 reverses its own lines: events handled, every blocking row 0', async () => {
     const c = await fresh();
     await val(c.as('admin'), `SELECT app.post_cash_movement($1, 'opening', 100000, '2025-01-05')::text AS v`, [c.box]);
     const id = await expense(c, { expense_date: '2025-06-10', paid_from: 'cash', cash_register_id: c.box });
+    const id2 = await expense(c, { expense_date: '2025-06-11', paid_from: 'bank', total_centimes: 12000, vat_centimes: 2000 });
     await activate(c.owner, '2026-01-01');
     const co = c.co.companyId;
     expect(await reasonOf(co, 'expense', id, 'confirm')).toBe('before_start');
     await cancelExpense(c, id);
+    await cancelExpense(c, id2);
     expect(await reasonOf(co, 'expense', id, 'cancel')).toBe('posted');
+    expect(await reasonOf(co, 'expense', id2, 'cancel')).toBe('posted');
     expect(await balance(co, '5161')).toBe(100000 - 24000 + 24000);
     const r = await allChecks(c.owner);
     expect(r.find((x) => x.code === 'events_posted')!.diff).toBe('0');
     expect(r.find((x) => x.code === 'cash:' + c.box)!.diff).toBe('0');
+    expect(r.find((x) => x.code === 'purchase_vat_docs')!.diff).toBe('0');
+    expect(await badChecks(c.owner)).toEqual([]);
+    await expectLedgerClean(t, c.owner);
   });
 });
 

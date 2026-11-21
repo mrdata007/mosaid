@@ -1,7 +1,7 @@
 -- 0243_ledger_checks_union.sql
 -- Integration of Tasks 4, 5, 6 (and 7): the ONLY file that restates app.ledger_checks. Later tasks ship their own
 -- app._ledger_checks_<area> function and the lead adds one UNION line here (edited in place while the range is unmerged).
---   core rows (balanced, unbalanced_entries) UNION ALL _ledger_checks_sales / _purchases / _treasury / _stock.
+--   core rows (balanced, unbalanced_entries) UNION ALL _ledger_checks_sales / _purchases / _treasury / _stock / _activation (Task 8: events_posted, opening_account).
 --   The area functions keep their grants to app_user (each one requires ledger.view itself and reads the caller's company);
 --   tests read them directly.
 -- Restated here (verdict-t6 I2 / I3, verdict-t5 L1 / L2):
@@ -40,6 +40,7 @@ CREATE OR REPLACE FUNCTION app.ledger_checks(p_as_of date DEFAULT NULL)
     RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_purchases(p_as_of) a;
     RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_treasury(p_as_of) a;
     RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_stock(p_as_of) a;
+    RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_activation(p_as_of) a;
   END
   $$;
 
@@ -269,7 +270,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NUL
                AND (p_as_of IS NULL OR en.entry_date <= p_as_of)) q
       LEFT JOIN public.supplier_invoices s ON q.source_type = 'supplier_invoice' AND s.company_id = v_company AND s.id = q.source_id
       LEFT JOIN public.expenses x ON q.source_type = 'expense' AND x.company_id = v_company AND x.id = q.source_id
-      LEFT JOIN LATERAL (SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) AS v
+      LEFT JOIN LATERAL (SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) AS v, count(DISTINCT c.id) AS n
                            FROM public.ledger_entries c
                            JOIN public.ledger_lines l ON l.company_id = c.company_id AND l.entry_id = c.id AND l.vat_base_centimes IS NOT NULL
                           WHERE c.company_id = v_company AND c.source_type = 'expense' AND c.source_id = q.source_id AND c.source_event = 'confirm'
@@ -283,6 +284,12 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NUL
                  ELSE false
                END
              WHEN q.source_event = 'confirm' THEN q.v NOT IN (0, x.vat_centimes)
+             -- Task 8: the confirm was carried in at activation (source row before_start, no entry): the cancel reverses the
+             -- deductible VAT of the document, so 0 >= V >= -vat, like a bill credit note.
+             WHEN cv.n = 0 AND EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                                        WHERE ev.company_id = v_company AND ev.source_type = 'expense' AND ev.source_id = q.source_id
+                                          AND ev.source_event = 'confirm' AND ev.reason = 'before_start')
+               THEN NOT (q.v <= 0 AND q.v >= -x.vat_centimes)
              ELSE q.v <> -cv.v
            END;
     RETURN QUERY SELECT 'purchase_vat_docs'::text, 'TVA récupérable : écritures bornées par les documents'::text, 0::bigint, v_n, v_n, true;

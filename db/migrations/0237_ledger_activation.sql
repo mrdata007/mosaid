@@ -44,9 +44,7 @@
 --
 -- Choices where the plan left room (written down in STATUS.md): one carry-in entry per family (customers, suppliers, stock,
 -- cash, instruments) so each reads "Dr account / Cr 8900"; the result of a resume is the company id; a paused company can only
--- be switched back on with ledger_resume_once (ledger_activate then answers invalid_transition); a replayed event dated before
--- books_start (a document typed during a pause) is NOT booked: it stays in events_posted and the resume is refused until the
--- accountant has dealt with it. New error codes raised here: basis_conflict, ledger_mismatch (to add to contract / api / web).
+-- be switched back on with ledger_resume_once (ledger_activate then answers invalid_transition); a document dated before books_start can no longer be typed during a pause (H2 guard triggers: period_locked), except supplier bills / expenses, which slide at the replay. New error codes raised here: basis_conflict, ledger_mismatch (to add to contract / api / web).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. ledger_activations
@@ -95,6 +93,68 @@ CREATE FUNCTION app.tg_ledger_settings_paused_guard() RETURNS trigger
   $$;
 CREATE TRIGGER ledger_settings_paused_guard BEFORE UPDATE OF stock_posting ON public.ledger_settings
   FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_settings_paused_guard();
+
+-- Security read H2: once a company has been activated (live OR paused) nothing can be typed into the carried-in past. While
+-- the ledger is live the posters refuse it (period_locked); while it is PAUSED the triggers are silent, so these BEFORE
+-- triggers say the same thing at entry time. Covered: invoices / credit notes / customer openings (becoming posted), the
+-- release of a retenue, payment status rows, cash box moves that post by themselves (opening, to_bank, from_bank,
+-- count_adjustment), stock movements, VAT withholdings (record and cancel), supplier openings. NOT covered on purpose: supplier
+-- bills and expenses dated before the start (live they slide to the first open day; the replay of a resume does the same).
+CREATE FUNCTION app.tg_ledger_pause_past_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_set  public.ledger_settings;
+    v_date date;
+  BEGIN
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = NEW.company_id;
+    IF NOT FOUND OR v_set.live OR v_set.books_start IS NULL THEN
+      RETURN NEW;
+    END IF;
+    IF TG_TABLE_NAME = 'invoices' THEN
+      IF NEW.status = 'posted' AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'posted') THEN
+        v_date := NEW.invoice_date;
+      END IF;
+    ELSIF TG_TABLE_NAME = 'invoice_holdbacks' THEN
+      IF NEW.released_on IS NOT NULL AND (TG_OP = 'INSERT' OR OLD.released_on IS NULL) THEN
+        v_date := NEW.released_on;
+      END IF;
+    ELSIF TG_TABLE_NAME = 'payment_status_history' THEN
+      v_date := NEW.on_day;
+    ELSIF TG_TABLE_NAME = 'cash_movements' THEN
+      IF NEW.kind IN ('opening', 'to_bank', 'from_bank', 'count_adjustment') THEN
+        v_date := NEW.occurred_on;
+      END IF;
+    ELSIF TG_TABLE_NAME = 'stock_movements' THEN
+      v_date := app._casablanca_day(NEW.occurred_at);
+    ELSIF TG_TABLE_NAME = 'ledger_vat_withholdings' THEN
+      v_date := CASE WHEN TG_OP = 'INSERT' THEN NEW.withheld_on ELSE NEW.cancelled_on END;
+    ELSIF TG_TABLE_NAME = 'supplier_invoices' THEN
+      IF NEW.kind::text = 'opening' AND NEW.status::text = 'confirmed' AND (TG_OP = 'INSERT' OR OLD.status::text IS DISTINCT FROM 'confirmed') THEN
+        v_date := NEW.invoice_date;
+      END IF;
+    END IF;
+    IF v_date IS NOT NULL AND v_date < v_set.books_start THEN
+      RAISE EXCEPTION 'period_locked';
+    END IF;
+    RETURN NEW;
+  END
+  $$;
+CREATE TRIGGER ledger_pause_guard BEFORE INSERT OR UPDATE OF status ON public.invoices
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_pause_past_guard();
+CREATE TRIGGER ledger_pause_guard BEFORE INSERT OR UPDATE OF released_on ON public.invoice_holdbacks
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_pause_past_guard();
+CREATE TRIGGER ledger_pause_guard BEFORE INSERT ON public.payment_status_history
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_pause_past_guard();
+CREATE TRIGGER ledger_pause_guard BEFORE INSERT ON public.cash_movements
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_pause_past_guard();
+CREATE TRIGGER ledger_pause_guard BEFORE INSERT ON public.stock_movements
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_pause_past_guard();
+CREATE TRIGGER ledger_pause_guard BEFORE INSERT OR UPDATE OF cancelled_at ON public.ledger_vat_withholdings
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_pause_past_guard();
+CREATE TRIGGER ledger_pause_guard BEFORE INSERT OR UPDATE OF status ON public.supplier_invoices
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_pause_past_guard();
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. The events the triggers expect, and which of them have no source-event row yet
@@ -442,7 +502,8 @@ CREATE FUNCTION app._ledger_carry_in(p_company uuid, p_start date) RETURNS integ
 -- ---------------------------------------------------------------------------------------------
 
 -- Every pending event dated on or after p_from, through the posters, in date order (originals before reversals on the same
--- day). Events dated before p_from are left alone. Returns how many events were handed to a poster.
+-- day). Events dated before p_from are left alone, except supplier bills and expenses (they slide to the first open day, as when
+-- live; at activation the carry-in has already marked the old ones). Returns how many events were handed to a poster.
 CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -454,7 +515,7 @@ CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
     FOR r IN
       SELECT p.source_type, p.source_id, p.source_event
         FROM app._ledger_pending_events(p_company) p
-       WHERE p.event_date >= p_from
+       WHERE p.event_date >= p_from OR p.source_type IN ('supplier_invoice', 'expense')   -- bills / expenses typed during a pause slide (H2)
        ORDER BY p.event_date, p.rnk, p.ord1, p.ord2, p.source_type, p.source_id
     LOOP
       PERFORM app._ledger_event_post(r.source_type, r.source_id, r.source_event);
@@ -806,6 +867,7 @@ CREATE FUNCTION app.ledger_resume_once(p_event uuid) RETURNS uuid
 -- ---------------------------------------------------------------------------------------------
 
 ALTER FUNCTION app.tg_ledger_settings_paused_guard() OWNER TO app_owner;
+ALTER FUNCTION app.tg_ledger_pause_past_guard() OWNER TO app_owner;
 ALTER FUNCTION app._ledger_pending_events(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_event_lines(text, uuid, text) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_event_post(text, uuid, text) OWNER TO app_owner;
@@ -822,6 +884,7 @@ ALTER FUNCTION app.ledger_pause() OWNER TO app_owner;
 ALTER FUNCTION app.ledger_resume_once(uuid) OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION app.tg_ledger_settings_paused_guard() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.tg_ledger_pause_past_guard() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_pending_events(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_event_lines(text, uuid, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_event_post(text, uuid, text) FROM PUBLIC;
