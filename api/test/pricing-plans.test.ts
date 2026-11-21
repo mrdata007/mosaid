@@ -1,6 +1,7 @@
 // Pricing plans (0420-0423) through both the customer API and the Mosaid admin dashboard API:
 //   - plan.summary (read-only tier, logins, monthly AI docs)
-//   - module gating: 403 plan_module_locked on Atelier/Pro + me.permissions filtering
+//   - module gating: writes of a locked module -> 403 plan_module_locked, its reads still run (decision
+//     of 2026-11-21: a downgraded company reads and exports its old records) + me.permissions filtering
 //   - login limit: 409 login_limit_reached on people.create
 //   - staff-only admin routes: POST /admin/v1/companies/:id/plan-tier and /ai-doc-pack
 //     (customer/unauthenticated -> 401, lecture -> 403, exploitation -> 200, replay-safe, audited)
@@ -62,6 +63,17 @@ afterAll(async () => {
   await t.db.close();
 });
 
+const PRO_WRITES: [string, () => object][] = [
+  ['opportunities.create', () => ({ clientEventId: randomUUID(), name: 'Piste', contactName: 'Contact', expectedRevenueCentimes: 100_00, priority: 2 })],
+  ['crm_tags.save', () => ({ name: `Tag ${randomUUID().slice(0, 8)}`, color: 3 })],
+  ['project_tags.save', () => ({ name: `Tag ${randomUUID().slice(0, 8)}`, color: 2 })],
+  ['price_lists.save', () => ({ name: `Liste ${randomUUID().slice(0, 8)}` })],
+  ['chantiers.create', () => ({ clientEventId: randomUUID(), name: `Chantier ${randomUUID().slice(0, 8)}`, lots: ['GO'] })],
+];
+const MARCHES_WRITES: [string, () => object][] = [
+  ['tenders.create', () => ({ clientEventId: randomUUID(), reference: `AO ${randomUUID().slice(0, 8)}`, buyerName: 'Commune', object: 'Probe', nature: 'travaux' })],
+];
+
 describe('pricing plans API enforcement & admin dashboard controls', () => {
   it('enforces module gates and me.permissions across atelier -> pro -> marches -> atelier without touching company B', async () => {
     const ownerA = tok(A, 'owner');
@@ -79,11 +91,15 @@ describe('pricing plans API enforcement & admin dashboard controls', () => {
     expect(sumAtelier.status).toBe(200);
     expect(sumAtelier.body.data).toMatchObject({ planTier: 'atelier', maxLogins: 5, monthlyAiDocs: 100, extraAiDocs: 0 });
 
-    // Atelier modules work; Pro and Marchés modules return 403 plan_module_locked.
+    // Atelier modules work; Pro and Marchés modules: reads still run, writes return 403 plan_module_locked.
     expect((await op('quotes.list', ownerA, {})).status).toBe(200);
     expect((await op('customers.list', ownerA, {})).status).toBe(200);
-    for (const blocked of ['products.list', 'opportunities.list', 'projects.list', 'price_lists.list', 'chantiers.list', 'tenders.list', 'contracts.list']) {
-      const r = await op(blocked, ownerA, {});
+    for (const read of ['products.list', 'opportunities.list', 'projects.list', 'price_lists.list', 'chantiers.list', 'tenders.list', 'contracts.list']) {
+      const r = await op(read, ownerA, {});
+      expect([read, r.status, r.body.code]).toEqual([read, 200, undefined]);
+    }
+    for (const [blocked, input] of [...PRO_WRITES, ...MARCHES_WRITES]) {
+      const r = await op(blocked, ownerA, input());
       expect([blocked, r.status, r.body.code]).toEqual([blocked, 403, 'plan_module_locked']);
     }
     const permsAtelier = (await op('me.permissions', ownerA)).body.data as string[];
@@ -102,12 +118,13 @@ describe('pricing plans API enforcement & admin dashboard controls', () => {
     });
     expect(setPro.status).toBe(200);
 
-    // Pro modules now open; Marchés still locked.
-    for (const open of ['products.list', 'opportunities.list', 'projects.list', 'price_lists.list', 'chantiers.list']) {
+    // Pro modules now open (writes too); Marchés writes still locked, its reads run.
+    for (const open of ['products.list', 'opportunities.list', 'projects.list', 'price_lists.list', 'chantiers.list', 'tenders.list', 'contracts.list']) {
       expect([open, (await op(open, ownerA, {})).status]).toEqual([open, 200]);
     }
-    for (const locked of ['tenders.list', 'contracts.list']) {
-      const r = await op(locked, ownerA, {});
+    for (const [open, input] of PRO_WRITES) expect([open, (await op(open, ownerA, input())).status]).toEqual([open, 200]);
+    for (const [locked, input] of MARCHES_WRITES) {
+      const r = await op(locked, ownerA, input());
       expect([locked, r.status, r.body.code]).toEqual([locked, 403, 'plan_module_locked']);
     }
     const permsPro = (await op('me.permissions', ownerA)).body.data as string[];

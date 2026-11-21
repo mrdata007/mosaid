@@ -9,6 +9,7 @@ import {
   meCompany,
   mePermissions,
   planStatus,
+  planLegacy,
   planSummary,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
@@ -92,7 +93,8 @@ export const CORE_ENTRIES = [
   }),
   // 0060: the caller's plan; dates for the owner only (the function returns null for others).
   registerOp(planStatus, {
-    sql: `SELECT p.state, p.access, p.is_owner, p.trial_ends_on::text AS trial_ends_on, p.days_left FROM app.plan_status() p`,
+    sql: `SELECT p.state, p.access, p.is_owner, p.trial_ends_on::text AS trial_ends_on, p.days_left, app.company_plan_tier() AS tier
+            FROM app.plan_status() p`,
     params: () => [],
     guard: 'member',
     map: (rows) => {
@@ -104,6 +106,7 @@ export const CORE_ENTRIES = [
         daysLeft: r.days_left === null || r.days_left === undefined ? null : Number(r.days_left),
         trialEndsOn: r.trial_ends_on === null || r.trial_ends_on === undefined ? null : String(r.trial_ends_on),
         isOwner: r.is_owner === true,
+        ...(r.tier === 'atelier' || r.tier === 'pro' || r.tier === 'marches' ? { tier: r.tier as 'atelier' | 'pro' | 'marches' } : {}),
       };
     },
   }),
@@ -124,5 +127,12 @@ export const CORE_ENTRIES = [
         usedAiDocs: Number(r.used_ai_docs),
       };
     },
+  }),
+  // 0424: the locked modules with records, and the caller's codes there (read-only entry of the web).
+  registerOp(planLegacy, {
+    sql: `SELECT m.module, m.codes FROM app.plan_legacy_modules() m`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) => rows.map((r) => ({ module: r.module as never, codes: (r.codes as string[] | null) ?? [] })),
   }),
 ];

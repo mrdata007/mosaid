@@ -220,7 +220,9 @@ export const WHOLESALE_ENTRIES = [
             SELECT l.ord, l.item_id, l.qty,
                    coalesce(l.unit_id, (SELECT i.base_unit_id FROM public.items i
                                          WHERE i.company_id = app.current_company_id() AND i.id = l.item_id)) AS unit_id,
-                   app.price_for($1::uuid, l.item_id, l.unit_id, l.qty, $2::date) AS p
+                   -- 0424: Atelier has no price list module: the item's own sale price only
+                   CASE WHEN app.company_plan_tier() = 'atelier' THEN app.price_base_for(l.item_id, l.unit_id, l.qty)
+                        ELSE app.price_for($1::uuid, l.item_id, l.unit_id, l.qty, $2::date) END AS p
               FROM l, g
           )
           SELECT g.ok IS NULL AS checked, app.my_max_discount_bp() AS max_bp,

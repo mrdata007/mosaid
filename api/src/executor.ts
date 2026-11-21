@@ -17,6 +17,7 @@ import {
   CHECK_BY_ID_OPS,
   CONSTRUCTION_PACK_CHECK_SUBJECTS,
   isConstructionPackCall,
+  isPlanReadOp,
   MARCHES_CHECK_SUBJECTS,
   PLAN_BLOCKED_ALLOW,
   planReadOnlyWriteAllowed,
@@ -157,25 +158,38 @@ export async function applyPackGate(conn: DbConn, opName: string, input: unknown
 }
 
 /**
- * The pricing plan module gate (0420), after the pack gate: an op whose module requires 'pro' or
- * 'marches' (contract/src/ops/plan.ts), or a Checker check on a Marchés subject, while the company's
- * plan_tier is lower -> 403 plan_module_locked, before its SQL runs. Atelier ops: no query.
+ * The pricing plan module gate (0420; reads kept by the 2026-11-21 decision), after the pack gate. An
+ * op whose module needs 'pro' or 'marches' (contract/src/ops/plan.ts), or a Checker call on a Marchés
+ * subject, while the company's plan_tier is lower:
+ * - a write -> 403 plan_module_locked, before its SQL runs;
+ * - a read (list / get / pdf / export: isPlanReadOp) -> runs, in a READ ONLY transaction (a read that
+ *   writes all the same -> 25006 -> 403 plan_module_locked, see runOp). Not in a batch (one transaction
+ *   for many steps: the read rule alone decides there) nor for the PDF route's own file registration.
+ * Returns 'read' when it let a locked read through, else null. Atelier ops: no query.
  */
-export async function applyPlanModuleGate(conn: DbConn, opName: string, input: unknown = undefined): Promise<void> {
+export async function applyPlanModuleGate(
+  conn: DbConn,
+  opName: string,
+  input: unknown = undefined,
+  opts: RunOpOptions & { inBatch?: boolean } = {},
+): Promise<'read' | null> {
   const byCheck = CHECK_BY_ID_OPS.includes(opName);
   const needed = requiredPlanForOp(opName, input);
-  if (!byCheck && !needed) return;
+  if (!byCheck && !needed) return null;
   const r = await conn.query<{ tier: string }>('SELECT app.company_plan_tier() AS tier');
   const actual = (r[0]?.tier ?? 'pro') as PlanTierValue;
   if (needed) {
-    if (!planTierAllows(actual, needed)) throw new ApiError(403, 'plan_module_locked');
-    return;
+    if (planTierAllows(actual, needed)) return null;
+  } else {
+    if (planTierAllows(actual, 'marches')) return null;
+    const id = (input as { checkId?: unknown } | null)?.checkId;
+    if (typeof id !== 'string') return null;
+    const s = await conn.query<{ subject_type: string }>('SELECT c.subject_type FROM public.text_checks c WHERE c.id = $1', [id]);
+    if (!s[0] || !MARCHES_CHECK_SUBJECTS.includes(s[0].subject_type)) return null;
   }
-  if (planTierAllows(actual, 'marches')) return;
-  const id = (input as { checkId?: unknown } | null)?.checkId;
-  if (typeof id !== 'string') return;
-  const s = await conn.query<{ subject_type: string }>('SELECT c.subject_type FROM public.text_checks c WHERE c.id = $1', [id]);
-  if (s[0] && MARCHES_CHECK_SUBJECTS.includes(s[0].subject_type)) throw new ApiError(403, 'plan_module_locked');
+  if (!isPlanReadOp(opName)) throw new ApiError(403, 'plan_module_locked');
+  if (!opts.inBatch && !opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
+  return 'read';
 }
 
 /** What the entry gates need to know of an op: a registry entry's OpDef, or a batch's own name. */
@@ -207,15 +221,16 @@ export async function enterAsCaller(
   op: GateOp,
   input: unknown,
   opts: RunOpOptions = {},
-): Promise<{ session: Session; access: PlanAccess }> {
+  batch = false,
+): Promise<{ session: Session; access: PlanAccess; lockedRead: boolean }> {
   const session = await deps.sessions(conn, token);
   if (!session) throw new ApiError(401, 'no_session');
   checkCaller(session, op, deps.now());
   await setUserContext(conn, session);
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);
-  await applyPlanModuleGate(conn, op.name, input);
-  return { session, access };
+  const lockedRead = (await applyPlanModuleGate(conn, op.name, input, { ...opts, inBatch: batch })) === 'read';
+  return { session, access, lockedRead };
 }
 
 /** An entry's rows -> its contract output (map, then the output schema; a mismatch is a bug). */
@@ -237,8 +252,15 @@ async function opStatement(deps: ExecDeps, conn: DbConn, session: Session, entry
 /** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
 export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown, opts: RunOpOptions = {}): Promise<unknown> {
   const rows = await inTransaction(deps.pool, async (conn) => {
-    const { session } = await enterAsCaller(conn, deps, token, entry.op, input, opts);
-    return opStatement(deps, conn, session, entry, input);
+    const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, entry.op, input, opts);
+    try {
+      return await opStatement(deps, conn, session, entry, input);
+    } catch (err) {
+      // A locked module's read that tried to write (the read list is wrong for it): the plan refuses
+      // it, not the trial (the company's own plan is full).
+      if (lockedRead && access === 'full' && (err as { code?: unknown } | null)?.code === '25006') throw new ApiError(403, 'plan_module_locked');
+      throw err;
+    }
   });
   return outputOf(entry, rows);
 }
@@ -304,7 +326,7 @@ export async function runBatch<T>(
   return inTransaction(
     deps.pool,
     async (conn) => {
-      const { session, access } = await enterAsCaller(conn, deps, token, batch, batchInput, opts);
+      const { session, access } = await enterAsCaller(conn, deps, token, batch, batchInput, opts, true);
       let savepoints = 0;
       const tx: BatchTx = {
         session,
@@ -318,7 +340,7 @@ export async function runBatch<T>(
           // read-only plan already made the whole transaction READ ONLY at entry).
           if (access !== 'full') await applyPlanGate(conn, entry.op.name, opts, parsed.data);
           await applyPackGate(conn, entry.op.name, parsed.data);
-          await applyPlanModuleGate(conn, entry.op.name, parsed.data);
+          await applyPlanModuleGate(conn, entry.op.name, parsed.data, { ...opts, inBatch: true });
           const rows = await opStatement(deps, conn, session, entry, parsed.data);
           return outputOf(entry, rows);
         },

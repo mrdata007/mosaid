@@ -276,6 +276,9 @@ export const READ_OPS = new Set([
   'bank_accounts.list',
   // plans
   'plan.summary',
+  'plan.legacy',
+  // 0130: the contract's dossier (STABLE)
+  'contracts.dossier',
   // sage-task-3
   'bank_statements.list', 'bank_statements.lines', 'bank_statements.proposals',
   'bank_statements.accounts', 'bank_statements.matches',
