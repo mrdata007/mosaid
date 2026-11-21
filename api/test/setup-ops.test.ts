@@ -373,6 +373,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'plan.status': async () => ({}),
   // plans
   'plan.summary': async () => ({}),
+  'plan.legacy': async () => ({}),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
@@ -1382,7 +1383,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
       expect(got).toEqual(want);
       expect(got['devices.revoke']).toBe('403:account_blocked');
       expect(got['people.set_active']).toBe('403:account_blocked');
-      expect((await op('plan.status', tok(A, 'worker'))).body.data).toEqual({ state: 'trial', access: 'blocked', daysLeft: null, trialEndsOn: null, isOwner: false });
+      expect((await op('plan.status', tok(A, 'worker'))).body.data).toEqual({ state: 'trial', access: 'blocked', daysLeft: null, trialEndsOn: null, isOwner: false, tier: 'marches' });
     } finally {
       await setEnd(30);
     }
