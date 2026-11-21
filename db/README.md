@@ -69,6 +69,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 | `po_create`, `po_update`, `po_send`, `po_cancel`, `receipt_update`, `receipt_post`, `receipt_cancel` | 0052 |
 | `stock_transfer`, `stock_scrap`, `stock_revalue`, `stock_reverse` | 0054 |
 | `credit_note_post`, `payment_status` | 0055 |
+| `ledger_item_nature` (`app.set_item_ledger_nature_once`) | 0232 |
 | `drive_create` (`app.drive_create_document_once`), `drive_version` (`app.drive_new_version_once`), `drive_version_restore` (`app.drive_restore_version_once`), `drive_folder` (`app.drive_save_folder_once`) | 0064 |
 | `invoice_create`, `invoice_from_deliveries`, `payment_allocate`, `allocation_release` | 0074 (A3) |
 | `bill_propose` | 0075 (A3) |

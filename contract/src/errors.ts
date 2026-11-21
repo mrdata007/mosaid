@@ -130,6 +130,8 @@ export const DB_CODES = [
   'year_closed',
   // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
   'account_in_use',
+  // 0232: a posting rule key that has no row (400: a company setup problem, never silently another account)
+  'rule_missing',
   'insufficient_cash',
   'insufficient_stock',
   // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)

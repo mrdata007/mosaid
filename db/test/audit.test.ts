@@ -15,6 +15,8 @@ export const AUDITED_TABLES = [
   'fiscal_years',
   'fiscal_periods',
   'ledger_settings',
+  'ledger_account_rules',
+  'ledger_item_natures',
   // CRM (0145): cards carry an expected revenue.
   'opportunities',
   'companies',
