@@ -578,6 +578,16 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
+  // 0242: expenses and cash ops (unknown ids -> not_found after the permission check).
+  'expenses.list': async () => ({}),
+  'expenses.get': async () => ({ id: randomUUID() }),
+  'expenses.confirm': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID() }),
+  'expenses.reject': async () => ({ expenseId: randomUUID() }),
+  'expenses.cancel': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID(), reason: 'test' }),
+  'cash.move': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), kind: 'from_bank', amountCentimes: 100, occurredOn: '2026-01-15' }),
+  'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
+  'cash.register_create': async () => ({ clientEventId: randomUUID(), name: `Caisse ${uniq()}` }),
+  'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
   // 0175: on -> no change (the pack stays on for the rest of the matrix)
