@@ -618,9 +618,8 @@ CREATE FUNCTION app._ledger_mismatch_detail(p_as_of date) RETURNS text
 
 -- Speed (Fix A): the check after the flip of a month lock. The gate before the flip runs the full set (_ledger_mismatch_detail);
 -- the flip only writes the stock month entry, the advances entries and the numbers, and sets the month to locked, so this runs
--- the areas those can move: the core rows (balance), receivables (advances on the customers accounts), payables (accrual
--- entries on the supplier accounts), stock, activation and periods (numbering). Treasury (cheque / bank instrument accounts) and
--- VAT / wages / income-tax accounts are not written by a lock and are read by the gate before it. Same text format as above.
+-- the areas those can move: the core rows (balance), receivables (advances on the customers accounts), payables, treasury (a
+-- rule could alias an instrument account), stock, activation and periods (numbering). VAT rows read vat_returns only, which a lock never writes. Same text format as above.
 CREATE FUNCTION app._ledger_mismatch_detail_lock(p_as_of date) RETURNS text
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
@@ -645,6 +644,7 @@ CREATE FUNCTION app._ledger_mismatch_detail_lock(p_as_of date) RETURNS text
                     UNION ALL SELECT 'unbalanced_entries', 0::bigint, v_bad, v_bad
                     UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_sales(p_as_of) a WHERE a.blocking
                     UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_purchases(p_as_of) a WHERE a.blocking
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_treasury(p_as_of) a WHERE a.blocking
                     UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_stock(p_as_of) a WHERE a.blocking
                     UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_activation(p_as_of) a WHERE a.blocking
                     UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_periods(p_as_of) a WHERE a.blocking) z

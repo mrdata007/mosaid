@@ -572,6 +572,25 @@ describe('monthly stock entry', () => {
     expect(d).toBe(await full('2025-03-31'));
   });
 
+  it('Speed A review: the check after the flip covers treasury (a cheque-account difference blocks the lock and the recheck)', async () => {
+    const T = await mk('RecheckTreasury', { start: '2025-03-01' });
+    await t.asAdmin(async (q) => {
+      const acc = async (code: string): Promise<string> => (await q<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = $2`, [T.id, code]))[0]!.id;
+      await q(`SELECT app._ledger_post($1, 'OD', '2025-03-10', '2025-03-10', 'auto', 'test', $2, 'x', 'écart', $3::jsonb, 'refuse')`, [
+        T.id, randomUUID(), JSON.stringify([{ account_id: await acc('51111'), debit: 900 }, { account_id: await acc('4488'), credit: 900 }]),
+      ]);
+    });
+    const d = (
+      await t.asUser(owner(T), async (q) => {
+        await q('SET LOCAL ROLE app_owner');
+        return q<{ v: string | null }>(`SELECT app._ledger_mismatch_detail_lock('2025-03-31'::date) AS v`);
+      })
+    )[0]!.v;
+    expect(d).toContain('cheques_in_hand');
+    expect(d).toContain('900');
+    await expect(lock(T, 2025, 3)).rejects.toThrow('ledger_mismatch');
+  });
+
   it('the old two-argument call still works and keeps the key "lock" (a month already locked: month_end entry numbered at once)', async () => {
     const june = await periodId(M, '2025-06-15');
     await mv(M, 'receipt', 1, 7000, '2025-06-10T10:00:00Z');

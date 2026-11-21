@@ -84,6 +84,9 @@ UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6}' WHERE key = 'con
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{61}'
  WHERE key IN ('purchase_goods', 'purchase_raw', 'purchase_consumable', 'purchase_packaging', 'purchase_discount_goods', 'purchase_discount_materials');
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{2,6}' WHERE key IN ('purchase_no_item', 'expense_default');
+-- Speed A review: the month lock credits the opening account for opening stock, so it takes a class 8 account only (never a
+-- cheque / bank account the treasury checks read).
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{8}' WHERE key = 'opening_balance';
 
 -- Never edited after the migration (like the CGNC tables).
 CREATE FUNCTION app.tg_rule_defaults_immutable() RETURNS trigger
