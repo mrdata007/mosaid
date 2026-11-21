@@ -14,6 +14,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, PaperclipIcon, PersonIcon, StackIcon, StarIcon, TruckIcon } from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { TalkToSaid } from '../../voice-chat/TalkToSaid';
 import { checksWaitingAny } from '../verification/logic';
 import { dueActivities, homeTiles, SHEETS_CAP, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Pick, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
 import './accueil.css';
@@ -276,7 +277,10 @@ export function AccueilPage() {
   return (
     <div className="o-accueil-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />
-      <div className="o-content o-accueil">{body()}</div>
+      <div className="o-content o-accueil">
+        <TalkToSaid />
+        {body()}
+      </div>
     </div>
   );
 }

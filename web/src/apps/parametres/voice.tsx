@@ -13,6 +13,7 @@ import { ErrorState, Loading } from '../../views/states/states';
 import { loadPack, playable, type Pack, type VoiceKey } from '../../voice/pack';
 import { createPlayer, type Player } from '../../voice/player';
 import { buildScript, loadCatalogue } from '../../voice/script';
+import { VoiceChatSetting } from '../../voice-chat/VoiceChatSetting';
 import { isOfficeMember } from '../accueil/logic';
 import './voice.css';
 
@@ -292,6 +293,7 @@ export function VoiceSection({ deps = {} }: { deps?: VoiceDeps }) {
         <VoiceTiles status={q.data} owner={spend !== null} deps={deps} />
         {isOfficeMember(granted) && <LanguageTiles status={q.data} />}
         {spend && <SpendBar spent={spend.spent} cap={spend.cap} />}
+        <VoiceChatSetting />
       </>
     );
   }

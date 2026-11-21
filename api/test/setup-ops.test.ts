@@ -986,6 +986,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
   'voice.set_language': async () => ({ language: 'ary' }),
+  // Parler à Said (0225)
+  'voice_chat.status': async () => ({}),
+  'company.enable_voice_chat': async () => ({ noticeVersion: '2026-11-21' }),
+  'company.disable_voice_chat': async () => ({}),
   // AI connectors (0098)
   'ai_connectors.settings': async () => ({}),
   'company.set_ai_connectors': async () => ({ allowed: false }),

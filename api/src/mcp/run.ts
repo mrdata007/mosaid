@@ -21,6 +21,11 @@ export interface ToolDeps {
   registry: ReadonlyMap<string, RegistryEntry>;
   /** Tests replace the log to make it fail. */
   audit?: { begin: typeof beginCall; end: typeof endCall };
+  /**
+   * Another host of the read tools (voice chat, plan 2026-11-21 §3.2): its own session resolver and web
+   * link base instead of the connector's. Read tools only: runDraftTool refuses when it is set.
+   */
+  host?: { sessions(opts: { readOnly: boolean }): SessionResolver; webBase: string };
 }
 
 export interface ToolOut {
@@ -63,7 +68,7 @@ export async function runReadTool(
   if (begin.limited) return errorResult('rate_limited');
 
   const used: string[] = [];
-  const sessions = connectorSessions(deps.mcp, { readOnly: true });
+  const sessions = deps.host ? deps.host.sessions({ readOnly: true }) : connectorSessions(deps.mcp, { readOnly: true });
   const call: OpCall = async (name, input) => {
     const entry = deps.registry.get(name);
     if (!ops.includes(name) || !entry || entry.op.stepUp) throw new Error('op_not_mapped');
@@ -219,6 +224,7 @@ export async function runDraftTool(
   args: unknown,
   work: (ctx: DraftCtx) => Promise<ToolOut>,
 ): Promise<CallToolResult> {
+  if (deps.host) return draftErrorResult('insufficient_scope');
   const token = auth?.token;
   if (!token || ops.length === 0) return draftErrorResult('no_session');
   if (!auth.scopes.includes('mosaid.draft')) return draftErrorResult('insufficient_scope');
