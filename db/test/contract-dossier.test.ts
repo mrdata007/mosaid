@@ -235,6 +235,40 @@ describe('rights and walls', () => {
     const d = await dossier({ userId: reader, companyId: A.co.companyId });
     expect(d.blocked).toMatchObject({ cautionsCentimes: 870_000, totalCentimes: 1_830_000, cautions: [] });
     expect(d.costs).toBeNull();
+    expect(d.events.some((e) => e.kind === 'caution_setup' || e.kind === 'caution_release')).toBe(false);
+    expect(d.events.some((e) => e.kind === 'payment_due')).toBe(true);
+  });
+
+  it('T19-004: caution_setup and caution_release events require tenders.view', async () => {
+    const reader = await t.asAdmin(async (q) => {
+      const role = (await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, 'Lecteur sans cautions') RETURNING id::text AS id`, [A.co.companyId]))[0]!.id;
+      await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'contracts.view'), ($1, $2, 'costs.view')`, [A.co.companyId, role]);
+      const u = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Lecteur Sans Cautions') RETURNING id::text AS id`))[0]!.id;
+      await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.co.companyId, u, role]);
+      return u;
+    });
+    const setupId = await t.asAdmin(async (q) => {
+      const rows = await q<{ id: string }>(
+        `INSERT INTO guarantees (company_id, contract_id, kind, form, status, amount_centimes, expected_setup_on, created_by)
+         VALUES ($1, $2, 'retenue', 'caution_bancaire', 'a_constituer', 250000, '2027-05-01', $3)
+         RETURNING id::text AS id`,
+        [A.co.companyId, K, A.co.userIds.owner],
+      );
+      return rows[0]!.id;
+    });
+    try {
+      const withPerm = await dossier(A.as('owner'));
+      expect(withPerm.events.map((e) => [e.kind, e.refId, e.amountCentimes])).toContainEqual(['caution_setup', setupId, 250_000]);
+      expect(withPerm.events.map((e) => [e.kind, e.refId, e.amountCentimes])).toContainEqual(['caution_release', G, 870_000]);
+
+      const withoutPerm = await dossier({ userId: reader, companyId: A.co.companyId });
+      expect(withoutPerm.blocked.cautions).toEqual([]);
+      expect(withoutPerm.blocked.cautionsCentimes).toBe(870_000);
+      expect(withoutPerm.events.filter((e) => e.kind === 'caution_setup' || e.kind === 'caution_release')).toEqual([]);
+      expect(withoutPerm.events.some((e) => e.kind === 'payment_due')).toBe(true);
+    } finally {
+      await t.asAdmin((q) => q('DELETE FROM guarantees WHERE id = $1', [setupId]));
+    }
   });
 
   it('QA: a caution with mainlevée asked stays blocked and keeps its release date', async () => {
