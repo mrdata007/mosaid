@@ -2,7 +2,7 @@
 // described by its manifest.json. cachePack keeps them in Cache Storage so the speaker works offline.
 import type { SpeechLang } from '@erp/contract';
 
-export type VoiceKey = 'badr' | 'ghalia';
+export type VoiceKey = 'badr';
 export interface Pack {
   voice: VoiceKey;
   lang: SpeechLang;

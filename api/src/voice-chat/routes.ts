@@ -41,7 +41,7 @@ export const TICKET_MS = 30_000;
 export const FIRST_FRAME_MS = 5_000;
 
 /** The company's voice (companies.voice, as voice.status reads it) -> a Google prebuilt voice. */
-export const LIVE_VOICES: Record<'badr' | 'ghalia', string> = { badr: 'Orus', ghalia: 'Kore' };
+export const LIVE_VOICES: Record<'badr', string> = { badr: 'Orus' };
 
 export type VoiceChatMode = 'off' | 'fake' | 'gemini';
 
@@ -104,7 +104,7 @@ interface Ticket {
   timer: ReturnType<typeof setTimeout>;
   company: string;
   language: AppLanguage;
-  voice: 'badr' | 'ghalia';
+  voice: 'badr';
 }
 
 const hash = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex');
@@ -303,7 +303,7 @@ export function registerVoiceChatRoutes(app: FastifyInstance, hub: VoiceChatHub)
     if (hub.isClosing || hub.live + hub.pendingTickets >= d.caps.maxLive) return reply.code(409).send({ code: 'voice_chat_busy' });
     // Read as the caller before anything is reserved (any refusal here reserves nothing).
     const co = (await runOp(exec, company, token, {})) as { name: string };
-    const vs = (await runOp(exec, voiceStatus, token, {})) as { voice: 'badr' | 'ghalia'; language: AppLanguage };
+    const vs = (await runOp(exec, voiceStatus, token, {})) as { voice: 'badr'; language: AppLanguage };
     const b = (await runOp(exec, beginEntry, token, {
       model: VOICE_CHAT_MODEL,
       sessionSeconds: d.caps.sessionSeconds,
@@ -317,7 +317,7 @@ export function registerVoiceChatRoutes(app: FastifyInstance, hub: VoiceChatHub)
       maxSeconds: b.maxSeconds,
       company: co.name,
       language: vs.language === 'fr' ? 'fr' : 'ary',
-      voice: vs.voice === 'ghalia' ? 'ghalia' : 'badr',
+      voice: 'badr',
     });
     req.log.info({ voiceSessionId: b.sessionId, maxSeconds: b.maxSeconds }, 'voice_chat_started');
     return reply.header('cache-control', 'no-store').send({ sessionId: b.sessionId, ticket, maxSeconds: b.maxSeconds });

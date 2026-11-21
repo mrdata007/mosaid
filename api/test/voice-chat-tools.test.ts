@@ -386,6 +386,49 @@ describe('voice tools on a database', () => {
     });
   });
 
+  it('an admin (0502) starts a conversation and the tools run with the ADMIN\'s own rights: no costs without costs.view', async () => {
+    const adminPhone = await ownerPhone(t, app, C.co.companyId, C.co.userIds.admin, PIN); // sets the admin's PIN
+    expect(adminPhone.token).toBeTruthy();
+    const code = await codeFor(app, owner.token!, C.co.userIds.admin);
+    const b = new Browser(() => app);
+    expect((await b.post('/v1/web/enrol', { code })).status).toBe(200);
+    expect((await b.post('/v1/web/login', { pin: PIN })).status).toBe(200);
+    const adminWeb = [...b.jar].find(([k]) => k.endsWith('mo_sess'))![1];
+    const held = (await t.asAdmin((q) =>
+      q<{ code: string }>(
+        `SELECT rp.permission_code AS code FROM memberships m JOIN role_permissions rp ON rp.role_id = m.role_id WHERE m.user_id = $1 AND m.company_id = $2`,
+        [C.co.userIds.admin, C.co.companyId],
+      ),
+    )).map((r) => r.code);
+    expect(held).toContain('users.manage');
+    expect(held).not.toContain('costs.view');
+
+    const exec = { pool, sessions: dbSessions, now: () => new Date() };
+    const begun = (await runOp(exec, INTERNAL_REGISTRY.get('voice_chat.begin')!, adminWeb, { model: VOICE_CHAT_MODEL, sessionSeconds: 300, dayMinutes: 20, monthMinutes: 60 })) as { sessionId: string };
+    try {
+      const { got, sessions } = spySessions();
+      const tools = voiceToolSet(depsWith(pool, voiceAudit({ voiceSessionId: begun.sessionId }), sessions));
+      // costs and margins: the database refuses the admin the right (costs.view), so the tool shows him no figure
+      await expect(t.asUser(C.as('admin'), (q) => q(`SELECT app.require_permission('costs.view')`))).rejects.toThrow('forbidden_role');
+      await t.asUser(C.as('owner'), (q) => q(`SELECT app.require_permission('costs.view')`));
+      const forAdmin = await runVoiceTool('totaux', { type: 'marges_devis' }, ctxOf(tools, { token: adminWeb, voiceSessionId: begun.sessionId }));
+      expect(forAdmin.text).not.toMatch(/coût |marge\s|\d+[,.]\d\d\s*(DH|MAD)/);
+      // what the admin may see still works
+      const cash = await runVoiceTool('caisses', {}, ctxOf(tools, { token: adminWeb, voiceSessionId: begun.sessionId }));
+      expect(cash.isError).toBe(false);
+      expect(got.length).toBeGreaterThan(0);
+      for (const s of got) expect(s).toMatchObject({ companyId: C.co.companyId, userId: C.co.userIds.admin, pinVerifiedAt: null });
+    } finally {
+      await runOp(exec, INTERNAL_REGISTRY.get('voice_chat.finish')!, adminWeb, { sessionId: begun.sessionId, seconds: 1, textIn: 0, audioIn: 0, textOut: 0, audioOut: 0, reason: 'user_stop' });
+    }
+    // the owner, same call: answered (no quotes in this company: an empty answer, not an error)
+    await inConversation(async (sid) => {
+      const tools = voiceToolSet(depsWith(pool, voiceAudit({ voiceSessionId: sid })));
+      const forOwner = await runVoiceTool('totaux', { type: 'marges_devis' }, ctxOf(tools, { token: web, voiceSessionId: sid }));
+      expect(forOwner.isError).toBe(false);
+    });
+  });
+
   it('a writing op forced into the map is refused by PostgreSQL (READ ONLY), nothing written', async () => {
     const count = async () => (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM customers WHERE company_id = $1', [C.co.companyId])))[0]!.n;
     const before = await count();

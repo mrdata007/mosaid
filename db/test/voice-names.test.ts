@@ -162,13 +162,8 @@ describe('begin and finish', () => {
     expect((await lookup(as(A, 'worker'), 'Benali', 'fr')).status).toBe('missing');
     expect((await lookup(as(B, 'worker'), 'Benali')).status).toBe('missing');
     expect(await t.asUser(as(B, 'owner'), (q) => q('SELECT 1 FROM voice_name_clips'))).toEqual([]);
-    await t.asAdmin((q) => q(`UPDATE companies SET voice = 'ghalia' WHERE id = $1`, [A.companyId]));
-    try {
-      const g = await lookup(as(A, 'worker'), 'Benali');
-      expect(g).toMatchObject({ status: 'missing', voice: 'ghalia', name_hash: sha('ghalia|ary|v1|Benali') });
-    } finally {
-      await t.asAdmin((q) => q(`UPDATE companies SET voice = 'badr' WHERE id = $1`, [A.companyId]));
-    }
+    // the female voice is gone: the database refuses it
+    await expect(t.asAdmin((q) => q(`UPDATE companies SET voice = 'ghalia' WHERE id = $1`, [A.companyId]))).rejects.toThrow(/companies_voice_check/);
   });
 
   it('the shop phone may begin; a failed call is reversed (cost 0, provider_error) and stores nothing', async () => {

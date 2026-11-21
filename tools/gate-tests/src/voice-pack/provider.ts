@@ -1,11 +1,11 @@
 // Speech engine seam (voice design §4). Only this file knows ElevenLabs.
 import type { SpeechLang } from '../../../../contract/src/index.js';
 
-export type VoiceKey = 'badr' | 'ghalia';
+export type VoiceKey = 'badr';
 export interface SpeechProvider {
   synthesize(text: string, voice: VoiceKey, lang: SpeechLang): Promise<{ audio: Uint8Array; characters: number }>;
 }
-export const VOICES: Record<VoiceKey, string> = { badr: 'pNCAEmZFNur1TpjR9TC0', ghalia: 'ugVysa6SU3kBjf7zmeSV' };
+export const VOICES: Record<VoiceKey, string> = { badr: 'pNCAEmZFNur1TpjR9TC0' };
 export const MODEL = 'eleven_v4';
 export const USD_PER_1000_CHARS = 0.08;
 const LANGUAGE_CODE: Record<SpeechLang, string> = { ary: 'ar', fr: 'fr' };

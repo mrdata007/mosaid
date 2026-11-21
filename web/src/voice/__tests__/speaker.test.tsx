@@ -13,11 +13,11 @@ import { SpeakerButton } from '../SpeakerButton';
 import { resetVoicePacks, useSpeak, useVoice } from '../useVoice';
 
 const STATUS: OpOutput<typeof voiceStatus> = {
-  voice: 'ghalia', language: 'fr', packVersion: 'v1', names: false, listening: false, consented: false, available: true,
+  voice: 'badr', language: 'fr', packVersion: 'v1', names: false, listening: false, consented: false, available: true,
 };
 const PIECES: SpeechPiece[] = [{ kind: 'amount', centimes: 45_000 }, { kind: 'days', n: 12 }];
 const CLIPS = buildScript(PIECES, 'fr', loadCatalogue()).clips;
-const URLS = CLIPS.map((id) => `/voice-pack/v1/ghalia/fr/${encodeURIComponent(`${id}.mp3`)}`);
+const URLS = CLIPS.map((id) => `/voice-pack/v1/badr/fr/${encodeURIComponent(`${id}.mp3`)}`);
 
 /** Fake <audio>: records what plays; ends by itself unless `hold` is set (then it plays until paused). */
 class FakeAudio extends EventTarget {
@@ -36,7 +36,7 @@ class FakeAudio extends EventTarget {
 function manifestFetch(ok = true) {
   return vi.fn(async (url: string) => {
     if (!ok) throw new TypeError('Failed to fetch');
-    expect(url).toBe('/voice-pack/v1/ghalia/fr/manifest.json');
+    expect(url).toBe('/voice-pack/v1/badr/fr/manifest.json');
     const clips = Object.fromEntries(CLIPS.map((id) => [id, { file: `${id}.mp3` }]));
     return new Response(JSON.stringify({ clips }), { status: 200 });
   });
@@ -68,7 +68,7 @@ describe('useVoice', () => {
     const { result } = renderHook(() => useVoice(), { wrapper });
     expect(result.current).toMatchObject({ voice: 'badr', language: 'ary', ready: false });
     await waitFor(() => expect(result.current.ready).toBe(true));
-    expect(result.current).toMatchObject({ voice: 'ghalia', language: 'fr', status: STATUS });
+    expect(result.current).toMatchObject({ voice: 'badr', language: 'fr', status: STATUS });
   });
 
   it('keeps the defaults when voice.status fails', async () => {

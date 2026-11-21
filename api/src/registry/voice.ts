@@ -21,7 +21,7 @@ export function voiceStatusEntry(available: boolean): RegistryEntry {
       const r = rows[0];
       if (!r) throw new ApiError(403, 'not_member');
       const base = {
-        voice: r.voice as 'badr' | 'ghalia',
+        voice: r.voice as 'badr',
         language: r.language as 'ary' | 'fr',
         packVersion: VOICE_PACK_VERSION,
         names: r.names === true,
@@ -96,7 +96,7 @@ export const voiceNameFinish = defineOp({
 
 const nameRow = (r: Record<string, unknown>) => ({
   companyId: str(r.company_id),
-  voice: str(r.voice) as 'badr' | 'ghalia',
+  voice: str(r.voice) as 'badr',
   nameHash: str(r.name_hash),
   filePath: strOrNull(r.file_path),
 });

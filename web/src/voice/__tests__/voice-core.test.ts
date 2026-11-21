@@ -88,7 +88,7 @@ describe('loadPack', () => {
 
   it('rejects when the manifest is missing', async () => {
     const fetchFn = vi.fn(async () => new Response('nope', { status: 404 }));
-    await expect(loadPack('ghalia', 'fr', fetchFn as unknown as typeof fetch)).rejects.toThrow();
+    await expect(loadPack('badr', 'fr', fetchFn as unknown as typeof fetch)).rejects.toThrow();
   });
 });
 

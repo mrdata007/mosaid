@@ -27,9 +27,9 @@ describe('voice ops', () => {
     expect(VOICE_PACK_VERSION).toBe('v1');
   });
 
-  it('inputs take only the two voices / the two languages, nothing else', () => {
+  it('inputs take only the one voice / the two languages, nothing else', () => {
     expect(companySetVoice.input.safeParse({ voice: 'badr' }).success).toBe(true);
-    expect(companySetVoice.input.safeParse({ voice: 'ghalia' }).success).toBe(true);
+    expect(companySetVoice.input.safeParse({ voice: 'ghalia' }).success).toBe(false);
     expect(companySetVoice.input.safeParse({ voice: 'other' }).success).toBe(false);
     expect(companySetVoice.input.safeParse({ voice: 'badr', x: 1 }).success).toBe(false);
     expect(voiceSetLanguage.input.safeParse({ language: 'ary' }).success).toBe(true);
