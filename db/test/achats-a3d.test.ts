@@ -333,8 +333,9 @@ describe('bill from an order (received, not billed)', () => {
     await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [b1]));
     await receive(L, po, s!, L.cat.screw, 150);
     const b2 = await billFromPo(L, po);
-    expect((await billLines(b2)).map((l) => [l.qty, l.t, l.v])).toEqual([['150.000', '550', '50']]);
-    expect(await billHead(b2)).toMatchObject({ t: '550', v: '50', s: 'needs_check' }); // no reference / date yet
+    // Cumulative rounding (0248): PO line is 1099 / 100, b1 billed 550 / 50 -> b2 gets 549 / 50 (sum = 1099 / 100).
+    expect((await billLines(b2)).map((l) => [l.qty, l.t, l.v])).toEqual([['150.000', '549', '50']]);
+    expect(await billHead(b2)).toMatchObject({ t: '549', v: '50', s: 'needs_check' }); // no reference / date yet
   });
 
   it('a typed line: pro rata of its TTC and VAT (0025 receipt rule); a rejected bill frees its quantity', async () => {
@@ -350,6 +351,70 @@ describe('bill from an order (received, not billed)', () => {
     const again = await billFromPo(L, po);
     expect((await billLines(again)).map((l) => [l.qty, l.t])).toEqual([['1.000', '333']]);
   });
+
+  it('cumulative rounding across 3 partial bills (typed_total and unit_price): sum matches PO line to the centime (X2-003)', async () => {
+    // 1. typed_total: 0.333 @ 100c TTC / 17c VAT, received and billed in 3 x 0.111
+    const poTyped = await createPo(L, [typed(L, 0.333, 100, 17)]);
+    await send(L, poTyped);
+    const [lt] = await poLineIds(poTyped);
+    const typedBills: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      await receive(L, poTyped, lt!, L.cat.wood, 0.111);
+      typedBills.push(await billFromPo(L, poTyped));
+    }
+    const typedRes = await Promise.all(typedBills.map((b) => billLines(b)));
+    const typedTtcSum = typedRes.reduce((acc, ls) => acc + Number(ls[0]!.t), 0);
+    const typedVatSum = typedRes.reduce((acc, ls) => acc + Number(ls[0]!.v), 0);
+    expect([typedTtcSum, typedVatSum]).toEqual([100, 17]);
+    expect(typedRes.map((ls) => [ls[0]!.t, ls[0]!.v])).toEqual([
+      ['33', '6'],
+      ['34', '5'],
+      ['33', '6'],
+    ]);
+
+    // 2. unit_price (HT): 0.333 @ 335c + 20% VAT -> PO 134c TTC / 22c VAT, received and billed in 3 x 0.111
+    const poPriced = await createPo(L, [priced(L, 'wood', 'piece', 0.333, 335, 2000)]);
+    await send(L, poPriced);
+    const [lp] = await poLineIds(poPriced);
+    expect((await lines(poPriced))[0]).toMatchObject({ t: '134', v: '22', s: 'unit_price' });
+
+    await receive(L, poPriced, lp!, L.cat.wood, 0.111);
+    const pb1 = await billFromPo(L, poPriced, { supplier_ref: 'FA-P1', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [pb1]));
+
+    await receive(L, poPriced, lp!, L.cat.wood, 0.111);
+    const pb2Rejected = await billFromPo(L, poPriced);
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.reject_supplier_invoice($1)', [pb2Rejected]));
+    const pb2 = await billFromPo(L, poPriced); // stays needs_check (non-rejected)
+
+    await receive(L, poPriced, lp!, L.cat.wood, 0.111);
+    const pb3 = await billFromPo(L, poPriced);
+
+    const pricedRes = await Promise.all([pb1, pb2, pb3].map((b) => billLines(b)));
+    const pricedTtcSum = pricedRes.reduce((acc, ls) => acc + Number(ls[0]!.t), 0);
+    const pricedVatSum = pricedRes.reduce((acc, ls) => acc + Number(ls[0]!.v), 0);
+    expect([pricedTtcSum, pricedVatSum]).toEqual([134, 22]);
+    expect(pricedRes.map((ls) => [ls[0]!.t, ls[0]!.v])).toEqual([
+      ['44', '7'],
+      ['45', '8'],
+      ['45', '7'],
+    ]);
+
+    // 3. unit_price (TTC company): 0.333 @ 301c incl. 20% VAT -> 3 x 0.111 sums exactly to PO line
+    const poTtc = await createPo(T, [priced(T, 'wood', 'piece', 0.333, 301, 2000)]);
+    await send(T, poTtc);
+    const [poTtcLine] = await lines(poTtc);
+    const [lttc] = await poLineIds(poTtc);
+    const ttcBills: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      await receive(T, poTtc, lttc!, T.cat.wood, 0.111);
+      ttcBills.push(await billFromPo(T, poTtc));
+    }
+    const ttcRes = await Promise.all(ttcBills.map((b) => billLines(b)));
+    expect(ttcRes.reduce((acc, ls) => acc + Number(ls[0]!.t), 0)).toBe(Number(poTtcLine!.t));
+    expect(ttcRes.reduce((acc, ls) => acc + Number(ls[0]!.v), 0)).toBe(Number(poTtcLine!.v));
+  });
+
 
   it('replay: the same event -> the same bill (even with nothing left); other content -> invalid_event', async () => {
     const po = await createPo(L, [priced(L, 'wood', 'piece', 2, 1000)]);
