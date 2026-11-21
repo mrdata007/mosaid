@@ -92,13 +92,16 @@ export const PROJECTS_ENTRIES = [
               FROM filtered b
           ),
           page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
-          spent AS MATERIALIZED (SELECT * FROM app.project_spent_minutes(ARRAY(SELECT page.id FROM page)))
+          -- 0250: a project seen by NAME only (a reader of its documents) shows no labour figures.
+          det AS MATERIALIZED (SELECT v AS id FROM app.visible_projects(false) v),
+          spent AS MATERIALIZED (SELECT * FROM app.project_spent_minutes(ARRAY(SELECT page.id FROM page WHERE page.id IN (SELECT det.id FROM det))))
           SELECT (SELECT count(*)::int FROM filtered) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM filtered) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'number', r.number, 'year', r.year, 'name', r.name, 'photoPath', r.photo_path, 'status', r.status,
                            'health', r.health, 'customerId', r.customer_id, 'customerName', r.customer_name,
-                           'managerUserId', r.manager_user_id, 'managerName', r.manager_name, 'allocatedMinutes', r.allocated_minutes,
+                           'managerUserId', r.manager_user_id, 'managerName', r.manager_name,
+                           'allocatedMinutes', CASE WHEN r.id IN (SELECT det.id FROM det) THEN r.allocated_minutes END,
                            'spentMinutes', coalesce((SELECT s.minutes FROM spent s WHERE s.project_id = r.id), 0),
                            'openTaskCount', (SELECT count(*)::int FROM public.project_tasks t
                                               WHERE t.company_id = app.current_company_id() AND t.project_id = r.id
@@ -148,12 +151,16 @@ export const PROJECTS_ENTRIES = [
               LEFT JOIN public.customers cu ON cu.company_id = p.company_id AND cu.id = p.customer_id
               LEFT JOIN public.users mu ON mu.id = p.manager_user_id
              WHERE p.company_id = app.current_company_id() AND p.id = $1::uuid
-          )
+          ),
+          -- 0250: a project seen by NAME only (a reader of its documents) shows no labour figures.
+          det AS MATERIALIZED (SELECT app.can_see_project($1::uuid) AS ok)
           SELECT (SELECT json_build_object(
                     'id', p.id, 'number', p.number, 'year', p.year, 'name', p.name, 'photoPath', p.photo_path, 'status', p.status,
                     'health', p.health, 'customerId', p.customer_id, 'customerName', p.customer_name,
-                    'managerUserId', p.manager_user_id, 'managerName', p.manager_name, 'allocatedMinutes', p.allocated_minutes,
-                    'spentMinutes', coalesce((SELECT s.minutes FROM app.project_spent_minutes(ARRAY[p.id]) s), 0),
+                    'managerUserId', p.manager_user_id, 'managerName', p.manager_name,
+                    'allocatedMinutes', CASE WHEN (SELECT det.ok FROM det) THEN p.allocated_minutes END,
+                    'spentMinutes', CASE WHEN (SELECT det.ok FROM det)
+                                         THEN coalesce((SELECT s.minutes FROM app.project_spent_minutes(ARRAY[p.id]) s), 0) ELSE 0 END,
                     'openTaskCount', (SELECT count(*)::int FROM public.project_tasks t
                                        WHERE t.company_id = p.company_id AND t.project_id = p.id AND t.state NOT IN ('done', 'cancelled') AND NOT t.archived),
                     'tagIds', coalesce((SELECT json_agg(l.tag_id ORDER BY l.tag_id) FROM public.project_tag_links l WHERE l.project_id = p.id), '[]'::json),

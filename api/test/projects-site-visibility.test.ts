@@ -2,6 +2,8 @@
 //   - chef_chantier cannot bypass chantier site-membership isolation via projects.list/get/aggregate
 //     or tasks.list/get/aggregate/calendar/task_stages.list;
 //   - worker and driver cannot enumerate company projects, customer names, or tasks.
+// 0250: readers of linked documents (rep, magasin, finance, ventes, production) see every project's
+//   name; tasks, minutes, prices and costs stay behind the details rule.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedPartners, type Role, type SeededCompany, type SeededPartners } from '../../db/src/seed.js';
@@ -125,7 +127,7 @@ describe('X1-001: API projects & tasks site visibility and role access', () => {
     }
   });
 
-  it('owner and admin see all projects; ventes and production see regular project (ventes with customerName)', async () => {
+  it('owner and admin see all projects; ventes and production see every project NAME (0250) and the regular project in detail', async () => {
     const ownerList = await data<Page<{ id: string }>>('projects.list', tok('owner'), {});
     expect(ownerList.rows.map((r) => r.id).sort()).toEqual([regProject, siteA, siteB].sort());
 
@@ -133,9 +135,57 @@ describe('X1-001: API projects & tasks site visibility and role access', () => {
     expect(adminList.rows.map((r) => r.id).sort()).toEqual([regProject, siteA, siteB].sort());
 
     const ventesList = await data<Page<{ id: string; customerName: string | null }>>('projects.list', tok('ventes'), {});
-    expect(ventesList.rows.map((r) => [r.id, r.customerName])).toEqual([[regProject, 'Client 1']]);
+    expect(ventesList.rows.map((r) => [r.id, r.customerName]).sort()).toEqual(
+      [
+        [regProject, 'Client 1'],
+        [siteA, null],
+        [siteB, null],
+      ].sort(),
+    );
 
     const prodList = await data<Page<{ id: string; customerName: string | null }>>('projects.list', tok('production'), {});
-    expect(prodList.rows.map((r) => [r.id, r.customerName])).toEqual([[regProject, null]]);
+    expect(prodList.rows.map((r) => r.id).sort()).toEqual([regProject, siteA, siteB].sort());
+    expect(prodList.rows.every((r) => r.customerName === null)).toBe(true);
+  });
+});
+
+describe('0250: project names for document readers through the API, details restricted', () => {
+  type Proj = { id: string; name: string; allocatedMinutes: number | null; spentMinutes: number; taskCount: number; openTaskCount: number; salePriceCentimes: number | null };
+
+  beforeAll(async () => {
+    await data('projects.update', tok('owner'), { projectId: regProject, fields: { allocatedMinutes: 600 } });
+  });
+
+  it('rep, finance and magasin read every name; rep and magasin get no tasks, minutes or price (finance keeps the 0235 details of the regular project)', async () => {
+    for (const role of ['rep', 'magasin', 'finance'] as const) {
+      const list = await data<Page<Proj>>('projects.list', tok(role), {});
+      expect([role, list.rows.map((r) => r.id).sort()]).toEqual([role, [regProject, siteA, siteB].sort()]);
+      expect([role, list.rows.find((r) => r.id === siteB)?.name]).toEqual([role, 'Chantier Atlas Résidence 3']);
+    }
+    for (const role of ['rep', 'magasin'] as const) {
+      const got = await data<Proj>('projects.get', tok(role), { projectId: regProject });
+      expect([role, got]).toMatchObject([role, { id: regProject, name: 'Projet Siège', allocatedMinutes: null, spentMinutes: 0, taskCount: 0, openTaskCount: 0, salePriceCentimes: null }]);
+      const list = await data<Page<Proj>>('projects.list', tok(role), {});
+      expect([role, list.rows.find((r) => r.id === regProject)]).toMatchObject([role, { allocatedMinutes: null, spentMinutes: 0, openTaskCount: 0 }]);
+      const tasks = await data<Page<{ id: string }>>('tasks.list', tok(role), {});
+      expect([role, tasks.rows, tasks.total]).toEqual([role, [], 0]);
+      expect([role, await data('tasks.get', tok(role), { taskId: taskReg })]).toEqual([role, null]);
+      expect([role, await data('task_stages.list', tok(role), { projectId: regProject })]).toEqual([role, []]);
+      const sheet = await app.inject({ method: 'POST', url: '/v1/op/projects.sheet', headers: bearer(tok(role)), payload: { projectId: regProject } });
+      expect([role, sheet.statusCode]).toEqual([role, 403]);
+    }
+    // finance: details of the regular project (0235 list), not of the chantiers
+    const fin = await data<Proj>('projects.get', tok('finance'), { projectId: regProject });
+    expect(fin).toMatchObject({ allocatedMinutes: 600, taskCount: 1 });
+    const finSite = await data<Proj>('projects.get', tok('finance'), { projectId: siteB });
+    expect(finSite).toMatchObject({ name: 'Chantier Atlas Résidence 3', allocatedMinutes: null, taskCount: 0 });
+    const finTasks = await data<Page<{ id: string }>>('tasks.list', tok('finance'), {});
+    expect(finTasks.rows.map((r) => r.id)).toEqual([taskReg]);
+  });
+
+  it('worker (ouvrier) and chef de chantier: unchanged by 0250', async () => {
+    expect((await data<Page<{ id: string }>>('projects.list', tok('worker'), {})).total).toBe(0);
+    expect((await data<Page<{ id: string }>>('projects.list', tok('chef_chantier'), {})).rows.map((r) => r.id)).toEqual([siteA]);
+    expect(await data('projects.get', tok('chef_chantier'), { projectId: regProject })).toBeNull();
   });
 });

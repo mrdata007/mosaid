@@ -2,6 +2,9 @@
 //   1. chantier site-membership isolation (app.can_see_site) for projects that are chantiers;
 //   2. role visibility for non-chantier projects (worker / driver / magasin cannot enumerate company
 //      projects or tasks unless they are manager or assigned to a task on the project).
+// 0250 (lead decision): a reader of documents linked to projects (sales.own, sales.view, purchases.view,
+// stock.view_movements) who is not site-scoped still reads every project's NAME row; tasks, stages,
+// tags, sale prices and costs stay behind the 0235 details rule. Row rules read the rights once.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCompany, type SeededPartners, type SeededProduction } from '../src/seed.js';
@@ -11,6 +14,7 @@ let t: TestDb;
 let A: SeededCompany;
 let partners: SeededPartners;
 let prod: SeededProduction;
+let catalog: Awaited<ReturnType<typeof seedCatalog>>;
 let siteA = '';
 let siteB = '';
 let regProject = '';
@@ -23,7 +27,7 @@ const as = (role: Role): UserCtx => ({ userId: A.userIds[role], companyId: A.com
 beforeAll(async () => {
   t = await createTestDb();
   A = await seedCompany(t, 'BTP Atlas');
-  await seedCatalog(t, A.companyId);
+  catalog = await seedCatalog(t, A.companyId);
   partners = await seedPartners(t, A);
   prod = await seedProduction(t, A.companyId);
 
@@ -93,7 +97,8 @@ describe('X1-001: projects site visibility and role access (DB RLS)', () => {
   });
 
   it('worker and driver cannot read company projects, tasks, stages, or sale prices unless assigned', async () => {
-    for (const role of ['worker', 'driver', 'magasin'] as const) {
+    // magasin: 0250 gives it the names (stock reader), tested below
+    for (const role of ['worker', 'driver'] as const) {
       const c = as(role);
       const projects = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'));
       expect([role, projects]).toEqual([role, []]);
@@ -137,11 +142,124 @@ describe('X1-001: projects site visibility and role access (DB RLS)', () => {
       expect(ids, role).toContain(siteB);
       expect(ids, role).toContain(regProject);
     }
+    // 0250: production and ventes read stock moves / sales documents -> chantier NAMES too, but not
+    // the chantiers' tasks (details rule unchanged: no sites.view_all, not a member).
     for (const role of ['production', 'ventes'] as const) {
       const ids = (await t.asUser(as(role), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'))).map((r) => r.id);
-      expect(ids, role).toContain(regProject);
-      expect(ids, role).not.toContain(siteA);
-      expect(ids, role).not.toContain(siteB);
+      expect(ids.sort(), role).toEqual([regProject, siteA, siteB].sort());
+      const tasks = (await t.asUser(as(role), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_tasks'))).map((r) => r.id);
+      expect(tasks, role).toEqual([taskReg]);
+    }
+  });
+});
+
+describe('0250: project names for the readers of linked documents, details still restricted', () => {
+  const ids = async (role: Role, sql: string, params: unknown[] = []) =>
+    (await t.asUser(as(role), (q) => q<{ id: string }>(sql, params))).map((r) => r.id).sort();
+  const all = () => [regProject, siteA, siteB].sort();
+  let moves: string[] = [];
+
+  beforeAll(async () => {
+    // Two stock moves of the depot, each linked to a project (a list that joins projects).
+    const cat = [{ wood: catalog.wood, wh: catalog.warehouse }];
+    moves = [];
+    for (const project of [regProject, siteB]) {
+      const r = await t.asUser(as('owner'), (q) =>
+        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1, 100, 'manual', NULL, $3, now(), 0)::text AS id`, [
+          cat[0]!.wood,
+          cat[0]!.wh,
+          project,
+        ]),
+      );
+      moves.push(r[0]!.id);
+    }
+  });
+
+  it('rep (sales.own): every project name; no task, stage, tag, sale price or cost', async () => {
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.projects')).toEqual(all());
+    const names = await t.asUser(as('rep'), (q) => q<{ name: string }>('SELECT name FROM public.projects WHERE id = $1', [siteB]));
+    expect(names).toEqual([{ name: 'Chantier B' }]);
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([]);
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.project_task_stages')).toEqual([]);
+    expect(await ids('rep', 'SELECT project_id::text AS id FROM public.project_tag_links')).toEqual([]);
+    expect(await ids('rep', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([]);
+    expect(await ids('rep', 'SELECT project_id::text AS id FROM public.project_budgets')).toEqual([]);
+    const fn = await t.asUser(as('rep'), (q) =>
+      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, app.can_see_project_name($1) AS n', [regProject]),
+    );
+    expect(fn).toEqual([{ d: false, n: true }]);
+  });
+
+  it('finance (accountant: invoices / bills): every name incl. chantiers; chantier tasks and prices stay hidden', async () => {
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.projects')).toEqual(all());
+    // details (0235 list: sales.view / purchases.view / costs.view) on the regular project only
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([taskReg]);
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([regProject]);
+    expect(await ids('finance', 'SELECT id::text AS id FROM public.project_task_stages WHERE project_id = ANY ($1::uuid[])', [[siteA, siteB]])).toEqual([]);
+    const fn = await t.asUser(as('finance'), (q) =>
+      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, app.can_see_project_name($1) AS n', [siteB]),
+    );
+    expect(fn).toEqual([{ d: false, n: true }]);
+  });
+
+  it('magasin (storekeeper): stock moves show their project name; no task, stage or price', async () => {
+    const rows = await t.asUser(as('magasin'), (q) =>
+      q<{ id: string; name: string | null }>(
+        `SELECT m.id::text AS id, p.name FROM public.stock_movements m
+           LEFT JOIN public.projects p ON p.company_id = m.company_id AND p.id = m.project_id
+          WHERE m.id = ANY ($1::uuid[]) ORDER BY p.name`,
+        [moves],
+      ),
+    );
+    expect(rows.map((r) => r.name)).toEqual(['Chantier B', 'Projet Interne']);
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.projects')).toEqual(all());
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([]);
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.project_task_stages')).toEqual([]);
+    expect(await ids('magasin', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([]);
+  });
+
+  it('ouvrier (worker, no document right): no name, no task', async () => {
+    expect(await ids('worker', 'SELECT id::text AS id FROM public.projects')).toEqual([]);
+    expect(await ids('worker', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([]);
+  });
+
+  it('chef de chantier (site-scoped, reads stock): only his chantier, by name and in detail; a move of a hidden chantier shows no name', async () => {
+    expect(await ids('chef_chantier', 'SELECT id::text AS id FROM public.projects')).toEqual([siteA]);
+    expect(await ids('chef_chantier', 'SELECT id::text AS id FROM public.project_tasks')).toEqual([taskSiteA]);
+    expect(await ids('chef_chantier', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([]);
+    const rows = await t.asUser(as('chef_chantier'), (q) =>
+      q<{ name: string | null }>(
+        `SELECT p.name FROM public.stock_movements m
+           LEFT JOIN public.projects p ON p.company_id = m.company_id AND p.id = m.project_id
+          WHERE m.id = ANY ($1::uuid[])`,
+        [moves],
+      ),
+    );
+    expect(rows.map((r) => r.name)).toEqual([null, null]);
+  });
+
+  it('timing: 2,000 projects listed by a non-owner role read the rights once (well under 300 ms)', async () => {
+    const T = await seedCompany(t, 'Timing 0250');
+    await t.asAdmin(async (q) => {
+      await q(
+        `INSERT INTO projects (company_id, number, year, name, photo_path, created_by)
+         SELECT $1, g, 2026, 'P' || g, 'placeholder:web', $2 FROM generate_series(1, 2000) g`,
+        [T.companyId, T.userIds.owner],
+      );
+      await q(`INSERT INTO chantiers (project_id, company_id, created_by) SELECT id, company_id, $2 FROM projects WHERE company_id = $1 AND number % 2 = 0`, [
+        T.companyId,
+        T.userIds.owner,
+      ]);
+    });
+    for (const role of ['rep', 'finance', 'magasin', 'worker', 'chef_chantier'] as const) {
+      const c: UserCtx = { userId: T.userIds[role], companyId: T.companyId, deviceId: T.deviceId };
+      await t.asUser(c, (q) => q('SELECT id, name FROM public.projects')); // warm
+      const t0 = performance.now();
+      const rows = await t.asUser(c, (q) => q('SELECT id, name FROM public.projects'));
+      const ms = performance.now() - t0;
+      expect([role, rows.length]).toEqual([role, role === 'worker' || role === 'chef_chantier' ? 0 : 2000]);
+      // measured 9-45 ms (0235: 1.2-4.3 s); the bound leaves room for a slow test machine
+      expect(ms, role).toBeLessThan(300);
     }
   });
 });
