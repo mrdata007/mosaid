@@ -59,18 +59,34 @@ it('applies audit RLS and sends masked CIN and wage snapshots through the HTTP e
   expect(ownerB.every((row) => row.company_id === fixture.ownerB.companyId)).toBe(true);
 });
 
-it('keeps wage tracking behind wages.view and excludes CIN from the normal employee thread', async () => {
+it('masks all three private fields in real snapshots and keeps ordinary employee chatter', async () => {
   const employee = await t.asAdmin(async (q) => {
+    await q("SELECT set_config('app.user_id', $1, true), set_config('app.device_id', $2, true)",
+      [fixture.owner.userId, fixture.owner.deviceId]);
     const [created] = await q<{ id: string }>(`
-      INSERT INTO public.employees (company_id, display_name, face_photo_path, hourly_cost_centimes, id_number)
-      VALUES ($1, 'Employé fictif', 'test/chatter.jpg', 1111, 'TESTCIN4') RETURNING id::text
+      INSERT INTO public.employees (company_id, display_name, face_photo_path, hourly_cost_centimes, day_rate_centimes, id_number)
+      VALUES ($1, 'Employé fictif', 'test/chatter.jpg', 1111, 3333, 'TESTCIN4') RETURNING id::text
     `, [fixture.owner.companyId]);
     await q(`
-      UPDATE public.employees SET hourly_cost_centimes = 2222, id_number = 'TESTCIN5' WHERE id = $1
+      UPDATE public.employees SET hourly_cost_centimes = 2222, day_rate_centimes = 4444, id_number = 'TESTCIN5'
+      WHERE id = $1
     `, [created!.id]);
+    await q("UPDATE public.employees SET display_name = 'Employé fictif renommé' WHERE id = $1", [created!.id]);
     return created!.id;
   });
 
+  const rows = await t.asUser(fixture.owner, (q) => q<{
+    action: string; old_row: unknown; new_row: unknown; at: string;
+  }>(`SELECT row_id, user_id::text, device_id::text, action, old_row, new_row, at::text
+       FROM public.audit_log WHERE table_name = 'employees' AND row_id = $1 ORDER BY id`, [employee]));
+  expect(rows.map((row) => row.action)).toEqual(['insert', 'update', 'update']);
+  const masked = { id_number: '[masqué]', hourly_cost_centimes: '[masqué]', day_rate_centimes: '[masqué]' };
+  for (const row of rows) {
+    expect(row).toMatchObject({ row_id: employee, user_id: fixture.owner.userId, device_id: fixture.owner.deviceId });
+    expect(Number.isFinite(Date.parse(row.at))).toBe(true);
+    expect(row.new_row).toMatchObject(masked);
+    if (row.action === 'update') expect(row.old_row).toMatchObject(masked);
+  }
   for (const token of ['employeeEditor', 'employeeViewer'] as const) {
     const response = await app.inject({
       method: 'POST', url: '/v1/op/chatter.thread', headers: bearer(token),
@@ -81,10 +97,8 @@ it('keeps wage tracking behind wages.view and excludes CIN from the normal emplo
     expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'created' })]));
     expect(response.body).not.toContain('TESTCIN');
     const tracking = items.filter((item) => item.kind === 'tracking');
-    if (token === 'employeeEditor') {
-      expect(tracking).toEqual([expect.objectContaining({ labelKey: 'hourly_cost', oldValue: '1111', newValue: '2222' })]);
-    } else {
-      expect(tracking).toEqual([]);
-    }
+    expect(tracking).toEqual([expect.objectContaining({
+      labelKey: 'name', oldValue: 'Employé fictif', newValue: 'Employé fictif renommé',
+    })]);
   }
 });

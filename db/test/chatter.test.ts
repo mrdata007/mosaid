@@ -258,12 +258,16 @@ describe('0045 tracking from the audit trail', () => {
     expect(items.some((i) => i.kind === 'created')).toBe(true);
   });
 
-  it('a wage change: no line for someone without wages.view (checker), one line with it (rh)', async () => {
+  it('omits masked wage changes and retains ordinary employee tracking', async () => {
     await as(owner(), 'SELECT app.set_employee_hourly_cost($1, 7000)', [prod.e1]);
+    await t.asAdmin((q) => q("UPDATE public.employees SET display_name = 'Nom fictif modifié' WHERE id = $1", [prod.e1]));
     const checker = await thread(ctx(A, 'checker'), 'employee', prod.e1);
     expect(checker.some((i) => i.label_key === 'hourly_cost')).toBe(false);
     const rh = await thread(ctx(A, 'rh'), 'employee', prod.e1);
-    expect(rh.filter((i) => i.label_key === 'hourly_cost')).toEqual([expect.objectContaining({ old_value: '6000', new_value: '7000' })]);
+    expect(rh.some((i) => i.label_key === 'hourly_cost')).toBe(false);
+    for (const items of [checker, rh]) {
+      expect(items).toContainEqual(expect.objectContaining({ label_key: 'name', new_value: 'Nom fictif modifié' }));
+    }
     // The thread never returns a whole row.
     expect(JSON.stringify(checker)).not.toContain('hourly_cost_centimes');
   });

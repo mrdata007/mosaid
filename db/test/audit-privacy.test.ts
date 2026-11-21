@@ -77,3 +77,15 @@ it('forbids application rule changes', async () => {
   await expect(t.asUser(fixture.owner, (q) => q('DELETE FROM public.audit_read_rules')))
     .rejects.toMatchObject({ code: '42501' });
 });
+
+it('requires audit.view and cash.manage for bank history and keeps it company-scoped', async () => {
+  await t.asAdmin((q) => q(`
+    INSERT INTO public.audit_log (company_id, table_name, row_id, action, new_row)
+    VALUES ($1, 'bank_accounts', 'fixture-bank-a', 'insert', '{"rib_last4":"1111"}'),
+           ($2, 'bank_accounts', 'fixture-bank-b', 'insert', '{"rib_last4":"2222"}')
+  `, [fixture.owner.companyId, fixture.ownerB.companyId]));
+  const bankHistory = (ctx: UserCtx) => t.asUser(ctx, (q) => q<Row>(auditPrivacySql, [['bank_accounts']]));
+  expect(await bankHistory(fixture.reader)).toEqual([]);
+  expect((await bankHistory(fixture.cashAuditor)).map((r) => r.row_id)).toEqual(['fixture-bank-a']);
+  expect((await bankHistory(fixture.ownerB)).map((r) => r.row_id)).toEqual(['fixture-bank-b']);
+});
