@@ -25,7 +25,8 @@
     "import-notices": "tsx src/cli/import-notices.ts",
     "send-notifications": "tsx src/cli/send-notifications.ts",
     "probe-notices": "tsx src/cli/probe-notices.ts",
-    "staff": "tsx src/cli/staff.ts"
+    "staff": "tsx src/cli/staff.ts",
+    "set-legal-parameter": "tsx src/cli/set-legal-parameter.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.9.0",

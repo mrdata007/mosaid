@@ -25,6 +25,8 @@ const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'templat
 // Schema staff (0205, Mosaid staff accounts / sessions / journal): not in `public`, so not listed
 // here; db/test/staff-core.test.ts checks every staff table (owner app_owner, RLS enabled + forced,
 // one policy TO app_owner, no privilege for PUBLIC / app_user / app_auth / app_staff).
+// sage-task-1: global legal figures, RLS on, read through definer functions.
+ALLOWLIST.add('legal_parameters');
 
 let t: TestDb;
 

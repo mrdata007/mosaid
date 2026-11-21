@@ -200,6 +200,9 @@ export const DB_CODES = [
   'voice_chat_off',
   'voice_chat_busy',
   'voice_minutes_reached',
+  // sage-task-1
+  'parameter_missing',
+  'rate_unverified',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

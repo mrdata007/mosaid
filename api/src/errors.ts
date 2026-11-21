@@ -84,6 +84,9 @@ const CONFLICT: readonly DbCode[] = [
   'voice_chat_off',
   'voice_chat_busy',
   'voice_minutes_reached',
+  // sage-task-1
+  'parameter_missing',
+  'rate_unverified',
 ];
 
 function statusOf(code: DbCode): number {
