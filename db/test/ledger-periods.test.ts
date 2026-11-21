@@ -548,6 +548,58 @@ describe('monthly stock entry', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// Nature change around a lock (verdict F1): the reclass entry is dated today, the stored target is by the natures at the lock
+// ---------------------------------------------------------------------------------------------
+
+describe('item nature change and the month lock (monthly mode)', () => {
+  const setNature = (c: Co, nature: string): Promise<unknown> =>
+    t.asUser(owner(c), (q) => q('SELECT app.set_item_ledger_nature_once($1, $2, $3)', [randomUUID(), c.cat.wood, nature]));
+  const allClean = async (c: Co, days: string[]): Promise<void> => {
+    expect(await blockingDiffs(c, null)).toEqual([]);
+    for (const d of days) expect(await blockingDiffs(c, d)).toEqual([]);
+  };
+
+  it('a change made after the March lock, then the April lock: the lock succeeds and every check is clean', async () => {
+    const c = await mk('Nature apres', { start: '2025-03-01' });
+    await mv(c, 'receipt', 10, 100000, '2025-03-03T10:00:00Z');
+    await lock(c, 2025, 3);
+    await setNature(c, 'packaging');
+    await allClean(c, ['2025-03-31']);
+    await lock(c, 2025, 4);
+    await allClean(c, ['2025-03-31', '2025-04-30']);
+    await expectLedgerClean(t, owner(c));
+  });
+
+  it('a change made before the first lock of a caught-up month (dated after the month end): the locks succeed', async () => {
+    const c = await mk('Nature avant', { start: '2025-03-01' });
+    await mv(c, 'receipt', 10, 100000, '2025-03-03T10:00:00Z');
+    await mv(c, 'receipt', 1, 5000, '2025-04-03T10:00:00Z');
+    await setNature(c, 'packaging');
+    await lock(c, 2025, 3);
+    await allClean(c, ['2025-03-31']);
+    await lock(c, 2025, 4);
+    await allClean(c, ['2025-03-31', '2025-04-30']);
+    await expectLedgerClean(t, owner(c));
+  });
+
+  it('a change after the lock of April, unlock April, relock April, then May: all clean', async () => {
+    const c = await mk('Nature deverrouillage', { start: '2025-03-01' });
+    await mv(c, 'receipt', 10, 100000, '2025-03-03T10:00:00Z');
+    await lock(c, 2025, 3);
+    await lock(c, 2025, 4);
+    await setNature(c, 'packaging');
+    await allClean(c, ['2025-04-30']);
+    await unlock(c, 2025, 4);
+    await allClean(c, ['2025-03-31']);
+    await lock(c, 2025, 4);
+    await allClean(c, ['2025-03-31', '2025-04-30']);
+    await lock(c, 2025, 5);
+    await allClean(c, ['2025-04-30', '2025-05-31']);
+    await expectLedgerClean(t, owner(c));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
 // Year close
 // ---------------------------------------------------------------------------------------------
 

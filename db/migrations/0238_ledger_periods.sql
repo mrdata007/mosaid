@@ -130,6 +130,8 @@ CREATE FUNCTION app._ledger_period_declared(p_company uuid, p_period_id uuid) RE
 
 -- What the month's lock posted for the stock (see header, point 5). NULL for a month locked any other way (test helper).
 ALTER TABLE public.fiscal_periods ADD COLUMN stock_target jsonb;
+-- The company's highest ledger_entries.seq at the flip: an entry above it was written after the lock (verdict F1b).
+ALTER TABLE public.fiscal_periods ADD COLUMN lock_seq bigint;
 
 -- The new third argument changes the signature: the old one goes (nothing depends on it).
 DROP FUNCTION app._ledger_post_stock_month(uuid, uuid);
@@ -241,7 +243,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
     r         record;
     v_val     bigint;
     v_tgt     jsonb;
-    v_lock_at timestamptz;
+    v_lock_seq bigint;
     v_exp     bigint;
   BEGIN
     PERFORM app.require_permission('ledger.view');
@@ -257,11 +259,11 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
       v_cut := p_as_of;
     END IF;
     -- 0238 (verdict F2 / C3, security read H1): a month locked by app.lock_period_once stores, per stock account, the target its
-    -- entry brought the books to. The check expects exactly that (plus the item-nature reclass entries made after the lock), so
+    -- entry brought the books to. The check expects exactly that (corrected for the item-nature reclass entries made after, and dated after, the lock), so
     -- a movement created later, committing during the lock, or edited afterwards (project_id) never changes the expected value;
     -- the next month entry takes it. A month locked any other way (no stored target) keeps the plain movement rule.
     IF v_set.stock_posting = 'monthly' THEN
-      SELECT p.stock_target, p.locked_at INTO v_tgt, v_lock_at FROM public.fiscal_periods p
+      SELECT p.stock_target, p.lock_seq INTO v_tgt, v_lock_seq FROM public.fiscal_periods p
        WHERE p.company_id = v_company AND p.status = 'locked' AND p.end_date = v_cut;
     END IF;
 
@@ -303,12 +305,20 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
         FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = r.account_id AND l.entry_date <= v_upto;
       v_exp := r.expected;
       IF v_tgt IS NOT NULL THEN
+        -- The stored target is by the natures at the lock. A nature change made AFTER the lock (entry seq above the month's lock_seq)
+        -- and dated up to the as-of day moved value the target does not hold: add it. One made BEFORE the lock but dated after the
+        -- as-of day is in the target and not in the books at that day: take it out.
         SELECT coalesce((v_tgt ->> r.account_id::text)::bigint, 0)
                + coalesce((SELECT sum(l.debit_centimes - l.credit_centimes)
                              FROM public.ledger_lines l
                              JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
                             WHERE l.company_id = v_company AND l.account_id = r.account_id AND e.source_type = 'ledger_item_nature'
-                              AND e.created_at > v_lock_at AND l.entry_date <= v_upto), 0)
+                              AND e.seq > coalesce(v_lock_seq, 0) AND l.entry_date <= v_upto), 0)
+               - coalesce((SELECT sum(l.debit_centimes - l.credit_centimes)
+                             FROM public.ledger_lines l
+                             JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+                            WHERE l.company_id = v_company AND l.account_id = r.account_id AND e.source_type = 'ledger_item_nature'
+                              AND e.seq <= coalesce(v_lock_seq, 0) AND l.entry_date > v_upto), 0)
           INTO v_exp;
       END IF;
       RETURN QUERY SELECT 'stock:' || r.account_code, 'Stock en comptabilité = valeur du stock (compte ' || r.account_code || ')',
@@ -655,7 +665,8 @@ CREATE FUNCTION app.lock_period_once(p_event uuid, p_year integer, p_month integ
     v_count := app._ledger_number_period(v_company, per.id);
     UPDATE public.fiscal_periods p
        SET status = 'locked', locked_at = clock_timestamp(), locked_by = app.current_user_id(),
-           stock_target = nullif(current_setting('app.ledger_stock_target', true), '')::jsonb
+           stock_target = nullif(current_setting('app.ledger_stock_target', true), '')::jsonb,
+           lock_seq = (SELECT max(e.seq) FROM public.ledger_entries e WHERE e.company_id = v_company)
      WHERE p.company_id = v_company AND p.id = per.id;
     v_code := app._ledger_mismatch_detail(per.end_date);
     IF v_code IS NOT NULL THEN
@@ -728,7 +739,7 @@ CREATE FUNCTION app.unlock_period_once(p_event uuid, p_year integer, p_month int
       RAISE EXCEPTION 'document_linked';
     END IF;
 
-    UPDATE public.fiscal_periods p SET status = 'open', locked_at = NULL, locked_by = NULL, stock_target = NULL
+    UPDATE public.fiscal_periods p SET status = 'open', locked_at = NULL, locked_by = NULL, stock_target = NULL, lock_seq = NULL
      WHERE p.company_id = v_company AND p.id = per.id;
     -- The month's month-end entries (stock month, advances move and its mirror): reversed, same origin, same dates. The next lock
     -- writes them again under a new key; the reversals are numbered then, with everything else that is new in the month.
@@ -820,7 +831,7 @@ CREATE FUNCTION app.close_fiscal_year_once(p_event uuid, p_fiscal_year_id uuid) 
      WHERE l.company_id = v_company AND l.entry_date <= y.end_date
        AND l.account_id = (app._ledger_rule(v_company, 'opening_balance')).account_id;
     IF v_8900 <> 0 THEN
-      RAISE EXCEPTION 'ledger_mismatch';
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = 'opening_balance (compte 8900) : solde ' || v_8900::text || ', attendu 0';
     END IF;
 
     -- (1) Accrual: goods received and not billed, as of the last day.
@@ -892,7 +903,7 @@ CREATE FUNCTION app.close_fiscal_year_once(p_event uuid, p_fiscal_year_id uuid) 
              GROUP BY l.account_id, a.code, l.customer_id, l.supplier_id, l.cash_register_id
             HAVING sum(l.debit_centimes - l.credit_centimes) <> 0) x;
     IF v_sum <> 0 THEN
-      RAISE EXCEPTION 'ledger_mismatch';   -- classes 1 to 5 do not balance: something outside them is not at zero
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = 'classes 1 à 5 : total ' || v_sum::text || ', attendu 0';   -- classes 1 to 5 do not balance: something outside them is not at zero
     END IF;
     IF app._ledger_post(v_company, 'OD', y.end_date, y.end_date, 'carry_forward', 'year_close', y.id, 'carry:' || v_log::text,
                         'À-nouveaux ' || v_year || ' : soldes à zéro', v_zero, 'closing') IS NOT NULL THEN
