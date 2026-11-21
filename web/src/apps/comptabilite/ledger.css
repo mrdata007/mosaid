@@ -226,3 +226,10 @@ tr[data-inactive] td {
 .o-lg-drill {
   margin-block-start: var(--mo-s-3);
 }
+
+/* the list look cuts long cells with an ellipsis: hints and labels here wrap instead */
+.o-lg .o-list td {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}

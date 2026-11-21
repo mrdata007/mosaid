@@ -157,7 +157,7 @@ describe('menus', () => {
   });
   it('the screen itself is refused without ledger.view', async () => {
     renderAt('/a/comptabilite/pieces', { permissions: ['payments.view'] });
-    expect(await screen.findByText(/pas accès|accès refusé|n'avez pas/i)).toBeInTheDocument();
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument();
   });
 });
 

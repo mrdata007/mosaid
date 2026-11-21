@@ -20,7 +20,7 @@ test.describe('Comptabilité: the ledger screens', () => {
     await page.goto('/a/comptabilite/tableau-de-bord');
     await expect(page.getByRole('link', { name: 'Grand livre' })).toHaveCount(0);
     await page.goto('/a/comptabilite/pieces');
-    await expect(page.getByText(/accès/i)).toBeVisible();
+    await expect(page.getByText("Vous n'avez pas accès à cet écran.")).toBeVisible();
   });
 
   const screens: [string, string][] = [
@@ -39,7 +39,7 @@ test.describe('Comptabilité: the ledger screens', () => {
       // the pickers open on today: pin the page clock so the baseline stays the same
       await page.clock.setFixedTime(new Date('2026-11-21T12:00:00Z'));
       await page.goto(`/a/comptabilite/${path}`);
-      await expect(page.getByRole('table', { name }).first().or(page.getByRole('heading', { name: /3421/ }))).toBeVisible();
+      await expect(page.getByRole('table', { name }).first()).toBeVisible();
       await settle(page);
       await expect(page).toHaveScreenshot(`${path.split('?')[0]}.png`);
     });
@@ -52,8 +52,8 @@ test.describe('Comptabilité: the ledger screens', () => {
       first: [failure(ledgerPeriodLock, 401, 'pin_required')],
     });
     await page.goto('/a/comptabilite/verrouillage');
-    await page.getByRole('button', { name: 'Verrouiller' }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Verrouiller' }).click();
+    await page.getByRole('button', { name: 'Verrouiller', exact: true }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Verrouiller', exact: true }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
