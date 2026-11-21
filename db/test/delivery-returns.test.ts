@@ -224,6 +224,38 @@ describe('refusals', () => {
     await creditNote(inv, 2, null); // no goods back: not counted by this rule
   });
 
+  it('R2-T02-001: order-linked invoice without BR caps return_to stock/damaged at delivered qty, while billing-only credit note passes', async () => {
+    await setPolicy(c.chair, 'order');
+
+    // 1. 10 ordered, 0 delivered: return_to 'stock' and 'damaged' refused; return_to null (billing credit only) succeeds
+    const o0 = await order(10);
+    const inv0 = await draftInvoice(o0, 10, o0.line);
+    await postInvoice(inv0);
+    await expect(creditNote(inv0, 1, 'stock')).rejects.toThrow('over_credit');
+    await expect(creditNote(inv0, 1, 'damaged')).rejects.toThrow('over_credit');
+    const cnBilling = await creditNote(inv0, 4, null);
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cnBilling]));
+
+    // 2. 10 ordered, 3 delivered: return_to 'stock' for 4 refused; for 3 succeeds; additional 1 refused
+    const o3 = await order(10);
+    await deliver(o3, 3);
+    const inv3 = await draftInvoice(o3, 10, o3.line);
+    await postInvoice(inv3);
+    await expect(creditNote(inv3, 4, 'stock')).rejects.toThrow('over_credit');
+    const cn3 = await creditNote(inv3, 3, 'stock');
+    await expect(creditNote(inv3, 1, 'stock')).rejects.toThrow('over_credit');
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn3]));
+
+    // 3. post_credit_note guard: draft created when 3 delivered, then DN cancelled (0 delivered) -> post refused over_credit
+    const oCancel = await order(10);
+    const dCancel = await deliver(oCancel, 3);
+    const invCancel = await draftInvoice(oCancel, 10, oCancel.line);
+    await postInvoice(invCancel);
+    const cnDraft = await creditNote(invCancel, 3, 'stock');
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dCancel.dn, 'erreur']));
+    await expect(t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cnDraft]))).rejects.toThrow('over_credit');
+  });
+
   it('dates, note state, reason, location, lines of another note', async () => {
     const d = await deliver(null, 2);
     const line = [{ delivery_note_line_id: d.dnl, qty: 1 }];
