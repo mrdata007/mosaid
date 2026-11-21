@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededPartners, type SeededProduction } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -187,7 +187,7 @@ describe('rules: defaults and resolution', () => {
     const cash2 = (await saveAcc(own, { code: '516101', name: 'Caisse chantier' }))[0]!.id;
     await saveRule(own, 'cash', [null, null], null, cash2);
     await saveRule(own, 'cash', [null, null], null, await idOf(C, '5161'));
-    await expectLedgerClean(t, own);
+    await expectLedgerCoreClean(t, own);
   });
 });
 
@@ -417,7 +417,7 @@ describe('frozen item nature and the reclass', () => {
     expect(await natureEntries(id)).toEqual([]);
     expect((await rows<{ nature: string }>(`SELECT nature FROM ledger_item_natures WHERE id = $1`, [id]))[0]!.nature).toBe('packaging');
     expect((await setNature(owner(), ev, cat.screw, 'packaging'))[0]!.id).toBe(id); // replay: same id
-    await expectLedgerClean(t, owner());
+    await expectLedgerCoreClean(t, owner());
   });
 
   it('per_move mode: goods -> raw material on an item worth 60000 posts Dr 3121 / Cr 3111 60000 (ST, today); a replay gives the same id and no second entry', async () => {
@@ -434,7 +434,7 @@ describe('frozen item nature and the reclass', () => {
     expect(await natureEntries(id)).toHaveLength(1);
     // another event id with other content -> invalid_event
     await expect(setNature(owner(), ev, cat.wood, 'packaging')).rejects.toThrow('invalid_event');
-    await expectLedgerClean(t, owner());
+    await expectLedgerCoreClean(t, owner());
   });
 
   it('monthly mode with this month locked: the reclass carries the value the books hold at that month end (40000), dated into the first open day', async () => {

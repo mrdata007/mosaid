@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerCoreClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -469,7 +469,7 @@ describe('rights, read only, isolation', () => {
   });
 
   it('the books stay clean', async () => {
-    await expectLedgerClean(t, as(A, 'owner'));
+    await expectLedgerCoreClean(t, as(A, 'owner'));
   });
 });
 

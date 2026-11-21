@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { extractBlock, parseCsv, renderCgncBlock } from '../scripts/cgnc-to-sql.js';
 import { seedCompany, seedPartners, type Role, type SeededCompany, type SeededPartners } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerCoreClean, ledgerOn, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
 
 const CSV = readFileSync(fileURLToPath(new URL('../data/cgnc.csv', import.meta.url)), 'utf-8');
 const rows = parseCsv(CSV);
@@ -155,7 +155,7 @@ describe('a company\'s chart', () => {
     }
     await expect(postOn('342')).rejects.toThrow('account_not_postable');
     await expect(postOn('34')).rejects.toThrow('account_not_postable');
-    await expectLedgerClean(t, as(A, 'owner'));
+    await expectLedgerCoreClean(t, as(A, 'owner'));
   });
 
   it('the reference tables cannot be changed or read by app_user', async () => {

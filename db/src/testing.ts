@@ -177,3 +177,20 @@ export async function expectLedgerClean(t: TestDb, ctx: UserCtx): Promise<void> 
     throw new Error(`ledger not clean: ${JSON.stringify(rows.length === 0 ? 'no check rows' : bad)}`);
   }
 }
+
+/**
+ * Like expectLedgerClean, but only the two core rows (balanced, unbalanced_entries). For tests that post synthetic entries
+ * on partner or stock accounts with no document behind them, so the document checks (receivables, payables, stock) would
+ * rightly differ.
+ */
+export async function expectLedgerCoreClean(t: TestDb, ctx: UserCtx): Promise<void> {
+  const rows = await t.asUser(ctx, (q) =>
+    q<{ code: string; diff_centimes: string }>(
+      `SELECT code, diff_centimes::text FROM app.ledger_checks() WHERE code IN ('balanced', 'unbalanced_entries')`,
+    ),
+  );
+  const bad = rows.filter((r) => Number(r.diff_centimes) !== 0);
+  if (rows.length !== 2 || bad.length > 0) {
+    throw new Error(`ledger core not clean: ${JSON.stringify(bad.length > 0 ? bad : rows)}`);
+  }
+}

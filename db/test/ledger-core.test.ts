@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PERMISSIONS, TEMPLATE_ROLES } from '../src/permissions.js';
 import { seedCompany, seedPartners, type Role, type SeededCompany, type SeededPartners } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -109,7 +109,7 @@ describe('_ledger_post', () => {
       { line_no: 1, d: '175000', c: '0', entry_date: '2025-02-10' },
       { line_no: 2, d: '0', c: '175000', entry_date: '2025-02-10' },
     ]);
-    await expectLedgerClean(t, as(A, 'owner'));
+    await expectLedgerCoreClean(t, as(A, 'owner'));
   });
 
   it('Dr 175000 / Cr 174999 -> unbalanced_entry and nothing is written', async () => {
@@ -117,7 +117,7 @@ describe('_ledger_post', () => {
     await expect(post(A, [{ account_id: acc.T1, debit: 175000 }, { account_id: acc.T2, credit: 174999 }], { id: sid })).rejects.toThrow('unbalanced_entry');
     expect(await count(`SELECT count(*) AS n FROM ledger_entries WHERE source_id = $1`, [sid])).toBe(0);
     expect(await count(`SELECT count(*) AS n FROM ledger_source_events WHERE source_id = $1`, [sid])).toBe(0);
-    await expectLedgerClean(t, as(A, 'owner'));
+    await expectLedgerCoreClean(t, as(A, 'owner'));
   });
 
   it('one line alone, or a negative amount, is refused', async () => {
@@ -159,7 +159,7 @@ describe('_ledger_post', () => {
     await expect(post(A, [{ account_id: acc.P, debit: 100 }, { account_id: acc.T2, credit: 100 }])).rejects.toThrow('invalid_event');
     const id = await post(A, [{ account_id: acc.P, debit: 100, customer_id: pA.customer }, { account_id: acc.T2, credit: 100 }]);
     expect(id).toBeTruthy();
-    await expectLedgerClean(t, as(A, 'owner'));
+    await expectLedgerCoreClean(t, as(A, 'owner'));
   });
 
   it('an unknown account, another company\'s account, or a wrong late mode -> invalid_event', async () => {
@@ -246,7 +246,7 @@ describe('locked months and closed years', () => {
     const e = await t.asAdmin((q) => q<{ entry_date: string; doc_date: string; crossed_year: boolean }>(
       `SELECT entry_date::text, doc_date::text, crossed_year FROM ledger_entries WHERE id = $1`, [id]));
     expect(e).toEqual([{ entry_date: '2025-04-01', doc_date: '2025-03-10', crossed_year: false }]);
-    await expectLedgerClean(t, as(A, 'owner'));
+    await expectLedgerCoreClean(t, as(A, 'owner'));
   });
 
   it('a date before books_start: refuse -> period_locked; slide -> books_start', async () => {
@@ -286,7 +286,7 @@ describe('locked months and closed years', () => {
       expect(id2).toBeTruthy();
     }
     await expect(post(co, lines(10), { date: '2025-12-31', origin: 'manual', late: 'closing', event: 'x-manual' })).rejects.toThrow('invalid_event');
-    await expectLedgerClean(t, owner);
+    await expectLedgerCoreClean(t, owner);
   });
 });
 
@@ -309,8 +309,8 @@ describe('security read fixes (M1, L1)', () => {
 });
 
 describe('ledger_checks', () => {
-  it('returns the 2 rows, both 0, also inside a READ ONLY transaction', async () => {
-    const rows = await t.asUser(as(A, 'owner'), (q) => q<{ code: string; diff_centimes: string; blocking: boolean }>('SELECT code, diff_centimes::text, blocking FROM app.ledger_checks()'));
+  it('returns the 2 core rows, both 0 (the area rows are added by 0243), also inside a READ ONLY transaction', async () => {
+    const rows = await t.asUser(as(A, 'owner'), (q) => q<{ code: string; diff_centimes: string; blocking: boolean }>(`SELECT code, diff_centimes::text, blocking FROM app.ledger_checks() WHERE code IN ('balanced', 'unbalanced_entries')`));
     expect(rows).toEqual([
       { code: 'balanced', diff_centimes: '0', blocking: true },
       { code: 'unbalanced_entries', diff_centimes: '0', blocking: true },
@@ -322,7 +322,8 @@ describe('ledger_checks', () => {
       await t.db.query(`SELECT set_config('app.user_id', $1, true)`, [c.userId]);
       await t.db.query(`SELECT set_config('app.company_id', $1, true)`, [c.companyId]);
       const ro = await t.db.query<{ code: string }>('SELECT code FROM app.ledger_checks()');
-      expect(ro.length).toBe(2);
+      expect(ro.length).toBeGreaterThanOrEqual(2);
+      expect(ro.map((r) => r.code).slice(0, 2)).toEqual(['balanced', 'unbalanced_entries']);
     } finally {
       await t.db.exec('ROLLBACK');
     }
