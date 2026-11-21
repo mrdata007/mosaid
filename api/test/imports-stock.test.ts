@@ -287,14 +287,14 @@ describe("T3b stock d'ouverture chantier", () => {
     expect((await h.runAll(owner, again, h2)).counts).toEqual({ already_imported: 1, error: 5 });
   });
 
-  it('a site the caller may not see -> not_found (the site wall, as stock.post itself); his own site runs', async () => {
+  it('a site the caller may not see -> stock.post 404 not_found; in a file its store is not_found_ref (hidden, 0230); his own site runs', async () => {
     const chef = h.tok(h.A, 'chef_chantier');
     // the form: stock.post into the unseen site's store -> the database's site wall
     const form = await h.op('stock.post', chef, { itemId: P['P-4'], locationId: site.fes.store, type: 'opening', qtyBase: 1, totalValueCentimes: 100 });
     expect([form.status, form.body.code]).toEqual([404, 'not_found']);
     const id = randomUUID();
     const file = csvFile(SITE_HEADER, [
-      [site.fes.storeName, 'P-4', '1', '1'], // unseen site, by its store
+      [site.fes.storeName, 'P-4', '1', '1'], // unseen site, by its store: hidden by the locations rule (0230)
       ['Riad Fès', 'P-4', '1', '1'], // unseen site, by its name: not in his list
       ['Villa Anfa', 'P-4', '5', '2'], // his site
     ]);
@@ -302,7 +302,8 @@ describe("T3b stock d'ouverture chantier", () => {
     const hh = await h.mapJob(chef, id, SITE_MAPPING);
     await h.checkAll(chef, id);
     expect((await h.rowsOf(chef, id)).rows.map((r) => [r.line, r.status, r.code])).toEqual([
-      [2, 'error', form.body.code],
+      // 0230 (T09-001): a store the caller may not see does not exist for him -> not_found_ref, like row 3.
+      [2, 'error', 'not_found_ref'],
       [3, 'error', 'not_found_ref'],
       [4, 'ok', null],
     ]);
