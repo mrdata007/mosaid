@@ -18,6 +18,7 @@ const CODES: [string, number][] = [
   ['year_closed', 409],
   ['unbalanced_entry', 400],
   ['account_not_postable', 400],
+  ['account_in_use', 409],
 ];
 
 beforeAll(async () => {

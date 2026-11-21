@@ -128,6 +128,8 @@ export const DB_CODES = [
   'account_not_postable',
   'period_locked',
   'year_closed',
+  // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
+  'account_in_use',
   'insufficient_cash',
   'insufficient_stock',
   // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)
