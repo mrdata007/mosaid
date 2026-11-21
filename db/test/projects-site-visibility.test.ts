@@ -527,3 +527,147 @@ describe('R2-T12-001 (0404): SECURITY DEFINER project, task, and timesheet RPCs 
   });
 });
 
+
+describe('R2-T11-001 (0405): chatter_require and linked Drive documents enforce app.can_see_project', () => {
+  let docSiteA = '';
+  let docSiteB = '';
+  let docReg = '';
+  let activityTypeId = '';
+
+  const linkDoc = async (folder: string, name: string, recordId: string): Promise<string> => {
+    const fileId = randomUUID();
+    const sha = `${fileId.replace(/-/g, '')}${fileId.replace(/-/g, '')}`;
+    const key = (
+      await t.asUser(as('owner'), (q) => q<{ v: string }>(`SELECT key_id::text AS v FROM app.drive_upload_key(gen_random_uuid(), $1)`, [`k1:${'A'.repeat(80)}`]))
+    )[0]!.v;
+    await t.asUser(as('owner'), (q) =>
+      q(`SELECT app.register_file($1, 'drive', 'application/pdf', 100, $2, 'aesgcm-v1', $3)`, [fileId, sha, key]),
+    );
+    return (
+      await t.asUser(as('owner'), (q) =>
+        q<{ id: string }>(`SELECT app.drive_create_document_once($1, $2, $3, $4, 'project', $5, NULL, NULL, NULL)::text AS id`, [
+          randomUUID(),
+          folder,
+          name,
+          fileId,
+          recordId,
+        ]),
+      )
+    )[0]!.id;
+  };
+
+  beforeAll(async () => {
+    const owner = as('owner');
+    // Grant production projects.manage + tasks.manage + chatter.post + drive.view (explicitly NO sites.view_all).
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO public.role_permissions (company_id, role_id, permission_code)
+         SELECT $1, $2, p FROM unnest(ARRAY['projects.manage', 'sale_prices.view', 'tasks.manage', 'chatter.post', 'drive.view']) AS p
+         ON CONFLICT DO NOTHING`,
+        [A.companyId, A.roleIds.production],
+      ),
+    );
+    activityTypeId = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM public.activity_types WHERE company_id = $1 AND key = 'todo' LIMIT 1`, [A.companyId]))
+    )[0]!.id;
+    const folder = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM public.drive_folders WHERE company_id = $1 AND system_key = 'projets'`, [A.companyId]))
+    )[0]!.id;
+    // Give production read access on the projets folder so folder access does not mask the record rule.
+    await t.asUser(owner, (q) =>
+      q(`SELECT app.drive_set_folder_access($1, $2::jsonb)`, [
+        folder,
+        JSON.stringify([{ role_id: A.roleIds.production, level: 'read' }]),
+      ]),
+    );
+
+    // Seed notes, activities, and linked Drive documents on siteA, siteB, taskSiteB, regProject, and taskReg.
+    for (const [type, id, label] of [
+      ['project', siteA, 'Note Site A'],
+      ['project', siteB, 'Note secrète Site B'],
+      ['project_task', taskSiteB, 'Note secrète Tâche B'],
+      ['project', regProject, 'Note Projet Interne'],
+      ['project_task', taskReg, 'Note Tâche Projet'],
+    ] as const) {
+      await t.asUser(owner, (q) => q(`SELECT app.post_note($1, $2, $3, $4)`, [type, id, label, randomUUID()]));
+      await t.asUser(owner, (q) =>
+        q(`SELECT app.plan_activity($1, $2, $3, $4, '', current_date, $5, $6)`, [type, id, activityTypeId, `Act ${label}`, A.userIds.owner, randomUUID()]),
+      );
+    }
+
+    docSiteA = await linkDoc(folder, 'Plan Site A.pdf', siteA);
+    docSiteB = await linkDoc(folder, 'Budget secret Site B.pdf', siteB);
+    docReg = await linkDoc(folder, 'Plan Projet Interne.pdf', regProject);
+  });
+
+  it('production (has projects.manage + tasks.manage + chatter.post + drive.view, NO sites.view_all) gets not_found on hidden chantier B and its tasks, and cannot see linked Drive docs', async () => {
+    const prodCtx = as('production');
+
+    for (const [type, id] of [
+      ['project', siteB],
+      ['project_task', taskSiteB],
+    ] as const) {
+      await expect(
+        t.asUser(prodCtx, (q) => q(`SELECT * FROM app.record_thread($1, $2, NULL, NULL, 20, NULL)`, [type, id])),
+        `record_thread ${type}`,
+      ).rejects.toThrow('not_found');
+      await expect(
+        t.asUser(prodCtx, (q) => q(`SELECT app.post_note($1, $2, 'Intrusion', $3)`, [type, id, randomUUID()])),
+        `post_note ${type}`,
+      ).rejects.toThrow('not_found');
+      await expect(
+        t.asUser(prodCtx, (q) => q(`SELECT * FROM app.record_activities($1, $2)`, [type, id])),
+        `record_activities ${type}`,
+      ).rejects.toThrow('not_found');
+    }
+
+    // Linked Drive document of hidden chantier B is hidden via app._chatter_visible -> drive_doc_visible.
+    const visibleDocs = (
+      await t.asUser(prodCtx, (q) => q<{ id: string }>(`SELECT id::text AS id FROM public.drive_documents WHERE id = ANY($1::uuid[])`, [[docSiteB, docReg]]))
+    ).map((r) => r.id);
+    expect(visibleDocs).not.toContain(docSiteB);
+    expect(visibleDocs).toEqual([docReg]);
+  });
+
+  it('production still reads/posts chatter and sees linked Drive docs for visible regular projects and tasks, and for a chantier once added as member', async () => {
+    const prodCtx = as('production');
+
+    for (const [type, id] of [
+      ['project', regProject],
+      ['project_task', taskReg],
+    ] as const) {
+      const th = await t.asUser(prodCtx, (q) => q(`SELECT * FROM app.record_thread($1, $2, NULL, NULL, 20, NULL)`, [type, id]));
+      expect(th.length).toBeGreaterThan(0);
+      await t.asUser(prodCtx, (q) => q(`SELECT app.post_note($1, $2, 'OK prod', $3)`, [type, id, randomUUID()]));
+      const acts = await t.asUser(prodCtx, (q) => q(`SELECT * FROM app.record_activities($1, $2)`, [type, id]));
+      expect(acts.length).toBeGreaterThan(0);
+    }
+
+    // Adding production as member of siteA grants visibility to siteA chatter & docs while siteB stays hidden.
+    await t.asUser(as('owner'), (q) =>
+      q(`SELECT app.set_chantier_members($1, $2::jsonb)`, [
+        siteA,
+        JSON.stringify([
+          { user_id: A.userIds.chef_chantier, role: 'chef' },
+          { user_id: A.userIds.production, role: 'chef' },
+        ]),
+      ]),
+    );
+    try {
+      const thA = await t.asUser(prodCtx, (q) => q(`SELECT * FROM app.record_thread('project', $1, NULL, NULL, 20, NULL)`, [siteA]));
+      expect(thA.length).toBeGreaterThan(0);
+      const visibleDocs = (
+        await t.asUser(prodCtx, (q) => q<{ id: string }>(`SELECT id::text AS id FROM public.drive_documents WHERE id = ANY($1::uuid[])`, [[docSiteA, docSiteB]]))
+      ).map((r) => r.id);
+      expect(visibleDocs).toEqual([docSiteA]);
+    } finally {
+      await t.asUser(as('owner'), (q) =>
+        q(`SELECT app.set_chantier_members($1, $2::jsonb)`, [
+          siteA,
+          JSON.stringify([{ user_id: A.userIds.chef_chantier, role: 'chef' }]),
+        ]),
+      );
+    }
+  });
+});
+
