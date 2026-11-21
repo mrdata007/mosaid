@@ -158,7 +158,8 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       if (!session || !token) return reply.code(401).send({ code: 'no_session' });
       const q = UploadQuery.safeParse(req.query ?? {});
       if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
-      await precheckUpload(engine, token, q.data.id, q.data.target);
+      const repick = q.data.sheet !== undefined || q.data.headerRow !== undefined;
+      await precheckUpload(engine, token, q.data.id, q.data.target, repick);
       return payload;
     });
     scope.removeAllContentTypeParsers();

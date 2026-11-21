@@ -163,6 +163,39 @@ describe('read again: another sheet, another header line', () => {
       expect(r.body.code).toBe('invalid_input');
     }
   });
+
+  it('T23-001: re-picking sheet/header does not consume the 20/day quota, while a 21st distinct file still gets 409 quota_exceeded', async () => {
+    const { seedCompany } = await import('../../db/src/seed.js');
+    const co = await seedCompany(h.t, 'Import Quota Repick');
+    const owner = h.tok(co, 'owner');
+    // 19 distinct real uploads today
+    for (let i = 1; i <= 19; i++) {
+      const id = randomUUID();
+      const up = await h.upload(owner, id, csvFile(['Nom'], [[`Client Quota ${i}`]]), 'customers', `c${i}.csv`);
+      expect(up.status, `upload ${i}: ${JSON.stringify(up.body)}`).toBe(200);
+      await h.op('imports.cancel', owner, { jobId: id });
+    }
+    // 20th distinct file: multi-sheet workbook
+    const wb = qaWorkbook();
+    let cur = randomUUID();
+    const first = await upload(owner, cur, wb, 'customers');
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    // 21 sheet/header re-picks on that 20th file (same bytes, cancelling previous job each time)
+    for (let i = 0; i < 21; i++) {
+      const next = randomUUID();
+      const extra = i % 2 === 0 ? '&sheet=Archive%202019' : '&headerRow=1';
+      const repick = await upload(owner, next, wb, 'customers', extra);
+      expect(repick.status, `repick ${i}: ${JSON.stringify(repick.body)}`).toBe(200);
+      await h.op('imports.cancel', owner, { jobId: cur });
+      cur = next;
+    }
+    await h.op('imports.cancel', owner, { jobId: cur });
+    // 21st distinct file: refused with 409 quota_exceeded, both normally and when spoofing &sheet= / &headerRow=
+    const distinct21 = await upload(owner, randomUUID(), csvFile(['Nom'], [['Client 21 Distinct']]), 'customers');
+    expect([distinct21.status, distinct21.body.code]).toEqual([409, 'quota_exceeded']);
+    const spoofed = await upload(owner, randomUUID(), csvFile(['Nom'], [['Client 21 Spoofed']]), 'customers', '&headerRow=1');
+    expect([spoofed.status, spoofed.body.code]).toEqual([409, 'quota_exceeded']);
+  });
 });
 
 describe('BUG-8 / BUG-7 / BUG-6 details', () => {

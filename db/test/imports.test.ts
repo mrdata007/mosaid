@@ -201,22 +201,44 @@ describe('jobs', () => {
     expect(await err(c, 'SELECT app.import_job_cells($1)', [id])).toBe('invalid_transition');
   });
 
-  it('limits: 3 open jobs, then quota_exceeded; a cancelled one frees a place; 20 a day', async () => {
+  it('limits: 3 open jobs, then quota_exceeded; a cancelled one frees a place; 20 distinct files a day', async () => {
     const C = await seedCompany(t, 'Import Fictif Limites');
     const c = as(C, 'owner');
+    const shaOf = (n: number) => n.toString(16).padStart(64, '0');
     const ids = [randomUUID(), randomUUID(), randomUUID()];
-    for (const id of ids) await create(c, id, 1);
+    for (const [i, id] of ids.entries()) await create(c, id, 1, 'customers', shaOf(i + 1));
     expect(await err(c, `SELECT app.import_upload_check(gen_random_uuid(), 'customers')`)).toBe('quota_exceeded');
-    expect(await err(c, `SELECT app.import_job_create(gen_random_uuid(), 'customers', 'x', $1, 'csv', NULL, NULL, '["a"]', 1)`, [SHA])).toBe('quota_exceeded');
+    expect(await err(c, `SELECT app.import_job_create(gen_random_uuid(), 'customers', 'x', $1, 'csv', NULL, NULL, '["a"]', 1)`, [shaOf(99)])).toBe('quota_exceeded');
     await cancel(c, ids[0]!);
     expect(await err(c, `SELECT app.import_upload_check(gen_random_uuid(), 'customers')`)).toBe('ok');
-    // 20 created today (cancelled ones count): the 21st is refused
+    // 20 distinct files created today (cancelled ones count): the 21st distinct file is refused
     for (let i = 0; i < 17; i++) {
       const id = randomUUID();
-      await create(c, id, 1);
+      await create(c, id, 1, 'customers', shaOf(i + 4));
       await cancel(c, id);
     }
     expect(await err(c, `SELECT app.import_upload_check(gen_random_uuid(), 'customers')`)).toBe('quota_exceeded');
+    expect(await err(c, `SELECT app.import_job_create(gen_random_uuid(), 'customers', 'x', $1, 'csv', NULL, NULL, '["a"]', 1)`, [shaOf(21)])).toBe('quota_exceeded');
+    // re-picking a sheet/header on a file already uploaded today for the same target still passes
+    const repickId = randomUUID();
+    expect((await create(c, repickId, 1, 'customers', shaOf(20))).v.created).toBe(true);
+    await cancel(c, repickId);
+  });
+
+  it('T23-001: re-picking the same file 21 times does not consume the 20/day quota', async () => {
+    const D = await seedCompany(t, 'Import Fictif Repick');
+    const c = as(D, 'owner');
+    const fileSha = 'd'.repeat(64);
+    let prev = randomUUID();
+    await create(c, prev, 1, 'customers', fileSha);
+    for (let i = 0; i < 21; i++) {
+      const next = randomUUID();
+      expect(await err(c, `SELECT app.import_upload_check($1, 'customers')`, [next])).toBe('ok');
+      expect((await create(c, next, 1, 'customers', fileSha)).v.created).toBe(true);
+      await cancel(c, prev);
+      prev = next;
+    }
+    await cancel(c, prev);
   });
 });
 

@@ -166,8 +166,8 @@ export const IMPORTS_ENTRIES = [
 /** Run only by api/src/imports (routes and engine). Never public. */
 export const IMPORTS_INTERNAL_ENTRIES = [
   registerOp(importsPrecheck, {
-    sql: `SELECT app.import_upload_check($1::uuid, $2::text) AS v`,
-    params: (i) => [i.id, i.target],
+    sql: `SELECT app.import_upload_check($1::uuid, $2::text, $3::boolean) AS v`,
+    params: (i) => [i.id, i.target, i.repick ?? false],
     guard: IMPORT,
     map: ok,
   }),

@@ -123,16 +123,16 @@ export async function expireAbandoned(deps: EngineDeps, token: string, keep: str
  * Before the body: data.import, limits, plan full, pack (on the target). Open-jobs quota reached ->
  * the caller's abandoned dry runs are ended (expireAbandoned) and the check made once more.
  */
-export async function precheckUpload(deps: EngineDeps, token: string, id: string, target: string): Promise<void> {
+export async function precheckUpload(deps: EngineDeps, token: string, id: string, target: string, repick = false): Promise<void> {
   targetOf(deps, target);
   try {
-    await runOp(deps.exec, OPS.precheck, token, { id, target }, { requireFullPlan: true });
+    await runOp(deps.exec, OPS.precheck, token, { id, target, repick }, { requireFullPlan: true });
   } catch (e) {
     if ((e instanceof ApiError ? e.code : mapDbError(e)?.code) !== 'quota_exceeded') throw e;
     const ended = await expireAbandoned(deps, token, id, target);
     if (ended === 0) throw e;
     deps.log({ jobId: id, target, ended }, 'import_abandoned_ended');
-    await runOp(deps.exec, OPS.precheck, token, { id, target }, { requireFullPlan: true });
+    await runOp(deps.exec, OPS.precheck, token, { id, target, repick }, { requireFullPlan: true });
   }
 }
 

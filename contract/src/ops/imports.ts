@@ -145,7 +145,11 @@ export const IMPORTS_OPS = [importsTargets, importsList, importsGet, importsRows
 // ---- internal (api/src/imports only) --------------------------------------------------------------
 
 /** Before the body: data.import, limits (an upload retry on the caller's own id passes). */
-export const importsPrecheck = defineOp({ name: 'imports.precheck', input: z.strictObject({ id: Id, target: ImportTargetKeyText }), output: Ok });
+export const importsPrecheck = defineOp({
+  name: 'imports.precheck',
+  input: z.strictObject({ id: Id, target: ImportTargetKeyText, repick: z.boolean().optional() }),
+  output: Ok,
+});
 
 export const importsStage = defineOp({
   name: 'imports.stage',
