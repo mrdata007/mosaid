@@ -521,6 +521,10 @@ CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
     r   record;
     v_n integer := 0;
   BEGIN
+    -- Speed (Fix A): the whole replay is one transaction, so autovacuum never analyzes the rows it writes and the planner keeps
+    -- the row counts of the empty tables (every insert then scans the whole ledger: quadratic). ANALYZE (owner = app_owner, allowed
+    -- in a transaction) before the loop, every 1 000 events, and once after it so the checks that follow plan on real numbers.
+    ANALYZE public.ledger_entries; ANALYZE public.ledger_lines; ANALYZE public.ledger_source_events;
     FOR r IN
       SELECT p.source_type, p.source_id, p.source_event
         FROM app._ledger_pending_events(p_company) p
@@ -532,6 +536,9 @@ CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
     LOOP
       PERFORM app._ledger_event_post(r.source_type, r.source_id, r.source_event);
       v_n := v_n + 1;
+      IF v_n % 1000 = 0 THEN
+        ANALYZE public.ledger_entries; ANALYZE public.ledger_lines; ANALYZE public.ledger_source_events;
+      END IF;
       -- A cancel with no confirm entry to reverse writes no row of its own (0234): inside a replay the confirm came first, so
       -- if it is still missing there is nothing to reverse and the event is handled.
       IF r.source_type = 'expense' AND r.source_event = 'cancel'
@@ -541,6 +548,7 @@ CREATE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETURNS integer
         PERFORM app._ledger_skip(p_company, r.source_type, r.source_id, r.source_event, 'no_confirm_entry');
       END IF;
     END LOOP;
+    ANALYZE public.ledger_entries; ANALYZE public.ledger_lines; ANALYZE public.ledger_source_events;
     RETURN v_n;
   END
   $$;
