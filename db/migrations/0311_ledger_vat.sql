@@ -1170,7 +1170,7 @@ CREATE FUNCTION app.ledger_vat_deductions_csv(p_year integer, p_period integer, 
                 || app._ledger_csv_text(x.description) || ';'
                 || app._ledger_csv_amount(x.ht_centimes) || ';' || app._ledger_csv_amount(x.vat_centimes) || ';' || app._ledger_csv_amount(x.ttc_centimes) || ';'
                 || app._ledger_csv_text(x.supplier_if) || ';' || app._ledger_csv_text(x.supplier_ice) || ';' || app._ledger_csv_text(x.supplier_name) || ';'
-                || x.vat_rate_bp::text || ';' || x.payment_mode || ';' || x.payment_date::text || ';' || coalesce(x.invoice_date::text, ''),
+                || x.vat_rate_bp::text || ';' || coalesce(x.payment_mode, '') || ';' || coalesce(x.payment_date::text, '') || ';' || coalesce(x.invoice_date::text, ''),
                 chr(10) ORDER BY x.order_no), '')
       INTO v_out
       FROM app._ledger_vat_deduction_items(app.current_company_id(), p_year, p_period, p_kind) x
@@ -1263,6 +1263,7 @@ CREATE FUNCTION app.set_opening_vat_once(p_event uuid, p_kind text, p_document_i
 CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_period integer) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
+  SET plan_cache_mode = force_custom_plan   -- the checks it runs must be planned for this company and date, never from a cached generic plan
   AS $$
   DECLARE
     v_company uuid;
@@ -1282,6 +1283,7 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
     r         record;
     v_coll    bigint;
     v_dedt    bigint;
+    v_code    text;
     v_lost    bigint;
     v_wh      bigint;
     v_used    bigint;
@@ -1325,6 +1327,12 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
                   ELSE date_trunc('month', s.books_start::timestamp)::date END;
     IF v_start <> v_req THEN
       RAISE EXCEPTION 'invalid_transition';   -- in order, once
+    END IF;
+    -- An irreversible tax step: refused while a blocking ledger check differs on the last day of the period (the month lock reads the
+    -- same state). The view stays readable. Verdict final batch F1.
+    v_code := app._ledger_mismatch_detail(v_end);
+    IF v_code IS NOT NULL THEN
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
 
     SELECT jsonb_agg(jsonb_build_object('side', f.side, 'line', f.line, 'vat_rate_bp', f.vat_rate_bp, 'base_centimes', f.base_centimes,
@@ -1396,6 +1404,11 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
     VALUES (v_id, v_company, p_year, p_period, v_kind, v_start, v_end, (app._ledger_vat_cfg(v_company, v_end)).vat_regime,
             coalesce((SELECT jsonb_agg(e) FROM jsonb_array_elements(coalesce(v_fig, '[]'::jsonb)) e WHERE e ->> 'side' <> 'total'), '[]'::jsonb),
             v_ded, v_coll, v_dedt, v_wh, v_lost, v_used, v_due, v_credit, v_entry, app.current_user_id());
+    -- If the settlement itself turned a check red, nothing is recorded.
+    v_code := app._ledger_mismatch_detail(v_end);
+    IF v_code IS NOT NULL THEN
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
+    END IF;
     RETURN app._event_end(p_event, 'ledger_vat_declare', h, v_id);
   END
   $$;
@@ -1764,6 +1777,7 @@ CREATE FUNCTION app._ledger_checks_vat(p_as_of date DEFAULT NULL)
   #variable_conflict use_column
   DECLARE
     v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
     v_set     public.ledger_settings;
     v_exp     bigint;
     v_act     bigint;
@@ -1776,14 +1790,16 @@ CREATE FUNCTION app._ledger_checks_vat(p_as_of date DEFAULT NULL)
     END IF;
     -- A settlement entry exists whenever one line of the return is not zero (an advance moving 34582 to 4455 nets the totals to 0
     -- but still has lines), or a total is not zero.
-    SELECT count(*) FILTER (WHERE r.collected_centimes <> 0 OR r.deductible_centimes <> 0 OR r.withheld_centimes <> 0 OR r.lost_centimes <> 0
-                                  OR r.credit_used_centimes <> 0 OR r.due_centimes <> 0 OR r.credit_centimes <> 0
-                                  OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.lines) e
-                                              WHERE e ->> 'side' IN ('collected', 'withheld', 'deductible', 'lost') AND coalesce((e ->> 'vat_centimes')::bigint, 0) <> 0)),
-           count(*) FILTER (WHERE r.entry_id IS NOT NULL)
+    -- Per return: "should have an entry" must equal "has one" (two opposite faults can no longer offset each other).
+    SELECT 0::bigint,
+           count(*) FILTER (WHERE (r.collected_centimes <> 0 OR r.deductible_centimes <> 0 OR r.withheld_centimes <> 0 OR r.lost_centimes <> 0
+                                   OR r.credit_used_centimes <> 0 OR r.due_centimes <> 0 OR r.credit_centimes <> 0
+                                   OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.lines) e
+                                               WHERE e ->> 'side' IN ('collected', 'withheld', 'deductible', 'lost') AND coalesce((e ->> 'vat_centimes')::bigint, 0) <> 0))
+                                  IS DISTINCT FROM (r.entry_id IS NOT NULL))
       INTO v_exp, v_act
       FROM public.vat_returns r WHERE r.company_id = v_company AND (p_as_of IS NULL OR r.period_end <= p_as_of);
-    RETURN QUERY SELECT 'vat_returns_entry'::text, 'Déclarations de TVA : écriture de centralisation présente'::text, v_exp, v_act, v_act - v_exp, true;
+    RETURN QUERY SELECT 'vat_returns_entry'::text, 'Déclarations de TVA : écriture de centralisation présente (écarts)'::text, v_exp, v_act, v_act - v_exp, true;
 
     v_acc := (app._ledger_rule(v_company, 'vat_withheld')).account_id;
     SELECT coalesce(sum(CASE WHEN w.withheld_on >= v_set.books_start AND (p_as_of IS NULL OR w.withheld_on <= p_as_of) THEN w.amount_centimes ELSE 0 END), 0)
@@ -1793,7 +1809,7 @@ CREATE FUNCTION app._ledger_checks_vat(p_as_of date DEFAULT NULL)
                                 WHERE r.company_id = v_company AND (p_as_of IS NULL OR r.period_end <= p_as_of)), 0);
     SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
       FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = v_acc
-         AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))));  -- as-of checks skip the year-end zeroing (3ded2abb)
+         AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)));  -- as-of checks skip the year-end zeroing (3ded2abb)
     RETURN QUERY SELECT 'vat_withheld_account'::text, 'TVA retenue à la source : compte = retenues - déclarées (information)'::text,
                         v_exp, v_act, v_act - v_exp, false;
   END

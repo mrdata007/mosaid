@@ -546,8 +546,8 @@ export const ledgerVatDeductionsCsv = defineOp({
 
 /**
  * periods.close, PIN. Declare one VAT period: freezes the figures and posts the settlement entry on its last day. Periods go in order
- * (invalid_transition), the day's month must be open (409 period_locked), blocking differences -> 409 ledger_mismatch (detail
- * `vat_releve` when the relevé does not match the deducted VAT). Replay = the same id; other content = invalid_event.
+ * (invalid_transition), the day's month must be open (409 period_locked), blocking differences -> 409 ledger_mismatch (detail = the checks that differ, or
+ * `vat_releve` when the relevé does not match the deducted VAT; the checks run before the figures and again after the entry). Replay = the same id; other content = invalid_event.
  */
 export const ledgerVatDeclare = defineOp({
   name: 'ledger.vat_declare',

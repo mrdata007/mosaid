@@ -237,6 +237,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
   #variable_conflict use_column
   DECLARE
     v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
     v_set     public.ledger_settings;
     v_cut     date;
     v_upto    date := coalesce(p_as_of, 'infinity'::date);
@@ -303,7 +304,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
     LOOP
       SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::bigint INTO v_val
         FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = r.account_id AND l.entry_date <= v_upto
-           AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of));
+           AND l.entry_id <> ALL (v_zero);
       v_exp := r.expected;
       IF v_tgt IS NOT NULL THEN
         -- The stored target is by the natures at the lock. A nature change made AFTER the lock (entry seq above the month's lock_seq)
