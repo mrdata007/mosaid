@@ -25,13 +25,13 @@ describe('contracts ops', () => {
   it('are all registered once, with unique names', () => {
     const names = CONTRACTS_OPS.map((o) => o.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(37);
+    expect(names).toHaveLength(38);
     for (const o of CONTRACTS_OPS) expect(ALL_OPS).toContain(o);
     expect(new Set(ALL_OPS.map((o) => o.name)).size).toBe(ALL_OPS.length);
   });
 
-  it('only decomptes.create_invoice needs the PIN', () => {
-    expect(CONTRACTS_OPS.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['decomptes.create_invoice']);
+  it('only decomptes.create_invoice and contracts.holdback_release (ledger Task 14) need the PIN', () => {
+    expect(CONTRACTS_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['contracts.holdback_release', 'decomptes.create_invoice']);
     expect(CONTRACTS_OPS.some((o) => o.shop)).toBe(false);
   });
 

@@ -133,6 +133,9 @@ export const DB_CODES = [
   'ledger_not_live',
   // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
   'account_in_use',
+  // Task 14: the activation (or its dry run) did not finish inside the API's 15 s cut: nothing recorded; run it from the
+  // server with `npm run ledger-activate` (api package), which has no time limit (409, not worth retrying here)
+  'ledger_cli_required',
   // 0232: a posting rule key that has no row (400: a company setup problem, never silently another account)
   'rule_missing',
   // 0237 activation: the cost basis does not fit the VAT answer (400), the checks are not clean (409)
