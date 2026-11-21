@@ -1344,11 +1344,11 @@ CREATE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_peri
 
     -- Lines and relevé are read in two statements: refuse when a concurrent change made them disagree (security read L1 / verdict S2).
     -- Relevé net VAT (before the prorata) = deducted + VAT lost to the prorata.
-    IF coalesce((SELECT sum((x.r_vat - x.r_lost)) FROM app._ledger_vat_ded_delta(v_company, v_start, v_end) x WHERE x.r_excluded IS NULL), 0)
+    IF coalesce((SELECT sum(x.vat - x.lost) FROM jsonb_to_recordset(v_ded) AS x (vat bigint, lost bigint, excluded text) WHERE x.excluded IS NULL), 0)
        IS DISTINCT FROM
        coalesce((SELECT sum(x.vat_centimes) FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_centimes bigint)
                   WHERE x.side = 'deductible' OR (x.side = 'lost' AND x.line LIKE 'prorata:%')), 0) THEN
-      RAISE EXCEPTION 'busy';
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = 'vat_releve';
     END IF;
     -- Settlement entry.
     v_lostacc := (app._ledger_rule(v_company, 'vat_lost_charge')).account_id;
