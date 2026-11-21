@@ -90,6 +90,8 @@ export const planLegacy = defineOp({
   name: 'plan.legacy',
   input: z.strictObject({}),
   output: z.array(z.strictObject({ module: PlanLegacyModule, codes: z.array(z.string()) })),
+  // any member, like plan.status (a shop phone gets only its own codes, usually none)
+  shop: true,
 });
 
 /** Op prefixes requiring the Marchés plan. */
