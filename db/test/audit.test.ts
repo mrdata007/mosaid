@@ -9,6 +9,12 @@ import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type Seed
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 export const AUDITED_TABLES = [
+  // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
+  'ledger_accounts',
+  'ledger_journals',
+  'fiscal_years',
+  'fiscal_periods',
+  'ledger_settings',
   // CRM (0145): cards carry an expected revenue.
   'opportunities',
   'companies',
@@ -141,6 +147,9 @@ export const AUDITED_TABLES = [
 
 // Tables with money columns that are deliberately NOT audited, and why.
 const NOT_AUDITED: Record<string, string> = {
+  ledger_entries: 'append-only; the source document is audited',
+  ledger_lines: 'append-only; the source document is audited',
+  ledger_source_events: 'append-only; the source document is audited',
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
   run_step_totals: 'written once at close; the close is an audited production_runs row',

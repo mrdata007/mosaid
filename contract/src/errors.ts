@@ -122,6 +122,12 @@ export const DB_CODES = [
   'forbidden_role',
   'format_locked',
   'immutable_row',
+  // 0230 ledger: an entry that does not balance (400), a line on a group / inactive account (400), a
+  // document dated in a locked month (409) or in a closed year (409)
+  'unbalanced_entry',
+  'account_not_postable',
+  'period_locked',
+  'year_closed',
   'insufficient_cash',
   'insufficient_stock',
   // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)

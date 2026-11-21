@@ -49,6 +49,9 @@ const CONFLICT: readonly DbCode[] = [
   'file_in_use',
   'format_locked',
   'immutable_row',
+  // 0230 ledger: a locked month / a closed year (the user picks another day)
+  'period_locked',
+  'year_closed',
   'import_busy',
   'import_column_pruned',
   'insufficient_cash',

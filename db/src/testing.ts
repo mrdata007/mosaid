@@ -142,3 +142,38 @@ export async function createTestDb(): Promise<TestDb> {
     },
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Ledger helpers (0230). Test data only.
+// ---------------------------------------------------------------------------------------------
+
+/** Switches a company's ledger on without the activation wizard (Task 8 adds it): books start + live. */
+export async function ledgerOn(t: TestDb, companyId: string, booksStart = '2025-01-01'): Promise<void> {
+  await t.asAdmin(async (q) => {
+    await q(`UPDATE ledger_settings SET live = true, live_at = now(), books_start = $2::date WHERE company_id = $1`, [companyId, booksStart]);
+    await q('SELECT app._ledger_ensure_period($1, $2::date)', [companyId, booksStart]);
+  });
+}
+
+/** Locks one month (and creates its year when missing), as admin. Month is 1-12. */
+export async function lockPeriodForTest(t: TestDb, companyId: string, year: number, month: number): Promise<void> {
+  const day = `${year}-${String(month).padStart(2, '0')}-01`;
+  await t.asAdmin(async (q) => {
+    const rows = await q<{ id: string }>('SELECT app._ledger_ensure_period($1, $2::date)::text AS id', [companyId, day]);
+    await q(`UPDATE fiscal_periods SET status = 'locked', locked_at = now() WHERE id = $1`, [rows[0]!.id]);
+  });
+}
+
+/**
+ * Ends every ledger test: app.ledger_checks() returns only zero differences. Needs a user who holds
+ * ledger.view (the owner), because the function checks the permission.
+ */
+export async function expectLedgerClean(t: TestDb, ctx: UserCtx): Promise<void> {
+  const rows = await t.asUser(ctx, (q) =>
+    q<{ code: string; diff_centimes: string }>('SELECT code, diff_centimes::text FROM app.ledger_checks()'),
+  );
+  const bad = rows.filter((r) => Number(r.diff_centimes) !== 0);
+  if (rows.length === 0 || bad.length > 0) {
+    throw new Error(`ledger not clean: ${JSON.stringify(rows.length === 0 ? 'no check rows' : bad)}`);
+  }
+}
