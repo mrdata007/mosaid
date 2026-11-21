@@ -185,7 +185,7 @@ describe('0250: project names for the readers of linked documents, details still
     expect(await ids('rep', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([]);
     expect(await ids('rep', 'SELECT project_id::text AS id FROM public.project_budgets')).toEqual([]);
     const fn = await t.asUser(as('rep'), (q) =>
-      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, app.can_see_project_name($1) AS n', [regProject]),
+      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, EXISTS (SELECT 1 FROM public.projects WHERE id = $1) AS n', [regProject]),
     );
     expect(fn).toEqual([{ d: false, n: true }]);
   });
@@ -197,7 +197,7 @@ describe('0250: project names for the readers of linked documents, details still
     expect(await ids('finance', 'SELECT id::text AS id FROM public.project_sale_prices')).toEqual([regProject]);
     expect(await ids('finance', 'SELECT id::text AS id FROM public.project_task_stages WHERE project_id = ANY ($1::uuid[])', [[siteA, siteB]])).toEqual([]);
     const fn = await t.asUser(as('finance'), (q) =>
-      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, app.can_see_project_name($1) AS n', [siteB]),
+      q<{ d: boolean; n: boolean }>('SELECT app.can_see_project($1) AS d, EXISTS (SELECT 1 FROM public.projects WHERE id = $1) AS n', [siteB]),
     );
     expect(fn).toEqual([{ d: false, n: true }]);
   });
@@ -236,6 +236,32 @@ describe('0250: project names for the readers of linked documents, details still
       ),
     );
     expect(rows.map((r) => r.name)).toEqual([null, null]);
+  });
+
+  it('0251: app.project_spent_minutes answers only for projects under the details rule; can_see_project_name is gone', async () => {
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO timesheet_lines (company_id, employee_id, project_id, work_date, minutes, hourly_cost_centimes, created_by)
+         VALUES ($1, $2, $3, '2026-11-20', 90, 5000, $4), ($1, $2, $5, '2026-11-20', 30, 5000, $4)`,
+        [A.companyId, prod.e1, regProject, A.userIds.owner, siteB],
+      ),
+    );
+    const spent = async (role: Role) =>
+      (
+        await t.asUser(as(role), (q) =>
+          q<{ p: string; m: string }>('SELECT project_id::text AS p, minutes::text AS m FROM app.project_spent_minutes($1::uuid[]) ORDER BY 2', [[regProject, siteB]]),
+        )
+      ).map((r) => [r.p, r.m]);
+    expect(await spent('owner')).toEqual([
+      [siteB, '30'],
+      [regProject, '90'],
+    ]);
+    expect(await spent('finance')).toEqual([[regProject, '90']]); // details of the regular project only
+    expect(await spent('rep')).toEqual([]); // names only
+    expect(await spent('magasin')).toEqual([]);
+    expect(await spent('chef_chantier')).toEqual([]);
+    const fn = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'can_see_project_name'`));
+    expect(fn[0]!.n).toBe(0);
   });
 
   it('timing: 2,000 projects listed by a non-owner role read the rights once (well under 300 ms)', async () => {

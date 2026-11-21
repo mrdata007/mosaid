@@ -153,7 +153,11 @@ describe('0250: project names for document readers through the API, details rest
   type Proj = { id: string; name: string; allocatedMinutes: number | null; spentMinutes: number; taskCount: number; openTaskCount: number; salePriceCentimes: number | null };
 
   beforeAll(async () => {
-    await data('projects.update', tok('owner'), { projectId: regProject, fields: { allocatedMinutes: 600 } });
+    await data('projects.update', tok('owner'), {
+      projectId: regProject,
+      fields: { allocatedMinutes: 600, description: 'Marge serrée', managerUserId: A.userIds.owner, taskLabel: 'Lot' },
+    });
+    await data('projects.set_health', tok('owner'), { projectId: regProject, health: 'at_risk' });
   });
 
   it('rep, finance and magasin read every name; rep and magasin get no tasks, minutes or price (finance keeps the 0235 details of the regular project)', async () => {
@@ -187,5 +191,88 @@ describe('0250: project names for document readers through the API, details rest
     expect((await data<Page<{ id: string }>>('projects.list', tok('worker'), {})).total).toBe(0);
     expect((await data<Page<{ id: string }>>('projects.list', tok('chef_chantier'), {})).rows.map((r) => r.id)).toEqual([siteA]);
     expect(await data('projects.get', tok('chef_chantier'), { projectId: regProject })).toBeNull();
+  });
+});
+
+describe('0251: a sales.own-only rep gets the name and nothing else; aggregate counts follow the details rule', () => {
+  it('projects.get / projects.list for the rep: id, number, name, status, createdAt; every other field blanked', async () => {
+    const rep = tok('rep');
+    const got = await data<Record<string, unknown>>('projects.get', rep, { projectId: regProject });
+    expect(got).toMatchObject({
+      id: regProject,
+      name: 'Projet Siège',
+      status: 'draft',
+      photoPath: 'placeholder:web',
+      health: null,
+      customerId: null,
+      customerName: null,
+      managerUserId: null,
+      managerName: null,
+      allocatedMinutes: null,
+      spentMinutes: 0,
+      openTaskCount: 0,
+      tagIds: [],
+      acceptedAt: null,
+      closedAt: null,
+      description: '',
+      taskLabel: null,
+      cancelReason: null,
+      salePriceCentimes: null,
+      saleVatCentimes: null,
+      taskCount: 0,
+      quoteCount: null,
+      orderCount: null,
+      invoiceCount: null,
+      documentCount: 0,
+    });
+    expect(typeof got.number).toBe('number');
+    expect(typeof got.createdAt).toBe('string');
+    // the owner still reads them all
+    expect(await data('projects.get', tok('owner'), { projectId: regProject })).toMatchObject({
+      health: 'at_risk',
+      customerName: 'Client 1',
+      managerUserId: A.userIds.owner,
+      allocatedMinutes: 600,
+      description: 'Marge serrée',
+      taskLabel: 'Lot',
+    });
+
+    const list = await data<Page<Record<string, unknown>>>('projects.list', rep, {});
+    const row = list.rows.find((r) => r.id === regProject);
+    expect(row).toMatchObject({
+      name: 'Projet Siège',
+      status: 'draft',
+      photoPath: 'placeholder:web',
+      health: null,
+      customerId: null,
+      customerName: null,
+      managerUserId: null,
+      managerName: null,
+      allocatedMinutes: null,
+      spentMinutes: 0,
+      openTaskCount: 0,
+      tagIds: [],
+      acceptedAt: null,
+      closedAt: null,
+    });
+    // search, groups and filters cannot reveal a blanked field
+    const byCustomer = await data<Page<{ id: string }>>('projects.list', rep, { search: { field: 'customer', text: 'Client' } });
+    expect(byCustomer.total).toBe(0);
+    const mine = await data<Page<{ id: string }>>('projects.list', rep, { filters: ['mine'] });
+    expect(mine.total).toBe(0);
+    const grouped = await data<{ groups: { key: string | null; count: number }[] }>('projects.list', rep, { groupBy: 'health' });
+    expect(grouped.groups).toEqual([expect.objectContaining({ key: null, count: 3 })]);
+  });
+
+  it('projects.aggregate counts only projects under the details rule', async () => {
+    const total = async (role: Role) => {
+      const a = await data<{ byStatus: { count: number }[]; byHealth: { count: number }[] }>('projects.aggregate', tok(role), {});
+      return [a.byStatus.reduce((n, r) => n + r.count, 0), a.byHealth.reduce((n, r) => n + r.count, 0)];
+    };
+    expect(await total('owner')).toEqual([3, 3]);
+    expect(await total('rep')).toEqual([0, 0]); // names of all 3, details of none
+    expect(await total('magasin')).toEqual([0, 0]);
+    expect(await total('finance')).toEqual([1, 1]); // the regular project only
+    expect(await total('chef_chantier')).toEqual([1, 1]); // his chantier
   });
 });
