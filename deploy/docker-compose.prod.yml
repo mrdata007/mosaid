@@ -159,7 +159,8 @@ services:
     mem_limit: 1536m
     cpus: 2
     pids_limit: 200
-    networks: [backend]
+    # egress: outbound HTTPS for Brevo (recovery e-mails), Gemini / Anthropic (voice, inbox reader, Marchés AI).
+    networks: [backend, egress]
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
