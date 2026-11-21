@@ -29,7 +29,7 @@ describe('health', () => {
     const res = await app.inject({ method: 'GET', url: '/healthz' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true, migrations: lastMigrationName() });
-    expect(lastMigrationName()).toBe('0251_project_minutes_guard');
+    expect(lastMigrationName()).toBe('0262_bank_accounts');
   });
 
   it('unknown route -> 404 { code: not_found }', async () => {
