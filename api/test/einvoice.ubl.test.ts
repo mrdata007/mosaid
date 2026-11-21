@@ -1,0 +1,783 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { validateXML, type XMLFileInfo } from 'xmllint-wasm';
+import {
+  bpToPercent,
+  centimesToDecimal,
+  EinvoiceError,
+  escapeXml,
+  invoiceToUbl,
+  type EinvoiceInput,
+} from '../src/einvoice/index.js';
+import { DGI_PROFILE } from '../src/einvoice/profile.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const UBL_ROOT = resolve(HERE, 'fixtures/ubl-2.1/xsd');
+
+function loadCommonSchemas(): XMLFileInfo[] {
+  const commonDir = join(UBL_ROOT, 'common');
+  return readdirSync(commonDir)
+    .filter((f) => f.endsWith('.xsd'))
+    .sort()
+    .map((f) => ({
+      fileName: `xsd/common/${f}`,
+      contents: readFileSync(join(commonDir, f), 'utf8'),
+    }));
+}
+
+const COMMON_SCHEMAS = loadCommonSchemas();
+const INVOICE_XSD: XMLFileInfo = {
+  fileName: 'xsd/maindoc/UBL-Invoice-2.1.xsd',
+  contents: readFileSync(join(UBL_ROOT, 'maindoc/UBL-Invoice-2.1.xsd'), 'utf8'),
+};
+const CREDIT_NOTE_XSD: XMLFileInfo = {
+  fileName: 'xsd/maindoc/UBL-CreditNote-2.1.xsd',
+  contents: readFileSync(join(UBL_ROOT, 'maindoc/UBL-CreditNote-2.1.xsd'), 'utf8'),
+};
+
+async function validateAgainstUbl(xml: string, kind: 'invoice' | 'credit_note') {
+  const schema = kind === 'invoice' ? INVOICE_XSD : CREDIT_NOTE_XSD;
+  return validateXML({
+    xml: { fileName: `${kind}.xml`, contents: xml },
+    schema,
+    preload: COMMON_SCHEMAS,
+    maxMemoryPages: 2048,
+  });
+}
+
+/** Parse a decimal string "1234.56" back to integer centimes without floats. */
+function decimalToCentimes(dec: string): number {
+  const m = /^(-?)(\d+)\.(\d{2})$/.exec(dec.trim());
+  if (!m) throw new Error(`Not a 2-decimal amount: ${dec}`);
+  const sign = m[1] === '-' ? -1 : 1;
+  return sign * (Number(m[2]) * 100 + Number(m[3]));
+}
+
+/** Extract text of the first matching tag (direct or nested). */
+function firstTagText(xml: string, tag: string): string | null {
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`);
+  const m = re.exec(xml);
+  return m ? m[1]! : null;
+}
+
+/** Extract all matching blocks for a tag. */
+function allTagBlocks(xml: string, tag: string): string[] {
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g');
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml)) !== null) {
+    out.push(m[1]!);
+  }
+  return out;
+}
+
+function unescapeXml(s: string): string {
+  return s
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
+}
+
+const FAKE_SELLER = {
+  legal_name: 'Atlas Matériaux SARL',
+  legal_form: 'SARL',
+  capital_text: '100 000 DH',
+  ice: '001234567000089',
+  tax_id: '12345678',
+  trade_register: '123456',
+  trade_register_city: 'Casablanca',
+  professional_tax: '34567890',
+  cnss_number: '9876543',
+  address: '42 Boulevard Zerktouni, Maârif',
+  city: 'Casablanca',
+  phone: '+212522000000',
+  email: 'facturation@atlas-materiaux.example',
+};
+
+const FAKE_BUYER = {
+  name: 'Bâtiment Maghreb SA',
+  legal_name: 'Bâtiment Maghreb SA',
+  ice: '002345678000012',
+  tax_id: '87654321',
+  trade_register: '654321',
+  trade_register_city: 'Rabat',
+  address: '15 Avenue Mohammed V',
+  city: 'Rabat',
+  is_company: true,
+};
+
+/** Ledger plan Task 4 invoice: 1 000,00 @ 20% + 500,00 @ 10% => HT 1 500,00, TVA 250,00, TTC 1 750,00. */
+function makeTask4Invoice(overrides: Partial<EinvoiceInput> = {}): EinvoiceInput {
+  return {
+    kind: 'invoice',
+    status: 'posted',
+    number: 1,
+    year: 2026,
+    displayNumber: 'FA-2026-0001',
+    invoiceDate: '2026-03-15',
+    dueDate: '2026-04-14',
+    deliveryDate: '2026-03-14',
+    currency: 'MAD',
+    paymentTermsText: 'Paiement à 30 jours fin de mois',
+    sellerLegal: FAKE_SELLER,
+    buyerLegal: FAKE_BUYER,
+    htCentimes: 150000,
+    vatCentimes: 25000,
+    ttcCentimes: 175000,
+    lines: [
+      {
+        position: 1,
+        description: 'Ciment CPJ 45 (sac 50 kg)',
+        qty: '10.000',
+        unitUblCode: 'C62',
+        unitPriceCentimes: 10000,
+        vatRateBp: 2000,
+        htCentimes: 100000,
+        vatCentimes: 20000,
+        ttcCentimes: 120000,
+      },
+      {
+        position: 2,
+        description: 'Transport chantier',
+        qty: '1.000',
+        unitUblCode: 'C62',
+        unitPriceCentimes: 50000,
+        vatRateBp: 1000,
+        htCentimes: 50000,
+        vatCentimes: 5000,
+        ttcCentimes: 55000,
+      },
+    ],
+    vatTotals: [
+      { vatRateBp: 2000, htCentimes: 100000, vatCentimes: 20000 },
+      { vatRateBp: 1000, htCentimes: 50000, vatCentimes: 5000 },
+    ],
+    ...overrides,
+  };
+}
+
+/** Half credit note of Task 4 invoice: 500,00 @ 20% => HT 500,00, TVA 100,00, TTC 600,00. */
+function makeTask4CreditNote(overrides: Partial<EinvoiceInput> = {}): EinvoiceInput {
+  return {
+    kind: 'credit_note',
+    status: 'posted',
+    number: 1,
+    year: 2026,
+    displayNumber: 'AV-2026-0001',
+    invoiceDate: '2026-03-20',
+    dueDate: null,
+    currency: 'MAD',
+    sellerLegal: FAKE_SELLER,
+    buyerLegal: FAKE_BUYER,
+    htCentimes: 50000,
+    vatCentimes: 10000,
+    ttcCentimes: 60000,
+    correctsInvoiceId: '11111111-1111-4111-8111-111111111111',
+    correctedInvoiceDisplayNumber: 'FA-2026-0001',
+    correctedInvoiceDate: '2026-03-15',
+    lines: [
+      {
+        position: 1,
+        description: 'Retour Ciment CPJ 45 (sac 50 kg)',
+        qty: '5.000',
+        unitUblCode: 'C62',
+        unitPriceCentimes: 10000,
+        vatRateBp: 2000,
+        htCentimes: 50000,
+        vatCentimes: 10000,
+        ttcCentimes: 60000,
+      },
+    ],
+    vatTotals: [{ vatRateBp: 2000, htCentimes: 50000, vatCentimes: 10000 }],
+    ...overrides,
+  };
+}
+
+function assertXmlTotalsMatchCentimes(xml: string, input: EinvoiceInput): void {
+  const lmt = firstTagText(xml, 'cac:LegalMonetaryTotal');
+  expect(lmt).not.toBeNull();
+  expect(decimalToCentimes(firstTagText(lmt!, 'cbc:LineExtensionAmount')!)).toBe(input.htCentimes);
+  expect(decimalToCentimes(firstTagText(lmt!, 'cbc:TaxExclusiveAmount')!)).toBe(input.htCentimes);
+  expect(decimalToCentimes(firstTagText(lmt!, 'cbc:TaxInclusiveAmount')!)).toBe(input.ttcCentimes);
+  expect(decimalToCentimes(firstTagText(lmt!, 'cbc:PayableAmount')!)).toBe(input.ttcCentimes);
+
+  const taxTotal = firstTagText(xml, 'cac:TaxTotal');
+  expect(taxTotal).not.toBeNull();
+  expect(decimalToCentimes(firstTagText(taxTotal!, 'cbc:TaxAmount')!)).toBe(input.vatCentimes);
+
+  const subtotals = allTagBlocks(taxTotal!, 'cac:TaxSubtotal');
+  expect(subtotals.length).toBe(input.vatTotals.length);
+
+  let sumSubHt = 0;
+  let sumSubVat = 0;
+  for (let i = 0; i < input.vatTotals.length; i++) {
+    const expected = input.vatTotals[i]!;
+    const sub = subtotals[i]!;
+    const gotHt = decimalToCentimes(firstTagText(sub, 'cbc:TaxableAmount')!);
+    const gotVat = decimalToCentimes(firstTagText(sub, 'cbc:TaxAmount')!);
+    const gotPct = firstTagText(sub, 'cbc:Percent')!;
+    expect(gotHt).toBe(expected.htCentimes);
+    expect(gotVat).toBe(expected.vatCentimes);
+    expect(gotPct).toBe(bpToPercent(expected.vatRateBp));
+    sumSubHt += gotHt;
+    sumSubVat += gotVat;
+  }
+  expect(sumSubHt).toBe(input.htCentimes);
+  expect(sumSubVat).toBe(input.vatCentimes);
+
+  const lineTag = input.kind === 'credit_note' ? 'cac:CreditNoteLine' : 'cac:InvoiceLine';
+  const lineBlocks = allTagBlocks(xml, lineTag);
+  expect(lineBlocks.length).toBe(input.lines.length);
+  let sumLineHt = 0;
+  for (let i = 0; i < input.lines.length; i++) {
+    const lineHt = decimalToCentimes(firstTagText(lineBlocks[i]!, 'cbc:LineExtensionAmount')!);
+    expect(lineHt).toBe(input.lines[i]!.htCentimes);
+    sumLineHt += lineHt;
+  }
+  expect(sumLineHt).toBe(input.htCentimes);
+}
+
+describe('einvoice helpers', () => {
+  it('escapes XML special characters, strips illegal XML 1.0 control chars, and preserves Arabic and French Unicode', () => {
+    expect(escapeXml(`A & B <C> "D" 'E'`)).toBe('A &amp; B &lt;C&gt; &quot;D&quot; &apos;E&apos;');
+    expect(escapeXml('شركة النور & الشركاء <الدار البيضاء>')).toBe(
+      'شركة النور &amp; الشركاء &lt;الدار البيضاء&gt;',
+    );
+    expect(escapeXml('Éléments déjà vérifiés')).toBe('Éléments déjà vérifiés');
+    expect(escapeXml('line1\u0000\u0008\t\nline2')).toBe('line1\t\nline2');
+  });
+
+  it('formats integer centimes to exact 2-decimal strings without floats', () => {
+    expect(centimesToDecimal(0)).toBe('0.00');
+    expect(centimesToDecimal(1)).toBe('0.01');
+    expect(centimesToDecimal(5)).toBe('0.05');
+    expect(centimesToDecimal(50)).toBe('0.50');
+    expect(centimesToDecimal(100)).toBe('1.00');
+    expect(centimesToDecimal(150000)).toBe('1500.00');
+    expect(centimesToDecimal(175000)).toBe('1750.00');
+    expect(centimesToDecimal(99999999999)).toBe('999999999.99');
+  });
+
+  it('formats basis points to exact UBL percent strings without floats', () => {
+    expect(bpToPercent(0)).toBe('0');
+    expect(bpToPercent(700)).toBe('7');
+    expect(bpToPercent(1000)).toBe('10');
+    expect(bpToPercent(1400)).toBe('14');
+    expect(bpToPercent(2000)).toBe('20');
+    expect(bpToPercent(550)).toBe('5.5');
+    expect(bpToPercent(2025)).toBe('20.25');
+  });
+});
+
+describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
+  it('generates valid UBL 2.1 Invoice for the ledger plan Task 4 invoice (1 750,00 MAD)', async () => {
+    const input = makeTask4Invoice();
+    const xml = invoiceToUbl(input);
+
+    expect(xml).toContain('xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"');
+    expect(xml).toContain(`<cbc:ID>${input.displayNumber}</cbc:ID>`);
+    expect(xml).toContain(`<cbc:CustomizationID>${DGI_PROFILE.customizationId}</cbc:CustomizationID>`);
+    expect(xml).toContain('<cbc:DueDate>2026-04-14</cbc:DueDate>');
+    expect(xml).toContain('<cbc:Note>Paiement à 30 jours fin de mois</cbc:Note>');
+    // Payment means from allocations: never emitted
+    expect(xml).not.toContain('<cac:PaymentMeans');
+
+    assertXmlTotalsMatchCentimes(xml, input);
+
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('generates valid UBL 2.1 CreditNote for the half credit note (600,00 MAD) referencing the invoice', async () => {
+    const input = makeTask4CreditNote();
+    const xml = invoiceToUbl(input);
+
+    expect(xml).toContain('xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"');
+    expect(xml).toContain('<cbc:ID>AV-2026-0001</cbc:ID>');
+    expect(xml).toContain('<cac:BillingReference>');
+    expect(xml).toContain('<cac:InvoiceDocumentReference>');
+    expect(xml).toContain('<cbc:ID>FA-2026-0001</cbc:ID>');
+    expect(xml).not.toContain('<cac:PaymentMeans');
+
+    assertXmlTotalsMatchCentimes(xml, input);
+
+    const res = await validateAgainstUbl(xml, 'credit_note');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('escapes customer name with &, < and Arabic letters and validates against XSD', async () => {
+    const rawName = 'شركة النور & الشركاء <الدار البيضاء>';
+    const input = makeTask4Invoice({
+      buyerLegal: {
+        ...FAKE_BUYER,
+        name: rawName,
+        legal_name: rawName,
+      },
+    });
+    const xml = invoiceToUbl(input);
+
+    expect(xml).toContain(escapeXml(rawName));
+    expect(xml).not.toContain(rawName);
+    const customerBlock = firstTagText(xml, 'cac:AccountingCustomerParty')!;
+    expect(unescapeXml(firstTagText(customerBlock, 'cbc:RegistrationName')!)).toBe(rawName);
+
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('refuses draft and cancelled invoices with einvoice_not_posted', () => {
+    for (const status of ['draft', 'cancelled'] as const) {
+      try {
+        invoiceToUbl(makeTask4Invoice({ status }));
+        expect.unreachable(`Expected einvoice_not_posted for status=${status}`);
+      } catch (err) {
+        expect(err).toBeInstanceOf(EinvoiceError);
+        expect((err as EinvoiceError).code).toBe('einvoice_not_posted');
+      }
+    }
+  });
+
+  it('refuses décompte holdbacks and VAT withheld at source with einvoice_holdback_unsupported', () => {
+    try {
+      invoiceToUbl(
+        makeTask4Invoice({
+          holdbacks: [{ kind: 'retenue_garantie', amountCentimes: 15000 }],
+        }),
+      );
+      expect.unreachable('Expected einvoice_holdback_unsupported for holdbacks');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_holdback_unsupported');
+    }
+
+    try {
+      invoiceToUbl(makeTask4Invoice({ vatWithheldCentimes: 15000 }));
+      expect.unreachable('Expected einvoice_holdback_unsupported for vatWithheldCentimes');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_holdback_unsupported');
+    }
+  });
+
+  it('refuses opening balance documents with einvoice_unsupported_kind', () => {
+    try {
+      invoiceToUbl(makeTask4Invoice({ kind: 'opening' }));
+      expect.unreachable('Expected einvoice_unsupported_kind');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_unsupported_kind');
+    }
+  });
+
+  it('refuses line HT sum mismatch against invoice HT total with einvoice_invalid_input', () => {
+    const base = makeTask4Invoice();
+    const tamperedLines = base.lines.map((l, idx) =>
+      idx === 0 ? { ...l, htCentimes: l.htCentimes + 1, ttcCentimes: l.ttcCentimes + 1 } : l,
+    );
+    try {
+      invoiceToUbl({ ...base, lines: tamperedLines });
+      expect.unreachable('Expected einvoice_invalid_input for line HT sum mismatch');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+    }
+  });
+
+  it('refuses vatTotals VAT sum mismatch against invoice VAT total with einvoice_invalid_input', () => {
+    const base = makeTask4Invoice();
+    const tamperedVatTotals = base.vatTotals.map((vt, idx) =>
+      idx === 0 ? { ...vt, vatCentimes: vt.vatCentimes + 1 } : vt,
+    );
+    try {
+      invoiceToUbl({ ...base, vatTotals: tamperedVatTotals });
+      expect.unreachable('Expected einvoice_invalid_input for vatTotals VAT sum mismatch');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+    }
+  });
+
+  it('refuses HT + VAT !== TTC mismatch with einvoice_invalid_input', () => {
+    const base = makeTask4Invoice();
+    try {
+      invoiceToUbl({ ...base, ttcCentimes: base.ttcCentimes + 1 });
+      expect.unreachable('Expected einvoice_invalid_input for HT + VAT !== TTC');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EinvoiceError);
+      expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+    }
+  });
+
+  it('escapes DOCTYPE and XML entity text in inputs and still validates against OASIS XSD', async () => {
+    const xxePayload = '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>&xxe;';
+    const base = makeTask4Invoice();
+    const input = makeTask4Invoice({
+      paymentTermsText: xxePayload,
+      buyerLegal: {
+        ...FAKE_BUYER,
+        name: xxePayload,
+        legal_name: xxePayload,
+      },
+      lines: base.lines.map((l, idx) => (idx === 0 ? { ...l, description: xxePayload } : l)),
+    });
+    const xml = invoiceToUbl(input);
+
+    expect(xml).not.toContain('<!DOCTYPE');
+    expect(xml).not.toContain('<!ENTITY');
+    expect(xml).not.toContain('&xxe;');
+    expect(xml).toContain(escapeXml(xxePayload));
+
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('copies stored centimes verbatim without recomputing from qty * unitPrice', async () => {
+    // Example: stored HT = 333 centimes, stored VAT = 67 centimes (even if unitPrice*qty or round(333*0.20)=67)
+    // Intentionally test a 1-centime difference (e.g. décompte running-total VAT = 68 instead of 67).
+    const input = makeTask4Invoice({
+      displayNumber: 'FA-2026-0099',
+      htCentimes: 333,
+      vatCentimes: 68,
+      ttcCentimes: 401,
+      lines: [
+        {
+          position: 1,
+          description: 'Ligne avec TVA figée en base',
+          qty: '1.000',
+          unitUblCode: 'C62',
+          unitPriceCentimes: 333,
+          vatRateBp: 2000,
+          htCentimes: 333,
+          vatCentimes: 68,
+          ttcCentimes: 401,
+        },
+      ],
+      vatTotals: [{ vatRateBp: 2000, htCentimes: 333, vatCentimes: 68 }],
+    });
+    const xml = invoiceToUbl(input);
+    assertXmlTotalsMatchCentimes(xml, input);
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('inherits 0% vatExemptionNote from lines when vatTotals comes directly from invoice_vat_totals', async () => {
+    const input = makeTask4Invoice({
+      displayNumber: 'FA-2026-0098',
+      htCentimes: 50000,
+      vatCentimes: 0,
+      ttcCentimes: 50000,
+      lines: [
+        {
+          position: 1,
+          description: 'Service exonéré',
+          qty: '1.000',
+          unitUblCode: 'C62',
+          unitPriceCentimes: 50000,
+          vatRateBp: 0,
+          htCentimes: 50000,
+          vatCentimes: 0,
+          ttcCentimes: 50000,
+          vatExemptionNote: 'Exonération art. 91 CGI',
+        },
+      ],
+      // No vatExemptionNote on vatTotals (matches public.invoice_vat_totals view)
+      vatTotals: [{ vatRateBp: 0, htCentimes: 50000, vatCentimes: 0 }],
+    });
+    const xml = invoiceToUbl(input);
+    expect(xml).toContain('<cbc:ID>E</cbc:ID>');
+    expect(xml).toContain('<cbc:TaxExemptionReason>Exonération art. 91 CGI</cbc:TaxExemptionReason>');
+    const res = await validateAgainstUbl(xml, 'invoice');
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('OASIS XSD validator rejects invalid UBL XML (negative sanity check)', async () => {
+    const validXml = invoiceToUbl(makeTask4Invoice());
+    // Remove required <cbc:ID> from the root Invoice
+    const brokenXml = validXml.replace(/<cbc:ID>FA-2026-0001<\/cbc:ID>/, '');
+    const res = await validateAgainstUbl(brokenXml, 'invoice');
+    expect(res.valid).toBe(false);
+    expect(res.errors.length).toBeGreaterThan(0);
+  });
+
+  describe('10+ invoice shapes checked to the centime and validated against OASIS UBL 2.1 XSD', () => {
+    const shapes: Array<{ name: string; input: EinvoiceInput }> = [
+      {
+        name: '1. single rate (20%)',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0010',
+          htCentimes: 250000,
+          vatCentimes: 50000,
+          ttcCentimes: 300000,
+          lines: [
+            {
+              position: 1,
+              description: 'Prestation de conseil',
+              qty: '1.000',
+              unitUblCode: 'C62',
+              unitPriceCentimes: 250000,
+              vatRateBp: 2000,
+              htCentimes: 250000,
+              vatCentimes: 50000,
+              ttcCentimes: 300000,
+            },
+          ],
+          vatTotals: [{ vatRateBp: 2000, htCentimes: 250000, vatCentimes: 50000 }],
+        }),
+      },
+      {
+        name: '2. multi rate (20% + 10% Task 4)',
+        input: makeTask4Invoice(),
+      },
+      {
+        name: '3. exempt line (0% with exemption note -> category E)',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0011',
+          htCentimes: 120000,
+          vatCentimes: 0,
+          ttcCentimes: 120000,
+          lines: [
+            {
+              position: 1,
+              description: 'Exportation de marchandises hors Maroc',
+              qty: '1.000',
+              unitUblCode: 'C62',
+              unitPriceCentimes: 120000,
+              vatRateBp: 0,
+              htCentimes: 120000,
+              vatCentimes: 0,
+              ttcCentimes: 120000,
+              vatExemptionNote: 'Exonération de TVA — art. 92 du CGI (export)',
+            },
+          ],
+          vatTotals: [
+            {
+              vatRateBp: 0,
+              htCentimes: 120000,
+              vatCentimes: 0,
+              vatExemptionNote: 'Exonération de TVA — art. 92 du CGI (export)',
+            },
+          ],
+        }),
+      },
+      {
+        name: '4. credit note (half of Task 4)',
+        input: makeTask4CreditNote(),
+      },
+      {
+        name: '5. zero-rated line (0% without exemption note -> category Z)',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0012',
+          htCentimes: 85000,
+          vatCentimes: 0,
+          ttcCentimes: 85000,
+          lines: [
+            {
+              position: 1,
+              description: 'Fourniture taux zéro',
+              qty: '2.000',
+              unitUblCode: 'C62',
+              unitPriceCentimes: 42500,
+              vatRateBp: 0,
+              htCentimes: 85000,
+              vatCentimes: 0,
+              ttcCentimes: 85000,
+            },
+          ],
+          vatTotals: [{ vatRateBp: 0, htCentimes: 85000, vatCentimes: 0 }],
+        }),
+      },
+      {
+        name: '6. long description (500+ chars with quotes, ampersands, newlines)',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0013',
+          htCentimes: 75000,
+          vatCentimes: 15000,
+          ttcCentimes: 90000,
+          lines: [
+            {
+              position: 1,
+              description:
+                `Travaux d'aménagement & finition "Lot 3 <Bâtiment Nord>" — ` +
+                'Fourniture et pose complète incluant préparation des supports, enduit, peinture acrylique deux couches, ' +
+                'nettoyage de fin de chantier et évacuation des gravats. '.repeat(5),
+              qty: '1.000',
+              unitUblCode: 'C62',
+              unitPriceCentimes: 75000,
+              vatRateBp: 2000,
+              htCentimes: 75000,
+              vatCentimes: 15000,
+              ttcCentimes: 90000,
+            },
+          ],
+          vatTotals: [{ vatRateBp: 2000, htCentimes: 75000, vatCentimes: 15000 }],
+        }),
+      },
+      {
+        name: '7. many lines (20 lines across 4 Moroccan VAT rates: 20%, 14%, 10%, 7%)',
+        input: (() => {
+          const rates = [2000, 1400, 1000, 700];
+          const lines = Array.from({ length: 20 }, (_, idx) => {
+            const rate = rates[idx % rates.length]!;
+            const ht = (idx + 1) * 10000;
+            const vat = Math.round((ht * rate) / 10000);
+            return {
+              position: idx + 1,
+              description: `Article n° ${idx + 1}`,
+              qty: '1.000',
+              unitUblCode: 'C62',
+              unitPriceCentimes: ht,
+              vatRateBp: rate,
+              htCentimes: ht,
+              vatCentimes: vat,
+              ttcCentimes: ht + vat,
+            };
+          });
+          const byRate = new Map<number, { ht: number; vat: number }>();
+          for (const l of lines) {
+            const cur = byRate.get(l.vatRateBp) ?? { ht: 0, vat: 0 };
+            cur.ht += l.htCentimes;
+            cur.vat += l.vatCentimes;
+            byRate.set(l.vatRateBp, cur);
+          }
+          const vatTotals = [...byRate.entries()].map(([vatRateBp, v]) => ({
+            vatRateBp,
+            htCentimes: v.ht,
+            vatCentimes: v.vat,
+          }));
+          const htCentimes = lines.reduce((s, l) => s + l.htCentimes, 0);
+          const vatCentimes = lines.reduce((s, l) => s + l.vatCentimes, 0);
+          return makeTask4Invoice({
+            displayNumber: 'FA-2026-0014',
+            htCentimes,
+            vatCentimes,
+            ttcCentimes: htCentimes + vatCentimes,
+            lines,
+            vatTotals,
+          });
+        })(),
+      },
+      {
+        name: '8. foreign-letter names (Arabic + Amazigh/French + XML metachars)',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0015',
+          sellerLegal: {
+            ...FAKE_SELLER,
+            legal_name: 'مؤسسة الأطلس & البناء "المغرب"',
+            address: 'شارع محمد الخامس <الدار البيضاء>',
+          },
+          buyerLegal: {
+            ...FAKE_BUYER,
+            name: `شركة الأمل & الإخوة 'الرباط' <ش.م>`,
+            legal_name: `شركة الأمل & الإخوة 'الرباط' <ش.م>`,
+          },
+        }),
+      },
+      {
+        name: '9. due date and payment terms missing',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0016',
+          dueDate: null,
+          deliveryDate: null,
+          paymentTermsText: null,
+        }),
+      },
+      {
+        name: '10. fractional quantities, 1-centime precision, null unit code fallback (C62)',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0017',
+          htCentimes: 334,
+          vatCentimes: 67,
+          ttcCentimes: 401,
+          lines: [
+            {
+              position: 1,
+              description: 'Sable lavé en vrac',
+              qty: '0.334',
+              unitUblCode: 'KGM',
+              unitPriceCentimes: 1000,
+              vatRateBp: 2000,
+              htCentimes: 333,
+              vatCentimes: 67,
+              ttcCentimes: 400,
+            },
+            {
+              position: 2,
+              description: 'Ajustement symbolique',
+              qty: '1.000',
+              unitUblCode: null,
+              unitPriceCentimes: 1,
+              vatRateBp: 0,
+              htCentimes: 1,
+              vatCentimes: 0,
+              ttcCentimes: 1,
+            },
+          ],
+          vatTotals: [
+            { vatRateBp: 2000, htCentimes: 333, vatCentimes: 67 },
+            { vatRateBp: 0, htCentimes: 1, vatCentimes: 0 },
+          ],
+        }),
+      },
+      {
+        name: '11. individual (non-company) buyer with no ICE/IF/RC',
+        input: makeTask4Invoice({
+          displayNumber: 'FA-2026-0018',
+          buyerLegal: {
+            name: 'Karim Bennani',
+            legal_name: 'Karim Bennani',
+            address: '12 Rue des Orangers',
+            city: 'Fès',
+            is_company: false,
+            ice: null,
+            tax_id: null,
+            trade_register: null,
+          },
+        }),
+      },
+    ];
+
+    for (const s of shapes) {
+      it(`matches stored centimes and validates XSD: ${s.name}`, async () => {
+        const xml = invoiceToUbl(s.input);
+        assertXmlTotalsMatchCentimes(xml, s.input);
+        const res = await validateAgainstUbl(xml, s.input.kind === 'credit_note' ? 'credit_note' : 'invoice');
+        expect(res.errors).toEqual([]);
+        expect(res.valid).toBe(true);
+      });
+    }
+  });
+
+  it('is completely isolated: nothing in api/src outside api/src/einvoice/ imports it', () => {
+    const srcRoot = resolve(HERE, '../src');
+    const offenders: string[] = [];
+
+    function walk(dir: string): void {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          if (full === join(srcRoot, 'einvoice')) continue;
+          walk(full);
+        } else if (entry.endsWith('.ts')) {
+          const text = readFileSync(full, 'utf8');
+          if (/from\s+['"][^'"]*einvoice/.test(text) || /import\s+['"][^'"]*einvoice/.test(text)) {
+            offenders.push(full);
+          }
+        }
+      }
+    }
+
+    walk(srcRoot);
+    expect(offenders).toEqual([]);
+  });
+});
