@@ -230,7 +230,9 @@ describe('monthly mode (default)', () => {
     await expectStockClean(M);
   });
 
-  // TASK 10 NOTE: this test pins the current behaviour for a month already locked (key (stock_month, period, lock), first answer stands). Task 10 changes the lock-counter key and the reversal at unlock (verdict F2/F3); update it then.
+  // Task 10 (0238): the month lock calls the function with its own log id, so its key is lock:<log id> (a fresh key per lock; the
+  // unlock reverses the entry). The two-argument call used here keeps the key 'lock' and, on a month already locked, still writes a
+  // month_end entry numbered at once. A call with a fresh key then finds the books at the target and writes nothing more.
   it('on an already locked month the entry goes in as a month_end entry and is numbered at once', async () => {
     await mv(M, 'delivery', M.cat.wood, 1, null, '2025-05-20T10:00:00Z'); // dated in locked May: caught by the next target
     await mv(M, 'delivery', M.cat.wood, 1, null, '2025-06-20T10:00:00Z');
@@ -243,6 +245,9 @@ describe('monthly mode (default)', () => {
     expect(e.date).toBe('2025-06-30');
     // both deliveries (May 20 and June 20) are in June's target: 2 x 10 750 (CMUP 86 000 / 8 after the +6 000)
     expect(shown(await entryLines(id!))).toEqual(['Cr 3111 21500', 'Dr 6114 21500']);
+    expect((await rows<{ key: string }>(`SELECT source_event AS key FROM ledger_entries WHERE id = $1`, [id]))[0]!.key).toBe('lock');
+    const fresh = await adm(M, (q) => q<{ id: string | null }>(`SELECT app._ledger_post_stock_month($1, $2, $3)::text AS id`, [M.co.companyId, june, randomUUID()]));
+    expect(fresh[0]!.id).toBeNull();
     await expectStockClean(M);
   });
 
