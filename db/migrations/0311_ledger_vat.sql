@@ -435,6 +435,7 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   SET enable_nestloop = off   -- the planner sees the CTEs as one row and picks a nested loop over thousands of rows (15 s); hash joins read each table once
+  SET plan_cache_mode = force_custom_plan   -- never a cached generic plan for these (date and company change every call)
   SET jit = off               -- with nested loops off the cost estimate is huge and JIT compiles for seconds (3 s of a 4 s run)
   AS $$
   #variable_conflict use_column
@@ -651,6 +652,7 @@ CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   SET enable_nestloop = off   -- the planner sees the CTEs as one row and picks a nested loop over thousands of rows (15 s); hash joins read each table once
+  SET plan_cache_mode = force_custom_plan   -- never a cached generic plan for these (date and company change every call)
   SET jit = off               -- with nested loops off the cost estimate is huge and JIT compiles for seconds (3 s of a 4 s run)
   AS $$
   #variable_conflict use_column
