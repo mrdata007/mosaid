@@ -10,21 +10,32 @@ import { createQueryClient } from './api/query';
 import { cookieTransport } from './api/transport';
 import { App } from './App';
 import { SessionGate } from './auth/SessionGate';
-import { applyDirection } from './i18n/direction';
-import { i18n } from './i18n';
+import { applyDirection, initialLanguage } from './i18n/direction';
+import { i18n, setLanguage } from './i18n';
 import { applyMoLayer } from './mosaid/layer';
 
-applyDirection(document, window.location.search);
+const startLang = initialLanguage(window.location.search);
+applyDirection(document, window.location.search, startLang);
 applyMoLayer(document);
 
-const root = document.getElementById('root');
-if (!root) throw new Error('missing #root');
-createRoot(root).render(
-  <StrictMode>
-    <I18nextProvider i18n={i18n}>
-      <SessionGate transport={cookieTransport()} queryClient={createQueryClient()}>
-        <App />
-      </SessionGate>
-    </I18nextProvider>
-  </StrictMode>,
-);
+const rootEl = document.getElementById('root');
+if (!rootEl) throw new Error('missing #root');
+const root = createRoot(rootEl);
+
+function renderApp() {
+  root.render(
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>
+        <SessionGate transport={cookieTransport()} queryClient={createQueryClient()}>
+          <App />
+        </SessionGate>
+      </I18nextProvider>
+    </StrictMode>,
+  );
+}
+
+if (startLang === 'ar') {
+  void setLanguage('ar', document, window.location.search).finally(renderApp);
+} else {
+  renderApp();
+}

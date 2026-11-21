@@ -1,0 +1,30 @@
+{
+  "app": "جهات الاتصال",
+  "menu": {
+    "contacts": "جهات الاتصال",
+    "fournisseurs": "المورّدون",
+    "configuration": "الإعدادات",
+    "etiquettes": "وسوم جهات الاتصال",
+    "civilites": "الألقاب",
+    "secteurs": "قطاعات النشاط",
+    "h-localisation": "الموقع الجغرافي",
+    "pays": "الدول",
+    "etats": "الجهات / الولايات",
+    "groupes-pays": "مجموعات الدول",
+    "h-comptes": "الحسابات البنكية",
+    "banques": "البنوك",
+    "comptes-bancaires": "الحسابات البنكية"
+  },
+  "config": {
+    "archived": "مؤرشف",
+    "handle": "الترتيب",
+    "etiquettes": { "name": "الاسم المعروض", "color": "اللون" },
+    "civilites": { "title": "اللقب", "short": "الاختصار" },
+    "secteurs": { "name": "الاسم", "fullName": "الاسم الكامل" },
+    "pays": { "name": "اسم الدولة", "code": "رمز الدولة" },
+    "etats": { "name": "اسم الجهة / الولاية", "code": "رمز الجهة / الولاية", "country": "الدولة" },
+    "groupesPays": { "name": "الاسم" },
+    "banques": { "name": "الاسم", "bic": "رمز التعريف البنكي (BIC)", "country": "الدولة" },
+    "comptes": { "number": "رقم الحساب", "bank": "البنك", "holder": "صاحب الحساب", "send": "إرسال الأموال" }
+  }
+}

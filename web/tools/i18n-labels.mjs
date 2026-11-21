@@ -10,7 +10,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const VIRTUAL_ID = 'virtual:i18n-labels';
+export const VIRTUAL_AR_ID = 'virtual:i18n-labels-ar';
 const RESOLVED = '\0' + VIRTUAL_ID;
+const RESOLVED_AR = '\0' + VIRTUAL_AR_ID;
 
 /** Keys of lazy namespaces read by first-load code outside the registry: the activity systray (shell/ActivityMenu.tsx). */
 export const EXTRA_KEYS = ['views:chatter.systray', 'views:chatter.recordTypes'];
@@ -64,8 +66,8 @@ export function pick(src, path, dst) {
   for (const k of Object.keys(s)) if (k === last || k.startsWith(`${last}_`)) d[k] = s[k];
 }
 
-/** { ns: { picked keys } } for every lazy namespace. */
-export function buildLabels(srcDir) {
+/** { ns: { picked keys } } for every lazy namespace in the given language ('fr' or 'ar'). */
+export function buildLabels(srcDir, lng = 'fr') {
   const namespaces = lazyNamespaces(srcDir);
   const keys = new Set(EXTRA_KEYS);
   for (const f of registryFiles(srcDir)) for (const k of keysIn(readFileSync(f, 'utf8'), namespaces)) keys.add(k);
@@ -75,7 +77,10 @@ export function buildLabels(srcDir) {
     const i = key.indexOf(':');
     const ns = key.slice(0, i);
     if (!namespaces.includes(ns)) continue;
-    if (!catalogues.has(ns)) catalogues.set(ns, JSON.parse(readFileSync(join(srcDir, 'i18n', 'fr', `${ns}.json`), 'utf8')));
+    if (!catalogues.has(ns)) {
+      const file = join(srcDir, 'i18n', lng, `${ns}.json`);
+      catalogues.set(ns, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {});
+    }
     pick(catalogues.get(ns), key.slice(i + 1), labels[ns]);
   }
   return labels;
@@ -85,13 +90,19 @@ export function i18nLabels(srcDir) {
   return {
     name: 'i18n-labels',
     resolveId(id) {
-      return id === VIRTUAL_ID ? RESOLVED : null;
+      if (id === VIRTUAL_ID) return RESOLVED;
+      if (id === VIRTUAL_AR_ID) return RESOLVED_AR;
+      return null;
     },
     load(id) {
-      if (id !== RESOLVED) return null;
+      if (id !== RESOLVED && id !== RESOLVED_AR) return null;
+      const lng = id === RESOLVED_AR ? 'ar' : 'fr';
       for (const f of registryFiles(srcDir)) this.addWatchFile(f);
-      for (const ns of lazyNamespaces(srcDir)) this.addWatchFile(join(srcDir, 'i18n', 'fr', `${ns}.json`));
-      return `export default ${JSON.stringify(buildLabels(srcDir))};`;
+      for (const ns of lazyNamespaces(srcDir)) {
+        const file = join(srcDir, 'i18n', lng, `${ns}.json`);
+        if (existsSync(file)) this.addWatchFile(file);
+      }
+      return `export default ${JSON.stringify(buildLabels(srcDir, lng))};`;
     },
   };
 }
