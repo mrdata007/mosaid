@@ -61,6 +61,22 @@ describe("a member's own digests (mail_member_prefs)", () => {
     await as(ctx(A, 'owner'), `SELECT app.mail_prefs_set('{"ownerSummary":true}'::jsonb)`);
     expect(await one(ctx(A, 'owner'), 'SELECT app.mail_prefs_get() AS v')).toMatchObject({ ownerSummary: true });
   });
+  it('construction_pack = false gates marchesDigest (pack_off on enable; disable & ownerSummary still work; restored when pack returns)', async () => {
+    await as(ctx(A, 'owner'), 'SELECT app.set_construction_pack(false)');
+    try {
+      expect(await one(ctx(A, 'ventes'), 'SELECT app.mail_prefs_get() AS v')).toMatchObject({ marchesDigest: false, canMarches: false });
+      await expect(as(ctx(A, 'ventes'), `SELECT app.mail_prefs_set('{"marchesDigest":true}'::jsonb)`)).rejects.toThrow('pack_off');
+      // Disabling marchesDigest and changing non-Marchés prefs still work while pack is off.
+      await as(ctx(A, 'owner'), `SELECT app.mail_prefs_set('{"marchesDigest":false,"ownerSummary":true}'::jsonb)`);
+      expect(await one(ctx(A, 'owner'), 'SELECT app.mail_prefs_get() AS v')).toMatchObject({ marchesDigest: false, ownerSummary: true, canMarches: false });
+    } finally {
+      await as(ctx(A, 'owner'), 'SELECT app.set_construction_pack(true)');
+    }
+    // Restored when pack is back on (ventes's saved preference was preserved).
+    expect(await one(ctx(A, 'ventes'), 'SELECT app.mail_prefs_get() AS v')).toMatchObject({ marchesDigest: true, canMarches: true });
+    await as(ctx(A, 'owner'), `SELECT app.mail_prefs_set('{"marchesDigest":true}'::jsonb)`);
+    expect(await one(ctx(A, 'owner'), 'SELECT app.mail_prefs_get() AS v')).toMatchObject({ marchesDigest: true, canMarches: true });
+  });
 });
 
 describe('outbox and privileges', () => {

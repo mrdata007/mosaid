@@ -110,8 +110,10 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode }
     return DB_ERRORS[message] ?? null;
   }
   // 0225: a paid AI begin function checks the plan itself (no spending on an unpaid account) and
-  // raises the plan gate's own codes.
-  if (sqlstate === 'P0001' && (message === 'account_read_only' || message === 'account_blocked')) return { status: 403, code: message };
+  // raises the plan gate's own codes. 0406: app.mail_prefs_set raises pack_off when construction_pack is off.
+  if (sqlstate === 'P0001' && (message === 'account_read_only' || message === 'account_blocked' || message === 'pack_off')) {
+    return { status: 403, code: message };
+  }
   // read_only_sql_transaction: the company's trial is over (0060); runOp made the transaction READ ONLY.
   if (sqlstate === '25006') return { status: 403, code: 'account_read_only' };
   // insufficient_privilege: a grant or a row-level policy said no.
