@@ -5,9 +5,10 @@
 // (or proposed the bill) -> 403 forbidden_role unless the owner (then flagged selfApproved; 0076, 0080, 0100 F3). A
 // Marchés decision is passed to the Marchés server (the bid / caution approved there too). Times are fixed around
 // VERIF_NOW so the ages and baselines do not move.
-import { checksDecide, companyQualificationsList, customersGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
+import { checksDecide, companyQualificationsList, contractsGet, customersGet, decomptesGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
+import { CONTRACT_CODES, contractsServer } from '../marches/contract-fixtures';
 import { lotId, marchesServer, qualificationId, ROLE_CODES, tenderId, type MarchesServer } from '../marches/fixtures';
 import { checksGetAny, checksWaitingAny, type CheckDetail, type WaitingRow } from './logic';
 
@@ -30,6 +31,9 @@ export const CK = {
   guarantee: id(11),
   qualification: id(12),
   unknown: id(13),
+  /** MP3 (only with options.mp3): the terms of contract M-001, the buyer's approved décompte n° 1. */
+  terms: id(14),
+  decompte: id(15),
 } as const;
 
 export const PEOPLE = {
@@ -137,6 +141,8 @@ export interface VerificationOptions {
   only?: string[];
   /** The Marchés server the tender / caution / qualification reads come from (default: a new one, Checker rights). */
   marches?: MarchesServer;
+  /** MP3: also a contract_terms and a decompte_approved check, read from the invented contracts server (Checker rights). */
+  mp3?: boolean;
 }
 
 interface CheckState {
@@ -179,6 +185,14 @@ export function verificationServer(opts: VerificationOptions = {}) {
   // a subject this version does not know (a later app)
   put(base(CK.unknown, 'future_subject', id(210), PEOPLE.hassan, 0, 5));
   put(base(CK.company, 'company_legal', SUBJECT.company, PEOPLE.hassan, 10));
+  // MP3 (0130 / 0132): contract M-001's terms and its décompte n° 1 as the buyer approved it
+  const ks = opts.mp3 ? contractsServer(mp, { codes: CONTRACT_CODES.checker }) : null;
+  if (ks) {
+    const k = ks.contracts[0]!;
+    const d = ks.decomptes.find((x) => x.contractId === k.id) ?? ks.decomptes[0]!;
+    put({ ...base(CK.terms, 'contract_terms', k.id, PEOPLE.hassan, 0, 9), subjectRev: k.termsRev });
+    put({ ...base(CK.decompte, 'decompte_approved', d.id, PEOPLE.karim, 0, 9), subjectRev: d.rev });
+  }
   put({ ...base(CK.decided, 'customer', SUBJECT.customer, PEOPLE.karim, 12), status: 'approved', decidedBy: PEOPLE.me.id, decidedByName: PEOPLE.me.name, decidedAt: at(11) });
   if (opts.only) for (const [k, c] of checks) if (c.detail.status === 'waiting' && !opts.only.includes(k)) checks.delete(k);
 
@@ -266,6 +280,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
   const MARCHES_READS = [tendersGet.name, tenderLinesList.name, tenderRequirementsList.name, guaranteesGet.name, companyQualificationsList.name];
   const entries: FixtureEntry[] = [
     ...mp.entries.filter((e) => MARCHES_READS.includes(e.op.name)),
+    ...(ks ? ks.entries.filter((e) => e.op.name === contractsGet.name || e.op.name === decomptesGet.name) : []),
     fixture(checksWaitingAny, () => waiting()),
     fixture(checksGetAny, (i) => checks.get(i.checkId)?.detail ?? null),
     { op: checksDecide, answer: decide },
@@ -307,5 +322,5 @@ export function verificationServer(opts: VerificationOptions = {}) {
         : null,
     ),
   ];
-  return { entries, checks, marches: mp, notes: (k: string) => checks.get(k)?.note ?? null };
+  return { entries, checks, marches: mp, contracts: ks, notes: (k: string) => checks.get(k)?.note ?? null };
 }

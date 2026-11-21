@@ -796,6 +796,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'tenders.mark_won': async () => ({ tenderId: await mpTender() }),
   'tenders.mark_lost': async () => ({ tenderId: await mpTender(), reason: 'Probe' }),
   'tenders.cancel': async () => ({ tenderId: await newTender(), reason: 'Probe' }),
+  'tenders.set_buyer': async () => ({ tenderId: await newTender(), customerId: customer }),
   'public_buyers.set': async () => ({ customerId: customer, isPublicBuyer: true, buyerType: 'etat' }),
   'public_buyers.list': async () => ({}),
   'tender_lots.save': async () => ({ tenderId: await mpTender(), lotNo: ++mpLotNo, object: 'Lot' }),

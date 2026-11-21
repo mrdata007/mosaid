@@ -11,6 +11,8 @@ import {
   companyQualificationsList,
   companyQualificationsRequestCheck,
   companyQualificationsSave,
+  customersCreate,
+  customersList,
   driveDocumentsCreate,
   guaranteesGet,
   guaranteesList,
@@ -47,6 +49,7 @@ import {
   tendersMarkSubmitted,
   tendersMarkWon,
   tendersRequestCheck,
+  tendersSetBuyer,
   tendersSetStage,
   tendersUpdate,
   vatRates,
@@ -94,7 +97,7 @@ export interface MarchesOptions {
   empty?: boolean;
 }
 
-type T = Omit<TenderRec, 'lots' | 'papersReady' | 'papersTotal' | 'papersRing' | 'papersExpired' | 'papersMissing' | 'bidTtcCentimes' | 'bidHtCentimes' | 'bidVatCentimes' | 'unpricedLines' | 'guaranteeCount' | 'daysLeft' | 'deadlineChip' | 'checkState' | 'canManage' | 'canSubmit' | 'canSeeCosts' | 'responsibleName' | 'checkRedo' | 'submittedAtLocal'> & {
+type T = Omit<TenderRec, 'buyerCustomerName' | 'lots' | 'papersReady' | 'papersTotal' | 'papersRing' | 'papersExpired' | 'papersMissing' | 'bidTtcCentimes' | 'bidHtCentimes' | 'bidVatCentimes' | 'unpricedLines' | 'guaranteeCount' | 'daysLeft' | 'deadlineChip' | 'checkState' | 'canManage' | 'canSubmit' | 'canSeeCosts' | 'responsibleName' | 'checkRedo' | 'submittedAtLocal'> & {
   checkRev: number | null;
   checkWaiting: boolean;
 };
@@ -164,6 +167,10 @@ export function marchesServer(opts: MarchesOptions = {}) {
     cancelReason: null,
     driveFolderId: folderId(k),
     documentCount: 0,
+    contractId: null,
+    openingPlace: null,
+    agrements: null,
+    variant: null,
     checkRev: null,
     checkWaiting: false,
     ...extra,
@@ -188,6 +195,12 @@ export function marchesServer(opts: MarchesOptions = {}) {
         tender(4, 'AO 09/2026', 'Fourniture de mobilier scolaire', 'depose', { ...deadline('2026-11-10T10:00'), nature: 'fournitures', cautionCentimes: 600_000, goDecision: 'go', submittedAt: '2026-11-09T15:00:00.000Z', submittedBy: DEMO_USER_ID, submittedRev: 1, estimateCentimes: 30_000_000 }),
       ];
   const lots: (Lot & { tenderId: string })[] = opts.empty ? [] : [{ id: lotId(1), tenderId: tenderId(3), lotNo: 1, object: 'Lot unique — aménagement', estimateCentimes: 9_000_000, cautionCentimes: 90_000, weBid: true, result: null }];
+  /** The company's customers (customers.list / create); publicBuyer = marked by public_buyers.set or tenders.set_buyer. */
+  const customers: { id: string; name: string; active: boolean; publicBuyer: boolean }[] = [
+    { id: buyerId(1), name: 'Commune Démo', active: true, publicBuyer: true },
+    { id: buyerId(2), name: 'Office Démo', active: true, publicBuyer: true },
+    { id: buyerId(3), name: 'Société Privée Démo', active: true, publicBuyer: false },
+  ];
   const reqs: Req[] = [];
   const addReq = (tid: string, label: string, state: Req['state'], extra: Partial<Req> = {}) =>
     reqs.push({ id: reqId(n++), tenderId: tid, lotId: null, envelope: 'administratif', label, askedFrom: 'tous', docType: null, markedReady: state === 'pret', notApplicable: false, position: reqs.length + 1, documentId: null, state, ...extra });
@@ -198,9 +211,19 @@ export function marchesServer(opts: MarchesOptions = {}) {
     ['technique', 'Attestations de références', 'references'],
     ['offre_financiere', 'Acte d’engagement', null],
   ];
+  /** 0216: the fournitures / services dossier administratif (applied by apply_template; the Configuration list keeps the travaux rows). */
+  const SUPPLY_TEMPLATE: [Req['envelope'], string, string | null][] = [
+    ['administratif', 'Déclaration sur l’honneur', null],
+    ['administratif', 'Pièces justifiant les pouvoirs du signataire', 'pouvoirs'],
+    ['administratif', 'Attestation fiscale', 'attestation_fiscale'],
+    ['administratif', 'Attestation CNSS', 'attestation_cnss'],
+    ['administratif', 'Registre de commerce', 'registre_commerce'],
+    ['offre_financiere', 'Acte d’engagement', null],
+  ];
   const applyTemplate = (tid: string) => {
     let added = 0;
-    for (const [envelope, label, docType] of TEMPLATE) {
+    const nature = tenders.find((t) => t.id === tid)?.nature ?? 'travaux';
+    for (const [envelope, label, docType] of nature === 'travaux' ? TEMPLATE : SUPPLY_TEMPLATE) {
       if (reqs.some((r) => r.tenderId === tid && r.label === label)) continue;
       addReq(tid, label, 'manquant', { envelope, docType, markedReady: false });
       added++;
@@ -314,7 +337,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
   const row = (t: T): Row => {
     const p = gatePapers(t.id);
     const tot = totals(t.id).find((x) => x.isTotal)!;
-    const { checkRev: _c, checkWaiting: _w, portalRef: _pr, portalOrg: _po, openingAt: _oa, siteVisitAt: _sa, siteVisitLocal: _sl, questionsDeadline: _q, questionsDeadlineLocal: _ql, offerValidityDays: _ov, projectId: _pj, pricesIncludeVat: _pi, bidRev: _br, goDecidedBy: _gb, goDecidedAt: _ga, goNote: _gn, submittedAt: _sat, submittedBy: _sb, submittedRev: _sr, submittedLateEntry: _sle, submittedNote: _sn, portalReceiptDocumentId: _prd, winnerName: _wn, winningAmountCentimes: _wa, ourRank: _or, lostReason: _lr, resultAt: _ra, cancelReason: _cr, driveFolderId: _df, documentCount: _dc, ...base } = t;
+    const { checkRev: _c, checkWaiting: _w, portalRef: _pr, portalOrg: _po, openingAt: _oa, siteVisitAt: _sa, siteVisitLocal: _sl, questionsDeadline: _q, questionsDeadlineLocal: _ql, offerValidityDays: _ov, projectId: _pj, pricesIncludeVat: _pi, bidRev: _br, goDecidedBy: _gb, goDecidedAt: _ga, goNote: _gn, submittedAt: _sat, submittedBy: _sb, submittedRev: _sr, submittedLateEntry: _sle, submittedNote: _sn, portalReceiptDocumentId: _prd, winnerName: _wn, winningAmountCentimes: _wa, ourRank: _or, lostReason: _lr, resultAt: _ra, cancelReason: _cr, driveFolderId: _df, documentCount: _dc, contractId: _ci, openingPlace: _op, agrements: _ag, variant: _va, ...base } = t;
     return {
       ...base,
       ...chip(t),
@@ -337,6 +360,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
     return {
       ...rest,
       ...listRow,
+      buyerCustomerName: t.buyerCustomerId ? (customers.find((c) => c.id === t.buyerCustomerId)?.name ?? null) : null,
       lots: lotsOf(t.id).map(({ tenderId: _t, ...l }) => l),
       papersExpired: p.expired,
       papersMissing: p.missing,
@@ -438,6 +462,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
         if (seen) return seen.content === key ? ok(seen.answer) : fail(409, 'invalid_event');
         if (q.portalUrl && tenders.some((t) => t.portalUrl === q.portalUrl)) return fail(409, 'duplicate_document');
         if (q.submissionDeadline && q.submissionDeadline <= nowLocal) return fail(400, 'invalid_date');
+        if (q.buyerCustomerId && !customers.some((c) => c.id === q.buyerCustomerId)) return fail(404, 'not_found');
         const k = n++;
         const t = tender(k, q.reference, q.object, 'repere', {
           buyerName: q.buyerName,
@@ -447,6 +472,9 @@ export function marchesServer(opts: MarchesOptions = {}) {
           portalUrl: q.portalUrl ?? null,
           estimateCentimes: q.estimateCentimes ?? null,
           cautionCentimes: q.cautionCentimes ?? null,
+          openingPlace: q.openingPlace ?? null,
+          agrements: q.agrements ?? null,
+          variant: q.variant ?? null,
           ...(q.submissionDeadline ? deadline(q.submissionDeadline) : {}),
           createdAt: stamp(),
         });
@@ -459,8 +487,12 @@ export function marchesServer(opts: MarchesOptions = {}) {
       }),
     ),
     entry(tendersUpdate, (q: OpInput<typeof tendersUpdate>) =>
-      guard('tenders.manage', () =>
-        openTender(q.tenderId, (t) => {
+      guard('tenders.manage', () => {
+        // 0215: after filing only the opening (date, place), the responsible and the project may move
+        const ft = find(q.tenderId);
+        const afterFiling = ['openingAt', 'openingPlace', 'responsibleUserId', 'projectId'];
+        const filedOk = ft?.stage === 'depose' && Object.keys(q.fields).every((k) => afterFiling.includes(k));
+        return (filedOk ? (fn: (t: T) => Answer) => fn(ft!) : (fn: (t: T) => Answer) => openTender(q.tenderId, fn))((t) => {
           const f = q.fields;
           if (f.submissionDeadline && f.submissionDeadline <= nowLocal) return fail(400, 'invalid_date');
           let rev = false;
@@ -478,8 +510,8 @@ export function marchesServer(opts: MarchesOptions = {}) {
           }
           if (rev) bump(t);
           return ok({ ok: true });
-        }),
-      ),
+        });
+      }),
     ),
     entry(tendersSetStage, (q: OpInput<typeof tendersSetStage>) =>
       guard('tenders.manage', () => {
@@ -552,7 +584,15 @@ export function marchesServer(opts: MarchesOptions = {}) {
         const t = find(q.tenderId);
         if (!t) return fail(404, 'not_found');
         if (t.stage !== 'depose') return fail(409, 'invalid_transition');
-        Object.assign(t, { stage: 'gagne', resultAt: stamp(), winningAmountCentimes: q.winningAmountCentimes ?? totals(t.id).find((x) => x.isTotal)!.ttcCentimes });
+        // 0215: no result before the bids are opened
+        if (t.openingLocal && t.openingLocal > nowLocal) return fail(400, 'invalid_date');
+        const bid = lotsOf(t.id).filter((l) => l.weBid);
+        const won = q.lotIds ?? bid.map((l) => l.id);
+        if (won.some((x) => !bid.some((l) => l.id === x))) return fail(404, 'not_found');
+        for (const l of bid) l.result = won.includes(l.id) ? 'gagne' : 'perdu';
+        const tl = totals(t.id);
+        const ours = bid.length === 0 ? tl.find((x) => x.isTotal)!.ttcCentimes : tl.filter((x) => !x.isTotal && x.lotId !== null && won.includes(x.lotId)).reduce((sum, x) => sum + x.ttcCentimes, 0);
+        Object.assign(t, { stage: 'gagne', resultAt: stamp(), winningAmountCentimes: q.winningAmountCentimes ?? ours });
         return ok({ ok: true });
       }),
     ),
@@ -561,6 +601,8 @@ export function marchesServer(opts: MarchesOptions = {}) {
         const t = find(q.tenderId);
         if (!t) return fail(404, 'not_found');
         if (t.stage !== 'depose') return fail(409, 'invalid_transition');
+        if (t.openingLocal && t.openingLocal > nowLocal) return fail(400, 'invalid_date');
+        for (const l of lotsOf(t.id).filter((x) => x.weBid)) l.result = 'perdu';
         Object.assign(t, { stage: 'perdu', resultAt: stamp(), winnerName: q.winnerName ?? null, winningAmountCentimes: q.winningAmountCentimes ?? null, ourRank: q.ourRank ?? null, lostReason: q.reason ?? null });
         for (const g of gs.filter((x) => x.tenderId === t.id && x.status === 'active')) g.status = 'a_liberer';
         return ok({ ok: true });
@@ -575,7 +617,37 @@ export function marchesServer(opts: MarchesOptions = {}) {
         return ok({ ok: true });
       }),
     ),
-    entry(publicBuyersList, () => ok(has('partners.view') ? [{ id: buyerId(1), name: 'Commune Démo', buyerType: 'collectivite', ice: null }, { id: buyerId(2), name: 'Office Démo', buyerType: 'etablissement_public', ice: null }] : [])),
+    entry(publicBuyersList, () => ok(has('partners.view') ? customers.filter((c) => c.active && c.publicBuyer).map((c) => ({ id: c.id, name: c.name, buyerType: c.id === buyerId(1) ? 'collectivite' : c.id === buyerId(2) ? 'etablissement_public' : null, ice: null })) : [])),
+    // 0214: the buyer customer at any stage until a contract exists; the customer becomes a public buyer
+    entry(tendersSetBuyer, (q: OpInput<typeof tendersSetBuyer>) =>
+      guard('tenders.manage', () => {
+        const t = find(q.tenderId);
+        if (!t) return fail(404, 'not_found');
+        if (t.contractId) return fail(409, 'already_decided');
+        const c = q.customerId ? customers.find((x) => x.id === q.customerId && x.active) : undefined;
+        if (q.customerId && !c) return fail(404, 'not_found');
+        if (c) c.publicBuyer = true;
+        t.buyerCustomerId = q.customerId;
+        return ok({ ok: true });
+      }),
+    ),
+    entry(customersList, (q: OpInput<typeof customersList>) => {
+      if (!has('partners.view')) return fail(403, 'forbidden');
+      const text = q.search?.text.toLocaleLowerCase('fr') ?? '';
+      const rows = customers
+        .filter((c) => c.active && (!text || c.name.toLocaleLowerCase('fr').includes(text)))
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        .map((c) => ({ id: c.id, name: c.name, photoPath: 'placeholder:web', legalName: null, ice: null, taxId: null, tradeRegister: null, tradeRegisterCity: null, professionalTax: null, address: null, city: null, phone: null, isCompany: true, paymentTermsDays: null, active: true, activityState: 'none' as const, salesCount: null, invoiceCount: null }));
+      const offset = q.offset ?? 0;
+      return ok({ rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null });
+    }),
+    entry(customersCreate, (q: OpInput<typeof customersCreate>) =>
+      guard('partners.edit', () => {
+        const c = { id: buyerId(n++), name: q.name, active: true, publicBuyer: false };
+        customers.push(c);
+        return ok({ id: c.id });
+      }),
+    ),
     entry(tenderLotsSave, (q: OpInput<typeof tenderLotsSave>) =>
       guard('tenders.manage', () =>
         openTender(q.tenderId, (t) => {
@@ -723,6 +795,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
         const next = { ...g, ...q.fields };
         const rule = gRow(g).ruleCentimes;
         if (rule !== null && next.amountCentimes !== rule && !next.amountReason) return fail(400, 'invalid_amount');
+        if (next.issuedOn && next.issuedOn > nowLocal.slice(0, 10)) return fail(400, 'invalid_date');
         if (next.status === 'active' && (!next.issuedOn || (next.form === 'caution_bancaire' && (!next.bank || !next.reference)))) return fail(400, 'invalid_event');
         const content = ['amountCentimes', 'bank', 'reference', 'form', 'status'].some((k) => k in q.fields && (q.fields as Record<string, unknown>)[k] !== (g as Record<string, unknown>)[k]);
         Object.assign(g, q.fields);
@@ -771,10 +844,13 @@ export function marchesServer(opts: MarchesOptions = {}) {
         if (day && day >= q.from && day <= q.to) out.push({ kind, tenderId: t.id, guaranteeId, reference: t.reference, buyerName: t.buyerName, stage: t.stage, day, at: local ? iso(local) : null, local });
       };
       for (const t of tenders) {
-        push(t, 'submission_deadline', t.submissionDeadlineLocal);
-        push(t, 'opening', t.openingLocal);
-        push(t, 'site_visit', t.siteVisitLocal);
-        push(t, 'questions_deadline', t.questionsDeadlineLocal);
+        // 0216: an open tender's dates, a filed one's opening; dead tenders drop out (their cautions' releases stay)
+        if (open(t)) {
+          push(t, 'submission_deadline', t.submissionDeadlineLocal);
+          push(t, 'opening', t.openingLocal);
+          push(t, 'site_visit', t.siteVisitLocal);
+          push(t, 'questions_deadline', t.questionsDeadlineLocal);
+        } else if (t.stage === 'depose') push(t, 'opening', t.openingLocal);
         for (const g of gs.filter((x) => x.tenderId === t.id && x.expectedReleaseOn && x.status !== 'liberee')) push(t, 'guarantee_release', null, g.expectedReleaseOn, g.id);
       }
       return ok(out.sort((a, b) => a.day.localeCompare(b.day) || (a.local ?? '').localeCompare(b.local ?? '')));
@@ -851,6 +927,8 @@ export function marchesServer(opts: MarchesOptions = {}) {
     qualifications: quals,
     templates,
     reqs,
+    customers,
+    lots,
     expiringDoc,
     /** A tender at stage repere made from a notice (notice-fixtures.ts, tenders.create_from_notice); its id. */
     addTender(fields: Partial<T> & { reference: string; object: string }): string {

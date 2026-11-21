@@ -177,7 +177,12 @@
     "type": "Type de pièce",
     "issued": "Émise le",
     "expires": "Expire le",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "typeNone": "—",
+    "typeOther": "Autre…",
+    "typeFree": "Autre type de pièce",
+    "typeCode": "Code enregistré : {{code}}",
+    "typeInvalid": "Ce type ne peut pas être enregistré : commencez par une lettre."
   },
   "versions": {
     "title": "Versions",

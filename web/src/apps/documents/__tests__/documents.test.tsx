@@ -451,3 +451,20 @@ describe('DO-10 / DO-11 Espaces de travail', () => {
     expect(calls('drive_folders.set_access')[0]!.input).toEqual({ folderId: FOLDERS.direction, rules: [{ roleId: ROLES.admin, level: 'write' }, { roleId: ROLES.ventes, level: 'read' }] });
   });
 });
+
+describe('M-DO-31 the paper type (S2-1)', () => {
+  it('a select of the vault types in French, plus "Autre…" whose free text is saved as a code, accents folded', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    await user.click(await screen.findByRole('button', { name: /Attestation fiscale 2026/ }));
+    const type = await within(inspector()).findByLabelText('Type de pièce');
+    expect(type).toHaveValue('attestation_fiscale');
+    expect(within(type).getByRole('option', { name: 'Registre de commerce' })).toHaveValue('registre_commerce');
+    await user.selectOptions(type, 'Autre…');
+    await user.type(within(inspector()).getByLabelText('Autre type de pièce'), 'Références');
+    expect(within(inspector()).getByText('Code enregistré : references')).toBeInTheDocument();
+    await user.click(within(inspector()).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('drive_documents.set_details')).toHaveLength(1));
+    expect(calls('drive_documents.set_details')[0]!.input).toMatchObject({ docType: 'references' });
+    expect(document.body.textContent ?? '').not.toMatch(/documents:/);
+  });
+});

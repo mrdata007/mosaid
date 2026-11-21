@@ -561,10 +561,13 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
           if (!t) return fail(404, 'not_found');
           if (t.stage !== 'gagne') return fail(409, 'invalid_transition');
           if (contracts.some((c) => c.tenderId === t.id)) return fail(409, 'duplicate_document');
+          // _contract_insert needs the buyer customer (0214: tenders.set_buyer sets it first)
+          if (!t.buyerCustomerId) return fail(400, 'invalid_event');
           if (contracts.some((c) => c.number === q.number)) return fail(409, 'duplicate_document');
           const k = n++;
           const c = contract(k, { id: contractId(k), number: q.number, object: t.object, nature: t.nature, customerName: t.buyerName, customerId: t.buyerCustomerId ?? customerId(1), tenderId: t.id, status: 'notifie', approvalNotifiedOn: q.approvalNotifiedOn, executionDays: q.executionDays, terms: t.nature === 'travaux' && (q.termSet ?? 'travaux_ccag_t_2016') === 'travaux_ccag_t_2016' ? { ...CCAG_T } : { ...EMPTY_TERMS, termSet: q.termSet ?? (t.nature === 'travaux' ? null : t.nature) }, termsCheckRev: null, startOn: null, plannedEndOn: null, guaranteeCount: 1, createdAt: `${today}T09:00:00.000Z` });
           contracts.push(c);
+          t.contractId = c.id;
           const tl = (mp.entries.find((e) => e.op.name === 'tender_lines.list')!.answer({ tenderId: t.id }).body as { data: OpOutput<typeof tenderLinesList> }).data;
           for (const l of tl.lines) addLine(c.id, { kind: l.kind, priceNo: l.priceNo, designation: l.designation, unit: l.unit, quantity: l.quantity === null ? null : Number(l.quantity), unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp });
           freezeAmounts(c);

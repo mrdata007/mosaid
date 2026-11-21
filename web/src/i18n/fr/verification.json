@@ -56,6 +56,8 @@
     "tender_bid": "Offre d'un appel d'offres",
     "guarantee": "Caution bancaire",
     "company_qualification": "Certificat de qualification",
+    "contract_terms": "Conditions d'un marché",
+    "decompte_approved": "Décompte approuvé par le maître d'ouvrage",
     "unknown": "Type non pris en charge"
   },
   "status": {
@@ -185,5 +187,37 @@
     "openPaper": "Ouvrir dans Documents",
     "noPaper": "Aucun papier joint dans Mosaid.",
     "qualificationHelp": "Comparez cette ligne avec le certificat de qualification et de classification."
+  },
+  "contract": {
+    "termsHelp": "Comparez chaque condition avec le CPS du marché (cahier des prescriptions spéciales).",
+    "decompteHelp": "Comparez les chiffres saisis avec le décompte approuvé reçu du maître d'ouvrage (le papier).",
+    "contract": "Marché",
+    "sep": " — ",
+    "termSet": "Jeu de conditions",
+    "yes": "Oui",
+    "no": "Non",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "months_one": "{{count}} mois",
+    "months_other": "{{count}} mois",
+    "perDay": "{{value}} par jour",
+    "basis": {
+      "ttc": "Montant TTC",
+      "ht": "Montant HT"
+    },
+    "decompte": "Décompte",
+    "decompteNo": "Décompte n° {{no}}",
+    "periodTo": "Travaux arrêtés au",
+    "approvedOn": "Approuvé le",
+    "paperNet": "Net cumulé sur le papier",
+    "matches": "Le net saisi correspond aux chiffres",
+    "matchYes": "Oui",
+    "matchNo": "Non : vérifiez les quantités et le papier",
+    "cumHt": "Cumul HT (maître d'ouvrage)",
+    "cumTtc": "Cumul TTC",
+    "cumRetenue": "Retenue de garantie (cumul)",
+    "cumPenalty": "Pénalités (cumul)",
+    "cumNet": "Net cumulé",
+    "periodNet": "Net de la période"
   }
 }

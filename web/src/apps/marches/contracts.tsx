@@ -6,7 +6,7 @@
 // Avenants, Cautions, Réceptions, Paiements (contract-panels.tsx). Every amount and date is the server's: the web
 // formats them only. Writes that create a record carry a clientEventId by the rule of events.ts (comptabilité
 // money.tsx: one per dialog, kept for the retry). Rights are the server's (canManage / canPost).
-import { contractsCreateFromTender, contractsGet, contractsList, contractsRequestTermsCheck, contractsSetStatus, contractsUpdate, contractsUpdateTerms, type OpInput } from '@erp/contract';
+import { contractsCreateFromTender, contractsGet, contractsList, contractsRequestTermsCheck, contractsSetStatus, contractsUpdate, contractsUpdateTerms, tendersSetBuyer, type OpInput } from '@erp/contract';
 import { useQueries } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -26,6 +26,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
 import { AmendmentsPanel, AttachementsPanel, ContractDecomptesPanel, ContractGuaranteesPanel, ContractLinesPanel, ContractPaymentsPanel, NewDecompteDialog, ReceptionsPanel, ServiceOrdersPanel } from './contract-panels';
 import { CONTRACT_EXTRA_STEPS, CONTRACT_STATUSES, CONTRACT_STEPS, contractButtons, parseDays, partyKey, perMilleText, bpText, TERM_SETS, termsChanges, termsDraft, termsErrors, type Contract, type ContractStatus, type TermsDraft } from './contract-logic';
+import { BuyerPicker, buyerId, NO_BUYER, type BuyerChoice } from './buyer';
 import { withTenderEvent } from './events';
 import type { Tender } from './logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
@@ -188,7 +189,12 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [f, setF] = useState({ number: '', notified: '', days: '', termSet: '' });
-  const [bad, setBad] = useState<Partial<Record<'number' | 'notified' | 'days', true>>>({});
+  const [bad, setBad] = useState<Partial<Record<'number' | 'notified' | 'days' | 'buyer', true>>>({});
+  // S1-2: a tender without its buyer customer asks for it first (tenders.set_buyer), never a bare invalid_event
+  const needsBuyer = rec.buyerCustomerId === null;
+  const [buyer, setBuyer] = useState<BuyerChoice>(NO_BUYER);
+  const made = useRef<string | null>(null);
+  const linked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const sending = useRef(false);
@@ -201,12 +207,18 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
     if (!f.number.trim()) b.number = true;
     if (notified === null || notified === 'invalid') b.notified = true;
     if (days === null || days === 'invalid' || days < 1) b.days = true;
+    if (needsBuyer && !linked.current && buyer.kind === 'none') b.buyer = true;
     setBad(b);
     if (Object.keys(b).length > 0 || sending.current) return;
     sending.current = true;
     setBusy(true);
     setError(null);
     try {
+      if (needsBuyer && !linked.current) {
+        const customerId = await buyerId(client, buyer, made);
+        await client.callOp(tendersSetBuyer, { tenderId: rec.id, customerId });
+        linked.current = true;
+      }
       const content = { tenderId: rec.id, number: f.number.trim(), approvalNotifiedOn: notified as string, executionDays: days as number, termSet: (f.termSet || null) as OpInput<typeof contractsCreateFromTender>['termSet'] };
       const { id } = await withTenderEvent(eventKey, (clientEventId) => client.callOp(contractsCreateFromTender, { clientEventId, ...content }));
       await queryClient.invalidateQueries();
@@ -235,6 +247,13 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
       ]}
     >
       <p className="o-mp-dialog__text o-mp-muted">{mt('createContract.body', { reference: rec.reference })}</p>
+      {needsBuyer && (
+        <>
+          <p className="o-mp-warn">{mt('createContract.buyerFirst', { name: rec.buyerName })}</p>
+          <BuyerPicker value={buyer} onChange={(c) => (setBuyer(c), setBad((x) => ({ ...x, buyer: undefined })))} suggestName={rec.buyerName} invalid={bad.buyer} />
+          {err('buyer', mk('createContract.buyerRequired'))}
+        </>
+      )}
       <Row labelKey={mk('contract.number')}>{(id) => <input id={id} className="o-field__input" maxLength={60} aria-invalid={bad.number || undefined} value={f.number} onChange={(e) => set('number')(e.target.value)} />}</Row>
       {err('number', 'views:form.required')}
       <Row labelKey={mk('contract.approvalNotifiedOn')} hint={mk('dates.hint')}>
@@ -255,7 +274,7 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
           </select>
         )}
       </Row>
-      <Refusal error={error} />
+      <Refusal error={error} keys={{ invalid_event: mk('errors.invalid_event_contract') }} />
     </Dialog>
   );
 }

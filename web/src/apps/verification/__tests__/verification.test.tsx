@@ -476,6 +476,39 @@ describe('review and decide', () => {
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
   });
 
+  it('MP3 contract terms (real-tenders test: the list crashed, then "Type non pris en charge"): the terms, approve with expectedRev', async () => {
+    const { user, calls } = renderAt(at(CK.terms), { server: { mp3: true, only: [CK.terms, CK.decompte] } });
+    expect(await screen.findByText('Comparez chaque condition avec le CPS du marché (cahier des prescriptions spéciales).')).toBeInTheDocument();
+    expect(screen.getAllByText('M-001').length).toBeGreaterThan(0);
+    expect(screen.getByText('Retenue de garantie')).toBeInTheDocument();
+    expect(screen.getByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
+    expect(subjectOf('contract_terms')).toBe('contract_terms');
+    expect(decidable('contract_terms')).toBe(true);
+    expect(subjectPath('contract_terms', CK.terms)).toBe(`/a/marches/contrats/${CK.terms}`);
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.terms, approve: true, note: null, expectedRev: 1 });
+  });
+
+  it('MP3 décompte approved by the buyer: the décompte read, its revision; listed with its French type', async () => {
+    const { v } = renderAt(at(CK.decompte), { server: { mp3: true, only: [CK.terms, CK.decompte] } });
+    expect(await screen.findByText("Comparez les chiffres saisis avec le décompte approuvé reçu du maître d'ouvrage (le papier).")).toBeInTheDocument();
+    expect(screen.getByText('Net cumulé sur le papier')).toBeInTheDocument();
+    expect(decidable('decompte_approved')).toBe(true);
+    expect(subjectPath('decompte_approved', 'x')).toBe('/a/marches/decomptes/x');
+    const d = v.contracts!.decomptes.find((x) => x.id === v.checks.get(CK.decompte)!.detail.subjectId)!;
+    expect(screen.getByText(`Version ${d.rev} de la demande : c'est la version actuelle.`)).toBeInTheDocument();
+  });
+
+  it('MP3 subjects in the waiting list: named in French, not "Type non pris en charge"', async () => {
+    renderAt('/a/verification/attente', { server: { mp3: true, only: [CK.terms, CK.decompte] } });
+    const rows = await waitingRows();
+    expect(rows).toHaveLength(2);
+    expect(screen.getAllByText("Conditions d'un marché").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Décompte approuvé par le maître d'ouvrage").length).toBeGreaterThan(0);
+    expect(screen.queryByText('Type non pris en charge')).toBeNull();
+  });
+
   it('company legal details: no read op yet, nothing to decide', async () => {
     renderAt(at(CK.company));
     expect(await screen.findByText(/pas encore lisibles dans cet écran/)).toBeInTheDocument();

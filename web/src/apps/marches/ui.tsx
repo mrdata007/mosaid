@@ -2,6 +2,7 @@
 // a refusal sentence, the labelled row of a dialog, the Casablanca wall-clock text field.
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { ApiFailure } from '../../api/errors';
 import { useToast } from '../../views/states/states';
 import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
@@ -36,13 +37,20 @@ export function PapersRing({ ready, total, ring }: { ready: number; total: numbe
   );
 }
 
-/** A refusal said in plain words (marches:errors.*). */
-export function Refusal({ error }: { error: unknown }) {
+/**
+ * A refusal said in plain words (marches:errors.*). keys / texts: the dialog's own sentence for a code (e.g. a
+ * guarantee's invalid_date, a result before the opening), said instead of the general one.
+ */
+export function Refusal({ error, keys, texts }: { error: unknown; keys?: Partial<Record<string, LabelKey>>; texts?: Partial<Record<string, string>> }) {
   const label = useLabel();
   if (error === null || error === undefined) return null;
+  const code = tenderCode(error);
+  const raw = error instanceof ApiFailure ? error.code : code;
+  const text = texts?.[raw] ?? texts?.[code] ?? null;
+  const key = keys?.[raw] ?? keys?.[code] ?? mk(`errors.${code}`);
   return (
     <p className="o-mp-refusal" role="alert">
-      {label(mk(`errors.${tenderCode(error)}`))}
+      {text ?? label(key)}
     </p>
   );
 }
@@ -78,7 +86,8 @@ export function useWrite() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const sending = useRef(false);
-  async function run(write: () => Promise<unknown>, onDone: () => void, doneKey = mk('done')) {
+  /** doneKey null: the write says its own outcome (e.g. "Aucune pièce ajoutée"). */
+  async function run(write: () => Promise<unknown>, onDone: () => void, doneKey: LabelKey | null = mk('done')) {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -86,7 +95,7 @@ export function useWrite() {
     try {
       await write();
       await queryClient.invalidateQueries();
-      toast.success(label(doneKey));
+      if (doneKey) toast.success(label(doneKey));
       onDone();
     } catch (e) {
       setError(e);

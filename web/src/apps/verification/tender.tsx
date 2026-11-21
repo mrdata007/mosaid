@@ -17,6 +17,7 @@ import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { localText, rateText } from '../marches/logic';
 import { mt } from '../marches/ui';
+import { useContractSubject } from './contract';
 import { revisionChanged, subjectOf, type CheckDetail } from './logic';
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -350,7 +351,22 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
   const pq = useOp(tenderRequirementsList, { tenderId: id }, { enabled: isTender });
   const gq = useOp(guaranteesGet, { guaranteeId: id }, { enabled: s === 'guarantee' });
   const qq = useOp(companyQualificationsList, {}, { enabled: s === 'company_qualification' });
+  // MP3 (0130 / 0132): the contract's terms and the buyer's approved décompte
+  const kc = useContractSubject(c);
   const notFound = t('review.notFound');
+  if (kc.active) {
+    const q = kc.query;
+    const body = q.isError ? (
+      <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+    ) : q.isPending ? (
+      <Loading rows={4} />
+    ) : q.missing ? (
+      <Empty title={notFound} />
+    ) : (
+      kc.body
+    );
+    return { active: true, ready: kc.ready, changed: kc.changed, title: kc.title, body };
+  }
   if (!c || (s !== 'tender_bid' && s !== 'guarantee' && s !== 'company_qualification')) return { active: false, ready: false, changed: false, title: null, body: null };
   if (s === 'tender_bid') {
     const tender = tq.data ?? null;

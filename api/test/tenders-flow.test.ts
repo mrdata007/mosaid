@@ -334,9 +334,10 @@ describe('the lost path, guarantees, qualifications, vault, buyers, templates', 
     expect(tpl).toHaveLength(11);
     expect(tpl.every((x) => x.toCheck === true)).toBe(true);
     const id = (await data<{ id: string }>('tender_templates.save', tok(A, 'ventes'), { fields: { nature: 'fournitures', envelope: 'administratif', label: 'Attestation de garantie' } })).id;
-    expect(await data<Row[]>('tender_templates.list', tok(A, 'ventes'), { nature: 'fournitures' })).toEqual([
-      expect.objectContaining({ id, toCheck: false, askedFrom: 'tous' }),
-    ]);
+    // 0216: the seeded fournitures papers (10) plus the one just added
+    const four = await data<Row[]>('tender_templates.list', tok(A, 'ventes'), { nature: 'fournitures' });
+    expect(four).toHaveLength(11);
+    expect(four.filter((r) => r.id === id)).toEqual([expect.objectContaining({ id, toCheck: false, askedFrom: 'tous' })]);
   });
 
   it('the bid figure is one rule: list = get = the bid lots of tender_lines.list (two-rate lot counted, lot not bid left out)', async () => {

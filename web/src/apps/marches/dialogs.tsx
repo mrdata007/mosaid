@@ -6,7 +6,7 @@
 // required; the receipt goes into the tender's Drive folder first (drive_documents.create, its own event + file id)
 // and is LINKED to the tender (MP1b, 0103 _drive_check_link takes 'tender'). On a filing in time the receipt is
 // optional (same upload, same link) when the person may upload.
-import { driveDocumentsCreate, tendersMarkLost, tendersMarkSubmitted } from '@erp/contract';
+import { driveDocumentsCreate, tendersMarkLost, tendersMarkSubmitted, tendersMarkWon } from '@erp/contract';
 import { useRef, useState } from 'react';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -17,7 +17,7 @@ import { Loading, ErrorState } from '../../views/states/states';
 import { uploadKey, uploadThen } from '../documents/events';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { grants } from '../permissions';
-import { allReady, deadlinePassed, localText, noteOk, parseLocalText, parseWhole, type Tender } from './logic';
+import { allReady, deadlinePassed, localText, noteOk, openingPending, parseLocalText, parseWhole, wonInput, type Tender } from './logic';
 import { ReadyList, useGate } from './panels';
 import { LocalInput, mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -138,6 +138,7 @@ export function LostDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
       ]}
     >
       <p className="o-mp-dialog__text">{label(mk('lost.body'))}</p>
+      <OpeningWarning rec={rec} />
       <Row labelKey={mk('lost.winner')}>{(id) => <input id={id} className="o-field__input" maxLength={200} value={winner} onChange={(e) => setWinner(e.target.value)} />}</Row>
       <Row labelKey={mk('lost.amount')} hint={mk('lost.amountHint')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={amount} onChange={(e) => (setAmount(e.target.value), setBad(false))} />}</Row>
       <Row labelKey={mk('lost.rank')}>{(id) => <input id={id} className="o-field__input" inputMode="numeric" value={rank} onChange={(e) => (setRank(e.target.value), setBad(false))} />}</Row>
@@ -147,7 +148,82 @@ export function LostDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
           {label(mk('lost.invalid'))}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} texts={resultTexts(rec)} />
+    </Dialog>
+  );
+}
+
+// ---- results (S2-3, S2-8) -------------------------------------------------------------------------------
+
+/** invalid_date on Gagné / Perdu: the bids are not opened yet (0215), said with the opening the server holds. */
+export const resultTexts = (rec: Tender) => ({ invalid_date: rec.openingLocal ? mt('result.notOpenedAt', { opening: localText(rec.openingLocal) }) : mt('result.notOpened') });
+
+/** Said before Gagné / Perdu while the opening is still to come (the server refuses the result then). */
+export function OpeningWarning({ rec }: { rec: Tender }) {
+  if (!openingPending(rec)) return null;
+  return (
+    <p className="o-mp-warn" role="status">
+      {mt('result.openingAhead', { opening: localText(rec.openingLocal) })}
+    </p>
+  );
+}
+
+/**
+ * Gagné: the lots won (bid lots, all ticked by default; tenders.mark_won lotIds, null = all) and the amount the
+ * commission kept after its corrections (empty = the server takes our TTC on the won lots).
+ */
+export function WonDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const bidLots = rec.lots.filter((l) => l.weBid);
+  const [chosen, setChosen] = useState<string[]>(() => bidLots.map((l) => l.id));
+  const [amount, setAmount] = useState('');
+  const [bad, setBad] = useState<'noLot' | 'badAmount' | null>(null);
+  const submit = () => {
+    const input = wonInput(
+      bidLots.map((l) => l.id),
+      chosen,
+      amount,
+    );
+    if (input === 'noLot' || input === 'badAmount') {
+      setBad(input);
+      return;
+    }
+    void w.run(() => client.callOp(tendersMarkWon, { tenderId: rec.id, ...input }), onClose);
+  };
+  const toggle = (id: string, on: boolean) => (setChosen((c) => (on ? [...c.filter((x) => x !== id), id] : c.filter((x) => x !== id))), setBad(null));
+  return (
+    <Dialog
+      title={label(mk('won.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(mk('actions.won')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <p className="o-mp-dialog__text">{label(mk(bidLots.length > 0 ? 'won.bodyLots' : 'won.body'))}</p>
+      <OpeningWarning rec={rec} />
+      {bidLots.length > 0 && (
+        <fieldset className="o-mp-lots">
+          <legend className="o-field__label">{label(mk('won.lots'))}</legend>
+          {bidLots.map((l) => (
+            <label key={l.id} className="o-mp-inline">
+              <input type="checkbox" className="o-check" checked={chosen.includes(l.id)} onChange={(e) => toggle(l.id, e.target.checked)} />
+              {mt('lines.lot', { no: l.lotNo, object: l.object })}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <Row labelKey={mk('won.amount')} hint={mk('won.amountHint')}>
+        {(id) => <input id={id} className="o-field__input" inputMode="decimal" aria-invalid={bad === 'badAmount' || undefined} value={amount} onChange={(e) => (setAmount(e.target.value), setBad(null))} />}
+      </Row>
+      {bad && (
+        <p className="o-field__error" role="alert">
+          {label(mk(`won.${bad}`))}
+        </p>
+      )}
+      <Refusal error={w.error} texts={resultTexts(rec)} />
     </Dialog>
   );
 }

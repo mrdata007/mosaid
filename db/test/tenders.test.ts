@@ -155,7 +155,7 @@ describe('create: Casablanca deadline, portal key, template, provisoire, Drive f
       `SELECT count(*)::int AS n FROM tender_requirement_templates WHERE company_id = $1 AND nature <> 'travaux'`,
       [A.companyId],
     );
-    expect(others[0]!.n).toBe(0);
+    expect(others[0]!.n).toBe(21); // 0216: fournitures 10 + services 11
   });
 
   it('Drive: Marchés publics / 2030 / 31-BG2-2030 with nine sub-folders', async () => {

@@ -34,7 +34,8 @@ import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
-import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { DocTypeField, docTypeName, docTypeOf, docTypeValue, type DocTypeValue } from '../documents/Inspector';
 import { grants } from '../permissions';
 import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, readyKey, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
@@ -131,6 +132,8 @@ export function LotsPanel({ rec }: { rec: Tender }) {
   const w = useWrite();
   const [editing, setEditing] = useState<Lot | 'new' | null>(null);
   const can = editable(rec);
+  // S2-3: each lot's result once the tender is decided (gagné / perdu per lot)
+  const withResult = rec.lots.some((l) => l.result !== null);
   return (
     <div className="o-mp-tab">
       {rec.lots.length === 0 ? (
@@ -144,6 +147,7 @@ export function LotsPanel({ rec }: { rec: Tender }) {
               <th className="o-mp-num">{label(mk('fields.estimate'))}</th>
               <th className="o-mp-num">{label(mk('fields.caution'))}</th>
               <th>{label(mk('lots.weBid'))}</th>
+              {withResult && <th>{label(mk('lots.result'))}</th>}
               {can && <th className="o-mp-end" />}
             </tr>
           </thead>
@@ -155,6 +159,15 @@ export function LotsPanel({ rec }: { rec: Tender }) {
                 <td className="o-mp-num">{l.estimateCentimes !== null && <Money centimes={l.estimateCentimes} />}</td>
                 <td className="o-mp-num">{l.cautionCentimes !== null && <Money centimes={l.cautionCentimes} />}</td>
                 <td>{label(mk(l.weBid ? 'lots.yes' : 'lots.no_'))}</td>
+                {withResult && (
+                  <td>
+                    {l.result && (
+                      <span className="o-mp-pill" data-tone={l.result === 'gagne' ? 'green' : 'red'}>
+                        {label(mk(`lots.result_${l.result}`))}
+                      </span>
+                    )}
+                  </td>
+                )}
                 {can && (
                   <td className="o-mp-end">
                     <button type="button" className="o-btn o-btn--link" onClick={() => setEditing(l)}>
@@ -239,7 +252,19 @@ export function PapersPanel({ rec }: { rec: Tender }) {
   const w = useWrite();
   const [attach, setAttach] = useState<Paper | null>(null);
   const [adding, setAdding] = useState(false);
+  const toast = useToast();
   const can = editable(rec);
+  const applyTemplate = () =>
+    void w.run(
+      async () => {
+        const { added } = await client.callOp(tenderRequirementsApplyTemplate, { tenderId: rec.id });
+        // S2-6: nothing added is said as such, never "Fait."
+        if (added === 0) toast.warning(label(mk('papers.templateNone')));
+        else toast.success(mt('papers.templateAdded', { count: added }));
+      },
+      () => undefined,
+      null,
+    );
   if (q.isPending) return <Loading rows={4} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const rows = q.data.rows;
@@ -325,7 +350,7 @@ export function PapersPanel({ rec }: { rec: Tender }) {
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setAdding(true)}>
             {label(mk('papers.add'))}
           </button>
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => void w.run(() => client.callOp(tenderRequirementsApplyTemplate, { tenderId: rec.id }), () => undefined)}>
+          <button type="button" className="o-btn o-btn--secondary" onClick={applyTemplate}>
             {label(mk('papers.template'))}
           </button>
         </div>
@@ -404,13 +429,27 @@ function PaperDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
   const [envelope, setEnvelope] = useState<(typeof ENVELOPES)[number]>('administratif');
   const [askedFrom, setAskedFrom] = useState<'tous' | 'attributaire'>('tous');
   const [lot, setLot] = useState('');
+  const [type, setType] = useState<DocTypeValue>(docTypeValue(null));
   const [missing, setMissing] = useState(false);
+  const [badType, setBadType] = useState(false);
+  const docType = docTypeOf(type);
+  const pickType = (v: DocTypeValue) => {
+    setType(v);
+    setBadType(false);
+    // a vault type names the paper when nothing is typed yet
+    const code = docTypeOf(v);
+    if (!text.trim() && code && code !== 'invalid' && v.pick === code) {
+      setText(docTypeName(code));
+      setMissing(false);
+    }
+  };
   const submit = () => {
-    if (!text.trim()) {
-      setMissing(true);
+    if (!text.trim() || docType === 'invalid') {
+      setMissing(!text.trim());
+      setBadType(docType === 'invalid');
       return;
     }
-    void w.run(() => client.callOp(tenderRequirementsSave, { tenderId: rec.id, fields: { label: text.trim(), envelope, askedFrom, lotId: lot || null } }), onClose);
+    void w.run(() => client.callOp(tenderRequirementsSave, { tenderId: rec.id, fields: { label: text.trim(), envelope, askedFrom, lotId: lot || null, docType } }), onClose);
   };
   return (
     <Dialog
@@ -421,6 +460,14 @@ function PaperDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
+      <Row labelKey={mk('papers.docType')} hint={mk('papers.docTypeHint')}>
+        {(id) => <DocTypeField id={id} value={type} onChange={pickType} className="o-field__input" />}
+      </Row>
+      {badType && (
+        <p className="o-field__error" role="alert">
+          {label('documents:paper.typeInvalid')}
+        </p>
+      )}
       <Row labelKey={mk('papers.label')}>{(id) => <input id={id} className="o-field__input" value={text} onChange={(e) => (setText(e.target.value), setMissing(false))} />}</Row>
       <Row labelKey={mk('papers.envelope')}>
         {(id) => (

@@ -18,6 +18,7 @@ import {
   driveEventsList,
   driveVersionsList,
   driveVersionsRestore,
+  VAULT_DOC_TYPES,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -386,19 +387,93 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
   );
 }
 
+// ---- the paper's type (S2-1): the vault types by their French names, or "Autre…" with a free code ---------------
+
+/** The select's value for "Autre…" (a free code typed beside it). */
+export const OTHER_DOC_TYPE = '__other';
+const DOC_TYPE_RE = /^[a-z][a-z0-9_]{0,39}$/;
+
+/**
+ * A typed paper type -> its code: accents folded (NFD, marks stripped: "Références" -> "references"), lower case,
+ * anything else -> one "_", none at the ends, 40 characters at most. May still be refused (e.g. starts with a digit).
+ */
+export function docTypeCode(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/œ/gi, 'oe')
+    .replace(/æ/gi, 'ae')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40)
+    .replace(/_+$/, '');
+}
+
+/** What the picker holds: a vault type, '' (none) or OTHER_DOC_TYPE with the free text. */
+export interface DocTypeValue {
+  pick: string;
+  free: string;
+}
+
+export function docTypeValue(code: string | null): DocTypeValue {
+  if (!code) return { pick: '', free: '' };
+  return (VAULT_DOC_TYPES as readonly string[]).includes(code) ? { pick: code, free: '' } : { pick: OTHER_DOC_TYPE, free: code };
+}
+
+/** The code to send: null for none, the vault type, the free text's code; 'invalid' when it cannot be a code. */
+export function docTypeOf(v: DocTypeValue): string | null | 'invalid' {
+  if (v.pick === '') return null;
+  if (v.pick !== OTHER_DOC_TYPE) return v.pick;
+  const c = docTypeCode(v.free);
+  return DOC_TYPE_RE.test(c) ? c : 'invalid';
+}
+
+/** The French name of a code (a vault type), else the code itself. */
+export function docTypeName(code: string | null): string {
+  if (!code) return '';
+  return (VAULT_DOC_TYPES as readonly string[]).includes(code) ? (i18n.t(`filters.docTypes.${code}` as never, { ns: 'documents' }) as string) : code;
+}
+
+/** The select of the vault types (French names) + "Autre…" and its free text; the code it will save is shown. */
+export function DocTypeField({ id, value, onChange, className }: { id: string; value: DocTypeValue; onChange: (v: DocTypeValue) => void; className: string }) {
+  const label = useLabel();
+  const code = docTypeOf(value);
+  return (
+    <>
+      <select id={id} className={className} value={value.pick} onChange={(e) => onChange({ pick: e.target.value, free: value.free })}>
+        <option value="">{label(k('paper.typeNone'))}</option>
+        {VAULT_DOC_TYPES.map((t) => (
+          <option key={t} value={t}>
+            {label(k(`filters.docTypes.${t}`))}
+          </option>
+        ))}
+        <option value={OTHER_DOC_TYPE}>{label(k('paper.typeOther'))}</option>
+      </select>
+      {value.pick === OTHER_DOC_TYPE && (
+        <>
+          <input className={className} aria-label={label(k('paper.typeFree'))} maxLength={60} aria-invalid={(value.free.trim() !== '' && code === 'invalid') || undefined} value={value.free} onChange={(e) => onChange({ pick: OTHER_DOC_TYPE, free: e.target.value })} />
+          {value.free.trim() !== '' && <span className="o-docs__muted">{code === 'invalid' ? label(k('paper.typeInvalid')) : i18n.t('paper.typeCode', { ns: 'documents', code })}</span>}
+        </>
+      )}
+    </>
+  );
+}
+
 /** Type and dates of a paper (M-DO-31 "Pièces de la société": the expiry colours come from the server). */
 function PaperDetails({ doc, canWrite }: { doc: Doc; canWrite: boolean }) {
   const label = useLabel();
   const client = useApiClient();
   const w = useDriveWrite();
-  const [type, setType] = useState(doc.docType ?? '');
+  const [type, setType] = useState<DocTypeValue>(() => docTypeValue(doc.docType));
   const [issued, setIssued] = useState(doc.issuedOn);
   const [expires, setExpires] = useState(doc.expiresOn);
   const typeId = useId();
   const issuedId = useId();
   const expiresId = useId();
-  const typeOk = type === '' || /^[a-z][a-z0-9_]{0,39}$/.test(type);
-  const changed = type !== (doc.docType ?? '') || issued !== doc.issuedOn || expires !== doc.expiresOn;
+  const code = docTypeOf(type);
+  const typeOk = code !== 'invalid';
+  const changed = code !== (doc.docType ?? null) || issued !== doc.issuedOn || expires !== doc.expiresOn;
   if (!canWrite && !doc.docType && !doc.issuedOn && !doc.expiresOn) return null;
   return (
     <section className="o-docs__section" aria-label={label(k('paper.title'))}>
@@ -412,7 +487,7 @@ function PaperDetails({ doc, canWrite }: { doc: Doc; canWrite: boolean }) {
         <label className="o-docs__row-label" htmlFor={typeId}>
           {label(k('paper.type'))}
         </label>
-        <input id={typeId} className="o-docs__input" value={type} readOnly={!canWrite} maxLength={40} aria-invalid={!typeOk || undefined} onChange={(e) => setType(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))} />
+        {canWrite ? <DocTypeField id={typeId} value={type} onChange={setType} className="o-docs__input" /> : <span id={typeId}>{docTypeName(doc.docType)}</span>}
       </div>
       <div className="o-docs__row">
         <label className="o-docs__row-label" htmlFor={issuedId}>
@@ -427,7 +502,7 @@ function PaperDetails({ doc, canWrite }: { doc: Doc; canWrite: boolean }) {
         {canWrite ? <DateInput id={expiresId} value={expires} onChange={setExpires} invalid={false} /> : <span id={expiresId}>{expires ? formatDateValue(expires) : ''}</span>}
       </div>
       {canWrite && changed && (
-        <button type="button" className="o-btn o-btn--primary" disabled={w.busy || !typeOk} onClick={() => void w.run(() => client.callOp(driveDocumentsSetDetails, { id: doc.id, docType: type || null, issuedOn: issued, expiresOn: expires }))}>
+        <button type="button" className="o-btn o-btn--primary" disabled={w.busy || !typeOk} onClick={() => void w.run(() => client.callOp(driveDocumentsSetDetails, { id: doc.id, docType: code === 'invalid' ? null : code, issuedOn: issued, expiresOn: expires }))}>
           {label(k('paper.save'))}
         </button>
       )}

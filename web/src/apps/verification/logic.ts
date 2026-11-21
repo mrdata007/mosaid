@@ -36,7 +36,20 @@ export type WaitingRow = OpOutput<typeof checksWaitingAny>[number];
 export type CheckDetail = NonNullable<OpOutput<typeof checksGetAny>>;
 
 /** The subjects this screen knows how to show (contract partners.ts, 0075, 0080; 0068 / 0100: the three Marchés subjects). */
-export const KNOWN_SUBJECTS = ['supplier_invoice', 'worker_identity', 'customer', 'supplier', 'invoice', 'company_legal', 'tender_bid', 'guarantee', 'company_qualification'] as const;
+export const KNOWN_SUBJECTS = [
+  'supplier_invoice',
+  'worker_identity',
+  'customer',
+  'supplier',
+  'invoice',
+  'company_legal',
+  'tender_bid',
+  'guarantee',
+  'company_qualification',
+  // MP3 (0130 / 0132): the contract's terms, the buyer's approved décompte
+  'contract_terms',
+  'decompte_approved',
+] as const;
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];
 export type Subject = KnownSubject | 'unknown';
 
@@ -55,6 +68,8 @@ export function subjectPath(type: string, id: string): string | null {
   if (s === 'tender_bid') return `/a/marches/appels-offres/${encodeURIComponent(id)}`;
   if (s === 'guarantee') return `/a/marches/cautions/${encodeURIComponent(id)}`;
   if (s === 'worker_identity') return `/a/employes/employes/${encodeURIComponent(id)}`;
+  if (s === 'contract_terms') return `/a/marches/contrats/${encodeURIComponent(id)}`;
+  if (s === 'decompte_approved') return `/a/marches/decomptes/${encodeURIComponent(id)}`;
   return null;
 }
 

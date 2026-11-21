@@ -357,3 +357,60 @@ export function vaultTone(p: { daysLeft: number; expired: boolean }): 'red' | 'o
   if (p.expired || p.daysLeft < 0) return 'red';
   return p.daysLeft <= 30 ? 'orange' : 'green';
 }
+
+// ---- fix round (real tenders by hand) ------------------------------------------------------------------
+
+/**
+ * S2-8: the opening instant (the server's timestamp) is still to come. Only compares two instants for a warning;
+ * the server refuses a result before the opening (invalid_date) whatever this says.
+ */
+export function openingPending(t: { openingAt: string | null }, nowMs: number = Date.now()): boolean {
+  if (!t.openingAt) return false;
+  const at = Date.parse(t.openingAt);
+  return Number.isFinite(at) && at > nowMs;
+}
+
+/** S1-2: the buyer link may change at any stage until the tender has a contract, by someone who manages it. */
+export const canSetBuyer = (t: Pick<Tender, 'canManage' | 'contractId'>) => t.canManage && t.contractId === null;
+
+export interface BuyerOption {
+  id: string;
+  name: string;
+  publicBuyer: boolean;
+}
+
+/**
+ * The buyer picker's list: the public buyers first (name order kept), then the other active customers, each once.
+ * text filters both by name (any case, accents ignored).
+ */
+export function buyerOptions(publicBuyers: readonly { id: string; name: string }[], customers: readonly { id: string; name: string }[], text = ''): BuyerOption[] {
+  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr');
+  const q = fold(text.trim());
+  const hit = (name: string) => q === '' || fold(name).includes(q);
+  const seen = new Set(publicBuyers.map((b) => b.id));
+  return [...publicBuyers.filter((b) => hit(b.name)).map((b) => ({ id: b.id, name: b.name, publicBuyer: true })), ...customers.filter((c) => !seen.has(c.id) && hit(c.name)).map((c) => ({ id: c.id, name: c.name, publicBuyer: false }))];
+}
+
+/** "Créer le client « X »" is offered when the name typed is not already a customer of the list (same name). */
+export function offerCreate(name: string, options: readonly BuyerOption[]): boolean {
+  const n = name.trim().toLocaleLowerCase('fr');
+  return n !== '' && !options.some((o) => o.name.trim().toLocaleLowerCase('fr') === n);
+}
+
+/**
+ * S2-3: the Gagné dialog -> tenders.mark_won's lotIds / winningAmountCentimes. Every bid lot ticked = null (the
+ * server's "every bid lot"); none ticked = 'noLot'; an amount that is not money = 'badAmount'; empty amount = null
+ * (the server takes our TTC on the won lots).
+ */
+export function wonInput(bidLotIds: readonly string[], chosen: readonly string[], amount: string): { lotIds: string[] | null; winningAmountCentimes: number | null } | 'noLot' | 'badAmount' {
+  if (bidLotIds.length > 0 && chosen.length === 0) return 'noLot';
+  const a = amount.trim() ? parseMoney(amount) : null;
+  if (amount.trim() && (a === null || a <= 0)) return 'badAmount';
+  const all = bidLotIds.every((x) => chosen.includes(x));
+  return { lotIds: bidLotIds.length === 0 || all ? null : bidLotIds.filter((x) => chosen.includes(x)), winningAmountCentimes: a };
+}
+
+/** Variante as the form holds it: '' (not said), 'oui', 'non'. */
+export type VariantText = '' | 'oui' | 'non';
+export const variantText = (v: boolean | null | undefined): VariantText => (v === true ? 'oui' : v === false ? 'non' : '');
+export const variantValue = (t: string): boolean | null => (t === 'oui' ? true : t === 'non' ? false : null);

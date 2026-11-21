@@ -8,11 +8,12 @@
 // MP1b: list rows / cards carry the activity clock (activityState), the late-filing mark and the site visit (server
 // text); the form prints the bordereau (the server's PDF, kind tender) and tells "vérification à refaire" (checkRedo).
 // Marchés AI: the IA tab (ai.tsx) holds "Lire le dossier (IA)", "Avis IA (go / no-go)" and the tender's proposals.
-import { membersPick, PortalUrl, publicBuyersList, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersMarkWon, tendersRequestCheck, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
+import { membersPick, PortalUrl, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersRequestCheck, tendersSetBuyer, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp, opKey } from '../../api/query';
+import { BuyerNotice, BuyerPicker, buyerId, NO_BUYER, type BuyerChoice } from './buyer';
 import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -26,13 +27,12 @@ import { toListQuery } from '../../views/search/model';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { ActivityClock } from '../../views/list/ActivityClock';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
-import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { AiPanel } from './ai';
 import { withTenderEvent } from './events';
-import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, type Stage, type Tender } from './logic';
+import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, variantText, variantValue, type Stage, type Tender } from './logic';
 import { importActions } from '../../views/import/ImportGear';
-import { FileDialog, LostDialog } from './dialogs';
+import { FileDialog, LostDialog, WonDialog } from './dialogs';
 import { NewContractDialog } from './contracts';
 import { CreateProjectDialog, CreateQuoteDialog } from './next';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
@@ -41,8 +41,6 @@ import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } 
 type TenderRow = RowOf<typeof tendersList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const BASE = '/a/marches/appels-offres';
-const CONFIG_PATH = '/a/marches/configuration';
-const SP = ' ';
 
 export const stageKey = (s: Stage) => mk(`stage.${s}`);
 const STAGE_TONE: Record<Stage, BadgeTone> = { repere: 'neutral', etude: 'info', preparation: 'primary', depose: 'warning', gagne: 'success', perdu: 'danger', annule: 'neutral' };
@@ -285,19 +283,23 @@ type Missing = Partial<Record<'reference' | 'buyer' | 'object' | 'url' | 'deadli
 export function NewTenderDialog({ onClose }: { onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
-  const granted = usePermissions();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [f, setF] = useState({ url: '', reference: '', buyer: '', buyerId: '', object: '', nature: 'travaux', deadline: '', estimate: '', caution: '' });
+  const [f, setF] = useState({ url: '', reference: '', buyer: '', object: '', nature: 'travaux', deadline: '', estimate: '', caution: '' });
+  const [buyer, setBuyer] = useState<BuyerChoice>(NO_BUYER);
+  const made = useRef<string | null>(null);
   const [bad, setBad] = useState<Missing>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const sending = useRef(false);
   const [eventKey] = useState(() => `tender.new:${crypto.randomUUID()}`);
-  const buyers = useOp(publicBuyersList, {}, { enabled: grants(granted, ['partners.view']) });
-  // C1a: no public buyer yet -> where to mark some (Configuration, when this person may open it and may mark)
-  const configPath = useOpenable()(grants(granted, ['partners.edit']) ? CONFIG_PATH : null);
-  const set = (k: keyof typeof f) => (v: string) => (setF((x) => ({ ...x, [k]: v })), setBad((b) => ({ ...b, [k === 'buyerId' ? 'buyer' : k]: undefined })));
+  const set = (k: keyof typeof f) => (v: string) => (setF((x) => ({ ...x, [k]: v })), setBad((b) => ({ ...b, [k]: undefined })));
+  const pickBuyer = (c: BuyerChoice) => {
+    setBuyer(c);
+    // the typed buyer name follows a chosen customer while it is empty or was the previous customer's
+    if (c.kind === 'customer') setF((x) => ({ ...x, buyer: x.buyer.trim() === '' || (buyer.kind === 'customer' && x.buyer === buyer.name) ? c.name : x.buyer }));
+    setBad((b) => ({ ...b, buyer: undefined }));
+  };
   const create = async () => {
     const deadline = parseLocalText(f.deadline);
     const estimate = f.estimate.trim() ? parseMoney(f.estimate) : null;
@@ -316,18 +318,21 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
+      const customerId = await buyerId(client, buyer, made);
       const content = {
         reference: f.reference.trim(),
         buyerName: f.buyer.trim(),
         object: f.object.trim(),
         nature: f.nature as (typeof NATURES)[number],
-        ...(f.buyerId ? { buyerCustomerId: f.buyerId } : {}),
+        ...(customerId ? { buyerCustomerId: customerId } : {}),
         ...(f.url.trim() ? { portalUrl: f.url.trim() } : {}),
         ...(deadline ? { submissionDeadline: deadline } : {}),
         ...(estimate !== null ? { estimateCentimes: estimate } : {}),
         ...(caution !== null ? { cautionCentimes: caution } : {}),
       };
       const { id } = await withTenderEvent(eventKey, (clientEventId) => client.callOp(tendersCreate, { clientEventId, ...content }));
+      // 0214: the same link through tenders.set_buyer marks the customer a public buyer (idempotent; create alone does not)
+      if (customerId) await client.callOp(tendersSetBuyer, { tenderId: id, customerId });
       await queryClient.invalidateQueries();
       onClose();
       void navigate(`${BASE}/${id}`);
@@ -360,39 +365,9 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
       {err('url', mk('create.urlInvalid'))}
       <Row labelKey={mk('fields.reference')}>{(id) => <input id={id} className="o-field__input" aria-invalid={bad.reference || undefined} value={f.reference} onChange={(e) => set('reference')(e.target.value)} />}</Row>
       {err('reference')}
-      {buyers.data?.length === 0 && configPath && (
-        <p className="o-mp-hint">
-          {label(mk('buyers.noneYet'))}
-          {SP}
-          <Link to={configPath} onClick={onClose}>
-            {label(mk('buyers.goConfig'))}
-          </Link>
-        </p>
-      )}
-      {(buyers.data?.length ?? 0) > 0 && (
-        <Row labelKey={mk('fields.buyerCustomer')}>
-          {(id) => (
-            <select
-              id={id}
-              className="o-field__input"
-              value={f.buyerId}
-              onChange={(e) => {
-                const b = buyers.data?.find((x) => x.id === e.target.value);
-                setF((x) => ({ ...x, buyerId: e.target.value, buyer: b ? b.name : x.buyer }));
-              }}
-            >
-              <option value="" />
-              {buyers.data!.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Row>
-      )}
       <Row labelKey={mk('fields.buyer')}>{(id) => <input id={id} className="o-field__input" aria-invalid={bad.buyer || undefined} value={f.buyer} onChange={(e) => set('buyer')(e.target.value)} />}</Row>
       {err('buyer')}
+      <BuyerPicker value={buyer} onChange={pickBuyer} suggestName={f.buyer} />
       <Row labelKey={mk('fields.object')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" aria-invalid={bad.object || undefined} value={f.object} onChange={(e) => set('object')(e.target.value)} />}</Row>
       {err('object')}
       <Row labelKey={mk('fields.nature')}>
@@ -438,6 +413,9 @@ export interface TenderDraft {
   qualification: string;
   validity: string;
   responsible: Option | null;
+  openingPlace: string;
+  agrements: string;
+  variant: string;
 }
 
 const money = (c: number | null) => (c === null ? '' : moneyInput(c));
@@ -460,6 +438,9 @@ export function tenderDraft(r: Tender | null): TenderDraft {
     qualification: r?.qualificationText ?? '',
     validity: r?.offerValidityDays === null || r?.offerValidityDays === undefined ? '' : String(r.offerValidityDays),
     responsible: r?.responsibleUserId ? { value: r.responsibleUserId, label: r.responsibleName ?? '' } : null,
+    openingPlace: r?.openingPlace ?? '',
+    agrements: r?.agrements ?? '',
+    variant: variantText(r?.variant),
   };
 }
 
@@ -491,6 +472,9 @@ export function tenderFields(d: TenderDraft, r: Tender | null): Record<string, u
   text('qualification', 'qualificationText');
   if (d.validity.trim() !== b.validity) f.offerValidityDays = d.validity.trim() ? Number(d.validity) : null;
   if ((d.responsible?.value ?? null) !== (b.responsible?.value ?? null)) f.responsibleUserId = d.responsible?.value ?? null;
+  text('openingPlace', 'openingPlace');
+  text('agrements', 'agrements');
+  if (d.variant !== b.variant) f.variant = variantValue(d.variant);
   return f;
 }
 
@@ -504,6 +488,13 @@ function useNatureOptions(): Option[] {
   const label = useLabel();
   return NATURES.map((x) => ({ value: x, label: label(mk(`nature.${x}`)) }));
 }
+function useVariantOptions(): Option[] {
+  const label = useLabel();
+  return [
+    { value: 'oui', label: label(mk('variant.oui')) },
+    { value: 'non', label: label(mk('variant.non')) },
+  ];
+}
 function useProcedureOptions(): Option[] {
   const label = useLabel();
   return PROCEDURES.map((x) => ({ value: x, label: label(mk(`procedure.${x}`)) }));
@@ -511,7 +502,7 @@ function useProcedureOptions(): Option[] {
 
 type TF = FieldDef<TenderDraft, Tender>;
 const char = (id: keyof TenderDraft, labelKey: string, o: Partial<TF> = {}): TF => ({ id, labelKey: mk(labelKey), widget: 'char', get: (d) => d[id], set: (d, v) => ({ ...d, [id]: String(v ?? '') }), ...o });
-const localField = (id: keyof TenderDraft, labelKey: string): TF => char(id, labelKey, { placeholderKey: mk('fields.localPlaceholder') });
+const localField = (id: keyof TenderDraft, labelKey: string, readOnly: (r: Tender | null) => boolean): TF => char(id, labelKey, { placeholderKey: mk('fields.localPlaceholder'), readOnly });
 const dh = () => mt('fields.dh');
 const fa = (id: string, o: Partial<FormAction<Tender>> = {}): FormAction<Tender> => ({ id, labelKey: mk(`actions.${id}`), ...o });
 
@@ -531,10 +522,10 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
       }),
     );
   if (which.includes('file')) out.push(fa('file', { primary: true, dialog: FileDialog }));
-  if (which.includes('won')) out.push(fa('won', { primary: true, confirm: { titleKey: mk('won.title'), bodyKey: mk('won.body') }, run: (c, rec) => c.callOp(tendersMarkWon, { tenderId: rec.id, lotIds: null, winningAmountCentimes: null }), reloadOn: ['invalid_transition'] }));
+  if (which.includes('won')) out.push(fa('won', { primary: true, dialog: WonDialog }));
   if (which.includes('lost')) out.push(fa('lost', { dialog: LostDialog }));
   // MP3: a won tender becomes a contract (its won lines frozen, the project, the prepared definitive caution)
-  if (r.stage === 'gagne' && r.canManage) out.push(fa('createContract', { primary: true, needs: ['contracts.manage'], dialog: NewContractDialog }));
+  if (r.stage === 'gagne' && r.canManage && r.contractId === null) out.push(fa('createContract', { primary: true, needs: ['contracts.manage'], dialog: NewContractDialog }));
   // C1b: the next steps of a won tender open the new project / quote form filled from it (nothing written before Enregistrer)
   if (r.stage === 'gagne' && r.projectId === null) out.push(fa('createProject', { needs: ['projects.manage'], dialog: CreateProjectDialog }));
   if (r.stage === 'gagne') out.push(fa('createQuote', { needs: ['sales.manage'], dialog: CreateQuoteDialog }));
@@ -557,6 +548,9 @@ export function tenderSmartButtons(r: Tender): SmartButton[] {
 }
 
 const locked = (r: Tender | null) => r !== null && isReadOnly(r.stage);
+/** 0215: after filing the opening (date, place) may still move (a postponed opening), and the responsible. */
+const filed = (r: Tender | null) => r !== null && r.stage === 'depose';
+const lockedAfterFiling = (r: Tender | null) => locked(r) && !filed(r);
 
 export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
   key: 'marches.tender.form',
@@ -569,7 +563,7 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'tender', recordId: r.id }),
   titleLabelKey: mk('fields.reference'),
-  titleField: char('reference', 'fields.reference', { required: true }),
+  titleField: char('reference', 'fields.reference', { required: true, readOnly: locked }),
   title: (r) => r?.reference ?? null,
   toDraft: tenderDraft,
   validate: (d) => {
@@ -590,8 +584,9 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
     if (Object.keys(fields).length > 0) await client.callOp(tendersUpdate, { tenderId: r.id, fields: fields as OpInput<typeof tendersUpdate>['fields'] });
     return r.id;
   },
-  saveErrorKeys: { invalid_date: mk('errors.invalid_date'), already_decided: mk('errors.already_decided'), duplicate_document: mk('errors.duplicate_document') },
-  canEdit: (r) => r !== null && r.canManage && !isReadOnly(r.stage),
+  saveErrorKeys: { invalid_date: mk('errors.invalid_date'), already_decided: mk('errors.already_decided'), duplicate_document: mk('errors.duplicate_document'), invalid_event: mk('errors.invalid_event') },
+  canEdit: (r) => r !== null && r.canManage && (!isReadOnly(r.stage) || r.stage === 'depose'),
+  notice: BuyerNotice,
   status: (r) => r?.stage ?? 'repere',
   steps: (['repere', 'etude', 'preparation', 'depose', 'gagne'] as const).map((s) => ({ id: s, labelKey: stageKey(s) })),
   extraSteps: [
@@ -619,14 +614,30 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
     char('portalUrl', 'fields.portalUrl', { readOnly: locked, placeholderKey: mk('create.urlPlaceholder') }),
   ],
   right: [
-    localField('deadline', 'fields.deadline'),
-    char('estimate', 'fields.estimate', { suffix: dh }),
-    char('caution', 'fields.caution', { suffix: dh }),
-    { id: 'responsible', labelKey: mk('fields.responsible'), widget: 'many2one', source: memberSource, get: (d) => d.responsible, set: (d, v) => ({ ...d, responsible: (v as Option | null) ?? null }) } satisfies TF,
+    localField('deadline', 'fields.deadline', locked),
+    char('estimate', 'fields.estimate', { suffix: dh, readOnly: locked }),
+    char('caution', 'fields.caution', { suffix: dh, readOnly: locked }),
+    { id: 'responsible', labelKey: mk('fields.responsible'), widget: 'many2one', source: memberSource, get: (d) => d.responsible, set: (d, v) => ({ ...d, responsible: (v as Option | null) ?? null }), readOnly: lockedAfterFiling } satisfies TF,
   ],
   tabs: [
     { id: 'resume', labelKey: mk('tabs.summary'), panel: SummaryPanel },
-    { id: 'details', labelKey: mk('tabs.details'), left: [localField('opening', 'fields.opening'), localField('siteVisit', 'fields.siteVisit'), localField('questions', 'fields.questions'), char('place', 'fields.place')], right: [char('qualification', 'fields.qualification', { widget: 'text' }), char('validity', 'fields.validity', { suffix: () => mt('fields.days') })] },
+    {
+      id: 'details',
+      labelKey: mk('tabs.details'),
+      left: [
+        localField('opening', 'fields.opening', lockedAfterFiling),
+        char('openingPlace', 'fields.openingPlace', { readOnly: lockedAfterFiling }),
+        localField('siteVisit', 'fields.siteVisit', locked),
+        localField('questions', 'fields.questions', locked),
+        char('place', 'fields.place', { readOnly: locked }),
+      ],
+      right: [
+        char('qualification', 'fields.qualification', { widget: 'text', readOnly: locked }),
+        char('agrements', 'fields.agrements', { widget: 'text', readOnly: locked }),
+        { id: 'variant', labelKey: mk('fields.variant'), widget: 'selection', useOptions: useVariantOptions, get: (d) => d.variant, set: (d, v) => ({ ...d, variant: String(v ?? '') }), readOnly: locked } satisfies TF,
+        char('validity', 'fields.validity', { suffix: () => mt('fields.days'), readOnly: locked }),
+      ],
+    },
     { id: 'lots', labelKey: mk('tabs.lots'), panel: LotsPanel },
     { id: 'dossier', labelKey: mk('tabs.papers'), panel: PapersPanel },
     { id: 'bordereau', labelKey: mk('tabs.lines'), panel: BordereauPanel },
