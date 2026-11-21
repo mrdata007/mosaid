@@ -55,6 +55,19 @@ describe('mail.settings_* / mail.prefs_* / mail.outbox_list', () => {
     expect((await call('mail.prefs_get', tok(A, 'ventes'))).body.data).toEqual({ marchesDigest: true, ownerSummary: false, canMarches: true, isOwner: false });
     expect((await call('mail.prefs_set', tok(A, 'ventes'), { fields: { ownerSummary: true } })).body.code).toBe('forbidden_role');
   });
+  it('construction_pack = false: mail.prefs_set(marchesDigest: true) answers 403 pack_off; non-Marchés prefs still work', async () => {
+    expect((await call('company.set_construction_pack', tok(A, 'owner'), { on: false })).status).toBe(200);
+    try {
+      expect((await call('mail.prefs_get', tok(A, 'ventes'))).body.data).toEqual({ marchesDigest: false, ownerSummary: false, canMarches: false, isOwner: false });
+      const blocked = await call('mail.prefs_set', tok(A, 'ventes'), { fields: { marchesDigest: true } });
+      expect(blocked.status).toBe(403);
+      expect(blocked.body.code).toBe('pack_off');
+      expect((await call('mail.prefs_set', tok(A, 'owner'), { fields: { marchesDigest: false, ownerSummary: true } })).status).toBe(200);
+    } finally {
+      expect((await call('company.set_construction_pack', tok(A, 'owner'), { on: true })).status).toBe(200);
+    }
+    expect((await call('mail.prefs_get', tok(A, 'ventes'))).body.data).toEqual({ marchesDigest: true, ownerSummary: false, canMarches: true, isOwner: false });
+  });
   it('the outbox log is the owner\'s', async () => {
     await t.asAdmin((q) =>
       q(`INSERT INTO mail_outbox (company_id, kind, recipient_kind, recipient_id, period_key, status, sent_at) VALUES ($1, 'c1_reminder', 'customer', $2, '2026-W47', 'sent', now())`, [A.companyId, customer]),
