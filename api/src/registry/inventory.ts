@@ -47,10 +47,26 @@ const listParams = (i: LQ) => [
 // sale price: item_sale_prices (0061) read through app.item_sale_price_now (the company's current
 // mode), sale_prices.view in the CASE (and the table's policy); null without it. The shop account can
 // never hold sale_prices.view (draft_only roles: shop-safe codes only).
+const STOCK_READ_PERMS = [
+  'stock.view_movements',
+  'stock.post',
+  'stock.correct',
+  'catalog.edit',
+  'sales.view',
+  'sales.own',
+  'purchases.view',
+  'production.manage',
+  'production.confirm',
+  'sites.manage',
+  'site_requests.draft',
+] as const;
+
+const RUNS_READ_PERMS = ['production.manage', 'production.confirm', 'costs.view'] as const;
+
 export const INVENTORY_ENTRIES = [
-  // Every member reads levels, items, locations and batches (RLS: own company).
   registerOp(stockOnHand, {
-    sql: `WITH lf AS (SELECT app.require_stock_location($11::uuid) AS ok),
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
+          lf AS (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
           base AS (
             SELECT l.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, l.location_id,
                    loc.name AS location_name, loc.kind::text AS location_kind, l.batch_id, b.batch_number, b.expiry_date, l.qty_base
@@ -83,7 +99,8 @@ export const INVENTORY_ENTRIES = [
                      lower(b.item_code), lower(b.location_name), b.batch_number, b.location_id, b.batch_id) AS rn
               FROM base b
           )
-          SELECT (SELECT count(*)::int FROM base) AS total,
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
                  (SELECT json_agg(json_build_object('itemId', r.item_id, 'itemCode', r.item_code, 'itemName', r.item_name,
                                                     'unitCode', r.unit_code, 'locationId', r.location_id, 'locationName', r.location_name,
@@ -96,9 +113,9 @@ export const INVENTORY_ENTRIES = [
                                  CASE $2::text WHEN 'item' THEN b.item_code || ' ' || b.item_name ELSE b.location_name END AS label,
                                  count(*)::int AS n
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
-            FROM lf`,
+            FROM g, lf`,
     params: (i) => [...listParams(i), i.locationId ?? null],
-    guard: 'member_no_shop',
+    guard: { anyOf: STOCK_READ_PERMS },
     map: pageOf,
   }),
 
@@ -106,7 +123,8 @@ export const INVENTORY_ENTRIES = [
   // item_costs total: that table's policy shows it with stock_value.view only, never to a site-scoped caller (app.can_see_stock_value, 0170), and the CASE keeps it
   // null (not 0) for everyone else. unitCostCentimes: see the note above INVENTORY_ENTRIES.
   registerOp(stockItems, {
-    sql: `WITH low AS (SELECT s.item_id FROM app.low_stock_items() s),
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
+          low AS (SELECT s.item_id FROM app.low_stock_items() s),
           base AS (
             SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base, i.invoice_policy,
                    coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
@@ -153,7 +171,8 @@ export const INVENTORY_ENTRIES = [
                      lower(k.code), k.id) AS rn
               FROM kept k
           )
-          SELECT (SELECT count(*)::int FROM kept) AS total,
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM kept) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM kept) AS totals,
                  (SELECT json_agg(json_build_object('id', r.id, 'code', r.code, 'name', r.name, 'photoPath', r.photo_path,
                                                     'unitId', r.base_unit_id, 'unitCode', r.unit_code, 'active', r.active,
@@ -166,9 +185,10 @@ export const INVENTORY_ENTRIES = [
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT k.base_unit_id::text AS key, k.unit_code AS label, count(*)::int AS n
-                            FROM kept k WHERE $2::text = 'unit' GROUP BY 1, 2) x) AS groups`,
+                            FROM kept k WHERE $2::text = 'unit' GROUP BY 1, 2) x) AS groups
+            FROM g`,
     params: listParams,
-    guard: 'member_no_shop',
+    guard: { anyOf: STOCK_READ_PERMS },
     map: pageOf,
   }),
 
@@ -177,7 +197,8 @@ export const INVENTORY_ENTRIES = [
   // needs sales.view (sales_order_lines' policy too): null, not 0, without the code. Unknown id and
   // another company's id -> null (the company wall is the WHERE + RLS).
   registerOp(itemsGet, {
-    sql: `WITH i AS MATERIALIZED (
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
+          i AS MATERIALIZED (
             SELECT i.* FROM public.items i WHERE i.company_id = app.current_company_id() AND i.id = $1
           ),
           mv AS MATERIALIZED (SELECT app.has_permission('stock.view_movements') AS ok),
@@ -193,7 +214,8 @@ export const INVENTORY_ENTRIES = [
               JOIN public.sales_orders o ON o.company_id = l.company_id AND o.id = l.sales_order_id
              WHERE o.status <> 'cancelled'
           )
-          SELECT (SELECT json_build_object(
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
                     'id', i.id, 'code', i.code, 'name', i.name, 'photoPath', i.photo_path, 'unitId', i.base_unit_id,
                     'unitCode', u.code, 'active', i.active, 'tracksBatches', i.tracks_batches,
                     'minQtyBase', i.min_qty_base::text,
@@ -219,30 +241,26 @@ export const INVENTORY_ENTRIES = [
                     'movesIn', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_in FROM moves) END,
                     'movesOut', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_out FROM moves) END,
                     'qtySold', CASE WHEN (SELECT ok FROM sv) THEN (SELECT q::text FROM sold) END)
-                    FROM i JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id) AS item`,
+                    FROM i JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id) AS item
+            FROM g`,
     params: (i) => [i.itemId],
-    guard: 'member_no_shop',
+    guard: { anyOf: STOCK_READ_PERMS },
     map: (rows) => col(rows, 'item') as never,
   }),
 
   registerOp(stockReorder, {
-    sql: `SELECT s.item_id::text AS item_id, i.code, i.name, u.code AS unit_code, s.qty_base::text AS qty_base,
-                 s.min_qty_base::text AS min_qty_base
-            FROM app.low_stock_items() s
-            JOIN public.items i ON i.company_id = app.current_company_id() AND i.id = s.item_id
-            JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
-           ORDER BY i.code, i.id`,
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 coalesce((SELECT json_agg(json_build_object(
+                            'itemId', s.item_id::text, 'code', i.code, 'name', i.name, 'unitCode', u.code,
+                            'qtyBase', s.qty_base::text, 'minQtyBase', s.min_qty_base::text) ORDER BY i.code, i.id)
+                    FROM app.low_stock_items() s
+                    JOIN public.items i ON i.company_id = app.current_company_id() AND i.id = s.item_id
+                    JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id), '[]'::json) AS rows
+            FROM g`,
     params: () => [],
-    guard: 'member_no_shop',
-    map: (rows) =>
-      rows.map((r) => ({
-        itemId: str(r.item_id),
-        code: str(r.code),
-        name: str(r.name),
-        unitCode: str(r.unit_code),
-        qtyBase: str(r.qty_base),
-        minQtyBase: str(r.min_qty_base),
-      })),
+    guard: { anyOf: STOCK_READ_PERMS },
+    map: (rows) => (col(rows, 'rows') ?? []) as never,
   }),
 
   // The ledger: stock.view_movements (the table's policy says the same; the CTE turns "no rows" into
@@ -441,7 +459,8 @@ export const INVENTORY_ENTRIES = [
   }),
 
   registerOp(batchesList, {
-    sql: `WITH base AS (
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
+          base AS (
             SELECT b.id, b.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, b.batch_number, b.expiry_date, b.created_at,
                    coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
                               WHERE l.company_id = b.company_id AND l.batch_id = b.id), 0)::numeric(14,3) AS qty
@@ -470,7 +489,8 @@ export const INVENTORY_ENTRIES = [
                      k.expiry_date ASC NULLS LAST, k.batch_number, k.id) AS rn
               FROM kept k
           )
-          SELECT (SELECT count(*)::int FROM kept) AS total,
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM kept) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM kept) AS totals,
                  (SELECT json_agg(json_build_object('id', r.id, 'itemId', r.item_id, 'itemCode', r.item_code, 'itemName', r.item_name,
                                                     'unitCode', r.unit_code, 'batchNumber', r.batch_number, 'expiryDate', r.expiry_date,
@@ -479,30 +499,30 @@ export const INVENTORY_ENTRIES = [
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT k.item_id::text AS key, k.item_code || ' ' || k.item_name AS label, count(*)::int AS n
-                            FROM kept k WHERE $2::text = 'item' GROUP BY 1, 2) x) AS groups`,
+                            FROM kept k WHERE $2::text = 'item' GROUP BY 1, 2) x) AS groups
+            FROM g`,
     params: listParams,
-    guard: 'member_no_shop',
+    guard: { anyOf: STOCK_READ_PERMS },
     map: pageOf,
   }),
 
   registerOp(batchesSuggest, {
-    sql: `SELECT s.batch_id::text AS batch_id, b.batch_number, b.expiry_date::text AS expiry_date, s.qty_base::text AS qty_base
-            FROM app.suggest_batches($1::uuid, $2::uuid, $3::numeric) WITH ORDINALITY AS s (batch_id, qty_base, n)
-            JOIN public.batches b ON b.company_id = app.current_company_id() AND b.id = s.batch_id
-           ORDER BY s.n`,
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 coalesce((SELECT json_agg(json_build_object(
+                            'batchId', s.batch_id::text, 'batchNumber', b.batch_number,
+                            'expiryDate', b.expiry_date::text, 'qtyBase', s.qty_base::text) ORDER BY s.n)
+                    FROM app.suggest_batches($1::uuid, $2::uuid, $3::numeric) WITH ORDINALITY AS s (batch_id, qty_base, n)
+                    JOIN public.batches b ON b.company_id = app.current_company_id() AND b.id = s.batch_id), '[]'::json) AS rows
+            FROM g`,
     params: (i) => [i.itemId, i.locationId, i.qtyBase],
-    guard: 'member_no_shop',
-    map: (rows) =>
-      rows.map((r) => ({
-        batchId: str(r.batch_id),
-        batchNumber: str(r.batch_number),
-        expiryDate: strOrNull(r.expiry_date),
-        qtyBase: str(r.qty_base),
-      })),
+    guard: { anyOf: STOCK_READ_PERMS },
+    map: (rows) => (col(rows, 'rows') ?? []) as never,
   }),
 
   registerOp(runsList, {
-    sql: `WITH base AS (
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['production.manage', 'production.confirm', 'costs.view']) AS ok),
+          base AS (
             SELECT r.id, r.number, r.year, r.status::text AS status, r.product_id, p.name AS product_name, r.quantity, r.output_qty,
                    r.is_abnormal, r.needs_check, r.project_id, pj.name AS project_name, un.code AS unit_code, r.created_at, r.closed_at
               FROM public.production_runs r
@@ -535,7 +555,8 @@ export const INVENTORY_ENTRIES = [
                      b.created_at DESC, b.id) AS rn
               FROM base b
           )
-          SELECT (SELECT count(*)::int FROM base) AS total,
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
                  (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
                                                     'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
@@ -548,18 +569,20 @@ export const INVENTORY_ENTRIES = [
                     FROM (SELECT CASE $2::text WHEN 'product' THEN b.product_id::text ELSE b.status END AS key,
                                  CASE $2::text WHEN 'product' THEN b.product_name ELSE b.status END AS label,
                                  count(*)::int AS n
-                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups`,
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+            FROM g`,
     params: listParams,
-    guard: 'member_no_shop',
+    guard: { anyOf: RUNS_READ_PERMS },
     map: pageOf,
   }),
 
-  // Runs and usage lines are open to every member. Minutes: app.run_step_times (any member, 0050).
+  // Runs and usage lines are gated on production.manage / production.confirm / costs.view.
   // Labour: app.run_step_minutes raises without costs.view, so it is reached only inside CASE WHEN
   // has_permission('costs.view') (a correlated sub-select, evaluated only for that branch); everyone
   // else gets null. The output value holds labour too: costs.view AND stock_value.view.
   registerOp(runsGet, {
-    sql: `WITH r AS (
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['production.manage', 'production.confirm', 'costs.view']) AS ok),
+          r AS (
             SELECT r.*, p.name AS product_name, pj.name AS project_name, un.code AS unit_code,
                    (SELECT app.has_permission('costs.view')) AS cv,
                    (SELECT app.has_permission('stock_value.view')) AS sv
@@ -583,7 +606,8 @@ export const INVENTORY_ENTRIES = [
             SELECT (x ->> 'stepId')::uuid AS step_id, (x ->> 'employeeId')::uuid AS employee_id, (x ->> 'labour')::bigint AS labour
               FROM lw, json_array_elements(lw.lab) x
           )
-          SELECT (SELECT json_build_object(
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
                     'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
                     'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
                     'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
@@ -618,9 +642,10 @@ export const INVENTORY_ENTRIES = [
                         JOIN public.items i ON i.company_id = u.company_id AND i.id = u.item_id
                         JOIN public.units un ON un.company_id = i.company_id AND un.id = i.base_unit_id
                        WHERE u.company_id = r.company_id AND u.run_id = r.id), '[]'::json))
-                    FROM r) AS run`,
+                    FROM r) AS run
+            FROM g`,
     params: (i) => [i.runId],
-    guard: 'member_no_shop',
+    guard: { anyOf: RUNS_READ_PERMS },
     map: (rows) => col(rows, 'run') as never,
   }),
 

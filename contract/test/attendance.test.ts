@@ -31,7 +31,7 @@ describe('pointage contract', () => {
       'attendance.sheet_save',
       'workers.proposals',
     ]);
-    expect(ATTENDANCE_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['attendance.day_correct', 'attendance.sheet_sign']);
+    expect(ATTENDANCE_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['attendance.day_correct', 'attendance.sheet_sign', 'attendance.sheet_validate']);
     expect(DB_CODES).toEqual(expect.arrayContaining(['worker_busy', 'proposal_pending', 'duplicate_id_number']));
     expect(WORKER_TRADES).toContain('Maçon');
   });

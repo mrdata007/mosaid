@@ -6,9 +6,19 @@ import { idOf, str, strOrNull } from '../rows.js';
 
 export const STOCK_ENTRIES = [
   registerOp(stockPost, {
-    sql: `SELECT app.post_stock_movement($1::uuid, $2::uuid, $3::uuid, $4::app.movement_type, $5::numeric, $6::bigint,
-                                         'manual', NULL, $7::uuid, now(), coalesce($8::bigint, 0))::text AS id`,
-    params: (i) => [i.itemId, i.locationId, i.batchId ?? null, i.type, i.qtyBase, i.totalValueCentimes ?? null, i.projectId ?? null, i.vatCentimes ?? null],
+    sql: `SELECT app.post_stock_movement_once($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::app.movement_type, $6::numeric, $7::bigint,
+                                              'manual', NULL, $8::uuid, now(), coalesce($9::bigint, 0))::text AS id`,
+    params: (i) => [
+      i.clientEventId ?? null,
+      i.itemId,
+      i.locationId,
+      i.batchId ?? null,
+      i.type,
+      i.qtyBase,
+      i.totalValueCentimes ?? null,
+      i.projectId ?? null,
+      i.vatCentimes ?? null,
+    ],
     guard: { permission: 'stock.post' },
     map: idOf,
   }),
