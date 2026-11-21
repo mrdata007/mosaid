@@ -415,6 +415,72 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     }
   });
 
+  it('refuses malformed correctedInvoiceDate instead of silently dropping it (R2-EINV-002)', () => {
+    for (const bad of ['not-a-date', '15/03/2026', '2026-02-30', '2026-13-01', '   ']) {
+      try {
+        invoiceToUbl(makeTask4CreditNote({ correctedInvoiceDate: bad }));
+        expect.unreachable(`Expected einvoice_invalid_input for correctedInvoiceDate=${bad}`);
+      } catch (err) {
+        expect(err).toBeInstanceOf(EinvoiceError);
+        expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+      }
+    }
+    // Null or omitted correctedInvoiceDate remains allowed
+    const xmlNoDate = invoiceToUbl(makeTask4CreditNote({ correctedInvoiceDate: null }));
+    expect(xmlNoDate).toContain('<cac:BillingReference>');
+    expect(xmlNoDate).not.toContain('<cac:InvoiceDocumentReference>\n      <cbc:ID>FA-2026-0001</cbc:ID>\n      <cbc:IssueDate>');
+  });
+
+  it('validates calendar dates strictly on invoiceDate, dueDate, and deliveryDate (R2-EINV-002)', () => {
+    for (const badDate of ['2026-02-30', '2026-02-29', '2026-13-01', '2026-00-10', '2026-04-31']) {
+      for (const patch of [
+        { invoiceDate: badDate },
+        { dueDate: badDate },
+        { deliveryDate: badDate },
+      ]) {
+        try {
+          invoiceToUbl(makeTask4Invoice(patch));
+          expect.unreachable(`Expected einvoice_invalid_input for ${JSON.stringify(patch)}`);
+        } catch (err) {
+          expect(err).toBeInstanceOf(EinvoiceError);
+          expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+        }
+      }
+    }
+    // Leap day is valid
+    const leapXml = invoiceToUbl(makeTask4Invoice({ invoiceDate: '2024-02-29', dueDate: '2024-03-30', deliveryDate: '2024-02-29' }));
+    expect(leapXml).toContain('<cbc:IssueDate>2024-02-29</cbc:IssueDate>');
+  });
+
+  it('validates currency against ^[A-Z]{3}$ (R2-EINV-002)', () => {
+    for (const badCurrency of ['', '   ', 'mad', 'MA', 'MADD', '123', 'MA1']) {
+      try {
+        invoiceToUbl(makeTask4Invoice({ currency: badCurrency }));
+        expect.unreachable(`Expected einvoice_invalid_input for currency=${JSON.stringify(badCurrency)}`);
+      } catch (err) {
+        expect(err).toBeInstanceOf(EinvoiceError);
+        expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+      }
+    }
+    expect(invoiceToUbl(makeTask4Invoice({ currency: 'EUR' }))).toContain('<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>');
+    expect(invoiceToUbl(makeTask4Invoice({ currency: undefined }))).toContain('<cbc:DocumentCurrencyCode>MAD</cbc:DocumentCurrencyCode>');
+  });
+
+  it('refuses empty sellerLegal (missing legal_name and name) with einvoice_invalid_input (R2-EINV-002)', () => {
+    for (const badSeller of [{}, { legal_name: '', name: null }, { legal_name: '   ', name: '  ' }]) {
+      try {
+        invoiceToUbl(makeTask4Invoice({ sellerLegal: badSeller }));
+        expect.unreachable(`Expected einvoice_invalid_input for sellerLegal=${JSON.stringify(badSeller)}`);
+      } catch (err) {
+        expect(err).toBeInstanceOf(EinvoiceError);
+        expect((err as EinvoiceError).code).toBe('einvoice_invalid_input');
+      }
+    }
+    // Seller with only `name` set is accepted
+    const xmlWithNameOnly = invoiceToUbl(makeTask4Invoice({ sellerLegal: { name: 'Atelier Atlas' } }));
+    expect(xmlWithNameOnly).toContain('<cbc:RegistrationName>Atelier Atlas</cbc:RegistrationName>');
+  });
+
   it('escapes DOCTYPE and XML entity text in inputs and still validates against OASIS XSD', async () => {
     const xxePayload = '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>&xxe;';
     const base = makeTask4Invoice();
