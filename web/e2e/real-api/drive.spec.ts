@@ -75,7 +75,9 @@ test('real API Drive: upload -> move -> new version -> restore version -> downlo
   await expect(owner.getByRole('button', { name: /Registre e2e/ })).toHaveCount(0);
 
   // 4. new version, then restore version 1 (= version 3, the old file)
-  await inspector(owner).getByLabel('Nouvelle version').setInputFiles(pdf('Registre e2e v2.pdf', 'version two'));
+  const newVersion = inspector(owner).getByLabel('Nouvelle version');
+  await expect(newVersion).toBeEnabled();
+  await newVersion.setInputFiles(pdf('Registre e2e v2.pdf', 'version two'));
   await expect(inspector(owner).getByRole('button', { name: 'Restaurer la v1' })).toBeVisible();
   await inspector(owner).getByRole('button', { name: 'Restaurer la v1' }).click();
   await expect(inspector(owner).getByText('(copie de la v1)')).toBeVisible();
