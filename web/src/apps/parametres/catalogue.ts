@@ -80,6 +80,11 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('wages.edit', ['wages.view']),
       c('attendance.draft', [], true),
       c('attendance.approve', ['employees.view', 'sites.view_all']),
+      // 0230 the ledger (grand livre, règles, périodes)
+      c('ledger.view', ['vat.view', 'costs.view', 'stock_value.view', 'payments.view', 'supplier_payments.view', 'cash.view']),
+      c('ledger.post_manual', ['ledger.view']),
+      c('ledger.setup', ['ledger.view']),
+      c('periods.close', ['ledger.view']),
     ],
   },
   // 0145 CRM: own cards, every card, write cards and tags, configure stages and lost reasons
