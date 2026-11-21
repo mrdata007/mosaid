@@ -45,6 +45,9 @@ function CashflowCard({ d, granted }: { d: Dash; granted: ReadonlySet<string> })
   const liquidCentimes = (d.cash?.cashCentimes ?? 0) + (d.cash?.bankCentimes ?? 0);
   const netCentimes = liquidCentimes + (d.sales?.unpaid.centimes ?? 0) - (d.bills?.unpaid?.centimes ?? 0);
 
+  const payables = d.bills?.unpaid?.centimes ?? 0;
+  const coverage = payables > 0 ? (liquidCentimes / payables).toFixed(1).replace('.', ',') : null;
+
   return (
     <article className="o-bento__card o-bento__card--wide">
       <div className="o-bento__head">
@@ -71,7 +74,7 @@ function CashflowCard({ d, granted }: { d: Dash; granted: ReadonlySet<string> })
         </svg>
         <div className="o-chart-bars__cols">
           {bars.map((b) => {
-            const pct = Math.max(8, Math.round((b.centimes / maxVal) * 100));
+            const pct = Math.max(10, Math.round((b.centimes / maxVal) * 100));
             return (
               <Link key={b.id} to={b.to} className="o-chart-bar">
                 <span className="o-chart-bar__val">
@@ -88,10 +91,18 @@ function CashflowCard({ d, granted }: { d: Dash; granted: ReadonlySet<string> })
       </div>
 
       <div className="o-bento__foot">
-        <span className="o-bento__foot-label">{t('homeCharts.netPosition')}</span>
-        <strong className="o-bento__foot-val">
-          <Money centimes={netCentimes} />
-        </strong>
+        <div className="o-bento__foot-item">
+          <span className="o-bento__foot-label">{t('homeCharts.netPosition')}</span>
+          <strong className="o-bento__foot-val">
+            <Money centimes={netCentimes} />
+          </strong>
+        </div>
+        {coverage && (
+          <div className="o-bento__foot-item o-bento__foot-item--end">
+            <span className="o-bento__foot-label">{t('homeCharts.coverage')}</span>
+            <span className="o-bento__foot-pill">{t('homeCharts.coverageValue', { value: coverage })}</span>
+          </div>
+        )}
       </div>
     </article>
   );

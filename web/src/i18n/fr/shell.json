@@ -9,6 +9,11 @@
   "shortcut": "Ctrl K",
   "saidFab": "Demander à Said",
   "saidFabAria": "Ouvrir le chat avec Said",
+  "homeLive": "En direct",
+  "homeActions": {
+    "newQuote": "Nouveau devis",
+    "newInvoice": "Factures"
+  },
   "homeSections": {
     "overview": "Vue d'ensemble",
     "analytics": "Tableaux de bord",
@@ -23,6 +28,9 @@
     "receivables": "À encaisser",
     "payables": "À payer",
     "netPosition": "Solde prévisionnel",
+    "coverage": "Couverture dettes",
+    "coverageValue": "{{value}}×",
+    "openTreasury": "Voir la trésorerie",
     "healthTitle": "Santé des factures",
     "healthSub": "Répartition du portefeuille clients",
     "invoicesCenter": "factures",
