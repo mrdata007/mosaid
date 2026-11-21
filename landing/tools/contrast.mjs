@@ -13,7 +13,7 @@ const vp = mode === 'phone' ? { viewport: { width: 390, height: 844 }, isMobile:
 const b = await chromium.launch({ channel: 'chrome' });
 const page = await (await b.newContext(vp)).newPage();
 await page.goto(url, { waitUntil: 'networkidle' });
-await page.addStyleTag({ content: '*{content-visibility:visible !important} .reveal{opacity:1 !important;transform:none !important} .marquee{animation:none !important}' });
+await page.addStyleTag({ content: '*{content-visibility:visible !important;transition:none !important} .reveal{opacity:1 !important;transform:none !important} .marquee{animation:none !important}' });
 // The Said tabs advance by themselves: a click stops them, so nothing changes between measure and capture.
 await page.evaluate(() => document.querySelector('.tab__btn')?.click());
 // Measure and capture in ONE layout: a window as tall as the page (a full-page screenshot would resize
