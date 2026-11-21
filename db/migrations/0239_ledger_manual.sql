@@ -28,9 +28,9 @@
 --
 -- Choices where the plan left room (written down in STATUS.md by the lead):
 --  * reverses_id: app._ledger_post (0230, the one writer) has no parameter for it and entries are append-only. A BEFORE INSERT
---    trigger (ledger_reverses) fills it, only for source_type 'ledger_reversal', only from a transaction-local setting that
---    reverse_ledger_entry_once sets (entry:txid, like app.ledger_nature_set of 0232). Any other insert with that source_type
---    fails invalid_event. _ledger_post is not restated here.
+--    trigger (ledger_reverses) fills it, only for source_type 'ledger_reversal', only from a row of the private table
+--    app.ledger_reversal_tokens (no grant to app_user) that reverse_ledger_entry_once writes in the same transaction and the
+--    trigger consumes. Any other insert with that source_type fails invalid_event; no session variable has any effect. _ledger_post is not restated here.
 --  * reversal only of source_type 'ledger_manual' entries (not of the go-live / carry-forward opening entries of Tasks 8 / 10).
 --  * no partner lines in AN (see above).
 
@@ -38,18 +38,33 @@
 -- 1. reverses_id hook
 -- ---------------------------------------------------------------------------------------------
 
+-- Private token table (security read M1): app_user has no grant on it and no session variable counts. Only
+-- reverse_ledger_entry_once writes it, in the same transaction; the trigger consumes the row (identity: transaction id +
+-- the reversal's source_id) and deletes it.
+CREATE TABLE app.ledger_reversal_tokens (
+  txid        bigint NOT NULL,
+  source_id   uuid   NOT NULL,
+  reverses_id uuid   NOT NULL,
+  PRIMARY KEY (txid, source_id)
+);
+ALTER TABLE app.ledger_reversal_tokens OWNER TO app_owner;
+REVOKE ALL ON app.ledger_reversal_tokens FROM PUBLIC;
+
 CREATE FUNCTION app.tg_ledger_reverses() RETURNS trigger
-  LANGUAGE plpgsql
+  LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v text := current_setting('app.ledger_reverses', true);
+    v uuid;
   BEGIN
     IF NEW.source_type = 'ledger_reversal' THEN
-      IF v IS NULL OR v = '' OR split_part(v, ':', 2) <> txid_current()::text THEN
+      DELETE FROM app.ledger_reversal_tokens k
+       WHERE k.txid = txid_current() AND k.source_id = NEW.source_id
+       RETURNING k.reverses_id INTO v;
+      IF v IS NULL THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
-      NEW.reverses_id := split_part(v, ':', 1)::uuid;
+      NEW.reverses_id := v;
     END IF;
     RETURN NEW;
   END
@@ -261,10 +276,15 @@ CREATE FUNCTION app.reverse_ledger_entry_once(p_event uuid, p_entry_id uuid, p_d
       INTO v_lines
       FROM public.ledger_lines l WHERE l.company_id = v_company AND l.entry_id = e.id;
 
-    PERFORM set_config('app.ledger_reverses', e.id::text || ':' || txid_current()::text, true);
-    v_new := app._ledger_post(v_company, v_journal, p_date, p_date, e.origin, 'ledger_reversal', p_event, 'reverse',
-                              left('Annulation : ' || e.label || ' (' || btrim(p_reason) || ')', 500), v_lines, 'refuse');
-    PERFORM set_config('app.ledger_reverses', '', true);
+    INSERT INTO app.ledger_reversal_tokens (txid, source_id, reverses_id) VALUES (txid_current(), p_event, e.id);
+    BEGIN
+      v_new := app._ledger_post(v_company, v_journal, p_date, p_date, e.origin, 'ledger_reversal', p_event, 'reverse',
+                                left('Annulation : ' || e.label || ' (' || btrim(p_reason) || ')', 500), v_lines, 'refuse');
+    EXCEPTION WHEN unique_violation THEN
+      -- (company, reverses_id) is unique: a concurrent reversal got there first (the advisory lock makes this a backstop).
+      RAISE EXCEPTION 'already_reversed';
+    END;
+    DELETE FROM app.ledger_reversal_tokens k WHERE k.txid = txid_current() AND k.source_id = p_event;
     IF v_new IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;

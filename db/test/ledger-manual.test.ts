@@ -284,6 +284,24 @@ describe('reverse_ledger_entry_once', () => {
   });
 });
 
+describe('reverses_id token (security read M1)', () => {
+  it('no session variable has any effect; app_user cannot touch the token table', async () => {
+    const ctx = as(A, 'owner');
+    const orig = await post(ctx, randomUUID(), 'OD', '2025-05-09', [dr('6147', 400), cr('5141', 400)], 'Frais');
+    const ev = randomUUID();
+    const r = await t.asUser(ctx, async (q) => {
+      await q(`SELECT set_config('app.ledger_reverses', $1, true)`, [`${orig}:1`]);
+      return q<{ id: string }>(`SELECT app.post_ledger_entry_once($1, 'OD', '2025-05-09'::date, 'Autre', '', $2::jsonb)::text AS id`, [
+        ev, JSON.stringify([dr('6147', 5), cr('5141', 5)]),
+      ]);
+    });
+    expect((await entry(r[0]!.id)).reverses_id).toBeNull();
+    await expect(t.asUser(ctx, (q) => q(`SELECT * FROM app.ledger_reversal_tokens`))).rejects.toThrow();
+    await expect(t.asUser(ctx, (q) => q(`INSERT INTO app.ledger_reversal_tokens VALUES (1, gen_random_uuid(), $1)`, [orig]))).rejects.toThrow();
+    expect(await rows(`SELECT 1 FROM app.ledger_reversal_tokens`)).toEqual([]); // consumed / never left behind
+  });
+});
+
 describe('ledger_checks_by_partner', () => {
   it("needs ledger.view and returns only the caller's company", async () => {
     await expect(t.asUser(as(A, 'office'), (q) => q(`SELECT * FROM app.ledger_checks_by_partner()`))).rejects.toThrow(/forbidden_role/);
