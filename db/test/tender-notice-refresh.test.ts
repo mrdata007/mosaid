@@ -3,12 +3,14 @@
 // a failed lot page tried once more. Invented notices only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { centimesAsNumbers, createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 let t: TestDb;
 let A: SeededCompany;
 const as = (co: SeededCompany, role: Role): UserCtx => ({ userId: co.userIds[role], companyId: co.companyId });
-const admin = <R>(sql: string, params: unknown[] = []) => t.asAdmin((q) => q<R & Record<string, unknown>>(sql, params));
+// Raw rows: bigint centimes as numbers on node-pg too (PGlite already gives numbers).
+const admin = async <R>(sql: string, params: unknown[] = []) =>
+  (await t.asAdmin((q) => q<R & Record<string, unknown>>(sql, params))).map(centimesAsNumbers);
 const importer = <R>(sql: string, params: unknown[] = []) =>
   t.asAdmin(async (q) => {
     await q('SET LOCAL ROLE app_notice_importer');

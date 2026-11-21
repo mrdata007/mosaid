@@ -107,6 +107,18 @@ async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
 }
 
 /**
+ * node-pg returns bigint (int8) as a string, PGlite as a number. For tests that compare raw rows:
+ * every `*_centimes` value given as a whole-number string becomes a number (nulls and others unchanged).
+ */
+export function centimesAsNumbers<T extends Record<string, unknown>>(row: T): T {
+  const out: Record<string, unknown> = { ...row };
+  for (const [k, v] of Object.entries(out)) {
+    if (k.endsWith('_centimes') && typeof v === 'string' && /^-?\d+$/.test(v)) out[k] = Number(v);
+  }
+  return out as T;
+}
+
+/**
  * Fresh migrated database. PGlite in memory by default; with TEST_DATABASE_URL (an admin URL to a
  * real Postgres) a new throw-away database on that server, dropped on close.
  */
