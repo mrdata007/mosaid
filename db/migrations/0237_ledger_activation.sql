@@ -643,7 +643,7 @@ CREATE FUNCTION app.ledger_checks_by_partner(p_kind text, p_as_of date DEFAULT N
           SELECT l.customer_id AS pid, sum(l.debit_centimes - l.credit_centimes)::bigint AS v
             FROM public.ledger_lines l
             JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'customer'
-           WHERE l.company_id = v_company AND (p_as_of IS NULL OR l.entry_date <= p_as_of)
+           WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))))
            GROUP BY 1
         )
         SELECT coalesce(e.pid, a.pid), c.name, coalesce(e.v, 0)::bigint, coalesce(a.v, 0)::bigint, (coalesce(a.v, 0) - coalesce(e.v, 0))::bigint
@@ -681,7 +681,7 @@ CREATE FUNCTION app.ledger_checks_by_partner(p_kind text, p_as_of date DEFAULT N
           SELECT l.supplier_id AS pid, sum(l.credit_centimes - l.debit_centimes)::bigint AS v
             FROM public.ledger_lines l
             JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'supplier'
-           WHERE l.company_id = v_company AND (p_as_of IS NULL OR l.entry_date <= p_as_of)
+           WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))))
            GROUP BY 1
         )
         SELECT coalesce(e.pid, a.pid), c.name, coalesce(e.v, 0)::bigint, coalesce(a.v, 0)::bigint, (coalesce(a.v, 0) - coalesce(e.v, 0))::bigint

@@ -395,6 +395,21 @@ describe('customer advances at month end (D4)', () => {
     await expectLedgerClean(t, owner(A));
   });
 
+  it('M8: a customer with an open invoice and a smaller unallocated payment has no advance: nothing moves', async () => {
+    const D = await mk('Avance nulle', { start: '2025-03-01' });
+    await postInv(D, 50000, '2025-03-10'); // open: 50 000 owed
+    await val<string>(
+      D.as('office'),
+      `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, 30000, '2025-03-20'::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`,
+      [D.p.customer],
+    );
+    await lock(D, 2025, 3);
+    expect(await entries(D, `e.source_type = 'advance_move'`)).toEqual([]);
+    expect(await balance(D, '4421')).toBe(0);
+    expect(await balance(D, '3421')).toBe(20000); // still the open balance, not a credit
+    await expectLedgerClean(t, owner(D));
+  });
+
   it('unlock reverses the pair (same origin and dates); the relock writes a new pair under a new key', async () => {
     const before = await entries(A, `e.source_type = 'advance_move'`);
     await unlock(A, 2025, 3);
@@ -703,6 +718,8 @@ describe('year close, a-nouveaux, reopen', () => {
     expect([...diff.entries()].map(([k, v]) => [k.split(':')[0], v])).toEqual([['1191', -370000]]);
     expect(await blockingDiffs(Y, null)).toEqual([]);
     expect(await blockingDiffs(Y, '2026-01-01')).toEqual([]);
+    // plan rev 5 M2: as of the last day of the closed year the zeroing entry is left out, so the checks agree with the documents
+    expect(await blockingDiffs(Y, '2025-12-31')).toEqual([]);
     await expectLedgerClean(t, owner(Y));
   });
 

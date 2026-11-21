@@ -302,7 +302,8 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
        ORDER BY a.code
     LOOP
       SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::bigint INTO v_val
-        FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = r.account_id AND l.entry_date <= v_upto;
+        FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = r.account_id AND l.entry_date <= v_upto
+           AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of));
       v_exp := r.expected;
       IF v_tgt IS NOT NULL THEN
         -- The stored target is by the natures at the lock. A nature change made AFTER the lock (entry seq above the month's lock_seq)
@@ -366,6 +367,18 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
   END
   $$;
 
+-- Entries an as-of check leaves out (plan rev 5 M2): the year-end zeroing entry (origin carry_forward) dated exactly on the as-of day,
+-- since its opening entry only comes the next day. Empty for any other day. Internal: the check functions call it.
+CREATE FUNCTION app._ledger_zeroing_ids(p_company uuid, p_as_of date) RETURNS uuid[]
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT coalesce(array_agg(e.id), '{}'::uuid[]) FROM public.ledger_entries e
+     WHERE e.company_id = p_company AND e.origin = 'carry_forward' AND e.entry_date = p_as_of
+  $$;
+ALTER FUNCTION app._ledger_zeroing_ids(uuid, date) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._ledger_zeroing_ids(uuid, date) FROM PUBLIC;
+
 -- ---------------------------------------------------------------------------------------------
 -- 4. Advances: the unallocated part of customer payments moves to 4421 at month end (D4)
 -- ---------------------------------------------------------------------------------------------
@@ -413,13 +426,21 @@ CREATE FUNCTION app._ledger_post_advances_month(p_company uuid, p_period_id uuid
                       WHERE e.company_id = p.company_id AND e.source_type = 'payment' AND e.source_id = p.id AND e.entry_date <= v_per.end_date)
        GROUP BY p.customer_id
       HAVING sum(p.amount_centimes - coalesce(a.alloc, 0)) > 0
+    ), r AS (
+      -- Plan rev 5 M8: only what is really a credit moves. Per customer the lesser of the unallocated cleared payments and the net
+      -- credit balance on the customers account at the month end: a payment not yet matched to an open invoice is not an advance.
+      SELECT q.customer_id,
+             least(q.adv, coalesce((SELECT -sum(l.debit_centimes - l.credit_centimes) FROM public.ledger_lines l
+                                     WHERE l.company_id = p_company AND l.account_id = v_cust AND l.customer_id = q.customer_id
+                                       AND l.entry_date <= v_per.end_date), 0))::bigint AS adv
+        FROM q
     )
     SELECT coalesce(jsonb_agg(z.j ORDER BY z.ord, z.cid), '[]'::jsonb) INTO v_lines
-      FROM (SELECT 1 AS ord, q.customer_id AS cid,
-                   jsonb_build_object('account_id', v_cust, 'debit', q.adv, 'customer_id', q.customer_id, 'label', 'Avance client') AS j FROM q
+      FROM (SELECT 1 AS ord, r.customer_id AS cid,
+                   jsonb_build_object('account_id', v_cust, 'debit', r.adv, 'customer_id', r.customer_id, 'label', 'Avance client') AS j FROM r WHERE r.adv > 0
             UNION ALL
-            SELECT 2, q.customer_id,
-                   jsonb_build_object('account_id', v_adv, 'credit', q.adv, 'customer_id', q.customer_id, 'label', 'Avance client') FROM q) z;
+            SELECT 2, r.customer_id,
+                   jsonb_build_object('account_id', v_adv, 'credit', r.adv, 'customer_id', r.customer_id, 'label', 'Avance client') FROM r WHERE r.adv > 0) z;
     v_entry := app._ledger_post(p_company, 'OD', v_per.end_date, v_per.end_date, 'month_end', 'advance_move', p_period_id, v_key,
                                 'Avances clients : virement vers 4421, fin ' || v_month, v_lines, 'refuse');
     IF v_entry IS NOT NULL THEN
