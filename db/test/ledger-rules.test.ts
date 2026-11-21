@@ -247,12 +247,15 @@ describe('settings', () => {
 
 describe('frozen item nature and the reclass', () => {
   it('an item that is a product\'s stock item is frozen "finished" at the first call; later moving the product link and the company default does not change it', async () => {
-    await t.asAdmin((q) => q(`UPDATE products SET stock_item_id = $2 WHERE id = $1`, [prod.product, cat.screw]));
-    const n1 = (await rows<{ nature: string }>(`SELECT (app._item_nature($1)).nature AS nature`, [cat.screw]))[0]!.nature;
+    // an item with no movement yet: since Task 7 the first stock movement freezes the nature, so SCREW (opened in beforeAll) is already frozen
+    const fin = (await rows<{ id: string }>(
+      `INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'FIN', 'Fini', 'test/fin.jpg', $2) RETURNING id::text AS id`, [A.companyId, cat.piece]))[0]!.id;
+    await t.asAdmin((q) => q(`UPDATE products SET stock_item_id = $2 WHERE id = $1`, [prod.product, fin]));
+    const n1 = (await rows<{ nature: string }>(`SELECT (app._item_nature($1)).nature AS nature`, [fin]))[0]!.nature;
     expect(n1).toBe('finished');
     await t.asAdmin((q) => q(`UPDATE products SET stock_item_id = $2 WHERE id = $1`, [prod.product, cat.wood]));
     await saveSettings(owner(), { default_item_nature: 'packaging' });
-    expect((await rows<{ nature: string }>(`SELECT (app._item_nature($1)).nature AS nature`, [cat.screw]))[0]!.nature).toBe('finished');
+    expect((await rows<{ nature: string }>(`SELECT (app._item_nature($1)).nature AS nature`, [fin]))[0]!.nature).toBe('finished');
     // restore the fixtures for the next tests
     await t.asAdmin((q) => q(`UPDATE products SET stock_item_id = NULL WHERE id = $1`, [prod.product]));
     await saveSettings(owner(), { default_item_nature: 'goods' });
