@@ -26,7 +26,8 @@
     "requestId": "Référence : {{id}}",
     "sage-task-1": {
       "parameter_missing": "Aucun paramètre légal ne couvre cette date.",
-      "rate_unverified": "Le paramètre légal n’a pas été vérifié par l’expert-comptable."
+      "rate_unverified": "Le paramètre légal n’a pas été vérifié par l’expert-comptable.",
+      "bank_write_online_only": "Modifiez les comptes bancaires un par un, en ligne."
     }
   }
 }
