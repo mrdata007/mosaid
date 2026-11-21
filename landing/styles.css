@@ -312,6 +312,8 @@ body { padding-top: 0; }
 .ctile:nth-child(3n+1) { background: var(--indigo); border-color: var(--indigo); color: #fff; }
 .ctile:nth-child(3n+1) .icon { color: #fff; }
 .ctile:nth-child(4n+2) { background: var(--indigo-100); border-color: var(--indigo-100); }
+.ctile:nth-child(4n+2) { color: var(--ink); }
+.ctile:nth-child(4n+2) .icon { color: var(--indigo); }
 .ctile:nth-child(5n+3) { background: var(--band); border-color: var(--band); color: #fff; }
 .ctile:nth-child(5n+3) .icon { color: var(--indigo-300); }
 .conn__hub { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -540,6 +542,15 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .foot__base { flex-direction: column; align-items: flex-start; gap: 20px; margin-top: 48px; }
   .foot__base img { width: 240px; }
   .form .two { grid-template-columns: 1fr; }
+  .nav.menu-open .announce { display: none; }
+  .mpanel { padding-top: 82px; }
+  .mpanel .btn { margin-top: 24px; margin-bottom: 8px; }
+  .h2 br { display: none; }
+  .h2.built { font-size: 30px; line-height: 1.08; hyphens: manual; -webkit-hyphens: manual; }
+  .only-s { display: inline; }
+  .hero__inner { min-height: 480px; }
+  .shot { width: 760px; zoom: .45; }
+  .foot__base img { margin-inline-start: -15px; }
 }
 
 @media (max-width: 760px) {
@@ -547,6 +558,60 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   html:lang(ar) .story__big { font-size: 21px; }
   html:lang(ar) .final h2 { font-size: 36px; }
 }
+
+
+/* ---------- Polish (landing/PLAN-polish.md, 2026-11-21) ---------- */
+/* 2. sticky header keeps an edge on white sections */
+.nav__box { transition: box-shadow .25s ease, border-color .25s ease; }
+.nav.is-stuck .nav__box { border-color: var(--border); box-shadow: 0 6px 20px rgba(14, 14, 20, .08); }
+/* 3. Arabic hero: room under the button */
+@media (min-width: 761px) { html:lang(ar) .hero__inner { min-height: 520px; } }
+/* 8. feature drawings: fuller, never stretch the card */
+.mini .row:last-child { border-bottom: 1px solid var(--paper); }
+.feat__pic { min-height: 0; }
+.mini { min-height: 0; overflow: hidden; }
+/* 9. trade stories: bigger statement, list tied to it */
+.story__big { font-size: clamp(24px, 2.5vw, 36px); line-height: 1.2; max-width: 620px; }
+.story ul { gap: 12px; font-size: 16px; padding-top: 22px; border-top: 1px solid var(--border); }
+@media (min-width: 761px) { html:lang(ar) .story__big { font-size: 30px; } }
+/* 10. built-by cards: description at the bottom edge */
+.app__card { grid-template-rows: auto auto 1fr; min-height: clamp(140px, 11.5vw, 166px); }
+/* 11. demo form: even fields */
+.form input, .form select { height: 48px; padding-block: 0; }
+.form select:invalid { color: #6F7186; }
+@media (min-width: 761px) {
+  .form .two { grid-template-rows: auto auto auto; row-gap: 6px; }
+  .form .two > .fld { grid-row: span 3; grid-template-rows: subgrid; }
+  .form .two .fld__l { align-self: end; }
+}
+/* 12. footer base on the grid, legal line with contact */
+.foot__base { justify-content: space-between; border-top: 1px solid var(--border); padding-top: 28px; margin-top: clamp(40px, 4.4vw, 64px); }
+.foot__base img { margin-inline-start: calc(-0.0635 * clamp(220px, 23.3vw, 336px)); margin-block: calc(-0.1 * clamp(64px, 6.7vw, 97px)); }
+.foot__legal { font-size: 13px; padding-bottom: clamp(8px, 1vw, 14px); }
+.foot__legal nav { font-size: 13px; flex-wrap: wrap; gap: 6px 18px; }
+.foot__legal nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 761px) { .foot__legal { text-align: end; justify-items: end; } }
+/* 14. no orphan words */
+.lead, .hero__sub, .feat__text p, .tab__body p, .story li, .tf-lead, .plan__who, .steps__text, .extra p, .q p { text-wrap: pretty; }
+.center .lead { max-width: 680px; }
+/* 18. focus on dark bands, pressed buttons */
+.ai :focus-visible, .facts :focus-visible, .final :focus-visible, .tf-trial :focus-visible { outline-color: #fff; }
+.btn { transition: color .2s ease, background-color .2s ease, border-color .2s ease, transform .1s ease; }
+.btn:active { transform: translateY(1px); }
+.btn--dark:active { background: #000; }
+.btn--light:active { background: #CFCBFF; }
+.arrows button:active { background: var(--indigo-100); }
+.asksaid__bar:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+/* 19. one small radius */
+.announce a, .mega a, .x, .foot ul a { border-radius: var(--r-s); }
+.story__pic .stamp { border-radius: 14px; }
+/* 22. short label on phones */
+.only-s { display: none; }
+/* 24. cards answer the pointer */
+.feat, .extra { transition: border-color .2s ease; }
+.feat:hover, .extra:hover { border-color: #B9BACB; }
+/* 25. small pages: same title as the dialog */
+.demo-page h1, .demo-page .h2 { font: 600 28px/1.1 var(--head); font-stretch: 100%; letter-spacing: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .hero::before { animation: none; }
@@ -556,4 +621,9 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .js .reveal { opacity: 1; transform: none; }
 }
 
-#metiers { padding-top: clamp(64px, 10.6vw, 152px); }
+#metiers { padding-top: clamp(56px, 7.4vw, 107px); }
+
+@media (max-width: 760px) {
+  .foot__base img { margin-inline-start: -15px; }
+  .only-s { display: inline; }
+}
