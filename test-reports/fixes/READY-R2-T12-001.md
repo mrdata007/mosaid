@@ -1,0 +1,7 @@
+READY R2-T12-001 [S1] Enforce app.can_see_project in project, task, and timesheet SECURITY DEFINER RPCs
+Branch: gemini/fix-R2-T12-001   Commit: 427f4ec3aa1ce6c2bd607ab0b718b788b603d1f7   Based on main: 5a429eb
+Migration: 0404_project_rpc_site_visibility
+Root cause: `SECURITY DEFINER` project, task, and timesheet functions in `0066_project_tasks_and_timesheets.sql` checked only `company_id` + generic permissions and bypassed `0235`/`0250`/`0251` chantier site-membership isolation (`app.can_see_project`).
+Fix: `db/migrations/0404_project_rpc_site_visibility.sql` enforces `app.can_see_project` (raising `not_found`) in `project_actuals`, `project_cost_lines`, `project_other_by_kind`, `project_sheet`, `project_journal`, `task_spent_minutes`, `timesheet_line_cost`, `project_update`, `project_set_health`, `close_project`, `task_stage_save`, `task_stages_reorder`, `task_create_once`, `_task_for_write`, `_timesheet_target_ok`, `_timesheet_for_write`, `timesheet_validate`, and `set_project_cost_kind`, and updates `contract_dossier` (`0245`) to check `app.can_see_project(k.project_id)` before computing costs. Bumped `api/test/health.test.ts`.
+Tests: new suites in `db/test/projects-site-visibility.test.ts` (13/13) and `api/test/projects-site-visibility.test.ts` (9/9); db 61/61 across 4 suites, api 28/28 (+1 pre-existing skip) across 4 suites, tsc clean.
+Risk: Low — callers who are site members or hold `sites.view_all` are unaffected; `contract_dossier` returns `costs = null` cleanly when a contract reader lacks site membership.
