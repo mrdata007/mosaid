@@ -130,6 +130,17 @@ describe('expenses.*', () => {
     expect((await op('expenses.reject', admin(), { expenseId: id })).body.code).toBe('already_decided');
   });
 
+  it('reject: without a fresh PIN -> 401 pin_required and nothing changes; with the PIN it works', async () => {
+    const id = await proposed();
+    pinFresh = false;
+    const r = await op('expenses.reject', admin(), { expenseId: id });
+    pinFresh = true;
+    expect(r.status).toBe(401);
+    expect(r.body.code).toBe('pin_required');
+    expect(await n(`SELECT count(*)::int AS n FROM expenses WHERE id = $1 AND status = 'proposed'`, [id])).toBe(1);
+    expect(await data('expenses.reject', admin(), { expenseId: id })).toEqual({ ok: true });
+  });
+
   it('cancel: reverses the cash once; replay -> same id; wrong role; a proposal cannot be cancelled', async () => {
     const id = await proposed();
     await data('expenses.confirm', admin(), { clientEventId: randomUUID(), expenseId: id, fields: FIELDS() });

@@ -359,11 +359,12 @@ export const expensesConfirm = defineOp({
   stepUp: true,
 });
 
-/** Reject a proposed expense (expenses.confirm): it counts nowhere. Not proposed -> already_decided. */
+/** Reject a proposed expense (expenses.confirm, PIN): it counts nowhere. Not proposed -> already_decided. */
 export const expensesReject = defineOp({
   name: 'expenses.reject',
   input: z.strictObject({ expenseId: Id }),
   output: Ok,
+  stepUp: true,
 });
 
 /** Cancel a confirmed expense with a reason (expenses.confirm, PIN): the cash goes back. Replay-safe. Not confirmed -> invalid_transition. */
