@@ -56,6 +56,8 @@ const CONFLICT: readonly DbCode[] = [
   'ledger_mismatch',
   'ledger_not_live',
   'account_in_use',
+  // 0239: a manual entry or reversal while the ledger is off
+  'ledger_not_live',
   'import_busy',
   'import_column_pruned',
   'insufficient_cash',

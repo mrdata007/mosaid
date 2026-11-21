@@ -1,7 +1,7 @@
 -- 0243_ledger_checks_union.sql
 -- Integration of Tasks 4, 5, 6 (and 7): the ONLY file that restates app.ledger_checks. Later tasks ship their own
 -- app._ledger_checks_<area> function and the lead adds one UNION line here (edited in place while the range is unmerged).
---   core rows (balanced, unbalanced_entries) UNION ALL _ledger_checks_sales / _purchases / _treasury / _stock / _activation (Task 8: events_posted, opening_account).
+--   core rows (balanced, unbalanced_entries) UNION ALL _ledger_checks_sales / _purchases / _treasury / _stock / _activation (Task 8: events_posted, opening_account) / _periods (Task 10: number_gaps, unnumbered_locked).
 --   The area functions keep their grants to app_user (each one requires ledger.view itself and reads the caller's company);
 --   tests read them directly.
 -- Restated here (verdict-t6 I2 / I3, verdict-t5 L1 / L2):
@@ -41,6 +41,7 @@ CREATE OR REPLACE FUNCTION app.ledger_checks(p_as_of date DEFAULT NULL)
     RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_treasury(p_as_of) a;
     RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_stock(p_as_of) a;
     RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_activation(p_as_of) a;
+    RETURN QUERY SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_periods(p_as_of) a;
   END
   $$;
 

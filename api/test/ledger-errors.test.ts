@@ -23,6 +23,7 @@ const CODES: [string, number][] = [
   ['account_in_use', 409],
   ['rule_missing', 400],
   ['basis_conflict', 400],
+  ['control_account', 400],
 ];
 
 beforeAll(async () => {
