@@ -1,11 +1,11 @@
 # Sage Task 3 · bank statement import and matching
 
-**Self-review verdict: ready for the lead’s independent review.** The lead’s three decisions are implemented. The integration test exceptions are listed below.
+**Self-review verdict: ready for the lead’s independent review.** The lead’s money, retention and accountant-routing decisions are implemented. The API owner tests compare all returned codes with the full permission catalogue. The integration test exceptions are listed below.
 
 | Item | Reviewed version |
 | --- | --- |
 | Branch | `codex/sage-b1-bank-import` |
-| Implementation | `9e54cbbe3fc77a28e0123d12e5515ba9ed524cbc` |
+| Implementation | `fb4480d4280e532965a08cd0bce7d2caa798221a` |
 | Merged main | `a6d20d7b78ce3d85a1526c825783839983d4eb0d` |
 | New migrations | `0268_bank_statements.sql`, `0269_bank_matching.sql`, `0270_bank_line_ops.sql` |
 
@@ -25,8 +25,8 @@ Full runs at the implementation commit used `./node_modules/.bin/vitest run --ma
 | Package | Passed | Failed | Skipped | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Contract | 228 | 0 | 0 | 228 |
-| Database | 2,025 | 13 | 0 | 2,038 |
-| API | 1,726 | 23 | 2 | 1,751 |
+| Database | 2,026 | 12 | 0 | 2,038 |
+| API | 1,728 | 21 | 2 | 1,751 |
 | Web | 1,922 | 4 | 0 | 1,926 |
 
 All 31 B1 tests passed (10 database, 11 parser, 2 preview, 6 application HTTP and 2 web). The web test saves reviewed facts through the grid with the original fingerprint. The API test exercises upload authorization, the size cap, a reviewed grid above 64 KiB and a duplicate after editing. Both instrument types have a last-centime concurrency and replay test using separate PostgreSQL connections. Root `npm run typecheck` and `npm --prefix web run lint` both exited 0.
@@ -37,8 +37,8 @@ A PostgreSQL 16 upgrade from the main schema at 0263 applied exactly the three n
 
 Failure names were compared with the independently rerun cases from the previous handoff at the same main commit and PostgreSQL version.
 
-- **Database:** Twelve failures also occurred on main. The thirteenth, the 2,000-project listing timing check, passed when rerun alone. The failures cover existing intake/connector grant expectations and tender detail, lot and refresh comparisons, including bigint strings compared with numbers.
-- **API:** 18 of the 23 also failed on main (auth concurrency, import re-pick, notices refresh, demo dates and voice). Two registry matrix cases failed under load on the feature branch and both passed when rerun alone. The three remaining assertions are branch-specific: the protected health test expects 0263 and reports 0270; the auth and executor tests expect 75 owner permissions and receive 78.
+- **Database:** All 12 failures also occurred on main. The 2,000-project listing timing check passed in this full run. The failures cover existing intake/connector grant expectations and tender detail, lot and refresh comparisons, including bigint strings compared with numbers.
+- **API:** 18 of the 21 also failed on main (auth concurrency, import re-pick, notices refresh, demo dates and voice). Two registry matrix cases failed under load on the feature branch and both passed when rerun alone. The remaining failure is the protected health test. Its pin expects migration 0263 and the branch reports 0270. The auth and executor owner-permission tests both passed.
 - **Web:** All four also failed on main. They involve date expectations in demo exports, accounting reports, attendance and chatter.
 
 ## Limits and integration work
@@ -49,6 +49,6 @@ Failure names were compared with the independently rerun cases from the previous
 
 ## Integration notes
 
-Shared append-only additions under `sage-task-3` cover the permission catalogues, API read classification, test request bodies and French labels. The role editor catalogue and Comptabilité screen registration expose the new entries. API regression tests and the ten synthetic files sit under `api/test/`, alongside the existing suite. The branch includes the plan, decision note and reports. Existing migrations, the health test, STATUS.md, DECISIONS.md and db/README.md were left intact. At integration the lead owns the health migration pin and project status and migration documentation. The existing API auth and executor tests expect 75 owner permissions. B1 returns 78. The lead owns these integration assertions and will update them at merge.
+Shared append-only additions under `sage-task-3` cover the permission catalogues, API read classification, test request bodies and French labels. The role editor catalogue and Comptabilité screen registration expose the new entries. API regression tests and the ten synthetic files sit under `api/test/`, alongside the existing suite. The branch includes the plan, decision note and reports. Existing migrations, the health test, STATUS.md, DECISIONS.md and db/README.md were left intact. At integration the lead owns the health migration pin and project status and migration documentation. The auth test compares the owner’s exact permission codes at initial login and after owner reset. The executor test independently checks the same catalogue. Both comparisons preserve duplicates and ignore ordering.
 
 Only the feature branch is published. The lead owns the merge and deployment.
