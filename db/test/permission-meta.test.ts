@@ -236,6 +236,7 @@ describe('sensitive columns', () => {
     // customer_item_prices (0089) — sale_prices.view. tender_notices (0135) — tenders.view.
     // tender_reco_profiles (0180: size range, caution ceiling), tender_reco_alerts (0182: size range), tender_history_entries (0181: amounts) — tenders.view.
     // ledger_entries, ledger_lines, ledger_settings (0230), ledger_vat_withholdings (0235) — ledger.view.
+    // ledger_opening_vat, ledger_vat_settings_history, vat_returns (0241) — ledger.view.
     // opportunities (0145, expected revenue) — crm.view (+ own cards unless crm.view_all).
     // customers.credit_limit_centimes (0165) — partners.view (a setting on the customer card; the exposure
     // figures are payments.view, read through app.customer_exposure). bank_deposits, bank_deposit_lines (0167) — payments.view.
@@ -260,7 +261,9 @@ describe('sensitive columns', () => {
       'item_sale_prices',
       'ledger_entries',
       'ledger_lines',
+      'ledger_opening_vat',
       'ledger_settings',
+      'ledger_vat_settings_history',
       'ledger_vat_withholdings',
       'opportunities',
       'payment_allocations',
@@ -285,6 +288,7 @@ describe('sensitive columns', () => {
       'tender_reco_alerts',
       'tender_reco_profiles',
       'tenders',
+      'vat_returns',
     ]);
   });
 });

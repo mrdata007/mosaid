@@ -220,23 +220,24 @@ describe('security read fixes (H1, H2, M3, L3, L7, M6)', () => {
     await saveSettings(o, { vat_prorata_bp: 10000 });
   });
 
-  it('H2: once a VAT return exists the VAT settings are frozen (invalid_transition); other settings stay free', async () => {
+  it('H2 (rewritten with Task 13, 0241): after a declared VAT return the VAT settings still change, from the first period not yet declared; other settings stay free', async () => {
     const o = as(C, 'owner');
-    await t.asAdmin(async (q) => {
-      await q('CREATE TABLE public.vat_returns (company_id uuid NOT NULL)'); // Task 13 creates the real table
-      await q('ALTER TABLE public.vat_returns OWNER TO app_owner');
-      await q('INSERT INTO public.vat_returns (company_id) VALUES ($1)', [C.companyId]);
-    });
-    try {
-      await expect(saveSettings(o, { vat_regime: 'debit' })).rejects.toThrow('invalid_transition');
-      await expect(saveSettings(o, { vat_prorata_bp: 5000, penalty_vat_due: false })).rejects.toThrow('invalid_transition');
-      await saveSettings(o, { vat_regime: 'encaissement' }); // same value: allowed
-      await saveSettings(o, { default_item_nature: 'goods' }); // not a VAT setting
-    } finally {
-      await t.asAdmin((q) => q('DROP TABLE public.vat_returns'));
-    }
+    await t.asUser(o, (q) => q('SELECT app.declare_vat_return_once($1, 2025, 1)', [randomUUID()]));
     await saveSettings(o, { vat_regime: 'debit' });
-    await saveSettings(o, { vat_regime: 'encaissement' });
+    await saveSettings(o, { vat_prorata_bp: 5000, penalty_vat_due: false });
+    await saveSettings(o, { default_item_nature: 'goods' }); // not a VAT setting
+    const hist = await rows<{ effective_from: string; vat_regime: string; vat_prorata_bp: number }>(
+      `SELECT effective_from::text, vat_regime, vat_prorata_bp FROM ledger_vat_settings_history WHERE company_id = $1 ORDER BY effective_from`,
+      [C.companyId],
+    );
+    // the old values stay in force for the declared January, the new ones start on 1 February
+    expect(hist).toEqual([
+      { effective_from: '0001-01-01', vat_regime: 'encaissement', vat_prorata_bp: 10000 },
+      { effective_from: '2025-02-01', vat_regime: 'debit', vat_prorata_bp: 5000 },
+    ]);
+    await saveSettings(o, { vat_regime: 'encaissement', vat_prorata_bp: 10000, penalty_vat_due: true });
+    const live = await rows<{ vat_regime: string; vat_prorata_bp: number }>('SELECT vat_regime, vat_prorata_bp FROM ledger_settings WHERE company_id = $1', [C.companyId]);
+    expect(live).toEqual([{ vat_regime: 'encaissement', vat_prorata_bp: 10000 }]);
   });
 
   it('M3: a key only takes an account of its class; partner keys need a partner account of the right kind', async () => {
