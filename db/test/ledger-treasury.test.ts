@@ -519,6 +519,34 @@ describe('décompte invoice: advance, the buyer pays, VAT withheld at source, re
   });
 });
 
+describe('security read fixes', () => {
+  it('M1: the move leaves the account that actually holds the money, even after the rule is re-pointed (cheque out, key 5141 -> 51419 before clearing)', async () => {
+    const bank = (await rows<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '5141'`, [S.co.companyId]))[0]!.id;
+    const tech = (await rows<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '51419'`, [S.co.companyId]))[0]!.id;
+    // S already points cheques_issued to the bank (earlier test); a cheque is recorded: Cr 5141
+    const pay = await suppPay(S, 'cheque', 33000, '2025-04-01', { instr: instrument() });
+    expect(texts((await entriesOf(S.co.companyId, 'payment', pay))[0])).toEqual(pair('4411', '5141', 33000));
+    await t.asUser(owner(S), (q) => q(`SELECT app.save_ledger_rule('cheques_issued', NULL, NULL, NULL, $1)`, [tech]));
+    await setStatus(S, pay, 'bounced', '2025-04-05', 'admin');
+    const es = await entriesOf(S.co.companyId, 'payment', pay);
+    expect(texts(es[1])).toEqual(pair('5141', '4411', 33000)); // back out of the bank, not out of 51419
+    await t.asUser(owner(S), (q) => q(`SELECT app.save_ledger_rule('cheques_issued', NULL, NULL, NULL, $1)`, [bank]));
+    expect(await balance(S.co.companyId, '51419')).toBe(0);
+  });
+
+  it('M2: cancelling a withholding while the ledger is off is refused (invalid_event) and the row stays active', async () => {
+    const inv = await postInv(Y, [serviceLine(20000, 'Retenue')], '2025-05-01');
+    const w = await val<string>(Y.as('office'), 'SELECT app.record_vat_withholding_once($1, $2, 1000, $3::date, $4)::text AS v', [randomUUID(), inv, '2025-05-02', 'ATT-Y']);
+    await t.asAdmin((q) => q('UPDATE ledger_settings SET live = false WHERE company_id = $1', [Y.co.companyId]));
+    await expect(val(Y.as('office'), 'SELECT app.cancel_vat_withholding_once($1, $2, $3)::text AS v', [randomUUID(), w, 'pause'])).rejects.toThrow('invalid_event');
+    await t.asAdmin((q) => q('UPDATE ledger_settings SET live = true WHERE company_id = $1', [Y.co.companyId]));
+    expect((await rows<{ c: string | null }>('SELECT cancelled_at::text AS c FROM ledger_vat_withholdings WHERE id = $1', [w]))[0]!.c).toBeNull();
+    expect(await entriesOf(Y.co.companyId, 'vat_withholding', w)).toHaveLength(1);
+  });
+
+  it.todo('Task 13: cancel_vat_withholding_once -> document_linked once a declared VAT return counted it; the VAT sheet nets it at cancelled_on');
+});
+
 describe('guards', () => {
   it('a payment dated in a locked month -> period_locked, nothing written; a status change dated in a locked month -> period_locked', async () => {
     const pay = await custPay(L, 'cheque', 9000, '2025-02-10', { instr: instrument() });

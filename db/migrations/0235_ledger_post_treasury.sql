@@ -152,6 +152,9 @@ CREATE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint) RETURNS j
     v_from   uuid;
     v_to     uuid;
     v_label  text;
+    v_box    uuid;
+    v_fline  jsonb;
+    v_found  boolean := false;
   BEGIN
     SELECT * INTO h FROM public.payment_status_history x WHERE x.seq = p_history_seq;
     IF NOT FOUND THEN
@@ -164,16 +167,36 @@ CREATE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint) RETURNS j
     SELECT x.status INTO v_prev FROM public.payment_status_history x
      WHERE x.company_id = h.company_id AND x.payment_id = h.payment_id AND x.seq < h.seq
      ORDER BY x.seq DESC LIMIT 1;
-    v_from := app._ledger_holding_account(p, v_prev);   -- NULL previous status = the partner account
+    v_from := app._ledger_holding_account(p, v_prev);   -- fallback: today's rule (first row = the partner account)
+    -- The account that ACTUALLY holds the money is the one the last previous entry of this payment put it on
+    -- (its debit line for money in, its credit line for money out), with its cash-box tag: re-pointing a rule
+    -- later never credits an account that never held it.
+    IF v_prev IS NOT NULL THEN
+      SELECT l.account_id, l.cash_register_id, true INTO v_from, v_box, v_found
+        FROM public.ledger_entries e
+        JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+                                  AND ((p.direction = 'in' AND l.debit_centimes > 0) OR (p.direction = 'out' AND l.credit_centimes > 0))
+       WHERE e.company_id = h.company_id AND e.source_type = 'payment' AND e.source_id = h.payment_id
+         AND e.source_event LIKE 'status:%' AND substr(e.source_event, 8)::bigint < h.seq
+       ORDER BY substr(e.source_event, 8)::bigint DESC, l.line_no LIMIT 1;
+      IF NOT FOUND THEN
+        v_from := app._ledger_holding_account(p, v_prev);
+        v_found := false;
+      END IF;
+    END IF;
     v_to := app._ledger_holding_account(p, h.status);
     v_label := CASE p.direction WHEN 'in' THEN 'Règlement client ' ELSE 'Règlement fournisseur ' END
                || p.year::text || '/' || p.number::text || ' (' || h.status::text || ')';
+    v_fline := app._ledger_pay_line(p, v_from, CASE p.direction WHEN 'in' THEN 'credit' ELSE 'debit' END, v_label);
+    IF v_found THEN
+      v_fline := (v_fline - 'cash_register_id') || CASE WHEN v_box IS NOT NULL THEN jsonb_build_object('cash_register_id', v_box) ELSE '{}'::jsonb END;
+    END IF;
     RETURN jsonb_build_object(
       'journal', CASE WHEN p.method = 'cash' THEN 'CS' ELSE 'BQ' END,
       'date', h.on_day, 'doc_date', h.on_day, 'origin', 'auto', 'late', 'refuse', 'label', v_label,
       'lines', CASE p.direction
-                 WHEN 'in'  THEN jsonb_build_array(app._ledger_pay_line(p, v_to, 'debit', v_label), app._ledger_pay_line(p, v_from, 'credit', v_label))
-                 ELSE            jsonb_build_array(app._ledger_pay_line(p, v_from, 'debit', v_label), app._ledger_pay_line(p, v_to, 'credit', v_label))
+                 WHEN 'in'  THEN jsonb_build_array(app._ledger_pay_line(p, v_to, 'debit', v_label), v_fline)
+                 ELSE            jsonb_build_array(v_fline, app._ledger_pay_line(p, v_to, 'credit', v_label))
                END);
   END
   $$;
@@ -434,7 +457,7 @@ CREATE FUNCTION app.record_vat_withholding_once(p_event uuid, p_invoice_id uuid,
     IF inv.status <> 'posted' THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
-    SELECT s.live INTO v_live FROM public.ledger_settings s WHERE s.company_id = v_company;
+    SELECT s.live INTO v_live FROM public.ledger_settings s WHERE s.company_id = v_company FOR SHARE;
     IF NOT coalesce(v_live, false) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
@@ -482,6 +505,10 @@ CREATE FUNCTION app.cancel_vat_withholding_once(p_event uuid, p_id uuid, p_reaso
     SELECT * INTO w FROM public.ledger_vat_withholdings x WHERE x.company_id = v_company AND x.id = p_id FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
+    END IF;
+    -- Same refusal as record: no cancelled withholding without its mirror entry (FOR SHARE: a pause waits for us).
+    IF NOT coalesce((SELECT s.live FROM public.ledger_settings s WHERE s.company_id = v_company FOR SHARE), false) THEN
+      RAISE EXCEPTION 'invalid_event';
     END IF;
     IF w.cancelled_at IS NOT NULL THEN
       RAISE EXCEPTION 'already_decided';
