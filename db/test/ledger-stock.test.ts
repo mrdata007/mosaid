@@ -25,6 +25,7 @@ let M: Co; // monthly (default mode)
 let P: Co; // per_move, basis ht
 let X: Co; // per_move, basis ttc
 let Z: Co; // ledger off
+let S: Co; // monthly, books start 2025-03-01 (stock before it belongs to the carry-in)
 
 async function adm<T>(c: Co, fn: (q: TestDb['db']['query']) => Promise<T>): Promise<T> {
   return t.asAdmin(async (q) => {
@@ -37,7 +38,7 @@ async function rows<T extends object>(sql: string, params: unknown[] = []): Prom
   return t.asAdmin((q) => q<T>(sql, params));
 }
 
-async function company(name: string, o: { basis?: 'ht' | 'ttc'; mode?: 'monthly' | 'per_move'; live?: boolean }): Promise<Co> {
+async function company(name: string, o: { basis?: 'ht' | 'ttc'; mode?: 'monthly' | 'per_move'; live?: boolean; start?: string }): Promise<Co> {
   const co = await seedCompany(t, name);
   const cat = await seedCatalog(t, co.companyId);
   const prod = await seedProduction(t, co.companyId);
@@ -57,7 +58,7 @@ async function company(name: string, o: { basis?: 'ht' | 'ttc'; mode?: 'monthly'
   )[0]!.id;
   await rows(`UPDATE companies SET cost_basis = $2::app.cost_basis WHERE id = $1`, [co.companyId, o.basis ?? 'ht']);
   if (o.live !== false) {
-    await ledgerOn(t, co.companyId);
+    await ledgerOn(t, co.companyId, o.start);
     if (o.mode === 'per_move') await rows(`UPDATE ledger_settings SET stock_posting = 'per_move' WHERE company_id = $1`, [co.companyId]);
   }
   const c: Co = { co, cat, chair, raw, project, owner };
@@ -142,6 +143,7 @@ beforeAll(async () => {
   P = await company('Stock par mouvement', { mode: 'per_move' });
   X = await company('Stock TTC', { mode: 'per_move', basis: 'ttc' });
   Z = await company('Stock sans livre', { live: false });
+  S = await company('Stock avant départ', { mode: 'monthly', start: '2025-03-01' });
 }, 120_000);
 
 afterAll(async () => {
@@ -228,6 +230,7 @@ describe('monthly mode (default)', () => {
     await expectStockClean(M);
   });
 
+  // TASK 10 NOTE: this test pins the current behaviour for a month already locked (key (stock_month, period, lock), first answer stands). Task 10 changes the lock-counter key and the reversal at unlock (verdict F2/F3); update it then.
   it('on an already locked month the entry goes in as a month_end entry and is numbered at once', async () => {
     await mv(M, 'delivery', M.cat.wood, 1, null, '2025-05-20T10:00:00Z'); // dated in locked May: caught by the next target
     await mv(M, 'delivery', M.cat.wood, 1, null, '2025-06-20T10:00:00Z');
@@ -422,6 +425,27 @@ describe('per_move mode', () => {
       `SELECT entry_date::text AS date, doc_date::text AS doc FROM ledger_entries WHERE source_type = 'stock_movement' AND source_id = $1`, [id]))[0]!;
     expect(e.date > e.doc).toBe(true);
     await expectStockClean(P);
+  });
+});
+
+describe('stock before books_start (verdict F1)', () => {
+  it('the first month entry counts against 8900 only the openings dated on/after books_start; the carry-in owns the earlier stock', async () => {
+    const pre = await mv(S, 'opening', S.cat.wood, 2, 20000, '2025-02-10T10:00:00Z');
+    expect(await reason(pre)).toBe('before_start');
+    // the carry-in of Task 8, simulated: books the pre-start stock at books_start
+    await rows(
+      `SELECT app._ledger_post($1, 'AN', '2025-03-01', '2025-03-01', 'opening', 'test', gen_random_uuid(), 'carry', 'report', $2::jsonb, 'refuse')`,
+      [S.co.companyId, JSON.stringify([
+        { account_id: (await rows<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '3111'`, [S.co.companyId]))[0]!.id, debit: 20000 },
+        { account_id: (await rows<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '8900'`, [S.co.companyId]))[0]!.id, credit: 20000 }])]);
+    await mv(S, 'opening', S.cat.wood, 1, 10000, '2025-03-05T10:00:00Z');
+    await mv(S, 'receipt', S.cat.wood, 1, 5000, '2025-03-06T10:00:00Z');
+    const id = await monthEntry(S, await periodOf(S, '2025-03-15'));
+    expect(shown(await entryLines(id!))).toEqual(['Cr 6114 5000', 'Cr 8900 10000', 'Dr 3111 15000']);
+    await lockPeriodForTest(t, S.co.companyId, 2025, 3);
+    const r = (await stockChecks(S)).find((x) => x.code === 'stock:3111')!;
+    expect(r.diff_centimes).toBe('0');
+    expect(r.actual_centimes).toBe('35000');
   });
 });
 

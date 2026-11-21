@@ -205,8 +205,10 @@ CREATE FUNCTION app._ledger_post_stock_month(p_company uuid, p_period_id uuid) R
               LEFT JOIN public.ledger_item_natures n ON n.company_id = m.company_id AND n.item_id = m.item_id
              WHERE m.company_id = p_company AND n.id IS NULL AND app._casablanca_day(m.occurred_at) <= v_per.end_date) x;
     v_open := (app._ledger_rule(p_company, 'opening_balance')).account_id;
-    -- Opening movements of the first month of the books count from the beginning of time.
-    v_from := CASE WHEN v_set.books_start BETWEEN v_per.start_date AND v_per.end_date THEN '-infinity'::date ELSE v_per.start_date END;
+    -- Stock dated before books_start belongs to the carry-in (Task 8), both modes: only opening movements dated on or
+    -- after books_start (and in this month) go against the opening account. The target still counts every movement; the
+    -- balance already holds the carry-in, so the difference is only what happened since.
+    v_from := greatest(v_per.start_date, coalesce(v_set.books_start, v_per.start_date));
 
     FOR r IN
       WITH map AS (
