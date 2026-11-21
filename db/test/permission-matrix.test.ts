@@ -35,6 +35,8 @@ interface Fixture {
 
 interface Probe {
   code: string;
+  /** A separate permission checked at execution, independent of the code’s grant closure. */
+  alsoNeeds?: string;
   /** What a role without the code gets. */
   deny: Deny;
   /** 'rows': allowed means at least one row comes back; 'call': allowed means no error. */
@@ -347,6 +349,14 @@ export const MATRIX: readonly Probe[] = [
   { code: 'crm.configure', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_lost_reason_save(NULL, 'Probe', true)`) },
   // 0195: the pre-upload check (a new job id: limits only)
   { code: 'data.import', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.import_upload_check(gen_random_uuid(), 'customers')`) },
+  // sage-task-3
+  { code: 'bank.view', deny: 'forbidden_role', kind: 'call', run: q => q('SELECT * FROM app.bank_statements_list()') },
+  { code: 'bank.import', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
+    PERFORM app.bank_statement_grid_once(gen_random_uuid(),gen_random_uuid(),current_date,current_date,0,0,'[]');
+    EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
+  { code: 'bank.reconcile', alsoNeeds: 'cash.manage', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
+    PERFORM app.bank_confirm_once(gen_random_uuid(),gen_random_uuid(),'[{}]');
+    EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
 ];
 
 let t: TestDb;
@@ -479,7 +489,7 @@ async function outcomes(c: UserCtx): Promise<Record<string, Outcome>> {
 }
 
 function expected(held: readonly string[]): Record<string, Outcome> {
-  return Object.fromEntries(MATRIX.map((p) => [p.code, held.includes(p.code) ? 'allow' : p.deny]));
+  return Object.fromEntries(MATRIX.map((p) => [p.code, held.includes(p.code) && (!p.alsoNeeds || held.includes(p.alsoNeeds)) ? 'allow' : p.deny]));
 }
 
 describe('permission matrix', () => {

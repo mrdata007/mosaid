@@ -1,15 +1,20 @@
-// French text of the six automatic e-mails (design 2026-11-20 §2). DRAFT wording: Ali reads it before any
-// company's master switch is turned on. Arabic is not rendered yet: a customer whose preferred language
-// is 'ar' gets this French text until Ali has approved an Arabic version.
+// French and Arabic (Moroccan Business MSA) text of the six automatic e-mails (design 2026-11-20 §2).
+// French ('fr') stays the default whenever `lang` is omitted.
 // Pure functions: every value comes in already chosen for ONE recipient (one customer's own documents),
 // so a template can never mix two customers.
+
+export type MailLang = 'fr' | 'ar';
+
+export function normalizeMailLang(raw: unknown): MailLang | undefined {
+  return raw === 'ar' || raw === 'fr' ? raw : undefined;
+}
 
 export interface Rendered {
   subject: string;
   text: string;
 }
 
-/** At most this many lines in any list, then "et N autres". */
+/** At most this many lines in any list, then "et N autres" / "و N أخرى". */
 export const MAX_LINES = 25;
 
 /** One line, no control characters: a name can never add a header line or a fake line of text. */
@@ -18,37 +23,58 @@ export function oneLine(s: string): string {
   return s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** Centimes (a bigint arrives from pg as a string) -> '1 234,50 MAD'. */
-export function formatMad(centimes: number | string): string {
+/** Centimes (a bigint arrives from pg as a string) -> '1 234,50 MAD' (fr) or '1 234,50 درهم' (ar). */
+export function formatMad(centimes: number | string, lang: MailLang = 'fr'): string {
   const n = BigInt(centimes);
   const neg = n < 0n;
   const abs = neg ? -n : n;
   const units = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   const cents = (abs % 100n).toString().padStart(2, '0');
-  return `${neg ? '-' : ''}${units},${cents} MAD`;
+  const unit = lang === 'ar' ? 'درهم' : 'MAD';
+  return `${neg ? '-' : ''}${units},${cents} ${unit}`;
 }
 
-/** '2026-11-16' -> '16/11/2026'. */
+/** '2026-11-16' -> '16/11/2026' (Western digits in both fr and ar). */
 export function formatDay(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split('-');
   return `${d}/${m}/${y}`;
 }
 
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MONTHS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'];
 
-/** '2026-10' -> 'octobre 2026'. */
-export function formatMonth(month: string): string {
+/** '2026-10' -> 'octobre 2026' (fr) or 'أكتوبر 2026' (ar). */
+export function formatMonth(month: string, lang: MailLang = 'fr'): string {
   const [y, m] = month.split('-');
-  return `${MONTHS[Number(m) - 1]} ${y}`;
+  const names = lang === 'ar' ? MONTHS_AR : MONTHS_FR;
+  return `${names[Number(m) - 1]} ${y}`;
 }
 
-function capped<T>(items: T[], line: (x: T) => string): string[] {
+function capped<T>(items: T[], line: (x: T) => string, lang: MailLang = 'fr'): string[] {
   const out = items.slice(0, MAX_LINES).map(line);
-  if (items.length > MAX_LINES) out.push(`… et ${items.length - MAX_LINES} autres`);
+  if (items.length > MAX_LINES) {
+    const rest = items.length - MAX_LINES;
+    out.push(lang === 'ar' ? `… و ${rest} أخرى` : `… et ${rest} autres`);
+  }
   return out;
 }
 
-function customerFooter(company: string, unsubUrl: string): string[] {
+function localizeInvoiceNumber(num: string, lang: MailLang): string {
+  if (lang === 'ar' && num === 'Solde antérieur') return 'رصيد سابق';
+  return num;
+}
+
+function customerFooter(company: string, unsubUrl: string, lang: MailLang): string[] {
+  if (lang === 'ar') {
+    return [
+      '',
+      'مع خالص التحية،',
+      oneLine(company),
+      '',
+      'إذا كنتم قد سددتم المبلغ بالفعل، يرجى تجاهل هذه الرسالة.',
+      `لإلغاء الاشتراك في هذه الرسائل الإلكترونية التلقائية: ${unsubUrl}`,
+    ];
+  }
   return [
     '',
     'Cordialement,',
@@ -59,7 +85,10 @@ function customerFooter(company: string, unsubUrl: string): string[] {
   ];
 }
 
-function memberFooter(unsubUrl: string): string[] {
+function memberFooter(unsubUrl: string, lang: MailLang): string[] {
+  if (lang === 'ar') {
+    return ['', 'أُرسلت هذه الرسالة تلقائياً من Mosaid.', `لإلغاء الاشتراك في هذا الملخص: ${unsubUrl}`];
+  }
   return ['', 'Envoyé automatiquement par Mosaid.', `Pour ne plus recevoir ce résumé : ${unsubUrl}`];
 }
 
@@ -75,10 +104,46 @@ export interface C1Input {
   level: 1 | 2 | 3;
   invoices: { number: string; due: string; openCentimes: string; overdueDays: number }[];
   unsubUrl: string;
+  lang?: MailLang;
 }
 
 export function renderC1(i: C1Input): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
   const co = oneLine(i.company);
+  const total = i.invoices.reduce((s, x) => s + BigInt(x.openCentimes), 0n);
+
+  if (lang === 'ar') {
+    const subject = {
+      1: `تذكير: فاتورة (فواتير) في انتظار الأداء - ${co}`,
+      2: `تذكير ثانٍ: فاتورة (فواتير) مستحقة - ${co}`,
+      3: `تذكير أخير قبل المتابعة: فاتورة (فواتير) مستحقة - ${co}`,
+    }[i.level];
+    const intro = {
+      1: 'ما لم يكن هناك خطأ من جانبنا، فإن الفواتير التالية لم يتم أداؤها بعد:',
+      2: 'نعاود التواصل معكم: الفواتير التالية ما تزال غير مؤداة رغم تذكيرنا الأول:',
+      3: 'هذا هو تذكيرنا التلقائي الأخير. الفواتير التالية ما تزال غير مؤداة:',
+    }[i.level];
+    return done(subject, [
+      `مرحباً ${oneLine(i.customer)}،`,
+      '',
+      intro,
+      '',
+      ...capped(
+        i.invoices,
+        (x) =>
+          `- ${oneLine(localizeInvoiceNumber(x.number, 'ar'))} : ${formatMad(x.openCentimes, 'ar')}، تاريخ الاستحقاق ${formatDay(x.due)} (تأخير ${x.overdueDays} يوماً)`,
+        'ar',
+      ),
+      '',
+      `المجموع المتبقي المستحق: ${formatMad(total.toString(), 'ar')}`,
+      '',
+      i.level === 3
+        ? 'يرجى تسوية الوضعية أو التواصل معنا في أقرب وقت بالرد على هذه الرسالة.'
+        : 'يرجى القيام بالأداء أو التواصل معنا بالرد على هذه الرسالة.',
+      ...customerFooter(i.company, i.unsubUrl, 'ar'),
+    ]);
+  }
+
   const subject = {
     1: `Rappel : facture(s) en attente de règlement - ${co}`,
     2: `Deuxième rappel : facture(s) échue(s) - ${co}`,
@@ -89,7 +154,6 @@ export function renderC1(i: C1Input): Rendered {
     2: 'Nous revenons vers vous : les factures suivantes restent impayées malgré notre premier rappel :',
     3: 'Ceci est notre dernier rappel automatique. Les factures suivantes restent impayées :',
   }[i.level];
-  const total = i.invoices.reduce((s, x) => s + BigInt(x.openCentimes), 0n);
   return done(subject, [
     `Bonjour ${oneLine(i.customer)},`,
     '',
@@ -102,7 +166,7 @@ export function renderC1(i: C1Input): Rendered {
     i.level === 3
       ? 'Merci de régulariser ou de nous contacter rapidement en répondant à cet e-mail.'
       : 'Merci de procéder au règlement ou de nous contacter en répondant à cet e-mail.',
-    ...customerFooter(i.company, i.unsubUrl),
+    ...customerFooter(i.company, i.unsubUrl, 'fr'),
   ]);
 }
 
@@ -117,11 +181,39 @@ export interface C2Input {
   validUntil: string | null;
   totalCentimes: string;
   unsubUrl: string;
+  lang?: MailLang;
 }
 
 export function renderC2(i: C2Input): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
   const co = oneLine(i.company);
   const q = oneLine(i.quoteNumber);
+
+  if (lang === 'ar') {
+    const subject =
+      i.step === 'd7' ? `عرض الأثمان الخاص بكم ${q} - ${co}` : `عرض الأثمان الخاص بكم ${q} يقترب من انتهاء الصلاحية - ${co}`;
+    const body =
+      i.step === 'd7'
+        ? [
+            `أرسلنا إليكم عرض الأثمان رقم ${q} بتاريخ ${formatDay(i.quoteDate)} بمبلغ ${formatMad(i.totalCentimes, 'ar')} شامل الضريبة (TTC).`,
+            'هل لديكم أي استفسار؟ نبقى رهن إشارتكم لمناقشته.',
+          ]
+        : [
+            `عرض الأثمان رقم ${q} بمبلغ ${formatMad(i.totalCentimes, 'ar')} شامل الضريبة (TTC) صالح إلى غاية ${formatDay(i.validUntil ?? i.quoteDate)}.`,
+            'لتأكيده أو تعديله، يكفي الرد على هذه الرسالة.',
+          ];
+    return done(subject, [
+      `مرحباً ${oneLine(i.customer)}،`,
+      '',
+      ...body,
+      '',
+      'مع خالص التحية،',
+      co,
+      '',
+      `لإلغاء الاشتراك في هذه الرسائل الإلكترونية التلقائية: ${i.unsubUrl}`,
+    ]);
+  }
+
   const subject = i.step === 'd7' ? `Votre devis ${q} - ${co}` : `Votre devis ${q} arrive à échéance - ${co}`;
   const body =
     i.step === 'd7'
@@ -149,11 +241,38 @@ export interface C3Input {
   payments: { date: string; amountCentimes: string }[];
   balanceCentimes: string;
   unsubUrl: string;
+  lang?: MailLang;
 }
 
 export function renderC3(i: C3Input): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
   const co = oneLine(i.company);
-  const month = formatMonth(i.month);
+  const month = formatMonth(i.month, lang);
+
+  if (lang === 'ar') {
+    return done(`كشف الحساب - ${month} - ${co}`, [
+      `مرحباً ${oneLine(i.customer)}،`,
+      '',
+      `تجدون رفقته كشف حسابكم في نهاية شهر ${month}.`,
+      '',
+      'الفواتير:',
+      ...(i.invoices.length === 0
+        ? ['- لا توجد فواتير']
+        : capped(
+            i.invoices,
+            (x) =>
+              `- ${oneLine(localizeInvoiceNumber(x.number, 'ar'))} بتاريخ ${formatDay(x.date)} : ${formatMad(x.totalCentimes, 'ar')}، المتبقي المستحق ${formatMad(x.openCentimes, 'ar')} (الاستحقاق ${formatDay(x.due)})`,
+            'ar',
+          )),
+      '',
+      `الأداءات المستلمة خلال ${month}:`,
+      ...(i.payments.length === 0 ? ['- لا توجد أداءات'] : capped(i.payments, (p) => `- ${formatDay(p.date)} : ${formatMad(p.amountCentimes, 'ar')}`, 'ar')),
+      '',
+      `الرصيد المتبقي المستحق: ${formatMad(i.balanceCentimes, 'ar')}`,
+      ...customerFooter(i.company, i.unsubUrl, 'ar'),
+    ]);
+  }
+
   return done(`Relevé de compte - ${month} - ${co}`, [
     `Bonjour ${oneLine(i.customer)},`,
     '',
@@ -168,19 +287,28 @@ export function renderC3(i: C3Input): Rendered {
     ...(i.payments.length === 0 ? ['- aucun'] : capped(i.payments, (p) => `- ${formatDay(p.date)} : ${formatMad(p.amountCentimes)}`)),
     '',
     `Solde restant dû : ${formatMad(i.balanceCentimes)}`,
-    ...customerFooter(i.company, i.unsubUrl),
+    ...customerFooter(i.company, i.unsubUrl, 'fr'),
   ]);
 }
 
 // ---- I1 owner summary --------------------------------------------------------------------------------
 
-const KIND_LABEL: Record<string, string> = {
+const KIND_LABEL_FR: Record<string, string> = {
   c1_reminder: 'rappels de paiement',
   c2_quote: 'relances de devis',
   c3_statement: 'relevés de compte',
   m1_new: 'résumés des marchés',
   m2_deadlines: 'échéances des marchés',
   i1_owner: 'résumés quotidiens',
+};
+
+const KIND_LABEL_AR: Record<string, string> = {
+  c1_reminder: 'تذكيرات بالأداء',
+  c2_quote: 'متابعات عروض الأثمان',
+  c3_statement: 'كشوفات الحساب',
+  m1_new: 'ملخصات الصفقات العمومية',
+  m2_deadlines: 'آجال الصفقات العمومية',
+  i1_owner: 'ملخصات يومية',
 };
 
 export interface I1Input {
@@ -197,11 +325,37 @@ export interface I1Input {
   queued: number;
   capped: boolean;
   unsubUrl: string;
+  lang?: MailLang;
 }
 
 export function renderI1(i: I1Input): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
   const sent = Object.entries(i.sentYesterday).filter(([, n]) => n > 0);
   const attention: string[] = [];
+
+  if (lang === 'ar') {
+    if (i.noEmailOwing > 0) attention.push(`- ${i.noEmailOwing} زبون عليه مستحقات بدون بريد إلكتروني: لن يُرسل له أي تذكير.`);
+    if (i.optedOutOwing.count > 0)
+      attention.push(`- ${i.optedOutOwing.count} زبون ألغى استقبال الرسائل الإلكترونية وعليه ${formatMad(i.optedOutOwing.openCentimes, 'ar')}: يرجى متابعته شخصياً.`);
+    if (i.maxReached > 0) attention.push(`- ${i.maxReached} زبون توصل بـ 3 تذكيرات دون أداء: لن تُرسل تذكيرات تلقائية أخرى، يرجى متابعته شخصياً.`);
+    if (i.failed > 0) attention.push(`- ${i.failed} رسالة إلكترونية فشل إرسالها.`);
+    if (i.unknown > 0) attention.push(`- ${i.unknown} رسالة إلكترونية بحالة غير معروفة (تجاوزت المهلة): يرجى التحقق قبل إعادة الإرسال.`);
+    if (i.capped) attention.push(`- تم بلوغ الحد الأقصى اليومي للإرسال: ${i.queued} رسالة في انتظار الإرسال القادم.`);
+    return done(`ملخص يوم ${formatDay(i.day)} - ${oneLine(i.company)}`, [
+      'مرحباً،',
+      '',
+      'الزبناء المتأخرون عن الأداء:',
+      ...(i.overdue.length === 0
+        ? ['- لا يوجد']
+        : capped(i.overdue, (x) => `- ${oneLine(x.customer)} : ${formatMad(x.openCentimes, 'ar')} (تأخير يصل إلى ${x.maxDays} يوماً)`, 'ar')),
+      '',
+      'الرسائل الإلكترونية المرسلة أمس:',
+      ...(sent.length === 0 ? ['- لا يوجد'] : sent.map(([k, n]) => `- ${n} ${KIND_LABEL_AR[k] ?? k}`)),
+      ...(attention.length > 0 ? ['', 'للمراجعة:', ...attention] : []),
+      ...memberFooter(i.unsubUrl, 'ar'),
+    ]);
+  }
+
   const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (i.noEmailOwing > 0) attention.push(`- ${s(i.noEmailOwing, 'client qui doit', 'clients qui doivent')} de l'argent ${i.noEmailOwing === 1 ? 'est' : 'sont'} sans e-mail : aucun rappel ne part.`);
   if (i.optedOutOwing.count > 0) attention.push(`- ${s(i.optedOutOwing.count, 'client a refusé', 'clients ont refusé')} les e-mails et ${i.optedOutOwing.count === 1 ? 'doit' : 'doivent'} ${formatMad(i.optedOutOwing.openCentimes)} : à relancer vous-même.`);
@@ -216,9 +370,9 @@ export function renderI1(i: I1Input): Rendered {
     ...(i.overdue.length === 0 ? ['- aucun'] : capped(i.overdue, (x) => `- ${oneLine(x.customer)} : ${formatMad(x.openCentimes)} (jusqu'à ${x.maxDays} jours de retard)`)),
     '',
     'E-mails envoyés hier :',
-    ...(sent.length === 0 ? ['- aucun'] : sent.map(([k, n]) => `- ${n} ${KIND_LABEL[k] ?? k}`)),
+    ...(sent.length === 0 ? ['- aucun'] : sent.map(([k, n]) => `- ${n} ${KIND_LABEL_FR[k] ?? k}`)),
     ...(attention.length > 0 ? ['', 'À regarder :', ...attention] : []),
-    ...memberFooter(i.unsubUrl),
+    ...memberFooter(i.unsubUrl, 'fr'),
   ]);
 }
 
@@ -230,10 +384,35 @@ export interface M1Input {
   notices: { reference: string; object: string; buyer: string; deadline: string | null; score: number; reasons: string[]; url: string }[];
   alerts: { label: string; newCount: number }[];
   unsubUrl: string;
+  lang?: MailLang;
 }
 
 export function renderM1(i: M1Input): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
   const alerts = i.alerts.filter((a) => a.newCount > 0);
+
+  if (lang === 'ar') {
+    return done(`الصفقات العمومية: ${i.notices.length} إعلان (إعلانات) موصى به - ${oneLine(i.company)}`, [
+      `مرحباً ${oneLine(i.person)}،`,
+      '',
+      'إعلانات جديدة موصى بها لمقاولتكم:',
+      ...(i.notices.length === 0
+        ? ['- لا يوجد']
+        : capped(
+            i.notices,
+            (n) =>
+              [
+                `- ${oneLine(n.reference)} (${n.score}/100) : ${oneLine(n.object)}`,
+                `  ${oneLine(n.buyer)}${n.deadline ? `، آخر أجل ${formatDay(n.deadline)}` : ''}`,
+                `  ${n.url}`,
+              ].join('\n'),
+            'ar',
+          )),
+      ...(alerts.length > 0 ? ['', 'عمليات البحث المحفوظة:', ...alerts.map((a) => `- ${oneLine(a.label)} : ${a.newCount} جديد`)] : []),
+      ...memberFooter(i.unsubUrl, 'ar'),
+    ]);
+  }
+
   return done(`Marchés publics : ${i.notices.length} nouvel(s) avis recommandé(s) - ${oneLine(i.company)}`, [
     `Bonjour ${oneLine(i.person)},`,
     '',
@@ -248,7 +427,7 @@ export function renderM1(i: M1Input): Rendered {
           ].join('\n'),
         )),
     ...(alerts.length > 0 ? ['', 'Vos recherches enregistrées :', ...alerts.map((a) => `- ${oneLine(a.label)} : ${a.newCount} nouveau(x)`)] : []),
-    ...memberFooter(i.unsubUrl),
+    ...memberFooter(i.unsubUrl, 'fr'),
   ]);
 }
 
@@ -259,9 +438,24 @@ export interface M2Input {
   person: string;
   items: { reference: string; object: string; buyer: string; deadline: string; url: string }[];
   unsubUrl: string;
+  lang?: MailLang;
 }
 
 export function renderM2(i: M2Input): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
+
+  if (lang === 'ar') {
+    return done(`الصفقات العمومية: آخر الآجال لهذا الأسبوع - ${oneLine(i.company)}`, [
+      `مرحباً ${oneLine(i.person)}،`,
+      '',
+      'آخر الآجال لهذا الأسبوع:',
+      ...(i.items.length === 0
+        ? ['- لا يوجد']
+        : capped(i.items, (n) => `- ${formatDay(n.deadline)} : ${oneLine(n.reference)}، ${oneLine(n.object)} (${oneLine(n.buyer)})\n  ${n.url}`, 'ar')),
+      ...memberFooter(i.unsubUrl, 'ar'),
+    ]);
+  }
+
   return done(`Marchés publics : dates limites de la semaine - ${oneLine(i.company)}`, [
     `Bonjour ${oneLine(i.person)},`,
     '',
@@ -269,6 +463,6 @@ export function renderM2(i: M2Input): Rendered {
     ...(i.items.length === 0
       ? ['- aucune']
       : capped(i.items, (n) => `- ${formatDay(n.deadline)} : ${oneLine(n.reference)}, ${oneLine(n.object)} (${oneLine(n.buyer)})\n  ${n.url}`)),
-    ...memberFooter(i.unsubUrl),
+    ...memberFooter(i.unsubUrl, 'fr'),
   ]);
 }

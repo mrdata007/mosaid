@@ -142,6 +142,9 @@ export const AUDITED_TABLES = [
   // plans
   'company_ai_doc_packs',
   'company_plan_tier_events',
+  // sage-task-3
+  'bank_statements', 'bank_statement_lines',
+  'bank_matches',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
