@@ -276,3 +276,135 @@ describe('0251: a sales.own-only rep gets the name and nothing else; aggregate c
     expect(await total('chef_chantier')).toEqual([1, 1]); // his chantier
   });
 });
+
+describe('R2-T11-001 (0405): API chatter and linked Drive docs enforce app.can_see_project', () => {
+  let docSiteB = '';
+  let docReg = '';
+
+  const call = async (name: string, token: string, payload: object) => {
+    const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+    return { status: res.statusCode, body: res.json() as Record<string, unknown> };
+  };
+
+  const seedLinkedDoc = async (folder: string, name: string, recordId: string): Promise<string> => {
+    const ownerCtx = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
+    const fileId = randomUUID();
+    const sha = `${fileId.replace(/-/g, '')}${fileId.replace(/-/g, '')}`;
+    const key = (
+      await t.asUser(ownerCtx, (q) => q<{ v: string }>(`SELECT key_id::text AS v FROM app.drive_upload_key(gen_random_uuid(), $1)`, [`k1:${'A'.repeat(80)}`]))
+    )[0]!.v;
+    await t.asUser(ownerCtx, (q) =>
+      q(`SELECT app.register_file($1, 'drive', 'application/pdf', 100, $2, 'aesgcm-v1', $3)`, [fileId, sha, key]),
+    );
+    return (
+      await t.asUser(ownerCtx, (q) =>
+        q<{ id: string }>(`SELECT app.drive_create_document_once($1, $2, $3, $4, 'project', $5, NULL, NULL, NULL)::text AS id`, [
+          randomUUID(),
+          folder,
+          name,
+          fileId,
+          recordId,
+        ]),
+      )
+    )[0]!.id;
+  };
+
+  beforeAll(async () => {
+    const owner = tok('owner');
+    const ownerCtx = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
+    // Grant production projects.manage + tasks.manage + chatter.post + drive.view (explicitly NO sites.view_all).
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO public.role_permissions (company_id, role_id, permission_code)
+         SELECT $1, $2, p FROM unnest(ARRAY['projects.manage', 'sale_prices.view', 'tasks.manage', 'chatter.post', 'drive.view']) AS p
+         ON CONFLICT DO NOTHING`,
+        [A.companyId, A.roleIds.production],
+      ),
+    );
+    const activityTypeId = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM public.activity_types WHERE company_id = $1 AND key = 'todo' LIMIT 1`, [A.companyId]))
+    )[0]!.id;
+    const folder = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM public.drive_folders WHERE company_id = $1 AND system_key = 'projets'`, [A.companyId]))
+    )[0]!.id;
+    await t.asUser(ownerCtx, (q) =>
+      q(`SELECT app.drive_set_folder_access($1, $2::jsonb)`, [
+        folder,
+        JSON.stringify([{ role_id: A.roleIds.production, level: 'read' }]),
+      ]),
+    );
+
+    for (const [recordType, recordId, body] of [
+      ['project', siteB, 'Note confidentielle Chantier B'],
+      ['project_task', taskSiteB, 'Note confidentielle Tâche B'],
+      ['project', regProject, 'Note Projet Siège'],
+      ['project_task', taskReg, 'Note Tâche Siège'],
+    ] as const) {
+      await data('notes.post', owner, { recordType, recordId, body, clientEventId: randomUUID() });
+      await t.asUser(ownerCtx, (q) =>
+        q(`SELECT app.plan_activity($1, $2, $3, $4, '', current_date, $5, $6)`, [recordType, recordId, activityTypeId, `Act ${body}`, A.userIds.owner, randomUUID()]),
+      );
+    }
+
+    docSiteB = await seedLinkedDoc(folder, 'Secret Chantier B.pdf', siteB);
+    docReg = await seedLinkedDoc(folder, 'Doc Projet Siège.pdf', regProject);
+  });
+
+  it('production (no sites.view_all, non-member of siteB) is blocked from chatter.thread, notes.post, activities.for_record, and drive.record_documents for hidden chantier B and its tasks', async () => {
+    const prod = tok('production');
+
+    for (const [recordType, recordId] of [
+      ['project', siteB],
+      ['project_task', taskSiteB],
+    ] as const) {
+      expect(await call('chatter.thread', prod, { recordType, recordId }), `chatter.thread ${recordType}`).toMatchObject({
+        status: 404,
+        body: { code: 'not_found' },
+      });
+      expect(
+        await call('notes.post', prod, { recordType, recordId, body: 'Intrusion API', clientEventId: randomUUID() }),
+        `notes.post ${recordType}`,
+      ).toMatchObject({
+        status: 404,
+        body: { code: 'not_found' },
+      });
+      expect(await call('activities.for_record', prod, { recordType, recordId }), `activities.for_record ${recordType}`).toMatchObject({
+        status: 404,
+        body: { code: 'not_found' },
+      });
+      expect(await data<{ count: number; rows: unknown[] }>('drive.record_documents', prod, { recordType, recordId }), `drive.record_documents ${recordType}`).toEqual({
+        count: 0,
+        rows: [],
+      });
+    }
+  });
+
+  it('production still accesses chatter and linked Drive docs on visible regular project and task; owner still accesses siteB', async () => {
+    const prod = tok('production');
+    const owner = tok('owner');
+
+    for (const [recordType, recordId] of [
+      ['project', regProject],
+      ['project_task', taskReg],
+    ] as const) {
+      expect((await call('chatter.thread', prod, { recordType, recordId })).status).toBe(200);
+      expect((await call('notes.post', prod, { recordType, recordId, body: 'Note OK', clientEventId: randomUUID() })).status).toBe(200);
+      expect((await call('activities.for_record', prod, { recordType, recordId })).status).toBe(200);
+    }
+    const prodDocs = await data<{ count: number; rows: { id: string }[] }>('drive.record_documents', prod, { recordType: 'project', recordId: regProject });
+    expect(prodDocs.count).toBe(1);
+    expect(prodDocs.rows.map((r) => r.id)).toEqual([docReg]);
+
+    for (const [recordType, recordId] of [
+      ['project', siteB],
+      ['project_task', taskSiteB],
+    ] as const) {
+      expect((await call('chatter.thread', owner, { recordType, recordId })).status).toBe(200);
+      expect((await call('activities.for_record', owner, { recordType, recordId })).status).toBe(200);
+    }
+    const ownerDocs = await data<{ count: number; rows: { id: string }[] }>('drive.record_documents', owner, { recordType: 'project', recordId: siteB });
+    expect(ownerDocs.count).toBe(1);
+    expect(ownerDocs.rows.map((r) => r.id)).toEqual([docSiteB]);
+  });
+});
+
