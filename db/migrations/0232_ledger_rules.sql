@@ -73,6 +73,8 @@ UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{516}' WHERE key = 'c
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{514}' WHERE key IN ('bank', 'cheques_issued');
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{511}' WHERE key IN ('cheques_in_hand', 'cheques_deposited', 'notes_deposited');
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{31}' WHERE key LIKE 'stock\_%';
+-- Verdict A3: variation keys take a class 6 or 7 account (stock keys a 31x stock account, above).
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6,7}' WHERE key LIKE 'var\_%';
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{34,44}' WHERE key LIKE 'vat\_%' AND key <> 'vat_lost_charge';
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6}' WHERE key = 'vat_lost_charge';
 
@@ -581,7 +583,8 @@ CREATE FUNCTION app.save_ledger_settings(p_fields jsonb) RETURNS void
           s.fiscal_start_month := (v #>> '{}')::int;
         WHEN 'stock_posting' THEN
           IF jsonb_typeof(v) <> 'string' OR (v #>> '{}') NOT IN ('monthly', 'per_move') THEN RAISE EXCEPTION 'invalid_event'; END IF;
-          IF (v #>> '{}') <> s.stock_posting AND s.live THEN
+          -- Verdict A4: keyed on "entries exist" (or live), not on live alone: a paused ledger cannot switch with entries booked.
+          IF (v #>> '{}') <> s.stock_posting AND (s.live OR EXISTS (SELECT 1 FROM public.ledger_entries e WHERE e.company_id = v_company)) THEN
             SELECT coalesce(min(p.start_date), s.books_start) INTO v_from
               FROM public.fiscal_periods p WHERE p.company_id = v_company AND p.status = 'open';
             IF v_from IS NULL OR EXISTS (SELECT 1 FROM public.stock_movements m

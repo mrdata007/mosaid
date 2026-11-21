@@ -306,6 +306,33 @@ describe('Block A verdict F1 and the stock-account guard', () => {
   });
 });
 
+describe('Task 7 verdict A3 / A4', () => {
+  it('A3: stock keys only take a 31x account, variation keys only a class 6 or 7 account', async () => {
+    const o = as(C, 'owner');
+    for (const k of ['stock_goods', 'stock_raw', 'stock_consumable', 'stock_packaging', 'stock_finished']) {
+      await expect(saveRule(o, k, [null, null], null, await idOf(C, '7111'))).rejects.toThrow('invalid_event');
+      await expect(saveRule(o, k, [null, null], null, await idOf(C, '5161'))).rejects.toThrow('invalid_event');
+    }
+    for (const k of ['var_goods', 'var_raw', 'var_consumable', 'var_packaging', 'var_finished']) {
+      await expect(saveRule(o, k, [null, null], null, await idOf(C, '3111'))).rejects.toThrow('invalid_event');
+      await expect(saveRule(o, k, [null, null], null, await idOf(C, '5141'))).rejects.toThrow('invalid_event');
+    }
+    // the defaults themselves are inside their class (class 7 for the finished-goods variation)
+    await saveRule(o, 'var_finished', [null, null], null, await idOf(C, '71321'));
+    await saveRule(o, 'var_goods', [null, null], null, await idOf(C, '6114'));
+  });
+
+  it('A4: a paused ledger (live = false) with entries booked cannot switch stock_posting; (the free cases are in the settings tests below)', async () => {
+    await t.asAdmin((q) => q('UPDATE ledger_settings SET live = false WHERE company_id = $1', [A.companyId]));
+    try {
+      await expect(saveSettings(owner(), { stock_posting: 'per_move' })).rejects.toThrow('invalid_transition');
+      await expect(saveSettings(owner(), { stock_posting: 'sometimes' })).rejects.toThrow('invalid_event');
+    } finally {
+      await t.asAdmin((q) => q('UPDATE ledger_settings SET live = true WHERE company_id = $1', [A.companyId]));
+    }
+  });
+});
+
 describe('settings', () => {
   it('defaults: stock_posting monthly, vat regime encaissement, cash ceilings 5 000 / 50 000 DH', async () => {
     const s = await rows<Record<string, unknown>>(`SELECT * FROM ledger_settings WHERE company_id = $1`, [B.companyId]);
