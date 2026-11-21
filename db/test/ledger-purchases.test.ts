@@ -429,6 +429,22 @@ describe('expenses', () => {
 });
 
 describe('cancel without a confirm entry', () => {
+  it('pre-start expense cancelled after go-live: nothing posted, purchase_vat stays 0', async () => {
+    const E = await fresh({ on: false });
+    const id = await confirmExpense(E, expenseFields(E, { expense_date: '2025-01-10' }));
+    await ledgerOn(t, E.co.companyId, '2025-02-01');
+    await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'erreur')`, [id]));
+    expect(await countEntries(E.co.companyId)).toBe(0);
+    await expectClean(E);
+  });
+
+  it('a bill choice made after confirmation is refused (option and line account)', async () => {
+    const draft = await propose(A, header(A, 12000, 2000), [freeLine(12000, 2000)]);
+    const [line] = await lineIds(draft);
+    await confirmBill(A, draft);
+    await expect(setLineAccount(A.as('achats'), line!, await accountId(A, '6131'), true)).rejects.toThrow('already_decided');
+  });
+
   it('confirmed while the ledger was paused, cancelled while live: no entry, no source-event row, checks clean; a replay would book confirm then cancel', async () => {
     const E = await fresh();
     await rows('UPDATE ledger_settings SET live = false WHERE company_id = $1', [E.co.companyId]);

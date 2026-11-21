@@ -19,7 +19,8 @@
 --   credit note    the bill's accounts with the sides swapped (reason `return`, the default); reason `discount` (kept in
 --                  ledger_document_options, target supplier_invoice): purchase_discount_goods for goods items,
 --                  purchase_discount_materials for the others.
---   opening        journal AN, origin `opening`: Dr opening_balance / Cr suppliers.
+--   opening        journal AN, origin `opening`, late = refuse (like the sales opening: it never slides to another day):
+--                  Dr opening_balance / Cr suppliers.
 --   expense        source `expense`, event `confirm`: journal CS (paid from a cash box) or BQ (bank). Dr the account of the
 --                  category (rule expense_default scoped by expense category, else the default row) for total minus VAT,
 --                  Dr the recoverable VAT when deductible, Cr cash (the box on the line) or bank for the total. VAT is NOT
@@ -36,6 +37,8 @@
 -- (rows payables, purchase_vat, and the information row expenses_on_default_account; same columns as app.ledger_checks,
 -- which the lead unions later).
 --
+-- NOTE (integration): purchase_vat is partly circular by design (expected = booked + VAT of documents with no source-event
+--   row), so it catches a missing entry, not a wrong one; the document-side totals are the payables row.
 -- TODO(lead-merge): union app._ledger_checks_purchases into app.ledger_checks.
 -- TODO(lead-merge): payables expects supplier payments not bounced / cancelled, except LCN still in 4415 (recorded /
 --   deposited); align with Task 6's treasury rows when they are merged.
@@ -139,7 +142,7 @@ CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_t
       ON CONFLICT (company_id, target_type, target_id) DO UPDATE SET credit_note_reason = EXCLUDED.credit_note_reason
       RETURNING id INTO v_id;
     ELSIF p_target_type = 'supplier_invoice' THEN
-      SELECT * INTO sinv FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = p_target_id;
+      SELECT * INTO sinv FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = p_target_id FOR UPDATE;
       IF NOT FOUND THEN
         RAISE EXCEPTION 'not_found';
       END IF;
@@ -230,7 +233,7 @@ CREATE FUNCTION app.set_bill_line_account_once(p_event uuid, p_line_id uuid, p_a
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = ln.supplier_invoice_id;
+    SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = ln.supplier_invoice_id FOR UPDATE;
     SELECT * INTO acc FROM public.ledger_accounts a WHERE a.company_id = v_company AND a.id = p_account_id;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
@@ -376,7 +379,7 @@ CREATE FUNCTION app._ledger_lines_supplier_invoice(p_id uuid) RETURNS jsonb
     IF s.kind = 'opening' THEN
       v_open := (app._ledger_rule(s.company_id, 'opening_balance')).account_id;
       RETURN jsonb_build_object(
-        'journal', 'AN', 'date', s.invoice_date, 'doc_date', s.invoice_date, 'origin', 'opening', 'late', 'slide',
+        'journal', 'AN', 'date', s.invoice_date, 'doc_date', s.invoice_date, 'origin', 'opening', 'late', 'refuse',
         'label', 'Solde fournisseur d''ouverture',
         'lines', jsonb_build_array(
           jsonb_build_object('account_id', v_open, 'debit', s.total_centimes, 'label', 'Solde d''ouverture'),
@@ -685,6 +688,7 @@ CREATE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NULL)
         - coalesce((SELECT sum(x.vat_centimes)
                       FROM public.expenses x CROSS JOIN LATERAL app._ledger_expense_rule(x.id) g
                      WHERE x.company_id = v_company AND x.status::text = 'cancelled' AND g.deductible
+                       AND x.expense_date >= v_start
                        AND app._casablanca_day(x.cancelled_at) >= v_start
                        AND (p_as_of IS NULL OR app._casablanca_day(x.cancelled_at) <= p_as_of)
                        AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
