@@ -1,13 +1,13 @@
 # READY-ledger.md
 
-- **Branch:** `gemini/ledger-integrate` (cut from latest `origin/main` @ `a6d20d7`)
-- **Source:** `origin/night-shift/2026-11-20-ledger` (`82da2d0`; verified all 12 sub-branches `-t4`..`-t16` have 0 commits ahead of `82da2d0`)
-- **Plan:** `docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md` updated to **Revision 6 (as built)** with renumbered migrations `0300`–`0313`
+- **Branch:** `gemini/ledger-integrate` (merged with latest `origin/main` @ `aab6d55`)
+- **Source:** `origin/night-shift/2026-11-20-ledger` (`82da2d0`; verified all 12 sub-branches `-t4`..`-t16` have 0 commits ahead of `82da2d0`) + Codex review (`codex/ledger-review` @ `7ebc0a08`) fixes in `0314_ledger_review_fixes.sql`
+- **Plan:** `docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md` updated to **Revision 6 (as built)** with renumbered migrations `0300`–`0314`
 - **Untouched per rules:** `api/test/health.test.ts`, `STATUS.md`, `DECISIONS.md`, `db/README.md`, `main`
 
 ---
 
-## 1. Migration Map (`0230`–`0243` → `0300`–`0313`)
+## 1. Migration Map (`0230`–`0243` → `0300`–`0314`)
 
 | Old (`night-shift/2026-11-20-ledger`) | New (`gemini/ledger-integrate`) | Purpose |
 |---|---|---|
@@ -25,39 +25,36 @@
 | `0241_ledger_vat.sql` | `0311_ledger_vat.sql` | VAT return, relevé des déductions, CSV, declaration, settings history |
 | `0242_expense_cash_events.sql` | `0312_expense_cash_events.sql` | Expense & cash replay-safe `*_once` wrappers |
 | `0243_ledger_checks_union.sql` | `0313_ledger_checks_union.sql` | Unified `app.ledger_checks` across all areas |
+| *(review fix)* | `0314_ledger_review_fixes.sql` | Codex independent review (`7ebc0a08`) fixes for Findings 1–5 |
 
 ---
 
-## 2. What Changed During Rebase onto `main` (`a6d20d7`)
+## 2. Codex Independent Review (`7ebc0a08`) — All 7 Findings FIXED
 
-- **Zero SQL function overlaps** between the 14 ledger migrations (`0300`–`0313`) and all `main` migrations since merge-base `05a9891` (`0214`–`0263`). No `main` migration was edited.
-- **3-way merged 15 shared files cleanly**, resolving 3 straightforward conflicts:
-  - `api/src/executor.ts`: preserved `main`'s `opStatement()` (`prepare` hook for `bank_accounts.*`) inside the ledger's `try/catch` mapping PostgreSQL `57014` (`query_canceled`) on `LEDGER_LONG_OPS` (`ledger.activate`, `ledger.activate_check`) to HTTP 409 `ledger_cli_required`.
-  - `api/src/registry/index.ts`: kept both `BANK_ACCOUNTS_ENTRIES` (`main`) and `LEDGER_ENTRIES` (`ledger`).
-  - `contract/src/index.ts`: kept `VOICE_CHAT_OPS`, `BANK_ACCOUNTS_OPS` (`main`), and `LEDGER_OPS` (`ledger`) in imports, exports, and `ALL_OPS`.
-- **Updated renumbered migration file references** in:
-  - `db/test/ledger-rules.test.ts` (`0300`, `0301`, `0302`)
-  - `db/test/cgnc-chart.test.ts` (`0301`)
-  - `db/test/ledger-purchases.test.ts` (`0304`)
-  - `db/migrations/0313_ledger_checks_union.sql` (header comment)
-  - `docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md` (Revision 6 migrations note)
-- **Verified core invariants:**
-  - Read-only / permission-gated: users without `ledger.view` get `403 forbidden_role` and 0 RLS rows; `app_user` cannot write any ledger table; `ledger.view` / `ledger.post_manual` / `ledger.setup` / `periods.close` are non-connector-safe and non-shop-safe.
-  - Integer centimes only (`bigint`), never recomputes document totals (`ht / vat / ttc_centimes`, `total_centimes`, `vat_centimes`, `value_centimes` copied verbatim).
-  - Debits always equal credits (enforced inside `app._ledger_post` AND by statement trigger on `ledger_lines`; direct 1-sided `INSERT` even as `app_owner` raises `unbalanced_entry`).
+| # | Severity | Finding | Status | Fix | Tests |
+|---:|---|---|---|---|---|
+| **1** | Blocker | Instalments can declare more VAT than the whole invoice | **FIXED** | `0314_ledger_review_fixes.sql`: `_ledger_vat_sales` and `_ledger_vat_ded_rows` compute exact cumulative VAT entitlement from cumulative settled amounts, bounded by invoiced/billed VAT (`least(v_vp, greatest(0, round(v_tot_a::numeric * v_vp / v_tp)::bigint))`), emitting only the delta from prior declarations. Updated `db/test/ledger-vat.test.ts:409` (`3809` → `3810`, exact cumulative rounding, life total `200000`). | `db/test/ledger-review-fixes.test.ts` (3 tests: Codex 9×3+1×3 Jan/Feb sales repro, multi-rate 20%+10% sales, purchases 9×3+1×3 + cancellation reversal) + `db/test/ledger-vat.test.ts` (47/47) |
+| **2** | Blocker | Return reverses the wrong revenue/purchase account after rule change | **FIXED** | `0314_ledger_review_fixes.sql`: `_ledger_lines_invoice` and `_ledger_lines_supplier_invoice` look up the original posted ledger entry for linked credit notes (`reason <> 'discount'`) and reuse its exact original accounts (`customer`/`supplier`, revenue/purchase, VAT) and `project_id` (both full and partial returns). Commercial discounts (`reason = 'discount'`) keep their separate discount accounts. | `db/test/ledger-review-fixes.test.ts` (2 tests: sales partial+remaining return after `sales_no_item` 7124→7111 change + commercial discount 7129; supplier partial return after `purchase_no_item` rule change) |
+| **3** | Blocker | Audit history discloses restricted ledger data (`vat_returns`, withholdings, etc.) | **FIXED** | `0314_ledger_review_fixes.sql`: registered all 14 audited ledger tables (`ledger_accounts`, `ledger_journals`, `fiscal_years`, `fiscal_periods`, `ledger_settings`, `ledger_account_rules`, `ledger_item_natures`, `ledger_document_options`, `ledger_line_accounts`, `ledger_vat_withholdings`, `ledger_activations`, `ledger_opening_vat`, `ledger_vat_settings_history`, `vat_returns`) in `public.audit_read_rules` with `permission_code = 'ledger.view'`. Also tightened finance-role assertion in `db/test/ledger-core.test.ts:418`. | `db/test/ledger-review-fixes.test.ts` (SQL allowed/denied roles) + `api/test/ledger-ops.test.ts` (Finding 3 audit API probe for allowed owner vs denied `audit.view`-only role) |
+| **4** | Blocker | Later cancellation rewrites cash VAT ceiling for an earlier month | **FIXED** | `0314_ledger_review_fixes.sql`: added `app._ledger_vat_cash_over(..., p_as_of date)` filtering cash payments by `eff <= p_as_of AND (ended IS NULL OR ended > p_as_of)` and cash expenses by `expense_date <= p_as_of AND (confirmed OR cancel_day > p_as_of)`; wired into `_ledger_vat_ded_rows` for both bills and expenses. | `db/test/ledger-review-fixes.test.ts` (open historical March report stays 83,333 after later cancellation; cancellation month after frozen March recognises −80,000 + 36,667 = −43,333) |
+| **5** | High | API can execute an activation D6 reserves for the CLI | **FIXED** | `0314_ledger_review_fixes.sql`: added `ledger_settings.cli_activation_required`, `app._ledger_requires_cli_activation` (flag OR >3,000 post-start replayable events), and up-front `ledger_cli_required` guard in `app.ledger_activate` BEFORE any work when `app.ledger_cli <> 'on'` (dry-runs >10 s also set `cli_activation_required = true`). `api/src/cli/ledger-activate.ts` sets `app.ledger_cli = 'on'`; `api/src/executor.ts` sets `app.ledger_cli = 'off'`. | `db/test/ledger-review-fixes.test.ts` (SQL refusal with 0 fiscal years/activations created, CLI flag succeeds) + `api/test/ledger-ops.test.ts` (both `ledger.activate_check` and `ledger.activate` return `409 ledger_cli_required` up front; CLI succeeds) |
+| **6** | High | 3 TODO report reconciliations and unfinished web screens | **FIXED** | Completed all 3 TODO reconciliations in `db/test/ledger-reports.test.ts` against a real replayed dossier (3421 closing = `ledger_checks` receivables, full activation replay bilan/CPC balance, CPC net result = `close_fiscal_year_once` 1191 posting + 2026 opening AN). Kept all CGNC ledger web screens hidden in pilot/prod (`replicaOnly: true`, showing "not built" in replica mode) and documented explicitly in `web/src/apps/registry.ts`. | `db/test/ledger-reports.test.ts` (31/31 passed, 0 TODOs) |
+| **7** | Medium | Large aggregate totals fail API safe-integer validation (`output_mismatch`) | **FIXED** | Exact base-10 string centimes wire format (`ExactCentimes = z.string().regex(/^-?\d+$/)` in `contract/src/ops/ledger.ts`, SQL `::text` casts in `api/src/registry/ledger.ts`) for all aggregate report & check outputs (`account_lines`, `trial_balance`, `partner_ledger`, `balance_sheet`, `cpc`, `vat_return`, `checks`, `partner_checks`, `close_checklist`). | `api/test/ledger-ops.test.ts` (Finding 7: 91 postings of `100_000_000_000_000` centimes = `"9100000000000000"` > `Number.MAX_SAFE_INTEGER` succeed through `trial_balance`, `account_lines`, and `balance_sheet`) |
 
 ---
 
-## 3. Verification & Test Numbers
+## 3. Verification & Test Numbers (PostgreSQL 16 + PGlite)
 
-- **Typecheck (`tsc --noEmit`):** `contract` PASS · `db` PASS · `api` PASS · `web` PASS (0 errors across all 4 packages).
-- **`contract` (`npm test`):** 26/26 files, **228/228 passed**.
-- **`db` (ledger + meta + main regression suites, `--hookTimeout=60000 --maxWorkers=2`):**
-  - All 17 ledger & meta suites: **426/426 passed** (3 `todo` in `ledger-reports.test.ts`): `cgnc-chart` (16), `expense-cash-events` (8), `ledger-core` (29), `ledger-rules` (32), `ledger-sales` (18), `ledger-purchases` (33), `ledger-treasury` (37), `ledger-stock` (passed), `ledger-activation` (passed), `ledger-periods` (passed), `ledger-manual` (21), `ledger-reports` (33 + 3 todo), `ledger-vat` (passed), `audit` (passed), `permission-matrix` (passed), `permission-meta` (13), `rls-meta` (7).
-  - Main regression suites (`audit-privacy`, `bank-accounts`, `invoices`, `delivery-returns`, `cash`, `departments-and-pricing`, `admin-without-costs`, `groundwork`): verified green.
-  - *(Note: `*.concurrent.test.ts` require a live PG 16 `TEST_DATABASE_URL` and stay skipped on PGlite.)*
-- **`api` (ledger + meta + touched suites, `--hookTimeout=60000 --maxWorkers=2`):** 10/10 files, **145/145 passed** (`ledger-ops` 28, `ledger-errors` 10, `expense-cash-ops` 13, `setup-ops` 26 [full 14-role × all-ops matrix + shop probe + plan gates], `registry-meta` 7, `auth` 22, `executor` 10, `inventory-flow` 7, `items-v6` 18, `bank-accounts` 4). *(Note: `api/test/health.test.ts` was left untouched per rules and still pins `0263` until the lead updates it on merge.)*
-- **`web`:** `npm run lint` (**PASS**, 0 warnings/errors) · `npm run build` (**PASS**, bundle budget & `no-admin-in-app` clean) · touched suites (`shell.test.tsx`, `parametres/__tests__/*`, `i18n/*`): 11/11 files, **198/198 passed**.
+- **Typecheck (`tsc --noEmit`):** `contract` PASS · `db` PASS · `api` PASS (0 errors).
+- **`contract` (`vitest run`):** 26/26 files, **228/228 passed**.
+- **`db` on PostgreSQL 16 (`TEST_DATABASE_URL`, Docker `postgres:16`):**
+  - All 19 ledger, chart, expense/cash, audit-privacy & permission suites: **415/415 passed, 0 TODOs** (including all 3 PG16 concurrency suites: `ledger-periods.concurrent`, `ledger-activation.concurrent`, `ledger-manual.concurrent`, plus `ledger-review-fixes` 8/8, `ledger-reports` 31/31, `ledger-vat` 47/47, `ledger-activation` 41/41, `ledger-core` 29/29).
+  - Security & meta suites (`permission-matrix` 19, `audit` 9, `permission-meta` 13, `rls-meta` 7): **4/4 files, 48/48 passed**.
+- **`db` on PGlite:** `ledger-review-fixes` (8), `ledger-reports` (31), `ledger-core` (29), `audit-privacy` (5): **4/4 files, 73/73 passed**.
+- **`api` on PostgreSQL 16 (`TEST_DATABASE_URL`, Node `v24.22.3`):**
+  - `ledger-ops` (31/31, including Findings 3, 5, 7), `setup-ops` (26/26 — full 14-role × all-ops matrix + shop probe + plan gates), `ledger-errors` (10/10), `registry-meta` (7/7): **4/4 files, 74/74 passed**.
+- **`api` on PGlite (Node `v24.22.3`):**
+  - `ledger-ops` (31), `expense-cash-ops` (13), `audit-privacy` (2), `health` (5), `bigint-columns` (1): **5/5 files, 52/52 passed**.
 
 ---
 

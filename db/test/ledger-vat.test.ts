@@ -401,12 +401,12 @@ describe('VAT withheld at source, penalty, retenue de garantie (D7 d, e, f)', ()
     await expectLedgerClean(t, owner(D));
   });
 
-  it('with penalty_vat_due off: April 191429 (no 476 at the first payment), the last allocation takes the rest (June +3809), life total 200000', async () => {
+  it('with penalty_vat_due off: April 191429 (no 476 at the first payment), the last allocation takes the rest (June +3810), life total 200000', async () => {
     const { D, inv, hb } = await decompteCo({ penalty_vat_due: false });
     const [, apr, may, jun] = await runDecompteLife(D, inv, hb);
     expect(lineVat(apr!, 'collected', 'sales', 2000)).toBe(41429);
     expect(total(apr!, 'collected')).toBe(191429);
-    expect(total(jun!, 'collected')).toBe(3809);
+    expect(total(jun!, 'collected')).toBe(3810);
     expect(total(apr!, 'collected') + total(may!, 'collected') + total(jun!, 'collected')).toBe(200000);
   });
 

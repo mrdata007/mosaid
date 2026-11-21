@@ -10,7 +10,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerCoreClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
+import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine } from './fixtures/invoicing.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -473,9 +474,142 @@ describe('rights, read only, isolation', () => {
   });
 });
 
-// Tests of the plan that need document postings or later tasks (they wait for the builders of Tasks 4-8 / 10).
-describe('waiting for other tasks', () => {
-  it.todo('trial balance: the closing of 3421 equals the receivables check of ledger_checks (waits Task 4: the check row and invoice postings)');
-  it.todo('the plan fixture = the Task 8 activation history (replay of documents), every report on it (waits Task 8)');
-  it.todo('CPC result = the amount close_fiscal_year_once posts to 1191 / 1199, and the pair it writes is read as the opening (waits Task 10)');
+// Integrated report reconciliations on a real replayed dossier (Finding 6: replaces the 3 TODOs).
+describe('integrated report reconciliations on replayed dossier', () => {
+  it('reconciles 3421 closing to ledger_checks receivables, full activation replay reports, and CPC result to 1191/1199 year-close + opening pair', async () => {
+    const c = await seedInvoicing(t, 'Reconcile Co');
+    const own = c.as('owner');
+    await t.asAdmin((q) => q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [c.co.companyId]));
+    await t.asUser(own, (q) => q(`SELECT app.set_company_cost_basis('ht')`));
+    await t.asAdmin((q) => q(`UPDATE suppliers SET tax_id = '12345678' WHERE id = $1`, [c.p.supplier]));
+
+    const register = (
+      await t.asUser(c.as('admin'), (q) => q<{ v: string }>(`SELECT app.create_cash_register('Caisse')::text AS v`))
+    )[0]!.v;
+    const category = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(
+          `INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Loyer', 'icons/home.svg') RETURNING id::text AS id`,
+          [c.co.companyId],
+        ),
+      )
+    )[0]!.id;
+
+    // Seed real business documents in 2025 BEFORE activating the ledger (so activation replays them!)
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 500000, '2025-01-02'::date)`, [register]));
+
+    // 1. Sales invoice: 100,000 HT + 20,000 VAT = 120,000 TTC
+    const inv1 = await createInvoice(t, c.as('office'), c.p.customer, [serviceLine(100000, 'Prestation annuelle', { vat_rate_bp: 2000 })], '2025-03-10');
+    await approveInvoiceText(t, c, inv1);
+    await postInvoice(t, c.as('office'), inv1, c.cat.warehouse);
+
+    // Partial customer payment: 70,000 transfer -> 50,000 remains open on 3421
+    await t.asUser(c.as('office'), (q) =>
+      q(
+        `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, 70000, '2025-03-20'::date, '{}'::jsonb, NULL, $2::jsonb, NULL, NULL)`,
+        [c.p.customer, JSON.stringify([{ document_id: inv1, amount_centimes: 70000 }])],
+      ),
+    );
+
+    // 2. Supplier bill: 48,000 TTC (40,000 HT + 8,000 VAT)
+    const billId = (
+      await t.asUser(c.as('achats'), (q) =>
+        q<{ v: string }>(
+          `SELECT app.propose_supplier_invoice($1, 'test/b.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice'::app.payable_kind)::text AS v`,
+          [
+            randomUUID(),
+            JSON.stringify({ supplier_id: c.p.supplier, supplier_ref: 'F-REC-1', invoice_date: '2025-04-05', total_centimes: 48000, vat_centimes: 8000 }),
+            JSON.stringify([{ description: 'Sous-traitance', line_total_centimes: 48000, vat_centimes: 8000, vat_rate_bp: 2000 }]),
+          ],
+        ),
+      )
+    )[0]!.v;
+    await t.asUser(c.as('achats'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [billId]));
+
+    // 3. Cash expense: 12,000 TTC (10,000 HT + 2,000 VAT)
+    const expId = (
+      await t.asUser(c.as('driver'), (q) =>
+        q<{ v: string }>(`SELECT app.propose_expense($1, 'test/e.jpg', NULL, '{}'::jsonb)::text AS v`, [randomUUID()]),
+      )
+    )[0]!.v;
+    await t.asUser(c.as('admin'), (q) =>
+      q(`SELECT app.confirm_expense($1, $2::jsonb)`, [
+        expId,
+        JSON.stringify({
+          total_centimes: 12000,
+          vat_centimes: 2000,
+          vat_rate_bp: 2000,
+          expense_date: '2025-05-10',
+          paid_from: 'cash',
+          cash_register_id: register,
+          category_id: category,
+          supplier_id: c.p.supplier,
+        }),
+      ]),
+    );
+
+    // Activate ledger from 2025-01-01 (replays all documents above!)
+    await t.asUser(own, (q) => q(`SELECT app.ledger_activate_once($1, '2025-01-01'::date, true)`, [randomUUID()]));
+    await expectLedgerClean(t, own);
+
+    // Check 1: Trial balance closing of 3421 equals receivables check of ledger_checks
+    const tb2025 = await tb(own, '2025-01-01', '2025-12-31');
+    const row3421 = tb2025.find((r) => r.account_code === '3421')!;
+    const closing3421 = Number(row3421.closing_debit) - Number(row3421.closing_credit);
+    const checks = await t.asUser(own, (q) =>
+      q<{ code: string; expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+        `SELECT code, expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks('2025-12-31'::date)`,
+      ),
+    );
+    const recCheck = checks.find((r) => r.code === 'receivables')!;
+    expect(closing3421).toBe(50000);
+    expect(Number(recCheck.expected_centimes)).toBe(closing3421);
+    expect(Number(recCheck.actual_centimes)).toBe(closing3421);
+    expect(Number(recCheck.diff_centimes)).toBe(0);
+
+    // Check 2: Every report on the replayed dossier balances (bilan Actif == Passif, CPC net result = 100,000 - 40,000 - 10,000 = 50,000)
+    const bs2025 = await sheet(own, '2025-12-31');
+    expect(line(bs2025, 'bilan_actif', 'TOTAL ACTIF')).toBe(line(bs2025, 'bilan_passif', 'TOTAL PASSIF'));
+    const cpc2025 = await cpc(own, '2025-01-01', '2025-12-31');
+    const cpcNet = Number(cpc2025.find((r) => r.ord === 47)!.amount);
+    expect(cpcNet).toBe(50000);
+
+    // Clear technical opening account 8900 into capital 1111 before year close (Decision 1 / year-close check)
+    const acc8900 = await accountId(c.co.companyId, '8900');
+    const acc1111 = await accountId(c.co.companyId, '1111');
+    await post(c.co, 'OD', '2025-01-02', 'manual', [
+      { account_id: acc8900, debit: 500000, label: 'Solde 8900' },
+      { account_id: acc1111, credit: 500000, label: 'Capital' },
+    ]);
+
+    // Check 3: Close fiscal year 2025 -> 1191 credit equals CPC result (50,000), and AN pair is read as 2026 opening!
+    for (let m = 1; m <= 12; m++) {
+      await lockPeriodForTest(t, c.co.companyId, 2025, m);
+    }
+    const fy2025 = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM fiscal_years WHERE company_id = $1 AND start_date = '2025-01-01'`, [c.co.companyId]))
+    )[0]!.id;
+    await t.asUser(own, (q) => q(`SELECT app.close_fiscal_year_once($1, $2::uuid)`, [randomUUID(), fy2025]));
+
+    const close1191 = (
+      await t.asAdmin((q) =>
+        q<{ amt: string }>(
+          `SELECT coalesce(sum(l.credit_centimes - l.debit_centimes), 0)::text AS amt
+             FROM ledger_entries e
+             JOIN ledger_lines l ON l.entry_id = e.id
+             JOIN ledger_accounts a ON a.id = l.account_id
+            WHERE e.company_id = $1 AND e.origin = 'closing' AND a.code = '1191'`,
+          [c.co.companyId],
+        ),
+      )
+    )[0]!.amt;
+    expect(Number(close1191)).toBe(cpcNet);
+
+    // Next year's trial balance reads the AN carry-forward pair as opening balances (3421 = 50,000 DR, 1191 = 50,000 CR)
+    const tb2026 = await tb(own, '2026-01-01', '2026-12-31');
+    const open3421 = tb2026.find((r) => r.account_code === '3421')!;
+    const open1191 = tb2026.find((r) => r.account_code === '1191')!;
+    expect(Number(open3421.opening_debit)).toBe(50000);
+    expect(Number(open1191.opening_credit)).toBe(cpcNet);
+  });
 });

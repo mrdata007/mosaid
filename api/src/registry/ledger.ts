@@ -107,41 +107,52 @@ export const LEDGER_ENTRIES = [
   registerOp(ledgerAccountLines, {
     sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('cursor', x.row_cursor, 'entry_id', x.entry_id, 'line_id', x.line_id, 'line_no', x.line_no,
                                                        'entry_date', x.entry_date, 'seq', x.seq, 'journal', x.journal, 'number', x.number, 'label', x.label,
-                                                       'debit_centimes', x.debit_centimes, 'credit_centimes', x.credit_centimes,
-                                                       'running_centimes', x.running_centimes, 'customer_id', x.customer_id, 'supplier_id', x.supplier_id)), '[]'::jsonb) AS rows
+                                                       'debit_centimes', x.debit_centimes::text, 'credit_centimes', x.credit_centimes::text,
+                                                       'running_centimes', x.running_centimes::text, 'customer_id', x.customer_id, 'supplier_id', x.supplier_id)), '[]'::jsonb) AS rows
             FROM app.ledger_account_lines($1::uuid, $2::date, $3::date, $4::text, $5::integer) x`,
     params: (i) => [i.accountId, i.from, i.to, i.after, i.limit],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
   registerOp(ledgerTrialBalance, {
-    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_trial_balance($1::date, $2::date, $3::integer) x`,
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('account_code', x.account_code, 'account_name', x.account_name,
+                                                       'opening_debit', x.opening_debit::text, 'opening_credit', x.opening_credit::text,
+                                                       'period_debit', x.period_debit::text, 'period_credit', x.period_credit::text,
+                                                       'closing_debit', x.closing_debit::text, 'closing_credit', x.closing_credit::text)), '[]'::jsonb) AS rows
+            FROM app.ledger_trial_balance($1::date, $2::date, $3::integer) x`,
     params: (i) => [i.from, i.to, i.level],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
   registerOp(ledgerPartnerLedger, {
-    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_partner_lines($1::text, $2::uuid, $3::date, $4::date) x`,
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('entry_id', x.entry_id, 'line_id', x.line_id, 'line_no', x.line_no, 'seq', x.seq,
+                                                       'entry_date', x.entry_date, 'journal', x.journal, 'number', x.number, 'origin', x.origin,
+                                                       'account_code', x.account_code, 'account_name', x.account_name, 'label', x.label,
+                                                       'debit_centimes', x.debit_centimes::text, 'credit_centimes', x.credit_centimes::text,
+                                                       'running_centimes', x.running_centimes::text)), '[]'::jsonb) AS rows
+            FROM app.ledger_partner_lines($1::text, $2::uuid, $3::date, $4::date) x`,
     params: (i) => [i.kind, i.partnerId, i.from, i.to],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
   registerOp(ledgerBalanceSheet, {
-    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('section', x.section, 'ord', x.ord, 'label', x.label, 'kind', x.kind, 'amount_centimes', x.amount)), '[]'::jsonb) AS rows
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('section', x.section, 'ord', x.ord, 'label', x.label, 'kind', x.kind, 'amount_centimes', x.amount::text)), '[]'::jsonb) AS rows
             FROM app.ledger_balance_sheet($1::date) x`,
     params: (i) => [i.asOf],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
   registerOp(ledgerCpc, {
-    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('section', x.section, 'ord', x.ord, 'label', x.label, 'kind', x.kind, 'amount_centimes', x.amount)), '[]'::jsonb) AS rows
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('section', x.section, 'ord', x.ord, 'label', x.label, 'kind', x.kind, 'amount_centimes', x.amount::text)), '[]'::jsonb) AS rows
             FROM app.ledger_cpc($1::date, $2::date) x`,
     params: (i) => [i.from, i.to],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
   registerOp(ledgerVatReturn, {
-    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_vat_return($1::integer, $2::integer, $3::text) x`,
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('side', x.side, 'line', x.line, 'vat_rate_bp', x.vat_rate_bp,
+                                                       'base_centimes', x.base_centimes::text, 'vat_centimes', x.vat_centimes::text, 'flag', x.flag)), '[]'::jsonb) AS rows
+            FROM app.ledger_vat_return($1::integer, $2::integer, $3::text) x`,
     params: (i) => [i.year, i.period, i.kind],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
@@ -165,19 +176,27 @@ export const LEDGER_ENTRIES = [
     map: rowsOf,
   }),
   registerOp(ledgerChecks, {
-    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.code), '[]'::jsonb) AS rows FROM app.ledger_checks($1::date) x`,
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('code', x.code, 'label', x.label,
+                                                       'expected_centimes', x.expected_centimes::text, 'actual_centimes', x.actual_centimes::text,
+                                                       'diff_centimes', x.diff_centimes::text, 'blocking', x.blocking) ORDER BY x.code), '[]'::jsonb) AS rows
+            FROM app.ledger_checks($1::date) x`,
     params: (i) => [i.asOf],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
   registerOp(ledgerPartnerChecks, {
-    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_checks_by_partner($1::text, $2::date) x`,
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('partner_id', x.partner_id, 'partner_name', x.partner_name,
+                                                       'expected_centimes', x.expected_centimes::text, 'actual_centimes', x.actual_centimes::text,
+                                                       'diff_centimes', x.diff_centimes::text)), '[]'::jsonb) AS rows
+            FROM app.ledger_checks_by_partner($1::text, $2::date) x`,
     params: (i) => [i.kind, i.asOf],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
   registerOp(ledgerCloseChecklist, {
-    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_close_checklist($1::uuid) x`,
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('code', x.code, 'label', x.label,
+                                                       'value_centimes', x.value_centimes::text, 'done', x.done)), '[]'::jsonb) AS rows
+            FROM app.ledger_close_checklist($1::uuid) x`,
     params: (i) => [i.fiscalYearId],
     guard: { permission: 'ledger.view' },
     map: rowsOf,

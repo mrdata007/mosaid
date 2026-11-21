@@ -415,5 +415,7 @@ describe('isolation and rights', () => {
       ),
     );
     expect(rows.filter((r) => r.k === 'admin')).toEqual([]);
+    const finCodes = rows.filter((r) => r.k === 'finance').map((r) => r.c).sort();
+    expect(finCodes).toEqual(['ledger.post_manual', 'ledger.setup', 'ledger.view']);
   });
 });

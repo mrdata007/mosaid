@@ -78,7 +78,7 @@ export async function inTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promi
 export async function setUserContext(conn: DbConn, s: Session): Promise<void> {
   await conn.query('SET LOCAL ROLE app_user');
   await conn.query(
-    `SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true)`,
+    `SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true), set_config('app.ledger_cli', 'off', true)`,
     [s.userId, s.companyId, s.deviceId],
   );
 }

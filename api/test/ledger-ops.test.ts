@@ -211,10 +211,10 @@ describe('reads: finance ok, office 403, and nothing is written', () => {
       [accountCode, 12345, 0],
       ['7111', 0, 12345],
     ]);
-    const lines = await data<{ debitCentimes: number; runningCentimes: number }[]>('ledger.account_lines', tok(L, 'finance'), { accountId, from: '2025-01-01', to: '2025-12-31' });
-    expect(lines.some((l) => l.debitCentimes === 12345 && l.runningCentimes === 12345)).toBe(true);
-    const tb = await data<{ accountCode: string; periodDebit: number }[]>('ledger.trial_balance', tok(L, 'finance'), { from: '2025-01-01', to: '2025-12-31' });
-    expect(tb.find((x) => x.accountCode === accountCode)!.periodDebit).toBe(12345);
+    const lines = await data<{ debitCentimes: string; runningCentimes: string }[]>('ledger.account_lines', tok(L, 'finance'), { accountId, from: '2025-01-01', to: '2025-12-31' });
+    expect(lines.some((l) => l.debitCentimes === '12345' && l.runningCentimes === '12345')).toBe(true);
+    const tb = await data<{ accountCode: string; periodDebit: string }[]>('ledger.trial_balance', tok(L, 'finance'), { from: '2025-01-01', to: '2025-12-31' });
+    expect(tb.find((x) => x.accountCode === accountCode)!.periodDebit).toBe('12345');
     expect((await op('ledger.entry_get', tok(L, 'finance'), { id: randomUUID() })).status).toBe(404);
   });
 
@@ -535,3 +535,188 @@ describe('plan gate (0060) on the ledger ops', () => {
     }
   });
 });
+
+describe('Codex review fixes (Findings 3, 5, 7 at the API boundary)', () => {
+  it('Finding 3: audit API hides vat_returns and ledger_vat_withholdings from audit.view role without ledger.view; owner sees them', async () => {
+    const AudCo = await seedInvoicing(t, 'Atelier Audit-API', { live: true });
+    await ledgerOn(t, AudCo.co.companyId, '2025-01-01');
+    await t.asUser(AudCo.as('owner'), (q) => q('SELECT app.declare_vat_return_once($1, 2025, 1)', [randomUUID()]));
+
+    const auditorRoleId = (
+      await t.asUser(AudCo.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_role('Auditeur API', NULL, false)::text AS id`))
+    )[0]!.id;
+    await t.asUser(AudCo.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, ARRAY['audit.view'])`, [auditorRoleId]));
+    await t.asUser(AudCo.as('owner'), (q) => q(`SELECT app.set_member_role($1, $2)`, [AudCo.co.userIds.worker, auditorRoleId]));
+    const auditorUserId = AudCo.co.userIds.worker;
+
+    const auditProbe = defineOp({ name: 'test.ledger_audit_probe', input: z.strictObject({}), output: z.unknown() });
+    const reg: Registry = new Map(REGISTRY);
+    reg.set(
+      auditProbe.name,
+      registerOp(auditProbe, {
+        sql: `SELECT table_name FROM public.audit_log WHERE table_name = ANY($1::text[])`,
+        params: () => [['vat_returns', 'ledger_vat_withholdings', 'ledger_settings']],
+        guard: { permission: 'audit.view' },
+        map: (rows) => rows,
+      }),
+    );
+
+    const localApp = buildServer({
+      db: pool,
+      config: testConfig(),
+      registry: reg,
+      sessions: async (_conn, token) => {
+        if (token === 'aud-owner') {
+          return { userId: AudCo.co.userIds.owner, companyId: AudCo.co.companyId, deviceId: AudCo.co.deviceId, pinVerifiedAt: new Date(), isShop: false };
+        }
+        if (token === 'aud-denied') {
+          return { userId: auditorUserId, companyId: AudCo.co.companyId, deviceId: AudCo.co.deviceId, pinVerifiedAt: new Date(), isShop: false };
+        }
+        return null;
+      },
+    });
+    await localApp.ready();
+    try {
+      const deniedRes = await localApp.inject({
+        method: 'POST',
+        url: `/v1/op/${auditProbe.name}`,
+        headers: { authorization: 'Bearer aud-denied' },
+        payload: {},
+      });
+      expect(deniedRes.statusCode).toBe(200);
+      expect(deniedRes.json<{ data: unknown[] }>().data).toEqual([]);
+
+      const ownerRes = await localApp.inject({
+        method: 'POST',
+        url: `/v1/op/${auditProbe.name}`,
+        headers: { authorization: 'Bearer aud-owner' },
+        payload: {},
+      });
+      expect(ownerRes.statusCode).toBe(200);
+      const tables = ownerRes.json<{ data: { table_name: string }[] }>().data.map((r) => r.table_name);
+      expect(tables).toContain('vat_returns');
+    } finally {
+      await localApp.close();
+    }
+  });
+
+  it('Finding 5: both HTTP activation ops refuse a CLI-only classified dossier BEFORE any work; CLI succeeds', async () => {
+    const C = await seedInvoicing(t, 'Atelier CLI-Gate', { live: true });
+    await t.asAdmin((q) => q(`UPDATE ledger_settings SET cli_activation_required = true WHERE company_id = $1`, [C.co.companyId]));
+    const ownTok = 'cli-gate-owner';
+    const localApp = buildServer({
+      db: pool,
+      config: testConfig(),
+      sessions: async (_conn, token) =>
+        token === ownTok
+          ? { userId: C.co.userIds.owner, companyId: C.co.companyId, deviceId: C.co.deviceId, pinVerifiedAt: new Date(), isShop: false }
+          : null,
+    });
+    await localApp.ready();
+    try {
+      const checkRes = await localApp.inject({
+        method: 'POST',
+        url: '/v1/op/ledger.activate_check',
+        headers: { authorization: `Bearer ${ownTok}` },
+        payload: { booksStart: '2025-01-01', recoversVat: false },
+      });
+      expect(checkRes.statusCode).toBe(409);
+      expect(checkRes.json()).toEqual({ code: 'ledger_cli_required' });
+
+      const actRes = await localApp.inject({
+        method: 'POST',
+        url: '/v1/op/ledger.activate',
+        headers: { authorization: `Bearer ${ownTok}` },
+        payload: { clientEventId: randomUUID(), booksStart: '2025-01-01', recoversVat: false },
+      });
+      expect(actRes.statusCode).toBe(409);
+      expect(actRes.json()).toEqual({ code: 'ledger_cli_required' });
+
+      expect(await n('SELECT count(*)::int AS n FROM fiscal_years WHERE company_id = $1', [C.co.companyId])).toBe(0);
+      expect(await n('SELECT count(*)::int AS n FROM ledger_activations WHERE company_id = $1', [C.co.companyId])).toBe(0);
+
+      const cliOut = await runLedgerActivation(t.db, {
+        companyId: C.co.companyId,
+        userId: C.co.userIds.owner,
+        booksStart: '2025-01-01',
+        recoversVat: false,
+        dryRun: false,
+        eventId: randomUUID(),
+        operator: 'CLI test',
+      });
+      expect(cliOut.activationId).toEqual(expect.any(String));
+    } finally {
+      await localApp.close();
+    }
+  });
+
+  it('Finding 7: 91 postings of 100_000_000_000_000 centimes (9_100_000_000_000_000 > MAX_SAFE_INTEGER) succeed through trial_balance, account_lines, and balance_sheet', async () => {
+    const BigCo = await seedInvoicing(t, 'Atelier BigTotals', { live: true });
+    await ledgerOn(t, BigCo.co.companyId, '2025-01-01');
+    const bigTok = 'big-totals-owner';
+    const localApp = buildServer({
+      db: pool,
+      config: testConfig(),
+      sessions: async (_conn, token) =>
+        token === bigTok
+          ? { userId: BigCo.co.userIds.owner, companyId: BigCo.co.companyId, deviceId: BigCo.co.deviceId, pinVerifiedAt: new Date(), isShop: false }
+          : null,
+    });
+    await localApp.ready();
+    try {
+      const acc5141 = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '5141'`, [BigCo.co.companyId])))[0]!.id;
+      const acc1111 = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '1111'`, [BigCo.co.companyId])))[0]!.id;
+      await t.asAdmin(async (q) => {
+        for (let i = 0; i < 91; i++) {
+          await q(
+            `SELECT app._ledger_post($1, 'OD', '2025-06-15'::date, '2025-06-15'::date, 'manual', 'test_big', $2::uuid, 'post', 'Big posting', $3::jsonb, 'refuse')`,
+            [
+              BigCo.co.companyId,
+              randomUUID(),
+              JSON.stringify([
+                { account_id: acc5141, debit: 100_000_000_000_000, label: 'Dr' },
+                { account_id: acc1111, credit: 100_000_000_000_000, label: 'Cr' },
+              ]),
+            ],
+          );
+        }
+      });
+
+      const tbRes = await localApp.inject({
+        method: 'POST',
+        url: '/v1/op/ledger.trial_balance',
+        headers: { authorization: `Bearer ${bigTok}` },
+        payload: { from: '2025-01-01', to: '2025-12-31' },
+      });
+      expect(tbRes.statusCode).toBe(200);
+      const tbRows = tbRes.json<{ data: { accountCode: string; periodDebit: string; closingDebit: string }[] }>().data;
+      expect(tbRows.find((r) => r.accountCode === '5141')).toMatchObject({
+        periodDebit: '9100000000000000',
+        closingDebit: '9100000000000000',
+      });
+
+      const glRes = await localApp.inject({
+        method: 'POST',
+        url: '/v1/op/ledger.account_lines',
+        headers: { authorization: `Bearer ${bigTok}` },
+        payload: { accountId: acc5141, from: '2025-01-01', to: '2025-12-31', limit: 200 },
+      });
+      expect(glRes.statusCode).toBe(200);
+      const glRows = glRes.json<{ data: { runningCentimes: string }[] }>().data;
+      expect(glRows[glRows.length - 1]!.runningCentimes).toBe('9100000000000000');
+
+      const bsRes = await localApp.inject({
+        method: 'POST',
+        url: '/v1/op/ledger.balance_sheet',
+        headers: { authorization: `Bearer ${bigTok}` },
+        payload: { asOf: '2025-12-31' },
+      });
+      expect(bsRes.statusCode).toBe(200);
+      const bsRows = bsRes.json<{ data: { label: string; amountCentimes: string }[] }>().data;
+      expect(bsRows.find((r) => r.label === 'TOTAL ACTIF')!.amountCentimes).toBe('9100000000000000');
+    } finally {
+      await localApp.close();
+    }
+  });
+});
+

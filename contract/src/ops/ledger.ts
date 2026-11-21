@@ -24,6 +24,8 @@ import { Id, IdAnswer, Ok } from './common.js';
 import { IsoDate } from './sales.js';
 
 const Centimes = z.number().int();
+/** Exact integer centimes serialized as a base-10 string for aggregate report totals (never loses IEEE 754 precision beyond 2^53-1). */
+const ExactCentimes = z.string().regex(/^-?\d+$/);
 const Year = z.number().int().min(2000).max(2100);
 const Month = z.number().int().min(1).max(12);
 const Reason = z.string().trim().min(1).max(300);
@@ -133,9 +135,9 @@ export const ledgerAccountLines = defineOp({
       journal: Journal,
       number: z.number().int().nullable(),
       label: z.string().nullable(),
-      debitCentimes: Centimes,
-      creditCentimes: Centimes,
-      runningCentimes: Centimes,
+      debitCentimes: ExactCentimes,
+      creditCentimes: ExactCentimes,
+      runningCentimes: ExactCentimes,
       customerId: Id.nullable(),
       supplierId: Id.nullable(),
     }),
@@ -149,12 +151,12 @@ export const ledgerTrialBalance = defineOp({
     z.strictObject({
       accountCode: z.string(),
       accountName: z.string(),
-      openingDebit: Centimes,
-      openingCredit: Centimes,
-      periodDebit: Centimes,
-      periodCredit: Centimes,
-      closingDebit: Centimes,
-      closingCredit: Centimes,
+      openingDebit: ExactCentimes,
+      openingCredit: ExactCentimes,
+      periodDebit: ExactCentimes,
+      periodCredit: ExactCentimes,
+      closingDebit: ExactCentimes,
+      closingCredit: ExactCentimes,
     }),
   ),
 });
@@ -175,15 +177,15 @@ export const ledgerPartnerLedger = defineOp({
       accountCode: z.string(),
       accountName: z.string(),
       label: z.string().nullable(),
-      debitCentimes: Centimes,
-      creditCentimes: Centimes,
-      runningCentimes: Centimes,
+      debitCentimes: ExactCentimes,
+      creditCentimes: ExactCentimes,
+      runningCentimes: ExactCentimes,
     }),
   ),
 });
 
 /** A line of the bilan / CPC: section, order, label, kind (line / subtotal / total ...), amount. */
-export const LedgerReportLine = z.strictObject({ section: z.string(), ord: z.number().int(), label: z.string(), kind: z.string(), amountCentimes: Centimes });
+export const LedgerReportLine = z.strictObject({ section: z.string(), ord: z.number().int(), label: z.string(), kind: z.string(), amountCentimes: ExactCentimes });
 export const ledgerBalanceSheet = defineOp({ name: 'ledger.balance_sheet', input: z.strictObject({ asOf: IsoDate }), output: z.array(LedgerReportLine) });
 export const ledgerCpc = defineOp({ name: 'ledger.cpc', input: z.strictObject({ from: IsoDate, to: IsoDate }), output: z.array(LedgerReportLine) });
 
@@ -213,7 +215,7 @@ export const ledgerChecks = defineOp({
   name: 'ledger.checks',
   input: z.strictObject({ asOf: IsoDate.nullable().default(null) }),
   output: z.array(
-    z.strictObject({ code: z.string(), label: z.string(), expectedCentimes: Centimes, actualCentimes: Centimes, diffCentimes: Centimes, blocking: z.boolean() }),
+    z.strictObject({ code: z.string(), label: z.string(), expectedCentimes: ExactCentimes, actualCentimes: ExactCentimes, diffCentimes: ExactCentimes, blocking: z.boolean() }),
   ),
 });
 
@@ -221,13 +223,13 @@ export const ledgerChecks = defineOp({
 export const ledgerPartnerChecks = defineOp({
   name: 'ledger.partner_checks',
   input: z.strictObject({ kind: PartnerKind, asOf: IsoDate.nullable().default(null) }),
-  output: z.array(z.strictObject({ partnerId: Id, partnerName: z.string(), expectedCentimes: Centimes, actualCentimes: Centimes, diffCentimes: Centimes })),
+  output: z.array(z.strictObject({ partnerId: Id, partnerName: z.string(), expectedCentimes: ExactCentimes, actualCentimes: ExactCentimes, diffCentimes: ExactCentimes })),
 });
 
 export const ledgerCloseChecklist = defineOp({
   name: 'ledger.close_checklist',
   input: z.strictObject({ fiscalYearId: Id }),
-  output: z.array(z.strictObject({ code: z.string(), label: z.string(), valueCentimes: Centimes, done: z.boolean() })),
+  output: z.array(z.strictObject({ code: z.string(), label: z.string(), valueCentimes: ExactCentimes, done: z.boolean() })),
 });
 
 export const LedgerRuleRow = z.strictObject({
@@ -502,7 +504,7 @@ export const ledgerVatReturn = defineOp({
   name: 'ledger.vat_return',
   input: z.strictObject(VatPeriodInput),
   output: z.array(
-    z.strictObject({ side: z.string(), line: z.string(), vatRateBp: z.number().int().nullable(), baseCentimes: Centimes, vatCentimes: Centimes, flag: z.string().nullable() }),
+    z.strictObject({ side: z.string(), line: z.string(), vatRateBp: z.number().int().nullable(), baseCentimes: ExactCentimes, vatCentimes: ExactCentimes, flag: z.string().nullable() }),
   ),
 });
 

@@ -61,7 +61,7 @@ export async function runLedgerActivation(db: Db, a: LedgerActivateArgs): Promis
   try {
     await db.exec(`SET LOCAL statement_timeout = 0`);
     await db.exec('SET LOCAL ROLE app_user');
-    await db.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', '', true)`, [a.userId, a.companyId]);
+    await db.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', '', true), set_config('app.ledger_cli', 'on', true)`, [a.userId, a.companyId]);
     const plan = await db.query<{ access: string }>('SELECT access FROM app.plan_status()');
     if (plan[0]?.access === 'read_only') throw new Error('account_read_only');
     if (plan[0]?.access !== 'full') throw new Error('account_blocked');

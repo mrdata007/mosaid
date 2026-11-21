@@ -271,10 +271,12 @@ export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'n
 // ---- Comptabilité (catalogue comptabilite.md C-00 … C-77; plan §7 W3) ---------------------------------------
 // Live: the home cards (accounting.dashboard), customer invoices / credit notes / payments, vendor bills /
 // refunds / supplier payments, suppliers, customers (the Ventes screens), Paramètres (owner switches) and
-// Taxes (vat.rates). Everything the database lacks (ledger, journals, reports, reconciliation, follow-ups,
-// expenses, banks) is a stub of the replica build (the "not built" page there), absent from the pilot build.
+// Taxes (vat.rates). The CGNC general ledger backend (0300-0314) is live via API, while its accountant web
+// screens (plan-comptable, journaux, pieces, ecritures, verrouillage, bilan, compte-resultat, grand-livre,
+// balance-generale, rapport-journal, livre-tiers) and other not-yet-built screens stay hidden in pilot/prod
+// builds (`replicaOnly: true`) and show the "not built" stub page in replica mode.
 const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] = [], refViews?: ViewType[]): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
-/** Replica-only menu entries and their "not built" actions (no data in the database; gaps C-00). */
+/** Replica-only menu entries and their "not built" actions (hidden when stubs=false; gaps C-00). */
 const COMPTA_STUBS = [
   'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'comptes-bancaires', 'produits-fournisseurs',
   'pieces', 'ecritures', 'transferts', 'analytiques', 'immobilisations', 'rapprocher', 'verrouillage',
