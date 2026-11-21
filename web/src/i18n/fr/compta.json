@@ -765,6 +765,12 @@
     }
   },
   "sage-task-3": {
+    "partial": "Lier tout ou partie d’un virement",
+    "partnerSearch": "Rechercher le tiers",
+    "choose": "Choisir un paiement",
+    "allocation": "Montant à rapprocher (DH)",
+    "accountant": "Pour le comptable",
+    "release": "Reprendre le rapprochement",
     "account": "Compte bancaire",
     "start": "Du",
     "end": "Au",

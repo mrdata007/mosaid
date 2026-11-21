@@ -160,7 +160,7 @@ BEGIN
       AND l.line_hash=digest) THEN RAISE EXCEPTION 'duplicate_document'; END IF;
     -- No employee RIB field exists on main. Mask RIB-like numbers for every
     -- viewer, including payroll, and discard the original digits from labels.
-    private_line := description ~ '([0-9][[:space:]./-]*){24}';
+    private_line := length(regexp_replace(translate(description,'٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹０１２３４５６７８９','012345678901234567890123456789'), '[^0-9]','','g'))>=24;
     IF private_line THEN description := 'Virement — masqué'; END IF;
     private_line := private_line OR coalesce(employee_tokens && regexp_split_to_array(lower(description),'[^[:alnum:]]+'),false);
     INSERT INTO public.bank_statement_lines(company_id,statement_id,line_no,booked_on,label,amount_centimes,printed_centimes,personal,line_hash)

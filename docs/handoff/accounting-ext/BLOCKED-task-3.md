@@ -21,4 +21,4 @@ The 0195 reader accepts up to 5 MiB. The existing JSON operation endpoint has a 
 
 ## Fees and unmatched transactions
 
-Main has no ledger mapping to 6147. The ordinary expense flow requires supporting evidence, a category and VAT inputs. A 150 DH debit alone cannot establish its VAT treatment. Recommend having the user select a configured fee category, supply evidence and confirm the tax fields through the normal expense flow. An alternative is to leave fees for the accountant until B2 supplies the mapping. No accounting or tax rate is inferred from a bank label.
+Main has no ledger mapping to 6147. The ordinary expense flow requires supporting evidence and explicit VAT inputs. Task 3 also asks for a category mapped to 6147. A 150 DH debit alone cannot establish its VAT treatment. Recommend having the user select a configured fee category, supply evidence and confirm the tax fields through the normal expense flow. An alternative is to leave fees for the accountant until B2 supplies the mapping. No accounting or tax rate is inferred from a bank label.

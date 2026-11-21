@@ -2,6 +2,30 @@
 -- owns the state transition, status history and allocation releases.
 ALTER TABLE public.bank_matches ADD COLUMN signals text[] NOT NULL DEFAULT '{}';
 
+ALTER TABLE public.bank_statement_lines ADD COLUMN accountant_review boolean NOT NULL DEFAULT false;
+DROP TRIGGER immutable_line ON public.bank_statement_lines;
+CREATE TRIGGER immutable_line BEFORE UPDATE ON public.bank_statement_lines
+  FOR EACH ROW EXECUTE FUNCTION app.tg_append_only('personal','accountant_review');
+
+-- Recognizable non-B1 transactions are set aside at import. An unrecognized
+-- label can still be sent to the accountant by a person.
+CREATE FUNCTION app._bank_accountant_label(p_label text) RETURNS boolean
+  LANGUAGE sql IMMUTABLE STRICT SET search_path=app,public,pg_temp AS $$
+  SELECT translate(lower(p_label),'àâéèêëîïôùûç','aaeeeeiiouuc') ~
+    '\m(agios|cnss|impots?|taxe[s]?|escompte|echeance[[:space:]]+(de[[:space:]]+)?(pret|credit|emprunt))\M'
+$$;
+CREATE FUNCTION app._bank_classify_line() RETURNS trigger
+  LANGUAGE plpgsql SET search_path=app,public,pg_temp AS $$
+BEGIN
+  NEW.accountant_review := app._bank_accountant_label(NEW.label);
+  RETURN NEW;
+END $$;
+ALTER FUNCTION app._bank_accountant_label(text) OWNER TO app_owner;
+ALTER FUNCTION app._bank_classify_line() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._bank_accountant_label(text),app._bank_classify_line() FROM PUBLIC;
+CREATE TRIGGER classify_bank_line BEFORE INSERT ON public.bank_statement_lines
+  FOR EACH ROW EXECUTE FUNCTION app._bank_classify_line();
+
 CREATE FUNCTION app._bank_apply_item(l public.bank_statement_lines,p_kind text,p_id uuid,p_amount bigint,p_action text,p_deposit uuid)
 RETURNS void LANGUAGE plpgsql VOLATILE SET search_path=app,public,pg_temp AS $$
 DECLARE
@@ -83,7 +107,7 @@ BEGIN
   SELECT * INTO l FROM public.bank_statement_lines x WHERE x.company_id=c AND x.id=p_line;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   SELECT * INTO s FROM public.bank_statements x WHERE x.company_id=c AND x.id=l.statement_id FOR UPDATE;
-  IF s.status<>'balanced' THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+  IF s.status<>'balanced' OR l.accountant_review THEN RAISE EXCEPTION 'invalid_transition'; END IF;
   SELECT abs(l.amount_centimes::numeric)-coalesce(sum(m.amount_centimes),0) INTO remaining
     FROM public.bank_matches m WHERE m.company_id=c AND m.line_id=l.id AND m.undone_at IS NULL;
   FOR item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
@@ -171,6 +195,7 @@ CREATE FUNCTION app.bank_line_choices(p_line uuid) RETURNS TABLE(target_kind tex
 DECLARE c uuid:=app.current_company_id();
 BEGIN
   PERFORM app.require_permission('bank.view');
+  IF EXISTS (SELECT FROM public.bank_statement_lines l WHERE l.company_id=c AND l.id=p_line AND l.accountant_review) THEN RETURN; END IF;
   RETURN QUERY SELECT x.*,CASE WHEN x.target_kind='deposit' OR
     (p.method IN ('cheque','lcn') AND p.status IN ('recorded','deposited')) THEN 'clear' ELSE 'link' END,
     coalesce(d.display_number,p.year||'/'||p.number,e.year||'/'||e.number,m.seq::text)
@@ -249,3 +274,53 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION '||fn||' TO app_user';
   END LOOP;
 END $$;
+
+CREATE FUNCTION app.bank_accountant_once(p_event uuid,p_line uuid,p_flag boolean) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
+DECLARE c uuid:=app.current_company_id(); h text:=md5(jsonb_build_array(p_line,p_flag)::text); v uuid;
+BEGIN
+  PERFORM app.require_permission('bank.reconcile');
+  PERFORM app.require_permission('cash.manage');
+  v:=app._event_begin(p_event,'bank_accountant',h);
+  IF v IS NOT NULL THEN RETURN v; END IF;
+  IF p_flag IS NULL THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(c::text,270));
+  IF EXISTS (SELECT FROM public.bank_matches m WHERE m.company_id=c AND m.line_id=p_line AND m.undone_at IS NULL) THEN
+    RAISE EXCEPTION 'invalid_transition';
+  END IF;
+  IF NOT p_flag AND EXISTS (SELECT FROM public.bank_statement_lines l WHERE l.company_id=c AND l.id=p_line
+    AND app._bank_accountant_label(l.label)) THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+  UPDATE public.bank_statement_lines SET accountant_review=p_flag WHERE company_id=c AND id=p_line;
+  IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+  RETURN app._event_end(p_event,'bank_accountant',h,p_line);
+END $$;
+
+CREATE FUNCTION app.bank_accountant_flag(p_line uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
+  SELECT EXISTS (SELECT FROM public.bank_statement_lines WHERE company_id=app.current_company_id() AND id=p_line
+    AND accountant_review AND app.has_permission('bank.view'))
+$$;
+
+CREATE FUNCTION app.bank_window_once(p_event uuid,p_days integer) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
+DECLARE c uuid:=app.current_company_id(); h text:=md5(p_days::text); v uuid;
+BEGIN
+  PERFORM app.require_permission('company.edit');
+  IF p_days IS NULL OR p_days NOT BETWEEN 0 AND 366 THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  v:=app._event_begin(p_event,'bank_window',h);
+  IF v IS NOT NULL THEN RETURN v; END IF;
+  UPDATE public.companies SET bank_match_window_days=p_days WHERE id=c;
+  RETURN app._event_end(p_event,'bank_window',h,c);
+END $$;
+
+DO $$
+DECLARE fn text;
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['app.bank_accountant_once(uuid,uuid,boolean)','app.bank_accountant_flag(uuid)','app.bank_window_once(uuid,integer)'] LOOP
+    EXECUTE 'ALTER FUNCTION '||fn||' OWNER TO app_owner';
+    EXECUTE 'REVOKE ALL ON FUNCTION '||fn||' FROM PUBLIC';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION '||fn||' TO app_user';
+  END LOOP;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION app.bank_proposals(uuid) FROM app_user;
