@@ -6,7 +6,9 @@
     "unbalanced_entry": "L'écriture n'est pas équilibrée (débit différent du crédit). Rien n'a été enregistré.",
     "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
     "account_in_use": "Ce compte a déjà des écritures, des sous-comptes ou une règle comptable : il ne peut pas être modifié ainsi.",
-    "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles."
+    "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
+    "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré.",
+    "ledger_mismatch": "Les contrôles ne sont pas à zéro : lancez d'abord l'essai à blanc pour voir les écarts. Rien n'a été enregistré."
   },
   "menu": {
     "tableau-de-bord": "Tableau de bord",

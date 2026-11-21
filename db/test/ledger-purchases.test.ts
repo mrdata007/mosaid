@@ -473,11 +473,14 @@ describe('cancel without a confirm entry', () => {
     await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'erreur')`, [id]));
     expect(await countEntries(E.co.companyId)).toBe(0);
     expect(await countEvents(E.co.companyId)).toBe(0);
-    await expectClean(E);
+    // The purchase rows are clean; events_posted (Task 8) rightly shows the two unhandled expense events.
+    expect((await purchaseChecks(E.as('owner'))).filter((x) => x.diff !== '0')).toEqual([]);
     // the replay path (Task 8): the poster, confirm first, then cancel
     await t.asAdmin((q) => q(`SELECT app._ledger_from_expense($1, 'confirm')`, [id]));
     await t.asAdmin((q) => q(`SELECT app._ledger_from_expense($1, 'cancel')`, [id]));
     expect(await countEntries(E.co.companyId)).toBe(2);
+    // the cash movement written while paused is still unhandled; the Task 8 replay takes it (a covered_by_expense skip row)
+    await t.asAdmin((q) => q(`SELECT app._ledger_replay($1, '2025-01-01')`, [E.co.companyId]));
     await expectClean(E);
   });
 });
