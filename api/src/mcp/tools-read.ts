@@ -948,7 +948,7 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
       const head = `TVA de ${String(month).padStart(2, '0')}/${year} :`;
       const text = [
         head,
-        ...(v.lines.length === 0 ? ['(aucune opération)'] : v.lines.map((l) => `- ${word(l.side)} — ${word(l.source)} — taux ${pct(l.vatRateBp as number)} : base HT ${dh(l.baseHtCentimes as number)}, TVA ${dh(l.vatCentimes as number)}`)),
+        ...(v.lines.length === 0 ? ['(aucune opération)'] : v.lines.map((l) => `- ${word(l.side)} — ${word(l.source)} — ${l.vatRateBp === null ? 'taux non précisé' : `taux ${pct(l.vatRateBp as number)}`} : base HT ${dh(l.baseHtCentimes as number)}, TVA ${dh(l.vatCentimes as number)}`)),
         ...(v.settled.length > 0 ? ['TVA réglée :', ...v.settled.map((x) => `- ${word(x.side)} : ${dh(x.vatCentimes as number)}`)] : []),
       ].join('\n');
       return { text, structured: { annee: year, mois: month, lignes: clean(v.lines), reglee: clean(v.settled) }, rows: v.lines.length };

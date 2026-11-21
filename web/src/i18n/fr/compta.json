@@ -720,6 +720,7 @@
     "vat": {
       "note": "TVA du mois calculée par la base de données (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois. Aucun total n'est calculé ici : voir le comptable pour la déclaration.",
       "rate": "{{value}} %",
+      "rateUnknown": "Taux non précisé",
       "badYear": "Année entre 2000 et 2100, sur 4 chiffres.",
       "month": "Mois",
       "year": "Année",
