@@ -1,23 +1,21 @@
 READY sage-task-2 E-invoice UBL 2.1 file generator (phase D, F1)
-Branch: gemini/sage-einvoice   Commit: 54bf508   Based on main: 2dae559
+Branch: gemini/sage-einvoice   Commit: 45188f0   Based on main: c65170c
 Migrations: none
 What:
 - `api/src/einvoice/profile.ts`: single Moroccan / DGI UBL 2.1 profile file (all DGI-specific constants marked `[Verify: DGI]`, explicit placeholder constants where official DGI codes are unpublished)
 - `api/src/einvoice/types.ts`: plain typed input matching Mosaid's stored invoice fields + `EinvoiceError` (`einvoice_not_posted`, `einvoice_holdback_unsupported`, `einvoice_unsupported_kind`, `einvoice_invalid_input`)
-- `api/src/einvoice/ubl.ts`: pure TypeScript `invoiceToUbl(input): string` for UBL 2.1 `Invoice` and `CreditNote`, hand-written XML with `escapeXml`, `centimesToDecimal`, `bpToPercent` (no XML library at runtime; copies stored integer centimes without recomputing; never emits `cac:PaymentMeans` from allocations)
+- `api/src/einvoice/ubl.ts`: pure TypeScript `invoiceToUbl(input): string` for UBL 2.1 `Invoice` and `CreditNote`, hand-written XML with `escapeXml`, `centimesToDecimal`, `bpToPercent` (no XML library at runtime; checks stored integer totals — line HT sum = invoice HT, `vatTotals` VAT/HT sums = invoice VAT/HT, HT + VAT = TTC — throwing `einvoice_invalid_input` on mismatch; copies stored integer centimes without recomputing; never emits `cac:PaymentMeans` from allocations)
 - `api/src/einvoice/index.ts`: barrel exports
-- `api/test/einvoice.ubl.test.ts`: 24 unit + OASIS UBL 2.1 XSD validation tests (Task 4 invoice 1 750,00 MAD, half credit note 600,00 MAD, Arabic + `&` / `<` round-trip, refusals, stored-only copy check, line-inherited 0% exemption note, negative XSD sanity check, 11 invoice shapes checked to the centime, static isolation check)
+- `api/test/einvoice.ubl.test.ts`: 28 unit + OASIS UBL 2.1 XSD validation tests (Task 4 invoice 1 750,00 MAD, half credit note 600,00 MAD, Arabic + `&` / `<` round-trip, DOCTYPE / XML entity escaping + XSD validation, draft/cancelled/holdback/VAT-withholding/opening refusals, integer total mismatch refusals for line HT sum / `vatTotals` VAT sum / HT+VAT≠TTC, stored-only copy check, line-inherited 0% exemption note, negative XSD sanity check, 11 invoice shapes checked to the centime, static isolation check)
 - `api/test/fixtures/ubl-2.1/`: 15 official OASIS UBL 2.1 XSD files + `NOTICE.txt` (test-only)
-- `api/package.json`, `api/package-lock.json`: single dev dependency `xmllint-wasm@5.3.0` (MIT, 0 dependencies, no install script — confirmed via `npm view xmllint-wasm@5.3.0`)
+- `api/package.json`, `api/package-lock.json`: single dev dependency `xmllint-wasm@5.3.0` (MIT, 0 dependencies, no install script — confirmed via `npm view xmllint-wasm@5.3.0`, approved by Ali)
 
 Tests:
-- new: `api/test/einvoice.ubl.test.ts` (24/24 passed, including OASIS UBL 2.1 XSD validation)
+- new: `api/test/einvoice.ubl.test.ts` (28/28 passed, including OASIS UBL 2.1 XSD validation)
 - `contract`: `tsc --noEmit` clean; `vitest run` 26/26 files, 228/228 passed
-- `api`: `tsc --noEmit` clean; full suite run in 2 batches under Node `v24.22.3` (`crypto.argon2` required by `api/src/auth/password.ts`):
-  - Before: 136 test files (1602 tests); After: 137 test files (1626 tests, +1 file / +24 tests)
-  - Results across all 137 files: 134 passed, 2 skipped (`auth.concurrent.test.ts`, `isolation.test.ts` — require live Postgres), 1 pre-existing failure unrelated to `einvoice` (`test/admin-demo-ai.test.ts` > `T27: CSV export > the file name is the Casablanca day`, expected `demandes-demo-2026-11-21.csv`, got `demandes-demo-2026-11-20.csv` on this VM); 1614 passed, 11 skipped, 1 pre-existing failure
-  - Post-merge (`origin/main` `2dae559`): `tsc --noEmit` clean; `test/einvoice.ubl.test.ts` (24/24) + `test/health.test.ts` (5/5) passed
-- `db`: untouched (partial run started, hit 10-minute command timeout on 2-core VM with all executed suites green)
+- `api`: `tsc --noEmit` clean; full 144-file suite run post-merge (`origin/main` `c65170c`) in 2 batches under Node `v24.22.3` (`crypto.argon2` required by `api/src/auth/password.ts`):
+  - Results across all 144 files: 140 passed (including `test/einvoice.ubl.test.ts` 28/28 and `test/health.test.ts` 5/5), 2 skipped (`auth.concurrent.test.ts`, `isolation.test.ts` — require live Postgres), 2 pre-existing `Africa/Casablanca` tzdata failures on this VM unrelated to `einvoice` (`test/admin-demo-ai.test.ts` > `the file name is the Casablanca day` and `test/voice-chat-prompt.test.ts` > `carries the company name and today's Casablanca date`); 1713 passed, 11 skipped, 2 pre-existing failures (1726 total)
+- `db`: untouched
 - `web`: untouched
 
 Risk:
