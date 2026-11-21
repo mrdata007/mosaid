@@ -37,6 +37,8 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       fixture(mePermissions, [
         'sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit',
         'payments.view', 'payments.record', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'supplier_payments.view', 'supplier_payments.record', 'cash.view', 'purchase_prices.view',
+        // the ledger menus (Comptabilité): the reference account sees every entry
+        'ledger.view', 'ledger.post_manual', 'ledger.setup', 'periods.close',
         // W5: the reference account manages Documents (every Configuration entry)
         'drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view',
         // W7a: the Inventaire tile needs stock.view_movements

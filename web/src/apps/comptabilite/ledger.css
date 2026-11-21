@@ -1,0 +1,235 @@
+/* Comptabilité ledger screens (plan Ledger Task 15): the chart tree, the manual entry form, the checks (green / red /
+   grey), the activation wizard. Built on the list / form looks of portfolio.css; our own sizes (no reference screen). */
+.o-lg-buttons {
+  display: flex;
+  gap: var(--mo-s-3);
+  margin-inline-end: var(--mo-s-5);
+}
+
+.o-lg-refusal {
+  margin: var(--mo-s-3) 0 0;
+}
+
+.o-lg-refusal p {
+  margin: 0;
+}
+
+.o-lg-refusal__title {
+  margin-block-start: var(--mo-s-3);
+  font-weight: 600;
+}
+
+.o-lg-refusal__list {
+  margin: var(--mo-s-2) 0 0;
+  padding-inline-start: var(--mo-s-6);
+}
+
+.o-lg-tag {
+  display: inline-block;
+  margin-inline-end: var(--mo-s-2);
+  padding: 0 var(--mo-s-3);
+  border-radius: 10px;
+  background: var(--o-color-badge-neutral);
+  color: var(--o-color-badge-text);
+  font-size: var(--mo-text-sm);
+}
+
+.o-lg-tag[data-tone='ok'] {
+  background: var(--o-color-badge-success);
+}
+
+.o-lg-tag[data-tone='bad'] {
+  background: var(--o-color-text-danger);
+  color: var(--o-color-surface);
+}
+
+.o-lg-twisty {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-lg-check {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  margin-block: var(--mo-s-3);
+}
+
+.o-lg-radios {
+  margin: var(--mo-s-3) 0;
+  padding: 0;
+  border: 0;
+}
+
+.o-lg-radios label {
+  display: block;
+  margin-block: var(--mo-s-2);
+}
+
+.o-lg-accname {
+  display: block;
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-sm);
+}
+
+.o-lg-entry__head {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--mo-s-3) var(--mo-s-5);
+  margin-block-end: var(--mo-s-4);
+}
+
+.o-lg-lines {
+  inline-size: 100%;
+}
+
+.o-lg-lines tr[aria-invalid='true'] {
+  outline: 1px solid var(--o-color-text-danger);
+}
+
+.o-lg-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--mo-s-2) var(--mo-s-5);
+  margin: 0 0 var(--mo-s-4);
+}
+
+.o-lg-facts dt {
+  color: var(--o-color-muted);
+}
+
+.o-lg-facts dd {
+  margin: 0;
+}
+
+.o-lg-clickrow {
+  cursor: pointer;
+}
+
+.o-lg-yearbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-3) var(--mo-s-5);
+  margin-block: var(--mo-s-3);
+}
+
+.o-lg-state {
+  margin-block-end: var(--mo-s-5);
+  padding: var(--mo-s-3) var(--mo-s-5);
+  border-inline-start: 3px solid var(--o-color-badge-neutral);
+  background: var(--o-color-surface-2);
+}
+
+.o-lg-state[data-state='live'] {
+  border-inline-start-color: var(--o-color-badge-success);
+}
+
+.o-lg-state[data-state='paused'] {
+  border-inline-start-color: var(--o-color-badge-warning);
+}
+
+.o-lg-state p {
+  margin: 0;
+}
+
+.o-lg-checks tr[data-tone='bad'] td {
+  color: var(--o-color-text-danger);
+}
+
+.o-lg-checks tr[data-tone='info'] td {
+  color: var(--o-color-muted);
+}
+
+.o-lg-checks tr[data-tone='ok'] .o-lg-tag {
+  background: var(--o-color-badge-success);
+}
+
+.o-lg-checks tr[data-tone='bad'] .o-lg-tag {
+  background: var(--o-color-text-danger);
+  color: var(--o-color-surface);
+}
+
+tr[data-flag='bad'] td {
+  color: var(--o-color-text-danger);
+}
+
+tr[data-inactive] td {
+  color: var(--o-color-muted);
+}
+
+.o-lg-checklist {
+  margin: var(--mo-s-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-lg-checklist li {
+  margin-block: var(--mo-s-2);
+}
+
+.o-lg-checklist li[data-done='false'] {
+  color: var(--o-color-text-danger);
+}
+
+.o-lg-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.o-lg-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3) var(--mo-s-5);
+  margin: 0 0 var(--mo-s-4);
+  padding: 0;
+  list-style: none;
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-sm);
+}
+
+.o-lg-steps [aria-current='step'] {
+  color: var(--o-color-text-strong);
+  font-weight: 600;
+}
+
+.o-lg-steps [data-done] {
+  color: var(--o-color-text);
+}
+
+.o-lg-ok {
+  color: var(--o-color-text-strong);
+  font-weight: 600;
+}
+
+.o-lg-dry[data-stale] {
+  opacity: 0.6;
+}
+
+.o-lg-section th {
+  background: var(--o-color-surface-2);
+  text-align: start;
+}
+
+.o-lg-report tr[data-kind='subtotal'] td,
+.o-lg-report tr[data-kind='total'] td {
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.o-lg-drill {
+  margin-block-start: var(--mo-s-3);
+}
+
+/* the list look cuts long cells with an ellipsis: hints and labels here wrap instead */
+.o-lg .o-list td {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}

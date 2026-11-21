@@ -16,6 +16,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { NewCustomerPaymentDialog, NewSupplierPaymentDialog } from './payment.new';
 import { CustomerAllocateDialog, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
+import { paymentLedgerActions } from './ledger.fields';
 
 const f = (s: string) => `compta:factures.${s}` as LabelKey;
 const p = (s: string) => `compta:paiements.${s}` as LabelKey;
@@ -263,6 +264,7 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
       return [...allocate, ...moves];
     },
     smartButtons: (r) => paymentSmartButtons(direction, r),
+    gear: (r) => (direction === 'in' ? paymentLedgerActions(r) : []),
     left: [
       { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t(direction === 'in' ? 'paiements.receive' : 'paiements.send', { ns: 'compta' }), readOnly: () => true },
       { id: 'partner', labelKey: direction === 'in' ? p('columns.customer') : p('columns.supplier'), widget: 'char', get: (_d, r) => r?.partnerName ?? null, readOnly: () => true },

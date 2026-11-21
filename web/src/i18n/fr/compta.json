@@ -7,11 +7,469 @@
     "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
     "account_in_use": "Ce compte a déjà des écritures, des sous-comptes ou une règle comptable : il ne peut pas être modifié ainsi.",
     "ledger_mismatch": "Les contrôles de la comptabilité montrent un écart : corrigez-le avant de verrouiller, de clôturer ou d'activer (l'essai à blanc montre les écarts). Rien n'a été enregistré.",
-    "ledger_cli_required": "L'activation est trop longue pour cette fenêtre (plus de 15 secondes). Rien n'a été enregistré : demandez-nous de la lancer depuis le serveur (commande ledger-activate).",
+    "ledger_cli_required": "L'activation de cette société se fait depuis le serveur (plus de 15 secondes de calcul). Rien n'a été enregistré : inutile de réessayer ici. Demandez-nous de la lancer (commande ledger-activate).",
     "ledger_not_live": "La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause.",
     "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
     "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré.",
     "control_account": "Ce compte (stock, caisse, chèques ou effets en portefeuille) ne reçoit pas d'écriture manuelle : il suit les documents. Choisissez un autre compte."
+  },
+  "ledger": {
+    "done": "Fait",
+    "working": "En cours…",
+    "retry": "Réessayer",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "from": "Du",
+    "to": "Au",
+    "asOf": "Au",
+    "exportCsv": "Exporter en CSV",
+    "yes": "Oui",
+    "no": "Non",
+    "reason": "Motif",
+    "mismatchWhich": "Contrôles en écart :",
+    "refusal": {
+      "network": "Pas de réponse du serveur. Rien n'est certain : appuyez sur Réessayer (la même demande ne s'enregistre qu'une fois).",
+      "pin": "Le code PIN n'a pas été confirmé. Rien n'a été enregistré : appuyez sur Réessayer.",
+      "forbidden": "Vous n'avez pas le droit de faire cela (réservé au propriétaire ou à un droit que vous n'avez pas).",
+      "invalid_event": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page et vérifiez avant de recommencer.",
+      "invalid_date": "Cette date n'est pas acceptée (futur, avant la date de la pièce ou hors des mois ouverts).",
+      "invalid_amount": "Ce montant n'est pas accepté.",
+      "invalid_transition": "Ce n'est pas possible dans l'état actuel (déjà fait, ou réglage figé). Rechargez la page.",
+      "invalid_input": "Une valeur saisie n'est pas valable.",
+      "not_found": "Introuvable : la pièce a peut-être changé. Rechargez la page.",
+      "document_linked": "Cette valeur ne peut plus changer : une déclaration de TVA ou un document lié l'utilise déjà.",
+      "forbidden_role": "Réservé au propriétaire de la société.",
+      "other": "Ça n'a pas marché. Rien n'est certain : rechargez la page et vérifiez avant de recommencer."
+    },
+    "chart": {
+      "title": "Plan comptable",
+      "note": "Plan comptable de la société (CGNC). Cliquez sur une classe pour l'ouvrir ; la recherche affiche les comptes trouvés.",
+      "search": "Chercher (code ou nom)",
+      "new": "Nouveau sous-compte",
+      "newTitle": "Nouveau sous-compte",
+      "editTitle": "Modifier le compte",
+      "newBody": "Tapez le code du nouveau compte (chiffres seulement) : il se range sous le compte qui le précède dans le plan.",
+      "code": "Code",
+      "name": "Nom",
+      "kind": "Type",
+      "active": "Compte actif",
+      "edit": "Modifier",
+      "empty": "Le plan comptable est vide.",
+      "noMatch": "Aucun compte ne correspond.",
+      "tag": {
+        "group": "Regroupement",
+        "technical": "Technique",
+        "partner.customer": "Clients",
+        "partner.supplier": "Fournisseurs",
+        "inactive": "Désactivé"
+      },
+      "invalid": {
+        "code": "Le code est fait de chiffres (1 à 10).",
+        "name": "Le nom est obligatoire."
+      }
+    },
+    "journals": {
+      "title": "Journaux",
+      "note": "Les journaux de la comptabilité. Les pièces automatiques vont dans le journal de leur origine ; vos écritures à la main vont en OD, BQ ou AN.",
+      "code": "Code",
+      "name": "Nom",
+      "empty": "Aucun journal."
+    },
+    "entries": {
+      "title": "Pièces comptables",
+      "note": "Liste des pièces par journal et par date. Une pièce se lit en cliquant dessus ; les pièces faites à la main peuvent être extournées.",
+      "journal": "Journal",
+      "allJournals": "Tous les journaux",
+      "date": "Date",
+      "docDate": "Date du document",
+      "number": "Numéro",
+      "unnumbered": "à numéroter",
+      "label": "Libellé",
+      "origin": "Origine",
+      "total": "Montant",
+      "reversal": "Extourne",
+      "empty": "Aucune pièce pour ces dates.",
+      "more": "Charger plus",
+      "new": "Nouvelle pièce",
+      "newTitle": "Nouvelle pièce comptable",
+      "ref": "Référence",
+      "account": "Compte",
+      "lineLabel": "Libellé de la ligne",
+      "debit": "Débit",
+      "credit": "Crédit",
+      "addLine": "Ajouter une ligne",
+      "line": "Ligne",
+      "lines": "Lignes de la pièce",
+      "difference": "Le débit et le crédit ne sont pas égaux : la pièce ne sera pas enregistrée.",
+      "customer": "Client",
+      "supplier": "Fournisseur",
+      "partnerSearch": "Tapez 2 lettres du nom",
+      "partnerNone": "Aucun résultat.",
+      "partnerFailed": "La recherche n'a pas marché.",
+      "anHint": "Journal AN : pas de ligne client ou fournisseur. Les anciens soldes clients et fournisseurs se saisissent en OD, à la date du début de la comptabilité, contre le compte 8900.",
+      "odHint": "Anciens soldes clients et fournisseurs : en OD, daté du début de la comptabilité, contre le compte 8900",
+      "crossedYear": "Cette pièce traverse deux exercices.",
+      "source": "Ouvrir le document d'origine",
+      "sourceNone": "Cette pièce vient d'un mouvement sans écran de détail.",
+      "reverse": "Extourner",
+      "reverseTitle": "Extourner la pièce",
+      "reverseBody": "Une pièce inverse est créée à la date choisie (une seule fois, pas avant la date de la pièce). La pièce d'origine reste.",
+      "reason": "Motif de l'extourne",
+      "problem": {
+        "tooFew": "Une pièce a au moins deux lignes.",
+        "accountUnknown": "Compte inconnu ou désactivé.",
+        "accountGroup": "Ce compte est un regroupement : choisissez un compte de détail.",
+        "bothSides": "Une ligne a un débit OU un crédit, pas les deux.",
+        "noAmount": "Une ligne sans montant.",
+        "badAmount": "Montant non valable.",
+        "partnerMissing": "Choisissez le client ou le fournisseur de cette ligne.",
+        "anPartner": "Pas de ligne client ou fournisseur en AN : saisissez les anciens soldes en OD, daté du début de la comptabilité, contre le compte 8900.",
+        "unbalanced": "Le débit et le crédit ne sont pas égaux.",
+        "header": "Date et libellé sont obligatoires."
+      },
+      "originName": {
+        "auto": "Automatique",
+        "manual": "À la main",
+        "opening": "Ouverture",
+        "closing": "Clôture",
+        "carry_forward": "À-nouveaux",
+        "accrual": "Régularisation",
+        "vat": "TVA",
+        "month_end": "Fin de mois"
+      }
+    },
+    "balance": {
+      "title": "Balance générale",
+      "note": "Soldes d'ouverture, mouvements et soldes de clôture par compte, pour la période. Cliquez sur un compte pour voir ses lignes.",
+      "account": "Compte",
+      "level": "Niveau",
+      "allLevels": "Tous les comptes",
+      "empty": "Aucun mouvement pour cette période.",
+      "openingDebit": "Ouverture débit",
+      "openingCredit": "Ouverture crédit",
+      "periodDebit": "Mouvement débit",
+      "periodCredit": "Mouvement crédit",
+      "closingDebit": "Solde débit",
+      "closingCredit": "Solde crédit"
+    },
+    "lines": {
+      "title": "Grand livre",
+      "note": "Les lignes d'un compte sur la période, avec le solde courant calculé par la base.",
+      "account": "Compte",
+      "running": "Solde",
+      "pick": "Choisissez un compte (ou cliquez sur un compte de la balance).",
+      "unknown": "Compte inconnu."
+    },
+    "report": {
+      "section": "Rubrique",
+      "line": "Poste",
+      "amount": "Montant",
+      "empty": "Rien à montrer pour cette date."
+    },
+    "bilan": {
+      "title": "Bilan",
+      "note": "Bilan de travail par rubrique, à la date choisie. Les clients créditeurs figurent au passif et les fournisseurs débiteurs à l'actif (pas de compensation)."
+    },
+    "cpc": {
+      "title": "Compte de produits et charges",
+      "note": "CPC de travail de la période (les écritures de clôture sont exclues)."
+    },
+    "sections": {
+      "actif": "Actif",
+      "passif": "Passif",
+      "produits": "Produits",
+      "charges": "Charges",
+      "resultat": "Résultat"
+    },
+    "status": {
+      "live": "La comptabilité est active",
+      "paused": "La comptabilité est en pause",
+      "off": "La comptabilité n'est pas encore activée",
+      "since": "depuis le"
+    },
+    "lock": {
+      "note": "Mois, exercice, contrôles et activation de la comptabilité. Chaque action demande votre code PIN."
+    },
+    "year": {
+      "title": "Exercice",
+      "status": {
+        "open": "Ouvert",
+        "closed": "Clôturé"
+      },
+      "close": "Clôturer l'exercice",
+      "closeTitle": "Clôturer l'exercice",
+      "closeBody": "La clôture passe les écritures de fin d'exercice et reporte les soldes. Vérifiez la liste ci-dessous.",
+      "checklist": "Liste de clôture",
+      "done": "fait",
+      "todo": "à faire",
+      "reopen": "Rouvrir l'exercice",
+      "reopenTitle": "Rouvrir l'exercice",
+      "reopenBody": "Les écritures de clôture sont extournées. Les mois de l'exercice suivant doivent d'abord être déverrouillés.",
+      "reopenHint": "Rouvrir ne sert à rien tant que les mois suivants sont verrouillés : déverrouillez-les d'abord."
+    },
+    "periods": {
+      "title": "Mois",
+      "month": "Mois",
+      "status": "État",
+      "entries": "Pièces",
+      "unnumbered": "Sans numéro",
+      "open": "Ouvert",
+      "locked": "Verrouillé",
+      "lock": "Verrouiller",
+      "lockTitle": "Verrouiller le mois",
+      "lockBody": "Les contrôles tournent d'abord ; s'ils montrent un écart, rien n'est verrouillé et la liste des écarts s'affiche. Sinon les pièces sont numérotées.",
+      "unlock": "Déverrouiller",
+      "unlockTitle": "Déverrouiller le mois",
+      "unlockBody": "Les écritures de fin de mois sont extournées. Réservé au propriétaire.",
+      "unlockLater": "Déverrouillez d'abord les mois suivants.",
+      "unlockPaused": "Impossible pendant la pause.",
+      "empty": "Aucun mois."
+    },
+    "checks": {
+      "title": "Contrôles",
+      "check": "Contrôle",
+      "expected": "Documents",
+      "actual": "Comptabilité",
+      "diff": "Écart",
+      "state": "État",
+      "empty": "Aucun contrôle.",
+      "allGood": "Tous les contrôles sont justes.",
+      "someBad": "Des contrôles montrent un écart : le verrouillage est refusé tant qu'ils ne sont pas justes.",
+      "tone": {
+        "ok": "Juste",
+        "bad": "Écart",
+        "info": "Information"
+      },
+      "partners": {
+        "customer": "Écarts par client",
+        "supplier": "Écarts par fournisseur"
+      },
+      "partnersClean": "Aucun écart."
+    },
+    "pause": {
+      "action": "Mettre en pause",
+      "title": "Mettre la comptabilité en pause",
+      "body": "Les documents saisis pendant la pause sont repris à la reprise. Réservé au propriétaire."
+    },
+    "resume": {
+      "action": "Reprendre la comptabilité",
+      "title": "Reprendre la comptabilité",
+      "body": "Les documents saisis pendant la pause sont rejoués ; si les contrôles montrent un écart, rien n'est repris et la liste s'affiche.",
+      "ownerOnly": "La reprise est faite par le propriétaire de la société."
+    },
+    "settings": {
+      "title": "Choix principaux",
+      "edit": "Modifier les choix",
+      "editTitle": "Choix de la comptabilité",
+      "stockPosting": "Stock en comptabilité",
+      "vatRegime": "Régime de TVA",
+      "vatPeriod": "Période de TVA",
+      "instrumentVatDate": "TVA des chèques et effets",
+      "prorata": "Prorata de TVA (%)",
+      "advance": "Taux de TVA des avances (%)",
+      "penalty": "La TVA des pénalités est due",
+      "invalid": {
+        "prorata": "Le prorata est un pourcentage entre 0 et 100.",
+        "advance": "Le taux est un pourcentage entre 0 et 100."
+      },
+      "stockPostingValue": {
+        "monthly": "Une fois par mois",
+        "per_move": "À chaque mouvement"
+      },
+      "vatRegimeValue": {
+        "encaissement": "Encaissements",
+        "debit": "Débits"
+      },
+      "vatPeriodValue": {
+        "monthly": "Mensuelle",
+        "quarterly": "Trimestrielle"
+      },
+      "instrumentVatDateValue": {
+        "cleared": "À l'encaissement",
+        "recorded": "À la saisie"
+      }
+    },
+    "rules": {
+      "title": "Comptes des règles comptables",
+      "key": "Règle",
+      "account": "Compte",
+      "vat": "TVA",
+      "notDeductible": "TVA non déductible",
+      "editTitle": "Changer le compte d'une règle",
+      "empty": "Aucune règle."
+    },
+    "wizard": {
+      "open": "Activer la comptabilité",
+      "ownerOnly": "L'activation est faite par le propriétaire de la société.",
+      "title": "Activer la comptabilité",
+      "steps": "Étapes",
+      "next": "Suivant",
+      "back": "Retour",
+      "saved": "Enregistré",
+      "liveDone": "La comptabilité est active.",
+      "step": {
+        "start": "Début",
+        "modes": "Stock et TVA",
+        "accounts": "Charges",
+        "dryrun": "Essai à blanc",
+        "live": "Activation"
+      },
+      "startBody": "La comptabilité commence le premier jour d'un mois. Les documents d'avant sont repris en soldes d'ouverture.",
+      "booksStart": "Début de la comptabilité",
+      "recoversVat": "La société récupère la TVA sur ses achats ?",
+      "accountsBody": "Compte de charge utilisé quand une dépense n'a pas de règle propre. Laissez vide pour garder celui proposé.",
+      "expenseAccount": "Compte de charge par défaut",
+      "expenseCurrent": "Compte actuel :",
+      "vatNotDeductible": "TVA non déductible",
+      "perCategoryLater": "Un compte par catégorie de dépense viendra avec l'écran des dépenses ; en attendant, ce compte vaut pour toutes.",
+      "dryBody": "L'essai à blanc fait tout le travail puis l'annule : rien n'est enregistré. Il montre les soldes repris par compte et tous les contrôles.",
+      "dryRun": "Lancer l'essai à blanc",
+      "dryAgain": "Relancer l'essai",
+      "dryWorking": "L'essai tourne (jusqu'à 15 secondes)…",
+      "dryOk": "L'essai est juste : l'activation peut se faire.",
+      "dryBad": "L'essai montre un écart : corrigez-le avant d'activer.",
+      "dryStale": "(les choix ont changé depuis : relancez l'essai)",
+      "dryNotOk": "Il faut d'abord un essai à blanc juste avec ces choix.",
+      "carryEntries": "Pièces d'ouverture",
+      "replayed": "Documents rejoués",
+      "carryTitle": "Soldes repris par compte",
+      "carryEmpty": "Aucun solde repris.",
+      "liveBody": "L'activation est définitive pour cette date de début (seul le propriétaire peut ensuite mettre en pause). Votre code PIN est demandé.",
+      "goLive": "Activer maintenant",
+      "problem": {
+        "booksStart": "La date de début doit être le premier jour d'un mois.",
+        "recoversVat": "Répondez à la question sur la TVA.",
+        "account": "Choisissez un compte de charge actif (classe 6)."
+      }
+    },
+    "fields": {
+      "reason": {
+        "action": "Motif de l'avoir",
+        "title": "Motif de la note de crédit",
+        "body": "La comptabilité traite différemment un retour de marchandises et une remise commerciale.",
+        "legend": "Motif",
+        "value": {
+          "return": "Retour de marchandises",
+          "discount": "Remise commerciale"
+        }
+      },
+      "exemption": {
+        "action": "Exonération d'une ligne à 0 %",
+        "title": "Exonération d'une ligne à 0 %",
+        "body": "Choisissez le fondement de l'exonération d'une ligne sans TVA (pour la déclaration).",
+        "line": "Ligne",
+        "kind": "Type d'exonération",
+        "value": {
+          "art92_with_deduction": "Art. 92, avec droit à déduction",
+          "art94_suspension": "Art. 94, suspension",
+          "art91_without_deduction": "Art. 91, sans droit à déduction",
+          "out_of_scope": "Hors champ de la TVA"
+        }
+      },
+      "advance": {
+        "action": "Taux de TVA de l'avance",
+        "title": "Taux de TVA de l'avance",
+        "body": "Le taux de TVA contenu dans cette avance (le montant non encore affecté à une facture).",
+        "rate": "Taux (%)"
+      },
+      "withholding": {
+        "action": "TVA retenue à la source",
+        "title": "TVA retenue à la source",
+        "body": "Le client a retenu une partie de la TVA : saisissez le montant, la date et la référence de l'attestation.",
+        "amount": "Montant retenu",
+        "date": "Date de la retenue",
+        "certificate": "Référence de l'attestation",
+        "invalid": {
+          "amount": "Tapez un montant supérieur à zéro.",
+          "date": "La date est obligatoire.",
+          "cert": "La référence de l'attestation est obligatoire."
+        }
+      },
+      "lineAccount": {
+        "action": "Compte d'une ligne sans article"
+      }
+    },
+    "vat": {
+      "tabs": "Rapport de taxes",
+      "tab": {
+        "month": "TVA du mois",
+        "return": "Déclaration de TVA",
+        "releve": "Relevé des déductions"
+      },
+      "month": "Mois",
+      "quarter": "Trimestre",
+      "quarterShort": "T",
+      "year": "Année",
+      "returnTitle": "Déclaration de TVA",
+      "returnNote": "Chiffres de la période de TVA, calculés par la base de données depuis le début de la comptabilité. Les lignes en rouge sont à regarder avant de déclarer.",
+      "returnEmpty": "Aucune TVA pour cette période.",
+      "side": {
+        "collected": "TVA collectée",
+        "withheld": "TVA retenue à la source",
+        "deductible": "TVA déductible",
+        "lost": "TVA non récupérée",
+        "excluded": "Exclu",
+        "credit": "Crédit de TVA",
+        "total": "Total"
+      },
+      "line": "Ligne",
+      "rate": "Taux",
+      "base": "Base",
+      "amount": "TVA",
+      "flag": {
+        "advance_rate_unconfirmed": "Taux de l'avance à confirmer",
+        "opening_vat_unconfirmed": "TVA d'ouverture à confirmer",
+        "withholding_not_recorded": "Retenue à la source non saisie",
+        "missing_fields": "Informations manquantes"
+      },
+      "flagsFound": "Des lignes sont à regarder avant de déclarer",
+      "declare": "Déclarer cette période",
+      "declareTitle": "Déclarer la période de TVA",
+      "declareBody": "Les chiffres sont figés et l'écriture de règlement est passée au dernier jour de la période. Les périodes se déclarent dans l'ordre, et le mois du dernier jour doit être ouvert.",
+      "releveTitle": "Relevé des déductions",
+      "releveNote": "Une ligne par paiement de facture fournisseur ou dépense et par taux. Une ligne sans ICE, sans IF ou sans numéro de facture est exclue de la TVA déduite : à compléter.",
+      "releveEmpty": "Aucune déduction pour cette période.",
+      "orderNo": "N°",
+      "supplier": "Fournisseur",
+      "invoiceNo": "N° de facture",
+      "paidOn": "Payé le",
+      "ht": "HT",
+      "ttc": "TTC",
+      "status": "État",
+      "excludedFound": "Lignes exclues (informations manquantes)",
+      "exportFailed": "L'export n'a pas marché. Réessayez.",
+      "rowStatus": {
+        "deducted": "Déduite",
+        "excluded": "Exclue"
+      }
+    },
+    "mismatch": {
+      "pair": "{{check}} (attendu {{expected}}, comptabilité {{actual}})"
+    },
+    "checkCodes": {
+      "balanced": "Débits = crédits",
+      "balance": "Débits = crédits",
+      "unbalanced_entries": "Écritures déséquilibrées",
+      "receivables": "Clients : écritures contre documents",
+      "payables": "Fournisseurs : écritures contre documents",
+      "purchase_vat": "TVA récupérable : écritures contre documents",
+      "purchase_vat_docs": "TVA récupérable bornée par les documents",
+      "bank_vs_typed": "Banque contre solde saisi",
+      "expenses_on_default_account": "Dépenses sur le compte par défaut",
+      "events_posted": "Documents sans écriture",
+      "number_gaps": "Trous de numérotation",
+      "unnumbered_locked": "Écritures sans numéro dans un mois verrouillé",
+      "vat_returns_entry": "Déclarations de TVA : écriture de centralisation",
+      "vat_withheld_account": "TVA retenue à la source",
+      "vat_releve": "Relevé des déductions",
+      "opening_account": "Compte d'ouverture 8900",
+      "opening_balance": "Compte d'ouverture 8900",
+      "received_not_billed": "Réceptions sans facture",
+      "damaged_stock": "Stock abîmé",
+      "open_runs": "Fabrications en cours",
+      "income_tax": "Impôt sur les résultats"
+    }
   },
   "menu": {
     "tableau-de-bord": "Tableau de bord",

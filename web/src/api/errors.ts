@@ -13,6 +13,8 @@ export class ApiFailure extends Error {
     readonly status: number,
     readonly code: FailureCode,
     readonly requestId?: string,
+    /** The API's `detail` (ledger_mismatch: which checks differ, in French, from the database). Only that code carries one. */
+    readonly detail?: string,
   ) {
     super(code);
     this.name = 'ApiFailure';
@@ -32,5 +34,6 @@ export function failureFromAnswer(status: number, body: unknown): ApiFailure {
   const rec = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   const code: FailureCode = isApiErrorCode(rec.code) ? rec.code : 'unknown_code';
   const requestId = typeof rec.requestId === 'string' ? rec.requestId : undefined;
-  return new ApiFailure(status, code, requestId);
+  const detail = typeof rec.detail === 'string' && rec.detail.trim() !== '' ? rec.detail.slice(0, 1000) : undefined;
+  return new ApiFailure(status, code, requestId, detail);
 }

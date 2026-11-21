@@ -29,6 +29,7 @@ import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './
 import { CreditNoteDialog } from './factures.avoir';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
+import { invoiceLedgerActions } from '../comptabilite/ledger.fields';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -328,7 +329,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (!r) return [];
     const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...release, stub('duplicate'), stub('delete'), stub('share')];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...release, ...invoiceLedgerActions(r), stub('duplicate'), stub('delete'), stub('share')];
   },
   smartButtons: invoiceSmartButtons,
   left: [

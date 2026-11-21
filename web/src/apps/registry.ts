@@ -277,10 +277,10 @@ const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] =
 /** Replica-only menu entries and their "not built" actions (no data in the database; gaps C-00). */
 const COMPTA_STUBS = [
   'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'comptes-bancaires', 'produits-fournisseurs',
-  'pieces', 'ecritures', 'transferts', 'analytiques', 'immobilisations', 'rapprocher', 'verrouillage',
-  'bilan', 'compte-resultat', 'flux-tresorerie', 'resume-general', 'grand-livre', 'balance-generale', 'rapport-journal',
+  'ecritures', 'transferts', 'analytiques', 'immobilisations', 'rapprocher',
+  'flux-tresorerie', 'resume-general', 'rapport-journal',
   'livre-tiers', 'analyse-factures', 'amortissement', 'charges-avance', 'produits-avance', 'rapports-analytiques',
-  'conditions-paiement', 'niveaux-relance', 'incoterms', 'ajouter-banque', 'modeles-reconciliation', 'synchronisation', 'plan-comptable', 'journaux',
+  'conditions-paiement', 'niveaux-relance', 'incoterms', 'ajouter-banque', 'modeles-reconciliation', 'synchronisation',
   'devises', 'positions-fiscales', 'groupes-journaux', 'unites-fiscales', 'fournisseurs-paiement', 'modeles-actif', 'categories-produits',
   'modeles-distribution', 'comptes-analytiques', 'plans-analytiques',
 ] as const;
@@ -298,10 +298,10 @@ export const COMPTABILITE: AppDef = {
     cl('tableau-de-bord'),
     ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('portefeuille'), cl('remises'), cl('releve-client'), cs('relances'), cs('produits'), cl('clients')]),
     ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cs('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
-    ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cs('rapprocher'), cs('verrouillage')])]),
+    ch('comptabilite-menu', [ch('h-journaux', [cl('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cs('rapprocher'), cl('verrouillage')])]),
     ch('analyse-menu', [
-      ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cl('rapport-taxes')]),
-      ch('h-audit', [cs('grand-livre'), cs('balance-generale'), cs('rapport-journal')]),
+      ch('h-releve', [cl('bilan'), cl('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cl('rapport-taxes')]),
+      ch('h-audit', [cl('grand-livre'), cl('balance-generale'), cs('rapport-journal')]),
       ch('h-partenaires', [cs('livre-tiers'), cl('balance-clients'), cl('balance-fournisseurs')]),
       ch('h-analyse-gestion', [cs('analyse-factures'), cs('amortissement'), cs('charges-avance'), cs('produits-avance'), cs('rapports-analytiques')]),
     ]),
@@ -309,7 +309,7 @@ export const COMPTABILITE: AppDef = {
       cl('parametres'),
       ch('h-facturation', [cs('conditions-paiement'), cs('niveaux-relance'), cs('incoterms')]),
       ch('h-banques', [cs('ajouter-banque'), cs('modeles-reconciliation'), cs('synchronisation')]),
-      ch('h-comptabilite', [cs('plan-comptable'), cl('taxes'), cs('journaux'), cs('devises'), cs('positions-fiscales'), cs('groupes-journaux'), cs('unites-fiscales')]),
+      ch('h-comptabilite', [cl('plan-comptable'), cl('taxes'), cl('journaux'), cs('devises'), cs('positions-fiscales'), cs('groupes-journaux'), cs('unites-fiscales')]),
       ch('h-paiements', [cs('fournisseurs-paiement')]),
       ch('h-config-gestion', [cs('modeles-actif'), cs('categories-produits')]),
       ch('h-analytique', [cs('modeles-distribution'), cs('comptes-analytiques'), cs('plans-analytiques')]),
@@ -342,6 +342,15 @@ export const COMPTABILITE: AppDef = {
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
+    // The ledger (db 0230-0243, plan Ledger Task 15): no menu entry without ledger.view; each screen is a page of its own
+    'plan-comptable': compta('compta:menu.plan-comptable', ['ledger.view']),
+    journaux: compta('compta:menu.journaux', ['ledger.view']),
+    pieces: compta('compta:menu.pieces', ['ledger.view']),
+    'grand-livre': compta('compta:menu.grand-livre', ['ledger.view']),
+    'balance-generale': compta('compta:menu.balance-generale', ['ledger.view']),
+    bilan: compta('compta:menu.bilan', ['ledger.view']),
+    'compte-resultat': compta('compta:menu.compte-resultat', ['ledger.view']),
+    verrouillage: compta('compta:menu.verrouillage', ['ledger.view']),
     // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
     parametres: compta('compta:menu.parametres', ['sales.view']),
     // C-67 on vat.rates: company.edit adds a rate and renames / (de)activates one (vat.save_rate, PIN); read only for the rest
