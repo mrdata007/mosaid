@@ -6,6 +6,8 @@ declare module 'pdfkit' {
     align?: 'left' | 'center' | 'right' | 'justify';
     continued?: boolean;
     lineBreak?: boolean;
+    /** Number: the baseline sits this many points ABOVE y (negative = below); default 'top' (pdfkit.org/docs/text). */
+    baseline?: number | 'top' | 'alphabetic' | 'middle' | 'bottom';
   }
   interface DocumentOptions {
     size?: string | [number, number];
@@ -24,6 +26,10 @@ declare module 'pdfkit' {
     on(event: 'end', fn: () => void): this;
     on(event: 'error', fn: (e: Error) => void): this;
     font(name: string): this;
+    /** A font file under a name, then doc.font(name) (pdfkit.org/docs/text, "Fonts"). */
+    registerFont(name: string, src: Buffer | string): this;
+    /** Line height of the current font and size, with its line gap when includeGap (pdfkit.org/docs/text). */
+    currentLineHeight(includeGap?: boolean): number;
     fontSize(size: number): this;
     fillColor(color: string, opacity?: number): this;
     text(text: string, x?: number, y?: number, options?: TextOptions): this;
