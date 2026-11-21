@@ -187,12 +187,23 @@ function outputOf(entry: RegistryEntry, rows: Record<string, unknown>[]): unknow
 
 /** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
 export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown, opts: RunOpOptions = {}): Promise<unknown> {
-  const rows = await inTransaction(deps.pool, async (conn) => {
-    await enterAsCaller(conn, deps, token, entry.op, input, opts);
-    return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
-  });
+  let rows: Record<string, unknown>[];
+  try {
+    rows = await inTransaction(deps.pool, async (conn) => {
+      await enterAsCaller(conn, deps, token, entry.op, input, opts);
+      return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
+    });
+  } catch (err) {
+    // query_canceled by the 15 s cut: the activation of a big company (or its dry run) is meant for the server's
+    // command line, which has no time limit (api/src/cli/ledger-activate.ts). Nothing was recorded.
+    if ((err as { code?: unknown } | null)?.code === '57014' && LEDGER_LONG_OPS.includes(entry.op.name)) throw new ApiError(409, 'ledger_cli_required');
+    throw err;
+  }
   return outputOf(entry, rows);
 }
+
+/** Ops that can legitimately outlast the API's statement timeout: the cut answers ledger_cli_required instead of a bare error. */
+export const LEDGER_LONG_OPS: readonly string[] = ['ledger.activate', 'ledger.activate_check'];
 
 /** One line's outcome inside a batch: its value, or the code the screen would have shown (or an UndoLine code). */
 export type Attempt<T> = { ok: true; value: T } | { ok: false; status: number; code: ApiErrorCode | string; sqlstate?: string };

@@ -56,6 +56,8 @@ const CONFLICT: readonly DbCode[] = [
   'ledger_mismatch',
   'ledger_not_live',
   'account_in_use',
+  // Task 14: the activation did not finish inside the 15 s cut: run it from the server (npm run ledger-activate)
+  'ledger_cli_required',
   // 0239: a manual entry or reversal while the ledger is off
   'ledger_not_live',
   'import_busy',
@@ -102,14 +104,22 @@ export const DB_ERRORS: Readonly<Record<string, { status: number; code: ApiError
   Object.fromEntries(DB_CODES.map((c) => [c, { status: statusOf(c), code: c }])),
 );
 
-/** Maps an error thrown by a query. null = unknown (answer 500 internal). */
-export function mapDbError(err: unknown): { status: number; code: ApiErrorCode } | null {
+/** Codes whose database DETAIL (the names of the checks that differ) is useful to the screen and safe to show. */
+const DETAIL_CODES: readonly string[] = ['ledger_mismatch'];
+const DETAIL_MAX = 500;
+
+/** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
+export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; detail?: string } | null {
   if (err instanceof ApiError) return { status: err.status, code: err.code };
-  const e = err as { code?: unknown; message?: unknown };
+  const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
-    return DB_ERRORS[message] ?? null;
+    const mapped = DB_ERRORS[message] ?? null;
+    if (mapped && DETAIL_CODES.includes(message) && typeof e.detail === 'string' && e.detail.trim() !== '') {
+      return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
+    }
+    return mapped;
   }
   // read_only_sql_transaction: the company's trial is over (0060); runOp made the transaction READ ONLY.
   if (sqlstate === '25006') return { status: 403, code: 'account_read_only' };

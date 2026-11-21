@@ -10,10 +10,11 @@ import type { OpDef, z } from '@erp/contract';
  *   owner       — the owner role only (role editing)
  *   users_admin — the owner, or a role holding users.manage (within its limits, 0039)
  *   { permission } — a role holding that code (the owner holds every code)
+ *   { anyOf }    — a role holding at least one of these codes (the database accepts either, e.g. ledger.document_option_set)
  * api/test/setup-ops.test.ts runs every op for every template role and compares the real answer
  * with this declaration.
  */
-export type Guard = 'member' | 'member_no_shop' | 'owner' | 'users_admin' | { readonly permission: string };
+export type Guard = 'member' | 'member_no_shop' | 'owner' | 'users_admin' | { readonly permission: string } | { readonly anyOf: readonly string[] };
 
 export interface RegistryEntry {
   readonly op: OpDef;

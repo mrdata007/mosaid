@@ -588,6 +588,50 @@ const BODIES: Record<string, () => Promise<object>> = {
   'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
   'cash.register_create': async () => ({ clientEventId: randomUUID(), name: `Caisse ${uniq()}` }),
   'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
+  // Ledger Task 14 (0230-0243): reads, and writes on unknown ids (not_found / invalid_event past the permission check).
+  'ledger.accounts': async () => ({}),
+  'ledger.journals': async () => ({}),
+  'ledger.entries': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.entry_get': async () => ({ id: randomUUID() }),
+  'ledger.account_lines': async () => ({ accountId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.trial_balance': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.partner_ledger': async () => ({ kind: 'customer', partnerId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.balance_sheet': async () => ({ asOf: '2026-01-31' }),
+  'ledger.cpc': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.periods': async () => ({}),
+  'ledger.checks': async () => ({}),
+  'ledger.partner_checks': async () => ({ kind: 'customer' }),
+  'ledger.close_checklist': async () => ({ fiscalYearId: randomUUID() }),
+  'ledger.rules': async () => ({}),
+  'ledger.settings': async () => ({}),
+  'ledger.account_save': async () => ({ id: randomUUID(), fields: { name: 'Sonde' } }),
+  'ledger.rule_save': async () => ({ key: 'customers', accountId: randomUUID() }),
+  'ledger.settings_save': async () => ({ fields: { penaltyVatDue: true } }),
+  'ledger.item_nature_set': async () => ({ clientEventId: randomUUID(), itemId: randomUUID(), nature: 'goods' }),
+  'ledger.bill_line_account_set': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), accountId: randomUUID() }),
+  'ledger.document_option_set': async () => ({ clientEventId: randomUUID(), targetType: 'invoice', targetId: randomUUID(), option: 'credit_note_reason', value: 'return' }),
+  'ledger.vat_withholding_record': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), amountCentimes: 100, withheldOn: '2026-01-15', certificateRef: 'CERT-1' }),
+  'ledger.vat_withholding_cancel': async () => ({ clientEventId: randomUUID(), id: randomUUID(), reason: 'test' }),
+  'ledger.post_manual': async () => ({
+    clientEventId: randomUUID(),
+    journal: 'OD',
+    date: '2026-01-15',
+    label: 'Sonde',
+    lines: [
+      { account: '6111', debit: 100 },
+      { account: '5141', credit: 100 },
+    ],
+  }),
+  'ledger.reverse': async () => ({ clientEventId: randomUUID(), entryId: randomUUID(), date: '2026-01-15', reason: 'test' }),
+  'ledger.period_lock': async () => ({ clientEventId: randomUUID(), year: 2026, month: 1 }),
+  'ledger.period_unlock': async () => ({ clientEventId: randomUUID(), year: 2026, month: 1, reason: 'test' }),
+  'ledger.year_close': async () => ({ clientEventId: randomUUID(), fiscalYearId: randomUUID() }),
+  'ledger.year_reopen': async () => ({ clientEventId: randomUUID(), fiscalYearId: randomUUID(), reason: 'test' }),
+  'ledger.activate_check': async () => ({ booksStart: '2026-01-01', recoversVat: false }),
+  'ledger.activate': async () => ({ clientEventId: randomUUID(), booksStart: '2026-01-01', recoversVat: false }),
+  'ledger.pause': async () => ({}),
+  'ledger.resume': async () => ({ clientEventId: randomUUID() }),
+  'contracts.holdback_release': async () => ({ clientEventId: randomUUID(), holdbackId: randomUUID(), releasedOn: '2026-01-15' }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
   // 0175: on -> no change (the pack stays on for the rest of the matrix)
@@ -1066,6 +1110,7 @@ function allowedFor(r: Role, g: Guard): boolean {
   if (g === 'member' || g === 'member_no_shop') return true;
   if (g === 'owner') return r === 'owner';
   if (g === 'users_admin') return held.includes('users.manage');
+  if ('anyOf' in g) return g.anyOf.some((c) => held.includes(c));
   return held.includes(g.permission);
 }
 

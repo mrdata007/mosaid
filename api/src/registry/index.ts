@@ -41,6 +41,7 @@ import { CREDIT_ENTRIES } from './credit.js';
 import { REPS_ENTRIES } from './reps.js';
 import { VOICE_ENTRIES, VOICE_INTERNAL_ENTRIES } from './voice.js';
 import { MAIL_ENTRIES } from './mail.js';
+import { LEDGER_ENTRIES } from './ledger.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -77,6 +78,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...REPS_ENTRIES,
   ...VOICE_ENTRIES,
   ...MAIL_ENTRIES,
+  ...LEDGER_ENTRIES,
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
   ...AI_ENTRIES,
