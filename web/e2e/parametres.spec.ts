@@ -70,6 +70,7 @@ test.describe('0175 Pack construction', () => {
     await box.click();
     await typePin(page);
     await expect(box).not.toBeChecked();
+    await expect(box).toBeFocused();
     expect(bodies(seen, '/v1/op/company.set_construction_pack')).toEqual([{ on: false }, { on: false }]);
     await page.goto('/');
     await expect(grid.getByRole('link', { name: 'Paramètres', exact: true })).toBeVisible();
