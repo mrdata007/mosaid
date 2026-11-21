@@ -214,9 +214,9 @@ describe('MCP search', () => {
     const r = (await search({ query: 'Client' }, ctx)) as { isError?: boolean; content: { text: string }[] };
     expect([r.isError, ends]).toEqual([undefined, ['ok']]);
     // the same search with the error code unknown to the skip list fails as a whole (the check above is real)
-    const broken: RegistryEntry = { ...REGISTRY.get('chantiers.list')!, prepare: () => Promise.reject(new ApiError(403, 'forbidden')) } as RegistryEntry;
+    const broken: RegistryEntry = { ...REGISTRY.get('chantiers.list')!, prepare: () => Promise.reject(new ApiError(400, 'invalid_input')) } as RegistryEntry;
     registry.set('chantiers.list', broken);
     const r2 = (await search({ query: 'Client' }, ctx)) as { isError?: boolean };
-    expect([r2.isError, ends]).toEqual([true, ['ok', 'forbidden']]);
+    expect([r2.isError, ends]).toEqual([true, ['ok', 'invalid_input']]);
   });
 });
