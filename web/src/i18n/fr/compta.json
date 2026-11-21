@@ -8,7 +8,7 @@
     "account_in_use": "Ce compte a déjà des écritures, des sous-comptes ou une règle comptable : il ne peut pas être modifié ainsi.",
     "ledger_mismatch": "Les contrôles de la comptabilité montrent un écart : corrigez-le avant de verrouiller, de clôturer ou d'activer (l'essai à blanc montre les écarts). Rien n'a été enregistré.",
     "ledger_cli_required": "L'activation est trop longue pour cette fenêtre (plus de 15 secondes). Rien n'a été enregistré : demandez-nous de la lancer depuis le serveur (commande ledger-activate).",
-    "ledger_not_live": "La comptabilité n'est pas activée pour cette société.",
+    "ledger_not_live": "La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause.",
     "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
     "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré."
 ,

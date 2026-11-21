@@ -294,6 +294,10 @@ describe('writes: PIN, roles, replay', () => {
     expect((await op('ledger.document_option_set', tok(L, 'office'), b['ledger.document_option_set'])).status).toBe(404);
     expect((await op('ledger.document_option_set', tok(L, 'finance'), b['ledger.document_option_set'])).status).toBe(404);
     expect(await op('ledger.document_option_set', tok(L, 'worker'), b['ledger.document_option_set'])).toEqual(forbidden);
+    // a sales.manage-only user may not set a SUPPLIER bill's option (that needs purchases.post or ledger.setup)
+    const sup = { ...b['ledger.document_option_set'], targetType: 'supplier_invoice' };
+    expect(await op('ledger.document_option_set', tok(L, 'ventes'), sup)).toEqual(forbidden);
+    expect((await op('ledger.document_option_set', tok(L, 'ventes'), b['ledger.document_option_set'])).status).toBe(404);
     // item nature: replay is the same row
     const ev = randomUUID();
     const one = await data<{ id: string }>('ledger.item_nature_set', tok(L, 'finance'), { clientEventId: ev, itemId: L.cat.wood, nature: 'raw_material' });
@@ -418,16 +422,17 @@ describe('activation through the API', () => {
 describe('the CLI script (npm run ledger-activate): same functions, no time limit', () => {
   it('parses its arguments and refuses a bad day, a bad yes / no, a bad id', () => {
     const id = randomUUID();
-    const ok = parseLedgerActivateArgs(['--company', id, '--user', id, '--books-start', '2025-01-01', '--recovers-vat', 'yes', '--dry-run']);
-    expect(ok).toMatchObject({ companyId: id, userId: id, booksStart: '2025-01-01', recoversVat: true, dryRun: true });
-    expect(() => parseLedgerActivateArgs(['--company', id, '--user', id, '--books-start', '2025-01-15', '--recovers-vat', 'yes'])).toThrow('invalid_input');
-    expect(() => parseLedgerActivateArgs(['--company', id, '--user', id, '--books-start', '2025-01-01', '--recovers-vat', 'maybe'])).toThrow('invalid_input');
-    expect(() => parseLedgerActivateArgs(['--company', 'nope', '--user', id, '--books-start', '2025-01-01', '--recovers-vat', 'no'])).toThrow('invalid_input');
+    const ok = parseLedgerActivateArgs(['--company', id, '--user', id, '--books-start', '2025-01-01', '--recovers-vat', 'yes', '--operator', 'Ali', '--dry-run']);
+    expect(ok).toMatchObject({ operator: 'Ali', companyId: id, userId: id, booksStart: '2025-01-01', recoversVat: true, dryRun: true });
+    expect(() => parseLedgerActivateArgs(['--company', id, '--user', id, '--books-start', '2025-01-15', '--recovers-vat', 'yes', '--operator', 'Ali'])).toThrow('invalid_input');
+    expect(() => parseLedgerActivateArgs(['--company', id, '--user', id, '--books-start', '2025-01-01', '--recovers-vat', 'maybe', '--operator', 'Ali'])).toThrow('invalid_input');
+    expect(() => parseLedgerActivateArgs(['--company', 'nope', '--user', id, '--books-start', '2025-01-01', '--recovers-vat', 'no', '--operator', 'Ali'])).toThrow('invalid_input');
+    expect(() => parseLedgerActivateArgs(['--company', id, '--user', id, '--books-start', '2025-01-01', '--recovers-vat', 'no'])).toThrow('invalid_input');
   });
 
   it('dry run rolls back; a non-owner is refused and nothing is recorded; the real run activates', async () => {
     const C = await seedInvoicing(t, 'Atelier LO-C', { live: true });
-    const args = { companyId: C.co.companyId, userId: C.co.userIds.owner, booksStart: '2025-01-01', recoversVat: false, dryRun: true, eventId: randomUUID() };
+    const args = { companyId: C.co.companyId, userId: C.co.userIds.owner, booksStart: '2025-01-01', recoversVat: false, dryRun: true, eventId: randomUUID(), operator: 'Test operateur' };
     const dry = await runLedgerActivation(t.db, args);
     expect(dry.dryRun).toMatchObject({ dry_run: true });
     expect(await n('SELECT count(*)::int AS n FROM ledger_entries WHERE company_id = $1', [C.co.companyId])).toBe(0);
@@ -438,7 +443,26 @@ describe('the CLI script (npm run ledger-activate): same functions, no time limi
     expect(real.activationId).toEqual(expect.any(String));
     // replay with the same event: the same activation
     expect((await runLedgerActivation(t.db, { ...args, dryRun: false })).activationId).toBe(real.activationId);
+    // the operator is in the staff journal: one row per real run (the replay writes a second identical trace)
+    const trace = await t.asAdmin((q) => q<{ reason: string; target: string; after: { operator: string } }>(`SELECT reason, target, after FROM staff.audit_log WHERE action = 'ledger.activate' AND company_id = $1 ORDER BY at LIMIT 1`, [C.co.companyId]));
+    expect(trace[0]).toMatchObject({ target: real.activationId, reason: expect.stringContaining('Test operateur'), after: { operator: 'Test operateur' } });
     expect((await t.asAdmin((q) => q<{ live: boolean }>('SELECT live FROM ledger_settings WHERE company_id = $1', [C.co.companyId])))[0]!.live).toBe(true);
+  });
+});
+
+describe('the CLI applies the plan gate and rolls back on error', () => {
+  it('read-only -> account_read_only (dry run too), blocked -> account_blocked; nothing recorded; the connection is usable after', async () => {
+    const C = await seedInvoicing(t, 'Atelier LO-G', { live: true });
+    const args = { companyId: C.co.companyId, userId: C.co.userIds.owner, booksStart: '2025-01-01', recoversVat: false, dryRun: true, eventId: randomUUID(), operator: 'Test' };
+    const plan = (d: number) => t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) + $2::int WHERE id = $1`, [C.co.companyId, d]));
+    await plan(-5);
+    await expect(runLedgerActivation(t.db, args)).rejects.toThrow('account_read_only');
+    await expect(runLedgerActivation(t.db, { ...args, dryRun: false })).rejects.toThrow('account_read_only');
+    await plan(-31);
+    await expect(runLedgerActivation(t.db, args)).rejects.toThrow('account_blocked');
+    await plan(30);
+    expect(await n('SELECT count(*)::int AS n FROM staff.audit_log WHERE action = $1 AND company_id = $2', ['ledger.activate', C.co.companyId])).toBe(0);
+    expect((await runLedgerActivation(t.db, args)).dryRun).toMatchObject({ dry_run: true });
   });
 });
 

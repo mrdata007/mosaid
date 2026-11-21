@@ -58,8 +58,6 @@ const CONFLICT: readonly DbCode[] = [
   'account_in_use',
   // Task 14: the activation did not finish inside the 15 s cut: run it from the server (npm run ledger-activate)
   'ledger_cli_required',
-  // 0239: a manual entry or reversal while the ledger is off
-  'ledger_not_live',
   'import_busy',
   'import_column_pruned',
   'insufficient_cash',
