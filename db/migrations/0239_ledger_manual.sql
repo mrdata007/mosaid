@@ -32,7 +32,12 @@
 --    app.ledger_reversal_tokens (no grant to app_user) that reverse_ledger_entry_once writes in the same transaction and the
 --    trigger consumes. Any other insert with that source_type fails invalid_event; no session variable has any effect. _ledger_post is not restated here.
 --  * reversal only of source_type 'ledger_manual' entries (not of the go-live / carry-forward opening entries of Tasks 8 / 10).
---  * no partner lines in AN (see above).
+--  * no partner lines in AN (see above). Old customer / supplier balances that are not in Mosaid go in OD dated books_start
+--    against 8900, with the partner on the line (partner lines stay refused in AN).
+--  * AN by hand (post, and reversal of an `opening` entry) only inside the first fiscal year (date before the start of the
+--    second one, from books_start and fiscal_start_month): 0240 _ledger_is_pair drops opening + AN entries dated on the first
+--    day of a later year from the reports. Later years open through the year close (Task 10).
+--  * the ledger_reverses trigger guards source_type 'ledger_reversal' only (Task 10 names its own 'period_reversal').
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. reverses_id hook
@@ -117,6 +122,11 @@ CREATE FUNCTION app.post_ledger_entry_once(p_event uuid, p_journal text, p_date 
        OR nullif(btrim(coalesce(p_label, '')), '') IS NULL OR length(btrim(p_label)) > 200
        OR length(btrim(coalesce(p_ref, ''))) > 100
        OR jsonb_typeof(p_lines) IS DISTINCT FROM 'array' OR jsonb_array_length(p_lines) < 2 OR jsonb_array_length(p_lines) > 200 THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+
+    -- AN by hand is the go-live opening only, inside the first fiscal year (0240 _ledger_is_pair would hide a later one).
+    IF p_journal = 'AN' AND p_date >= (app._ledger_year_start(v_set.fiscal_start_month, v_set.books_start) + interval '1 year')::date THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
 
@@ -263,7 +273,8 @@ CREATE FUNCTION app.reverse_ledger_entry_once(p_event uuid, p_entry_id uuid, p_d
     IF EXISTS (SELECT 1 FROM public.ledger_entries x WHERE x.company_id = v_company AND x.reverses_id = e.id) THEN
       RAISE EXCEPTION 'already_reversed';
     END IF;
-    IF p_date < e.entry_date THEN
+    IF p_date < e.entry_date
+       OR (e.origin = 'opening' AND p_date >= (app._ledger_year_start(v_set.fiscal_start_month, v_set.books_start) + interval '1 year')::date) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
 

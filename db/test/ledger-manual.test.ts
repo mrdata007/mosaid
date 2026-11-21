@@ -284,6 +284,24 @@ describe('reverse_ledger_entry_once', () => {
   });
 });
 
+describe('AN date rule (verdict)', () => {
+  it('AN in the first fiscal year posts and shows in the trial balance; AN from the start of year 2 on -> invalid_event; so does its reversal date', async () => {
+    const ctx = as(A, 'owner');
+    const id = await post(ctx, randomUUID(), 'AN', '2025-12-31', [dr('2340', 777), cr('8900', 777)], 'Ouverture tardive');
+    const tb = await t.asUser(ctx, (q) =>
+      q<{ account_code: string; closing_debit: string }>(
+        `SELECT account_code, closing_debit::text FROM app.ledger_trial_balance('2025-01-01'::date, '2025-12-31'::date, NULL) WHERE account_code = '2340'`,
+      ),
+    );
+    expect(tb.length).toBe(1);
+    expect(Number(tb[0]!.closing_debit)).toBeGreaterThanOrEqual(777);
+    await fails(post(ctx, randomUUID(), 'AN', '2026-01-01', [dr('2340', 5), cr('8900', 5)]), 'invalid_event');
+    await fails(post(ctx, randomUUID(), 'AN', '2026-03-10', [dr('2340', 5), cr('8900', 5)]), 'invalid_event');
+    await fails(reverse(ctx, randomUUID(), id, '2026-01-01', 'Trop tard'), 'invalid_event');
+    expect(await reverse(ctx, randomUUID(), id, '2025-12-31', 'Dans l annee')).toBeTruthy();
+  });
+});
+
 describe('reverses_id token (security read M1)', () => {
   it('no session variable has any effect; app_user cannot touch the token table', async () => {
     const ctx = as(A, 'owner');
