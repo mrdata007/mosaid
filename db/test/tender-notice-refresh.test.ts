@@ -115,15 +115,40 @@ describe('0218: the follow copies the lots', () => {
     expect(g).toEqual([{ lot: false }]);
   });
 
-  it("only some lots show a caution: the notice's own caution is kept, never lost", async () => {
+  it("only some lots show a caution: the notice's own caution is kept, never lost and never counted twice", async () => {
     await publish([notice('4008', { caution_centimes: 10_000_000, lots: [lot(1, { caution_centimes: 4_000_000 }), lot(2, { caution_centimes: null })] })]);
     const tid = await follow(await noticeId('4008'));
     expect((await admin<{ c: number }>('SELECT caution_centimes AS c FROM tenders WHERE id = $1', [tid]))[0]!.c).toBe(10_000_000);
+    const lots = await admin<{ lot_no: number; caution_centimes: number | null }>(
+      'SELECT lot_no, caution_centimes FROM tender_lots WHERE tender_id = $1 ORDER BY lot_no',
+      [tid],
+    );
+    expect(lots).toEqual([
+      { lot_no: 1, caution_centimes: null },
+      { lot_no: 2, caution_centimes: null },
+    ]);
     const g = await admin<{ lot: boolean; amount_centimes: number }>(
-      `SELECT lot_id IS NOT NULL AS lot, amount_centimes FROM guarantees WHERE tender_id = $1 AND kind = 'provisoire' AND lot_id IS NULL`,
+      `SELECT lot_id IS NOT NULL AS lot, amount_centimes FROM guarantees WHERE tender_id = $1 AND kind = 'provisoire' ORDER BY amount_centimes`,
       [tid],
     );
     expect(g).toEqual([{ lot: false, amount_centimes: 10_000_000 }]);
+  });
+
+  it('only some lots show a caution and the notice has none: the lot caution is kept', async () => {
+    await publish([
+      notice('4009', {
+        caution_centimes: null,
+        missing: ['caution'],
+        lots: [lot(1, { caution_centimes: 4_000_000 }), lot(2, { caution_centimes: null })],
+      }),
+    ]);
+    const tid = await follow(await noticeId('4009'));
+    expect((await admin<{ c: number | null }>('SELECT caution_centimes AS c FROM tenders WHERE id = $1', [tid]))[0]!.c).toBeNull();
+    const g = await admin<{ lot: boolean; amount_centimes: number }>(
+      `SELECT lot_id IS NOT NULL AS lot, amount_centimes FROM guarantees WHERE tender_id = $1 AND kind = 'provisoire' ORDER BY amount_centimes`,
+      [tid],
+    );
+    expect(g).toEqual([{ lot: true, amount_centimes: 4_000_000 }]);
   });
 
   it('a notice without lots: no lot, as before', async () => {
