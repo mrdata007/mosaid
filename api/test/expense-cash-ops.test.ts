@@ -19,6 +19,7 @@ let t: TestDb;
 let L: InvoicingCo;
 let B: InvoicingCo;
 let G: InvoicingCo; // ledger on (Task 6)
+let X: InvoicingCo; // ledger on, box and category made after go-live (Task 5 expense test)
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let reg = '';
@@ -75,7 +76,9 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier EC-L', { live: true });
   B = await seedInvoicing(t, 'Atelier EC-B', { live: true });
   G = await seedInvoicing(t, 'Atelier EC-G', { live: true });
+  X = await seedInvoicing(t, 'Atelier EC-X', { live: true });
   await ledgerOn(t, G.co.companyId);
+  await ledgerOn(t, X.co.companyId);
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
@@ -237,10 +240,25 @@ describe('cash.*', () => {
 // The two ledger assertions of the plan's Task 16 Step 1: the expense one is filled by Task 5 (0234), the cash.count one by Task 6 (0235).
 describe('ledger', () => {
   it('an expense confirmed through the op posts its ledger entry (journal CS, Dr the category account, Cr the cash box), then the ledger is clean', async () => {
-    // Books start after the expenses the earlier tests confirmed (2026-10-01), so only this one is in the books.
-    await ledgerOn(t, L.co.companyId, '2026-10-02');
-    const id = await proposed();
-    await data('expenses.confirm', admin(), { clientEventId: randomUUID(), expenseId: id, fields: { ...FIELDS(), expenseDate: '2026-10-05' } });
+    // Own company, ledger on first, then the box (opened after go-live: an earlier opening has no carry-in until Task 8).
+    const x = (role: Role) => tok(X, role);
+    const xreg = (await data<{ id: string }>('cash.register_create', x('admin'), { clientEventId: randomUUID(), name: 'Caisse X' })).id;
+    await data('cash.move', x('admin'), { clientEventId: randomUUID(), registerId: xreg, kind: 'opening', amountCentimes: 100000, occurredOn: '2026-09-01' });
+    const xcat = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Carburant', 'icons/fuel.svg') RETURNING id::text AS id`, [X.co.companyId]),
+      )
+    )[0]!.id;
+    const id = (
+      await t.asUser({ userId: X.co.userIds.driver, companyId: X.co.companyId }, (q) =>
+        q<{ id: string }>('SELECT app.propose_expense($1, $2, NULL, $3::jsonb)::text AS id', [randomUUID(), 'test/ticket.jpg', JSON.stringify({ total_centimes: 24000 })]),
+      )
+    )[0]!.id;
+    await data('expenses.confirm', x('admin'), {
+      clientEventId: randomUUID(),
+      expenseId: id,
+      fields: { totalCentimes: 24000, vatCentimes: 4000, vatRateBp: 2000, expenseDate: '2026-10-05', paidFrom: 'cash', cashRegisterId: xreg, categoryId: xcat },
+    });
     const lines = await t.asAdmin((q) =>
       q<{ journal: string; day: string; side: string; code: string; amount: string; cash: string | null }>(
         `SELECT j.code AS journal, e.entry_date::text AS day, CASE WHEN l.debit_centimes > 0 THEN 'Dr' ELSE 'Cr' END AS side, a.code,
@@ -251,7 +269,7 @@ describe('ledger', () => {
            JOIN ledger_accounts a ON a.id = l.account_id
           WHERE e.company_id = $1 AND e.source_type = 'expense' AND e.source_id = $2 AND e.source_event = 'confirm'
           ORDER BY l.line_no`,
-        [L.co.companyId, id],
+        [X.co.companyId, id],
       ),
     );
     // no supplier on the expense: its VAT stays in the charge; the category is not mapped: the default charge account
@@ -259,9 +277,9 @@ describe('ledger', () => {
       'CS 2026-10-05 Dr 61251 24000',
       'CS 2026-10-05 Cr 5161 24000',
     ]);
-    expect(lines[1]!.cash).toBe(reg);
-    await expectLedgerClean(t, { userId: L.co.userIds.owner, companyId: L.co.companyId });
-    const checks = await t.asUser({ userId: L.co.userIds.owner, companyId: L.co.companyId }, (q) =>
+    expect(lines[1]!.cash).toBe(xreg);
+    await expectLedgerClean(t, { userId: X.co.userIds.owner, companyId: X.co.companyId });
+    const checks = await t.asUser({ userId: X.co.userIds.owner, companyId: X.co.companyId }, (q) =>
       q<{ code: string; diff: string }>('SELECT code, diff_centimes::text AS diff FROM app._ledger_checks_purchases()'),
     );
     expect(checks.filter((c) => c.diff !== '0')).toEqual([]);

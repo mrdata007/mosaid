@@ -17,6 +17,7 @@ let L: InvoicingCo; // locked month
 let O: InvoicingCo; // ledger off
 let S: InvoicingCo; // cheques_issued pointed to the bank
 let Y: InvoicingCo; // bank typed balance
+let R: InvoicingCo; // checks as of a past date
 
 const owner = (c: { as: (r: 'owner') => UserCtx }): UserCtx => c.as('owner');
 
@@ -143,7 +144,8 @@ beforeAll(async () => {
   O = await seedInvoicing(t, 'Atelier TO');
   S = await seedInvoicing(t, 'Atelier TS');
   Y = await seedInvoicing(t, 'Atelier TY');
-  for (const c of [P, K, D, L, S, Y]) {
+  R = await seedInvoicing(t, 'Atelier TR');
+  for (const c of [P, K, D, L, S, Y, R]) {
     await t.asAdmin((q) => q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [c.co.companyId]));
     await ledgerOn(t, c.co.companyId);
   }
@@ -495,14 +497,13 @@ describe('décompte invoice: advance, the buyer pays, VAT withheld at source, re
     await t.asAdmin((q) => q(`UPDATE customers SET is_public_buyer = true, buyer_type = 'etat' WHERE id = $1`, [cust()]));
   });
 
-  it('the receivables check differs by exactly the recorded withholdings until the lead patches it (TODO(lead-merge)); after the patch it is 0', async () => {
-    const sales = await t.asUser(owner(D), (q) =>
-      q<{ diff: string }>(`SELECT diff_centimes::text AS diff FROM app._ledger_checks_sales(NULL) WHERE code = 'receivables'`),
-    );
-    const w = Number(
-      (await rows<{ n: string }>(`SELECT coalesce(sum(amount_centimes), 0)::text AS n FROM ledger_vat_withholdings WHERE company_id = $1 AND cancelled_at IS NULL`, [D.co.companyId]))[0]!.n,
-    );
-    expect([String(0), String(-w)]).toContain(sales[0]!.diff);
+  it('the receivables check counts the recorded withholdings: exactly 0, today and as of a month end before the cancel', async () => {
+    for (const asOf of [null, '2025-08-31']) {
+      const rec = await t.asUser(owner(D), (q) =>
+        q<{ diff: string }>(`SELECT diff_centimes::text AS diff FROM app._ledger_checks_sales($1::date) WHERE code = 'receivables'`, [asOf]),
+      );
+      expect(rec[0]!.diff).toBe('0');
+    }
   });
 
   it('release_holdback_once puts the retenue on 3421 (3423 = 0), the buyer then pays 70000 -> 3421 and 3423 are both 0 for that customer', async () => {
@@ -603,5 +604,63 @@ describe('guards', () => {
     expect(await t.asUser(owner(P), (q) => q('SELECT id FROM ledger_vat_withholdings'))).toHaveLength(0);
     await expect(t.asAdmin((q) => q('DELETE FROM ledger_vat_withholdings'))).rejects.toThrow('immutable_row');
     await expect(t.asAdmin((q) => q('UPDATE ledger_vat_withholdings SET amount_centimes = 1'))).rejects.toThrow('immutable_row');
+  });
+});
+
+describe('receivables and payables read the payment status as of the date (integration, 0243)', () => {
+  const rec = async (asOf: string | null, code = 'receivables'): Promise<string> =>
+    (
+      await t.asUser(owner(R), (q) =>
+        q<{ diff: string }>(`SELECT diff_centimes::text AS diff FROM app.ledger_checks($1::date) WHERE code = $2`, [asOf, code]),
+      )
+    )[0]!.diff;
+
+  it('cheque in recorded in January and bounced in February: receivables 0 as of 31 Jan, 28 Feb and today', async () => {
+    const pay = await custPay(R, 'cheque', 50000, '2025-01-10', { instr: instrument() });
+    await setStatus(R, pay, 'bounced', '2025-02-10');
+    for (const d of ['2025-01-31', '2025-02-28', null]) expect(await rec(d)).toBe('0');
+    await expectLedgerClean(t, owner(R));
+  });
+
+  it('cheque in deposited in March and cleared in April: 0 at both month ends', async () => {
+    const pay = await custPay(R, 'cheque', 30000, '2025-03-05', { instr: instrument() });
+    await setStatus(R, pay, 'deposited', '2025-03-20');
+    await setStatus(R, pay, 'cleared', '2025-04-10');
+    for (const d of ['2025-03-31', '2025-04-30', null]) expect(await rec(d)).toBe('0');
+  });
+
+  it('LCN in hand (recorded) and deposited: receivables 0 (the LCN sits on 3425, a customer account); notes row 0 too', async () => {
+    const pay = await custPay(R, 'lcn', 70000, '2025-05-05', { instr: instrument({ due_date: '2025-12-01' }) });
+    expect(await rec('2025-05-31')).toBe('0');
+    expect(await rec('2025-05-31', 'notes')).toBe('0');
+    await setStatus(R, pay, 'deposited', '2025-06-05');
+    for (const d of ['2025-05-31', '2025-06-30', null]) expect(await rec(d)).toBe('0');
+    await setStatus(R, pay, 'cleared', '2025-07-05');
+    for (const d of ['2025-06-30', '2025-07-31', null]) expect(await rec(d)).toBe('0');
+  });
+
+  it('VAT withholding recorded in August and cancelled later: receivables 0 at both month ends', async () => {
+    // company D has the public-buyer fixture; its withholding was recorded 2025-08-05 and cancelled today (see above)
+    for (const asOf of ['2025-08-31', '2025-12-31', null]) {
+      const r = await t.asUser(owner(D), (q) =>
+        q<{ diff: string }>(`SELECT diff_centimes::text AS diff FROM app.ledger_checks($1::date) WHERE code = 'receivables'`, [asOf]),
+      );
+      expect(r[0]!.diff).toBe('0');
+    }
+  });
+
+  it('supplier LCN recorded in March and cleared in April: payables 0 as of 31 Mar, 30 Apr and today', async () => {
+    const pay = await suppPay(R, 'lcn', 40000, '2025-03-10', { instr: instrument({ due_date: '2025-12-01' }) });
+    expect(await rec('2025-03-31', 'payables')).toBe('0');
+    await setStatus(R, pay, 'deposited', '2025-03-20', 'admin');
+    await setStatus(R, pay, 'cleared', '2025-04-10', 'admin');
+    for (const d of ['2025-03-31', '2025-04-30', null]) expect(await rec(d, 'payables')).toBe('0');
+  });
+
+  it('supplier cheque recorded in May and bounced in June: payables 0 at both month ends', async () => {
+    const pay = await suppPay(R, 'cheque', 25000, '2025-05-10', { instr: instrument() });
+    await setStatus(R, pay, 'bounced', '2025-06-10', 'admin');
+    for (const d of ['2025-05-31', '2025-06-30', null]) expect(await rec(d, 'payables')).toBe('0');
+    await expectLedgerClean(t, owner(R));
   });
 });

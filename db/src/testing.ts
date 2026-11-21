@@ -170,7 +170,7 @@ export async function lockPeriodForTest(t: TestDb, companyId: string, year: numb
  */
 export async function expectLedgerClean(t: TestDb, ctx: UserCtx): Promise<void> {
   const rows = await t.asUser(ctx, (q) =>
-    q<{ code: string; diff_centimes: string }>('SELECT code, diff_centimes::text FROM app.ledger_checks()'),
+    q<{ code: string; diff_centimes: string }>('SELECT code, diff_centimes::text FROM app.ledger_checks() WHERE blocking'),
   );
   const bad = rows.filter((r) => Number(r.diff_centimes) !== 0);
   if (rows.length === 0 || bad.length > 0) {

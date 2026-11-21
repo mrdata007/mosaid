@@ -66,10 +66,15 @@ async function entryOf(company: string, sourceType: string, sourceId: string, ev
   };
 }
 const texts = (e: Entry | null): string[] => (e ? e.lines.map((x) => x.txt).sort() : []);
+// Bills and expenses only: since Task 6 (0235) the cash box opening and the payments post too.
 const countEntries = async (company: string): Promise<number> =>
-  Number((await rows<{ n: string }>('SELECT count(*)::text AS n FROM ledger_entries WHERE company_id = $1', [company]))[0]!.n);
+  Number(
+    (await rows<{ n: string }>(`SELECT count(*)::text AS n FROM ledger_entries WHERE company_id = $1 AND source_type IN ('supplier_invoice', 'expense')`, [company]))[0]!.n,
+  );
 const countEvents = async (company: string): Promise<number> =>
-  Number((await rows<{ n: string }>('SELECT count(*)::text AS n FROM ledger_source_events WHERE company_id = $1', [company]))[0]!.n);
+  Number(
+    (await rows<{ n: string }>(`SELECT count(*)::text AS n FROM ledger_source_events WHERE company_id = $1 AND source_type IN ('supplier_invoice', 'expense')`, [company]))[0]!.n,
+  );
 
 interface CheckRow {
   code: string;
@@ -104,11 +109,13 @@ async function fresh(opts: { basis?: 'ht' | 'ttc'; on?: boolean } = {}): Promise
   // The seeded supplier has an ICE only; the tax rule wants its IF too.
   await rows(`UPDATE suppliers SET tax_id = '12345678' WHERE id = $1`, [p.supplier]);
   const register = await val<string>(as('admin'), `SELECT app.create_cash_register('Caisse')::text AS v`);
-  await t.asUser(as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 1000000, '2025-01-05')`, [register]));
   const category = (
     await rows<{ id: string }>(`INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Téléphone', 'icons/phone.svg') RETURNING id::text AS id`, [co.companyId])
   )[0]!.id;
+  // With the ledger on, the box is opened after go-live: an opening before the start has no carry-in yet (Task 8) and would
+  // show as a cash box difference.
   if (opts.on !== false) await ledgerOn(t, co.companyId);
+  await t.asUser(as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 1000000, '2025-01-05')`, [register]));
   return { co, cat, p, as, register, category };
 }
 
@@ -311,6 +318,16 @@ describe('supplier credit notes and openings', () => {
 });
 
 describe('locked month, off, rejected', () => {
+  it('supplier opening dated in a locked month -> period_locked, nothing saved', async () => {
+    const L2 = await fresh();
+    await lockPeriodForTest(t, L2.co.companyId, 2025, 2);
+    await expect(
+      val<string>(L2.as('admin'), `SELECT app.set_supplier_opening_balance($1, 45000, '2025-02-20')::text AS v`, [L2.p.supplier]),
+    ).rejects.toThrow('period_locked');
+    expect(await countEntries(L2.co.companyId)).toBe(0);
+    expect(Number((await rows<{ n: string }>('SELECT count(*)::text AS n FROM supplier_invoices WHERE company_id = $1 AND kind = $2', [L2.co.companyId, 'opening']))[0]!.n)).toBe(0);
+  });
+
   it('a bill dated in a locked month is confirmed; the entry slides to the first open day, doc_date = the bill date', async () => {
     const L = await fresh();
     await lockPeriodForTest(t, L.co.companyId, 2025, 2);
@@ -423,7 +440,7 @@ describe('expenses', () => {
     expect(second!.date >= day).toBe(true);
     expect(texts(second)).toEqual(['Cr 34552 4000', 'Cr 61251 20000'].concat(['Dr 5161 24000']).sort());
     expect(texts(first)).toEqual(['Cr 5161 24000', 'Dr 34552 4000', 'Dr 61251 20000']);
-    expect(await countEntries(E.co.companyId)).toBe(2); // the confirm and the cancel (the cash box opening posts in Task 6)
+    expect(await countEntries(E.co.companyId)).toBe(2); // the confirm and the cancel (bills and expenses only)
     await expectClean(E);
   });
 });
@@ -435,7 +452,10 @@ describe('cancel without a confirm entry', () => {
     await ledgerOn(t, E.co.companyId, '2025-02-01');
     await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'erreur')`, [id]));
     expect(await countEntries(E.co.companyId)).toBe(0);
-    await expectClean(E);
+    // The purchase rows are clean. The cash box shows its pre-start opening (1 000 000) because the carry-in is Task 8's job.
+    const purchase = await purchaseChecks(E.as('owner'));
+    expect(purchase.length).toBeGreaterThan(0);
+    expect(purchase.filter((x) => x.diff !== '0')).toEqual([]);
   });
 
   it('a bill choice made after confirmation is refused (option and line account)', async () => {
@@ -528,5 +548,36 @@ describe('the purchase checks see a real difference', () => {
     const r = await purchaseChecks(E.as('owner'));
     expect(r.find((x) => x.code === 'payables')).toMatchObject({ expected: '180000', actual: '120000', diff: '-60000', blocking: true });
     expect(r.find((x) => x.code === 'purchase_vat')).toMatchObject({ expected: '30000', actual: '20000', diff: '-10000', blocking: true });
+  });
+});
+
+describe('purchase_vat_docs (blocking: the VAT of an entry is bounded by its document)', () => {
+  it('clean company: the row exists and is 0 for a bill, a credit note, an opening, an expense and its cancel', async () => {
+    const E = await fresh();
+    await bill(E, 120000, 20000, [goodsLine(E, 120000, 20000)]);
+    await bill(E, 24000, 4000, [goodsLine(E, 24000, 4000)], '2025-03-12', 'credit_note');
+    await val<string>(E.as('admin'), `SELECT app.set_supplier_opening_balance($1, 45000, '2025-02-20')::text AS v`, [E.p.supplier]);
+    const ex = await confirmExpense(E, expenseFields(E));
+    await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'doublon')`, [ex]));
+    const row = (await purchaseChecks(E.as('owner'))).find((x) => x.code === 'purchase_vat_docs');
+    expect(row).toMatchObject({ expected: '0', actual: '0', diff: '0', blocking: true });
+    await expectClean(E);
+    // it is part of app.ledger_checks (the union)
+    const union = await t.asUser(E.as('owner'), (q) => q<{ code: string }>(`SELECT code FROM app.ledger_checks() WHERE code = 'purchase_vat_docs'`));
+    expect(union).toHaveLength(1);
+  });
+
+  it('one document whose VAT was changed after posting (entry now above the document) -> the row shows 1 and blocks', async () => {
+    const E = await fresh();
+    const id = await bill(E, 120000, 20000, [goodsLine(E, 120000, 20000)]);
+    await bill(E, 60000, 10000, [goodsLine(E, 60000, 10000)]);
+    // administrator tampering with the document (triggers off for this statement only)
+    await t.asAdmin(async (q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`UPDATE supplier_invoices SET vat_centimes = 10000 WHERE id = $1`, [id]);
+    });
+    const row = (await purchaseChecks(E.as('owner'))).find((x) => x.code === 'purchase_vat_docs');
+    expect(row).toMatchObject({ expected: '0', actual: '1', diff: '1', blocking: true });
+    await expect(expectLedgerClean(t, E.as('owner'))).rejects.toThrow('purchase_vat_docs');
   });
 });
