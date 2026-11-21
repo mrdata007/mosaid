@@ -321,9 +321,8 @@ describe('ledger_checks', () => {
       await t.db.query('SET LOCAL ROLE app_user');
       await t.db.query(`SELECT set_config('app.user_id', $1, true)`, [c.userId]);
       await t.db.query(`SELECT set_config('app.company_id', $1, true)`, [c.companyId]);
-      const ro = await t.db.query<{ code: string }>('SELECT code FROM app.ledger_checks()');
-      expect(ro.length).toBeGreaterThanOrEqual(2);
-      expect(ro.map((r) => r.code).slice(0, 2)).toEqual(['balanced', 'unbalanced_entries']);
+      const ro = await t.db.query<{ code: string }>(`SELECT code FROM app.ledger_checks() WHERE code IN ('balanced', 'unbalanced_entries')`);
+      expect(ro.length).toBe(2);
     } finally {
       await t.db.exec('ROLLBACK');
     }

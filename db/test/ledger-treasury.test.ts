@@ -506,6 +506,20 @@ describe('décompte invoice: advance, the buyer pays, VAT withheld at source, re
     }
   });
 
+  it('M3: a withholding recorded in August and cancelled later: receivables 0 as of a day before the cancel (withheld) and as of a day after it (cancelled back), and the union agrees', async () => {
+    await t.asAdmin((q) => q(`UPDATE customers SET is_public_buyer = false, buyer_type = NULL WHERE id = $1`, [cust()]));
+    const inv3 = await postInv(D, [serviceLine(30000, 'Ordinaire M3')], '2025-08-10'); // VAT 6000
+    const w = await record(5000, '2025-08-12', 'ATT-M3', D.as('office'), randomUUID(), inv3);
+    const diffAt = async (asOf: string | null): Promise<string> =>
+      (await t.asUser(owner(D), (q) => q<{ diff: string }>(`SELECT diff_centimes::text AS diff FROM app.ledger_checks($1::date) WHERE code = 'receivables'`, [asOf])))[0]!.diff;
+    await val<string>(D.as('office'), 'SELECT app.cancel_vat_withholding_once($1, $2, $3)::text AS v', [randomUUID(), w, 'erreur M3']);
+    const cancelDay = (await rows<{ d: string }>('SELECT cancelled_on::text AS d FROM ledger_vat_withholdings WHERE id = $1', [w]))[0]!.d;
+    const dayBefore = (await rows<{ d: string }>(`SELECT ($1::date - 1)::text AS d`, [cancelDay]))[0]!.d;
+    expect(dayBefore >= '2025-08-12').toBe(true);
+    for (const asOf of ['2025-08-31', dayBefore, cancelDay, '2099-01-01', null]) expect(await diffAt(asOf)).toBe('0');
+    await t.asAdmin((q) => q(`UPDATE customers SET is_public_buyer = true, buyer_type = 'etat' WHERE id = $1`, [cust()]));
+  });
+
   it('release_holdback_once puts the retenue on 3421 (3423 = 0), the buyer then pays 70000 -> 3421 and 3423 are both 0 for that customer', async () => {
     await t.asUser(D.as('admin'), (q) => q('SELECT app.release_holdback_once($1, $2, $3::date)::text', [randomUUID(), hbRetenue, '2025-09-01']));
     expect(await balance(D.co.companyId, '3423', { customer: cust() })).toBe(0);
@@ -514,7 +528,7 @@ describe('décompte invoice: advance, the buyer pays, VAT withheld at source, re
     expect(await balance(D.co.companyId, '3421', { customer: cust() })).toBe(before3421 - 70000);
     // invoice 1 is now fully settled: 3421 holds only what the second invoice still owes (VAT 8000 withheld, 40000 + 8000 billed)
     const left = await balance(D.co.companyId, '3421', { customer: cust() });
-    expect(left).toBe(48000 - 8000);
+    expect(left).toBe(48000 - 8000 + 36000); // + the M3 invoice (30000 + VAT 6000), its withholding cancelled
     expect(await balance(D.co.companyId, '3423', { customer: cust() })).toBe(0);
     await expectClean(D);
   });
