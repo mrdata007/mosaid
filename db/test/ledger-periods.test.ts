@@ -410,6 +410,20 @@ describe('customer advances at month end (D4)', () => {
     await expectLedgerClean(t, owner(D));
   });
 
+  it('M8 case E: open invoice 50000, unallocated cleared payment 110000 -> the lock moves 60000 (the net credit), not 110000', async () => {
+    const E = await mk('Avance partielle', { start: '2025-03-01' });
+    await postInv(E, 50000, '2025-03-10'); // 50000 owed, open
+    await val<string>(
+      E.as('office'),
+      `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, 110000, '2025-03-20'::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`,
+      [E.p.customer],
+    );
+    await lock(E, 2025, 3);
+    const adv = await entries(E, `e.source_type = 'advance_move' AND e.reverses_id IS NULL`);
+    expect(await shownLines(adv[0]!.id)).toEqual(['Cr 4421 60000 C', 'Dr 3421 60000 C']);
+    await expectLedgerClean(t, owner(E));
+  });
+
   it('unlock reverses the pair (same origin and dates); the relock writes a new pair under a new key', async () => {
     const before = await entries(A, `e.source_type = 'advance_move'`);
     await unlock(A, 2025, 3);

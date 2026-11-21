@@ -543,6 +543,7 @@ CREATE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL)
   #variable_conflict use_column
   DECLARE
     v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
     v_set     public.ledger_settings;
     v_start   date;
     v_exp     bigint;
@@ -564,7 +565,7 @@ CREATE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL)
        WHERE m.company_id = v_company AND m.register_id = r.id AND (p_as_of IS NULL OR greatest(m.occurred_on, v_start) <= p_as_of);
       SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
         FROM public.ledger_lines l
-       WHERE l.company_id = v_company AND l.cash_register_id = r.id AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))));
+       WHERE l.company_id = v_company AND l.cash_register_id = r.id AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)));
       RETURN QUERY SELECT ('cash:' || r.id::text)::text, ('Caisse ' || r.name || ' : écritures = mouvements')::text, v_exp, v_act, v_act - v_exp, true;
     END LOOP;
 
@@ -595,7 +596,7 @@ CREATE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL)
        WHERE p.direction = b.direction AND p.method::text = b.method AND lst.status::text = ANY (b.statuses);
       SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) * b.sign INTO v_act
         FROM public.ledger_lines l
-       WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))))
+       WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)))
          AND l.account_id IN (SELECT x.account_id FROM public.ledger_account_rules x WHERE x.company_id = v_company AND x.key = b.key);
       RETURN QUERY SELECT b.code::text, b.label::text, v_exp, v_act, v_act - v_exp, true;
     END LOOP;

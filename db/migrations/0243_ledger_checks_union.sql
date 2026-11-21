@@ -58,6 +58,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_sales(p_as_of date DEFAULT NULL)
   #variable_conflict use_column
   DECLARE
     v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
     v_set     public.ledger_settings;
     v_start   date;
     v_exp     bigint;
@@ -75,7 +76,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_sales(p_as_of date DEFAULT NULL)
     SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
       FROM public.ledger_lines l
       JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'customer'
-     WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))));
+     WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)));
     SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_manual
       FROM public.ledger_lines l
       JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id AND e.origin = 'manual'
@@ -168,6 +169,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NUL
   #variable_conflict use_column
   DECLARE
     v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
     v_set     public.ledger_settings;
     v_start   date;
     v_ht      boolean;
@@ -190,7 +192,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NUL
     SELECT coalesce(sum(l.credit_centimes - l.debit_centimes), 0) INTO v_act
       FROM public.ledger_lines l
       JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'supplier'
-     WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (app._ledger_zeroing_ids(v_company, p_as_of))));
+     WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)));
     SELECT coalesce(sum(l.credit_centimes - l.debit_centimes) FILTER (WHERE e.origin = 'manual'), 0),
            coalesce(sum(l.credit_centimes - l.debit_centimes) FILTER (WHERE e.origin = 'accrual'), 0)
       INTO v_manual, v_accrual

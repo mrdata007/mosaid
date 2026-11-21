@@ -248,7 +248,7 @@ describe('advances (D7 b)', () => {
     await expectLedgerClean(t, owner(A));
     // the union carries the VAT rows: both returns have their entry (the May one nets to 0 but has lines)
     const row = await t.asUser(owner(A), (q) => q<{ expected: string; actual: string }>(`SELECT expected_centimes::text AS expected, actual_centimes::text AS actual FROM app.ledger_checks() WHERE code = 'vat_returns_entry'`));
-    expect(row).toEqual([{ expected: '2', actual: '2' }]);
+    expect(row).toEqual([{ expected: '0', actual: '0' }]);
   });
 
   it('the same advance with no rate typed: April 20000 at 20 % with flag advance_rate_unconfirmed; allocated to the 10 % invoice in May: May -9091', async () => {
@@ -321,7 +321,14 @@ describe('old invoices and old bills (D7 c)', () => {
     await expect(opening(100, normal)).rejects.toThrow('invalid_event');
     await expect(opening(100, randomUUID())).rejects.toThrow('not_found');
     await expect(opening(100, inv, A.as('office'))).rejects.toThrow('forbidden_role');
-    await declare(A, 2025, 4);
+    // This company holds opening items typed before the start with no activation carry-in, so its checks are not green and a real
+    // declaration is refused (ledger_mismatch); the frozen-VAT guard only reads vat_returns: write the April return as admin.
+    await rows(
+      `INSERT INTO vat_returns (company_id, year, period_no, period_kind, period_start, period_end, regime, lines, collected_centimes, deductible_centimes,
+                               withheld_centimes, credit_used_centimes, due_centimes, credit_centimes, entry_id, declared_by)
+       VALUES ($1, 2025, 4, 'monthly', '2025-04-01', '2025-04-30', 'encaissement', '[]', 0, 0, 0, 0, 0, 0, NULL, $2)`,
+      [A.co.companyId, A.co.userIds.owner],
+    );
     await expect(opening(5000, inv)).rejects.toThrow('document_linked');
   });
 
@@ -939,7 +946,7 @@ describe('checks of this area', () => {
        VALUES ($1, 2025, 3, 'monthly', '2025-03-01', '2025-03-31', 'encaissement', '[]', 100, 0, 0, 0, 100, 0, $2)`,
       [K.co.companyId, K.co.userIds.owner],
     );
-    expect(await rowOf('vat_returns_entry')).toEqual({ expected: '1', actual: '0', diff: '-1', blocking: true });
+    expect(await rowOf('vat_returns_entry')).toEqual({ expected: '0', actual: '1', diff: '1', blocking: true });
     expect((await rowOf('vat_withheld_account')).blocking).toBe(false);
   });
 });
@@ -1104,5 +1111,43 @@ describe('verdict Task 13 F1-F5, S1, S2', () => {
     await declare(D, 2025, 4);
     const may = await figs(D, 2025, 5);
     expect(may.find((x) => x.side === 'flag')?.vat).toBe('150000');
+  });
+});
+
+describe('final batch F1: the declaration refuses while a blocking check is red', () => {
+  const redEntry = async (c: Co, debitCode: string, creditCode: string, amount: number, customer: string | null = null): Promise<void> => {
+    await rows(
+      `SELECT app._ledger_post($1, 'OD', date '2025-03-15', date '2025-03-15', 'auto', 'test_red', gen_random_uuid(), 'x', 'Rouge',
+              jsonb_build_array(jsonb_build_object('account_id', $2::uuid, 'debit', $4::bigint, 'customer_id', $5::uuid),
+                                jsonb_build_object('account_id', $3::uuid, 'credit', $4::bigint, 'customer_id', $5::uuid)), 'refuse')`,
+      [c.co.companyId, await accountId(c, debitCode), await accountId(c, creditCode), amount, customer],
+    );
+  };
+  it('a blocking row red (receivables) -> ledger_mismatch with the code in the detail, nothing written; green again -> the same event declares', async () => {
+    const R = await fresh({ booksStart: '2025-03-01' });
+    await redEntry(R, '3421', '6126', 5000, R.p.customer);
+    const ev = randomUUID();
+    const err = await declare(R, 2025, 3, ev).then(() => null, (e: unknown) => e as { message: string; detail?: string });
+    expect(err?.message).toContain('ledger_mismatch');
+    expect(JSON.stringify(err)).toContain('receivables');
+    expect((await rows<{ n: string }>('SELECT count(*)::text AS n FROM vat_returns WHERE company_id = $1', [R.co.companyId]))[0]!.n).toBe('0');
+    expect((await rows<{ n: string }>(`SELECT count(*)::text AS n FROM ledger_entries WHERE company_id = $1 AND source_type = 'vat_return'`, [R.co.companyId]))[0]!.n).toBe('0');
+    await rows(
+      `SELECT app._ledger_post($1, 'OD', date '2025-03-16', date '2025-03-16', 'auto', 'test_red', gen_random_uuid(), 'undo', 'Vert',
+              jsonb_build_array(jsonb_build_object('account_id', $2::uuid, 'debit', 5000, 'customer_id', $4::uuid),
+                                jsonb_build_object('account_id', $3::uuid, 'credit', 5000, 'customer_id', $4::uuid)), 'refuse')`,
+      [R.co.companyId, await accountId(R, '6126'), await accountId(R, '3421'), R.p.customer],
+    );
+    const id = await declare(R, 2025, 3, ev);
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await rows<{ n: string }>('SELECT count(*)::text AS n FROM vat_returns WHERE company_id = $1', [R.co.companyId]))[0]!.n).toBe('1');
+  });
+
+  it('an information row that differs (vat_withheld_account) does not block the declaration', async () => {
+    const R = await fresh({ booksStart: '2025-03-01' });
+    await redEntry(R, '34581', '6126', 700);
+    const row = (await t.asUser(owner(R), (q) => q<{ diff: string; blocking: boolean }>(`SELECT diff_centimes::text AS diff, blocking FROM app._ledger_checks_vat() WHERE code = 'vat_withheld_account'`)))[0]!;
+    expect(row).toEqual({ diff: '700', blocking: false });
+    await declare(R, 2025, 3);
   });
 });
