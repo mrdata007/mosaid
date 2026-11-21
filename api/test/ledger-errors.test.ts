@@ -16,6 +16,8 @@ let app: ReturnType<typeof buildServer>;
 const CODES: [string, number][] = [
   ['period_locked', 409],
   ['year_closed', 409],
+  ['ledger_mismatch', 409],
+  ['ledger_not_live', 409],
   ['unbalanced_entry', 400],
   ['account_not_postable', 400],
   ['account_in_use', 409],

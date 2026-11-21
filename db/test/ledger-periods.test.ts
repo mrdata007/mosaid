@@ -263,6 +263,23 @@ describe('legal numbers, one month at a time', () => {
         [N.id, journal, randomUUID()],
       ),
     ).rejects.toThrow('period_locked');
+    // an ordinary writer using origin 'opening' (or 'accrual', 'month_end') is not exempt: only the period functions' own source types are
+    for (const origin of ['opening', 'accrual', 'month_end', 'closing', 'carry_forward']) {
+      await expect(
+        rows(
+          `INSERT INTO ledger_entries (company_id, journal_id, entry_date, doc_date, origin, source_type, source_id, source_event, total_centimes)
+           VALUES ($1, $2, '2025-03-10', '2025-03-10', $4, 'ledger_manual', $3, 'late', 100)`,
+          [N.id, journal, randomUUID(), origin],
+        ),
+      ).rejects.toThrow('period_locked');
+    }
+    await expect(
+      rows(
+        `INSERT INTO ledger_entries (company_id, journal_id, entry_date, doc_date, origin, source_type, source_id, source_event, total_centimes)
+         VALUES ($1, $2, '2025-03-10', '2025-03-10', 'opening', 'customer_opening', $3, 'move', 100)`,
+        [N.id, journal, randomUUID()],
+      ),
+    ).rejects.toThrow('period_locked');
   });
 
   it('April continues the numbers: VT 4, ST 3', async () => {
@@ -479,6 +496,27 @@ describe('monthly stock entry', () => {
     await expectLedgerClean(t, owner(M));
   });
 
+  it('M3: ledger_mismatch says which check differs', async () => {
+    const Q = await mk('Ecart', { start: '2025-03-01' });
+    await t.asAdmin(async (q) => {
+      const acc = async (code: string): Promise<string> => (await q<{ id: string }>(`SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = $2`, [Q.id, code]))[0]!.id;
+      await q(`SELECT app._ledger_post($1, 'VT', '2025-03-10', '2025-03-10', 'auto', 'test', $2, 'x', 'écart', $3::jsonb, 'refuse')`, [
+        Q.id, randomUUID(), JSON.stringify([{ account_id: await acc('3421'), debit: 700, customer_id: Q.p.customer }, { account_id: await acc('4488'), credit: 700 }]),
+      ]);
+    });
+    let detail = '';
+    let message = '';
+    try {
+      await lock(Q, 2025, 3);
+    } catch (e) {
+      message = (e as Error).message;
+      detail = String((e as { detail?: string }).detail ?? '');
+    }
+    expect(message).toBe('ledger_mismatch');
+    expect(detail).toContain('receivables');
+    expect(detail).toContain('700');
+  });
+
   it('the old two-argument call still works and keeps the key "lock" (a month already locked: month_end entry numbered at once)', async () => {
     const june = await periodId(M, '2025-06-15');
     await mv(M, 'receipt', 1, 7000, '2025-06-10T10:00:00Z');
@@ -486,6 +524,26 @@ describe('monthly stock entry', () => {
     // a fresh key finds the books already at the target: nothing more to post
     const again = await t.asAdmin((q) => q<{ id: string | null }>(`SELECT app._ledger_post_stock_month($1, $2, $3)::text AS id`, [M.id, june, randomUUID()]));
     expect(again[0]!.id).toBeNull();
+  });
+
+  it('H1: a movement edited after the lock (project_id set) does not change the expected stock; the next month locks', async () => {
+    const project = (
+      await rows<{ id: string }>(
+        `INSERT INTO projects (company_id, number, year, name, photo_path, created_by) VALUES ($1, 1, 2025, 'Chantier', 'file:x', $2) RETURNING id::text AS id`,
+        [M.id, M.co.userIds.owner],
+      )
+    )[0]!.id;
+    const move = await mv(M, 'receipt', 1, 9000, '2025-07-05T10:00:00Z');
+    await mv(M, 'issue_production', 1, null, '2025-07-06T10:00:00Z');
+    await lock(M, 2025, 7);
+    await rows(`UPDATE stock_movements SET project_id = $2 WHERE id = $1`, [move, project]);
+    await rows(`UPDATE stock_movements SET project_id = $2 WHERE company_id = $1 AND movement_type = 'issue_production'`, [M.id, project]);
+    expect(await blockingDiffs(M, null)).toEqual([]);
+    expect(await blockingDiffs(M, '2025-07-31')).toEqual([]);
+    expect((await stockRows('2025-07-31')).filter((r) => r.diff !== '0')).toEqual([]);
+    await mv(M, 'receipt', 1, 1000, '2025-08-05T10:00:00Z');
+    await lock(M, 2025, 8); // the gate of August checks as of 31 August with July's stored target
+    expect(await blockingDiffs(M, null)).toEqual([]);
   });
 });
 

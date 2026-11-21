@@ -1,6 +1,7 @@
 // Ledger Task 10 (0238), PG 16 ONLY (skipped on PGlite, which has one connection):
 //   1. a posting and a lock of the same month: the posting read the month as open, waits for the lock, and fails period_locked
 //      (the guard trigger of 0238); never an unnumbered entry in a locked month;
+//   3. a lock of month N+1 and an unlock of month N: serialised, the lock then fails invalid_transition.
 //   2. a stock movement that commits while the lock has already computed its target: the month stays at zero difference (the
 //      check keeps only what the lock's snapshot saw) and the next month's entry carries the movement.
 // Test values only.
@@ -92,5 +93,24 @@ describe.skipIf(!url)('month lock against concurrent writers (real Postgres)', (
     );
     expect(may.map((r) => r.total)).toEqual(['30000']);
     expect(await od()).toEqual(expect.any(String));
+  });
+
+  it('M1: the lock of month N+1 and the unlock of month N never run side by side', async () => {
+    const [unlocker, locker] = [conns[0]!, conns[1]!];
+    await asOwner(unlocker);
+    await unlocker.query(`SELECT app.unlock_period_once($1, 2025, 5, 'test')::text AS v`, [randomUUID()]); // May open again, not committed
+    await locker.exec('BEGIN');
+    await locker.exec('SET LOCAL ROLE app_user');
+    await locker.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [C.co.userIds.owner, C.co.companyId]);
+    const waiting = locker.query(lockSql, [randomUUID(), 2025, 6]).then(
+      () => 'locked',
+      (e: Error) => String(e.message),
+    );
+    await new Promise((r) => setTimeout(r, 500)); // June waits on the company's period lock
+    await unlocker.exec('COMMIT');
+    expect(await waiting).toContain('invalid_transition'); // May is open now: June is no longer the oldest open month
+    await locker.exec('ROLLBACK');
+    const june = await rows<{ status: string }>(`SELECT status FROM fiscal_periods WHERE company_id = $1 AND start_date = '2025-06-01'`, [C.co.companyId]);
+    expect(june.map((r) => r.status)).toEqual(['open']);
   });
 });

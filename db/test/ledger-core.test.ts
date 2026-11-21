@@ -40,12 +40,12 @@ async function account(companyId: string, code: string, extra: { group?: boolean
 async function post(
   company: SeededCompany,
   lines: Line[],
-  o: { journal?: string; date?: string; docDate?: string; origin?: string; late?: string; id?: string; event?: string } = {},
+  o: { journal?: string; date?: string; docDate?: string; origin?: string; late?: string; id?: string; event?: string; type?: string } = {},
 ): Promise<string | null> {
   const rows = await t.asAdmin((q) =>
     q<{ id: string | null }>(
-      `SELECT app._ledger_post($1, $2, $3::date, $4::date, $5, 'test', $6::uuid, $7, 'test entry', $8::jsonb, $9)::text AS id`,
-      [company.companyId, o.journal ?? 'OD', o.date ?? '2025-02-10', o.docDate ?? o.date ?? '2025-02-10', o.origin ?? 'auto', o.id ?? randomUUID(), o.event ?? 'post', JSON.stringify(lines), o.late ?? 'refuse'],
+      `SELECT app._ledger_post($1, $2, $3::date, $4::date, $5, $10, $6::uuid, $7, 'test entry', $8::jsonb, $9)::text AS id`,
+      [company.companyId, o.journal ?? 'OD', o.date ?? '2025-02-10', o.docDate ?? o.date ?? '2025-02-10', o.origin ?? 'auto', o.id ?? randomUUID(), o.event ?? 'post', JSON.stringify(lines), o.late ?? 'refuse', o.type ?? 'test'],
     ),
   );
   return rows[0]!.id;
@@ -276,16 +276,18 @@ describe('locked months and closed years', () => {
       `SELECT entry_date::text, doc_date::text, crossed_year FROM ledger_entries WHERE id = $1`, [id]));
     expect(e).toEqual([{ entry_date: '2026-01-01', doc_date: '2025-12-20', crossed_year: true }]);
     // closing: into the locked December, numbered at once (1, then 2), journal OD
-    const k1 = await post(co, lines(500), { date: '2025-12-31', origin: 'closing', late: 'closing', journal: 'OD', event: 'closing1' });
-    const k2 = await post(co, lines(600), { date: '2025-12-31', origin: 'accrual', late: 'closing', journal: 'OD', event: 'accrual1' });
+    const k1 = await post(co, lines(500), { date: '2025-12-31', origin: 'closing', late: 'closing', journal: 'OD', event: 'closing1', type: 'year_close' });
+    const k2 = await post(co, lines(600), { date: '2025-12-31', origin: 'accrual', late: 'closing', journal: 'OD', event: 'accrual1', type: 'year_close' });
     const nums = await t.asAdmin((q) => q<{ id: string; number: number }>(`SELECT id::text, number FROM ledger_entries WHERE id = ANY($1::uuid[]) ORDER BY number`, [[k1, k2]]));
     expect(nums).toEqual([{ id: k1, number: 1 }, { id: k2, number: 2 }]);
     // QA T1 / T2: opening (AN, January), month_end and carry_forward origins may also go into a locked month
     for (const origin of ['opening', 'month_end', 'carry_forward']) {
-      const id2 = await post(co, lines(10), { date: '2025-12-31', origin, late: 'closing', event: `x-${origin}`, journal: origin === 'opening' ? 'AN' : 'OD' });
+      const id2 = await post(co, lines(10), { date: '2025-12-31', origin, late: 'closing', event: `x-${origin}`, journal: origin === 'opening' ? 'AN' : 'OD', type: 'year_close' });
       expect(id2).toBeTruthy();
     }
     await expect(post(co, lines(10), { date: '2025-12-31', origin: 'manual', late: 'closing', event: 'x-manual' })).rejects.toThrow('invalid_event');
+    // Task 10 (0238, security read M3): only the period functions' own source types reach a locked month, whatever the origin
+    await expect(post(co, lines(10), { date: '2025-12-31', origin: 'opening', late: 'closing', event: 'x-ordinary', journal: 'AN' })).rejects.toThrow('period_locked');
     await expectLedgerCoreClean(t, owner);
   });
 });

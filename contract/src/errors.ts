@@ -128,6 +128,9 @@ export const DB_CODES = [
   'account_not_postable',
   'period_locked',
   'year_closed',
+  // 0238: a blocking ledger check differs at a month lock / year close (409); the ledger is not switched on (409)
+  'ledger_mismatch',
+  'ledger_not_live',
   // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
   'account_in_use',
   // 0232: a posting rule key that has no row (400: a company setup problem, never silently another account)

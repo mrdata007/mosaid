@@ -7,7 +7,9 @@
 -- NO other business lock after it. Here, in this order everywhere: ledger_settings (FOR SHARE: a nature change or a settings
 -- save holds it FOR UPDATE and then takes a month FOR SHARE, so a lock that held the month first would deadlock with it),
 -- then the fiscal year row (close / reopen FOR UPDATE, month lock / unlock FOR SHARE), then the month row FOR UPDATE.
--- Map SQLSTATE 40P01 / 55P03 to a retryable 409 in the API.
+-- Map SQLSTATE 40P01 / 55P03 to a retryable 409 in the API (done in api/src/errors.ts).
+-- Lock / unlock / close / reopen of one company also serialise on a per-company advisory lock (taken right after ledger_settings):
+-- a lock of month N+1 and an unlock of month N can never run side by side (security read M1).
 --
 -- What this file adds:
 --  1. ledger_period_events: who locked / unlocked / closed / reopened what, with the reason and the count of numbered entries
@@ -26,11 +28,11 @@
 --  4. The month-end entries use a source key of their own per lock: lock:<id of the lock's log row> (ledger_source_events is
 --     immutable, so a key burnt by a month that posted nothing or by an unlocked month can never be freed). _ledger_post_stock_month
 --     is restated here with an optional third argument (the old two-argument call still works and keeps the key 'lock').
---  5. _ledger_checks_stock restated (verdict-t7 F2 / C3): in monthly mode the expected value of a month locked by the lock function
---     counts only the movements that lock SAW. The lock stores, on the month (new column fiscal_periods.stock_snapshot), the snapshot
---     (pg_current_snapshot) of the statement that computed the stock target; the check keeps a movement iff
---     pg_visible_in_snapshot(its xmin, that snapshot). So a movement created after the lock, or one that commits while the lock
---     computes, falls into the next month entry and never makes the month differ (a clock rule would miss the second case).
+--  5. _ledger_checks_stock restated (verdict-t7 F2 / C3, security read H1): in monthly mode the lock stores on the month
+--     (new column fiscal_periods.stock_target, jsonb {stock account id: target}) the target its stock entry brought each stock
+--     account to. The check expects exactly that, plus the item-nature reclass entries created after the lock. No snapshot and no
+--     xmin test, so a movement created or edited (project_id) after the lock, or committing during the lock, never makes the month
+--     differ; the next month entry takes it.
 --  6. app.close_fiscal_year_once(event, year) / app.reopen_fiscal_year_once(event, year, reason)  (D5): accrual 4417 for goods
 --     received and not billed, the closing entry (classes 6 and 7 into 1191 / 1199), the next fiscal year, the mirror of the
 --     accrual, the a-nouveaux pair (zeroing entry on the last day, origin carry_forward; numbered opening entry in journal AN on
@@ -41,7 +43,7 @@
 --     app._ledger_checks_periods(as_of): rows number_gaps (blocking) and unnumbered_locked (information); the lead unions it into 0243.
 --  8. A second writer for REVERSALS only, app._ledger_reverse_entry (it sets reverses_id, which _ledger_post cannot). Task 11's
 --     manual reversal is its own function in 0239.
---  9. A guard trigger on ledger_entries: an entry of an ordinary origin (auto, manual, vat) can never be inserted into a locked
+--  9. A guard trigger on ledger_entries: an entry of any source type but the period functions' own can never be inserted into a locked
 --     month, even by a writer that read the month as open before waiting for a lock (the concurrent case): it fails period_locked.
 --
 -- Choices where the plan left room (all in STATUS.md): p_month is the calendar month (the period that contains its first day);
@@ -90,7 +92,8 @@ GRANT SELECT ON public.ledger_period_events TO app_user;
 
 -- _ledger_post reads the month's status, then takes the month FOR SHARE. A lock that commits in between would leave an
 -- unnumbered entry in a locked month. This trigger re-reads the status under its own FOR SHARE (the row is re-evaluated after a
--- wait), so the late writer fails period_locked instead. The origins that may enter a locked month (p_late 'closing') pass.
+-- wait), so the late writer fails period_locked instead. Only the period functions' own source types may enter a locked month
+-- (security read M3): an ordinary writer that uses origin 'opening' or 'accrual' is NOT exempt.
 CREATE FUNCTION app.tg_ledger_entries_period_guard() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -98,8 +101,7 @@ CREATE FUNCTION app.tg_ledger_entries_period_guard() RETURNS trigger
   DECLARE
     v_status text;
   BEGIN
-    IF NEW.origin IN ('closing', 'carry_forward', 'accrual', 'opening', 'month_end')
-       AND NEW.source_type NOT IN ('ledger_manual', 'ledger_reversal') THEN   -- manual entries and Task 11 reversals respect locked months
+    IF NEW.source_type IN ('stock_month', 'advance_move', 'year_close', 'period_reversal') THEN
       RETURN NEW;
     END IF;
     SELECT p.status INTO v_status FROM public.fiscal_periods p
@@ -126,8 +128,8 @@ CREATE FUNCTION app._ledger_period_declared(p_company uuid, p_period_id uuid) RE
 -- 3. Stock: month entry with a key per lock, and the checks (restated from 0236)
 -- ---------------------------------------------------------------------------------------------
 
--- What the month's lock saw of the stock (see header, point 5). NULL for a month locked any other way (test helper).
-ALTER TABLE public.fiscal_periods ADD COLUMN stock_snapshot text;
+-- What the month's lock posted for the stock (see header, point 5). NULL for a month locked any other way (test helper).
+ALTER TABLE public.fiscal_periods ADD COLUMN stock_target jsonb;
 
 -- The new third argument changes the signature: the old one goes (nothing depends on it).
 DROP FUNCTION app._ledger_post_stock_month(uuid, uuid);
@@ -149,6 +151,7 @@ CREATE FUNCTION app._ledger_post_stock_month(p_company uuid, p_period_id uuid, p
     v_bal    bigint;
     v_diff   bigint;
     v_op     bigint;
+    v_targets jsonb := '{}'::jsonb;
   BEGIN
     SELECT * INTO v_per FROM public.fiscal_periods p WHERE p.company_id = p_company AND p.id = p_period_id;
     IF NOT FOUND THEN
@@ -188,16 +191,15 @@ CREATE FUNCTION app._ledger_post_stock_month(p_company uuid, p_period_id uuid, p
          GROUP BY n.nature
       )
       SELECT map.stock_acc,
-             pg_current_snapshot()::text AS snap,
              (array_agg(map.var_acc ORDER BY map.ord))[1] AS var_acc,
              sum(coalesce(val.target, 0))::bigint AS target,
              sum(coalesce(val.opened, 0))::bigint AS opened
         FROM map LEFT JOIN val ON val.nature = map.nature
-       GROUP BY map.stock_acc, pg_current_snapshot()::text
+       GROUP BY map.stock_acc
        ORDER BY min(map.ord)
     LOOP
-      -- The snapshot this target was computed under: the lock stores it on the month (what the lock saw is what the check expects).
-      PERFORM set_config('app.ledger_stock_snap', r.snap, true);
+      -- The target of this stock account: the lock stores it on the month (what the lock posted is what the check expects).
+      v_targets := v_targets || jsonb_build_object(r.stock_acc::text, r.target);
       SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::bigint INTO v_bal
         FROM public.ledger_lines l WHERE l.company_id = p_company AND l.account_id = r.stock_acc;
       v_diff := r.target - v_bal;
@@ -216,6 +218,7 @@ CREATE FUNCTION app._ledger_post_stock_month(p_company uuid, p_period_id uuid, p
       END IF;
     END LOOP;
 
+    PERFORM set_config('app.ledger_stock_target', v_targets::text, true);
     RETURN app._ledger_post(p_company, 'ST', v_per.end_date, v_per.end_date, 'month_end', 'stock_month', p_period_id,
                             CASE WHEN p_lock IS NULL THEN 'lock' ELSE 'lock:' || p_lock::text END,
                             'Stock : écriture de fin de mois ' || to_char(v_per.end_date, 'YYYY-MM'), v_lines,
@@ -237,7 +240,9 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
     v_upto    date := coalesce(p_as_of, 'infinity'::date);
     r         record;
     v_val     bigint;
-    v_snap    pg_snapshot;
+    v_tgt     jsonb;
+    v_lock_at timestamptz;
+    v_exp     bigint;
   BEGIN
     PERFORM app.require_permission('ledger.view');
     SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
@@ -251,12 +256,12 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
     ELSE
       v_cut := p_as_of;
     END IF;
-    -- 0238 (verdict F2 / C3): in monthly mode the expected value of a month locked by app.lock_period_once counts only the
-    -- movements that lock SAW (visible in the snapshot it stored): a movement created later, or committing after the lock's
-    -- computation, belongs to the next month entry (which compares with the whole balance). A month locked any other way (no
-    -- snapshot) keeps the plain rule.
+    -- 0238 (verdict F2 / C3, security read H1): a month locked by app.lock_period_once stores, per stock account, the target its
+    -- entry brought the books to. The check expects exactly that (plus the item-nature reclass entries made after the lock), so
+    -- a movement created later, committing during the lock, or edited afterwards (project_id) never changes the expected value;
+    -- the next month entry takes it. A month locked any other way (no stored target) keeps the plain movement rule.
     IF v_set.stock_posting = 'monthly' THEN
-      SELECT p.stock_snapshot::pg_snapshot INTO v_snap FROM public.fiscal_periods p
+      SELECT p.stock_target, p.locked_at INTO v_tgt, v_lock_at FROM public.fiscal_periods p
        WHERE p.company_id = v_company AND p.status = 'locked' AND p.end_date = v_cut;
     END IF;
 
@@ -279,8 +284,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
                                     JOIN nat x ON x.item_id = c.item_id WHERE c.company_id = v_company AND x.nature = nat.nature), 0)
                     ELSE coalesce((SELECT sum(m.value_centimes) FROM public.stock_movements m
                                     JOIN nat x ON x.item_id = m.item_id WHERE m.company_id = v_company AND x.nature = nat.nature
-                                     AND app._casablanca_day(m.occurred_at) <= v_cut
-                                     AND (v_snap IS NULL OR pg_visible_in_snapshot(m.xmin::text::xid8, v_snap))), 0)
+                                     AND app._casablanca_day(m.occurred_at) <= v_cut), 0)
                END::bigint AS expected,
                coalesce((SELECT sum(m.value_centimes) FROM public.stock_movements m
                           JOIN nat x ON x.item_id = m.item_id WHERE m.company_id = v_company AND x.nature = nat.nature
@@ -297,8 +301,18 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
     LOOP
       SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::bigint INTO v_val
         FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = r.account_id AND l.entry_date <= v_upto;
+      v_exp := r.expected;
+      IF v_tgt IS NOT NULL THEN
+        SELECT coalesce((v_tgt ->> r.account_id::text)::bigint, 0)
+               + coalesce((SELECT sum(l.debit_centimes - l.credit_centimes)
+                             FROM public.ledger_lines l
+                             JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+                            WHERE l.company_id = v_company AND l.account_id = r.account_id AND e.source_type = 'ledger_item_nature'
+                              AND e.created_at > v_lock_at AND l.entry_date <= v_upto), 0)
+          INTO v_exp;
+      END IF;
       RETURN QUERY SELECT 'stock:' || r.account_code, 'Stock en comptabilité = valeur du stock (compte ' || r.account_code || ')',
-                          r.expected, v_val, v_val - r.expected, true;
+                          v_exp, v_val, v_val - v_exp, true;
       IF v_set.stock_posting = 'monthly' THEN
         -- Information: today's value of this account's items, not yet in the books until the month is locked.
         RETURN QUERY SELECT 'stock_today:' || r.account_code, 'Valeur du stock aujourd''hui (compte ' || r.account_code || ', information)',
@@ -556,6 +570,16 @@ CREATE FUNCTION app._ledger_unbilled_lines(p_company uuid, p_as_of date) RETURNS
   END
   $$;
 
+-- The blocking checks that differ as of a day, as text for the error detail (at most 8: code, expected, actual). NULL when none.
+CREATE FUNCTION app._ledger_mismatch_detail(p_as_of date) RETURNS text
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT string_agg(x.code || ' (attendu ' || x.expected_centimes || ', comptabilité ' || x.actual_centimes || ')', '; ' ORDER BY x.code)
+      FROM (SELECT c.code, c.expected_centimes, c.actual_centimes FROM app.ledger_checks(p_as_of) c
+             WHERE c.blocking AND c.diff_centimes <> 0 ORDER BY c.code LIMIT 8) x
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 8. Lock a month
 -- ---------------------------------------------------------------------------------------------
@@ -595,6 +619,7 @@ CREATE FUNCTION app.lock_period_once(p_event uuid, p_year integer, p_month integ
     IF NOT FOUND OR NOT v_set.live THEN
       RAISE EXCEPTION 'ledger_not_live';
     END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('ledger_period:' || v_company::text, 0));
     v_day := make_date(p_year, p_month, 1);
     v_pid := app._ledger_ensure_period(v_company, v_day);
     IF v_pid IS NULL THEN
@@ -609,9 +634,9 @@ CREATE FUNCTION app.lock_period_once(p_event uuid, p_year integer, p_month integ
     END IF;
 
     -- The checks first, with no lock on the month, as of the month end (no stock entry exists yet for this month).
-    SELECT c.code INTO v_code FROM app.ledger_checks(per.end_date) c WHERE c.blocking AND c.diff_centimes <> 0 ORDER BY c.code LIMIT 1;
+    v_code := app._ledger_mismatch_detail(per.end_date);
     IF v_code IS NOT NULL THEN
-      RAISE EXCEPTION 'ledger_mismatch';
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
 
     SELECT y.status INTO v_ystat FROM public.fiscal_years y WHERE y.company_id = v_company AND y.id = per.fiscal_year_id FOR SHARE;
@@ -624,17 +649,17 @@ CREATE FUNCTION app.lock_period_once(p_event uuid, p_year integer, p_month integ
     END IF;
 
     -- Month-end entries, then the numbers, then the flip, then the checks again.
-    PERFORM set_config('app.ledger_stock_snap', '', true);
+    PERFORM set_config('app.ledger_stock_target', '', true);
     PERFORM app._ledger_post_stock_month(v_company, per.id, v_log);
     PERFORM app._ledger_post_advances_month(v_company, per.id, v_log);
     v_count := app._ledger_number_period(v_company, per.id);
     UPDATE public.fiscal_periods p
        SET status = 'locked', locked_at = clock_timestamp(), locked_by = app.current_user_id(),
-           stock_snapshot = nullif(current_setting('app.ledger_stock_snap', true), '')
+           stock_target = nullif(current_setting('app.ledger_stock_target', true), '')::jsonb
      WHERE p.company_id = v_company AND p.id = per.id;
-    SELECT c.code INTO v_code FROM app.ledger_checks(per.end_date) c WHERE c.blocking AND c.diff_centimes <> 0 ORDER BY c.code LIMIT 1;
+    v_code := app._ledger_mismatch_detail(per.end_date);
     IF v_code IS NOT NULL THEN
-      RAISE EXCEPTION 'ledger_mismatch';
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
 
     INSERT INTO public.ledger_period_events (id, company_id, fiscal_year_id, period_id, action, numbered_count, "by")
@@ -682,6 +707,7 @@ CREATE FUNCTION app.unlock_period_once(p_event uuid, p_year integer, p_month int
     IF NOT FOUND OR NOT v_set.live THEN
       RAISE EXCEPTION 'ledger_not_live';
     END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('ledger_period:' || v_company::text, 0));
     v_day := make_date(p_year, p_month, 1);
     SELECT * INTO per FROM public.fiscal_periods p WHERE p.company_id = v_company AND v_day BETWEEN p.start_date AND p.end_date;
     IF NOT FOUND THEN
@@ -702,7 +728,7 @@ CREATE FUNCTION app.unlock_period_once(p_event uuid, p_year integer, p_month int
       RAISE EXCEPTION 'document_linked';
     END IF;
 
-    UPDATE public.fiscal_periods p SET status = 'open', locked_at = NULL, locked_by = NULL, stock_snapshot = NULL
+    UPDATE public.fiscal_periods p SET status = 'open', locked_at = NULL, locked_by = NULL, stock_target = NULL
      WHERE p.company_id = v_company AND p.id = per.id;
     -- The month's month-end entries (stock month, advances move and its mirror): reversed, same origin, same dates. The next lock
     -- writes them again under a new key; the reversals are numbered then, with everything else that is new in the month.
@@ -772,6 +798,7 @@ CREATE FUNCTION app.close_fiscal_year_once(p_event uuid, p_fiscal_year_id uuid) 
     IF NOT FOUND OR NOT v_set.live THEN
       RAISE EXCEPTION 'ledger_not_live';
     END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('ledger_period:' || v_company::text, 0));
     SELECT * INTO y FROM public.fiscal_years x WHERE x.company_id = v_company AND x.id = p_fiscal_year_id FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
@@ -880,9 +907,9 @@ CREATE FUNCTION app.close_fiscal_year_once(p_event uuid, p_fiscal_year_id uuid) 
 
     -- The books must still agree with the documents from the first day of the new year (as of the last day itself the
     -- zeroing entry is in and the opening entry is not, so that one date is never checked).
-    SELECT c.code INTO v_code FROM app.ledger_checks(v_next) c WHERE c.blocking AND c.diff_centimes <> 0 ORDER BY c.code LIMIT 1;
+    v_code := app._ledger_mismatch_detail(v_next);
     IF v_code IS NOT NULL THEN
-      RAISE EXCEPTION 'ledger_mismatch';
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
 
     INSERT INTO public.ledger_period_events (id, company_id, fiscal_year_id, period_id, action, numbered_count, "by")
@@ -924,6 +951,7 @@ CREATE FUNCTION app.reopen_fiscal_year_once(p_event uuid, p_fiscal_year_id uuid,
     IF NOT FOUND OR NOT v_set.live THEN
       RAISE EXCEPTION 'ledger_not_live';
     END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('ledger_period:' || v_company::text, 0));
     SELECT * INTO y FROM public.fiscal_years x WHERE x.company_id = v_company AND x.id = p_fiscal_year_id FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
@@ -1078,6 +1106,7 @@ ALTER FUNCTION app._ledger_period_declared(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_post_stock_month(uuid, uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_post_advances_month(uuid, uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_number_period(uuid, uuid) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_mismatch_detail(date) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_reverse_entry(uuid, uuid, text, uuid, text, text, boolean) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_unbilled_lines(uuid, date) OWNER TO app_owner;
 ALTER FUNCTION app.lock_period_once(uuid, integer, integer) OWNER TO app_owner;
@@ -1093,6 +1122,7 @@ REVOKE EXECUTE ON FUNCTION app._ledger_period_declared(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_post_stock_month(uuid, uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_post_advances_month(uuid, uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_number_period(uuid, uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_mismatch_detail(date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_reverse_entry(uuid, uuid, text, uuid, text, text, boolean) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_unbilled_lines(uuid, date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.lock_period_once(uuid, integer, integer) FROM PUBLIC;
