@@ -488,8 +488,10 @@ describe('material usage', () => {
 });
 
 describe('employees and visibility', () => {
-  it('list_employee_faces() as personal worker -> forbidden_role; as office -> 2 rows, no cost column; worker select on employees -> 0 rows', async () => {
-    await expect(t.asUser(worker(), (q) => q('SELECT * FROM app.list_employee_faces()'))).rejects.toThrow(/forbidden_role/);
+  it('list_employee_faces() as personal worker (0410: production.draft) and as office -> 2 rows, no cost column; worker select on employees -> 0 rows', async () => {
+    const wFaces = await t.asUser(worker(), (q) => q<Record<string, unknown>>('SELECT * FROM app.list_employee_faces()'));
+    expect(wFaces.length).toBe(2);
+    expect(Object.keys(wFaces[0]!).sort()).toEqual(['display_name', 'face_photo_path', 'id']);
     const faces = await t.asUser(office(), (q) => q<Record<string, unknown>>('SELECT * FROM app.list_employee_faces()'));
     expect(faces.length).toBe(2);
     expect(Object.keys(faces[0]!).sort()).toEqual(['display_name', 'face_photo_path', 'id']);

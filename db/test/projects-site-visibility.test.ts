@@ -289,7 +289,7 @@ describe('0250: project names for the readers of linked documents, details still
     }
   });
 
-  it('0402 (X1-005): worker assigned to one task on a project sees ONLY that task (never sibling tasks) and never chantier site stores in locations', async () => {
+  it('0402 (X1-005): worker assigned to one task on a project sees ONLY that task (never sibling tasks); 0410: site stores follow 0230', async () => {
     const owner = as('owner');
     // Link worker user to an employee record and assign that employee to taskMine, NOT to taskOther.
     const workerEmp = (
@@ -328,9 +328,9 @@ describe('0250: project names for the readers of linked documents, details still
     const wAssignees = await t.asUser(as('worker'), (q) => q<{ task_id: string }>('SELECT task_id::text AS task_id FROM public.project_task_assignees'));
     expect(wAssignees.map((r) => r.task_id)).toEqual([taskMine]);
 
-    // Worker never sees chantier site stores in public.locations.
+    // 0410: the worker is not site-scoped, so public.locations shows it the chantier store (0230 rule).
     const wLocs = await t.asUser(as('worker'), (q) => q<{ kind: string }>('SELECT kind::text AS kind FROM public.locations'));
-    expect(wLocs.some((l) => l.kind === 'site')).toBe(false);
+    expect(wLocs.some((l) => l.kind === 'site')).toBe(true);
     const ownerLocs = await t.asUser(owner, (q) => q<{ kind: string }>('SELECT kind::text AS kind FROM public.locations'));
     expect(ownerLocs.some((l) => l.kind === 'site')).toBe(true);
   });

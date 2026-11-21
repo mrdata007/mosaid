@@ -137,7 +137,9 @@ describe('Inventaire reads', () => {
     expect((await find('worker')).valueCentimes).toBeNull();
     const low = await data<Page<{ id: string }>>('stock.items', tok(L, 'worker'), { filters: ['below_min'] });
     expect(low.rows.map((r) => r.id)).toEqual([L.cat.wood]);
-    const reorder = await data<{ itemId: string; qtyBase: string; minQtyBase: string }[]>('stock.reorder', tok(L, 'worker'));
+    // stock.reorder stays closed to the worker (0402, kept by the 0410 ruling); magasin reads it.
+    expect(await op('stock.reorder', tok(L, 'worker'))).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    const reorder = await data<{ itemId: string; qtyBase: string; minQtyBase: string }[]>('stock.reorder', tok(L, 'magasin'));
     expect(reorder).toEqual([expect.objectContaining({ itemId: L.cat.wood, qtyBase: '7.000', minQtyBase: '20.000' })]);
     expect(await data<unknown[]>('stock.reorder', tok(B, 'owner'))).toEqual([]);
   });
@@ -185,10 +187,12 @@ describe('Inventaire reads', () => {
       [late, '5.000'],
     ]);
     expect((await data<Page<{ id: string }>>('batches.list', tok(L, 'worker'), { filters: ['expired'] })).rows.map((r) => r.id)).toEqual([early]);
-    const s = await data<{ batchId: string; qtyBase: string }[]>('batches.suggest', tok(L, 'worker'), { itemId: glue, locationId: L.cat.warehouse, qtyBase: 6 });
+    // batches.suggest stays closed to the worker (only batches.list came back in 0410); magasin reads it.
+    expect(await op('batches.suggest', tok(L, 'worker'), { itemId: glue, locationId: L.cat.warehouse, qtyBase: 6 })).toMatchObject({ status: 403 });
+    const s = await data<{ batchId: string; qtyBase: string }[]>('batches.suggest', tok(L, 'magasin'), { itemId: glue, locationId: L.cat.warehouse, qtyBase: 6 });
     // The early batch is expired: the database never offers it (0027), so 6 asked -> 5 from the late one.
     expect(s.map((x) => [x.batchId, x.qtyBase])).toEqual([[late, '5.000']]);
-    const direct = await t.asUser(as(L, 'worker'), (q) =>
+    const direct = await t.asUser(as(L, 'magasin'), (q) =>
       q<{ b: string; q: string }>('SELECT batch_id::text AS b, qty_base::text AS q FROM app.suggest_batches($1, $2, 6)', [glue, L.cat.warehouse]),
     );
     expect(s.map((x) => [x.batchId, x.qtyBase])).toEqual(direct.map((d) => [d.b, d.q]));

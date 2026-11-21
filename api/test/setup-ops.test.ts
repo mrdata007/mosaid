@@ -48,7 +48,7 @@ const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: b
 const sessions: SessionResolver = async (_conn, token) => {
   const c = contexts.get(token);
   if (!c) return null;
-  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) };
+  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) };
 };
 const tok = (c: SeededCompany, role: Role, fresh = true): string => {
   const k = `${c.companyId}.${role}.${fresh}`;
@@ -1135,7 +1135,8 @@ describe('Task 4 cases through the API', () => {
     expect(r.status).toBe(200);
     const id = (r.body.data as { id: string }).id;
     const items = (await op('items.list', SHOP)).body.data as { id: string; code: string; qtyBase: string | null }[];
-    expect(items.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: null });
+    // The shop account here sits on the worker role: production.draft shows the quantity again (0410).
+    expect(items.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
     const officeItems = (await op('items.list', tok(A, 'office'))).body.data as { id: string; code: string; qtyBase: string | null }[];
     expect(officeItems.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
     expect(await op('items.save', tok(A, 'worker'), { id, name: 'x' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
