@@ -145,6 +145,7 @@ CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.vat_returns
 
 -- The exemption kind of a 0 % line follows (invoice, position) as well as the line id.
 ALTER TABLE public.ledger_document_options ADD COLUMN invoice_id uuid;
+ALTER TABLE public.ledger_document_options ADD COLUMN line_desc text;
 ALTER TABLE public.ledger_document_options ADD COLUMN line_position integer CHECK (line_position IS NULL OR line_position >= 1);
 CREATE INDEX ledger_document_options_line_idx ON public.ledger_document_options (company_id, invoice_id, line_position)
   WHERE invoice_id IS NOT NULL;
@@ -285,13 +286,13 @@ CREATE FUNCTION app._ledger_vat_pay_end(p_company uuid, p_payment uuid) RETURNS 
      WHERE h.company_id = p_company AND h.payment_id = p_payment AND h.status::text IN ('bounced', 'cancelled')
   $$;
 
-CREATE FUNCTION app._ledger_vat_exempt_kind(p_company uuid, p_line uuid, p_invoice uuid, p_position integer) RETURNS text
+CREATE FUNCTION app._ledger_vat_exempt_kind(p_company uuid, p_line uuid, p_invoice uuid, p_position integer, p_desc text) RETURNS text
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
     SELECT o.exemption_kind FROM public.ledger_document_options o
      WHERE o.company_id = p_company AND o.target_type = 'invoice_line'
-       AND (o.target_id = p_line OR (o.invoice_id = p_invoice AND o.line_position = p_position))
+       AND (o.target_id = p_line OR (o.invoice_id = p_invoice AND o.line_position = p_position AND o.line_desc = p_desc))
      ORDER BY (o.target_id = p_line) DESC, o.created_at DESC LIMIT 1
   $$;
 
@@ -407,7 +408,7 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
         FROM (
           SELECT l.vat_rate_bp AS rate,
                  CASE WHEN l.vat_rate_bp = 0
-                      THEN coalesce(app._ledger_vat_exempt_kind(i.company_id, l.id, l.invoice_id, l.position),
+                      THEN coalesce(app._ledger_vat_exempt_kind(i.company_id, l.id, l.invoice_id, l.position, l.description),
                                     (app._ledger_vat_cfg(i.company_id, i.invoice_date)).default_exemption_kind) END AS kind,
                  CASE WHEN i.kind::text = 'credit_note' THEN -l.ht_centimes ELSE l.ht_centimes END AS base,
                  CASE WHEN i.kind::text = 'credit_note' THEN -l.vat_centimes ELSE l.vat_centimes END AS vat
@@ -485,6 +486,14 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
          WHERE h.company_id = p_company AND h.invoice_id = d.id AND h.kind = 'penalite' AND h.amount_centimes > 0;
       END IF;
       v_tot_a := v_sum_a + v_pen;
+      -- A décompte invoice with a withholding holdback, fully paid, and no recorded withholding counted: its VAT is never declared.
+      IF d.kind = 'invoice' AND v_tot_a >= v_tp AND v_rs > 0 AND NOT EXISTS (
+           SELECT 1 FROM public.ledger_vat_withholdings w
+            WHERE w.company_id = p_company AND w.invoice_id = d.id AND w.withheld_on >= b AND w.withheld_on <= p_as_of
+              AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)) THEN
+        r_line := 'flag:withholding_not_recorded'; r_rate := 0; r_base := 0; r_vat := v_rs; r_flag := 'withholding_not_recorded';
+        RETURN NEXT;
+      END IF;
       v_s := CASE WHEN v_tot_a >= v_tp THEN v_vp
                   ELSE (v_sum_rnd + round(v_pen::numeric * v_vp / v_tp))::bigint END;
 
@@ -499,13 +508,13 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
               FROM (
                 SELECT l.vat_rate_bp AS rate,
                        CASE WHEN l.vat_rate_bp = 0
-                            THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position), g.default_exemption_kind) END AS kind,
+                            THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position, l.description), g.default_exemption_kind) END AS kind,
                        l.vat_centimes AS vat, l.ht_centimes AS ht
                   FROM public.invoice_lines l WHERE l.company_id = p_company AND l.invoice_id = d.id
                 UNION ALL
                 SELECT l.vat_rate_bp,
                        CASE WHEN l.vat_rate_bp = 0
-                            THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position), g.default_exemption_kind) END,
+                            THEN coalesce(app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position, l.description), g.default_exemption_kind) END,
                        -l.vat_centimes, -l.ht_centimes
                   FROM public.invoices c
                   JOIN public.invoice_lines l ON l.company_id = c.company_id AND l.invoice_id = c.id
@@ -649,6 +658,7 @@ CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date, p_decl da
           v_flag := 'opening_vat_unconfirmed';
         END IF;
         v_t := d.total;
+        v_miss := app._ledger_vat_missing(p_company, d.supplier_id, NULL, false);
       ELSE
         SELECT coalesce(array_agg(c.id), '{}') INTO v_ids FROM public.supplier_invoices c
          WHERE c.company_id = p_company AND c.corrects_id = d.id AND c.kind::text = 'credit_note' AND c.status::text = 'confirmed'
@@ -775,7 +785,7 @@ CREATE FUNCTION app._ledger_vat_cum(p_company uuid, p_as_of date, p_decl date)
     v_ded jsonb;
   BEGIN
     RETURN QUERY
-      SELECT CASE WHEN x.r_line = 'withheld' THEN 'withheld' ELSE 'collected' END, x.r_line, x.r_rate,
+      SELECT CASE WHEN x.r_line = 'withheld' THEN 'withheld' WHEN x.r_line LIKE 'flag:%' THEN 'flag' ELSE 'collected' END, x.r_line, x.r_rate,
              sum(x.r_base)::bigint, sum(x.r_vat)::bigint, nullif(string_agg(DISTINCT x.r_flag, ','), '')
         FROM app._ledger_vat_sales(p_company, p_as_of) x
        GROUP BY 1, 2, 3;
@@ -834,7 +844,7 @@ CREATE FUNCTION app._ledger_vat_ded_delta(p_company uuid, p_start date, p_end da
     -- Frozen deductions of the declared returns, or (undeclared periods in between) the cumulative rows of the day before.
     IF v_prev IS NULL OR v_prev < p_start - 1 THEN
       SELECT coalesce(jsonb_agg(jsonb_build_object('kind', x.r_kind, 'doc', x.r_doc, 'pay', x.r_pay, 'rate', x.r_rate, 'assets', x.r_assets,
-                                                   'base', x.r_base, 'vat', x.r_vat, 'lost', x.r_lost)), '[]'::jsonb)
+                                                   'excluded', x.r_excluded, 'base', x.r_base, 'vat', x.r_vat, 'lost', x.r_lost)), '[]'::jsonb)
         INTO v_prevj FROM app._ledger_vat_ded_rows(p_company, p_start - 1, v_prev) x;
     ELSE
       SELECT coalesce(jsonb_agg(d), '[]'::jsonb) INTO v_prevj
@@ -844,15 +854,16 @@ CREATE FUNCTION app._ledger_vat_ded_delta(p_company uuid, p_start date, p_end da
     RETURN QUERY
       WITH cum AS (
         SELECT x.r_kind AS k, x.r_doc AS doc, coalesce(x.r_pay, v_zero) AS pk, x.r_rate AS rate, x.r_assets AS assets,
+               (x.r_excluded IS NOT NULL) AS isex,
                sum(x.r_base)::bigint AS b, sum(x.r_vat)::bigint AS v, sum(x.r_lost)::bigint AS l, max(x.r_eff) AS eff,
                max(x.r_excluded) AS ex, nullif(string_agg(DISTINCT x.r_flag, ','), '') AS flag
           FROM app._ledger_vat_ded_rows(p_company, p_end, v_prev) x
-         GROUP BY x.r_kind, x.r_doc, coalesce(x.r_pay, v_zero), x.r_rate, x.r_assets
+         GROUP BY x.r_kind, x.r_doc, coalesce(x.r_pay, v_zero), x.r_rate, x.r_assets, (x.r_excluded IS NOT NULL)
       ), prev AS (
-        SELECT y.kind AS k, y.doc, coalesce(y.pay, v_zero) AS pk, y.rate, y.assets,
+        SELECT y.kind AS k, y.doc, coalesce(y.pay, v_zero) AS pk, y.rate, y.assets, (y.excluded IS NOT NULL) AS isex,
                sum(y.base)::bigint AS b, sum(y.vat)::bigint AS v, sum(y.lost)::bigint AS l
-          FROM jsonb_to_recordset(v_prevj) AS y (kind text, doc uuid, pay uuid, rate integer, assets boolean, base bigint, vat bigint, lost bigint)
-         GROUP BY y.kind, y.doc, coalesce(y.pay, v_zero), y.rate, y.assets
+          FROM jsonb_to_recordset(v_prevj) AS y (kind text, doc uuid, pay uuid, rate integer, assets boolean, excluded text, base bigint, vat bigint, lost bigint)
+         GROUP BY y.kind, y.doc, coalesce(y.pay, v_zero), y.rate, y.assets, (y.excluded IS NOT NULL)
       )
       SELECT coalesce(c.k, p.k), coalesce(c.doc, p.doc), nullif(coalesce(c.pk, p.pk), v_zero), coalesce(c.eff, p_end),
              coalesce(c.rate, p.rate), coalesce(c.assets, p.assets),
@@ -860,14 +871,15 @@ CREATE FUNCTION app._ledger_vat_ded_delta(p_company uuid, p_start date, p_end da
              (coalesce(c.l, 0) - coalesce(p.l, 0))::bigint, c.ex,
              nullif(concat_ws(',', c.flag, CASE WHEN coalesce(c.eff, p_end) <= (p_end - interval '12 months')::date THEN 'over_12_months' END), '')
         FROM cum c
-        FULL JOIN prev p ON c.k = p.k AND c.doc = p.doc AND c.pk = p.pk AND c.rate = p.rate AND c.assets = p.assets
-       WHERE coalesce(c.b, 0) - coalesce(p.b, 0) <> 0 OR coalesce(c.v, 0) - coalesce(p.v, 0) <> 0 OR coalesce(c.l, 0) - coalesce(p.l, 0) <> 0;
+        FULL JOIN prev p ON c.k = p.k AND c.doc = p.doc AND c.pk = p.pk AND c.rate = p.rate AND c.assets = p.assets AND c.isex = p.isex
+       WHERE (coalesce(c.b, 0) - coalesce(p.b, 0) <> 0 OR coalesce(c.v, 0) - coalesce(p.v, 0) <> 0 OR coalesce(c.l, 0) - coalesce(p.l, 0) <> 0)
+         AND (coalesce(c.isex, p.isex) = false OR coalesce(c.v, 0) - coalesce(p.v, 0) > 0);
   END
   $$;
 
 -- Lines of one period plus the 'total' rows (collected, deductible, lost, withheld, credit_used, due, credit). A declared period
 -- answers with its frozen lines. Internal: no permission check (the callers do it).
-CREATE FUNCTION app._ledger_vat_figures(p_company uuid, p_year integer, p_period integer)
+CREATE FUNCTION app._ledger_vat_figures(p_company uuid, p_year integer, p_period integer, p_kind text DEFAULT NULL)
   RETURNS TABLE (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint, flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -895,7 +907,10 @@ CREATE FUNCTION app._ledger_vat_figures(p_company uuid, p_year integer, p_period
     IF NOT FOUND OR NOT s.live THEN
       RETURN;
     END IF;
-    v_kind := s.vat_period;
+    v_kind := coalesce(p_kind, s.vat_period);
+    IF v_kind NOT IN ('monthly', 'quarterly') THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
     SELECT * INTO v_ret FROM public.vat_returns r
      WHERE r.company_id = p_company AND r.year = p_year AND r.period_no = p_period AND r.period_kind = v_kind;
     IF FOUND THEN
@@ -991,7 +1006,7 @@ CREATE FUNCTION app._ledger_vat_figures(p_company uuid, p_year integer, p_period
 
 -- ledger.view. Lines of the period (side collected / withheld / deductible / lost / excluded; line = sales per rate, exempt:<kind>,
 -- advance, old_invoice, withheld_collected, charges, assets, cash:*, prorata:*) and the side 'total' rows.
-CREATE FUNCTION app.ledger_vat_return(p_year integer, p_period integer)
+CREATE FUNCTION app.ledger_vat_return(p_year integer, p_period integer, p_kind text DEFAULT NULL)
   RETURNS TABLE (side text, line text, vat_rate_bp integer, base_centimes bigint, vat_centimes bigint, flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -999,11 +1014,11 @@ CREATE FUNCTION app.ledger_vat_return(p_year integer, p_period integer)
   BEGIN
     PERFORM app.require_permission('ledger.view');
     RETURN QUERY SELECT f.side, f.line, f.vat_rate_bp, f.base_centimes, f.vat_centimes, f.flag
-                   FROM app._ledger_vat_figures(app.current_company_id(), p_year, p_period) f;
+                   FROM app._ledger_vat_figures(app.current_company_id(), p_year, p_period, p_kind) f;
   END
   $$;
 
-CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, p_period integer)
+CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, p_period integer, p_kind text DEFAULT NULL)
   RETURNS TABLE (order_no integer, status text, missing text, kind text, invoice_no text, description text, ht_centimes bigint,
                  vat_centimes bigint, lost_centimes bigint, ttc_centimes bigint, supplier_if text, supplier_ice text, supplier_name text,
                  vat_rate_bp integer, payment_mode text, payment_date date, invoice_date date, flag text)
@@ -1022,7 +1037,10 @@ CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, 
     IF NOT FOUND OR NOT s.live THEN
       RETURN;
     END IF;
-    v_kind := s.vat_period;
+    v_kind := coalesce(p_kind, s.vat_period);
+    IF v_kind NOT IN ('monthly', 'quarterly') THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
     v_start := app._ledger_vat_pstart(v_kind, p_year, p_period);
     v_end := app._ledger_vat_pend(v_kind, p_year, p_period);
     IF v_end < s.books_start THEN
@@ -1067,7 +1085,7 @@ CREATE FUNCTION app._ledger_vat_deduction_items(p_company uuid, p_year integer, 
 
 -- ledger.view. The relevé: one row per bill payment or expense and rate, the fields of D7 (13 + the lost part). Rows of a document that
 -- lacks its ICE, IF or invoice number have status 'excluded' and say what is missing: they are NOT in the deducted VAT.
-CREATE FUNCTION app.ledger_vat_deductions(p_year integer, p_period integer)
+CREATE FUNCTION app.ledger_vat_deductions(p_year integer, p_period integer, p_kind text DEFAULT NULL)
   RETURNS TABLE (order_no integer, status text, missing text, kind text, invoice_no text, description text, ht_centimes bigint,
                  vat_centimes bigint, lost_centimes bigint, ttc_centimes bigint, supplier_if text, supplier_ice text, supplier_name text,
                  vat_rate_bp integer, payment_mode text, payment_date date, invoice_date date, flag text)
@@ -1076,32 +1094,37 @@ CREATE FUNCTION app.ledger_vat_deductions(p_year integer, p_period integer)
   AS $$
   BEGIN
     PERFORM app.require_permission('ledger.view');
-    RETURN QUERY SELECT * FROM app._ledger_vat_deduction_items(app.current_company_id(), p_year, p_period);
+    RETURN QUERY SELECT * FROM app._ledger_vat_deduction_items(app.current_company_id(), p_year, p_period, p_kind);
   END
+  $$;
+
+-- One CSV cell: quotes doubled, a leading = + - @ tab or CR neutralised with an apostrophe (formula injection), always quoted.
+CREATE FUNCTION app._ledger_csv_text(p_text text) RETURNS text
+  LANGUAGE sql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT '"' || replace(CASE WHEN coalesce(p_text, '') ~ E'^[=+@\\t\\r-]' THEN '''' || p_text ELSE coalesce(p_text, '') END, '"', '""') || '"'
   $$;
 
 -- ledger.view. The relevé as CSV text (header + one line per deducted row, ';' separated, texts quoted). The XML file of the DGI is
 -- not built (no official specification found).
-CREATE FUNCTION app.ledger_vat_deductions_csv(p_year integer, p_period integer) RETURNS text
+CREATE FUNCTION app.ledger_vat_deductions_csv(p_year integer, p_period integer, p_kind text DEFAULT NULL) RETURNS text
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_q   text := '"';
     v_out text;
   BEGIN
     PERFORM app.require_permission('ledger.view');
     SELECT 'ordre;facture;description;ht;tva;ttc;if;ice;fournisseur;taux;mode_paiement;date_paiement;date_facture' || chr(10)
            || coalesce(string_agg(
-                x.order_no::text || ';' || v_q || replace(coalesce(x.invoice_no, ''), v_q, v_q || v_q) || v_q || ';'
-                || v_q || replace(coalesce(x.description, ''), v_q, v_q || v_q) || v_q || ';'
-                || x.ht_centimes::text || ';' || x.vat_centimes::text || ';' || (x.ht_centimes + x.vat_centimes)::text || ';'
-                || v_q || coalesce(x.supplier_if, '') || v_q || ';' || v_q || coalesce(x.supplier_ice, '') || v_q || ';'
-                || v_q || replace(coalesce(x.supplier_name, ''), v_q, v_q || v_q) || v_q || ';'
+                x.order_no::text || ';' || app._ledger_csv_text(x.invoice_no) || ';' || app._ledger_csv_text(x.description) || ';'
+                || x.ht_centimes::text || ';' || x.vat_centimes::text || ';' || x.ttc_centimes::text || ';'
+                || app._ledger_csv_text(x.supplier_if) || ';' || app._ledger_csv_text(x.supplier_ice) || ';' || app._ledger_csv_text(x.supplier_name) || ';'
                 || x.vat_rate_bp::text || ';' || x.payment_mode || ';' || x.payment_date::text || ';' || coalesce(x.invoice_date::text, ''),
                 chr(10) ORDER BY x.order_no), '')
       INTO v_out
-      FROM app._ledger_vat_deduction_items(app.current_company_id(), p_year, p_period) x
+      FROM app._ledger_vat_deduction_items(app.current_company_id(), p_year, p_period, p_kind) x
      WHERE x.status = 'deducted';
     RETURN v_out;
   END
@@ -1582,10 +1605,11 @@ CREATE OR REPLACE FUNCTION app.set_ledger_document_option_once(p_event uuid, p_t
       END IF;
       -- The draft's lines are deleted and re-inserted at each save (0029): the option also remembers (invoice, position), and the
       -- VAT sheet joins it to the live line by id or by that pair (app._ledger_vat_exempt_kind).
-      INSERT INTO public.ledger_document_options (company_id, target_type, target_id, exemption_kind, invoice_id, line_position)
-      VALUES (v_company, 'invoice_line', p_target_id, p_value, ln.invoice_id, ln.position)
+      INSERT INTO public.ledger_document_options (company_id, target_type, target_id, exemption_kind, invoice_id, line_position, line_desc)
+      VALUES (v_company, 'invoice_line', p_target_id, p_value, ln.invoice_id, ln.position, ln.description)
       ON CONFLICT (company_id, target_type, target_id) DO UPDATE SET exemption_kind = EXCLUDED.exemption_kind,
-        invoice_id = EXCLUDED.invoice_id, line_position = EXCLUDED.line_position
+        invoice_id = EXCLUDED.invoice_id, line_position = EXCLUDED.line_position, line_desc = EXCLUDED.line_desc,
+        created_at = now()
       RETURNING id INTO v_id;
     ELSE
       SELECT * INTO pay FROM public.payments x WHERE x.company_id = v_company AND x.id = p_target_id;
@@ -1690,7 +1714,7 @@ ALTER FUNCTION app._ledger_vat_pstart(text, integer, integer) OWNER TO app_owner
 ALTER FUNCTION app._ledger_vat_pend(text, integer, integer) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_pay_eff(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_pay_end(uuid, uuid) OWNER TO app_owner;
-ALTER FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer, text) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_missing(uuid, uuid, text, boolean) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_mode_code(text) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint) OWNER TO app_owner;
@@ -1698,11 +1722,12 @@ ALTER FUNCTION app._ledger_vat_sales(uuid, date) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_ded_rows(uuid, date, date) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_cum(uuid, date, date) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_ded_delta(uuid, date, date) OWNER TO app_owner;
-ALTER FUNCTION app._ledger_vat_figures(uuid, integer, integer) OWNER TO app_owner;
-ALTER FUNCTION app._ledger_vat_deduction_items(uuid, integer, integer) OWNER TO app_owner;
-ALTER FUNCTION app.ledger_vat_return(integer, integer) OWNER TO app_owner;
-ALTER FUNCTION app.ledger_vat_deductions(integer, integer) OWNER TO app_owner;
-ALTER FUNCTION app.ledger_vat_deductions_csv(integer, integer) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_figures(uuid, integer, integer, text) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_deduction_items(uuid, integer, integer, text) OWNER TO app_owner;
+ALTER FUNCTION app.ledger_vat_return(integer, integer, text) OWNER TO app_owner;
+ALTER FUNCTION app.ledger_vat_deductions(integer, integer, text) OWNER TO app_owner;
+ALTER FUNCTION app.ledger_vat_deductions_csv(integer, integer, text) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_csv_text(text) OWNER TO app_owner;
 ALTER FUNCTION app.set_opening_vat_once(uuid, text, uuid, bigint, integer) OWNER TO app_owner;
 ALTER FUNCTION app.declare_vat_return_once(uuid, integer, integer) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_period_declared(uuid, uuid) OWNER TO app_owner;
@@ -1715,7 +1740,7 @@ REVOKE EXECUTE ON FUNCTION app._ledger_vat_pstart(text, integer, integer) FROM P
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_pend(text, integer, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_pay_eff(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_pay_end(uuid, uuid) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_missing(uuid, uuid, text, boolean) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_mode_code(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint) FROM PUBLIC;
@@ -1723,18 +1748,19 @@ REVOKE EXECUTE ON FUNCTION app._ledger_vat_sales(uuid, date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_ded_rows(uuid, date, date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_cum(uuid, date, date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_ded_delta(uuid, date, date) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._ledger_vat_figures(uuid, integer, integer) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._ledger_vat_deduction_items(uuid, integer, integer) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app.ledger_vat_return(integer, integer) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app.ledger_vat_deductions(integer, integer) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app.ledger_vat_deductions_csv(integer, integer) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_figures(uuid, integer, integer, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_deduction_items(uuid, integer, integer, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.ledger_vat_return(integer, integer, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.ledger_vat_deductions(integer, integer, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.ledger_vat_deductions_csv(integer, integer, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_csv_text(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.set_opening_vat_once(uuid, text, uuid, bigint, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.declare_vat_return_once(uuid, integer, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_checks_vat(date) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION app.ledger_vat_return(integer, integer) TO app_user;
-GRANT EXECUTE ON FUNCTION app.ledger_vat_deductions(integer, integer) TO app_user;
-GRANT EXECUTE ON FUNCTION app.ledger_vat_deductions_csv(integer, integer) TO app_user;
+GRANT EXECUTE ON FUNCTION app.ledger_vat_return(integer, integer, text) TO app_user;
+GRANT EXECUTE ON FUNCTION app.ledger_vat_deductions(integer, integer, text) TO app_user;
+GRANT EXECUTE ON FUNCTION app.ledger_vat_deductions_csv(integer, integer, text) TO app_user;
 GRANT EXECUTE ON FUNCTION app.set_opening_vat_once(uuid, text, uuid, bigint, integer) TO app_user;
 GRANT EXECUTE ON FUNCTION app.declare_vat_return_once(uuid, integer, integer) TO app_user;
 GRANT EXECUTE ON FUNCTION app._ledger_checks_vat(date) TO app_user;

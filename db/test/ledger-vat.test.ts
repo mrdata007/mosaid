@@ -938,3 +938,78 @@ describe('checks of this area', () => {
     expect((await rowOf('vat_withheld_account')).blocking).toBe(false);
   });
 });
+
+describe('security read fixes (Task 13)', () => {
+  it('H1: a bill excluded for a missing ICE in return 1 is deducted AND listed in return 2 once the ICE is typed', async () => {
+    const R = await fresh({ booksStart: '2025-03-01' });
+    const sup2 = (
+      await rows<{ id: string }>(`INSERT INTO suppliers (company_id, name, photo_path, tax_id, created_by) VALUES ($1, 'Sans ICE', 'p.jpg', '777', $2) RETURNING id::text`, [
+        R.co.companyId,
+        R.co.userIds.owner,
+      ])
+    )[0]!.id;
+    const b = await bill(R, 72000, 12000, '2025-03-05', undefined, { supplier_id: sup2 });
+    await suppPayTo(R, sup2, b, 72000, '2025-03-20');
+    expect(total(await figs(R, 2025, 3), 'deductible')).toBe(0);
+    await declare(R, 2025, 3);
+    await rows(`UPDATE suppliers SET ice = '001234567000089' WHERE id = $1`, [sup2]);
+    const apr = await figs(R, 2025, 4);
+    expect(total(apr, 'deductible')).toBe(12000);
+    const rel = (await releve(R, 2025, 4)).filter((x) => x.status === 'deducted');
+    expect(rel.reduce((a, x) => a + Number(x.vat), 0)).toBe(12000);
+    expect(rel[0]!.sice).toBe('001234567000089');
+  });
+
+  it('M1: a declared monthly period stays readable after the switch to quarterly (p_kind)', async () => {
+    const Q = await fresh({ booksStart: '2025-01-01' });
+    const b = await bill(Q, 72000, 12000, '2025-03-05');
+    await pay(Q, b, 72000, '2025-03-20');
+    for (const p of [1, 2, 3]) await declare(Q, 2025, p);
+    await saveSettings(Q, { vat_period: 'quarterly' });
+    const frozen = await t.asUser(owner(Q), (q) => q<{ v: string }>(`SELECT vat_centimes::text AS v FROM app.ledger_vat_return(2025, 3, 'monthly') WHERE side = 'total' AND line = 'deductible'`));
+    expect(frozen[0]!.v).toBe('12000');
+    const rel = await t.asUser(owner(Q), (q) => q<{ n: string }>(`SELECT count(*)::text AS n FROM app.ledger_vat_deductions(2025, 3, 'monthly')`));
+    expect(rel[0]!.n).toBe('1');
+    expect(total(await figs(Q, 2025, 3), 'deductible')).toBe(0); // the default kind is now quarterly: Q3
+    await expect(t.asUser(owner(Q), (q) => q(`SELECT * FROM app.ledger_vat_return(2025, 3, 'weekly')`))).rejects.toThrow('invalid_event');
+  });
+
+  it('M2: CSV keeps TTC = HT + VAT deducted + VAT lost, doubles quotes and neutralises formulas', async () => {
+    const C = await fresh({ booksStart: '2025-03-01' });
+    await rows(`UPDATE suppliers SET name = '=cmd|"x"' WHERE id = $1`, [C.p.supplier]);
+    const b = await bill(C, 600000, 100000, '2025-03-05', [{ description: '@SUM(A1)', line_total_centimes: 600000, vat_centimes: 100000, vat_rate_bp: 2000 }]);
+    await pay(C, b, 600000, '2025-03-10', 'cash', C.register);
+    const csv = await val<string>(owner(C), 'SELECT app.ledger_vat_deductions_csv(2025, 3) AS v');
+    const row = csv.split('\n')[1]!;
+    expect(row).toContain(';500000;83333;600000;');
+    expect(row).toContain(`"'@SUM(A1)"`);
+    expect(row).toContain(`"'=cmd|""x"""`);
+  });
+
+  it('M5: an option only follows a line with the same position AND description', async () => {
+    const X = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
+    const inv = await createInvoice(t, X.as('office'), X.p.customer, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
+    const [l1] = await invoiceLineIds(inv);
+    await setKind(X, l1!, 'art94_suspension');
+    await t.asUser(X.as('ventes'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [inv, JSON.stringify([rate0(30000, 'Autre export'), serviceLine(10000)])]));
+    await approveInvoiceText(t, X, inv);
+    await postInvoice(t, X.as('office'), inv, X.cat.warehouse);
+    const f = await figs(X, 2025, 3);
+    expect(lineBase(f, 'collected', 'exempt:art94_suspension')).toBe(0);
+    expect(lineBase(f, 'collected', 'exempt:art92_with_deduction')).toBe(30000);
+  });
+
+  it('M6: a décompte invoice fully paid with no recorded withholding raises a red flag row (VAT never declared)', async () => {
+    const { D, inv } = await decompteCo();
+    await custPay(D, 'transfer', 1050000, '2025-04-10', { allocs: [{ document_id: inv, amount_centimes: 1050000 }] });
+    const apr = await figs(D, 2025, 4);
+    const flag = apr.find((x) => x.side === 'flag' && x.line === 'flag:withholding_not_recorded');
+    expect(flag?.flag).toBe('withholding_not_recorded');
+    expect(Number(flag?.vat)).toBe(150000);
+    expect(total(apr, 'collected')).toBe(50000); // only VAT - RS is declared
+    await withhold(D, inv, 150000, '2025-04-20');
+    const apr2 = await figs(D, 2025, 4);
+    expect(apr2.find((x) => x.side === 'flag')).toBeUndefined();
+    expect(total(apr2, 'collected')).toBe(200000);
+  });
+});
