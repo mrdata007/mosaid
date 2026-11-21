@@ -280,18 +280,22 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_stock(p_as_of date DEFAULT NULL)
         SELECT n.nature, n.ord, (app._ledger_rule(v_company, n.skey)).account_id AS stock_acc
           FROM (VALUES ('goods', 1, 'stock_goods'), ('raw_material', 2, 'stock_raw'), ('consumable', 3, 'stock_consumable'),
                        ('packaging', 4, 'stock_packaging'), ('finished', 5, 'stock_finished')) AS n (nature, ord, skey)
+      ), mv AS MATERIALIZED (
+        -- Speed (Fix A): the Casablanca day of each movement is computed once here, not once per nature and per sum.
+        SELECT m.item_id, m.value_centimes, app._casablanca_day(m.occurred_at) AS day
+          FROM public.stock_movements m WHERE m.company_id = v_company
       ), val AS (
         SELECT nat.nature,
                CASE WHEN v_cut IS NULL
                     THEN coalesce((SELECT sum(c.total_value_centimes) FROM public.item_costs c
                                     JOIN nat x ON x.item_id = c.item_id WHERE c.company_id = v_company AND x.nature = nat.nature), 0)
-                    ELSE coalesce((SELECT sum(m.value_centimes) FROM public.stock_movements m
-                                    JOIN nat x ON x.item_id = m.item_id WHERE m.company_id = v_company AND x.nature = nat.nature
-                                     AND app._casablanca_day(m.occurred_at) <= v_cut), 0)
+                    ELSE coalesce((SELECT sum(m.value_centimes) FROM mv m
+                                    JOIN nat x ON x.item_id = m.item_id WHERE x.nature = nat.nature
+                                     AND m.day <= v_cut), 0)
                END::bigint AS expected,
-               coalesce((SELECT sum(m.value_centimes) FROM public.stock_movements m
-                          JOIN nat x ON x.item_id = m.item_id WHERE m.company_id = v_company AND x.nature = nat.nature
-                           AND app._casablanca_day(m.occurred_at) <= v_upto), 0)::bigint AS today
+               coalesce((SELECT sum(m.value_centimes) FROM mv m
+                          JOIN nat x ON x.item_id = m.item_id WHERE x.nature = nat.nature
+                           AND m.day <= v_upto), 0)::bigint AS today
           FROM (SELECT DISTINCT nature FROM nat) nat
       )
       SELECT a.id AS account_id, a.code AS account_code, sum(coalesce(val.expected, 0))::bigint AS expected,
@@ -612,6 +616,43 @@ CREATE FUNCTION app._ledger_mismatch_detail(p_as_of date) RETURNS text
              WHERE c.blocking AND c.diff_centimes <> 0 ORDER BY c.code LIMIT 8) x
   $$;
 
+-- Speed (Fix A): the check after the flip of a month lock. The gate before the flip runs the full set (_ledger_mismatch_detail);
+-- the flip only writes the stock month entry, the advances entries and the numbers, and sets the month to locked, so this runs
+-- the areas those can move: the core rows (balance), receivables (advances on the customers accounts), payables, treasury (a
+-- rule could alias an instrument account), stock, activation and periods (numbering). VAT rows read vat_returns only, which a lock never writes. Same text format as above.
+CREATE FUNCTION app._ledger_mismatch_detail_lock(p_as_of date) RETURNS text
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_dr      bigint;
+    v_cr      bigint;
+    v_bad     bigint;
+    v_out     text;
+  BEGIN
+    SELECT coalesce(sum(l.debit_centimes), 0), coalesce(sum(l.credit_centimes), 0) INTO v_dr, v_cr
+      FROM public.ledger_lines l WHERE l.company_id = v_company AND l.entry_date <= p_as_of;
+    SELECT count(*) INTO v_bad
+      FROM public.ledger_unbalanced u
+      JOIN public.ledger_entries e ON e.company_id = u.company_id AND e.id = u.entry_id
+     WHERE u.company_id = v_company AND e.entry_date <= p_as_of;
+    SELECT string_agg(x.code || ' (attendu ' || x.expected_centimes || ', comptabilité ' || x.actual_centimes || ')', '; ' ORDER BY x.code)
+      INTO v_out
+      FROM (SELECT z.code, z.expected_centimes, z.actual_centimes
+              FROM (SELECT 'balanced'::text AS code, v_dr AS expected_centimes, v_cr AS actual_centimes, v_cr - v_dr AS diff_centimes
+                    UNION ALL SELECT 'unbalanced_entries', 0::bigint, v_bad, v_bad
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_sales(p_as_of) a WHERE a.blocking
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_purchases(p_as_of) a WHERE a.blocking
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_treasury(p_as_of) a WHERE a.blocking
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_stock(p_as_of) a WHERE a.blocking
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_activation(p_as_of) a WHERE a.blocking
+                    UNION ALL SELECT a.code, a.expected_centimes, a.actual_centimes, a.diff_centimes FROM app._ledger_checks_periods(p_as_of) a WHERE a.blocking) z
+             WHERE z.diff_centimes <> 0 ORDER BY z.code LIMIT 8) x;
+    RETURN v_out;
+  END
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 8. Lock a month
 -- ---------------------------------------------------------------------------------------------
@@ -690,7 +731,7 @@ CREATE FUNCTION app.lock_period_once(p_event uuid, p_year integer, p_month integ
            stock_target = nullif(current_setting('app.ledger_stock_target', true), '')::jsonb,
            lock_seq = (SELECT max(e.seq) FROM public.ledger_entries e WHERE e.company_id = v_company)
      WHERE p.company_id = v_company AND p.id = per.id;
-    v_code := app._ledger_mismatch_detail(per.end_date);
+    v_code := app._ledger_mismatch_detail_lock(per.end_date);
     IF v_code IS NOT NULL THEN
       RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
@@ -1140,6 +1181,7 @@ ALTER FUNCTION app._ledger_post_stock_month(uuid, uuid, uuid) OWNER TO app_owner
 ALTER FUNCTION app._ledger_post_advances_month(uuid, uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_number_period(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_mismatch_detail(date) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_mismatch_detail_lock(date) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_reverse_entry(uuid, uuid, text, uuid, text, text, boolean) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_unbilled_lines(uuid, date) OWNER TO app_owner;
 ALTER FUNCTION app.lock_period_once(uuid, integer, integer) OWNER TO app_owner;
@@ -1156,6 +1198,7 @@ REVOKE EXECUTE ON FUNCTION app._ledger_post_stock_month(uuid, uuid, uuid) FROM P
 REVOKE EXECUTE ON FUNCTION app._ledger_post_advances_month(uuid, uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_number_period(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_mismatch_detail(date) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_mismatch_detail_lock(date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_reverse_entry(uuid, uuid, text, uuid, text, text, boolean) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_unbilled_lines(uuid, date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.lock_period_once(uuid, integer, integer) FROM PUBLIC;

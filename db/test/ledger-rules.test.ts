@@ -279,6 +279,11 @@ describe('security read fixes (H1, H2, M3, L3, L7, M6)', () => {
 });
 
 describe('Block A verdict F1 and the stock-account guard', () => {
+  it('Speed A review: opening_balance takes a class 8 account only (a cheque account is refused)', async () => {
+    await expect(saveRule(owner(), 'opening_balance', [null, null], null, await idOf(A, '51111'))).rejects.toThrow('invalid_event');
+    await saveRule(owner(), 'opening_balance', [null, null], null, await idOf(A, '8900'));
+  });
+
   it('F1: EVERY seeded rule default re-saves through save_ledger_rule (its own class check accepts its own default)', async () => {
     const defs = await rows<{ key: string; code: string; vat_deductible: boolean }>('SELECT key, code, vat_deductible FROM ledger_rule_defaults ORDER BY key');
     expect(defs.length).toBe(52);

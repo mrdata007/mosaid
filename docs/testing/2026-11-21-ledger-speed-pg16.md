@@ -123,3 +123,37 @@ VAT read from month 8 and VAT declaration from month 5 at 20 000 events.
 - Limits of this run: one data shape (41 customers, 16 suppliers, all 2026), one machine, default Postgres settings; plan problems depend on the
   statistics left behind by earlier work in the database, so a production database with autovacuum history may differ at the start; the
   replay-in-one-transaction effect (H1) does not depend on that.
+
+## Fix A (activation statistics, lighter month-lock recheck, stock check dates computed once)
+
+Branch night-shift/2026-11-20-ledger-speed-a (from 03b600fa). Migrations edited in place (never applied outside tests and throw-away copies).
+
+What changed:
+1. `app._ledger_replay` (0237): `ANALYZE` on `ledger_entries`, `ledger_lines`, `ledger_source_events` before the loop, every 1 000 events, and once after the loop
+   (so the `_ledger_checks_json()` of `ledger_activate` and `ledger_resume_once` plans on real numbers). ANALYZE runs inside the definer function
+   (owner app_owner, owns the tables); it works inside a transaction and a sub-transaction on PG16 and on PGlite (all ledger tests green on both).
+   No index or trigger rewrite: with current statistics the report's plans (balance guard, FK check, `ledger_source_events` lookup) are index scans.
+2. Month lock (0238): the gate before the flip still runs the full check set. The recheck after the flip is now `app._ledger_mismatch_detail_lock`:
+   core rows (balanced, unbalanced), sales, purchases, stock, activation, periods. Left out: treasury and VAT areas (a lock writes only the stock
+   month entry, the advances entries and the numbers; those areas read accounts the lock does not write, and the gate before already read them).
+   Test `Fix A: the check after the flip ...` (ledger-periods): clean books give NULL, a real difference (700 on receivables) is reported with the
+   same text as the full check.
+3. Stock check (0238 `_ledger_checks_stock`): the Casablanca day of each movement is computed once in a materialized CTE instead of once per nature and per sum.
+
+Same data and script as above (generate 5 000 / 20 000 events, clone the kept pre-activation database, one fresh session per row), PG16.16, port 54405.
+"quiet" = nothing else heavy on the PC; "busy" = other heavy jobs ran at the same time (CPU 80 %), read plus or minus 2x.
+
+| call (seconds) | before, 5 000 events | after, 5 000 (quiet) | before, 20 000 | after, 20 000 (busy) |
+|---|---|---|---|---|
+| activation dry run | 17 (fresh) to 46 | **9.3** | 163 to 202 | **46** |
+| activation real, no dry run before | 18 | **10.7** | 287 | **57** |
+| activation real, right after a dry run (same session) | 107 | **8.6** | not finished after 39 min | **65** |
+| ledger_checks right after that activation | 38 | **0.13** | not measured | **0.49** |
+| ledger_checks cold / warm | 0.34 / 0.31 | 0.16 / 0.13 | 0.82 / 0.64 | 0.47 / 0.39-0.53 |
+| lock one month | 0.42-0.9 | **0.28** | 1.4-3.6 | **0.78 / 0.88 / 0.93 / 1.07** (months 1-4) |
+| trial balance, year | 0.14 | 0.10 | 0.32-1.0 | 0.31 |
+
+Targets: 20 000-event dry run under 60 s (46, busy: met); month lock under 3 s (1.1 at most: met); checks under 1 s (0.5: met).
+A first 5 000 run made while the PC was busy gave dry 21.7 / 51 s and real after dry 30 s: the same code, so treat busy numbers with care.
+Events replayed: 6 916 (5 000 run) and 27 612 (20 000 run). Checks after every activation: no blocking row red.
+Not changed here: the VAT figures (H2), owned by the parallel 0241 work.
