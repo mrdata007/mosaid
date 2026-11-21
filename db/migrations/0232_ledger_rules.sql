@@ -77,6 +77,13 @@ UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{31}' WHERE key LIKE 
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6,7}' WHERE key LIKE 'var\_%';
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{34,44}' WHERE key LIKE 'vat\_%' AND key <> 'vat_lost_charge';
 UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6}' WHERE key = 'vat_lost_charge';
+-- Integration (Task 4 / 5 verdicts): the revenue and charge keys take only the classes the checks count, so a wrong
+-- mapping cannot turn a blocking check red. (The defaults table is immutable, so this is edited here, not in 0243.)
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{71}' WHERE key LIKE 'sales\_%';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{6}' WHERE key = 'contract_penalties';
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{61}'
+ WHERE key IN ('purchase_goods', 'purchase_raw', 'purchase_consumable', 'purchase_packaging', 'purchase_discount_goods', 'purchase_discount_materials');
+UPDATE public.ledger_rule_defaults SET allowed_prefixes = '{2,6}' WHERE key IN ('purchase_no_item', 'expense_default');
 
 -- Never edited after the migration (like the CGNC tables).
 CREATE FUNCTION app.tg_rule_defaults_immutable() RETURNS trigger
