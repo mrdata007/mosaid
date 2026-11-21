@@ -25,6 +25,10 @@ const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'templat
 // Schema staff (0205, Mosaid staff accounts / sessions / journal): not in `public`, so not listed
 // here; db/test/staff-core.test.ts checks every staff table (owner app_owner, RLS enabled + forced,
 // one policy TO app_owner, no privilege for PUBLIC / app_user / app_auth / app_staff).
+// sage-task-1: global legal figures, RLS on, read through definer functions.
+ALLOWLIST.add('legal_parameters');
+// sage-task-1: global audit rules, RLS on, read through the policy's definer function.
+ALLOWLIST.add('audit_read_rules');
 
 let t: TestDb;
 
@@ -123,6 +127,8 @@ describe('RLS meta', () => {
   // company_file_keys (0064): the wrapped Drive keys, same rule (definer functions only).
   // worker_proposal_ids (0105): the CIN typed on the site, same rule.
   const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids', 'demo_requests']);
+  // sage-task-1: bank accounts use forced RLS and definer-only access.
+  OWNER_POLICY.add('bank_accounts');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

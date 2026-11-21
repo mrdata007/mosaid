@@ -21,6 +21,7 @@ import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Rol
 import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
+import { wrapKey } from '../src/files/crypto.js';
 import type { Guard } from '../src/op-registry.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
@@ -39,6 +40,8 @@ let customer = '';
 let supplier = '';
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
+// sage-task-1: Drive and bank accounts reuse the same wrapped company key.
+const matrixMasterKey = { id: 'test-matrix', key: Buffer.alloc(32, 42) };
 
 // token -> context. 'fresh' tokens had their PIN checked just now; 'stale' ones 10 minutes ago.
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
@@ -101,7 +104,7 @@ beforeAll(async () => {
   // Error lines only: a 500 then names its SQLSTATE (errCode) in the read-only test's message.
   app = buildServer({
     db: pool,
-    config: testConfig({ logLevel: 'error' }),
+    config: testConfig({ logLevel: 'error', filesMasterKey: matrixMasterKey }),
     sessions,
     logStream: new Writable({ write(c, _e, cb) { errorLogs.push(String(c)); cb(); } }),
   });
@@ -203,8 +206,14 @@ const ownerActivity = async () =>
 let driveKeyId = '';
 let driveFolderId = '';
 let driveCategoryId = '';
-const driveKey = async () =>
-  (driveKeyId ||= await asOwner(`SELECT key_id::text AS id FROM app.drive_upload_key(gen_random_uuid(), $1)`, [`k1:${'A'.repeat(80)}`]));
+const driveKey = async () => {
+  if (!driveKeyId) {
+    const candidateId = randomUUID();
+    const wrapped = wrapKey(matrixMasterKey, A.companyId, candidateId, Buffer.alloc(32, 43));
+    driveKeyId = await asOwner('SELECT key_id::text AS id FROM app.drive_upload_key($1, $2)', [candidateId, wrapped]);
+  }
+  return driveKeyId;
+};
 const driveFile = async (): Promise<string> => {
   const id = randomUUID();
   const key = await driveKey();
@@ -1054,6 +1063,16 @@ const BODIES: Record<string, () => Promise<object>> = {
   'mail.prefs_get': async () => ({}),
   'mail.prefs_set': async () => ({ fields: { marchesDigest: false } }),
   'mail.outbox_list': async () => ({ limit: 10 }),
+  // sage-task-1
+  'bank_accounts.list': async () => ({}),
+  'bank_accounts.add': async () => ({
+    clientEventId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive', rib: 'TEST 0000 0000',
+  }),
+  'bank_accounts.edit': async () => ({
+    clientEventId: randomUUID(), accountId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive',
+  }),
+  'bank_accounts.deactivate': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
+  'bank_accounts.set_default': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

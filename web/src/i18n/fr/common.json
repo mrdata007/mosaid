@@ -23,6 +23,10 @@
     "notFound": "Cet enregistrement n'existe pas ou n'est plus disponible.",
     "busy": "Trop de demandes. Attendez une minute puis réessayez.",
     "generic": "Une erreur est survenue. Réessayez.",
-    "requestId": "Référence : {{id}}"
+    "requestId": "Référence : {{id}}",
+    "sage-task-1": {
+      "parameter_missing": "Aucun paramètre légal ne couvre cette date.",
+      "rate_unverified": "Le paramètre légal n’a pas été vérifié par l’expert-comptable."
+    }
   }
 }

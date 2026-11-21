@@ -230,7 +230,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       // 0221: what this server cannot send refuses the op before its SQL (no SMS: no SMS route).
       const refused = opRefusedByServer(entry.op.name, input.data, deps.recoverySender ?? null);
       if (refused) return reply.code(409).send({ code: refused });
-      const data = await runOp({ pool: deps.db, sessions, now }, entry, token, input.data);
+      const data = await runOp({ pool: deps.db, sessions, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
       return { data };
     });
   });

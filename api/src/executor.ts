@@ -15,6 +15,7 @@
 import type { DbConn, DbPool } from './db.js';
 import { CHECK_BY_ID_OPS, CONSTRUCTION_PACK_CHECK_SUBJECTS, isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed, type ApiErrorCode } from '@erp/contract';
 import { ApiError, mapDbError } from './errors.js';
+import type { MasterKey } from './files/crypto.js';
 import type { RegistryEntry } from './op-registry.js';
 
 export interface Session {
@@ -39,6 +40,7 @@ export interface ExecDeps {
   pool: DbPool;
   sessions: SessionResolver;
   now: () => Date;
+  filesMasterKey?: MasterKey | null;
 }
 
 /**
@@ -185,11 +187,19 @@ function outputOf(entry: RegistryEntry, rows: Record<string, unknown>[]): unknow
   return out.data;
 }
 
+/** Resolve server-only parameters after the caller gates, inside the same transaction. */
+async function opStatement(deps: ExecDeps, conn: DbConn, session: Session, entry: RegistryEntry, input: unknown) {
+  const args = entry.prepare
+    ? await entry.prepare(input as never, { conn, companyId: session.companyId, filesMasterKey: deps.filesMasterKey ?? null })
+    : entry.params(input as never);
+  return conn.query<Record<string, unknown>>(entry.sql, args);
+}
+
 /** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
 export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown, opts: RunOpOptions = {}): Promise<unknown> {
   const rows = await inTransaction(deps.pool, async (conn) => {
-    await enterAsCaller(conn, deps, token, entry.op, input, opts);
-    return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
+    const { session } = await enterAsCaller(conn, deps, token, entry.op, input, opts);
+    return opStatement(deps, conn, session, entry, input);
   });
   return outputOf(entry, rows);
 }
@@ -268,7 +278,7 @@ export async function runBatch<T>(
           // read-only plan already made the whole transaction READ ONLY at entry).
           if (access !== 'full') await applyPlanGate(conn, entry.op.name, opts, parsed.data);
           await applyPackGate(conn, entry.op.name, parsed.data);
-          const rows = await conn.query<Record<string, unknown>>(entry.sql, entry.params(parsed.data as never));
+          const rows = await opStatement(deps, conn, session, entry, parsed.data);
           return outputOf(entry, rows);
         },
         async attempt(work) {
