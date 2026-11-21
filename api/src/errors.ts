@@ -53,6 +53,8 @@ const CONFLICT: readonly DbCode[] = [
   'period_locked',
   'year_closed',
   'account_in_use',
+  // 0239: a manual entry or reversal while the ledger is off
+  'ledger_not_live',
   'import_busy',
   'import_column_pruned',
   'insufficient_cash',
