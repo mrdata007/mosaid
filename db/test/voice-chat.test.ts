@@ -5,7 +5,7 @@
 //   - voice_chat_finish: one ai_usage row per conversation, a second call is a replay, seconds clamped;
 //   - a conversation left open > 10 minutes is closed at its worst case by the next begin (a late finish
 //     replaces that estimate);
-//   - the company switch (owner only, audited), RLS on the sessions, grants.
+//   - the company switch (owner or admin (users.manage, 0502), audited), RLS on the sessions, grants.
 // The fresh-PIN rule of company.enable_voice_chat is the API's (api/test/voice-chat-ops.test.ts).
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -150,9 +150,17 @@ describe('begin: refusals (each with its code, no session row, nothing reserved)
     expect(await committed()).toBe(c);
   };
 
-  it('not the owner -> forbidden_role', async () => {
-    await refused('forbidden_role', () => begin(role('admin')));
+  it('not the owner nor an admin (users.manage) -> forbidden_role', async () => {
     await refused('forbidden_role', () => begin(role('finance')));
+  });
+
+  it('an admin (role holding users.manage) may begin; the spend limits are per company (a second one is busy)', async () => {
+    const s = await begin(role('admin'));
+    expect(s.max_seconds).toBe(300);
+    await refused('voice_chat_busy', () => begin(owner()));
+    await finish(s.session_id, 10, [0, 0, 0, 0], 'user_stop', role('admin'));
+    const row = (await admin<{ user_id: string }>(`SELECT user_id::text AS user_id FROM voice_chat_sessions WHERE id = $1`, [s.session_id]))[0]!;
+    expect(row.user_id).toBe(A.userIds.admin);
   });
 
   it('the owner on a shop (shared) device -> forbidden_role', async () => {
@@ -332,6 +340,7 @@ describe('status', () => {
     expect(await status()).toEqual({ enabled: true, is_owner: true, month_seconds_left: 3600, day_seconds_left: 1200, busy: false, budget_blocked: false });
     await pastSession(100, '1 second');
     const s = await begin();
+    expect(await status(role('admin'))).toMatchObject({ is_owner: true });
     expect(await status(role('finance'))).toEqual({
       enabled: true,
       is_owner: false,
@@ -361,10 +370,14 @@ describe('status', () => {
 });
 
 describe('the company switch', () => {
-  it('owner only; ON stores who, when and the notice version; OFF keeps the notice; audited', async () => {
+  it('owner or admin; ON stores who, when and the notice version; OFF keeps the notice; audited', async () => {
     await as(owner(), `SELECT app.set_company_voice_chat(false, NULL)`);
-    await fails(as(role('admin'), `SELECT app.set_company_voice_chat(true, $1)`, [NOTICE]), 'forbidden_role');
-    await fails(as(role('admin'), `SELECT app.set_company_voice_chat(false, NULL)`), 'forbidden_role');
+    await fails(as(role('finance'), `SELECT app.set_company_voice_chat(true, $1)`, [NOTICE]), 'forbidden_role');
+    await fails(as(role('finance'), `SELECT app.set_company_voice_chat(false, NULL)`), 'forbidden_role');
+    await as(role('admin'), `SELECT app.set_company_voice_chat(true, $1)`, [NOTICE]);
+    expect((await admin<{ v: boolean }>(`SELECT voice_chat AS v FROM companies WHERE id = $1`, [A.companyId]))[0]!.v).toBe(true);
+    await as(role('admin'), `SELECT app.set_company_voice_chat(false, NULL)`);
+    expect((await admin<{ v: boolean }>(`SELECT voice_chat AS v FROM companies WHERE id = $1`, [A.companyId]))[0]!.v).toBe(false);
     await fails(as(owner(), `SELECT app.set_company_voice_chat(true, NULL)`), 'invalid_input');
     await fails(as(owner(), `SELECT app.set_company_voice_chat(true, 'Bad Notice!')`), 'invalid_input');
     const auditBefore = (await admin<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'companies' AND row_id = $1`, [A.companyId]))[0]!.n;

@@ -19,7 +19,7 @@ import { resetVoicePacks, useSpeak } from '../useVoice';
 
 type Status = OpOutput<typeof voiceStatus>;
 const STATUS: Status = {
-  voice: 'ghalia', language: 'fr', packVersion: 'v1', names: true, listening: false, consented: false, available: true,
+  voice: 'badr', language: 'fr', packVersion: 'v1', names: true, listening: false, consented: false, available: true,
 };
 
 const audio = () => new Response(new Blob(['ID3-fake'], { type: 'audio/mpeg' }), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
@@ -71,14 +71,12 @@ describe('fetchNameClip', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it('after a change of company voice the old clip is not reused', async () => {
+  it('the same name in the same voice is fetched once', async () => {
     const fetchFn = vi.fn(async () => audio());
     vi.stubGlobal('fetch', fetchFn);
     await fetchNameClip('Benali', 'ary', 'badr');
     await fetchNameClip('Benali', 'ary', 'badr');
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    await fetchNameClip('Benali', 'ary', 'ghalia');
-    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it('two taps at once make one request', async () => {
@@ -214,13 +212,13 @@ class FakeAudio extends EventTarget {
 
 const LATE: SpeechPiece[] = [{ kind: 'phrase', key: 'alert.customer_late', slots: { name: 'Benali', amount: 1_240_000, days: 30 } }];
 const CLIPS = buildScript(LATE, 'fr', loadCatalogue()).clips; // without the name
-const packUrl = (id: string) => `/voice-pack/v1/ghalia/fr/${encodeURIComponent(`${id}.mp3`)}`;
+const packUrl = (id: string) => `/voice-pack/v1/badr/fr/${encodeURIComponent(`${id}.mp3`)}`;
 const FIRST = phraseClipId('alert.customer_late', 'fr', 0); // "Le client " — the name comes right after it
 
 function voiceFetch(name: () => Promise<Response>) {
   return vi.fn(async (url: string) => {
     if (url === '/v1/voice/name') return name();
-    expect(url).toBe('/voice-pack/v1/ghalia/fr/manifest.json');
+    expect(url).toBe('/voice-pack/v1/badr/fr/manifest.json');
     const clips = Object.fromEntries(CLIPS.map((id) => [id, { file: `${id}.mp3` }]));
     return new Response(JSON.stringify({ clips }), { status: 200 });
   });

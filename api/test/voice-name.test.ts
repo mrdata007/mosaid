@@ -113,7 +113,7 @@ describe('input', () => {
       { text: '12 345', lang: 'ary' },
       { text: 'Benali', lang: 'en' },
       { text: 'Benali' },
-      { text: 'Benali', lang: 'ary', voice: 'ghalia' },
+      { text: 'Benali', lang: 'ary', voice: 'other' },
       '{not json',
     ]) {
       expect(await say(k, p), JSON.stringify(p)).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
@@ -155,13 +155,11 @@ describe('a new name, then the same name again', () => {
     expect(speech.calls).toEqual([{ text: 'Benali', voice: 'badr', lang: 'ary' }, { text: 'Benali', voice: 'badr', lang: 'fr' }]);
   });
 
-  it("another company makes its own clip with its own voice; it never gets A's", async () => {
-    await t.asAdmin((q) => q(`UPDATE companies SET voice = 'ghalia' WHERE id = $1`, [B.companyId]));
+  it("another company makes its own clip; it never gets A's", async () => {
     const r = await say(tok(B), { text: 'Benali', lang: 'ary' });
     expect(r.status).toBe(200);
-    expect(speech.calls).toEqual([{ text: 'Benali', voice: 'ghalia', lang: 'ary' }]);
-    expect(await clips.get(B.companyId, sha('ghalia|ary|v1|Benali'))).toEqual(r.bytes);
-    expect(await clips.get(B.companyId, sha('badr|ary|v1|Benali'))).toBeNull();
+    expect(speech.calls).toEqual([{ text: 'Benali', voice: 'badr', lang: 'ary' }]);
+    expect(await clips.get(B.companyId, sha('badr|ary|v1|Benali'))).toEqual(r.bytes);
     expect(await calls(B)).toHaveLength(1);
     await clearCalls(B);
   });

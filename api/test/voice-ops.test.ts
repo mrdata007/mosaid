@@ -88,14 +88,15 @@ describe('voice.status', () => {
 });
 
 describe('company.set_voice', () => {
-  it('owner only, no PIN; every role sees the new voice; B untouched', async () => {
+  it('owner only, no PIN; the only voice is badr; B untouched', async () => {
     for (const r of ROLES.filter((x) => x !== 'owner')) {
-      expect(await op('company.set_voice', tok(A, r), { voice: 'ghalia' }), r).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+      expect(await op('company.set_voice', tok(A, r), { voice: 'badr' }), r).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     }
-    expect(await op('company.set_voice', SHOP, { voice: 'ghalia' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
-    expect(await op('company.set_voice', tok(A, 'owner'), { voice: 'ghalia' })).toEqual({ status: 200, body: { data: { ok: true } } });
-    expect((await op('voice.status', tok(A, 'worker'))).body.data).toMatchObject({ voice: 'ghalia' });
-    expect((await op('voice.status', SHOP)).body.data).toMatchObject({ voice: 'ghalia' });
+    expect(await op('company.set_voice', SHOP, { voice: 'badr' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('company.set_voice', tok(A, 'owner'), { voice: 'badr' })).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await op('company.set_voice', tok(A, 'owner'), { voice: 'ghalia' })).toMatchObject({ status: 400 });
+    expect((await op('voice.status', tok(A, 'worker'))).body.data).toMatchObject({ voice: 'badr' });
+    expect((await op('voice.status', SHOP)).body.data).toMatchObject({ voice: 'badr' });
     expect((await op('voice.status', tok(B, 'worker'))).body.data).toMatchObject({ voice: 'badr' });
     expect(await op('company.set_voice', tok(A, 'owner'), { voice: 'other' })).toEqual({ status: 400, body: { code: 'invalid_input' } });
     expect((await op('company.set_voice', tok(A, 'owner'), { voice: 'badr' })).status).toBe(200);
