@@ -32,6 +32,8 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   // Marchés publics (0068): the owner's cost of a bid line; read through app.tender_line_costs and
   // app.tender_totals (costs.view).
   ['tender_price_lines', 'estimated_cost_centimes'],
+  // sage-task-1
+  ['worker_proposal_ids', 'id_number'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
@@ -207,6 +209,36 @@ describe('sensitive columns', () => {
       );
       expect([table, column, rows[0]?.ok]).toEqual([table, column, false]);
     }
+  });
+
+  async function auditedTablesWithoutRules(q: TestDb['db']['query']): Promise<string[]> {
+    const rows = await q<{ table_name: string }>(`
+      SELECT DISTINCT c.relname::text AS table_name
+        FROM pg_trigger t
+        JOIN pg_class c ON c.oid = t.tgrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_proc p ON p.oid = t.tgfoid
+       WHERE n.nspname = 'public' AND NOT t.tgisinternal
+         AND c.relname::text = ANY($1::text[])
+         AND (t.tgname IN ('audit_row', 'audit_masked')
+              OR p.oid IN ('app.audit_row()'::regprocedure, 'app.audit_row_masked()'::regprocedure))
+         AND NOT EXISTS (SELECT 1 FROM public.audit_read_rules r WHERE r.table_name = c.relname::text)
+       ORDER BY 1`, [[...new Set(SENSITIVE_COLUMNS.map(([table]) => table))]]);
+    return rows.map((row) => row.table_name);
+  }
+
+  it('every audited table in SENSITIVE_COLUMNS has an audit read rule', async () => {
+    const missing = await t.asAdmin(auditedTablesWithoutRules);
+    expect(missing).toEqual([]);
+  });
+
+  it('detects a missing audit read rule for the existing masked CIN trigger', async () => {
+    const rollback = new Error('rollback test-only rule removal');
+    await expect(t.asAdmin(async (q) => {
+      await q(`DELETE FROM public.audit_read_rules WHERE table_name = 'worker_proposal_ids'`);
+      expect(await auditedTablesWithoutRules(q)).toEqual(['worker_proposal_ids']);
+      throw rollback;
+    })).rejects.toBe(rollback);
   });
 
   it('every other *_centimes column app_user can select sits on a table whose SELECT policy checks a permission', async () => {

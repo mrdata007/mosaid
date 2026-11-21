@@ -27,6 +27,8 @@ const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'templat
 // one policy TO app_owner, no privilege for PUBLIC / app_user / app_auth / app_staff).
 // sage-task-1: global legal figures, RLS on, read through definer functions.
 ALLOWLIST.add('legal_parameters');
+// sage-task-1: global audit rules, RLS on, read through the policy's definer function.
+ALLOWLIST.add('audit_read_rules');
 
 let t: TestDb;
 
