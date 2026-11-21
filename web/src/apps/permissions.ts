@@ -78,6 +78,11 @@ export const PERMISSION_CODES = [
   'crm.configure',
   // 0195 Imports Excel / CSV (the "Importer" button)
   'data.import',
+  // 0230 the ledger (comptabilité: grand livre, périodes)
+  'ledger.view',
+  'ledger.post_manual',
+  'ledger.setup',
+  'periods.close',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

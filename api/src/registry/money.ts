@@ -7,6 +7,15 @@ import {
   billsReject,
   billsRequestCheck,
   billsUpdate,
+  cashBankBalanceSet,
+  cashCount,
+  cashMove,
+  cashRegisterCreate,
+  expensesCancel,
+  expensesConfirm,
+  expensesGet,
+  expensesList,
+  expensesReject,
   paymentsAllocate,
   paymentsReleaseAllocation,
   supplierPaymentsAllocate,
@@ -19,6 +28,7 @@ import {
   supplierPaymentsSetStatus,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
+import { ApiError } from '../errors.js';
 import { idOf, ok, snakeKeys, str } from '../rows.js';
 
 /** The database's instrument keys (migration 0033, payments): number, bank_name, drawer_name, due_date. */
@@ -32,6 +42,8 @@ const instrument = (i: { instrumentNumber?: string; bankName?: string; drawerNam
 
 const allocations = (a: readonly { documentId: string; amountCentimes: number }[]) =>
   JSON.stringify(a.map((x) => ({ document_id: x.documentId, amount_centimes: x.amountCentimes })));
+
+const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(rows[0]?.list) ? (rows[0]!.list as unknown[]) : []);
 
 export const MONEY_ENTRIES = [
   registerOp(paymentsRecord, {
@@ -135,5 +147,91 @@ export const MONEY_ENTRIES = [
     params: (i) => [i.billId],
     guard: { permission: 'purchases.manage' },
     map: (rows) => ({ checkId: str(rows[0]?.check_id) }),
+  }),
+
+  // 0242: expenses and cash (the original functions had no op). Reads under RLS; writes one app.*_once each.
+  registerOp(expensesList, {
+    sql: `WITH g AS (SELECT app.require_permission('expenses.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_agg(x.j ORDER BY x.sort_day DESC, x.id DESC)
+                    FROM (SELECT json_build_object(
+                           'id', e.id, 'status', e.status::text, 'checkReason', e.check_reason, 'number', e.number, 'year', e.year,
+                           'expenseDate', e.expense_date::text, 'totalCentimes', e.total_centimes, 'vatCentimes', e.vat_centimes,
+                           'vatRateBp', e.vat_rate_bp, 'paidFrom', e.paid_from, 'cashRegisterId', e.cash_register_id,
+                           'categoryId', e.category_id, 'categoryName', c.name, 'supplierId', e.supplier_id, 'supplierName', s.name,
+                           'projectId', e.project_id, 'photoPath', e.photo_path, 'cancelReason', e.cancel_reason) AS j, e.id, coalesce(e.expense_date, e.proposed_at::date) AS sort_day
+                            FROM public.expenses e
+                            LEFT JOIN public.expense_categories c ON c.company_id = e.company_id AND c.id = e.category_id
+                            LEFT JOIN public.suppliers s ON s.company_id = e.company_id AND s.id = e.supplier_id
+                           WHERE e.company_id = app.current_company_id() AND ($1::text IS NULL OR e.status::text = $1::text)
+                           ORDER BY coalesce(e.expense_date, e.proposed_at::date) DESC, e.id DESC
+                           LIMIT $2) x) AS list
+            FROM g`,
+    params: (i) => [i.status, i.limit],
+    guard: { permission: 'expenses.view' },
+    map: (rows) => listOf(rows) as never,
+  }),
+  registerOp(expensesGet, {
+    sql: `WITH g AS (SELECT app.require_permission('expenses.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', e.id, 'status', e.status::text, 'checkReason', e.check_reason, 'number', e.number, 'year', e.year,
+                           'expenseDate', e.expense_date::text, 'totalCentimes', e.total_centimes, 'vatCentimes', e.vat_centimes,
+                           'vatRateBp', e.vat_rate_bp, 'paidFrom', e.paid_from, 'cashRegisterId', e.cash_register_id,
+                           'categoryId', e.category_id, 'categoryName', c.name, 'supplierId', e.supplier_id, 'supplierName', s.name,
+                           'projectId', e.project_id, 'photoPath', e.photo_path, 'cancelReason', e.cancel_reason) AS v
+                    FROM public.expenses e
+                            LEFT JOIN public.expense_categories c ON c.company_id = e.company_id AND c.id = e.category_id
+                            LEFT JOIN public.suppliers s ON s.company_id = e.company_id AND s.id = e.supplier_id
+           WHERE e.company_id = app.current_company_id() AND e.id = $1) AS v
+            FROM g`,
+    params: (i) => [i.id],
+    guard: { permission: 'expenses.view' },
+    map: (rows) => {
+      if (!rows[0]?.v) throw new ApiError(404, 'not_found');
+      return rows[0].v as never;
+    },
+  }),
+  registerOp(expensesConfirm, {
+    sql: `SELECT app.confirm_expense_once($1, $2, $3::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId, i.expenseId, JSON.stringify(snakeKeys(i.fields))],
+    guard: { permission: 'expenses.confirm' },
+    map: idOf,
+  }),
+  registerOp(expensesReject, {
+    sql: `SELECT app.reject_expense($1) AS done`,
+    params: (i) => [i.expenseId],
+    guard: { permission: 'expenses.confirm' },
+    map: ok,
+  }),
+  registerOp(expensesCancel, {
+    sql: `SELECT app.cancel_expense_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.expenseId, i.reason],
+    guard: { permission: 'expenses.confirm' },
+    map: idOf,
+  }),
+  registerOp(cashMove, {
+    sql: `SELECT app.post_cash_movement_once($1, $2, $3, $4, $5::date, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.registerId, i.kind, i.amountCentimes, i.occurredOn, i.note],
+    guard: { permission: 'cash.manage' },
+    map: idOf,
+  }),
+  registerOp(cashCount, {
+    sql: `SELECT app.count_cash_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.registerId, i.countedCentimes],
+    guard: { permission: 'cash.manage' },
+    map: idOf,
+  }),
+  registerOp(cashRegisterCreate, {
+    sql: `SELECT app.create_cash_register_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.name, i.photoPath],
+    guard: { permission: 'cash.manage' },
+    map: idOf,
+  }),
+  registerOp(cashBankBalanceSet, {
+    sql: `SELECT app.set_bank_balance_once($1, $2::date, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.asOf, i.amountCentimes],
+    guard: { permission: 'cash.manage' },
+    map: idOf,
   }),
 ];

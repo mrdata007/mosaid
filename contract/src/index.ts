@@ -40,6 +40,7 @@ import { CREDIT_OPS } from './ops/credit.js';
 import { REPS_OPS } from './ops/reps.js';
 import { VOICE_OPS } from './ops/voice.js';
 import { VOICE_CHAT_OPS } from './ops/voice-chat.js';
+import { LEDGER_OPS } from './ops/ledger.js';
 
 export { z } from 'zod';
 export { defineOp, type OpDef, type OpInput, type OpOutput } from './op.js';
@@ -82,6 +83,7 @@ export * from './ops/credit.js';
 export * from './ops/reps.js';
 export * from './ops/voice.js';
 export * from './ops/voice-chat.js';
+export * from './ops/ledger.js';
 export * from './ops/connectors.js';
 export * from './ops/crm.js';
 export * from './ops/inbox.js';
@@ -96,7 +98,7 @@ import { BANK_ACCOUNTS_OPS } from './ops/bank-accounts.js';
 export * from './ops/bank-accounts.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS,
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
   // sage-task-1
   ...BANK_ACCOUNTS_OPS,
 ];

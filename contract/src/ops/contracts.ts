@@ -1019,6 +1019,18 @@ export const contractsDossier = defineOp({
   }),
 });
 
+/**
+ * contracts.post, PIN. Release a retenue de garantie (0233 release_holdback_once): the holdback gets its release date and
+ * the ledger posts the release (3423 against the customer). Replay-safe on clientEventId. Not a retenue_garantie or not
+ * on a posted invoice -> invalid_event / not_ready; unknown -> not_found; dated in a locked month -> 409 period_locked.
+ */
+export const contractsHoldbackRelease = defineOp({
+  name: 'contracts.holdback_release',
+  input: z.strictObject({ clientEventId: Id, holdbackId: Id, releasedOn: IsoDate }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
 export const CONTRACTS_OPS = [
   contractsList,
   contractsGet,
@@ -1054,6 +1066,7 @@ export const CONTRACTS_OPS = [
   decomptesRequestCheck,
   decomptesCreateInvoice,
   holdbacksList,
+  contractsHoldbackRelease,
   publicPaymentsList,
   paymentClocksSave,
   contractsDossier,

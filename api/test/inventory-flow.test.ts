@@ -227,9 +227,9 @@ describe('Fabrication reads', () => {
     );
     expect(own.outputValueCentimes).toBe(Number(out[0]!.v));
 
-    // finance: costs.view without stock_value.view -> labour yes, output value (it holds labour + stock value) no.
+    // finance: costs.view AND (0230, with ledger.view) stock_value.view -> labour and output value like the owner.
     const fin = await data<RunGet>('runs.get', tok(L, 'finance'), { runId: run });
-    expect([fin.minutes, fin.labourCentimes, fin.outputValueCentimes]).toEqual([60, Number(sm[0]!.l), null]);
+    expect([fin.minutes, fin.labourCentimes, fin.outputValueCentimes]).toEqual([60, Number(sm[0]!.l), Number(out[0]!.v)]);
     const times = await t.asUser(as(L, 'worker'), (q) => q<{ m: string }>('SELECT sum(minutes)::text AS m FROM app.run_step_times($1)', [run]));
     expect(Number(times[0]!.m)).toBe(Number(sm[0]!.m));
     for (const role of ['admin', 'worker', 'magasin'] as const) {
