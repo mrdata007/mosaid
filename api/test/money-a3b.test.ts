@@ -285,6 +285,39 @@ describe('Checker: checks.get, and the self-approval guard', () => {
     const ownerLegalChk = await waitingFor('company_legal', L.co.companyId);
     expect(await data('checks.decide', tok(L, 'owner'), { checkId: ownerLegalChk, approve: true })).toEqual({ ok: true });
   });
+
+  it('T15-003: checks.decide refuses approving a supplier_invoice check with 409 stale after bills.update', async () => {
+    const bill = await propose('admin', 'STALE-API-1');
+    const chk = await ask(bill, 'admin');
+    await data('bills.update', tok(L, 'admin'), {
+      billId: bill,
+      header: { totalCentimes: 180000, vatCentimes: 30000 },
+      lines: [{ description: 'Sous-traitance modifiée', qty: 3, lineTotalCentimes: 180000, vatCentimes: 30000, vatRateBp: 2000 }],
+    });
+    expect(await data('checks.get', tok(L, 'checker'), { checkId: chk })).toMatchObject({
+      status: 'waiting',
+      subjectRev: 1,
+      bill: { totalCentimes: 180000, contentChanged: true },
+    });
+    expect(await op('checks.decide', tok(L, 'checker'), { checkId: chk, approve: true, note: null, expectedRev: 1 })).toEqual({
+      status: 409,
+      body: { code: 'stale' },
+    });
+    expect(await op('checks.decide', tok(L, 'checker'), { checkId: chk, approve: true })).toEqual({
+      status: 409,
+      body: { code: 'stale' },
+    });
+    expect(await op('checks.decide', tok(L, 'checker'), { checkId: chk, approve: false, note: 'Modifié', expectedRev: 1 })).toEqual({
+      status: 409,
+      body: { code: 'stale' },
+    });
+    expect(await data('checks.get', tok(L, 'checker'), { checkId: chk })).toMatchObject({ status: 'waiting' });
+    // Rejecting without expectedRev (as the UI does when contentChanged is true) succeeds
+    expect(await data('checks.decide', tok(L, 'checker'), { checkId: chk, approve: false, note: 'Modifié' })).toEqual({ ok: true });
+    // Requesting a fresh check on the updated bill allows approval
+    const chk2 = await ask(bill, 'admin');
+    expect(await data('checks.decide', tok(L, 'checker'), { checkId: chk2, approve: true, expectedRev: 2 })).toEqual({ ok: true });
+  });
 });
 
 describe('accounting.dashboard and the open sums of the lists', () => {
