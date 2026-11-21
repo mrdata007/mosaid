@@ -34,7 +34,11 @@ export function StepUpDialog() {
       await s.auth.stepUp(pin);
       s.finishStepUp(true);
     } catch (err) {
-      if (err instanceof ApiFailure && err.code === 'no_session') return s.finishStepUp(false);
+      if (err instanceof ApiFailure && err.code === 'no_session') {
+        s.finishStepUp(false);
+        s.onSignedOut();
+        return;
+      }
       setError(t(authErrorKey(err)));
       input.current?.focus();
     } finally {

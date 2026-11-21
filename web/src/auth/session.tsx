@@ -34,6 +34,8 @@ export interface SessionValue {
   /** Open the step-up dialog (PIN again); true once the API accepted the PIN, false if cancelled. */
   requestStepUp(): Promise<boolean>;
   finishStepUp(ok: boolean): void;
+  /** Session gone (401 no_session): clear cached queries, cancel any open step-up, and switch to expired / login. */
+  onSignedOut(): void;
   /** Called on every 403 account_read_only / account_blocked (after plan.status was marked stale); returns the unsubscribe. */
   onAccountRefused(listener: (code: AccountCode) => void): () => void;
 }
@@ -79,14 +81,17 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     setStepUpOpen(false);
   }, []);
 
+  const onSignedOut = useCallback(() => {
+    queryClient.clear();
+    finishStepUp(false);
+    setView((v) => (v === 'signed_in' ? 'expired' : 'login'));
+  }, [queryClient, finishStepUp]);
+
   const client = useMemo(
     () =>
       // oxlint-disable-next-line react/refs -- the refs are read when an op asks for the PIN (an event), never while rendering
       createClient(transport, {
-        onSignedOut: () => {
-          queryClient.clear();
-          setView((v) => (v === 'signed_in' ? 'expired' : 'login'));
-        },
+        onSignedOut,
         requestStepUp,
         // the plan changed under us (trial over, account locked): read plan.status again, then tell the shell
         onAccountRefused: (code) => {
@@ -94,7 +99,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
           for (const l of accountListeners.current) l(code);
         },
       }),
-    [transport, queryClient, requestStepUp],
+    [transport, queryClient, onSignedOut, requestStepUp],
   );
 
   const onAccountRefused = useCallback((listener: (code: AccountCode) => void) => {
@@ -177,9 +182,10 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       stepUpOpen,
       requestStepUp,
       finishStepUp,
+      onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onAccountRefused],
+    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
