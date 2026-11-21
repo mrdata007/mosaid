@@ -13,6 +13,7 @@ import { FakeDocReader } from './inbox/reader.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
 import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
+import { fakeLiveClient, realLiveClient } from './voice-chat/live.js';
 
 let config: Config;
 try {
@@ -46,7 +47,14 @@ console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
 // 0157: the providers of the env file (RECOVERY_SMS_* / RECOVERY_EMAIL_*); none = the dev server on
 // loopback logs the code, any other server answers 503 recovery_unavailable.
 const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email: null }, undefined, config.cookieSecure ? null : devLogRecoverySender());
-const app = buildServer({ db, config, aiClient, recoverySender });
+// Parler à Said (0225): the real Gemini Live client (PAID per minute) only when VOICE_CHAT=gemini (config.ts
+// refuses it without GEMINI_API_KEY); the fake only when VOICE_CHAT=fake (refused in production). The
+// log says which, never the key. Not reported to the admin flags: auth.report_server_flags (0206 / 0219)
+// takes a fixed list, a new flag needs a migration.
+const voiceChat = config.voiceChat ?? 'off';
+const liveClient = voiceChat === 'gemini' && config.geminiApiKey ? realLiveClient(config.geminiApiKey) : voiceChat === 'fake' ? fakeLiveClient() : null;
+console.log(`voice_chat: ${liveClient ? voiceChat : 'off'}`);
+const app = buildServer({ db, config: liveClient ? config : { ...config, voiceChat: 'off' }, aiClient, recoverySender, liveClient });
 // Inbox reader (0115 / 0200): off unless INBOX_READER says otherwise ('off': no worker at all, so no
 // model call); 'fake' is refused in production; 'claude' (paid, per-company budget) needs the key;
 // 'gemini' (0219) = Gemini first, Opus as backup, needs both keys (config.ts). The log says which

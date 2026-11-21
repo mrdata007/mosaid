@@ -100,6 +100,15 @@ export function addUsage(a: LiveUsage, b: LiveUsage): LiveUsage {
   return { textIn: a.textIn + b.textIn, audioIn: a.audioIn + b.audioIn, textOut: a.textOut + b.textOut, audioOut: a.audioOut + b.audioOut };
 }
 
+/**
+ * Google's end-of-speech wait (automaticActivityDetection.silenceDurationMs; Google's default is about
+ * 800 ms). Gate round 3: 500 ms met the latency bars but clipped the middle of one Darija question (an
+ * owner pausing mid-sentence), so 600 ms. To settle with round 3b (Ali's human recordings).
+ */
+export const END_OF_SPEECH_MS = 600;
+/** Audio kept before the detected start of speech. */
+export const SPEECH_PREFIX_MS = 100;
+
 export function setupMessage(s: LiveSetup): Record<string, unknown> {
   return {
     setup: {
@@ -107,6 +116,7 @@ export function setupMessage(s: LiveSetup): Record<string, unknown> {
       generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: s.voiceName } } } },
       systemInstruction: { parts: [{ text: s.systemText }] },
       tools: s.tools.length > 0 ? [{ functionDeclarations: s.tools }] : [],
+      realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: END_OF_SPEECH_MS, prefixPaddingMs: SPEECH_PREFIX_MS } },
       ...(s.transcripts ? { inputAudioTranscription: {}, outputAudioTranscription: {} } : {}),
     },
   };

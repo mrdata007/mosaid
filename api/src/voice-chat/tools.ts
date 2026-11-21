@@ -14,12 +14,13 @@ import type { McpConfig } from '../config.js';
 import type { DbPool } from '../db.js';
 import type { SessionResolver } from '../executor.js';
 import type { RegistryEntry } from '../op-registry.js';
-import { dbSessions } from '../auth/session.js';
+import { dbSessions, sha256hex } from '../auth/session.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
-import { summary } from '../mcp/audit.js';
+import { fingerprint, summary } from '../mcp/audit.js';
 import { errorSentence } from '../mcp/format-fr.js';
 import type { ToolDeps } from '../mcp/run.js';
 import { MCP_INTERNAL_OPS } from '../mcp/tools.js';
+import { authTx } from '../oauth/store.js';
 import { READ_TOOL_OPS, registerReadTools, type ToolRegistrar } from '../mcp/tools-read.js';
 
 /**
@@ -156,95 +157,58 @@ export interface VoiceLimits {
   perConversation: number;
   companyPerDay: number;
 }
+/** Per conversation: 8 calls a minute, 40 in all; per company: 300 a Casablanca day (counted by the database). */
 export const VOICE_LIMITS: VoiceLimits = { perMinute: 8, perConversation: 40, companyPerDay: 300 };
 
-const casablancaDay = (d: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d);
-
-/**
- * In-memory counters (v1, one API process): calls per conversation per minute and in total, calls per
- * company per Casablanca day. One instance for the whole server. A refused call does not count.
- * TODO(S1 / lead): move into auth.voice_tool_begin (see voiceAudit) so the limits hold across
- * processes and restarts, counted on ai_tool_calls like the connector's.
- */
-export class VoiceCallLimiter {
-  private readonly minute = new Map<string, number[]>();
-  private readonly total = new Map<string, number>();
-  private readonly company = new Map<string, number>();
-  private day = '';
-
-  constructor(private readonly limits: VoiceLimits = VOICE_LIMITS) {}
-
-  /** true = the call may run (and is counted). */
-  take(voiceSessionId: string, companyId: string, at: Date): boolean {
-    const day = casablancaDay(at);
-    if (day !== this.day) {
-      this.company.clear();
-      this.day = day;
-    }
-    const t = at.getTime();
-    const recent = (this.minute.get(voiceSessionId) ?? []).filter((x) => t - x < 60_000);
-    const total = this.total.get(voiceSessionId) ?? 0;
-    const co = this.company.get(companyId) ?? 0;
-    if (recent.length >= this.limits.perMinute || total >= this.limits.perConversation || co >= this.limits.companyPerDay) {
-      this.minute.set(voiceSessionId, recent);
-      return false;
-    }
-    recent.push(t);
-    this.minute.set(voiceSessionId, recent);
-    this.total.set(voiceSessionId, total + 1);
-    this.company.set(companyId, co + 1);
-    return true;
-  }
-
-  /** The conversation ended: drop its counters (the company's day count stays). */
-  forget(voiceSessionId: string): void {
-    this.minute.delete(voiceSessionId);
-    this.total.delete(voiceSessionId);
-  }
+export interface VoiceAuditOptions {
+  /** The conversation (voice_chat_sessions.id) the calls belong to. */
+  voiceSessionId: string;
+  limits?: VoiceLimits;
+  /**
+   * Called when the database finds no valid web session (or no open conversation of it) for a call:
+   * logout, revoked device, conversation closed. The route ends the conversation ('session_invalid').
+   */
+  onSessionInvalid?: () => void;
 }
 
-export interface VoiceCallLog {
-  tool: string;
-  ops: readonly string[];
-  argsSummary: string;
-  result: string | null;
-  rows: number | null;
-  ms: number | null;
-}
-
-export type VoiceAudit = NonNullable<ToolDeps['audit']> & { readonly calls: readonly VoiceCallLog[] };
-
 /**
- * The voice audit, same shape as ToolDeps.audit (begin before the work, end after).
- *
- * TODO(S1 / lead): today the rows live in memory for the conversation only (`calls`), the owner's AI
- * log screen does not show them yet. Plan §3.2 wants them in ai_tool_calls (vendor 'mosaid_voice',
- * client_name 'Parler à Said', device_id = the web device) through two SQL functions, same shape as
- * auth.connector_begin_call / auth.connector_end_call:
- *   auth.voice_tool_begin(p_token_hash text, p_voice_session uuid, p_tool text, p_ops text[],
- *       p_fingerprint text, p_summary text, p_ip text, p_per_minute int, p_per_conversation int,
- *       p_company_per_day int) RETURNS TABLE (call_id bigint, limited text)
- *     -- null row = the web session is no longer valid; limited = 'rate_limited' -> no pending row
- *   auth.voice_tool_end(p_token_hash text, p_call_id bigint, p_result text, p_ops text[],
- *       p_rows int, p_bytes int, p_ms int) RETURNS boolean
- * When they exist, begin/end below call them (as audit.ts does) and VoiceCallLimiter goes away.
+ * The voice audit, same shape as ToolDeps.audit, in the connector's table (ai_tool_calls, vendor
+ * 'mosaid_voice') through auth.voice_tool_begin / auth.voice_tool_end (0225, app_auth): a pending row
+ * BEFORE the work, its result after; no row, no answer (runReadTool). The limits are counted by the
+ * database under a row lock on the conversation, so they hold across processes and restarts.
+ * Keyed by the web session token's hash, as the connector's is keyed by the OAuth token's.
  */
-export function voiceAudit(limiter: VoiceCallLimiter, o: { voiceSessionId: string; companyId: string; now: () => Date }): VoiceAudit {
-  const calls: VoiceCallLog[] = [];
+export function voiceAudit(o: VoiceAuditOptions): NonNullable<ToolDeps['audit']> {
+  const limits = o.limits ?? VOICE_LIMITS;
   return {
-    calls,
-    async begin(_pool, _mcp, _token, tool, ops, args) {
-      if (!limiter.take(o.voiceSessionId, o.companyId, o.now())) return { callId: null, limited: 'rate_limited' };
-      calls.push({ tool, ops: [...ops], argsSummary: summary(args), result: null, rows: null, ms: null });
-      return { callId: String(calls.length), limited: null };
+    async begin(pool, _mcp, token, tool, ops, args, ip) {
+      const rows = await authTx(pool, (c) =>
+        c.query<{ call_id: string | null; limited: string | null }>(
+          'SELECT call_id::text AS call_id, limited FROM auth.voice_tool_begin($1, $2::uuid, $3, $4::text[], $5, $6, $7, $8, $9, $10)',
+          [sha256hex(token), o.voiceSessionId, tool, [...ops], fingerprint(tool, args), summary(args), ip, limits.perMinute, limits.perConversation, limits.companyPerDay],
+        ),
+      );
+      const r = rows[0];
+      if (r?.limited === 'rate_limited') return { callId: r.call_id, limited: 'rate_limited' };
+      if (!r || r.call_id === null) {
+        o.onSessionInvalid?.();
+        return null;
+      }
+      return { callId: r.call_id, limited: null };
     },
-    async end(_pool, _token, callId, e) {
-      const c = calls[Number(callId) - 1];
-      if (!c || c.result !== null) return false;
-      c.result = e.result;
-      c.rows = e.rows;
-      c.ms = e.ms;
-      return true;
+    async end(pool, token, callId, e) {
+      const rows = await authTx(pool, (c) =>
+        c.query<{ ok: boolean }>('SELECT auth.voice_tool_end($1, $2::bigint, $3, $4::text[], $5, $6, $7) AS ok', [
+          sha256hex(token),
+          callId,
+          e.result,
+          [...e.ops],
+          e.rows,
+          e.bytes,
+          e.ms,
+        ]),
+      );
+      return rows[0]?.ok === true;
     },
   };
 }

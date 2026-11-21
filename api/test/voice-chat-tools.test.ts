@@ -10,13 +10,13 @@
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from '@erp/contract';
+import { VOICE_CHAT_MODEL, z } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { makePinHasher } from '../src/auth/pin.js';
 import { dbSessions } from '../src/auth/session.js';
 import type { DbPool } from '../src/db.js';
-import { inTransaction, type Session, type SessionResolver } from '../src/executor.js';
+import { inTransaction, runOp, type Session, type SessionResolver } from '../src/executor.js';
 import { errorSentence } from '../src/mcp/format-fr.js';
 import { draftErrorSentence, runDraftTool, runReadTool, type ToolDeps } from '../src/mcp/run.js';
 import { DRAFT_TOOL_OPS, READ_TOOL_OPS } from '../src/mcp/tools.js';
@@ -35,7 +35,6 @@ import {
   VOICE_ROWS_MAX,
   VOICE_TOOLS,
   voiceAudit,
-  VoiceCallLimiter,
   voiceSessions,
   voiceToolDeps,
   voiceToolSet,
@@ -270,42 +269,11 @@ describe('functionDeclarations', () => {
   });
 });
 
-// ---- limits (in memory, v1) ----------------------------------------------------------------------
+// ---- limits (counted by the database, auth.voice_tool_begin) ------------------------------------
 
-describe('VoiceCallLimiter', () => {
-  it('8 a minute, 40 a conversation, 300 a company per Casablanca day; refused calls do not count', () => {
+describe('VOICE_LIMITS', () => {
+  it('8 a minute, 40 a conversation, 300 a company per Casablanca day', () => {
     expect(VOICE_LIMITS).toEqual({ perMinute: 8, perConversation: 40, companyPerDay: 300 });
-    const l = new VoiceCallLimiter();
-    const t0 = Date.parse('2026-11-21T09:00:00Z');
-    const at = (ms: number) => new Date(t0 + ms);
-    for (let i = 0; i < 8; i++) expect(l.take('s1', 'co', at(i * 1000))).toBe(true);
-    expect(l.take('s1', 'co', at(9_000))).toBe(false);
-    expect(l.take('s2', 'co', at(9_000))).toBe(true); // another conversation has its own minute
-    expect(l.take('s1', 'co', at(61_000))).toBe(true); // the first call left the window
-    // 40 per conversation
-    const c = new VoiceCallLimiter();
-    let ok = 0;
-    for (let i = 0; i < 60; i++) if (c.take('s', 'co', at(i * 10_000))) ok++;
-    expect(ok).toBe(40);
-    // 300 per company per day, across conversations; a new day starts again
-    const d = new VoiceCallLimiter({ perMinute: 1000, perConversation: 1000, companyPerDay: 300 });
-    let n = 0;
-    for (let i = 0; i < 320; i++) if (d.take(`s${i % 7}`, 'co', at(i))) n++;
-    expect(n).toBe(300);
-    expect(d.take('s9', 'other', at(400))).toBe(true);
-    expect(d.take('s0', 'co', new Date('2026-11-22T12:00:00Z'))).toBe(true);
-  });
-
-  it('voiceAudit: one row per call, end once; refused -> rate_limited with no row', async () => {
-    const a = voiceAudit(new VoiceCallLimiter({ perMinute: 1, perConversation: 10, companyPerDay: 10 }), { voiceSessionId: 's', companyId: 'c', now: () => new Date() });
-    const b = await a.begin(null as never, null as never, 't', 'caisses', ['cash.registers'], { x: 1 }, null);
-    expect(b).toEqual({ callId: '1', limited: null });
-    expect(await a.begin(null as never, null as never, 't', 'caisses', ['cash.registers'], {}, null)).toEqual({ callId: null, limited: 'rate_limited' });
-    const e = { result: 'ok', ops: ['cash.registers'], rows: 2, bytes: 10, ms: 5 };
-    expect(await a.end(null as never, 't', '1', e)).toBe(true);
-    expect(await a.end(null as never, 't', '1', e)).toBe(false);
-    expect(await a.end(null as never, 't', '9', e)).toBe(false);
-    expect(a.calls).toEqual([{ tool: 'caisses', ops: ['cash.registers'], argsSummary: '{"x":1}', result: 'ok', rows: 2, ms: 5 }]);
   });
 });
 
@@ -364,7 +332,21 @@ describe('voice tools on a database', () => {
     expect((await b.post('/v1/web/login', { pin: PIN })).status).toBe(200);
     web = [...b.jar].find(([k]) => k.endsWith('mo_sess'))![1];
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.create_cash_register('Caisse vocale')`));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.set_company_voice_chat(true, '2026-11-21')`));
   });
+
+  /** One open conversation of the owner's web session (0225 begin), closed after `fn`. */
+  async function inConversation(fn: (sessionId: string) => Promise<void>): Promise<void> {
+    const exec = { pool, sessions: dbSessions, now: () => new Date() };
+    const b = (await runOp(exec, INTERNAL_REGISTRY.get('voice_chat.begin')!, web, { model: VOICE_CHAT_MODEL, sessionSeconds: 300, dayMinutes: 20, monthMinutes: 60 })) as { sessionId: string };
+    try {
+      await fn(b.sessionId);
+    } finally {
+      await runOp(exec, INTERNAL_REGISTRY.get('voice_chat.finish')!, web, { sessionId: b.sessionId, seconds: 1, textIn: 0, audioIn: 0, textOut: 0, audioOut: 0, reason: 'user_stop' });
+    }
+  }
+  const calls = async (sessionId: string) =>
+    t.asAdmin((q) => q<{ tool: string; result: string; vendor: string }>('SELECT tool, result, vendor FROM ai_tool_calls WHERE voice_session_id = $1 ORDER BY id', [sessionId]));
   afterAll(async () => {
     await app?.close();
     await pool?.end();
@@ -387,18 +369,21 @@ describe('voice tools on a database', () => {
   it('a fresh-PIN web session runs the tool with pinVerifiedAt null (READ ONLY): the answer carries the data', async () => {
     const fresh = await inTransaction(pool, (conn) => dbSessions(conn, web));
     expect(fresh?.pinVerifiedAt).not.toBeNull(); // the web login just checked the PIN
-    const { got, sessions } = spySessions();
-    const audit = voiceAudit(new VoiceCallLimiter(), { voiceSessionId: 'v1', companyId: C.co.companyId, now: () => new Date() });
-    const tools = voiceToolSet(depsWith(pool, audit, sessions));
-    const r = await runVoiceTool('caisses', {}, ctxOf(tools, { token: web }));
-    expect(r.isError).toBe(false);
-    expect(r.text).toContain('Caisse vocale');
-    expect(got.length).toBeGreaterThan(0);
-    for (const s of got) expect(s).toMatchObject({ companyId: C.co.companyId, userId: C.co.userIds.owner, pinVerifiedAt: null });
-    expect(audit.calls.map((c) => [c.tool, c.result])).toEqual([['caisses', 'ok']]);
-    // record links point at the web app
-    const s = await runVoiceTool('rechercher', { type: 'clients', texte: 'Client' }, ctxOf(tools, { token: web }));
-    expect(s.isError).toBe(false);
+    await inConversation(async (sid) => {
+      const { got, sessions } = spySessions();
+      const audit = voiceAudit({ voiceSessionId: sid });
+      const tools = voiceToolSet(depsWith(pool, audit, sessions));
+      const r = await runVoiceTool('caisses', {}, ctxOf(tools, { token: web, voiceSessionId: sid }));
+      expect(r.isError).toBe(false);
+      expect(r.text).toContain('Caisse vocale');
+      expect(got.length).toBeGreaterThan(0);
+      for (const s of got) expect(s).toMatchObject({ companyId: C.co.companyId, userId: C.co.userIds.owner, pinVerifiedAt: null });
+      // the AI log, in the connector's table (0225 voice_tool_begin / end)
+      expect(await calls(sid)).toEqual([{ tool: 'caisses', result: 'ok', vendor: 'mosaid_voice' }]);
+      // record links point at the web app
+      const s = await runVoiceTool('rechercher', { type: 'clients', texte: 'Client' }, ctxOf(tools, { token: web, voiceSessionId: sid }));
+      expect(s.isError).toBe(false);
+    });
   });
 
   it('a writing op forced into the map is refused by PostgreSQL (READ ONLY), nothing written', async () => {
@@ -418,27 +403,45 @@ describe('voice tools on a database', () => {
   });
 
   it('audit end fails -> the audit sentence, no data in the answer', async () => {
-    const real = voiceAudit(new VoiceCallLimiter(), { voiceSessionId: 'v2', companyId: C.co.companyId, now: () => new Date() });
-    for (const end of [async () => false, async () => { throw new Error('log down'); }]) {
-      const audit: NonNullable<ToolDeps['audit']> = { begin: real.begin, end };
-      const r = await runVoiceTool('caisses', {}, ctxOf(voiceToolSet(depsWith(pool, audit)), { token: web }));
-      expect(r).toEqual({ text: AUDIT_SENTENCE, isError: true });
-      expect(r.text).not.toContain('Caisse vocale');
-    }
+    await inConversation(async (sid) => {
+      const real = voiceAudit({ voiceSessionId: sid });
+      for (const end of [async () => false, async () => { throw new Error('log down'); }]) {
+        const audit: NonNullable<ToolDeps['audit']> = { begin: real.begin, end };
+        const r = await runVoiceTool('caisses', {}, ctxOf(voiceToolSet(depsWith(pool, audit)), { token: web, voiceSessionId: sid }));
+        expect(r).toEqual({ text: AUDIT_SENTENCE, isError: true });
+        expect(r.text).not.toContain('Caisse vocale');
+      }
+    });
   });
 
   it('9th call in a minute -> rate_limited (8 answered)', async () => {
-    const audit = voiceAudit(new VoiceCallLimiter(), { voiceSessionId: 'v3', companyId: C.co.companyId, now: () => new Date() });
-    const tools = voiceToolSet(depsWith(pool, audit));
-    for (let i = 0; i < 8; i++) expect((await runVoiceTool('caisses', {}, ctxOf(tools, { token: web }))).isError).toBe(false);
-    expect(await runVoiceTool('caisses', {}, ctxOf(tools, { token: web }))).toEqual({ text: RATE_SENTENCE, isError: true });
-    expect(audit.calls).toHaveLength(8);
+    await inConversation(async (sid) => {
+      const tools = voiceToolSet(depsWith(pool, voiceAudit({ voiceSessionId: sid })));
+      for (let i = 0; i < 8; i++) expect((await runVoiceTool('caisses', {}, ctxOf(tools, { token: web, voiceSessionId: sid }))).isError).toBe(false);
+      expect(await runVoiceTool('caisses', {}, ctxOf(tools, { token: web, voiceSessionId: sid }))).toEqual({ text: RATE_SENTENCE, isError: true });
+      const rows = await calls(sid);
+      expect(rows.filter((r) => r.result === 'ok')).toHaveLength(8);
+      expect(rows.filter((r) => r.result === 'rate_limited')).toHaveLength(1);
+    });
+  });
+
+  it('a conversation that is not open (or another one) -> no row, no data, the route is told the session is invalid', async () => {
+    let invalid = 0;
+    const audit = voiceAudit({ voiceSessionId: '00000000-0000-4000-8000-0000000000aa', onSessionInvalid: () => invalid++ });
+    const r = await runVoiceTool('caisses', {}, ctxOf(voiceToolSet(depsWith(pool, audit)), { token: web }));
+    expect(r).toEqual({ text: errorSentence('no_session'), isError: true });
+    expect(invalid).toBe(1);
   });
 
   it('a logged-out / unknown web token -> no data (the session is re-read on every op)', async () => {
-    const audit = voiceAudit(new VoiceCallLimiter(), { voiceSessionId: 'v4', companyId: C.co.companyId, now: () => new Date() });
-    const r = await runVoiceTool('caisses', {}, ctxOf(voiceToolSet(depsWith(pool, audit)), { token: 'C'.repeat(43) }));
-    expect(r.isError).toBe(true);
-    expect(r.text).not.toContain('Caisse vocale');
+    await inConversation(async (sid) => {
+      let invalid = 0;
+      const audit = voiceAudit({ voiceSessionId: sid, onSessionInvalid: () => invalid++ });
+      const r = await runVoiceTool('caisses', {}, ctxOf(voiceToolSet(depsWith(pool, audit)), { token: 'C'.repeat(43), voiceSessionId: sid }));
+      expect(r.isError).toBe(true);
+      expect(r.text).not.toContain('Caisse vocale');
+      expect(invalid).toBe(1);
+      expect(await calls(sid)).toEqual([]);
+    });
   });
 });

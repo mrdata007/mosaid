@@ -5,7 +5,7 @@
 // the cap timer warns then ends; the real client puts the key in a header only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, VoiceBridge, type BrowserLink, type FinishInfo } from '../src/voice-chat/bridge.js';
-import { fakeLiveClient, liveClient, LIVE_URL, parseUsage, setupMessage, type LiveSetup, type WsLike } from '../src/voice-chat/live.js';
+import { END_OF_SPEECH_MS, fakeLiveClient, liveClient, LIVE_URL, parseUsage, setupMessage, type LiveSetup, type WsLike } from '../src/voice-chat/live.js';
 
 const SETUP: LiveSetup = { model: 'gemini-3.8-live', voiceName: 'Orus', systemText: 'Tu es Saïd.', tools: [{ name: 'caisses', description: 'Caisses', parameters: { type: 'object', properties: {} } }] };
 
@@ -220,6 +220,9 @@ describe('live client', () => {
     expect(m.setup).not.toHaveProperty('inputAudioTranscription');
     expect(m.setup).not.toHaveProperty('outputAudioTranscription');
     expect(JSON.stringify(m)).toContain('"responseModalities":["AUDIO"]');
+    // gate round 3: 600 ms end-of-speech wait (500 ms clipped one Darija question)
+    expect(END_OF_SPEECH_MS).toBe(600);
+    expect(m.setup.realtimeInputConfig).toEqual({ automaticActivityDetection: { silenceDurationMs: 600, prefixPaddingMs: 100 } });
   });
 
   it('sends the key only in the header of the fixed host; maps server messages', async () => {

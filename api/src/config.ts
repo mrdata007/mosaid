@@ -64,7 +64,7 @@ const EnvSchema = z.object({
   // answer 503 ai_unavailable). Set = calls are possible, but only for a company whose switch is on,
   // inside its budget. Never logged, never in git.
   ANTHROPIC_API_KEY: z.string().optional(),
-  // Inbox reader 'gemini' (0219): the Google Gemini API key. Used by the inbox reader only. Never logged,
+  // Inbox reader 'gemini' (0219) and VOICE_CHAT=gemini (0225): the Google Gemini API key. Never logged,
   // never in git.
   GEMINI_API_KEY: z.string().optional(),
   // Owner recovery codes (0157): one SMS and one e-mail provider, an HTTPS JSON API each (see
@@ -122,6 +122,17 @@ const EnvSchema = z.object({
   // Automatic e-mails (design 2026-11-20): the key that signs the unsubscribe links. Absent = the
   // unsubscribe route answers 503 (and the send-notifications job only previews). 32 characters at least.
   MAIL_UNSUBSCRIBE_SECRET: z.string().optional(),
+  // Parler à Said (0225, plan 2026-11-21-voice-chat-gemini-live.md §3.3): 'off' (default): no
+  // /v1/voice-chat route at all and voice_chat.status says available false. 'fake': a scripted Gemini
+  // with no network and no cost (dev / demo only; refused in production). 'gemini': spoken conversation on
+  // Gemini Live, PAID per minute, counted against each company's monthly AI budget; needs GEMINI_API_KEY.
+  VOICE_CHAT: z.enum(['off', 'fake', 'gemini']).default('off'),
+  // Caps: seconds per conversation (10..540, under Google's 10-minute connection), minutes a Casablanca
+  // day / month per company, conversations live at once on this server.
+  VOICE_CHAT_SESSION_SECONDS: z.coerce.number().int().min(10).max(540).default(300),
+  VOICE_CHAT_DAY_MINUTES: z.coerce.number().int().min(1).max(1440).default(20),
+  VOICE_CHAT_MONTH_MINUTES: z.coerce.number().int().min(1).max(44640).default(60),
+  VOICE_CHAT_MAX_LIVE: z.coerce.number().int().min(1).max(1000).default(20),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -215,6 +226,15 @@ export interface Config {
   demoIpMaxPerHour?: number;
   /** Signs the automatic e-mails' unsubscribe links; absent = /v1/public/mail-unsubscribe answers 503. */
   mailUnsubscribeSecret?: string;
+  /** Parler à Said (VOICE_CHAT); absent = off. */
+  voiceChat?: 'off' | 'fake' | 'gemini';
+  /** Seconds per conversation; absent = 300. */
+  voiceChatSessionSeconds?: number;
+  /** Minutes a Casablanca day / month per company; absent = 20 / 60. */
+  voiceChatDayMinutes?: number;
+  voiceChatMonthMinutes?: number;
+  /** Conversations live at once on this server; absent = 20. */
+  voiceChatMaxLive?: number;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -321,6 +341,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (e.INBOX_READER === 'claude' && !e.ANTHROPIC_API_KEY?.trim()) bad.push('INBOX_READER');
   // 'gemini' needs both keys: Gemini reads, Opus is the backup.
   if (e.INBOX_READER === 'gemini' && (!e.GEMINI_API_KEY?.trim() || !e.ANTHROPIC_API_KEY?.trim())) bad.push('INBOX_READER');
+  // Same rules for Parler à Said: the fake never on a production server; the paid one needs its key.
+  if (e.VOICE_CHAT === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('VOICE_CHAT');
+  if (e.VOICE_CHAT === 'gemini' && !e.GEMINI_API_KEY?.trim()) bad.push('VOICE_CHAT', 'GEMINI_API_KEY');
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
@@ -353,6 +376,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,
     demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,
+    voiceChat: e.VOICE_CHAT,
+    voiceChatSessionSeconds: e.VOICE_CHAT_SESSION_SECONDS,
+    voiceChatDayMinutes: e.VOICE_CHAT_DAY_MINUTES,
+    voiceChatMonthMinutes: e.VOICE_CHAT_MONTH_MINUTES,
+    voiceChatMaxLive: e.VOICE_CHAT_MAX_LIVE,
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }

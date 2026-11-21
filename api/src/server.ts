@@ -41,6 +41,8 @@ import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
+import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
+import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -78,13 +80,27 @@ export interface ServerDeps {
   knowledgeRoot?: string;
   /** Excel / CSV imports (0195): the targets. Default: IMPORT_TARGETS. Tests add a test-only target. */
   importTargets?: ReadonlyMap<string, AnyImportTarget>;
+  /**
+   * Parler à Said (0225): the Gemini Live client. main.ts builds the real (paid) one only when
+   * VOICE_CHAT=gemini. Default: the fake when VOICE_CHAT=fake, none otherwise. Tests pass a fake.
+   */
+  liveClient?: LiveClient | null;
+  /** Tests only: shorter voice-chat waits (ticket, first frame) and a movable clock for the bridges. */
+  voiceChatTimings?: { ticketMs?: number; firstFrameMs?: number; clock?: () => number };
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const { config } = deps;
   const speech = deps.speech === undefined ? speechFromConfig(config.elevenLabsApiKey ?? null) : deps.speech;
   // voice.status tells the web whether new names can be spoken (spec §6.5: no key -> speaker hidden).
-  const registry = withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null);
+  const voiceChat = config.voiceChat ?? 'off';
+  const voiceCaps = voiceChatCaps(config);
+  // voice_chat.status tells the web whether this server can talk at all (VOICE_CHAT not off) and its caps.
+  const registry = withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+    available: voiceChat !== 'off',
+    dayMinutes: voiceCaps.dayMinutes,
+    monthMinutes: voiceCaps.monthMinutes,
+  });
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
@@ -119,6 +135,30 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       reply.header('cache-control', 'no-store');
     }
   });
+
+  // Parler à Said (0225): only when VOICE_CHAT is not off. The socket plugin goes first: before every
+  // route (an upgrade to any other route is closed at once) and before the cookie / guard hooks (its
+  // onRequest marks an upgrade, so an upgrade the guard or a rate limit refuses has its socket
+  // destroyed instead of left open). The routes come after the rate-limit plugin.
+  let voiceHub: VoiceChatHub | null = null;
+  if (voiceChat !== 'off') {
+    const live = deps.liveClient ?? (voiceChat === 'fake' ? fakeLiveClient() : null);
+    // Fail closed: 'gemini' with no client given (main.ts builds it) would never talk.
+    if (!live) throw new Error('voice_chat_no_live_client');
+    voiceHub = new VoiceChatHub({
+      pool: deps.db,
+      registry,
+      sessions,
+      now,
+      cookies,
+      webOrigins: config.webOrigins,
+      caps: voiceCaps,
+      live,
+      ipMax: config.filesIpMax,
+      ...(deps.voiceChatTimings ?? {}),
+    });
+    registerVoiceChatSocketPlugin(app, voiceHub);
+  }
 
   // Cookies (browser login, Plan 4b W-D3), then the CSRF guard: both load in this order and apply to
   // every route (the guard needs req.cookies). [Docs: github.com/fastify/fastify-cookie README,
@@ -295,6 +335,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ipMax: config.filesIpMax,
     });
   });
+
+  // Parler à Said: POST /v1/voice-chat/start and the socket (off: not registered, 404).
+  if (voiceHub) {
+    const hub = voiceHub;
+    void app.register(async (scope) => {
+      registerVoiceChatRoutes(scope, hub);
+    });
+  }
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp
   // never read cookies; the consent routes take the browser's session cookie only.
