@@ -289,6 +289,138 @@ export const billsRequestCheck = defineOp({
   output: z.strictObject({ checkId: Id }),
 });
 
+// ---- expenses and cash (0242, REVIEW STOP: money; ledger plan Task 16) ---------------------------
+
+const ExpenseStatus = z.enum(['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']);
+const Centimes = z.number().int().min(0).max(1_000_000_000_000);
+
+const ExpenseRow = z.strictObject({
+  id: Id,
+  status: ExpenseStatus,
+  checkReason: z.string().nullable(),
+  number: z.number().int().nullable(),
+  year: z.number().int().nullable(),
+  expenseDate: IsoDate.nullable(),
+  totalCentimes: z.number().int().nullable(),
+  vatCentimes: z.number().int().nullable(),
+  vatRateBp: z.number().int().nullable(),
+  paidFrom: z.enum(['cash', 'bank']).nullable(),
+  cashRegisterId: Id.nullable(),
+  categoryId: Id.nullable(),
+  categoryName: z.string().nullable(),
+  supplierId: Id.nullable(),
+  supplierName: z.string().nullable(),
+  projectId: Id.nullable(),
+  photoPath: z.string(),
+  cancelReason: z.string().nullable(),
+});
+
+/** expenses.view. Expenses newest first (confirmed / cancelled by date, others by proposal); status filters; at most `limit`. */
+export const expensesList = defineOp({
+  name: 'expenses.list',
+  input: z.strictObject({ status: ExpenseStatus.nullable().default(null), limit: z.number().int().min(1).max(200).default(100) }),
+  output: z.array(ExpenseRow),
+});
+
+/** expenses.view. One expense. Unknown / other company -> 404. */
+export const expensesGet = defineOp({
+  name: 'expenses.get',
+  input: z.strictObject({ id: Id }),
+  output: ExpenseRow,
+});
+
+/**
+ * Confirm a proposed / needs_check expense (expenses.confirm, PIN). `fields` replaces what the photo
+ * read (only the keys sent): the database (app.confirm_expense, 0034) numbers it and, paid from a cash
+ * box, takes the cash. Replay with the same clientEventId + content -> the same expense id, nothing
+ * done twice; other content -> invalid_event. Errors: invalid_amount, invalid_rate, invalid_date,
+ * not_found, already_decided (not proposed), project_closed.
+ */
+export const expensesConfirm = defineOp({
+  name: 'expenses.confirm',
+  input: z.strictObject({
+    clientEventId: Id,
+    expenseId: Id,
+    fields: z
+      .strictObject({
+        totalCentimes: z.number().int().min(1).max(1_000_000_000_000).optional(),
+        vatCentimes: Centimes.optional(),
+        vatRateBp: z.number().int().min(0).max(10000).optional(),
+        expenseDate: IsoDate.optional(),
+        categoryId: Id.nullable().optional(),
+        supplierId: Id.nullable().optional(),
+        paidFrom: z.enum(['cash', 'bank']).optional(),
+        cashRegisterId: Id.nullable().optional(),
+        projectId: Id.nullable().optional(),
+      })
+      .default({}),
+  }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** Reject a proposed expense (expenses.confirm, PIN): it counts nowhere. Not proposed -> already_decided. */
+export const expensesReject = defineOp({
+  name: 'expenses.reject',
+  input: z.strictObject({ expenseId: Id }),
+  output: Ok,
+  stepUp: true,
+});
+
+/** Cancel a confirmed expense with a reason (expenses.confirm, PIN): the cash goes back. Replay-safe. Not confirmed -> invalid_transition. */
+export const expensesCancel = defineOp({
+  name: 'expenses.cancel',
+  input: z.strictObject({ clientEventId: Id, expenseId: Id, reason: z.string().trim().min(1).max(300) }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
+ * Move cash (cash.manage, PIN): opening (once per register), to_bank, from_bank; the amount typed
+ * positive. Answer = the movement id. Errors: invalid_event (unknown kind), invalid_amount,
+ * invalid_date (future), already_decided (second opening), insufficient_cash, not_found.
+ */
+export const cashMove = defineOp({
+  name: 'cash.move',
+  input: z.strictObject({
+    clientEventId: Id,
+    registerId: Id,
+    kind: z.enum(['opening', 'to_bank', 'from_bank']),
+    amountCentimes: z.number().int().min(1).max(1_000_000_000_000),
+    occurredOn: IsoDate,
+    note: z.string().trim().min(1).max(300).nullable().default(null),
+  }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
+ * Count the cash of a register (cash.manage, PIN). A difference is written as a count_adjustment and
+ * the answer is that movement's id; no difference writes nothing and the answer is the register id.
+ */
+export const cashCount = defineOp({
+  name: 'cash.count',
+  input: z.strictObject({ clientEventId: Id, registerId: Id, countedCentimes: z.number().int().min(0).max(1_000_000_000_000) }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** A new cash box (cash.manage, PIN). Answer = the register id. */
+export const cashRegisterCreate = defineOp({
+  name: 'cash.register_create',
+  input: z.strictObject({ clientEventId: Id, name: z.string().trim().min(1).max(100), photoPath: z.string().trim().min(1).max(300).nullable().default(null) }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** The bank balance read from the bank, as of a day (cash.manage, PIN; may be negative). Answer = the entry id. */
+export const cashBankBalanceSet = defineOp({
+  name: 'cash.bank_balance_set',
+  input: z.strictObject({ clientEventId: Id, asOf: IsoDate, amountCentimes: z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000) }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
 export const MONEY_OPS = [
   paymentsRecord,
   supplierPaymentsRecord,
@@ -306,4 +438,13 @@ export const MONEY_OPS = [
   billsUpdate,
   billsAttachFile,
   billsRequestCheck,
+  expensesList,
+  expensesGet,
+  expensesConfirm,
+  expensesReject,
+  expensesCancel,
+  cashMove,
+  cashCount,
+  cashRegisterCreate,
+  cashBankBalanceSet,
 ] as const;
