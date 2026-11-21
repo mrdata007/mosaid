@@ -90,7 +90,7 @@ describe('worst case and grants', () => {
              has_function_privilege('app_auth', p.oid, 'EXECUTE') AS app_auth
         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'intake' AND p.proname IN ('read_reserve', 'read_usage', 'job_not_read', '_read_dead')
-       ORDER BY 1`);
+       ORDER BY p.oid::regprocedure::text COLLATE "C"`);
     expect(fns.map((f) => [f.sig.split('(')[0], f.app_user, f.app_auth])).toEqual([
       ['intake._read_dead', false, false],
       ['intake.job_not_read', false, true],

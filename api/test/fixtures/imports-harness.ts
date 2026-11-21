@@ -109,7 +109,8 @@ export async function startHarness(names: [string, string]): Promise<Harness> {
       return r.body.data as Awaited<ReturnType<Harness['rowsOf']>>;
     },
     async count(sql, params = []) {
-      return (await t.asAdmin((q) => q<{ n: number }>(sql, params)))[0]!.n;
+      // count(*) is a bigint: a string on node-pg, a number on PGlite
+      return Number((await t.asAdmin((q) => q<{ n: number | string }>(sql, params)))[0]!.n);
     },
     async close() {
       await app.close();

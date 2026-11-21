@@ -4,9 +4,11 @@
 // lines, never a cost. One group per bid lot (lines without a lot first): its lines, then Total HT /
 // TVA x % per rate / Total TTC and "Arrêté le présent bordereau à la somme de ...". Several groups: the
 // tender total after them. Not filed yet: "Document de travail — non déposé" on every page, no number.
-// Same font, money and quantity formats as render.ts (Helvetica, WinAnsi; streams not compressed).
+// Same font, money and quantity formats as render.ts (Helvetica, WinAnsi; streams not compressed); free text
+// through arabic.ts as there (T02-001).
 import { CANCELLED_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
+import { heightOf as arHeight, hasArabic, text as arText } from './arabic.js';
 import { CURRENCY_LABEL, money, qtyFr, type PdfParty } from './render.js';
 
 /** The working-copy mark (Verdict MP1 ruling 4): a bordereau printed before the filing. */
@@ -79,18 +81,25 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
     const head = ['N°', 'Désignation', 'Unité', 'Quantité', 'P.U. HT', 'Montant HT'];
 
     // Header (first page): our company left, title + reference + buyer right.
-    doc.font('Helvetica-Bold').fontSize(12).text(d.company.name, 40, 40, { width: 250 });
+    doc.font('Helvetica-Bold').fontSize(12);
+    arText(doc, d.company.name, 40, 40, { width: 250 });
     doc.font('Helvetica').fontSize(8);
-    for (const l of d.company.lines) doc.text(l, { width: 250 });
+    for (const l of d.company.lines) arText(doc, l, undefined, undefined, { width: 250 });
     const leftEnd = doc.y;
     doc.font('Helvetica-Bold').fontSize(14).text('Bordereau des prix — Détail estimatif', 300, 40, { width: W - 340, align: 'right' });
     doc.font('Helvetica').fontSize(9);
-    doc.text(`Appel d'offres n° ${d.reference}`, { width: W - 340, align: 'right' });
-    doc.text(`Maître d'ouvrage : ${d.buyerName}`, { width: W - 340, align: 'right' });
-    for (const [k, v] of d.dates) doc.text(`${k} : ${v}`, { width: W - 340, align: 'right' });
+    arText(doc, `Appel d'offres n° ${d.reference}`, undefined, undefined, { width: W - 340, align: 'right' });
+    arText(doc, `Maître d'ouvrage : ${d.buyerName}`, undefined, undefined, { width: W - 340, align: 'right' });
+    for (const [k, v] of d.dates) arText(doc, `${k} : ${v}`, undefined, undefined, { width: W - 340, align: 'right' });
     doc.text(`Montants en ${CURRENCY_LABEL}`, { width: W - 340, align: 'right' });
     let y = Math.max(leftEnd, doc.y) + 12;
-    doc.font('Helvetica-Bold').fontSize(9).text('Objet :', 40, y, { continued: true }).font('Helvetica').text(` ${d.object}`, { width: W - 80 });
+    if (hasArabic(d.object)) {
+      // No continued text across fonts: the label, then the object beside it in its own box.
+      doc.font('Helvetica-Bold').fontSize(9).text('Objet :', 40, y, { lineBreak: false });
+      const lw = doc.widthOfString('Objet : ');
+      doc.font('Helvetica');
+      arText(doc, d.object, 40 + lw, y, { width: W - 80 - lw });
+    } else doc.font('Helvetica-Bold').fontSize(9).text('Objet :', 40, y, { continued: true }).font('Helvetica').text(` ${d.object}`, { width: W - 80 });
     y = doc.y + 10;
 
     const newPage = () => {
@@ -135,13 +144,14 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
     for (const g of d.groups) {
       ensure(60);
       if (g.lotNo !== null) {
-        doc.font('Helvetica-Bold').fontSize(10).text(`Lot n° ${g.lotNo} : ${g.object ?? ''}`, 40, y, { width: W - 80 });
+        doc.font('Helvetica-Bold').fontSize(10);
+        arText(doc, `Lot n° ${g.lotNo} : ${g.object ?? ''}`, 40, y, { width: W - 80 });
         y = doc.y + 6;
       }
       tableHead();
       for (const l of g.lines) {
         doc.font(l.kind === 'section' ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5);
-        const h = Math.max(12, doc.heightOfString(l.designation, { width: ws[1]! })) + 4;
+        const h = Math.max(12, arHeight(doc, l.designation, { width: ws[1]! })) + 4;
         if (ensure(h)) tableHead();
         doc.font(l.kind === 'section' ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5);
         const cells =
@@ -155,7 +165,7 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
                 l.unitPriceCentimes === null ? NONE : money(l.unitPriceCentimes),
                 l.htCentimes === null ? NONE : money(l.htCentimes),
               ];
-        cells.forEach((c, i) => doc.text(c, xs[i]!, y, { width: ws[i]!, align: i <= 1 ? 'left' : 'right' }));
+        cells.forEach((c, i) => arText(doc, c, xs[i]!, y, { width: ws[i]!, align: i <= 1 ? 'left' : 'right' }));
         y += h;
       }
       doc.moveTo(40, y).lineTo(W - 40, y).stroke('#999999');
@@ -179,7 +189,7 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
       // The foot line sits in the bottom margin: no margin while writing it, so pdfkit adds no page.
       doc.page.margins.bottom = 0;
       doc.font('Helvetica').fontSize(8).fillColor('#666666');
-      doc.text(`${d.reference} — page ${i - range.start + 1} / ${range.count}`, 40, H - 40, { width: W - 80, align: 'center', lineBreak: false });
+      arText(doc, `${d.reference} — page ${i - range.start + 1} / ${range.count}`, 40, H - 40, { width: W - 80, align: 'center', lineBreak: false });
       doc.fillColor('#000000');
       if (d.mark) {
         doc.save();

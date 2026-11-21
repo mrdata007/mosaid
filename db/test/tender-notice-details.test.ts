@@ -3,11 +3,13 @@
 // optional fields not "missing" when the importer says the page states none. Invented notices only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb } from '../src/testing.js';
+import { centimesAsNumbers, createTestDb, type TestDb } from '../src/testing.js';
 
 let t: TestDb;
 let A: SeededCompany;
-const admin = <R>(sql: string, params: unknown[] = []) => t.asAdmin((q) => q<R & Record<string, unknown>>(sql, params));
+// Raw rows: bigint centimes as numbers on node-pg too (PGlite already gives numbers).
+const admin = async <R>(sql: string, params: unknown[] = []) =>
+  (await t.asAdmin((q) => q<R & Record<string, unknown>>(sql, params))).map(centimesAsNumbers);
 const importer = <R>(sql: string, params: unknown[] = []) =>
   t.asAdmin(async (q) => {
     await q('SET LOCAL ROLE app_notice_importer');

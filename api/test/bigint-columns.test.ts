@@ -1,0 +1,61 @@
+// node-pg (production) returns bigint / numeric columns as JS strings; PGlite (most tests) returns
+// numbers. An op whose TOP-LEVEL result column is bigint / numeric must convert it in its `map`, or the
+// contract check fails on the real server only (output_mismatch -> 500). Values inside json / json_agg
+// are JSON numbers on both and are safe.
+// This test PREPAREs the SQL of every registry op (nothing runs) and reads the result column types
+// (pg_prepared_statements.result_types). The list below was reviewed on 2026-11-21 (Postgres 16): each
+// op's map converts those columns with Number(). A new op on the list -> check its map, then add it here.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
+
+const REVIEWED = [
+  'ai.budget',
+  'ai_tool_calls.list',
+  'customers.credit_check',
+  'customers.exposure',
+  'holdbacks.list',
+  'items.list',
+  'payables.aging',
+  'price_lists.preview',
+  'projects.cost_lines',
+  'projects.journal',
+  'receivables.aging',
+  'tender_lines.price_from_estimate',
+  'tenders.aggregate',
+  'voice.status',
+  'voice_chat.finish',
+];
+
+let t: TestDb;
+beforeAll(async () => {
+  t = await createTestDb();
+});
+afterAll(async () => {
+  await t.db.close();
+});
+
+describe('top-level bigint / numeric result columns', () => {
+  it('only the reviewed ops return them, and each of those has a map', async () => {
+    const found: string[] = [];
+    const unprepared: string[] = [];
+    for (const m of [REGISTRY, INTERNAL_REGISTRY]) {
+      for (const [name, e] of m) {
+        try {
+          await t.db.query(`PREPARE p_types AS ${e.sql}`);
+          const r = await t.db.query<{ types: string }>(`SELECT result_types::text AS types FROM pg_prepared_statements WHERE name = 'p_types'`);
+          if (/bigint|numeric/.test(r[0]?.types ?? '')) {
+            found.push(name);
+            expect(e.map, `${name} returns a bigint / numeric column without a map`).toBeTypeOf('function');
+          }
+        } catch (err) {
+          unprepared.push(`${name}: ${(err as Error).message}`);
+        } finally {
+          await t.db.exec('DEALLOCATE ALL');
+        }
+      }
+    }
+    expect(unprepared).toEqual([]);
+    expect(found.sort()).toEqual(REVIEWED);
+  }, 120_000);
+});
