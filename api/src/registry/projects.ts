@@ -58,10 +58,10 @@ export const PROJECTS_ENTRIES = [
   registerOp(projectsList, {
     // 0250 / 0251: a project seen by NAME only (a reader of its documents, not the details rule) shows
     // only id, number / year, name, status and createdAt; every other field is blanked here, in base, so
-    // search, groups and filters cannot reveal it either.
+    // search, groups and filters cannot reveal it either. 'placeholder:web' = PHOTO_PLACEHOLDER_WEB (no substitution in sql).
     sql: `WITH det AS MATERIALIZED (SELECT v AS id FROM app.visible_projects(false) v),
           base AS (
-            SELECT p.id, p.number, p.year, p.name, CASE WHEN dt.id IS NOT NULL THEN p.photo_path ELSE '${PHOTO_PLACEHOLDER_WEB}' END AS photo_path,
+            SELECT p.id, p.number, p.year, p.name, CASE WHEN dt.id IS NOT NULL THEN p.photo_path ELSE 'placeholder:web' END AS photo_path,
                    p.status::text AS status, CASE WHEN dt.id IS NOT NULL THEN p.health END AS health,
                    CASE WHEN dt.id IS NOT NULL THEN p.customer_id END AS customer_id,
                    CASE WHEN dt.id IS NOT NULL THEN cu.name END AS customer_name,
@@ -159,7 +159,7 @@ export const PROJECTS_ENTRIES = [
     sql: `WITH det AS MATERIALIZED (SELECT coalesce(app.can_see_project($1::uuid), false) AS ok),
           p AS (
             SELECT p.id, p.company_id, p.number, p.year, p.name,
-                   CASE WHEN d.ok THEN p.photo_path ELSE '${PHOTO_PLACEHOLDER_WEB}' END AS photo_path, p.status,
+                   CASE WHEN d.ok THEN p.photo_path ELSE 'placeholder:web' END AS photo_path, p.status,
                    CASE WHEN d.ok THEN p.health END AS health, CASE WHEN d.ok THEN p.customer_id END AS customer_id,
                    CASE WHEN d.ok THEN p.manager_user_id END AS manager_user_id, CASE WHEN d.ok THEN p.allocated_minutes END AS allocated_minutes,
                    CASE WHEN d.ok THEN p.accepted_at END AS accepted_at, CASE WHEN d.ok THEN p.closed_at END AS closed_at, p.created_at,
