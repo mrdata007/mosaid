@@ -180,7 +180,7 @@ export const vatSummary = defineOp({
   input: z.strictObject({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) }),
   output: z.strictObject({
     lines: z.array(
-      z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),
+      z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int().nullable(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),
     ),
     settled: z.array(z.strictObject({ side: z.string(), vatCentimes: z.number().int() })),
   }),

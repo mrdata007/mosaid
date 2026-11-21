@@ -414,7 +414,7 @@ export const ACCOUNTING_ENTRIES = [
   registerOp(vatSummary, {
     sql: `SELECT (SELECT json_agg(json_build_object('side', v.side, 'source', v.source, 'vatRateBp', v.vat_rate_bp,
                                                    'baseHtCentimes', v.base_ht_centimes, 'vatCentimes', v.vat_centimes)
-                                 ORDER BY v.side, v.source, v.vat_rate_bp)
+                                 ORDER BY v.side, v.source, v.vat_rate_bp NULLS LAST)
                     FROM app.vat_summary($1::int, $2::int) v) AS lines,
                  (SELECT json_agg(json_build_object('side', s.side, 'vatCentimes', s.vat_centimes) ORDER BY s.side)
                     FROM app.vat_settled_summary($1::int, $2::int) s) AS settled`,
