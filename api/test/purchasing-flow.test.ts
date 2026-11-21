@@ -80,4 +80,28 @@ describe('Achats reads', () => {
     expect(await op('purchase_orders.list', tok(L, 'ventes'), {})).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('receipts.get', tok(L, 'worker'), { receiptId: po })).toMatchObject({ status: 403 });
   });
+
+  it('vat.rates: achats and non-shop members read their own company rates; shop session -> 403 forbidden_role (T04-001)', async () => {
+    await t.asAdmin((q) =>
+      q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 1400, 'TVA 14 %', true) ON CONFLICT DO NOTHING`, [L.co.companyId]),
+    );
+    await t.asAdmin((q) =>
+      q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 700, 'TVA 7 %', true) ON CONFLICT DO NOTHING`, [B.co.companyId]),
+    );
+
+    const achatsRes = await op('vat.rates', tok(L, 'achats'));
+    expect(achatsRes.status).toBe(200);
+    const rates = achatsRes.body.data as unknown as { rateBp: number; label: string | null; active: boolean }[];
+    expect(rates.map((r) => r.rateBp)).toContain(1400);
+    expect(rates.map((r) => r.rateBp)).not.toContain(700);
+
+    const workerRes = await op('vat.rates', tok(L, 'worker'));
+    expect(workerRes.status).toBe(200);
+    expect(workerRes.body.data).toEqual(achatsRes.body.data);
+
+    const shopTok = `${L.co.companyId}.shop`;
+    contexts.set(shopTok, { userId: L.co.userIds.worker, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true });
+    expect(await op('vat.rates', shopTok)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  });
 });
+
