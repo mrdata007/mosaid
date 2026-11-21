@@ -299,22 +299,38 @@ describe('step-up', () => {
     expect((await make()).status).toBe(200);
   });
 
-  it('sliding window (0410, 60 min): a protected op at 59 min passes and renews; 61 min after the last protected op asks again; logout clears it', async () => {
+  it('sliding window (0410, 60 min, business ops): a protected op at 59 min passes and renews; 61 min after the last one asks again; logout clears it', async () => {
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
     const token = keep(String(l.body.token));
-    const make = () => post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.checker, isShop: false, label: 'p' }, token);
+    // A business step-up op (not account security): the discount ceiling of a role.
+    const biz = (roleId: string = A.roleIds.rep) => post(h.app, '/v1/op/discount_limits.set', { roleId, userId: null, maxDiscountBp: 500 }, token);
+    // Minutes since the last PIN or renewal (what the business window measures).
     const ageMinutes = async () =>
-      Number((await t.asAdmin((q) => q<{ m: string }>('SELECT extract(epoch FROM now() - pin_verified_at) / 60 AS m FROM auth.sessions WHERE token_hash = $1', [sha(token)])))[0]!.m);
+      Number(
+        (
+          await t.asAdmin((q) =>
+            q<{ m: string }>(
+              'SELECT extract(epoch FROM now() - greatest(pin_verified_at, coalesce(step_up_renewed_at, pin_verified_at))) / 60 AS m FROM auth.sessions WHERE token_hash = $1',
+              [sha(token)],
+            ),
+          )
+        )[0]!.m,
+      );
     const setAge = (min: number) =>
-      t.asAdmin((q) => q(`UPDATE auth.sessions SET pin_verified_at = now() - make_interval(mins => $2) WHERE token_hash = $1`, [sha(token), min]));
+      t.asAdmin((q) =>
+        q(`UPDATE auth.sessions SET pin_verified_at = now() - make_interval(mins => $2), step_up_renewed_at = NULL WHERE token_hash = $1`, [sha(token), min]),
+      );
 
-    // 59 minutes after the PIN: the op passes and the window restarts (pin_verified_at moved to now).
+    // 59 minutes after the PIN: the op passes and the window restarts (step_up_renewed_at = now).
     await setAge(59);
-    expect((await make()).status).toBe(200);
+    expect((await biz()).status).toBe(200);
     expect(await ageMinutes()).toBeLessThan(1);
+    // The real PIN time is untouched by the renewal.
+    const pinAge = (await t.asAdmin((q) => q<{ m: string }>('SELECT extract(epoch FROM now() - pin_verified_at) / 60 AS m FROM auth.sessions WHERE token_hash = $1', [sha(token)])))[0]!.m;
+    expect(Number(pinAge)).toBeGreaterThan(58);
     // Working steadily: 59 minutes after that protected op, again fine, again renewed.
-    await setAge(59);
-    expect((await make()).status).toBe(200);
+    await t.asAdmin((q) => q(`UPDATE auth.sessions SET step_up_renewed_at = now() - interval '59 minutes', pin_verified_at = now() - interval '118 minutes' WHERE token_hash = $1`, [sha(token)]));
+    expect((await biz()).status).toBe(200);
     expect(await ageMinutes()).toBeLessThan(1);
 
     // A read op is not a protected action: it never renews the window.
@@ -324,17 +340,17 @@ describe('step-up', () => {
 
     // 61 minutes after the last protected op: the PIN is asked again, and nothing is renewed.
     await setAge(61);
-    expect(await make()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await biz()).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await ageMinutes()).toBeGreaterThan(60);
-    // A refused op (here: a wrong target) inside the window does not renew it either (rolled back).
+    // A refused op (here: an unknown role) inside the window does not renew it either (rolled back).
     await setAge(40);
-    expect((await post(h.app, '/v1/auth/enrolments', { forUserId: '00000000-0000-4000-8000-000000000000', isShop: false, label: 'p' }, token)).status).not.toBe(200);
+    expect((await biz('00000000-0000-4000-8000-000000000000')).status).not.toBe(200);
     expect(await ageMinutes()).toBeGreaterThan(39);
 
     // Logout: the session is gone, a new login asks the PIN (pin_verified_at = the login itself).
     await setAge(5);
     expect((await post(h.app, '/v1/auth/logout', {}, token)).status).toBe(200);
-    expect(await make()).toEqual({ status: 401, body: { code: 'no_session' } });
+    expect(await biz()).toEqual({ status: 401, body: { code: 'no_session' } });
     // The database refuses to renew a revoked session even if called directly.
     await t.asAdmin((q) => q('SELECT auth.renew_step_up($1)', [sha(token)]));
     expect(await ageMinutes()).toBeGreaterThan(4);
@@ -345,8 +361,37 @@ describe('step-up', () => {
     const token = keep(String(l.body.token));
     await t.asAdmin((q) => q(`UPDATE auth.sessions SET pin_verified_at = now() - interval '61 minutes' WHERE token_hash = $1`, [sha(token)]));
     await t.asAdmin((q) => q('SELECT auth.renew_step_up($1)', [sha(token)]));
-    const r = await t.asAdmin((q) => q<{ stale: boolean }>(`SELECT pin_verified_at < now() - interval '60 minutes' AS stale FROM auth.sessions WHERE token_hash = $1`, [sha(token)]));
-    expect(r[0]!.stale).toBe(true);
+    const r = await t.asAdmin((q) => q<{ renewed: string | null }>('SELECT step_up_renewed_at::text AS renewed FROM auth.sessions WHERE token_hash = $1', [sha(token)]));
+    expect(r[0]!.renewed).toBeNull();
+  });
+
+  it('account security keeps a FRESH PIN (5 min): a 6-minute-old PIN is refused there, accepted for a business op; a business renewal never counts', async () => {
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
+    const token = keep(String(l.body.token));
+    const setPinAge = (min: number) =>
+      t.asAdmin((q) =>
+        q(`UPDATE auth.sessions SET pin_verified_at = now() - make_interval(mins => $2), step_up_renewed_at = NULL WHERE token_hash = $1`, [sha(token), min]),
+      );
+    const credentials = () => post(h.app, '/v1/auth/credentials', { userId: A.userIds.checker }, token);
+    const enrol = () => post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.checker, isShop: false, label: 'p' }, token);
+    const resetPin = () => post(h.app, '/v1/op/people.reset_pin', { userId: A.userIds.checker, deviceId: A.deviceId }, token);
+    const biz = () => post(h.app, '/v1/op/discount_limits.set', { roleId: A.roleIds.rep, userId: null, maxDiscountBp: 700 }, token);
+
+    // 4 minutes: fresh for both.
+    await setPinAge(4);
+    expect((await enrol()).status).toBe(200);
+    // 6 minutes: account routes and account ops refused, the business op accepted (60-minute window).
+    await setPinAge(6);
+    expect(await credentials()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await enrol()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await resetPin()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect((await biz()).status).toBe(200);
+    // The business op renewed the sliding window; account security still asks for the PIN.
+    expect(await credentials()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await enrol()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    // PIN typed again: account security passes.
+    expect(await post(h.app, '/v1/auth/step-up', { pin: OWNER_PIN }, token)).toEqual({ status: 200, body: { ok: true } });
+    expect((await enrol()).status).toBe(200);
   });
 
   it('step-up attempts count toward the lock', async () => {

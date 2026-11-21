@@ -15,7 +15,8 @@
 --        -> void (raises forbidden_role): has_any_permission(codes) OR the marker.
 -- 3. app.list_employee_faces(): the worker on a personal login reads the poste "Qui êtes-vous"
 --    picker again. The faces carry no money (id, name, photo path only).
--- 4. auth.renew_step_up: the sliding PIN window (below).
+-- 4. auth.sessions.step_up_renewed_at + auth.renew_step_up / auth.step_up_renewed_at: the sliding
+--    PIN window for business ops (below); account-security keeps a fresh 5-minute PIN.
 --
 -- Kept from 0402: app.has_any_permission / require_any_permission, post_stock_movement_once,
 -- project_tasks_select (a worker sees only its own assigned tasks), and the chatter_members,
@@ -94,25 +95,44 @@ CREATE OR REPLACE FUNCTION app.list_employee_faces() RETURNS TABLE (id uuid, dis
   $$;
 
 
--- 4. Sliding PIN window (Ali 2026-11-21: "not on every action, not too often"). The API's
---    STEP_UP_MS is 60 minutes; a step-up op that passes the PIN gate calls this inside its own
---    transaction (kept only if the op commits), so the window restarts at each protected action.
---    Renews only a live, non-shared, non-shop session whose PIN is still inside the same 60 minutes
---    (a stale PIN is never revived; logout = revoked_at, a new device = a new session).
+-- 4. Sliding PIN window for BUSINESS step-up ops (Ali 2026-11-21: "not on every action, not too
+--    often"). The API's STEP_UP_MS is 60 minutes; a business step-up op that passes the PIN gate calls
+--    auth.renew_step_up inside its own transaction (kept only if the op commits), so the window
+--    restarts at each protected action. The renewal goes to its OWN column, step_up_renewed_at:
+--    pin_verified_at stays the moment the PIN was really typed (login or /v1/auth/step-up). The
+--    account-security routes and ops check pin_verified_at against their own 5-minute window
+--    (ACCOUNT_STEP_UP_MS), so a business op never lets a password / PIN / e-mail / device change pass
+--    without the PIN typed again.
+--    Renews only a live, non-shared, non-shop session still inside its 60 minutes (a stale PIN is
+--    never revived; logout = revoked_at, a new device = a new session).
+--    auth.step_up_renewed_at(hash): read by the API's session check next to auth.session_context.
+ALTER TABLE auth.sessions ADD COLUMN step_up_renewed_at timestamptz;
+
 CREATE FUNCTION auth.renew_step_up(p_token_hash text) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
   AS $$
     UPDATE auth.sessions s
-       SET pin_verified_at = now()
+       SET step_up_renewed_at = now()
      WHERE s.token_hash = p_token_hash
        AND s.revoked_at IS NULL
        AND s.expires_at > now()
        AND NOT s.shared
        AND s.pin_verified_at IS NOT NULL
-       AND s.pin_verified_at >= now() - interval '60 minutes'
+       AND greatest(s.pin_verified_at, coalesce(s.step_up_renewed_at, s.pin_verified_at)) >= now() - interval '60 minutes'
        AND EXISTS (SELECT 1 FROM auth.session_context(p_token_hash) c WHERE NOT c.is_shop)
   $$;
 ALTER FUNCTION auth.renew_step_up(text) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION auth.renew_step_up(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION auth.renew_step_up(text) TO app_auth;
+
+CREATE FUNCTION auth.step_up_renewed_at(p_token_hash text) RETURNS timestamptz
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+    SELECT s.step_up_renewed_at FROM auth.sessions s
+     WHERE s.token_hash = p_token_hash AND s.revoked_at IS NULL AND s.pin_verified_at IS NOT NULL
+  $$;
+ALTER FUNCTION auth.step_up_renewed_at(text) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION auth.step_up_renewed_at(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION auth.step_up_renewed_at(text) TO app_auth;
