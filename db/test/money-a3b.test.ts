@@ -99,15 +99,79 @@ describe('self-approval guard (supplier_invoice checks)', () => {
     await expect(val(c.as('owner'), 'SELECT app._owner_may_self_approve() AS v')).rejects.toThrow(/permission denied/);
   });
 
-  it('other subjects are unchanged: the admin may approve a customer check he asked for', async () => {
+  it('0231 (T15-002): four-eyes applies to customer, supplier, invoice, and company_legal for non-owners; owner may still self-approve', async () => {
+    // 1. customer
     await t.asUser(c.as('admin'), (q) => q(`SELECT app.update_customer($1, '{"city":"Fès"}'::jsonb)`, [c.p.customer]));
-    const chk = await val<string>(
+    const custChk = await val<string>(
       c.as('checker'),
       `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'customer' AND subject_id = $1`,
       [c.p.customer],
     );
-    await decide(chk, c.as('admin'));
-    expect(await checkGet(chk)).toMatchObject({ subjectType: 'customer', status: 'approved', selfApproved: true, bill: null });
+    await expect(decide(custChk, c.as('admin'), true)).rejects.toThrow('forbidden_role');
+    await expect(decide(custChk, c.as('admin'), false)).rejects.toThrow('forbidden_role');
+    await decide(custChk, c.as('checker'), true);
+    expect(await checkGet(custChk)).toMatchObject({ subjectType: 'customer', status: 'approved', selfApproved: false, bill: null });
+
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.update_customer($1, '{"city":"Rabat"}'::jsonb)`, [c.p.customer]));
+    const custOwnerChk = await val<string>(
+      c.as('checker'),
+      `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'customer' AND subject_id = $1`,
+      [c.p.customer],
+    );
+    await decide(custOwnerChk, c.as('owner'), true);
+    expect(await checkGet(custOwnerChk)).toMatchObject({ subjectType: 'customer', status: 'approved', selfApproved: true, bill: null });
+
+    // 2. supplier
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.update_supplier($1, '{"city":"Tanger"}'::jsonb)`, [c.p.supplier]));
+    const supChk = await val<string>(
+      c.as('checker'),
+      `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'supplier' AND subject_id = $1`,
+      [c.p.supplier],
+    );
+    await expect(decide(supChk, c.as('admin'), true)).rejects.toThrow('forbidden_role');
+    await expect(decide(supChk, c.as('admin'), false)).rejects.toThrow('forbidden_role');
+    await decide(supChk, c.as('checker'), true);
+    expect(await checkGet(supChk)).toMatchObject({ subjectType: 'supplier', status: 'approved', selfApproved: false });
+
+    // 3. invoice (same user creates & asks, AND admin creates while ventes asks)
+    const invLines = JSON.stringify([{ description: 'Prestation', qty: 1, unit_price_centimes: 50000, vat_rate_bp: 2000 }]);
+    const inv1 = await val<string>(c.as('admin'), `SELECT app.create_invoice($1, $2::jsonb)::text AS v`, [c.p.customer, invLines]);
+    const invChk1 = await val<string>(c.as('admin'), 'SELECT app.request_invoice_check($1)::text AS v', [inv1]);
+    await expect(decide(invChk1, c.as('admin'), true)).rejects.toThrow('forbidden_role');
+    await expect(decide(invChk1, c.as('admin'), false)).rejects.toThrow('forbidden_role');
+    await decide(invChk1, c.as('checker'), true);
+    expect(await checkGet(invChk1)).toMatchObject({ subjectType: 'invoice', status: 'approved', selfApproved: false });
+
+    const inv2 = await val<string>(c.as('admin'), `SELECT app.create_invoice($1, $2::jsonb)::text AS v`, [c.p.customer, invLines]);
+    const invChk2 = await val<string>(c.as('ventes'), 'SELECT app.request_invoice_check($1)::text AS v', [inv2]);
+    await expect(decide(invChk2, c.as('admin'), true)).rejects.toThrow('forbidden_role');
+    await decide(invChk2, c.as('checker'), true);
+
+    const invOwner = await val<string>(c.as('owner'), `SELECT app.create_invoice($1, $2::jsonb)::text AS v`, [c.p.customer, invLines]);
+    const invOwnerChk = await val<string>(c.as('owner'), 'SELECT app.request_invoice_check($1)::text AS v', [invOwner]);
+    await decide(invOwnerChk, c.as('owner'), true);
+    expect(await checkGet(invOwnerChk)).toMatchObject({ subjectType: 'invoice', status: 'approved', selfApproved: true });
+
+    // 4. company_legal
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.set_company_legal_details('{"city":"Oujda"}'::jsonb)`));
+    const legalChk = await val<string>(
+      c.as('checker'),
+      `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal' AND subject_id = $1`,
+      [c.co.companyId],
+    );
+    await expect(decide(legalChk, c.as('admin'), true)).rejects.toThrow('forbidden_role');
+    await expect(decide(legalChk, c.as('admin'), false)).rejects.toThrow('forbidden_role');
+    await decide(legalChk, c.as('checker'), true);
+    expect(await checkGet(legalChk)).toMatchObject({ subjectType: 'company_legal', status: 'approved', selfApproved: false });
+
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.set_company_legal_details('{"city":"Agadir"}'::jsonb)`));
+    const legalOwnerChk = await val<string>(
+      c.as('checker'),
+      `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal' AND subject_id = $1`,
+      [c.co.companyId],
+    );
+    await decide(legalOwnerChk, c.as('owner'), true);
+    expect(await checkGet(legalOwnerChk)).toMatchObject({ subjectType: 'company_legal', status: 'approved', selfApproved: true });
   });
 });
 
