@@ -457,7 +457,9 @@ export const DRIVE_ENTRIES = [
                            'currentVersion', r.current_version, 'fileId', r.file_id, 'mime', r.mime, 'bytes', r.size_bytes,
                            'ownerId', r.owner_id, 'ownerName', r.owner_name, 'linkedType', r.linked_type, 'linkedId', r.linked_id,
                            'linkedRecordState', app.drive_linked_state(app.current_company_id(), r.linked_type, r.linked_id),
-                           'deletable', app.drive_doc_deletable(app.current_company_id(), r.linked_type, r.linked_id),
+                           -- 0242 (T11-001): the same rule as drive_documents.list / .get (unlinked: only in the bin).
+                           'deletable', CASE WHEN r.linked_type IS NULL AND r.linked_id IS NULL THEN r.trashed_at IS NOT NULL
+                                             ELSE app.drive_doc_deletable(app.current_company_id(), r.linked_type, r.linked_id) END,
                            'source', r.source, 'docType', r.doc_type, 'issuedOn', r.issued_on, 'expiresOn', r.expires_on,
                            'expiryState', CASE WHEN r.expires_on IS NULL THEN NULL
                                                WHEN r.expires_on < (SELECT td.d FROM td) THEN 'expired'

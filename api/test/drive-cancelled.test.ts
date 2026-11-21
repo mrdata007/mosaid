@@ -171,5 +171,22 @@ describe('0107 cancelled documents through the API', () => {
       body: { code: 'document_linked' },
     });
   });
-});
 
+  it('T11-001: drive.record_documents answers the same deletable as drive_documents.get / .list (open order: no; draft invoice cancelled: yes)', async () => {
+    type Doc = { id: string; linkedType: string | null; linkedId: string | null; deletable: boolean };
+    const { order, doc: openDoc } = await cancelledOrderDoc(A, 'Commande ouverte T11', false);
+    const invDoc = await draftCancelledInvoiceDoc(A, 'Brouillon annulé T11');
+    const list = (await call('drive_documents.list', tok(A, 'owner'), {})).body.data as { rows: Doc[] };
+    for (const [doc, type, want] of [
+      [openDoc, 'sales_order', false],
+      [invDoc, 'invoice', true],
+    ] as const) {
+      const got = (await call('drive_documents.get', tok(A, 'owner'), { id: doc })).body.data as Doc;
+      expect([type, got.deletable]).toEqual([type, want]);
+      expect([type, list.rows.find((r) => r.id === doc)?.deletable]).toEqual([type, want]);
+      const recordId = type === 'sales_order' ? order : got.linkedId;
+      const rec = (await call('drive.record_documents', tok(A, 'owner'), { recordType: type, recordId })).body.data as { rows: Doc[] };
+      expect([type, rec.rows.find((r) => r.id === doc)?.deletable]).toEqual([type, want]);
+    }
+  });
+});
