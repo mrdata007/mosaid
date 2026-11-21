@@ -1,0 +1,410 @@
+/**
+ * Pure TypeScript UBL 2.1 XML generator (Invoice & CreditNote).
+ *
+ * - Copies stored integer centimes; computes nothing.
+ * - No XML library at runtime; all text/attribute values pass through `escapeXml`.
+ * - Never writes `cac:PaymentMeans` from allocations (only `cbc:DueDate` and stated `cac:PaymentTerms`).
+ * - Refuses drafts/cancelled (`einvoice_not_posted`), opening balances (`einvoice_unsupported_kind`),
+ *   and décompte holdbacks / VAT withheld at source (`einvoice_holdback_unsupported`).
+ */
+
+import { DGI_PROFILE } from './profile.js';
+import {
+  EinvoiceError,
+  type EinvoiceInput,
+  type EinvoiceLine,
+  type EinvoicePartyLegal,
+  type EinvoiceVatTotal,
+} from './types.js';
+
+const NS_INVOICE = 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2';
+const NS_CREDIT_NOTE = 'urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2';
+const NS_CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
+const NS_CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DECIMAL_QTY_RE = /^\d+(?:\.\d+)?$/;
+
+/**
+ * Escape XML 1.0 text and attribute characters.
+ * Strips illegal XML 1.0 control characters (keeping TAB 0x09, LF 0x0A, CR 0x0D).
+ */
+export function escapeXml(value: string): string {
+  return value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/**
+ * Format integer centimes as an exact 2-decimal string without floating-point arithmetic.
+ * Example: `175000` -> `"1750.00"`, `5` -> `"0.05"`.
+ */
+export function centimesToDecimal(centimes: number): string {
+  if (!Number.isSafeInteger(centimes)) {
+    throw new EinvoiceError('einvoice_invalid_input', `Expected integer centimes, got ${centimes}`);
+  }
+  const negative = centimes < 0;
+  const abs = Math.abs(centimes);
+  const whole = Math.floor(abs / 100);
+  const frac = abs % 100;
+  const fracStr = frac < 10 ? `0${frac}` : String(frac);
+  return `${negative ? '-' : ''}${whole}.${fracStr}`;
+}
+
+/**
+ * Format VAT rate in basis points (integer 0..10000) as a UBL percent string without floats.
+ * Example: `2000` -> `"20"`, `550` -> `"5.5"`, `2025` -> `"20.25"`, `0` -> `"0"`.
+ */
+export function bpToPercent(rateBp: number): string {
+  if (!Number.isSafeInteger(rateBp) || rateBp < 0 || rateBp > 10000) {
+    throw new EinvoiceError('einvoice_invalid_input', `Invalid VAT rate basis points: ${rateBp}`);
+  }
+  const whole = Math.floor(rateBp / 100);
+  const frac = rateBp % 100;
+  if (frac === 0) return String(whole);
+  const fracStr = frac < 10 ? `0${frac}` : String(frac);
+  return `${whole}.${fracStr.replace(/0+$/, '')}`;
+}
+
+function nonEmpty(s: string | null | undefined): string | null {
+  if (s === null || s === undefined) return null;
+  const trimmed = s.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function tag(indent: string, name: string, value: string, attrs?: Record<string, string>): string {
+  const attrStr = attrs
+    ? Object.entries(attrs)
+        .map(([k, v]) => ` ${k}="${escapeXml(v)}"`)
+        .join('')
+    : '';
+  return `${indent}<${name}${attrStr}>${escapeXml(value)}</${name}>`;
+}
+
+function taxCategoryId(vatRateBp: number, exemptionNote?: string | null): string {
+  if (vatRateBp > 0) return DGI_PROFILE.taxCategories.standard;
+  return nonEmpty(exemptionNote) ? DGI_PROFILE.taxCategories.exempt : DGI_PROFILE.taxCategories.zeroRated;
+}
+
+function renderParty(party: EinvoicePartyLegal, indent: string): string[] {
+  const i1 = `${indent}  `;
+  const i2 = `${indent}    `;
+  const i3 = `${indent}      `;
+  const out: string[] = [];
+
+  out.push(`${indent}<cac:Party>`);
+
+  // cac:PartyIdentification (ICE, TP, CNSS — [Verify: DGI])
+  const ice = nonEmpty(party.ice);
+  if (ice) {
+    out.push(`${i1}<cac:PartyIdentification>`);
+    out.push(tag(i2, 'cbc:ID', ice, { schemeID: DGI_PROFILE.partyIdSchemes.ice }));
+    out.push(`${i1}</cac:PartyIdentification>`);
+  }
+  const tp = nonEmpty(party.professional_tax);
+  if (tp) {
+    out.push(`${i1}<cac:PartyIdentification>`);
+    out.push(tag(i2, 'cbc:ID', tp, { schemeID: DGI_PROFILE.partyIdSchemes.professionalTax }));
+    out.push(`${i1}</cac:PartyIdentification>`);
+  }
+  const cnss = nonEmpty(party.cnss_number);
+  if (cnss) {
+    out.push(`${i1}<cac:PartyIdentification>`);
+    out.push(tag(i2, 'cbc:ID', cnss, { schemeID: DGI_PROFILE.partyIdSchemes.cnss }));
+    out.push(`${i1}</cac:PartyIdentification>`);
+  }
+
+  // cac:PartyName
+  const displayName = nonEmpty(party.name) ?? nonEmpty(party.legal_name);
+  if (displayName) {
+    out.push(`${i1}<cac:PartyName>`);
+    out.push(tag(i2, 'cbc:Name', displayName));
+    out.push(`${i1}</cac:PartyName>`);
+  }
+
+  // cac:PostalAddress
+  const street = nonEmpty(party.address);
+  const city = nonEmpty(party.city);
+  out.push(`${i1}<cac:PostalAddress>`);
+  if (street) out.push(tag(i2, 'cbc:StreetName', street));
+  if (city) out.push(tag(i2, 'cbc:CityName', city));
+  out.push(`${i2}<cac:Country>`);
+  out.push(tag(i3, 'cbc:IdentificationCode', DGI_PROFILE.defaultCountryCode));
+  out.push(`${i2}</cac:Country>`);
+  out.push(`${i1}</cac:PostalAddress>`);
+
+  // cac:PartyTaxScheme (IF -> CompanyID, [Verify: DGI])
+  const taxId = nonEmpty(party.tax_id);
+  if (taxId) {
+    out.push(`${i1}<cac:PartyTaxScheme>`);
+    out.push(tag(i2, 'cbc:CompanyID', taxId));
+    out.push(`${i2}<cac:TaxScheme>`);
+    out.push(tag(i3, 'cbc:ID', DGI_PROFILE.taxSchemeId));
+    out.push(`${i2}</cac:TaxScheme>`);
+    out.push(`${i1}</cac:PartyTaxScheme>`);
+  }
+
+  // cac:PartyLegalEntity (legal_name, RC, legal_form, [Verify: DGI])
+  const regName = nonEmpty(party.legal_name) ?? nonEmpty(party.name);
+  const rc = nonEmpty(party.trade_register);
+  const legalForm = nonEmpty(party.legal_form);
+  if (regName || rc || legalForm) {
+    out.push(`${i1}<cac:PartyLegalEntity>`);
+    if (regName) out.push(tag(i2, 'cbc:RegistrationName', regName));
+    if (rc) {
+      out.push(tag(i2, 'cbc:CompanyID', rc, { schemeID: DGI_PROFILE.partyIdSchemes.tradeRegister }));
+    }
+    if (legalForm) {
+      const cap = nonEmpty(party.capital_text);
+      out.push(tag(i2, 'cbc:CompanyLegalForm', cap ? `${legalForm} — ${cap}` : legalForm));
+    }
+    out.push(`${i1}</cac:PartyLegalEntity>`);
+  }
+
+  // cac:Contact
+  const phone = nonEmpty(party.phone);
+  const email = nonEmpty(party.email);
+  if (phone || email) {
+    out.push(`${i1}<cac:Contact>`);
+    if (phone) out.push(tag(i2, 'cbc:Telephone', phone));
+    if (email) out.push(tag(i2, 'cbc:ElectronicMail', email));
+    out.push(`${i1}</cac:Contact>`);
+  }
+
+  out.push(`${indent}</cac:Party>`);
+  return out;
+}
+
+function renderTaxSubtotals(
+  vatTotals: readonly EinvoiceVatTotal[],
+  lines: readonly EinvoiceLine[],
+  currency: string,
+  indent: string,
+): string[] {
+  const i1 = `${indent}  `;
+  const i2 = `${indent}    `;
+  const i3 = `${indent}      `;
+  const out: string[] = [];
+
+  for (const vt of vatTotals) {
+    const lineNote = lines.find((l) => l.vatRateBp === vt.vatRateBp && nonEmpty(l.vatExemptionNote))?.vatExemptionNote;
+    const reason = nonEmpty(vt.vatExemptionNote) ?? nonEmpty(lineNote);
+    const catId = taxCategoryId(vt.vatRateBp, reason);
+
+    out.push(`${indent}<cac:TaxSubtotal>`);
+    out.push(tag(i1, 'cbc:TaxableAmount', centimesToDecimal(vt.htCentimes), { currencyID: currency }));
+    out.push(tag(i1, 'cbc:TaxAmount', centimesToDecimal(vt.vatCentimes), { currencyID: currency }));
+    out.push(`${i1}<cac:TaxCategory>`);
+    out.push(tag(i2, 'cbc:ID', catId));
+    out.push(tag(i2, 'cbc:Percent', bpToPercent(vt.vatRateBp)));
+    if (reason) {
+      out.push(tag(i2, 'cbc:TaxExemptionReason', reason));
+    }
+    out.push(`${i2}<cac:TaxScheme>`);
+    out.push(tag(i3, 'cbc:ID', DGI_PROFILE.taxSchemeId));
+    out.push(`${i2}</cac:TaxScheme>`);
+    out.push(`${i1}</cac:TaxCategory>`);
+    out.push(`${indent}</cac:TaxSubtotal>`);
+  }
+  return out;
+}
+
+function renderLine(
+  line: EinvoiceLine,
+  isCreditNote: boolean,
+  currency: string,
+  indent: string,
+): string[] {
+  const i1 = `${indent}  `;
+  const i2 = `${indent}    `;
+  const i3 = `${indent}      `;
+  const out: string[] = [];
+
+  const lineTag = isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine';
+  const qtyTag = isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity';
+  const unitCode = nonEmpty(line.unitUblCode) ?? DGI_PROFILE.defaultUnitCode;
+  const qty = line.qty.trim();
+  if (!DECIMAL_QTY_RE.test(qty)) {
+    throw new EinvoiceError('einvoice_invalid_input', `Invalid line quantity: ${line.qty}`);
+  }
+  const desc = nonEmpty(line.description);
+  if (!desc) {
+    throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} has empty description`);
+  }
+
+  const catId = taxCategoryId(line.vatRateBp, line.vatExemptionNote);
+
+  out.push(`${indent}<${lineTag}>`);
+  out.push(tag(i1, 'cbc:ID', String(line.position)));
+  out.push(tag(i1, qtyTag, qty, { unitCode }));
+  out.push(tag(i1, 'cbc:LineExtensionAmount', centimesToDecimal(line.htCentimes), { currencyID: currency }));
+  out.push(`${i1}<cac:Item>`);
+  out.push(tag(i2, 'cbc:Description', desc));
+  out.push(tag(i2, 'cbc:Name', desc));
+  out.push(`${i2}<cac:ClassifiedTaxCategory>`);
+  out.push(tag(i3, 'cbc:ID', catId));
+  out.push(tag(i3, 'cbc:Percent', bpToPercent(line.vatRateBp)));
+  out.push(`${i3}<cac:TaxScheme>`);
+  out.push(tag(`${i3}  `, 'cbc:ID', DGI_PROFILE.taxSchemeId));
+  out.push(`${i3}</cac:TaxScheme>`);
+  out.push(`${i2}</cac:ClassifiedTaxCategory>`);
+  out.push(`${i1}</cac:Item>`);
+  out.push(`${i1}<cac:Price>`);
+  out.push(tag(i2, 'cbc:PriceAmount', centimesToDecimal(line.unitPriceCentimes), { currencyID: currency }));
+  out.push(`${i1}</cac:Price>`);
+  out.push(`${indent}</${lineTag}>`);
+
+  return out;
+}
+
+/**
+ * Convert a posted Mosaid invoice or credit note into a UBL 2.1 XML document string.
+ */
+export function invoiceToUbl(input: EinvoiceInput): string {
+  // 1. Refuse non-posted documents (draft / cancelled).
+  if (input.status !== 'posted') {
+    throw new EinvoiceError('einvoice_not_posted', `Cannot generate UBL for status "${input.status}"`);
+  }
+
+  // 2. Refuse unsupported kinds (e.g. opening balance).
+  if (input.kind !== 'invoice' && input.kind !== 'credit_note') {
+    throw new EinvoiceError('einvoice_unsupported_kind', `Unsupported invoice kind "${input.kind}"`);
+  }
+
+  // 3. Refuse décompte holdbacks and VAT withheld at source (F2, waiting for DGI spec).
+  if (
+    (input.holdbacks && input.holdbacks.length > 0) ||
+    (input.vatWithheldCentimes !== null &&
+      input.vatWithheldCentimes !== undefined &&
+      input.vatWithheldCentimes !== 0)
+  ) {
+    throw new EinvoiceError(
+      'einvoice_holdback_unsupported',
+      'Décompte holdbacks and VAT withheld at source are not mapped until DGI publishes its specification',
+    );
+  }
+
+  // 4. Validate required stored fields.
+  const docId =
+    nonEmpty(input.displayNumber) ??
+    (input.year !== null && input.number !== null ? `${input.year}-${input.number}` : null);
+  if (!docId) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have a displayNumber or year/number');
+  }
+  if (!input.invoiceDate || !ISO_DATE_RE.test(input.invoiceDate)) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have a valid YYYY-MM-DD invoiceDate');
+  }
+  if (input.dueDate && !ISO_DATE_RE.test(input.dueDate)) {
+    throw new EinvoiceError('einvoice_invalid_input', `Invalid dueDate: ${input.dueDate}`);
+  }
+  if (input.deliveryDate && !ISO_DATE_RE.test(input.deliveryDate)) {
+    throw new EinvoiceError('einvoice_invalid_input', `Invalid deliveryDate: ${input.deliveryDate}`);
+  }
+  if (!input.sellerLegal || !input.buyerLegal) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have frozen sellerLegal and buyerLegal');
+  }
+  if (input.lines.length === 0) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have at least one line');
+  }
+
+  const isCreditNote = input.kind === 'credit_note';
+  if (isCreditNote && !nonEmpty(input.correctedInvoiceDisplayNumber)) {
+    throw new EinvoiceError(
+      'einvoice_invalid_input',
+      'Credit note must carry correctedInvoiceDisplayNumber referencing the original invoice',
+    );
+  }
+
+  const currency = nonEmpty(input.currency) ?? DGI_PROFILE.defaultCurrencyCode;
+  const rootTag = isCreditNote ? 'CreditNote' : 'Invoice';
+  const rootNs = isCreditNote ? NS_CREDIT_NOTE : NS_INVOICE;
+
+  const out: string[] = [];
+  out.push('<?xml version="1.0" encoding="UTF-8"?>');
+  out.push(`<${rootTag} xmlns="${rootNs}" xmlns:cac="${NS_CAC}" xmlns:cbc="${NS_CBC}">`);
+
+  // Header metadata (exact UBL 2.1 XSD sequence)
+  out.push(tag('  ', 'cbc:UBLVersionID', DGI_PROFILE.ublVersionId));
+  out.push(tag('  ', 'cbc:CustomizationID', DGI_PROFILE.customizationId));
+  out.push(tag('  ', 'cbc:ProfileID', DGI_PROFILE.profileId));
+  out.push(tag('  ', 'cbc:ID', docId));
+  out.push(tag('  ', 'cbc:IssueDate', input.invoiceDate));
+
+  if (isCreditNote) {
+    out.push(tag('  ', 'cbc:CreditNoteTypeCode', DGI_PROFILE.documentTypeCodes.creditNote));
+  } else {
+    if (input.dueDate) {
+      out.push(tag('  ', 'cbc:DueDate', input.dueDate));
+    }
+    out.push(tag('  ', 'cbc:InvoiceTypeCode', DGI_PROFILE.documentTypeCodes.invoice));
+  }
+
+  out.push(tag('  ', 'cbc:DocumentCurrencyCode', currency));
+  out.push(tag('  ', 'cbc:LineCountNumeric', String(input.lines.length)));
+
+  // Credit note reference to original invoice
+  if (isCreditNote) {
+    const origNumber = nonEmpty(input.correctedInvoiceDisplayNumber)!;
+    out.push('  <cac:BillingReference>');
+    out.push('    <cac:InvoiceDocumentReference>');
+    out.push(tag('      ', 'cbc:ID', origNumber));
+    if (input.correctedInvoiceDate && ISO_DATE_RE.test(input.correctedInvoiceDate)) {
+      out.push(tag('      ', 'cbc:IssueDate', input.correctedInvoiceDate));
+    }
+    out.push('    </cac:InvoiceDocumentReference>');
+    out.push('  </cac:BillingReference>');
+  }
+
+  // Seller & Buyer parties
+  out.push('  <cac:AccountingSupplierParty>');
+  out.push(...renderParty(input.sellerLegal, '    '));
+  out.push('  </cac:AccountingSupplierParty>');
+
+  out.push('  <cac:AccountingCustomerParty>');
+  out.push(...renderParty(input.buyerLegal, '    '));
+  out.push('  </cac:AccountingCustomerParty>');
+
+  // Optional delivery date
+  if (input.deliveryDate) {
+    out.push('  <cac:Delivery>');
+    out.push(tag('    ', 'cbc:ActualDeliveryDate', input.deliveryDate));
+    out.push('  </cac:Delivery>');
+  }
+
+  // Stated payment terms only (never PaymentMeans from allocations)
+  const paymentTerms = nonEmpty(input.paymentTermsText);
+  if (paymentTerms) {
+    out.push('  <cac:PaymentTerms>');
+    out.push(tag('    ', 'cbc:Note', paymentTerms));
+    out.push('  </cac:PaymentTerms>');
+  }
+
+  // TaxTotal with per-rate TaxSubtotal (copied from stored vatCentimes and vatTotals)
+  out.push('  <cac:TaxTotal>');
+  out.push(tag('    ', 'cbc:TaxAmount', centimesToDecimal(input.vatCentimes), { currencyID: currency }));
+  out.push(...renderTaxSubtotals(input.vatTotals, input.lines, currency, '    '));
+  out.push('  </cac:TaxTotal>');
+
+  // LegalMonetaryTotal (copied from stored htCentimes and ttcCentimes)
+  const htDec = centimesToDecimal(input.htCentimes);
+  const ttcDec = centimesToDecimal(input.ttcCentimes);
+  out.push('  <cac:LegalMonetaryTotal>');
+  out.push(tag('    ', 'cbc:LineExtensionAmount', htDec, { currencyID: currency }));
+  out.push(tag('    ', 'cbc:TaxExclusiveAmount', htDec, { currencyID: currency }));
+  out.push(tag('    ', 'cbc:TaxInclusiveAmount', ttcDec, { currencyID: currency }));
+  out.push(tag('    ', 'cbc:PayableAmount', ttcDec, { currencyID: currency }));
+  out.push('  </cac:LegalMonetaryTotal>');
+
+  // Lines
+  for (const line of input.lines) {
+    out.push(...renderLine(line, isCreditNote, currency, '  '));
+  }
+
+  out.push(`</${rootTag}>`);
+  return out.join('\n') + '\n';
+}
