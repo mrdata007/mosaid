@@ -18,6 +18,7 @@ import { opRefusedByServer, registerRecoveryRoutes, type RecoverySender } from '
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
+import { registerBankPreview } from './bank/preview.js';
 import { registerImportRoutes } from './imports/routes.js';
 import { IMPORT_TARGETS } from './imports/targets/index.js';
 import type { AnyImportTarget } from './imports/targets/types.js';
@@ -279,6 +280,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // Excel / CSV imports (0195): raw-bytes upload in its own scope (everything checked before the body),
   // chunks and downloads in another.
   void app.register(async (scope) => {
+    registerBankPreview(scope, { pool: deps.db, sessions, now, cookies, uploadIpMax: config.filesIpMax }, registry.get('bank_statements.grid'));
     registerImportRoutes(scope, {
       pool: deps.db,
       sessions,

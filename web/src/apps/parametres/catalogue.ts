@@ -41,6 +41,10 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('expenses.confirm', ['expenses.view']),
       c('vat.view', ['sales.view', 'purchases.view', 'expenses.view']),
       c('numbering.view'),
+      // sage-task-3
+      c('bank.view', ['cash.view','payments.view','supplier_payments.view']),
+      c('bank.import', ['bank.view']),
+      c('bank.reconcile', ['bank.view','payments.record','supplier_payments.record']),
     ],
   },
   { id: 'contacts', codes: [c('partners.view'), c('partners.edit', ['partners.view']), c('text.check', ['partners.view'])] },
