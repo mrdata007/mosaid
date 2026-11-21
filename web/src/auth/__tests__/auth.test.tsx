@@ -40,13 +40,14 @@ function SignedInApp() {
 
 function setup(routes: RouteFixtures, ops: FixtureEntry[] = []) {
   const transport = fixtureTransport(ops, routes);
+  const queryClient = createQueryClient();
   const user = userEvent.setup();
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={queryClient}>
       <SignedInApp />
     </SessionGate>,
   );
-  return { transport, user };
+  return { transport, queryClient, user };
 }
 
 async function typePin(user: ReturnType<typeof userEvent.setup>, label: RegExp, pin: string) {
@@ -298,6 +299,28 @@ describe('signed in', () => {
     await user.keyboard('{Escape}');
     expect(await screen.findByText('pin_required')).toBeInTheDocument();
     expect(transport.calls.filter((c) => c.name === 'devices.revoke')).toHaveLength(1);
+  });
+
+  it('step-up answering 401 no_session -> closes dialog, clears cache, transitions to "session expired" -> login', async () => {
+    const { user, transport, queryClient } = setup(
+      {
+        'GET /v1/web/session': [session('signed_in', 'Samir'), session('signed_out', 'Samir')],
+        'POST /v1/auth/step-up': fail(401, 'no_session'),
+      },
+      [failure(devicesRevoke, 401, 'pin_required')],
+    );
+    await screen.findByText('signed-in-app');
+    queryClient.setQueryData(['cached-item'], { ok: true });
+    await user.click(screen.getByRole('button', { name: 'revoke' }));
+    await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+    await typePin(user, /^Code PIN/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByRole('heading', { name: 'Session expirée' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(transport.calls.filter((c) => c.name === 'devices.revoke')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Se reconnecter' }));
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
   });
 
   it('logout -> POST /v1/web/logout, back to login', async () => {
