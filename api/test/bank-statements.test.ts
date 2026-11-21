@@ -80,3 +80,26 @@ it('rejects re-importing the same parsed workbook with a fresh event and leaves 
   const lines = await op('bank_statements.lines', 'a', { statementId: first.json().data.id });
   expect(lines.json().data).toHaveLength(5);
 });
+
+it('previews a CSV through the application and enforces the binary cap', async () => {
+  const upload = (payload: Buffer, token = 'a') => app.inject({method:'POST', url:'/v1/bank/statements/preview',
+    headers:{...bearer(token),'content-type':'application/octet-stream'},payload});
+  const bytes = Buffer.from('Date;Libellé;Montant\n03/11/2026;Essai;-0,01');
+  expect((await upload(bytes,'worker')).statusCode).toBe(403);
+  expect((await upload(bytes)).json()).toMatchObject({fileSha256:expect.stringMatching(/^[a-f0-9]{64}$/),rows:[['2026-11-03','Essai','-1',null]]});
+  expect((await upload(Buffer.alloc(5*1024*1024+1))).statusCode).toBe(413);
+});
+
+it('saves a reviewed grid above 64 KiB, then refuses the uploaded file fingerprint even if the grid changes', async () => {
+  const bytes = Buffer.from('Date;Libellé;Montant\n03/12/2026;Essai;-0,01');
+  const preview = await app.inject({method:'POST',url:'/v1/bank/statements/preview',headers:{...bearer('a'),'content-type':'application/octet-stream'},payload:bytes});
+  const {fileSha256,rows} = preview.json();
+  const reviewed = Array.from({length:80},(_,i)=>[rows[0][0],String(i)+'x'.repeat(1000),'-1',null]);
+  const input = {clientEventId:randomUUID(),accountId,start:'2026-12-01',end:'2026-12-31',opening:'125',closing:'45',fileSha256,rows:reviewed};
+  expect((await op('bank_statements.grid','worker',input)).statusCode).toBe(403);
+  const saved = await op('bank_statements.grid','a',input);
+  expect(saved.statusCode).toBe(200);
+  expect((await op('bank_statements.grid','a',input)).json()).toEqual(saved.json());
+  const dup = await op('bank_statements.grid','a',{...input,clientEventId:randomUUID(),rows});
+  expect(dup.json().code).toBe('duplicate_document');
+});

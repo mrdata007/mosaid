@@ -27,6 +27,7 @@ export const bankStatementGrid = defineOp({
   name: 'bank_statements.grid',
   input: z.strictObject({
     clientEventId: id, accountId: id, start: day, end: day, opening: cents, closing: cents,
+    fileSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     rows: z.array(z.tuple([day, z.string().trim().min(1).max(2000), cents, cents.nullable()])).max(5000)
   }),
   output: z.strictObject({ id }),

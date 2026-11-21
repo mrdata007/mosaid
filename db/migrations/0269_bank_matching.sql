@@ -78,6 +78,11 @@ BEGIN
       LEFT JOIN public.suppliers seller ON (seller.company_id,seller.id)=(c,p.supplier_id)
       WHERE p.company_id=c AND p.method<>'cash' AND p.status NOT IN ('bounced','cancelled')
         AND (p.direction='in')=(l.amount_centimes>0)
+        AND (p.status='cleared' OR (p.status_changed_on<=l.booked_on AND NOT EXISTS (
+          SELECT FROM public.bank_matches prior JOIN public.bank_statement_lines line
+            ON (line.company_id,line.id)=(prior.company_id,prior.line_id)
+          WHERE prior.company_id=c AND prior.payment_id=p.id AND prior.undone_at IS NULL AND line.booked_on>l.booked_on
+        )))
     UNION ALL
     SELECT 'deposit',d.id,d.total_centimes,d.deposited_on,d.display_number,NULL
       FROM public.bank_deposits d WHERE d.company_id=c AND d.status='done' AND l.amount_centimes>0

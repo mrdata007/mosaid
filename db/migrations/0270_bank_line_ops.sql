@@ -20,9 +20,10 @@ BEGIN
     IF p.method='cash' OR p.status IN ('cancelled','bounced') THEN RAISE EXCEPTION 'invalid_transition'; END IF;
     CASE p_action
     WHEN 'link' THEN
-      IF p.status<>'cleared' THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+      IF p.status<>'cleared' AND (p.method NOT IN ('cheque','lcn') OR p.status NOT IN ('recorded','deposited'))
+      THEN RAISE EXCEPTION 'invalid_transition'; END IF;
     WHEN 'clear','bounce' THEN
-      IF p.method NOT IN ('cheque','lcn') OR p_amount<>face THEN RAISE EXCEPTION 'invalid_amount'; END IF;
+      IF p.method NOT IN ('cheque','lcn') OR (p_action='bounce' AND p_amount<>face) THEN RAISE EXCEPTION 'invalid_amount'; END IF;
       IF p_action='bounce' THEN incoming := NOT incoming; END IF;
     ELSE RAISE EXCEPTION 'invalid_input';
     END CASE;
@@ -44,6 +45,15 @@ BEGIN
     AND ((p_kind='payment' AND m.payment_id=p_id) OR (p_kind='expense' AND m.expense_id=p_id)
       OR (p_kind='cash_movement' AND m.movement_id=p_id));
   IF p_amount>available THEN RAISE EXCEPTION 'invalid_amount'; END IF;
+  IF p_action='clear' AND p_amount<>available THEN RAISE EXCEPTION 'invalid_amount'; END IF;
+  IF p_action='clear' AND EXISTS (
+    SELECT FROM public.bank_matches prior JOIN public.bank_statement_lines line
+      ON (line.company_id,line.id)=(prior.company_id,prior.line_id)
+    WHERE prior.company_id=c AND prior.payment_id=p_id AND prior.undone_at IS NULL
+      AND line.booked_on>l.booked_on
+  ) THEN RAISE EXCEPTION 'invalid_date'; END IF;
+  IF p_kind='payment' AND p_action='link' AND p.status<>'cleared' AND p_amount=available
+    THEN RAISE EXCEPTION 'invalid_transition'; END IF;
   IF p_action IN ('clear','bounce') THEN
     PERFORM app.set_payment_status(p_id,CASE WHEN p_action='clear' THEN 'cleared'::app.payment_status ELSE 'bounced'::app.payment_status END,l.booked_on);
   END IF;

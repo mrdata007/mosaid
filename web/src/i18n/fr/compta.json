@@ -808,6 +808,11 @@
     "issue_running": "Écart au solde de la ligne",
     "issue_opening": "Écart au solde du relevé précédent",
     "issue_closing": "Écart au solde final",
-    "issue_sequence": "Période déjà couverte ou postérieure déjà enregistrée"
+    "issue_sequence": "Période déjà couverte ou postérieure déjà enregistrée",
+    "file": "Fichier CSV ou Excel (5 Mio maximum)",
+    "partialInstrument": "Rapprocher tout ou partie d’un paiement",
+    "finalCentime": "Confirmer le dernier centime et passer le chèque ou l’effet au statut encaissé",
+    "undoWarning": "L’annulation retire seulement ce lien. Le statut du paiement reste inchangé et les affectations libérées le restent.",
+    "pendingAccountant": "À traiter par le comptable"
   }
 }

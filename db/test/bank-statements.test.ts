@@ -198,11 +198,10 @@ it('reconciles the brief’s slip, outgoing cheque 4471, bank fee and transfer w
   await confirm(f, chequeLine!.id, [{ kind: 'payment', id: outgoing, amount: '4000000', action: 'clear' }]);
   const [paid] = await call<{ status: string; day: string }>(f, 'SELECT status,status_changed_on::text AS day FROM payments WHERE id=$1', [outgoing]);
   expect(paid).toEqual({ status: 'cleared', day: '2025-11-02' });
-  // Explicit test-only VAT and fake evidence entered in the existing expense flow.
-  const expense = await one(f, `SELECT app.propose_expense($1,'test/frais.jpg',NULL,'{"total_centimes":15000,"vat_centimes":0}') AS id`, [randomUUID()]);
-  await call(f, `SELECT app.confirm_expense($1,'{"expense_date":"2025-11-03","paid_from":"bank"}')`, [expense]);
-  expect(await propose(f, feeLine!.id)).toContainEqual({ target_id: expense, action: 'link' });
-  await confirm(f, feeLine!.id, [{ kind: 'expense', id: expense, amount: '15000', action: 'link' }]);
+  expect(feeLine!.accountant_review).toBe(true);
+  expect(await propose(f, feeLine!.id)).toEqual([]);
+  expect(await call(f,'SELECT id FROM app.bank_line_matches($1)',[feeLine!.id])).toEqual([]);
+  expect(await call(f,'SELECT id FROM expenses')).toEqual([]);
   await confirm(f, transferLine!.id, [link(transfer, '5000000')]);
   expect(await call(f, 'SELECT status_changed_on::text AS day FROM payments WHERE id=$1', [transfer])).toEqual([{ day: '2025-11-03' }]);
   expect(await call(f, 'SELECT id FROM app.bank_line_matches($1)', [unknownLine!.id])).toEqual([]);
@@ -231,4 +230,28 @@ it('sets aside CNSS debits at import and allows an unmatched ordinary line to be
   await expect(one(f, 'SELECT app.bank_accountant_once($1,$2,false) AS id', [randomUUID(), tax!.id])).rejects.toThrow('invalid_transition');
   await one(f, 'SELECT app.bank_accountant_once($1,$2,true) AS id', [randomUUID(), other!.id]);
   await expect(confirm(f, other!.id, [link(randomUUID(), '1')])).rejects.toThrow('invalid_transition');
+});
+
+it.each(['cheque', 'lcn'])('links a partial %s, then explicitly clears the remaining centime once', async method => {
+  const f = await fixture();
+  const { customer } = await seedPartners(db, f.company);
+  const payment = await one(f, "SELECT app.record_customer_payment($1,$2,100,'2025-11-01',$3) AS id",
+    [customer, method, JSON.stringify({ number:'FICTIF123', bank_name:'Test', drawer_name:'Fictif', due_date:'2025-11-01' })]);
+  const [early, first, last] = await linesOf(f, await stage(f, [
+    ['2025-11-01','Essai','1',null], ['2025-11-02','FICTIF123','99',null], ['2025-11-03','FICTIF123','1',null]], '12000101'));
+  const status = () => call(f,'SELECT status FROM payments WHERE id=$1',[payment]);
+  const clear = (amount: string) => ({ ...link(payment, amount), action:'clear' });
+  await expect(confirm(f,first!.id,[clear('99')])).rejects.toThrow('invalid_amount');
+  await confirm(f,first!.id,[link(payment,'99')]);
+  expect(await status()).toEqual([{status:'recorded'}]);
+  await expect(confirm(f,early!.id,[clear('1')])).rejects.toThrow('invalid_date');
+  expect(await propose(f,last!.id)).toContainEqual({target_id:payment,action:'clear'});
+  await expect(confirm(f,last!.id,[link(payment,'1')])).rejects.toThrow('invalid_transition');
+  await confirmTwice(f,last!.id,clear('1'));
+  expect(await status()).toEqual([{status:'cleared'}]);
+  const match = await one(f,'SELECT id FROM app.bank_line_matches($1)',[last!.id]);
+  await expect(one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),match])).rejects.toThrow('invalid_transition');
+  const partial = await one(f,'SELECT id FROM app.bank_line_matches($1)',[first!.id]);
+  await one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),partial]);
+  expect(await status()).toEqual([{status:'cleared'}]);
 });

@@ -1,12 +1,14 @@
 import {
   bankAccountant, bankConfirm, bankMarkPersonal, bankMatches, bankStatementGrid, bankStatementLines,
-  bankStatementProposals, bankStatementsList, bankUndo, bankVoid, parseCsv, parseMoney,
+  bankStatementProposals, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, parseCsv, parseMoney,
   statementAccounts, paymentsList, supplierPaymentsList, type OpInput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
+import { ApiFailure } from '../../api/errors';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -55,6 +57,36 @@ function EntryGrid({ accounts, onSaved }: { accounts: { id: string; label: strin
   const client = useApiClient();
   const write = useBankWrite();
   const [bad, setBad] = useState(false);
+  const { transport } = useSession();
+  const [grid, setGrid] = useState('');
+  const [fingerprint, setFingerprint] = useState<string>();
+  const [loading, setLoading] = useState(false);
+  const [uploadError, setUploadError] = useState<unknown>();
+  async function preview(file: File) {
+    setLoading(true);
+    setUploadError(undefined);
+    try {
+      if (file.size > FILE_MAX_BYTES) throw new ApiFailure(413, 'too_large');
+      const upload = transport.upload?.bind(transport);
+      if (!upload) throw new ApiFailure(400, 'unsupported_type');
+      const result = await client.route(() => upload('/v1/bank/statements/preview', file),
+        bankStatementGrid.input.pick({ rows: true, fileSha256: true }).required());
+      const decimal = (value: string | null) => {
+        if (value === null) return '';
+        const cents = BigInt(value);
+        const n = cents < 0n ? -cents : cents;
+        return (cents < 0n ? '-' : '') + String(n / 100n) + '.' + String(n % 100n).padStart(2, '0');
+      };
+      setGrid('sep=;\n' + result.rows.map(([date, label, amount, balance]) =>
+        [date, '"' + label.replaceAll('"', '""') + '"', decimal(amount), decimal(balance)].join(';')).join('\n'));
+      setFingerprint(result.fileSha256);
+      setBad(false);
+    } catch (err) {
+      setUploadError(err);
+    } finally {
+      setLoading(false);
+    }
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -70,7 +102,7 @@ function EntryGrid({ accounts, onSaved }: { accounts: { id: string; label: strin
         if (row.length < 3 || row.length > 4) throw new Error('invalid_input');
         return [row[0]!, row[1]!, money(row[2]!), row[3] ? money(row[3]) : null] as [string, string, string, string | null];
       });
-      input = { accountId: get('account'), start: get('start'), end: get('end'), opening: money(get('opening')), closing: money(get('closing')), rows };
+      input = { fileSha256: fingerprint, accountId: get('account'), start: get('start'), end: get('end'), opening: money(get('opening')), closing: money(get('closing')), rows };
       setBad(false);
     } catch {
       setBad(true);
@@ -78,6 +110,8 @@ function EntryGrid({ accounts, onSaved }: { accounts: { id: string; label: strin
     }
     await write.run(JSON.stringify(input), async clientEventId => {
       const saved = await client.callOp(bankStatementGrid, { ...input, clientEventId });
+      setGrid('');
+      setFingerprint(undefined);
       onSaved(saved.id);
     });
   }
@@ -87,10 +121,13 @@ function EntryGrid({ accounts, onSaved }: { accounts: { id: string; label: strin
     <label>{t('end')} <input name="end" type="date" required /></label>
     <label>{t('opening')} <input name="opening" inputMode="decimal" required /></label>
     <label>{t('closing')} <input name="closing" inputMode="decimal" required /></label>
-    <label>{t('grid')} <textarea name="rows" rows={5} required /></label>
+    <label>{t('file')} <input type="file" accept=".csv,.xlsx" disabled={loading || write.busy}
+      onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void preview(file); }} /></label>
+    {uploadError != null && <ErrorState error={uploadError} />}
+    <label>{t('grid')} <textarea name="rows" rows={5} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)} required /></label>
     {bad && <p role="alert">{t('invalidGrid')}</p>}
     {write.error != null && <ErrorState error={write.error} />}
-    <button className="o-btn o-btn--primary" disabled={write.busy}>{t('check')}</button>
+    <button className="o-btn o-btn--primary" disabled={write.busy || loading}>{t('check')}</button>
   </form></details>;
 }
 
@@ -100,10 +137,11 @@ function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
   const [typed, setTyped] = useState('');
+  const [final, setFinal] = useState(false);
   const write = useBankWrite();
   const client = useApiClient();
   const list = useOp(incoming ? paymentsList : supplierPaymentsList, {
-    filters: ['transfer', 'cleared'], groupBy: null, groupKey: null, limit: 50, offset: 0,
+    filters: ['transfer', 'cheque', 'lcn', 'recorded', 'deposited', 'cleared'], groupBy: null, groupKey: null, limit: 50, offset: 0,
     sort: { field: 'date', dir: 'desc' }, search: query ? { field: 'partner', text: query } : null,
   }, { enabled: open });
   const amount = parseMoney(typed);
@@ -111,21 +149,23 @@ function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean
   async function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!current || !amount.ok || amount.centimes <= 0) return;
-    const item = { kind: 'payment' as const, id: current.id, action: 'link' as const, amount: String(amount.centimes) };
+    const item = { kind: 'payment' as const, id: current.id, action: current.status !== 'cleared' && final ? 'clear' as const : 'link' as const, amount: String(amount.centimes) };
     await write.run(JSON.stringify([lineId, item]), async clientEventId => {
       await client.callOp(bankConfirm, { clientEventId, lineId, items: [item] });
+      setFinal(false);
       setTyped('');
       setSelected('');
     });
   }
-  return <details onToggle={e => setOpen(e.currentTarget.open)}><summary>{t('partial')}</summary>
+  return <details onToggle={e => setOpen(e.currentTarget.open)}><summary>{t('partialInstrument')}</summary>
     {open && <form onSubmit={e => void confirm(e)}>
       <label>{t('partnerSearch')} <input value={query} onChange={e => { setQuery(e.target.value); setSelected(''); }} /></label>
       {list.isError && <ErrorState error={list.error} />}
-      <label>{t('payment')} <select required value={selected} onChange={e => setSelected(e.target.value)}>
+      <label>{t('payment')} <select required value={selected} onChange={e => { setSelected(e.target.value); setFinal(false); }}>
         <option value="">{t('choose')}</option>
         {list.data?.rows.map(row => <option key={row.id} value={row.id}>{row.partnerName} {String(row.year) + '/' + String(row.number)} {amountText(String(row.amountCentimes))}</option>)}
       </select></label>
+      {current && current.status !== 'cleared' && <label><input type="checkbox" checked={final} onChange={e => setFinal(e.target.checked)} />{t('finalCentime')}</label>}
       <label>{t('allocation')} <input required inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} /></label>
       <button className="o-btn" disabled={write.busy || !current || !amount.ok || amount.centimes <= 0}>{t('confirm')}</button>
       {write.error != null && <ErrorState error={write.error} />}
@@ -153,9 +193,10 @@ function Matches({ lineId, balanced, flagged, incoming }: { lineId: string; bala
         }))}>{t('confirm')}</button>}
     </p>)}
     {matches.isError && <ErrorState error={matches.error} />}
+    {matches.isSuccess && matches.data.length === 0 && <p role="status">{t('pendingAccountant')}</p>}
     {matches.data?.map(m => <p key={m.matchId}>{t('matched')}{separator}{t(m.kind)}{separator}{amountText(m.amount)}{separator}{t(m.action)}
-      {mayConfirm && m.action === 'link' && <button type="button" disabled={write.busy}
-        onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button>}
+      {mayConfirm && m.action === 'link' && <span><span>{t('undoWarning')} </span><button type="button" disabled={write.busy}
+        onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button></span>}
     </p>)}
     {mayConfirm && balanced && !flagged && <ManualPayment lineId={lineId} incoming={incoming} />}
     {flagged && <p role="status">{t('accountant')}</p>}

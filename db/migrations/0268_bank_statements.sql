@@ -23,14 +23,15 @@ CREATE TABLE public.bank_statements (
   status text NOT NULL CHECK (status IN ('proposed','needs_check','balanced','reconciled','void')),
   checks jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(checks) = 'array'),
   parser text NOT NULL,
-  document_id uuid,
+  file_sha256 text CHECK (file_sha256 ~ '^[0-9a-f]{64}$'),
   created_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (company_id,id),
   FOREIGN KEY (company_id,account_id) REFERENCES public.bank_accounts(company_id,id),
-  FOREIGN KEY (company_id,document_id) REFERENCES public.drive_documents(company_id,id),
   FOREIGN KEY (company_id,created_by) REFERENCES public.memberships(company_id,user_id)
 );
+CREATE UNIQUE INDEX bank_statements_file ON public.bank_statements(company_id,account_id,file_sha256)
+  WHERE file_sha256 IS NOT NULL AND status<>'void';
 CREATE INDEX bank_statements_period ON public.bank_statements(company_id,account_id,period_end);
 
 CREATE TABLE public.bank_statement_lines (
@@ -101,11 +102,11 @@ END $$;
 -- Typed grid, shared by manual entry and the CSV/XLSX preview. The database
 -- derives every hash, privacy flag and check. Source file bytes never enter SQL.
 CREATE FUNCTION app.bank_statement_grid_once(p_event uuid,p_account uuid,p_start date,p_end date,
-  p_open bigint,p_close bigint,p_rows jsonb) RETURNS uuid
+  p_open bigint,p_close bigint,p_rows jsonb,p_file_sha256 text DEFAULT NULL) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
 DECLARE
   c uuid := app.current_company_id();
-  h text := encode(sha256(convert_to(jsonb_build_array(p_account,p_start,p_end,p_open,p_close,p_rows)::text,'UTF8')),'hex');
+  h text := encode(sha256(convert_to(jsonb_build_array(p_account,p_start,p_end,p_open,p_close,p_rows,p_file_sha256)::text,'UTF8')),'hex');
   v uuid;
   issues jsonb := '[]';
   balance numeric := p_open;
@@ -130,6 +131,9 @@ BEGIN
   IF NOT EXISTS (SELECT FROM public.bank_accounts a WHERE a.company_id=c AND a.id=p_account AND a.active)
     THEN RAISE EXCEPTION 'not_found'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(c::text||p_account::text,268));
+  IF p_file_sha256 !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  IF EXISTS (SELECT FROM public.bank_statements WHERE company_id=c AND account_id=p_account
+    AND file_sha256=p_file_sha256 AND status<>'void') THEN RAISE EXCEPTION 'duplicate_document'; END IF;
   SELECT s.closing_centimes INTO previous FROM public.bank_statements s
     WHERE s.company_id=c AND s.account_id=p_account AND s.period_end<p_start AND s.status IN ('balanced','reconciled')
     ORDER BY s.period_end DESC,s.id LIMIT 1;
@@ -140,8 +144,8 @@ BEGIN
       AND s.status IN ('balanced','reconciled') AND s.period_end>=p_start) THEN
     issues := issues || jsonb_build_object('issue','sequence');
   END IF;
-  INSERT INTO public.bank_statements(company_id,account_id,period_start,period_end,opening_centimes,closing_centimes,status,parser,created_by)
-    VALUES(c,p_account,p_start,p_end,p_open,p_close,'proposed','grid',app.current_user_id()) RETURNING id INTO v;
+  INSERT INTO public.bank_statements(company_id,account_id,period_start,period_end,opening_centimes,closing_centimes,status,parser,file_sha256,created_by)
+    VALUES(c,p_account,p_start,p_end,p_open,p_close,'proposed','grid',p_file_sha256,app.current_user_id()) RETURNING id INTO v;
   SELECT array_agg(DISTINCT token) INTO employee_tokens FROM public.employees e
     CROSS JOIN LATERAL regexp_split_to_table(lower(e.display_name),'[^[:alnum:]]+') token
     WHERE e.company_id=c AND token<>'';
@@ -163,12 +167,12 @@ BEGIN
       AND l.line_hash=digest) THEN RAISE EXCEPTION 'duplicate_document'; END IF;
     -- Classify the original before discarding any RIB. Store only the routing flag.
     accountant_required := translate(lower(description),'àâéèêëîïôùûç','aaeeeeiiouuc') ~
-      '\m(agios|cnss|impots?|taxes?|escompte|echeance[[:space:]]+(de[[:space:]]+)?(pret|credit|emprunt))\M';
+      '\m(frais|commissions?|agios|cnss|impots?|taxes?|escompte|echeance[[:space:]]+(de[[:space:]]+)?(pret|credit|emprunt))\M';
     -- No employee RIB field exists on main. Mask RIB-like numbers for every
     -- viewer, including payroll, and discard the original digits from labels.
     private_line := length(regexp_replace(translate(description,'٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹０１２３４５６７８９','012345678901234567890123456789'), '[^0-9]','','g'))>=24;
     IF private_line THEN description := 'Virement — masqué'; END IF;
-    private_line := private_line OR coalesce(employee_tokens && regexp_split_to_array(lower(description),'[^[:alnum:]]+'),false);
+    private_line := private_line OR description LIKE '%Virement — masqué%' OR coalesce(employee_tokens && regexp_split_to_array(lower(description),'[^[:alnum:]]+'),false);
     INSERT INTO public.bank_statement_lines(company_id,statement_id,line_no,booked_on,label,amount_centimes,printed_centimes,personal,accountant_required,accountant_review,line_hash)
       VALUES(c,v,pos,day,description,amount,printed,private_line,accountant_required,accountant_required,digest);
     balance := balance+amount;
@@ -186,7 +190,7 @@ DO $$
 DECLARE fn text;
 BEGIN
   FOREACH fn IN ARRAY ARRAY['app.bank_lines(uuid)','app.bank_statements_list()',
-    'app.bank_statement_grid_once(uuid,uuid,date,date,bigint,bigint,jsonb)'] LOOP
+    'app.bank_statement_grid_once(uuid,uuid,date,date,bigint,bigint,jsonb,text)'] LOOP
     EXECUTE 'ALTER FUNCTION '||fn||' OWNER TO app_owner';
     EXECUTE 'REVOKE ALL ON FUNCTION '||fn||' FROM PUBLIC';
     EXECUTE 'GRANT EXECUTE ON FUNCTION '||fn||' TO app_user';

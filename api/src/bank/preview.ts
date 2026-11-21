@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { FILE_MAX_BYTES } from '@erp/contract';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { ApiError, mapDbError } from '../errors.js';
-import { enterAsCaller, inTransaction, type ExecDeps } from '../executor.js';
+import { enterAsCaller, inTransaction, runOp, type ExecDeps } from '../executor.js';
+import type { RegistryEntry } from '../op-registry.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { ImportFileError } from '../imports/parse.js';
 import { fileErrorStatus } from '../imports/routes.js';
@@ -14,9 +16,44 @@ interface PreviewDeps extends ExecDeps {
 
 const previewGate = { name: 'bank_statements.preview', shop: false, stepUp: false };
 
+// Keep the accounting cue when dropping a RIB, so SQL can still route the line.
+function previewLabel(label: string): string {
+  if ((label.match(/\p{Nd}/gu)?.length ?? 0) < 24) return label;
+  const folded = label.normalize('NFD').replace(/\p{M}/gu, '');
+  const cue = folded.match(/\b(frais|commissions?|agios|cnss|impots?|taxes?|escompte|echeance\s+(?:de\s+)?(?:pret|credit|emprunt))\b/i);
+  return cue ? cue[0] + ' Virement — masqué' : 'Virement — masqué';
+}
+
 /** Preview belongs only to the authorized uploader. The database repeats the machine
  * checks on import. An original file must never enter the general import-job table. */
-export function registerBankPreview(app: FastifyInstance, deps: PreviewDeps) {
+export function registerBankPreview(app: FastifyInstance, deps: PreviewDeps, gridEntry?: RegistryEntry) {
+  async function authorize(req: FastifyRequest, reply: FastifyReply) {
+    const token = sessionToken(req, deps.cookies);
+    if (!token) return reply.code(401).send({ code: 'no_session' });
+    try {
+      await inTransaction(deps.pool, async conn => {
+        await enterAsCaller(conn, deps, token, previewGate, undefined, { requireFullPlan: true });
+        await conn.query("SELECT app.require_permission('bank.import')");
+      });
+    } catch (err) {
+      const mapped = err instanceof ApiError ? err : mapDbError(err);
+      if (mapped) return reply.code(mapped.status).send({ code: mapped.code });
+      throw err;
+    }
+  }
+
+  // The common JSON route is capped at 64 KiB. Only a bank importer may send a larger grid.
+  if (gridEntry) {
+    app.post('/v1/op/bank_statements.grid', {
+      bodyLimit: FILE_MAX_BYTES, onRequest: authorize,
+      config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } },
+    }, async (req, reply) => {
+      const input = gridEntry.op.input.safeParse(req.body);
+      if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
+      const data = await runOp(deps, gridEntry, sessionToken(req, deps.cookies)!, input.data);
+      return { data };
+    });
+  }
   void app.register(async scope => {
     scope.removeAllContentTypeParsers();
     scope.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: FILE_MAX_BYTES },
@@ -30,30 +67,16 @@ export function registerBankPreview(app: FastifyInstance, deps: PreviewDeps) {
     scope.post('/v1/bank/statements/preview', {
       config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } },
       bodyLimit: FILE_MAX_BYTES,
-      async onRequest(req, reply) {
-        const token = sessionToken(req, deps.cookies);
-        if (!token) return reply.code(401).send({ code: 'no_session' });
-        try {
-          await inTransaction(deps.pool, async conn => {
-            await enterAsCaller(conn, deps, token, previewGate, undefined, { requireFullPlan: true });
-            await conn.query("SELECT app.require_permission('bank.import')");
-          });
-        } catch (err) {
-          const mapped = err instanceof ApiError ? err : mapDbError(err);
-          if (mapped) return reply.code(mapped.status).send({ code: mapped.code });
-          throw err;
-        }
-      },
+      onRequest: authorize,
     }, async (req, reply) => {
       if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ code: 'unsupported_type' });
       try {
         const lines = await readStatement(req.body);
         return {
+          fileSha256: createHash('sha256').update(req.body).digest('hex'),
           rows: lines.map(line => [
             line.date,
-            // Conservative for separated and Arabic-Indic digits. Even the uploader
-            // sees only the redaction in the preview of an account-number-like row.
-            (line.label.match(/\p{Nd}/gu)?.length ?? 0) >= 24 ? 'Virement — masqué' : line.label,
+            previewLabel(line.label),
             line.amount.toString(), line.balance?.toString() ?? null,
           ])
         };

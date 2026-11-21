@@ -21,8 +21,8 @@ export const BANK_STATEMENT_ENTRIES = [
   }),
   registerOp(bankStatementGrid, {
     guard: { permission: 'bank.import' },
-    sql: 'SELECT app.bank_statement_grid_once($1,$2,$3,$4,$5,$6,$7)::text AS id',
-    params: i => [i.clientEventId, i.accountId, i.start, i.end, i.opening, i.closing, JSON.stringify(i.rows)], map: idOf,
+    sql: 'SELECT app.bank_statement_grid_once($1,$2,$3,$4,$5,$6,$7,$8)::text AS id',
+    params: i => [i.clientEventId, i.accountId, i.start, i.end, i.opening, i.closing, JSON.stringify(i.rows), i.fileSha256 ?? null], map: idOf,
   }),
   registerOp(statementAccounts, { guard: view, params: () => [], sql: 'SELECT id::text,label FROM app.statement_accounts()' }),
   registerOp(bankMatches, {
