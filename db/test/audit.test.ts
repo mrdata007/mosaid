@@ -327,6 +327,7 @@ describe('audit meta', () => {
            JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = 'public' AND NOT tg.tgisinternal
             AND (tg.tgfoid = 'app.audit_row'::regproc
+                 OR tg.tgfoid = 'app.audit_row_masked'::regproc
                  OR tg.tgfoid = 'app.audit_bank_account'::regproc)`,
       ),
     );
