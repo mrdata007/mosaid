@@ -289,3 +289,195 @@ describe('0250: project names for the readers of linked documents, details still
     }
   });
 });
+
+describe('R2-T12-001 (0404): SECURITY DEFINER project, task, and timesheet RPCs enforce app.can_see_project', () => {
+  let pm: UserCtx;
+  let stageIdsB: string[] = [];
+  let stageIdsA: string[] = [];
+  let tsLineB = '';
+  let tsLineA = '';
+  let closableVisible = '';
+
+  beforeAll(async () => {
+    const owner = as('owner');
+    const pmRoleId = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('PM Site Scoped')::text AS id`))
+    )[0]!.id;
+    await t.asUser(owner, (q) =>
+      q(`SELECT app.set_role_permissions($1, $2::text[])`, [
+        pmRoleId,
+        ['projects.manage', 'tasks.manage', 'costs.view', 'timesheets.log', 'timesheets.approve', 'projects.close'],
+      ]),
+    );
+    const pmUserId = randomUUID();
+    await t.asAdmin(async (q) => {
+      await q(`INSERT INTO public.users (id, display_name) VALUES ($1, 'PM Scoped')`, [pmUserId]);
+      await q(`INSERT INTO public.memberships (company_id, user_id, role_id, active) VALUES ($1, $2, $3, true)`, [
+        A.companyId,
+        pmUserId,
+        pmRoleId,
+      ]);
+    });
+    // Member of siteA ONLY, NOT siteB, and NO sites.view_all.
+    await t.asUser(owner, (q) =>
+      q(`SELECT app.set_chantier_members($1, $2::jsonb)`, [
+        siteA,
+        JSON.stringify([
+          { user_id: A.userIds.chef_chantier, role: 'chef' },
+          { user_id: pmUserId, role: 'chef' },
+        ]),
+      ]),
+    );
+    pm = { userId: pmUserId, companyId: A.companyId, deviceId: A.deviceId };
+
+    stageIdsB = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`SELECT id::text AS id FROM public.project_task_stages WHERE project_id = $1 ORDER BY position`, [siteB]),
+      )
+    ).map((r) => r.id);
+    stageIdsA = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`SELECT id::text AS id FROM public.project_task_stages WHERE project_id = $1 ORDER BY position`, [siteA]),
+      )
+    ).map((r) => r.id);
+
+    tsLineB = (
+      await t.asUser(owner, (q) =>
+        q<{ id: string }>(
+          `SELECT app.timesheet_log_once($1, $2, $3, $4, '2026-11-20', 45, 'hidden site')::text AS id`,
+          [randomUUID(), prod.e1, siteB, taskSiteB],
+        ),
+      )
+    )[0]!.id;
+    tsLineA = (
+      await t.asUser(owner, (q) =>
+        q<{ id: string }>(
+          `SELECT app.timesheet_log_once($1, $2, $3, $4, '2026-11-20', 45, 'visible site')::text AS id`,
+          [randomUUID(), prod.e1, siteA, taskSiteA],
+        ),
+      )
+    )[0]!.id;
+
+    // A fresh accepted non-chantier project for testing close_project on a visible project.
+    closableVisible = (
+      await t.asUser(owner, (q) =>
+        q<{ id: string }>(`SELECT app.project_create_once($1, 'Projet Closable', 'placeholder:web', '{}'::jsonb)::text AS id`, [
+          randomUUID(),
+        ]),
+      )
+    )[0]!.id;
+    await t.asUser(owner, (q) => q(`SELECT app.accept_project($1, 100000, 20000)`, [closableVisible]));
+  });
+
+  it('rejects hidden chantier B with not_found across all read and write project/task/timesheet RPCs', async () => {
+    // Reads
+    await expect(t.asUser(pm, (q) => q(`SELECT * FROM app.project_journal($1, NULL, NULL, 20)`, [siteB]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.project_sheet($1)`, [siteB]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT * FROM app.project_actuals($1)`, [siteB]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT * FROM app.project_cost_lines($1)`, [siteB]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT * FROM app.project_other_by_kind($1)`, [siteB]))).rejects.toThrow('not_found');
+    const hiddenTaskMin = await t.asUser(pm, (q) => q(`SELECT * FROM app.task_spent_minutes($1::uuid[])`, [[taskSiteB]]));
+    expect(hiddenTaskMin).toEqual([]);
+    const hiddenLineCost = await t.asUser(pm, (q) => q<{ c: string | null }>(`SELECT app.timesheet_line_cost($1)::text AS c`, [tsLineB]));
+    expect(hiddenLineCost[0]!.c).toBeNull();
+
+    // Project writes
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.project_update($1, '{"description":"tampered"}'::jsonb)`, [siteB])),
+    ).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.project_set_health($1, 'off_track')`, [siteB]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.close_project($1)`, [siteB]))).rejects.toThrow('not_found');
+
+    // Stage & task writes
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.task_stage_save($1, NULL, 'Injected', false, false)`, [siteB])),
+    ).rejects.toThrow('not_found');
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.task_stages_reorder($1, $2::uuid[])`, [siteB, [...stageIdsB].reverse()])),
+    ).rejects.toThrow('not_found');
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.task_create_once($1, $2, 'Injected', NULL, '{}'::jsonb)`, [randomUUID(), siteB])),
+    ).rejects.toThrow('not_found');
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.task_update($1, '{"title":"tampered"}'::jsonb)`, [taskSiteB])),
+    ).rejects.toThrow('not_found');
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.task_set_stage($1, $2, NULL)`, [taskSiteB, stageIdsB[1]!])),
+    ).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.task_set_state($1, 'done')`, [taskSiteB]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.task_assign($1, $2::uuid[])`, [taskSiteB, [prod.e1]]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.task_archive($1, true)`, [taskSiteB]))).rejects.toThrow('not_found');
+
+    // Timesheet writes
+    await expect(
+      t.asUser(pm, (q) =>
+        q(`SELECT app.timesheet_log_once($1, $2, $3, NULL, '2026-11-20', 60, 'injected')`, [randomUUID(), prod.e1, siteB]),
+      ),
+    ).rejects.toThrow('not_found');
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.timesheet_update($1, '{"minutes":90}'::jsonb)`, [tsLineB])),
+    ).rejects.toThrow('not_found');
+    await expect(
+      t.asUser(pm, (q) => q(`SELECT app.timesheet_update($1, $2::jsonb)`, [tsLineA, JSON.stringify({ project_id: siteB })])),
+    ).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.timesheet_delete_draft($1)`, [tsLineB]))).rejects.toThrow('not_found');
+    await expect(t.asUser(pm, (q) => q(`SELECT app.timesheet_validate($1::uuid[])`, [[tsLineB]]))).rejects.toThrow('not_found');
+  });
+
+  it('still succeeds on visible chantier siteA and regular projects', async () => {
+    // Reads on siteA and regProject
+    const jA = await t.asUser(pm, (q) => q(`SELECT * FROM app.project_journal($1, NULL, NULL, 20)`, [siteA]));
+    expect(jA.length).toBeGreaterThan(0);
+    const sheetA = await t.asUser(pm, (q) => q<{ s: Record<string, unknown> }>(`SELECT app.project_sheet($1) AS s`, [siteA]));
+    expect(sheetA[0]!.s).toHaveProperty('actual');
+    await t.asUser(pm, (q) => q(`SELECT * FROM app.project_actuals($1)`, [regProject]));
+    await t.asUser(pm, (q) => q(`SELECT * FROM app.project_cost_lines($1)`, [siteA]));
+    await t.asUser(pm, (q) => q(`SELECT * FROM app.project_other_by_kind($1)`, [siteA]));
+    const visTaskMin = await t.asUser(pm, (q) => q<{ minutes: string }>(`SELECT minutes::text FROM app.task_spent_minutes($1::uuid[])`, [[taskSiteA]]));
+    expect(visTaskMin[0]!.minutes).toBe('45');
+
+    // Writes on siteA
+    await t.asUser(pm, (q) => q(`SELECT app.project_update($1, '{"description":"ok"}'::jsonb)`, [siteA]));
+    await t.asUser(pm, (q) => q(`SELECT app.project_set_health($1, 'on_track')`, [siteA]));
+    const newStage = (
+      await t.asUser(pm, (q) => q<{ id: string }>(`SELECT app.task_stage_save($1, NULL, 'Contrôle', false, false)::text AS id`, [siteA]))
+    )[0]!.id;
+    await t.asUser(pm, (q) => q(`SELECT app.task_stages_reorder($1, $2::uuid[])`, [siteA, [...stageIdsA, newStage]]));
+    const createdTask = (
+      await t.asUser(pm, (q) =>
+        q<{ id: string }>(`SELECT app.task_create_once($1, $2, 'Tâche PM', NULL, '{}'::jsonb)::text AS id`, [randomUUID(), siteA]),
+      )
+    )[0]!.id;
+    await t.asUser(pm, (q) => q(`SELECT app.task_update($1, '{"title":"Tâche PM 2"}'::jsonb)`, [createdTask]));
+    await t.asUser(pm, (q) => q(`SELECT app.task_set_stage($1, $2, NULL)`, [createdTask, stageIdsA[1]!]));
+    await t.asUser(pm, (q) => q(`SELECT app.task_set_state($1, 'approved')`, [createdTask]));
+    await t.asUser(pm, (q) => q(`SELECT app.task_assign($1, $2::uuid[])`, [createdTask, [prod.e1]]));
+    await t.asUser(pm, (q) => q(`SELECT app.task_archive($1, true)`, [createdTask]));
+
+    // Timesheet writes on siteA
+    const tsNew = (
+      await t.asUser(pm, (q) =>
+        q<{ id: string }>(
+          `SELECT app.timesheet_log_once($1, $2, $3, $4, '2026-11-20', 30, 'ok')::text AS id`,
+          [randomUUID(), prod.e1, siteA, createdTask],
+        ),
+      )
+    )[0]!.id;
+    await t.asUser(pm, (q) => q(`SELECT app.timesheet_update($1, '{"minutes":60}'::jsonb)`, [tsNew]));
+    const validated = await t.asUser(pm, (q) => q<{ n: number }>(`SELECT app.timesheet_validate($1::uuid[]) AS n`, [[tsNew]]));
+    expect(validated[0]!.n).toBe(1);
+    const tsDel = (
+      await t.asUser(pm, (q) =>
+        q<{ id: string }>(
+          `SELECT app.timesheet_log_once($1, $2, $3, NULL, '2026-11-20', 15, 'del')::text AS id`,
+          [randomUUID(), prod.e1, siteA],
+        ),
+      )
+    )[0]!.id;
+    await t.asUser(pm, (q) => q(`SELECT app.timesheet_delete_draft($1)`, [tsDel]));
+
+    // Close visible project
+    await t.asUser(pm, (q) => q(`SELECT app.close_project($1)`, [closableVisible]));
+  });
+});
+
