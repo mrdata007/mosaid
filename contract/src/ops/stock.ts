@@ -9,6 +9,7 @@ const Reason = z.string().trim().min(1).max(500);
 export const stockPost = defineOp({
   name: 'stock.post',
   input: z.strictObject({
+    clientEventId: Id.nullable().optional(),
     itemId: Id,
     locationId: Id,
     batchId: Id.nullable().optional(),
@@ -21,6 +22,7 @@ export const stockPost = defineOp({
     projectId: Id.nullable().optional(),
   }),
   output: IdAnswer,
+  stepUp: true,
 });
 
 // ---- Inventaire writes (0054: the existing functions wrapped for an idempotent clientEventId, as the

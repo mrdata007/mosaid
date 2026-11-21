@@ -1080,6 +1080,7 @@ function allowedFor(r: Role, g: Guard): boolean {
   if (g === 'member' || g === 'member_no_shop') return true;
   if (g === 'owner') return r === 'owner';
   if (g === 'users_admin') return held.includes('users.manage');
+  if ('anyOf' in g) return r === 'owner' || g.anyOf.some((c) => held.includes(c));
   return held.includes(g.permission);
 }
 
@@ -1132,8 +1133,10 @@ describe('Task 4 cases through the API', () => {
     const r = await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece, photoPath: fileRef() });
     expect(r.status).toBe(200);
     const id = (r.body.data as { id: string }).id;
-    const items = (await op('items.list', SHOP)).body.data as { id: string; code: string; qtyBase: string }[];
-    expect(items.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
+    const items = (await op('items.list', SHOP)).body.data as { id: string; code: string; qtyBase: string | null }[];
+    expect(items.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: null });
+    const officeItems = (await op('items.list', tok(A, 'office'))).body.data as { id: string; code: string; qtyBase: string | null }[];
+    expect(officeItems.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
     expect(await op('items.save', tok(A, 'worker'), { id, name: 'x' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('items.save', tok(B, 'office'), { id, name: 'x' })).toEqual({ status: 404, body: { code: 'not_found' } });
     // A photo that is not a file:<uuid> never reaches the database (0041).
@@ -1178,7 +1181,8 @@ describe('shop probe: every registry op as the shop phone', () => {
       got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
       // The shop account here sits on the worker role: a shop op its role lacks (receipts.draft needs
       // purchases.draft, held by Magasin) is refused by the database, with the same code.
-      want[e.op.name] = e.op.shop && allowedFor('worker', e.guard) ? 'ok' : '403 forbidden_role';
+      const shopAllowed = allowedFor('worker', e.guard) || (typeof e.guard === 'object' && 'anyOf' in e.guard && e.guard.allowShop === true);
+      want[e.op.name] = e.op.shop && shopAllowed ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
   }, 240_000); // one call per registry op (as the plan-gate sweeps): times out at 30 s under load

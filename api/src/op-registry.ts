@@ -15,7 +15,13 @@ import type { MasterKey } from './files/crypto.js';
  * api/test/setup-ops.test.ts runs every op for every template role and compares the real answer
  * with this declaration.
  */
-export type Guard = 'member' | 'member_no_shop' | 'owner' | 'users_admin' | { readonly permission: string };
+export type Guard =
+  | 'member'
+  | 'member_no_shop'
+  | 'owner'
+  | 'users_admin'
+  | { readonly permission: string }
+  | { readonly anyOf: readonly string[]; readonly allowShop?: boolean };
 
 export interface OpPreparation {
   readonly conn: DbConn;

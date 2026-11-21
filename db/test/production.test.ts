@@ -488,8 +488,9 @@ describe('material usage', () => {
 });
 
 describe('employees and visibility', () => {
-  it('list_employee_faces() as worker -> 2 rows, no cost column; worker select on employees -> 0 rows', async () => {
-    const faces = await t.asUser(worker(), (q) => q<Record<string, unknown>>('SELECT * FROM app.list_employee_faces()'));
+  it('list_employee_faces() as personal worker -> forbidden_role; as office -> 2 rows, no cost column; worker select on employees -> 0 rows', async () => {
+    await expect(t.asUser(worker(), (q) => q('SELECT * FROM app.list_employee_faces()'))).rejects.toThrow(/forbidden_role/);
+    const faces = await t.asUser(office(), (q) => q<Record<string, unknown>>('SELECT * FROM app.list_employee_faces()'));
     expect(faces.length).toBe(2);
     expect(Object.keys(faces[0]!).sort()).toEqual(['display_name', 'face_photo_path', 'id']);
     const rows = await t.asUser(worker(), (q) => q<{ n: number }>('SELECT count(*)::int AS n FROM employees'));
@@ -571,9 +572,9 @@ describe('cross-company', () => {
     const n = await t.asUser(bOffice, (q) => q<{ n: number }>(`SELECT app.auto_pause_open_steps(now()) AS n`));
     expect(n[0]!.n).toBe(0);
 
-    const faces = await t.asUser(bWorker, (q) => q<{ display_name: string }>('SELECT display_name FROM app.list_employee_faces()'));
+    const faces = await t.asUser(bOffice, (q) => q<{ display_name: string }>('SELECT display_name FROM app.list_employee_faces()'));
     expect(faces.map((f) => f.display_name).sort()).toEqual(['E1', 'E2']);
-    const bFaceIds = await t.asUser(bWorker, (q) => q<{ id: string }>('SELECT id::text FROM app.list_employee_faces()'));
+    const bFaceIds = await t.asUser(bOffice, (q) => q<{ id: string }>('SELECT id::text FROM app.list_employee_faces()'));
     expect(bFaceIds.map((f) => f.id).sort()).toEqual([pB.e1, pB.e2].sort());
 
     for (const sql of [

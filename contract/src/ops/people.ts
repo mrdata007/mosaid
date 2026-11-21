@@ -324,6 +324,7 @@ export const employeesSetWage = defineOp({
   name: 'employees.set_wage',
   input: z.strictObject({ employeeId: Id, hourlyCostCentimes: z.number().int().min(0).max(100_000_000) }),
   output: Ok,
+  stepUp: true,
 });
 
 /**

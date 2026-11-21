@@ -31,8 +31,8 @@ export const itemsList = defineOp({
       minQtyBase: Decimal.nullable(),
       tracksBatches: z.boolean(),
       active: z.boolean(),
-      /** Quantity in stock, all locations, in the base unit. */
-      qtyBase: Decimal,
+      /** Quantity in stock, all locations, in the base unit; null without stock/sales/purchases/production.manage permissions. */
+      qtyBase: Decimal.nullable(),
       /** Sale price per base unit in the company's current mode (with / without VAT); null without sale_prices.view (the shop phone never holds it). */
       salePriceCentimes: z.number().int().nullable(),
       saleVatRateBp: z.number().int().nullable(),

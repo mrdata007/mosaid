@@ -30,8 +30,12 @@ describe('contracts ops', () => {
     expect(new Set(ALL_OPS.map((o) => o.name)).size).toBe(ALL_OPS.length);
   });
 
-  it('only decomptes.create_invoice needs the PIN', () => {
-    expect(CONTRACTS_OPS.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['decomptes.create_invoice']);
+  it('money-touching contract ops need the PIN', () => {
+    expect(CONTRACTS_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
+      'amendments.approve',
+      'decomptes.create_invoice',
+      'decomptes.record_approved',
+    ]);
     expect(CONTRACTS_OPS.some((o) => o.shop)).toBe(false);
   });
 

@@ -288,4 +288,50 @@ describe('0250: project names for the readers of linked documents, details still
       expect(ms, role).toBeLessThan(300);
     }
   });
+
+  it('0402 (X1-005): worker assigned to one task on a project sees ONLY that task (never sibling tasks) and never chantier site stores in locations', async () => {
+    const owner = as('owner');
+    // Link worker user to an employee record and assign that employee to taskMine, NOT to taskOther.
+    const workerEmp = (
+      await t.asUser(owner, (q) =>
+        q<{ id: string }>(`SELECT app.save_employee($1::jsonb)::text AS id`, [
+          JSON.stringify({ display_name: 'Worker Task', face_photo_path: 'file:00000000-0000-4000-8000-000000000099', user_id: A.userIds.worker }),
+        ]),
+      )
+    )[0]!.id;
+    const taskMine = (
+      await t.asUser(owner, (q) =>
+        q<{ id: string }>(`SELECT app.task_create_once($1, $2, 'Ma tâche assignée', NULL, $3::jsonb)::text AS id`, [
+          randomUUID(),
+          regProject,
+          JSON.stringify({ assignee_ids: [workerEmp] }),
+        ]),
+      )
+    )[0]!.id;
+    const taskOther = (
+      await t.asUser(owner, (q) =>
+        q<{ id: string }>(`SELECT app.task_create_once($1, $2, 'Tâche collègue', NULL, $3::jsonb)::text AS id`, [
+          randomUUID(),
+          regProject,
+          JSON.stringify({ assignee_ids: [prod.e1] }),
+        ]),
+      )
+    )[0]!.id;
+
+    // Worker sees the project name (because assigned to taskMine), but ONLY taskMine in project_tasks (never taskReg or taskOther).
+    const wProjects = await t.asUser(as('worker'), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.projects'));
+    expect(wProjects.map((r) => r.id)).toEqual([regProject]);
+
+    const wTasks = await t.asUser(as('worker'), (q) => q<{ id: string }>('SELECT id::text AS id FROM public.project_tasks'));
+    expect(wTasks.map((r) => r.id)).toEqual([taskMine]);
+
+    const wAssignees = await t.asUser(as('worker'), (q) => q<{ task_id: string }>('SELECT task_id::text AS task_id FROM public.project_task_assignees'));
+    expect(wAssignees.map((r) => r.task_id)).toEqual([taskMine]);
+
+    // Worker never sees chantier site stores in public.locations.
+    const wLocs = await t.asUser(as('worker'), (q) => q<{ kind: string }>('SELECT kind::text AS kind FROM public.locations'));
+    expect(wLocs.some((l) => l.kind === 'site')).toBe(false);
+    const ownerLocs = await t.asUser(owner, (q) => q<{ kind: string }>('SELECT kind::text AS kind FROM public.locations'));
+    expect(ownerLocs.some((l) => l.kind === 'site')).toBe(true);
+  });
 });
