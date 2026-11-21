@@ -1,4 +1,4 @@
-import { bankStatementGrid, bankStatementLines, bankStatementProposals, bankStatementsList } from '@erp/contract';
+import { bankConfirm,bankUndo,bankVoid,bankMarkPersonal,statementAccounts,bankMatches,bankStatementGrid, bankStatementLines, bankStatementProposals, bankStatementsList } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf } from '../rows.js';
 
@@ -17,11 +17,22 @@ export const BANK_STATEMENT_ENTRIES = [
   registerOp(bankStatementProposals, {
     guard: view, params: i => [i.lineId],
     sql: `SELECT target_kind AS kind,target_id::text AS id,amount_centimes::text AS amount,reference_hit AS "referenceHit",
-      partner_hit AS "partnerHit",days_apart AS "daysApart" FROM app.bank_proposals($1)`,
+      partner_hit AS "partnerHit",days_apart AS "daysApart",action,reference FROM app.bank_line_choices($1)`,
   }),
   registerOp(bankStatementGrid, {
     guard: { permission: 'bank.import' },
     sql: 'SELECT app.bank_statement_grid_once($1,$2,$3,$4,$5,$6,$7)::text AS id',
     params: i => [i.clientEventId,i.accountId,i.start,i.end,i.opening,i.closing,JSON.stringify(i.rows)], map: idOf,
   }),
+  registerOp(statementAccounts,{guard:view,params:()=>[],sql:'SELECT id::text,label FROM app.statement_accounts()'}),
+  registerOp(bankMatches,{guard:view,params:i=>[i.lineId],sql:`SELECT id::text AS "matchId",target_kind AS kind,
+    target_id::text AS id,amount_centimes::text AS amount,action FROM app.bank_line_matches($1)`}),
+  registerOp(bankConfirm,{guard:{permission:'bank.reconcile'},params:i=>[i.clientEventId,i.lineId,JSON.stringify(i.items)],
+    sql:'SELECT app.bank_confirm_once($1,$2,$3)::text AS id',map:idOf}),
+  registerOp(bankUndo,{guard:{permission:'bank.reconcile'},params:i=>[i.clientEventId,i.matchId],
+    sql:'SELECT app.bank_undo_once($1,$2)::text AS id',map:idOf}),
+  registerOp(bankVoid,{guard:{permission:'bank.reconcile'},params:i=>[i.clientEventId,i.statementId],
+    sql:'SELECT app.bank_void_once($1,$2)::text AS id',map:idOf}),
+  registerOp(bankMarkPersonal,{guard:{permission:'bank.import'},params:i=>[i.clientEventId,i.lineId],
+    sql:'SELECT app.bank_mark_personal_once($1,$2)::text AS id',map:idOf}),
 ] as const;

@@ -352,7 +352,9 @@ export const MATRIX: readonly Probe[] = [
   { code: 'bank.import', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
     PERFORM app.bank_statement_grid_once(gen_random_uuid(),gen_random_uuid(),current_date,current_date,0,0,'[]');
     EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
-  { code: 'bank.reconcile', deny: 'forbidden_role', kind: 'call', run: q => q("SELECT app.require_permission('bank.reconcile')") },
+  { code: 'bank.reconcile', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
+    PERFORM app.bank_confirm_once(gen_random_uuid(),gen_random_uuid(),'[{}]');
+    EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
 ];
 
 let t: TestDb;

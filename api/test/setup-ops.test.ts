@@ -1074,6 +1074,13 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bank_accounts.deactivate': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
   'bank_accounts.set_default': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
   // sage-task-3
+  'bank_statements.accounts': async () => ({}),
+  'bank_statements.matches': async () => ({ lineId: randomUUID() }),
+  'bank_statements.confirm': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(),
+    items: [{kind:'payment',id:randomUUID(),amount:'1',action:'clear'}] }),
+  'bank_statements.undo': async () => ({ clientEventId: randomUUID(), matchId: randomUUID() }),
+  'bank_statements.void': async () => ({ clientEventId: randomUUID(), statementId: randomUUID() }),
+  'bank_statements.personal': async () => ({ clientEventId: randomUUID(), lineId: randomUUID() }),
   'bank_statements.list': async () => ({}),
   'bank_statements.lines': async () => ({ statementId: randomUUID() }),
   'bank_statements.proposals': async () => ({ lineId: randomUUID() }),

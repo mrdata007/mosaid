@@ -32,6 +32,17 @@ export const bankStatementGrid = defineOp({
 export const bankStatementProposals = defineOp({
   name: 'bank_statements.proposals', input: line,
   output: z.array(z.strictObject({ kind: z.enum(['payment','deposit','expense','cash_movement']), id, amount: cents,
-    referenceHit: z.boolean(), partnerHit: z.boolean(), daysApart: z.int().nonnegative() })),
+    action: z.enum(['link','clear','bounce']), reference: z.string(), referenceHit: z.boolean(), partnerHit: z.boolean(), daysApart: z.int().nonnegative() })),
 });
-export const BANK_STATEMENT_OPS = [bankStatementsList, bankStatementLines, bankStatementProposals, bankStatementGrid] as const;
+const result = z.strictObject({ id });
+const event = z.strictObject({ clientEventId: id });
+const allocation = z.strictObject({ kind: z.enum(['payment','deposit','expense','cash_movement']), id,
+  amount: z.string().regex(/^[1-9]\d{0,18}$/), action: z.enum(['link','clear','bounce']) });
+export const bankConfirm = defineOp({ name:'bank_statements.confirm', stepUp:true,
+  input:event.extend({lineId:id,items:z.array(allocation).min(1).max(50)}), output:result });
+export const bankUndo = defineOp({name:'bank_statements.undo',stepUp:true,input:event.extend({matchId:id}),output:result});
+export const bankVoid = defineOp({name:'bank_statements.void',stepUp:true,input:event.extend({statementId:id}),output:result});
+export const bankMarkPersonal = defineOp({name:'bank_statements.personal',input:event.extend({lineId:id}),output:result});
+export const statementAccounts = defineOp({name:'bank_statements.accounts',input:z.strictObject({}),output:z.array(result.extend({label:z.string()}))});
+export const bankMatches = defineOp({name:'bank_statements.matches',input:line,output:z.array(allocation.extend({matchId:id}))});
+export const BANK_STATEMENT_OPS = [bankStatementsList, bankStatementLines, bankStatementProposals, bankStatementGrid,bankConfirm,bankUndo,bankVoid,bankMarkPersonal,statementAccounts,bankMatches] as const;

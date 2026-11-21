@@ -16,7 +16,7 @@ beforeAll(async()=>{
   const b=await seedCompany(t,'API relevés fictifs B');
   const session=(company:typeof a,userId=company.userIds.owner)=>({companyId:company.companyId,userId,deviceId:company.deviceId,pinVerifiedAt:new Date()});
   pool=poolFor(t);
-  app=buildServer({db:pool,config:testConfig(),sessions:fakeSessions({a:session(a),b:session(b),worker:session(a,a.userIds.worker)})});
+  app=buildServer({db:pool,config:testConfig(),sessions:fakeSessions({a:session(a),b:session(b),stale:{...session(a),pinVerifiedAt:null},worker:session(a,a.userIds.worker)})});
   const key=randomUUID();
   await t.asAdmin(async q=>{
     await q('INSERT INTO company_file_keys(id,company_id,wrapped_key) VALUES ($1,$2,$3)',[key,a.companyId,'test:'+Buffer.alloc(60).toString('base64')]);
@@ -39,4 +39,19 @@ it('enforces tenant and importer permission and returns the original id on repla
   const rows=(await op('bank_statements.lines','a',{statementId})).json().data;
   expect(rows).toMatchObject([{amount:'125',label:'Fictif'}]);
   expect((await op('bank_statements.proposals','worker',{lineId:rows[0].id})).statusCode).toBe(403);
+});
+
+it('requires a fresh PIN and bank reconciliation rights for confirm and undo',async()=>{
+  const body={clientEventId:randomUUID(),lineId:randomUUID(),items:[{kind:'payment',id:randomUUID(),amount:'100',action:'clear'}]};
+  for(const [name,input] of [['confirm',body],['undo',{clientEventId:randomUUID(),matchId:randomUUID()}]] as const){
+    expect((await op('bank_statements.'+name,'stale',input)).json().code).toBe('pin_required');
+    expect((await op('bank_statements.'+name,'worker',input)).json().code).toBe('forbidden_role');
+  }
+});
+
+it('does not expose any other tenant’s bank accounts, candidates or reconciliation history',async()=>{
+  for(const [name,payload] of [['proposals',{lineId:randomUUID()}],['matches',{lineId:randomUUID()}],['accounts',{}]] as const){
+    expect((await op('bank_statements.'+name,'b',payload)).json().data).toEqual([]);
+    expect((await op('bank_statements.'+name,'worker',payload)).statusCode).toBe(403);
+  }
 });
