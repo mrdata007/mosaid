@@ -217,7 +217,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await pinIfAsked(owner);
   await expect(owner.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
   await owner.getByRole('button', { name: 'Gagné' }).click();
-  await owner.getByRole('dialog', { name: 'Marché gagné ?' }).getByRole('button', { name: 'Confirmer' }).click();
+  await owner.getByRole('dialog', { name: 'Marché gagné ?' }).getByRole('button', { name: 'Gagné' }).click();
   await expect(owner.getByRole('button', { name: 'Gagné' })).toHaveCount(0);
   expect((await ok(op<{ stage: string; winningAmountCentimes: number }>(owner, 'tenders.get', { tenderId: id }))).stage).toBe('gagne');
 
