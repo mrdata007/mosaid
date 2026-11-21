@@ -276,6 +276,23 @@ describe('a night of import with the override', () => {
     expect(s.published).toEqual({ new: 10, known: 0 });
   });
 
+  it('the portal "unavailable" (503) three times in a row: stop for now, not halted, nothing more asked', async () => {
+    const ok = await fixture('detail-ok.html');
+    const m = memStore();
+    const clock = new FakeClock(casablancaAt(1));
+    const base = portal(ROBOTS_403, ok);
+    const p = fakePortal((path) => (/refConsultation=90000[3-9]/.test(path) ? { status: 503, body: 'Service Unavailable' } : base(path)), clock);
+    const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
+    const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST), log: () => {} });
+    const alerts: string[] = [];
+    const s = await runImport({ store: m.store, fetcher, clock, limits: lim, listPath: LIST, rawDir: null, log: () => {}, alert: (a) => alerts.push(a), override: OVERRIDE });
+    expect(s.stopped).toBe('error');
+    expect(p.calls.filter((c) => c.path.includes('EntrepriseDetailsConsultation'))).toHaveLength(2 + 3);
+    expect(m.published).toHaveLength(2); // what was read is kept
+    expect(alerts.some((a) => a.includes('unavailable'))).toBe(true);
+    expect(m.runs.at(-1)!.status).toBe('error'); // not halted: the next run goes on
+  });
+
   it('the full sweep stops reading after N closed notices in a row (the list runs latest deadline first)', async () => {
     const ok = await fixture('detail-ok.html');
     const closed = ok.replace(/09\/12\/2030/g, '09/12/2029');

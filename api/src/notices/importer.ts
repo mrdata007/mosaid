@@ -151,6 +151,7 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
       notices.length = 0;
     };
     let closedRun = 0;
+    let unavailableRun = 0;
     const known = new Set(stopped === null ? await store.known(keys.map((k) => `${k.org}/${k.ref}`)) : []);
     summary.knownBefore = known.size;
     for (const k of keys) {
@@ -164,10 +165,26 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
       if (r.kind === 'disallowed') continue;
       summary.read++;
       if (r.kind === 'error') {
+        // The portal says it is unavailable (502 / 503 / 504, or no answer): three in a row -> stop for
+        // now, politely (not a refusal, nothing halted); a next run picks up where this one stopped.
+        const unavailable = r.status === null || r.status === 502 || r.status === 503 || r.status === 504;
+        if (unavailable) {
+          // not a page we could not read: the portal itself is away (never counts for the 20 % rule)
+          summary.read--;
+          unavailableRun++;
+          if (unavailableRun >= 3) {
+            deps.alert('ALERT notice import: the portal answers "unavailable" (502 / 503 / 504 / no answer) three times in a row; stopped for now');
+            stopped = 'error';
+            break;
+          }
+          continue;
+        }
+        unavailableRun = 0;
         // A page we could not GET (404, 500, timeout, too big) counts as unreadable for the 20 % rule
         // but is NOT published: its key stays unknown and is asked again another night.
         summary.unreadable++;
       } else {
+        unavailableRun = 0;
         const n = parseNoticePage(k, r.body);
         if (deps.rawDir) {
           const dir = join(deps.rawDir, today);
