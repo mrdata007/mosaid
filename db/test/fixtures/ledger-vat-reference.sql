@@ -1,4 +1,5 @@
--- TEST-ONLY reference for ledger-vat-speed.test.ts: the per-document loops of 0241 as they were before speed fix B (commit 03b600fa),
+-- TEST-ONLY reference for ledger-vat-speed.test.ts: the per-document loops of the VAT figures as they were before speed fix B
+-- (commit 03b600fa), carrying the 0314 / 0315 review fixes (exact cumulative VAT on instalments, cash ceiling as of p_as_of, monotone split),
 -- renamed app._ref_vat_sales / app._ref_vat_ded_rows. They are NOT in any migration and never run in production.
 CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
   RETURNS TABLE (r_line text, r_rate integer, r_base bigint, r_vat bigint, r_flag text)
@@ -19,7 +20,6 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
     v_vp       bigint;
     v_n        integer;
     v_sum_a    bigint;
-    v_sum_rnd  numeric;
     v_pen      bigint;
     v_pen_full bigint;
     v_full     boolean;
@@ -61,7 +61,7 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
         ) x
        GROUP BY x.rate, x.kind;
 
-    -- Regime encaissement: per document, the VAT settled at p_as_of (0036 rule, D7 a, c, d, e, f).
+    -- Regime encaissement: per document, exact cumulative VAT settled at p_as_of (bounded by invoiced VAT).
     FOR d IN
       SELECT i.id, i.kind::text AS kind, i.invoice_date, i.ttc_centimes AS ttc, i.vat_centimes AS vat
         FROM public.invoices i
@@ -106,9 +106,8 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
       v_vp := greatest(v_v - v_rs, 0);
       CONTINUE WHEN v_tp <= 0;
 
-      SELECT count(*), coalesce(sum(al.amount_centimes), 0),
-             coalesce(sum(round(al.amount_centimes::numeric * v_vp / v_tp)), 0)
-        INTO v_n, v_sum_a, v_sum_rnd
+      SELECT count(*), coalesce(sum(al.amount_centimes), 0)
+        INTO v_n, v_sum_a
         FROM public.payment_allocations al
         CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff,
                                    app._ledger_vat_pay_end(al.company_id, al.payment_id) AS ended) x
@@ -120,9 +119,6 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
                   AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > x.eff));
       CONTINUE WHEN v_n = 0;
 
-      -- Penalty: the set-off counts as a payment, on the day of the first counted payment.
-      -- The penalty holdback always counts toward "fully paid" (the last allocation takes the rest); its own share is declared at the
-      -- first payment only while penalty_vat_due is on (verdict Task 13 F1: off means "with the last payment", never "not at all").
       v_pen := 0;
       v_pen_full := 0;
       IF d.kind = 'invoice' THEN
@@ -134,7 +130,6 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
       END IF;
       v_tot_a := v_sum_a + v_pen;
       v_full := v_sum_a + v_pen_full >= v_tp;
-      -- A décompte invoice with a withholding holdback, fully paid, and no recorded withholding counted: its VAT is never declared.
       IF d.kind = 'invoice' AND v_full AND v_rs > 0 AND NOT EXISTS (
            SELECT 1 FROM public.ledger_vat_withholdings w
             WHERE w.company_id = p_company AND w.invoice_id = d.id AND w.withheld_on >= b AND w.withheld_on <= p_as_of
@@ -142,8 +137,9 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
         r_line := 'flag:withholding_not_recorded'; r_rate := 0; r_base := 0; r_vat := v_rs; r_flag := 'withholding_not_recorded';
         RETURN NEXT;
       END IF;
+      -- Exact cumulative VAT entitlement bounded by v_vp (never accumulates per-allocation rounding drift).
       v_s := CASE WHEN v_full THEN v_vp
-                  ELSE (v_sum_rnd + round(v_pen::numeric * v_vp / v_tp))::bigint END;
+                  ELSE least(v_vp, greatest(0, round(v_tot_a::numeric * v_vp / v_tp)::bigint)) END;
 
       IF d.kind = 'opening' THEN
         v_rates := ARRAY[v_rate]; v_vats := ARRAY[v_v]; v_bases := ARRAY[d.ttc - v_v]; v_kinds := ARRAY[NULL::text];
@@ -171,11 +167,12 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
               ) z GROUP BY z.rate, z.kind
           ) y;
       END IF;
-      v_shares := app._ledger_vat_split(v_s, v_vats);
+      v_shares := app._ledger_vat_split_mono(v_s, v_vats);
       FOR i IN 1 .. coalesce(array_length(v_rates, 1), 0) LOOP
         r_line := CASE WHEN d.kind = 'opening' THEN 'old_invoice' WHEN v_rates[i] = 0 THEN 'exempt:' || v_kinds[i] ELSE 'sales' END;
         r_rate := v_rates[i];
-        r_base := CASE WHEN v_full THEN v_bases[i] ELSE round(v_bases[i]::numeric * v_tot_a / v_tp)::bigint END;
+        r_base := CASE WHEN v_full THEN v_bases[i]
+                       ELSE least(v_bases[i], greatest(0, round(v_bases[i]::numeric * v_tot_a / v_tp)::bigint)) END;
         r_vat := v_shares[i];
         r_flag := v_flag;
         RETURN NEXT;
@@ -235,54 +232,53 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
   $$;
 
 CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
-  RETURNS TABLE (r_kind text, r_doc uuid, r_pay uuid, r_eff date, r_rate integer, r_assets boolean, r_base bigint, r_vat bigint,
-                 r_lost bigint, r_prorata integer, r_excluded text, r_flag text)
+  RETURNS TABLE (r_kind text, r_doc uuid, r_pay uuid, r_eff date, r_rate integer, r_assets boolean,
+                 r_base bigint, r_vat bigint, r_lost bigint, r_prorata integer, r_excluded text, r_flag text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
     b          date;
-    d          record;
-    a          record;
     v_acc_all  uuid[];
     v_acc_ass  uuid[];
+    d          record;
+    a          record;
+    v_ids      uuid[];
     v_rates    integer[];
     v_assets   boolean[];
     v_vats     bigint[];
     v_bases    bigint[];
-    v_n        integer;
-    v_cn_total bigint;
     v_t        bigint;
     v_v        bigint;
-    v_flag     text;
+    v_cn_total bigint;
     v_cum_a    bigint;
-    v_rnd      numeric;
-    v_s_prev   bigint;
     v_s_cum    bigint;
-    v_share    bigint;
-    v_l_prev   bigint;
+    v_s_prev   bigint;
     v_l_cum    bigint;
-    v_over     bigint;
-    v_lost_i   bigint;
     v_sp       bigint[];
     v_sc       bigint[];
     v_lp       bigint[];
     v_lc       bigint[];
+    v_share    bigint;
+    v_over     bigint;
+    v_lost_i   bigint;
     v_miss     text;
+    v_flag     text;
     v_ov       public.ledger_opening_vat;
-    v_ids      uuid[];
+    v_n        integer;
     i          integer;
   BEGIN
     SELECT s.books_start INTO b FROM public.ledger_settings s WHERE s.company_id = p_company;
     IF b IS NULL THEN
       RETURN;
     END IF;
-    SELECT coalesce(array_agg(DISTINCT r.account_id), '{}') INTO v_acc_all FROM public.ledger_account_rules r
+    SELECT coalesce(array_agg(DISTINCT r.account_id), '{}'),
+           coalesce(array_agg(DISTINCT r.account_id) FILTER (WHERE r.key = 'vat_deductible_assets'), '{}')
+      INTO v_acc_all, v_acc_ass
+      FROM public.ledger_account_rules r
      WHERE r.company_id = p_company AND r.key IN ('vat_deductible', 'vat_deductible_assets');
-    SELECT coalesce(array_agg(DISTINCT r.account_id), '{}') INTO v_acc_ass FROM public.ledger_account_rules r
-     WHERE r.company_id = p_company AND r.key = 'vat_deductible_assets';
 
-    -- Bills: by the allocations of cleared payments (same rule as sales); cash above the ceiling loses its VAT share.
+    -- Supplier bills (regular and opening).
     FOR d IN
       SELECT s.id, s.kind::text AS kind, s.supplier_id, s.supplier_ref, s.invoice_date, s.total_centimes AS total
         FROM public.supplier_invoices s
@@ -329,7 +325,7 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
       SELECT coalesce(sum(x), 0) INTO v_v FROM unnest(v_vats) x;
       CONTINUE WHEN v_t <= 0;
       v_n := array_length(v_rates, 1);
-      v_cum_a := 0; v_rnd := 0; v_s_prev := 0; v_l_prev := 0; v_l_cum := 0;
+      v_cum_a := 0; v_s_prev := 0; v_l_cum := 0;
       v_sp := array_fill(0::bigint, ARRAY[v_n]); v_lp := array_fill(0::bigint, ARRAY[v_n]);
 
       FOR a IN
@@ -348,22 +344,23 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
          ORDER BY x.eff, p.created_at, al.id
       LOOP
         v_cum_a := v_cum_a + a.amt;
-        v_rnd := v_rnd + round(a.amt::numeric * v_v / v_t);
-        v_s_cum := CASE WHEN v_cum_a >= v_t THEN v_v ELSE v_rnd::bigint END;
+        -- Exact cumulative VAT entitlement bounded by v_v (never accumulates per-allocation rounding drift).
+        v_s_cum := CASE WHEN v_cum_a >= v_t THEN v_v
+                        ELSE least(v_v, greatest(0, round(v_cum_a::numeric * v_v / v_t)::bigint)) END;
         v_share := v_s_cum - v_s_prev;
         v_over := 0;
         IF a.method = 'cash' THEN
-          v_over := app._ledger_vat_cash_over(p_company, d.supplier_id, a.paid_on, a.pts, a.pid, a.pamt);
+          v_over := app._ledger_vat_cash_over(p_company, d.supplier_id, a.paid_on, a.pts, a.pid, a.pamt, p_as_of);
         END IF;
         v_lost_i := CASE WHEN v_over > 0 THEN round(v_share::numeric * v_over / a.pamt)::bigint ELSE 0 END;
         v_l_cum := v_l_cum + v_lost_i;
-        v_sc := app._ledger_vat_split(v_s_cum, v_vats);
-        v_lc := app._ledger_vat_split(v_l_cum, v_vats);
+        v_sc := app._ledger_vat_split_mono(v_s_cum, v_vats);
+        v_lc := app._ledger_vat_split_mono(v_l_cum, v_vats);
         FOR i IN 1 .. v_n LOOP
           r_kind := CASE WHEN d.kind = 'opening' THEN 'old_bill' ELSE 'bill' END;
           r_doc := d.id; r_pay := a.pid; r_eff := a.eff; r_rate := v_rates[i]; r_assets := v_assets[i];
-          r_base := (CASE WHEN v_cum_a >= v_t THEN v_bases[i] ELSE round(v_bases[i]::numeric * v_cum_a / v_t)::bigint END)
-                    - (CASE WHEN v_cum_a - a.amt >= v_t THEN v_bases[i] ELSE round(v_bases[i]::numeric * (v_cum_a - a.amt) / v_t)::bigint END);
+          r_base := (CASE WHEN v_cum_a >= v_t THEN v_bases[i] ELSE least(v_bases[i], greatest(0, round(v_bases[i]::numeric * v_cum_a / v_t)::bigint)) END)
+                    - (CASE WHEN v_cum_a - a.amt >= v_t THEN v_bases[i] ELSE least(v_bases[i], greatest(0, round(v_bases[i]::numeric * (v_cum_a - a.amt) / v_t)::bigint)) END);
           r_vat := v_sc[i] - v_sp[i];
           r_lost := v_lc[i] - v_lp[i];
           r_prorata := (app._ledger_vat_cfg(p_company, a.eff)).vat_prorata_bp;
@@ -404,7 +401,7 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
       v_miss := app._ledger_vat_missing(p_company, d.supplier_id, NULL, false);
       v_over := 0;
       IF d.paid_from = 'cash' AND d.supplier_id IS NOT NULL AND d.total > 0 THEN
-        v_over := app._ledger_vat_cash_over(p_company, d.supplier_id, d.expense_date, d.ts, d.id, d.total);
+        v_over := app._ledger_vat_cash_over(p_company, d.supplier_id, d.expense_date, d.ts, d.id, d.total, p_as_of);
       END IF;
       FOR i IN 1 .. array_length(v_rates, 1) LOOP
         r_kind := 'expense'; r_doc := d.id; r_pay := NULL; r_eff := d.expense_date; r_rate := v_rates[i]; r_assets := v_assets[i];

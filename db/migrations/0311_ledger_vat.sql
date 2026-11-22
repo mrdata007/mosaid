@@ -228,6 +228,85 @@ CREATE FUNCTION app._ledger_vat_split(p_total bigint, p_weights bigint[]) RETURN
   END
   $$;
 
+-- Split p_total over non-negative p_weights so that the parts add up to p_total, part i <= p_weights[i], and the parts for
+-- p_total + 1 are each >= the parts for p_total (house monotone). Seats ranked by p_weights[i] / (2k + 1) (Webster), ties to
+-- the lowest index. Negative weights or totals (reversals), or a total above the weights' sum: the largest-remainder split.
+CREATE FUNCTION app._ledger_vat_split_mono(p_total bigint, p_weights bigint[]) RETURNS bigint[]
+  LANGUAGE plpgsql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    n      integer := coalesce(array_length(p_weights, 1), 0);
+    s      bigint[];
+    v_sum  numeric := 0;
+    v_got  bigint := 0;
+    v_cmp  numeric;
+    bi     integer;
+    wj     integer;
+    i      integer;
+    v_turn integer := 0;
+  BEGIN
+    IF n = 0 THEN
+      RETURN '{}'::bigint[];
+    END IF;
+    s := array_fill(0::bigint, ARRAY[n]);
+    IF p_total IS NULL OR p_total = 0 THEN
+      RETURN s;
+    END IF;
+    FOR i IN 1 .. n LOOP
+      IF p_weights[i] IS NULL OR p_weights[i] < 0 THEN
+        RETURN app._ledger_vat_split(p_total, p_weights);
+      END IF;
+      v_sum := v_sum + p_weights[i];
+    END LOOP;
+    IF p_total < 0 OR v_sum = 0 OR p_total > v_sum THEN
+      RETURN app._ledger_vat_split(p_total, p_weights);
+    END IF;
+    IF p_total = v_sum THEN
+      RETURN p_weights;
+    END IF;
+    -- Start from the lower quotas, then fill with the best next seats.
+    FOR i IN 1 .. n LOOP
+      s[i] := floor(p_total::numeric * p_weights[i] / v_sum)::bigint;
+      v_got := v_got + s[i];
+    END LOOP;
+    WHILE v_got < p_total LOOP
+      bi := NULL;
+      FOR i IN 1 .. n LOOP
+        IF s[i] < p_weights[i]
+           AND (bi IS NULL OR p_weights[i]::numeric * (2 * s[bi] + 1) > p_weights[bi]::numeric * (2 * s[i] + 1)) THEN
+          bi := i;
+        END IF;
+      END LOOP;
+      s[bi] := s[bi] + 1;
+      v_got := v_got + 1;
+    END LOOP;
+    -- Exchange until the worst seat held ranks above the best seat not held (then the set is exactly the top p_total).
+    LOOP
+      v_turn := v_turn + 1;
+      EXIT WHEN v_turn > 10000;
+      bi := NULL;
+      wj := NULL;
+      FOR i IN 1 .. n LOOP
+        IF s[i] < p_weights[i]
+           AND (bi IS NULL OR p_weights[i]::numeric * (2 * s[bi] + 1) > p_weights[bi]::numeric * (2 * s[i] + 1)) THEN
+          bi := i;
+        END IF;
+        IF s[i] > 0
+           AND (wj IS NULL OR p_weights[i]::numeric * (2 * s[wj] - 1) <= p_weights[wj]::numeric * (2 * s[i] - 1)) THEN
+          wj := i;
+        END IF;
+      END LOOP;
+      EXIT WHEN bi IS NULL OR wj IS NULL OR bi = wj;
+      v_cmp := p_weights[bi]::numeric * (2 * s[wj] - 1) - p_weights[wj]::numeric * (2 * s[bi] + 1);
+      EXIT WHEN NOT (v_cmp > 0 OR (v_cmp = 0 AND bi < wj));
+      s[bi] := s[bi] + 1;
+      s[wj] := s[wj] - 1;
+    END LOOP;
+    RETURN s;
+  END
+  $$;
+
 -- The VAT settings in force on a day. Without any history row the company's current settings apply.
 CREATE FUNCTION app._ledger_vat_cfg(p_company uuid, p_date date) RETURNS public.ledger_vat_settings_history
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -340,12 +419,15 @@ CREATE FUNCTION app._ledger_vat_mode_code(p_method text) RETURNS text
 
 -- The part of one cash payment (or cash expense) to a supplier that is above the daily or the monthly ceiling, in order of
 -- (date, recorded at, id). Mode off: 0. Mode all: the whole amount when any part is above. Mode excess: the part above.
-CREATE FUNCTION app._ledger_vat_cash_over(p_company uuid, p_supplier uuid, p_date date, p_ts timestamptz, p_id uuid, p_amount bigint) RETURNS bigint
+CREATE FUNCTION app._ledger_vat_cash_over(
+  p_company uuid, p_supplier uuid, p_date date, p_ts timestamptz, p_id uuid, p_amount bigint, p_as_of date
+) RETURNS bigint
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
     g       public.ledger_vat_settings_history := app._ledger_vat_cfg(p_company, p_date);
+    v_as_of date := coalesce(p_as_of, p_date);
     v_day   bigint;
     v_month bigint;
     v_over  bigint;
@@ -360,12 +442,18 @@ CREATE FUNCTION app._ledger_vat_cash_over(p_company uuid, p_supplier uuid, p_dat
       FROM (
         SELECT p.paid_on AS d, p.created_at AS ts, p.id, p.amount_centimes AS amt
           FROM public.payments p
+          CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(p.company_id, p.id) AS eff,
+                                     app._ledger_vat_pay_end(p.company_id, p.id) AS ended) x
          WHERE p.company_id = p_company AND p.direction = 'out' AND p.supplier_id = p_supplier AND p.method::text = 'cash'
-           AND p.status::text <> 'cancelled'
+           AND x.eff IS NOT NULL AND x.eff <= v_as_of
+           AND (x.ended IS NULL OR x.ended > v_as_of)
         UNION ALL
         SELECT e.expense_date, coalesce(e.decided_at, e.proposed_at), e.id, e.total_centimes
           FROM public.expenses e
-         WHERE e.company_id = p_company AND e.supplier_id = p_supplier AND e.paid_from = 'cash' AND e.status::text = 'confirmed'
+         WHERE e.company_id = p_company AND e.supplier_id = p_supplier AND e.paid_from = 'cash'
+           AND e.expense_date <= v_as_of
+           AND (e.status::text = 'confirmed'
+                OR (e.status::text = 'cancelled' AND e.cancelled_at IS NOT NULL AND app._casablanca_day(e.cancelled_at) > v_as_of))
       ) ev;
     v_over := greatest(
       least(p_amount, greatest(0, v_day + p_amount - g.cash_deduction_day_limit_centimes)),
@@ -375,6 +463,15 @@ CREATE FUNCTION app._ledger_vat_cash_over(p_company uuid, p_supplier uuid, p_dat
     END IF;
     RETURN v_over;
   END
+  $$;
+
+CREATE OR REPLACE FUNCTION app._ledger_vat_cash_over(
+  p_company uuid, p_supplier uuid, p_date date, p_ts timestamptz, p_id uuid, p_amount bigint
+) RETURNS bigint
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT app._ledger_vat_cash_over(p_company, p_supplier, p_date, p_ts, p_id, p_amount, p_date)
   $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -531,18 +628,18 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
                   AND coalesce(a.released_on, app._casablanca_day(a.released_at)) > x.eff))
     ),
     s4 AS MATERIALIZED (
-      SELECT q.*, g.sum_a, g.sum_rnd,
+      SELECT q.*, g.sum_a,
              -- The penalty holdback always counts toward "fully paid" (the last allocation takes the rest); its own share is declared
              -- at the first payment only while penalty_vat_due is on (verdict Task 13 F1: off means "with the last payment").
              CASE WHEN q.pen_due THEN q.pen_full ELSE 0::bigint END AS pen
         FROM s3 q
-        JOIN (SELECT a.id, sum(a.amt)::bigint AS sum_a, sum(round(a.amt::numeric * z.vp / z.tp)) AS sum_rnd
+        JOIN (SELECT a.id, sum(a.amt)::bigint AS sum_a
                 FROM al a JOIN s3 z ON z.id = a.id GROUP BY a.id) g ON g.id = q.id
     ),
     s5 AS MATERIALIZED (
       SELECT q.*, q.sum_a + q.pen AS tot_a, (q.sum_a + q.pen_full >= q.tp) AS is_full,
              CASE WHEN q.sum_a + q.pen_full >= q.tp THEN q.vp
-                  ELSE (q.sum_rnd + round(q.pen::numeric * q.vp / q.tp))::bigint END AS sv
+                  ELSE least(q.vp, greatest(0, round(q.tot_a::numeric * q.vp / q.tp)::bigint)) END AS sv  -- exact cumulative entitlement bounded by the invoiced VAT (0314 finding 1)
         FROM s4 q
     ),
     ln AS (
@@ -580,7 +677,7 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
         FROM s5 s LEFT JOIN arr r ON r.id = s.id
     ),
     fin2 AS (
-      SELECT f.*, app._ledger_vat_split(f.sv, f.vats) AS shares FROM fin f
+      SELECT f.*, app._ledger_vat_split_mono(f.sv, f.vats) AS shares FROM fin f
     ),
     -- (b) Advances: the part of a counted customer payment not allocated at p_as_of, taxed on its day at its own rate.
     adv AS MATERIALIZED (
@@ -619,7 +716,8 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
     UNION ALL
     SELECT CASE WHEN f.kind = 'opening' THEN 'old_invoice' WHEN f.rates[gs.i] = 0 THEN 'exempt:' || f.kinds[gs.i] ELSE 'sales' END,
            f.rates[gs.i],
-           CASE WHEN f.is_full THEN f.bases[gs.i] ELSE round(f.bases[gs.i]::numeric * f.tot_a / f.tp)::bigint END,
+           CASE WHEN f.is_full THEN f.bases[gs.i]
+                ELSE least(f.bases[gs.i], greatest(0, round(f.bases[gs.i]::numeric * f.tot_a / f.tp)::bigint)) END,
            f.shares[gs.i], f.flag
       FROM fin2 f CROSS JOIN LATERAL generate_series(1, coalesce(array_length(f.rates, 1), 0)) AS gs (i)
     UNION ALL
@@ -747,13 +845,12 @@ CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date)
       SELECT f.id AS doc, f.kind, f.idate, f.t, f.v, f.n, f.rates, f.assets, f.vats, f.bases, f.flag, f.miss,
              a.aid, a.amt, a.pid, a.eff, a.pts, a.pamt,
              (sum(a.amt) OVER w)::bigint AS cum_a,
-             sum(round(a.amt::numeric * f.v / f.t)) OVER w AS rnd,
-             CASE WHEN a.method = 'cash' THEN app._ledger_vat_cash_over(p_company, f.supplier_id, a.paid_on, a.pts, a.pid, a.pamt) ELSE 0::bigint END AS over
+             CASE WHEN a.method = 'cash' THEN app._ledger_vat_cash_over(p_company, f.supplier_id, a.paid_on, a.pts, a.pid, a.pamt, p_as_of) ELSE 0::bigint END AS over
         FROM al a JOIN bfin f ON f.id = a.doc
       WINDOW w AS (PARTITION BY f.id ORDER BY a.eff, a.pts, a.aid ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
     ),
     l2 AS (
-      SELECT q.*, CASE WHEN q.cum_a >= q.t THEN q.v ELSE q.rnd::bigint END AS s_cum FROM l1 q
+      SELECT q.*, CASE WHEN q.cum_a >= q.t THEN q.v ELSE least(q.v, greatest(0, round(q.cum_a::numeric * q.v / q.t)::bigint)) END AS s_cum FROM l1 q
     ),
     l3 AS (
       SELECT q.*, q.s_cum - coalesce(lag(q.s_cum) OVER w, 0) AS share
@@ -769,7 +866,7 @@ CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date)
       WINDOW w AS (PARTITION BY q.doc ORDER BY q.eff, q.pts, q.aid ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
     ),
     l6 AS (
-      SELECT q.*, app._ledger_vat_split(q.s_cum, q.vats) AS sc, app._ledger_vat_split(q.l_cum, q.vats) AS lc FROM l5 q
+      SELECT q.*, app._ledger_vat_split_mono(q.s_cum, q.vats) AS sc, app._ledger_vat_split_mono(q.l_cum, q.vats) AS lc FROM l5 q
     ),
     l7 AS (
       SELECT q.*, coalesce(lag(q.sc) OVER w, array_fill(0::bigint, ARRAY[q.n])) AS sp,
@@ -780,8 +877,8 @@ CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date)
     brow AS (
       SELECT CASE WHEN l.kind = 'opening' THEN 'old_bill' ELSE 'bill' END AS r_kind, l.doc AS r_doc, l.pid AS r_pay, l.eff AS r_eff,
              l.rates[gs.i] AS r_rate, l.assets[gs.i] AS r_assets,
-             (CASE WHEN l.cum_a >= l.t THEN l.bases[gs.i] ELSE round(l.bases[gs.i]::numeric * l.cum_a / l.t)::bigint END)
-               - (CASE WHEN l.cum_a - l.amt >= l.t THEN l.bases[gs.i] ELSE round(l.bases[gs.i]::numeric * (l.cum_a - l.amt) / l.t)::bigint END) AS r_base,
+             (CASE WHEN l.cum_a >= l.t THEN l.bases[gs.i] ELSE least(l.bases[gs.i], greatest(0, round(l.bases[gs.i]::numeric * l.cum_a / l.t)::bigint)) END)
+               - (CASE WHEN l.cum_a - l.amt >= l.t THEN l.bases[gs.i] ELSE least(l.bases[gs.i], greatest(0, round(l.bases[gs.i]::numeric * (l.cum_a - l.amt) / l.t)::bigint)) END) AS r_base,
              l.sc[gs.i] - l.sp[gs.i] AS r_vat, l.lc[gs.i] - l.lp[gs.i] AS r_lost,
              c.vat_prorata_bp AS r_prorata, l.miss AS r_excluded, l.flag AS r_flag,
              1 AS g, l.idate AS k1, l.doc AS k2, l.eff AS k3, l.pts AS k4, l.aid AS k5, gs.i::bigint AS k6, 0 AS k7
@@ -812,7 +909,7 @@ CREATE FUNCTION app._ledger_vat_ded_rows(p_company uuid, p_as_of date)
     exo AS MATERIALIZED (
       SELECT x.id, x.expense_date, x.total,
              CASE WHEN x.paid_from = 'cash' AND x.supplier_id IS NOT NULL AND x.total > 0
-                  THEN app._ledger_vat_cash_over(p_company, x.supplier_id, x.expense_date, x.ts, x.id, x.total) ELSE 0::bigint END AS over,
+                  THEN app._ledger_vat_cash_over(p_company, x.supplier_id, x.expense_date, x.ts, x.id, x.total, p_as_of) ELSE 0::bigint END AS over,
              nullif(array_to_string(ARRAY[
                CASE WHEN sp.id IS NULL OR btrim(coalesce(sp.ice, '')) = '' THEN 'ICE manquant' END,
                CASE WHEN sp.id IS NULL OR btrim(coalesce(sp.tax_id, '')) = '' THEN 'IF manquant' END], ', '), '') AS miss
@@ -1932,6 +2029,8 @@ ALTER FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer, text) OWNE
 ALTER FUNCTION app._ledger_vat_missing(uuid, uuid, text, boolean) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_mode_code(text) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint, date) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_vat_split_mono(bigint, bigint[]) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_cfgs(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_pays(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_vat_sales(uuid, date) OWNER TO app_owner;
@@ -1964,6 +2063,8 @@ REVOKE EXECUTE ON FUNCTION app._ledger_vat_exempt_kind(uuid, uuid, uuid, integer
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_missing(uuid, uuid, text, boolean) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_mode_code(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_cash_over(uuid, uuid, date, timestamptz, uuid, bigint, date) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._ledger_vat_split_mono(bigint, bigint[]) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_cfgs(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_pays(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._ledger_vat_sales(uuid, date) FROM PUBLIC;
