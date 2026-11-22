@@ -17,6 +17,7 @@ Running in the background, no attention needed: the timezone-proof fixes for 6 t
 
 ## Next (in this order)
 
+0. **Landing page** (right after the redesign deploy): real screenshots of the new app instead of the drawn mock-ups (demo company with invented figures, never a customer's data), remove the "Accueil · Société Exemple SARL" and "Données fictives" labels, and Said becomes Mosaid IA. Landing session; deploy with Ali's yes.
 1. Merge the ledger into main after Codex's SHIP. It stays **off** for customers.
 2. **Move keys to GitHub's encrypted Secrets** (Ali's yes on the list of names first). Company data stays off GitHub.
 3. Review and merge Codex **F1** Arabic emails, **F2** plan gate gaps and **F3** e-invoice discounts, when their READYs come.
