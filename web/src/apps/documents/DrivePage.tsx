@@ -5,6 +5,7 @@
 // Charger opens the system's file picker (no upload dialog in the reference); each file is sent as raw bytes
 // (POST /v1/files?id=<uuid>&kind=drive, 25 MB) then drive_documents.create with an event id; a failed file keeps
 // both ids and is offered again with "Réessayer". Cards never fetch a file (type icon only, gap V-DO-1).
+import { folderLabel } from './folder-label';
 import { driveDocumentsAggregate, driveDocumentsCreate, driveDocumentsList, driveFoldersList, driveTagsList, driveUsage, VAULT_DOC_TYPES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
@@ -30,7 +31,7 @@ import type { LabelKey, ViewType } from '../registry';
 import { uploadKey, uploadThen } from './events';
 import { FileIcon, FolderIcon } from './icons';
 import { InspectorSummary, Inspector, refusalKey, openFile } from './Inspector';
-import { canPreview, docName, driveRefusalOf, fileKind, isCancelledLink, folderLabel, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
+import { canPreview, docName, driveRefusalOf, fileKind, isCancelledLink, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
 export const PAGE_SIZE = 80;
