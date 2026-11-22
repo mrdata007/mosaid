@@ -3,17 +3,19 @@
 // same bytes is the same file), then bills.attach_file. A bill's file is set ONCE: another file afterwards is
 // refused (already_decided); a file already used by another document is refused (file_in_use). The Checker
 // rule is unchanged by the file: a bill made without a file still needs its approval.
-import { billsAttachFile, billsConfirm, FILE_MAX_BYTES, FileUploadAnswer, locationsList } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsUpdate, FILE_MAX_BYTES, FileUploadAnswer, locationsList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { request } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
+import type { Bill } from './fournisseurs';
 import { MoneyEvent, RefusalLine, useMoneyWrite } from './money';
 
 const k = (s: string) => `compta:attach.${s}` as LabelKey;
@@ -168,6 +170,78 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string }; onClo
       ) : (
         <RefusalLine refusal={w.refusal} />
       )}
+    </Dialog>
+  );
+}
+
+
+const linkKey = (s: string) => `compta:bills.returnLinks.${s}` as LabelKey;
+const billLineLabel = (line: Bill['lines'][number]) => `${line.position}. ${line.description ?? ''}`;
+
+export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const ids = useId();
+  const original = useOp(billsGet, { billId: rec.correctsId ?? rec.id }, { enabled: !!rec.correctsId });
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const saving = useRef(false);
+  const originalLineLinks = Object.entries(choices).map(([lineId, originalLineId]) => ({ lineId, originalLineId: originalLineId || null }));
+  const lines = original.data?.lines;
+
+  async function save() {
+    if (!originalLineLinks.length || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setError(false);
+    try {
+      await client.callOp(billsUpdate, { billId: rec.id, header: {}, lines: null, originalLineLinks });
+      await queryClient.invalidateQueries();
+      onClose();
+    } catch {
+      setError(true);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={label(linkKey('title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(linkKey('save')), primary: true, disabled: busy || !lines || !originalLineLinks.length, onClick: () => void save() },
+        { label: label('compta:money.cancel'), onClick: onClose },
+      ]}
+    >
+      {original.isPending && <p role="status">{label('compta:money.working')}</p>}
+      {!original.isPending && !lines && <p role="alert">{label(linkKey('loadError'))}</p>}
+      {lines && rec.lines.map((line) => {
+        if (!line.id) return null;
+        const id = line.id;
+        const candidates = lines.filter((l) => l.id && l.itemId === line.itemId && l.vatRateBp === line.vatRateBp);
+        return (
+          <div key={id} className="o-field">
+            <label className="o-field__label" htmlFor={`${ids}-${id}`}>
+              {billLineLabel(line)}
+              {line.lineTotalCentimes !== null && <Money centimes={line.lineTotalCentimes} />}
+            </label>
+            <select
+              id={`${ids}-${id}`}
+              value={choices[id] ?? line.originalLineId ?? ''}
+              disabled={busy || !candidates.length}
+              onChange={(e) => setChoices({ ...choices, [id]: e.target.value })}
+            >
+              <option value="">{label(linkKey(candidates.length ? 'automatic' : 'noMatch'))}</option>
+              {candidates.map((l) => <option key={l.id} value={l.id}>{billLineLabel(l)}</option>)}
+            </select>
+          </div>
+        );
+      })}
+      {error && <p role="alert">{label(linkKey('saveError'))}</p>}
     </Dialog>
   );
 }

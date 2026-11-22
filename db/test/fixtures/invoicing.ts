@@ -85,6 +85,32 @@ export async function approveInvoiceText(t: TestDb, c: InvoicingCo, invoice: str
   await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check($1, true)', [check]));
 }
 
+/**
+ * Saves the Art. 145 exemption evidence (0543) on the draft's 0 % lines that have none yet,
+ * through the ordinary draft save. `article` is one CGI article for every such line, or one per
+ * 0 % line in position order. Call it after the last line replacement and before the text check.
+ */
+export async function addZeroRateEvidence(
+  t: TestDb,
+  who: UserCtx,
+  invoice: string,
+  article: '91' | '92' | '94' | ('91' | '92' | '94')[] = '92',
+  reference = 'Attestation d exoneration (test)',
+): Promise<void> {
+  const zero = await t.asUser(who, (q) =>
+    q<{ id: string; has: boolean }>(
+      'SELECT id::text AS id, vat_exemption_article IS NOT NULL AS has FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0 ORDER BY position',
+      [invoice],
+    ),
+  );
+  const entries = zero
+    .map((l, i) => ({ line_id: l.id, article: Array.isArray(article) ? article[i]! : article, reference, has: l.has }))
+    .filter((e) => !e.has)
+    .map(({ has: _has, ...e }) => e);
+  if (!entries.length) return;
+  await t.asUser(who, (q) => q("SELECT app.update_invoice_draft($1, '{}', NULL, $2::jsonb)", [invoice, JSON.stringify(entries)]));
+}
+
 export async function postInvoice(t: TestDb, who: UserCtx, invoice: string, location: string | null = null): Promise<number> {
   const rows = await t.asUser(who, (q) => q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]));
   return rows[0]!.v;
