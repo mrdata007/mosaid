@@ -220,7 +220,6 @@ describe('first-day guide', () => {
   });
 });
 
-
 it('rejects a guide observation after the browser cookie switches session or company', async () => {
   const before = await seedCompany(db, 'Société du premier onglet');
   const after = await seedCompany(db, 'Société du second onglet');
@@ -229,14 +228,14 @@ it('rejects a guide observation after the browser cookie switches session or com
     const pin = '483920';
     const first = await ownerPhone(db, auth, before.companyId, before.userIds.owner, pin);
     const second = await ownerPhone(db, auth, after.companyId, after.userIds.owner, pin);
-    const address = (name: string, token: string, proof?: string) => auth.inject({
+    const address = (name: string, token: string, proof?: string, payload: object = {}) => auth.inject({
       method: 'POST',
       url: `/v1/op/${name}`,
       headers: {
         'x-mosaid-web': '1', origin: 'https://app.test.ma', cookie: `__Host-mo_sess=${token}`,
         ...(proof !== undefined ? { [SESSION_PROOF_HEADER]: proof } : {}),
       },
-      payload: {},
+      payload,
     });
     const observed = await address('onboarding.status', first.token!);
     expect(observed.statusCode).toBe(200);
@@ -248,22 +247,31 @@ it('rejects a guide observation after the browser cookie switches session or com
 
     const renewed = await post(auth, '/v1/auth/login', { deviceSecret: first.secret, pin });
     expect(renewed.status).toBe(200);
-    for (const token of [first.token!, second.token!, String(renewed.body.token)]) {
-      const omitted = await address('onboarding.hide', token);
-      expect([omitted.statusCode, omitted.json()]).toEqual([409, { code: 'stale' }]);
-    }
-    for (const token of [second.token!, String(renewed.body.token)]) {
-      const stale = await address('onboarding.hide', token, proof);
-      expect([stale.statusCode, stale.json()]).toEqual([409, { code: 'stale' }]);
+    const deferral = { key: 'data', later: true };
+    for (const [name, payload] of [['onboarding.hide', {}], ['onboarding.set_later', deferral]] as const) {
+      for (const token of [first.token!, second.token!, String(renewed.body.token)]) {
+        const omitted = await address(name, token, undefined, payload);
+        expect([omitted.statusCode, omitted.json()]).toEqual([409, { code: 'stale' }]);
+      }
+      for (const token of [second.token!, String(renewed.body.token)]) {
+        const stale = await address(name, token, proof, payload);
+        expect([stale.statusCode, stale.json()]).toEqual([409, { code: 'stale' }]);
+      }
     }
     expect(await flags(before)).toEqual([]);
     expect(await flags(after)).toEqual([]);
+
+    const deferred = await address('onboarding.set_later', first.token!, proof, deferral);
+    expect([deferred.statusCode, deferred.json()]).toEqual([200, { data: { ok: true } }]);
+    expect(await post(auth, '/v1/op/onboarding.set_later', { key: 'team', later: true }, first.token))
+      .toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await flags(before)).toEqual([{ hidden: false, data_later: true, team_later: true }]);
 
     const acknowledgments = await Promise.all([
       address('onboarding.hide', first.token!, proof), address('onboarding.hide', first.token!, proof),
     ]);
     for (const answer of acknowledgments) expect([answer.statusCode, answer.json()]).toEqual([200, { data: { ok: true } }]);
-    expect(await flags(before)).toEqual([{ hidden: true, data_later: false, team_later: false }]);
+    expect(await flags(before)).toEqual([{ hidden: true, data_later: true, team_later: true }]);
     expect(await flags(after)).toEqual([]);
   } finally {
     await auth.close();

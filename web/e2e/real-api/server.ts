@@ -1,13 +1,15 @@
 // The real API (W4 routes, unchanged code from api/src) on a throw-away in-memory database (PGlite, all
 // db/migrations applied), for `npm run e2e:api`. Invented company only; nothing is kept after it stops.
 // Run with api's tsx: node ../api/node_modules/tsx/dist/cli.mjs e2e/real-api/server.ts
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { makePasswordHasher } from '../../../api/src/auth/password.js';
 import { makePinHasher } from '../../../api/src/auth/pin.js';
 import { adminEnrolment } from '../../../api/src/cli/create-company.js';
+import { issueStaffSheet } from '../../../api/src/cli/onboarding.js';
 import { singleConnectionPool } from '../../../api/src/db.js';
 import { buildServer } from '../../../api/src/server.js';
 import { parseMasterKey } from '../../../api/src/files/crypto.js';
@@ -20,6 +22,7 @@ const PORT = Number(process.env.MOSAID_E2E_API_PORT ?? process.env.E2E_API_PORT 
 const CONTROL_PORT = Number(process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081);
 const ORIGIN = process.env.MOSAID_E2E_WEB_ORIGIN ?? process.env.E2E_WEB_ORIGIN ?? 'http://localhost:4173';
 const STATE_FILE = process.env.E2E_STATE_FILE ?? join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
+const ONBOARDING_OWNER_PHONE = '+212612345687';
 
 const t = await createTestDb();
 const company = await seedCompany(t, 'Atelier Démo E2E');
@@ -29,15 +32,22 @@ const partners = await seedPartners(t, company);
 // W4 Achats: two stock items (Planche bois, Vis; base unit piece) for the purchase order the browser makes
 await seedCatalog(t, company.companyId);
 const pepper = randomBytes(32).toString('hex');
+const pins = makePinHasher(pepper, { cost: 1024 });
 
 // Test clock: the harness (not the API) moves the API clock forward so the step-up window expires.
 // The database keeps real time, so the test resets the shift before the PIN is sent again.
 let shiftMs = 0;
+let onboardingRecoveryCode: string | undefined;
 const now = () => new Date(Date.now() + shiftMs);
 createServer((req, res) => {
   const m = /^\/advance\?ms=(\d+)$/.exec(req.url ?? '');
   if (req.method === 'POST' && m) shiftMs += Number(m[1]);
   if (req.method === 'POST' && req.url === '/reset') shiftMs = 0;
+  if (req.method === 'GET' && req.url === '/onboarding-recovery-code') {
+    res.statusCode = onboardingRecoveryCode ? 200 : 404;
+    res.end(onboardingRecoveryCode);
+    return;
+  }
   // V7 check: the company's order totals straight from SQL (not through any op), for the pivot to equal
   const sums = /^\/sql\/orders\?from=(\d{4}-\d{2}-\d{2})&to=(\d{4}-\d{2}-\d{2})$/.exec(req.url ?? '');
   if (req.method === 'GET' && sums) {
@@ -122,9 +132,13 @@ const app = buildServer({
     // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
     filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 'e2e'),
   },
-  pins: makePinHasher(pepper, { cost: 1024 }),
+  pins,
+  recoverySender: {
+    async send(message) {
+      if (message.to === ONBOARDING_OWNER_PHONE && message.purpose === 'recovery') onboardingRecoveryCode = message.code;
+    },
+  },
 });
-await app.listen({ host: '127.0.0.1', port: PORT });
 
 // A second device of the owner (a phone, Bearer): the browser will revoke it, a step-up operation.
 const phoneCode = await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e phone' });
@@ -176,5 +190,36 @@ const importsCode = await adminEnrolment(t.db, { companyId: company.companyId, u
 // Marchés recommandations / Analyse: the owner's own browser
 const recoCodes = { owner: await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e reco owner' }) };
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode }));
+// Phase B onboarding: separate people who have never signed in, with no seeded legal details or data.
+const onboardingCompany = await seedCompany(t, 'Compagnie Premiers pas E2E');
+const lockedCompany = await seedCompany(t, 'Compagnie bloquée E2E');
+const sharedPin = await pins.hash('482913');
+const shopId = randomUUID();
+await t.asAdmin(async (q) => {
+  await q('UPDATE users SET display_name = $2 WHERE id = $1', [onboardingCompany.userIds.owner, 'Nadia Exemple']);
+  await q('UPDATE users SET display_name = $2 WHERE id = $1', [onboardingCompany.userIds.production, 'أمين مثال']);
+  await q('INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, $2)', [onboardingCompany.userIds.owner, ONBOARDING_OWNER_PHONE]);
+  await q("UPDATE companies SET plan_state = 'locked' WHERE id = $1", [lockedCompany.companyId]);
+  await q("INSERT INTO users (id, display_name, is_shop_account) VALUES ($1, 'Tablette E2E', true)", [shopId]);
+  await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [onboardingCompany.companyId, shopId, onboardingCompany.roleIds.worker]);
+  // Face selection needs a valid face reference and a PIN, with no earlier login. The tiles render initials.
+  const sharedPeople = [[onboardingCompany.userIds.worker, 'Samira Exemple'], [onboardingCompany.userIds.magasin, 'Yanis Exemple']] as const;
+  for (const [userId, name] of sharedPeople) {
+    const faceId = randomUUID();
+    await q(`INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by)
+             VALUES ($1, $2, 'face', 'image/png', 1, repeat('0', 64), $3)`, [faceId, onboardingCompany.companyId, userId]);
+    await q('UPDATE users SET display_name = $2, face_photo_path = $3 WHERE id = $1', [userId, name, `file:${faceId}`]);
+    await q('INSERT INTO auth.credentials (user_id, pin_hash, pin_salt, pin_set_at) VALUES ($1, $2, $3, now())', [userId, sharedPin.hash, sharedPin.salt]);
+  }
+});
+const onboarding = {
+  ownerSheet: await issueStaffSheet(t.db, makePasswordHasher(pepper), { companyId: onboardingCompany.companyId, userId: onboardingCompany.userIds.owner }),
+  production: await adminEnrolment(t.db, { companyId: onboardingCompany.companyId, userId: onboardingCompany.userIds.production, isShop: false, label: 'e2e onboarding production' }),
+  sales: await adminEnrolment(t.db, { companyId: onboardingCompany.companyId, userId: onboardingCompany.userIds.ventes, isShop: false, label: 'e2e onboarding sales' }),
+  shared: await adminEnrolment(t.db, { companyId: onboardingCompany.companyId, userId: shopId, isShop: true, label: 'e2e onboarding shared device' }),
+  lockedOwner: await adminEnrolment(t.db, { companyId: lockedCompany.companyId, userId: lockedCompany.userIds.owner, isShop: false, label: 'e2e onboarding locked owner' }),
+};
+
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode, onboarding }));
+await app.listen({ host: '127.0.0.1', port: PORT });
 console.log(`real API ready on ${PORT}`);

@@ -233,7 +233,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       const refused = opRefusedByServer(entry.op.name, input.data, deps.recoverySender ?? null);
       if (refused) return reply.code(409).send({ code: refused });
       const observesSession = entry.op.name === 'onboarding.status';
-      const checksSession = entry.op.name === 'onboarding.hide' || entry.op.name === 'onboarding.welcome_once';
+      const checksSession = entry.op.name === 'onboarding.hide'
+        || entry.op.name === 'onboarding.set_later'
+        || entry.op.name === 'onboarding.welcome_once';
       const providedProof = req.headers[SESSION_PROOF_HEADER];
       const requireProof = checksSession && (!bearerToken(req.headers.authorization) || providedProof !== undefined);
       let observedProof: string | undefined;
