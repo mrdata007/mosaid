@@ -3,10 +3,10 @@
 // Writes <screen>-<lang>-<size>.png; landing/tools/optimize-shots.mjs turns them into the site's WebP files.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { mePermissions } from '@erp/contract';
+import { accountingDashboard, mePermissions } from '@erp/contract';
 import { expect, test, type Page } from './settled';
 import { fixture } from '../src/api/transport';
-import { ACCUEIL_NOW, accueilServer, OWNER } from '../src/apps/accueil/fixtures';
+import { ACCUEIL_NOW, accueilServer, dashboardFor, OWNER, TENDERS } from '../src/apps/accueil/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { ledgerInvoiceId } from '../src/apps/comptabilite/fixtures';
 import { companyServer, demoFixtures, planFixtures } from '../src/apps/fixtures';
@@ -33,8 +33,21 @@ async function shot(page: Page, name: string) {
   mkdirSync(DIR, { recursive: true });
   await page.screenshot({ path: join(DIR, `${name}.png`) });
 }
+// Landing captures only (Ali, 2026-11-22): a calm Accueil. No overdue invoice on either side, so the strip shows the
+// greeting instead of the red alert, and no deadline "today" (the nearest becomes J-2, orange). The app and the shared
+// fixtures are untouched; only this capture overrides them.
+function calmDashboard() {
+  const d = dashboardFor(FULL);
+  return {
+    ...d,
+    sales: d.sales && { ...d.sales, overdue: { count: 0, centimes: 0 } },
+    bills: d.bills && { ...d.bills, overdue: d.bills.overdue && { count: 0, centimes: 0 } },
+  };
+}
+const CALM_TENDERS = TENDERS.map((t) => (t.deadlineChip === 'red' ? { ...t, daysLeft: 2, deadlineChip: 'orange' as const } : t));
+
 function accueil(page: Page) {
-  const mine = accueilServer(FULL);
+  const mine = accueilServer(FULL, { tenders: CALM_TENDERS }).map((e) => (e.op === accountingDashboard ? fixture(accountingDashboard, calmDashboard()) : e));
   const names = new Set(mine.map((e) => e.op.name));
   return mockApi(page, { ops: [...mine, ...defaultOps({ permissions: FULL }).filter((e) => !names.has(e.op.name))] });
 }
