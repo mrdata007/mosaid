@@ -245,7 +245,7 @@ export function oppActions(r: Opportunity | null): FormAction<Opportunity>[] {
       case 'newQuote':
         return fa('newQuote', { primary: true, dialog: NewQuoteDialog });
       case 'createCustomer':
-        return fa('createCustomer', { primary: true, dialog: CustomerDialog });
+        return fa('createCustomer', { dialog: CustomerDialog });
       case 'won':
         return fa('won', { primary: true, run: (c, rec) => c.callOp(opportunitiesMarkWon, { opportunityId: rec.id }), reloadOnDecided: true, errorKeys: ERROR_KEYS });
       case 'lost':

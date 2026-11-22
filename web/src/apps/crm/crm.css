@@ -314,3 +314,10 @@
   [data-form="crm.opportunity.form"] .o-sheet__title-input { font-size: 1.5rem; }
   .o-crm-col__btn, .o-crm-iconbtn { min-inline-size: 44px; min-block-size: 44px; }
 }
+
+@media (min-width: 75rem) {
+  .o-crm-board-content .o-dragboard__column:not([data-folded]) {
+    flex: 1 0 13rem;
+    min-inline-size: 0;
+  }
+}
