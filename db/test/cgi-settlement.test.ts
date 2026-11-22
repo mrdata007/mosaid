@@ -324,3 +324,29 @@ it('leaves the correct daily allowance for the earlier of two cash advances allo
   expect(await allowance(first)).toEqual([{ eligible: 360000 }]);
   expect(await allowance(later)).toEqual([{ eligible: 140000 }]);
 });
+
+it('evaluates an advance against the ARF at payment and dates the certificate to the invoice application', async () => {
+  const { c } = await company(false);
+  const doc = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000);
+  await owner(c, "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,'2026-03-01')", [c.p.supplier]);
+  const advanced = await record(c, 'out', doc, 120000, {}, null, randomUUID(), '2026-08-31');
+  expect(await fact(advanced)).toMatchObject({ ras: 0, arf_valid: true });
+  const sale = await createInvoice(db, c.as('owner'), c.p.customer, [serviceLine(100000, 'Pose', { vat_rate_bp: 2000 })], date);
+  await owner(c, "SELECT app.set_cgi_operation('in',$1,'EQUIPMENT_WORKS')", [sale]);
+  await approveInvoiceText(db, c, sale);
+  await postInvoice(db, c.as('owner'), sale);
+  const receipt = await record(
+    c,
+    'in',
+    sale,
+    100000,
+    { gross_centimes: 120000, certificate_ref: 'ADV-4' },
+    null,
+    randomUUID(),
+    '2026-08-31',
+  );
+  const allocation = await fact(receipt);
+  expect(
+    await admin('SELECT withheld_on::text AS day FROM ledger_vat_withholdings WHERE settlement_allocation_id=$1', [allocation.id]),
+  ).toEqual([{ day: date }]);
+});

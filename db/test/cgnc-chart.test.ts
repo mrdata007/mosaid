@@ -15,7 +15,7 @@ import { createTestDb, expectLedgerCoreClean, ledgerOn, MIGRATIONS_DIR, type Tes
 const CSV = readFileSync(fileURLToPath(new URL('../data/cgnc.csv', import.meta.url)), 'utf-8');
 const rows = parseCsv(CSV);
 const ORIGINAL_TECHNICAL = ['8900', '34581', '34582', '51419'];
-const TECHNICAL = [...ORIGINAL_TECHNICAL, '6589', '7589', '34553'];
+const TECHNICAL = [...ORIGINAL_TECHNICAL, '6589', '7589', '34553', '44581'];
 const RAS_NAME = 'État – RAS de TVA subie (art. 117)';
 
 let t: TestDb;
@@ -119,7 +119,7 @@ describe('a company\'s chart', () => {
         FROM ledger_accounts a JOIN ledger_accounts p ON p.company_id = a.company_id AND p.id = a.parent_id
        WHERE a.company_id = $1 AND a.code = '34553'
     `, [B.companyId]));
-    expect(seeded).toMatchObject({ name: RAS_NAME, parent: '3455', is_group: false });
+    expect(seeded).toMatchObject({ name: RAS_NAME + ' [Verify]', parent: '3455', is_group: false });
     expect(await get()).toEqual([{ code: '34553' }]);
     await t.asUser(as(B, 'owner'), (q) => q(
       "SELECT app.save_ledger_rule('vat_withheld', NULL, NULL, NULL, (SELECT id FROM ledger_accounts WHERE company_id=app.current_company_id() AND code='34581'))",
@@ -133,7 +133,7 @@ describe('a company\'s chart', () => {
     const routing = '0325_ras_receivable_routing.sql';
     let previous: TestDb | undefined;
     try {
-      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && name !== routing)) {
+      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && name !== routing && !/^032[6-9]_/.test(name))) {
         copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
       }
       const upgrade = previous = await createTestDb(dir);
@@ -186,6 +186,14 @@ describe('a company\'s chart', () => {
         "SELECT a.code FROM ledger_account_rules r JOIN ledger_accounts a ON (a.company_id,a.id)=(r.company_id,r.account_id) WHERE r.company_id=$1 AND r.key='vat_withheld'", [id]);
       expect(await account(existing.companyId)).toEqual([{code:'34553'}]);
       expect(await account(custom.companyId)).toEqual([{code:'34581'}]);
+      expect(await historical()).toEqual(historicalBefore);
+
+      for (const next of readdirSync(MIGRATIONS_DIR).filter(name => /^032[6-9]_/.test(name))) {
+        copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
+      }
+      expect(await migrate(upgrade.db, dir)).toEqual(['0326', '0327', '0328', '0329']);
+      expect((await chart(existing.companyId)).find(a => a.code === '34553')?.name).toBe(RAS_NAME + ' [Verify]');
+      expect((await chart(custom.companyId)).find(a => a.code === '34553')?.name).toBe('TVA personnalisée');
       expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();

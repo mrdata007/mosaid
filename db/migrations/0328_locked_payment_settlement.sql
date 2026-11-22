@@ -230,7 +230,8 @@ BEGIN
     IF evidence<>'{}' THEN RAISE EXCEPTION 'invalid_event'; END IF;
     NEW.fiscal_evidence:=NULL; RETURN NEW;
   END IF;
-  IF p.paid_on<issued THEN RAISE EXCEPTION 'invalid_date'; END IF;
+  -- Mosaid can apply a dated advance to a later invoice. The cash cap and ARF use the
+  -- original value date; fiscal journal lines on the invoice start at its issue date.
   PERFORM app._cgi_partner_lock(p.company_id,coalesce(p.supplier_id,p.customer_id),p.paid_on);
   SELECT * INTO STRICT co FROM public.companies WHERE id=p.company_id FOR SHARE;
   IF p.direction='out' THEN
@@ -274,7 +275,8 @@ BEGIN
   IF (result->>'net')::bigint<>NEW.amount_centimes THEN RAISE EXCEPTION 'net_settlement_mismatch'; END IF;
   cited:=nullif(btrim(evidence->>'certificate_ref'),'');
   IF (result->>'ras')::bigint>0 AND cited IS NULL THEN RAISE EXCEPTION 'ras_certificate_required'; END IF;
-  NEW.fiscal_evidence:=result||jsonb_build_object('terms',terms,'document_total',total,'certificate_ref',cited);
+  NEW.fiscal_evidence:=result||jsonb_build_object('terms',terms,'document_total',total,'certificate_ref',cited,
+    'applied_on',greatest(issued,p.paid_on));
   RETURN NEW;
 END $$;
 CREATE TRIGGER cgi_settlement BEFORE INSERT ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_allocation();

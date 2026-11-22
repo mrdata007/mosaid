@@ -33,7 +33,7 @@ BEGIN
  SELECT * INTO STRICT a FROM public.payment_allocations WHERE id=p_id;
  SELECT * INTO STRICT p FROM public.payments WHERE company_id=a.company_id AND id=a.payment_id;
  IF a.direction<>'out' OR p_event NOT IN ('record','release') THEN RAISE EXCEPTION 'invalid_event'; END IF;
- facts:=a.fiscal_evidence; day:=CASE WHEN p_event='record' THEN p.paid_on ELSE a.released_on END;
+ facts:=a.fiscal_evidence; day:=CASE WHEN p_event='record' THEN (facts->>'applied_on')::date ELSE a.released_on END;
  IF day IS NULL THEN RAISE EXCEPTION 'invalid_date'; END IF;
  IF p_event='release' THEN
    SELECT id INTO original FROM public.ledger_entries WHERE company_id=a.company_id AND source_type='fiscal_allocation'
@@ -162,7 +162,7 @@ BEGIN
   IF OLD.settlement_allocation_id IS NOT NULL OR NEW.settlement_allocation_id IS NULL OR OLD.cancelled_at IS NOT NULL
     OR NOT EXISTS (SELECT 1 FROM public.payment_allocations a JOIN public.payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id)
       WHERE (a.company_id,a.id)=(NEW.company_id,NEW.settlement_allocation_id) AND a.invoice_id=NEW.invoice_id
-        AND a.released_at IS NULL AND p.paid_on=NEW.withheld_on AND a.fiscal_evidence->>'certificate_ref'=NEW.certificate_ref
+        AND a.released_at IS NULL AND (a.fiscal_evidence->>'applied_on')::date=NEW.withheld_on AND a.fiscal_evidence->>'certificate_ref'=NEW.certificate_ref
         AND (a.fiscal_evidence->>'ras')::bigint=NEW.amount_centimes) THEN RAISE EXCEPTION 'immutable_row'; END IF;
   RETURN NEW;
 END $$;
@@ -188,7 +188,7 @@ BEGIN
    IF TG_OP='INSERT' THEN
      SELECT w.id INTO prior_certificate FROM public.ledger_vat_withholdings w
        WHERE w.company_id=NEW.company_id AND w.invoice_id=NEW.invoice_id AND w.cancelled_at IS NULL
-         AND w.certificate_ref=f->>'certificate_ref' AND w.withheld_on=p.paid_on AND w.amount_centimes=(f->>'ras')::bigint
+         AND w.certificate_ref=f->>'certificate_ref' AND w.withheld_on=(f->>'applied_on')::date AND w.amount_centimes=(f->>'ras')::bigint
        ORDER BY w.id LIMIT 1 FOR UPDATE;
      IF FOUND THEN
        UPDATE public.ledger_vat_withholdings SET settlement_allocation_id=NEW.id WHERE company_id=NEW.company_id AND id=prior_certificate
@@ -200,7 +200,7 @@ BEGIN
         WHERE w.company_id=NEW.company_id AND w.invoice_id=NEW.invoice_id AND w.cancelled_at IS NULL;
        IF certified+(f->>'ras')::bigint>vat_total THEN RAISE EXCEPTION 'over_allocated'; END IF;
        INSERT INTO public.ledger_vat_withholdings(company_id,invoice_id,amount_centimes,withheld_on,certificate_ref,created_by,settlement_allocation_id)
-         VALUES (NEW.company_id,NEW.invoice_id,(f->>'ras')::bigint,p.paid_on,f->>'certificate_ref',NEW.created_by,NEW.id);
+         VALUES (NEW.company_id,NEW.invoice_id,(f->>'ras')::bigint,(f->>'applied_on')::date,f->>'certificate_ref',NEW.created_by,NEW.id);
      END IF;
    ELSE
      IF EXISTS(SELECT 1 FROM public.vat_returns v WHERE v.company_id=NEW.company_id AND v.period_end>=NEW.released_on) THEN
@@ -266,7 +266,7 @@ CREATE OR REPLACE FUNCTION app._ledger_pending_events(p_company uuid)
         UNION ALL
         SELECT 'fiscal_allocation', a.id, z.event, z.day, z.rank, z.ts, 0
           FROM public.payment_allocations a JOIN public.payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id)
-          CROSS JOIN LATERAL (VALUES ('record',p.paid_on,0,a.created_at),('release',a.released_on,1,a.released_at)) z(event,day,rank,ts)
+          CROSS JOIN LATERAL (VALUES ('record',(a.fiscal_evidence->>'applied_on')::date,0,a.created_at),('release',a.released_on,1,a.released_at)) z(event,day,rank,ts)
          WHERE a.company_id=p_company AND a.direction='out' AND z.day IS NOT NULL
            AND ((a.fiscal_evidence->>'ras')::bigint>0 OR (a.fiscal_evidence->>'lost')::bigint>0)
       ) x
@@ -447,7 +447,7 @@ RETURNS TABLE(supplier uuid,amount bigint) LANGUAGE sql STABLE SET search_path=p
  SELECT p.supplier_id,sum((a.fiscal_evidence->>'ras')::bigint)::bigint
  FROM public.payment_allocations a JOIN public.payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id)
  WHERE a.company_id=p_company AND a.direction='out' AND (a.fiscal_evidence->>'ras')::bigint>0
- AND (p_as_of IS NULL OR p.paid_on<=p_as_of) AND (a.released_at IS NULL OR a.released_on>p_as_of) GROUP BY p.supplier_id
+ AND (p_as_of IS NULL OR (a.fiscal_evidence->>'applied_on')::date<=p_as_of) AND (a.released_at IS NULL OR a.released_on>p_as_of) GROUP BY p.supplier_id
 $$;
 CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NULL)
   RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
