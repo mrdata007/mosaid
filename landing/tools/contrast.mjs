@@ -60,6 +60,7 @@ function startLandingServer() {
 }
 
 async function launchBrowser() {
+  if (process.env.PW_CHROME) return chromium.launch({ executablePath: process.env.PW_CHROME });
   try {
     return await chromium.launch({ channel: 'chrome' });
   } catch {
@@ -77,7 +78,6 @@ async function checkContrast(b, url, mode) {
   const page = await ctx.newPage();
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '*{content-visibility:visible !important;transition:none !important} .reveal{opacity:1 !important;transform:none !important} .marquee{animation:none !important}' });
-  // The Said tabs advance by themselves: a click stops them, so nothing changes between measure and capture.
   await page.evaluate(() => document.querySelector('.tab__btn')?.click());
   // Measure and capture in ONE layout: a window as tall as the page (a full-page screenshot would resize
   // the viewport between measuring and capturing, which moves things on phones).

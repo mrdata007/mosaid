@@ -16,7 +16,7 @@
       fix: 'Merci de corriger les champs indiqués.',
       sending: 'Envoi en cours…',
       okTitle: 'Merci, c’est bien reçu.',
-      ok: 'Notre équipe vous recontacte très vite pour convenir d’un échange.',
+      ok: 'Notre équipe vous recontactera à l’adresse indiquée pour préparer votre essai.',
       dupTitle: 'Votre demande nous est déjà parvenue.',
       dup: 'Pas besoin de la renvoyer : notre équipe vous recontacte très vite.',
       rate: "Trop d'envois depuis votre connexion. Réessayez dans une heure, ou écrivez-nous à contact@mosaid.ma.",
@@ -31,7 +31,7 @@
       fix: 'يرجى تصحيح الحقول المشار إليها.',
       sending: 'جارٍ الإرسال…',
       okTitle: 'شكراً، توصّلنا بطلبك.',
-      ok: 'سيتصل بك فريقنا قريباً لتحديد موعد للحديث.',
+      ok: 'سيتواصل معك فريقنا عبر البريد الذي أدخلته لفتح حساب التجربة.',
       dupTitle: 'سبق أن توصّلنا بطلبك.',
       dup: 'لا داعي لإرساله من جديد، سيتصل بك فريقنا قريباً.',
       rate: 'عدد كبير من الإرسالات من اتصالك. حاول بعد ساعة، أو راسلنا على contact@mosaid.ma.',
@@ -75,7 +75,8 @@
     const box = document.createElement('div');
     box.className = 'done';
     box.tabIndex = -1;
-    const h = document.createElement('h2');
+    const h = document.createElement(form.closest('dialog') ? 'h2' : 'h1');
+    h.id = 'demo-title';
     h.textContent = dup ? M.dupTitle : M.okTitle;
     const p = document.createElement('p');
     p.textContent = dup ? M.dup : M.ok;

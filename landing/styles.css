@@ -109,7 +109,7 @@ body { padding-top: 0; }
 .mega { position: absolute; top: calc(100% + 8px); inset-inline-start: 0; background: #fff; border-radius: var(--r-l); box-shadow: 0 12px 40px rgba(14, 14, 20, .12), 0 0 0 1px rgba(14, 14, 20, .04); padding: 22px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 16px; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .18s, transform .18s var(--ease), visibility 0s .18s; }
 .mega--wide { inset-inline-end: 16%; }
 .nav__item.is-open .mega { opacity: 1; visibility: visible; transform: none; transition: opacity .18s, transform .18s var(--ease); }
-.mega h3 { font: 500 12px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 4px 10px 12px; }
+:is(.mega h3, .mega .menu-label) { font: 500 12px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 4px 10px 12px; }
 .mega ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .mega a { display: grid; grid-template-columns: 20px 1fr; column-gap: 12px; padding: 8px 10px; border-radius: 12px; }
 .mega a:hover, .mega a:focus-visible { background: var(--paper); }
@@ -120,15 +120,11 @@ body { padding-top: 0; }
 /* mobile panel */
 .mpanel { display: none; }
 
-/* ---------- Hero ----------
-   Scroll (measured on the reference, rebuilt in our code): the text block is sticky and fades out
-   by ~450 px while the product picture slides up over it; the grey ground cross-fades into our own
-   texture (img/flow.svg); the strip sits at the bottom of the screen and fades out as the hero ends.
-   main.js writes --hero-text / --hero-tex / --strip (0..1); without JS everything stays visible. */
+/* Hero background and footer strip respond to scroll; the trial link stays in normal flow. */
 .hero { background: var(--ground); position: relative; padding-top: calc(var(--nav-h) + 54px); isolation: isolate; }
 .hero__tex { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; z-index: 0; opacity: var(--hero-tex, 0); pointer-events: none;
   background: #2A1E9E url(img/flow.svg) center / cover no-repeat; }
-.hero__inner { position: sticky; top: 125px; z-index: 1; text-align: center; padding-block: 30px 0; min-height: 475px; opacity: var(--hero-text, 1); }
+.hero__inner { position: relative; z-index: 1; text-align: center; padding-block: 30px 0; min-height: 475px; }
 .badge { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-size: 15px; font-weight: 500; color: var(--ink); }
 .badge img { width: 24px; height: 24px; }
 .hero__h1 { margin: 34px 0 0; font-weight: inherit; }
@@ -252,9 +248,6 @@ body { padding-top: 0; }
 .tab__body > div { overflow: hidden; }
 .tab__body p { font-size: 16px; line-height: 1.5; color: #fff; max-width: 570px; }
 .tab__body .link-arrow { margin: 4px 0 22px; min-height: 48px; color: #fff; font-size: 16px; font-weight: 400; }
-.tab__bar { position: absolute; top: -1px; inset-inline-start: 0; height: 2px; width: 0; background: var(--indigo-300); }
-.tab.is-active .tab__bar { animation: grow var(--tab-ms, 6000ms) linear forwards; }
-.tabs.is-paused .tab__bar { animation-play-state: paused; }
 @keyframes grow { to { width: 100%; } }
 .ai__panel { position: relative; background: var(--ground); border-radius: var(--r-m); height: clamp(340px, 33.4vw, 481px); padding: 36px; display: grid; place-items: center; overflow: hidden; }
 .scene { display: none; width: 100%; max-width: 380px; color: var(--ink); font-size: 13px; }
@@ -426,7 +419,7 @@ html:lang(ar) .fact b:lang(fr) { font-family: var(--head); font-weight: 800; lin
 html:lang(ar) .feat__text h3, html:lang(ar) .app__card h3, html:lang(ar) .tab__title, html:lang(ar) .story__big { font-weight: 600; line-height: 1.5; }
 html:lang(ar) .story__big { font-size: 25px; }
 html:lang(ar) .mega strong { font-weight: 600; }
-html:lang(ar) .tile__label, html:lang(ar) .demo-tag, html:lang(ar) .list h4, html:lang(ar) .mega h3, html:lang(ar) .foot h3 { font-size: 12.5px; }
+html:lang(ar) .tile__label, html:lang(ar) .demo-tag, html:lang(ar) .list h4, html:lang(ar) :is(.mega h3, .mega .menu-label), html:lang(ar) .foot h3 { font-size: 12.5px; }
 html:lang(ar) .ctile { font-size: 11.5px; }
 html:lang(ar) .announce a { font-size: 14.5px; }
 
@@ -497,7 +490,7 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .announce a { font-size: 13px; min-height: 30px; }
   .hide-s { display: none; }
   .hero { padding-top: calc(var(--nav-h) + 50px); }
-  .hero__inner { top: 88px; padding-block: 24px 0; min-height: 515px; }
+  .hero__inner { padding-block: 24px 0; min-height: 515px; }
   .badge { font-size: 12px; }
   .hero__h1 { margin-top: 28px; }
   .hero__kicker { font-size: 24px; }
@@ -640,3 +633,17 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .shot.shot--real { width: auto; zoom: 1; padding: 6px; }
   .feat__pic--shot { height: 250px; }
 }
+
+.trial-note { margin: 10px auto 22px; font-size: 16px; color: var(--muted); }
+.hero__title { font-size: clamp(36px, 5.4vw, 78px); line-height: 1.05; }
+.faq .wrap { max-width: 920px; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { padding-block: 20px; cursor: pointer; font-weight: 600; }
+.faq summary:hover { color: var(--indigo); }
+.faq details p { margin: 0 0 20px; max-width: 72ch; line-height: 1.6; }
+.feat[id], #darija { scroll-margin-block-start: 110px; }
+html:not(.js) .tab__body { grid-template-rows: 1fr; }
+.js .tab:not(.is-active) .tab__body { visibility: hidden; }
+
+html:not(.js) body:has(#navigation) :is(.nav__item:has(.mega), .nav__burger, .arrows) { display: none; }
+html:not(.js) .nav__row > noscript a { pointer-events: auto; display: inline-flex; padding: 12px; }
