@@ -1,0 +1,139 @@
+import '../i18n/ns/onboarding';
+import { meCompany, peopleList, type OnboardingStatus, type OnboardingStep } from '@erp/contract';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../api/errors';
+import { useOp } from '../api/query';
+import { usePlan } from '../plan/context';
+import { useShellConfig, usePermissions } from '../shell/context';
+import { BuildingIcon, ClockIcon, InvoiceIcon, LayersIcon, PersonIcon, CameraPlusIcon } from '../views/icons';
+import { Loading } from '../views/states/states';
+import { guideDestination } from './destinations';
+import { isStaleGuide } from './eligibility';
+import { GuideHint } from './GuideHint';
+import { hideGuide, setGuideLater } from './status';
+import { useGuideStatus } from './useGuideStatus';
+
+const ICONS = {
+  company: BuildingIcon,
+  data: LayersIcon,
+  team: PersonIcon,
+  document: InvoiceIcon,
+  phone: CameraPlusIcon,
+};
+
+function StepList({ status, blocked, busy, setLater }: {
+  status: OnboardingStatus;
+  blocked: boolean;
+  busy: boolean;
+  setLater: (key: 'data' | 'team', later: boolean) => void;
+}) {
+  const { t } = useTranslation('onboarding');
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  const has = (destination: 'company' | 'phone') => !blocked && status.steps.some((step) => step.destinations.includes(destination));
+  const company = useOp(meCompany, {}, { enabled: has('company') });
+  const people = useOp(peopleList, {}, { enabled: has('phone') });
+  const owner = people.data?.find((person) => person.active && person.isOwner && person.manageable && !person.isShopAccount);
+
+  return (
+    <ul className="mo-onboarding__steps">
+      {status.steps.map((step: OnboardingStep) => {
+        const Icon = ICONS[step.key];
+        const laterKey = step.key === 'data' || step.key === 'team' ? step.key : null;
+        return (
+          <li className="mo-onboarding__step" key={step.key}>
+            <span className="mo-onboarding__icon"><Icon /></span>
+            <div className="mo-onboarding__step-body">
+              <div className="mo-onboarding__step-head">
+                <h2>{t(`step.${step.key}.title`)}</h2>
+                <span className="mo-onboarding__state" data-state={step.state}>{t(`state.${step.state}`)}</span>
+              </div>
+              <GuideHint step={step.key} />
+              <div className="mo-onboarding__actions">
+                {!blocked && step.destinations.map((destination) => {
+                  const to = guideDestination(destination, apps, granted, company.data?.id, owner?.userId);
+                  return to && (
+                    <Link key={destination} to={to} state={destination === 'quote' ? { onboarding: true } : undefined} className="o-btn o-btn--secondary mo-onboarding__button">
+                      {t(`destination.${destination}`)}
+                    </Link>
+                  );
+                })}
+                {!blocked && step.key === 'company' && company.isError && (
+                  <button className="o-btn o-btn--secondary mo-onboarding__button" type="button" onClick={() => void company.refetch()}>{t('retry')}</button>
+                )}
+                {!blocked && step.key === 'phone' && people.isError && (
+                  <button className="o-btn o-btn--secondary mo-onboarding__button" type="button" onClick={() => void people.refetch()}>{t('retry')}</button>
+                )}
+                {laterKey && step.state !== 'done' && (
+                  <button className="o-btn o-btn--outline mo-onboarding__button" type="button" disabled={busy} onClick={() => setLater(laterKey, step.state !== 'later')}>
+                    <ClockIcon /> {t(step.state === 'later' ? 'resume' : 'later')}
+                  </button>
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function GuidePage() {
+  const { t } = useTranslation('onboarding');
+  const plan = usePlan();
+  const businessBlocked = plan?.access === 'blocked' || plan?.access === 'read_only';
+  const { query, queryKey, identity, sessionProof, transport, refresh } = useGuideStatus();
+  const cache = useQueryClient();
+  const save = useMutation({
+    mutationFn: async (action: { key: 'data' | 'team'; later: boolean } | 'hide') => {
+      if (!identity || !sessionProof) throw new ApiFailure(409, 'stale');
+      if (action === 'hide') {
+        await hideGuide(transport, identity, sessionProof, () => true);
+      } else {
+        await setGuideLater(transport, sessionProof, action);
+      }
+    },
+    onSuccess: async () => {
+      await cache.invalidateQueries({ queryKey });
+    },
+  });
+
+  const status = !query.isError ? query.data : undefined;
+  const forbidden = query.error instanceof ApiFailure && query.error.status === 403;
+  return (
+    <section className="mo-onboarding" aria-labelledby="onboarding-title">
+      <div className="mo-onboarding__intro">
+        <Link className="o-btn o-btn--secondary mo-onboarding__button" to={plan?.access === 'blocked' ? '/' : '/a/accueil/accueil'}>{t('back')}</Link>
+        <h1 id="onboarding-title">{t('title')}</h1>
+        {!forbidden && <p>{t('description')}</p>}
+        {status && status.total > 0 && (
+          <div className="mo-onboarding__overview">
+            <span>{t('progress', { done: status.done, total: status.total })}</span>
+            <progress className="mo-onboarding__progress" value={status.done} max={status.total} aria-label={t('progress', { done: status.done, total: status.total })} />
+          </div>
+        )}
+      </div>
+      {query.isPending && <Loading rows={3} />}
+      {forbidden && <p role="alert">{t('forbidden')}</p>}
+      {query.isError && !forbidden && (
+        <div className="mo-onboarding__actions" role="alert">
+          <p>{t('error')}</p>
+          <button type="button" className="o-btn o-btn--secondary mo-onboarding__button" onClick={() => void (isStaleGuide(query.error) ? refresh() : query.refetch())}>{t('retry')}</button>
+        </div>
+      )}
+      {status && (
+        <>
+          {businessBlocked && <p className="mo-onboarding__locked">{t('businessLocked')}</p>}
+          {status.total === 0 && <p>{t('empty')}</p>}
+          <StepList status={status} blocked={businessBlocked} busy={save.isPending || !sessionProof} setLater={(key, later) => save.mutate({ key, later })} />
+          {save.isError && <p role="alert">{t('saveError')}</p>}
+          {status.isOwner && !status.hidden && sessionProof && (
+            <button className="o-btn o-btn--outline mo-onboarding__button" type="button" disabled={save.isPending} onClick={() => save.mutate('hide')}>{t('hide')}</button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

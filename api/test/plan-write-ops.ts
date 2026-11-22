@@ -343,4 +343,9 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'workers.propose',
   'workers.reject',
   'workers.save',
+  // Onboarding
+  'onboarding.hide',
+  'onboarding.set_later',
+  'onboarding.welcome_once',
+  'company.set_onboarding',
 ];

@@ -1154,6 +1154,7 @@ html[data-customer][dir='rtl'] {
   .design-workspace { display: flex; flex-direction: column; align-items: stretch; reading-flow: flex-visual; }
   .design-work-main, .design-work-side { display: contents; }
   .design-workspace > div > *, .design-workspace > aside > * { order: 3; }
+  .design-workspace .mo-onboarding__card { order: -1; }
   .design-workspace .design-strip { order: 0; }
   .design-workspace .design-said { order: 1; }
   .design-workspace .design-metrics { order: 2; }
@@ -1162,7 +1163,7 @@ html[data-customer][dir='rtl'] {
   [data-customer] .design-work-main .design-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Accueil strip: the most urgent money item (or a greeting) in place of the big banner. */
+/* Accueil strip: overdue customer invoices. */
 .design-strip {
   display: flex;
   align-items: center;

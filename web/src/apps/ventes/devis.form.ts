@@ -16,6 +16,7 @@ import {
   vatRates,
   type OpOutput,
 } from '@erp/contract';
+import { QuoteGuideHint } from './QuoteGuideHint';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
@@ -223,6 +224,7 @@ export function quoteSmartButtons(r: Quote): SmartButton[] {
 }
 
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
+  newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
   notice: QuoteCreditAlert,

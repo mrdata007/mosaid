@@ -12,6 +12,7 @@ import { i18n } from '../../i18n';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { defineLocalList, type ColumnDef } from '../../views/list/types';
 import type { LabelKey } from '../registry';
+import { CompanyMetadata } from './company-metadata';
 import { legalInput, legalProblem, legalProblems, toLegalDraft, type CompanyLegal, type LegalDraft, type LegalProblem } from './legal';
 
 export type Company = OpOutput<typeof meCompany>;
@@ -141,7 +142,7 @@ export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
   ],
   right: [field('address'), field('city'), field('phone'), field('email'), field('bankName'), field('bankAccount')],
   tabs: [
-    { id: 'general', labelKey: k('tabs.general'), left: [], right: [] },
+    { id: 'general', labelKey: k('tabs.general'), panel: CompanyMetadata },
     { id: 'branches', labelKey: k('tabs.branches'), stub: true, left: [], right: [] },
   ],
 };

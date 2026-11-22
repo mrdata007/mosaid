@@ -335,3 +335,81 @@ describe('phone codes: list_enrolments / cancel_enrolment', () => {
     await cancel(A.as('owner'), ownerCode);
   });
 });
+
+describe('company onboarding metadata (0532)', () => {
+  const get = (who: UserCtx) => val(who, 'SELECT app.company_onboarding_get() AS v');
+  const set = (who: UserCtx, input: object) => val(who, 'SELECT app.company_set_onboarding($1::jsonb) AS v', [JSON.stringify(input)]);
+  const seller = (who: UserCtx) => t.asAdmin(async (query) => {
+    await query("SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)", [who.companyId, who.userId]);
+    return query('SELECT app._seller_legal() AS seller');
+  });
+
+  it('sets, replaces and clears each optional field without changing legal details or seller snapshots', async () => {
+    const owner = A.as('owner');
+    const before = await legalGet(owner);
+    const sellerBefore = await seller(owner);
+    expect(await get(owner)).toEqual({ logoFileId: null, vatLabel: null });
+    const logo = await photo(owner, 'catalog');
+    const next = await photo(owner, 'catalog', 'image/webp');
+
+    await expect(set(owner, { logoFileId: logo, vatLabel: '  Libellé fictif  ' })).resolves.toBe(true);
+    await set(A.as('admin'), { logoFileId: next });
+    expect(await get(owner)).toEqual({ logoFileId: next, vatLabel: 'Libellé fictif' });
+    await set(owner, { vatLabel: 'نظام الضريبة' });
+    expect(await get(owner)).toEqual({ logoFileId: next, vatLabel: 'نظام الضريبة' });
+    expect(await legalGet(owner)).toEqual(before);
+    expect(await seller(owner)).toEqual(sellerBefore);
+    await set(owner, { logoFileId: null });
+    expect(await get(owner)).toEqual({ logoFileId: null, vatLabel: 'نظام الضريبة' });
+    await set(owner, { vatLabel: null });
+    expect(await get(owner)).toEqual({ logoFileId: null, vatLabel: null });
+  });
+
+  it('checks company.edit, the file company and kind, and strict partial input', async () => {
+    const owner = A.as('owner');
+    const other = B.as('owner');
+    const foreign = await photo(other, 'catalog');
+    const material = await photo(owner, 'material');
+    await fails(get(A.as('ventes')), 'forbidden_role');
+    await fails(set(A.as('ventes'), { vatLabel: 'Libellé fictif' }), 'forbidden_role');
+    for (const logoFileId of [foreign, material, randomUUID()]) {
+      await fails(set(owner, { logoFileId, vatLabel: 'Libellé fictif' }), 'not_found');
+    }
+    for (const input of [
+      {}, { companyId: B.co.companyId, vatLabel: null }, { vatLabel: 20 }, { vatLabel: 'x'.repeat(121) },
+      { vatLabel: ' \u00a0 ' }, { vatLabel: 'Un\nLibellé' }, { logoFileId: 'bad' },
+    ]) {
+      await fails(set(owner, input), 'invalid_event');
+    }
+    expect(await get(owner)).toEqual({ logoFileId: null, vatLabel: null });
+    expect(await get(other)).toEqual({ logoFileId: null, vatLabel: null });
+  });
+
+  it('forces the tenant and right under app_owner and denies direct app_user access', async () => {
+    const owner = A.as('owner');
+    const other = B.as('owner');
+    await set(owner, { vatLabel: 'Libellé A' });
+    await set(other, { vatLabel: 'Libellé B' });
+    await expect(rows(owner, 'SELECT * FROM public.company_onboarding_metadata')).rejects.toMatchObject({ code: '42501' });
+    await expect(rows(owner, 'UPDATE public.company_onboarding_metadata SET vat_label = NULL')).rejects.toMatchObject({ code: '42501' });
+
+    const asDefiner = <T>(who: UserCtx, fn: (q: Db['query']) => Promise<T>) => t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_owner');
+      await q("SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)", [who.companyId, who.userId]);
+      return fn(q);
+    });
+    const readAll = (who: UserCtx) => asDefiner(who, (q) => q('SELECT company_id::text, vat_label FROM public.company_onboarding_metadata'));
+    expect(await readAll(owner)).toEqual([{ company_id: owner.companyId, vat_label: 'Libellé A' }]);
+    expect(await readAll(A.as('ventes'))).toEqual([]);
+
+    expect(await asDefiner(owner, (q) => q(
+      'UPDATE public.company_onboarding_metadata SET vat_label = NULL WHERE company_id = $1 RETURNING company_id',
+      [other.companyId],
+    ))).toEqual([]);
+    await expect(asDefiner(owner, (q) => q(
+      'INSERT INTO public.company_onboarding_metadata (company_id) VALUES ($1) ON CONFLICT DO NOTHING',
+      [other.companyId],
+    ))).rejects.toMatchObject({ code: '42501' });
+    expect(await get(other)).toEqual({ logoFileId: null, vatLabel: 'Libellé B' });
+  });
+});

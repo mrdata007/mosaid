@@ -18,7 +18,7 @@ import {
   WebRecoveryStartBody,
   WebPasswordLoginAnswer,
   WebPasswordLoginBody,
-  WebSessionAnswer,
+  WebSessionAnswerWithWelcome,
   WebSetupAnswer,
   WebSetupBody,
   WeakPasswordAnswer,
@@ -36,7 +36,8 @@ import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import { apiBase, type Answer, type Transport } from '../api/transport';
 
-export type WebSession = z.output<typeof WebSessionAnswer>;
+export const SESSION_PROOF_HEADER = 'x-mosaid-session-proof';
+export type WebSession = z.output<typeof WebSessionAnswerWithWelcome> & { sessionProof: string | null };
 export type FaceTile = z.output<typeof WebFacesAnswer>['faces'][number];
 
 /** 0193: 400 weak_password from POST /v1/web/setup, with the rule the new password broke. */
@@ -97,7 +98,15 @@ export function sharedFaceUrl(fileId: string): string {
 
 export function authApi(t: Transport): AuthApi {
   return {
-    session: () => request(() => t.get('/v1/web/session'), WebSessionAnswer, false),
+    session: async () => {
+      let sessionProof: string | null = null;
+      const session = await request(async () => {
+        const answer = await t.get('/v1/web/session?welcome=1');
+        sessionProof = answer.headers?.get(SESSION_PROOF_HEADER) ?? null;
+        return answer;
+      }, WebSessionAnswerWithWelcome, false);
+      return { ...session, sessionProof };
+    },
     enrol: (code) => {
       const b = body(WebEnrolBody, { code });
       return request(() => t.post('/v1/web/enrol', b), WebEnrolAnswer, false);

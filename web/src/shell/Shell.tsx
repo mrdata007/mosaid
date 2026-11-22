@@ -1,7 +1,7 @@
 // The signed-in frame: the plan strip and the navbar on top, the routed page below, toasts, and a crash
 // guard per page. A blocked company (plan.status access = blocked) gets the lock page instead of the frame;
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
@@ -11,6 +11,7 @@ import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
 import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
+import { OPS_COUNT } from './ops-count';
 import './shell.css';
 import './plan.css';
 
@@ -53,13 +54,8 @@ function RoutedContent() {
 
 function Frame() {
   const granted = usePermissions();
-  // data-ops: the contract is linked (smoke e2e). The full op list loads after the frame, not in the first load.
-  const [ops, setOps] = useState<number>();
-  useEffect(() => {
-    void import('./ops-count').then((m) => setOps(m.OPS_COUNT));
-  }, []);
   return (
-    <div id="app" className="o-webclient" data-ops={ops} data-permissions={codeCount(granted)}>
+    <div id="app" className="o-webclient" data-ops={OPS_COUNT} data-permissions={codeCount(granted)}>
       <PlanStrip />
       <LegacyPermissions>
         <Navbar />
@@ -77,10 +73,23 @@ function Frame() {
   );
 }
 
+const LockedGuideLink = lazy(() => import('../onboarding/GuideEntry').then((m) => ({ default: m.LockedGuideLink })));
+
 function PlanGate() {
   const plan = usePlan();
   const offers = useMatch('/abonnement');
-  if (plan?.access === 'blocked') return offers ? <SubscriptionPage /> : <LockPage />;
+  const guide = useMatch('/premiers-pas');
+  if (plan?.access === 'blocked') {
+    if (offers) return <SubscriptionPage />;
+    if (guide) return <main><Outlet /></main>;
+    return (
+      <LockPage guideLink={
+        <ErrorBoundary fallback={() => null}>
+          <Suspense fallback={null}><LockedGuideLink /></Suspense>
+        </ErrorBoundary>
+      } />
+    );
+  }
   return (
     <PermissionsProvider>
       <Frame />

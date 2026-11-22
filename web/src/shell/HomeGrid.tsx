@@ -8,7 +8,7 @@ import { firstAction, visibleApps, type AppDef } from '../apps/registry';
 import { AppGlyph, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
-import { prefetchApp } from './ActionPage';
+import { prefetchApp } from './app-screens';
 import symbols from '../assets/app-symbols.svg?no-inline';
 import { appIconUrl } from './app-icons';
 import { legacyCodesFor, useLabel, useLegacyModules, usePermissions, useShellConfig } from './context';

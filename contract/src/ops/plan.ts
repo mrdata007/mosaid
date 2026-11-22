@@ -31,26 +31,36 @@ export const planStatus = defineOp({
   shop: true,
 });
 
-/** The ops a BLOCKED company may still run (the lock page needs them). Pinned by api/test/plan-trial.test.ts. */
-export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze(['plan.status', 'me.permissions', 'me.company']);
+// Onboarding: only the two guide flags and the session-bound welcome claim may
+// write on a limited account. The executor refuses these operations in batches.
+const PLAN_ONBOARDING_WRITES = ['onboarding.set_later', 'onboarding.hide', 'onboarding.welcome_once'] as const;
 
-/**
- * The only writes a READ-ONLY company may still make (never when blocked), each with its own rule in
- * planReadOnlyWriteAllowed: devices.revoke (a lost or stolen phone), people.set_active ONLY with
- * active = false (removing a person; re-activating stays refused). Their permission / PIN rules are
- * unchanged. Pinned by api/test/setup-ops.test.ts and api/test/plan-trial.test.ts.
- */
-export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze(['devices.revoke', 'people.set_active']);
+export function planOnboardingWriteAllowed(opName: string): boolean {
+  return PLAN_ONBOARDING_WRITES.some((name) => name === opName);
+}
+
+/** The only ops a blocked company may run. */
+export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze([
+  'plan.status', 'me.permissions', 'me.company',
+  // Onboarding
+  'onboarding.status', ...PLAN_ONBOARDING_WRITES,
+]);
+
+/** The only writes a read-only company may make directly. */
+export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze([
+  'devices.revoke', 'people.set_active',
+  // Onboarding
+  ...PLAN_ONBOARDING_WRITES,
+]);
 
 /** True when this op with this (already validated) input may write for a read-only company. */
 export function planReadOnlyWriteAllowed(opName: string, input: unknown): boolean {
-  if (opName === 'devices.revoke') return true;
+  if (opName === 'devices.revoke' || planOnboardingWriteAllowed(opName)) return true;
   if (opName === 'people.set_active') {
     return typeof input === 'object' && input !== null && (input as { active?: unknown }).active === false;
   }
   return false;
 }
-
 
 export const PLAN_TIER_RANK: Record<PlanTierValue, number> = {
   atelier: 1,
@@ -482,6 +492,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'workers.identity_check',
   'workers.list',
   'workers.proposals',
+  // Onboarding
+  'onboarding.status',
+  'company.onboarding_get',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 

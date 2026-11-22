@@ -282,5 +282,7 @@ export const READ_OPS = new Set([
   // sage-task-3
   'bank_statements.list', 'bank_statements.lines', 'bank_statements.proposals',
   'bank_statements.accounts', 'bank_statements.matches',
+  // Onboarding
+  'onboarding.status', 'company.onboarding_get',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
