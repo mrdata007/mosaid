@@ -350,7 +350,8 @@ export function AccueilPage() {
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
-    if (!tiles.length && (asked.some((q) => q.isPending) || (w.tenders && reco.isPending))) return <Loading rows={4} />;
+    const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
+    if (!tiles.length && pending) return <Loading rows={4} />;
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
     if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
     return (
@@ -364,14 +365,14 @@ export function AccueilPage() {
           </p>
         )}
         {showStubs() ? (
-          <ul className="o-accueil__grid" aria-label={t('tiles')}>
+          <ul className="o-accueil__grid" aria-busy={pending} aria-label={t('tiles')}>
             {tiles.map((tile) => (
               <TileView key={tile.id} tile={tile} />
             ))}
           </ul>
         ) : (
           <>
-            <ul className="o-accueil__grid design-metrics" aria-label={t('tiles')}>
+            <ul className="o-accueil__grid design-metrics" aria-busy={pending} aria-label={t('tiles')}>
               {headlineTiles.map((tile) => (
                 <TileView key={tile.id} tile={tile} />
               ))}
