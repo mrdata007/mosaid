@@ -370,6 +370,99 @@ Before creating a file, check the last number in `migrations/` and take the next
 - **Opening open items.** New nullable column `opening_ref` on `invoices` and `supplier_invoices` (only on `kind = 'opening'`). NULL = the old lump opening balance; set = one unpaid document from before the system, referenced by its Odoo number. The "one opening per partner" indexes now mean "one **lump** opening per partner"; `opening_ref` is unique per company and table. `app.add_customer_open_item(customer, reference, amount, date, due)` (`sales.post`, dates like the customer opening: `invalid_date`) and `app.add_supplier_open_item(supplier, reference, supplier_ref, amount, date, due)` (`purchases.post`, due before date -> `invalid_event` like the supplier opening). A lump opening and open items never mix for one partner (`already_decided` both ways; the old functions already refuse when any opening exists). Same reference twice -> `duplicate_document`. Openings stay posted / confirmed at once, unnumbered, outside mentions and TVA summaries; they count in the agings by their own date and due date.
 - Tests: `test/odoo-import-support.test.ts`.
 
+## General ledger (0300–0313)
+
+The per-migration rows are in "Migrations so far" above; this section is the map. Design and the accountant's table: `docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md` (D1–D9, [Verify] register, Revision 6). Switching a real company on: `docs/deploy/ledger-runbook.md`. The ledger is **off** for every company (`ledger_settings.live = false`) until `app.ledger_activate_once` succeeds.
+
+### Tables
+- Global, read-only reference (no `company_id`, in the rls-meta ALLOWLIST): `cgnc_accounts` (the chart, `db/data/cgnc.csv`), `ledger_extra_accounts` (4 technical accounts), `ledger_rule_defaults` (default account of each rule key + `allowed_prefixes`), `cgnc_report_lines` (bilan / CPC layout).
+- Per company, append-only (`immutable_row` on UPDATE / DELETE / TRUNCATE): `ledger_entries`, `ledger_lines`, `ledger_source_events` (one row per event a trigger saw, posted or skipped, unique per source type / id / event), `ledger_activations`, `ledger_period_events`, `ledger_vat_withholdings` (a cancel is a marker, not a delete), `vat_returns` (frozen once declared).
+- Per company, editable by the right holder: `ledger_accounts` (template rows locked; an account with lines cannot change code or be deleted: `account_in_use`), `ledger_journals` (VT AC BQ CS ST OD AN, rename only), `fiscal_years`, `fiscal_periods`, `ledger_settings` (live, books_start, stock_posting, VAT settings), `ledger_account_rules`, `ledger_item_natures` (frozen once an item has movements), `ledger_document_options`, `ledger_line_accounts`, `ledger_opening_vat`, `ledger_vat_settings_history` (VAT settings by effective period), `app.ledger_reversal_tokens`.
+- Reports are read functions (`ledger.view`, STABLE, no locks): trial balance, account lines, entries, partner lines, bilan, CPC, VAT return, relevé des déductions + CSV.
+
+### Trigger table: which business tables post, and on what
+| Source table | Fires when | Source event key | Builder (pure) / poster |
+|---|---|---|---|
+| `invoices` | INSERT as `posted`, or status becomes `posted` | `post` | `_ledger_lines_invoice` / `_ledger_from_invoice` |
+| `invoice_holdbacks` | `released_on` becomes set | `release` | `_ledger_lines_holdback_release` / `_ledger_from_holdback_release` |
+| `supplier_invoices` | INSERT as `confirmed`, or status becomes `confirmed` | `confirm` | `_ledger_lines_supplier_invoice` / `_ledger_from_supplier_invoice` |
+| `expenses` | becomes `confirmed`; becomes `cancelled` after `confirmed` | `confirm`, `cancel` | `_ledger_lines_expense` / `_ledger_from_expense` |
+| `payment_status_history` | INSERT (one row per status of a payment) | `status:<seq>` | `_ledger_lines_payment_status` / `_ledger_from_payment_status` |
+| `cash_movements` | INSERT of kinds opening, to_bank, from_bank, count_adjustment | `move` | `_ledger_lines_cash_movement` / `_ledger_from_cash_movement` |
+| `stock_movements` | INSERT with a value (not transfer legs, not `to_damaged`); in `monthly` mode it only marks `monthly_stock`, the entry is written at month lock | `move` | `_ledger_lines_stock_movement` / `_ledger_from_stock_movement` |
+| `ledger_vat_withholdings` | INSERT; `cancelled_at` set | `record`, `cancel` | `_ledger_lines_vat_withholding` / `_ledger_from_vat_withholding` |
+
+All triggers are named `ledger_post` (the cancel one `ledger_post_cancel`), AFTER, inside the business transaction: if the entry cannot be written, the business event fails. Each reads `ledger_settings.live` with `FOR SHARE` first (off = does nothing). Allocations and releases of payments post nothing. Only `app._ledger_post` writes entries and lines.
+
+**THE RULE: a new money or stock event needs its builder (`_ledger_lines_<source>` + poster `_ledger_from_<source>`) and its source-event row, and its area check in 0313's `ledger_checks`. Without all three it is silently outside the books.**
+1. The builder `app._ledger_lines_<source>` is pure (writes nothing); the poster `app._ledger_from_<source>` hands its result to `_ledger_post`; an AFTER trigger on the table calls the poster. The activation replay calls the poster and the carry-in calls the pure builder, so a missing builder is also missing at go-live.
+2. The source-event row: the trigger must leave a `ledger_source_events` row for every event it sees (posted, or skipped with a reason), so the `events_posted` check can find what is unposted.
+3. The area check: an `_ledger_checks_<area>` function that compares the documents with the ledger, plus one `RETURN QUERY` line in `0313_ledger_checks_union`, the ONLY file that restates `app.ledger_checks`. Never restate `ledger_checks` anywhere else.
+Also: a client_events kind row below if the event comes through a new `_once` function, and a test that posts it, replays it through activation and reverses it.
+
+### Posting table
+The accountant-signed table (account, journal and sides per event) is **D4 of the plan**. It is not copied here, so there is one place to keep right. Journals: VT sales, AC purchases, BQ bank, CS cash, ST stock, OD miscellaneous (VAT settlement, closing, later à-nouveaux, old partner balances), AN opening. Amounts are the stored ones; nothing is recomputed (no historical CMUP).
+
+### Rule keys and how they are re-pointed
+- 53 keys in `ledger_rule_defaults` (customers 3421, suppliers 4411, bank 5141, vat_collected 4455, opening_balance 8900, cheques_issued 51419, vat_withheld 34581, vat_on_advances 34582, ...). No account number sits in a function body: builders ask `app._ledger_rule(company, key, scope, rate)`, which tries the scope (item nature, category, supplier, VAT rate), then the company rule, then the default.
+- Re-point with `app.save_ledger_rule(key, scope_type, scope_id, vat_rate_bp, account_id, vat_deductible)` (`ledger.setup`, PIN through op `ledger.rule_save`). The target must be an active **postable** account (levels 4–5, never a group) of the **allowed class** of the key (`allowed_prefixes`, 0302):
+
+| Keys | Allowed account prefix |
+|---|---|
+| customers, customer_notes, customer_holdbacks | 342 |
+| customer_advances | 442 |
+| suppliers, supplier_notes, supplier_accruals | 441 |
+| supplier_advances | 341 |
+| cash | 516 |
+| bank, cheques_issued | 514 |
+| cheques_in_hand, cheques_deposited, notes_deposited | 511 |
+| stock_* | 31 |
+| var_* | 6 or 7 |
+| vat_* | 34 or 44 (vat_lost_charge: 6) |
+| sales_* | 71 |
+| contract_penalties | 6 |
+| purchase_goods, purchase_raw, purchase_consumable, purchase_packaging, purchase_discount_* | 61 |
+| purchase_no_item, expense_default | 2 or 6 |
+| opening_balance | 8 |
+
+A wrong class (or wrong partner kind) = `invalid_event`; a group or inactive account = `account_not_postable`. No resolvable account = `rule_missing`. A change applies to events posted after it; written entries never change (reverse and repost if the accountant asks).
+
+### Permission codes (catalogue 79 → 80, plan D8)
+- `ledger.view`: every ledger table and report (requires vat.view, costs.view, stock_value.view, payments.view, supplier_payments.view, cash.view; finance template).
+- `ledger.post_manual`: manual entry, reversal of a manual entry (finance).
+- `ledger.setup`: sub-accounts, rules, item nature, line accounts, document options, opening VAT, settings (finance).
+- `periods.close`: lock a month, close a year, declare VAT, activate (no template).
+All four are `connector_safe = false`. Owner-only on top: unlock a month, reopen a year, activate, pause, resume.
+
+### Error codes and HTTP statuses
+Raised as the message of `RAISE EXCEPTION` (SQLSTATE P0001), mapped in `api/src/errors.ts`, listed in `contract/src/errors.ts`. 409 = right request, wrong state; 400 = input or business rule.
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `period_locked`, `year_closed` | 409 | the date falls in a locked month / closed year; the user picks another day |
+| `ledger_mismatch` | 409 | a blocking check differs at activation, lock, close, declare or resume; the answer carries the check names (DETAIL, 500 chars max) |
+| `ledger_not_live` | 409 | the ledger is off or paused |
+| `ledger_cli_required` | 409 | the 15 s API cut hit a long op (activation): run `npm run ledger-activate` on the server |
+| `account_in_use`, `immutable_row`, `document_linked`, `code_taken`, `already_reversed`, `invalid_transition` | 409 | state refusals (account has lines, append-only row, document tied to an entry, code exists, entry already reversed, wrong step) |
+| `basis_conflict` | 400 | activation: the company says it recovers VAT but `cost_basis` is `ttc` (set `ht` first) |
+| `control_account` | 400 | manual line on a control account (stock, cash, cheques, notes) |
+| `unbalanced_entry`, `account_not_postable` | 400 | balance guard; line on a group account |
+| `rule_missing`, `invalid_event`, `invalid_date`, `invalid_amount`, `invalid_rate` | 400 | no account for a rule key; bad input or the same `clientEventId` with other content |
+
+A `ledger_mismatch` on activation records nothing; read the differences with a dry run.
+
+### client_events kinds (ledger)
+`ledger_item_nature` (0302), `holdback_release`, `ledger_document_option` (0303), `ledger_bill_line_account` (0304), `vat_withholding`, `vat_withholding_cancel` (0305), `ledger_activate`, `ledger_resume` (0307), `ledger_period_lock`, `ledger_period_unlock`, `ledger_year_close`, `ledger_year_reopen` (0308), `ledger_manual`, `ledger_reverse` (0309), `ledger_vat_declare`, `ledger_opening_vat` (0311), and from 0312 `expense_confirm`, `expense_cancel`, `cash_move`, `cash_count`, `bank_balance_set`. Pause, rule, account and settings saves take no event id (same input twice = same state). The "client_events kinds" table above stays the master list.
+
+### The month-lock rule
+- A lock takes the oldest open month only and is refused while a blocking check differs. It writes the month-end entries (stock month entry in `monthly` mode; the move of unallocated customer advances to 4421, with its mirror the next day), then gives every entry of the month its legal, gap-free number per journal and fiscal year, in (date, seq) order.
+- Posting into a locked month: sales documents, payments, payment status days and cash moves are refused (`period_locked`). Supplier bills, expenses and stock movements **slide** to the first open day (`doc_date` keeps the real date; a slide into a later fiscal year is flagged `crossed_year`). Only closing, carry_forward, accrual, opening and month_end entries (`p_late = 'closing'`, from the lock / close / reopen functions) may enter a locked month, and they are numbered at once.
+- Unlock (owner, reason): newest locked month only, never in a closed year, never when its VAT return is declared; it reverses that month's month-end entries. Nothing is ever dated before `books_start`.
+- During a pause the past guard refuses documents dated before `books_start` or in a locked month, and item-nature changes.
+
+### The [Verify] register is a go-live gate
+The plan's [Verify] register lists every default nobody has confirmed in writing (chart, D4 accounts, VAT rules, cash ceilings, the technical accounts 8900 / 51419 / 34581 / 34582, payment-mode codes, bilan layout). **No real company is activated until the accountant has signed the chart (`db/data/cgnc.csv`), D4 and D7, and the "back to the accountant" points are answered.** Article numbers in the plan and in code comments are pointers, not facts.
+
 ## Access: roles and permissions (0012–0014, 0017)
 
 Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company has its own roles; each role holds a set of permission codes. The CEO (owner) creates, copies, renames and ticks roles and assigns people.

@@ -1,8 +1,33 @@
 # Comptabilité — what the database backs and what it lacks (updated 2026-11-18, steps A3: 0074 / 0075 and A3b: 0076)
 
-Screen ids from `replica/odoo-catalogue/comptabilite.md`. Our database is invoice / payment / cash / VAT
-based: there is **no general ledger** (no chart of accounts, journals, journal entries or reconciliation).
-Every screen built on those is a stub or dropped until Fable writes a ledger data plan.
+Screen ids from `replica/odoo-catalogue/comptabilite.md`. Tables below describe the state of 2026-11-18 (before the ledger).
+
+## Update 2026-11-21: the general ledger is built (migrations 0300–0313, branch night-shift/2026-11-20-ledger)
+
+Map: `db/README.md` section "General ledger"; go-live: `docs/deploy/ledger-runbook.md`; design: `docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md`.
+The ledger is **off for every company until activated**, and no real company is activated before the accountant signs the chart, D4 and D7.
+
+**Now built** (ops `ledger.*`, 18 read / 21 write, all writes PIN; web screens in `web/src/apps/comptabilite`):
+- C-30 … C-34 Pièces / Écritures comptables: general ledger with CGNC chart per company (885 accounts + 4 technical), 7 journals (VT AC BQ CS ST OD AN), entries and lines, append-only, balance guard; automatic posting of invoices, credit notes, marché holdbacks, supplier bills, expenses, payments, cheques, LCN, cash, stock (trigger table in the README); manual entries and reversals. Screens: `plan-comptable`, `journaux`, `pieces`.
+- C-40 … C-48 Reports: balance générale, grand livre, journal (legal order), livre des tiers, bilan, CPC (layout [Verify] with the accountant). Screens: `grand-livre`, `balance-generale`, `bilan`, `compte-resultat`.
+- C-44 Rapport de taxes: VAT return (encaissement / débit, rates found on the documents, advances, withholding at source, cash ceiling, prorata), relevé des déductions + CSV, declaration with the settlement entry; tabs on `rapport-taxes`. The old `vat.summary` stays.
+- C-37 Dates de verrouillage (the accounting meaning): month lock with legal numbering, year close with accrual and à-nouveaux, unlock / reopen (owner). Screen `verrouillage`. Still not the document date guards of 0029.
+- C-01 dashboard: journals now exist; "Écarts dans la séquence" is the `number_gaps` check.
+- Expenses and cash ops (0312): `expenses.*`, `cash.*` (was a hole: C-25 Notes de frais has an op now).
+- Activation with carry-in, dry run, replay, pause / resume; CLI `npm run ledger-activate`.
+
+**Still open / not built:**
+- Task 9 pilot dry run on corrected data (the pilot copy has only customer opening invoices; opening balance is one-sided), and the accountant's sign-off ([Verify] register).
+- C-35 Immobilisations (no fixed-asset register, no depreciation, no 5-year VAT regularisation); C-33 Transferts automatiques; C-34 Écritures analytiques (only a project tag on lines).
+- C-36 / C-38 Rapprochement bancaire: bank lines are not imported; the manual bank balance is only compared with the books (non-blocking check). Lettrage stays payment allocations.
+- C-23 Remboursements, C-26 Comptes bancaires (beyond the typed balance), follow-up letters (C-14 / C-16).
+- Not encoded: VAT rate changes by date, VAT repayment on destroyed goods, livre d'inventaire, wage posting (payroll), the result allocation after year close (manual entry), XML for Simpl-TVA.
+- Web stubs left: account of a bill line without item, expense categories in the activation wizard, quarterly-VAT warning.
+- Speed: activation above about 5 000 events runs from the CLI; re-time on the real server.
+- Decide: `ledger.view` shows wage totals through `costs.view`; PIN on `bills.reject`.
+
+Original state (kept for the history below): there was **no general ledger** (no chart of accounts, journals, journal entries or reconciliation).
+Every screen built on those was a stub or dropped until Fable wrote a ledger data plan.
 
 Money writes all need a fresh PIN (stepUp) and a `clientEventId` (same id + same content = the first
 result, other content = `invalid_event`), except where noted.
