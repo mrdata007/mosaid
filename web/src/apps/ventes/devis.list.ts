@@ -21,6 +21,7 @@ export const DEVIS_STATUS: Record<string, { tone: BadgeTone; s: Status; labelKey
 export const DEVIS_LIST = defineList({
   op: quotesList,
   key: 'ventes.devis.list',
+  phoneCards: true,
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, phoneWidth: 103, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)

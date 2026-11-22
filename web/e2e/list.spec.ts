@@ -45,9 +45,8 @@ test('phone sales records show the customer, amount and full status without scro
   await ready(page, '/a/ventes/devis');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  const row = page.locator('.o-list__row').first();
-  // Customer is the subtitle of the reference in the existing table at phone width.
-  for (const selector of ['.o-list__partner', '[data-col="total"]', '[data-col="status"]']) {
+  const row = page.locator('.o-list__row').filter({ hasText: 'Bon de commande' }).first();
+  for (const selector of ['[data-col="customer"]', '[data-col="total"]', '[data-col="status"] .o-badge']) {
     const bounds = await row.locator(selector).boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
