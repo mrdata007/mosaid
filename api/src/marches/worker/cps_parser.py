@@ -8,7 +8,7 @@ from decimal import Decimal
 from .award import award_method
 
 from .layout import DoclingLayout, LayoutBackend, Page, vector_pages
-from .lots import lot_estimate, split_lots
+from .lots import financial_clauses, lot_estimate, split_lots
 from .values import VALUE, fold, ht_centimes, money, number, tax_basis
 
 COLUMNS = {
@@ -219,8 +219,9 @@ def parse_cps(
             and (len(groups) == 1 or looks_like_bpde(p) or p.tables)
         }
         lines = price_lines(sections, local_expected, vat_rate, local_issues)
-        summary = compliance([*common, *sections], local_issues)
-        estimate = lot_estimate(sections, vat_rate, local_issues)
+        clauses, values = financial_clauses(common, groups, lot_no, local_issues)
+        summary = compliance(clauses, local_issues)
+        estimate = lot_estimate(values, vat_rate, local_issues)
         method = award_method(
             "\n".join(p.text for p in [*common, *sections]), declared_method
         )

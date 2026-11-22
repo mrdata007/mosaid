@@ -483,3 +483,55 @@ def test_cropbox_alignment_with_an_independent_raster():
                     min(image.getpixel((ix, py)) for py in range(iy - 2, iy + 3)) < 150
                 )
         assert view.tables
+
+
+def test_unlocated_or_parallel_lot_labels_require_review():
+    from worker.lots import split_lots, lot_number, lot_estimate
+
+    assert lot_number("BPDE — LOT n° 02 : plomberie") == 2
+    assert lot_number("Lot 2. Plomberie") == 2
+    assert lot_number("الحصة رقم ٣") == 3
+    for page in [
+        Page(1, "Estimation du lot 1 : 400 DH HT\nEstimation du lot 2 : 500 DH HT", []),
+        Page(1, "Lot I : Plomberie\nLot II : Peinture", []),
+        Page(
+            1,
+            "Lot 1 : Est\nLot 2 : Ouest",
+            [],
+            text_lines=[(44, "Lot 1 : Est"), (44, "Lot 2 : Ouest")],
+        ),
+    ]:
+        assert split_lots([page])[2]
+    issues = []
+    assert (
+        lot_estimate(
+            [Page(1, "Estimation du lot n° 2 : 3 200,50 DH HT", [])], None, issues
+        )
+        == "320050"
+    )
+    assert not issues
+
+
+def test_explicit_cover_page_deposits_and_estimates_stay_with_the_named_lot():
+    from worker.lots import financial_clauses, lot_estimate
+    from worker.cps_parser import compliance
+
+    cover = [
+        Page(
+            1,
+            "Caution provisoire lot 2 : 75 DH\nEstimation du lot 2 : 3 000 DH HT\nEstimation globale : 8 000 DH HT",
+            [],
+        )
+    ]
+    groups = {
+        1: [Page(2, "Caution provisoire : 20 DH\nEstimation : 5 000 DH HT", [])],
+        2: [Page(3, "Lot 2", [])],
+    }
+    for no, expected in [(1, ("2000", "500000")), (2, ("7500", "300000"))]:
+        issues = []
+        clauses, values = financial_clauses(cover, groups, no, issues)
+        assert (
+            compliance(clauses, issues).cautionProvisoireCentimes,
+            lot_estimate(values, None, issues),
+        ) == expected
+        assert not issues
