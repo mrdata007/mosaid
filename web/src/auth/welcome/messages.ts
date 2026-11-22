@@ -6,7 +6,7 @@ export const welcomeMessages = {
     continue: 'Continuer',
     owner: 'Votre entreprise en un coup d’œil',
     workshop: 'Vos tâches du jour',
-    other: 'Retrouvez votre espace de travail',
+    other: 'Découvrez votre espace de travail',
   },
   ar: {
     greeting: 'مرحباً',
@@ -15,6 +15,6 @@ export const welcomeMessages = {
     continue: 'متابعة',
     owner: 'شركتك في لمحة',
     workshop: 'مهامك اليوم',
-    other: 'افتح مساحة عملك',
+    other: 'اكتشف مساحة عملك',
   },
 };

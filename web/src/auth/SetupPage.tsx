@@ -7,6 +7,7 @@ import { PASSWORD_MAX, PASSWORD_MIN, SetupEmail, type PasswordProblem, type z } 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
+import type { AccessSheet } from './PasswordLoginPage';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { useSession } from './session';
@@ -21,12 +22,13 @@ export function passwordLength(value: string): number {
   return [...value.normalize('NFKC')].length;
 }
 
-export function SetupPage() {
+export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart?: () => void }) {
   const { t } = useTranslation('auth');
   const s = useSession();
   const [step, setStep] = useState<'email' | 'password'>('email');
   const [email, setEmail] = useState('');
   const [emailAgain, setEmailAgain] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -78,11 +80,11 @@ export function SetupPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await s.auth.setup(email, password);
+      const r = sheet ? await s.auth.activate(sheet.login, sheet.password, email, password) : await s.auth.setup(email, password);
       setPassword('');
       setAgain('');
       // a person with no PIN chooses it now; someone who had one types it (the login screen)
-      if (r.needsPin) s.go('choose_pin');
+      if (r.needsPin) s.go('setup_pin');
       else await s.refresh();
     } catch (err) {
       setAgain('');
@@ -93,7 +95,7 @@ export function SetupPage() {
       } else if (err instanceof ApiFailure && err.code === 'invalid_input') {
         setStep('email');
         refuse(t('setup.badEmail'), 'email');
-      } else if (err instanceof ApiFailure && err.code === 'setup_not_allowed') {
+      } else if (err instanceof ApiFailure && (err.code === 'setup_not_allowed' || err.code === 'invalid_login')) {
         setPassword('');
         setDead(true);
         refuse(t('setup.notAllowed'), 'restart');
@@ -107,7 +109,7 @@ export function SetupPage() {
     return (
       <AuthCard title={t('setup.title')}>
         <AuthError text={error} />
-        <button ref={restartRef} className="mo-auth__submit" type="button" onClick={() => void s.refresh()}>
+        <button ref={restartRef} className="mo-auth__submit" type="button" onClick={onRestart ?? (() => void s.refresh())}>
           {t('setup.restart')}
         </button>
       </AuthCard>
@@ -166,6 +168,7 @@ export function SetupPage() {
         <form onSubmit={save} noValidate>
           <h2 className="mo-auth__step">{t('setup.passwordStep')}</h2>
           <p className="mo-auth__help">{t('setup.passwordHelp')}</p>
+          {sheet && <p className="mo-auth__hint">{t('setup.resumeSheet')}</p>}
           {/* hidden username so the browser's password manager files the new password under the right account */}
           <input type="text" className="mo-auth__hidden" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" />
           <div className="mo-auth__field">
@@ -174,7 +177,7 @@ export function SetupPage() {
               id={ids.password}
               ref={passwordRef}
               className="mo-auth__input"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               maxLength={512}
               value={password}
@@ -194,7 +197,7 @@ export function SetupPage() {
               id={ids.again}
               ref={againRef}
               className="mo-auth__input"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               maxLength={512}
               value={again}
@@ -202,6 +205,9 @@ export function SetupPage() {
               aria-invalid={error !== null}
             />
           </div>
+          <button className="mo-auth__reveal" type="button" aria-controls={ids.password + ' ' + ids.again} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
+            {t(showPassword ? 'password.hide' : 'password.show')}
+          </button>
           <AuthError text={error} />
           <div className="mo-dialog__actions">
             <button className="mo-auth__submit" type="submit" disabled={busy || !lengthOk || again.length === 0}>

@@ -212,3 +212,12 @@ a.o-accueil__tile:focus-visible {
   color: var(--design-selected-ink);
   box-shadow: inset 0 0 0 1px var(--design-accent);
 }
+
+[data-customer] .design-metrics [data-tile="cash"] [data-line="bankMissing"]:not(:first-child) {
+  display: flex;
+  align-items: center;
+  white-space: normal;
+}
+[data-customer] [data-tile="owed"] .o-accueil__icon { color: var(--mo-warn-ink); background: var(--mo-warn-bg); }
+[data-customer] [data-tile="cash"] .o-accueil__icon { color: var(--mo-ok-ink); background: var(--mo-ok-bg); }
+[data-customer] [data-tile="check"] .o-accueil__icon { color: var(--o-color-link); background: var(--o-color-hover); }
