@@ -2,7 +2,7 @@
 // answered by invented fixtures (analyse-fixtures.ts; R3 ops not registered in the API yet): the three tabs, an old
 // result added, two pasted from a spreadsheet (all or nothing). Gate 3 baselines (our own M- id, no Odoo reference)
 // of the three tabs at both sizes. Own port: playwright.reco.config.ts (127.0.0.1:4191).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
@@ -63,7 +63,8 @@ test.describe('M-MP-60 Analyse', () => {
     await p.getByLabel('Lignes collées').fill('01/09/2026\tperdu\ttravaux\tCommune A\tObjet A\t\t100 000\t90 000\n02/09/2026\tgagné\tservices\tCommune B\tObjet B\t\t50 000\t50 000\tHT');
     await expect(p.getByRole('table', { name: 'Aperçu' }).getByRole('row')).toHaveCount(3);
     await p.getByRole('button', { name: 'Ajouter 2 résultats' }).click();
-    await expect(page.getByRole('cell', { name: 'Objet B', exact: true })).toBeVisible();
+    await expect(p).toBeHidden();
+    await expect(page.getByRole('table', { name: 'Anciens résultats' }).getByRole('cell', { name: 'Objet B', exact: true })).toBeVisible();
     expect((ops(seen, 'marches_reco.history_import')[0]!.body as { rows: unknown[] }).rows).toHaveLength(2);
   });
 });

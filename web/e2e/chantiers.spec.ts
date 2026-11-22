@@ -2,7 +2,7 @@
 // the create dialog, the form with its tabs (Lots progress, Stock du chantier with Utilisé behind the PIN: one event
 // id across the PIN retry), the chief's phone request (text, quantity, a photo from the camera input) and his phone
 // page, the office's Transférer behind the PIN. Gate 3 baselines (M-CW ids) on desktop and phone.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions, siteRequestsToTransfer, siteStockUse } from '@erp/contract';
 import { failure, fixture, type Answer, type FixtureEntry } from '../src/api/transport';
 import { chantiersServer, ROLE_CODES, reqId, siteId, type ChantiersOptions } from '../src/apps/chantiers/fixtures';

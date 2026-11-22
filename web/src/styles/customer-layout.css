@@ -1,0 +1,150 @@
+/* Card rows follow the room left by the navigation rail, including when the rail is folded. */
+[data-customer] {
+  --design-card-min: 17rem;
+  --design-wide-card-min: 21rem;
+}
+
+[data-customer] :is(.o-opcards, .o-jdash, .o-settings__boxes, .o-kanban:not(.o-kanban--grouped),
+  .o-fab-floor, .o-pt-grid, .o-ps-runs, .o-mp-notices__grid, .o-mp-notice__fields,
+  .o-mp-profile__grid, .mo-admin__groups, .o-ps-faces, .o-ps-items, .o-cw-lots-pick) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--design-card-min)), 1fr));
+  align-items: stretch;
+}
+
+[data-customer] :is(.o-jdash, .o-mp-profile__grid, .o-settings__boxes) {
+  --design-card-min: var(--design-wide-card-min);
+}
+
+[data-customer] :is(.o-ps-faces, .o-ps-items, .o-cw-lots-pick) {
+  --design-card-min: 9.5rem;
+}
+
+[data-customer] :is(.o-opcards, .o-jdash) {
+  gap: var(--design-gap);
+  padding: var(--design-gap);
+}
+
+[data-customer] .o-opcard { margin: 0; }
+[data-customer] .o-opcard__body, [data-customer] .o-jcard__body {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--mo-s-2);
+}
+[data-customer] .o-opcard__right { padding-inline-start: 0; }
+[data-customer] :is(.o-jcard__left, .o-jcard__stats, .o-opcard__left, .o-opcard__right):empty { display: none; }
+[data-customer] .o-settings__box { inline-size: auto; min-inline-size: 0; }
+[data-customer] .o-sheet__groups {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+[data-customer] .o-sheet__group:empty { display: none; }
+[data-customer] .o-dragboard { align-items: stretch; }
+[data-customer] .o-dragboard__column[data-folded] { align-self: start; }
+[data-customer] .o-dragboard__empty {
+  margin: 0;
+  padding: var(--mo-s-3);
+  border: 1px dashed var(--design-edge);
+  border-radius: var(--design-card-radius);
+  color: var(--design-muted);
+}
+[data-customer] .o-apps { max-inline-size: none; }
+
+/* Use a shared desktop row for each pair. Additional operational tiles fill the whole next row. */
+@media (width >= 48em) {
+  .design-workspace {
+    display: grid;
+    align-items: stretch;
+    row-gap: 0;
+  }
+  .design-work-main, .design-work-side { display: contents; }
+  .design-workspace :is(.design-work-main, .design-work-side) > :not(:empty) {
+    min-inline-size: 0;
+    margin-block-end: var(--design-gap);
+  }
+  .design-workspace .design-banner { grid-area: 1 / 1; }
+  .design-workspace .design-profile { grid-area: 1 / 2; }
+  .design-workspace .design-metrics { grid-area: 2 / 1; }
+  .design-workspace .design-said { grid-area: 2 / 2; align-content: center; }
+  .design-workspace .design-plot { grid-area: 3 / 1; }
+  .design-workspace .design-summary { grid-area: 3 / 2; }
+  .design-work-main > .o-state, .design-work-main > .o-accueil__partial { grid-column: 1/-1; grid-row: 4; }
+  .design-workspace .design-other-tiles { grid-column: 1/-1; grid-row: 5; }
+  .design-workspace:not(:has(.design-said)) .design-metrics,
+  .design-workspace:not(:has(.design-plot)) .design-summary,
+  .design-workspace:not(:has(.design-summary)) .design-plot { grid-column: 1/-1; }
+  .design-workspace:not(:has(.design-metrics:not(:empty))) .design-said { grid-column: 1/-1; }
+}
+.design-workspace .o-accueil__grid:empty { display: none; }
+
+.o-list-empty, .o-list-related {
+  margin: var(--design-gap);
+  padding: var(--mo-s-4);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+.o-list-empty { text-align: center; }
+.o-list-empty .o-state { padding: var(--mo-s-3); }
+.o-list-related h2 { margin: 0 0 var(--mo-s-2); font-size: var(--mo-text-lg); }
+.o-list-related > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--mo-s-2);
+}
+.o-list-related a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--design-hit);
+  padding-inline: var(--mo-s-3);
+  border-radius: var(--design-card-radius);
+  background: var(--design-inset);
+  color: var(--design-selected-ink);
+  font-weight: 600;
+}
+.o-list-related a:hover { text-decoration: underline; }
+
+/* Four cards should occupy two even rows when the workspace fits three columns. */
+[data-customer] :is(.o-jdash-content, .o-opcards-content, .o-kanban-content) {
+  container: card-workspace / inline-size;
+}
+@container card-workspace (min-width: 45rem) and (max-width: 75rem) {
+  [data-customer] :is(.o-opcards, .o-kanban:not(.o-kanban--grouped)):has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container card-workspace (min-width: 45rem) and (max-width: 91rem) {
+  [data-customer] .o-jdash:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.o-stock-recent {
+  margin: 0 var(--design-gap) var(--design-gap);
+  padding: var(--mo-s-4);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+.o-stock-recent header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-2);
+}
+.o-stock-recent h2 { margin: 0; font-size: var(--mo-text-xl); }
+.o-stock-recent ul { padding: 0; margin: var(--mo-s-3) 0 0; list-style: none; }
+.o-stock-recent li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mo-s-2) var(--mo-s-4);
+  padding-block: var(--mo-s-2);
+  border-block-start: 1px solid var(--design-rule);
+}
+.o-stock-recent small { display: block; color: var(--design-muted); }
+.o-stock-recent strong, .o-stock-recent__location { overflow-wrap: anywhere; }
+.o-stock-recent__qty { font-weight: 600; font-variant-numeric: tabular-nums; }
+@container card-workspace (max-width: 32rem) {
+  .o-stock-recent li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .o-stock-recent__location { grid-area: 2 / 1; color: var(--design-muted); }
+  .o-stock-recent__qty { grid-area: 1 / 2 / 3; }
+}

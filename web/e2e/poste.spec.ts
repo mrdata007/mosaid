@@ -3,7 +3,7 @@
 // width first (the shared shop phone), desktop too. Worker day: the tile -> "Qui êtes-vous ?" -> Mon travail ->
 // Commencer the next job -> Terminé -> the run -> Matière utilisée (a proposed line) -> back to the run; reload and
 // back keep the worker and the screen (URL).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { companyServer, planFixtures } from '../src/apps/fixtures';

@@ -1,6 +1,6 @@
 // W11 in the built app (sales answered by invented fixtures): a new quote end to end, the leave
 // guard, and gate 3 baselines of the quote form in each catalogued state.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { FORM_QUOTES, mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {

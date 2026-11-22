@@ -339,6 +339,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
             {
               label: label(k('forever.confirm')),
               primary: true,
+              destructive: true,
               disabled: w.busy,
               // fresh PIN: the client asks it on 401 pin_required and sends the same call again
               onClick: () =>

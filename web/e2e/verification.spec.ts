@@ -3,7 +3,7 @@
 // without a file, reject with a reason, the worker identity view (face from the file route, ID photo closed), the
 // server's self-approval refusal in French, an unknown subject type, the session history. W10b (M-MP-12): the tender
 // bid (file left, lines right, server foot, no cost) approved / rejected, the caution (own request refused; the owner).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { demoFixtures } from '../src/apps/fixtures';

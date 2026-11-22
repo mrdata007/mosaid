@@ -92,11 +92,11 @@ describe('values', () => {
 });
 
 describe('Unités de mesure (V-28 on units.list)', () => {
-  it('one row per unit, sorted by name, padded to 4 rows; units.list asked once with {}; sorting asks nothing more', async () => {
+  it('one row per unit, sorted by name, with no placeholder rows or extra requests on sort', async () => {
     const { user, calls } = renderAt('/a/ventes/categories-udm');
     expect(await screen.findByText('1-3 / 3')).toBeInTheDocument();
     expect(cells()).toEqual(['kg', 'm²', 'Unité']);
-    expect(document.querySelectorAll('.o-list__blank')).toHaveLength(1);
+    expect(document.querySelectorAll('.o-list__blank')).toHaveLength(0);
     expect(document.querySelector('.o-breadcrumbs [aria-current="page"]')).toHaveTextContent('Unités de mesure');
     // pilot build: no stub "Catégorie" column, no view switcher
     expect(screen.queryByRole('columnheader', { name: 'Catégorie' })).toBeNull();
@@ -114,7 +114,7 @@ describe('Unités de mesure (V-28 on units.list)', () => {
     renderAt('/a/ventes/categories-udm?q=code:m');
     await waitFor(() => expect(cells()).toEqual(['m²']));
     expect(screen.getByText('1 / 1')).toBeInTheDocument();
-    expect(document.querySelectorAll('.o-list__blank')).toHaveLength(3);
+    expect(document.querySelectorAll('.o-list__blank')).toHaveLength(0);
   });
 
   it('Nouveau (catalog.edit) -> units.save { code } -> the new unit opens, and the list has it', async () => {
@@ -207,6 +207,7 @@ describe('stub lists V-21 … V-25 (no table in the database)', () => {
       // measured width on the reference, Catégorie takes the rest
       const cols = [...document.querySelectorAll('.o-list colgroup col')] as HTMLElement[];
       expect(cols.map((c) => c.style.width)).toEqual(['', '441px', '', '']);
+      expect(document.querySelectorAll('.o-list__blank')).toHaveLength(1);
     } finally {
       vi.unstubAllEnvs();
     }

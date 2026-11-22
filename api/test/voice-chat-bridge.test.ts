@@ -254,7 +254,10 @@ describe('live client', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(seen).toEqual([{ url: LIVE_URL, headers: { 'x-goog-api-key': 'SECRET-KEY' } }]);
     expect(seen[0]!.url).not.toContain('SECRET');
-    expect(JSON.parse(sent[0]!).setup.model).toBe('models/gemini-3.8-live');
+    expect(JSON.parse(sent[0]!).setup).toMatchObject({
+      model: 'models/gemini-3.8-live',
+      systemInstruction: { parts: [{ text: SETUP.systemText }] },
+    });
     const msg = (o: unknown) => ws.onmessage?.({ data: JSON.stringify(o) });
     msg({ setupComplete: {} });
     const session = await p;

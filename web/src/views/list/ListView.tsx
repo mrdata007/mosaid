@@ -11,13 +11,14 @@ import { isStringArray, readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useOpenable } from '../../apps/links';
 import { grants } from '../../apps/permissions';
+import { visibleMenu, type MenuNode } from '../../apps/registry';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, PrintIcon, TrashIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
-import { toListQuery, type SearchState } from '../search/model';
+import { activeFilters, toListQuery, type SearchState } from '../search/model';
 import { SearchBar } from '../search/SearchBar';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewSwitcher } from '../ViewSwitcher';
@@ -79,6 +80,35 @@ function NotBuilt() {
         <Empty help={t('notBuilt')} />
       </div>
     </>
+  );
+}
+
+/** Siblings in the same menu are the next places to work when a list has few records. */
+function siblingActions(nodes: MenuNode[], current: string): MenuNode[] {
+  if (nodes.some((node) => node.action === current)) return nodes.filter((node) => node.action && node.action !== current);
+  return nodes.flatMap((node) => node.children ? siblingActions(node.children, current) : []);
+}
+
+function RelatedListActions() {
+  const { app, actionId } = useAction();
+  const granted = usePermissions();
+  const label = useLabel();
+  const { t } = useTranslation('views');
+  const location = useLocation();
+  const siblings = siblingActions(visibleMenu(app, granted), actionId).slice(0, 3);
+  if (!siblings.length) return null;
+  return (
+    <nav className="o-list-related" aria-label={t('list.related', { app: label(app.nameKey) })}>
+      <h2>{t('list.related', { app: label(app.nameKey) })}</h2>
+      <div>
+        {siblings.map((node) => (
+          <Link key={node.id} to={`/a/${app.id}/${node.action}`} state={{ from: location.pathname + location.search }}
+            aria-label={t('openApp', { ns: 'shell', name: label(node.labelKey) })}>
+            {label(node.labelKey)}
+          </Link>
+        ))}
+      </div>
+    </nav>
   );
 }
 
@@ -252,7 +282,30 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         <HelpBox help={def.emptyHelp} />
       </div>
     );
-  else if (!page || (page.total === 0 && !def.minRows)) body = <Empty />;
+  else if (!page || (page.total === 0 && (!def.minRows || !showStubs()))) {
+    const filtered = a.state.search.length > 0 || activeFilters(def.search, a.state).length > 0;
+    const canCreate = !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
+    const guidance = filtered ? undefined : def.emptyHelp;
+    const related = guidance?.link;
+    body = showStubs() ? <Empty /> : (
+      <div className="o-list-empty">
+        <Empty
+          title={guidance && label(guidance.titleKey)}
+          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : canCreate ? t('list.emptyCreate') : undefined}
+        />
+        {related && openable(related.to) && (
+          <Link className="o-btn o-btn--secondary" to={related.to} state={{ from: location.pathname + location.search }}>
+            {label(related.labelKey)}
+          </Link>
+        )}
+        {filtered && (
+          <button className="o-btn o-btn--secondary" type="button" onClick={() => setSearch({ filters: [], search: [], groupBy: [] })}>
+            {t('list.clearSearch')}
+          </button>
+        )}
+      </div>
+    );
+  }
   else
     body = (
       <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
@@ -293,7 +346,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             const to = openable(def.rowPath(row));
             if (to) void navigate(to, { state: { from: `${location.pathname}${location.search}` } });
           }}
-          minRows={def.minRows}
+          minRows={showStubs() ? def.minRows : undefined}
         />
       </div>
     );
@@ -343,7 +396,10 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         }
       />
       {def.banner && <def.banner />}
-      <div className="o-content">{body}</div>
+      <div className="o-content">
+        {body}
+        {!showStubs() && page && !q.isError && !q.isPlaceholderData && !groupBy && page.total <= 6 && <RelatedListActions />}
+      </div>
       {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
       {creating && def.createDialog && <def.createDialog onClose={() => setCreating(false)} />}
     </div>

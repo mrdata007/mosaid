@@ -332,7 +332,7 @@ describe('the socket handshake: closed 1008, Google never contacted', () => {
 });
 
 describe('reply language (round 3b): the fake Gemini receives the owner app language as the default', () => {
-  it('voice_language ary -> Said is told to answer in Darija by default, and never from a transcript or a name; fr -> French', async () => {
+  it('sends both spoken identities for either saved language and follows the language of each reply', async () => {
     const setLang = (l: string | null) =>
       t.asAdmin((q) => q(`UPDATE memberships SET voice_language = $3 WHERE company_id = $1 AND user_id = $2`, [C.co.companyId, C.co.userIds.owner, l]));
     const before = (
@@ -351,6 +351,9 @@ describe('reply language (round 3b): the fake Gemini receives the owner app lang
         expect(sys).not.toContain(not);
         expect(sys).toContain("Réponds dans la langue qu'il a PARLÉE");
         expect(sys).toContain('une transcription, un nom propre');
+        expect(sys).toContain('« Mosaid IA » en français');
+        expect(sys).toContain('« مساعدك الذكي » en arabe standard comme en darija marocaine');
+        expect(sys).toContain('même quand le patron change de langue en cours de conversation');
         c.ws.send(JSON.stringify({ type: 'stop' }));
         await closedOnce(sessionId);
       }

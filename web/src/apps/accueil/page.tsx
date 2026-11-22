@@ -20,7 +20,6 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ProfilePanel } from './ProfilePanel';
-import bannerArt from '../../assets/dashboard-bars.webp';
 import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
@@ -53,6 +52,7 @@ import {
   TARGETS,
   targetUrl,
   TILE_ICON,
+  urgentStrip,
   wanted,
   writeHomeStart,
   type Deadline,
@@ -138,6 +138,7 @@ function Line({ line }: { line: TileLine }) {
 }
 
 const SLASH = ' / ';
+const DOT = ' · ';
 
 /** Marchés recommandés: the picks of the week, J-n · score · object. */
 function Picks({ picks }: { picks: Pick[] }) {
@@ -392,14 +393,29 @@ export function AccueilPage() {
         {showStubs() ? <><TalkToSaid />{body()}</> : (
           <div className="design-workspace">
             <div className="design-work-main">
-              <div className="design-banner">
-                <div>
-                  <span>{company.data?.name ?? t('title')}</span>
-                  <h1>{t('overview')}</h1>
-                  <Link to={granted.has('sales.view') ? '/a/ventes/devis' : '/apps'}>{granted.has('sales.view') ? t('openQuotes') : shellText('apps')}</Link>
-                </div>
-                <img src={bannerArt} alt={''} />
-              </div>
+              {(() => {
+                const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
+                const to = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null;
+                if (urgent) {
+                  const text = (
+                    <span>
+                      {t('urgent', { count: urgent.count })}
+                      {DOT}
+                      <Money centimes={urgent.centimes} />
+                    </span>
+                  );
+                  return (
+                    <div className="design-strip" data-urgent="">
+                      {to ? <Link to={to}>{text}</Link> : text}
+                    </div>
+                  );
+                }
+                return (
+                  <div className="design-strip">
+                    <span>{company.data?.name ? t('greeting', { company: company.data.name }) : t('greetingPlain')}</span>
+                  </div>
+                );
+              })()}
               {body()}
             </div>
             <aside className="design-work-side" aria-label={shellText('profile')}>

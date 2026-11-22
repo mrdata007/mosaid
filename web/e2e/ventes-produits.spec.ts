@@ -1,7 +1,7 @@
 // V6 in the built app (stock.items / items.list / items.save answered by invented fixtures): open Produits from
 // the menu, filter Archivé, switch to the list, search a reference, open a product, change it; the permission
 // case: without costs.view no Coût column or field (the server also sends no value without stock_value.view).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './settled';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';

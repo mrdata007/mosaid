@@ -37,8 +37,8 @@ describe('the day window', () => {
     expect(days).toHaveLength(8);
     expect(days[0]).toBe('2026-11-18');
     expect(days[7]).toBe('2026-11-11');
-    // 23:30 UTC on the 18th is already the 19th in Casablanca (UTC+1)
-    expect(rollCallDays(new Date('2026-11-18T23:30:00Z'))[0]).toBe('2026-11-19');
+    // 23:30 UTC on 18 June 2024 is already the 19th in Casablanca (UTC+1)
+    expect(rollCallDays(new Date('2024-06-18T23:30:00Z'))[0]).toBe('2024-06-19');
   });
 
   it('a day from the URL outside the window falls back to today', () => {

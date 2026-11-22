@@ -1,6 +1,6 @@
 // W7 in the built app (quotes.list answered by invented fixtures): the Devis list, the search panel,
 // keyboard, phone width, and gate 3 baselines (list LTR + RTL, search panel open, grouped).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {

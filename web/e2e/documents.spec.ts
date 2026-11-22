@@ -2,7 +2,7 @@
 // (panel, cards, meter = drive.usage), the W5 flow upload -> tag -> move -> new version -> restore version ->
 // bin -> restore, the download link (asked on click only, never to draw a card), the ventes role without RH and
 // without a folder whose rule leaves it out, Pièces de la société, Espaces de travail list and form.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { CANCELLED_DOCS, DOCS, FOLDERS, ROLES, TAGS } from '../src/apps/documents/fixtures';
 import { mockApi } from './mock-api';
 

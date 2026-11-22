@@ -3,6 +3,7 @@ import { Chart, BarController, BarElement, CategoryScale, LinearScale, LineContr
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
+import { formatNumber0 } from '../../i18n/format';
 import { ErrorState, Loading } from '../../views/states/states';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
@@ -74,8 +75,8 @@ export function SalesPanel() {
         maintainAspectRatio: false,
         responsive: true,
         locale,
-        scales: { y: { beginAtZero: true }, x: { grid: { display: false } } },
-        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { callback: (value) => (typeof value === 'number' ? formatNumber0(value) : value) } }, x: { grid: { display: false } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (item) => `${item.dataset.label ?? ''} ${formatNumber0(item.parsed.y ?? 0)}` } } },
       },
     });
     // Canvas series and axis labels follow the same theme tokens as HTML.

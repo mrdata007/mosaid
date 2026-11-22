@@ -10,15 +10,17 @@ Last update: 2026-11-22.
 | # | Item | Who | Done when |
 |---|---|---|---|
 | 1 | **Redesign ready to go live:** menu covered by the purple box, missing-icon screenshots, Accueil banner, labels, number format, 3D gradient buttons | Claude builder (`claude/design-fixes`) | Builder reports, lead checks the screens, Ali sees the Accueil |
+| 1b | **Codex's 7 late redesign commits** (codex/app-design 3b0108c0..dfe56181: card rows, touch targets, Marchés board, raised buttons): review and merge on top of #1, one button style only | Lead | Merged and tests green before #2 |
 | 2 | **Deploy the redesign** (Mosaid IA name included) | Lead | After #1 + Ali's yes; 19 live checks + backups |
 | 3 | **Ledger VAT fix** (1 centime moving between rates) | ERPNext session (`claude/ledger-vat-fix`, 0317) | READY, lead pushes it, Codex re-reviews: SHIP |
 
-Running in the background, no attention needed: the timezone-proof fixes for 6 tests (Claude builder, `claude/tz-test-fixes`).
 
 ## Next (in this order)
 
 0. **Landing page** (right after the redesign deploy): real screenshots of the new app instead of the drawn mock-ups (demo company with invented figures, never a customer's data), remove the "Accueil · Société Exemple SARL" and "Données fictives" labels, and Said becomes Mosaid IA. Landing session; deploy with Ali's yes.
+0b. **Onboarding (Codex):** a once-per-person welcome animation at first sign-in, plus a 5-step "Premiers pas" guide for new companies (docs/handoff/2026-11-22-codex-onboarding.md, migrations 0530–0539). Astra's plan first; the build starts after the redesign fixes are merged. Wanted before test companies start.
 1. Merge the ledger into main after Codex's SHIP. It stays **off** for customers.
+1b. **Ledger L2:** the accountant's référentiel V1.0 (11 items in docs/research/2026-11-22-expert-comptable-referentiel-v1-notes.md: cash differences, non-deductible categories, RAS vs holdback, supplier certificate date, payment codes 1–7, PV on destruction, discount accounts, block expenses without an account, lock after VAT return, CA/VAT check, exemption codes). Ali 2026-11-22: "just do it" (accountants use AI). Ali: Codex builds it (Sol builds, Astra reviews) on codex/ledger-l2 (0318–0329), cut from the VAT-fix tip once it is on GitHub; the lead reviews independently. Lead calls: expense without an account refused (option A), market penalties 6581, Simpl-TVA XML built but OFF by default until a real portal upload works.
 2. **Move keys to GitHub's encrypted Secrets** (Ali's yes on the list of names first). Company data stays off GitHub.
 3. Review and merge Codex **F1** Arabic emails, **F2** plan gate gaps and **F3** e-invoice discounts, when their READYs come.
 4. Codex **Phase A**: accountant export (after the ledger is merged).
@@ -28,7 +30,7 @@ Running in the background, no attention needed: the timezone-proof fixes for 6 t
 
 ## Waiting on Ali (outside the code)
 
-- The accountant's answers to the 15 questions. They unlock switching the ledger on.
+- The accountant: his référentiel V1.0 is being built (ledger L2). Still nice to have: his signature on section 5, and a real Simpl-TVA XML sample to check our file against.
 - Company formation. It unlocks the legal page.
 - The CNDP filing (data-protection authority).
 - Deleting the old test Gemini key in Google AI Studio.
