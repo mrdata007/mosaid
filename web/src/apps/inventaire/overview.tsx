@@ -121,7 +121,10 @@ function RecentMovements() {
             <li key={move.id}>
               <div>
                 <strong><bdi>{move.itemName}</bdi></strong>
-                <small>{i18n.t(`moveType.${move.type}`, { ns: 'inventaire' })} · <time dateTime={move.occurredAt} dir="ltr">{formatDateValue(move.occurredAt)}</time></small>
+                <small>
+                  {i18n.t(`moveType.${move.type}`, { ns: 'inventaire' }) + ' · '}
+                  <time dateTime={move.occurredAt} dir="ltr">{formatDateValue(move.occurredAt)}</time>
+                </small>
               </div>
               <span className="o-stock-recent__location"><bdi>{move.locationName}</bdi></span>
               <span className="o-stock-recent__qty"><bdi dir="ltr">{formatQty(move.qtyBase)} {move.unitCode}</bdi></span>

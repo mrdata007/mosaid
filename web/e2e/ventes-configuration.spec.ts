@@ -25,7 +25,7 @@ test('Unités de mesure: open from the menu, rows from units.list, Nouveau saves
   }
   await expect(page).toHaveURL(/\/a\/ventes\/categories-udm$/);
   await expect(codes(page)).toHaveText(['m²', 'Unité']);
-  await expect(page.locator('tr.o-list__blank')).toHaveCount(2);
+  await expect(page.locator('tr.o-list__blank')).toHaveCount(0);
   expect(seen.filter((r) => r.path === '/v1/op/units.list').map((r) => r.body)).toEqual([{}]);
   // Nouveau
   await page.getByRole('link', { name: 'Nouveau' }).click();
