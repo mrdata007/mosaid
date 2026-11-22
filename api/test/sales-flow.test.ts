@@ -245,8 +245,8 @@ describe('invoices: posting gates', () => {
     expect(r[0]).toEqual({ ttc: '360000', status: 'posted' });
   });
 
-  it('VTE-01: posts mixed-rate invoices only with an article and reference for every 0% line', async () => {
-    await ledgerOn(t, L.co.companyId);
+  it.each([{ live: false, number: 2 }, { live: true, number: 3 }])('requires the issued proof on every mixed-rate invoice with ledger live = $live', async ({ live, number }) => {
+    if (live) await ledgerOn(t, L.co.companyId);
     const ventes = tok(L, 'ventes');
     const { id } = await data<{ id: string }>('invoices.create', ventes, {
       clientEventId: randomUUID(), customerId: L.p.customer,
@@ -274,7 +274,7 @@ describe('invoices: posting gates', () => {
     expect(await post()).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
     expect(await save([second])).toMatchObject({ status: 200 });
     expect(await post([{ ...first, reference: 'unreviewed proof' }, second])).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
-    expect(await post([first, second])).toMatchObject({ status: 200, body: { data: { number: 2 } } });
+    expect(await post([first, second])).toMatchObject({ status: 200, body: { data: { number } } });
     const posted = await snapshot();
     expect(posted).toMatchObject({ status: 'posted', htCentimes: 6000, vatCentimes: 200, ttcCentimes: 6200, lines: [
       { vatExemptionArticle: '91', vatExemptionReference: 'REF-TEST-91' },

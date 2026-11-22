@@ -1,3 +1,4 @@
+import { noticeTransport } from '../notices/transport.js';
 // `npm run import-notices -- [--resume]`
 // The nightly import of public tender notices from www.marchespublics.gov.ma (plan §6.10, 0135). NOT
 // part of the API process. Started by the server's scheduler (deploy/systemd/mosaid-import-notices.*,
@@ -17,7 +18,7 @@
 // Exit code 0 when the night ran or stopped politely (alerts on stderr); 1 on a configuration error.
 import { pathToFileURL } from 'node:url';
 import { BOT_INFO_URL, DEFAULT_LIST_PATH, SWEEP_LIMITS, checkPortalPath, isLocalDatabaseUrl, limitsFromEnv, userAgent } from '../notices/config.js';
-import { PoliteFetcher, realClock, type FetchFn } from '../notices/fetcher.js';
+import { PoliteFetcher, realClock } from '../notices/fetcher.js';
 import { noticePages, overrideFromEnv, type RobotsOverride } from '../notices/permission.js';
 import { runImport } from '../notices/importer.js';
 import { dbNoticeStore } from '../notices/store.js';
@@ -67,7 +68,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = await openAdminDb(dbUrl);
   try {
     const log = (l: string) => console.log(l);
-    const fetcher = new PoliteFetcher(fetch as unknown as FetchFn, realClock, limits, agent, override ? { covers: noticePages(listPath, { lots: !!override.lot_pages }), log, pagerForm: !!override.pager_form } : null);
+    const fetcher = new PoliteFetcher(noticeTransport(process.env.PMMP_PROXY_URL), realClock, limits, agent, override ? { covers: noticePages(listPath, { lots: !!override.lot_pages }), log, pagerForm: !!override.pager_form } : null);
     await runImport(
       {
         store: dbNoticeStore(db),

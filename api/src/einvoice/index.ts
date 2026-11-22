@@ -10,3 +10,4 @@ export {
   type EinvoiceVatTotal,
 } from './types.js';
 export { bpToPercent, centimesToDecimal, escapeXml, invoiceToUbl } from './ubl.js';
+export { validatedInvoiceToUbl } from './validate.js';

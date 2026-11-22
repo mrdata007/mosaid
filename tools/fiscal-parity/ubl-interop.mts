@@ -1,18 +1,19 @@
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { createTestDb } from '../../db/src/testing.js';
+import { validatedInvoiceToUbl } from '../../api/src/einvoice/validate.js';
+import { createTestDb, MIGRATIONS_DIR } from '../../db/src/testing.js';
 import { migrate } from '../../db/src/migrate.js';
 import { seedInvoicing, createInvoice, approveInvoiceText, postInvoice, serviceLine } from '../../db/test/fixtures/invoicing.js';
-// The two release branches share one database. Load the checked-out TypeScript serializer.
-const reference = process.argv[2];
-if (!reference || !process.env.TEST_DATABASE_URL) throw new Error('Supply the Phase 1 checkout and a PostgreSQL test URL.');
-const { validatedInvoiceToUbl } = await import(pathToFileURL(resolve(reference, 'api/src/einvoice/validate.ts')).href);
-const t = await createTestDb();
+const phase1Migrations = process.argv[2];
+if (!phase1Migrations || !process.env.TEST_DATABASE_URL) throw new Error('Supply the Phase 1 migration directory and a PostgreSQL test URL.');
+const t = await createTestDb(resolve(phase1Migrations));
 try {
-  const applied = await migrate(t.db, resolve(reference, 'db/migrations'));
-  console.log('Phase 2 first, then Phase 1:', applied.join(','));
+  const applied = await migrate(t.db, MIGRATIONS_DIR);
+  assert.ok(applied.includes('0329'));
+  assert.ok(!applied.includes('0543'));
+  assert.deepEqual(await migrate(t.db, resolve(phase1Migrations)), []);
+  assert.deepEqual(await migrate(t.db, MIGRATIONS_DIR), []);
   const co = await seedInvoicing(t, 'Intégration des deux versions');
   const owner = co.as('owner');
   await t.asUser(owner, (q) => q('SELECT app.set_company_prices_include_vat(false)'));

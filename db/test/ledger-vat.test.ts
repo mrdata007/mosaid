@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
-import { approveInvoiceText, approveLegacyInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { addZeroRateEvidence, approveInvoiceText, approveLegacyInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
@@ -50,6 +50,7 @@ const saveSettings = (c: InvoicingCo, fields: object): Promise<unknown> =>
 // ---- documents ------------------------------------------------------------------------------------------------------------
 const postInv = async (c: InvoicingCo, lines: object[], date: string): Promise<string> => {
   const inv = await createInvoice(t, c.as('office'), c.p.customer, lines, date);
+  await addZeroRateEvidence(t, c.as('office'), inv); // 0543 evidence on any 0 % line (default kind art. 92)
   await approveInvoiceText(t, c, inv);
   await postInvoice(t, c.as('office'), inv, c.cat.warehouse);
   return inv;
@@ -886,7 +887,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     ]);
   });
 
-  it('30000 tagged art. 92 and 20000 tagged art. 91 -> two lines; an untagged 0 % line follows default_exemption_kind; the choice survives a new save of the draft; art. 91 with prorata 100 % warns', async () => {
+  it('historical ledger classification: 30000 tagged art. 92 and 20000 tagged art. 91 -> two lines; an untagged 0 % line follows default_exemption_kind; the choice survives a new save of the draft; art. 91 with prorata 100 % warns', async () => {
     const X = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
     const lines = [rate0(30000, 'Export A'), rate0(20000, 'Export B'), rate0(10000, 'Export C'), serviceLine(10000)];
     const inv = await createInvoice(t, X.as('office'), X.p.customer, lines, '2025-03-10');
@@ -912,7 +913,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     await expectLedgerClean(t, owner(X));
   });
 
-  it('an option left on a position that is no longer a 0 % line is ignored; a line option is refused on a 20 % line', async () => {
+  it('historical ledger classification: an option left on a position that is no longer a 0 % line is ignored; a line option is refused on a 20 % line', async () => {
     const X = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
     const inv = await createInvoice(t, X.as('office'), X.p.customer, [rate0(30000), serviceLine(10000)], '2025-03-10');
     const [l1, l2] = await invoiceLineIds(inv);
@@ -1193,7 +1194,7 @@ describe('security read fixes (Task 13)', () => {
     expect(row).toContain(`"'=cmd|""x"""`);
   });
 
-  it('M5: an option only follows a line with the same position AND description', async () => {
+  it('historical ledger classification: M5: an option only follows a line with the same position AND description', async () => {
     const X = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
     const inv = await createInvoice(t, X.as('office'), X.p.customer, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
     const [l1] = await invoiceLineIds(inv);

@@ -1,12 +1,9 @@
-# Mosaid CI: every pull request into main, and every push to main, runs the same checks the lead
-# ran by hand on Ali's computer. A pull request can merge only when this is green (branch protection).
-# Minutes: Linux jobs ~25-40 min in total; the Windows screen-test job is the expensive one (Windows
-# minutes count double), so it runs on pull requests into main only, not on every branch push.
+# Run the full suite on changes proposed for main or either staged ledger release.
 name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, claude/ledger-vat-fix, codex/ledger-l2]
   push:
     branches: [main]
   workflow_dispatch:
@@ -22,6 +19,52 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  procurement:
+    name: Procurement pytest and Fastify integration (PG16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16.16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Install offline OCR and legacy Word reader
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends tesseract-ocr-fra tesseract-ocr-ara tesseract-ocr antiword
+      - run: pip install -e './services/procurement-intelligence[test]'
+      - run: for p in contract knowledge db api; do (cd $p && npm ci); done
+      - run: npm run test:procurement:integration
+      - name: Smoke-test the unprivileged service image offline
+        run: |
+          docker build -t mosaid-pi-ci services/procurement-intelligence
+          docker run --rm --network none --read-only --tmpfs /tmp mosaid-pi-ci python -c \
+            "import os; from fastapi.testclient import TestClient; from app import app; assert os.getuid() != 0 and TestClient(app).get('/healthz').json() == {'ok': True}"
+      - name: Check out the byte-exact research fixtures
+        uses: actions/checkout@v4
+        with:
+          ref: 90a25bcd5400a23241ba09adf48dcbfd5427e899
+          path: .pv-fixtures
+          sparse-checkout: research/pmmp-pv-seed-2026-11-22
+          persist-credentials: false
+      - name: Replay all 100 archived consultation pages and PV extracts
+        run: python -m procurement.replay .pv-fixtures/research/pmmp-pv-seed-2026-11-22/manifest.jsonl --output pv-replay.json --workers 2
+      - run: npm run test:procurement
+        env:
+          PMMP_REPLAY_REPORT: ${{ github.workspace }}/pv-replay.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pmmp-pv-replay
+          path: pv-replay.json
+
   unit:
     name: Typecheck + unit tests (${{ matrix.pkg }}, PGlite)
     runs-on: ubuntu-latest

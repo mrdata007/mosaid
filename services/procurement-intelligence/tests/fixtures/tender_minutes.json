@@ -1,0 +1,24 @@
+[
+  {
+    "reference": "Université Ibn Tofaïl, 27/BI/2024, travaux",
+    "notice": "https://www.uit.ac.ma/wp-content/uploads/2024/10/Avis-d_appel-d_offre-27-BI-2024.-FR.pdf",
+    "minutes": "https://www.uit.ac.ma/wp-content/uploads/2024/10/extrait-PV-27-BI-2024.pdf",
+    "category": "TRAVAUX", "estimate": "1605128.88",
+    "verified_offers": ["1601717.23", "1607000.16", "1612547.76", "1645178.88", "1783151.52", "1620592.27", "1616556.48", "1921874.57"],
+    "computed_p": "1640603.12", "awarded": "1620592.27", "review": false
+  },
+  {
+    "reference": "Université Ibn Tofaïl, 19/PUITK/2025, fournitures lot 1",
+    "notice": "https://www.uit.ac.ma/wp-content/uploads/2025/11/Avis-d_appel-d_offre-19-PUITK-2025.-FR.pdf",
+    "minutes": "https://www.uit.ac.ma/wp-content/uploads/2025/11/extrait-PV-19.PUITK_.2025.pdf",
+    "category": "FOURNITURES", "estimate": "726000.00", "verified_offers": ["879780.00", "723642.00"],
+    "computed_p": "724821.00", "awarded": "723642.00", "review": false
+  },
+  {
+    "reference": "Université Ibn Tofaïl, 19/PUITK/2025, fournitures lot 3",
+    "notice": "https://www.uit.ac.ma/wp-content/uploads/2025/11/Avis-d_appel-d_offre-19-PUITK-2025.-FR.pdf",
+    "minutes": "https://www.uit.ac.ma/wp-content/uploads/2025/11/extrait-PV-19.PUITK_.2025.pdf",
+    "category": "FOURNITURES", "estimate": "390000.00", "verified_offers": ["414750.00"],
+    "computed_p": "402375.00", "awarded": "414750.00", "review": true
+  }
+]

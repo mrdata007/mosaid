@@ -169,14 +169,6 @@ const a = (id: string, extra: Partial<FormAction<Invoice>> = {}): FormAction<Inv
 
 const MANAGE = ['sales.manage'] as const;
 
-/** Demander la vérification: the first invoice of a customer waits for the Checker (text.check). */
-export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
-  needs: MANAGE,
-  doneKey: k('checkRequested'),
-  errorKeys: { vat_exemption_out_of_scope: 'ventes:factureExemption.outOfScope' },
-  run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
-});
-
 /** The posting refusal opens this dialog with the saved draft lines. */
 const exemptionAction: FormAction<Invoice> = {
   id: 'vatExemption',
@@ -184,6 +176,16 @@ const exemptionAction: FormAction<Invoice> = {
   dialog: InvoiceExemptionDialog,
   needs: MANAGE,
 };
+
+/** Demander la vérification: the first invoice of a customer waits for the Checker (text.check). */
+export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
+  needs: MANAGE,
+  doneKey: k('checkRequested'),
+  errorDialogs: { vat_exemption_required: { titleKey: 'ventes:factureExemption.title', bodyKey: 'ventes:factureExemption.body', follow: exemptionAction } },
+  errorKeys: { vat_exemption_out_of_scope: 'ventes:factureExemption.outOfScope' },
+  run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
+});
+
 
 /** Confirmer: numbers and posts the draft (PIN). */
 export const postAction: FormAction<Invoice> = a('post', {

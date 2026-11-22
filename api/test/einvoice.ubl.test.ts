@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validateAgainstUbl } from '../src/einvoice/validate.js';
 import { describe, expect, it } from 'vitest';
-import { validateXML, type XMLFileInfo } from 'xmllint-wasm';
 import {
   bpToPercent,
   centimesToDecimal,
@@ -12,40 +12,6 @@ import {
   type EinvoiceInput,
 } from '../src/einvoice/index.js';
 import { DGI_PROFILE } from '../src/einvoice/profile.js';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const UBL_ROOT = resolve(HERE, 'fixtures/ubl-2.1/xsd');
-
-function loadCommonSchemas(): XMLFileInfo[] {
-  const commonDir = join(UBL_ROOT, 'common');
-  return readdirSync(commonDir)
-    .filter((f) => f.endsWith('.xsd'))
-    .sort()
-    .map((f) => ({
-      fileName: `xsd/common/${f}`,
-      contents: readFileSync(join(commonDir, f), 'utf8'),
-    }));
-}
-
-const COMMON_SCHEMAS = loadCommonSchemas();
-const INVOICE_XSD: XMLFileInfo = {
-  fileName: 'xsd/maindoc/UBL-Invoice-2.1.xsd',
-  contents: readFileSync(join(UBL_ROOT, 'maindoc/UBL-Invoice-2.1.xsd'), 'utf8'),
-};
-const CREDIT_NOTE_XSD: XMLFileInfo = {
-  fileName: 'xsd/maindoc/UBL-CreditNote-2.1.xsd',
-  contents: readFileSync(join(UBL_ROOT, 'maindoc/UBL-CreditNote-2.1.xsd'), 'utf8'),
-};
-
-async function validateAgainstUbl(xml: string, kind: 'invoice' | 'credit_note') {
-  const schema = kind === 'invoice' ? INVOICE_XSD : CREDIT_NOTE_XSD;
-  return validateXML({
-    xml: { fileName: `${kind}.xml`, contents: xml },
-    schema,
-    preload: COMMON_SCHEMAS,
-    maxMemoryPages: 2048,
-  });
-}
 
 /** Parse a decimal string "1234.56" back to integer centimes without floats. */
 function decimalToCentimes(dec: string): number {
@@ -1306,8 +1272,38 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     }
   });
 
-  it('is completely isolated: nothing in api/src outside api/src/einvoice/ imports it', () => {
-    const srcRoot = resolve(HERE, '../src');
+  it('validates distinct legal motifs and a certified Art. 117 withholding offline', async () => {
+    const sample = makeTask4Invoice();
+    const base = { ...sample.lines[0]!, qty:'1', vatRateBp:0, htCentimes:100, vatCentimes:0, ttcCentimes:100, unitPriceCentimes:100 };
+    const input = { ...sample, htCentimes:300, vatCentimes:20, ttcCentimes:320,
+      lines:[{...base,position:1,vatExemptionCode:'CGI-91',vatExemptionNote:'Article 91'},
+             {...base,position:2,vatExemptionCode:'CGI-92',vatExemptionNote:'Article 92'},
+             {...base,position:3,vatRateBp:2000,vatCentimes:20,ttcCentimes:120}],
+      vatTotals:[{vatRateBp:0,htCentimes:200,vatCentimes:0},{vatRateBp:2000,htCentimes:100,vatCentimes:20}],
+      rasWithholding:{amountCentimes:15,certificateReference:'AR&117',withheldOn:'2026-09-01'},
+    };
+    const xml=invoiceToUbl(input);
+    expect(xml.match(/<cac:TaxSubtotal>/g)).toHaveLength(3);
+    for (const code of ['CGI-91','CGI-92']) expect(xml.split('<cbc:TaxExemptionReasonCode>'+code+'</cbc:TaxExemptionReasonCode>')).toHaveLength(3);
+    expect(xml).toContain('AR&amp;117');
+    expect(xml).toContain('<cac:WithholdingTaxTotal>');
+    expect(xml).toContain('<cbc:PayableAmount currencyID="MAD">3.05</cbc:PayableAmount>');
+    expect((await validateAgainstUbl(xml,'invoice')).errors).toEqual([]);
+    const {rasWithholding, ...document} = input;
+    expect(() => invoiceToUbl({...input, holdbacks: [{kind: 'retenue_source', amountCentimes: 16}]})).toThrow();
+    const split = invoiceToUbl({...document, holdbacks: [{kind: 'retenue_source', amountCentimes: 15}],
+      vatWithheldCentimes: 15, rasWithholdings: [
+      {...rasWithholding, amountCentimes: 7}, {...rasWithholding, certificateReference: 'RAS-2', amountCentimes: 8},
+    ]});
+    expect(split).toContain('RAS-2');
+    expect(split).toContain('AR&amp;117');
+    expect(split).toContain('<cbc:PayableAmount currencyID="MAD">3.05</cbc:PayableAmount>');
+    expect((await validateAgainstUbl(split,'invoice')).errors).toEqual([]);
+    expect(()=>invoiceToUbl({...input,rasWithholding:{...input.rasWithholding,amountCentimes:21}})).toThrow();
+  });
+
+  it('only the Fastify UBL route registration imports the invoice module', () => {
+    const srcRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
     const offenders: string[] = [];
 
     function walk(dir: string): void {
@@ -1327,6 +1323,6 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     }
 
     walk(srcRoot);
-    expect(offenders).toEqual([]);
+    expect(offenders).toEqual([join(srcRoot, 'server.ts')]);
   });
 });

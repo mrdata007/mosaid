@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, M001_LINES, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
-import { approveAndPostWithExemptions, approveInvoiceText, approveLegacyInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { addZeroRateEvidence, approveAndPostWithExemptions, approveInvoiceText, approveLegacyInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let t: TestDb;
 let M: ContractsCo; // main: prices without VAT, ledger on
@@ -93,6 +93,7 @@ const post = async (c: InvoicingCo, lines: object[], date: string, project: stri
   const inv = project
     ? await val<string>(c.as('office'), 'SELECT app.create_invoice($1, $2::jsonb, $3::date, NULL, NULL, $4)::text AS v', [c.p.customer, JSON.stringify(lines), date, project])
     : await createInvoice(t, c.as('office'), c.p.customer, lines, date);
+  await addZeroRateEvidence(t, c.as('office'), inv); // 0543: a 0 % line posts only with its Art. 92 (default kind) evidence
   await approveInvoiceText(t, c, inv);
   await postInvoice(t, c.as('office'), inv, c.cat.warehouse);
   return inv;

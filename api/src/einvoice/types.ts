@@ -67,7 +67,8 @@ export interface EinvoiceLine {
   vatCentimes: number;
   /** Stored line TTC in integer centimes (copied, never recomputed). */
   ttcCentimes: number;
-  /** Optional VAT exemption wording (`invoice_lines.vat_exemption_note`). */
+  /** Optional legal reference recorded on the issued line by ledger migration 0324. */
+  vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
 }
 
@@ -80,6 +81,7 @@ export interface EinvoiceVatTotal {
   /** VAT amount in integer centimes (copied, never recomputed). */
   vatCentimes: number;
   /** Optional exemption reason for 0% subtotals. */
+  vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
 }
 
@@ -94,7 +96,14 @@ export interface EinvoiceDocumentDiscount {
   amountCentimes: number;
   vatRateBp: number;
   /** Identifies an exempt share among 0% lines, using the same convention as EinvoiceLine. */
+  vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
+}
+
+export interface RasCertificate {
+  certificateReference: string;
+  withheldOn: string;
+  amountCentimes: number;
 }
 
 export interface EinvoiceInput {
@@ -136,7 +145,11 @@ export interface EinvoiceInput {
   /** Stored VAT breakdown per rate after all discounts. */
   vatTotals: readonly EinvoiceVatTotal[];
   /** Décompte holdbacks: unsupported in F1 (throws `einvoice_holdback_unsupported`). */
+  hasUnmappedHoldback?: boolean;
   holdbacks?: readonly EinvoiceHoldback[] | null;
-  /** VAT withheld at source in centimes: unsupported in F1 (throws `einvoice_holdback_unsupported`). */
+  /** Optional control total for the documented VAT withheld at source. */
   vatWithheldCentimes?: number | null;
+  /** Verified Art. 117 certificate, independent of contractual holdbacks. */
+  rasWithholdings?: readonly RasCertificate[];
+  rasWithholding?: RasCertificate | null;
 }

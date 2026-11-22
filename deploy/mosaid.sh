@@ -64,6 +64,9 @@ ensure_roles() {
   done
   echo "roles: applying deploy/roles.sql as the database superuser"
   "${COMPOSE[@]}" exec -T db psql -X -q -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 -f - < "${MOSAID_ROLES_SQL:-$HERE/roles.sql}"     || { echo "ERROR: deploy/roles.sql failed (see the message above); the migrations were NOT started" >&2; return 1; }
+  if "${COMPOSE[@]}" exec -T db sh -c 'test -n "$ERP_PROCUREMENT_PASSWORD"'; then
+    "${COMPOSE[@]}" exec -T db psql -X -q -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 -f - < "$HERE/procurement-reader-login.sql"
+  fi
 }
 # roles, then the migrations + everything else. When the stack does not come up, show why (the
 # `migrate` one-shot's own error is what the operator needs, not compose's one-line summary).

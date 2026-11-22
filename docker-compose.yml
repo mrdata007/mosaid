@@ -8,20 +8,37 @@ services:
   db:
     image: postgres:16
     environment:
+      ERP_PROCUREMENT_PASSWORD: ${ERP_PROCUREMENT_PASSWORD:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       ERP_MIGRATOR_PASSWORD: ${ERP_MIGRATOR_PASSWORD:?set ERP_MIGRATOR_PASSWORD in .env}
       ERP_API_PASSWORD: ${ERP_API_PASSWORD:?set ERP_API_PASSWORD in .env}
     ports:
       - "127.0.0.1:54329:5432"
     volumes:
+      - ./deploy/procurement-reader-login.sql:/bootstrap/procurement-reader-login.sql:ro
+      - ./deploy/roles.sql:/bootstrap/roles.sql:ro
       - pgdata:/var/lib/postgresql/data
       - ./deploy/bootstrap.sql:/bootstrap/bootstrap.sql:ro
       - ./deploy/initdb:/docker-entrypoint-initdb.d:ro
+  procurement-intelligence:
+    profiles: [procurement]
+    build: ./services/procurement-intelligence
+    environment:
+      DATABASE_PROCUREMENT_URL: postgres://erp_procurement_reader:${ERP_PROCUREMENT_PASSWORD:-}@db:5432/erp
+      PROCUREMENT_INTERNAL_KEY: ${PROCUREMENT_INTERNAL_KEY:-}
+    depends_on: [db]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
   api:
     build:
       context: .
       dockerfile: api/Dockerfile
     environment:
+      PROCUREMENT_INTERNAL_URL: http://procurement-intelligence:8000
+      PROCUREMENT_INTERNAL_KEY: ${PROCUREMENT_INTERNAL_KEY:-}
       DATABASE_URL: postgres://erp_api:${ERP_API_PASSWORD}@db:5432/erp
       DATABASE_ADMIN_URL: postgres://erp_migrator:${ERP_MIGRATOR_PASSWORD}@db:5432/erp
       PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in .env}
