@@ -20,6 +20,7 @@ Running in the background, no attention needed: the timezone-proof fixes for 6 t
 
 0. **Landing page** (right after the redesign deploy): real screenshots of the new app instead of the drawn mock-ups (demo company with invented figures, never a customer's data), remove the "Accueil · Société Exemple SARL" and "Données fictives" labels, and Said becomes Mosaid IA. Landing session; deploy with Ali's yes.
 1. Merge the ledger into main after Codex's SHIP. It stays **off** for customers.
+1b. **Ledger L2:** the accountant's référentiel V1.0 (11 items in docs/research/2026-11-22-expert-comptable-referentiel-v1-notes.md: cash differences, non-deductible categories, RAS vs holdback, supplier certificate date, payment codes 1–7, PV on destruction, discount accounts, block expenses without an account, lock after VAT return, CA/VAT check, exemption codes). After the ledger merge. The ledger stays off until he SIGNS section 5.
 2. **Move keys to GitHub's encrypted Secrets** (Ali's yes on the list of names first). Company data stays off GitHub.
 3. Review and merge Codex **F1** Arabic emails, **F2** plan gate gaps and **F3** e-invoice discounts, when their READYs come.
 4. Codex **Phase A**: accountant export (after the ledger is merged).
@@ -29,7 +30,7 @@ Running in the background, no attention needed: the timezone-proof fixes for 6 t
 
 ## Waiting on Ali (outside the code)
 
-- The accountant's answers to the 15 questions. They unlock switching the ledger on.
+- The accountant: his référentiel V1.0 is received but **not signed**. Ask him: (a) to sign section 5 with his stamp; (b) penalty account 6583 or 6581; (c) the official DGI XSD for Simpl-TVA, or a real exported XML sample.
 - Company formation. It unlocks the legal page.
 - The CNDP filing (data-protection authority).
 - Deleting the old test Gemini key in Google AI Studio.
