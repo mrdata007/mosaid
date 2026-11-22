@@ -1,10 +1,11 @@
-import { mePermissions, quotesList } from '@erp/contract';
+import { mePermissions, planStatus, quotesList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { demoPlan } from '../../../apps/fixtures';
 import { answerQuotes, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -15,8 +16,8 @@ import { ListView } from '../ListView';
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
 const PERMS = ['sales.view', 'sales.manage'];
 
-function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()]) {
-  const transport = fixtureTransport([fixture(mePermissions, PERMS), ...ops], {
+function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()], isOwner = true) {
+  const transport = fixtureTransport([fixture(mePermissions, PERMS), fixture(planStatus, demoPlan({ isOwner })), ...ops], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -37,6 +38,12 @@ const dataRows = () => screen.getAllByRole('row').filter((r) => r.classList.cont
 beforeEach(() => localStorage.clear());
 
 describe('list view: loading, rows, pager', () => {
+  it('keeps the personal quote filter for a salesperson', async () => {
+    const { lastQuery } = renderList('/a/ventes/devis', [quotesFixture()], false);
+    await screen.findByText('1-80 / 95');
+    expect(lastQuery().filters).toEqual(['mine']);
+  });
+
   it('shows the skeleton, then 80 rows, the pager without an owner facet', async () => {
     const { lastQuery } = renderList();
     expect(await screen.findByRole('status', { name: 'Chargement…' })).toBeInTheDocument();
