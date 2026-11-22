@@ -8,7 +8,6 @@ import { ChevronIcon, MosaidMark } from '../views/icons-shell';
 import { AppIcon } from './HomeGrid';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { useMediaQuery } from '../styles/useMediaQuery';
-import { formatLongDate } from '../i18n/format';
 import { currentTheme, selectTheme } from '../styles/appearance';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import logo from '../assets/mosaid-logo.svg';
@@ -55,7 +54,6 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const session = useSession();
   const loc = useLocation();
   const navigate = useNavigate();
-  const [today] = useState(() => new Date());
   const wide = !useMediaQuery('(width < 64em)');
   const match = useMatch('/a/:app/:action/*');
   const allowed = visibleApps(apps, granted);
@@ -117,11 +115,6 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
               title
             )}
           </strong>
-          {grid || app?.id === 'accueil' ? (
-            <time dateTime={today.toISOString().slice(0, 10)}>
-              <bdi>{formatLongDate(today, i18n.language)}</bdi>
-            </time>
-          ) : null}
         </div>
         <button className="design-search" type="button" onClick={search} aria-label={t('search.menu')}>
           <SearchIcon />

@@ -417,11 +417,7 @@ export function AccueilPage() {
                     </div>
                   );
                 }
-                return (
-                  <div className="design-strip">
-                    <span>{company.data?.name ? t('greeting', { company: company.data.name }) : t('greetingPlain')}</span>
-                  </div>
-                );
+                return null; // Ali 2026-11-22: no greeting line, the strip only shows something urgent
               })()}
               {guide}
               {body()}
