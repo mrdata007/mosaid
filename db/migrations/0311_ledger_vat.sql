@@ -639,7 +639,7 @@ CREATE FUNCTION app._ledger_vat_sales(p_company uuid, p_as_of date)
     s5 AS MATERIALIZED (
       SELECT q.*, q.sum_a + q.pen AS tot_a, (q.sum_a + q.pen_full >= q.tp) AS is_full,
              CASE WHEN q.sum_a + q.pen_full >= q.tp THEN q.vp
-                  ELSE least(q.vp, greatest(0, round(q.tot_a::numeric * q.vp / q.tp)::bigint)) END AS sv  -- exact cumulative entitlement bounded by the invoiced VAT (0314 finding 1)
+                  ELSE least(q.vp, greatest(0, round((q.sum_a + q.pen)::numeric * q.vp / q.tp)::bigint)) END AS sv  -- exact cumulative entitlement bounded by the invoiced VAT (0314 finding 1)
         FROM s4 q
     ),
     ln AS (
