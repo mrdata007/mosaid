@@ -1,0 +1,44 @@
+{
+ "size": 20000,
+ "timings": {},
+ "profiles": {},
+ "generate": {
+  "sec": 754.6,
+  "counts": {
+   "invoice": 5667,
+   "bill": 2913,
+   "custpay": 3970,
+   "cheque": 968,
+   "supppay": 1612,
+   "expense": 1801,
+   "stock": 4037
+  },
+  "extraHistory2025": 60,
+  "customers": 41,
+  "suppliers": 16
+ },
+ "rows": {
+  "invoices": 5727,
+  "supplier_invoices": 2913,
+  "payments": 5582,
+  "stock_movements": 9143
+ },
+ "dbUrl": "postgres://postgres:dev@localhost:54403/erp_test_4fe64fe20b7b",
+ "company": "f2afba77-b4d7-4760-bad8-a597570793f9",
+ "users": {
+  "owner": "7c5a0a6d-6570-4a09-8f63-59f173010764",
+  "admin": "c9bdb8fd-02ef-4513-880d-4a1364f1d50b",
+  "achats": "676a8252-dfff-4aa6-a922-e972c1b9110f",
+  "ventes": "a478af35-06ef-48f6-9422-31e267f23338",
+  "finance": "9be203a1-3599-49f9-a481-9fbfc8c5e5f5",
+  "rh": "c1129ff1-3a49-4535-b0fe-fff85e57710f",
+  "magasin": "f0b9487b-b2b7-4df1-b52a-47098b4b9fa3",
+  "production": "68cff74a-d5b5-491e-9a15-188403f52840",
+  "checker": "26d1142f-f997-4e73-b4d3-2d1c80b3e80f",
+  "worker": "17bcd9e1-9cee-448d-8e99-bff0b86acb73",
+  "rep": "77586f85-9f9e-4244-8150-0de51bc6c49f",
+  "driver": "596b878d-544a-457f-a86a-6fd622dfafd3",
+  "office": "1261f6b0-2432-4d68-b7dd-86f7de07d1b5",
+  "chef_chantier": "c00df1ba-9b9d-41d1-9732-fd8fa478cfda"
+ }
+}

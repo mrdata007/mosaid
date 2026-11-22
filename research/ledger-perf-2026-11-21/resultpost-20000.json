@@ -1,0 +1,759 @@
+{
+ "size": 20000,
+ "timings": {
+  "ledger_checks_cold": {
+   "sec": 1.11
+  },
+  "ledger_checks_warm": {
+   "sec": 1.44
+  },
+  "vat_return_read_m1": {
+   "sec": 3.69
+  },
+  "trial_balance_year": {
+   "sec": 1.04
+  },
+  "vat_declare_jan": {
+   "sec": 9.64
+  },
+  "vat_declare_feb": {
+   "sec": 14.84
+  },
+  "lock_month_jan": {
+   "sec": 2.07
+  },
+  "lock_month_feb": {
+   "sec": 3.56
+  }
+ },
+ "profiles": {
+  "ledger_checks": {
+   "sec": 1.78,
+   "top": [
+    {
+     "calls": "1",
+     "total_ms": "1750",
+     "mean_ms": "1750.053",
+     "rows": "54",
+     "hit": "126807",
+     "rd": "2",
+     "q": "SELECT code, diff_centimes::text d, blocking FROM app.ledger_checks()",
+     "qid": "5129969395569394729"
+    },
+    {
+     "calls": "1",
+     "total_ms": "466",
+     "mean_ms": "466.474",
+     "rows": "14",
+     "hit": "3699",
+     "rd": "2",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_stock(p_as_of) a",
+     "qid": "1314364032867534152"
+    },
+    {
+     "calls": "1",
+     "total_ms": "418",
+     "mean_ms": "418.289",
+     "rows": "4",
+     "hit": "57597",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_purchases(p_as_of) a",
+     "qid": "9218530301559677599"
+    },
+    {
+     "calls": "1",
+     "total_ms": "378",
+     "mean_ms": "377.561",
+     "rows": "21",
+     "hit": "48536",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_sales(p_as_of) a",
+     "qid": "361650826005933067"
+    },
+    {
+     "calls": "1",
+     "total_ms": "375",
+     "mean_ms": "375.222",
+     "rows": "5",
+     "hit": "1361",
+     "rd": "0",
+     "q": "WITH nat AS ( SELECT i.id AS item_id, coalesce(n.nature, CASE WHEN EXISTS (SELECT 1 FROM public.products p WHERE p.company_id = i.company_id AND p.stock_item_id = i.id) THEN 'finished' ELSE v_set.default_item_nature END) AS nature FROM public.items i LEFT JOIN",
+     "qid": "-1469936226457282655"
+    },
+    {
+     "calls": "1",
+     "total_ms": "286",
+     "mean_ms": "285.883",
+     "rows": "1",
+     "hit": "31767",
+     "rd": "0",
+     "q": "SELECT count(*) FROM (SELECT en.id, en.source_type, en.source_id, en.source_event, coalesce((SELECT sum(l.debit_centimes - l.credit_centimes) FROM public.ledger_lines l WHERE l.company_id = en.company_id AND l.entry_id = en.id AND l.vat_base_centimes IS NOT NU",
+     "qid": "-6459476667147999599"
+    },
+    {
+     "calls": "1",
+     "total_ms": "189",
+     "mean_ms": "189.124",
+     "rows": "10",
+     "hit": "29889",
+     "rd": "0",
+     "q": "WITH docs AS ( SELECT to_char(i.invoice_date, 'YYYY-MM') AS m, sum(CASE WHEN i.kind = 'credit_note' THEN -i.ht_centimes ELSE i.ht_centimes END)::bigint AS v FROM public.invoices i WHERE i.company_id = v_company AND i.status = 'posted' AND i.kind IN ('invoice',",
+     "qid": "-4029959805959972017"
+    },
+    {
+     "calls": "1",
+     "total_ms": "178",
+     "mean_ms": "177.575",
+     "rows": "1",
+     "hit": "3240",
+     "rd": "0",
+     "q": "SELECT count(*) FROM public.ledger_unbalanced u JOIN public.ledger_entries e ON e.company_id = u.company_id AND e.id = u.entry_id WHERE u.company_id = v_company AND (p_as_of IS NULL OR e.entry_date <= p_as_of)",
+     "qid": "6351642988342941010"
+    },
+    {
+     "calls": "1",
+     "total_ms": "164",
+     "mean_ms": "164.041",
+     "rows": "2",
+     "hit": "1999",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_activation(p_as_of) a",
+     "qid": "-1286697429828154078"
+    },
+    {
+     "calls": "1",
+     "total_ms": "162",
+     "mean_ms": "161.724",
+     "rows": "1",
+     "hit": "1981",
+     "rd": "0",
+     "q": "SELECT count(*) FROM app._ledger_pending_events(v_company) p WHERE p_as_of IS NULL OR p.event_date <= p_as_of",
+     "qid": "5963847099070440649"
+    },
+    {
+     "calls": "1",
+     "total_ms": "160",
+     "mean_ms": "160.262",
+     "rows": "0",
+     "hit": "1957",
+     "rd": "0",
+     "q": "SELECT x.source_type, x.source_id, x.source_event, x.event_date, x.rnk, x.ord1, x.ord2 FROM ( SELECT $2::text AS source_type, i.id AS source_id, $3::text AS source_event, i.invoice_date AS event_date, $4 AS rnk, i.posted_at AS ord1, $5::bigint AS ord2 FROM pub",
+     "qid": "8492711983834351238"
+    },
+    {
+     "calls": "73144",
+     "total_ms": "101",
+     "mean_ms": "0.001",
+     "rows": "73144",
+     "hit": "0",
+     "rd": "0",
+     "q": "SELECT (p_at AT TIME ZONE $2)::date",
+     "qid": "7799995001438493568"
+    },
+    {
+     "calls": "1",
+     "total_ms": "98",
+     "mean_ms": "98.242",
+     "rows": "7",
+     "hit": "9561",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_treasury(p_as_of) a",
+     "qid": "8171947717572671170"
+    },
+    {
+     "calls": "1",
+     "total_ms": "90",
+     "mean_ms": "90.415",
+     "rows": "10",
+     "hit": "3409",
+     "rd": "0",
+     "q": "WITH docs AS ( SELECT to_char(i.invoice_date, 'YYYY-MM') AS m, x.vat_rate_bp AS r, sum(CASE WHEN i.kind = 'credit_note' THEN -x.vat_centimes ELSE x.vat_centimes END)::bigint AS v FROM public.invoices i JOIN public.invoice_lines x ON x.company_id = i.company_id",
+     "qid": "-8465923869822298704"
+    }
+   ]
+  },
+  "vat_declare_mar": {
+   "sec": 22.65,
+   "top": [
+    {
+     "calls": "1",
+     "total_ms": "22637",
+     "mean_ms": "22637.258",
+     "rows": "1",
+     "hit": "937001",
+     "rd": "18",
+     "q": "SELECT app.declare_vat_return_once($1, $2, $3)::text AS v",
+     "qid": "-3791607744749007711"
+    },
+    {
+     "calls": "1",
+     "total_ms": "16245",
+     "mean_ms": "16245.254",
+     "rows": "1",
+     "hit": "612367",
+     "rd": "6",
+     "q": "SELECT jsonb_agg(jsonb_build_object('side', f.side, 'line', f.line, 'vat_rate_bp', f.vat_rate_bp, 'base_centimes', f.base_centimes, 'vat_centimes', f.vat_centimes, 'flag', f.flag)) FROM app._ledger_vat_figures(v_company, p_year, p_period) f",
+     "qid": "-2600913872848372618"
+    },
+    {
+     "calls": "1",
+     "total_ms": "12712",
+     "mean_ms": "12712.283",
+     "rows": "1",
+     "hit": "436133",
+     "rd": "6",
+     "q": "SELECT coalesce(jsonb_agg(jsonb_build_object('side', z.side, 'line', z.line, 'vat_rate_bp', z.rate, 'base_centimes', z.base, 'vat_centimes', z.vat, 'flag', z.flag) ORDER BY z.side, z.line, z.rate), '[]'::jsonb) FROM ( SELECT coalesce(c.side, p.side) AS side, c",
+     "qid": "-2542842207435353889"
+    },
+    {
+     "calls": "1",
+     "total_ms": "8767",
+     "mean_ms": "8767.316",
+     "rows": "2",
+     "hit": "260422",
+     "rd": "6",
+     "q": "SELECT CASE WHEN x.r_line = 'withheld' THEN 'withheld' WHEN x.r_line LIKE 'flag:%' THEN 'flag' ELSE 'collected' END, x.r_line, x.r_rate, sum(x.r_base)::bigint, sum(x.r_vat)::bigint, nullif(string_agg(DISTINCT x.r_flag, ','), '') FROM app._ledger_vat_sales(p_co",
+     "qid": "5470655556552923841"
+    },
+    {
+     "calls": "2",
+     "total_ms": "7810",
+     "mean_ms": "3904.891",
+     "rows": "0",
+     "hit": "351936",
+     "rd": "0",
+     "q": "WITH cum AS ( SELECT x.r_kind AS k, x.r_doc AS doc, coalesce(x.r_pay, v_zero) AS pk, x.r_rate AS rate, x.r_assets AS assets, (x.r_excluded IS NOT NULL) AS isex, sum(x.r_base)::bigint AS b, sum(x.r_vat)::bigint AS v, sum(x.r_lost)::bigint AS l, max(x.r_eff) AS ",
+     "qid": "-6516545504734844820"
+    },
+    {
+     "calls": "1",
+     "total_ms": "4285",
+     "mean_ms": "4285.304",
+     "rows": "1",
+     "hit": "175713",
+     "rd": "0",
+     "q": "SELECT coalesce(jsonb_agg(jsonb_build_object('kind', x.r_kind, 'doc', x.r_doc, 'pay', x.r_pay, 'eff', x.r_eff, 'rate', x.r_rate, 'assets', x.r_assets, 'base', x.r_base, 'vat', x.r_vat, 'lost', x.r_lost, 'excluded', x.r_excluded, 'flag', x.r_flag)), '[]'::jsonb",
+     "qid": "-6097677323120423374"
+    },
+    {
+     "calls": "2676",
+     "total_ms": "3953",
+     "mean_ms": "1.477",
+     "rows": "2676",
+     "hit": "388119",
+     "rd": "0",
+     "q": "SELECT array_agg(y.rate ORDER BY y.rate, y.assets), array_agg(y.assets ORDER BY y.rate, y.assets), array_agg(y.v ORDER BY y.rate, y.assets), array_agg(y.b ORDER BY y.rate, y.assets) FROM ( SELECT l.vat_rate_bp AS rate, (l.account_id = ANY (v_acc_ass)) AS asset",
+     "qid": "4095362120294603000"
+    },
+    {
+     "calls": "1",
+     "total_ms": "3942",
+     "mean_ms": "3941.579",
+     "rows": "1",
+     "hit": "175711",
+     "rd": "0",
+     "q": "SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) FROM app._ledger_vat_ded_rows(p_company, p_as_of, p_decl) x",
+     "qid": "-4973583005391260474"
+    },
+    {
+     "calls": "1",
+     "total_ms": "3526",
+     "mean_ms": "3526.355",
+     "rows": "1",
+     "hit": "176227",
+     "rd": "0",
+     "q": "SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_object('rate', x.r_rate, 'line', CASE WHEN x.r_assets THEN 'assets' ELSE 'charges' END)), '[]'::jsonb) FROM app._ledger_vat_ded_delta(p_company, v_start, v_end) x WHERE x.r_excluded IS NULL AND x.r_flag LIKE '%ove",
+     "qid": "-8702969554782763105"
+    },
+    {
+     "calls": "2",
+     "total_ms": "2090",
+     "mean_ms": "1045.008",
+     "rows": "2",
+     "hit": "148631",
+     "rd": "1",
+     "q": "SELECT string_agg(x.code || $2 || x.expected_centimes || $3 || x.actual_centimes || $4, $5 ORDER BY x.code) FROM (SELECT c.code, c.expected_centimes, c.actual_centimes FROM app.ledger_checks(p_as_of) c WHERE c.blocking AND c.diff_centimes <> $6 ORDER BY c.code",
+     "qid": "7110153659773765655"
+    },
+    {
+     "calls": "1781",
+     "total_ms": "1841",
+     "mean_ms": "1.034",
+     "rows": "1781",
+     "hit": "29288",
+     "rd": "6",
+     "q": "SELECT count(*), coalesce(sum(al.amount_centimes), 0), coalesce(sum(round(al.amount_centimes::numeric * v_vp / v_tp)), 0) FROM public.payment_allocations al CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff, app._ledger_va",
+     "qid": "4463535353177940275"
+    },
+    {
+     "calls": "1",
+     "total_ms": "1702",
+     "mean_ms": "1702.123",
+     "rows": "1106",
+     "hit": "110107",
+     "rd": "0",
+     "q": "SELECT p.id, p.amount_centimes AS amt, x.eff FROM public.payments p CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(p.company_id, p.id) AS eff, app._ledger_vat_pay_end(p.company_id, p.id) AS ended) x WHERE p.company_id = p_company AND p.direction = 'in' AND",
+     "qid": "8872920340378021652"
+    },
+    {
+     "calls": "16173",
+     "total_ms": "1420",
+     "mean_ms": "0.088",
+     "rows": "16173",
+     "hit": "119067",
+     "rd": "0",
+     "q": "SELECT CASE WHEN p.method::text IN ($3, $4) AND (app._ledger_vat_cfg(p.company_id, p.paid_on)).instrument_vat_date = $5 THEN p.paid_on ELSE (SELECT min(h.on_day) FROM public.payment_status_history h WHERE h.company_id = p.company_id AND h.payment_id = p.id AND",
+     "qid": "824223261923152080"
+    },
+    {
+     "calls": "2",
+     "total_ms": "857",
+     "mean_ms": "428.743",
+     "rows": "28",
+     "hit": "17362",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_stock(p_as_of) a",
+     "qid": "1314364032867534152"
+    }
+   ]
+  },
+  "lock_month_mar": {
+   "sec": 4.58,
+   "top": [
+    {
+     "calls": "1",
+     "total_ms": "4548",
+     "mean_ms": "4548.057",
+     "rows": "1",
+     "hit": "226290",
+     "rd": "56",
+     "q": "SELECT app.lock_period_once($1, $2, $3)::text AS v",
+     "qid": "-2906228274601103399"
+    },
+    {
+     "calls": "2",
+     "total_ms": "3766",
+     "mean_ms": "1883.076",
+     "rows": "2",
+     "hit": "150165",
+     "rd": "0",
+     "q": "SELECT string_agg(x.code || $2 || x.expected_centimes || $3 || x.actual_centimes || $4, $5 ORDER BY x.code) FROM (SELECT c.code, c.expected_centimes, c.actual_centimes FROM app.ledger_checks(p_as_of) c WHERE c.blocking AND c.diff_centimes <> $6 ORDER BY c.code",
+     "qid": "7110153659773765655"
+    },
+    {
+     "calls": "2",
+     "total_ms": "1680",
+     "mean_ms": "839.845",
+     "rows": "28",
+     "hit": "17368",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_stock(p_as_of) a",
+     "qid": "1314364032867534152"
+    },
+    {
+     "calls": "2",
+     "total_ms": "1346",
+     "mean_ms": "673.043",
+     "rows": "10",
+     "hit": "2722",
+     "rd": "0",
+     "q": "WITH nat AS ( SELECT i.id AS item_id, coalesce(n.nature, CASE WHEN EXISTS (SELECT 1 FROM public.products p WHERE p.company_id = i.company_id AND p.stock_item_id = i.id) THEN 'finished' ELSE v_set.default_item_nature END) AS nature FROM public.items i LEFT JOIN",
+     "qid": "-1469936226457282655"
+    },
+    {
+     "calls": "2",
+     "total_ms": "613",
+     "mean_ms": "306.657",
+     "rows": "14",
+     "hit": "37985",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_sales(p_as_of) a",
+     "qid": "361650826005933067"
+    },
+    {
+     "calls": "2",
+     "total_ms": "573",
+     "mean_ms": "286.315",
+     "rows": "8",
+     "hit": "58993",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_purchases(p_as_of) a",
+     "qid": "9218530301559677599"
+    },
+    {
+     "calls": "1",
+     "total_ms": "432",
+     "mean_ms": "432.119",
+     "rows": "1",
+     "hit": "55797",
+     "rd": "45",
+     "q": "WITH todo AS ( SELECT e.id, e.journal_id, row_number() OVER (PARTITION BY e.journal_id ORDER BY e.entry_date, e.seq) AS rn FROM public.ledger_entries e WHERE e.company_id = p_company AND e.entry_date BETWEEN v_per.start_date AND v_per.end_date AND e.number IS ",
+     "qid": "-69347408745361635"
+    },
+    {
+     "calls": "166736",
+     "total_ms": "425",
+     "mean_ms": "0.003",
+     "rows": "166736",
+     "hit": "0",
+     "rd": "0",
+     "q": "SELECT (p_at AT TIME ZONE $2)::date",
+     "qid": "7799995001438493568"
+    },
+    {
+     "calls": "2",
+     "total_ms": "352",
+     "mean_ms": "176.016",
+     "rows": "4",
+     "hit": "3998",
+     "rd": "0",
+     "q": "SELECT a.code, a.label, a.expected_centimes, a.actual_centimes, a.diff_centimes, a.blocking FROM app._ledger_checks_activation(p_as_of) a",
+     "qid": "-1286697429828154078"
+    },
+    {
+     "calls": "2",
+     "total_ms": "348",
+     "mean_ms": "174.073",
+     "rows": "2",
+     "hit": "3962",
+     "rd": "0",
+     "q": "SELECT count(*) FROM app._ledger_pending_events(v_company) p WHERE p_as_of IS NULL OR p.event_date <= p_as_of",
+     "qid": "5963847099070440649"
+    },
+    {
+     "calls": "2",
+     "total_ms": "345",
+     "mean_ms": "172.607",
+     "rows": "0",
+     "hit": "3914",
+     "rd": "0",
+     "q": "SELECT x.source_type, x.source_id, x.source_event, x.event_date, x.rnk, x.ord1, x.ord2 FROM ( SELECT $2::text AS source_type, i.id AS source_id, $3::text AS source_event, i.invoice_date AS event_date, $4 AS rnk, i.posted_at AS ord1, $5::bigint AS ord2 FROM pub",
+     "qid": "8492711983834351238"
+    },
+    {
+     "calls": "2",
+     "total_ms": "246",
+     "mean_ms": "123.050",
+     "rows": "2",
+     "hit": "6480",
+     "rd": "0",
+     "q": "SELECT count(*) FROM public.ledger_unbalanced u JOIN public.ledger_entries e ON e.company_id = u.company_id AND e.id = u.entry_id WHERE u.company_id = v_company AND (p_as_of IS NULL OR e.entry_date <= p_as_of)",
+     "qid": "6351642988342941010"
+    },
+    {
+     "calls": "2",
+     "total_ms": "209",
+     "mean_ms": "104.564",
+     "rows": "6",
+     "hit": "6818",
+     "rd": "0",
+     "q": "WITH docs AS ( SELECT to_char(i.invoice_date, 'YYYY-MM') AS m, x.vat_rate_bp AS r, sum(CASE WHEN i.kind = 'credit_note' THEN -x.vat_centimes ELSE x.vat_centimes END)::bigint AS v FROM public.invoices i JOIN public.invoice_lines x ON x.company_id = i.company_id",
+     "qid": "-8465923869822298704"
+    },
+    {
+     "calls": "2",
+     "total_ms": "195",
+     "mean_ms": "97.294",
+     "rows": "2",
+     "hit": "448",
+     "rd": "0",
+     "q": "SELECT coalesce(sum(m.value_centimes), 0)::bigint FROM public.stock_movements m JOIN public.locations l ON l.company_id = m.company_id AND l.id = m.location_id WHERE m.company_id = v_company AND l.kind = 'damaged' AND app._casablanca_day(m.occurred_at) <= v_up",
+     "qid": "-5337167067432231414"
+    }
+   ]
+  },
+  "vat_return_read": {
+   "sec": 13.66,
+   "top": [
+    {
+     "calls": "1",
+     "total_ms": "13642",
+     "mean_ms": "13641.986",
+     "rows": "9",
+     "hit": "742888",
+     "rd": "5",
+     "q": "SELECT * FROM app.ledger_vat_return($1, $2)",
+     "qid": "162329788665325752"
+    },
+    {
+     "calls": "1",
+     "total_ms": "13639",
+     "mean_ms": "13639.240",
+     "rows": "9",
+     "hit": "742869",
+     "rd": "5",
+     "q": "SELECT f.side, f.line, f.vat_rate_bp, f.base_centimes, f.vat_centimes, f.flag FROM app._ledger_vat_figures(app.current_company_id(), p_year, p_period, p_kind) f",
+     "qid": "-5563708054465511911"
+    },
+    {
+     "calls": "1",
+     "total_ms": "8842",
+     "mean_ms": "8842.047",
+     "rows": "1",
+     "hit": "448388",
+     "rd": "5",
+     "q": "SELECT coalesce(jsonb_agg(jsonb_build_object('side', z.side, 'line', z.line, 'vat_rate_bp', z.rate, 'base_centimes', z.base, 'vat_centimes', z.vat, 'flag', z.flag) ORDER BY z.side, z.line, z.rate), '[]'::jsonb) FROM ( SELECT coalesce(c.side, p.side) AS side, c",
+     "qid": "-2542842207435353889"
+    },
+    {
+     "calls": "2388",
+     "total_ms": "5292",
+     "mean_ms": "2.216",
+     "rows": "2388",
+     "hit": "518268",
+     "rd": "0",
+     "q": "SELECT array_agg(y.rate ORDER BY y.rate, y.assets), array_agg(y.assets ORDER BY y.rate, y.assets), array_agg(y.v ORDER BY y.rate, y.assets), array_agg(y.b ORDER BY y.rate, y.assets) FROM ( SELECT l.vat_rate_bp AS rate, (l.account_id = ANY (v_acc_ass)) AS asset",
+     "qid": "4095362120294603000"
+    },
+    {
+     "calls": "1",
+     "total_ms": "5188",
+     "mean_ms": "5187.745",
+     "rows": "1",
+     "hit": "294142",
+     "rd": "0",
+     "q": "SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) FROM app._ledger_vat_ded_rows(p_company, p_as_of, p_decl) x",
+     "qid": "-4973583005391260474"
+    },
+    {
+     "calls": "1",
+     "total_ms": "4794",
+     "mean_ms": "4794.058",
+     "rows": "1",
+     "hit": "294472",
+     "rd": "0",
+     "q": "SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_object('rate', x.r_rate, 'line', CASE WHEN x.r_assets THEN 'assets' ELSE 'charges' END)), '[]'::jsonb) FROM app._ledger_vat_ded_delta(p_company, v_start, v_end) x WHERE x.r_excluded IS NULL AND x.r_flag LIKE '%ove",
+     "qid": "-8702969554782763105"
+    },
+    {
+     "calls": "1",
+     "total_ms": "4793",
+     "mean_ms": "4793.055",
+     "rows": "0",
+     "hit": "294470",
+     "rd": "0",
+     "q": "WITH cum AS ( SELECT x.r_kind AS k, x.r_doc AS doc, coalesce(x.r_pay, v_zero) AS pk, x.r_rate AS rate, x.r_assets AS assets, (x.r_excluded IS NOT NULL) AS isex, sum(x.r_base)::bigint AS b, sum(x.r_vat)::bigint AS v, sum(x.r_lost)::bigint AS l, max(x.r_eff) AS ",
+     "qid": "-6516545504734844820"
+    },
+    {
+     "calls": "1",
+     "total_ms": "3653",
+     "mean_ms": "3652.559",
+     "rows": "2",
+     "hit": "154246",
+     "rd": "5",
+     "q": "SELECT CASE WHEN x.r_line = 'withheld' THEN 'withheld' WHEN x.r_line LIKE 'flag:%' THEN 'flag' ELSE 'collected' END, x.r_line, x.r_rate, sum(x.r_base)::bigint, sum(x.r_vat)::bigint, nullif(string_agg(DISTINCT x.r_flag, ','), '') FROM app._ledger_vat_sales(p_co",
+     "qid": "5470655556552923841"
+    },
+    {
+     "calls": "2381",
+     "total_ms": "1622",
+     "mean_ms": "0.681",
+     "rows": "2381",
+     "hit": "34693",
+     "rd": "5",
+     "q": "SELECT count(*), coalesce(sum(al.amount_centimes), 0), coalesce(sum(round(al.amount_centimes::numeric * v_vp / v_tp)), 0) FROM public.payment_allocations al CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff, app._ledger_va",
+     "qid": "4463535353177940275"
+    },
+    {
+     "calls": "1",
+     "total_ms": "773",
+     "mean_ms": "772.979",
+     "rows": "1487",
+     "hit": "94077",
+     "rd": "0",
+     "q": "SELECT p.id, p.amount_centimes AS amt, x.eff FROM public.payments p CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(p.company_id, p.id) AS eff, app._ledger_vat_pay_end(p.company_id, p.id) AS ended) x WHERE p.company_id = p_company AND p.direction = 'in' AND",
+     "qid": "8872920340378021652"
+    },
+    {
+     "calls": "17830",
+     "total_ms": "524",
+     "mean_ms": "0.029",
+     "rows": "17830",
+     "hit": "110464",
+     "rd": "0",
+     "q": "SELECT CASE WHEN p.method::text IN ($3, $4) AND (app._ledger_vat_cfg(p.company_id, p.paid_on)).instrument_vat_date = $5 THEN p.paid_on ELSE (SELECT min(h.on_day) FROM public.payment_status_history h WHERE h.company_id = p.company_id AND h.payment_id = p.id AND",
+     "qid": "824223261923152080"
+    },
+    {
+     "calls": "1",
+     "total_ms": "106",
+     "mean_ms": "105.963",
+     "rows": "0",
+     "hit": "2936",
+     "rd": "0",
+     "q": "SELECT CASE WHEN x.rate = 0 THEN 'exempt:' || x.kind ELSE 'sales' END, x.rate, sum(x.base)::bigint, sum(x.vat)::bigint, NULL::text FROM ( SELECT l.vat_rate_bp AS rate, CASE WHEN l.vat_rate_bp = 0 THEN coalesce(app._ledger_vat_exempt_kind(i.company_id, l.id, l.",
+     "qid": "-1317508183651157242"
+    },
+    {
+     "calls": "2388",
+     "total_ms": "101",
+     "mean_ms": "0.042",
+     "rows": "2388",
+     "hit": "2388",
+     "rd": "0",
+     "q": "SELECT nullif(array_to_string(ARRAY[ CASE WHEN s.id IS NULL OR btrim(coalesce(s.ice, $5)) = $6 THEN $7 END, CASE WHEN s.id IS NULL OR btrim(coalesce(s.tax_id, $8)) = $9 THEN $10 END, CASE WHEN p_need_ref AND btrim(coalesce(p_ref, $11)) = $12 THEN $13 END], $14",
+     "qid": "8224863386183266790"
+    },
+    {
+     "calls": "1",
+     "total_ms": "99",
+     "mean_ms": "98.742",
+     "rows": "2381",
+     "hit": "2996",
+     "rd": "0",
+     "q": "SELECT i.id, i.kind::text AS kind, i.invoice_date, i.ttc_centimes AS ttc, i.vat_centimes AS vat FROM public.invoices i WHERE i.company_id = p_company AND i.status::text = 'posted' AND i.kind::text IN ('invoice', 'opening') AND i.invoice_date <= p_as_of AND (ap",
+     "qid": "3350279798292903261"
+    }
+   ]
+  },
+  "trial_balance": {
+   "sec": 0.59,
+   "top": [
+    {
+     "calls": "1",
+     "total_ms": "582",
+     "mean_ms": "581.701",
+     "rows": "18",
+     "hit": "3466",
+     "rd": "1",
+     "q": "SELECT * FROM app.ledger_trial_balance($1::date,$2::date,$3)",
+     "qid": "-5870666905704213221"
+    },
+    {
+     "calls": "1",
+     "total_ms": "572",
+     "mean_ms": "571.894",
+     "rows": "18",
+     "hit": "2581",
+     "rd": "0",
+     "q": "SELECT q.account_code, q.account_name, q.opening_debit, q.opening_credit, q.period_debit, q.period_credit, q.closing_debit, q.closing_credit FROM ( SELECT g.k AS account_code, coalesce(a.name, 'Compte ' || g.k) AS account_name, greatest(g.o_net, 0) AS opening_",
+     "qid": "-4678398905603307425"
+    },
+    {
+     "calls": "45324",
+     "total_ms": "49",
+     "mean_ms": "0.001",
+     "rows": "45324",
+     "hit": "72",
+     "rd": "0",
+     "q": "SELECT p_origin = $5 OR (p_origin = $6 AND p_journal = $7 AND EXISTS (SELECT $8 FROM public.fiscal_years y WHERE y.company_id = p_company AND y.start_date = p_date) AND p_date > coalesce((SELECT s.books_start FROM public.ledger_settings s WHERE s.company_id = ",
+     "qid": "6705480475612189023"
+    },
+    {
+     "calls": "1",
+     "total_ms": "2",
+     "mean_ms": "2.057",
+     "rows": "1",
+     "hit": "19",
+     "rd": "0",
+     "q": "SELECT app.require_permission('ledger.view')",
+     "qid": "-3284134855945861347"
+    },
+    {
+     "calls": "1",
+     "total_ms": "1",
+     "mean_ms": "0.987",
+     "rows": "1",
+     "hit": "827",
+     "rd": "1",
+     "q": "SELECT coalesce(sum(x.debit - x.credit), 0) FROM app._ledger_rep_lines(v_company) x WHERE NOT x.pair AND x.entry_date < v_fy AND left(x.code, 1) IN ('6', '7')",
+     "qid": "-6454755365718438188"
+    },
+    {
+     "calls": "1",
+     "total_ms": "1",
+     "mean_ms": "0.522",
+     "rows": "1",
+     "hit": "8",
+     "rd": "0",
+     "q": "SELECT EXISTS ( SELECT $2 FROM public.memberships m JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id JOIN public.permissions p ON p.code = p_code WHERE m.company_id = app.current_company_id() AND m.user_id = app.current_user_id()",
+     "qid": "6017854133586921646"
+    },
+    {
+     "calls": "6",
+     "total_ms": "0",
+     "mean_ms": "0.056",
+     "rows": "6",
+     "hit": "12",
+     "rd": "0",
+     "q": "SELECT m.company_id FROM public.memberships m JOIN public.users u ON u.id = m.user_id WHERE m.user_id = app.current_user_id() AND m.company_id = nullif(current_setting($1, $2), $3)::uuid AND m.active AND u.active",
+     "qid": "7455526487460670284"
+    },
+    {
+     "calls": "1",
+     "total_ms": "0",
+     "mean_ms": "0.057",
+     "rows": "0",
+     "hit": "0",
+     "rd": "0",
+     "q": "SET pg_stat_statements.track = 'none'",
+     "qid": "-2296714451830322928"
+    },
+    {
+     "calls": "26",
+     "total_ms": "0",
+     "mean_ms": "0.002",
+     "rows": "26",
+     "hit": "0",
+     "rd": "0",
+     "q": "SELECT nullif(current_setting($1, $2), $3)::uuid",
+     "qid": "-5384679342887039364"
+    },
+    {
+     "calls": "1",
+     "total_ms": "0",
+     "mean_ms": "0.024",
+     "rows": "1",
+     "hit": "1",
+     "rd": "0",
+     "q": "NOT EXISTS (SELECT 1 FROM public.permissions p WHERE p.code = p_code)",
+     "qid": "-9203028933603150997"
+    },
+    {
+     "calls": "2",
+     "total_ms": "0",
+     "mean_ms": "0.011",
+     "rows": "2",
+     "hit": "0",
+     "rd": "0",
+     "q": "SELECT set_config($2, $1, $3)",
+     "qid": "-5378431905038090156"
+    },
+    {
+     "calls": "1",
+     "total_ms": "0",
+     "mean_ms": "0.021",
+     "rows": "0",
+     "hit": "0",
+     "rd": "0",
+     "q": "SET LOCAL ROLE app_user",
+     "qid": "-4528285701055801814"
+    },
+    {
+     "calls": "1",
+     "total_ms": "0",
+     "mean_ms": "0.014",
+     "rows": "1",
+     "hit": "1",
+     "rd": "0",
+     "q": "SELECT s.fiscal_start_month FROM public.ledger_settings s WHERE s.company_id = v_company",
+     "qid": "-4267086558465710830"
+    },
+    {
+     "calls": "1",
+     "total_ms": "0",
+     "mean_ms": "0.013",
+     "rows": "1",
+     "hit": "0",
+     "rd": "0",
+     "q": "SELECT set_config($1, $2, $3)",
+     "qid": "-521112659643933393"
+    }
+   ]
+  }
+ },
+ "entries": 16592,
+ "lines": 45309,
+ "checks_red": []
+}
