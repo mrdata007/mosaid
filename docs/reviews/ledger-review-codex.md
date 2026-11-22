@@ -214,3 +214,35 @@ Local runs on `36322374` used the checked-in dependency locks. Typechecking pass
 | Database, PGlite | 2,469 | 1 | 46 | The tender recommendation speed assertion missed the limit under load. The complete file passed all 39 tests on its standalone rerun. |
 
 For API coverage, the completed full runs under “Final verification” above apply to the F4 candidate. Reconstructing the integration of `eb79dec6` with `777e3f54` gives identical API, contract, db and knowledge trees including tests, fixtures and dependency locks. The only repository differences to `36322374` are the work queue and the Arabic accounting catalogue. After checking that comparison, I stopped the two duplicate API runs on this runner. The lead later merged the six Casablanca date fixture corrections into main at `580692c1`.
+
+## 0317 re-review — STOP at `23bd7f23`
+
+**The original cash-payment case is fixed. A late allocation of an already-paid supplier advance can still freeze a negative deduction at one VAT rate and a positive deduction at another.** I reviewed the requested branch alone. Its code commit `afea27a8` is a direct child of `codex/ledger-final` at `36322374`, including explicit links for ambiguous supplier returns and the deterministic activation test. The next commit adds the builder's report and status entry.
+
+### The remaining case
+
+Run the following on the invented two-rate supplier bill from `db/test/ledger-vat-rate-lock.test.ts`. All amounts are centimes. The 10% line has TTC 1,100,011 and VAT 100,001. The 20% line has TTC 600,006 and VAT 100,001.
+
+1. Confirm the bill on January 2. On January 3 pay the supplier 1,700,008 in cash and leave it unallocated. Test once in `all` mode and once in `excess` mode. In `excess`, first pay 500,000 in unallocated cash to the same supplier that day, exhausting the ceiling.
+2. Pay the remaining 9 by transfer on January 4 and allocate that transfer to the bill immediately. Declare January. Its frozen deductible VAT is 1 at 10% and 0 at 20%.
+3. **After January is declared**, attach the already-recorded January 3 cash payment to the same bill through `supplier_payments.allocate` (`app.allocate_payment_once`, direction `out`). This is the sole new business event. Read February's draft and relevé, declare February, and inspect the stored deductions.
+
+| February deduction | 10% | 20% |
+|---|---:|---:|
+| Expected net change from matching the fully disallowed cash | 0 | 0 |
+| Cash gross VAT in the stored rows | 100,001 | 100,000 |
+| Cash VAT lost in the stored rows | 100,001 | 100,000 |
+| Adjustment attributed to the unchanged January transfer | −1 | +1 |
+| Actual net in the draft, relevé and declared return | **−1** | **+1** |
+
+Both modes produced those figures on PostgreSQL 16.16 and PGlite. January's stored lines and deductions stayed identical. The bill and line totals stayed identical, journal debits equalled credits, and all ledger checks passed. There was no release, cancellation or credit note. The parent commit also reproduced this late-allocation case. On the original review sequence (cash paid **after** the declared transfer), the parent failed in both modes and 0317 passed in both.
+
+**Cause.** In `db/migrations/0317_ledger_vat_rate_lock.sql`, the window at line 119 orders all currently linked allocations by effective payment date. Linking the January 3 payment inserts it ahead of the January 4 transfer in that calculation. At lines 135–140 the transfer's recomputed gross share changes from [1, 0] to [0, 1]. The payment-specific loss at line 147 correctly cancels the cash gross. Subtracting January's frozen transfer then posts the one-centime rate change to February. The supplied property tests enter all payments and allocations before the first declaration, so they cannot exercise this sequence.
+
+**Acceptance for the next review.** Preserve the frozen per-bill, per-payment gross shares by rate and asset/charge class for allocations that are still valid. Account for the newly linked amount against the remaining entitlement and use its actual payment date for the ceiling. Retain explicit delta handling for genuine reversals. In the fixture above require zero adjustment to the transfer at each rate, cash loss equal to cash gross at each rate, and [0, 0] in February's draft, relevé and stored return. Keep the existing chronological, partial-loss and cancellation tests.
+
+### Checks that passed
+
+- PostgreSQL upgrade from `36322374` with January already declared applied only 0317. A second migration run applied nothing. Of the existing ordinary functions in the app schema, only `_ledger_vat_ded_rows(uuid,date)` changed definition. Owners, grants, security-definer flags, function settings and volatility matched. January's stored return survived the upgrade.
+- The five PG16 files covering the rate lock, VAT, reference-loop comparison, earlier review fixes and activation passed **120/120**. The rate-lock and earlier-fixes files passed **23/23** on PGlite. A separate partial-loss probe gave [14,706, 14,706] in February and [−14,706, −14,706] on cancellation in March, with both earlier returns intact and balanced books.
+- The 20,000-event timing is the builder's measurement in `READY-ledger-vat-fix.md`. The release blocker is the reproducible frozen rate adjustment above. L2 remains gated on ledger SHIP.
