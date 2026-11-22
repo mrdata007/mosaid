@@ -86,7 +86,8 @@ export async function pinLogin(
   deps: { pool: DbPool; pins: PinHasher },
   deviceSecret: string,
   pin: string,
-): Promise<{ token: string } | Refusal> {
+  requestWelcome = false,
+): Promise<{ token: string; welcomePending?: true } | Refusal> {
   const { pool, pins } = deps;
   const secretHash = sha256hex(deviceSecret);
   // 1. Count the attempt (committed before any comparison).
@@ -110,11 +111,13 @@ export async function pinLogin(
   // 2. Compare. 3. Report; a session only when the database accepts.
   const ok = await pins.verify(pin, r.pin_hash, r.pin_salt);
   const token = newToken();
-  const done = await authTx(pool, (c) =>
-    c.query<{ id: string | null }>('SELECT auth.finish_login($1, $2, $3)::text AS id', [secretHash, ok, sha256hex(token)]),
-  );
-  if (!ok || !done[0]?.id) return { status: 401, code: 'invalid_login' };
-  return { token };
+  const tokenHash = sha256hex(token);
+  return authTx(pool, async (c) => {
+    const done = await c.query<{ id: string | null }>('SELECT auth.finish_login($1, $2, $3)::text AS id', [secretHash, ok, tokenHash]);
+    if (!ok || !done[0]?.id) return { status: 401, code: 'invalid_login' };
+    const pending = requestWelcome && await pendingWelcomeRole(c, tokenHash);
+    return pending ? { token, welcomePending: true } : { token };
+  });
 }
 
 export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
@@ -179,12 +182,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   app.post('/v1/auth/login', { config: perIp }, async (req, reply) => {
     const b = parse(LoginBody, req.body);
     await limitDevice(req);
-    const r = await pinLogin(deps, b.deviceSecret, b.pin);
+    const requestWelcome = wantsWelcome(req.query);
+    const r = await pinLogin(deps, b.deviceSecret, b.pin, requestWelcome);
     if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
     const answer = { token: r.token, expiresInSeconds: SESSION_SECONDS };
-    if (!wantsWelcome(req.query)) return answer;
-    const pending = await pendingWelcomeRole(pool, r.token);
-    return SessionAnswerWithWelcome.parse(pending ? { ...answer, welcomePending: true } : answer);
+    if (!requestWelcome) return answer;
+    return SessionAnswerWithWelcome.parse(r.welcomePending ? { ...answer, welcomePending: true } : answer);
   });
 
   // Shop phone: device secret only -> session for the shop account (draft-only role).

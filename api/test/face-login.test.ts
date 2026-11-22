@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { makePinHasher } from '../src/auth/pin.js';
+import { SESSION_PROOF_HEADER } from '../src/auth/session-proof.js';
 import type { DbPool } from '../src/db.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
@@ -44,9 +45,10 @@ interface Res {
 
 class Browser {
   jar = new Map<string, string>();
-  async req(method: 'GET' | 'POST', url: string, payload?: object, o: { header?: boolean } = {}): Promise<Res> {
+  async req(method: 'GET' | 'POST', url: string, payload?: object, o: { header?: boolean; proof?: string } = {}): Promise<Res> {
     const headers: Record<string, string> = { origin: ORIGIN };
     if (o.header !== false) headers['x-mosaid-web'] = '1';
+    if (o.proof) headers[SESSION_PROOF_HEADER] = o.proof;
     if (this.jar.size > 0) headers.cookie = [...this.jar].map(([k, v]) => `${k}=${v}`).join('; ');
     const res = await app.inject({ method, url, headers, ...(payload !== undefined ? { payload } : {}) });
     const sc = res.headers['set-cookie'];
@@ -297,7 +299,8 @@ describe('tap your face, type your PIN', () => {
 
     const loggedIn = await b.login(worker.id, worker.pin!);
     expect(loggedIn).toMatchObject({ status: 200, body: { expiresInSeconds: 1800 } });
-    expect((await b.get('/v1/web/session?welcome=1')).body).toEqual({
+    const bootstrap = await b.get('/v1/web/session?welcome=1');
+    expect(bootstrap.body).toEqual({
       state: 'signed_in', displayName: 'Hhh Bienvenue', shared: true, welcomePending: true, welcomeRole: 'workshop',
     });
     const phoneLogin = await post(app, '/v1/auth/login?welcome=1', { deviceSecret: worker.phone!.secret, pin: worker.pin! });
@@ -305,7 +308,8 @@ describe('tap your face, type your PIN', () => {
     expect(phoneLogin.body).not.toHaveProperty('welcomePending');
     expect(await post(app, '/v1/op/onboarding.welcome_once', {}, String(phoneLogin.body.token)))
       .toEqual({ status: 200, body: { data: { show: false } } });
-    expect((await b.post('/v1/op/onboarding.welcome_once')).body).toEqual({ data: { show: true } });
+    expect((await b.req('POST', '/v1/op/onboarding.welcome_once', {}, { proof: String(bootstrap.headers[SESSION_PROOF_HEADER]) })).body)
+      .toEqual({ data: { show: true } });
   });
 
   it('one person at a time: the next face login ends the previous one', async () => {

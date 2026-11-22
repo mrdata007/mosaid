@@ -21,6 +21,7 @@ import { cookieValue, type WebCookies } from '../http.js';
 import type { PinHasher } from './pin.js';
 import { choosePin, pinLogin } from './routes.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
+import { makeSessionProof, SESSION_PROOF_HEADER } from './session-proof.js';
 import { faceLogin, sharedTiles } from './shared.js';
 import { pendingWelcomeRole, wantsWelcome } from './welcome.js';
 
@@ -160,25 +161,34 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     return { ok: true };
   });
 
-  app.get('/v1/web/session', { config: readPerIp }, async (req) => {
+  app.get('/v1/web/session', { config: readPerIp }, async (req, reply) => {
     const secret = cookieValue(req, cookies.device);
     if (!secret) return { state: 'no_device' };
+    const secretHash = sha256hex(secret);
     const token = cookieValue(req, cookies.session);
-    const { rows, shared } = await authTx(pool, async (c) => {
-      const rows = await c.query<{ state: string; display_name: string }>('SELECT state, display_name FROM auth.web_state($1, $2)', [
-        sha256hex(secret),
-        token ? sha256hex(token) : null,
-      ]);
+    const tokenHash = token ? sha256hex(token) : null;
+    const negotiated = wantsWelcome(req.query);
+    const { rows, shared, welcomeRole } = await authTx(pool, async (c) => {
+      const rows = await c.query<{ state: string; display_name: string; company_id: string | null }>(
+        `SELECT state, display_name,
+                CASE WHEN $3::boolean AND state = 'signed_in' THEN
+                  (SELECT company_id::text FROM auth.session_context($2))
+                END AS company_id
+           FROM auth.web_state($1, $2)`,
+        [secretHash, tokenHash, negotiated],
+      );
       // 0155: signed in on the shared device -> the web signs out by itself when nobody uses it.
-      const shared = rows[0]?.state === 'signed_in' && (await c.query('SELECT 1 FROM auth.shared_device($1)', [sha256hex(secret)])).length > 0;
-      return { rows, shared };
+      const signedIn = rows[0]?.state === 'signed_in';
+      const shared = signedIn && (await c.query('SELECT 1 FROM auth.shared_device($1)', [secretHash])).length > 0;
+      const welcomeRole = signedIn && tokenHash && negotiated ? await pendingWelcomeRole(c, tokenHash) : undefined;
+      return { rows, shared, welcomeRole };
     });
     const r = rows[0];
     if (!r) return { state: 'no_device' };
     // 0193: + needs_setup (a browser made by an access sheet, set-up not done).
     const answer = WebSessionAnswerWithSetup.parse({ state: r.state, displayName: r.display_name, ...(shared ? { shared: true } : {}) });
-    if (answer.state !== 'signed_in' || !token || !wantsWelcome(req.query)) return answer;
-    const welcomeRole = await pendingWelcomeRole(pool, token);
-    return WebSessionAnswerWithWelcome.parse(welcomeRole ? { ...answer, welcomePending: true, welcomeRole } : answer);
+    if (tokenHash && r.company_id) reply.header(SESSION_PROOF_HEADER, makeSessionProof(config.pinPepper, tokenHash, r.company_id));
+    if (!welcomeRole) return answer;
+    return WebSessionAnswerWithWelcome.parse({ ...answer, welcomePending: true, welcomeRole });
   });
 }

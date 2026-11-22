@@ -3,10 +3,13 @@ import type { OnboardingStatus } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { sha256hex } from '../src/auth/session.js';
+import { SESSION_PROOF_HEADER } from '../src/auth/session-proof.js';
 import type { DbPool } from '../src/db.js';
 import { runBatch, type Session, type SessionResolver } from '../src/executor.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
+import { authApp, ownerPhone, post } from './auth-helpers.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
 let db: TestDb;
@@ -166,7 +169,7 @@ describe('first-day guide', () => {
     // This custom role can import customers through Contacts but has no supplier or item destination.
     await db.asAdmin(async (q) => {
       await q(`INSERT INTO role_permissions (company_id, role_id, permission_code)
-        SELECT $1, $2, code FROM unnest(ARRAY['partners.view', 'partners.edit', 'data.import']) AS code`,
+        SELECT $1, $2, code FROM unnest(ARRAY['partners.view', 'partners.edit', 'data.import', 'sales.own', 'sale_prices.view']) AS code`,
         [scoped.companyId, scoped.roleIds.admin]);
     });
     await data('suppliers.create', 'scoped-owner', { name: 'Non visible pour le responsable' });
@@ -176,6 +179,9 @@ describe('first-day guide', () => {
     await data('onboarding.set_later', 'manager', { key: 'data', later: false });
     expect(step(await status('manager'), 'data')).toBe('open');
     const { id: customerId } = await data<{ id: string }>('customers.create', 'scoped-owner', { name: 'Client associé' });
+    expect(step(await status('manager'), 'data')).toBe('open');
+    await data('customers.set_salesperson', 'scoped-owner', { customerId, userId: scoped.userIds.admin });
+    expect(step(await status('manager'), 'data')).toBe('done');
     expect(step(await status('scoped-owner'), 'document')).toBe('open');
     await data('invoices.create', 'scoped-owner', { clientEventId: randomUUID(), customerId, lines: [line] });
     expect(step(await status('scoped-owner'), 'document')).toBe('done');
@@ -212,4 +218,54 @@ describe('first-day guide', () => {
         .rejects.toMatchObject({ status: 403, code: 'forbidden_role' });
     }
   });
+});
+
+
+it('rejects a guide observation after the browser cookie switches session or company', async () => {
+  const before = await seedCompany(db, 'Société du premier onglet');
+  const after = await seedCompany(db, 'Société du second onglet');
+  const { app: auth } = await authApp(pool);
+  try {
+    const pin = '483920';
+    const first = await ownerPhone(db, auth, before.companyId, before.userIds.owner, pin);
+    const second = await ownerPhone(db, auth, after.companyId, after.userIds.owner, pin);
+    const address = (name: string, token: string, proof?: string) => auth.inject({
+      method: 'POST',
+      url: `/v1/op/${name}`,
+      headers: {
+        'x-mosaid-web': '1', origin: 'https://app.test.ma', cookie: `__Host-mo_sess=${token}`,
+        ...(proof !== undefined ? { [SESSION_PROOF_HEADER]: proof } : {}),
+      },
+      payload: {},
+    });
+    const observed = await address('onboarding.status', first.token!);
+    expect(observed.statusCode).toBe(200);
+    const proof = observed.headers[SESSION_PROOF_HEADER] as string;
+    expect(proof).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(proof).not.toEqual(first.token);
+    expect(proof).not.toEqual(sha256hex(first.token!));
+    expect(observed.json()).toEqual({ data: expect.objectContaining({ hidden: false }) });
+
+    const renewed = await post(auth, '/v1/auth/login', { deviceSecret: first.secret, pin });
+    expect(renewed.status).toBe(200);
+    for (const token of [first.token!, second.token!, String(renewed.body.token)]) {
+      const omitted = await address('onboarding.hide', token);
+      expect([omitted.statusCode, omitted.json()]).toEqual([409, { code: 'stale' }]);
+    }
+    for (const token of [second.token!, String(renewed.body.token)]) {
+      const stale = await address('onboarding.hide', token, proof);
+      expect([stale.statusCode, stale.json()]).toEqual([409, { code: 'stale' }]);
+    }
+    expect(await flags(before)).toEqual([]);
+    expect(await flags(after)).toEqual([]);
+
+    const acknowledgments = await Promise.all([
+      address('onboarding.hide', first.token!, proof), address('onboarding.hide', first.token!, proof),
+    ]);
+    for (const answer of acknowledgments) expect([answer.statusCode, answer.json()]).toEqual([200, { data: { ok: true } }]);
+    expect(await flags(before)).toEqual([{ hidden: true, data_later: false, team_later: false }]);
+    expect(await flags(after)).toEqual([]);
+  } finally {
+    await auth.close();
+  }
 });

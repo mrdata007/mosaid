@@ -17,6 +17,7 @@ import { pgPool, type DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
 import { runOp } from '../src/executor.js';
 import { dbSessions } from '../src/auth/session.js';
+import { SESSION_PROOF_HEADER } from '../src/auth/session-proof.js';
 import { INTERNAL_REGISTRY, registerOp, REGISTRY, type Registry } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import type { Config } from '../src/config.js';
@@ -109,6 +110,7 @@ interface Res {
   status: number;
   body: Record<string, unknown>;
   setCookies: { name: string; value: string; raw: string }[];
+  sessionProof: string;
 }
 
 class Browser {
@@ -143,7 +145,7 @@ class Browser {
     } catch {
       body = {};
     }
-    return { status: res.statusCode, body, setCookies };
+    return { status: res.statusCode, body, setCookies, sessionProof: String(res.headers[SESSION_PROOF_HEADER] ?? '') };
   }
   post(url: string, payload: object = {}, o?: Parameters<Browser['req']>[3]) {
     return this.req('POST', url, payload, o);
@@ -260,7 +262,10 @@ describe('first connection end to end (T5)', () => {
     expect(WebSessionAnswer.parse(bootstrap.body).state).toBe('signed_in');
     const capable = await b.get('/v1/web/session?welcome=1');
     expect(WebSessionAnswerWithWelcome.parse(capable.body)).toMatchObject({ state: 'signed_in', welcomePending: true });
-    expect(await b.post('/v1/op/onboarding.welcome_once', {})).toMatchObject({ status: 200, body: { data: { show: true } } });
+    expect(bootstrap.sessionProof).toBe('');
+    expect(capable.sessionProof).toBeTruthy();
+    expect(await b.post('/v1/op/onboarding.welcome_once', {}, { extra: { [SESSION_PROOF_HEADER]: capable.sessionProof } }))
+      .toMatchObject({ status: 200, body: { data: { show: true } } });
     expect((await b.get('/v1/web/session?welcome=1')).body).toEqual(bootstrap.body);
     expect((await b.post('/v1/op/notices.mine', {})).status).toBe(200);
     // The e-mail is recorded, lower case, not verified.
