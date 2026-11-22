@@ -355,7 +355,7 @@ export const ACCOUNTING_ENTRIES = [
                            'supplierName', s.name, 'supplierRef', b.supplier_ref, 'invoiceDate', b.invoice_date, 'dueDate', b.due_date,
                            'totalCentimes', b.total_centimes, 'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
                            'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
-                           'madeWithoutFile', b.made_without_file,
+                           'madeWithoutFile', b.made_without_file, 'correctsId', b.corrects_id,
                            'fileCheck', (SELECT json_build_object(
                                            'checkId', k.check_id, 'status', k.status, 'requestedBy', k.requested_by,
                                            'requestedByName', k.requested_by_name, 'requestedAt', k.requested_at,
@@ -374,7 +374,8 @@ export const ACCOUNTING_ENTRIES = [
                               WHERE a.company_id = b.company_id AND a.supplier_invoice_id = b.id), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
-                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'qty', l.qty::text,
+                                      'id', l.id, 'originalLineId', l.original_line_id, 'position', l.position,
+                                      'itemId', l.item_id, 'description', l.description, 'qty', l.qty::text,
                                       'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp)
                                     ORDER BY l.position)
                                FROM public.supplier_invoice_lines l WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))

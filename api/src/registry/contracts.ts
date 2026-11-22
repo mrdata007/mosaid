@@ -22,6 +22,7 @@ import {
   contractsCreateFromTender,
   contractsDossier,
   contractsGet,
+  contractsHoldbackRelease,
   contractsList,
   contractsRequestTermsCheck,
   contractsSetStatus,
@@ -636,6 +637,13 @@ export const CONTRACTS_ENTRIES = [
   }),
 
   // ---- holdbacks ----------------------------------------------------------------------------------
+  // Release of a retenue de garantie (0233, ledger Task 14): replay-safe, contracts.post, PIN.
+  registerOp(contractsHoldbackRelease, {
+    sql: `SELECT app.release_holdback_once($1, $2, $3::date)::text AS id`,
+    params: (i) => [i.clientEventId, i.holdbackId, i.releasedOn],
+    guard: { permission: 'contracts.post' },
+    map: idOf,
+  }),
   registerOp(holdbacksList, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('contracts.view') AS ok),
           h AS MATERIALIZED (

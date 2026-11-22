@@ -31,8 +31,10 @@ function reaching(roots: readonly string[]): string[] {
 }
 
 const REMOVED = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
+// 0230: the ledger codes require costs.view / stock_value.view, so admin does not get them either.
+const LEDGER = ['ledger.post_manual', 'ledger.setup', 'ledger.view', 'periods.close'];
 // Codes added by migrations after 0037: absent from a database migrated only up to 0037.
-const ADDED_AFTER_0037 = ['users.manage', 'chatter.post', 'drive.view', 'drive.upload', 'drive.manage', 'sites.view', 'sites.view_all', 'sites.manage', 'site_requests.draft', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'attendance.draft', 'attendance.approve', 'tenders.view', 'tenders.manage', 'tenders.submit', 'pricelists.manage', 'connectors.link', 'inbox.submit', 'inbox.view', 'inbox.process', 'crm.view', 'crm.view_all', 'crm.manage', 'crm.configure', 'contracts.view', 'contracts.manage', 'contracts.post', 'credit.manage', 'sales.own', 'data.import'];
+const ADDED_AFTER_0037 = ['users.manage', 'chatter.post', 'drive.view', 'drive.upload', 'drive.manage', 'sites.view', 'sites.view_all', 'sites.manage', 'site_requests.draft', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'attendance.draft', 'attendance.approve', 'tenders.view', 'tenders.manage', 'tenders.submit', 'pricelists.manage', 'connectors.link', 'inbox.submit', 'inbox.view', 'inbox.process', 'crm.view', 'crm.view_all', 'crm.manage', 'crm.configure', 'contracts.view', 'contracts.manage', 'contracts.post', 'credit.manage', 'sales.own', 'data.import', ...LEDGER];
 // sage-task-3
 ADDED_AFTER_0037.push('bank.view', 'bank.import', 'bank.reconcile');
 // Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
@@ -43,16 +45,17 @@ const at0037 = (codes: readonly string[]): string[] =>
 
 describe('admin template (src/permissions.ts)', () => {
   it('= every code except costs.view, stock_value.view and every code requiring them (5 removed)', () => {
-    expect(sorted(reaching(['costs.view', 'stock_value.view']))).toEqual(REMOVED);
+    expect(sorted(reaching(['costs.view', 'stock_value.view']))).toEqual(sorted([...REMOVED, ...LEDGER]));
     // 0098: connectors.link is in no template (owner only by default).
-    expect(sorted(TEMPLATE_ROLES.admin)).toEqual(sorted(PERMISSION_CODES.filter((c) => !REMOVED.includes(c) && c !== 'connectors.link')));
-    expect(TEMPLATE_ROLES.admin.length).toBe(PERMISSION_CODES.length - 6);
+    expect(sorted(TEMPLATE_ROLES.admin)).toEqual(sorted(PERMISSION_CODES.filter((c) => !REMOVED.includes(c) && !LEDGER.includes(c) && c !== 'connectors.link')));
+    expect(TEMPLATE_ROLES.admin.length).toBe(PERMISSION_CODES.length - 10);
   });
 
   it('owner and finance unchanged: owner every code, finance keeps costs.view', () => {
     expect(sorted(TEMPLATE_ROLES.owner)).toEqual(sorted(PERMISSION_CODES));
     expect(TEMPLATE_ROLES.finance).toContain('costs.view');
-    expect(TEMPLATE_ROLES.finance).not.toContain('stock_value.view');
+    // 0230: finance gains stock_value.view with ledger.view (QA decision: the bilan shows it anyway).
+    expect(TEMPLATE_ROLES.finance).toContain('stock_value.view');
   });
 });
 
@@ -182,7 +185,7 @@ describe('upgrade of a database at 0036', () => {
     const rows = async (k: string): Promise<string[]> =>
       sorted((await db.query<{ c: string }>('SELECT permission_code AS c FROM template_role_permissions WHERE template_key = $1', [k])).map((r) => r.c));
     expect(await rows('admin')).toEqual(at0037(TEMPLATE_ROLES.admin));
-    expect(await rows('finance')).toEqual(sorted(TEMPLATE_ROLES.finance.filter((c) => !ADDED_AFTER_0037.includes(c))));
+    expect(await rows('finance')).toEqual(sorted(TEMPLATE_ROLES.finance.filter((c) => !ADDED_AFTER_0037.includes(c) && c !== 'stock_value.view')));
   });
 
   it('an untouched admin role loses the 5 codes and equals the new template', async () => {
