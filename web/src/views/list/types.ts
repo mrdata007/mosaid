@@ -45,6 +45,8 @@ export interface ColumnDef<Row> {
   grow?: boolean;
   /** Width in CSS px as measured on the reference (table-layout: fixed); none = shares the rest. */
   width?: number;
+  /** Width of a leading column on the phone layout. */
+  phoneWidth?: number;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */
@@ -87,8 +89,6 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   op: T;
   /** Prefs key (optional columns, favourites) — one per screen. */
   key: string;
-  /** Stack the chosen customer, amount and status columns on a narrow sales record. */
-  phoneCards?: boolean;
   rowId: (row: RowOf<T>) => string;
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;

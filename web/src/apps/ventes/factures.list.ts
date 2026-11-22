@@ -30,7 +30,6 @@ export const PAYMENT_STATE: Record<string, Badge> = {
 export const FACTURES_LIST = defineList({
   op: invoicesList,
   key: 'ventes.factures.list',
-  phoneCards: true,
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? i18n.t('factureForm.draftTitle', { ns: 'ventes' }), sort: 'number', strong: true, width: 110 },

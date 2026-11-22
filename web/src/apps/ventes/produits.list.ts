@@ -5,7 +5,7 @@
 // Prices follow permissions (plan Block 2 V6): "Coût" is drawn only with costs.view, and its value comes from
 // the item's CMUP total that the server sends only with stock_value.view (else null = empty cell). The
 // database has no sale price, product tags, forecast or favourites: those columns are stubs (replica build).
-// "Nouveau" is a stub: items.save needs a photo on create and the web has no photo upload yet (STATUS).
+// Creating a catalogue item uses items.save with the existing catalog.edit permission.
 import { stockItems } from '@erp/contract';
 import { i18n } from '../../i18n';
 import { defineKanban } from '../../views/kanban/types';
@@ -67,7 +67,8 @@ export const PRODUITS_LIST = defineList({
   pageSize: 80,
   selectionActions: [],
   actionMenu: [],
-  createStub: true,
+  createStub: false,
+  createNeeds: ['catalog.edit'],
   importTarget: 'items',
 });
 
@@ -102,7 +103,8 @@ export const VARIANTES_LIST = defineList({
   pageSize: 80,
   selectionActions: [],
   actionMenu: [],
-  createStub: true,
+  createStub: false,
+  createNeeds: ['catalog.edit'],
 });
 
 export const VARIANTES_KANBAN = defineKanban({ ...PRODUITS_KANBAN, list: VARIANTES_LIST });
