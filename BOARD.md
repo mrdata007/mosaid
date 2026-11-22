@@ -10,14 +10,14 @@ Last update: 2026-11-22.
 | # | Item | Who | Done when |
 |---|---|---|---|
 | 2 | **Review and merge Codex F1/F2/F3** (F2 first: it unblocks dashboards B1) | Lead + reviewer | Merged, main green |
-| 3 | **Ledger VAT fix** (1 centime moving between rates) | ERPNext session (`claude/ledger-vat-fix`, 0317) | READY, lead pushes it, Codex re-reviews: SHIP |
+| 3 | **Ledger VAT fix** (1 centime moving between rates; 0317 done, Codex STOP on a late-allocation case → 0318 "declared amounts are frozen") | ERPNext session (`claude/ledger-vat-fix`, 0317 + 0318) | READY, lead pushes it, Codex re-reviews: SHIP |
 
 
 ## Next (in this order)
 
 0b. **Onboarding (Codex):** a once-per-person welcome animation at first sign-in, plus a 5-step "Premiers pas" guide for new companies (docs/handoff/2026-11-22-codex-onboarding.md, migrations 0530–0539). Astra's plan first; the build starts after the redesign fixes are merged. Wanted before test companies start.
 1. Merge the ledger into main after Codex's SHIP. It stays **off** for customers.
-1b. **Ledger L2:** the accountant's référentiel V1.0 (11 items in docs/research/2026-11-22-expert-comptable-referentiel-v1-notes.md: cash differences, non-deductible categories, RAS vs holdback, supplier certificate date, payment codes 1–7, PV on destruction, discount accounts, block expenses without an account, lock after VAT return, CA/VAT check, exemption codes). Ali 2026-11-22: "just do it" (accountants use AI). Ali: Codex builds it (Sol builds, Astra reviews) on codex/ledger-l2 (0318–0329), cut from the VAT-fix tip once it is on GitHub; the lead reviews independently. Lead calls: expense without an account refused (option A), market penalties 6581, Simpl-TVA XML built but OFF by default until a real portal upload works.
+1b. **Ledger L2:** the accountant's référentiel V1.0 (11 items in docs/research/2026-11-22-expert-comptable-referentiel-v1-notes.md: cash differences, non-deductible categories, RAS vs holdback, supplier certificate date, payment codes 1–7, PV on destruction, discount accounts, block expenses without an account, lock after VAT return, CA/VAT check, exemption codes). Ali 2026-11-22: "just do it" (accountants use AI). Ali: Codex builds it (Sol builds, Astra reviews) on codex/ledger-l2 (0319–0329, 0318 = second VAT fix), cut from the VAT-fix tip after Codex SHIP; the lead reviews independently. Lead calls: expense without an account refused (option A), market penalties 6581, Simpl-TVA XML built but OFF by default until a real portal upload works.
 2. **Move keys to GitHub's encrypted Secrets** (Ali's yes on the list of names first). Company data stays off GitHub.
 3. Review and merge Codex **F1** Arabic emails, **F2** plan gate gaps and **F3** e-invoice discounts, when their READYs come.
 4. Codex **Phase A**: accountant export (after the ledger is merged).
