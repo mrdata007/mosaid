@@ -66,10 +66,10 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const navigate = useNavigate();
   const label = useLabel();
   const ownerFilters = usePlan()?.isOwner ? action.ownerFilters : undefined;
-  const state = useMemo(() => {
-    const parsed = parseViewState(params);
-    return parsed.filters === null && ownerFilters ? { ...parsed, filters: ownerFilters } : parsed;
-  }, [params, ownerFilters]);
+  const selectedAction = useMemo(() => ownerFilters && action.list
+    ? { ...action, list: { ...action.list, search: { ...action.list.search, defaultFilters: ownerFilters } } }
+    : action, [action, ownerFilters]);
+  const state = useMemo(() => parseViewState(params), [params]);
   const view = state.view && (action.views as string[]).includes(state.view) ? (state.view as ViewType) : (action.views[0] ?? null);
   const base = `/a/${app.id}/${actionId}`;
   // Where the record was opened from (the list with its filters and page); a deep link falls back to the action.
@@ -97,8 +97,8 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const title = label(action.titleKey);
   const value = useMemo<ActionValue>(() => {
     const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
-    return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
-  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
+    return { app, actionId, action: selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
+  }, [app, actionId, selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
