@@ -90,6 +90,48 @@ export async function postInvoice(t: TestDb, who: UserCtx, invoice: string, loca
   return rows[0]!.v;
 }
 
+/** Save proof, request approval and post a new fixture through the normal sales operations. */
+export async function approveAndPostWithExemptions(
+  t: TestDb, c: InvoicingCo, invoice: string, location: string | null, article: '91' | '92' | '94',
+): Promise<number> {
+  const lines = await t.asUser(c.as('office'), (q) =>
+    q<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0', [invoice]));
+  if (lines.length) {
+    const exemptions = lines.map(({ id }, index) => ({ line_id: id, article, reference: `REF-TEST-${article}-${index + 1}` }));
+    await t.asUser(c.as('office'), (q) =>
+      q('SELECT app.update_invoice_draft($1, NULL, NULL, $2::jsonb)', [invoice, JSON.stringify(exemptions)]));
+  }
+  await approveInvoiceText(t, c, invoice);
+  return postInvoice(t, c.as('office'), invoice, location);
+}
+
+/** Seed a Checker approval that a historical invoice could have received before migration 0543. */
+export async function approveLegacyInvoiceText(t: TestDb, c: InvoicingCo, invoice: string): Promise<void> {
+  const checkId = await t.asAdmin(async (q) => {
+    const who = c.as('office');
+    await q("SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [who.userId, who.companyId]);
+    return (await q<{ id: string }>(`SELECT app._open_text_check('invoice', i.id, i.text_rev,
+      jsonb_build_object('customer_id', i.customer_id, 'payment_terms_text', i.payment_terms_text, 'lines', app._invoice_text(i.id))) AS id
+      FROM public.invoices i WHERE i.company_id = $1 AND i.id = $2`, [who.companyId, invoice]))[0]!.id;
+  });
+  await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check($1, true)', [checkId]));
+}
+
+/** Reproduce a historical posting before the statutory and ledger evidence triggers existed, inside this test database transaction. */
+export async function postLegacyInvoice(t: TestDb, who: UserCtx, invoice: string, location: string | null = null): Promise<number> {
+  return t.asAdmin(async (q) => {
+    await q('ALTER TABLE public.invoices DISABLE TRIGGER invoice_vat_exemption_required');
+    await q('ALTER TABLE public.invoices DISABLE TRIGGER invoice_document_vat_evidence');
+    await q("SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [who.userId, who.companyId]);
+    await q('SET LOCAL ROLE app_user');
+    const rows = await q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]);
+    await q('RESET ROLE');
+    await q('ALTER TABLE public.invoices ENABLE TRIGGER invoice_document_vat_evidence');
+    await q('ALTER TABLE public.invoices ENABLE TRIGGER invoice_vat_exemption_required');
+    return rows[0]!.v;
+  });
+}
+
 /** Fixtures only: switch invoicing on directly as the admin (no mention-rule check). */
 export async function goLive(t: TestDb, companyId: string): Promise<void> {
   await t.asAdmin((q) => q('UPDATE companies SET invoicing_live = true WHERE id = $1', [companyId]));

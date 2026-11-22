@@ -252,6 +252,7 @@ describe('M-MP-31 décompte', () => {
     const { user, calls } = renderAt(`/a/marches/decomptes/${decompteId(504)}`, { first: [failure(decomptesCreateInvoice, 401, 'pin_required')] });
     await user.click(await screen.findByRole('button', { name: 'Créer la facture' }, { timeout: 15_000 }));
     const d = await screen.findByRole('dialog', { name: 'Créer la facture du décompte' });
+    expect(within(d).getByText(/retenue de garantie \(3423\).*RAS de TVA sur attestation \(art\. 117/)).toBeInTheDocument();
     // the period figures are the server's (buyer side): 150 000,00 HT, 180 000,00 TTC
     expect(flat(d.textContent)).toContain(money(15_000_000));
     expect(flat(d.textContent)).toContain(money(18_000_000));

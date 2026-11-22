@@ -127,7 +127,10 @@
     "qty": "الكمية",
     "unitPrice": "الثمن الوحدوي",
     "vatRate": "TVA",
-    "lineTotal": "المجموع"
+    "lineTotal": "المجموع",
+    "creditReason": "سبب إشعار الدائن",
+    "discountReason": "خصم خارج الفاتورة",
+    "returnReason": "إرجاع"
   },
   "worker": {
     "name": "الاسم",
@@ -157,6 +160,8 @@
     "iceMissing": "رقم ICE غير محدّد."
   },
   "invoice": {
+    "exemptionTitle": "الوثائق المثبتة للسطور بنسبة 0٪",
+    "exemptionProof": "السطر {{position}} — المادة {{article}} من المدونة العامة للضرائب، المرجع {{reference}}",
     "customer": "الزبون",
     "number": "الرقم",
     "draft": "مسودة",

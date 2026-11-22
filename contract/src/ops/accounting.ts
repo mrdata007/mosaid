@@ -115,6 +115,7 @@ export const billsGet = defineOp({
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
     correctsId: Id.nullable().optional(),
+    creditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
     /** 0074: what the supplier owes us when credit notes exceed what was left (null as openCentimes). */
     creditCentimes: z.number().int().nullable(),
     /** Allocations on this bill, released ones included (empty without supplier_payments.view). */

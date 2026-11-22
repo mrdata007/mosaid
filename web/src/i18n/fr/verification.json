@@ -127,7 +127,10 @@
     "qty": "Quantité",
     "unitPrice": "Prix unitaire",
     "vatRate": "TVA",
-    "lineTotal": "Total"
+    "lineTotal": "Total",
+    "creditReason": "Motif de l’avoir",
+    "discountReason": "Remise hors facture",
+    "returnReason": "Retour"
   },
   "worker": {
     "name": "Nom",
@@ -157,6 +160,8 @@
     "iceMissing": "ICE non renseigné."
   },
   "invoice": {
+    "exemptionTitle": "Justificatifs des lignes à 0 %",
+    "exemptionProof": "Ligne {{position}} — Art. {{article}} CGI, référence {{reference}}",
     "customer": "Client",
     "number": "Numéro",
     "draft": "Brouillon",

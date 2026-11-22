@@ -498,18 +498,18 @@ describe('Finding 2: multi-line returns', () => {
     expect(net(await entryOf(c, 'supplier_invoice', cn))).toEqual({ '4411': 4800, '6142': -4000, '34552': -800 });
     expect(await billTotals([bill, cn])).toBe(docs);
 
-    // Commercial discount: purchase_discount_materials, not the original accounts
+    // A discount across ambiguous lines also needs the link to route by the original charge.
     const disc = await proposeBill(c, '2025-04-12', [{ description: 'Prestation', line_total_centimes: 1200, vat_centimes: 200, vat_rate_bp: 2000 }], 'credit_note', bill);
     await t.asUser(c.as('owner'), (q) =>
       q(`SELECT app.set_ledger_document_option_once($1, 'supplier_invoice', $2, 'credit_note_reason', 'discount')`, [randomUUID(), disc]),
     );
+    await expect(confirm(c, disc)).rejects.toThrow('supplier_return_link_required');
+    const [discountLine] = await billLineIds(disc);
+    await t.asUser(c.as('achats'), (q) => q('SELECT app.update_supplier_invoice($1, NULL, NULL, $2)', [
+      disc, JSON.stringify([{ line_id: discountLine, original_line_id: l2 }]),
+    ]));
     await confirm(c, disc);
-    const d = net(await entryOf(c, 'supplier_invoice', disc));
-    expect(d['6126']).toBeUndefined();
-    expect(d['6142']).toBeUndefined();
-    expect(d['4411']).toBe(1200);
-    const discCode = Object.keys(d).find((k) => k.startsWith('61') && d[k] === -1000);
-    expect(discCode).toBeDefined();
+    expect(net(await entryOf(c, 'supplier_invoice', disc))).toEqual({ '4411': 1200, '6149': -1000, '34552': -200 });
     await expectBooksBalance(c);
     await expectLedgerClean(t, c.as('owner'));
   });

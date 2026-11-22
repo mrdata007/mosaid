@@ -338,7 +338,8 @@ export const expensesGet = defineOp({
  * read (only the keys sent): the database (app.confirm_expense, 0034) numbers it and, paid from a cash
  * box, takes the cash. Replay with the same clientEventId + content -> the same expense id, nothing
  * done twice; other content -> invalid_event. Errors: invalid_amount, invalid_rate, invalid_date,
- * not_found, already_decided (not proposed), project_closed.
+ * not_found, already_decided (not proposed), project_closed, expense_category_account_required if
+ * the ledger is live and the category has no active, postable ledger account.
  */
 export const expensesConfirm = defineOp({
   name: 'expenses.confirm',

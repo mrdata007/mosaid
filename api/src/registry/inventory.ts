@@ -282,7 +282,7 @@ export const INVENTORY_ENTRIES = [
                    u.code AS unit_code, m.location_id,
                    coalesce(loc.name, app.shown_transfer_location_name(m.transfer_id, m.location_id)) AS location_name,
                    m.batch_id, b.batch_number, m.qty_base,
-                   m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, m.reason, v.value_centimes,
+                   m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, coalesce(m.reason, e.reason) AS reason, v.value_centimes, e.movement_id AS destruction_id,
                    CASE WHEN NOT app.has_permission('purchases.view') THEN NULL
                         WHEN m.source_type = 'site_direct'
                         THEN (SELECT rl.receipt_id FROM public.receipt_lines rl
@@ -297,6 +297,7 @@ export const INVENTORY_ENTRIES = [
               LEFT JOIN public.locations loc ON loc.company_id = m.company_id AND loc.id = m.location_id
               LEFT JOIN public.batches b ON b.company_id = m.company_id AND b.id = m.batch_id
               LEFT JOIN public.stock_movement_values v ON v.id = m.id
+              LEFT JOIN public.stock_destruction_evidence e ON e.company_id = m.company_id AND e.movement_id = m.id
              WHERE m.company_id = app.current_company_id()
                AND ($11::uuid IS NULL OR m.location_id = $11::uuid)
                AND (NOT ($1::text[] && ARRAY['receipts', 'deliveries', 'production', 'transfers', 'corrections'])
@@ -311,7 +312,7 @@ export const INVENTORY_ENTRIES = [
                     OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
                     OR ($3::text = 'location' AND strpos(lower(coalesce(loc.name, app.shown_transfer_location_name(m.transfer_id, m.location_id), '')), lower($4::text)) > 0)
                     OR ($3::text = 'batch' AND strpos(lower(coalesce(b.batch_number, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'reason' AND strpos(lower(coalesce(m.reason, '')), lower($4::text)) > 0))
+                    OR ($3::text = 'reason' AND strpos(lower(coalesce(m.reason, e.reason, '')), lower($4::text)) > 0))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN m.item_id::text
                     WHEN 'location' THEN m.location_id::text ELSE m.movement_type::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -333,13 +334,15 @@ export const INVENTORY_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
-                 (SELECT json_agg(json_build_object('id', r.id, 'occurredAt', r.occurred_at, 'type', r.type, 'itemId', r.item_id,
+                 (SELECT json_agg(jsonb_build_object('id', r.id, 'occurredAt', r.occurred_at, 'type', r.type, 'itemId', r.item_id,
                                                     'itemCode', r.item_code, 'itemName', r.item_name, 'unitCode', r.unit_code,
                                                     'locationId', r.location_id, 'locationName', r.location_name, 'batchId', r.batch_id,
                                                     'batchNumber', r.batch_number, 'qtyBase', r.qty_base::text, 'sourceType', r.source_type,
                                                     'sourceId', r.source_id, 'transferId', r.transfer_id, 'projectId', r.project_id,
                                                     'reversesId', r.reverses_id, 'reason', r.reason, 'valueCentimes', r.value_centimes,
                                                     'receiptId', r.receipt_id)
+                                    || CASE WHEN r.destruction_id IS NULL THEN '{}'::jsonb
+                                            ELSE jsonb_build_object('destructionId', r.destruction_id) END
                                   ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
@@ -376,29 +379,31 @@ export const INVENTORY_ENTRIES = [
     map: (rows) => (col(rows, 'openings') ?? []) as never,
   }),
 
-  // A transfer = the two legs app.transfer_stock writes under one transfer_id (out: qty < 0, in: qty > 0).
+  // Transfer legs share transfer_id. A documented destruction is a single outgoing movement.
   registerOp(transfersList, {
     sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok),
           base AS (
-            SELECT o.transfer_id AS id, o.seq, o.occurred_at, (o.movement_type = 'to_damaged') AS to_damaged, o.item_id,
+            SELECT coalesce(o.transfer_id, e.movement_id) AS id, o.seq, o.occurred_at,
+                   (o.movement_type = 'to_damaged' OR e.movement_id IS NOT NULL) AS to_damaged, o.item_id,
                    i.code AS item_code, i.name AS item_name, u.code AS unit_code,
                    o.location_id AS from_id,
                    coalesce(lf.name, app.shown_transfer_location_name(o.transfer_id, o.location_id), '') AS from_name,
                    n.location_id AS to_id,
                    coalesce(lt.name, app.shown_transfer_location_name(n.transfer_id, n.location_id), '') AS to_name,
-                   o.batch_id, b.batch_number, n.qty_base, o.reason
+                   o.batch_id, b.batch_number, coalesce(n.qty_base, -o.qty_base) AS qty_base, coalesce(o.reason, e.reason) AS reason
               FROM g, public.stock_movements o
-              JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
+              LEFT JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
               JOIN public.items i ON i.company_id = o.company_id AND i.id = o.item_id
+              LEFT JOIN public.stock_destruction_evidence e ON e.company_id = o.company_id AND e.movement_id = o.id
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
               LEFT JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
               LEFT JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
               LEFT JOIN public.batches b ON b.company_id = o.company_id AND b.id = o.batch_id
              WHERE o.company_id = app.current_company_id()
-               AND o.transfer_id IS NOT NULL AND o.qty_base < 0
+               AND (n.id IS NOT NULL OR e.movement_id IS NOT NULL) AND o.qty_base < 0
                AND (NOT ($1::text[] && ARRAY['internal', 'to_damaged'])
                     OR ('internal' = ANY ($1::text[]) AND o.movement_type = 'transfer_out')
-                    OR ('to_damaged' = ANY ($1::text[]) AND o.movement_type = 'to_damaged'))
+                    OR ('to_damaged' = ANY ($1::text[]) AND (o.movement_type = 'to_damaged' OR e.movement_id IS NOT NULL)))
                AND ($3::text IS NULL
                     OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
                     OR ($3::text = 'location' AND (strpos(lower(coalesce(lf.name, app.shown_transfer_location_name(o.transfer_id, o.location_id), '')), lower($4::text)) > 0 OR strpos(lower(coalesce(lt.name, app.shown_transfer_location_name(n.transfer_id, n.location_id), '')), lower($4::text)) > 0)))
@@ -440,26 +445,33 @@ export const INVENTORY_ENTRIES = [
     map: pageOf,
   }),
 
-  // 0102: one transfer by its transfer_id (the transfers.list row); null if not found / not this company's.
+  // Open the transfers.list row by transfer id or the destruction movement id.
   registerOp(transfersGet, {
     sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok)
           SELECT g.ok IS NULL AS checked,
-                 (SELECT json_build_object('id', o.transfer_id, 'occurredAt', o.occurred_at, 'toDamaged', o.movement_type = 'to_damaged',
+                 (SELECT jsonb_build_object('id', coalesce(o.transfer_id, e.movement_id), 'occurredAt', o.occurred_at,
+                                            'toDamaged', (o.movement_type = 'to_damaged' OR e.movement_id IS NOT NULL),
                                            'itemId', o.item_id, 'itemCode', i.code, 'itemName', i.name, 'unitCode', u.code,
                                            'fromLocationId', o.location_id,
                                            'fromLocationName', coalesce(lf.name, app.shown_transfer_location_name(o.transfer_id, o.location_id), ''),
                                            'toLocationId', n.location_id,
                                            'toLocationName', coalesce(lt.name, app.shown_transfer_location_name(n.transfer_id, n.location_id), ''),
                                            'batchId', o.batch_id, 'batchNumber', b.batch_number,
-                                           'qtyBase', n.qty_base::text, 'reason', o.reason)
+                                           'qtyBase', coalesce(n.qty_base, -o.qty_base)::text, 'reason', coalesce(o.reason, e.reason))
+                         || CASE WHEN e.movement_id IS NULL THEN '{}'::jsonb
+                                 ELSE jsonb_build_object('pv', jsonb_build_object(
+                                   'number', e.pv_number, 'date', to_char(e.pv_date, 'YYYY-MM-DD'),
+                                   'scanFileId', e.scan_file_id)) END
                     FROM public.stock_movements o
-                    JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
+                    LEFT JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
+                    LEFT JOIN public.stock_destruction_evidence e ON e.company_id = o.company_id AND e.movement_id = o.id
                     JOIN public.items i ON i.company_id = o.company_id AND i.id = o.item_id
                     JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
                     LEFT JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
                     LEFT JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
                     LEFT JOIN public.batches b ON b.company_id = o.company_id AND b.id = o.batch_id
-                   WHERE o.company_id = app.current_company_id() AND o.transfer_id = $1 AND o.qty_base < 0
+                   WHERE o.company_id = app.current_company_id() AND o.qty_base < 0
+                     AND ((o.transfer_id = $1 AND n.id IS NOT NULL) OR e.movement_id = $1)
                    LIMIT 1) AS transfer
             FROM g`,
     params: (i) => [i.transferId],

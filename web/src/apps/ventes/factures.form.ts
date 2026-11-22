@@ -27,6 +27,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { CreditNoteDialog } from './factures.avoir';
+import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
 
@@ -171,8 +172,17 @@ const MANAGE = ['sales.manage'] as const;
 export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   needs: MANAGE,
   doneKey: k('checkRequested'),
+  errorKeys: { vat_exemption_out_of_scope: 'ventes:factureExemption.outOfScope' },
   run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
 });
+
+/** The posting refusal opens this dialog with the saved draft lines. */
+const exemptionAction: FormAction<Invoice> = {
+  id: 'vatExemption',
+  labelKey: 'ventes:factureExemption.open',
+  dialog: InvoiceExemptionDialog,
+  needs: MANAGE,
+};
 
 /** Confirmer: numbers and posts the draft (PIN). */
 export const postAction: FormAction<Invoice> = a('post', {
@@ -184,8 +194,14 @@ export const postAction: FormAction<Invoice> = a('post', {
   errorDialogs: {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
     check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.body'), follow: requestCheckAction },
+    vat_exemption_required: {
+      titleKey: 'ventes:factureExemption.title',
+      bodyKey: 'ventes:factureExemption.body',
+      follow: exemptionAction,
+    },
   },
   errorKeys: {
+    vat_exemption_out_of_scope: 'ventes:factureExemption.outOfScope',
     missing_mentions: k('errors.missing_mentions'),
     delivery_required: k('errors.delivery_required'),
     insufficient_stock: k('errors.insufficient_stock'),
@@ -215,6 +231,7 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
   },
   errorKeys: {
     check_required: k('errors.check_required'),
+    vat_exemption_credit_source_required: 'ventes:factureExemption.creditSourceRequired',
     missing_mentions: k('errors.missing_mentions'),
     over_credit: k('errors.over_credit'),
     invalid_date: k('errors.invalid_date'),
@@ -328,7 +345,11 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (!r) return [];
     const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...release, stub('duplicate'), stub('delete'), stub('share')];
+    const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
+    if (r.status === 'posted' && r.kind !== 'opening' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle)) {
+      exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
+    }
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
   },
   smartButtons: invoiceSmartButtons,
   left: [

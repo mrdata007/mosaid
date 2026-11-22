@@ -117,7 +117,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     setFailure(null);
     setFailureText(null);
     try {
-      const id = await def.save(client, current, rec);
+      const id = await def.save(client, current, rec, session.transport);
       dirtyRef.current = false;
       setDraft(null);
       await queryClient.invalidateQueries();
@@ -504,7 +504,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                     onClick: () => {
                       const next = refusal.follow!;
                       setRefusal(null);
-                      void run(next);
+                      press(next);
                     },
                   },
                 ]

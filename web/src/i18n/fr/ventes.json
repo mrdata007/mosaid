@@ -818,6 +818,24 @@
       "paid": "Payé"
     }
   },
+  "factureExemption": {
+    "creditSourceRequired": "Justifiez la TVA à 0 % sur la facture d’origine avant de confirmer cet avoir.",
+    "historic": "Justifier la TVA en comptabilité",
+    "historicBody": "Reprenez l’article et la référence de la pièce d’origine pour chaque ligne à 0 %. Ces justificatifs sont enregistrés en comptabilité.",
+    "historicSaved": "Justificatifs enregistrés en comptabilité.",
+    "outOfScope": "Une ligne à 0 % est classée hors champ de la TVA. Vérifiez son traitement fiscal avant de poursuivre.",
+    "save": "Enregistrer les justificatifs",
+    "saved": "Justificatifs enregistrés. Vous pouvez confirmer la facture.",
+    "title": "Justifier la TVA à 0 %",
+    "body": "Choisissez l’article du CGI et saisissez la référence du justificatif pour chaque ligne à 0 %.",
+    "open": "Renseigner les justificatifs",
+    "article": "Article du CGI",
+    "choose": "Choisir un article",
+    "article91": "Art. 91 — Exonération sans droit à déduction",
+    "article92": "Art. 92 — Exonération avec droit à déduction",
+    "article94": "Art. 94 — Suspension de TVA",
+    "reference": "Référence du justificatif"
+  },
   "factureForm": {
     "subtitle": "Facture client",
     "creditSubtitle": "Note de crédit client",

@@ -150,6 +150,20 @@ function payment(p: Partial<DemoPayment> & Pick<DemoPayment, 'id' | 'method' | '
 
 const SUPPLIERS = ['Bois du Moyen Atlas', 'Quincaillerie Derb Omar', 'Cuivrerie Fès', 'Transports Souss', 'Tissage Azilal'];
 
+function demoTaxCertificate(taxCertificateDate: string | null): Pick<DemoSupplier, 'taxCertificateDate' | 'taxCertificateExpiresOn' | 'taxCertificateStatus'> {
+  if (taxCertificateDate === null) {
+    return { taxCertificateDate, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' };
+  }
+  const issued = new Date(`${taxCertificateDate}T00:00:00Z`);
+  const expiry = new Date(issued);
+  expiry.setUTCDate(1);
+  expiry.setUTCMonth(issued.getUTCMonth() + 7);
+  expiry.setUTCDate(0);
+  expiry.setUTCDate(Math.min(issued.getUTCDate(), expiry.getUTCDate()));
+  const taxCertificateExpiresOn = expiry.toISOString().slice(0, 10);
+  return { taxCertificateDate, taxCertificateExpiresOn, taxCertificateStatus: taxCertificateExpiresOn <= '2026-11-20' ? 'expired' : 'valid' };
+}
+
 export function demoSuppliers(): DemoSupplier[] {
   return SUPPLIERS.map((name, i) => ({
     id: supplierId(i + 1),
@@ -169,6 +183,7 @@ export function demoSuppliers(): DemoSupplier[] {
     active: i !== 4,
     activityState: i === 1 ? 'today' : 'none',
     checkStatus: i === 0 ? 'approved' : i === 1 ? 'waiting' : 'none',
+    ...demoTaxCertificate(i === 0 ? '2024-08-31' : null),
     purchaseOrderCount: i === 0 ? 4 : 0,
     billCount: i === 0 ? 2 : i === 1 ? 1 : 0,
   }));
@@ -652,7 +667,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof suppliersCreate>;
         const sid = supplierId(100 + ++seq);
         const l = i.legal ?? {};
-        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0 });
+        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0, ...demoTaxCertificate(l.taxCertificateDate ?? null) });
         return data({ id: sid });
       },
     },
@@ -663,6 +678,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const s = suppliers.get(i.supplierId);
         if (!s) return fail(404, 'not_found');
         Object.assign(s, i.fields);
+        if (i.fields.taxCertificateDate !== undefined) Object.assign(s, demoTaxCertificate(i.fields.taxCertificateDate));
         if (['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city', 'isCompany'].some((k) => k in i.fields)) s.checkStatus = 'waiting';
         return data({ ok: true });
       },

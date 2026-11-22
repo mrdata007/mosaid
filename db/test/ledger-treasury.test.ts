@@ -440,7 +440,7 @@ describe('décompte invoice: advance, the buyer pays, VAT withheld at source, re
   const record = (amount: number, day: string, ref: string, who: UserCtx = D.as('office'), ev = randomUUID(), invoice = inv): Promise<string> =>
     val<string>(who, 'SELECT app.record_vat_withholding_once($1, $2, $3, $4::date, $5)::text AS v', [ev, invoice, amount, day, ref]);
 
-  it('record_vat_withholding_once(150000, 2025-07-10, ATT-17) -> OD entry Dr 34581 / Cr 3421 (customer) on that day; 3421 = 0; replay = same id', async () => {
+  it('record_vat_withholding_once(150000, 2025-07-10, ATT-17) -> OD entry Dr 34553 / Cr 3421 (customer) on that day; 3421 = 0; replay = same id', async () => {
     const ev = randomUUID();
     const id = await record(150000, '2025-07-10', 'ATT-17', D.as('office'), ev);
     expect(await record(150000, '2025-07-10', 'ATT-17', D.as('office'), ev)).toBe(id);
@@ -449,10 +449,10 @@ describe('décompte invoice: advance, the buyer pays, VAT withheld at source, re
     expect(es[0]!.journal).toBe('OD');
     expect(es[0]!.date).toBe('2025-07-10');
     expect(es[0]!.event).toBe('record');
-    expect(texts(es[0])).toEqual(pair('34581', '3421', 150000));
+    expect(texts(es[0])).toEqual(pair('34553', '3421', 150000));
     expect(es[0]!.lines.find((x) => x.txt.startsWith('Cr 3421'))!.customer).toBe(cust());
     expect(await balance(D.co.companyId, '3421', { customer: cust() })).toBe(0);
-    expect(await balance(D.co.companyId, '34581')).toBe(150000);
+    expect(await balance(D.co.companyId, '34553')).toBe(150000);
     await expectClean(D);
   });
 
@@ -471,10 +471,14 @@ describe('décompte invoice: advance, the buyer pays, VAT withheld at source, re
 
   it('an ordinary invoice to a private customer: withholding 4000 posts the same way; cancel -> mirror entry dated today; cancelling again -> already_decided; replay of the cancel = same id', async () => {
     await t.asAdmin((q) => q(`UPDATE customers SET is_public_buyer = false, buyer_type = NULL WHERE id = $1`, [cust()]));
+    const choose = (code:string) => t.asUser(D.as('owner'), (q) => q(
+      "SELECT app.save_ledger_rule('vat_withheld',NULL,NULL,NULL,(SELECT id FROM ledger_accounts WHERE company_id=app.current_company_id() AND code=$1))", [code]));
+    await choose('34581');
     const inv2 = await postInv(D, [serviceLine(40000, 'Ordinaire')], '2025-08-01'); // VAT 8000
     const before = await balance(D.co.companyId, '3421', { customer: cust() });
     const w = await record(4000, '2025-08-05', 'ATT-20', D.as('office'), randomUUID(), inv2);
     expect(texts((await entriesOf(D.co.companyId, 'vat_withholding', w))[0])).toEqual(pair('34581', '3421', 4000));
+    await choose('34553');
     expect(await balance(D.co.companyId, '3421', { customer: cust() })).toBe(before - 4000);
     const ev = randomUUID();
     const cancel = (reason: string, e = ev, who: UserCtx = D.as('office')): Promise<string> =>

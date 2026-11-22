@@ -262,6 +262,32 @@ describe('V5 screens', () => {
     expect(screen.getByText('Montant dû')).toBeInTheDocument();
   });
 
+  it('collects a chosen CGI article and reference for the saved 0% line before retrying confirmation', async () => {
+    const { user, calls, inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, draftZeroVat: true } });
+    const invoice = inv.invoices.get(FORM_INVOICES.draft)!;
+    const zeroLine = invoice.lines[0]!;
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }, { timeout: 15_000 }));
+    const refused = await screen.findByRole('dialog', { name: 'Justifier la TVA à 0 %' });
+    await user.click(within(refused).getByRole('button', { name: 'Renseigner les justificatifs' }));
+    const dialog = screen.getByRole('dialog', { name: 'Justifier la TVA à 0 %' });
+    const save = within(dialog).getByRole('button', { name: 'Enregistrer les justificatifs' });
+    expect(save).toBeDisabled();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article du CGI' }), '92');
+    expect(save).toBeDisabled();
+    await user.type(within(dialog).getByRole('textbox', { name: 'Référence du justificatif' }), 'REF-EXPORT-TEST');
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Justifier la TVA à 0 %' })).toBeNull());
+    expect(calls('invoices.update').map((call) => call.input)).toEqual([
+      { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, article: '92', reference: 'REF-EXPORT-TEST' }] },
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByRole('heading', { name: 'FA-2026-0012' }, { timeout: 15_000 })).toBeInTheDocument();
+    expect(calls('invoices.post').map((call) => call.input)).toEqual([
+      { invoiceId: invoice.id, deliverLocationId: null },
+      { invoiceId: invoice.id, deliverLocationId: null },
+    ]);
+  }, 25_000);
+
   it('posted with payments.view: ribbon, payment line, Montant dû; without it (nulls): nothing drawn, never 0', async () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
     expect(await screen.findByText('PARTIEL')).toBeInTheDocument();

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -34,6 +35,7 @@ async function fresh(opts: { on?: boolean; booksStart?: string; settings?: objec
       [c.co.companyId],
     )
   )[0]!.id;
+  await mapFixtureExpenseCategory(t, c.as('owner'), category);
   if (opts.on !== false) {
     await ledgerOn(t, c.co.companyId, opts.booksStart ?? '2025-01-01');
     await t.asUser(c.as('admin'), (q) =>
