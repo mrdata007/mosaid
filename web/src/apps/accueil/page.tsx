@@ -3,7 +3,6 @@
 // has no tile (never a 0). Loading: one skeleton; a failed figure: its tile is left out and one line offers
 // Réessayer; no tile at all: the empty state. "Ouvrir cette page à la connexion" = a browser screen preference.
 import {
-  meCompany,
   accountingDashboard,
   activitiesMySummary,
   attendanceList,
@@ -287,7 +286,6 @@ export function AccueilPage() {
   const granted = usePermissions();
   const { apps } = useShellConfig();
   const w = wanted(granted);
-  const company = useOp(meCompany, {}, { enabled: !showStubs() });
   useEffect(() => markAccueilSeen(), []);
 
   const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
