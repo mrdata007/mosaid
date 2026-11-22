@@ -10,7 +10,7 @@ import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/state
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { usePlan } from '../plan/context';
-import { screensOf } from './app-screens';
+import { loadedScreens, screensOf } from './app-screens';
 
 export interface Crumb {
   label: string;
@@ -149,7 +149,7 @@ function ActionBody() {
 
 /** The action with its screens (list / form) from the app's lazy chunk. */
 function WithScreens({ app, actionId, action, sub }: { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null }) {
-  const screens = use(screensOf(app, actionId));
+  const screens = loadedScreens(app, actionId) ?? use(screensOf(app, actionId));
   const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
   return (
     <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>
