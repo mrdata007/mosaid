@@ -338,6 +338,13 @@ services:
       # Automatic e-mails (deploy/mosaid.sh send-notifications, design 2026-11-20). Empty = the job only
       # previews. DATABASE_MAILER_URL: the erp_mailer login of deploy/mailer-login.sql.
       DATABASE_MAILER_URL: ${DATABASE_MAILER_URL:-}
+      # Nightly public tender notice import (deploy/mosaid.sh import-notices, timer mosaid-import-notices):
+      # DATABASE_NOTICE_URL = the erp_notice_importer login of deploy/notice-importer-login.sql. Empty = the
+      # import stops with a configuration error. NOTICE_ROBOTS_OVERRIDE = the TGR permission record, mounted
+      # read-only below at /srv/notices/robots-override.json.
+      DATABASE_NOTICE_URL: ${DATABASE_NOTICE_URL:-}
+      NOTICE_ROBOTS_OVERRIDE: ${NOTICE_ROBOTS_OVERRIDE:-}
+      NOTICE_RAW_DIR: /tmp/notice-raw
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
       MAIL_PUBLIC_URL: ${MAIL_PUBLIC_URL:-}
       RECOVERY_EMAIL_URL: ${RECOVERY_EMAIL_URL:-}
@@ -367,6 +374,7 @@ services:
       RCLONE_CONFIG: /tmp/rclone.conf
       TZ: Africa/Casablanca
     volumes:
+      - ./notices/robots-override.json:/srv/notices/robots-override.json:ro
       - files:/data/files
       - backups:/backup
     read_only: true
