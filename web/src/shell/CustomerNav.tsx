@@ -47,7 +47,7 @@ function Appearance() {
 }
 
 export function CustomerNav({ utilities, sections, search }: { utilities: ReactNode; sections: ReactNode; search: () => void }) {
-  const { t, i18n } = useTranslation('shell');
+  const { t } = useTranslation('shell');
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const label = useLabel();
