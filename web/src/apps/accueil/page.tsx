@@ -24,6 +24,7 @@ import { ProfilePanel } from './ProfilePanel';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
+import { formatNumber0 } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
@@ -221,7 +222,7 @@ function TileView({ tile }: { tile: Tile }) {
       </span>
       {tile.big && (
         <span className="o-accueil__big" data-danger={tile.danger || undefined}>
-          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : tile.big.n}
+          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : <bdi dir="ltr">{formatNumber0(tile.big.n)}</bdi>}
         </span>
       )}
       {tile.deadlines &&
@@ -232,7 +233,7 @@ function TileView({ tile }: { tile: Tile }) {
             {tile.deadlines.map((d) => (
               <li key={d.id} className="o-accueil__date">
                 <Chip d={d} />
-                <span className="o-accueil__ref">{d.reference}</span>
+                <span className="o-accueil__ref"><bdi dir="ltr">{d.reference}</bdi></span>
                 <span className="o-accueil__buyer">{d.buyerName}</span>
               </li>
             ))}
@@ -329,7 +330,6 @@ export function AccueilPage() {
   ].filter((q) => q !== false);
 
   const body = () => {
-    if (asked.some((q) => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4} />;
     const failed = asked.filter((q) => q.isError);
     const s: Sources = {
       // a figure not asked stays undefined even if another screen cached it (no tile)
@@ -350,6 +350,7 @@ export function AccueilPage() {
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
+    if (!tiles.length && (asked.some((q) => q.isPending) || (w.tenders && reco.isPending))) return <Loading rows={4} />;
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
     if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
     return (
@@ -414,7 +415,8 @@ export function AccueilPage() {
                   );
                   return (
                     <div className="design-strip" data-urgent="">
-                      {to ? <Link to={to}>{text}</Link> : text}
+                      {text}
+                      {to && <Link className="o-btn o-btn--primary" to={to}>{t('reviewOverdue')}</Link>}
                     </div>
                   );
                 }
@@ -424,7 +426,7 @@ export function AccueilPage() {
             </div>
             <aside className="design-work-side" aria-label={shellText('profile')}>
               <ProfilePanel canSeeActivities={w.activities} />
-              <TalkToSaid card />
+              <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
               {w.dashboard && dash.data?.sales && (
                 <section className="design-panel design-summary">
                   <h2>{t('receivables')}</h2>

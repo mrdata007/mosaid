@@ -142,9 +142,9 @@ describe('logic', () => {
     expect(targetUrl(APPS, new Set(['sales.view']), TARGETS.papers)).toBeNull();
   });
 
-  it('cash without a typed bank balance: no bank line', () => {
+  it('cash without a recorded bank balance explains the missing amount', () => {
     const [t] = homeTiles({ dashboard: { sales: null, bills: null, cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } } }, () => '/a/comptabilite/tableau-de-bord');
-    expect(t!.lines).toEqual([{ key: 'cashRegisters' }]);
+    expect(t!.lines).toEqual([{ key: 'cashRegisters' }, { key: 'bankMissing' }]);
   });
 
   it('B5: the cash tile only shows when its target opens for this person; the dashboard is asked by the codes that open it', () => {

@@ -1166,9 +1166,12 @@ html[data-customer][dir='rtl'] {
 /* Accueil strip: overdue customer invoices. */
 .design-strip {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mo-s-3);
   align-items: center;
   min-block-size: 52px;
-  padding: 8px 18px;
+  padding: var(--mo-s-3) var(--mo-s-5);
   border: 1px solid var(--design-rule);
   border-radius: var(--design-radius);
   background: var(--design-sheet);
@@ -1180,14 +1183,9 @@ html[data-customer][dir='rtl'] {
   background: var(--mo-danger-bg);
   color: var(--mo-danger-ink);
 }
-.design-strip a {
-  display: flex;
-  align-items: center;
-  inline-size: 100%;
-  min-block-size: 44px;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.design-strip .o-btn {
+  min-block-size: var(--design-hit);
+  text-decoration: none;
 }
 .design-strip + * {
   margin-block-start: var(--design-gap);

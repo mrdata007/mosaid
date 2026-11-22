@@ -38,16 +38,19 @@ export function HomeGrid() {
     .filter((x): x is { app: AppDef; action: string } => x.action !== null && legacyCodesFor(legacy, x.app.id).length > 0);
   if (shown.length === 0 && old.length === 0) return <Empty />;
 
-  const live = (a: AppDef) => (
-    <li key={a.id}>
-      <Link className="o-app" data-hue={a.hue} to={`/a/${a.id}/${firstAction(a, granted) ?? ''}`} onPointerEnter={() => prefetchApp(a)} onFocus={() => prefetchApp(a)}>
-        <span className="o-app__icon">
-          <AppIcon app={a} />
-        </span>
-        <span className="o-app__caption">{label(a.nameKey)}</span>
-      </Link>
-    </li>
-  );
+  const live = (a: AppDef) => {
+    const action = firstAction(a, granted) ?? '';
+    return (
+      <li key={a.id}>
+        <Link className="o-app" data-hue={a.hue} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
+          <span className="o-app__icon">
+            <AppIcon app={a} />
+          </span>
+          <span className="o-app__caption">{label(a.nameKey)}</span>
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <section className="o-home" aria-label={t('apps')}>
@@ -79,7 +82,7 @@ export function HomeGrid() {
           <ul className="o-apps">
             {old.map(({ app: a, action }) => (
               <li key={a.id}>
-                <Link className="o-app" data-hue={a.hue} data-legacy="" to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a)} onFocus={() => prefetchApp(a)}>
+                <Link className="o-app" data-hue={a.hue} data-legacy="" to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
                   <span className="o-app__icon">
                     <AppIcon app={a} />
                   </span>

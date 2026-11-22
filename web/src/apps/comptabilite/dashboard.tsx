@@ -5,6 +5,8 @@
 // cash / bank cards: the cash position (a bank balance only when one was typed). Odoo's buttons with no op
 // (Nouvelle facture, Charger, Connecter la banque, Nouvelle transaction), the ⋮ menus, "Écarts dans la séquence",
 // the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
+import '../../i18n/ns/compta';
+import '../../i18n/ns/views';
 import { accountingDashboard, type OpOutput } from '@erp/contract';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
@@ -173,6 +175,7 @@ function CardView({ card }: { card: Card }) {
             ),
           )}
         </div>
+        {card.id === 'bank' && !card.stats.length && !stubs && <p className="o-jcard__hint">{label(k('bankMissing'))}</p>}
         <ul className="o-jcard__stats">
           {card.stats.filter(shown).map((s) => (
             <li key={s.id} className="o-jcard__stat" data-stat={s.id}>
