@@ -1,7 +1,7 @@
 /**
  * Pure TypeScript UBL 2.1 XML generator (Invoice & CreditNote).
  *
- * - Copies stored integer centimes; computes nothing.
+ * - Copies stored integer centimes and verifies allowance arithmetic without recomputing VAT.
  * - No XML library at runtime; all text/attribute values pass through `escapeXml`.
  * - Never writes `cac:PaymentMeans` from allocations (only `cbc:DueDate` and stated `cac:PaymentTerms`).
  * - Refuses drafts/cancelled (`einvoice_not_posted`), opening balances (`einvoice_unsupported_kind`),
@@ -11,6 +11,7 @@
 import { DGI_PROFILE } from './profile.js';
 import {
   EinvoiceError,
+  type EinvoiceDocumentDiscount,
   type EinvoiceInput,
   type EinvoiceLine,
   type EinvoicePartyLegal,
@@ -106,6 +107,65 @@ function taxCategoryId(vatRateBp: number, exemptionNote?: string | null): string
   return nonEmpty(exemptionNote) ? DGI_PROFILE.taxCategories.exempt : DGI_PROFILE.taxCategories.zeroRated;
 }
 
+function renderAllowance(
+  amountCentimes: number,
+  currency: string,
+  indent: string,
+  tax?: EinvoiceDocumentDiscount,
+): string[] {
+  const i1 = `${indent}  `;
+  const i2 = `${indent}    `;
+  const out = [
+    `${indent}<cac:AllowanceCharge>`,
+    tag(i1, 'cbc:ChargeIndicator', 'false'),
+    tag(i1, 'cbc:Amount', centimesToDecimal(amountCentimes), { currencyID: currency }),
+  ];
+  if (tax) {
+    const reason = tax.vatRateBp === 0 ? nonEmpty(tax.vatExemptionNote) : null;
+    out.push(
+      `${i1}<cac:TaxCategory>`,
+      tag(i2, 'cbc:ID', taxCategoryId(tax.vatRateBp, reason)),
+      tag(i2, 'cbc:Percent', bpToPercent(tax.vatRateBp)),
+    );
+    if (reason) out.push(tag(i2, 'cbc:TaxExemptionReason', reason));
+    out.push(
+      `${i2}<cac:TaxScheme>`,
+      tag(`${i2}  `, 'cbc:ID', DGI_PROFILE.taxSchemeId),
+      `${i2}</cac:TaxScheme>`,
+      `${i1}</cac:TaxCategory>`,
+    );
+  }
+  out.push(`${indent}</cac:AllowanceCharge>`);
+  return out;
+}
+
+function validateLineDiscount(line: EinvoiceLine, qty: string): void {
+  const discount = line.lineDiscount;
+  if (!discount) return;
+
+  const { amountCentimes, grossUnitPriceCentimes } = discount;
+  if (
+    !Number.isSafeInteger(amountCentimes) ||
+    amountCentimes <= 0 ||
+    !Number.isSafeInteger(grossUnitPriceCentimes) ||
+    grossUnitPriceCentimes <= 0
+  ) {
+    throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} has invalid discount amounts`);
+  }
+
+  // Match PostgreSQL rounding for non-negative qty × HT unit price, without a floating-point product.
+  const [whole, fraction = ''] = qty.split('.');
+  const scale = 10n ** BigInt(fraction.length);
+  const gross = (BigInt(whole + fraction) * BigInt(grossUnitPriceCentimes) * 2n + scale) / (2n * scale);
+  if (gross - BigInt(amountCentimes) !== BigInt(line.htCentimes)) {
+    throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} discount does not reconcile to line HT`);
+  }
+}
+
+function taxableBaseKey(rate: number, exemptionNote?: string | null): string {
+  return `${rate}/${taxCategoryId(rate, exemptionNote)}`;
+}
+
 function renderParty(party: EinvoicePartyLegal, indent: string): string[] {
   const i1 = `${indent}  `;
   const i2 = `${indent}    `;
@@ -198,6 +258,7 @@ function renderParty(party: EinvoicePartyLegal, indent: string): string[] {
 function renderTaxSubtotals(
   vatTotals: readonly EinvoiceVatTotal[],
   lines: readonly EinvoiceLine[],
+  taxableBases: ReadonlyMap<string, number>,
   currency: string,
   indent: string,
 ): string[] {
@@ -249,8 +310,8 @@ function renderTaxSubtotals(
             `0% VAT subtotal must have vatCentimes === 0 when splitting E and Z categories, got ${vt.vatCentimes}`,
           );
         }
-        const exemptHt = exemptLines.reduce((sum, l) => sum + l.htCentimes, 0);
-        const zeroRatedHt = zeroRatedLines.reduce((sum, l) => sum + l.htCentimes, 0);
+        const exemptHt = taxableBases.get(taxableBaseKey(0, exemptLines[0]!.vatExemptionNote)) ?? 0;
+        const zeroRatedHt = taxableBases.get(taxableBaseKey(0)) ?? 0;
         if (exemptHt + zeroRatedHt !== vt.htCentimes) {
           throw new EinvoiceError(
             'einvoice_invalid_input',
@@ -296,6 +357,7 @@ function renderLine(
   if (!DECIMAL_QTY_RE.test(qty)) {
     throw new EinvoiceError('einvoice_invalid_input', `Invalid line quantity: ${line.qty}`);
   }
+  validateLineDiscount(line, qty);
   const desc = nonEmpty(line.description);
   if (!desc) {
     throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} has empty description`);
@@ -307,6 +369,9 @@ function renderLine(
   out.push(tag(i1, 'cbc:ID', String(line.position)));
   out.push(tag(i1, qtyTag, qty, { unitCode }));
   out.push(tag(i1, 'cbc:LineExtensionAmount', centimesToDecimal(line.htCentimes), { currencyID: currency }));
+  if (line.lineDiscount) {
+    out.push(...renderAllowance(line.lineDiscount.amountCentimes, currency, i1));
+  }
   out.push(`${i1}<cac:Item>`);
   out.push(tag(i2, 'cbc:Description', desc));
   out.push(tag(i2, 'cbc:Name', desc));
@@ -319,7 +384,8 @@ function renderLine(
   out.push(`${i2}</cac:ClassifiedTaxCategory>`);
   out.push(`${i1}</cac:Item>`);
   out.push(`${i1}<cac:Price>`);
-  out.push(tag(i2, 'cbc:PriceAmount', centimesToDecimal(line.unitPriceCentimes), { currencyID: currency }));
+  const unitPrice = line.lineDiscount?.grossUnitPriceCentimes ?? line.unitPriceCentimes;
+  out.push(tag(i2, 'cbc:PriceAmount', centimesToDecimal(unitPrice), { currencyID: currency }));
   out.push(`${i1}</cac:Price>`);
   out.push(`${indent}</${lineTag}>`);
 
@@ -417,6 +483,8 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     );
   }
   let lineHtSum = 0;
+  const taxableBases = new Map<string, number>();
+  const taxableByRate = new Map<number, number>();
   for (const line of input.lines) {
     if (!Number.isSafeInteger(line.htCentimes) || line.htCentimes < 0) {
       throw new EinvoiceError(
@@ -431,15 +499,33 @@ export function invoiceToUbl(input: EinvoiceInput): string {
       );
     }
     lineHtSum += line.htCentimes;
+    const rate = line.vatRateBp;
+    const key = taxableBaseKey(rate, line.vatExemptionNote);
+    taxableBases.set(key, (taxableBases.get(key) ?? 0) + line.htCentimes);
+    taxableByRate.set(rate, (taxableByRate.get(rate) ?? 0) + line.htCentimes);
   }
-  if (lineHtSum !== input.htCentimes) {
+  const documentDiscounts = input.documentDiscounts ?? [];
+  let documentDiscountTotal = 0;
+  for (const discount of documentDiscounts) {
+    const { amountCentimes, vatRateBp, vatExemptionNote } = discount;
+    const key = taxableBaseKey(vatRateBp, vatExemptionNote);
+    const base = taxableBases.get(key) ?? 0;
+    if (!Number.isSafeInteger(amountCentimes) || amountCentimes <= 0 || amountCentimes > base) {
+      throw new EinvoiceError('einvoice_invalid_input', 'Document discount must be positive and within its VAT base');
+    }
+    taxableBases.set(key, base - amountCentimes);
+    taxableByRate.set(vatRateBp, taxableByRate.get(vatRateBp)! - amountCentimes);
+    documentDiscountTotal += amountCentimes;
+  }
+  if (!Number.isSafeInteger(lineHtSum) || lineHtSum - documentDiscountTotal !== input.htCentimes) {
     throw new EinvoiceError(
       'einvoice_invalid_input',
-      `Line HT sum (${lineHtSum}) does not equal invoice HT (${input.htCentimes})`,
+      'Line HT sum less document discounts does not equal invoice HT',
     );
   }
   let vatSubHtSum = 0;
   let vatSubVatSum = 0;
+  const reportedBases = new Map<number, number>();
   for (const vt of input.vatTotals) {
     if (
       !Number.isSafeInteger(vt.htCentimes) ||
@@ -449,6 +535,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     ) {
       throw new EinvoiceError('einvoice_invalid_input', 'vatTotals amounts must be non-negative integer centimes');
     }
+    reportedBases.set(vt.vatRateBp, (reportedBases.get(vt.vatRateBp) ?? 0) + vt.htCentimes);
     vatSubHtSum += vt.htCentimes;
     vatSubVatSum += vt.vatCentimes;
   }
@@ -463,6 +550,13 @@ export function invoiceToUbl(input: EinvoiceInput): string {
       'einvoice_invalid_input',
       `vatTotals HT sum (${vatSubHtSum}) does not equal invoice HT (${input.htCentimes})`,
     );
+  }
+
+  if (
+    reportedBases.size !== taxableByRate.size ||
+    [...taxableByRate].some(([rate, amount]) => reportedBases.get(rate) !== amount)
+  ) {
+    throw new EinvoiceError('einvoice_invalid_input', 'VAT taxable amounts do not match the net line bases per rate');
   }
 
   const currency =
@@ -535,19 +629,26 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     out.push('  </cac:PaymentTerms>');
   }
 
+  for (const discount of documentDiscounts) {
+    out.push(...renderAllowance(discount.amountCentimes, currency, '  ', discount));
+  }
+
   // TaxTotal with per-rate TaxSubtotal (copied from stored vatCentimes and vatTotals)
   out.push('  <cac:TaxTotal>');
   out.push(tag('    ', 'cbc:TaxAmount', centimesToDecimal(input.vatCentimes), { currencyID: currency }));
-  out.push(...renderTaxSubtotals(input.vatTotals, input.lines, currency, '    '));
+  out.push(...renderTaxSubtotals(input.vatTotals, input.lines, taxableBases, currency, '    '));
   out.push('  </cac:TaxTotal>');
 
   // LegalMonetaryTotal (copied from stored htCentimes and ttcCentimes)
   const htDec = centimesToDecimal(input.htCentimes);
   const ttcDec = centimesToDecimal(input.ttcCentimes);
   out.push('  <cac:LegalMonetaryTotal>');
-  out.push(tag('    ', 'cbc:LineExtensionAmount', htDec, { currencyID: currency }));
+  out.push(tag('    ', 'cbc:LineExtensionAmount', centimesToDecimal(lineHtSum), { currencyID: currency }));
   out.push(tag('    ', 'cbc:TaxExclusiveAmount', htDec, { currencyID: currency }));
   out.push(tag('    ', 'cbc:TaxInclusiveAmount', ttcDec, { currencyID: currency }));
+  if (documentDiscountTotal > 0) {
+    out.push(tag('    ', 'cbc:AllowanceTotalAmount', centimesToDecimal(documentDiscountTotal), { currencyID: currency }));
+  }
   out.push(tag('    ', 'cbc:PayableAmount', ttcDec, { currencyID: currency }));
   out.push('  </cac:LegalMonetaryTotal>');
 
