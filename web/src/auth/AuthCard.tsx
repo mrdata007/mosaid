@@ -5,12 +5,12 @@ import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
 import logoUrl from '../assets/mosaid-logo.svg';
 import './auth.css';
 
-export function AuthCard({ title, children }: { title: string; children?: ReactNode }) {
+export function AuthCard({ title, children, languageSwitch = true }: { title: string; children?: ReactNode; languageSwitch?: boolean }) {
   const { t } = useTranslation('auth');
   return (
     <main className="mo-auth">
       <section className="mo-auth__card" aria-labelledby="mo-auth-title">
-        <AuthLanguageToggle />
+        {languageSwitch && <AuthLanguageToggle />}
         <img className="mo-auth__logo" src={logoUrl} alt={t('logo')} />
         <h1 id="mo-auth-title" className="mo-auth__title">
           {title}
