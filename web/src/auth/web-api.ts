@@ -16,7 +16,8 @@ import {
   WebRecoveryChannelsAnswer,
   WebRecoveryFinishBody,
   WebRecoveryStartBody,
-  WebPasswordLoginAnswer,
+  WebPreparedLoginAnswer,
+  WebActivateBody,
   WebPasswordLoginBody,
   WebSessionAnswerWithWelcome,
   WebSetupAnswer,
@@ -75,7 +76,8 @@ export interface AuthApi {
   emailCheckStart(): Promise<void>;
   emailCheckFinish(code: string): Promise<void>;
   /** 0193: identifier + password -> this browser becomes the person's device; then 'setup' (access sheet) or 'pin'. */
-  passwordLogin(login: string, password: string): Promise<{ next: 'setup' | 'pin' }>;
+  passwordLogin(login: string, password: string): Promise<{ next: 'prepare' | 'setup' | 'pin' }>;
+  activate(login: string, temporary: string, email: string, password: string): Promise<{ needsPin: boolean }>;
   /** 0193 first connection (browser of an access sheet): e-mail + own password. WeakPasswordFailure on a refused password. */
   setup(email: string, password: string): Promise<{ needsPin: boolean }>;
   /** 0194 signed in, PIN fresh (401 pin_required otherwise): his own e-mail. */
@@ -149,8 +151,10 @@ export function authApi(t: Transport): AuthApi {
     },
     passwordLogin: (login, password) => {
       const b = body(WebPasswordLoginBody, { login, password });
-      return request(() => t.post('/v1/web/password/login', b), WebPasswordLoginAnswer, false);
+      return request(() => t.post('/v1/web/password/login', b, { 'x-mosaid-setup': 'prepare' }), WebPreparedLoginAnswer, false);
     },
+    activate: (login, temporary, email, password) => withWeak(t, '/v1/web/password/login',
+      body(WebActivateBody, { login, password: temporary, setup: { email, password } }), WebSetupAnswer, { 'x-mosaid-setup': 'complete' }),
     setup: (email, password) => withWeak(t, '/v1/web/setup', body(WebSetupBody, { email, password }), WebSetupAnswer),
     accountEmail: (email) => {
       const b = body(WebAccountEmailBody, { email });
@@ -181,10 +185,10 @@ export function authApi(t: Transport): AuthApi {
 }
 
 /** A POST whose 400 weak_password carries the broken rule beside the code (contract WeakPasswordAnswer). */
-async function withWeak<S extends z.ZodType>(t: Transport, path: string, b: unknown, answer: S): Promise<z.output<S>> {
+async function withWeak<S extends z.ZodType>(t: Transport, path: string, b: unknown, answer: S, headers?: Record<string, string>): Promise<z.output<S>> {
   const last: { answer?: Answer } = {};
   try {
-    return await request(async () => (last.answer = await t.post(path, b)), answer, false);
+    return await request(async () => (last.answer = await t.post(path, b, headers)), answer, false);
   } catch (e) {
     // the broken rule travels beside the code; anything else stays as it is
     const weak = last.answer?.status === 400 ? WeakPasswordAnswer.safeParse(last.answer.body) : null;

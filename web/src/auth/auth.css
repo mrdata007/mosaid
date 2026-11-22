@@ -259,3 +259,21 @@
   opacity: 0;
   pointer-events: none;
 }
+
+.mo-auth__reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-block-size: 44px;
+  padding-inline: 4px;
+  background: transparent;
+  border: 0;
+  color: var(--o-color-action);
+  font: inherit;
+  text-decoration: underline;
+}
+[data-customer] .mo-auth__submit:disabled {
+  background: var(--o-color-border);
+  color: var(--o-color-text);
+  opacity: 1;
+}
