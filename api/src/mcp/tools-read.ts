@@ -555,6 +555,26 @@ export function hideMfgCosts(call: OpCall): OpCall {
   };
 }
 
+/**
+ * Voice chat (R2-T17): nobody, the owner included, hears a stock value or unit cost. The connector keeps
+ * showing them to roles that may see them; only the voice host (deps.host) strips them from every row.
+ */
+export function hideAllStockValues(call: OpCall): OpCall {
+  const strip = (r: unknown): unknown => {
+    if (!r || typeof r !== 'object') return r;
+    const { valueCentimes: _v, unitCostCentimes: _u, ...rest } = r as Row;
+    return rest;
+  };
+  return async (name, input) => {
+    const out = await call(name, input);
+    if (!MFG_COST_OPS.has(name) || out === null || typeof out !== 'object') return out;
+    const o = out as Row;
+    if (name === 'items.get') return strip(o);
+    if (name === 'runs.get') return Array.isArray(o.usages) ? { ...o, usages: o.usages.map(strip) } : o;
+    return Array.isArray(o.rows) ? { ...o, rows: o.rows.map(strip) } : o;
+  };
+}
+
 interface Paging {
   page: number;
   lignes: number;
@@ -738,7 +758,7 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
     work: (args: z.output<S>, call: OpCall) => Promise<ToolOut>,
   ) => {
     server.registerTool(name, { title, description, inputSchema: inputSchema as never, annotations: READ_ANNOTATIONS }, (async (args: z.output<S>, ctx: { http?: { authInfo?: Parameters<typeof runReadTool>[1] } }) =>
-      runReadTool(deps, ctx.http?.authInfo, name, READ_TOOL_OPS[name], args, (call) => work(args, hideMfgCosts(call)))) as never);
+      runReadTool(deps, ctx.http?.authInfo, name, READ_TOOL_OPS[name], args, (call) => work(args, deps.host ? hideAllStockValues(hideMfgCosts(call)) : hideMfgCosts(call)))) as never);
   };
 
   // mosaid_contexte -------------------------------------------------------------------------------
