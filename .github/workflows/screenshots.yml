@@ -15,7 +15,14 @@ on:
       - codex/design-achats
       - codex/design-stock
       - codex/design-marches
+      - codex/design-comptabilite
       - codex/design-parametres
+      - codex/design-crm
+      - codex/design-documents
+      - codex/design-menu
+      - codex/design-pointage
+      - codex/design-verification
+      - codex/design-projets
     paths-ignore:
       - 'web/e2e/__screenshots__/**'
 
@@ -54,10 +61,17 @@ jobs:
               codex/design-accueil) specs=(accueil.spec comptabilite.spec);;
               codex/design-sign-in) specs=(credentials.spec auth.spec shared-device.spec account.spec connecteurs.spec);;
               codex/design-ventes) specs=(ventes- form.spec list.spec views.spec shell.spec chatter.spec contacts.spec comptabilite.spec arabic.spec);;
-              codex/design-achats) specs=(achats.spec);;
+              codex/design-achats) specs=(achats.spec ventes-produits.spec contacts.spec);;
               codex/design-stock) specs=(inventaire.spec inventaire-retours.spec);;
               codex/design-marches) specs=(marches.spec marches-reco.spec marches-contrats.spec marches-analyse.spec);;
+              codex/design-comptabilite) specs=(comptabilite.spec comptabilite-portefeuille.spec ventes-factures.spec);;
               codex/design-parametres) specs=(parametres.spec credentials.spec);;
+              codex/design-crm) specs=(crm.spec);;
+              codex/design-documents) specs=(documents.spec);;
+              codex/design-menu) specs=(shell.spec);;
+              codex/design-pointage) specs=(pointage.spec);;
+              codex/design-verification) specs=(verification.spec);;
+              codex/design-projets) specs=(projets.spec);;
               *) exit 1;;
             esac
           fi

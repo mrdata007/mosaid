@@ -89,6 +89,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   op: T;
   /** Prefs key (optional columns, favourites) — one per screen. */
   key: string;
+  /** Stack the customer, amount and status on narrow sales records. */
+  phoneCards?: boolean;
   rowId: (row: RowOf<T>) => string;
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;

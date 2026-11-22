@@ -38,6 +38,11 @@ test('identifies the customer in the queue and the open review in both languages
     await open(page, '/a/verification/attente?type=customer&lang=' + lang);
     const row = page.locator('[data-check="' + CK.customer + '"]');
     await expect(row).toContainText('Riad Essaouira');
+    const overflow = await row.locator('..').evaluate(tbody => {
+      const scroller = tbody.closest('.o-verif__waiting')!;
+      return scroller.scrollWidth - scroller.clientWidth;
+    });
+    expect(overflow).toBeLessThanOrEqual(1);
     await row.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Riad Essaouira' })).toBeVisible();
   }
