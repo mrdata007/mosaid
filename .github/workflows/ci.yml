@@ -45,6 +45,11 @@ jobs:
       - run: pip install -e './services/procurement-intelligence[test]'
       - run: for p in contract knowledge db api; do (cd $p && npm ci); done
       - run: npm run test:procurement:integration
+      - name: Smoke-test the unprivileged service image offline
+        run: |
+          docker build -t mosaid-pi-ci services/procurement-intelligence
+          docker run --rm --network none --read-only --tmpfs /tmp mosaid-pi-ci python -c \
+            "import os; from fastapi.testclient import TestClient; from app import app; assert os.getuid() != 0 and TestClient(app).get('/healthz').json() == {'ok': True}"
       - name: Check out the byte-exact research fixtures
         uses: actions/checkout@v4
         with:

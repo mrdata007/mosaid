@@ -2,10 +2,20 @@
 -- Snapshot read for the local UBL export. Access and all document values come from the native invoice.
 CREATE FUNCTION app.ubl_has_holdback(p_invoice uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
+DECLARE
+  expected_ras bigint;
+  other_kind boolean;
 BEGIN
   PERFORM app.require_permission('sales.view');
-  RETURN EXISTS (SELECT 1
-    FROM public.invoice_holdbacks h WHERE h.company_id=app.current_company_id() AND h.invoice_id=p_invoice);
+  SELECT sum(h.amount_centimes) FILTER (WHERE h.kind='retenue_source'), bool_or(h.kind<>'retenue_source')
+    INTO expected_ras,other_kind FROM public.invoice_holdbacks h
+    WHERE h.company_id=app.current_company_id() AND h.invoice_id=p_invoice;
+  IF other_kind THEN RETURN true; END IF;
+  IF expected_ras IS NULL THEN RETURN false; END IF;
+  IF to_regclass('public.ledger_vat_withholdings') IS NULL THEN RETURN true; END IF;
+  -- A contractual retention alone never proves payment of the tax. Reconcile the native certificates.
+  RETURN expected_ras IS DISTINCT FROM (SELECT sum(w.amount_centimes) FROM public.ledger_vat_withholdings w
+    WHERE w.company_id=app.current_company_id() AND w.invoice_id=p_invoice AND w.cancelled_on IS NULL);
 END $$;
 ALTER FUNCTION app.ubl_has_holdback(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.ubl_has_holdback(uuid) FROM PUBLIC;
