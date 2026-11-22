@@ -1,4 +1,9 @@
 {
+  "rowActions": "Options pour {{name}}",
+  "deleteLotBody": "Le lot « {{name}} » sera supprimé de cet appel d’offres.",
+  "deletePaperBody": "La pièce « {{name}} » sera supprimée de la liste des pièces à fournir.",
+  "deleteLineBody": "La ligne « {{name}} » sera supprimée du bordereau.",
+  "detachPaperBody": "Le document sera détaché de « {{name}} ». Il restera dans Documents.",
   "pv": {
     "upload": "Importer un extrait de PV",
     "file": "Extrait de PV (PDF, Word ou HTML)",

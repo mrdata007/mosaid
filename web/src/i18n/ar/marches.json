@@ -1,4 +1,9 @@
 {
+  "rowActions": "خيارات {{name}}",
+  "deleteLotBody": "سيتم حذف الحصة «{{name}}» من طلب العروض.",
+  "deletePaperBody": "سيتم حذف «{{name}}» من قائمة الوثائق المطلوبة.",
+  "deleteLineBody": "سيتم حذف السطر «{{name}}» من جدول الأسعار.",
+  "detachPaperBody": "سيتم فصل الوثيقة عن «{{name}}». ستبقى محفوظة في الوثائق.",
   "pv": {
     "upload": "تحميل مستخرج محضر",
     "file": "مستخرج المحضر (PDF أو Word أو HTML)",
