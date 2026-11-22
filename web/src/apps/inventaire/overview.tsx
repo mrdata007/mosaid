@@ -11,6 +11,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
+import { DownloadIcon, RefreshIcon, SwapIcon, TruckIcon } from '../../views/icons';
 import { ControlPanel } from '../../views/ControlPanel';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
@@ -66,12 +67,13 @@ const MENU_GLYPH = '⋮';
 
 function Card({ card, depot }: { card: OpCard; depot: string }) {
   const label = useLabel();
+  const Icon = { receipts: DownloadIcon, internal: SwapIcon, deliveries: TruckIcon, returns: RefreshIcon }[card.id];
   return (
-    <article className="o-opcard" aria-labelledby={`opcard-${card.id}`}>
+    <article className="o-opcard" data-operation={card.id} aria-labelledby={`opcard-${card.id}`}>
       <div className="o-opcard__head">
         <div className="o-opcard__titles">
           <Link id={`opcard-${card.id}`} className="o-opcard__title" to={card.to}>
-            {label(card.titleKey)}
+            {!showStubs() && <Icon />} {label(card.titleKey)}
           </Link>
           <div className="o-opcard__sub">{depot}</div>
         </div>
@@ -84,7 +86,7 @@ function Card({ card, depot }: { card: OpCard; depot: string }) {
       <div className="o-opcard__body">
         <div className="o-opcard__left">
           {card.todo && (
-            <Link className="o-btn o-btn--primary o-opcard__btn" to={card.todo.to}>
+            <Link className={'o-btn o-opcard__btn ' + (card.todo.count || showStubs() ? 'o-btn--primary' : 'o-btn--secondary')} to={card.todo.to}>
               {i18n.t('overview.todo', { ns: 'inventaire', count: card.todo.count })}
             </Link>
           )}
@@ -174,6 +176,7 @@ export function InventaireOverview() {
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-opcards-content">
         {body()}
+        {!showStubs() && !seeReceipts && <p className="o-settings__desc o-stock-access">{i18n.t('overview.receiptsAccess', { ns: 'inventaire' })}</p>}
         {!showStubs() && grants(granted, ['stock.view_movements']) && <RecentMovements />}
       </div>
     </div>

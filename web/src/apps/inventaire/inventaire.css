@@ -182,3 +182,13 @@
 .o-reorder-lines__qty {
   text-align: end;
 }
+
+[data-customer] .o-opcard__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+[data-customer] .o-opcard__title svg { inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
+.o-opcard[data-operation="receipts"] .o-opcard__title svg { color: var(--mo-success); }
+.o-opcard[data-operation="deliveries"] .o-opcard__title svg { color: var(--mo-warning); }
+.o-stock-access { margin: var(--mo-s-3) var(--design-gap); }
