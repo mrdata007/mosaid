@@ -46,7 +46,7 @@ export const VOICE_ROWS_MAX = 10;
 export const VOICE_TOOL_TIMEOUT_MS = 10_000;
 export const VOICE_CLIENT_ID = 'mosaid-voice';
 
-export const UNKNOWN_TOOL_SENTENCE = "Cet outil n'existe pas pour Mosaid IA.";
+export const UNKNOWN_TOOL_SENTENCE = "Cet outil n'est pas disponible.";
 export const NO_ANSWER_SENTENCE = "Mosaid n'a pas répondu à temps (pas de réponse). Réessayez.";
 
 // ---- the collector -------------------------------------------------------------------------------

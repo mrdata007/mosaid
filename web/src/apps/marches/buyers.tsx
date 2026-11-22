@@ -167,7 +167,7 @@ export function PublicBuyers() {
           title={label(mk('buyers.removeTitle'))}
           onClose={() => setRemoving(null)}
           buttons={[
-            { label: label(mk('buyers.remove')), primary: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(publicBuyersSet, unmarkBuyerInput(removing.id)), () => setRemoving(null), mk('buyers.removed')) },
+            { label: label(mk('buyers.remove')), primary: true, destructive: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(publicBuyersSet, unmarkBuyerInput(removing.id)), () => setRemoving(null), mk('buyers.removed')) },
             { label: label('views:dialog.cancel'), onClick: () => setRemoving(null) },
           ]}
         >

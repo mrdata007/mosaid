@@ -57,6 +57,7 @@ function startLandingServer() {
 }
 
 async function launchBrowser() {
+  if (process.env.PW_CHROME) return chromium.launch({ executablePath: process.env.PW_CHROME });
   try {
     return await chromium.launch({ channel: 'chrome' });
   } catch {
@@ -96,9 +97,10 @@ async function checkPage(b, url, out, lang) {
 
   const hasAssistant = (await p.locator('#assistant').count()) > 0;
   if (hasAssistant) {
-    await p.locator('#assistant').scrollIntoViewIfNeeded(); await p.waitForTimeout(6800);
-    ok('assistant tabs advance on their own', await p.evaluate(() => document.querySelectorAll('.tab')[1].classList.contains('is-active')));
-    await p.click('.tab >> nth=2'); await p.waitForTimeout(400);
+    const buttons = p.locator('.tab__btn');
+    await buttons.nth(2).focus();
+    await p.keyboard.press('Enter');
+    ok('keyboard selection expands its panel', await buttons.nth(2).getAttribute('aria-expanded') === 'true');
     ok('tab click shows its scene', await p.evaluate(() => document.querySelectorAll('.scene')[2].classList.contains('is-active')));
     await shot(p, 'state-tabs.png');
   }

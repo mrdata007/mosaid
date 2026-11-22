@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dateText, parseDateText } from './parse';
 
+const EMPTY = '—';
+
 export function DateInput({
   id,
   value,
@@ -45,6 +47,7 @@ export function DateInput({
         inputMode="numeric"
         autoComplete="off"
         dir="ltr"
+        placeholder={EMPTY}
         aria-invalid={invalid || bad || undefined}
         aria-required={required || undefined}
         aria-describedby={bad ? `${id}-bad` : undefined}

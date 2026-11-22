@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Parlez à notre équipe — Mosaid</title>
-<meta name="description" content="Parlez à l'équipe Mosaid : échangeons sur vos besoins et faisons ensemble le tour de la plateforme.">
+<title>Demandez vos 30 jours d’essai — Mosaid</title>
+<meta name="description" content="Demandez votre essai gratuit de Mosaid pour votre PME au Maroc. Notre équipe vous contacte pour ouvrir votre accès, sans carte bancaire.">
 <link rel="icon" href="img/mosaid_favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=228d31db">
-<script src="form.js?v=8197fced" defer></script>
+<link rel="stylesheet" href="styles.css?v=826bd211">
+<script src="form.js?v=5daa0e1f" defer></script>
 </head>
 <body style="background:var(--paper)">
 <main class="wrap" style="max-width:640px;padding-block:40px 80px">
@@ -16,8 +16,8 @@
   <!-- Without JavaScript the browser posts this form to the API, which redirects to demande-recue.html or back here (#erreur-...). -->
   <form class="form demo-page" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
     
-    <h1 id="demo-title" class="h2" style="font-size:32px">Parlez à notre équipe</h1>
-    <p>Échangeons sur vos besoins et faisons ensemble le tour de la plateforme.</p>
+    <h1 id="demo-title" class="h2" style="font-size:32px">Demandez vos 30 jours d’essai</h1>
+    <p>Indiquez votre e-mail professionnel et l’ICE de votre entreprise. Notre équipe vous recontacte pour ouvrir votre essai gratuit, sans carte bancaire.</p>
     <p class="alert" id="erreur-invalid_input" role="alert">Certaines informations sont à corriger : l’ICE compte 15 chiffres, l’email doit être valide et les champs marqués d’un * sont obligatoires.</p><p class="alert" id="erreur-rate_limited" role="alert">Trop d’envois depuis votre connexion. Réessayez dans une heure, ou écrivez-nous à contact@mosaid.ma.</p><p class="alert" id="erreur-too_large" role="alert">L’envoi n’a pas abouti. Réessayez dans un instant, ou écrivez-nous à contact@mosaid.ma.</p><p class="alert" id="erreur-bad_origin" role="alert">Votre navigateur n’a pas indiqué la page d’envoi. Réessayez depuis ce formulaire, ou écrivez-nous à contact@mosaid.ma.</p><p class="alert" id="erreur-internal" role="alert">L’envoi n’a pas abouti. Réessayez dans un instant, ou écrivez-nous à contact@mosaid.ma.</p>
     <div class="two"><label class="fld" for="f-prenom-d"><span class="fld__l">Prénom <span class="star" aria-hidden="true">*</span></span><input id="f-prenom-d" name="prenom" aria-describedby="err-prenom-d" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom-d"></span></label><label class="fld" for="f-nom-d"><span class="fld__l">Nom <span class="star" aria-hidden="true">*</span></span><input id="f-nom-d" name="nom" aria-describedby="err-nom-d" autocomplete="family-name" required maxlength="80"><span class="err" id="err-nom-d"></span></label></div>
     <label class="fld" for="f-email-d"><span class="fld__l">Email professionnel <span class="star" aria-hidden="true">*</span></span><input id="f-email-d" name="email" aria-describedby="err-email-d" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="prenom@entreprise.ma"><span class="err" id="err-email-d"></span></label>
@@ -26,7 +26,7 @@
     <div class="two"><label class="fld" for="f-role-d"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role-d" name="role" aria-describedby="err-role-d" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role-d"></span></label><label class="fld" for="f-source-d"><span class="fld__l">Comment nous avez-vous connus ? <small>(facultatif)</small></span><input id="f-source-d" name="source" aria-describedby="err-source-d" maxlength="200" placeholder="Salon, recommandation, recherche…"><span class="err" id="err-source-d"></span></label></div>
     <div class="hp" aria-hidden="true"><label>Ne pas remplir ce champ<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
     <p class="form__msg" role="status" aria-live="polite"></p>
-    <div class="actions"><button class="btn btn--primary btn--lg" type="submit">Envoyer</button></div>
+    <div class="actions"><button class="btn btn--primary btn--lg" type="submit">Demander mon essai</button></div>
     <p class="note">Nous collectons votre nom, votre e-mail professionnel et les informations de votre entreprise uniquement pour vous recontacter au sujet de Mosaid. Elles sont conservées 12 mois (loi 09-08), puis supprimées. Pour les faire supprimer plus tôt : contact@mosaid.ma.</p>
   </form>
 </main>

@@ -79,6 +79,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         {columns.map((c) => (
           <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             <Cell col={c} row={r} />
+            {phone && !showStubs() && c.phoneDetail && <c.phoneDetail row={r} />}
           </td>
         ))}
         <td className="o-list__opt" />

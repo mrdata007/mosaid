@@ -56,6 +56,7 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
 
   native:
+    if: github.event_name != 'pull_request' || github.base_ref != 'main'
     name: '${{ matrix.package }} (${{ matrix.engine }})'
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -96,6 +97,7 @@ jobs:
         run: npm run lint && npm run build
 
   screens:
+    if: github.event_name != 'pull_request' || github.base_ref != 'main'
     name: Web screens on Windows
     runs-on: windows-latest
     timeout-minutes: 60

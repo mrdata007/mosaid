@@ -132,6 +132,7 @@
     "stageLate": "Déposé (saisi en retard)"
   },
   "board": {
+    "heading": "Suivi des appels d’offres",
     "moveRefused": "Déplacement refusé",
     "emptyTitle": "Aucun appel d'offres",
     "emptyHelp": "Collez le lien d'un avis du portail marchespublics.gov.ma avec « Nouveau »."

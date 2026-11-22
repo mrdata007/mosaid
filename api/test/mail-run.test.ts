@@ -114,6 +114,73 @@ describe('runNotifications', () => {
     expect(to(again.sent, A.owner)).toHaveLength(0);
   });
 
+  it.each(['ar', 'fr', null] as const)('uses recipient language %s across the six scheduled emails', async (language) => {
+    const [schedule] = await admin<{ day: string }>(`
+      SELECT to_char(day, 'YYYY-MM-DD') AS day
+        FROM generate_series(date_trunc('month', $1::date) + interval '1 month',
+                             date_trunc('month', $1::date) + interval '24 months', interval '1 month') AS day
+       WHERE extract(isodow FROM day) = 1 AND day >= $1::date + interval '7 days'
+       ORDER BY day LIMIT 1`, [today]);
+    const runDay = schedule!.day;
+    const C = await company();
+    const isArabic = language === 'ar';
+    await admin(
+      'UPDATE mail_settings SET c2_on = true, c3_on = true, m1_on = true, m2_on = true WHERE company_id = $1',
+      [C.id],
+    );
+    await admin("UPDATE customers SET preferred_language = coalesce($2, 'fr') WHERE id = $1", [C.L.p.customer, language]);
+    await admin('UPDATE users SET preferred_language = $2 WHERE id = $1', [C.L.co.userIds.owner, language]);
+    await admin(
+      "UPDATE mail_member_prefs SET marches_digest = true, last_m1_at = '2000-01-01' WHERE company_id = $1 AND user_id = $2",
+      [C.id, C.L.co.userIds.owner],
+    );
+    const [quote] = await t.asUser(C.L.as('owner'), (q) =>
+      q<{ id: string }>('SELECT app.create_quote($1, $2::jsonb)::text AS id', [C.L.p.customer, JSON.stringify([serviceLine(50000)])]));
+    await admin("UPDATE quotes SET valid_until = $2::date + 10 WHERE id = $1", [quote!.id, runDay]);
+    await t.asUser(C.L.as('owner'), (q) => q('SELECT app.send_quote($1)', [quote!.id]));
+    await t.asUser(C.L.as('owner'), (q) => q(
+      `SELECT app.reco_alert_save_once(gen_random_uuid(), NULL, '{"label":"Voirie F1","words":["voirie"]}'::jsonb, NULL)`,
+    ));
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_notice_importer');
+      const [batch] = await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id');
+      await q('SELECT app.notice_import_publish($1, $2::jsonb)', [batch!.id, JSON.stringify([{
+        org: 'testf1', ref: String(n), reference: `F1-${n}`, procedure: 'aoo', nature: 'travaux',
+        object: 'Réfection de voirie F1', buyer_name: 'Commune Test', place: 'Salé',
+        estimate_centimes: 140_400_000, submission_deadline_local: runDay + 'T15:00',
+      }])]);
+      await q('SELECT app.notice_import_end($1, 1, 0, 0, NULL)', [batch!.id]);
+    });
+    await admin(
+      `INSERT INTO tenders (company_id, reference, buyer_name, object, nature, stage, submission_deadline, created_by)
+       VALUES ($1, 'F1-2', 'Commune Test', 'Chaussée test', 'travaux', 'preparation',
+               ($3::date + interval '15 hours') AT TIME ZONE 'Africa/Casablanca', $2)`,
+      [C.id, C.L.co.userIds.owner, runDay],
+    );
+
+    const m = recordingMailer();
+    await runNotifications(deps(m, noon(runDay)), { dryRun: false });
+    const customerMail = to(m.sent, C.client);
+    const ownerMail = to(m.sent, C.owner);
+    const customerSubjects = isArabic ? ['تذكير', 'عرض الأثمان', 'كشف الحساب'] : ['Rappel', 'Votre devis', 'Relevé de compte'];
+    const ownerSubjects = isArabic
+      ? ['الصفقات العمومية: 0', 'الصفقات العمومية: آخر الآجال', 'ملخص يوم']
+      : ['Marchés publics : 0', 'Marchés publics : dates limites', 'Résumé du'];
+    expect(customerMail.map((mail) => mail.subject)).toEqual(customerSubjects.map((prefix) => expect.stringContaining(prefix)));
+    expect(ownerMail.map((mail) => mail.subject)).toEqual(ownerSubjects.map((prefix) => expect.stringContaining(prefix)));
+    for (const mail of [...customerMail, ...ownerMail]) {
+      if (isArabic) {
+        expect(mail.text).toMatch(/\p{Script=Arabic}/u);
+        expect(mail.text).toContain('&lang=ar');
+      } else {
+        expect(mail.text).toMatch(/Bonjour/);
+        expect(mail.text).not.toContain('&lang=ar');
+      }
+    }
+    expect(ownerMail.slice(0, 2).every((mail) => !/MAD|درهم/.test(mail.text))).toBe(true);
+    await admin('UPDATE mail_settings SET master_on = false WHERE company_id = $1', [C.id]);
+  });
+
   it('not live (no provider, or a dry run): preview rows only; a later live run the same day sends', async () => {
     const P = await company({ i1: false });
     const off = recordingMailer(false);

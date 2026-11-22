@@ -222,6 +222,11 @@ export const MOVES_LIST = defineList({
 export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   op: stockReorder,
   key: 'inventaire.reassort.list',
+  emptyHelp: {
+    titleKey: 'inventaire:reorder.emptyTitle',
+    bodyKeys: ['inventaire:reorder.emptyHelp'],
+    link: { to: '/a/inventaire/stock', labelKey: 'inventaire:reorder.openStock' },
+  },
   rowId: (r: ReorderRow) => r.itemId,
   columns: [
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r: ReorderRow) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },

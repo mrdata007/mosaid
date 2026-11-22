@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { batchesSuggest, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { batchesSuggest, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockMoves, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -97,13 +97,19 @@ describe('overview cards', () => {
     expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
   });
 
-  it('renders the server totals', async () => {
-    renderAt('/a/inventaire/apercu');
+  it('renders the server totals and the latest five posted movements', async () => {
+    const { calls, inv } = renderAt('/a/inventaire/apercu');
     const receipts = await screen.findByRole('article', { name: 'Réceptions' });
     await waitFor(() => expect(within(receipts).getByRole('link', { name: '2 à traiter' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft'));
     expect(within(receipts).getByText('Dépôt principal')).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Livraisons' })).getByRole('link', { name: '1 à traiter' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Transferts internes' })).toBeInTheDocument();
+    const history = screen.getByRole('region', { name: 'Derniers mouvements de stock' });
+    const rows = await within(history).findAllByRole('listitem');
+    const expected = [...inv.moves].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).slice(0, 5);
+    expect(rows.map((row) => row.querySelector('time')?.dateTime)).toEqual(expected.map((row) => row.occurredAt));
+    expect(calls(stockMoves.name)[0]!.input).toMatchObject({ limit: 5, sort: { field: 'date', dir: 'desc' } });
+    expect(within(history).getByRole('link')).toHaveAttribute('href', '/a/inventaire/historique');
   });
 
   it('without sales.view: no Livraisons card', async () => {
@@ -481,7 +487,7 @@ describe('0170 site-scope label on Réassort / Stock (Ali 2026-11-19)', () => {
 
   it('no label for the storekeeper', async () => {
     renderAt('/a/inventaire/reassort', { permissions: ['stock.view_movements'] });
-    await waitFor(() => expect(document.body.textContent).toContain('Aucun enregistrement trouvé'));
+    expect(await screen.findByText('Aucun produit à réapprovisionner')).toBeInTheDocument();
     expect(screen.queryByText(/Totaux de vos chantiers/)).toBeNull();
   });
 });
@@ -507,6 +513,17 @@ describe('Réassort › Commander une fois (N5)', () => {
     expect(checkReorder(rows, new Map(), { i1: '1' })).toEqual({ error: 'invalid' });
     const state = reorderState({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
     expect(JSON.parse(state.prefill)).toEqual({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+  });
+
+  it('an empty reorder list explains the threshold and opens stock; an unmatched search offers to clear it', async () => {
+    const { user, router } = renderAt('/a/inventaire/reassort', { first: [fixture(stockReorder, [])] });
+    expect(await screen.findByText('Aucun produit à réapprovisionner')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Voir les niveaux de stock' }));
+    expect(router.state.location).toMatchObject({ pathname: '/a/inventaire/stock', state: { from: '/a/inventaire/reassort' } });
+    cleanup();
+    renderAt('/a/inventaire/reassort?q=name:Inconnu', { first: LOWS });
+    expect(await screen.findByRole('button', { name: 'Effacer la recherche et les filtres' })).toBeInTheDocument();
+    expect(screen.queryByText('Aucun produit à réapprovisionner')).toBeNull();
   });
 
   it('a selection opens the dialog: the missing quantity is proposed, a supplier is needed, then the filled-in request opens (nothing is written)', async () => {

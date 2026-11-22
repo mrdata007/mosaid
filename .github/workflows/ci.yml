@@ -1,0 +1,110 @@
+# Mosaid CI: every pull request into main, and every push to main, runs the same checks the lead
+# ran by hand on Ali's computer. A pull request can merge only when this is green (branch protection).
+# Minutes: Linux jobs ~25-40 min in total; the Windows screen-test job is the expensive one (Windows
+# minutes count double), so it runs on pull requests into main only, not on every branch push.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  unit:
+    name: Typecheck + unit tests (${{ matrix.pkg }}, PGlite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [contract, knowledge, db, api, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install (the server packages read each other's sources)
+        run: |
+          for p in contract knowledge db api; do (cd $p && npm ci); done
+          if [ "${{ matrix.pkg }}" = web ]; then (cd web && npm ci); fi
+      - name: Typecheck
+        working-directory: ${{ matrix.pkg }}
+        run: npx tsc --noEmit -p .
+      - name: Tests
+        working-directory: ${{ matrix.pkg }}
+        run: npx vitest run --maxWorkers=2 --hookTimeout=180000
+      - name: Lint and build (web)
+        if: matrix.pkg == 'web'
+        working-directory: web
+        run: |
+          npm run lint
+          npm run build
+
+  postgres16:
+    name: Tests on PostgreSQL 16 (${{ matrix.pkg }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [db, api]
+    services:
+      postgres:
+        image: postgres:16.16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install (the server packages read each other's sources)
+        run: for p in contract knowledge db api; do (cd $p && npm ci); done
+      - name: Tests (PG16)
+        working-directory: ${{ matrix.pkg }}
+        run: npx vitest run --maxWorkers=2 --hookTimeout=180000
+
+  screens:
+    name: Screen tests (Windows, Playwright)
+    # The saved screenshots are made on Windows; Linux draws text differently.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install
+        shell: bash
+        run: |
+          (cd contract && npm ci)
+          (cd web && npm ci)
+      - name: Screen tests
+        working-directory: web
+        run: npm run e2e -- --workers=3 --retries=1
+      - name: Keep the failure pictures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: web/test-results
+          retention-days: 7

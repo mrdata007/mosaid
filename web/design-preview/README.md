@@ -11,3 +11,5 @@ node design-preview/build.mjs design-preview
 ```
 
 Pass another output directory to build the reports edition. Place the reviewed live captures at `live/<app-id>/<action-id>.png` under that directory first. The generator reads the app registry, menu visibility, translations, brand assets and customer CSS tokens. Demo records and layouts live in `products.mjs` and `modules.mjs`. The customer app does not import the gallery.
+
+On the reports home screen, **Télécharger la galerie** saves a single HTML file containing all reviewed screenshots and mockups. Open it in a browser to review it offline. The reports build checks that every live screenshot is present.

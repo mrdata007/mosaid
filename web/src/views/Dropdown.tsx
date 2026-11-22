@@ -78,6 +78,7 @@ export function Dropdown({
         type="button"
         className={buttonClassName}
         aria-label={label}
+        title={label}
         aria-haspopup={role === 'menu' ? 'menu' : 'dialog'}
         aria-expanded={open}
         aria-controls={open ? id : undefined}

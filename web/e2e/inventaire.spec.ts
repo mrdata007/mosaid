@@ -2,7 +2,7 @@
 // operation-type cards, receipts (Valider with the PIN op, a new receipt), delivery notes, an internal transfer
 // and a scrap (the save IS the stock move), stock on hand with and without the site store, the ledger, the
 // product smart buttons, a location. Gate 3 baselines of the main screens (desktop).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions, receiptsPost, stockTransfer } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';

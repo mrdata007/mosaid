@@ -18,12 +18,13 @@ import {
   WebRecoveryStartBody,
   WebPasswordLoginAnswer,
   WebPasswordLoginBody,
-  WebSessionAnswer,
+  WebSessionAnswerWithWelcome,
   WebSetupAnswer,
   WebSetupBody,
   WeakPasswordAnswer,
   WebAccountEmailAnswer,
   WebAccountEmailBody,
+  WebAccountLanguageBody,
   WebAccountPasswordBody,
   WebMailAvailableAnswer,
   WebPasswordResetFinishBody,
@@ -35,7 +36,8 @@ import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import { apiBase, type Answer, type Transport } from '../api/transport';
 
-export type WebSession = z.output<typeof WebSessionAnswer>;
+export const SESSION_PROOF_HEADER = 'x-mosaid-session-proof';
+export type WebSession = z.output<typeof WebSessionAnswerWithWelcome> & { sessionProof: string | null };
 export type FaceTile = z.output<typeof WebFacesAnswer>['faces'][number];
 
 /** 0193: 400 weak_password from POST /v1/web/setup, with the rule the new password broke. */
@@ -80,6 +82,7 @@ export interface AuthApi {
   accountEmail(email: string): Promise<{ status: 'recorded' | 'claim' | 'same' }>;
   /** 0194 signed in, PIN fresh: change his password. 403 wrong_password; WeakPasswordFailure. */
   accountPassword(current: string, next: string): Promise<void>;
+  accountLanguage(language: 'fr' | 'ar'): Promise<void>;
   /** 0194: whether this server sends e-mail codes (reset, confirmation). Anything but a clear yes = false. */
   mailAvailable(): Promise<boolean>;
   /** 0194 password reset: a code to the CONFIRMED e-mail behind the contact (same answer for any contact). */
@@ -95,7 +98,15 @@ export function sharedFaceUrl(fileId: string): string {
 
 export function authApi(t: Transport): AuthApi {
   return {
-    session: () => request(() => t.get('/v1/web/session'), WebSessionAnswer, false),
+    session: async () => {
+      let sessionProof: string | null = null;
+      const session = await request(async () => {
+        const answer = await t.get('/v1/web/session?welcome=1');
+        sessionProof = answer.headers?.get(SESSION_PROOF_HEADER) ?? null;
+        return answer;
+      }, WebSessionAnswerWithWelcome, false);
+      return { ...session, sessionProof };
+    },
     enrol: (code) => {
       const b = body(WebEnrolBody, { code });
       return request(() => t.post('/v1/web/enrol', b), WebEnrolAnswer, false);
@@ -147,6 +158,10 @@ export function authApi(t: Transport): AuthApi {
     },
     accountPassword: async (current, next) => {
       await withWeak(t, '/v1/web/account/password', body(WebAccountPasswordBody, { current, next }), OkAnswer);
+    },
+    accountLanguage: async (language) => {
+      const b = body(WebAccountLanguageBody, { language });
+      await request(() => t.post('/v1/web/account/language', b), OkAnswer, false);
     },
     mailAvailable: async () => {
       try {

@@ -1,7 +1,7 @@
 // 0193 credential onboarding in the built app, the API answered by fixtures (invented people and passwords):
 // first connection with an access sheet (sheet -> e-mail -> own password -> PIN -> signed in), a new computer
 // (own password -> PIN), a wrong sheet, and the admin who generates a sheet (shown once, gone after close).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { devicesList, meCompany, mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { companyServer, demoFixtures } from '../src/apps/fixtures';

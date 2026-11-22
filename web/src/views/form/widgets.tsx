@@ -100,7 +100,7 @@ function Widget<D, R>({
       return <Many2OneField def={def} rec={rec} id={id} name={name} value={(value as Option | null) ?? null} readOnly={readOnly} locked={locked} invalid={invalid} onChange={onChange} placeholder={placeholder} focusOnArrival={focusOnArrival} />;
     case 'date': {
       const v = typeof value === 'string' ? value : '';
-      if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : ''}</span>;
+      if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : '—'}</span>;
       return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} />;
     }
     case 'file':

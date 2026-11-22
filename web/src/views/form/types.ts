@@ -278,6 +278,8 @@ export interface FormDef<R, D, L = unknown> {
    * an existing record.
    */
   prefill?: (state: unknown, base: D) => D | null;
+  /** Optional help above a new form, based on what the previous screen passed in. */
+  newIntro?: ComponentType<{ state: unknown }>;
   /** Field errors before saving: field id -> message key (views:form.*). */
   validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null, transport?: Transport) => Promise<string>;

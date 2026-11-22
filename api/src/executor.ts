@@ -20,6 +20,7 @@ import {
   isPlanReadOp,
   MARCHES_CHECK_SUBJECTS,
   PLAN_BLOCKED_ALLOW,
+  planOnboardingWriteAllowed,
   planReadOnlyWriteAllowed,
   planTierAllows,
   requiredPlanForOp,
@@ -38,6 +39,8 @@ export interface Session {
   /** When the PIN was really typed in this session (login or step-up); null for shop phones. */
   pinVerifiedAt: Date | null;
   isShop: boolean;
+  /** Set only by the verified customer-session resolver. Never serialized. */
+  customerSessionHash?: string;
   /**
    * Last business step-up op that renewed the sliding window (0410 auth.sessions.step_up_renewed_at);
    * absent / null = never renewed. Never counts for ACCOUNT_STEP_UP_OPS.
@@ -185,16 +188,14 @@ export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOpt
   if (access === 'full') return 'full';
   if (opts.requireFullPlan) throw new ApiError(403, access === 'read_only' ? 'account_read_only' : 'account_blocked');
   if (access === 'read_only') {
-    // Writes stay possible only for PLAN_READ_ONLY_WRITE_ALLOW (devices.revoke; people.set_active
-    // with active = false, checked on the validated input) and the PDF route's own file
-    // registration; everything else runs in a READ ONLY transaction.
+    // Only the validated write exceptions and the PDF route's own file registration can write.
     if (!opts.allowWriteWhenReadOnly && !planReadOnlyWriteAllowed(opName, input)) await conn.query('SET TRANSACTION READ ONLY');
     return 'read_only';
   }
   // 'blocked', or anything unexpected: deny.
   if (!PLAN_BLOCKED_ALLOW.includes(opName)) throw new ApiError(403, 'account_blocked');
-  // An allowed op on a blocked account still never writes.
-  await conn.query('SET TRANSACTION READ ONLY');
+  // The onboarding exceptions have dedicated flag/claim SQL and are refused inside batches.
+  if (access !== 'blocked' || !planOnboardingWriteAllowed(opName)) await conn.query('SET TRANSACTION READ ONLY');
   return 'blocked';
 }
 
@@ -222,16 +223,13 @@ export async function applyPackGate(conn: DbConn, opName: string, input: unknown
  * op whose module needs 'pro' or 'marches' (contract/src/ops/plan.ts), or a Checker call on a Marchés
  * subject, while the company's plan_tier is lower:
  * - a write -> 403 plan_module_locked, before its SQL runs;
- * - a read (list / get / pdf / export: isPlanReadOp) -> runs, in a READ ONLY transaction (a read that
- *   writes all the same -> 25006 -> 403 plan_module_locked, see runOp). Not in a batch (one transaction
- *   for many steps: the read rule alone decides there) nor for the PDF route's own file registration.
- * Returns 'read' when it let a locked read through, else null. Atelier ops: no query.
+ * - an explicitly registered read -> the caller runs its statement in READ ONLY mode.
+ * Returns 'read' when it permits a locked read, else null. Atelier ops require no tier query.
  */
 export async function applyPlanModuleGate(
   conn: DbConn,
   opName: string,
   input: unknown = undefined,
-  opts: RunOpOptions & { inBatch?: boolean } = {},
 ): Promise<'read' | null> {
   const byCheck = CHECK_BY_ID_OPS.includes(opName);
   const needed = requiredPlanForOp(opName, input);
@@ -248,7 +246,6 @@ export async function applyPlanModuleGate(
     if (!s[0] || !MARCHES_CHECK_SUBJECTS.includes(s[0].subject_type)) return null;
   }
   if (!isPlanReadOp(opName)) throw new ApiError(403, 'plan_module_locked');
-  if (!opts.inBatch && !opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
   return 'read';
 }
 
@@ -266,6 +263,7 @@ export interface GateOp {
  * itself typed in the last ACCOUNT_STEP_UP_MS (5 minutes). For runOp, runBatch's entry, and every step of a batch.
  */
 export function checkCaller(session: Session, op: GateOp, now: Date): void {
+  if (op.name === 'onboarding.welcome_once' && !session.customerSessionHash) throw new ApiError(403, 'forbidden_role');
   if (session.isShop && !op.shop) throw new ApiError(403, 'forbidden_role');
   if (op.stepUp && !(ACCOUNT_STEP_UP_OPS.has(op.name) ? accountStepUpFresh(session, now) : stepUpFresh(session, now))) {
     throw new ApiError(401, 'pin_required');
@@ -288,6 +286,7 @@ export async function enterAsCaller(
 ): Promise<{ session: Session; access: PlanAccess; lockedRead: boolean }> {
   const session = await deps.sessions(conn, token);
   if (!session) throw new ApiError(401, 'no_session');
+  if (batch && planOnboardingWriteAllowed(op.name)) throw new ApiError(403, 'forbidden_role');
   checkCaller(session, op, deps.now());
   // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
   // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
@@ -296,7 +295,8 @@ export async function enterAsCaller(
   await setUserContext(conn, session);
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);
-  const lockedRead = (await applyPlanModuleGate(conn, op.name, input, { ...opts, inBatch: batch })) === 'read';
+  const lockedRead = (await applyPlanModuleGate(conn, op.name, input)) === 'read';
+  if (lockedRead && !opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
   return { session, access, lockedRead };
 }
 
@@ -311,9 +311,26 @@ function outputOf(entry: RegistryEntry, rows: Record<string, unknown>[]): unknow
 /** Resolve server-only parameters after the caller gates, inside the same transaction. */
 async function opStatement(deps: ExecDeps, conn: DbConn, session: Session, entry: RegistryEntry, input: unknown) {
   const args = entry.prepare
-    ? await entry.prepare(input as never, { conn, companyId: session.companyId, filesMasterKey: deps.filesMasterKey ?? null })
+    ? await entry.prepare(input as never, {
+      conn,
+      companyId: session.companyId,
+      filesMasterKey: deps.filesMasterKey ?? null,
+      customerSessionHash: session.customerSessionHash ?? null,
+    })
     : entry.params(input as never);
   return conn.query<Record<string, unknown>>(entry.sql, args);
+}
+
+/** A read-only violation in a locked module uses the trial error only if the trial itself restricts access. */
+async function runStatement<T>(work: () => Promise<T>, access: PlanAccess, lockedRead: boolean): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    if (lockedRead && access === 'full' && (err as { code?: unknown } | null)?.code === '25006') {
+      throw new ApiError(403, 'plan_module_locked');
+    }
+    throw err;
+  }
 }
 
 /** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
@@ -322,14 +339,7 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
   try {
     rows = await inTransaction(deps.pool, async (conn) => {
       const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, entry.op, input, opts);
-      try {
-        return await opStatement(deps, conn, session, entry, input);
-      } catch (err) {
-        // A locked module's read that tried to write (the read list is wrong for it): the plan refuses
-        // it, not the trial (the company's own plan is full).
-        if (lockedRead && access === 'full' && (err as { code?: unknown } | null)?.code === '25006') throw new ApiError(403, 'plan_module_locked');
-        throw err;
-      }
+      return runStatement(() => opStatement(deps, conn, session, entry, input), access, lockedRead);
     });
   } catch (err) {
     // query_canceled by the 15 s cut: the activation of a big company (or its dry run) is meant for the server's
@@ -377,7 +387,7 @@ export interface BatchTx {
   attempt<T>(work: () => Promise<T>): Promise<Attempt<T>>;
 }
 
-export interface BatchOptions extends RunOpOptions {
+export interface BatchOptions extends Pick<RunOpOptions, 'requireFullPlan'> {
   /** false = dry run: the same steps, the transaction ends with ROLLBACK. */
   commit: boolean;
   /**
@@ -404,11 +414,13 @@ export async function runBatch<T>(
   return inTransaction(
     deps.pool,
     async (conn) => {
-      const { session, access } = await enterAsCaller(conn, deps, token, batch, batchInput, opts, true);
+      const planOptions = { requireFullPlan: opts.requireFullPlan };
+      const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, batch, batchInput, planOptions, true);
       let savepoints = 0;
       const tx: BatchTx = {
         session,
         async run(entry, input) {
+          if (planOnboardingWriteAllowed(entry.op.name)) throw new ApiError(403, 'forbidden_role');
           if (!opts.allowEntry(entry)) throw new Error(`batch_entry_refused:${entry.op.name}`);
           if (ONLINE_ONLY_BANK_WRITES.has(entry.op.name)) throw new ApiError(409, 'bank_write_online_only');
           const parsed = entry.op.input.safeParse(input);
@@ -416,11 +428,24 @@ export async function runBatch<T>(
           checkCaller(session, entry.op, deps.now());
           // A full plan stays full for this transaction; otherwise the step's own name decides (a
           // read-only plan already made the whole transaction READ ONLY at entry).
-          if (access !== 'full') await applyPlanGate(conn, entry.op.name, opts, parsed.data);
+          if (access !== 'full') await applyPlanGate(conn, entry.op.name, planOptions, parsed.data);
           await applyPackGate(conn, entry.op.name, parsed.data);
-          await applyPlanModuleGate(conn, entry.op.name, parsed.data, { ...opts, inBatch: true });
-          const rows = await opStatement(deps, conn, session, entry, parsed.data);
-          return outputOf(entry, rows);
+          const stepLockedRead = (await applyPlanModuleGate(conn, entry.op.name, parsed.data)) === 'read';
+          const work = () => opStatement(deps, conn, session, entry, parsed.data);
+          if (!stepLockedRead || lockedRead || access !== 'full') {
+            return outputOf(entry, await runStatement(work, access, lockedRead || stepLockedRead));
+          }
+          // READ ONLY is scoped to this step. Rolling back to the savepoint restores transaction
+          // mode and releases any locks the read acquired before neighbouring steps continue.
+          const name = `plan_read_${++savepoints}`;
+          await conn.query(`SAVEPOINT ${name}`);
+          try {
+            await conn.query('SET TRANSACTION READ ONLY');
+            return outputOf(entry, await runStatement(work, access, true));
+          } finally {
+            await conn.query(`ROLLBACK TO SAVEPOINT ${name}`);
+            await conn.query(`RELEASE SAVEPOINT ${name}`);
+          }
         },
         async attempt(work) {
           // a fixed name from a counter: never client text

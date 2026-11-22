@@ -31,26 +31,36 @@ export const planStatus = defineOp({
   shop: true,
 });
 
-/** The ops a BLOCKED company may still run (the lock page needs them). Pinned by api/test/plan-trial.test.ts. */
-export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze(['plan.status', 'me.permissions', 'me.company']);
+// Onboarding: only the two guide flags and the session-bound welcome claim may
+// write on a limited account. The executor refuses these operations in batches.
+const PLAN_ONBOARDING_WRITES = ['onboarding.set_later', 'onboarding.hide', 'onboarding.welcome_once'] as const;
 
-/**
- * The only writes a READ-ONLY company may still make (never when blocked), each with its own rule in
- * planReadOnlyWriteAllowed: devices.revoke (a lost or stolen phone), people.set_active ONLY with
- * active = false (removing a person; re-activating stays refused). Their permission / PIN rules are
- * unchanged. Pinned by api/test/setup-ops.test.ts and api/test/plan-trial.test.ts.
- */
-export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze(['devices.revoke', 'people.set_active']);
+export function planOnboardingWriteAllowed(opName: string): boolean {
+  return PLAN_ONBOARDING_WRITES.some((name) => name === opName);
+}
+
+/** The only ops a blocked company may run. */
+export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze([
+  'plan.status', 'me.permissions', 'me.company',
+  // Onboarding
+  'onboarding.status', ...PLAN_ONBOARDING_WRITES,
+]);
+
+/** The only writes a read-only company may make directly. */
+export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze([
+  'devices.revoke', 'people.set_active',
+  // Onboarding
+  ...PLAN_ONBOARDING_WRITES,
+]);
 
 /** True when this op with this (already validated) input may write for a read-only company. */
 export function planReadOnlyWriteAllowed(opName: string, input: unknown): boolean {
-  if (opName === 'devices.revoke') return true;
+  if (opName === 'devices.revoke' || planOnboardingWriteAllowed(opName)) return true;
   if (opName === 'people.set_active') {
     return typeof input === 'object' && input !== null && (input as { active?: unknown }).active === false;
   }
   return false;
 }
-
 
 export const PLAN_TIER_RANK: Record<PlanTierValue, number> = {
   atelier: 1,
@@ -136,13 +146,13 @@ export const MARCHES_CHECK_SUBJECTS: readonly string[] = Object.freeze([
   'decompte_approved',
 ]);
 
-export const MARCHES_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee']);
+export const MARCHES_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee', 'public_contract', 'decompte']);
 /**
  * Chatter / notes / activities / followers / record documents on a Pro-only record (CRM opportunity,
- * project and its tasks (a chantier's thread is its project's), production run). Writes need 'pro';
+ * product, project and its tasks (a chantier's thread is its project's), production run). Writes need 'pro';
  * reads follow the read rule (isPlanReadOp).
  */
-export const PRO_RECORD_TYPES: readonly string[] = Object.freeze(['opportunity', 'project', 'project_task', 'production_run']);
+export const PRO_RECORD_TYPES: readonly string[] = Object.freeze(['opportunity', 'project', 'project_task', 'production_run', 'product']);
 export const MARCHES_IMPORT_TARGETS: readonly string[] = Object.freeze(['tender_lines']);
 
 /** Op prefixes requiring at least the Pro plan (manufacturing, sites, timekeeping, wholesale, CRM, projects). */
@@ -233,20 +243,283 @@ export function requiredPlanForOp(opName: string, input: unknown): PlanTierValue
   return null;
 }
 
-/**
- * Decision of 2026-11-21 (gate writes, not reads): after a downgrade a company still reads and exports
- * what it wrote in a locked module. These op names are reads (list / get / pdf / export / reports):
- * the gate lets them run, in a READ ONLY transaction (PostgreSQL refuses any write: 403
- * plan_module_locked, so a name listed here by mistake still writes nothing). Every other op of a
- * locked module is a write: 403 plan_module_locked before its SQL. api/test/plan-gate-reads.test.ts
- * keeps this rule equal to the read list of the API tests for every locked op.
- */
-const PLAN_READ_VERBS =
-  /\.(list|get|aggregate|calendar|summary|thread|waiting|status|mine|items|moves|suggest|remaining|progress|journal|sheet|sheet_get|month|export|preview|board|open|cost_lines|capacity|digest|patterns|similar|price_position|paper_alerts|alerts_list|history_list|profile_get|match_link|expiring|dossier|for_record|without_cnss|my_sites|to_confirm|proposals|tender_bordereau|credit_holds|customers|orders|quotes|quote_get|record_documents)$/;
+// F2: A locked module still allows these explicit reads. Every other name defaults to a write.
+// The executor also puts locked reads in a READ ONLY transaction.
+export const PLAN_READ_OPS: readonly string[] = Object.freeze([
+  'account.get',
+  'accounting.dashboard',
+  'activities.for_record',
+  'activities.mine',
+  'activities.my_summary',
+  'activity_types.list',
+  'ai.budget',
+  'ai.usage_summary',
+  'ai_connections.list',
+  'ai_connections.mine',
+  'ai_connectors.settings',
+  'ai_proposals.get',
+  'ai_proposals.list',
+  'ai_tool_calls.list',
+  'amendments.list',
+  'attachements.get',
+  'attachements.list',
+  'attendance.export',
+  'attendance.list',
+  'attendance.month',
+  'attendance.my_sites',
+  'attendance.sheet_get',
+  'attendance.without_cnss',
+  'bank_accounts.list',
+  'bank_deposits.get',
+  'bank_deposits.list',
+  'bank_statements.accounts',
+  'bank_statements.lines',
+  'bank_statements.list',
+  'bank_statements.matches',
+  'bank_statements.proposals',
+  'barcodes.list',
+  'batches.list',
+  'batches.suggest',
+  'bills.get',
+  'bills.late_list',
+  'bills.list',
+  'cash.registers',
+  'chantiers.aggregate',
+  'chantiers.get',
+  'chantiers.list',
+  'chantiers.progress',
+  'chatter.summary',
+  'chatter.thread',
+  'checks.get',
+  'checks.waiting',
+  'company.legal_get',
+  'company_qualifications.list',
+  'connectors.produced_items',
+  'contract_lines.list',
+  'contract_term_sets.list',
+  'contracts.dossier',
+  'contracts.get',
+  'contracts.list',
+  'crm_lost_reasons.list',
+  'crm_stages.list',
+  'crm_tags.list',
+  'customer_prices.list',
+  'customers.credit_check',
+  'customers.credit_colour',
+  'customers.credit_hold',
+  'customers.exposure',
+  'customers.get',
+  'customers.get_mail',
+  'customers.list',
+  'customers.statement',
+  'decomptes.get',
+  'decomptes.list',
+  'deliveries.get',
+  'deliveries.list',
+  'delivery_returns.get',
+  'delivery_returns.list',
+  'delivery_zones.list',
+  'devices.list',
+  'discount_limits.list',
+  'documents.legal',
+  'documents.legal_purchase',
+  'documents.tender_bordereau',
+  'drive.record_documents',
+  'drive.retention',
+  'drive.usage',
+  'drive_documents.aggregate',
+  'drive_documents.get',
+  'drive_documents.list',
+  'drive_events.list',
+  'drive_folders.get',
+  'drive_folders.list',
+  'drive_tags.list',
+  'drive_versions.list',
+  'employees.faces',
+  'employees.list',
+  'employees.missing_photo',
+  'enrolments.list',
+  'expenses.get',
+  'expenses.list',
+  'files.face_placeholder',
+  'files.get',
+  'files.open_face',
+  'files.open_inbox',
+  'followers.list',
+  'guarantees.get',
+  'guarantees.list',
+  'holdbacks.list',
+  'imports.cells',
+  'imports.get',
+  'imports.head',
+  'imports.list',
+  'imports.precheck',
+  'imports.refs_find',
+  'imports.refused_cells',
+  'imports.rows',
+  'imports.targets',
+  'inbox.bin_list',
+  'inbox.counts',
+  'inbox.get',
+  'inbox.list',
+  'instruments.list',
+  'invoices.aggregate',
+  'invoices.get',
+  'invoices.list',
+  'items.find_by_code',
+  'items.get',
+  'items.list',
+  'items.packaging',
+  'items.purchase_history',
+  'ledger.account_lines',
+  'ledger.accounts',
+  'ledger.balance_sheet',
+  'ledger.checks',
+  'ledger.close_checklist',
+  'ledger.cpc',
+  'ledger.entries',
+  'ledger.entry_get',
+  'ledger.journals',
+  'ledger.partner_checks',
+  'ledger.partner_ledger',
+  'ledger.periods',
+  'ledger.rules',
+  'ledger.settings',
+  'ledger.trial_balance',
+  'ledger.vat_deductions',
+  'ledger.vat_deductions_csv',
+  'ledger.vat_return',
+  'locations.list',
+  'mail.outbox_list',
+  'mail.prefs_get',
+  'mail.settings_get',
+  'marches_reco.alerts_list',
+  'marches_reco.capacity',
+  'marches_reco.digest',
+  'marches_reco.get',
+  'marches_reco.history_list',
+  'marches_reco.list',
+  'marches_reco.paper_alerts',
+  'marches_reco.patterns',
+  'marches_reco.price_position',
+  'marches_reco.profile_get',
+  'marches_reco.similar',
+  'me.company',
+  'me.permissions',
+  'members.pick',
+  'notices.mine',
+  'notices.owner_admins',
+  'notices.owner_not_activated',
+  'opportunities.aggregate',
+  'opportunities.get',
+  'opportunities.list',
+  'orders.aggregate',
+  'orders.calendar',
+  'orders.get',
+  'orders.list',
+  'packagings.list',
+  'partners.index',
+  'payables.aging',
+  'payments.get',
+  'payments.list',
+  'people.list',
+  'plan.legacy',
+  'plan.status',
+  'plan.summary',
+  'price_lists.get',
+  'price_lists.list',
+  'price_lists.preview',
+  'prices.for_line',
+  'products.get',
+  'products.list',
+  'project_lots.list',
+  'project_tags.list',
+  'projects.aggregate',
+  'projects.cost_lines',
+  'projects.get',
+  'projects.journal',
+  'projects.list',
+  'projects.sheet',
+  'public_buyers.list',
+  'public_payments.list',
+  'purchase_orders.aggregate',
+  'purchase_orders.calendar',
+  'purchase_orders.get',
+  'purchase_orders.kpis',
+  'purchase_orders.list',
+  'purchase_orders.remaining',
+  'quotes.aggregate',
+  'quotes.calendar',
+  'quotes.get',
+  'quotes.list',
+  'quotes.margin_analysis',
+  'receipts.get',
+  'receipts.list',
+  'receivables.aging',
+  'receptions.list',
+  'recovery.get',
+  'rep.credit_holds',
+  'rep.customers',
+  'rep.orders',
+  'rep.quote_get',
+  'rep.quotes',
+  'rep_scopes.list',
+  'roles.assignable',
+  'roles.list',
+  'runs.get',
+  'runs.list',
+  'runs.open',
+  'service_orders.list',
+  'shopfloor.board',
+  'site_requests.get',
+  'site_requests.list',
+  'stock.items',
+  'stock.moves',
+  'stock.on_hand',
+  'stock.openings',
+  'stock.reorder',
+  'supplier_payments.get',
+  'supplier_payments.list',
+  'suppliers.get',
+  'suppliers.list',
+  'task_stages.list',
+  'tasks.aggregate',
+  'tasks.calendar',
+  'tasks.get',
+  'tasks.list',
+  'tender_lines.list',
+  'tender_notices.get',
+  'tender_notices.list',
+  'tender_notices.match_link',
+  'tender_notices.status',
+  'tender_requirements.list',
+  'tender_templates.list',
+  'tenders.aggregate',
+  'tenders.calendar',
+  'tenders.get',
+  'tenders.list',
+  'timesheets.aggregate',
+  'timesheets.list',
+  'transfers.get',
+  'transfers.list',
+  'units.list',
+  'usages.to_confirm',
+  'vat.rates',
+  'vat.summary',
+  'vault.expiring',
+  'voice.status',
+  'voice_chat.status',
+  'workers.identity_check',
+  'workers.list',
+  'workers.proposals',
+  // Onboarding
+  'onboarding.status',
+  'company.onboarding_get',
+]);
+const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 
-/** True when `opName` only reads (see PLAN_READ_VERBS). */
 export function isPlanReadOp(opName: string): boolean {
-  return PLAN_READ_VERBS.test(opName);
+  return planReadOps.has(opName);
 }
 
 /**

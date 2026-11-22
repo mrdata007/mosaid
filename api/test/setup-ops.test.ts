@@ -14,7 +14,7 @@
 //     her PIN, and is refused when touching the owner
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
-import { PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW } from '@erp/contract';
+import { PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW, planOnboardingWriteAllowed } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
 import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
@@ -1158,6 +1158,13 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bank_statements.proposals': async () => ({ lineId: randomUUID() }),
   'bank_statements.grid': async () => ({ clientEventId: randomUUID(), accountId: randomUUID(), start: '2026-01-01',
     end: '2026-01-31', opening: '0', closing: '0', rows: [] }),
+  // Onboarding
+  'onboarding.status': async () => ({}),
+  'onboarding.set_later': async () => ({ key: 'team', later: false }),
+  'onboarding.hide': async () => ({}),
+  'onboarding.welcome_once': async () => ({}),
+  'company.onboarding_get': async () => ({}),
+  'company.set_onboarding': async () => ({ vatLabel: null }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -1297,7 +1304,8 @@ describe('matrix through the API: every op x every template role = its declared 
         // (it may still be a business answer such as run_closed). A bad body or a bug would show here.
         expect([e.op.name, res.status === 500 || res.body.code === 'invalid_input']).toEqual([e.op.name, false]);
         got[e.op.name] = res.status === 403 && res.body.code === 'forbidden_role' ? 'deny' : 'allow';
-        want[e.op.name] = allowedFor(r, e.guard) ? 'allow' : 'deny';
+        // Onboarding welcome requires a real customer session, unlike the matrix fixtures.
+        want[e.op.name] = e.op.name !== 'onboarding.welcome_once' && allowedFor(r, e.guard) ? 'allow' : 'deny';
       }
       expect(got).toEqual(want);
       // ~270 ops per role since 0066: over the 30 s default on a loaded machine (as db permission-matrix).
@@ -1393,7 +1401,11 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 
   it('read-only (trial ended 5 days ago): every read op runs; devices.revoke works; every other write is refused (one per module changes no row)', async () => {
-    expect([...PLAN_READ_ONLY_WRITE_ALLOW]).toEqual(['devices.revoke', 'people.set_active']);
+    expect([...PLAN_READ_ONLY_WRITE_ALLOW]).toEqual([
+      'devices.revoke', 'people.set_active',
+      // Onboarding
+      'onboarding.set_later', 'onboarding.hide', 'onboarding.welcome_once',
+    ]);
     await setEnd(-5);
     try {
       const k = tok(A, 'owner');
@@ -1416,6 +1428,9 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
           expect([name, (body as { active: boolean }).active, res.status]).toEqual([name, false, 200]);
           const again = await op(name, k, { ...body, active: true });
           expect([name, again]).toEqual([name, { status: 403, body: { code: 'account_read_only' } }]);
+        } else if (planOnboardingWriteAllowed(name)) {
+          expect([name, res.status]).toEqual([name, name === 'onboarding.welcome_once' ? 403 : 200]);
+          if (name === 'onboarding.welcome_once') expect(res.body.code).toBe('forbidden_role');
         } else if (PLAN_READ_ONLY_WRITE_ALLOW.includes(name)) {
           expect([name, res.status]).toEqual([name, 200]);
           const d = await t.asAdmin((q) => q<{ r: boolean }>('SELECT revoked_at IS NOT NULL AS r FROM enrolled_devices WHERE id = $1', [(body as { deviceId: string }).deviceId]));
@@ -1439,7 +1454,12 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   }, 240_000);
 
   it('blocked (trial ended 31 days ago): only PLAN_BLOCKED_ALLOW runs; every other op -> 403 account_blocked', async () => {
-    expect([...PLAN_BLOCKED_ALLOW].sort()).toEqual(['me.company', 'me.permissions', 'plan.status']);
+    expect([...PLAN_BLOCKED_ALLOW].sort()).toEqual([
+      'me.company', 'me.permissions',
+      // Onboarding
+      'onboarding.hide', 'onboarding.set_later', 'onboarding.status', 'onboarding.welcome_once',
+      'plan.status',
+    ]);
     await setEnd(-31);
     try {
       const got: Record<string, string> = {};
@@ -1447,7 +1467,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
       for (const e of REGISTRY.values()) {
         const res = await op(e.op.name, tok(A, 'owner'), await BODIES[e.op.name]!());
         got[e.op.name] = res.status === 200 ? 'ok' : `${res.status}:${res.body.code}`;
-        want[e.op.name] = PLAN_BLOCKED_ALLOW.includes(e.op.name) ? 'ok' : '403:account_blocked';
+        want[e.op.name] = e.op.name === 'onboarding.welcome_once' ? '403:forbidden_role'
+          : PLAN_BLOCKED_ALLOW.includes(e.op.name) ? 'ok' : '403:account_blocked';
       }
       expect(got).toEqual(want);
       expect(got['devices.revoke']).toBe('403:account_blocked');

@@ -19,8 +19,9 @@ import {
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
-import bannerArt from '../../assets/dashboard-bars.webp';
+import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
@@ -41,7 +42,7 @@ import {
   TruckIcon,
 } from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
-import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { Empty, ErrorBoundary, ErrorState, Loading } from '../../views/states/states';
 import { TalkToSaid } from '../../voice-chat/TalkToSaid';
 import { checksWaitingAny } from '../verification/logic';
 import {
@@ -53,6 +54,7 @@ import {
   TARGETS,
   targetUrl,
   TILE_ICON,
+  urgentStrip,
   wanted,
   writeHomeStart,
   type Deadline,
@@ -138,6 +140,7 @@ function Line({ line }: { line: TileLine }) {
 }
 
 const SLASH = ' / ';
+const DOT = ' · ';
 
 /** Marchés recommandés: the picks of the week, J-n · score · object. */
 function Picks({ picks }: { picks: Pick[] }) {
@@ -289,6 +292,11 @@ export function AccueilPage() {
   const company = useOp(meCompany, {}, { enabled: !showStubs() });
   useEffect(() => markAccueilSeen(), []);
 
+  const plan = usePlan();
+  const guide = (plan?.isOwner || company.data?.isOwner || granted.has('users.manage')) && (
+    <ErrorBoundary fallback={() => null}><AccueilGuideCard /></ErrorBoundary>
+  );
+
   const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
   const checks = useOp(checksWaitingAny, {}, { enabled: w.checks });
   const kpis = useOp(purchaseOrdersKpis, {}, { enabled: w.kpis });
@@ -389,17 +397,29 @@ export function AccueilPage() {
     <div className="o-accueil-view">
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
-        {showStubs() ? <><TalkToSaid />{body()}</> : (
+        {showStubs() ? <><TalkToSaid />{guide}{body()}</> : (
           <div className="design-workspace">
             <div className="design-work-main">
-              <div className="design-banner">
-                <div>
-                  <span>{company.data?.name ?? t('title')}</span>
-                  <h1>{t('overview')}</h1>
-                  <Link to={granted.has('sales.view') ? '/a/ventes/devis' : '/apps'}>{granted.has('sales.view') ? t('openQuotes') : shellText('apps')}</Link>
-                </div>
-                <img src={bannerArt} alt={''} />
-              </div>
+              {guide}
+              {(() => {
+                const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
+                const to = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null;
+                if (urgent) {
+                  const text = (
+                    <span>
+                      {t('urgent', { count: urgent.count })}
+                      {DOT}
+                      <Money centimes={urgent.centimes} />
+                    </span>
+                  );
+                  return (
+                    <div className="design-strip" data-urgent="">
+                      {to ? <Link to={to}>{text}</Link> : text}
+                    </div>
+                  );
+                }
+                return null; // Ali 2026-11-22: no greeting line, the strip only shows something urgent
+              })()}
               {body()}
             </div>
             <aside className="design-work-side" aria-label={shellText('profile')}>

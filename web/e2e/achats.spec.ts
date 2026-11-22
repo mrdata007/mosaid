@@ -3,7 +3,7 @@
 // produits with the PIN (one event id kept across the PIN retry), the receipt, Fournisseurs, the purchase
 // history of a product, Analyse des achats; A3d: printed numbers, the activity clock, the late tile, priced lines
 // (an older typed line read only), Créer une facture, Aperçu and the receipts of one order.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { receiptsPost } from '@erp/contract';
 import { failure } from '../src/api/transport';
 import { FORM_POS } from '../src/apps/achats/fixtures';

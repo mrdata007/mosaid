@@ -160,12 +160,18 @@ describe('search', () => {
     await waitFor(() => expect(screen.queryByText('Client : Safi')).toBeNull());
   });
 
-  it('a search with no match -> empty state, search still there', async () => {
-    const { user } = renderList();
+  it('an empty search offers permitted sibling screens and a return to the unfiltered records', async () => {
+    const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
     await user.type(screen.getByRole('combobox', { name: 'Rechercher...' }), 'Personne{Enter}');
     expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
     expect(screen.getByText('Client : Personne')).toBeInTheDocument();
+    const related = screen.getByRole('navigation', { name: 'Autres écrans · Ventes' });
+    expect(within(related).getByRole('link', { name: 'Ouvrir Commandes' })).toHaveAttribute('href', '/a/ventes/commandes');
+    await user.click(screen.getByRole('button', { name: 'Effacer la recherche et les filtres' }));
+    await waitFor(() => expect(lastQuery()).toMatchObject({ filters: [], search: null, offset: 0 }));
+    expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Autres écrans · Ventes' })).toBeNull();
   });
 
   it('panel: Enter opens, arrows move, Enter toggles a filter, Esc closes and returns focus', async () => {

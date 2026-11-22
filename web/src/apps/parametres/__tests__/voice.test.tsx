@@ -92,10 +92,10 @@ describe('spend level', () => {
 });
 
 describe('Voix card', () => {
-  it('owner: one voice tile (Said, no choice), the spend bar; the name Badr / Ghalia appears nowhere', async () => {
+  it('owner: one voice tile (Mosaid IA, no choice), the spend bar; the name Badr / Ghalia appears nowhere', async () => {
     const { calls } = renderCard();
-    expect(await screen.findByRole('img', { name: /^Said/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Said/ })).toBeNull();
+    expect(await screen.findByRole('img', { name: /^Mosaid IA/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Mosaid IA/ })).toBeNull();
     expect(screen.queryByText(/Badr|Ghalia/)).toBeNull();
     const bar = screen.getByRole('meter', { name: /dépense vocale/i });
     expect(bar).toHaveAttribute('aria-valuenow', '20');
@@ -113,8 +113,8 @@ describe('Voix card', () => {
 
   it('a non-owner sees the voice, no spend bar, and cannot change the voice', async () => {
     const { calls } = renderCard({ status: { ...BASE }, permissions: ['users.manage'] });
-    expect(await screen.findByRole('img', { name: /^Said/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Said/ })).toBeNull();
+    expect(await screen.findByRole('img', { name: /^Mosaid IA/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Mosaid IA/ })).toBeNull();
     expect(screen.queryByRole('meter')).toBeNull();
     expect(calls('company.set_voice')).toHaveLength(0);
   });
@@ -131,7 +131,7 @@ describe('Voix card', () => {
 
   it('the shop phone has no language tiles', async () => {
     renderCard({ status: { ...BASE }, permissions: ['stock.view_movements', 'production.draft'] });
-    expect(await screen.findByRole('img', { name: /^Said/ })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /^Mosaid IA/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Darija/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Français/ })).toBeNull();
   });
@@ -140,7 +140,7 @@ describe('Voix card', () => {
     const audio = fakeAudio();
     const fetchFn = packFetch();
     const { user, calls } = renderCard({ status: { ...OWNER_STATUS, language: 'fr' }, deps: { fetchFn, makeAudio: audio.make } });
-    const play = await screen.findByRole('button', { name: /Écouter Said/ });
+    const play = await screen.findByRole('button', { name: /Écouter Mosaid IA/ });
     expect(audio.played).toEqual([]);
     await user.click(play);
     const id = phraseClipId('voice.sample', 'fr', 0);
@@ -151,7 +151,7 @@ describe('Voix card', () => {
 
   it('a pack out of reach: that ▶ is crossed out, the card still works', async () => {
     const { user, calls } = renderCard({ deps: { fetchFn: packFetch(['badr']), makeAudio: fakeAudio().make } });
-    const play = await screen.findByRole('button', { name: /Écouter Said/ });
+    const play = await screen.findByRole('button', { name: /Écouter Mosaid IA/ });
     await user.click(play);
     await waitFor(() => expect(play).toHaveAttribute('data-off', 'true'));
     expect(play.getAttribute('title')).toMatch(/pas disponible/i);
@@ -162,7 +162,7 @@ describe('Voix card', () => {
     const down = ['badr'];
     const audio = fakeAudio();
     const { user } = renderCard({ deps: { fetchFn: packFetch(down), makeAudio: audio.make } });
-    const play = await screen.findByRole('button', { name: /Écouter Said/ });
+    const play = await screen.findByRole('button', { name: /Écouter Mosaid IA/ });
     await user.click(play);
     await waitFor(() => expect(play).toHaveAttribute('data-off', 'true'));
     expect(play).not.toBeDisabled();
@@ -197,6 +197,6 @@ describe('Paramètres généraux', () => {
       </SessionGate>,
     );
     const section = await screen.findByRole('region', { name: 'Voix' });
-    expect(await within(section).findByRole('img', { name: /^Said/ })).toBeInTheDocument();
+    expect(await within(section).findByRole('img', { name: /^Mosaid IA/ })).toBeInTheDocument();
   });
 });

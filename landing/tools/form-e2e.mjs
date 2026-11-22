@@ -4,12 +4,12 @@
 // local API by ?api=...; without JavaScript requests to https://api.mosaid.ma are re-sent to the
 // local API by the test browser (route.fetch), so nothing ever leaves this computer.
 import { createRequire } from 'node:module';
-const require = createRequire('C:/dev/moussaid/web/package.json');
+const require = createRequire(new URL('../../web/package.json', import.meta.url));
 const { chromium, devices } = require('@playwright/test');
 const [site, api, out] = process.argv.slice(2);
 const res = [];
 const ok = (name, pass, info = '') => res.push(`${pass ? 'PASS' : 'FAIL'}  ${name}${info ? '  (' + info + ')' : ''}`);
-const b = await chromium.launch({ channel: 'chrome' });
+const b = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : { channel: 'chrome' });
 const stamp = Date.now();
 const fill = async (p, email, ice = '001234567000089') => {
   const f = (n) => `form[data-demo-form] [name="${n}"]`;
@@ -26,7 +26,7 @@ let p = await ctx.newPage(); watch(p);
 await p.goto(`${site}/?api=${api}`, { waitUntil: 'networkidle' });
 await p.click('.nav__cta a'); await p.waitForTimeout(300);
 ok('FR: dialog opens with the form', await p.isVisible('#demo #f-prenom'));
-ok('FR: title', (await p.textContent('#demo-title')).trim() === 'Parlez à notre équipe');
+ok('FR: title', (await p.textContent('#demo-title')).trim() === 'Demandez vos 30 jours d’essai');
 await p.click('#demo button[type=submit]'); await p.waitForTimeout(200);
 const invalid = await p.$$eval('#demo [aria-invalid="true"]', (e) => e.map((x) => x.name));
 ok('FR: empty submit marks the 6 required fields', invalid.length === 6, invalid.join(','));
@@ -58,7 +58,7 @@ ctx = await b.newContext(o);
 p = await ctx.newPage(); watch(p);
 await p.goto(`${site}/ar.html?api=${api}`, { waitUntil: 'networkidle' });
 await p.click('.hero__cta'); await p.waitForTimeout(300);
-ok('AR: dialog title in Arabic', (await p.textContent('#demo-title')).trim() === 'تحدّث مع فريقنا');
+ok('AR: dialog title in Arabic', (await p.textContent('#demo-title')).trim() === 'اطلب تجربتك المجانية لمدة 30 يوماً');
 await p.click('#demo button[type=submit]'); await p.waitForTimeout(200);
 ok('AR: field error in Arabic', ((await p.textContent('#err-prenom')) || '').includes('إلزامي'));
 await fill(p, `ar.${stamp}@exemple.ma`);

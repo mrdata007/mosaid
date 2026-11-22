@@ -4,7 +4,7 @@
 // and validated in "À valider", the close refused while hours wait (decision 13) and allowed after, and the role run
 // (owner sees the Bilan, admin sees no Bilan and sends no projects.sheet, ventes has no Journal). Gate 3 baselines
 // of the main screens (desktop).
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './settled';
 import { mePermissions, tasksSetStage } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';

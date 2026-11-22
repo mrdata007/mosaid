@@ -2,7 +2,7 @@
 // on À faire, a new run, Clôturer refused while a line waits then done once it is decided, the run's Vue
 // d'ensemble (minutes, no labour without costs.view), Consommations à valider, Atelier en direct, a product's steps.
 // Gate 3 baselines of the main screens (desktop).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions, runsClose, runsCreate, usagesConfirm } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';

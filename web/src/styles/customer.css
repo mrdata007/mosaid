@@ -268,6 +268,30 @@ html[data-customer]:lang(ar) {
   min-block-size: 44px;
   padding: 6px;
 }
+/* Short windows: the app list keeps its own scroll area and the review card shrinks to one line, so it never covers an app. */
+.design-destinations {
+  flex: 1 1 auto;
+}
+.design-review {
+  flex: none;
+}
+@media (height < 52rem) {
+  .design-brand {
+    margin-block-end: 12px;
+  }
+  .design-review .o-navbar__item {
+    min-block-size: 44px;
+    padding: 6px 10px;
+  }
+  .design-rail-foot {
+    padding-block-start: 8px;
+  }
+}
+@media (height < 34rem) {
+  .design-review {
+    display: none;
+  }
+}
 [data-customer] .design-header {
   min-block-size: 64px;
   block-size: auto;
@@ -773,7 +797,7 @@ html[data-customer]:lang(ar) {
   }
   .design-heading time,
   .design-heading span {
-    font-size: 12px;
+    font-size: 13px;
   }
   .design-search,
   .design-header .o-navbar__item,
@@ -839,7 +863,7 @@ html[data-customer]:lang(ar) {
   }
   [data-customer] .design-metrics .o-accueil__line:first-child {
     inset-inline-end: 6px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .design-ranges button,
   .design-banner a,
@@ -893,6 +917,8 @@ html[data-customer]:lang(ar) {
   [data-customer] .design-metrics .o-accueil__tile:is(:hover, :focus-visible) .o-accueil__line:not(:first-child) {
     visibility: visible;
   }
+}
+@media (width >= 48em) and (height >= 52rem) {
   .design-review .o-navbar__item {
     min-block-size: 150px;
   }
@@ -967,7 +993,7 @@ html[data-customer][data-theme='dark'] {
   gap: 12px;
   margin-block-end: 6px;
   color: var(--design-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .design-chart-key span {
   display: inline-flex;
@@ -1086,7 +1112,7 @@ html[data-customer][dir='rtl'] {
 .design-upcoming small { display: block; }
 .design-upcoming small, .design-upcoming time, .design-upcoming p {
   color: var(--design-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .design-upcoming p { margin-block-start: 8px; }
 .design-said.mo-talk {
@@ -1128,10 +1154,347 @@ html[data-customer][dir='rtl'] {
   .design-workspace { display: flex; flex-direction: column; align-items: stretch; reading-flow: flex-visual; }
   .design-work-main, .design-work-side { display: contents; }
   .design-workspace > div > *, .design-workspace > aside > * { order: 3; }
-  .design-workspace .design-banner { order: 0; }
+  .design-workspace .mo-onboarding__card { order: -1; }
+  .design-workspace .design-strip { order: 0; }
   .design-workspace .design-said { order: 1; }
   .design-workspace .design-metrics { order: 2; }
   .design-workspace .design-profile { order: 4; }
   .design-workspace .design-summary { order: 5; }
   [data-customer] .design-work-main .design-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Accueil strip: overdue customer invoices. */
+.design-strip {
+  display: flex;
+  align-items: center;
+  min-block-size: 52px;
+  padding: 8px 18px;
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-radius);
+  background: var(--design-sheet);
+  color: var(--design-ink);
+  font-weight: 500;
+}
+.design-strip[data-urgent] {
+  border-color: color-mix(in srgb, var(--mo-danger-ink) 35%, var(--design-rule));
+  background: var(--mo-danger-bg);
+  color: var(--mo-danger-ink);
+}
+.design-strip a {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.design-strip + * {
+  margin-block-start: var(--design-gap);
+}
+[data-customer] small {
+  font-size: max(13px, 0.9em);
+}
+
+/* Short word next to the icon-only header buttons, on wide screens (the tooltip is on every size). */
+.design-hdr-label {
+  display: none;
+}
+@media (width >= 64em) {
+  .design-hdr-label {
+    display: inline;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .design-appearance button {
+    inline-size: auto;
+    gap: 6px;
+    padding-inline: 10px;
+    grid-auto-flow: column;
+  }
+  .design-header .o-navbar__icon {
+    gap: 6px;
+  }
+}
+
+/* ---- Raised buttons: one place, shared by every .o-btn and the round header controls. ---- */
+html[data-customer] {
+  --btn-lift: 0 1px 0 rgb(255 255 255 / 0.3) inset;
+  --btn-top: #5b4bff;
+  --btn-bottom: #3b2bf5;
+  --btn-top-hover: #6a5cff;
+  --btn-bottom-hover: #4636ff;
+  --btn-glow: rgb(59 43 245 / 0.55);
+  --btn2-top: #fff;
+  --btn2-bottom: #f0eff6;
+  --btn2-shadow: rgb(24 20 70 / 0.16);
+  --btn-danger-top: #d92d45;
+  --btn-danger-bottom: #b3152d;
+  --btn-danger-glow: rgb(179 21 45 / 0.5);
+  --btn-ease: 90ms ease-out;
+}
+html[data-customer][data-theme='dark'] {
+  --btn-lift: 0 1px 0 rgb(255 255 255 / 0.16) inset;
+  --btn-top: #4a3bec;
+  --btn-bottom: #2c1fb8;
+  --btn-top-hover: #5848ff;
+  --btn-bottom-hover: #3526d2;
+  --btn-glow: rgb(0 0 0 / 0.55);
+  --btn2-top: #34334b;
+  --btn2-bottom: #272639;
+  --btn2-shadow: rgb(0 0 0 / 0.5);
+  --btn-danger-top: #c4283f;
+  --btn-danger-bottom: #8f1024;
+  --btn-danger-glow: rgb(0 0 0 / 0.5);
+}
+
+html[data-customer] .o-btn--primary,
+html[data-customer] .o-btn--danger {
+  --depth: var(--btn-lift), 0 6px 14px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
+  box-shadow: var(--depth);
+}
+html[data-customer] .o-btn--danger {
+  --btn-top: var(--btn-danger-top);
+  --btn-bottom: var(--btn-danger-bottom);
+  --btn-top-hover: #e23b53;
+  --btn-bottom-hover: #c01a34;
+  --btn-glow: var(--btn-danger-glow);
+}
+html[data-customer] .o-btn--secondary,
+html[data-customer] .o-btn--outline,
+html[data-customer] .o-btn--light-primary,
+html[data-customer] .design-search,
+html[data-customer] .design-appearance,
+html[data-customer] .design-header .o-navbar__item {
+  --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px -1px var(--btn2-shadow);
+  border: 1px solid var(--design-rule);
+  background: linear-gradient(180deg, var(--btn2-top), var(--btn2-bottom));
+  color: var(--design-ink);
+  box-shadow: var(--depth);
+}
+html[data-customer][data-theme='dark'] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-appearance, .design-header .o-navbar__item) {
+  --depth: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 2px 4px -1px var(--btn2-shadow);
+}
+html[data-customer] .o-btn--outline {
+  border-color: var(--design-accent);
+  color: var(--design-selected-ink);
+}
+html[data-customer] .o-btn:is(.o-btn--primary, .o-btn--secondary, .o-btn--danger, .o-btn--outline, .o-btn--light-primary),
+html[data-customer] .design-search,
+html[data-customer] .design-header .o-navbar__item {
+  transition:
+    transform var(--btn-ease),
+    box-shadow var(--btn-ease),
+    background-color var(--btn-ease);
+}
+/* hover: a little brighter, a little more lift */
+html[data-customer] :is(.o-btn--primary, .o-btn--danger):hover:not(:disabled, [aria-disabled='true']) {
+  background: linear-gradient(180deg, var(--btn-top-hover), var(--btn-bottom-hover));
+  border-color: transparent;
+  --depth: var(--btn-lift), 0 9px 18px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
+  box-shadow: var(--depth);
+  transform: translateY(-1px);
+}
+html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-header .o-navbar__item):hover:not(:disabled, [aria-disabled='true']) {
+  background: linear-gradient(180deg, var(--btn2-top), var(--design-selected));
+  border-color: var(--design-edge);
+  --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 4px 8px -2px var(--btn2-shadow);
+  box-shadow: var(--depth);
+  transform: translateY(-1px);
+}
+/* pressed: the shadow shrinks, the button sits 1px lower */
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):active:not(:disabled, [aria-disabled='true']) {
+  transform: translateY(1px);
+  --depth: 0 1px 2px rgb(20 10 80 / 0.3), 0 2px 3px rgb(0 0 0 / 0.18) inset;
+  box-shadow: var(--depth);
+}
+/* disabled: flat, no shadow */
+html[data-customer] .o-btn:disabled,
+html[data-customer] .o-btn[aria-disabled='true']:not(.o-btn--link) {
+  box-shadow: none;
+  transform: none;
+}
+html[data-customer] :is(.o-btn--primary, .o-btn--danger):disabled {
+  background: var(--btn-bottom);
+}
+html[data-customer] :is(.o-btn--secondary, .o-btn--outline):disabled {
+  background: var(--btn2-bottom);
+}
+/* text links stay flat */
+html[data-customer] .o-btn--link {
+  background: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+/* keep the visible keyboard ring on top of the depth */
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):focus-visible {
+  box-shadow: var(--o-focus), var(--depth, none);
+}
+
+/* Round header buttons and segmented controls: the active one is raised indigo, the others stay soft. */
+html[data-customer] :is(.design-appearance button[aria-pressed='true'], .design-ranges button[aria-pressed='true']) {
+  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
+  color: #fff;
+  --depth: var(--btn-lift), 0 4px 9px -3px var(--btn-glow);
+  box-shadow: var(--depth);
+}
+html[data-customer] .design-appearance button[aria-pressed='true'] img {
+  filter: brightness(0) invert(1);
+}
+html[data-customer] .design-ranges {
+  background: linear-gradient(180deg, var(--design-inset), var(--design-rule));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12) inset;
+}
+html[data-customer] .design-ranges button:not([aria-pressed='true']) {
+  color: var(--design-ink);
+}
+html[data-customer] :is(.design-appearance button, .design-ranges button) {
+  transition:
+    transform var(--btn-ease),
+    box-shadow var(--btn-ease),
+    background-color var(--btn-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button) {
+    transition: background-color var(--btn-ease), box-shadow var(--btn-ease);
+  }
+  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):is(:hover, :active) {
+    transform: none;
+  }
+}
+
+/* Marchés publics. The board and list keep the same entry points on the office and site screens. */
+.tender-overview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-4);
+  margin: var(--mo-s-4) var(--mo-s-4) 0;
+  padding: var(--mo-s-5);
+  border-radius: var(--design-radius);
+  background: var(--design-banner);
+  color: white;
+}
+.tender-overview__heading, .tender-overview__links, .tender-overview a, .tender-card__papers {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+.tender-overview__heading > svg {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: var(--design-card-radius);
+}
+.tender-overview h1 {
+  margin: 0;
+  color: inherit;
+  font: 650 clamp(20px, 2vw, 29px)/1.25 var(--design-font);
+}
+.tender-overview a {
+  min-height: var(--design-hit);
+  padding-inline: var(--mo-s-3);
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: var(--design-card-radius);
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tender-overview a:first-child { background: white; color: var(--design-indigo); }
+.tender-overview a:hover { text-decoration: underline; }
+.tender-overview a:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.tender-overview a svg, .tender-card__papers > svg, .tender-card .o-mp-card__buyer svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+[data-customer] .tender-workboard .o-dragboard { padding: var(--mo-s-4); gap: var(--mo-s-3); }
+[data-customer] .tender-workboard .o-dragboard__column {
+  width: min(19rem, 84vw);
+  padding: var(--mo-s-2);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-radius);
+  background: var(--design-inset);
+}
+[data-customer] .tender-workboard .o-dragboard__column[data-over] { border-color: var(--design-accent); }
+[data-customer] .tender-workboard .o-mp-col__head {
+  align-items: center;
+  gap: 4px 8px;
+  padding: var(--mo-s-2);
+  color: var(--design-selected-ink);
+}
+.tender-workboard .o-mp-col__head::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--design-bar);
+}
+.tender-workboard [data-stage='etude']::before { background: var(--design-accent); }
+.tender-workboard [data-stage='preparation']::before { background: var(--mo-warn-ink); }
+.tender-workboard [data-stage='gagne']::before { background: var(--mo-ok-ink); }
+.tender-workboard [data-stage='perdu']::before { background: var(--mo-danger-ink); }
+.tender-workboard .o-mp-col__count {
+  padding: 2px 9px;
+  border-radius: var(--design-card-radius);
+  background: var(--design-selected);
+  color: var(--design-selected-ink);
+  font-weight: 650;
+}
+.tender-workboard .o-mp-col__count[data-zero] { opacity: 1; }
+.tender-workboard .o-mp-col__sum { padding-inline-start: 18px; font-variant-numeric: tabular-nums; }
+[data-customer] .tender-card { gap: var(--mo-s-2); padding: var(--mo-s-3); }
+.tender-card .o-mp-card__title {
+  flex: none;
+  max-width: 68%;
+  display: inline-flex;
+  align-items: center;
+  color: var(--design-selected-ink);
+}
+.tender-card .o-mp-card__top { justify-content: space-between; }
+.tender-card .o-mp-card__object { font-size: 15px; font-weight: 650; color: var(--design-ink); }
+.tender-card .o-mp-card__buyer { display: flex; align-items: center; gap: 6px; color: var(--design-muted); }
+.tender-card .o-mp-card__amount {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--design-bar);
+  border-radius: 7px;
+  background: var(--design-inset);
+  color: var(--design-ink);
+}
+.tender-card .o-mp-card__amount small { font-size: 12px; font-weight: 500; color: var(--design-muted); }
+.tender-card .o-mp-card__facts { gap: 5px; }
+.tender-card .o-mp-card__facts div { justify-content: space-between; }
+.tender-card .o-mp-card__facts dd { text-align: end; }
+.tender-card .o-mp-card__bottom { flex-wrap: wrap; border-block-start: 1px solid var(--design-rule); padding-block-start: 6px; }
+.tender-card__papers { gap: 4px; font-size: 12px; color: var(--design-muted); }
+.tender-card .o-mp-ring { min-inline-size: 0; border: 0; color: var(--design-ink); font-weight: 650; }
+:is(.tender-card, .tender-row-detail) :is(.o-mp-ring, .o-mp-chip)[data-tone='green'] { background: var(--mo-ok-bg); color: var(--mo-ok-ink); }
+:is(.tender-card, .tender-row-detail) :is(.o-mp-ring, .o-mp-chip)[data-tone='red'] { background: var(--mo-danger-bg); color: var(--mo-danger-ink); }
+:is(.tender-card, .tender-row-detail) :is(.o-mp-ring, .o-mp-chip)[data-tone='orange'] { background: var(--mo-warn-bg); color: var(--mo-warn-ink); }
+.tender-card .o-mp-chip[data-tone='grey'], .tender-row-detail .o-mp-chip[data-tone='grey'] { background: var(--design-inset); color: var(--design-muted); }
+.tender-card .o-mp-card__link { display: inline-flex; align-items: center; }
+.o-list-view:has(.tender-overview) .o-list__scroll {
+  margin: var(--mo-s-4);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  background: var(--design-sheet);
+}
+.tender-row-detail { display: grid; justify-items: start; gap: 4px; padding-block: 4px; white-space: normal; }
+.tender-row-detail__buyer { font-weight: 450; color: var(--design-muted); }
+@media (width < 48em) {
+  .tender-overview { flex-wrap: wrap; padding: var(--mo-s-3); gap: var(--mo-s-2); margin: var(--mo-s-2) var(--mo-s-2) 0; }
+  .tender-overview__heading > svg { width: 32px; height: 32px; padding: 6px; }
+  .tender-overview a { padding-inline: 10px; }
+  [data-customer] .tender-workboard .o-dragboard { padding: var(--mo-s-2); }
+  .tender-card .o-mp-card__title, .tender-card .o-mp-card__link { min-height: var(--design-hit); }
+  .o-list-view:has(.tender-overview) .o-list__scroll { margin: var(--mo-s-2); }
 }
