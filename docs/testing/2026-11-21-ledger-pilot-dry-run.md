@@ -1,3 +1,5 @@
+> Note (ledger-catchup): written when the ledger migrations were still numbered 0230-0243. They are now 0300-0313 (add 70); 0311 also carries the 0314 / 0315 VAT fixes since this branch.
+
 # Ledger activation on a COPY of the pilot data (2026-11-21)
 
 Totals only, no names. Source `practice2` (Ali's Odoo export, old schema, 42 migrations applied, read only) was dumped

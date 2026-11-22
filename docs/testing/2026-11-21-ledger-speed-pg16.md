@@ -1,3 +1,5 @@
+> Note (ledger-catchup): written when the ledger migrations were still numbered 0230-0243. They are now 0300-0313 (add 70); 0311 also carries the 0314 / 0315 VAT fixes since this branch.
+
 # Ledger speed on real Postgres 16 (worktree C:\dev\moussaid-ledger-perf, d06830ee = db 0230-0243)
 
 No product code changed. Everything below ran on a throw-away Docker `postgres:16` (16.16, port 54403, default settings:
