@@ -8,7 +8,7 @@ $$;
 
 -- Each installment uses the difference between two cumulative curves. Sequential half-up
 -- rounding on the remaining weights conserves every centime, including on mixed-rate bills.
-CREATE FUNCTION app._cgi_apportion(p_amount bigint,p_weights bigint[]) RETURNS bigint[]
+CREATE OR REPLACE FUNCTION app._cgi_apportion(p_amount bigint,p_weights bigint[]) RETURNS bigint[]
 LANGUAGE plpgsql IMMUTABLE STRICT SET search_path=pg_catalog AS $$
 DECLARE left_amount bigint := p_amount; denominator numeric; w bigint; share bigint; parts bigint[] := '{}';
 BEGIN
@@ -25,7 +25,7 @@ END $$;
 
 -- Only the allocation writer constructs these inputs. This pure function is also the
 -- entry point for the CI comparison with fiscal/cgi_firewall.py.
-CREATE FUNCTION app._cgi_settlement(p_lines jsonb,p_terms jsonb,p_history jsonb,p_gross bigint)
+CREATE OR REPLACE FUNCTION app._cgi_settlement(p_lines jsonb,p_terms jsonb,p_history jsonb,p_gross bigint)
 RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog,app AS $$
 DECLARE
   weights bigint[]; taxes bigint[]; total bigint; eligible bigint := p_gross;
@@ -50,7 +50,8 @@ BEGIN
     RAISE EXCEPTION 'over_allocated';
   END IF;
   SELECT c.status='valid' INTO arf FROM app.supplier_tax_certificate((p_terms->>'arf_issued_on')::date,pay_day) c;
-  IF cash AND coalesce((p_terms->>'document_total')::bigint,total)>=2000000 AND NOT (documented AND
+  IF coalesce((p_terms->>'enforce_art_193')::boolean,true) AND cash
+     AND coalesce((p_terms->>'document_total')::bigint,total)>=2000000 AND NOT (documented AND
       (coalesce(exception IN ('RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE'),false) OR
        (coalesce(exception='RAW_AGRI',false) AND NOT coalesce((p_terms->>'between_traders')::boolean,false)))) THEN
     errors := array_append(errors,'seller_cash_art_193');

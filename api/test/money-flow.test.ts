@@ -17,12 +17,12 @@ let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let inv = '';
 
-const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
+const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean | null }>();
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
-  return c ? { ...c.ctx, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) } : null;
+  return c ? { ...c.ctx, pinVerifiedAt: c.fresh === null ? null : new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) } : null;
 };
-const tok = (c: InvoicingCo, role: Role, fresh = true) => {
+const tok = (c: InvoicingCo, role: Role, fresh: boolean | null = true) => {
   const k = `${c.co.companyId}.${role}.${fresh}`;
   contexts.set(k, { ctx: { userId: c.co.userIds[role], companyId: c.co.companyId, deviceId: c.co.deviceId, isShop: false }, fresh });
   return k;
@@ -153,6 +153,76 @@ describe('money writes', () => {
     const cn = (await op('invoices.get', tok(L, 'ventes'), { invoiceId: a.body.data!.id })).body.data as unknown as { kind: string; status: string; htCentimes: number };
     expect(cn).toMatchObject({ kind: 'credit_note', status: 'draft', htCentimes: 50000 });
   });
+});
+
+it('classifies draft documents without a PIN and keeps role, Checker and party step-up rules', async () => {
+  const c = await seedInvoicing(t, 'Classification CGI test');
+  const sales = tok(c, 'ventes', null);
+  const purchases = tok(c, 'achats', null);
+  const checker = tok(c, 'checker');
+  const line = { description: 'Travaux fictifs', qty: 1, unitPriceCentimes: 100000, vatRateBp: 2000 };
+  const sale = await op('invoices.create', sales, { clientEventId: randomUUID(), customerId: c.p.customer, lines: [line] });
+  expect(sale.status).toBe(200);
+  const invoiceId = sale.body.data!.id;
+  const bill = await op('bills.propose', purchases, { clientEventId: randomUUID(),
+    header: { supplierId: c.p.supplier, supplierRef: 'CGI-TEST-1', invoiceDate: '2026-01-15', totalCentimes: 120000, vatCentimes: 20000 },
+    lines: [{ description: line.description, qty: line.qty, vatRateBp: line.vatRateBp, lineTotalCentimes: 120000, vatCentimes: 20000 }],
+  });
+  expect(bill.status).toBe(200);
+  const billId = bill.body.data!.id;
+  const approve = async (name: string, caller: string, input: object) => {
+    const check = await op(name, caller, input);
+    expect(check.status).toBe(200);
+    const { checkId } = check.body.data as unknown as { checkId: string };
+    expect((await op('checks.decide', checker, { checkId, approve: true })).status).toBe(200);
+  };
+  await approve('invoices.request_check', sales, { invoiceId });
+  await approve('bills.request_check', purchases, { billId });
+  for (const [name, allowed, refused, id] of [
+    ['fiscal.set_sale_operation', sales, purchases, invoiceId],
+    ['fiscal.set_purchase_operation', purchases, sales, billId],
+  ] as const) {
+    const input = { id, operation: 'EQUIPMENT_WORKS' };
+    expect(await op(name, refused, input)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op(name, allowed, input)).toMatchObject({ status: 200, body: { data: { ok: true } } });
+  }
+  const post = () => op('invoices.post', tok(c, 'ventes'), { invoiceId });
+  const confirm = () => op('bills.confirm', tok(c, 'achats'), { clientEventId: randomUUID(), billId });
+  expect(await post()).toMatchObject({ status: 409, body: { code: 'check_required' } });
+  expect(await confirm()).toMatchObject({ status: 409, body: { code: 'check_required' } });
+  await approve('invoices.request_check', sales, { invoiceId });
+  await approve('bills.request_check', purchases, { billId });
+  expect((await post()).status).toBe(200);
+  expect((await confirm()).status).toBe(200);
+  const buyer = { kind: 'PRIVATE_ASSUJETTI', publicProcurement: true, turnoverCentimes: null };
+  for (const [name, token, input] of [
+    ['fiscal.set_company', tok(c, 'owner', null), { id: c.co.companyId, ...buyer, arfIssuedOn: null }],
+    ['fiscal.set_customer', sales, { id: c.p.customer, ...buyer }],
+    ['fiscal.set_supplier', purchases, { id: c.p.supplier, kind: buyer.kind, arfIssuedOn: null }],
+  ] as const) {
+    expect(await op(name, token, input)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+  }
+});
+
+it('passes explicit certificate corrections through the partner and fiscal operations', async () => {
+  const c = await seedInvoicing(t, 'Correction ARF API test');
+  const owner = tok(c, 'owner');
+  const company = { id: c.co.companyId, kind: 'PRIVATE_ASSUJETTI', publicProcurement: true, turnoverCentimes: null };
+  const supplier = { id: c.p.supplier, kind: 'PRIVATE_ASSUJETTI' };
+  expect((await op('fiscal.set_supplier', owner, { ...supplier, arfIssuedOn: '2026-06-01' })).status).toBe(200);
+  expect((await op('suppliers.update', owner, { supplierId: c.p.supplier,
+    fields: { taxCertificateDate: '2026-06-02', taxCertificateChange: 'correction' } })).status).toBe(200);
+  expect((await op('fiscal.set_supplier', owner, { ...supplier, arfIssuedOn: '2026-06-03', arfChange: 'correction' })).status).toBe(200);
+  expect((await op('fiscal.set_company', owner, { ...company, arfIssuedOn: '2026-06-01' })).status).toBe(200);
+  expect((await op('fiscal.set_company', owner, { ...company, arfIssuedOn: '2026-06-02', arfChange: 'correction' })).status).toBe(200);
+  expect(await t.asAdmin((q) => q(
+    `SELECT supplier_id AS supplier,issued_on::text AS issued,retracted FROM app.cgi_arf_history
+      WHERE company_id=$1 ORDER BY supplier_id NULLS FIRST,issued_on`, [c.co.companyId],
+  ))).toEqual([
+    { supplier: null, issued: '2026-06-01', retracted: true },
+    { supplier: c.p.supplier, issued: '2026-06-01', retracted: true },
+    { supplier: c.p.supplier, issued: '2026-06-02', retracted: true },
+  ]);
 });
 
 it('settles Art. 117 through Fastify with the ledger off and replays a cleared payment once', async () => {

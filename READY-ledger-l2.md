@@ -1,6 +1,32 @@
-# READY — Ledger L2 first tranche
+# Ledger L2 — migrations 0319–0329
 
-**SHIP for independent lead review of the eight changes in migrations 0319–0324.** The overall ledger remains on hold at 0318.
+The release branch is `codex/procurement-intelligence-phase2`. PR #9 integrates the accepted 0318 on main, the sales evidence reviewed at `d58a7732` and the RAS filing reviewed at `e624aa56`. [PR #9](https://github.com/mrdata007/mosaid/pull/9)
+
+| Area | Behavior to verify |
+|---|---|
+| 0324 sales | Article 91, 92 or 94 on an issued line determines its ledger treatment. A documented out-of-scope sale carries its own evidence and UBL category O. Linked credits retain the original basis. Where a filed historical split cannot be proved, the company keeps its filed classification and can continue filing with an accountant warning. |
+| 0325–0326 filing | The 0318 deduction checkpoint and the original-account RAS settlement are saved in the filing transaction. A preview upgrade recovers missing checkpoints, including the first recognition period of earlier allocations. Signed declarations and prior journal entries retain their original values. |
+| 0327–0329 settlement | The ledger switch controls the Article 193 refusal and backdated settlement checks. Active books assess supplier cash payments and expenses against one daily and monthly limit. Confirmation, allocation, cancellation and filing use signed integer centimes. |
+| ARF and classification | Company and supplier certificates are evaluated on the payment date. Renewals retain the previous issue date. A correction or a clear retracts the displaced date for future assessments. Changing a draft document's classification requires its usual permission and refreshes its approval. Company and partner settings retain their PIN. |
+| Migration | New classification columns use constant defaults and checked text. PostgreSQL 16 can add them to populated companies, customers, suppliers, sales and purchase invoices without replacing a heap. Published preview hashes have explicit upgrade paths, and the standard CI workflow matches main. |
+
+An older audit entry records the date before and after an edit, without recording its reason. Existing settlements keep their frozen evidence. The release preserves the preview’s current certificate and records subsequent renewals and corrections explicitly. Whether an undocumented historical increase may support withholding relief on a new backdated payment is pending the lead’s decision.
+
+### Populated database upgrades
+
+PostgreSQL 16.16 upgraded three disposable databases from the actual migrations at `409b6292` (main), `253aa1b4` (previous PR #9) and `1a607089` (former L2). Previously applied migrations kept their installation timestamps. The five populated classification tables kept their heap IDs. The second migration run applied zero files in every database.
+
+The two preview databases retained the complete signed return records and replayed the same declaration IDs. The former L2 database also kept its three historical VAT carry rows and two accountant-review rows. The three RAS checkpoint upgrade scenarios passed on PGlite and PostgreSQL 16.
+
+A cash expense or purchase with 600,000 centimes gross and 100,000 of VAT can recognize 16,667 of cash loss before filing. The filing tests cover a missing supplier tax ID, its subsequent correction, cancellation, a changed account mapping and a late journal entry. A legacy duplicate is corrected in an open period by a separate balanced entry. A private receipt prevents a second correction when another idle period is filed.
+
+### Separate reproduction on main
+
+At `409b6292`, a synthetic bank-paid purchase at 10% produced a signed September deduction of 50,000 centimes. Deleting the last VAT rule for the account holding that deduction made an otherwise idle October report −50,000. The signed September return retained its figures. This reproduces using the ordinary purchase and transfer operations on main.
+
+## Earlier review of the first tranche
+
+The following records the original 0317-based review at `6c43a442`. Its 0318 hold and test counts belong to that snapshot.
 
 | Review detail | Value |
 |---|---|

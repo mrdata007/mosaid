@@ -523,12 +523,19 @@ export const FOURNISSEURS_KANBAN = defineKanban({
   picture: () => 'company',
 });
 
-type SupplierDraft = CustomerDraft & { taxCertificateDate: string | null };
+type SupplierDraft = CustomerDraft & {
+  taxCertificateDate: string | null;
+  taxCertificateChange: 'renewal' | 'correction' | null;
+};
+
+const laterCertificate = (d: SupplierDraft, rec: Supplier | null): boolean =>
+  Boolean(d.taxCertificateDate && rec?.taxCertificateDate && d.taxCertificateDate > rec.taxCertificateDate);
 
 function supplierDraft(rec: Supplier | null): SupplierDraft {
   return {
     kind: rec && !rec.isCompany ? 'individual' : 'company',
     taxCertificateDate: rec?.taxCertificateDate ?? null,
+    taxCertificateChange: null,
     name: rec?.name ?? '',
     legalName: rec?.legalName ?? '',
     ice: rec?.ice ?? '',
@@ -553,7 +560,10 @@ export async function saveSupplier(client: ApiClient, d: SupplierDraft, rec: Sup
     return (await client.callOp(suppliersCreate, input)).id;
   }
   const fields = changedFields(d, rec as never);
-  if (d.taxCertificateDate !== rec.taxCertificateDate) fields.taxCertificateDate = d.taxCertificateDate;
+  if (d.taxCertificateDate !== rec.taxCertificateDate) {
+    fields.taxCertificateDate = d.taxCertificateDate;
+    if (laterCertificate(d, rec) && d.taxCertificateChange) fields.taxCertificateChange = d.taxCertificateChange;
+  }
   if (Object.keys(fields).length > 0) await client.callOp(suppliersUpdate, { supplierId: rec.id, fields });
   return rec.id;
 }
@@ -588,9 +598,25 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
         labelKey: 'compta:supplierCertificate.date',
         widget: 'date',
         get: (d) => d.taxCertificateDate,
-        set: (d, value) => ({ ...d, taxCertificateDate: typeof value === 'string' ? value : null }),
+        set: (d, value) => ({ ...d, taxCertificateDate: typeof value === 'string' ? value : null, taxCertificateChange: null }),
+      },
+      {
+        id: 'taxCertificateChange',
+        labelKey: 'compta:supplierCertificate.change',
+        widget: 'selection',
+        get: (d) => d.taxCertificateChange,
+        set: (d, value) => ({ ...d, taxCertificateChange: value === 'renewal' || value === 'correction' ? value : null }),
+        useHidden: (d, r) => !laterCertificate(d, r),
+        useOptions: () => (['renewal', 'correction'] as const).map((value) => ({
+          value, label: i18n.t(`supplierCertificate.${value}`, { ns: 'compta' }),
+        })),
       },
     ],
+    validate(d, rec) {
+      const errors = shared.validate(d, rec);
+      if (laterCertificate(d, rec) && !d.taxCertificateChange) errors.taxCertificateChange = 'required';
+      return errors;
+    },
     smartButtons: supplierSmartButtons,
     chatter: (r) => ({ recordType: 'supplier', recordId: r.id }),
     toDraft: supplierDraft,

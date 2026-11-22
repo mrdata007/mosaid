@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
+import { TaxCertificateChange } from './partners.js';
 
 const SettlementEvidence = z.strictObject({
   grossCentimes: z.number().int().positive().max(1_000_000_000_000).optional(),
@@ -19,15 +20,15 @@ const BuyerTerms = z.strictObject({
   id: Id, kind: FiscalKind, publicProcurement: z.boolean(), turnoverCentimes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
 });
 export const fiscalCompanySet = defineOp({
-  name: 'fiscal.set_company', input: BuyerTerms.extend({ arfIssuedOn: IsoDate.nullable() }), output: Ok, stepUp: true,
+  name: 'fiscal.set_company', input: BuyerTerms.extend({ arfIssuedOn: IsoDate.nullable(), arfChange: TaxCertificateChange.optional() }), output: Ok, stepUp: true,
 });
 export const fiscalCustomerSet = defineOp({ name: 'fiscal.set_customer', input: BuyerTerms, output: Ok, stepUp: true });
 export const fiscalSupplierSet = defineOp({
-  name: 'fiscal.set_supplier', input: z.strictObject({ id: Id, kind: FiscalKind, arfIssuedOn: IsoDate.nullable() }), output: Ok, stepUp: true,
+  name: 'fiscal.set_supplier', input: z.strictObject({ id: Id, kind: FiscalKind, arfIssuedOn: IsoDate.nullable(), arfChange: TaxCertificateChange.optional() }), output: Ok, stepUp: true,
 });
 const Operation = z.strictObject({ id: Id, operation: z.enum(['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE']) });
-export const fiscalSaleSet = defineOp({ name: 'fiscal.set_sale_operation', input: Operation, output: Ok, stepUp: true });
-export const fiscalPurchaseSet = defineOp({ name: 'fiscal.set_purchase_operation', input: Operation, output: Ok, stepUp: true });
+export const fiscalSaleSet = defineOp({ name: 'fiscal.set_sale_operation', input: Operation, output: Ok });
+export const fiscalPurchaseSet = defineOp({ name: 'fiscal.set_purchase_operation', input: Operation, output: Ok });
 
 const Payment = {
   clientEventId: Id,

@@ -677,7 +677,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof suppliersUpdate>;
         const s = suppliers.get(i.supplierId);
         if (!s) return fail(404, 'not_found');
-        Object.assign(s, i.fields);
+        const { taxCertificateChange: _taxCertificateChange, ...fields } = i.fields;
+        Object.assign(s, fields);
         if (i.fields.taxCertificateDate !== undefined) Object.assign(s, demoTaxCertificate(i.fields.taxCertificateDate));
         if (['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city', 'isCompany'].some((k) => k in i.fields)) s.checkStatus = 'waiting';
         return data({ ok: true });

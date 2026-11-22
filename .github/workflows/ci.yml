@@ -1,9 +1,12 @@
-# Run the full suite on changes proposed for main or either staged ledger release.
+# Mosaid CI: every pull request into main, and every push to main, runs the same checks the lead
+# ran by hand on Ali's computer. A pull request can merge only when this is green (branch protection).
+# Minutes: Linux jobs ~25-40 min in total; the Windows screen-test job is the expensive one (Windows
+# minutes count double), so it runs on pull requests into main only, not on every branch push.
 name: CI
 
 on:
   pull_request:
-    branches: [main, claude/ledger-vat-fix, codex/ledger-l2]
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:

@@ -300,6 +300,7 @@ export const suppliersGet = defineOp({
 });
 
 const SupplierFields = PartnerLegal.extend({ taxCertificateDate: IsoDate.nullable().optional() });
+export const TaxCertificateChange = z.enum(['renewal', 'correction']);
 
 /** partners.edit. As customers.create (opens a Checker check; no photoPath -> PHOTO_PLACEHOLDER_WEB; duplicate ICE -> 409 duplicate_partner). */
 export const suppliersCreate = defineOp({
@@ -308,12 +309,17 @@ export const suppliersCreate = defineOp({
   output: IdAnswer,
 });
 
-/** partners.edit. An absent certificate date is unchanged; null clears it. */
+/** partners.edit. An absent date is unchanged. Clear or correct to retract the displaced date. */
 export const suppliersUpdate = defineOp({
   name: 'suppliers.update',
   input: z.strictObject({
     supplierId: Id,
-    fields: SupplierFields.extend({ name: Name.optional(), photoPath: PhotoPath.optional(), active: z.boolean().optional() }),
+    fields: SupplierFields.extend({
+      name: Name.optional(), photoPath: PhotoPath.optional(), active: z.boolean().optional(),
+      taxCertificateChange: TaxCertificateChange.optional(),
+    }).refine((fields) => fields.taxCertificateChange === undefined || fields.taxCertificateDate !== undefined, {
+      path: ['taxCertificateChange'],
+    }),
   }),
   output: Ok,
 });

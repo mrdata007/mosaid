@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openPg } from '../src/db.js';
 import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../src/testing.js';
@@ -7,6 +8,12 @@ import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceL
 let db: TestDb;
 beforeAll(async () => {
   db = await createTestDb();
+  // Allow filing the current test month after a real void, with the source's real timestamp.
+  await db.db.exec(`CREATE OR REPLACE FUNCTION app.today() RETURNS date
+    LANGUAGE sql STABLE SET search_path = app, public, pg_temp AS $$
+      SELECT coalesce(nullif(current_setting('test.cgi_filing_day', true), '')::date,
+                      (now() AT TIME ZONE 'Africa/Casablanca')::date)
+    $$`);
 });
 afterAll(async () => {
   await db.db.close();
@@ -15,17 +22,17 @@ const owner = <T extends object>(c: InvoicingCo, sql: string, args: unknown[] = 
   db.asUser(c.as('owner'), (q) => q<T>(sql, args));
 const admin = <T extends object>(sql: string, args: unknown[] = []) => db.asAdmin((q) => q<T>(sql, args));
 const date = '2026-09-01';
-async function company(live = true) {
+async function company(live = true, booksStart = date) {
   const c = await seedInvoicing(db, randomUUID());
   await admin('UPDATE companies SET prices_include_vat=false WHERE id=$1', [c.co.companyId]);
   await owner(c, "SELECT app.set_company_cost_basis('ht')");
   await admin("UPDATE suppliers SET tax_id='12233' WHERE id=$1", [c.p.supplier]);
-  if (live) await ledgerOn(db, c.co.companyId, date);
+  if (live) await ledgerOn(db, c.co.companyId, booksStart);
   const [box] = await owner<{ id: string }>(c, "SELECT app.create_cash_register('Caisse') AS id");
-  await owner(c, "SELECT app.post_cash_movement($1,'opening',10000000,$2)", [box!.id, date]);
+  await owner(c, "SELECT app.post_cash_movement($1,'opening',10000000,$2)", [box!.id, booksStart]);
   return { c, box: box!.id };
 }
-async function bill(c: InvoicingCo, operation = 'GOODS', gross = 600000, vat = 100000, issuedOn = date) {
+async function bill(c: InvoicingCo, operation = 'GOODS', gross = 600000, vat = 100000, issuedOn = date, vatRate = 2000) {
   const header = {
     supplier_id: c.p.supplier,
     supplier_ref: randomUUID(),
@@ -33,7 +40,7 @@ async function bill(c: InvoicingCo, operation = 'GOODS', gross = 600000, vat = 1
     total_centimes: gross,
     vat_centimes: vat,
   };
-  const lines = [{ description: 'Pose', line_total_centimes: gross, vat_centimes: vat, vat_rate_bp: 2000 }];
+  const lines = [{ description: 'Pose', line_total_centimes: gross, vat_centimes: vat, vat_rate_bp: vatRate }];
   const [row] = await owner<{ id: string }>(
     c,
     "SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,'invoice') AS id",
@@ -120,7 +127,7 @@ it('posts the exact cash loss at settlement and declares it only once', async ()
 });
 
 it('checks the invoice TTC on a partial cash receipt and rolls back the payment', async () => {
-  const { c, box } = await company(false);
+  const { c, box } = await company();
   const doc = await bill(c, 'GOODS', 2000000, 300000);
   await expect(record(c, 'out', doc, 100, {}, box)).rejects.toThrow('seller_cash_art_193');
   expect(await admin('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId])).toEqual([]);
@@ -133,6 +140,15 @@ it('checks the invoice TTC on a partial cash receipt and rolls back the payment'
     box,
   );
   expect(await fact(payment)).toMatchObject({ gross: 100, lost: 0 });
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('allows ordinary large cash and backdated settlements while the ledger is off', async () => {
+  const { c, box } = await company(false);
+  const doc = await bill(c, 'GOODS', 2000000, 300000, '2026-08-01');
+  await record(c, 'out', doc, 100, {}, box, randomUUID(), '2026-09-02');
+  await expect(record(c, 'out', doc, 200, {}, box, randomUUID(), date)).resolves.toBeTruthy();
+  expect(await admin('SELECT id FROM ledger_entries WHERE company_id=$1', [c.co.companyId])).toEqual([]);
 });
 
 it('verifies net cash, the supplier liability, and the reversal on the ordinary payment path', async () => {
@@ -234,6 +250,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('serializes two cash settlements on se
     await first.close();
     await second.close();
   }
+  await expectLedgerClean(db, c.as('owner'));
 });
 
 it('uses the remaining VAT rates after a linked credit and permits settlement of a resliced allocation', async () => {
@@ -359,4 +376,260 @@ it('assesses a new settlement on a prior-year invoice from its frozen VAT and th
   const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000, '2025-12-30');
   const net = await record(c, 'out', works, 100000, { gross_centimes: 120000, certificate_ref: 'Y-117' });
   expect(await fact(net)).toMatchObject({ gross: 120000, net: 100000, ras: 20000 });
+});
+
+async function expenseDraft(c: InvoicingCo, box: string, total = 360000, vat = 60000, day = date) {
+  const [category] = await admin<{ id: string }>(
+    'INSERT INTO expense_categories(company_id,name,icon) VALUES($1,$2,\'test.png\') RETURNING id',
+    [c.co.companyId, randomUUID()],
+  );
+  await owner(c, `SELECT app.save_ledger_rule('expense_default','expense_category',$1,NULL,
+      (SELECT id FROM public.ledger_accounts WHERE company_id=$2 AND code='6145'),true)`, [category!.id, c.co.companyId]);
+  const fields = { category_id: category!.id, supplier_id: c.p.supplier, expense_date: day, total_centimes: total,
+    vat_centimes: vat, vat_rate_bp: 2000, paid_from: 'cash', cash_register_id: box };
+  const [expense] = await owner<{ id: string }>(
+    c, "SELECT app.propose_expense($1,'scan/f.jpg',NULL,$2::jsonb) AS id", [randomUUID(), JSON.stringify(fields)],
+  );
+  return expense!.id;
+}
+const confirmExpense = (c: InvoicingCo,id: string,event = randomUUID()) =>
+  owner(c, "SELECT app.confirm_expense_once($1,$2,'{}') AS id", [event,id]);
+const expenseFacts = async (expense: string) =>
+  (await admin<{ facts: { eligible: number; recovered: number; lost: number; reintegration_ht: number } }>(
+    'SELECT cash_fiscal_evidence AS facts FROM expenses WHERE id=$1', [expense],
+  ))[0]!.facts;
+
+it('shares the cash cap with expenses in both orders, keeps exact evidence on replay and voids the posted loss', async () => {
+  const { c, box } = await company();
+  const doc = await bill(c, 'GOODS', 360000, 60000);
+  const expense = await expenseDraft(c, box);
+  await record(c, 'out', doc, 360000, {}, box);
+  const event = randomUUID();
+  await confirmExpense(c, expense, event);
+  await confirmExpense(c, expense, event);
+  expect(await expenseFacts(expense)).toMatchObject({ eligible: 140000, recovered: 23333, lost: 36667, reintegration_ht: 183333 });
+  expect(await admin(`SELECT a.code,sum(l.debit_centimes-l.credit_centimes)::int AS amount
+      FROM ledger_entries e JOIN ledger_lines l ON (l.company_id,l.entry_id)=(e.company_id,e.id)
+      JOIN ledger_accounts a ON (a.company_id,a.id)=(l.company_id,l.account_id)
+      WHERE e.source_type='fiscal_expense' AND e.source_id=$1 GROUP BY a.code ORDER BY a.code`, [expense]))
+    .toEqual([{ code: '34552', amount: -36667 }, { code: '6165', amount: 36667 }]);
+  await expectLedgerClean(db, c.as('owner'));
+  await owner(c, 'SELECT app.declare_vat_return_once($1,2026,9)', [randomUUID()]);
+  expect(await admin('SELECT lost_centimes::int AS loss,deductible_centimes::int AS ded FROM vat_returns WHERE company_id=$1',
+    [c.co.companyId])).toEqual([{ loss: 36667, ded: 83333 }]);
+  expect(await admin(`SELECT sum(l.debit_centimes-l.credit_centimes)::int AS amount
+      FROM ledger_lines l JOIN ledger_accounts a ON (l.company_id,l.account_id)=(a.company_id,a.id)
+      WHERE l.company_id=$1 AND a.code='6165'`, [c.co.companyId])).toEqual([{ amount: 36667 }]);
+  await owner(c, 'SELECT app.cancel_expense_once($1,$2,$3)', [randomUUID(),expense,'Correction ticket']);
+  expect(await expenseFacts(expense)).toMatchObject({ lost: 36667 });
+  expect(await admin(`SELECT source_event FROM ledger_entries WHERE source_type='fiscal_expense'
+      AND source_id=$1 ORDER BY source_event`, [expense])).toEqual([{ source_event: 'cancel' }, { source_event: 'confirm' }]);
+  expect(await admin(`SELECT d.vat::int, d.lost::int FROM jsonb_to_recordset(
+      app._ledger_vat_ded_period($1,DATE '2026-10-01',app.today())) d(doc uuid, vat bigint, lost bigint)
+      WHERE d.doc=$2`, [c.co.companyId,expense])).toEqual([{ vat: -60000, lost: -36667 }]);
+  await expectLedgerClean(db, c.as('owner'));
+
+  const reverseOrder = await company();
+  const expFirst = await expenseDraft(reverseOrder.c, reverseOrder.box);
+  await confirmExpense(reverseOrder.c, expFirst);
+  const billNext = await bill(reverseOrder.c, 'GOODS', 360000, 60000);
+  const payNext = await record(reverseOrder.c, 'out', billNext, 360000, {}, reverseOrder.box);
+  expect(await expenseFacts(expFirst)).toMatchObject({ recovered: 60000, lost: 0 });
+  expect(await fact(payNext)).toMatchObject({ recovered: 23333, lost: 36667 });
+  await expectLedgerClean(db, reverseOrder.c.as('owner'));
+});
+
+it('protects a cash advance reserved before a same-day expense and applies the monthly cap', async () => {
+  const { c, box } = await company();
+  const recordAdvance = async (amount: number, day: string) =>
+    (await owner<{ id: string }>(c,
+      "SELECT app.record_supplier_payment_once($1,$2,'cash',$3,$4,'{}',$5,'[]') AS id",
+      [randomUUID(), c.p.supplier, amount, day, box],
+    ))[0]!.id;
+  const advance = await recordAdvance(360000,date);
+  const expense = await expenseDraft(c,box);
+  await confirmExpense(c,expense);
+  const doc = await bill(c,'GOODS',360000,60000);
+  await owner(c,"SELECT app.allocate_payment_once($1,'out',$2,$3,360000)",[randomUUID(),advance,doc]);
+  expect(await expenseFacts(expense)).toMatchObject({ eligible: 140000, lost: 36667 });
+  expect(await fact(advance)).toMatchObject({ recovered: 60000, lost: 0 });
+  // Gross actual payments and expenses consume the calendar-month cap, even above the daily cap.
+  for (let day = 2; day <= 10; day++) {
+    await recordAdvance(460000, `2026-09-${String(day).padStart(2,'0')}`);
+  }
+  const monthly = await expenseDraft(c,box,360000,60000,'2026-09-11');
+  await confirmExpense(c,monthly);
+  expect(await expenseFacts(monthly)).toMatchObject({ eligible: 140000, recovered: 23333, lost: 36667 });
+  await expectLedgerClean(db,c.as('owner'));
+});
+
+it.skipIf(!process.env.TEST_DATABASE_URL)('serializes a cash expense and a supplier payment across transactions', async () => {
+  const { c, box } = await company();
+  const expense = await expenseDraft(c, box);
+  const doc = await bill(c, 'GOODS', 360000, 60000);
+  const first = await openPg(db.url!);
+  const second = await openPg(db.url!);
+  try {
+    for (const conn of [first, second]) {
+      await conn.exec('BEGIN');
+      await conn.exec('SET LOCAL ROLE app_user');
+      await conn.query("SELECT set_config('app.user_id',$1,true),set_config('app.company_id',$2,true)", [
+        c.as('owner').userId, c.co.companyId,
+      ]);
+    }
+    await first.query("SELECT app.confirm_expense_once($1,$2,'{}')", [randomUUID(), expense]);
+    const pending = second.query<{ id: string }>(
+      "SELECT app.record_supplier_payment_once($1,$2,'cash',360000,$3,'{}',$4,$5::jsonb) AS id",
+      [randomUUID(), c.p.supplier, date, box, JSON.stringify([{ document_id: doc, amount_centimes: 360000 }])],
+    );
+    await first.exec('COMMIT');
+    const [payment] = await pending;
+    await second.exec('COMMIT');
+    expect(await expenseFacts(expense)).toMatchObject({ eligible: 360000, lost: 0 });
+    expect(await fact(payment!.id)).toMatchObject({ recovered: 23333, lost: 36667 });
+    await expectLedgerClean(db, c.as('owner'));
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});
+const filingBalances = (c: InvoicingCo, until: string) =>
+  admin<{ code: string; balance: number }>(`SELECT a.code,coalesce(sum(l.debit_centimes-l.credit_centimes),0)::int AS balance
+      FROM ledger_accounts a LEFT JOIN ledger_lines l ON (l.company_id,l.account_id)=(a.company_id,a.id)
+       AND l.entry_date<=$2
+      WHERE a.company_id=$1 AND a.code IN ('34552','6165') GROUP BY a.code ORDER BY a.code`,
+    [c.co.companyId, until]);
+const filed = (c: InvoicingCo) => admin(`SELECT period_start::text AS period, deductible_centimes::int AS deductible,
+       lost_centimes::int AS lost FROM vat_returns WHERE company_id=$1 ORDER BY period_start`, [c.co.companyId]);
+const filingOffsets = (c: InvoicingCo) => admin(
+  `SELECT cardinality(c.entry_ids) AS count
+     FROM vat_returns r JOIN app.vat_cash_loss_receipts c ON (c.company_id,c.return_id)=(r.company_id,r.id)
+    WHERE r.company_id=$1 ORDER BY r.period_start`,
+  [c.co.companyId],
+);
+const testMonth = async () => (await admin<{ previous: string; current: string; next: string; following: string }>(`
+  SELECT (m-interval '1 month')::date::text AS previous,m::date::text AS current,(m+interval '1 month')::date::text AS next,
+         (m+interval '2 months')::date::text AS following
+  FROM (SELECT date_trunc('month',app.today()) m) x`))[0]!;
+const fileMonth = (c: InvoicingCo, period: string, filingDay: string) => db.asUser(c.as('owner'), async (q) => {
+  await q("SELECT set_config('test.cgi_filing_day',$1,true)",[filingDay]);
+  await q('SELECT app.declare_vat_return_once($1,$2,$3)',[randomUUID(),Number(period.slice(0,4)),Number(period.slice(5,7))]);
+});
+
+it.each(['expense','bill'] as const)('accounts once for cash loss when a %s becomes eligible after filing', async (kind) => {
+  const months = await testMonth();
+  const { c, box } = await company(true,months.previous);
+  if (kind === 'expense') {
+    const id = await expenseDraft(c,box,600000,100000,months.previous);
+    await confirmExpense(c,id);
+  } else {
+    const doc = await bill(c,'GOODS',600000,100000,months.previous);
+    await record(c,'out',doc,600000,{},box,randomUUID(),months.previous);
+  }
+  await admin('UPDATE suppliers SET tax_id=NULL WHERE id=$1',[c.p.supplier]);
+  await fileMonth(c,months.previous,months.current);
+  expect(await filingBalances(c,months.current)).toEqual([{ code:'34552',balance:0 }, { code:'6165',balance:100000 }]);
+  const first = { period: months.previous, deductible: 0, lost: 100000 };
+  expect(await filed(c)).toEqual([first]);
+
+  await admin("UPDATE suppliers SET tax_id='12233' WHERE id=$1",[c.p.supplier]);
+  await fileMonth(c,months.current,months.next);
+  const second = { period: months.current, deductible: 83333, lost: -83333 };
+  expect(await filed(c)).toEqual([first,second]);
+  expect(await filingBalances(c,months.next)).toEqual([{ code:'34552',balance:0 }, { code:'6165',balance:16667 }]);
+
+  await admin('UPDATE suppliers SET tax_id=NULL WHERE id=$1',[c.p.supplier]);
+  await fileMonth(c,months.next,months.following);
+  expect(await filed(c)).toEqual([first,second,{ period: months.next, deductible: -83333, lost: 83333 }]);
+  expect(await filingBalances(c,months.following)).toEqual([{ code:'34552',balance:0 }, { code:'6165',balance:100000 }]);
+  expect(await filingOffsets(c)).toEqual([{ count: 1 }, { count: 0 }, { count: 0 }]);
+  await expectLedgerClean(db,c.as('owner'));
+});
+
+it.each(['expense','bill'] as const)('reverses an already filed cash loss when the excluded %s payment is voided', async (kind) => {
+  const months = await testMonth();
+  const { c, box } = await company(true,months.previous);
+  let id: string;
+  if (kind === 'expense') {
+    id = await expenseDraft(c,box,600000,100000,months.previous);
+    await confirmExpense(c,id);
+  } else {
+    const doc = await bill(c,'GOODS',600000,100000,months.previous);
+    id = await record(c,'out',doc,600000,{},box,randomUUID(),months.previous);
+  }
+  await admin('UPDATE suppliers SET tax_id=NULL WHERE id=$1',[c.p.supplier]);
+  await fileMonth(c,months.previous,months.current);
+  const first = { period: months.previous, deductible: 0, lost: 100000 };
+  expect(await filed(c)).toEqual([first]);
+  expect(await filingBalances(c,months.current)).toEqual([{ code:'34552',balance:0 }, { code:'6165',balance:100000 }]);
+
+  if (kind === 'expense') {
+    await owner(c,'SELECT app.cancel_expense_once($1,$2,$3)',[randomUUID(),id,'Correction ticket']);
+  } else {
+    await owner(c,"SELECT app.set_payment_status_once($1,$2,'out','cancelled',$3)",[randomUUID(),id,months.current]);
+  }
+  await fileMonth(c,months.current,months.next);
+  expect(await filed(c)).toEqual([first,{ period: months.current, deductible: 0, lost: -100000 }]);
+  expect(await filingBalances(c,months.next)).toEqual([{ code:'34552',balance:kind==='expense' ? 0 : 100000 }, { code:'6165',balance:0 }]);
+  expect(await filingOffsets(c)).toEqual([{ count: 1 }, { count: 1 }]);
+  await expectLedgerClean(db,c.as('owner'));
+});
+
+it('reconciles an excluded published-preview bill once, alongside a previously offset bill on a replaced rule', async () => {
+  const { c, box } = await company();
+  const [other] = await admin<{ id: string }>(`INSERT INTO suppliers
+      (company_id,name,photo_path,legal_name,ice,tax_id,city,legal_rev,created_by)
+      VALUES($1,'Fournisseur 2','test/partner.jpg','Fournisseur 2 SARL','000000000000004','12244','Casablanca',1,$2)
+      RETURNING id`, [c.co.companyId, c.as('owner').userId]);
+  const included: InvoicingCo = { ...c, p: { ...c.p, supplier: other!.id } };
+  const [alternate] = await owner<{ id: string }>(c, `SELECT app.save_ledger_account(NULL,
+      '{"code":"345528","name":"TVA charges taux réduit"}'::jsonb) AS id`);
+  await owner(c, "SELECT app.save_ledger_rule('vat_deductible',NULL,NULL,1000,$1)",[alternate!.id]);
+  // Keep the account in the live VAT model after removing the original 10% mapping.
+  await owner(c, "SELECT app.save_ledger_rule('vat_deductible',NULL,NULL,700,$1)",[alternate!.id]);
+  const excludedBill = await bill(c,'GOODS',600000,100000);
+  await record(c,'out',excludedBill,600000,{},box);
+  const includedBill = await bill(included,'GOODS',550000,50000,date,1000);
+  await record(included,'out',includedBill,550000,{},box);
+  await admin('UPDATE suppliers SET tax_id=NULL WHERE id=$1',[c.p.supplier]);
+
+  const [repaired] = await admin<{ definition: string }>(
+    "SELECT pg_get_functiondef('app.declare_vat_return_once(uuid,integer,integer)'::regprocedure) AS definition",
+  );
+  const preview = readFileSync(new URL('./fixtures/0329-preview-filer.sql',import.meta.url),'utf8');
+  await db.db.exec(preview);
+  try {
+    await db.asUser(c.as('owner'), async (q) => {
+      await q("SELECT set_config('test.cgi_filing_day','2026-10-01',true)");
+      await q('SELECT app.declare_vat_return_once($1,2026,9)',[randomUUID()]);
+      // Deliberately share declared_at's transaction timestamp. Audit identity orders the deletion.
+      await q("SELECT app.save_ledger_rule('vat_deductible',NULL,NULL,1000,NULL)");
+    });
+  } finally {
+    await db.db.exec(repaired!.definition);
+  }
+  const legacy = await admin(`SELECT to_jsonb(r)::text AS signed FROM vat_returns r WHERE r.company_id=$1`, [c.co.companyId]);
+  const balances = () => admin(`SELECT a.code,coalesce(sum(l.debit_centimes-l.credit_centimes),0)::int AS balance
+      FROM ledger_accounts a LEFT JOIN ledger_lines l ON (l.company_id,l.account_id)=(a.company_id,a.id)
+      WHERE a.company_id=$1 AND a.code IN ('34552','345528','6165') GROUP BY a.code ORDER BY a.code`, [c.co.companyId]);
+  expect(await balances()).toEqual([
+    { code: '34552', balance: -16667 }, { code: '345528', balance: 0 }, { code: '6165', balance: 121212 },
+  ]);
+
+  await fileMonth(c,'2026-10-01','2026-11-01');
+  expect(await balances()).toEqual([
+    { code: '34552', balance: 0 }, { code: '345528', balance: 0 }, { code: '6165', balance: 104545 },
+  ]);
+  expect(await filed(c)).toEqual([
+    { period: '2026-09-01', deductible: 45455, lost: 104545 },
+    { period: '2026-10-01', deductible: 0, lost: 0 },
+  ]);
+  await fileMonth(c,'2026-11-01','2026-12-01');
+  expect(await filingOffsets(c)).toEqual([{ count: 2 }, { count: 0 }]);
+  expect(await balances()).toEqual([
+    { code: '34552', balance: 0 }, { code: '345528', balance: 0 }, { code: '6165', balance: 104545 },
+  ]);
+  expect(await admin(`SELECT to_jsonb(r)::text AS signed FROM vat_returns r
+     WHERE r.company_id=$1 AND r.period_start=DATE '2026-09-01'`, [c.co.companyId])).toEqual(legacy);
+  await expectLedgerClean(db,c.as('owner'));
 });

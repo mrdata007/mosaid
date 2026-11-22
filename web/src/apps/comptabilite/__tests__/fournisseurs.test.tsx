@@ -217,6 +217,30 @@ describe('suppliers (C-18)', () => {
     expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
   });
 
+  it('requires a fresh renewal or correction choice each time a later date is entered', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
+    const date = await screen.findByRole('textbox', { name: /Date d.attestation de régularité fiscale/ });
+    const choice = () => screen.getByRole('combobox', { name: 'Motif du changement de date' });
+    const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    expect(screen.queryByRole('combobox', { name: 'Motif du changement de date' })).not.toBeInTheDocument();
+    await user.clear(date);
+    await user.type(date, '01/09/2024');
+    await user.tab();
+    expect(within(choice()).getByRole('option', { name: /Renouvellement/ })).toBeInTheDocument();
+    await user.selectOptions(choice(), 'renewal');
+    await user.clear(date);
+    await user.type(date, '02/09/2024');
+    await user.tab();
+    expect(choice()).toHaveValue('');
+    await user.click(save());
+    expect(calls('suppliers.update')).toHaveLength(0);
+    await user.selectOptions(choice(), 'correction');
+    await user.click(save());
+    await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
+    expect(calls('suppliers.update')[0]!.input).toMatchObject({
+      fields: { taxCertificateDate: '2024-09-02', taxCertificateChange: 'correction' },
+    });
+  });
 });
 
 describe('Confirmer a bill that brings items: where the stock goes (N7)', () => {

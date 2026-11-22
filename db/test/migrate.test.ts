@@ -79,6 +79,9 @@ describe('migrate', () => {
                   'eeb5449acba0ad9624c97aee7091bdb1bbbdc7c1c06afa3bcd48753edb3de280']],
         ['0326', ['20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
                   '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0']],
+        ['0327', ['aaf25821c8ff9d11f8161764604c43fcf5e38136ab1d012add212c12cd5eebd5']],
+        ['0328', ['39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f']],
+        ['0329', ['b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8']],
       ] as const) {
         const current = await installed(version);
         const setChecksum = (hash: string) => t.db.query('UPDATE schema_migrations SET checksum=$2 WHERE version=$1', [version, hash]);

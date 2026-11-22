@@ -47,16 +47,16 @@ const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(ro
 
 export const MONEY_ENTRIES = [
   registerOp(fiscalCompanySet, {
-    sql: "SELECT app.set_cgi_party('company',$1,$2::app.cgi_party_kind,$3,$4,$5::date)",
-    params: i => [i.id, i.kind, i.publicProcurement, i.turnoverCentimes, i.arfIssuedOn], guard: { permission: 'company.edit' }, map: ok,
+    sql: "SELECT app.set_cgi_party('company',$1,$2::app.cgi_party_kind,$3,$4,$5::date,$6)",
+    params: i => [i.id, i.kind, i.publicProcurement, i.turnoverCentimes, i.arfIssuedOn, i.arfChange ?? null], guard: { permission: 'company.edit' }, map: ok,
   }),
   registerOp(fiscalCustomerSet, {
     sql: "SELECT app.set_cgi_party('customer',$1,$2::app.cgi_party_kind,$3,$4,NULL)",
     params: i => [i.id, i.kind, i.publicProcurement, i.turnoverCentimes], guard: { permission: 'sales.manage' }, map: ok,
   }),
   registerOp(fiscalSupplierSet, {
-    sql: "SELECT app.set_cgi_party('supplier',$1,$2::app.cgi_party_kind,true,NULL,$3::date)",
-    params: i => [i.id, i.kind, i.arfIssuedOn], guard: { permission: 'purchases.manage' }, map: ok,
+    sql: "SELECT app.set_cgi_party('supplier',$1,$2::app.cgi_party_kind,true,NULL,$3::date,$4)",
+    params: i => [i.id, i.kind, i.arfIssuedOn, i.arfChange ?? null], guard: { permission: 'purchases.manage' }, map: ok,
   }),
   registerOp(fiscalSaleSet, {
     sql: "SELECT app.set_cgi_operation('in',$1,$2::app.cgi_operation)",

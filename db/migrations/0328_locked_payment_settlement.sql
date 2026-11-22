@@ -1,54 +1,175 @@
 -- Legal characteristics live on the owning Mosaid records. The payment snapshot
 -- carries only the dated facts and calculated centimes for that allocation.
-CREATE DOMAIN app.cgi_party_kind AS text CHECK (VALUE IN
- ('PRIVATE_ASSUJETTI','PUBLIC_ENTITY','LARGE_CORP_ASSUJETTI','CREDIT_INSTITUTION','INSURER','INDIVIDUAL_SUPPLIER','OTHER'));
-ALTER DOMAIN app.cgi_party_kind OWNER TO app_owner;
-ALTER TABLE public.companies
-  ADD COLUMN cgi_kind app.cgi_party_kind NOT NULL DEFAULT 'PRIVATE_ASSUJETTI',
-  ADD COLUMN cgi_public_procurement boolean NOT NULL DEFAULT true,
-  ADD COLUMN cgi_turnover_centimes bigint CHECK (cgi_turnover_centimes>=0),
-  ADD COLUMN tax_certificate_date date;
-ALTER TABLE public.customers
-  ADD COLUMN cgi_kind app.cgi_party_kind NOT NULL DEFAULT 'PRIVATE_ASSUJETTI',
-  ADD COLUMN cgi_public_procurement boolean NOT NULL DEFAULT true,
-  ADD COLUMN cgi_turnover_centimes bigint CHECK (cgi_turnover_centimes>=0);
-ALTER TABLE public.suppliers ADD COLUMN cgi_kind app.cgi_party_kind NOT NULL DEFAULT 'PRIVATE_ASSUJETTI';
-CREATE DOMAIN app.cgi_operation AS text CHECK (VALUE IN ('GOODS','EQUIPMENT_WORKS','LISTED_SERVICE'));
-ALTER DOMAIN app.cgi_operation OWNER TO app_owner;
-ALTER TABLE public.invoices ADD COLUMN cgi_operation app.cgi_operation NOT NULL DEFAULT 'GOODS';
-ALTER TABLE public.supplier_invoices ADD COLUMN cgi_operation app.cgi_operation NOT NULL DEFAULT 'GOODS';
-ALTER TABLE public.payment_allocations ADD COLUMN fiscal_evidence jsonb;
-ALTER TABLE public.ledger_vat_withholdings ADD COLUMN settlement_allocation_id uuid,
-  ADD FOREIGN KEY (company_id,settlement_allocation_id) REFERENCES public.payment_allocations(company_id,id),
-  ADD UNIQUE (company_id,settlement_allocation_id);
-CREATE INDEX payments_fiscal_supplier_month ON public.payments(company_id,supplier_id,paid_on) WHERE direction='out';
-CREATE INDEX payments_fiscal_customer_month ON public.payments(company_id,customer_id,paid_on) WHERE direction='in';
+-- Published PR #9 previews already have these columns, constraints and indexes.
+-- Their domain-typed columns enforce the same value sets as the fresh-install checks.
+DO $install$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.schema_migrations WHERE version='0328') THEN RETURN; END IF;
+  CREATE DOMAIN app.cgi_party_kind AS text CHECK (VALUE IN
+   ('PRIVATE_ASSUJETTI','PUBLIC_ENTITY','LARGE_CORP_ASSUJETTI','CREDIT_INSTITUTION','INSURER','INDIVIDUAL_SUPPLIER','OTHER'));
+  ALTER DOMAIN app.cgi_party_kind OWNER TO app_owner;
+  -- Plain text with constant defaults keeps PostgreSQL's fast ADD COLUMN path.
+  -- The defaults already satisfy the new checks, which enforce all subsequent writes.
+  ALTER TABLE public.companies
+    ADD COLUMN cgi_kind text NOT NULL DEFAULT 'PRIVATE_ASSUJETTI',
+    ADD COLUMN cgi_public_procurement boolean NOT NULL DEFAULT true,
+    ADD COLUMN cgi_turnover_centimes bigint,
+    ADD COLUMN tax_certificate_date date,
+    ADD CONSTRAINT companies_cgi_kind_check CHECK (cgi_kind IN
+      ('PRIVATE_ASSUJETTI','PUBLIC_ENTITY','LARGE_CORP_ASSUJETTI','CREDIT_INSTITUTION','INSURER','INDIVIDUAL_SUPPLIER','OTHER')) NOT VALID,
+    ADD CONSTRAINT companies_cgi_turnover_centimes_check CHECK (cgi_turnover_centimes>=0) NOT VALID;
+  ALTER TABLE public.customers
+    ADD COLUMN cgi_kind text NOT NULL DEFAULT 'PRIVATE_ASSUJETTI',
+    ADD COLUMN cgi_public_procurement boolean NOT NULL DEFAULT true,
+    ADD COLUMN cgi_turnover_centimes bigint,
+    ADD CONSTRAINT customers_cgi_kind_check CHECK (cgi_kind IN
+      ('PRIVATE_ASSUJETTI','PUBLIC_ENTITY','LARGE_CORP_ASSUJETTI','CREDIT_INSTITUTION','INSURER','INDIVIDUAL_SUPPLIER','OTHER')) NOT VALID,
+    ADD CONSTRAINT customers_cgi_turnover_centimes_check CHECK (cgi_turnover_centimes>=0) NOT VALID;
+  ALTER TABLE public.suppliers
+    ADD COLUMN cgi_kind text NOT NULL DEFAULT 'PRIVATE_ASSUJETTI',
+    ADD CONSTRAINT suppliers_cgi_kind_check CHECK (cgi_kind IN
+      ('PRIVATE_ASSUJETTI','PUBLIC_ENTITY','LARGE_CORP_ASSUJETTI','CREDIT_INSTITUTION','INSURER','INDIVIDUAL_SUPPLIER','OTHER')) NOT VALID;
 
-CREATE FUNCTION app.set_cgi_party(p_target text,p_id uuid,p_kind app.cgi_party_kind,p_public boolean,p_turnover bigint,p_arf date)
+  CREATE DOMAIN app.cgi_operation AS text CHECK (VALUE IN ('GOODS','EQUIPMENT_WORKS','LISTED_SERVICE'));
+  ALTER DOMAIN app.cgi_operation OWNER TO app_owner;
+  ALTER TABLE public.invoices
+    ADD COLUMN cgi_operation text NOT NULL DEFAULT 'GOODS',
+    ADD CONSTRAINT invoices_cgi_operation_check CHECK (cgi_operation IN ('GOODS','EQUIPMENT_WORKS','LISTED_SERVICE')) NOT VALID;
+  ALTER TABLE public.supplier_invoices
+    ADD COLUMN cgi_operation text NOT NULL DEFAULT 'GOODS',
+    ADD CONSTRAINT supplier_invoices_cgi_operation_check CHECK (cgi_operation IN ('GOODS','EQUIPMENT_WORKS','LISTED_SERVICE')) NOT VALID;
+  ALTER TABLE public.payment_allocations ADD COLUMN fiscal_evidence jsonb;
+  ALTER TABLE public.ledger_vat_withholdings ADD COLUMN settlement_allocation_id uuid,
+    ADD FOREIGN KEY (company_id,settlement_allocation_id) REFERENCES public.payment_allocations(company_id,id),
+    ADD UNIQUE (company_id,settlement_allocation_id);
+  CREATE INDEX payments_fiscal_supplier_month ON public.payments(company_id,supplier_id,paid_on) WHERE direction='out';
+  CREATE INDEX payments_fiscal_customer_month ON public.payments(company_id,customer_id,paid_on) WHERE direction='in';
+END
+$install$;
+
+-- The owning record still carries the current ARF. Keep only displaced
+-- dates here, so an upgrade requires no rewrite or scan of the owning tables.
+CREATE TABLE IF NOT EXISTS app.cgi_arf_history (
+  company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+  supplier_id uuid,
+  issued_on date NOT NULL,
+  retracted boolean NOT NULL DEFAULT false,
+  FOREIGN KEY (company_id,supplier_id) REFERENCES public.suppliers(company_id,id) ON DELETE CASCADE,
+  UNIQUE NULLS NOT DISTINCT (company_id,supplier_id,issued_on)
+);
+ALTER TABLE app.cgi_arf_history OWNER TO app_owner;
+REVOKE ALL ON TABLE app.cgi_arf_history FROM PUBLIC,app_user;
+
+ALTER TABLE app.cgi_arf_history ADD COLUMN IF NOT EXISTS retracted boolean NOT NULL DEFAULT false;
+-- Serialize the handover from the preview setters. New writers below retain
+-- the same company/supplier row lock as settlement.
+LOCK TABLE public.companies,public.suppliers IN SHARE ROW EXCLUSIVE MODE;
+DROP TRIGGER IF EXISTS cgi_arf_history ON public.companies;
+DROP TRIGGER IF EXISTS cgi_arf_history ON public.suppliers;
+DROP FUNCTION IF EXISTS app.tg_cgi_save_arf_history();
+
+-- The preview recorded date changes without recording whether they were renewals
+-- or corrections. Keep its current certificate until a renewal or correction is
+-- explicitly recorded. Posted payments already have their own frozen evidence.
+DROP TRIGGER IF EXISTS audit_row ON app.cgi_arf_history;
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE ON app.cgi_arf_history
+FOR EACH ROW EXECUTE FUNCTION app.audit_row('supplier_id','issued_on');
+
+CREATE OR REPLACE FUNCTION app._cgi_record_arf_change(p_company uuid,p_supplier uuid,p_old date,p_new date,p_change text)
+RETURNS void LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog,app,public AS $$
+BEGIN
+  IF p_change IS NOT NULL AND p_change NOT IN ('renewal','correction') THEN RAISE EXCEPTION 'invalid_event'; END IF;
+  IF p_old IS NOT DISTINCT FROM p_new THEN RETURN; END IF;
+  IF p_change='renewal' AND p_old IS NOT NULL AND (p_new IS NULL OR p_new<p_old) THEN RAISE EXCEPTION 'invalid_event'; END IF;
+  IF p_old IS NOT NULL THEN
+    INSERT INTO app.cgi_arf_history AS h(company_id,supplier_id,issued_on,retracted)
+    VALUES (p_company,p_supplier,p_old,coalesce(p_change='correction',false) OR p_new IS NULL OR p_new<p_old)
+    ON CONFLICT (company_id,supplier_id,issued_on) DO UPDATE SET retracted=EXCLUDED.retracted
+      WHERE h.retracted IS DISTINCT FROM EXCLUDED.retracted;
+  END IF;
+  IF p_new IS NOT NULL THEN
+    UPDATE app.cgi_arf_history SET retracted=false
+      WHERE company_id=p_company AND supplier_id IS NOT DISTINCT FROM p_supplier AND issued_on=p_new AND retracted;
+  END IF;
+END $$;
+ALTER FUNCTION app._cgi_record_arf_change(uuid,uuid,date,date,text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_record_arf_change(uuid,uuid,date,date,text) FROM PUBLIC,app_user;
+
+CREATE OR REPLACE FUNCTION app.update_supplier(p_supplier_id uuid,p_fields jsonb) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
+DECLARE company uuid:=app.current_company_id(); prior date; next_date date; change text;
+BEGIN
+  PERFORM app.require_permission('partners.edit');
+  IF p_fields ? 'tax_certificate_change' AND NOT p_fields ? 'tax_certificate_date' THEN RAISE EXCEPTION 'invalid_event'; END IF;
+  IF p_fields ? 'tax_certificate_date' THEN
+    SELECT tax_certificate_date INTO prior FROM public.suppliers
+      WHERE company_id=company AND id=p_supplier_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+    next_date:=app._supplier_tax_certificate_date(p_fields);
+    change:=app._j_text(p_fields,'tax_certificate_change');
+    PERFORM app._cgi_record_arf_change(company,p_supplier_id,prior,next_date,change);
+  END IF;
+  PERFORM app._partner_update('supplier',p_supplier_id,p_fields-'tax_certificate_change');
+END $$;
+
+CREATE OR REPLACE FUNCTION app._cgi_arf_as_of(p_company uuid,p_supplier uuid,p_current date,p_payment_day date)
+RETURNS date LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
+  SELECT greatest(
+    CASE WHEN p_current<=p_payment_day THEN p_current END,
+    (SELECT max(h.issued_on) FROM app.cgi_arf_history h
+      WHERE h.company_id=p_company AND h.supplier_id IS NOT DISTINCT FROM p_supplier AND h.issued_on<=p_payment_day AND NOT h.retracted)
+  )
+$$;
+ALTER FUNCTION app._cgi_arf_as_of(uuid,uuid,date,date) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_arf_as_of(uuid,uuid,date,date) FROM PUBLIC,app_user;
+
+-- Assign a common order under the cash-cap lock, including payments and expenses recorded
+-- in the same transaction. Pre-upgrade payments fall back to their recorded timestamp.
+CREATE SEQUENCE IF NOT EXISTS app.cgi_cash_order;
+ALTER SEQUENCE app.cgi_cash_order OWNER TO app_owner;
+REVOKE ALL ON SEQUENCE app.cgi_cash_order FROM PUBLIC,app_user;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS cash_fiscal_order bigint;
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS cash_fiscal_evidence jsonb;
+
+CREATE OR REPLACE FUNCTION app.set_cgi_party(p_target text,p_id uuid,p_kind app.cgi_party_kind,p_public boolean,p_turnover bigint,p_arf date,p_arf_change text)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
-DECLARE company uuid:=app.current_company_id();
+DECLARE company uuid:=app.current_company_id(); prior date;
 BEGIN
   IF p_kind IS NULL OR p_public IS NULL OR p_turnover<0 OR p_arf>app.today() THEN RAISE EXCEPTION 'invalid_event'; END IF;
   CASE p_target
     WHEN 'company' THEN
       PERFORM app.require_permission('company.edit');
+      SELECT tax_certificate_date INTO prior FROM public.companies WHERE id=company AND id=p_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+      PERFORM app._cgi_record_arf_change(company,NULL,prior,p_arf,p_arf_change);
       UPDATE public.companies SET cgi_kind=p_kind,cgi_public_procurement=p_public,cgi_turnover_centimes=p_turnover,tax_certificate_date=p_arf
        WHERE id=company AND id=p_id;
     WHEN 'customer' THEN
       PERFORM app.require_permission('sales.manage');
-      IF p_arf IS NOT NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+      IF p_arf IS NOT NULL OR p_arf_change IS NOT NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
       UPDATE public.customers SET cgi_kind=p_kind,cgi_public_procurement=p_public,cgi_turnover_centimes=p_turnover
        WHERE company_id=company AND id=p_id;
     WHEN 'supplier' THEN
       PERFORM app.require_permission('purchases.manage');
       IF p_turnover IS NOT NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+      SELECT tax_certificate_date INTO prior FROM public.suppliers WHERE company_id=company AND id=p_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+      PERFORM app._cgi_record_arf_change(company,p_id,prior,p_arf,p_arf_change);
       UPDATE public.suppliers SET cgi_kind=p_kind,tax_certificate_date=p_arf WHERE company_id=company AND id=p_id;
     ELSE RAISE EXCEPTION 'invalid_event';
   END CASE;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
 END $$;
+ALTER FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date,text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date,text) TO app_user;
 
-CREATE FUNCTION app.set_cgi_operation(p_direction text,p_id uuid,p_operation app.cgi_operation)
+CREATE OR REPLACE FUNCTION app.set_cgi_party(p_target text,p_id uuid,p_kind app.cgi_party_kind,p_public boolean,p_turnover bigint,p_arf date)
+RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+  SELECT app.set_cgi_party(p_target,p_id,p_kind,p_public,p_turnover,p_arf,NULL);
+$$;
+
+CREATE OR REPLACE FUNCTION app.set_cgi_operation(p_direction text,p_id uuid,p_operation app.cgi_operation)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
 DECLARE current_state text; company uuid:=app.current_company_id();
 BEGIN
@@ -96,13 +217,13 @@ CREATE OR REPLACE FUNCTION app._supplier_invoice_content_hash(p_id uuid) RETURNS
 
 -- Serializes purchases across invoices and independent workers. The database reads existing
 -- payment and expense history after obtaining the lock, including payments created before upgrade.
-CREATE FUNCTION app._cgi_partner_lock(p_company uuid,p_partner uuid,p_day date) RETURNS void
+CREATE OR REPLACE FUNCTION app._cgi_partner_lock(p_company uuid,p_partner uuid,p_day date) RETURNS void
 LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
   SELECT pg_advisory_xact_lock(hashtextextended('cgi:'||p_company::text||':'||p_partner::text||':'||
     (p_day-extract(day FROM p_day)::int+1)::text,117))
 $$;
 
-CREATE FUNCTION app._cgi_allocation_history(p public.payments,p_doc uuid)
+CREATE OR REPLACE FUNCTION app._cgi_allocation_history(p public.payments,p_doc uuid)
 RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
   WITH bounds AS (SELECT date_trunc('month',p.paid_on)::date AS lo,(date_trunc('month',p.paid_on)+interval '1 month')::date AS hi),
   month_pay AS (
@@ -114,7 +235,10 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
     -- A new payment does not consume its own free balance during allocation. Older unallocated
     -- cash and historical expenses still count against the supplier's legal ceiling.
     SELECT x.paid_on AS day,
-      CASE WHEN (x.paid_on,x.created_at,x.id)>(p.paid_on,p.created_at,p.id) THEN coalesce(s.accepted,0)
+      CASE WHEN x.paid_on>p.paid_on OR (x.paid_on=p.paid_on
+                AND CASE WHEN x.cash_fiscal_order IS NOT NULL AND p.cash_fiscal_order IS NOT NULL
+                         THEN x.cash_fiscal_order>p.cash_fiscal_order
+                         ELSE (x.created_at,x.id)>(p.created_at,p.id) END) THEN coalesce(s.accepted,0)
            WHEN x.id=p.id THEN coalesce(s.used,0)
            ELSE greatest(0,x.amount_centimes-coalesce(s.net,0))+coalesce(s.used,0) END AS amount
       FROM month_pay x LEFT JOIN LATERAL (
@@ -128,7 +252,12 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
         FROM public.payment_allocations a WHERE a.company_id=x.company_id AND a.payment_id=x.id AND a.released_at IS NULL
       ) s ON true WHERE p.direction='out' AND x.method='cash'
     UNION ALL
-    SELECT e.expense_date,e.total_centimes FROM public.expenses e,bounds b WHERE p.direction='out' AND e.company_id=p.company_id
+    SELECT e.expense_date,
+      CASE WHEN e.cash_fiscal_evidence IS NOT NULL AND e.expense_date=p.paid_on
+           AND CASE WHEN p.cash_fiscal_order IS NOT NULL THEN (e.cash_fiscal_evidence->>'order')::bigint>p.cash_fiscal_order
+                    ELSE (e.decided_at,e.id)>(p.created_at,p.id) END
+           THEN (e.cash_fiscal_evidence->>'eligible')::bigint ELSE e.total_centimes END
+      FROM public.expenses e,bounds b WHERE p.direction='out' AND e.company_id=p.company_id
       AND e.supplier_id=p.supplier_id AND e.paid_from='cash' AND e.status='confirmed' AND e.expense_date>=b.lo AND e.expense_date<b.hi
   ), own AS (
     SELECT a.amount_centimes,a.fiscal_evidence AS f,q.paid_on FROM public.payment_allocations a
@@ -161,7 +290,7 @@ $$;
 
 -- A credit against an unpaid line changes the basis of a subsequent partial settlement.
 -- Keep the already settled VAT on its original line, even when the credited rates differ.
-CREATE FUNCTION app._cgi_remaining_lines(p_company uuid,p_direction text,p_doc uuid,p_lines jsonb)
+CREATE OR REPLACE FUNCTION app._cgi_remaining_lines(p_company uuid,p_direction text,p_doc uuid,p_lines jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,app,public AS $$
 DECLARE result jsonb;
 BEGIN
@@ -209,13 +338,13 @@ END $$;
 ALTER FUNCTION app._cgi_remaining_lines(uuid,text,uuid,jsonb) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._cgi_remaining_lines(uuid,text,uuid,jsonb) FROM PUBLIC,app_user;
 
-CREATE FUNCTION app.tg_cgi_allocation() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+CREATE OR REPLACE FUNCTION app.tg_cgi_allocation() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,app,public AS $$
 DECLARE
   p public.payments; co public.companies; inv public.invoices; bill public.supplier_invoices;
   cust public.customers; supplier public.suppliers; terms jsonb; history jsonb; result jsonb; lines jsonb; remaining jsonb;
   evidence jsonb:=coalesce(NEW.fiscal_evidence,'{}'); gross bigint; total bigint; tax bigint; issued date; op text;
-  doc uuid:=coalesce(NEW.invoice_id,NEW.supplier_invoice_id); is_invoice boolean; cited text;
+  doc uuid:=coalesce(NEW.invoice_id,NEW.supplier_invoice_id); is_invoice boolean; cited text; live boolean;
 BEGIN
   SELECT * INTO STRICT p FROM public.payments WHERE company_id=NEW.company_id AND id=NEW.payment_id;
   PERFORM app._json_keys(evidence,ARRAY['gross_centimes','certificate_ref','cash_exception','exception_reference','between_traders']);
@@ -233,11 +362,13 @@ BEGIN
   -- Mosaid can apply a dated advance to a later invoice. The cash cap and ARF use the
   -- original value date; fiscal journal lines on the invoice start at its issue date.
   PERFORM app._cgi_partner_lock(p.company_id,coalesce(p.supplier_id,p.customer_id),p.paid_on);
+  SELECT coalesce(s.live,false) INTO live FROM public.ledger_settings s WHERE s.company_id=p.company_id FOR SHARE;
   SELECT * INTO STRICT co FROM public.companies WHERE id=p.company_id FOR SHARE;
   IF p.direction='out' THEN
     SELECT * INTO STRICT supplier FROM public.suppliers WHERE company_id=p.company_id AND id=p.supplier_id FOR SHARE;
     terms:=jsonb_build_object('seller_kind',supplier.cgi_kind,'buyer_kind',co.cgi_kind,'public_procurement',co.cgi_public_procurement,
-      'turnover_centimes',co.cgi_turnover_centimes,'arf_issued_on',supplier.tax_certificate_date);
+      'turnover_centimes',co.cgi_turnover_centimes,
+      'arf_issued_on',app._cgi_arf_as_of(p.company_id,supplier.id,supplier.tax_certificate_date,p.paid_on));
     SELECT jsonb_agg(jsonb_build_object('id',l.id,'gross',l.line_total_centimes,'vat',coalesce(l.vat_centimes,0),'rate_bp',l.vat_rate_bp,
       'assets',coalesce(ac.code LIKE '2%',false),'excluded',NOT g.deductible) ORDER BY l.position)
       INTO lines FROM public.supplier_invoice_lines l
@@ -247,7 +378,8 @@ BEGIN
   ELSE
     SELECT * INTO STRICT cust FROM public.customers WHERE company_id=p.company_id AND id=p.customer_id FOR SHARE;
     terms:=jsonb_build_object('seller_kind',co.cgi_kind,'buyer_kind',cust.cgi_kind,'public_procurement',cust.cgi_public_procurement,
-      'turnover_centimes',cust.cgi_turnover_centimes,'arf_issued_on',co.tax_certificate_date);
+      'turnover_centimes',cust.cgi_turnover_centimes,
+      'arf_issued_on',app._cgi_arf_as_of(p.company_id,NULL,co.tax_certificate_date,p.paid_on));
     SELECT jsonb_agg(jsonb_build_object('id',l.id,'gross',l.ttc_centimes,'vat',l.vat_centimes,'rate_bp',l.vat_rate_bp) ORDER BY l.position)
       INTO lines FROM public.invoice_lines l WHERE l.company_id=p.company_id AND l.invoice_id=doc;
   END IF;
@@ -261,11 +393,12 @@ BEGIN
     RAISE EXCEPTION 'invalid_event';
   END IF;
   terms:=terms||jsonb_build_object('document_total',total,'operation',op,'direction',p.direction,'method',p.method,'paid_on',p.paid_on,
-    'cash_exception',evidence->'cash_exception','exception_reference',evidence->'exception_reference','between_traders',evidence->'between_traders');
+    'cash_exception',evidence->'cash_exception','exception_reference',evidence->'exception_reference','between_traders',evidence->'between_traders',
+    'enforce_art_193',coalesce(live,false));
   history:=app._cgi_allocation_history(p,doc);
-  IF p.paid_on < (history->>'last_document_date')::date OR
+  IF coalesce(live,false) AND (p.paid_on < (history->>'last_document_date')::date OR
      (p.direction='out' AND p.method='cash' AND p.paid_on < (history->>'last_cash')::date) OR
-     (op='LISTED_SERVICE' AND p.paid_on < (history->>'last_service')::date) THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
+     (op='LISTED_SERVICE' AND p.paid_on < (history->>'last_service')::date)) THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
   gross:=coalesce((evidence->>'gross_centimes')::bigint,NEW.amount_centimes);
   IF gross>app._document_open(p.direction,doc) THEN RAISE EXCEPTION 'over_allocated'; END IF;
   remaining:=app._cgi_remaining_lines(p.company_id,p.direction,doc,lines);
@@ -284,6 +417,7 @@ BEGIN
         WHERE earlier.company_id=p.company_id AND earlier.supplier_invoice_id=doc AND earlier.fiscal_evidence IS NULL));
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS cgi_settlement ON public.payment_allocations;
 CREATE TRIGGER cgi_settlement BEFORE INSERT ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_allocation();
 
 -- API writes use the existing Mosaid payment and allocation functions. amount_centimes
@@ -689,7 +823,7 @@ CREATE OR REPLACE FUNCTION app._aging(p_direction text, p_as_of date)
   $$;
 -- A manual release uses the accounting day of release; a dishonour already supplies
 -- the bank's effective day. Keep the date in the immutable allocation's release.
-CREATE FUNCTION app.tg_cgi_release_day() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,app AS $$
+CREATE OR REPLACE FUNCTION app.tg_cgi_release_day() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,app AS $$
 BEGIN
   IF NEW.released_at IS NOT NULL AND OLD.fiscal_evidence IS NOT NULL AND NEW.released_on IS NULL THEN
     NEW.released_on:=app._casablanca_day(NEW.released_at);
@@ -698,20 +832,58 @@ BEGIN
 END $$;
 ALTER FUNCTION app.tg_cgi_release_day() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.tg_cgi_release_day() FROM PUBLIC;
+DROP TRIGGER IF EXISTS cgi_release_day ON public.payment_allocations;
 CREATE TRIGGER cgi_release_day BEFORE UPDATE OF released_at ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_release_day();
--- Share the cap lock with unallocated cash and expenses, including cancellations.
-CREATE FUNCTION app.tg_cgi_cash_lock() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+-- Share the cap lock with unallocated cash and expenses, including cancellations. The existing
+-- confirmed-row guard keeps expense evidence immutable. Historical expenses retain their old treatment.
+CREATE OR REPLACE FUNCTION app.tg_cgi_cash_lock() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE
+  basis public.payments;
+  history jsonb;
+  settings public.ledger_settings;
+  eligible bigint;
+  recovered bigint;
 BEGIN
   IF TG_TABLE_NAME='payments' THEN
     IF NEW.direction='out' AND NEW.method='cash' AND NEW.paid_on>=DATE '2026-01-01' THEN
       PERFORM app._cgi_partner_lock(NEW.company_id,NEW.supplier_id,NEW.paid_on);
+      IF TG_OP='INSERT' THEN
+        NEW.cash_fiscal_order:=nextval('app.cgi_cash_order');
+      END IF;
     END IF;
   ELSIF NEW.paid_from='cash' AND NEW.supplier_id IS NOT NULL AND NEW.expense_date>=DATE '2026-01-01' THEN
     PERFORM app._cgi_partner_lock(NEW.company_id,NEW.supplier_id,NEW.expense_date);
+    IF NEW.status='confirmed' AND (TG_OP='INSERT' OR OLD.status<>'confirmed') THEN
+      SELECT * INTO settings FROM public.ledger_settings WHERE company_id=NEW.company_id FOR SHARE;
+      IF coalesce(settings.live,false) AND NEW.expense_date>=settings.books_start
+         AND NEW.total_centimes>0 AND NEW.vat_centimes IS NOT NULL THEN
+        -- The newly confirmed expense follows all payments already recorded that day.
+        basis.company_id:=NEW.company_id;
+        basis.supplier_id:=NEW.supplier_id;
+        basis.id:=NEW.id;
+        basis.paid_on:=NEW.expense_date;
+        basis.created_at:='infinity';
+        basis.cash_fiscal_order:=nextval('app.cgi_cash_order');
+        basis.direction:='out';
+        basis.method:='cash';
+        history:=app._cgi_allocation_history(basis, NULL);
+        IF NEW.expense_date < (history->>'last_cash')::date THEN
+          RAISE EXCEPTION 'backdated_settlement';
+        END IF;
+        eligible:=least(NEW.total_centimes,greatest(0,500000-(history->>'cash_today')::bigint),
+                                           greatest(0,5000000-(history->>'cash_month')::bigint));
+        recovered:=round(NEW.vat_centimes::numeric*eligible/NEW.total_centimes)::bigint;
+        NEW.cash_fiscal_evidence:=jsonb_build_object('order',basis.cash_fiscal_order,'gross',NEW.total_centimes,'eligible',eligible,
+          'recovered',recovered,'lost',NEW.vat_centimes-recovered,
+          'reintegration_ht',NEW.total_centimes-eligible-(NEW.vat_centimes-recovered));
+      END IF;
+    END IF;
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS cgi_payment_cash_lock ON public.payments;
 CREATE TRIGGER cgi_payment_cash_lock BEFORE INSERT OR UPDATE OF status ON public.payments FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_cash_lock();
+DROP TRIGGER IF EXISTS cgi_expense_cash_lock ON public.expenses;
 CREATE TRIGGER cgi_expense_cash_lock BEFORE INSERT OR UPDATE OF status ON public.expenses FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_cash_lock();
 ALTER FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date) FROM PUBLIC;
