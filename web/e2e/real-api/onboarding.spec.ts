@@ -8,7 +8,7 @@ const PASSWORD = 'Atelier orange cahier';
 const fixture = () => {
   const path = process.env.E2E_STATE_FILE ?? join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
   return (JSON.parse(readFileSync(path, 'utf8')) as {
-    onboarding: { ownerSheet: { login: string; temporaryPassword: string }; production: string; sales: string; shared: string; lockedOwner: string };
+    onboarding: { ownerSheet: { login: string; temporaryPassword: string }; production: string; sales: string; shared: string; lockedOwner: string; completionOwner: string };
   }).onboarding;
 };
 
@@ -188,6 +188,64 @@ test('the Passer button immediately dismisses the regular welcome', async ({ pag
   await welcome.getByRole('button', { name: 'Passer' }).click();
   await expect(welcome).toHaveCount(0);
   await expect(page).toHaveURL((url) => url.pathname === '/');
+});
+
+test('only the owner observing all five completed steps permanently dismisses the card', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(`/apps#c=${fixture().completionOwner}`);
+  await createPin(page);
+  await page.getByRole('dialog', { name: /Bienvenue/ }).getByRole('button', { name: 'Passer' }).click();
+
+  const legal = await op(page, 'company.set_legal_details', {
+    legalName: 'Atelier Progression SARL', legalForm: 'SARL', capitalCentimes: 10000,
+    address: '1 rue fictive', ice: '001234567000089', taxId: '12345678',
+    tradeRegister: '45678', tradeRegisterCity: 'Casablanca', professionalTax: '34567890', cnssNumber: '1234567',
+  });
+  expect(legal.ok()).toBe(true);
+  const customer = await op(page, 'customers.create', { name: 'Client progression E2E' });
+  expect(customer.ok()).toBe(true);
+  const { data: { id: customerId } } = await customer.json() as { data: { id: string } };
+
+  const hides: string[] = [];
+  const hidePath = '/v1/op/onboarding.hide';
+  page.on('request', (request) => { if (new URL(request.url()).pathname === hidePath) hides.push(request.method()); });
+  const card = page.getByRole('link', { name: /Premiers pas/ });
+  await page.goto('/a/accueil/accueil');
+  await expect(card).toContainText('4 sur 5 étapes faites');
+
+  // The draft is saved while the owner is away from Accueil and the guide.
+  await page.goto('/apps');
+  const quote = await op(page, 'quotes.create', {
+    customerId,
+    lines: [{ description: 'Pose fictive', qty: 1, unitPriceCentimes: 10000, vatRateBp: 2000 }],
+  });
+  expect(quote.ok()).toBe(true);
+  const status = () => op(page, 'onboarding.status', {}).then((response) => response.json());
+  expect(await status()).toMatchObject({ data: { done: 5, total: 5, hidden: false } });
+  expect((await op(page, 'customers.update', { customerId, fields: { name: 'Client progression renommé' } })).ok()).toBe(true);
+  expect(await status()).toMatchObject({ data: { done: 5, hidden: false } });
+  expect(hides).toEqual([]);
+
+  const automaticHide = page.waitForResponse((response) => new URL(response.url()).pathname === hidePath);
+  await page.goto('/a/accueil/accueil');
+  expect(await (await automaticHide).json()).toEqual({ data: { ok: true } });
+  expect(await status()).toMatchObject({ data: { done: 5, hidden: true } });
+  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === '/v1/op/onboarding.status');
+  await page.reload();
+  expect(await (await refreshed).json()).toMatchObject({ data: { done: 5, hidden: true } });
+  await expect(card).toHaveCount(0);
+
+  // Archiving the only customer takes live data progress back to 4/5.
+  expect((await op(page, 'customers.update', { customerId, fields: { active: false } })).ok()).toBe(true);
+  await page.goto('/a/parametres/general');
+  await page.getByRole('link', { name: 'Ouvrir le guide' }).click();
+  await expect(page.getByText('4 sur 5 étapes faites')).toBeVisible();
+  const dataStep = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vos données' }) });
+  await expect(dataStep.getByText('À faire', { exact: true })).toBeVisible();
+  expect(await status()).toMatchObject({ data: { done: 4, hidden: true } });
+  await page.goto('/a/accueil/accueil');
+  await expect(card).toHaveCount(0);
+  expect(hides).toEqual(['POST']);
 });
 
 test('a blocked owner can change guide flags and open offers while business writes stay blocked', async ({ page }) => {
