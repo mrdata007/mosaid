@@ -10,6 +10,7 @@ Last update: 2026-11-22.
 | # | Item | Who | Done when |
 |---|---|---|---|
 | 1 | **Redesign ready to go live:** menu covered by the purple box, missing-icon screenshots, Accueil banner, labels, number format, 3D gradient buttons | Claude builder (`claude/design-fixes`) | Builder reports, lead checks the screens, Ali sees the Accueil |
+| 1b | **Codex's 7 late redesign commits** (codex/app-design 3b0108c0..dfe56181: card rows, touch targets, Marchés board, raised buttons): review and merge on top of #1, one button style only | Lead | Merged and tests green before #2 |
 | 2 | **Deploy the redesign** (Mosaid IA name included) | Lead | After #1 + Ali's yes; 19 live checks + backups |
 | 3 | **Ledger VAT fix** (1 centime moving between rates) | ERPNext session (`claude/ledger-vat-fix`, 0317) | READY, lead pushes it, Codex re-reviews: SHIP |
 
