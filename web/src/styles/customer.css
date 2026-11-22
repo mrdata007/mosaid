@@ -91,6 +91,8 @@ html[data-customer] {
   --o-color-home-tile: var(--design-sheet);
   --o-color-danger: var(--mo-danger-ink);
   --o-color-text-danger: var(--mo-danger-ink);
+  --o-color-plan-trial-bg: var(--mo-warn-bg);
+  --o-color-plan-trial-text: var(--mo-warn-ink);
   --o-color-badge-success: #075e39;
   --o-color-badge-danger: #9e1029;
   --o-color-badge-info: #373188;
