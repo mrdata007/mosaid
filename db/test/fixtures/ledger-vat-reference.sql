@@ -255,6 +255,7 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
     v_s_cum    bigint;
     v_s_prev   bigint;
     v_l_cum    bigint;
+    v_gross    bigint[];
     v_sp       bigint[];
     v_sc       bigint[];
     v_lp       bigint[];
@@ -355,20 +356,23 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
         v_lost_i := CASE WHEN v_over > 0 THEN round(v_share::numeric * v_over / a.pamt)::bigint ELSE 0 END;
         v_l_cum := v_l_cum + v_lost_i;
         v_sc := app._ledger_vat_split_mono(v_s_cum, v_vats);
-        v_lc := app._ledger_vat_split_mono(v_l_cum, v_vats);
+        -- 0317: the payment's own loss is split over the payment's own gross VAT per rate (not the cumulative loss over the bill's weights)
+        v_gross := array_fill(0::bigint, ARRAY[v_n]);
+        FOR i IN 1 .. v_n LOOP v_gross[i] := v_sc[i] - v_sp[i]; END LOOP;
+        v_lc := CASE WHEN v_lost_i = 0 THEN array_fill(0::bigint, ARRAY[v_n]) ELSE app._ledger_vat_split_mono(v_lost_i, v_gross) END;
         FOR i IN 1 .. v_n LOOP
           r_kind := CASE WHEN d.kind = 'opening' THEN 'old_bill' ELSE 'bill' END;
           r_doc := d.id; r_pay := a.pid; r_eff := a.eff; r_rate := v_rates[i]; r_assets := v_assets[i];
           r_base := (CASE WHEN v_cum_a >= v_t THEN v_bases[i] ELSE least(v_bases[i], greatest(0, round(v_bases[i]::numeric * v_cum_a / v_t)::bigint)) END)
                     - (CASE WHEN v_cum_a - a.amt >= v_t THEN v_bases[i] ELSE least(v_bases[i], greatest(0, round(v_bases[i]::numeric * (v_cum_a - a.amt) / v_t)::bigint)) END);
           r_vat := v_sc[i] - v_sp[i];
-          r_lost := v_lc[i] - v_lp[i];
+          r_lost := v_lc[i];
           r_prorata := (app._ledger_vat_cfg(p_company, a.eff)).vat_prorata_bp;
           r_excluded := v_miss;
           r_flag := v_flag;
           RETURN NEXT;
         END LOOP;
-        v_s_prev := v_s_cum; v_sp := v_sc; v_lp := v_lc;
+        v_s_prev := v_s_cum; v_sp := v_sc;
       END LOOP;
     END LOOP;
 
