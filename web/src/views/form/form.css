@@ -826,21 +826,21 @@ a.o-smart {
   min-inline-size: 0;
 }
 .o-form-view[data-action-labels] .o-form-dirty:not([data-visible]) { display: none; }
-.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex-wrap: wrap; gap: 4px; }
+.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex-wrap: wrap; gap: var(--mo-s-1); }
 .o-form-view[data-action-labels] .o-form-dirty__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--mo-s-1);
   inline-size: auto;
   block-size: auto;
-  min-block-size: 44px;
-  padding-inline: 8px;
+  min-block-size: var(--design-hit);
+  padding-inline: var(--mo-s-2);
   color: var(--o-color-link);
   font: inherit;
 }
 .o-form-view[data-action-labels] :is(.o-field__input, .o-sheet__title-input):not(:focus):not([aria-invalid="true"]) {
-  border-block-end: 1px solid var(--o-color-border-strong);
+  border-block-end: var(--o-hairline) solid var(--o-color-border-strong);
 }
 @media (width < 48em) {
   .o-form-view[data-action-labels] .o-lines { max-inline-size: 100%; overflow-x: auto; }
