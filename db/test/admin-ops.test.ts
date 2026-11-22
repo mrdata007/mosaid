@@ -384,4 +384,32 @@ describe('company onboarding metadata (0532)', () => {
     expect(await get(owner)).toEqual({ logoFileId: null, vatLabel: null });
     expect(await get(other)).toEqual({ logoFileId: null, vatLabel: null });
   });
+
+  it('forces the tenant and right under app_owner and denies direct app_user access', async () => {
+    const owner = A.as('owner');
+    const other = B.as('owner');
+    await set(owner, { vatLabel: 'Libellé A' });
+    await set(other, { vatLabel: 'Libellé B' });
+    await expect(rows(owner, 'SELECT * FROM public.company_onboarding_metadata')).rejects.toMatchObject({ code: '42501' });
+    await expect(rows(owner, 'UPDATE public.company_onboarding_metadata SET vat_label = NULL')).rejects.toMatchObject({ code: '42501' });
+
+    const asDefiner = <T>(who: UserCtx, fn: (q: Db['query']) => Promise<T>) => t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_owner');
+      await q("SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)", [who.companyId, who.userId]);
+      return fn(q);
+    });
+    const readAll = (who: UserCtx) => asDefiner(who, (q) => q('SELECT company_id::text, vat_label FROM public.company_onboarding_metadata'));
+    expect(await readAll(owner)).toEqual([{ company_id: owner.companyId, vat_label: 'Libellé A' }]);
+    expect(await readAll(A.as('ventes'))).toEqual([]);
+
+    expect(await asDefiner(owner, (q) => q(
+      'UPDATE public.company_onboarding_metadata SET vat_label = NULL WHERE company_id = $1 RETURNING company_id',
+      [other.companyId],
+    ))).toEqual([]);
+    await expect(asDefiner(owner, (q) => q(
+      'INSERT INTO public.company_onboarding_metadata (company_id) VALUES ($1) ON CONFLICT DO NOTHING',
+      [other.companyId],
+    ))).rejects.toMatchObject({ code: '42501' });
+    expect(await get(other)).toEqual({ logoFileId: null, vatLabel: 'Libellé B' });
+  });
 });
