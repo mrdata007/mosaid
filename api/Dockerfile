@@ -17,11 +17,11 @@ COPY pyproject.toml .
 # set MARCHES_LAYOUT=0; normal builds preload the table and layout models for offline requests.
 ARG MARCHES_LAYOUT=1
 ENV MARCHES_PYTHON=/opt/marches/bin/python DOCLING_ARTIFACTS_PATH=/opt/docling-models
-RUN apt-get update && apt-get install -y --no-install-recommends python3-venv tesseract-ocr-fra tesseract-ocr-ara \
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv tesseract-ocr libgl1 libglib2.0-0 tesseract-ocr-fra tesseract-ocr-ara \
     && rm -rf /var/lib/apt/lists/* && python3 -m venv /opt/marches \
     && if [ "$MARCHES_LAYOUT" = 1 ]; then \
-         /opt/marches/bin/pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu \
-         && /opt/marches/bin/pip install --no-cache-dir '.[layout]' \
+         /opt/marches/bin/pip install --no-cache-dir --no-deps --only-binary=:all: 'torch==2.15.0+cpu' 'torchvision==0.29.2+cpu' --index-url https://download.pytorch.org/whl/cpu \
+         && /opt/marches/bin/pip install --no-cache-dir '.[layout]' 'torch==2.15.0+cpu' 'torchvision==0.29.2+cpu' \
          && /opt/marches/bin/python -m worker.bake_models \
          && chmod -R a+rX "$DOCLING_ARTIFACTS_PATH" \
          && HF_HUB_OFFLINE=1 /opt/marches/bin/python -m worker.bake_models --smoke; \
