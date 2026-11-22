@@ -1,8 +1,11 @@
 // Home (G-01): one tile per app the person may open — a branded symbol and a caption.
 // Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useApiClient } from '../api/query';
 import { CATALOGUE_TILES } from '../apps/catalogue';
 import { firstAction, visibleApps, type AppDef } from '../apps/registry';
 import { AppGlyph, StubAppIcon } from '../views/icons-shell';
@@ -28,6 +31,8 @@ export function HomeGrid() {
   const { t } = useTranslation('shell');
   const { apps } = useShellConfig();
   const granted = usePermissions();
+  const client = useApiClient();
+  const queries = useQueryClient();
   const label = useLabel();
   const shown = visibleApps(apps, granted);
   // 0424: the apps of a module the plan no longer includes, where the company has records (read only)
@@ -36,6 +41,22 @@ export function HomeGrid() {
     .filter((a) => !shown.some((s) => s.id === a.id))
     .map((a) => ({ app: a, action: firstAction(a, new Set([...granted, ...legacyCodesFor(legacy, a.id)])) }))
     .filter((x): x is { app: AppDef; action: string } => x.action !== null && legacyCodesFor(legacy, x.app.id).length > 0);
+  // Share the first read with these frequently opened views. The session owns and clears this query cache.
+  useEffect(() => {
+    if (showStubs() || !window.requestIdleCallback || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    let active = true;
+    const idle = window.requestIdleCallback(() => {
+      const targets = visibleApps(apps, granted);
+      for (const app of targets) {
+        const action = firstAction(app, granted);
+        if (action && (app.id === 'accueil' || app.screenLoaders?.[action])) prefetchApp(app, action);
+      }
+      void import('./dashboard-prefetch').then(({ warmDashboardReads }) => {
+        if (active) warmDashboardReads(client, queries, targets, granted);
+      }).catch(() => undefined);
+    });
+    return () => { active = false; window.cancelIdleCallback(idle); };
+  }, [apps, granted, client, queries]);
   if (shown.length === 0 && old.length === 0) return <Empty />;
 
   const live = (a: AppDef) => {
