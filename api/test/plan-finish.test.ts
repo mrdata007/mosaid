@@ -1,53 +1,45 @@
 // Pricing plans, finish (lead's decisions of 2026-11-21):
-//   - the read rule of the gate (contract isPlanReadOp) equals the read list of the API tests for every
-//     op a plan can lock (module ops, and chatter / notes / activities on a locked record type)
+//   - every public and internal registry op has an explicit read or write classification
 //   - a downgraded company still reads (list / get / bordereau, chatter thread) its old records; every
 //     write of a locked module answers 403 plan_module_locked and changes no row; plan.legacy names the
 //     modules with records; plan.status carries the tier
 //   - Atelier's quote form helpers run (items.packaging, items.find_by_code, prices.for_line), and
 //     prices.for_line answers the item's own price there (no price list)
 //   - the MCP search skips a kind refused with plan_module_locked instead of failing
-import { randomUUID } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isPlanReadOp, requiredPlanForOp } from '@erp/contract';
-import { seedCatalog, seedCompany, type Role, type SeededCatalog, type SeededCompany } from '../../db/src/seed.js';
+import { isPlanReadOp, PLAN_READ_OPS, requiredPlanForOp } from '@erp/contract';
+import { seedCatalog, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { approveTerms, createContract, seedContractsCo } from '../../db/test/fixtures/contracts.js';
 import type { DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
-import type { Session, SessionResolver } from '../src/executor.js';
+import { runBatch, type Session, type SessionResolver } from '../src/executor.js';
+import { parseMasterKey } from '../src/files/crypto.js';
 import { REGISTRY, INTERNAL_REGISTRY, type RegistryEntry } from '../src/registry/index.js';
 import { registerReadTools, type ToolRegistrar } from '../src/mcp/tools-read.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
-import { isRead } from './read-ops.js';
-
-// The read-name rule of setup-ops.test.ts (a name that says "read" never needs a write).
-const READ_NAME = /\.(list|get|aggregate|calendar|summary|thread|waiting|rates|faces|assignable|mine|on_hand|items|moves|suggest|remaining|margin_analysis|status|permissions|company)$/;
+import { PLAN_WRITE_OPS } from './plan-write-ops.js';
 
 describe('the read rule of the plan gate', () => {
-  it('equals the read list for every op a plan can lock', () => {
-    const all = [...REGISTRY.values(), ...INTERNAL_REGISTRY.values()];
-    const locked = new Set<string>();
-    for (const e of all) {
-      if (requiredPlanForOp(e.op.name, {})) locked.add(e.op.name);
-      const shape = (e.op.input as { shape?: Record<string, unknown> }).shape ?? {};
-      if ('recordType' in shape && requiredPlanForOp(e.op.name, { recordType: 'opportunity' })) locked.add(e.op.name);
-      if ('linked' in shape && requiredPlanForOp(e.op.name, { linked: { recordType: 'project' } })) locked.add(e.op.name);
-    }
-    expect(locked.size).toBeGreaterThan(200);
-    const wrong = [...locked].filter((n) => isPlanReadOp(n) !== (isRead(n) || READ_NAME.test(n)));
-    expect(wrong).toEqual([]);
+  it('classifies every public and internal op exactly once and defaults to write', () => {
+    expect([...PLAN_READ_OPS, ...PLAN_WRITE_OPS].sort()).toEqual([...REGISTRY.keys(), ...INTERNAL_REGISTRY.keys()].sort());
+    expect(isPlanReadOp('test.unclassified')).toBe(false);
+    expect(PLAN_WRITE_OPS.filter(isPlanReadOp)).toEqual([]);
   });
 
   it('chatter, notes and activities on a pro record need pro (marchés records: marchés); the core form helpers need nothing', () => {
-    for (const rt of ['opportunity', 'project', 'project_task', 'production_run']) {
+    for (const rt of ['opportunity', 'project', 'project_task', 'production_run', 'product']) {
       expect([rt, requiredPlanForOp('notes.post', { recordType: rt, recordId: randomUUID() })]).toEqual([rt, 'pro']);
       expect([rt, requiredPlanForOp('activities.plan', { recordType: rt })]).toEqual([rt, 'pro']);
     }
-    expect(requiredPlanForOp('notes.post', { recordType: 'tender' })).toBe('marches');
+    for (const rt of ['tender', 'guarantee', 'public_contract', 'decompte']) {
+      expect([rt, requiredPlanForOp('notes.post', { recordType: rt })]).toEqual([rt, 'marches']);
+    }
     expect(requiredPlanForOp('notes.post', { recordType: 'quote' })).toBeNull();
     for (const n of ['items.packaging', 'items.find_by_code', 'prices.for_line']) expect([n, requiredPlanForOp(n, {})]).toEqual([n, null]);
   });
@@ -58,6 +50,7 @@ let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let A: SeededCompany;
 let cat: SeededCatalog;
+let filesDir: string;
 
 const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
 const sessions: SessionResolver = async (_c, token) => {
@@ -78,13 +71,15 @@ const data = async <T>(name: string, token: string, input: object = {}): Promise
   if (r.status !== 200) throw new Error(`${name}: ${r.status} ${r.body.code}`);
   return r.body.data as T;
 };
-const setTier = (tier: string) => t.asAdmin((q) => q('UPDATE companies SET plan_tier = $2 WHERE id = $1', [A.companyId, tier]));
+const setTier = (tier: string, co = A) => t.asAdmin((q) => q('UPDATE companies SET plan_tier = $2 WHERE id = $1', [co.companyId, tier]));
 const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE company_id = $1`, [A.companyId])))[0]!.n;
 
 beforeAll(async () => {
   t = await createTestDb();
   pool = poolFor(t);
-  app = buildServer({ db: pool, sessions, config: testConfig({ filesDir: mkdtempSync(join(tmpdir(), 'erp-plan-')) }) });
+  filesDir = mkdtempSync(join(tmpdir(), 'erp-plan-'));
+  const filesMasterKey = parseMasterKey(randomBytes(32).toString('base64'), 'test')!;
+  app = buildServer({ db: pool, sessions, config: testConfig({ filesDir, filesMasterKey }) });
   A = await seedCompany(t, 'Formule A SARL');
   cat = await seedCatalog(t, A.companyId);
 });
@@ -93,6 +88,7 @@ afterAll(async () => {
   await app.close();
   await pool.end();
   await t.db.close();
+  rmSync(filesDir, { recursive: true, force: true });
 });
 
 describe('a downgraded company reads and exports, never writes, in a locked module', () => {
@@ -151,6 +147,146 @@ describe('a downgraded company reads and exports, never writes, in a locked modu
     // a quote note stays open on Atelier (core module)
     await setTier('marches');
     expect(await data('plan.legacy', k)).toEqual([]);
+  });
+});
+
+describe('F2 plan gate coverage', () => {
+  it('keeps linked records and documents readable and refuses their mutations by ID', async () => {
+    await setTier('pro');
+    const k = tok(A, 'owner');
+    const { product } = await seedProduction(t, A.companyId);
+    const record = { recordType: 'product', recordId: product };
+    const post = { ...record, body: 'Note de fabrication' };
+    const note = await data<{ id: string }>('notes.post', k, { ...post, clientEventId: randomUUID() });
+    const types = await data<{ id: string }[]>('activity_types.list', k);
+    const activity = await data<{ id: string }>('activities.plan', k, {
+      ...record, activityTypeId: types[0]!.id, summary: 'Vérifier le produit',
+      dueDate: '2026-12-01', assignedUserId: A.userIds.owner, clientEventId: randomUUID(),
+    });
+    const { id: folderId } = await data<{ id: string }>('drive_folders.save', k, { clientEventId: randomUUID(), name: 'Fabrication' });
+    const fileId = randomUUID();
+    const up = await app.inject({
+      method: 'POST', url: `/v1/files?id=${fileId}&kind=drive`,
+      headers: { ...bearer(k), 'content-type': 'application/octet-stream' },
+      payload: Buffer.from('%PDF-1.4\n%%EOF\n'),
+    });
+    expect(up.statusCode, up.body).toBe(200);
+    const { id } = await data<{ id: string }>('drive_documents.create', k, {
+      clientEventId: randomUUID(), folderId, fileId, name: 'Fiche.pdf', linked: record,
+    });
+    const before = await data('drive_documents.get', k, { id });
+
+    await setTier('atelier');
+    const writes: [string, object][] = [
+      ['notes.post', { ...post, clientEventId: randomUUID() }],
+      ['notes.delete', { noteId: note.id }],
+      ['activities.done', { activityId: activity.id }],
+      ['activities.cancel', { activityId: activity.id }],
+      ['activities.reschedule', { activityId: activity.id, summary: 'Autre' }],
+      ['drive_documents.rename', { id, name: 'Autre.pdf' }],
+      ['drive_documents.unlink', { id }],
+      ['drive_documents.lock', { id, locked: true }],
+      ['drive_documents.trash', { id }],
+      ['drive_versions.restore', { documentId: id, versionNo: 1, clientEventId: randomUUID() }],
+    ];
+    for (const [name, input] of writes) {
+      expect(await op(name, k, input), name).toEqual({ status: 403, body: { code: 'plan_module_locked' } });
+    }
+    const thread = await data<{ items: { id: string }[] }>('chatter.thread', k, record);
+    expect(thread.items.map((item) => item.id)).toContain(note.id);
+    const activities = await data<{ id: string }[]>('activities.for_record', k, record);
+    expect(activities.map((item) => item.id)).toContain(activity.id);
+    expect(await data('drive_documents.get', k, { id })).toEqual(before);
+
+    await setTier('pro');
+    await data('activities.done', k, { activityId: activity.id });
+    await data('notes.delete', k, { noteId: note.id });
+    await data('drive_documents.rename', k, { id, name: 'Fabrication.pdf' });
+  });
+
+  it('gates notes linked to a public contract or décompte after a downgrade to Pro', async () => {
+    const c = await seedContractsCo(t, 'Marchés et décomptes');
+    await setTier('marches', c.co);
+    const k = tok(c.co, 'owner');
+    const contract = await createContract(t, c);
+    await approveTerms(t, c, contract);
+    const { id: decompte } = await data<{ id: string }>('decomptes.create', k, {
+      clientEventId: randomUUID(), contractId: contract, periodTo: '2026-02-28',
+    });
+    const notes = [];
+    for (const [type, id] of [['public_contract', contract], ['decompte', decompte]]) {
+      // These two subjects are supported by database chatter but excluded from the public input enum.
+      notes.push(await c.val<string>(c.as('owner'), 'SELECT app.post_note($1, $2, $3, $4)::text AS v',
+        [type, id, 'Note de suivi', randomUUID()]));
+    }
+
+    await setTier('pro', c.co);
+    for (const noteId of notes) {
+      expect(await op('notes.delete', k, { noteId })).toEqual({ status: 403, body: { code: 'plan_module_locked' } });
+    }
+    expect(await data('contracts.get', k, { contractId: contract })).toMatchObject({ id: contract });
+    expect(await data('decomptes.get', k, { decompteId: decompte })).toMatchObject({ id: decompte });
+
+    await setTier('marches', c.co);
+    for (const noteId of notes) await data('notes.delete', k, { noteId });
+  });
+
+  it('executes a locked batch read in READ ONLY mode and refuses a locked write', async () => {
+    await setTier('atelier');
+    const k = tok(A, 'owner');
+    const tenderRead = REGISTRY.get('tenders.list')!;
+    let mode: string | undefined;
+    const read: RegistryEntry = {
+      ...tenderRead,
+      async prepare(input, { conn }) {
+        const rows = await conn.query<{ mode: string }>("SELECT current_setting('transaction_read_only') AS mode");
+        mode = rows[0]?.mode;
+        return tenderRead.params(input);
+      },
+    };
+    const write = REGISTRY.get('opportunities.create')!;
+    const coreWrite = REGISTRY.get('drive_folders.save')!;
+    const result = await runBatch({ pool, sessions, now: () => new Date() }, k,
+      { name: 'imports.run', stepUp: false, shop: false }, {}, async (tx) => {
+        await tx.run(read, {});
+        const refused = await tx.attempt(() => tx.run(write, {
+          clientEventId: randomUUID(), name: 'Piste', contactName: 'Contact', expectedRevenueCentimes: 0, priority: 1,
+        }));
+        await tx.run(coreWrite, { clientEventId: randomUUID(), name: 'Dossier du lot' });
+        return refused;
+      }, { commit: true, allowEntry: (entry) => [read, write, coreWrite].includes(entry) });
+    expect(mode).toBe('on');
+    expect(result).toEqual({ ok: false, status: 403, code: 'plan_module_locked' });
+  });
+
+  it('keeps plan decisions and the legacy modules scoped to the signed-in company', async () => {
+    const b = await seedCompany(t, 'Formule B SARL');
+    const aOwner = tok(A, 'owner');
+    const bOwner = tok(b, 'owner');
+    await setTier('marches');
+    await data('tenders.create', aOwner, { clientEventId: randomUUID(), reference: 'AO A', buyerName: 'Commune', object: 'Marché A', nature: 'travaux' });
+    await setTier('atelier');
+    await setTier('atelier', b);
+    expect(await data('plan.legacy', bOwner)).toEqual([]);
+    await setTier('marches', b);
+    const input = { clientEventId: randomUUID(), reference: 'AO B', buyerName: 'Commune', object: 'Marché B', nature: 'travaux' };
+    expect((await op('tenders.create', aOwner, input)).body.code).toBe('plan_module_locked');
+    const tender = await data<{ id: string }>('tenders.create', bOwner, input);
+
+    const legacy = async (token: string) => (await data<{ module: string }[]>('plan.legacy', token)).map(({ module }) => module);
+    expect(await legacy(aOwner)).toContain('marches');
+    expect(await legacy(bOwner)).toEqual([]);
+    await setTier('atelier', b);
+    expect(await legacy(bOwner)).toEqual(['marches']);
+    expect(await data('tenders.get', bOwner, { tenderId: tender.id })).toMatchObject({ id: tender.id });
+    await setTier('marches');
+    expect(await legacy(aOwner)).toEqual([]);
+    expect(await legacy(bOwner)).toEqual(['marches']);
+    await t.asAdmin((q) => q("UPDATE companies SET plan_state = 'locked' WHERE id = $1", [A.companyId]));
+    expect((await op('plan.legacy', aOwner)).body.code).toBe('account_blocked');
+    expect(await legacy(bOwner)).toEqual(['marches']);
+    await t.asAdmin((q) => q("UPDATE companies SET plan_state = 'active' WHERE id = $1", [A.companyId]));
+    expect((await op('tenders.create', bOwner, { ...input, reference: 'AO B2', clientEventId: randomUUID() })).body.code).toBe('plan_module_locked');
   });
 });
 
