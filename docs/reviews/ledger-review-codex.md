@@ -113,3 +113,47 @@ I migrated a fresh PG16 database through current main, including 0500, captured 
 Root typecheck passed. Full suites used `vitest run --maxWorkers=3` per package with the local PostgreSQL test URL. Contract passed **228/228** in 26 files. Database passed **2,427/2,427** in 173 files. The separate focused run passed **39/39** across the correction and report files; the three HTTP regression cases for findings 3, 5 and 7 also passed. These suite counts do not include my independent counterexamples.
 
 The full API suite finished with **1,802 passed, 2 failed and 2 skipped** across 151 files. The demo CSV filename and voice prompt failed their Casablanca-date expectations. I reran both complete files on unmodified main `aab6d551` on the same PG16 instance: the identical two cases failed and the other 20 passed. The full API suite therefore remains red independently of the reproducible ledger defects.
+
+## Re-review 2
+
+**STOP. A positive cash payment can put negative deductible VAT on the frozen declaration and the relevé.** I reviewed catchup `bf7f3b57` against main `777e3f54` in a detached local integration on PostgreSQL 16.16. All amounts below are integer centimes from invented fixtures.
+
+### Findings from the preceding review
+
+| Finding | Result | Evidence |
+|---|---|---|
+| 1. Mixed-rate VAT on instalments | **NOT FIXED** | Both original 7% / 10% / 20% transfer cases pass. Receipts of 32, 11 and 32 produce monthly totals of 3, 1 and 3 and finish at 3, 1 and 3 per rate. A cash ceiling on a later supplier payment still moves an earlier deduction between rates. See the example below. |
+| 2. Multi-line returns | **FIXED for identifiable lines** | After a rule change, returning the second sales line debits 7124 for 10,000 and 4455 for 2,000. The corresponding supplier return credits 6126 for 10,000 and 34552 for 2,000. The regression checks source totals, exact account postings and balanced entries. Catchup still spreads an ambiguous supplier return across its candidate lines. The final-branch decision is reviewed below. |
+| 3. VAT audit visibility | **FIXED** | The PG16 audit regression passes for a same-company auditor without ledger access and an owner with access. The tenant audit-list endpoint used by this regression is test-only, as recorded in the prior review. |
+| 4. Cash-ceiling date | **FIXED** | The cancellation regression preserves the earlier deduction and applies the adjustment in the cancellation period. The seven-argument cash-ceiling function receives the report date on both bill and expense paths. |
+| 5. Activation classification | **FIXED** | Both HTTP operations return 409 on an unflagged dossier with 20,000 posted invoices and 30,000 stock movements. The requests create zero fiscal years, entries and activations. The flagged dossier also returns 409 at both endpoints and succeeds via CLI. |
+| 6. Report reconciliation and screens | **FIXED within the lead's accepted scope** | The report assertions cover the trial balance, Bilan/CPC and year close. The lead accepted the accountant screens staying hidden in production. |
+| 7. Large journal entry | **FIXED** | The actual HTTP write, list and detail tests return 200 for 91 debit/credit pairs of 100,000,000,000,000. The header and both merged lines agree with SQL at the exact string `"9100000000000000"` per side. |
+
+### Blocking case in the hand-merged VAT calculation
+
+Start monthly books on 1 January 2025. Confirm a supplier bill with two lines. The 10% line has TTC 1,100,011 and VAT 100,001. The 20% line has TTC 600,006 and VAT 100,001. Allocate a transfer of 9 on 3 January, declare January, then pay the remaining 1,700,008 in cash on 3 February. Use the normal daily ceiling of 500,000. I tested both supported modes. In `all` mode the payment itself exceeds the ceiling. In `excess` mode a separate cash payment of 500,000 to the same supplier earlier that day exhausts the ceiling. The February bill payment is fully disallowed in each case.
+
+| Deductible VAT by rate | 10% | 20% |
+|---|---:|---:|
+| January, declared | 1 | 0 |
+| February, expected | 0 | 0 |
+| February, actual before and after declaration | −1 | +1 |
+
+Both declarations succeeded. The February relevé reported net/lost VAT of −1/100,001 at 10% and +1/100,000 at 20%. All blocking ledger checks passed and debits equalled credits. A user can therefore freeze incorrect per-rate figures even when the total deductible VAT is correct.
+
+In `db/migrations/0311_ledger_vat.sql`, `l4` computes a cash loss for the payment. At lines 868–882, `l6` independently splits cumulative gross VAT and cumulative loss over the **whole bill’s** weights, then `brow` subtracts the previous splits. The two sequences can allocate their next centime to different rates. Allocate the loss against the current payment’s actual gross VAT per rate, bounded by each rate’s available amount. Require the same per-rate result for the draft, stored return and relevé, including when the daily ceiling is only partly exhausted. This needs a correction beyond Sol’s two authorized changes.
+
+### Catchup and migration checks
+
+The final sales and deductible-row functions, the seven-argument cash-ceiling function with its six-argument wrapper, and the monotone split are defined in 0311. No later definition in 0314 or 0315 replaces them. PostgreSQL reports all five signatures owned by `app_owner` with no `app_user` execute privilege. The reference-loop comparisons and both F1 declaration-gate examples passed. I verified the replay ANALYZE statements, the post-lock treasury recheck, the class-8 opening-balance restriction, and the single cash-register function from 0400. A PG16 upgrade from all 204 migrations on main applied just 0300–0315 and preserved all 1,131 pre-existing ordinary app function definitions.
+
+The focused catchup integration run passed 83 database tests and 43 API tests, including the voice and mail-marchés files corrected on main. Commit 90b43cb3 adds 11 Arabic ledger errors, four permission names and the VAT rate-unknown label. Native wording review remains open and nonblocking.
+
+### Sol’s two lead decisions on the final branch
+
+Reviewed `codex/ledger-final` at `eb79dec6`, cut from `bf7f3b57`, with 0316 as the only new migration. I tested its integration with main `777e3f54` locally. Applying 0316 to the PG16 upgrade database changed precisely two existing functions, the supplier content hash and the supplier posting builder. A pre-existing bill with no explicit line links retains its original hash.
+
+- **Ambiguous supplier returns — FIXED.** A credit for 4,800 TTC against two identical original lines on different accounts is refused. The credit stays proposed and has no journal entry. Selecting the second line produces a debit of 4,800 to 4411 and credits of 4,000 to 6142 and 800 to 34552. A link to a different bill is refused. The link is readable via `bills.get`, editable via `bills.update` and included in Checker approval. The purchase screen provides the original-line selector. Commercial discounts retain their own account. An already-confirmed historic credit with ambiguous lines can still block replay. A legacy multi-line posting without reliable line provenance is refused.
+- **Deterministic activation — FIXED.** The test sets the dossier’s CLI-required flag after the dry run, asserts refusal on the ordinary activation path, and runs real activation through the transaction-local CLI setting. The checks still cover replay, stock and balance. Production classification and timeout code are unchanged.
+- **Final VAT verdict — STOP.** The final integration reproduced the same frozen −1/+1 and the same relevé in both modes. The release needs a separate VAT correction and a regression for a transfer followed by a fully disallowed cash payment. The accountant export remains gated on SHIP and the lead’s merge.
