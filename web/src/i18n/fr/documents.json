@@ -1,14 +1,4 @@
 {
-  "systemFolders": {
-    "societe": "Société",
-    "ventes": "Ventes",
-    "achats": "Achats",
-    "rh": "RH",
-    "projets": "Projets",
-    "marches": "Marchés",
-    "inbox_classes": "Pièces classées",
-    "chantiers": "Chantiers"
-  },
   "app": "Documents",
   "title": "Documents",
   "menu": {
