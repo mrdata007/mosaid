@@ -13,7 +13,7 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { PermissionsProvider, ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
@@ -234,15 +234,44 @@ describe('À vérifier', () => {
 describe('review and decide', () => {
   const at = (id: string) => `/a/verification/attente?c=${id}`;
 
-  it('shows the requested and current supplier credit treatment to the Checker', async () => {
+  it.each([
+    { page: 'attente', language: 'fr', label: 'Motif de l’avoir', current: 'Remise hors facture', asked: 'Retour', caption: 'Demandé :' },
+    { page: 'historique', language: 'fr', label: 'Motif de l’avoir', current: 'Remise hors facture', asked: 'Retour', caption: 'Demandé :' },
+    { page: 'attente', language: 'ar', label: 'سبب إشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
+    { page: 'historique', language: 'ar', label: 'سبب إشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
+  ] as const)('shows the requested and current supplier credit treatment in $page ($language)', async ({ page, language, label, current, asked, caption }) => {
     const { detail } = verificationServer().checks.get(CK.bill)!;
-    renderAt(at(CK.bill), { first: [fixture(checksGetAny, {
+    try {
+      if (language === 'ar') await setLanguage(language);
+      renderAt(`/a/verification/${page}?c=${CK.bill}`, { first: [fixture(checksGetAny, {
+        ...detail,
+        status: page === 'historique' ? 'approved' : 'waiting',
+        bill: { ...detail.bill!, kind: 'credit_note', creditNoteReason: 'discount', requestedCreditNoteReason: 'return', contentChanged: true },
+      })] });
+      const field = (await screen.findByText(label)).closest('.o-field') as HTMLElement;
+      expect(within(field).getByText(current)).toBeVisible();
+      const requested = within(field).getByText(asked);
+      expect(requested).toBeVisible();
+      expect(requested.parentElement).toHaveTextContent(`${caption} ${asked}`);
+    } finally {
+      if (language === 'ar') {
+        cleanup();
+        await setLanguage('fr');
+      }
+    }
+  });
+
+  it('history shows the current credit treatment without inventing a requested one', async () => {
+    const { detail } = verificationServer().checks.get(CK.bill)!;
+    renderAt(`/a/verification/historique?c=${CK.bill}`, { first: [fixture(checksGetAny, {
       ...detail,
-      bill: { ...detail.bill!, kind: 'credit_note', creditNoteReason: 'discount', requestedCreditNoteReason: 'return', contentChanged: true },
+      status: 'approved',
+      bill: { ...detail.bill!, kind: 'credit_note', creditNoteReason: 'discount' },
     })] });
-    expect(await screen.findByText('Motif de l’avoir')).toBeInTheDocument();
-    expect(screen.getByText('Remise hors facture')).toBeInTheDocument();
-    expect(screen.getByText('Retour')).toBeInTheDocument();
+    const field = (await screen.findByText('Motif de l’avoir')).closest('.o-field') as HTMLElement;
+    expect(within(field).getByText('Remise hors facture')).toBeVisible();
+    expect(within(field).queryByText('Demandé :')).toBeNull();
+    expect(within(field).queryByText('Retour')).toBeNull();
   });
 
   it('bill without a file: lines, "Sans pièce", approve -> checks.decide, Approuvée, in the history', async () => {

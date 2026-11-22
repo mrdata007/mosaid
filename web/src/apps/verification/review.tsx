@@ -143,8 +143,8 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
       {changed && (
         <div className="o-field__hint o-verif__asked">
           <Shape s="warn" />
-          {t('review.askedLabel')}
-          {show(asked)}
+          {t('review.askedLabel')}{' '}
+          <span>{show(asked)}</span>
         </div>
       )}
     </Field>
