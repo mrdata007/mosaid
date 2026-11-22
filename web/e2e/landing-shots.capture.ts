@@ -3,7 +3,7 @@
 // Writes <screen>-<lang>-<size>.png; landing/tools/optimize-shots.mjs turns them into the site's WebP files.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { accountingDashboard, mePermissions } from '@erp/contract';
+import { accountingDashboard, mePermissions, ordersAggregate } from '@erp/contract';
 import { expect, test, type Page } from './settled';
 import { fixture } from '../src/api/transport';
 import { ACCUEIL_NOW, accueilServer, dashboardFor, OWNER, TENDERS } from '../src/apps/accueil/fixtures';
@@ -78,18 +78,37 @@ async function shot(page: Page, name: string) {
 // Landing captures only (Ali, 2026-11-22): a calm Accueil. No overdue invoice on either side, so the strip shows the
 // greeting instead of the red alert, and no deadline "today" (the nearest becomes J-2, orange). The app and the shared
 // fixtures are untouched; only this capture overrides them.
+// Figures in scale with ~120-240 k DH HT of sales a month: about 1.3 months of sales still owed by customers,
+// about one month of purchases owed to suppliers.
 function calmDashboard() {
   const d = dashboardFor(FULL);
   return {
     ...d,
-    sales: d.sales && { ...d.sales, overdue: { count: 0, centimes: 0 } },
-    bills: d.bills && { ...d.bills, overdue: d.bills.overdue && { count: 0, centimes: 0 } },
+    sales: d.sales && { ...d.sales, unpaid: { count: 18, centimes: 28_645_000 }, overdue: { count: 0, centimes: 0 } },
+    bills: d.bills && { ...d.bills, unpaid: d.bills.unpaid && { count: 9, centimes: 9_632_000 }, overdue: d.bills.overdue && { count: 0, centimes: 0 } },
   };
 }
+// "Ventes HT" chart: a believable year (DH HT per month, Dec 2025 -> Nov 2026): gentle growth, dips in March
+// (Ramadan) and August (summer), November partial (the 18th); a small "reste à facturer" on the last months.
+const SALES_HT: Record<string, [number, number]> = {
+  '2025-12': [142_000, 0], '2026-01': [128_000, 0], '2026-02': [151_000, 0], '2026-03': [118_000, 0],
+  '2026-04': [163_000, 0], '2026-05': [178_000, 0], '2026-06': [186_000, 0], '2026-07': [171_000, 0],
+  '2026-08': [134_000, 0], '2026-09': [205_000, 6_200], '2026-10': [238_000, 18_400], '2026-11': [121_500, 31_600],
+};
+const salesHistory = () =>
+  fixture(ordersAggregate, (q) => {
+    const keys = Object.keys(SALES_HT).filter((k) => (!q.dateFrom || k >= q.dateFrom.slice(0, 7)) && (!q.dateTo || k <= q.dateTo.slice(0, 7)));
+    const cells = keys.map((k) => {
+      const [ht, rest] = SALES_HT[k]!;
+      return { rowKey: k, rowLabel: k, colKey: null, colLabel: null, count: Math.round(ht / 9_000), htCentimes: ht * 100, vatCentimes: ht * 20, ttcCentimes: ht * 120, toInvoiceHtCentimes: rest * 100 };
+    });
+    const sum = (f: 'count' | 'htCentimes' | 'vatCentimes' | 'ttcCentimes' | 'toInvoiceHtCentimes') => cells.reduce((n, c) => n + (c[f] ?? 0), 0);
+    return { cells, truncated: false, totals: { count: sum('count'), htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes'), toInvoiceHtCentimes: sum('toInvoiceHtCentimes') } };
+  });
 const CALM_TENDERS = TENDERS.map((t) => (t.deadlineChip === 'red' ? { ...t, daysLeft: 2, deadlineChip: 'orange' as const } : t));
 
 function accueil(page: Page) {
-  const mine = accueilServer(FULL, { tenders: CALM_TENDERS }).map((e) => (e.op === accountingDashboard ? fixture(accountingDashboard, calmDashboard()) : e));
+  const mine = [...accueilServer(FULL, { tenders: CALM_TENDERS }).map((e) => (e.op === accountingDashboard ? fixture(accountingDashboard, calmDashboard()) : e)), salesHistory()];
   const names = new Set(mine.map((e) => e.op.name));
   return mockApi(page, { ops: [...mine, ...defaultOps({ permissions: FULL }).filter((e) => !names.has(e.op.name))] });
 }
