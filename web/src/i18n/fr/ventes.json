@@ -861,6 +861,8 @@
       "ht": "Hors taxes"
     },
     "totals": {
+      "rateBase": "Base HT à {{rate}} %",
+      "rateTax": "TVA à {{rate}} %",
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
       "ttc": "Total :",

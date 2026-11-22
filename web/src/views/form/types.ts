@@ -178,9 +178,9 @@ export interface PreviewLine {
  * figure is the record's (the database's); the official file stays the server's PDF.
  */
 export interface PreviewDef<R> {
-  pdf: 'quote' | 'order' | 'purchase_order';
+  pdf: 'quote' | 'order' | 'purchase_order' | 'invoice';
   /** The document's name: "Devis", "Bon de commande". */
-  docKey: LabelKey;
+  docKey: LabelKey | ((rec: R) => LabelKey);
   /** The label before the partner's name (default "Client"; a purchase order: "Fournisseur"). */
   partyKey?: LabelKey;
   /** The printed number, or null (a draft has none: it carries the draft mark instead). */
