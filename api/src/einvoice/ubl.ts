@@ -417,7 +417,9 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   if (input.rasWithholding && input.rasWithholdings) {
     throw new EinvoiceError('einvoice_invalid_input', 'Conflicting Art. 117 certificate inputs');
   }
-  if (input.hasUnmappedHoldback || input.holdbacks?.length || (input.vatWithheldCentimes && !certificates.length)) {
+  const holdbacks = input.holdbacks ?? [];
+  if (input.hasUnmappedHoldback || holdbacks.some((h) => h.kind !== 'retenue_source')
+    || ((holdbacks.length || input.vatWithheldCentimes) && !certificates.length)) {
     throw new EinvoiceError('einvoice_holdback_unsupported', 'The deduction requires reconciled withholding evidence');
   }
   let withheld = 0;
@@ -427,6 +429,10 @@ export function invoiceToUbl(input: EinvoiceInput): string {
       throw new EinvoiceError('einvoice_invalid_input', 'Invalid Art. 117 VAT withholding certificate');
     }
     withheld += certificate.amountCentimes;
+  }
+  if (holdbacks.length && (holdbacks.some((h) => !Number.isSafeInteger(h.amountCentimes) || h.amountCentimes <= 0)
+    || holdbacks.reduce((sum, h) => sum + h.amountCentimes, 0) !== withheld)) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Contractual retained VAT differs from the certified installments');
   }
   if (!Number.isSafeInteger(withheld) || withheld > input.vatCentimes ||
       (input.vatWithheldCentimes != null && input.vatWithheldCentimes !== withheld)) {
