@@ -1,0 +1,55 @@
+# Mosaid work board
+
+One page, kept current by the lead. **New requests go into "Next" or "Later" here.** They don't interrupt "Now" unless Ali says it's urgent.
+Rule: at most **3 lead items** in "Now". Finish them before starting more.
+
+Last update: 2026-11-22.
+
+## Now (being finished)
+
+| # | Item | Who | Done when |
+|---|---|---|---|
+| 1 | **Redesign ready to go live:** menu covered by the purple box, missing-icon screenshots, Accueil banner, labels, number format, 3D gradient buttons | Claude builder (`claude/design-fixes`) | Builder reports, lead checks the screens, Ali sees the Accueil |
+| 2 | **Deploy the redesign** (Mosaid IA name included) | Lead | After #1 + Ali's yes; 19 live checks + backups |
+| 3 | **Ledger VAT fix** (1 centime moving between rates) | ERPNext session (`claude/ledger-vat-fix`, 0317) | READY, lead pushes it, Codex re-reviews: SHIP |
+
+Running in the background, no attention needed: the timezone-proof fixes for 6 tests (Claude builder, `claude/tz-test-fixes`).
+
+## Next (in this order)
+
+1. Merge the ledger into main after Codex's SHIP. It stays **off** for customers.
+2. **Move keys to GitHub's encrypted Secrets** (Ali's yes on the list of names first). Company data stays off GitHub.
+3. Review and merge Codex **F1** Arabic emails, **F2** plan gate gaps and **F3** e-invoice discounts, when their READYs come.
+4. Codex **Phase A**: accountant export (after the ledger is merged).
+5. Codex **dashboards**: Astra's plan, lead OK, server part, screens.
+6. Codex **Phase B2**: bank accounts in the ledger.
+7. **Break-and-fix round 3** (Codex) on the new main.
+
+## Waiting on Ali (outside the code)
+
+- The accountant's answers to the 15 questions. They unlock switching the ledger on.
+- Company formation. It unlocks the legal page.
+- The CNDP filing (data-protection authority).
+- Deleting the old test Gemini key in Google AI Studio.
+- A native Arabic read of the 16 ledger labels and the new email texts.
+- Later: an install to update Node on this computer (time-zone data 2025c → 2026e).
+
+## Later (parked, not started)
+
+- Payroll (Phase C): only when a pilot company needs it.
+- Wiring the e-invoice file to the DGI: waits for the official spec.
+- Automatic deploys through GitHub: not now, deploys stay with the lead.
+- Mosaid Test company: stays a trial (locks after 21 Dec).
+
+## Who does what
+
+- **Lead (this Claude session):** plans, reviews every change on its own, merges into main, deploys with Ali's yes. Keeps this board current.
+- **Codex:** Astra 6.2 plans and reviews; Sol 6.2 builds; Astra builds the dashboards. Works from `docs/handoff/2026-11-22-codex-*.md`.
+- **Gemini:** break-and-fix, when given a round.
+- **Claude builders:** short fixes the lead hands out.
+
+## Live now
+
+- Server: main `b4966530` (deployed 2026-11-22), database up to 0507.
+- Mon Atelier: Marchés plan, active.
+- Not yet live: the redesign and the Mosaid IA name. Both are merged into main.
