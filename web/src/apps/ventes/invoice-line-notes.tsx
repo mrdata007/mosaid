@@ -21,7 +21,7 @@ export function InvoiceLineNotes({
           <fieldset key={line.key} disabled={!editable}>
             <legend>{line.description}</legend>
             <label>
-              {t('newInvoice.exemptionCode')}{' '}
+              {t('newInvoice.exemptionCode')}
               <input
                 value={line.vatExemptionCode ?? ''}
                 maxLength={80}
@@ -29,7 +29,7 @@ export function InvoiceLineNotes({
               />
             </label>
             <label>
-              {t('newInvoice.exemptionReason')}{' '}
+              {t('newInvoice.exemptionReason')}
               <input
                 value={line.vatExemptionNote ?? ''}
                 maxLength={500}

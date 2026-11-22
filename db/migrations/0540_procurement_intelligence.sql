@@ -15,12 +15,13 @@ BEGIN
   PERFORM app.require_permission('costs.view');
   IF NOT app.can_see_stock_value() THEN RAISE EXCEPTION 'forbidden_role'; END IF;
   RETURN QUERY
-    SELECT i.id::text, i.name, u.code, coalesce(pack.factors, '{}'::jsonb),
+    SELECT i.id::text, left(concat_ws(' / ', i.name, nullif(product.name,i.name)),2000), u.code, coalesce(pack.factors, '{}'::jsonb),
            CASE WHEN stock.qty > 0 AND stock.value >= 0 THEN stock.value / stock.qty END,
            c.cost_basis::text
       FROM public.items i
       JOIN public.companies c ON c.id = i.company_id
       JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+      LEFT JOIN public.products product ON product.company_id = i.company_id AND product.stock_item_id = i.id AND product.active
       LEFT JOIN LATERAL (
         SELECT sum(m.qty_base) qty, sum(m.value_centimes) value
           FROM public.stock_movements m
