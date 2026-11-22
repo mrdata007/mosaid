@@ -176,5 +176,10 @@ const importsCode = await adminEnrolment(t.db, { companyId: company.companyId, u
 // Marchés recommandations / Analyse: the owner's own browser
 const recoCodes = { owner: await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e reco owner' }) };
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode }));
+// Personal dashboards are exercised from two independently enrolled finance devices.
+const dashboardCodes: string[] = [];
+for (const label of ['dashboard A', 'dashboard B']) {
+  dashboardCodes.push(await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.finance, isShop: false, label }));
+}
+writeFileSync(STATE_FILE, JSON.stringify({ dashboardCodes, webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode }));
 console.log(`real API ready on ${PORT}`);

@@ -353,6 +353,7 @@ export function AccueilPage() {
     </div>;
   };
   const body = (board: Board) => {
+    if (board.layout.length === 0) return <><Empty title={t('board.empty')} help={t('board.emptyHelp')} />{salesPanel}</>;
     if (asked.some(q => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4}/>;
     const tiles = board.layout.flatMap(slot => available.filter(tile => tile.id === slot.tile));
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);

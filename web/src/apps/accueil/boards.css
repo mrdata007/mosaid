@@ -65,3 +65,10 @@
 @media (width < 48em) {
   .design-workspace .board-tools, .design-workspace .board-editor, .design-workspace .board-grid { order: 2; }
 }
+
+.board-overlay { pointer-events: none; padding: .5rem .7rem; background: var(--design-sheet, white); border: 2px solid #514486; border-radius: .45rem; }
+[data-placeholder="true"][data-after="true"]:not([data-lifted])::before { inset-inline: auto -.27rem; }
+@media (width <= 34em) {
+  .board-edit-grid [data-placeholder="true"]:not([data-lifted])::before { inset-inline: 0; inset-block: -.27rem auto; inline-size: auto; block-size: .3rem; }
+  .board-edit-grid [data-placeholder="true"][data-after="true"]:not([data-lifted])::before { inset-block: auto -.27rem; }
+}

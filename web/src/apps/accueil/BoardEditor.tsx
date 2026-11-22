@@ -32,6 +32,7 @@ export function BoardEditor({ state, board, eligible, command, perform, busy, fa
   const pending = useRef<{ steps: Step[]; done?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const afterUndo = useRef<(() => void) | null>(null);
+  const navigation = useRef<string | null>(null);
   const doneButton = useRef<HTMLButtonElement>(null);
   const live = useRef(true);
   useEffect(() => {
@@ -71,6 +72,8 @@ export function BoardEditor({ state, board, eligible, command, perform, busy, fa
   // In-app navigation waits for the same save/undo path as Terminer.
   useEffect(() => {
     if (blocker.state !== 'blocked' || undo || saving || failed || pending.current) return;
+    if (navigation.current === blocker.location.key) return;
+    navigation.current = blocker.location.key;
     save(undefined,blocker.proceed);
   });
   function finish() {
