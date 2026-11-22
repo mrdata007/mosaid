@@ -36,6 +36,12 @@ type AnyForm = FormDef<any, any, any>;
 export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) {
   const isNew = recordId === 'new';
   const q = def.useRecord(isNew ? null : recordId);
+  const granted = usePermissions();
+  const a = useAction();
+  const { t } = useTranslation('views');
+  if (isNew && !grants(granted, a.action.list?.createNeeds ?? [])) {
+    return <div className="o-content"><Empty title={t('creation.restricted')} help={t('creation.ask')} /><Link to={`/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link></div>;
+  }
   if (!isNew && q.isPending) return <Loading rows={6} />;
   if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
   if ((!isNew && !q.data) || (isNew && def.createStub)) return <NotFound />;
@@ -266,8 +272,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     </div>
   );
 
+  const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" data-task-menu={taskMenu || undefined}>
+    <div className="o-form-view" data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
       <ControlPanel
         start={
           <>
@@ -318,10 +325,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
                   <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || !editable} onClick={() => void save()}>
-                    <SaveIcon />{savingForm && t('form.save')}
+                    <SaveIcon />{(savingForm || showActionLabels) && t('form.save')}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
-                    <RefreshIcon />
+                    <RefreshIcon />{showActionLabels && <span>{t('form.discard')}</span>}
                   </button>
                 </span>
               </div>

@@ -5,8 +5,7 @@
 // there is no items.get yet (STATUS: missing op), so the whole item list is read once and cached.
 // Write: items.save (catalog.edit), only the changed keys: name, internal reference (code), unit, minimum,
 // batch tracking, invoice policy (0077, "Politique de facturation": Quantités commandées / livrées, where
-// V-11 draws it, with Odoo's italic help under it); Archiver / Désarchiver in the gear. "Nouveau" is a stub: items.save needs a photo on create
-// and the web has no upload yet.
+// V-11 draws it with contextual help). New items use the server's default photo and optional generated code.
 // Prices follow permissions: "Coût" only with costs.view (and a value only with stock_value.view, the
 // server's rule). Everything Odoo shows that the database lacks (type, purchase unit, sale
 // price, taxes, category, barcode, tags, the Attributs / Vente / Comptabilité tabs, the smart buttons) is a
@@ -17,6 +16,7 @@ import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { formatQty } from '../../views/list/widgets';
 import { useUnitOptions } from './devis.form';
+import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
 import { ProductSalePanel } from './wholesale/ProductSalePanel';
 
@@ -90,13 +90,13 @@ export function useProduct(id: string | null) {
   };
 }
 
-const unitSource = {
+const unitSource = purchasePicker('unit', {
   useOptions(text: string) {
     const options = useUnitOptions();
     const t = text.trim().toLowerCase();
     return { options: t ? options.filter((o) => o.label.toLowerCase().includes(t)) : options, loading: false };
   },
-};
+});
 
 type F = FieldDef<ProductDraft, Product>;
 type Key = F['labelKey'];
@@ -163,28 +163,33 @@ const action = (id: string): FormAction<Product> => ({ id, labelKey: `ventes:pro
 
 export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
   key: 'ventes.produits.form',
-  createStub: true,
   editNeeds: EDIT,
   useRecord: useProduct,
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'item', recordId: r.id }),
   title: (r) => r?.name ?? null,
   toDraft,
-  validate(d) {
+  validate(d, rec) {
     const e: Record<string, 'required' | 'invalidNumber'> = {};
     if (!d.name.trim()) e.name = 'required';
-    if (!d.code.trim()) e.code = 'required';
+    if (rec && !d.code.trim()) e.code = 'required';
     if (!d.unit) e.unit = 'required';
     if (d.minQty.trim() !== '' && !QTY.test(d.minQty.trim())) e.minQty = 'invalidNumber';
     return e;
   },
   async save(client, d, rec) {
-    if (!rec) throw new Error('no create: items.save needs a photo');
+    if (!rec) {
+      const created = await client.callOp(itemsSave, {
+        name: d.name.trim(), baseUnitId: d.unit!.value, ...(d.code.trim() ? { code: d.code.trim() } : {}),
+        minQtyBase: qtyOf(d.minQty), tracksBatches: d.tracksBatches, invoicePolicy: d.invoicePolicy,
+      });
+      return created.id;
+    }
     const input = changedFields(d, rec);
     if (Object.keys(input).length > 1) await client.callOp(itemsSave, input);
     return rec.id;
   },
-  canEdit: (r) => r !== null && r.active,
+  canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],
   extraSteps: [],
