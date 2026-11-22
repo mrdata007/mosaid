@@ -1,6 +1,6 @@
 // Ledger plan Task 16 (0242, REVIEW STOP: money): the expense and cash ops that had no API.
 //   expenses.list / get (expenses.view), expenses.confirm / reject / cancel (expenses.confirm),
-//   cash.move / count / register_create / bank_balance_set (cash.manage), PIN on the writes.
+//   cash.move / count / create_register (main 0400) / bank_balance_set (cash.manage), PIN on the writes.
 //   Each write: the right role works; the wrong role -> 403 forbidden_role; same clientEventId again
 //   -> the same id, nothing written twice; other content on that id -> 400 invalid_event.
 // Hand-computed: opening 100000; expense 24000 in cash -> 76000; counted 75500 -> -500 -> 75500.
@@ -82,7 +82,7 @@ beforeAll(async () => {
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
-  reg = (await data<{ id: string }>('cash.register_create', admin(), { clientEventId: randomUUID(), name: 'Caisse' })).id;
+  reg = (await data<{ id: string }>('cash.create_register', admin(), { clientEventId: randomUUID(), name: 'Caisse' })).id;
   await data('cash.move', admin(), { clientEventId: randomUUID(), registerId: reg, kind: 'opening', amountCentimes: 100000, occurredOn: '2026-09-01' });
   category = (
     await t.asAdmin((q) =>
@@ -187,12 +187,12 @@ describe('expenses.*', () => {
 describe('cash.*', () => {
   it('register_create: replay -> same register, one row; other name -> invalid_event; office -> forbidden_role', async () => {
     const ev = randomUUID();
-    const a = await data<{ id: string }>('cash.register_create', admin(), { clientEventId: ev, name: 'Caisse chantier' });
-    const b = await data<{ id: string }>('cash.register_create', admin(), { clientEventId: ev, name: 'Caisse chantier' });
+    const a = await data<{ id: string }>('cash.create_register', admin(), { clientEventId: ev, name: 'Caisse chantier' });
+    const b = await data<{ id: string }>('cash.create_register', admin(), { clientEventId: ev, name: 'Caisse chantier' });
     expect(b.id).toBe(a.id);
     expect(await n(`SELECT count(*)::int AS n FROM cash_registers WHERE name = 'Caisse chantier' AND company_id = $1`, [L.co.companyId])).toBe(1);
-    expect((await op('cash.register_create', admin(), { clientEventId: ev, name: 'Autre' })).body.code).toBe('invalid_event');
-    expect((await op('cash.register_create', office(), { clientEventId: randomUUID(), name: 'X' })).body.code).toBe('forbidden_role');
+    expect((await op('cash.create_register', admin(), { clientEventId: ev, name: 'Autre' })).body.code).toBe('invalid_event');
+    expect((await op('cash.create_register', office(), { clientEventId: randomUUID(), name: 'X' })).body.code).toBe('forbidden_role');
   });
 
   it('move: to_bank once on replay; wrong role; insufficient cash -> 409', async () => {
@@ -210,7 +210,7 @@ describe('cash.*', () => {
   });
 
   it('count: a difference writes the adjustment (id = that movement), no difference writes nothing (id = the register)', async () => {
-    const r = (await data<{ id: string }>('cash.register_create', admin(), { clientEventId: randomUUID(), name: 'Caisse comptage' })).id;
+    const r = (await data<{ id: string }>('cash.create_register', admin(), { clientEventId: randomUUID(), name: 'Caisse comptage' })).id;
     await data('cash.move', admin(), { clientEventId: randomUUID(), registerId: r, kind: 'opening', amountCentimes: 76000, occurredOn: '2026-09-01' });
     const ev = randomUUID();
     const a = await data<{ id: string }>('cash.count', admin(), { clientEventId: ev, registerId: r, countedCentimes: 75500 });
@@ -242,7 +242,7 @@ describe('ledger', () => {
   it('an expense confirmed through the op posts its ledger entry (journal CS, Dr the category account, Cr the cash box), then the ledger is clean', async () => {
     // Own company, ledger on first, then the box (opened after go-live: an earlier opening has no carry-in until Task 8).
     const x = (role: Role) => tok(X, role);
-    const xreg = (await data<{ id: string }>('cash.register_create', x('admin'), { clientEventId: randomUUID(), name: 'Caisse X' })).id;
+    const xreg = (await data<{ id: string }>('cash.create_register', x('admin'), { clientEventId: randomUUID(), name: 'Caisse X' })).id;
     await data('cash.move', x('admin'), { clientEventId: randomUUID(), registerId: xreg, kind: 'opening', amountCentimes: 100000, occurredOn: '2026-09-01' });
     const xcat = (
       await t.asAdmin((q) =>
@@ -287,7 +287,7 @@ describe('ledger', () => {
 
   it('cash.count with a difference posts the adjustment entry (shortage -> Dr 3497 / Cr 5161, surplus -> Dr 5161 / Cr 4497), no difference posts nothing; ledger checks stay clean', async () => {
     const g = (role: Role) => tok(G, role);
-    const r = (await data<{ id: string }>('cash.register_create', g('admin'), { clientEventId: randomUUID(), name: 'Caisse ledger' })).id;
+    const r = (await data<{ id: string }>('cash.create_register', g('admin'), { clientEventId: randomUUID(), name: 'Caisse ledger' })).id;
     await data('cash.move', g('admin'), { clientEventId: randomUUID(), registerId: r, kind: 'opening', amountCentimes: 76000, occurredOn: '2026-09-01' });
     const entryOf = async (movement: string): Promise<string[]> =>
       (

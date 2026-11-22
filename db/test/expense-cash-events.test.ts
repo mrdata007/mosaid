@@ -1,5 +1,5 @@
 // 0242 (REVIEW STOP: money): replay-safe wrappers confirm_expense_once, cancel_expense_once,
-// create_cash_register_once, post_cash_movement_once, count_cash_once, set_bank_balance_once.
+// post_cash_movement_once, count_cash_once, set_bank_balance_once (create_cash_register_once is main's 0400, tested in cash.test.ts).
 //   Same permission as the original (office: forbidden_role before the event), same event + same
 //   content -> the first result and nothing written twice, other content or another kind -> invalid_event,
 //   a failing original leaves no event behind. Results: the expense id, the register id, the movement id,
@@ -112,17 +112,6 @@ describe('confirm_expense_once / cancel_expense_once', () => {
 });
 
 describe('cash wrappers', () => {
-  it('create_cash_register_once: replay -> the same register, one row; other name -> invalid_event; office -> forbidden_role', async () => {
-    const ev = randomUUID();
-    const mk = (c: UserCtx, name: string, e = ev) => val<string>(c, 'SELECT app.create_cash_register_once($1, $2, NULL)::text AS v', [e, name]);
-    const id = await mk(admin(), 'Caisse chantier');
-    expect(await mk(admin(), 'Caisse chantier')).toBe(id);
-    expect(await count(`SELECT count(*)::int AS n FROM cash_registers WHERE name = 'Caisse chantier' AND company_id = $1`, [A.companyId])).toBe(1);
-    await expect(mk(admin(), 'Autre')).rejects.toThrow('invalid_event');
-    await expect(mk(as(A, 'office'), 'X', randomUUID())).rejects.toThrow('forbidden_role');
-    await expect(mk(admin(), '  ', randomUUID())).rejects.toThrow('invalid_event');
-  });
-
   it('post_cash_movement_once: replay -> the same movement id, written once; wrong content / role / rule', async () => {
     const ev = randomUUID();
     const before = await balance(reg);
@@ -168,7 +157,7 @@ describe('cash wrappers', () => {
   });
 
   it('the kinds are recorded in client_events', async () => {
-    for (const k of ['expense_confirm', 'expense_cancel', 'cash_register_create', 'cash_move', 'cash_count', 'bank_balance_set']) {
+    for (const k of ['expense_confirm', 'expense_cancel', 'cash_move', 'cash_count', 'bank_balance_set']) {
       expect(await events(k)).toBeGreaterThan(0);
     }
   });

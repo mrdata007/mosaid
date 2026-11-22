@@ -10,7 +10,6 @@ import {
   cashBankBalanceSet,
   cashCount,
   cashMove,
-  cashRegisterCreate,
   expensesCancel,
   expensesConfirm,
   expensesGet,
@@ -219,12 +218,6 @@ export const MONEY_ENTRIES = [
   registerOp(cashCount, {
     sql: `SELECT app.count_cash_once($1, $2, $3)::text AS id`,
     params: (i) => [i.clientEventId, i.registerId, i.countedCentimes],
-    guard: { permission: 'cash.manage' },
-    map: idOf,
-  }),
-  registerOp(cashRegisterCreate, {
-    sql: `SELECT app.create_cash_register_once($1, $2, $3)::text AS id`,
-    params: (i) => [i.clientEventId, i.name, i.photoPath],
     guard: { permission: 'cash.manage' },
     map: idOf,
   }),

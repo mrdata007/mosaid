@@ -602,7 +602,6 @@ const BODIES: Record<string, () => Promise<object>> = {
   'expenses.cancel': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID(), reason: 'test' }),
   'cash.move': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), kind: 'from_bank', amountCentimes: 100, occurredOn: '2026-01-15' }),
   'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
-  'cash.register_create': async () => ({ clientEventId: randomUUID(), name: `Caisse ${uniq()}` }),
   'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
   // Ledger Task 14 (0230-0243): reads, and writes on unknown ids (not_found / invalid_event past the permission check).
   'ledger.accounts': async () => ({}),

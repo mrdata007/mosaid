@@ -405,14 +405,6 @@ export const cashCount = defineOp({
   stepUp: true,
 });
 
-/** A new cash box (cash.manage, PIN). Answer = the register id. */
-export const cashRegisterCreate = defineOp({
-  name: 'cash.register_create',
-  input: z.strictObject({ clientEventId: Id, name: z.string().trim().min(1).max(100), photoPath: z.string().trim().min(1).max(300).nullable().default(null) }),
-  output: IdAnswer,
-  stepUp: true,
-});
-
 /** The bank balance read from the bank, as of a day (cash.manage, PIN; may be negative). Answer = the entry id. */
 export const cashBankBalanceSet = defineOp({
   name: 'cash.bank_balance_set',
@@ -445,6 +437,5 @@ export const MONEY_OPS = [
   expensesCancel,
   cashMove,
   cashCount,
-  cashRegisterCreate,
   cashBankBalanceSet,
 ] as const;

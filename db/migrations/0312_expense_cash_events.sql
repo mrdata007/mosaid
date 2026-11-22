@@ -5,10 +5,10 @@
 -- pattern): same permission first, then app._event_begin (per-event lock; the same event with the
 -- same content -> the first result; another kind or other content -> invalid_event), then the
 -- original function, then app._event_end. The original functions are not touched.
+-- (create_cash_register_once is NOT here: main's 0400_cash_register_create_once owns it, with op cash.create_register.)
 --
 --   app.confirm_expense_once(event, expense, fields)            kind 'expense_confirm'       expenses.confirm  result = the expense id
 --   app.cancel_expense_once(event, expense, reason)             kind 'expense_cancel'        expenses.confirm  result = the expense id
---   app.create_cash_register_once(event, name, photo)           kind 'cash_register_create'  cash.manage       result = the register id
 --   app.post_cash_movement_once(event, register, kind, amount,
 --                               date, note)                     kind 'cash_move'             cash.manage       result = the cash movement id
 --   app.count_cash_once(event, register, counted)               kind 'cash_count'            cash.manage       result = the count_adjustment movement id,
@@ -54,25 +54,6 @@ CREATE FUNCTION app.cancel_expense_once(p_event uuid, p_expense_id uuid, p_reaso
     END IF;
     PERFORM app.cancel_expense(p_expense_id, p_reason);
     RETURN app._event_end(p_event, 'expense_cancel', h, p_expense_id);
-  END
-  $$;
-
-CREATE FUNCTION app.create_cash_register_once(p_event uuid, p_name text, p_photo_path text) RETURNS uuid
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  DECLARE
-    v uuid;
-    h text;
-  BEGIN
-    PERFORM app.require_permission('cash.manage');
-    h := md5(jsonb_build_array(p_name, p_photo_path)::text);
-    v := app._event_begin(p_event, 'cash_register_create', h);
-    IF v IS NOT NULL THEN
-      RETURN v;
-    END IF;
-    v := app.create_cash_register(p_name, p_photo_path);
-    RETURN app._event_end(p_event, 'cash_register_create', h, v);
   END
   $$;
 
@@ -152,7 +133,6 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app.confirm_expense_once(uuid,uuid,jsonb)',
     'app.cancel_expense_once(uuid,uuid,text)',
-    'app.create_cash_register_once(uuid,text,text)',
     'app.post_cash_movement_once(uuid,uuid,text,bigint,date,text)',
     'app.count_cash_once(uuid,uuid,bigint)',
     'app.set_bank_balance_once(uuid,date,bigint)'] LOOP
