@@ -4,15 +4,19 @@
 |---|---|
 | Branch | `codex/f3-einvoice-discounts` |
 | Implementation | `8c3af67f` |
-| Reviewed implementation and final discount tests | `ce067e67` |
-| Source base and test tree | `2e1c1749` |
+| Implementation with mixed-rate credit-note coverage | `ce067e67` |
+| Zero-rate VAT category follow-ups | `747cfaf7`, `91351d0d` |
+| Combined implementation tested with the focused suite | `b7ca05eb` |
+| Base for the recorded full suites | `2e1c1749` |
 | Migrations | None |
 
-The generator emits line discounts as UBL 2.1 allowances and uses the gross HT unit price for a discounted line's UBL price. The stored line HT stays net of the line allowance. At document level, each allowance carries its VAT rate and category. The sum of net lines less document allowances equals the posted HT. Each rate's taxable base, the sum of posted VAT subtotals, and the payable total reconcile to the centime. Inconsistent amounts are refused.
+The generator emits line discounts as UBL 2.1 allowances and uses the gross HT unit price for a discounted line's UBL price. The stored line HT stays net of the line allowance. At document level, each allowance carries its VAT rate and category. The sum of net lines less document allowances equals the posted HT. Each rate's taxable base, the sum of posted VAT subtotals, and the payable total reconcile to the centime. Inconsistent amounts are refused. The zero-rate follow-ups verify that posted exempt and zero-rated bases reconcile separately, reject nonzero VAT in a 0% subtotal, and reject an exempt subtotal on exclusively zero-rated lines.
 
-The existing `xmllint-wasm` dependency validated the output against the repository's OASIS Invoice and CreditNote schemas. All 43 UBL tests passed, including the new line-only, document-only, two-rate combined invoice and credit-note, mixed exempt and zero-rated credit-note, and inconsistent input cases. The requested invoice tests failed against the original generator before implementation.
+The existing `xmllint-wasm` dependency validated the output against the repository's OASIS Invoice and CreditNote schemas. All 53 UBL tests passed on `b7ca05eb`, including line-only and document-only discounts, combined discounts on invoices and credit notes across two VAT rates, and exempt and zero-rated subtotals. The earlier full-suite candidate `ce067e67` passed all 43 UBL tests available at that commit. The requested invoice tests failed against the original generator before implementation.
 
 ## Tests
+
+The full runs below tested `ce067e67`. After integrating the zero-rate VAT category commits, the focused UBL suite and API type checking passed on `b7ca05eb`. The full suites remain pending for the combined implementation.
 
 | Package and engine | Passed | Failed | Skipped | Total |
 |---|---:|---:|---:|---:|
@@ -22,13 +26,13 @@ The existing `xmllint-wasm` dependency validated the output against the reposito
 | DB, PGlite | 2,059 | 1 | 40 | 2,100 |
 | DB, PostgreSQL 16 | 2,091 | 5 | 4 | 2,100 |
 
-API type checking and web lint passed. The web package has no F3 changes. All database tests used fake data in local test databases. The PostgreSQL version was 16.16.
+Web lint also passed on the earlier candidate. All database tests used fake data in local test databases. The PostgreSQL version was 16.16.
 
 ## Review and blockers
 
 Astra reviewed the implementation and requested the mixed-rate credit-note case. The case was added and passed with exact totals and the existing CreditNote schema.
 
-The full-suite gate is blocked by baseline failures in the existing suites. The F3 diff at the tested commit consists of the generator, its types and exports, and its UBL test file.
+The earlier full-suite run found baseline failures in the existing suites. The implementation changes at both tested commits are confined to the generator, its types and exports, and the UBL test file.
 
 - **API, PGlite.** The Casablanca date expectations failed in `admin-demo-ai.test.ts` and `voice-chat-prompt.test.ts`. The `password-login.test.ts` setup hook timed out in the full run and its standalone rerun passed 29 with one engine-conditional skip.
 - **API, PostgreSQL 16.** The same Casablanca date assertions failed. The 150-line import test timed out at 30 seconds, then the next stale-PIN test got `import_busy` while the earlier work was still pending. Running `imports-openings.test.ts` by itself reproduced both results. A diagnostic run with a 120-second test timeout passed all 18.
