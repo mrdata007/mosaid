@@ -275,6 +275,7 @@
     "connector": "مساعد ذكاء اصطناعي (موصل)"
   },
   "devices": {
+    "actionsFor": "إجراءات الجهاز {{label}}",
     "columns": {
       "label": "الجهاز",
       "person": "الشخص",

@@ -16,6 +16,8 @@ import { useApiClient, useOp } from '../../api/query';
 import { authErrorKey } from '../../auth/messages';
 import { PIN_LENGTH, PinField } from '../../auth/PinField';
 import { useSession } from '../../auth/session';
+import { Dropdown } from '../../views/Dropdown';
+import { MoreIcon } from '../../views/icons';
 import { Dialog } from '../../views/dialog/Dialog';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
@@ -279,14 +281,14 @@ export function PersonDevices({ rec }: { rec: Person }) {
             <tr key={d.id}>
               <td>{d.label}</td>
               <td>{t(`deviceKind.${deviceKind(d)}`)}</td>
-              <td>{formatDateValue(d.enrolledAt)}</td>
-              <td>{d.lastSessionAt ? formatDateValue(d.lastSessionAt) : ''}</td>
+              <td><bdi dir="ltr">{formatDateValue(d.enrolledAt)}</bdi></td>
+              <td>{d.lastSessionAt && <bdi dir="ltr">{formatDateValue(d.lastSessionAt)}</bdi>}</td>
               <td>{t(d.revokedAt ? 'devices.state.revoked' : 'devices.state.active')}</td>
               <td>
                 {!d.revokedAt && (
-                  <button type="button" className="o-btn o-btn--secondary" onClick={() => setAsking(d.id)}>
-                    {t('devices.revoke')}
-                  </button>
+                  <Dropdown label={t('devices.actionsFor', { label: d.label })} button={<MoreIcon />} buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu" align="end">
+                    {(close) => <button type="button" role="menuitem" className="o-menu__item" data-destructive onClick={() => { close(); setAsking(d.id); }}>{t('devices.revoke')}</button>}
+                  </Dropdown>
                 )}
               </td>
             </tr>

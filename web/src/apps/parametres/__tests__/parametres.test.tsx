@@ -306,7 +306,8 @@ describe('Utilisateurs', () => {
     await user.click(await screen.findByRole('tab', { name: 'Appareils' }));
     const row = (await screen.findByText('Téléphone de Karim')).closest('tr')!;
     expect(within(screen.getByText('Ancien téléphone').closest('tr')!).queryByRole('button', { name: 'Révoquer' })).toBeNull();
-    await user.click(within(row).getByRole('button', { name: 'Révoquer' }));
+    await user.click(within(row).getByRole('button', { name: /Options pour/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Révoquer' }));
     await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: 'Révoquer' }));
     await waitFor(() => expect(calls('devices.revoke')).toHaveLength(1));
     expect(calls('devices.revoke')[0]!.input).toEqual({ deviceId: DEVICE.karimPhone });
@@ -453,7 +454,8 @@ describe('Appareils', () => {
     expect(screen.queryByText('Ancien téléphone')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
     await user.click(screen.getByText('Téléphone de Nadia'));
-    await user.click(await screen.findByRole('button', { name: 'Révoquer' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Révoquer' }));
     await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: 'Révoquer' }));
     await typePin(user);
     await waitFor(() => expect(calls('devices.revoke')).toHaveLength(2));
@@ -681,7 +683,8 @@ describe('0106 codes d\'inscription', () => {
     expect(screen.getByText("Téléphone d'atelier 2")).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
     await user.click(screen.getByText('Téléphone de Hind'));
-    await user.click(await screen.findByRole('button', { name: 'Annuler le lien' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler le lien' }));
     await user.click(within(await screen.findByRole('dialog', { name: "Annuler le lien d'inscription" })).getByRole('button', { name: 'Annuler le lien' }));
     await typePin(user);
     await waitFor(() => expect(calls('enrolments.cancel')).toHaveLength(2));

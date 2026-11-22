@@ -4,6 +4,11 @@
 // and the AI assistants (connectors: switches come with the MCP web step, drawn disabled with a plain note). The
 // sidebar links to the app settings that already exist (Ventes V-20, Comptabilité C-60): no second copy of them.
 // Every other P-01 section (langues, discussion, intégrations …) has nothing behind it: not drawn.
+import '../../i18n/ns/parametres';
+import '../../i18n/ns/onboarding';
+import '../../i18n/ns/accueil';
+import '../../i18n/ns/views';
+import './parametres.css';
 import { companySetConstructionPack, devicesList, meCompany, mePermissions, peopleList, planSummary } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -13,7 +18,7 @@ import { opKey, useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../../views/icons';
+import { ArrowRightIcon, GearIcon, InvoiceIcon, SalesIcon, SearchIcon, StubAppIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading } from '../../views/states/states';
 import '../../views/settings/settings.css';
@@ -42,9 +47,9 @@ function Box({ title, desc, children }: { title: string; desc?: ReactNode; child
   );
 }
 
-function Go({ to, children }: { to: string; children: ReactNode }) {
+function Go({ to, children, primary = false }: { to: string; children: ReactNode; primary?: boolean }) {
   return (
-    <Link className="o-settings__link mo-admin__go" to={to}>
+    <Link className={primary ? 'o-btn o-btn--primary' : 'o-settings__link mo-admin__go'} to={to}>
       <ArrowRightIcon className="o-settings__link-icon" />
       {children}
     </Link>
@@ -74,7 +79,7 @@ function UsersSection() {
     <>
       <Section id="users" title={t('general.users')}>
         <Box title={t('general.addPerson')} desc={t('general.addPersonHelp')}>
-          <Go to="/a/parametres/nouvel-utilisateur">{t('general.addPersonLink')}</Go>
+          <Go to="/a/parametres/nouvel-utilisateur" primary={!showStubs()}>{t('general.addPersonLink')}</Go>
         </Box>
         <Box title={t('general.activeUsers', { count: active })}>
           <Go to="/a/parametres/utilisateurs">{t('general.manageUsers')}</Go>
@@ -257,7 +262,7 @@ export function GeneralSettingsPage() {
   const manage = granted.has('users.manage');
   const companyEdit = granted.has('company.edit');
   return (
-    <div className="o-settings">
+    <div className="o-settings mo-general">
       <ControlPanel
         start={
           <>
@@ -288,12 +293,12 @@ export function GeneralSettingsPage() {
       <div className="o-settings__body">
         <nav className="o-settings__apps" aria-label={t('general.apps')}>
           <div className="o-settings__app" aria-current="page">
-            <StubAppIcon className="o-settings__app-icon" />
+            {stubs ? <StubAppIcon className="o-settings__app-icon" /> : <GearIcon className="o-settings__app-icon" />}
             {t('menu.general')}
           </div>
           {SETTINGS_LINKS.filter((l) => granted.has(l.needs)).map((l) => (
             <Link key={l.id} className="o-settings__app mo-admin__app-link" to={l.to}>
-              <StubAppIcon className="o-settings__app-icon" />
+              {stubs ? <StubAppIcon className="o-settings__app-icon" /> : l.id === 'ventes' ? <SalesIcon className="o-settings__app-icon" /> : <InvoiceIcon className="o-settings__app-icon" />}
               {t(`general.app.${l.id}`)}
             </Link>
           ))}

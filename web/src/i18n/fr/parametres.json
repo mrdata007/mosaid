@@ -275,6 +275,7 @@
     "connector": "Assistant IA (connecteur)"
   },
   "devices": {
+    "actionsFor": "Options pour {{label}}",
     "columns": {
       "label": "Appareil",
       "person": "Personne",

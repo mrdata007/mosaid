@@ -278,3 +278,9 @@
   min-block-size: 44px;
   white-space: normal;
 }
+
+html[data-customer] .mo-general :is(.o-settings__link, .o-settings__app, .o-btn, .o-field__input) {
+  min-block-size: 44px;
+}
+html[data-customer] .mo-general .mo-admin__go { display: inline-flex; align-items: center; gap: 8px; }
+html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block-size: 20px; color: var(--o-color-primary); }
