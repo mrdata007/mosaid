@@ -78,7 +78,7 @@ function UploadForm({ notice }: { notice: Notice }) {
           {t('pv.file')}
           <input
             type="file"
-            accept="application/pdf,text/html,.pdf,.html,.htm"
+            accept="application/pdf,text/html,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.html,.htm,.doc,.docx"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setResult('');

@@ -109,7 +109,10 @@ def test_canonical_pair_accepts_reordered_parameters_and_normalizes_org():
     alternate = "https://marchespublics.gov.ma/?orgAcronyme=RSK&refConsultation=101&page=entreprise.EntrepriseDetailsConsultation&lang=fr"
     assert ConsultationKey.from_url(alternate) == KEY
     assert ConsultationKey.from_url(KEY.canonical_url) == KEY
-    assert IngestPV.model_validate({"refConsultation": "101", "orgAcronyme": "RSK", "pv": {"html": "<p/>"}}).key == KEY
+    assert (
+        IngestPV.model_validate({"refConsultation": "101", "orgAcronyme": "RSK", "pv": {"html": "<p/>"}}).key
+        == KEY
+    )
 
 
 @pytest.mark.parametrize(
@@ -137,7 +140,12 @@ def test_ambiguous_and_missing_identity():
     with pytest.raises(ValueError):
         IngestPV()
     with pytest.raises(ValueError, match="disagree"):
-        IngestPV(consultation_url=KEY.canonical_url, ref_consultation="102", org_acronyme="rsk", pv={"html":"<p/>"})
+        IngestPV(
+            consultation_url=KEY.canonical_url,
+            ref_consultation="102",
+            org_acronyme="rsk",
+            pv={"html": "<p/>"},
+        )
 
 
 def test_html_offers_corrections_and_explicit_regulatory_flags():
@@ -206,8 +214,11 @@ def test_conflicting_duplicate_offer_is_rejected():
 
 
 def test_uploaded_notice_and_minutes_are_deterministic():
-    request = IngestPV(consultation_url=KEY.canonical_url, notice={"html": (FIX / "pmmp-notice.html").read_text()},
-                       pv={"html": (FIX / "pmmp-pv.html").read_text()})
+    request = IngestPV(
+        consultation_url=KEY.canonical_url,
+        notice={"html": (FIX / "pmmp-notice.html").read_text()},
+        pv={"html": (FIX / "pmmp-pv.html").read_text()},
+    )
     result = parse_publication(request)
     assert result.verification.status == "MATCH"
     assert parse_publication(request) == result
@@ -313,12 +324,83 @@ def test_reject_incompatible_sources_and_illegible_admitted_financial_amount():
 
 def test_pv_can_supply_its_own_estimate_and_metadata():
     data = "<p>Catégorie : Services</p><p>Estimation HT : 105,00 MAD</p><p>Offres vérifiées</p><p>A | 100,00</p><p>Attributaire : A</p><p>Date du PV : 31 mai 2026</p>"
-    p = parse_publication(
-        IngestPV(ref_consultation="102", org_acronyme="rsk", pv={"html": data})
-    )
+    p = parse_publication(IngestPV(ref_consultation="102", org_acronyme="rsk", pv={"html": data}))
     assert p.estimate == 105 and p.basis == "HT" and p.verification.status == "MATCH"
 
 
 def test_ingestion_requires_archived_pv():
     with pytest.raises(ValueError):
         IngestPV(consultation_url=KEY.canonical_url, pv_url="https://www.marchespublics.gov.ma/pv")
+
+
+def test_prado_attachment_is_selected_by_consultation_and_nonempty_id():
+    path = "index.php?page=entreprise.EntrepriseDownloadAvisJAL&refConsultation=101&orgAcronyme=rsk&idAvis="
+
+    def link(url, text):
+        return f'<a href="{url}">{text}</a>'
+
+    notice = read_document(
+        link(path, "-")
+        + link(path + "47", "Fichier joint – Avis complémentaire en ligne")
+        + link(path.replace("101", "404") + "44", "Fichier joint – Avis complémentaire en ligne")
+        + link("index.php?page=entreprise.EntrepriseAdvancedSearch&AvisExtraitPV=", "Tous les extraits de PV")
+    )
+    assert pv_link(notice, KEY.canonical_url) == "https://www.marchespublics.gov.ma/" + path + "47"
+    with pytest.raises(ValueError, match="unique"):
+        pv_link(read_document(link(path, "Fichier joint – Avis complémentaire en ligne")), KEY.canonical_url)
+
+
+def test_arabic_award_and_unsuccessful_evidence_are_kept_separate():
+    raw = (
+        "<h2>العروض المالية</h2><p>شركة ألف | ١٠٠٫٠٠</p><p>شركة باء | ١٠٥٫٠٠</p><p>نائل الصفقة : شركة ألف</p>"
+    )
+    result = parse_minutes(read_document(raw))
+    assert result.winner == "شركة ألف"
+    assert [o.amount for o in result.offers] == [D("100"), D("105")]
+    empty = parse_minutes(read_document("<p>الحصة رقم ٢</p><p>الصفقة عديمة الجدوى</p>"), "2")
+    assert empty.unsuccessful and empty.winner is None
+    excluded = parse_minutes(
+        read_document(
+            "<p>العروض المالية</p><p>شركة ألف | ١٠٠٫٠٠</p>"
+            "<p>المتنافسون المقصون :</p><p>شركة ألف : ملف ناقص</p>"
+        )
+    )
+    assert excluded.offers[0].disposition == "EXCLUDED"
+
+
+def test_two_financial_columns_are_not_part_of_the_winners_name():
+    result = parse_minutes(
+        read_document(
+            "<p>Montant des actes d'engagement des concurrents</p>"
+            "<table><tr><td>Sté ATLAS</td><td>1 230,00</td><td>1 240,00</td></tr></table>"
+            "<p>Concurrent retenu :</p><p>Sté ATLAS | 1 240,00 DHS TTC</p>"
+        )
+    )
+    assert [(o.bidder, o.amount) for o in result.offers] == [("Sté ATLAS", D("1240"))]
+    assert result.winner == "Sté ATLAS" and result.awarded_amount == D("1240")
+
+
+def test_explicit_portal_ingest_follows_only_the_award_attachment():
+    path = "index.php?page=entreprise.EntrepriseDownloadAvisJAL&refConsultation=101&orgAcronyme=rsk&idAvis="
+    html = (
+        (FIX / "pmmp-notice.html")
+        .read_text()
+        .replace(
+            "</html>",
+            f'<a href="{path}9">Fichier joint - Avis complémentaire en ligne</a><a href="{path}">-</a></html>',
+        )
+    )
+    fetched = []
+
+    def serve(req):
+        fetched.append(str(req.url))
+        return httpx.Response(
+            200, content=html.encode() if len(fetched) == 1 else (FIX / "pmmp-pv.html").read_bytes()
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as client:
+        result = parse_publication(
+            IngestPV(consultation_url=KEY.canonical_url, fetch_from_portal=True), client=client
+        )
+    assert fetched == [KEY.canonical_url, "https://www.marchespublics.gov.ma/" + path + "9"]
+    assert result.verification.status == "MATCH"

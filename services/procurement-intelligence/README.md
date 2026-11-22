@@ -10,8 +10,8 @@ Set `ERP_PROCUREMENT_PASSWORD` to a URL-safe password and `PROCUREMENT_INTERNAL_
 
 | Method and path | Input or result |
 |---|---|
-| POST `/tenders/ingest-pv-file` | PDF or HTML body up to 12 MiB. Query parameters include `clientEventId`, `noticeId` and `lot`. The notice supplies the published estimate and category. For a standalone upload, supply `ref_consultation`, `org_acronyme` and any missing `estimate`, `basis`, `category`, `award_date` or `region`. |
-| POST `/api/v1/pmmp/ingest-pv` | An offline PV, an optional notice and the same replay ID. The result includes the custody digest, revision identity and Art. 44 verification. |
+| POST `/tenders/ingest-pv-file` | PDF, DOCX, DOC or HTML body up to 12 MiB. The service reads the file signature and uses French/Arabic Tesseract for image pages. Query parameters include `clientEventId`, `noticeId` and `lot`. The notice supplies the published estimate and category. For a standalone upload, supply `ref_consultation`, `org_acronyme` and any missing `estimate`, `basis`, `category`, `award_date` or `region`. |
+| POST `/api/v1/pmmp/ingest-pv` | An offline PV and optional notice, or an explicit `fetch_from_portal: true` with the consultation identity, and the same replay ID. The result includes the custody digest, revision identity and Art. 44 verification. |
 | GET `/api/v1/pmmp/priors` | Optional hierarchy filters and `as_of`. Verified lots visible to the company contribute to the priors. |
 | POST `/api/v1/tenders/auto-cost-cps` | A fiscal date, CPS and optional separate BPDE. Matches return native item IDs and dated HT costs. |
 | POST `/api/v1/tenders/optimize-bid` | A tender estimate and its lines. Specify native `inventory_sku` IDs or explicit non-stock costs. Monetary inputs accept decimal strings in MAD. Each request prices one lot. |
@@ -22,3 +22,9 @@ PI receives user, device and company identity from Fastify. Only the dedicated n
 ## Verification
 
 Install `.[test]` in a Python 3.12 environment and run `npm run test:procurement` at the repository root. With `TEST_DATABASE_URL` pointing at a disposable PostgreSQL 16 cluster, `npm run test:procurement:integration` exercises Fastify, a real Python process and a restricted database login. `PI_PYTHON` selects the Python executable for that integration test.
+
+## Archived PV verification
+
+The CI procurement job checks out the research archive at `90a25bcd5400a23241ba09adf48dcbfd5427e899` and replays all 100 entries. The original exhibits stay on the research branch. With Tesseract (French and Arabic) and antiword installed, run `python -m procurement.replay /path/to/manifest.jsonl --output pv-replay.json`. The report records the original SHA-256, the outcome of each lot and any Article 44 comparison. A decision requires an explicit unsuccessful outcome or an award supported by an amount or matching financial row. Partial documents carry usable rows or a mixture of resolved and unresolved lots. The replay never inserts training data.
+
+L2 migration 0324 owns the native sales exemption fields, confirmation checks, and inherited credit-note evidence. The UBL source reads that recorded article and reference when available. Procurement and the UBL reader currently use proposed slots 0540 and 0542. Astra assigns their range on BOARD.md before merge.

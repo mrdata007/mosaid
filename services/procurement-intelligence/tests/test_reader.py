@@ -28,8 +28,10 @@ def test_unreadable_pages_do_not_become_empty_cost_estimates(monkeypatch, length
     monkeypatch.setattr(
         "documents.reader.pdfplumber.open", lambda stream: nullcontext(SimpleNamespace(pages=[page] * length))
     )
+
     def missing_language(page):
         raise ValueError("French/Arabic OCR unavailable")
+
     monkeypatch.setattr("documents.reader.ocr_lines", missing_language)
     with pytest.raises(ValueError, match=error):
         read_document(b"%PDF-1.7")

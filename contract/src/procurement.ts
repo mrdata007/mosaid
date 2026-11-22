@@ -30,7 +30,8 @@ const source = {
   award_date: day.optional(),
 };
 export const ProcurementUpload = z.strictObject({ ...source, noticeId: z.uuid().optional(), clientEventId: z.uuid() });
-export const ProcurementPvInput = z.strictObject({ ...source, notice: doc.optional(), pv: doc, clientEventId: z.uuid() });
+export const ProcurementPvInput = z.strictObject({ ...source, notice: doc.optional(), pv: doc.optional(), fetch_from_portal: z.boolean().optional(), clientEventId: z.uuid() })
+  .refine((v) => v.fetch_from_portal ? !v.pv && !v.notice : !!v.pv);
 export const ProcurementPriorQuery = z.strictObject({
   category: category.optional(),
   region: z.string().optional(),

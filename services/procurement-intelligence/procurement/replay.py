@@ -1,4 +1,5 @@
 """Replay the byte-exact research archive without writing to tenant or shared history."""
+
 import argparse
 import json
 import re
@@ -7,9 +8,16 @@ from concurrent.futures import ProcessPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 
-from documents.reader import fold, read_document
-from procurement.pmmp_scraper import (ConsultationKey, LOT, _identity, _offer_columns, _source_line,
-                                      parse_minutes, parse_notice, pv_link, verify_pv)
+from documents.reader import read_document
+from procurement.pmmp_scraper import (
+    ConsultationKey,
+    lot_numbers,
+    _identity,
+    parse_minutes,
+    parse_notice,
+    pv_link,
+    verify_pv,
+)
 
 
 def _read(root, file, digest):
@@ -21,33 +29,17 @@ def _read(root, file, digest):
     return data
 
 
-def lot_numbers(doc):
-    numbers = set()
-    for page in doc.pages:
-        for row in page.lines:
-            line = fold(_source_line(row))
-            if match := LOT.match(line):
-                numbers.add(str(int(match[1])))
-        for table in page.tables:
-            column = None
-            for cells in table:
-                heading = _offer_columns(cells)
-                if heading:
-                    column = heading[0].get("lot")
-                elif column is not None and column < len(cells):
-                    if number := re.fullmatch(r"(?:lot\s*(?:n[°ºo]?\s*)?)?(\d+)", fold(cells[column])):
-                        numbers.add(str(int(number[1])))
-    return sorted(numbers or {"1"}, key=int)
-
-
 def score_document(notice, doc):
     results = []
-    for lot in lot_numbers(doc):
+    lots = lot_numbers(doc)
+    for lot in lots:
         result = {"lot": lot, "outcome": "REVIEW", "offers": 0, "article44": None}
         try:
             minutes = parse_minutes(doc, lot)
             result["offers"] = len(minutes.offers)
-            matched_name = minutes.winner and any(_identity(o.bidder) == _identity(minutes.winner) for o in minutes.offers)
+            matched_name = minutes.winner and any(
+                _identity(o.bidder) == _identity(minutes.winner) for o in minutes.offers
+            )
             if minutes.unsuccessful and not minutes.winner:
                 result["outcome"] = "UNSUCCESSFUL"
             elif minutes.winner and not minutes.unsuccessful and (minutes.awarded_amount or matched_name):
@@ -57,10 +49,15 @@ def score_document(notice, doc):
             elif minutes.winner:
                 result["reason"] = "Winner text without a corroborating amount or bidder row"
             source = parse_notice(notice, lot)
-            estimate_source = source if source.estimate else parse_notice(doc, lot)
+            estimate_source = source if source.estimate or len(lots) > 1 else parse_notice(doc, lot)
             category = source.category or estimate_source.category
-            if (result["outcome"] == "AWARD" and estimate_source.estimate and category and estimate_source.basis
-                    and minutes.basis == estimate_source.basis):
+            if (
+                result["outcome"] == "AWARD"
+                and estimate_source.estimate
+                and category
+                and estimate_source.basis
+                and minutes.basis == estimate_source.basis
+            ):
                 result["article44"] = verify_pv(minutes, estimate_source.estimate, category).status
         except ValueError as exc:
             result["reason"] = str(exc).splitlines()[0][:200]
@@ -84,8 +81,15 @@ def replay_one(task):
     data = _read(root, root / exhibit["file"], exhibit["sha256"])
     if len(data) != exhibit["bytes"]:
         raise ValueError("Manifest byte count mismatch")
-    row = {"org": entry["org"], "ref": entry["ref"], "sha256": exhibit["sha256"], "kind": exhibit["kind"],
-           "pages": 0, "lots": [], "outcome": "REVIEW"}
+    row = {
+        "org": entry["org"],
+        "ref": entry["ref"],
+        "sha256": exhibit["sha256"],
+        "kind": exhibit["kind"],
+        "pages": 0,
+        "lots": [],
+        "outcome": "REVIEW",
+    }
     try:
         doc = read_document(data)
         row["pages"] = len(doc.pages)
@@ -112,10 +116,17 @@ def main():
     with ProcessPoolExecutor(args.workers) as pool:
         rows = list(pool.map(replay_one, ((args.manifest.parent, entry) for entry in entries)))
     lots = [lot for row in rows for lot in row["lots"]]
-    summary = {"files": len(rows), "readable": sum(bool(row["pages"]) for row in rows),
-               "formats": dict(Counter(row["kind"] for row in rows)), "documents": dict(Counter(row["outcome"] for row in rows)),
-               "lots": dict(Counter(lot["outcome"] for lot in lots)), "article44": dict(Counter(lot["article44"] for lot in lots if lot["article44"]))}
-    args.output.write_text(json.dumps({"summary": summary, "consultations": rows}, indent=2, ensure_ascii=False) + "\n")
+    summary = {
+        "files": len(rows),
+        "readable": sum(bool(row["pages"]) for row in rows),
+        "formats": dict(Counter(row["kind"] for row in rows)),
+        "documents": dict(Counter(row["outcome"] for row in rows)),
+        "lots": dict(Counter(lot["outcome"] for lot in lots)),
+        "article44": dict(Counter(lot["article44"] for lot in lots if lot["article44"])),
+    }
+    args.output.write_text(
+        json.dumps({"summary": summary, "consultations": rows}, indent=2, ensure_ascii=False) + "\n"
+    )
     print(json.dumps(summary, sort_keys=True))
     if summary["readable"] != summary["files"]:
         raise SystemExit("One or more exhibits could not be decoded")

@@ -1,4 +1,5 @@
 """Offline readers for scanned pages and the two Word formats served by PMMP."""
+
 import os
 import subprocess
 from io import BytesIO
@@ -11,8 +12,9 @@ WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 def _convert(args, data, name):
     try:
-        result = subprocess.run(args, input=data, capture_output=True, timeout=90,
-                                env={**os.environ, "OMP_THREAD_LIMIT": "1"})
+        result = subprocess.run(
+            args, input=data, capture_output=True, timeout=90, env={**os.environ, "OMP_THREAD_LIMIT": "1"}
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"{name} unavailable or timed out") from exc
     if result.returncode:
@@ -30,8 +32,11 @@ def ocr_lines(page):
 def recognize(image):
     stream = BytesIO()
     image.save(stream, format="PNG")
-    output = _convert(["tesseract", "stdin", "stdout", "-l", "fra+ara", "--psm", "6",
-                       "-c", "preserve_interword_spaces=1"], stream.getvalue(), "French/Arabic OCR")
+    output = _convert(
+        ["tesseract", "stdin", "stdout", "-l", "fra+ara", "--psm", "6", "-c", "preserve_interword_spaces=1"],
+        stream.getvalue(),
+        "French/Arabic OCR",
+    )
     return tuple(line.strip() for line in output.splitlines() if line.strip())
 
 
@@ -47,12 +52,15 @@ def word_xml(data, limit):
             if info.file_size > limit or info.flag_bits & 1:
                 raise ValueError("Unreadable or oversized Word document")
             with archive.open(info) as stream:
-                root = etree.fromstring(stream.read(limit + 1),
-                                        etree.XMLParser(resolve_entities=False, no_network=True))
+                root = etree.fromstring(
+                    stream.read(limit + 1), etree.XMLParser(resolve_entities=False, no_network=True)
+                )
     except (BadZipFile, KeyError, etree.XMLSyntaxError) as exc:
         raise ValueError("Invalid Word document") from exc
+
     def content(node):
         return " ".join("".join(p.itertext(WORD + "t")).strip() for p in node.iter(WORD + "p")).strip()
+
     lines, tables = [], []
     for node in root.iterfind(f"{WORD}body/*"):
         if node.tag == WORD + "p":
@@ -60,7 +68,10 @@ def word_xml(data, limit):
             if line.strip():
                 lines.append(line.strip())
         elif node.tag == WORD + "tbl":
-            rows = [tuple(content(cell) for cell in row.iterfind(WORD + "tc")) for row in node.iterfind(WORD + "tr")]
+            rows = [
+                tuple(content(cell) for cell in row.iterfind(WORD + "tc"))
+                for row in node.iterfind(WORD + "tr")
+            ]
             if rows:
                 tables.append(tuple(rows))
                 lines.extend(" | ".join(row) for row in rows)

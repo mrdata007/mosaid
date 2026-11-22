@@ -1,7 +1,7 @@
 {
   "pv": {
     "upload": "Importer un extrait de PV",
-    "file": "Extrait de PV (PDF ou HTML)",
+    "file": "Extrait de PV (PDF, Word ou HTML)",
     "lot": "Lot",
     "estimate": "Estimation TTC (DH)",
     "category": "Catégorie",
