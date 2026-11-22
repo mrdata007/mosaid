@@ -1,4 +1,28 @@
 {
+  "aiEmpty": {
+    "mine": "Aucun assistant connecté",
+    "team": "Aucune connexion à un assistant",
+    "log": "Aucune activité des assistants",
+    "help": "Les connexions apparaissent ici après autorisation depuis votre assistant.",
+    "logHelp": "Les actions de vos assistants apparaîtront ici après leur première utilisation."
+  },
+  "roleChoiceHelp": "Vous pouvez attribuer les rôles dont vous possédez tous les droits. Pour un rôle absent, par exemple Finance, adressez-vous au propriétaire.",
+  "roleNames": {
+    "owner": "Propriétaire",
+    "admin": "Administrateur",
+    "checker": "Vérification",
+    "worker": "Atelier",
+    "rep": "Commercial",
+    "driver": "Chauffeur",
+    "office": "Bureau",
+    "Achats": "Achats",
+    "Ventes": "Ventes",
+    "Finance": "Finance",
+    "RH": "Ressources humaines",
+    "Magasin": "Magasin",
+    "Production": "Production",
+    "Chef de chantier": "Chef de chantier"
+  },
   "app": "Paramètres",
   "menu": {
     "general": "Paramètres généraux",
@@ -150,7 +174,7 @@
       "pwLockedFor_one": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minute. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
       "pwLockedFor_other": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minutes. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
       "owner": "Propriétaire du compte : personne d'autre ne peut le modifier.",
-      "notManageable": "Vous ne pouvez pas modifier cette personne : elle a des droits que vous n'avez pas.",
+      "notManageable": "Cette personne a des droits que vous n’avez pas. Demandez au propriétaire de modifier son accès.",
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
     },
     "actions": {

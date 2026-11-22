@@ -13,7 +13,7 @@ import { useSession } from '../../auth/session';
 import { Breadcrumbs } from '../../shell/ActionPage';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState } from '../../views/states/states';
-import { normalizePhone, roleChoices, withoutPackRoles } from './logic';
+import { normalizePhone, roleChoices, roleLabel, withoutPackRoles } from './logic';
 import { FacePicker, Field, uploadFace } from './ui';
 
 const REFUSALS = ['phone_taken', 'forbidden_role', 'draft_only_role', 'role_inactive'] as const;
@@ -125,10 +125,11 @@ export function NewPersonPage() {
                   <option value="" />
                   {choices.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name}
+                      {roleLabel(r.name)}
                     </option>
                   ))}
                 </select>
+                {company.data && !company.data.isOwner && <p className="o-settings__desc">{t('roleChoiceHelp')}</p>}
               </Field>
             </div>
             {!shop && (
