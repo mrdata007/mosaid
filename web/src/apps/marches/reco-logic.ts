@@ -554,5 +554,5 @@ export function cautionsPct(c: { blockedCentimes: number; toSetUpCentimes: numbe
 export function daysText(daysLeft: number | null): string {
   if (daysLeft === null) return '';
   if (daysLeft < 0) return mt('chip.closed');
-  return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { n: daysLeft });
+  return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { count: daysLeft });
 }

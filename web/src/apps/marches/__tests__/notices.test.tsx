@@ -95,13 +95,13 @@ describe('M-MP-05 Avis publiés', () => {
     expect(flat(formatMoney(140_400_000))).toBe('1 404 000,00 DH');
     expect(flat(card.textContent)).toContain(flat(formatMoney(1_500_000)));
     expect(within(card).getByText('Secteur A, classe 3')).toBeInTheDocument();
-    expect(within(card).getByText('J-12')).toHaveAttribute('data-tone', 'neutral');
+    expect(within(card).getByText('Dans 12 jours')).toHaveAttribute('data-tone', 'neutral');
     expect(within(card).getByText('Casablanca')).toBeInTheDocument();
     expect(within(card).queryByText('Suivi')).toBeNull();
     // read in part: caution and qualification still on the card, said missing
     const partial = screen.getByRole('article', { name: 'AO 07/2026/CT' });
     expect(within(partial).getAllByText(MISSING).length).toBeGreaterThanOrEqual(3);
-    expect(within(partial).getByText('J-5')).toHaveAttribute('data-tone', 'orange');
+    expect(within(partial).getByText('Dans 5 jours')).toHaveAttribute('data-tone', 'orange');
     expect(within(screen.getByRole('article', { name: 'AO 18/2026' })).getByText('Suivi')).toBeInTheDocument();
     // closed notices hidden by the server unless asked
     expect(screen.queryByRole('article', { name: 'AO 02/2026' })).toBeNull();
@@ -122,7 +122,7 @@ describe('M-MP-05 Avis publiés', () => {
     const row = (await screen.findByText('AO 31/2026')).closest('tr')!;
     expect(flat(row.textContent)).toContain('Commune Démo');
     expect(flat(row.textContent)).toContain('30/11/2026 10:00');
-    expect(flat(row.textContent)).toContain('J-12');
+    expect(flat(row.textContent)).toContain('Dans 12 jours');
     expect(within(screen.getByText('AO 18/2026').closest('tr')!).getByText('Suivi')).toBeInTheDocument();
     expect(within(screen.getByText('AO 02/2026').closest('tr')!).getByText('Clos')).toBeInTheDocument();
     noRawKeys();

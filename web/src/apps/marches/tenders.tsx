@@ -147,7 +147,7 @@ function TenderRowDetail({ row }: { row: TenderRow }) {
 function chipText(daysLeft: number | null, chip: TenderRow['deadlineChip']): string {
   if (chip === null) return '';
   if (chip === 'grey') return mt('chip.closed');
-  return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { n: daysLeft ?? 0 });
+  return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { count: daysLeft ?? 0 });
 }
 
 // ---- M-MP-01 board -------------------------------------------------------------------------------------

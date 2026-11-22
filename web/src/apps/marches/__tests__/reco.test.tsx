@@ -368,7 +368,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
     expect(within(first).getByText('Nouveau')).toBeInTheDocument();
     expect(within(first).getByText('7 critères sur 8 correspondent')).toBeInTheDocument();
     expect(within(first).getByText('Commune de Rabat')).toBeInTheDocument();
-    expect(within(first).getByText('J-13')).toBeInTheDocument();
+    expect(within(first).getByText('Dans 13 jours')).toBeInTheDocument();
     expect(flat(first.textContent)).toContain('1 404 000,00 DH TTC');
     expect(within(card(RECO_REFS.second)).getByText('Bon match')).toHaveAttribute('data-tone', 'orange');
     expect(within(card(RECO_REFS.third)).queryByText('Nouveau')).toBeNull();

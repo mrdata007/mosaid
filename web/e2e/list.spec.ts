@@ -4,7 +4,7 @@ import { expect, test, type Page } from './settled';
 import { mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {
-  await mockApi(page);
+  await mockApi(page, { plan: [{ state: 'active', access: 'full', daysLeft: null, trialEndsOn: null, isOwner: false }] });
 });
 
 async function ready(page: Page, path: string) {
@@ -69,4 +69,15 @@ test('baseline: grouped by Client, first group open, two rows selected', async (
   await rows.nth(1).getByRole('checkbox').check();
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('devis-grouped-selected.png');
+});
+
+test('the owner opens all quotes and can still ask for Mes devis', async ({ page }) => {
+  const seen = await mockApi(page);
+  await page.goto('/a/ventes/devis');
+  await expect(page.locator('.o-list__row').first()).toBeVisible();
+  await expect(page.locator('.o-searchview__facets')).toBeEmpty();
+  expect(seen.filter((r) => r.path.endsWith('/quotes.list')).at(-1)?.body).toMatchObject({ filters: [] });
+  await page.getByRole('button', { name: 'Afficher les options de recherche' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Mes devis' }).click();
+  await expect(page).toHaveURL(/f=mine/);
 });

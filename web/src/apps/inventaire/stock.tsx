@@ -15,6 +15,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
+import { useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, useProduct, type Product, type ProductDraft } from '../ventes/produits.form';
@@ -43,10 +44,12 @@ export function isStockSiteScoped(granted: ReadonlySet<string>): boolean {
 
 export function SiteScopeBanner() {
   const granted = usePermissions();
-  if (!isStockSiteScoped(granted)) return null;
+  const scoped = isStockSiteScoped(granted);
+  const quantitiesOnly = useAction().actionId === 'stock' && !granted.has('stock_value.view');
+  if (!scoped && !quantitiesOnly) return null;
   return (
     <p className="o-form-banner o-stock-site-scope" role="status" data-tone="info">
-      {i18n.t('stock.siteScoped', { ns: 'inventaire' })}
+      {[scoped && i18n.t('stock.siteScoped', { ns: 'inventaire' }), quantitiesOnly && i18n.t('stock.quantitiesOnly', { ns: 'inventaire' })].filter(Boolean).join(' ')}
     </p>
   );
 }

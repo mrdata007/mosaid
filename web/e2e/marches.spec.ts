@@ -44,7 +44,7 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     await page.getByRole('link', { name: 'Marchés publics', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/marches\/appels-offres$/);
     const card = page.getByRole('region', { name: 'Repéré' }).getByRole('article', { name: 'AO 21/2026' });
-    await expect(card.getByText('J-28')).toBeVisible();
+    await expect(card.getByText('Dans 28 jours')).toBeVisible();
     await settle(page);
     // the pointer off the board: the grid tap (Accueil is the first tile now) must not leave a hover on a card
     await page.mouse.move(1, (page.viewportSize()?.height ?? 600) - 1);
@@ -57,7 +57,7 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
       const summary = page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' }).locator('.tender-row-detail');
       await expect(summary).toContainText('Office Démo de Formation');
       await expect(summary).toContainText(/90\s?000,00\s?DH/);
-      await expect(summary).toContainText('J-2');
+      await expect(summary).toContainText('Dans 2 jours');
     }
     await page.locator('.tender-overview').getByRole('link', { name: 'Échéances' }).click();
     await expect(page).toHaveURL(/\/marches\/echeances$/);
@@ -154,7 +154,11 @@ test.describe('win path', () => {
     await expect(page.getByText('Expire avant le dépôt', { exact: true })).toBeVisible();
     for (const r of mp.reqs.filter((x) => x.tenderId === id)) {
       const row = page.getByRole('row').filter({ hasText: r.label });
-      if (r.id === first.id) await row.getByRole('button', { name: 'Retirer' }).click();
+      if (r.id === first.id) {
+        await row.getByRole('button', { name: `Options pour ${r.label}` }).click();
+        await row.getByRole('menuitem', { name: 'Retirer' }).click();
+        await page.getByRole('dialog', { name: 'Retirer' }).getByRole('button', { name: 'Retirer' }).click();
+      }
       await expect(row.getByRole('checkbox', { name: 'Sans objet' })).toBeVisible();
       const box = row.getByRole('checkbox', { name: r.docType === null ? 'Prête' : 'Sans objet' });
       // the box shows the server's answer (ticked once tender_requirements.save is done and read again)

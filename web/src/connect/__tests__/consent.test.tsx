@@ -108,7 +108,7 @@ describe('consent page states', () => {
   it('browser not enrolled -> "cannot link", nothing else, no request sent', async () => {
     const { names } = setup({ session: { status: 200, body: { state: 'no_device' } } });
     expect(await screen.findByRole('heading', { name: 'Ce navigateur ne peut pas relier un assistant' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'العربية' })]);
+    expect(screen.queryByRole('button')).toBeNull();
     expect(names()).toEqual(['GET /v1/web/session']);
   });
 

@@ -51,7 +51,7 @@ export function RowActions({ name, actions }: { name: string; actions: RowAction
 export function DeadlineChip({ daysLeft, chip, local }: { daysLeft: number | null; chip: ChipTone | null; local?: string | null }) {
   const w = chipWords(daysLeft, chip);
   if (!w) return null;
-  const words = w.key === 'days' ? mt('chip.days', { n: i18n.language === 'ar' ? `\u2066${w.n}\u2069` : w.n }) : mt(`chip.${w.key}`);
+  const words = w.key === 'days' ? mt('chip.days', { count: w.n }) : mt(`chip.${w.key}`);
   return (
     <span className="o-mp-chip" data-tone={chip ?? undefined} title={local ? localText(local) : undefined}>
       {words}

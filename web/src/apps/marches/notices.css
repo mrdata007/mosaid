@@ -145,3 +145,24 @@
   align-items: baseline;
   gap: 6px;
 }
+
+[data-customer] .o-mp-notice .o-mp-notice__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 12px 24px;
+}
+[data-customer] .o-mp-notice__field {
+  display: block;
+  min-inline-size: 0;
+}
+[data-customer] .o-mp-notice__field dt { inline-size: auto; }
+[data-customer] .o-mp-notice__field dd { margin-block-start: 4px; overflow-wrap: break-word; }
+[data-customer] .o-form-view:has(.o-mp-notice) :is(.o-sheet__title, .o-form-crumbs__current) {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-customer] .o-mp-notice-card { position: relative; }
+[data-customer] .o-mp-notice-card .o-mp-card__title::after { content: ""; position: absolute; inset: 0; }
+[data-customer] .o-mp-notice-card :is(button, a:not(.o-mp-card__title)) { position: relative; z-index: 1; }
+[data-customer] .o-mp-notices__amount input { border-block-end: 1px solid var(--o-color-border-strong); }

@@ -1496,3 +1496,5 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   .tender-card .o-mp-card__title, .tender-card .o-mp-card__link { min-height: var(--design-hit); }
   .o-list-view:has(.tender-overview) .o-list__scroll { margin: var(--mo-s-2); }
 }
+
+[data-customer] .o-plan-strip__close { min-inline-size: 44px; min-block-size: 44px; }

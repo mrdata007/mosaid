@@ -26,12 +26,15 @@ export function passwordLoginError(e: unknown): string | null {
   return e instanceof ApiFailure ? (PASSWORD_ERRORS[e.code] ?? null) : null;
 }
 
-export function PasswordLoginForm() {
+export interface AccessSheet { login: string; password: string }
+
+export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessSheet) => void }) {
   const { t } = useTranslation('auth');
   const s = useSession();
   const loginId = useId();
   const passwordId = useId();
   const [login, setLogin] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,11 @@ export function PasswordLoginForm() {
     setBusy(true);
     setError(null);
     try {
-      await s.auth.passwordLogin(login.trim(), password);
+      const result = await s.auth.passwordLogin(login.trim(), password);
+      if (result.next === 'prepare') {
+        onPrepare({ login: login.trim(), password });
+        return;
+      }
       // needs_setup (an access sheet) or signed_out (type the PIN): the session says which
       await s.refresh();
     } catch (err) {
@@ -89,7 +96,7 @@ export function PasswordLoginForm() {
           id={passwordId}
           ref={passwordRef}
           className="mo-auth__input"
-          type="password"
+          type={showPassword ? 'text' : 'password'}
           autoComplete="current-password"
           maxLength={512}
           value={password}
@@ -97,6 +104,9 @@ export function PasswordLoginForm() {
           aria-invalid={error !== null}
         />
       </div>
+      <button className="mo-auth__reveal" type="button" aria-controls={passwordId} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
+        {t(showPassword ? 'password.hide' : 'password.show')}
+      </button>
       <AuthError text={error} />
       <button className="mo-auth__submit" type="submit" disabled={!ready || busy}>
         {t('password.submit')}
