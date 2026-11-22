@@ -2,6 +2,7 @@ export { DGI_PROFILE } from './profile.js';
 export {
   EinvoiceError,
   type EinvoiceErrorCode,
+  type EinvoiceDocumentDiscount,
   type EinvoiceHoldback,
   type EinvoiceInput,
   type EinvoiceLine,

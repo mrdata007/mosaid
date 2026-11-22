@@ -24,6 +24,7 @@ import {
   WeakPasswordAnswer,
   WebAccountEmailAnswer,
   WebAccountEmailBody,
+  WebAccountLanguageBody,
   WebAccountPasswordBody,
   WebMailAvailableAnswer,
   WebPasswordResetFinishBody,
@@ -80,6 +81,7 @@ export interface AuthApi {
   accountEmail(email: string): Promise<{ status: 'recorded' | 'claim' | 'same' }>;
   /** 0194 signed in, PIN fresh: change his password. 403 wrong_password; WeakPasswordFailure. */
   accountPassword(current: string, next: string): Promise<void>;
+  accountLanguage(language: 'fr' | 'ar'): Promise<void>;
   /** 0194: whether this server sends e-mail codes (reset, confirmation). Anything but a clear yes = false. */
   mailAvailable(): Promise<boolean>;
   /** 0194 password reset: a code to the CONFIRMED e-mail behind the contact (same answer for any contact). */
@@ -147,6 +149,10 @@ export function authApi(t: Transport): AuthApi {
     },
     accountPassword: async (current, next) => {
       await withWeak(t, '/v1/web/account/password', body(WebAccountPasswordBody, { current, next }), OkAnswer);
+    },
+    accountLanguage: async (language) => {
+      const b = body(WebAccountLanguageBody, { language });
+      await request(() => t.post('/v1/web/account/language', b), OkAnswer, false);
     },
     mailAvailable: async () => {
       try {

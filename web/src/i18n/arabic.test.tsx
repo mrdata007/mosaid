@@ -7,6 +7,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { I18nextProvider } from 'react-i18next';
+import { createQueryClient } from '../api/query';
+import { fixtureTransport } from '../api/transport';
+import { SessionGate } from '../auth/SessionGate';
+import { ToastProvider } from '../views/states/states';
 import { storedLanguage } from './direction';
 import { i18n, setLanguage } from './index';
 import { LanguageButtons } from './LanguageSwitch';
@@ -110,4 +114,53 @@ describe('Arabic language switch & RTL direction', () => {
       expect(arBtn).toHaveAttribute('aria-pressed', 'true');
     });
   });
+  it('the signed-in language switch saves the account preference for business emails', async () => {
+    const user = userEvent.setup();
+    const transport = fixtureTransport([], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in' } },
+      'POST /v1/web/account/language': { status: 200, body: { ok: true } },
+    });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <SessionGate transport={transport} queryClient={createQueryClient()}>
+          <LanguageButtons />
+        </SessionGate>
+      </I18nextProvider>,
+    );
+
+    const arabic = await screen.findByRole('button', { name: 'العربية' });
+    await user.click(arabic);
+    await waitFor(() => expect(arabic).toHaveAttribute('aria-pressed', 'true'));
+    const french = screen.getByRole('button', { name: 'Français' });
+    await waitFor(() => expect(french).toBeEnabled());
+    await user.click(french);
+    await waitFor(() => expect(french).toHaveAttribute('aria-pressed', 'true'));
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/account/language').map((c) => c.input)).toEqual([
+      { language: 'ar' }, { language: 'fr' },
+    ]);
+  });
+
+  it('switches the interface and reports a failed account save when offline', async () => {
+    const user = userEvent.setup();
+    const transport = fixtureTransport([], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in' } },
+      'POST /v1/web/account/language': { status: 0, body: null },
+    });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <SessionGate transport={transport} queryClient={createQueryClient()}>
+          <ToastProvider>
+            <LanguageButtons />
+          </ToastProvider>
+        </SessionGate>
+      </I18nextProvider>,
+    );
+
+    const arabic = await screen.findByRole('button', { name: 'العربية' });
+    await user.click(arabic);
+    await waitFor(() => expect(arabic).toHaveAttribute('aria-pressed', 'true'));
+    expect(storedLanguage()).toBe('ar');
+    expect(await screen.findByText('تعذر حفظ لغة رسائل البريد الإلكتروني.')).toBeInTheDocument();
+  });
+
 });

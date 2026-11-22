@@ -52,11 +52,16 @@ export interface EinvoiceLine {
   qty: string;
   /** Optional UN/ECE Rec 20 code from `units.ubl_code`. */
   unitUblCode?: string | null;
-  /** Unit price HT in integer centimes. */
+  /** Posted unit price HT in centimes, after any line discount. */
   unitPriceCentimes: number;
   /** VAT rate in basis points (e.g. 2000 = 20%, 1000 = 10%, 0 = 0%). */
   vatRateBp: number;
-  /** Stored line HT in integer centimes (copied, never recomputed). */
+  /** Frozen allowance data for a discounted line. Monetary fields are positive integer centimes. */
+  lineDiscount?: {
+    grossUnitPriceCentimes: number;
+    amountCentimes: number;
+  } | null;
+  /** Stored line HT after the line discount and before any document discount. */
   htCentimes: number;
   /** Stored line VAT in integer centimes (copied, never recomputed). */
   vatCentimes: number;
@@ -84,6 +89,14 @@ export interface EinvoiceHoldback {
   amountCentimes: number;
 }
 
+/** Posted share of a document discount for one VAT rate and category. */
+export interface EinvoiceDocumentDiscount {
+  amountCentimes: number;
+  vatRateBp: number;
+  /** Identifies an exempt share among 0% lines, using the same convention as EinvoiceLine. */
+  vatExemptionNote?: string | null;
+}
+
 export interface EinvoiceInput {
   kind: 'invoice' | 'credit_note' | 'opening';
   status: 'draft' | 'posted' | 'cancelled';
@@ -104,7 +117,7 @@ export interface EinvoiceInput {
   sellerLegal: EinvoicePartyLegal | null;
   /** Frozen buyer snapshot (`invoices.buyer_legal`). */
   buyerLegal: EinvoicePartyLegal | null;
-  /** Stored header HT total in integer centimes (copied, never recomputed). */
+  /** Stored header HT total after all discounts, in integer centimes. */
   htCentimes: number;
   /** Stored header VAT total in integer centimes (copied, never recomputed). */
   vatCentimes: number;
@@ -118,7 +131,9 @@ export interface EinvoiceInput {
   correctedInvoiceDate?: string | null;
   /** Stored invoice lines. */
   lines: readonly EinvoiceLine[];
-  /** Stored VAT breakdown per rate (`public.invoice_vat_totals`). */
+  /** Frozen document discount shares in centimes. The renderer does not allocate a global discount. */
+  documentDiscounts?: readonly EinvoiceDocumentDiscount[] | null;
+  /** Stored VAT breakdown per rate after all discounts. */
   vatTotals: readonly EinvoiceVatTotal[];
   /** Décompte holdbacks: unsupported in F1 (throws `einvoice_holdback_unsupported`). */
   holdbacks?: readonly EinvoiceHoldback[] | null;

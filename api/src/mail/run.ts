@@ -37,8 +37,6 @@ export interface RunDeps {
   secret: string;
   /** The run's moment (tests); default now. */
   at?: Date;
-  /** Default language when a recipient row does not carry preferred_language / language (default 'fr'). */
-  defaultLang?: MailLang;
   /** A company's run stopped: its id (a uuid, not personal data) and an error code only (QA 5). */
   onError?: (companyId: string, code: string) => void;
 }
@@ -144,8 +142,6 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
     const base = unsubscribeUrl(deps.publicUrl, MAIL_UNSUB_ROUTE, { ...t, company }, deps.secret);
     return lang === 'ar' ? `${base}&lang=ar` : base;
   };
-  const pickLang = (row?: { preferred_language?: unknown; language?: unknown }): MailLang =>
-    normalizeMailLang(row?.preferred_language ?? row?.language) ?? deps.defaultLang ?? 'fr';
   const claim = async (kind: MailKind, rkind: 'customer' | 'member', rid: string, period: string, status: string): Promise<string | null> =>
     (await call<{ v: string | null }>(db, 'SELECT app.mail_claim($1, $2, $3, $4, $5, $6)::text AS v', [company, kind, rkind, rid, period, status]))[0]!.v;
   const finish = (id: string, status: 'sent' | 'failed' | 'unknown', error: string | null) =>
@@ -204,9 +200,9 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
 
     if (kind === 'c1_reminder') {
       const period = isoWeekKey(day.iso);
-      const rows = await call<{ customer_id: string; customer_name: string; address: string; level: number; invoices: { number: string; due: string; openCentimes: string; overdueDays: number }[]; preferred_language?: string; language?: string }>(
+      const rows = await call<{ customer_id: string; customer_name: string; address: string; level: number; invoices: { number: string; due: string; openCentimes: string; overdueDays: number }[]; preferred_language: string | null }>(
         db,
-        'SELECT customer_id::text, customer_name, address, level, invoices FROM app.mail_c1_due($1, $2, $3::date)',
+        'SELECT customer_id::text, customer_name, address, level, invoices, preferred_language FROM app.mail_c1_due($1, $2, $3::date)',
         [company, period, day.iso],
       );
       for (const r of rows) {
@@ -216,45 +212,45 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
           continue;
         }
         const level = r.level as 1 | 2 | 3;
-        const lang = pickLang(r);
+        const lang = normalizeMailLang(r.preferred_language) ?? 'fr';
         await deliver(kind, 'customer', r.customer_id, period, r.address, () =>
           renderC1({ company: co.legal_name, customer: r.customer_name, level, invoices: r.invoices, unsubUrl: link({ kind: 'customer', id: r.customer_id }, lang), lang }), true);
       }
     } else if (kind === 'c2_quote') {
-      const rows = await call<{ customer_id: string; customer_name: string; address: string; quote_id: string; step: 'd7' | 'exp'; quote_number: string; quote_date: string; valid_until: string | null; total: string; preferred_language?: string; language?: string }>(
+      const rows = await call<{ customer_id: string; customer_name: string; address: string; quote_id: string; step: 'd7' | 'exp'; quote_number: string; quote_date: string; valid_until: string | null; total: string; preferred_language: string | null }>(
         db,
         `SELECT customer_id::text, customer_name, address, quote_id::text, step, quote_number, quote_date::text AS quote_date,
-                valid_until::text AS valid_until, total_ttc_centimes::text AS total FROM app.mail_c2_due($1, $2::date)`,
+                valid_until::text AS valid_until, total_ttc_centimes::text AS total, preferred_language FROM app.mail_c2_due($1, $2::date)`,
         [company, day.iso],
       );
       for (const r of rows) {
         const period = `${r.quote_id}:${r.step}`;
         if (!wanted(r.customer_id, period)) continue;
-        const lang = pickLang(r);
+        const lang = normalizeMailLang(r.preferred_language) ?? 'fr';
         await deliver(kind, 'customer', r.customer_id, period, r.address, () =>
           renderC2({ company: co.legal_name, customer: r.customer_name, step: r.step, quoteNumber: r.quote_number, quoteDate: r.quote_date, validUntil: r.valid_until, totalCentimes: r.total, unsubUrl: link({ kind: 'customer', id: r.customer_id }, lang), lang }), true);
       }
     } else if (kind === 'c3_statement') {
       const period = monthKey(day.iso);
-      const rows = await call<{ customer_id: string; customer_name: string; address: string; invoices: never[]; payments: never[]; balance: string; preferred_language?: string; language?: string }>(
+      const rows = await call<{ customer_id: string; customer_name: string; address: string; invoices: never[]; payments: never[]; balance: string; preferred_language: string | null }>(
         db,
-        'SELECT customer_id::text, customer_name, address, invoices, payments, balance_centimes::text AS balance FROM app.mail_c3_due($1, $2, $3::date)',
+        'SELECT customer_id::text, customer_name, address, invoices, payments, balance_centimes::text AS balance, preferred_language FROM app.mail_c3_due($1, $2, $3::date)',
         [company, period, day.iso],
       );
       for (const r of rows) {
         if (!wanted(r.customer_id, period)) continue;
-        const lang = pickLang(r);
+        const lang = normalizeMailLang(r.preferred_language) ?? 'fr';
         await deliver(kind, 'customer', r.customer_id, period, r.address, () =>
           renderC3({ company: co.legal_name, customer: r.customer_name, month: period, invoices: r.invoices, payments: r.payments, balanceCentimes: r.balance, unsubUrl: link({ kind: 'customer', id: r.customer_id }, lang), lang }), true);
       }
     } else if (kind === 'm1_new' || kind === 'm2_deadlines') {
-      const members = await call<{ user_id: string; name: string; address: string; last_m1_at: string | null; preferred_language?: string; language?: string }>(
+      const members = await call<{ user_id: string; name: string; address: string; last_m1_at: string | null; preferred_language: string | null }>(
         db,
-        'SELECT user_id::text, name, address, last_m1_at::text AS last_m1_at FROM app.mail_members($1)',
+        'SELECT user_id::text, name, address, last_m1_at::text AS last_m1_at, preferred_language FROM app.mail_members($1)',
         [company],
       );
       for (const m of members) {
-        const lang = pickLang(m);
+        const lang = normalizeMailLang(m.preferred_language) ?? 'fr';
         const unsubUrl = live ? link({ kind: 'member', id: m.user_id }, lang) : '';
         if (kind === 'm1_new') {
           const since = m.last_m1_at ?? new Date(at.getTime() - 86_400_000).toISOString();
@@ -271,14 +267,14 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
         }
       }
     } else if (kind === 'i1_owner') {
-      const owners = await call<{ user_id: string; address: string; preferred_language?: string; language?: string }>(db, 'SELECT user_id::text, address FROM app.mail_owners($1)', [company]);
+      const owners = await call<{ user_id: string; address: string; preferred_language: string | null }>(db, 'SELECT user_id::text, address, preferred_language FROM app.mail_owners($1)', [company]);
       if (owners.length === 0) continue;
       const data = (await call<{ v: Omit<I1Input, 'company' | 'day' | 'capped' | 'unsubUrl' | 'lang'> }>(db, 'SELECT app.mail_i1_data($1, $2::date) AS v', [company, day.iso]))[0]!.v;
       const somethingToSay =
         data.overdue.length > 0 || data.failed > 0 || data.unknown > 0 || data.queued > 0 || data.maxReached > 0 || capped || Object.values(data.sentYesterday).some((x) => x > 0);
       if (!somethingToSay) continue;
       for (const o of owners) {
-        const lang = pickLang(o);
+        const lang = normalizeMailLang(o.preferred_language) ?? 'fr';
         await deliver(kind, 'member', o.user_id, day.iso, o.address, () =>
           renderI1({ ...data, company: co.legal_name, day: day.iso, capped, unsubUrl: link({ kind: 'member', id: o.user_id }, lang), lang }), false);
       }

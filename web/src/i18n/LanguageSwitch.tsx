@@ -1,6 +1,8 @@
 // UI language switch controls (Français <-> العربية). Sets dir="rtl" and lang="ar" on <html>.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOptionalSession } from '../auth/session';
+import { useToast } from '../views/states/states';
 import type { AppLanguage } from './direction';
 import { setLanguage } from './index';
 import './language-switch.css';
@@ -10,17 +12,32 @@ const OPTIONS: { code: AppLanguage; label: string; lang: AppLanguage }[] = [
   { code: 'ar', label: 'العربية', lang: 'ar' },
 ];
 
+function useAccountLanguage() {
+  const session = useOptionalSession();
+  const { i18n } = useTranslation('common');
+  const toast = useToast();
+  return async (lng: AppLanguage) => {
+    try {
+      await setLanguage(lng);
+      if (session?.view === 'signed_in') await session.auth.accountLanguage(lng);
+    } catch {
+      toast.warning(i18n.t('states.mailLanguageSaveError', { ns: 'common' }));
+    }
+  };
+}
+
 /** Two-button toggle used in Paramètres généraux and Mon profil. */
 export function LanguageButtons() {
   const { i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
+  const save = useAccountLanguage();
   const current: AppLanguage = i18n.language === 'ar' ? 'ar' : 'fr';
 
   async function pick(lng: AppLanguage) {
-    if (lng === current || busy) return;
+    if (busy) return;
     setBusy(true);
     try {
-      await setLanguage(lng);
+      await save(lng);
     } finally {
       setBusy(false);
     }
@@ -49,6 +66,7 @@ export function LanguageButtons() {
 export function LanguageMenuItem({ onDone }: { onDone: () => void }) {
   const { i18n } = useTranslation();
   const next: AppLanguage = i18n.language === 'ar' ? 'fr' : 'ar';
+  const save = useAccountLanguage();
   return (
     <button
       type="button"
@@ -57,7 +75,7 @@ export function LanguageMenuItem({ onDone }: { onDone: () => void }) {
       className="o-menu__item"
       onClick={() => {
         onDone();
-        void setLanguage(next);
+        void save(next);
       }}
     >
       {next === 'ar' ? 'العربية' : 'Français'}
