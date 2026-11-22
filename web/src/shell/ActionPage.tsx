@@ -3,7 +3,7 @@
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type ViewType } from '../apps/registry';
+import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
@@ -143,8 +143,14 @@ function ActionBody() {
 }
 
 /** The action with its screens (list / form) from the app's lazy chunk. */
-function WithScreens({ app, actionId, action, sub }: { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null }) {
-  const screens = loadedScreens(app, actionId) ?? use(screensOf(app, actionId));
+type ScreenProps = { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null };
+
+function WithScreens(props: ScreenProps) {
+  const screens = loadedScreens(props.app, props.actionId) ?? use(screensOf(props.app, props.actionId));
+  return <LoadedAction {...props} screens={screens} />;
+}
+
+function LoadedAction({ app, actionId, action, sub, screens }: ScreenProps & { screens: AppScreens }) {
   const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
   return (
     <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>
