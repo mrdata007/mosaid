@@ -2,6 +2,8 @@
 // every op answered by invented fixtures: the owner, a sales person and the Checker see different tiles; a figure
 // the server sends as null is never drawn (no 0 in its place); a tile opens its list; "Ouvrir cette page à la
 // connexion" makes / land on Accueil after a reload.
+import { voiceChatStatus } from '@erp/contract';
+import { fixture } from '../src/api/transport';
 import { expect, test, type Page } from '@playwright/test';
 import { ACCUEIL_NOW, accueilServer, CHECKER_ONLY, OWNER, VENTES_ONLY } from '../src/apps/accueil/fixtures';
 import { defaultOps, mockApi, type SeenRequest } from './mock-api';
@@ -105,4 +107,29 @@ test.describe('M-AC-02 tiles open their list, start page', () => {
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
     await expect(tiles(page)).toHaveCount(9);
   });
+});
+
+test('the Said card has a single mic, asks before starting, and follows the banner on phone', async ({ page, isMobile }) => {
+  const seen = await mockApi(page, {
+    first: [fixture(voiceChatStatus, { available: true, on: true, isOwner: true, monthSecondsLeft: 1200, daySecondsLeft: 300, busy: false, budgetBlocked: false }), ...accueilServer(OWNER)],
+    permissions: OWNER,
+  });
+  await page.goto('/a/accueil/accueil?lang=ar');
+  const mic = page.getByRole('button', { name: 'تحدّث مع سعيد' });
+  await expect(mic).toHaveCount(1);
+  await expect(mic).toBeVisible();
+  await expect(page.locator('.design-profile h2')).toHaveText('Samir Démo');
+  if (isMobile) {
+    const banner = await page.locator('.design-banner').boundingBox();
+    const card = await page.locator('.design-said').boundingBox();
+    const metrics = await page.locator('.design-metrics').boundingBox();
+    expect(card!.y).toBeGreaterThanOrEqual(banner!.y + banner!.height - 1);
+    expect(card!.y + card!.height).toBeLessThanOrEqual(metrics!.y + 1);
+  }
+  await mic.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Google');
+  await dialog.getByRole('button', { name: 'إلغاء' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(seen.some(request => request.path.endsWith('/voice-chat/start'))).toBe(false);
 });

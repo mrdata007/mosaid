@@ -1,4 +1,4 @@
-// Home (G-01): one tile per app the person may open — white tile, our icon in the app's hue, the caption.
+// Home (G-01): one tile per app the person may open — a branded symbol and a caption.
 // Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
 import { Link } from 'react-router';
@@ -9,11 +9,17 @@ import { AppGlyph, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
 import { prefetchApp } from './ActionPage';
+import symbols from '../assets/app-symbols.svg?no-inline';
 import { appIconUrl } from './app-icons';
 import { useLabel, usePermissions, useShellConfig } from './context';
 
-/** Our drawn icon of the app (W10c-5), else the generic glyph. Decorative: the caption names the app. */
+/** The navigation rail and grid share one symbol per app. The visible caption names it. */
 export function AppIcon({ app, className }: { app: AppDef; className?: string }) {
+  if (!showStubs()) return (
+    <svg className={`design-app-icon ${className ?? ''}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <use href={`${symbols}#${app.id}`} />
+    </svg>
+  );
   const url = appIconUrl(app.id);
   return url ? <img className={className ? `o-app__img ${className}` : 'o-app__img'} src={url} alt={''} draggable={false} /> : <AppGlyph icon={app.icon} className={className} />;
 }

@@ -381,23 +381,6 @@ html[data-customer]:lang(ar) {
 .design-back:disabled {
   opacity: 0.5;
 }
-.design-header .mo-talk {
-  margin: 0;
-  padding: 0;
-}
-.design-header .mo-talk > svg,
-.design-header .mo-talk[data-phase='idle'] .mo-talk__label {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.design-header .mo-talk__btn {
-  min-inline-size: 46px;
-  min-block-size: 46px;
-  border-radius: 999px;
-}
 [data-customer] .o-home {
   background: var(--design-page);
 }
@@ -620,15 +603,6 @@ html[data-customer]:lang(ar) {
 [data-customer] .o-accueil__line {
   flex-wrap: wrap;
 }
-.design-analysis {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 2.85fr);
-  gap: var(--design-gap);
-  margin-block-start: var(--design-gap);
-}
-.design-analysis > :only-child {
-  grid-column: 1/-1;
-}
 .design-panel {
   min-inline-size: 0;
   padding: 18px;
@@ -850,9 +824,6 @@ html[data-customer]:lang(ar) {
   [data-customer] .design-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .design-analysis {
-    grid-template-columns: 1fr;
-  }
   .design-summary {
     min-block-size: 0;
   }
@@ -1018,4 +989,149 @@ html[data-customer][data-theme='dark'] {
 .design-canvas {
   position: relative;
   block-size: calc(100% - 26px);
+}
+
+/* Accueil's two columns share the same surfaces as the operational screens. */
+html[data-customer] {
+  --design-iris: #5541d6;
+  --design-indigo: #332a89;
+  --design-lavender: #c4baff;
+  --design-card-radius: 12px;
+  --design-gradient-edge: 100%;
+}
+html[data-customer][dir='rtl'] {
+  --design-gradient-edge: 0%;
+}
+.design-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(235px, 2.85fr);
+  gap: var(--design-gap);
+  align-items: start;
+}
+.design-work-main, .design-work-side {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--design-gap);
+}
+[data-customer] .design-work-main .o-accueil__grid {
+  margin-block-start: 0;
+}
+[data-customer] .design-work-main .design-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+}
+.design-work-side .design-summary {
+  min-block-size: auto;
+}
+.design-profile {
+  padding: 0;
+}
+.design-profile-cover {
+  height: 82px;
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background:
+    radial-gradient(ellipse at var(--design-gradient-edge) 10%, var(--design-lavender), transparent 66%),
+    radial-gradient(ellipse at 50% 130%, var(--design-sheet), transparent 65%),
+    var(--design-banner);
+}
+.design-profile-body {
+  padding: 0 var(--design-pad) var(--design-pad);
+}
+.design-profile-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 58px;
+  block-size: 58px;
+  margin-block: -28px 8px;
+  border: 3px solid var(--design-sheet);
+  border-radius: 50%;
+  background: var(--design-selected);
+  color: var(--design-selected-ink);
+  font-size: 23px;
+  font-weight: 650;
+}
+.design-profile-body h2, .design-upcoming span { overflow-wrap: anywhere; }
+.design-profile-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--design-hit);
+  gap: 6px;
+  color: var(--design-selected-ink);
+  font-weight: 550;
+}
+.design-profile svg {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+}
+.design-upcoming {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--design-rule);
+}
+.design-upcoming h3, .design-upcoming p { margin: 0; }
+.design-upcoming h3 { font-size: 14px; }
+.design-upcoming ul { padding: 0; margin: 4px 0 0; list-style: none; }
+.design-upcoming li > :is(a, div) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--design-hit);
+  padding-block: 5px;
+}
+.design-upcoming li + li { border-block-start: 1px solid var(--design-rule); }
+.design-upcoming li svg { color: var(--design-accent); }
+.design-upcoming li span { flex: 1; min-inline-size: 0; }
+.design-upcoming small { display: block; }
+.design-upcoming small, .design-upcoming time, .design-upcoming p {
+  color: var(--design-muted);
+  font-size: 12px;
+}
+.design-upcoming p { margin-block-start: 8px; }
+.design-said.mo-talk {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at var(--design-gradient-edge) 0%, color-mix(in srgb, var(--design-lavender) 32%, transparent), transparent 65%),
+    var(--design-sheet);
+}
+.design-said > svg { grid-area: 1 / 1; }
+.design-said h2 { grid-area: 1 / 2; }
+.design-said > :is(button, p, span) { grid-column: 1/-1; }
+.design-said .mo-talk__btn { justify-content: center; min-block-size: var(--design-hit); }
+[data-customer] .o-app__icon {
+  background: var(--design-banner);
+  color: white;
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .o-app__icon .design-app-icon { width: 30px; height: 30px; color: white; }
+.design-rail .design-app-icon { color: var(--design-selected-ink); }
+[data-customer] :is(.o-kanban__card, .o-pj-card, .o-mp-card, .o-opcard, .o-docs__card,
+    .o-ps-itemcard, .o-ps-job, .o-ps-runcard, .o-ps-chosen) {
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  background-color: var(--design-sheet);
+  color: var(--design-ink);
+  box-shadow: none;
+}
+[data-customer] :is(.o-docs__card[aria-pressed='true'], .o-ps-itemcard[aria-pressed='true']) {
+  border-color: var(--design-accent);
+  background-color: var(--design-selected);
+}
+[data-customer] :is(.o-kanban-content, .o-analysis-content, .o-opcards-content, .o-mp-board-content, .o-pj-board-content) {
+  background-color: var(--design-page);
+}
+@media (width < 48em) {
+  .design-workspace { display: flex; flex-direction: column; align-items: stretch; reading-flow: flex-visual; }
+  .design-work-main, .design-work-side { display: contents; }
+  .design-workspace > div > *, .design-workspace > aside > * { order: 3; }
+  .design-workspace .design-banner { order: 0; }
+  .design-workspace .design-said { order: 1; }
+  .design-workspace .design-metrics { order: 2; }
+  .design-workspace .design-profile { order: 4; }
+  .design-workspace .design-summary { order: 5; }
+  [data-customer] .design-work-main .design-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

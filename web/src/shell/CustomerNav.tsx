@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, grantsAction, visibleApps } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { useLabel, usePermissions, useShellConfig } from './context';
-import { AppGlyph, ChevronIcon, MosaidMark } from '../views/icons-shell';
+import { ChevronIcon, MosaidMark } from '../views/icons-shell';
+import { AppIcon } from './HomeGrid';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { useMediaQuery } from '../styles/useMediaQuery';
 import { currentTheme, selectTheme } from '../styles/appearance';
@@ -97,7 +98,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       aria-label={t('openApp', { name: label(a.nameKey) })}
       aria-current={a.id === app?.id ? 'page' : undefined}
     >
-      <AppGlyph icon={a.icon} />
+      <AppIcon app={a} />
       <span>{label(a.nameKey)}</span>
     </Link>
   );
@@ -127,7 +128,6 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
           <SearchIcon />
           <span>{t('searchShort')}</span>
         </button>
-        <div id="design-voice-slot" />
         <div className="o-navbar__systray">
           <Appearance />
           {utilities}

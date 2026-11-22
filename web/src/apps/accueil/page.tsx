@@ -19,7 +19,7 @@ import {
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { createPortal } from 'react-dom';
+import { ProfilePanel } from './ProfilePanel';
 import bannerArt from '../../assets/dashboard-bars.webp';
 import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
@@ -287,7 +287,6 @@ export function AccueilPage() {
   const { apps } = useShellConfig();
   const w = wanted(granted);
   const company = useOp(meCompany, {}, { enabled: !showStubs() });
-  const voiceSlot = document.getElementById('design-voice-slot');
   useEffect(() => markAccueilSeen(), []);
 
   const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
@@ -363,49 +362,15 @@ export function AccueilPage() {
           </ul>
         ) : (
           <>
-            <div className="design-banner">
-              <div>
-                <span>{company.data?.name ?? t('title')}</span>
-                <h1>{t('overview')}</h1>
-                <Link to={granted.has('sales.view') ? '/a/ventes/devis' : '/apps'}>{granted.has('sales.view') ? t('openQuotes') : shellText('apps')}</Link>
-              </div>
-              <img src={bannerArt} alt={''} />
-            </div>
             <ul className="o-accueil__grid design-metrics" aria-label={t('tiles')}>
               {headlineTiles.map((tile) => (
                 <TileView key={tile.id} tile={tile} />
               ))}
             </ul>
             {granted.has('sales.view') && (
-              <div className="design-analysis">
-                <Suspense fallback={<Loading rows={3} />}>
-                  <SalesPanel />
-                </Suspense>
-                {s.dashboard?.sales && (
-                  <section className="design-panel design-summary">
-                    <h2>{t('receivables')}</h2>
-                    <strong>
-                      <Money centimes={s.dashboard.sales.unpaid.centimes} />
-                    </strong>
-                    <p>{t('line.invoices', { count: s.dashboard.sales.unpaid.count })}</p>
-                    <div>
-                      {(['overdue', 'current'] as const).map((key) => {
-                        const sales = s.dashboard!.sales!;
-                        const amount = key === 'overdue' ? sales.overdue.centimes : Math.max(0, sales.unpaid.centimes - sales.overdue.centimes);
-                        return (
-                          <div className="design-track" key={key}>
-                            <label>
-                              <span>{t(key)}</span>
-                              <Money centimes={amount} />
-                              <progress max={Math.max(1, sales.unpaid.centimes)} value={Math.max(0, amount)} />
-                            </label>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-              </div>
+              <Suspense fallback={<Loading rows={3} />}>
+                <SalesPanel />
+              </Suspense>
             )}
             <ul className="o-accueil__grid design-other-tiles" aria-label={t('moreFigures')}>
               {tiles
@@ -424,8 +389,49 @@ export function AccueilPage() {
     <div className="o-accueil-view">
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
-        {voiceSlot ? createPortal(<TalkToSaid />, voiceSlot) : <TalkToSaid />}
-        {body()}
+        {showStubs() ? <><TalkToSaid />{body()}</> : (
+          <div className="design-workspace">
+            <div className="design-work-main">
+              <div className="design-banner">
+                <div>
+                  <span>{company.data?.name ?? t('title')}</span>
+                  <h1>{t('overview')}</h1>
+                  <Link to={granted.has('sales.view') ? '/a/ventes/devis' : '/apps'}>{granted.has('sales.view') ? t('openQuotes') : shellText('apps')}</Link>
+                </div>
+                <img src={bannerArt} alt={''} />
+              </div>
+              {body()}
+            </div>
+            <aside className="design-work-side" aria-label={shellText('profile')}>
+              <ProfilePanel canSeeActivities={w.activities} />
+              <TalkToSaid card />
+              {w.dashboard && dash.data?.sales && (
+                <section className="design-panel design-summary">
+                  <h2>{t('receivables')}</h2>
+                  <strong>
+                    <Money centimes={dash.data.sales.unpaid.centimes} />
+                  </strong>
+                  <p>{t('line.invoices', { count: dash.data.sales.unpaid.count })}</p>
+                  <div>
+                    {(['overdue', 'current'] as const).map((key) => {
+                      const sales = dash.data!.sales!;
+                      const amount = key === 'overdue' ? sales.overdue.centimes : Math.max(0, sales.unpaid.centimes - sales.overdue.centimes);
+                      return (
+                        <div className="design-track" key={key}>
+                          <label>
+                            <span>{t(key)}</span>
+                            <Money centimes={amount} />
+                            <progress max={Math.max(1, sales.unpaid.centimes)} value={Math.max(0, amount)} />
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+            </aside>
+          </div>
+        )}
         {!showStubs() && <StartToggle />}
       </div>
     </div>

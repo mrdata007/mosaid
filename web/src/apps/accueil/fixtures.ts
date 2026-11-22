@@ -1,7 +1,7 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, activitiesMine, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
 import type { RecoDigest, TenderRow } from './logic';
@@ -132,6 +132,7 @@ function waitingChecks(n: number): OpOutput<typeof checksWaitingAny> {
 }
 
 export interface AccueilOptions {
+  upcoming?: OpOutput<typeof activitiesMine>['rows'];
   checks?: number;
   tenders?: TenderRow[];
   digest?: RecoDigest;
@@ -187,6 +188,7 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
     fixture(stockReorder, lowStock(o.lowStock ?? 2)),
     fixture(projectsList, { rows: [], total: o.sites ?? 4, groups: [], totals: null }),
     fixture(employeesMissingPhoto, { count: o.photos ?? 3, rows: [] }),
+    fixture(activitiesMine, { rows: o.upcoming ?? [], total: o.upcoming?.length ?? 0, groups: [], totals: null }),
     fixture(activitiesMySummary, o.activities ?? []),
     fixture(attendanceList, signedSheets(o.sheets ?? 0)),
     fixture(siteRequestsList, { rows: [], total: o.requests ?? 0, groups: [], totals: null }),

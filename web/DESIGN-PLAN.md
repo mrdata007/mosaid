@@ -1,5 +1,13 @@
 # Mosaid customer app · design proposal
 
+## Approved follow-up for the whole ERP
+
+Each live app uses its own recognisable symbol on the same indigo gradient as the Accueil hero. The app grid and the navigation rail share that symbol and label. Lists, forms, boards, settings, field tools and dialogs retain their existing routes, permissions and actions.
+
+On desktop, the second dashboard reference places the profile gradient at the top of the trailing column. The signed-in member’s profile and upcoming activities occupy that panel. A separate Said AI card below it opens the existing owner voice experience. On phones, Said AI follows the hero, before the figures. Arabic mirrors the columns and gradient accents.
+
+The review gallery covers every action registered in the ERP and the additional catalogue-only products. Hidden modules and unbuilt products have standalone, bilingual design mockups with sample records. The reports edition includes an actual French desktop capture of each live action. The implementation and gallery source belong on `codex/app-design`. The screenshots stay on the local `codex/app-design-reports` branch.
+
 **Selected design.** Match UIX Maruf Hossen’s Student Management Dashboard on the desktop Accueil screen. Use its composition, proportions, card shapes, control placement and illustration treatment with Mosaid’s identity and real business data. The same shell frames the Applications grid, lists and forms. Staff can always see **Retour** and **Applications**. [Selected shot](https://dribbble.com/shots/27615859-Student-Management-Dashboard-UI-UX-Education-Admin-Panel-Design) · [Full dashboard preview](https://cdn.dribbble.com/userupload/48594081/file/11855582d17aaf484e1f2f1af28faafc.png)
 
 **Review scenario.** On a phone, open Ventes, find a devis, open it, return to the same filtered list, then go straight to Inventaire via Applications. Repeat in Arabic. Someone who recognises the grid, arrow and app drawings should be able to do this without opening a menu or reading a help message.
@@ -134,4 +142,4 @@ Use a dedicated grid destination inside the signed-in shell (proposed `/apps` re
 
 From `web/`, run the full Vitest suite (`npm test`), `npm run lint`, `npm run build` and the existing Playwright suites (`npm run e2e`, `e2e:api`, `e2e:replica`, `e2e:admin` and the imports/recommendations configs). Record unique results and overlapping runs separately. The build measures the entry JS plus all transitive static imports, gzipped. Keep first load below 250 kB and record the measured value. Write `web/READY-app-design.md` with base and result commits, the screenshot index, review findings, pass/fail/skip counts per suite and the bundle figure.
 
-**Approval gate.** This branch delivers the plan only. Implementation, screenshot baselines and the readiness report follow the lead’s and Ali’s approval. The later evidence belongs on the designated reports branch. Its publication needs a branch name and an explicit exception to the current single-branch push rule.
+The lead and Ali approved implementation in the task thread. The follow-up also approved the profile and Said AI cards, role-specific app symbols and the demo-only mockups.
