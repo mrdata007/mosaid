@@ -182,3 +182,5 @@ Compared the 16 additions in catchup commit `90b43cb3` with their French keys an
 | `codes.periods_close` | Verrouiller les mois et clôturer l'exercice | قفل الأشهر وإقفال السنة المحاسبية | Keep | High |
 
 Integration with main `2e1c1749` also brought in an identical VAT rate label from both branches. Kept the single main definition. The only main change since the PG16 review base `777e3f54` is the queue document.
+
+**PG16 confirmation on the F4 candidate.** On `36322374` (main `2e1c1749` integrated), a fresh local PostgreSQL 16.16 fixture reproduced the blocking case above in both `all` and `excess` modes. In each run the declared January rates were [1, 0] and the frozen February rates were [−1, +1] instead of [0, 0] centimes. The source bill and its lines retained their amounts, journal debits equalled credits and the ledger checks passed before the per-rate assertion failed. **STOP** pending a separately authorized VAT correction.
