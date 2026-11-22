@@ -36,7 +36,7 @@ import {
   type TypedLine,
 } from '../factures.draft';
 import { demoInvoice, FORM_INVOICES, invoicingServer } from '../factures.fixtures';
-import { FACTURE_FORM, KeptDescriptionNote, type InvoiceLine } from '../factures.form';
+import { FACTURE_FORM, type InvoiceLine } from '../factures.form';
 import { DEMO_ITEMS, salesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -130,13 +130,14 @@ describe('item changed, text changed (pure)', () => {
   });
 
   it('the form says a kept description in a visible line under the table, naming the lines', () => {
-    expect(FACTURE_FORM.lines!.extra).toBe(KeptDescriptionNote);
+    const LineDetails = FACTURE_FORM.lines!.extra!;
+    const view = { editable: false, onChange: () => {} };
     const l = (n: number, kept: boolean): InvoiceLine => ({ key: `k${n}`, item: null, description: 'x', qty: '1', unitId: null, price: '1', vatRateBp: '2000', ht: null, salesOrderLineId: null, deliveryNoteLineId: null, descriptionKept: kept });
     const draft = { customer: null, invoiceDate: null, dueDate: null, lines: [l(1, false), l(2, true), l(3, true)] };
-    const { unmount } = render(<KeptDescriptionNote draft={draft} />);
+    const { unmount } = render(<LineDetails {...view} draft={draft} />);
     expect(screen.getByRole('note')).toHaveTextContent("Lignes 2, 3 : l'article a changé mais le libellé tapé est resté.");
     unmount();
-    const { container } = render(<KeptDescriptionNote draft={{ ...draft, lines: [l(1, false)] }} />);
+    const { container } = render(<LineDetails {...view} draft={{ ...draft, lines: [l(1, false)] }} />);
     expect(container).toBeEmptyDOMElement();
   });
 

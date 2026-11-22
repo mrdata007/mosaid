@@ -1289,6 +1289,14 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     expect(xml).toContain('<cac:WithholdingTaxTotal>');
     expect(xml).toContain('<cbc:PayableAmount currencyID="MAD">3.05</cbc:PayableAmount>');
     expect((await validateAgainstUbl(xml,'invoice')).errors).toEqual([]);
+    const {rasWithholding, ...document} = input;
+    const split = invoiceToUbl({...document, vatWithheldCentimes: 15, rasWithholdings: [
+      {...rasWithholding, amountCentimes: 7}, {...rasWithholding, certificateReference: 'RAS-2', amountCentimes: 8},
+    ]});
+    expect(split).toContain('RAS-2');
+    expect(split).toContain('AR&amp;117');
+    expect(split).toContain('<cbc:PayableAmount currencyID="MAD">3.05</cbc:PayableAmount>');
+    expect((await validateAgainstUbl(split,'invoice')).errors).toEqual([]);
     expect(()=>invoiceToUbl({...input,rasWithholding:{...input.rasWithholding,amountCentimes:21}})).toThrow();
   });
 
