@@ -532,8 +532,8 @@
   "voice": {
     "title": "Voix",
     "voiceTitle": "La voix de l'application",
-    "voiceHelp": "Said (سعيد) lit à voix haute pour toute la société. Appuyez sur ▶ pour l'écouter.",
-    "badr": "Said (سعيد), voix d'homme",
+    "voiceHelp": "Mosaid IA lit à voix haute pour toute la société. Appuyez sur ▶ pour l'écouter.",
+    "badr": "Mosaid IA, voix d'homme",
     "listen": "Écouter {{name}}",
     "stopListen": "Arrêter {{name}}",
     "packOff": "Cette voix n'est pas disponible pour le moment (pas de connexion ?).",
