@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { packItems, testSentences } from '../../src/voice-pack/items.js';
+import { describe, expect, it, vi } from 'vitest';
+import * as speech from '../../../../contract/src/index.js';
+import { loadCatalogue, packItems, testSentences } from '../../src/voice-pack/items.js';
 import { main, type PackDeps } from '../../src/voice-pack/run.js';
 import type { SpeechProvider } from '../../src/voice-pack/provider.js';
 
@@ -30,7 +31,16 @@ describe('pack items', () => {
     }
   });
   it('unchecked phrases are left out by default', () => {
-    expect(packItems('ary', { includeUnchecked: false }).some((i) => i.id.includes('.p.'))).toBe(false);
+    const [example] = loadCatalogue();
+    const stub = vi.spyOn(speech, 'parseCatalogue').mockReturnValue([
+      {...example!, key:'approved', checked:true}, {...example!, key:'pending', checked:false},
+    ]);
+    try {
+      const checked = packItems('ary', {includeUnchecked:false}).map(i=>i.id);
+      expect(checked).toContain('ary.p.approved.0');
+      expect(checked).not.toContain('ary.p.pending.0');
+      expect(packItems('ary',{includeUnchecked:true}).map(i=>i.id)).toContain('ary.p.pending.0');
+    } finally { stub.mockRestore(); }
   });
   it('15 test sentences, every clip in the pack', () => {
     for (const lang of ['ary', 'fr'] as const) {
