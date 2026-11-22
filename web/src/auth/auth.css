@@ -1,5 +1,6 @@
 /* Login card and step-up dialog: plain for now, restyled on the catalogue's login page (J03) in W10. */
 .mo-auth {
+  --mo-tap-min: max(44px, var(--design-hit, 44px));
   display: grid;
   place-items: center;
   min-block-size: 100dvh;
@@ -101,8 +102,9 @@
 }
 
 .mo-auth__secondary {
-  background: var(--o-color-secondary-bg);
-  color: var(--o-color-secondary-text);
+  background: transparent;
+  border-color: var(--o-color-border-strong);
+  color: var(--o-color-link);
 }
 
 .mo-dialog__backdrop {

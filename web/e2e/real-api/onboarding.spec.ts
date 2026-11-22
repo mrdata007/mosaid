@@ -61,9 +61,17 @@ function op(page: Page, name: string, data: object) {
 test('first sign-in claims welcome and opens the company guide, later sign-ins never request it', async ({ page, browser, baseURL, context }) => {
   test.setTimeout(60_000);
   const { ownerSheet } = fixture();
+  // Closing the first tab after the e-mail step must not require the consumed access sheet again.
+  const firstTab = await context.newPage();
+  await firstTab.goto('/');
+  await passwordLogin(firstTab, ownerSheet.login, ownerSheet.temporaryPassword);
+  await firstTab.getByLabel('E-mail', { exact: true }).fill('nadia.onboarding@example.test');
+  await firstTab.getByLabel('Le même e-mail, encore une fois').fill('nadia.onboarding@example.test');
+  await firstTab.getByRole('button', { name: 'Continuer' }).click();
+  await expect(firstTab.getByLabel('Nouveau mot de passe', { exact: true })).toBeVisible();
+  await firstTab.close();
   const requests = watchWelcome(page);
   await page.goto('/');
-  await passwordLogin(page, ownerSheet.login, ownerSheet.temporaryPassword);
   await expect(page.getByRole('heading', { name: 'Première connexion' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: /Bienvenue/ })).toHaveCount(0);
   await page.getByLabel('E-mail', { exact: true }).fill('nadia.onboarding@example.test');

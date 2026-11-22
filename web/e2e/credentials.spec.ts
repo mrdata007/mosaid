@@ -79,6 +79,10 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   await expect(page.getByLabel('Mot de passe')).toHaveAttribute('autocomplete', 'current-password');
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('credentials-login.png');
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await page.getByRole('button', { name: 'Français' }).click();
   await passwordLogin(page, LOGIN, SHEET);
 
   await expect(page.getByRole('heading', { name: 'Première connexion' })).toBeVisible();
@@ -154,8 +158,8 @@ test('admin: Générer des identifiants (PIN) -> the access sheet shown once, go
   await expect(sheet.getByText(/Ce mot de passe ne sera plus affiché/)).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Imprimer' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Copier' })).toBeVisible();
-  // the app address holds the preview port: masked, the sheet's words are compared
-  await expect(page).toHaveScreenshot('credentials-access-sheet.png', { mask: [sheet.getByText(/^http:\/\//)] });
+  // Keep the URL, login and one-time password out of the review image.
+  await expect(page).toHaveScreenshot('credentials-access-sheet.png', { mask: [sheet.locator('.mo-sheet__lines dd')] });
   expect(seen.filter((r) => r.path === '/v1/auth/credentials').map((r) => r.body)).toEqual([{ userId: PERSON.karim }, { userId: PERSON.karim }]);
   await nothingKept(page, [password]);
 

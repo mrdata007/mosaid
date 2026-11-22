@@ -36,10 +36,13 @@
 }
 
 .mo-lang__link {
-  border: none;
+  min-inline-size: var(--design-hit, 44px);
+  min-block-size: var(--design-hit, 44px);
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
   background: none;
   padding-block: var(--mo-s-1);
-  padding-inline: var(--mo-s-2);
+  padding-inline: var(--mo-s-4);
   color: var(--o-color-link);
   font-size: var(--mo-text-sm);
   font-weight: var(--o-font-weight-strong);

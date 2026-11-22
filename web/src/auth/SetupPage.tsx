@@ -128,6 +128,7 @@ export function SetupPage() {
               ref={emailRef}
               className="mo-auth__input"
               type="email"
+              dir="ltr"
               autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
@@ -146,6 +147,7 @@ export function SetupPage() {
               ref={emailAgainRef}
               className="mo-auth__input"
               type="email"
+              dir="ltr"
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}

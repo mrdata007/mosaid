@@ -68,6 +68,7 @@ export function PasswordLoginForm() {
           ref={loginRef}
           className="mo-auth__input"
           type="text"
+          dir="ltr"
           inputMode="email"
           autoComplete="username"
           autoCapitalize="none"
