@@ -2,11 +2,21 @@
 // here adds up a total. The activity bar only turns the server's counts into widths for the eye.
 import type { OpInput } from '@erp/contract';
 import type { opportunitiesList } from '@erp/contract';
+import { i18n } from '../../i18n';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import type { ListQueryLike } from '../../views/search/model';
 import type { LabelKey } from '../registry';
 
 export const ck = (s: string) => `crm:${s}` as LabelKey;
+
+const standardStages = {
+  Nouveau: 'new', Qualifié: 'qualified', Proposition: 'proposal', Gagné: 'won',
+} as const;
+
+export function stageLabel(name: string): string {
+  const key = Object.hasOwn(standardStages, name) ? standardStages[name as keyof typeof standardStages] : undefined;
+  return key ? i18n.t(`standardStages.${key}`, { ns: 'crm' }) : name;
+}
 
 export type OppState = 'open' | 'won' | 'lost';
 export type OppSource = 'walk_in' | 'phone' | 'whatsapp' | 'referral' | 'tender' | 'other';
