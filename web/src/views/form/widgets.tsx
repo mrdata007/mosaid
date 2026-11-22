@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
+import { apiBase } from '../../api/transport';
 import { grantedRecordPath } from '../../apps/record-links';
 import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
 import { ArrowRightIcon, CloseIcon } from '../icons';
@@ -102,6 +103,19 @@ function Widget<D, R>({
       if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : ''}</span>;
       return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} />;
     }
+    case 'file':
+      if (readOnly) {
+        if (typeof value === 'string') {
+          return <a id={id} href={`${apiBase()}/v1/files/${encodeURIComponent(value)}`} target="_blank" rel="noopener">{name}</a>;
+        }
+        return <span id={id} className="o-field__text">{value instanceof File ? value.name : ''}</span>;
+      }
+      return (
+        <>
+          <input {...common} className="o-field__input" type="file" accept={def.accept} onChange={(e) => onChange(e.target.files?.[0] ?? null)} />
+          {value instanceof File && <span className="o-field__hint">{value.name}</span>}
+        </>
+      );
     case 'money': {
       if (readOnly) return typeof value === 'number' ? <Money centimes={value} /> : <span className="o-field__text" id={id} />;
       return <input {...common} className="o-field__input" inputMode="decimal" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;

@@ -68,7 +68,10 @@ export const filesOpenFace = defineOp({
 
 export const FILES_INTERNAL_ENTRIES = [
   registerOp(filesRegister, {
-    sql: `SELECT app.register_file($1::uuid, $2::text, $3::text, $4::integer, $5::text)::text AS id,
+    sql: `SELECT CASE WHEN $2::text = 'stock_destruction'
+                   THEN app.register_stock_destruction_scan($1::uuid, $3::text, $4::integer, $5::text)
+                   ELSE app.register_file($1::uuid, $2::text, $3::text, $4::integer, $5::text)
+                 END::text AS id,
                  app.current_company_id()::text AS company_id`,
     params: (i) => [i.id, i.kind, i.mime, i.bytes, i.sha256],
     guard: 'member',

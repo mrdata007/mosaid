@@ -160,7 +160,8 @@ export const EMPLACEMENTS_LIST = defineList({
  * the scrap's reason), else the receipt it traces back to, else nothing. The list follows it only when the person may
  * open the target (receipts need purchases.view).
  */
-export function movePath(r: Pick<MoveRow, 'type' | 'transferId' | 'receiptId' | 'reason'>): string | null {
+export function movePath(r: Pick<MoveRow, 'type' | 'transferId' | 'receiptId' | 'reason' | 'destructionId'>): string | null {
+  if (r.destructionId) return `/a/inventaire/rebut/${encodeURIComponent(r.destructionId)}`;
   if (r.transferId) return `/a/inventaire/${r.type === 'to_damaged' || r.reason !== null ? 'rebut' : 'interne'}/${encodeURIComponent(r.transferId)}`;
   if (r.receiptId) return `/a/inventaire/receptions/${encodeURIComponent(r.receiptId)}`;
   return null;
@@ -172,7 +173,7 @@ export const MOVES_LIST = defineList({
   rowId: (r: MoveRow) => r.id,
   columns: [
     { id: 'date', labelKey: h('columns.date'), widget: 'date', value: (r) => r.occurredAt, sort: 'date', width: 146 },
-    { id: 'type', labelKey: h('columns.type'), widget: 'text', value: (r) => i18n.t(`moveType.${r.type}` as 'moveType.receipt', { ns: 'inventaire' }), sort: 'type', width: 150 },
+    { id: 'type', labelKey: h('columns.type'), widget: 'text', value: (r) => r.destructionId ? i18n.t('stockDestruction.destruction', { ns: 'inventaire' }) : i18n.t(`moveType.${r.type}` as 'moveType.receipt', { ns: 'inventaire' }), sort: 'type', width: 150 },
     { id: 'product', labelKey: h('columns.product'), widget: 'text', value: (r) => `[${r.itemCode}] ${r.itemName}`, sort: 'item', grow: true },
     { id: 'location', labelKey: h('columns.location'), widget: 'text', value: (r) => r.locationName, width: 160 },
     { id: 'qty', labelKey: h('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 92, danger: (r) => Number(r.qtyBase) < 0 },

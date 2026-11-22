@@ -3,12 +3,13 @@
 import type { ComponentType } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
+import type { Transport } from '../../api/transport';
 import type { PermissionCode } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
 
-export type FieldWidget = 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags';
+export type FieldWidget = 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags' | 'file';
 
 export interface Option {
   value: string;
@@ -29,6 +30,8 @@ export interface FieldDef<D, R> {
   required?: boolean;
   readOnly?: (rec: R | null) => boolean;
   placeholderKey?: LabelKey;
+  /** Accepted MIME types for a file input. */
+  accept?: string;
   /** selection / tags (the draft lets the choices depend on what is typed: e.g. the batches of the chosen item) */
   useOptions?: (draft: D) => Option[];
   /** many2one */
@@ -277,7 +280,7 @@ export interface FormDef<R, D, L = unknown> {
   prefill?: (state: unknown, base: D) => D | null;
   /** Field errors before saving: field id -> message key (views:form.*). */
   validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
-  save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
+  save: (client: ApiClient, draft: D, rec: R | null, transport?: Transport) => Promise<string>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
   saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;
   /** A sentence made from the refusal itself (e.g. GW2 discount_over_limit with the person's maximum); null = saveErrorKeys / generic. */

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { createClient } from '../../../api/client';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
-import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -41,10 +41,11 @@ const VIEWS: ViewRenderers = {
 const STOREKEEPER = ['stock.view_movements', 'stock.post', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'sales.view', 'sales.post', 'partners.view'];
 const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions; apps?: typeof apps } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions; apps?: typeof apps; routes?: RouteFixtures } = {}) {
   const inv = inventaireServer(opts.server);
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(), ...inv.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    ...opts.routes,
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
@@ -320,6 +321,51 @@ describe('transfers and scraps', () => {
     expect(sent).not.toHaveProperty('toLocationId');
     expect(sent).toMatchObject({ reason: 'Sac percé', qtyBase: 3, fromLocationId: locId(1) });
     expect(inv.qtyAt(invItemId(2), locId(4))).toBe(3);
+  });
+
+  it('destruction requires a PV, retries the same scan and links to it on the saved withdrawal', async () => {
+    let uploads = 0;
+    const { calls, user, inv, router } = renderAt('/a/inventaire/rebut/new', {
+      routes: {
+        'POST /v1/files': (body) => {
+          if (++uploads === 1) return { status: 503, body: { code: 'internal' } };
+          const { query, bytes } = body as { query: string; bytes: number };
+          return { status: 200, body: { id: new URLSearchParams(query).get('id'), mime: 'application/pdf', bytes } };
+        },
+      },
+    });
+    const kind = await screen.findByRole('combobox', { name: 'Type de rebut' });
+    expect(screen.queryByLabelText('Scan du PV')).toBeNull();
+    await user.selectOptions(kind, 'destruction');
+    await user.type(screen.getByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '1');
+    await user.type(screen.getByRole('textbox', { name: 'Motif' }), 'Destruction du lot');
+    const save = screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    await user.click(save);
+    expect(screen.getByLabelText('Scan du PV')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls(stockScrap.name)).toHaveLength(0);
+
+    await user.type(screen.getByRole('textbox', { name: 'Numéro du PV d’huissier ou de l’autorité' }), 'PV-85');
+    await user.type(screen.getByRole('textbox', { name: 'Date du PV' }), '03/01/2026');
+    await user.upload(screen.getByLabelText('Scan du PV'), new File(['%PDF-1.7'], 'pv.pdf', { type: 'application/pdf' }));
+    const before = inv.qtyAt(invItemId(1), locId(1));
+    const damaged = inv.qtyAt(invItemId(1), locId(4));
+    await user.click(save);
+    expect(calls('POST /v1/files')).toHaveLength(1);
+    expect(calls(stockScrap.name)).toHaveLength(0);
+    await user.click(save);
+
+    const scanLink = await screen.findByRole('link', { name: 'Scan du PV' });
+    expect(calls('POST /v1/files')).toHaveLength(2);
+    expect(calls('POST /v1/files')[0]).toEqual(calls('POST /v1/files')[1]);
+    const stock = calls(stockScrap.name)[0]!.input as OpInput<typeof stockScrap>;
+    expect(stock).toMatchObject({ kind: 'destruction', pv: { number: 'PV-85', date: '2026-01-03' } });
+    expect(scanLink).toHaveAttribute('href', `/v1/files/${stock.pv?.scanFileId}`);
+    expect(router.state.location.pathname).toBe(`/a/inventaire/rebut/${inv.transfers.at(-1)!.id}`);
+    expect(inv.qtyAt(invItemId(1), locId(1))).toBe(before - 1);
+    expect(inv.qtyAt(invItemId(1), locId(4))).toBe(damaged);
   });
 
   it('Interne lists only internal transfers, Rebut only scraps', async () => {
