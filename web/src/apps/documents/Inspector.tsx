@@ -37,7 +37,7 @@ import { Loading } from '../../views/states/states';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { uploadKey, uploadThen, withEvent, withEventGoneIsDone } from './events';
-import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, formatBytes, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
+import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, formatBytes, tagLabels, folderLabel, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
 import { useRecordLink } from '../useRecordLink';
 import { FileIcon } from './icons';
 import { downloadFile, openFile } from './open-file';
@@ -174,6 +174,8 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
   const canManage = doc.canManage && !readOnlyCompany;
   const tags = tagLabels(categories, doc.tagIds);
   const offered = categoriesFor(categories, doc.folderId).flatMap((c) => c.tags.filter((t) => !doc.tagIds.includes(t.id)).map((t) => ({ id: t.id, text: `${c.name} > ${t.name}` })));
+  const currentFolder = folders.find((f) => f.id === doc.folderId);
+  const currentLabel = currentFolder ? folderLabel(currentFolder) : doc.folderName ?? '';
   const targets = writableFolders(folders);
   // the linked record's screen when the person may open it (a supplier payment opens the supplier payments, B7)
   const path = useRecordLink(doc.linkedType, doc.linkedId);
@@ -227,15 +229,15 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
         <Row labelKey={k('inspector.folder')}>
           {canWrite && targets.length > 1 ? (
             <select aria-label={label(k('inspector.folder'))} className="o-docs__select" value={doc.folderId} disabled={w.busy} onChange={(e) => void w.run(() => client.callOp(driveDocumentsMove, { id: doc.id, folderId: e.target.value }), k('moved'))}>
-              {!targets.some((f) => f.id === doc.folderId) && <option value={doc.folderId}>{doc.folderName ?? ''}</option>}
+              {!targets.some((f) => f.id === doc.folderId) && <option value={doc.folderId}>{currentLabel}</option>}
               {targets.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name}
+                  {folderLabel(f)}
                 </option>
               ))}
             </select>
           ) : (
-            (doc.folderName ?? '')
+            currentLabel
           )}
         </Row>
         <Row labelKey={k('inspector.owner')}>{doc.ownerName ?? ''}</Row>

@@ -30,7 +30,7 @@ import type { LabelKey, ViewType } from '../registry';
 import { uploadKey, uploadThen } from './events';
 import { FileIcon, FolderIcon } from './icons';
 import { InspectorSummary, Inspector, refusalKey, openFile } from './Inspector';
-import { canPreview, docName, driveRefusalOf, fileKind, isCancelledLink, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
+import { canPreview, docName, driveRefusalOf, fileKind, isCancelledLink, folderLabel, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
 export const PAGE_SIZE = 80;
@@ -314,12 +314,12 @@ function WorkspacePanel(p: {
           <li key={f.id} style={{ paddingInlineStart: `${depth * 16}px` }} data-depth={depth}>
             <span className="o-docs__ws-line">
               {hasChildren && (
-                <button type="button" className="o-docs__caret" aria-expanded={p.open.has(f.id)} aria-label={i18n.t('panel.toggle', { ns: 'documents', name: f.name })} onClick={() => p.onToggle(f.id)}>
+                <button type="button" className="o-docs__caret" aria-expanded={p.open.has(f.id)} aria-label={i18n.t('panel.toggle', { ns: 'documents', name: folderLabel(f) })} onClick={() => p.onToggle(f.id)}>
                   <ChevronIcon className={p.open.has(f.id) ? 'o-docs__caret-open' : undefined} />
                 </button>
               )}
               <button type="button" className="o-docs__ws" data-level={f.level} aria-current={active({ kind: 'folder', id: f.id }) || undefined} onClick={() => p.onChoose({ kind: 'folder', id: f.id })}>
-                <span className="o-docs__ws-name">{f.name}</span>
+                <span className="o-docs__ws-name">{folderLabel(f)}</span>
                 {f.level === 'read' && <LockIcon className="o-docs__ws-ro" />}
                 {count(f.id) > 0 && <span className="o-docs__count">{count(f.id)}</span>}
               </button>

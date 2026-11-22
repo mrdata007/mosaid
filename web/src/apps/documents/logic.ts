@@ -4,9 +4,12 @@
 import type { driveDocumentsGet, driveFoldersList, driveTagsList, driveUsage, OpOutput } from '@erp/contract';
 import { DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
-import { LOCALE } from '../../i18n';
+import { i18n, LOCALE } from '../../i18n';
 
 export type Folder = OpOutput<typeof driveFoldersList>[number];
+export function folderLabel(folder: Pick<Folder, 'systemKey' | 'name'>): string {
+  return folder.systemKey && i18n.language === 'ar' ? i18n.t(`systemFolders.${folder.systemKey}`, { ns: 'documents' }) : folder.name;
+}
 export type TagCategory = OpOutput<typeof driveTagsList>[number];
 export type DocDetail = NonNullable<OpOutput<typeof driveDocumentsGet>>;
 
@@ -70,7 +73,7 @@ export function folderPath(folders: readonly Folder[], id: string): string {
   let cur = byId.get(id);
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id);
-    names.unshift(cur.name);
+    names.unshift(folderLabel(cur));
     cur = cur.parentId ? byId.get(cur.parentId) : undefined;
   }
   return names.join(' / ');

@@ -711,3 +711,11 @@
 .o-docs__after {
   margin-inline-start: 4px;
 }
+
+@media (width < 48em), (pointer: coarse) {
+  .o-docs__ws, .o-docs__check, .o-docs__caret {
+    min-block-size: 44px;
+  }
+  .o-docs__caret { min-inline-size: 44px; }
+  .o-docs__ws-name { white-space: normal; overflow-wrap: anywhere; }
+}
