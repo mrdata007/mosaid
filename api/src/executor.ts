@@ -367,7 +367,7 @@ export interface BatchTx {
   attempt<T>(work: () => Promise<T>): Promise<Attempt<T>>;
 }
 
-export interface BatchOptions extends RunOpOptions {
+export interface BatchOptions extends Pick<RunOpOptions, 'requireFullPlan'> {
   /** false = dry run: the same steps, the transaction ends with ROLLBACK. */
   commit: boolean;
   /**
@@ -394,7 +394,8 @@ export async function runBatch<T>(
   return inTransaction(
     deps.pool,
     async (conn) => {
-      const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, batch, batchInput, opts);
+      const planOptions = { requireFullPlan: opts.requireFullPlan };
+      const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, batch, batchInput, planOptions);
       let savepoints = 0;
       const tx: BatchTx = {
         session,
@@ -406,7 +407,7 @@ export async function runBatch<T>(
           checkCaller(session, entry.op, deps.now());
           // A full plan stays full for this transaction; otherwise the step's own name decides (a
           // read-only plan already made the whole transaction READ ONLY at entry).
-          if (access !== 'full') await applyPlanGate(conn, entry.op.name, opts, parsed.data);
+          if (access !== 'full') await applyPlanGate(conn, entry.op.name, planOptions, parsed.data);
           await applyPackGate(conn, entry.op.name, parsed.data);
           const stepLockedRead = (await applyPlanModuleGate(conn, entry.op.name, parsed.data)) === 'read';
           const work = () => opStatement(deps, conn, session, entry, parsed.data);

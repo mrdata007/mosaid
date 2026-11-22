@@ -28,7 +28,7 @@ import { PLAN_WRITE_OPS } from './plan-write-ops.js';
 describe('the read rule of the plan gate', () => {
   it('classifies every public and internal op exactly once and defaults to write', () => {
     expect([...PLAN_READ_OPS, ...PLAN_WRITE_OPS].sort()).toEqual([...REGISTRY.keys(), ...INTERNAL_REGISTRY.keys()].sort());
-    expect(isPlanReadOp('test.unclassified')).toBe(false);
+    expect(isPlanReadOp('unclassified.list')).toBe(false);
     expect(PLAN_WRITE_OPS.filter(isPlanReadOp)).toEqual([]);
   });
 
