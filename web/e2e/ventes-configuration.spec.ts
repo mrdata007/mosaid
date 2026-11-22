@@ -1,7 +1,7 @@
 // V8 in the built app (invented fixtures): Configuration › Catégories d'unités de mesure opens our units list
 // (units.list, page cut in the web), Nouveau / rename through units.save; Paramètres shows its sections, the
 // Facturation boxes read-only; the stub lists (no table in the database) are absent from the pilot build.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './settled';
 import { mockApi } from './mock-api';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { DEMO_UNITS } from '../src/apps/ventes/fixtures';

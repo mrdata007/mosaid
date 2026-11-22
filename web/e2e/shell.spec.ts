@@ -1,6 +1,6 @@
 // W6 in the built app (API answered by fixtures): keyboard order and visible focus, and gate 3 baselines
 // of the home grid and an empty app, at both sizes, left-to-right and right-to-left.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { demoQuotes, quotesFixture } from '../src/apps/ventes/fixtures';
 import { defaultOps, FORM_QUOTES, mockApi } from './mock-api';
 

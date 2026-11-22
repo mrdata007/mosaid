@@ -2,7 +2,7 @@
 // "Créer une facture" -> a double click makes ONE draft -> Confirmer -> the order shows Facturé; the
 // not_live and check_required answers each get their plain-French dialog; a role without payments.view
 // sees no payment figure; Commandes à facturer / Bons de livraison à facturer / Ventes incitatives.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { DEMO_CUSTOMERS } from '../src/apps/ventes/fixtures';
 import { demoPolicyOrder, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { invoicesCreate } from '@erp/contract';

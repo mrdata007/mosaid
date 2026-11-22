@@ -2,7 +2,7 @@
 // (filters, kanban by state), M-C-81 Remise en banque (pick cheques -> Enregistrer -> Valider with the PIN -> REM-
 // number, one event id), M-C-82 Relevé client (balances), M-C-83 Factures hors délai (two bands). Our own baselines
 // (Mosaid screens, no reference) at both sizes (desktop and phone projects).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { bankDepositsDone } from '@erp/contract';
 import { failure } from '../src/api/transport';
 import { slipId } from '../src/apps/comptabilite/portfolio.fixtures';

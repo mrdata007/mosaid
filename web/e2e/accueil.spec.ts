@@ -4,7 +4,7 @@
 // connexion" makes / land on Accueil after a reload.
 import { voiceChatStatus } from '@erp/contract';
 import { fixture } from '../src/api/transport';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { ACCUEIL_NOW, accueilServer, CHECKER_ONLY, OWNER, VENTES_ONLY } from '../src/apps/accueil/fixtures';
 import { defaultOps, mockApi, type SeenRequest } from './mock-api';
 
@@ -121,7 +121,7 @@ test('the Mosaid IA card has a single mic, asks before starting, and follows the
   await expect(mic).toBeVisible();
   await expect(page.locator('.design-profile h2')).toHaveText('Samir Démo');
   if (isMobile) {
-    const banner = await page.locator('.design-banner').boundingBox();
+    const banner = await page.locator('.design-strip').boundingBox();
     const card = await page.locator('.design-said').boundingBox();
     const metrics = await page.locator('.design-metrics').boundingBox();
     expect(card!.y).toBeGreaterThanOrEqual(banner!.y + banner!.height - 1);

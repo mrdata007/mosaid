@@ -3,7 +3,7 @@
 // Confirmer still works (V-50). Rep path at phone width: Mes clients shows his own customers only, a new
 // order with + / −, Envoyer au bureau (rep.quote_create then rep.quote_submit). Our own baselines on the M-
 // screens (Portée des vendeurs, Zones de livraison, Alerte de crédit, Mes clients, the credit card) at both sizes.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { customersGet, mePermissions, ordersGet, quotesCreate, quotesGet, quotesUpdate } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { DEMO_CUSTOMERS } from '../src/apps/ventes/fixtures';

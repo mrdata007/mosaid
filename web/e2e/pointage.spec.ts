@@ -3,7 +3,7 @@
 // photos, the card never drawn) -> tap him -> sign with the PIN (one event id across the PIN retry). Office day:
 // sheets to validate (self-validation refused in words, then another sheet validated), the new workers with the ID
 // card on demand, the month list (gross with wages.view only) and the CSV export.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { attendanceSheetSign, mePermissions } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { demoFixtures } from '../src/apps/fixtures';

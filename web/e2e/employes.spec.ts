@@ -1,7 +1,7 @@
 // W12 Employés in the built app over the invented workers (drawn faces only, served by the file route): the kanban,
 // the list filters, the form by right (wages only with wages.view, changed with wages.edit; a CIN change goes to the
 // Checker) and a new employee with his face.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
