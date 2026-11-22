@@ -840,10 +840,20 @@ html[data-customer]:lang(ar) {
   .design-path .o-navbar__burger {
     margin-inline-start: auto;
   }
+  .design-path:has(.o-navbar__burger) { position: relative; }
+  .design-path .o-navbar__burger .o-dropdown { position: static; }
   .design-path .o-navbar__burger .o-dropdown__menu {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
+    inset-inline: 0;
+    inline-size: auto;
+    max-block-size: min(65dvh, 30rem);
+    overscroll-behavior: contain;
   }
+  .design-path .o-navbar__burger .o-menu__item {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .design-path .o-navbar__burger .o-navbar__item { gap: 5px; }
+  .design-header .o-navbar__brand { min-inline-size: 44px; }
   [data-customer] .o-apps,
   [data-customer] .design-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
