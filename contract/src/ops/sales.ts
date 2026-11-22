@@ -301,11 +301,11 @@ export const invoicesCreate = defineOp({
  * approval (invoices.request_check). Not replay-guarded: sending the same content twice is harmless.
  */
 export const SalesVatExemptionArticle = z.enum(['91', '92', '94']);
-const SalesVatExemptions = z.array(z.strictObject({
-  lineId: Id,
-  article: SalesVatExemptionArticle,
-  reference: z.string().trim().min(1).max(300),
-})).min(1);
+const salesVatProof = { lineId: Id, reference: z.string().trim().min(1).max(300) };
+const SalesVatExemptions = z.array(z.union([
+  z.strictObject({ ...salesVatProof, article: SalesVatExemptionArticle }),
+  z.strictObject({ ...salesVatProof, outOfScope: z.literal(true) }),
+])).min(1);
 
 export const invoicesUpdate = defineOp({
   name: 'invoices.update',

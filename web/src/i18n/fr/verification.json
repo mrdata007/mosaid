@@ -161,6 +161,7 @@
   },
   "invoice": {
     "exemptionTitle": "Justificatifs des lignes à 0 %",
+    "outOfScopeProof": "Ligne {{position}} — Hors champ de TVA — {{reference}}",
     "exemptionProof": "Ligne {{position}} — Art. {{article}} CGI, référence {{reference}}",
     "customer": "Client",
     "number": "Numéro",

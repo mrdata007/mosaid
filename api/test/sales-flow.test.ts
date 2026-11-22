@@ -256,10 +256,11 @@ describe('invoices: posting gates', () => {
     const snapshot = () => data<{ lines: { lineId: string }[] }>('invoices.get', ventes, { invoiceId: id });
     const [exempt, suspended, taxed] = (await snapshot()).lines;
     const first = { lineId: exempt!.lineId, article: '91', reference: '  REF-TEST-91  ' };
-    const second = { lineId: suspended!.lineId, article: '94', reference: 'REF-TEST-94' };
+    const second = { lineId: suspended!.lineId, ...(live ? { outOfScope: true } : { article: '94' }), reference: 'REF-TEST-94' };
     const post = (vatExemptions?: object[]) => op('invoices.post', ventes, { invoiceId: id, vatExemptions });
     expect(await post()).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
     const save = (vatExemptions: object[]) => op('invoices.update', ventes, { invoiceId: id, vatExemptions });
+    expect(await save([{ ...first, outOfScope: true }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await save([{ ...first, article: '93' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await save([{ ...first, reference: '  ' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await save([first, first, second])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
@@ -278,7 +279,7 @@ describe('invoices: posting gates', () => {
     const posted = await snapshot();
     expect(posted).toMatchObject({ status: 'posted', htCentimes: 6000, vatCentimes: 200, ttcCentimes: 6200, lines: [
       { vatExemptionArticle: '91', vatExemptionReference: 'REF-TEST-91' },
-      { vatExemptionArticle: '94', vatExemptionReference: 'REF-TEST-94' },
+      { vatExemptionArticle: live ? null : '94', vatOutOfScope: live, vatExemptionReference: 'REF-TEST-94' },
       { vatExemptionArticle: null, vatExemptionReference: null },
     ] });
     expect(await post([{ ...first, reference: 'changed' }, second])).toMatchObject({ status: 409, body: { code: 'already_decided' } });

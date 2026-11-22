@@ -1302,6 +1302,73 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     expect(()=>invoiceToUbl({...input,rasWithholding:{...input.rasWithholding,amountCentimes:21}})).toThrow();
   });
 
+  it.each([
+    { kind: 'invoice', categorizedTotals: false },
+    { kind: 'credit_note', categorizedTotals: false },
+    { kind: 'invoice', categorizedTotals: true },
+    { kind: 'credit_note', categorizedTotals: true },
+  ] as const)('renders mixed explicit VAT treatment on a $kind with categorized totals $categorizedTotals', async ({ kind, categorizedTotals }) => {
+    const factory = kind === 'credit_note' ? makeTask4CreditNote : makeTask4Invoice;
+    const sample = factory();
+    const zero = { ...sample.lines[0]!, qty: '1', vatRateBp: 0, vatCentimes: 0 };
+    const outside = { vatRateBp: 0, vatOutOfScope: true, vatExemptionNote: 'Hors champ' };
+    // The text alone is ambiguous. The issued boolean is the source of category O.
+    const exempt = { vatRateBp: 0, vatOutOfScope: false, vatExemptionNote: 'Hors champ' };
+    const input = factory({
+      lines: [
+        { ...zero, ...outside, unitPriceCentimes: 502, htCentimes: 502, ttcCentimes: 502,
+          lineDiscount: { grossUnitPriceCentimes: 509, amountCentimes: 7 } },
+        { ...zero, ...exempt, position: 2, unitPriceCentimes: 603, htCentimes: 603, ttcCentimes: 603 },
+        { ...zero, position: 3, unitPriceCentimes: 704, htCentimes: 704, ttcCentimes: 704 },
+        { ...zero, position: 4, vatRateBp: 2000, unitPriceCentimes: 805, htCentimes: 805, vatCentimes: 161, ttcCentimes: 966 },
+      ],
+      documentDiscounts: [{ ...outside, amountCentimes: 11 }, { ...exempt, amountCentimes: 12 }],
+      vatTotals: [
+        ...(categorizedTotals
+          ? [
+            { ...outside, htCentimes: 491, vatCentimes: 0 },
+            { ...exempt, htCentimes: 591, vatCentimes: 0 },
+            { vatRateBp: 0, htCentimes: 704, vatCentimes: 0 },
+          ]
+          : [{ vatRateBp: 0, htCentimes: 1786, vatCentimes: 0 }]),
+        { vatRateBp: 2000, htCentimes: 805, vatCentimes: 161 },
+      ],
+      htCentimes: 2591, vatCentimes: 161, ttcCentimes: 2752,
+    });
+    const xml = invoiceToUbl(input);
+    const categoryId = (block: string) => firstTagText(block, 'cbc:ID');
+    const lineTag = kind === 'credit_note' ? 'cac:CreditNoteLine' : 'cac:InvoiceLine';
+    const lines = allTagBlocks(xml, lineTag);
+    expect(lines.map((line) => categoryId(firstTagText(line, 'cac:ClassifiedTaxCategory')!))).toEqual(['O', 'E', 'Z', 'S']);
+    expect(firstTagText(firstTagText(lines[0]!, 'cac:AllowanceCharge')!, 'cbc:Amount')).toBe('0.07');
+    const header = xml.slice(0, xml.indexOf('<cac:TaxTotal>'));
+    expect(allTagBlocks(header, 'cac:AllowanceCharge').map((allowance) => [
+      firstTagText(allowance, 'cbc:Amount'), categoryId(allowance),
+    ])).toEqual([['0.11', 'O'], ['0.12', 'E']]);
+    expect(allTagBlocks(xml, 'cac:TaxSubtotal').map((subtotal) => [
+      categoryId(subtotal), firstTagText(subtotal, 'cbc:TaxableAmount'), firstTagText(subtotal, 'cbc:TaxAmount'),
+    ])).toEqual([['O', '4.91', '0.00'], ['E', '5.91', '0.00'], ['Z', '7.04', '0.00'], ['S', '8.05', '1.61']]);
+    const total = firstTagText(xml, 'cac:LegalMonetaryTotal')!;
+    expect(firstTagText(total, 'cbc:AllowanceTotalAmount')).toBe('0.23');
+    expect(firstTagText(total, 'cbc:PayableAmount')).toBe('27.52');
+    const result = await validateAgainstUbl(xml, kind);
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+    const [outOfScopeLine, ...otherLines] = input.lines;
+    expect(() => invoiceToUbl({ ...input, lines: [
+      { ...outOfScopeLine!, vatExemptionCode: 'CGI-91' }, ...otherLines,
+    ] })).toThrow('cannot claim an exemption code');
+    expect(() => invoiceToUbl({ ...input, lines: [
+      { ...outOfScopeLine!, vatExemptionNote: ' ' }, ...otherLines,
+    ] })).toThrow('requires its factual basis');
+    expect(() => invoiceToUbl({ ...input, documentDiscounts: [
+      { ...outside, amountCentimes: 11, vatExemptionNote: ' ' }, { ...exempt, amountCentimes: 12 },
+    ] })).toThrow('requires its factual basis');
+    expect(() => invoiceToUbl({ ...input, vatTotals: [
+      { ...outside, vatExemptionCode: 'CGI-92', htCentimes: 1786, vatCentimes: 0 }, input.vatTotals.at(-1)!,
+    ] })).toThrow('cannot claim an exemption code');
+  });
+
   it('only the Fastify UBL route registration imports the invoice module', () => {
     const srcRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
     const offenders: string[] = [];

@@ -46,30 +46,49 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
   `);
 
   const files = await loadFiles(dir);
+  // 0324 extends both the issued 0543 evidence and the UBL snapshot from 0542.
+  const evidence = files.findIndex(f => f.version === '0543' && f.name === 'sales_invoice_vat_evidence');
+  const ledgerSales = files.findIndex(f => f.version === '0324' && f.name === 'sales_vat_exemptions');
+  if (ledgerSales !== -1) {
+    if (evidence === -1) throw new Error('0324 requires 0543_sales_invoice_vat_evidence');
+    const [file] = files.splice(ledgerSales, 1);
+    files.splice(evidence, 0, file!);
+  }
   const applied = new Map(
     (await db.query<{ version: string; checksum: string }>('SELECT version, checksum FROM public.schema_migrations')).map(
       (r) => [r.version, r.checksum],
     ),
   );
 
-  // Only published preview files may advance to their exact successors.
+  // Each published preview may advance only to the reviewed file for that version.
+  // Validate the entire set before any SQL runs. Unknown changes remain fatal.
+  const previews: Record<string, { name: string; current: string; previous: string[] }> = {
+    '0318': { name: 'ledger_vat_frozen_rates', current: '3d1befd5598628a156eace729011333e6ee0981f1a6ec6e864cbf2060a497aeb', previous: [
+      '8716ad629721f579421b9cb598c6714108acfa3426a13b1788d2b892d25a43ff',
+    ] },
+    '0324': { name: 'sales_vat_exemptions', current: '4748c3adfba6f441f8a0caee8ef7a89c1a9cf8da195ca8812f9c549377d5ed80', previous: [
+      '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f',
+      'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235',
+      '16f81d287e0c9ae21aa28992da92f3ce363008c5c2ec8343d98d508acc58517d',
+      '81435d0890a0e5f911bba20a67ee68e6b4d36b8aea1e14b7aae7fc256178e78d',
+    ] },
+    '0325': { name: 'ras_receivable_routing', current: '36969415c848d4d138274b0f3b1793bcfb2e92e0c53fd2aef982447ca30ea4a5', previous: [
+      '064d1ce8655e3d72c9b6688a93688e739b8bb6905ace22089e2018481bb91266',
+      'eeb5449acba0ad9624c97aee7091bdb1bbbdc7c1c06afa3bcd48753edb3de280',
+    ] },
+    '0326': { name: 'vat_filing_and_ras', current: '4c759d90525162ed72f91ee2cc5bdbbc1bec48bc171ba266a49746661e209a7d', previous: [
+      '20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
+      '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0',
+    ] },
+  };
   const superseded = new Map<string, string>();
-  const sales = files.find(f => f.version === '0543');
   for (const f of files) {
     const prev = applied.get(f.version);
     if (prev === undefined || prev === f.checksum) continue;
-    const knownVat = f.version === '0318' && f.name === 'ledger_vat_frozen_rates' &&
-      prev === '8716ad629721f579421b9cb598c6714108acfa3426a13b1788d2b892d25a43ff' &&
-      f.checksum === '3d1befd5598628a156eace729011333e6ee0981f1a6ec6e864cbf2060a497aeb';
-    const knownSales = f.version === '0324' && f.name === 'sales_vat_exemptions' &&
-      (prev === '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f' ||
-       prev === 'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235') &&
-      f.checksum === '16f81d287e0c9ae21aa28992da92f3ce363008c5c2ec8343d98d508acc58517d' &&
-      sales?.name === 'sales_invoice_vat_evidence';
-    const knownRas = f.version === '0325' && f.name === 'ras_receivable_routing' &&
-      prev === '064d1ce8655e3d72c9b6688a93688e739b8bb6905ace22089e2018481bb91266' &&
-      f.checksum === 'eeb5449acba0ad9624c97aee7091bdb1bbbdc7c1c06afa3bcd48753edb3de280';
-    if (!knownVat && !knownSales && !knownRas) throw new Error('migration_changed');
+    const known = previews[f.version];
+    if (known?.name !== f.name || known.current !== f.checksum || !known.previous.includes(prev)) {
+      throw new Error('migration_changed');
+    }
     superseded.set(f.version, prev);
   }
 
@@ -77,8 +96,12 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
   for (const f of files) {
     const previous = superseded.get(f.version);
     if (applied.has(f.version) && previous === undefined) continue;
-    await db.exec('BEGIN');
+    const changesSalesBasis = f.version === '0324' && f.name === 'sales_vat_exemptions';
+    await db.exec(changesSalesBasis ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN');
     try {
+      if (changesSalesBasis) {
+        await db.exec('LOCK TABLE public.invoice_lines IN ACCESS EXCLUSIVE MODE; LOCK TABLE public.vat_returns IN SHARE MODE');
+      }
       if (previous !== undefined) {
         const [locked] = await db.query<{ checksum: string }>(
           'SELECT checksum FROM public.schema_migrations WHERE version=$1 FOR UPDATE', [f.version],

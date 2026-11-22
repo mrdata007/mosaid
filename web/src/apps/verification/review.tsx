@@ -376,10 +376,10 @@ function InvoiceBody({ id }: { id: string }) {
             caption={t('bill.lines')}
             lines={inv.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatCentimes: l.vatCentimes, vatRateBp: l.vatRateBp, lineTotalCentimes: l.ttcCentimes }))}
           />
-          {inv.lines.some((line) => line.vatExemptionArticle) && (
+          {inv.lines.some((line) => line.vatExemptionArticle || line.vatOutOfScope) && (
             <ul aria-label={t('invoice.exemptionTitle')}>
-              {inv.lines.filter((line) => line.vatExemptionArticle).map((line) => (
-                <li key={line.lineId}>{t('invoice.exemptionProof', {
+              {inv.lines.filter((line) => line.vatExemptionArticle || line.vatOutOfScope).map((line) => (
+                <li key={line.lineId}>{t(line.vatOutOfScope ? 'invoice.outOfScopeProof' : 'invoice.exemptionProof', {
                   position: line.position, article: line.vatExemptionArticle, reference: line.vatExemptionReference,
                 })}</li>
               ))}

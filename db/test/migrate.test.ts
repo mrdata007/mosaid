@@ -72,8 +72,13 @@ describe('migrate', () => {
       const finalFiler = await filer();
       for (const [version, previews] of [
         ['0324', ['52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f',
-                  'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235']],
-        ['0325', ['064d1ce8655e3d72c9b6688a93688e739b8bb6905ace22089e2018481bb91266']],
+                  'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235',
+                  '16f81d287e0c9ae21aa28992da92f3ce363008c5c2ec8343d98d508acc58517d',
+                  '81435d0890a0e5f911bba20a67ee68e6b4d36b8aea1e14b7aae7fc256178e78d']],
+        ['0325', ['064d1ce8655e3d72c9b6688a93688e739b8bb6905ace22089e2018481bb91266',
+                  'eeb5449acba0ad9624c97aee7091bdb1bbbdc7c1c06afa3bcd48753edb3de280']],
+        ['0326', ['20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
+                  '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0']],
       ] as const) {
         const current = await installed(version);
         const setChecksum = (hash: string) => t.db.query('UPDATE schema_migrations SET checksum=$2 WHERE version=$1', [version, hash]);

@@ -28,7 +28,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { CreditNoteDialog } from './factures.avoir';
-import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog } from './factures.exemption';
+import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
 
@@ -186,7 +186,6 @@ export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
 });
 
-
 /** Confirmer: numbers and posts the draft (PIN). */
 export const postAction: FormAction<Invoice> = a('post', {
   primary: true,
@@ -328,6 +327,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   extraSteps: [{ id: 'cancelled', labelKey: k('steps.cancelled') }],
   // the invoicing_live lock, shown on a draft before anyone presses Confirmer
   banner: (r, ctx) => (r.status === 'draft' && ctx.company && !ctx.company.invoicingLive ? { tone: 'warning', labelKey: k('notLiveBanner') } : null),
+  notice: LegacyVatReviewNotice,
   ribbon: ribbonOf,
   actions(r) {
     if (!r) return [];
@@ -349,7 +349,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
     const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
-    if (r.status === 'posted' && r.kind !== 'opening' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle)) {
+    if (r.status === 'posted' && r.kind !== 'opening' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
       exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
     }
     return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];

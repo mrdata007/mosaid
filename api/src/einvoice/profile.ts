@@ -65,13 +65,14 @@ export const DGI_PROFILE = {
   /**
    * VAT category codes (UNCL5305).
    * S = Standard rate (rate > 0), E = Exempt from tax (rate = 0 with exemption note),
-   * Z = Zero rated goods (rate = 0 without exemption note).
+   * Z = Zero rated goods (rate = 0 without exemption note), O = Outside scope of VAT (explicit issued treatment).
    * [Verify: DGI] Confirm Moroccan CGI art. 91/92/94 exemption category & reason codes.
    */
   taxCategories: {
     standard: 'S',
     exempt: 'E',
     zeroRated: 'Z',
+    outOfScope: 'O',
   },
 
   /**

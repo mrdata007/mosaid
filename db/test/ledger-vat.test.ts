@@ -856,27 +856,79 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
       'SELECT blocking FROM app.ledger_checks() WHERE code=$1', ['vat_exemption_history_ambiguous:' + pauseLine]));
     expect(await hasPauseWarning()).toEqual([{ blocking: false }]);
     expect(await snapshot(duringPause)).toEqual(pausedSnapshot);
-    await annotate(duringPause, randomUUID(), 'REF-TEST-PAUSE');
+    await annotate(duringPause, randomUUID(), 'REF-TEST-PAUSE', owner(c), 'out_of_scope');
     expect(await hasPauseWarning()).toEqual([]);
     expect(await resume()).toBe(c.co.companyId);
     await expectLedgerClean(t, owner(c));
   });
 
-  it('L2 VTE-01 refuses to relabel an explicitly out-of-scope draft as an exemption', async () => {
-    const c = await fresh({ booksStart: '2025-03-01' });
-    const invoice = await createInvoice(t, c.as('office'), c.p.customer, [rate0(30000)], '2025-03-10');
-    const [line] = await invoiceLineIds(invoice);
-    await setKind(c, line!, 'out_of_scope');
-    const proof = JSON.stringify([{ line_id: line, article: '91', reference: 'REF-TEST-HORS-CHAMP' }]);
-    await expect(val(c.as('office'), 'SELECT app.update_invoice_draft($1, NULL, NULL, $2::jsonb) AS v', [invoice, proof]))
-      .rejects.toThrow('vat_exemption_out_of_scope');
-    await expect(val(c.as('office'), 'SELECT app.request_invoice_check($1) AS v', [invoice]))
-      .rejects.toThrow('vat_exemption_required');
-    await expect(val(c.as('office'), 'SELECT app.post_invoice($1, $2, $3::jsonb) AS v', [invoice, null, proof]))
-      .rejects.toThrow('vat_exemption_required');
-    expect(await rows('SELECT exemption_kind FROM ledger_document_options WHERE target_id = $1', [line])).toEqual([{ exemption_kind: 'out_of_scope' }]);
-    expect(await rows('SELECT vat_exemption_article, vat_exemption_reference FROM invoice_lines WHERE id = $1', [line]))
-      .toEqual([{ vat_exemption_article: null, vat_exemption_reference: null }]);
+  it('0324 keeps the historic paper basis of a sale and its full credit together', async () => {
+    const c = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
+    const invoice = await createInvoice(t, c.as('office'), c.p.customer, [rate0(20000)], '2025-03-10');
+    await approveLegacyInvoiceText(t, c, invoice);
+    await postLegacyInvoice(t, c.as('office'), invoice);
+    const [original] = await invoiceLineIds(invoice);
+    const annotate = (line: string, kind: string, reference: string, event = randomUUID()) => val<string>(owner(c),
+      "SELECT app.set_ledger_document_option_once($1,'invoice_line',$2,'exemption_kind',$3,$4) AS v", [event, line, kind, reference]);
+    const event = randomUUID();
+    const option = await annotate(original!, 'out_of_scope', 'PAPIER-HC', event);
+    const credit = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1,$2::jsonb,$3::date) AS v', [
+      invoice, JSON.stringify([{ invoice_line_id: original, qty: 1 }]), '2025-03-11',
+    ]);
+    await val(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [credit]);
+    const [reversal] = await invoiceLineIds(credit);
+    await expect(annotate(original!, 'art91_without_deduction', 'PAPIER-91')).rejects.toThrow('immutable_row');
+    await expect(annotate(reversal!, 'art91_without_deduction', 'PAPIER-91')).rejects.toThrow('vat_exemption_credit_source_required');
+    expect(await annotate(original!, 'out_of_scope', 'PAPIER-HC', event)).toBe(option);
+    const f = await figs(c, 2025, 3);
+    expect(lineBase(f, 'collected', 'exempt:out_of_scope')).toBe(0);
+    expect(lineBase(f, 'collected', 'exempt:art91_without_deduction')).toBe(0);
+    await expectLedgerClean(t, owner(c));
+  });
+
+  it.each(['debit', 'encaissement'])('0324 uses issued article and hors champ evidence through partial credits (%s)', async (regime) => {
+    const c = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: regime, default_exemption_kind: 'art92_with_deduction' } });
+    const invoice = await createInvoice(t, c.as('office'), c.p.customer, [rate0(30000, 'Statutaire'), rate0(20000, 'Hors champ')], '2025-03-10');
+    const [statutory, outside] = await invoiceLineIds(invoice);
+    const save = (proof: object[]) => val(c.as('office'), 'SELECT app.update_invoice_draft($1, NULL, NULL, $2::jsonb) AS v', [invoice, JSON.stringify(proof)]);
+    const outsideProof = { line_id: outside, out_of_scope: true, reference: '  REF-HC-TEST  ' };
+    const statutoryProof = { line_id: statutory, article: '91', reference: 'REF-91-TEST' };
+    // Both a conflicting manual option and a conflicting company default exist.
+    await setKind(c, statutory!, 'art94_suspension');
+    await expect(save([{ ...outsideProof, article: '92' }])).rejects.toThrow('invalid_event');
+    await expect(save([{ ...outsideProof, reference: '  ' }])).rejects.toThrow('invalid_event');
+    await expect(save([{ ...outsideProof, out_of_scope: false }])).rejects.toThrow('invalid_event');
+    await save([statutoryProof, { line_id: outside, article: '92', reference: 'REF-HC-TEST' }]);
+    await approveInvoiceText(t, c, invoice);
+    await save([outsideProof]);
+    await expect(postInvoice(t, c.as('office'), invoice)).rejects.toThrow('check_required');
+    await approveInvoiceText(t, c, invoice);
+    expect(await rows(`SELECT snapshot->'lines'->1 AS line FROM text_checks WHERE subject_id=$1 AND status='approved'
+      ORDER BY subject_rev DESC LIMIT 1`, [invoice])).toMatchObject([{ line: {
+      vat_out_of_scope: true, vat_exemption_reference: 'REF-HC-TEST', vat_exemption_note: 'Hors champ de TVA — REF-HC-TEST',
+    } }]);
+    await val(c.as('office'), 'SELECT app.post_invoice($1, NULL, $2::jsonb) AS v', [invoice, JSON.stringify([outsideProof, statutoryProof])]);
+    await expect(setKind(c, outside!, 'art92_with_deduction')).rejects.toThrow('immutable_row');
+    const issued = (id: string) => val<{ lines: object[] }>(c.as('office'), 'SELECT app.invoice_ubl_source($1) AS v', [id]);
+    const checkIssued = async (id: string) => expect((await issued(id)).lines).toMatchObject([
+      { vatOutOfScope: false, vatExemptionCode: 'CGI-91', vatExemptionNote: 'REF-91-TEST' },
+      { vatOutOfScope: true, vatExemptionCode: null, vatExemptionNote: 'REF-HC-TEST' },
+    ]);
+    await checkIssued(invoice);
+    const credit = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb, $3::date) AS v',
+      [invoice, JSON.stringify([statutory, outside].map(invoice_line_id => ({ invoice_line_id, qty: 0.5 }))), '2025-03-11']);
+    await val(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [credit]);
+    await checkIssued(credit);
+    await custPay(c, 'transfer', 25000, '2025-03-12', { allocs: [{ document_id: invoice, amount_centimes: 25000 }] });
+    const march = await figs(c, 2025, 3);
+    expect(lineBase(march, 'collected', 'exempt:art91_without_deduction')).toBe(15000);
+    expect(lineBase(march, 'collected', 'exempt:out_of_scope')).toBe(10000);
+    expect(lineBase(march, 'collected', 'exempt:art92_with_deduction')).toBe(0);
+    expect(lineBase(march, 'collected', 'exempt:art94_suspension')).toBe(0);
+    expect(flagOf(march, 'collected', 'exempt:out_of_scope')).toBeNull();
+    await declare(c, 2025, 3);
+    expect(await figs(c, 2025, 3)).toEqual(march);
+    await expectLedgerClean(t, owner(c));
   });
 
   it('L2 VTE-01 protects an out-of-scope option inherited from an earlier draft line id', async () => {
@@ -905,6 +957,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     expect(await rows('SELECT exemption_kind FROM ledger_document_options WHERE target_id = $1', [oldLine])).toEqual([
       { exemption_kind: 'out_of_scope' },
     ]);
+    await expectLedgerClean(t, owner(c));
   });
 
   it('historical ledger classification: 30000 tagged art. 92 and 20000 tagged art. 91 -> two lines; an untagged 0 % line follows default_exemption_kind; the choice survives a new save of the draft; art. 91 with prorata 100 % warns', async () => {

@@ -1,170 +1,51 @@
--- Freeze the reported allocations and settle their historical RAS accounts in one filing.
-CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_period integer) RETURNS uuid
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  SET plan_cache_mode = force_custom_plan   -- the checks it runs must be planned for this company and date, never from a cached generic plan
-  AS $$
-  DECLARE
-    v_company uuid;
-    h         text;
-    v         uuid;
-    s         public.ledger_settings;
-    v_kind    text;
-    v_start   date;
-    v_end     date;
-    v_decl    date;
-    v_req     date;
-    v_id      uuid := gen_random_uuid();
-    v_entry   uuid;
-    v_lines   jsonb := '[]'::jsonb;
-    v_ras     jsonb;
-    v_fig     jsonb;
-    v_ded     jsonb;
-    v_checkpoint jsonb;
-    r         record;
-    v_coll    bigint;
-    v_dedt    bigint;
-    v_code    text;
-    v_lost    bigint;
-    v_wh      bigint;
-    v_used    bigint;
-    v_due     bigint;
-    v_credit  bigint;
-    v_acc     uuid;
-    v_lostacc uuid;
-  BEGIN
-    PERFORM app.require_permission('periods.close');
-    v_company := app.current_company_id();
-    IF p_year IS NULL OR p_period IS NULL THEN
-      RAISE EXCEPTION 'invalid_event';
-    END IF;
-    h := md5(jsonb_build_array(p_year, p_period)::text);
-    v := app._event_begin(p_event, 'ledger_vat_declare', h);
-    IF v IS NOT NULL THEN
-      RETURN v;
-    END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('ledger_vat_declare:' || v_company::text, 41));
-    SELECT * INTO s FROM public.ledger_settings x WHERE x.company_id = v_company FOR SHARE;
-    IF NOT FOUND OR NOT s.live THEN
-      RAISE EXCEPTION 'ledger_not_live';
-    END IF;
-    v_kind := s.vat_period;
-    v_start := app._ledger_vat_pstart(v_kind, p_year, p_period);
-    v_end := app._ledger_vat_pend(v_kind, p_year, p_period);
-    IF v_end < s.books_start THEN
-      RAISE EXCEPTION 'invalid_transition';   -- before the first declarable period
-    END IF;
-    IF v_end > app.today() THEN
-      RAISE EXCEPTION 'invalid_date';
-    END IF;
-    -- The settlement belongs to the last day of the period: that month must be open (even when there is nothing to post).
-    IF EXISTS (SELECT 1 FROM public.fiscal_periods fp
-                WHERE fp.company_id = v_company AND fp.start_date <= v_end AND fp.end_date >= v_end AND fp.status = 'locked') THEN
-      RAISE EXCEPTION 'period_locked';
-    END IF;
-    v_decl := app._ledger_vat_declared_through(v_company);
-    v_req := CASE WHEN v_decl IS NOT NULL THEN v_decl + 1
-                  WHEN v_kind = 'quarterly' THEN date_trunc('quarter', s.books_start::timestamp)::date
-                  ELSE date_trunc('month', s.books_start::timestamp)::date END;
-    IF v_start <> v_req THEN
-      RAISE EXCEPTION 'invalid_transition';   -- in order, once
-    END IF;
-    -- An irreversible tax step: refused while a blocking ledger check differs on the last day of the period (the month lock reads the
-    -- same state). The view stays readable. Verdict final batch F1.
-    v_code := app._ledger_mismatch_detail(v_end);
-    IF v_code IS NOT NULL THEN
-      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
-    END IF;
+-- Correct only internal recognition dates created by the early 0326 preview.
+-- Its bootstrap assigned the recovered period to allocations already present in
+-- a preceding checkpoint. Retain every monetary field and the array order.
+DO $repair_first_end$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM public.schema_migrations
+     WHERE version = '0326'
+       AND checksum = '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0'
+  ) THEN
+    RETURN;
+  END IF;
 
-    -- The figures and the relevé rows of the period, computed once (one cumulative pass).
-    SELECT c.o_fig, c.o_ded, c.o_checkpoint INTO v_fig, v_ded, v_checkpoint
-      FROM app._ledger_vat_compute_filing(v_company, p_year, p_period, v_kind, true) c;
-    SELECT coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'collected'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'deductible'), 0),
-           coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'lost'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'withheld'), 0),
-           coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'credit_used'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'due'), 0),
-           coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'credit'), 0)
-      INTO v_coll, v_dedt, v_lost, v_wh, v_used, v_due, v_credit
-      FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_centimes bigint)
-     WHERE x.side = 'total';
+  ALTER TABLE app.vat_deduction_checkpoints DISABLE TRIGGER vat_deduction_checkpoints_immutable;
+  WITH shares AS MATERIALIZED (
+    SELECT c.company_id, c.period_end, a.value, a.ordinality,
+           (a.value->>'first_end')::date AS first_end,
+           min((a.value->>'first_end')::date) OVER (
+             PARTITION BY c.company_id, a.value->>'aid' ORDER BY c.period_end
+           ) AS recognized
+      FROM app.vat_deduction_checkpoints c
+      CROSS JOIN LATERAL jsonb_array_elements(c.allocations) WITH ORDINALITY a(value, ordinality)
+  ),
+  corrected AS (
+    SELECT company_id, period_end,
+           jsonb_agg(CASE WHEN first_end > recognized THEN jsonb_set(value, '{first_end}', to_jsonb(recognized))
+                          ELSE value END ORDER BY ordinality) AS allocations
+      FROM shares GROUP BY company_id, period_end HAVING bool_or(first_end > recognized)
+  )
+  UPDATE app.vat_deduction_checkpoints c SET allocations = r.allocations
+    FROM corrected r WHERE (c.company_id, c.period_end) = (r.company_id, r.period_end);
+  ALTER TABLE app.vat_deduction_checkpoints ENABLE TRIGGER vat_deduction_checkpoints_immutable;
+END
+$repair_first_end$;
 
-    -- Lines and relevé are read in two statements: refuse when a concurrent change made them disagree (security read L1 / verdict S2).
-    -- Relevé net VAT (before the prorata) = deducted + VAT lost to the prorata.
-    IF coalesce((SELECT sum(x.vat - x.lost) FROM jsonb_to_recordset(v_ded) AS x (vat bigint, lost bigint, excluded text) WHERE x.excluded IS NULL), 0)
-       IS DISTINCT FROM
-       coalesce((SELECT sum(x.vat_centimes) FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_centimes bigint)
-                  WHERE x.side = 'deductible' OR (x.side = 'lost' AND x.line LIKE 'prorata:%')), 0) THEN
-      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = 'vat_releve';
-    END IF;
-    -- Independently reconcile per-account cash flows with the frozen fiscal figure.
-    v_ras := app._ras_settlement(v_company,s.books_start,v_start,v_end);
-    IF (SELECT coalesce(sum(x.credit-x.debit),0) FROM jsonb_to_recordset(v_ras) x(credit bigint,debit bigint)) <> v_wh THEN
-      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL='ras_settlement';
-    END IF;
-    v_lines := v_ras;
-    v_lostacc := (app._ledger_rule(v_company, 'vat_lost_charge')).account_id;
-    FOR r IN SELECT x.side, x.line, x.vat_rate_bp AS rate, x.vat_centimes AS vat
-               FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_rate_bp integer, vat_centimes bigint)
-              WHERE x.side IN ('collected', 'deductible', 'lost') AND x.vat_centimes <> 0 LOOP
-      IF r.side = 'collected' THEN
-        v_acc := (CASE WHEN r.line = 'advance' THEN app._ledger_rule(v_company, 'vat_on_advances')
-                       ELSE app._ledger_rule(v_company, 'vat_collected', NULL, NULL, r.rate) END).account_id;
-        v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_acc, 'debit', greatest(r.vat, 0), 'credit', greatest(-r.vat, 0),
-                                                                    'label', 'TVA facturée déclarée'));
-      ELSE
-        v_acc := (app._ledger_rule(v_company,
-                    CASE WHEN r.line LIKE '%assets' THEN 'vat_deductible_assets' ELSE 'vat_deductible' END, NULL, NULL, r.rate)).account_id;
-        v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_acc, 'credit', greatest(r.vat, 0), 'debit', greatest(-r.vat, 0),
-                                                                    'label', 'TVA déductible déclarée'));
-        IF r.side = 'lost' THEN
-          v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_lostacc, 'debit', greatest(r.vat, 0), 'credit', greatest(-r.vat, 0),
-                                                                      'label', 'TVA non déductible (plafond espèces / prorata)'));
-        END IF;
-      END IF;
-    END LOOP;
-    IF v_used > 0 THEN
-      v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', (app._ledger_rule(v_company, 'vat_credit')).account_id,
-                                                                  'credit', v_used, 'label', 'Crédit de TVA utilisé'));
-    END IF;
-    IF v_credit > 0 THEN
-      v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', (app._ledger_rule(v_company, 'vat_credit')).account_id,
-                                                                  'debit', v_credit, 'label', 'Crédit de TVA à reporter'));
-    END IF;
-    IF v_due > 0 THEN
-      v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', (app._ledger_rule(v_company, 'vat_due')).account_id,
-                                                                  'credit', v_due, 'label', 'TVA due'));
-    END IF;
-    v_entry := app._ledger_post(v_company, 'OD', v_end, v_end, 'vat', 'vat_return', v_id, 'declare',
-                                'Déclaration de TVA ' || p_year::text || ' période ' || p_period::text, v_lines, 'refuse');
-
-    INSERT INTO public.vat_returns (id, company_id, year, period_no, period_kind, period_start, period_end, regime, lines, deductions,
-                                    collected_centimes, deductible_centimes, withheld_centimes, lost_centimes, credit_used_centimes,
-                                    due_centimes, credit_centimes, entry_id, declared_by, ras_settlement)
-    VALUES (v_id, v_company, p_year, p_period, v_kind, v_start, v_end, (app._ledger_vat_cfg(v_company, v_end)).vat_regime,
-            coalesce((SELECT jsonb_agg(e) FROM jsonb_array_elements(coalesce(v_fig, '[]'::jsonb)) e WHERE e ->> 'side' <> 'total'), '[]'::jsonb),
-            v_ded, v_coll, v_dedt, v_wh, v_lost, v_used, v_due, v_credit, v_entry, app.current_user_id(), v_ras);
-    INSERT INTO app.vat_deduction_checkpoints (company_id, period_end, return_id, allocations)
-    VALUES (v_company, v_end, v_id, v_checkpoint);
-    -- If the settlement itself turned a check red, nothing is recorded. Only the checks the settlement can move are read again (the
-    -- two core rows, this area, the period rows): the full set ran green just before, under the same advisory lock (speed fix B).
-    v_code := app._ledger_mismatch_detail_vat(v_end);
-    IF v_code IS NOT NULL THEN
-      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
-    END IF;
-    RETURN app._event_end(p_event, 'ledger_vat_declare', h, v_id);
-  END
-  $$;
-
--- A site that filed under 0325 may be missing a checkpoint. Reconstruct its last signed
--- filing with the 0318 bootstrap, including audit visibility for concurrent allocations.
-WITH last_filing AS MATERIALIZED (
-  SELECT DISTINCT ON (r.company_id)
-         r.company_id, r.period_end, r.id AS return_id, r.declared_at
-    FROM public.vat_returns r
-   ORDER BY r.company_id, r.period_end DESC, r.id DESC
-),
-latest AS MATERIALIZED (
-  SELECT f.* FROM last_filing f WHERE NOT EXISTS (
-    SELECT 1 FROM app.vat_deduction_checkpoints c WHERE c.company_id=f.company_id AND c.return_id=f.return_id)
+-- Keep this migration data-only. 0325 installs RAS filing on fresh sites and
+-- 0329 remains the authority for settlement where it has already been installed.
+-- Repair the latest 0325-preview filing only when its checkpoint is missing.
+-- Use the 0318 bootstrap and the immutable archived figures. Keep an allocation's
+-- original recognition date if a preceding 0318 checkpoint already records it.
+WITH latest AS MATERIALIZED (
+  SELECT r.*
+    FROM (SELECT DISTINCT ON (r.company_id)
+                 r.company_id, r.period_end, r.id AS return_id, r.declared_at
+            FROM public.vat_returns r
+           ORDER BY r.company_id, r.period_end DESC, r.id DESC) r
+   WHERE NOT EXISTS (SELECT 1 FROM app.vat_deduction_checkpoints h
+                      WHERE h.company_id = r.company_id AND h.period_end = r.period_end)
 ),
 archived AS MATERIALIZED (
   SELECT r.company_id, d.kind, d.doc, d.pay, d.rate, d.assets,
@@ -240,7 +121,7 @@ filing_state AS (
     CROSS JOIN LATERAL app._ledger_vat_ded_state(f.company_id, f.period_end, f.declared_at, u.aids) s
 ),
 members AS MATERIALIZED (
-  SELECT s.company_id, s.period_end, s.aid, s.r_kind AS kind, s.r_doc AS doc, s.r_pay AS pay,
+  SELECT s.company_id, s.period_end, coalesce(s.first_end, s.period_end) AS first_end, s.aid, s.r_kind AS kind, s.r_doc AS doc, s.r_pay AS pay,
          s.r_rate AS rate, s.r_assets AS assets, (s.r_excluded IS NOT NULL) AS is_excluded,
          a.amount_centimes AS principal, s.bill_basis, s.cash_excess, s.model_base, s.model_vat, s.model_lost,
          h.included_base, h.included_vat, h.included_lost, h.excluded_base, h.excluded_vat, h.excluded_lost,
@@ -290,14 +171,14 @@ running AS (
 reconciled AS (
   -- Preserve exact model amounts where possible. Otherwise differences of cumulative
   -- quotas (stable by allocation id) telescope to the signed filed bucket total.
-  SELECT r.company_id, r.period_end, r.aid, r.doc, r.pay, r.rate, r.assets, r.bill_basis, r.cash_excess, r.measure, r.model,
+  SELECT r.company_id, r.period_end, r.first_end, r.aid, r.doc, r.pay, r.rate, r.assets, r.bill_basis, r.cash_excess, r.measure, r.model,
          CASE WHEN r.filed = r.model_total THEN r.model
               ELSE (round(r.filed * r.cumulative_weight / r.total_weight)
                     - round(r.filed * (r.cumulative_weight - r.weight) / r.total_weight))::bigint END AS filed
     FROM running r
 ),
 allocations AS (
-  SELECT r.company_id, r.aid, r.doc, r.pay, r.period_end, r.rate, r.assets, r.bill_basis, r.cash_excess,
+  SELECT r.company_id, r.aid, r.doc, r.pay, r.period_end, r.first_end, r.rate, r.assets, r.bill_basis, r.cash_excess,
          max(r.filed) FILTER (WHERE r.measure = 'base') AS base,
          max(r.filed) FILTER (WHERE r.measure = 'vat') AS vat,
          max(r.filed) FILTER (WHERE r.measure = 'lost') AS lost,
@@ -305,7 +186,7 @@ allocations AS (
          max(r.model) FILTER (WHERE r.measure = 'vat') AS model_vat,
          max(r.model) FILTER (WHERE r.measure = 'lost') AS model_lost
     FROM reconciled r
-   GROUP BY r.company_id, r.aid, r.doc, r.pay, r.period_end, r.rate, r.assets, r.bill_basis, r.cash_excess
+   GROUP BY r.company_id, r.aid, r.doc, r.pay, r.period_end, r.first_end, r.rate, r.assets, r.bill_basis, r.cash_excess
 ),
 bounds AS (
   SELECT a.*, sum(vat) OVER bucket AS total_vat, sum(lost) OVER bucket AS total_lost,
@@ -333,7 +214,7 @@ legacy_cash_loss AS (
 payload AS (
   SELECT a.company_id,
          jsonb_agg(jsonb_build_object(
-           'aid', a.aid, 'first_end', a.period_end, 'rate', a.rate, 'assets', a.assets,
+           'aid', a.aid, 'first_end', a.first_end, 'rate', a.rate, 'assets', a.assets,
            'base', a.base, 'vat', a.vat, 'lost', a.filed_loss,
            'model_base', a.model_base, 'model_vat', a.model_vat, 'model_lost', coalesce(l.losses[a.pos], a.model_lost),
            'bill_basis', a.bill_basis, 'cash_excess', a.cash_excess)
@@ -344,4 +225,5 @@ payload AS (
 INSERT INTO app.vat_deduction_checkpoints (company_id, period_end, return_id, allocations)
 SELECT f.company_id, f.period_end, f.return_id, coalesce(p.allocations, '[]'::jsonb)
   FROM latest f
-  LEFT JOIN payload p ON p.company_id = f.company_id;
+  LEFT JOIN payload p ON p.company_id = f.company_id
+ON CONFLICT (company_id, period_end) DO NOTHING;

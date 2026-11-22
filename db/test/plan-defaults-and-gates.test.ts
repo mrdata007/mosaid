@@ -31,7 +31,10 @@ const events = async (id: string) =>
 describe('0424 back-fill', () => {
   it('companies existing at deploy become marches; a later company gets the default pro', { timeout: 180_000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'db-0424-'));
-    for (const f of readdirSync(MIGRATIONS_DIR)) if (/^\d{4}_.*\.sql$/.test(f) && f < '0424') copyFileSync(join(MIGRATIONS_DIR, f), join(dir, f));
+    // The historical 0423 schema predates 0543 and its L2 dependent 0324.
+    for (const f of readdirSync(MIGRATIONS_DIR)) {
+      if (/^\d{4}_.*\.sql$/.test(f) && f < '0424' && !f.startsWith('0324_')) copyFileSync(join(MIGRATIONS_DIR, f), join(dir, f));
+    }
     const db = await openPglite();
     try {
       await migrate(db, dir);

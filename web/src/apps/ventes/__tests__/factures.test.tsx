@@ -262,7 +262,15 @@ describe('V5 screens', () => {
     expect(screen.getByText('Montant dû')).toBeInTheDocument();
   });
 
-  it('collects a chosen CGI article and reference for the saved 0% line before retrying confirmation', async () => {
+  it('shows the recorded D7 bucket and the issued proof on a historical line under review', async () => {
+    const { inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, draftZeroVat: true } });
+    const line = inv.invoices.get(FORM_INVOICES.draft)!.lines[0]!;
+    line.legacyVatKindForReview = 'art92_with_deduction';
+    line.vatExemptionNote = 'Art. 91 CGI — REF-HIST';
+    expect(await screen.findByText(/Classement D7 historique.*Art. 92.*Art. 91 CGI — REF-HIST/)).toBeInTheDocument();
+  });
+
+  it.each(['92', 'out_of_scope'])('saves the chosen 0% treatment %s and reference before retrying confirmation', async (treatment) => {
     const { user, calls, inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, draftZeroVat: true } });
     const invoice = inv.invoices.get(FORM_INVOICES.draft)!;
     const zeroLine = invoice.lines[0]!;
@@ -272,13 +280,13 @@ describe('V5 screens', () => {
     const dialog = screen.getByRole('dialog', { name: 'Justifier la TVA à 0 %' });
     const save = within(dialog).getByRole('button', { name: 'Enregistrer les justificatifs' });
     expect(save).toBeDisabled();
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article du CGI' }), '92');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Traitement fiscal' }), treatment);
     expect(save).toBeDisabled();
-    await user.type(within(dialog).getByRole('textbox', { name: 'Référence du justificatif' }), 'REF-EXPORT-TEST');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motif ou référence du justificatif' }), 'REF-EXPORT-TEST');
     await user.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Justifier la TVA à 0 %' })).toBeNull());
     expect(calls('invoices.update').map((call) => call.input)).toEqual([
-      { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, article: '92', reference: 'REF-EXPORT-TEST' }] },
+      { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, ...(treatment === '92' ? { article: '92' } : { outOfScope: true }), reference: 'REF-EXPORT-TEST' }] },
     ]);
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByRole('heading', { name: 'FA-2026-0012' }, { timeout: 15_000 })).toBeInTheDocument();

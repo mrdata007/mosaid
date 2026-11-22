@@ -99,7 +99,8 @@ export async function addZeroRateEvidence(
 ): Promise<void> {
   const zero = await t.asUser(who, (q) =>
     q<{ id: string; has: boolean }>(
-      'SELECT id::text AS id, vat_exemption_article IS NOT NULL AS has FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0 ORDER BY position',
+      `SELECT id::text AS id, (vat_exemption_article IS NOT NULL OR coalesce((to_jsonb(l)->>'vat_out_of_scope')::boolean,false)) AS has
+         FROM invoice_lines l WHERE invoice_id = $1 AND vat_rate_bp = 0 ORDER BY position`,
       [invoice],
     ),
   );

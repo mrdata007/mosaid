@@ -161,6 +161,7 @@
   },
   "invoice": {
     "exemptionTitle": "الوثائق المثبتة للسطور بنسبة 0٪",
+    "outOfScopeProof": "السطر {{position}} — خارج نطاق ضريبة القيمة المضافة — {{reference}}",
     "exemptionProof": "السطر {{position}} — المادة {{article}} من المدونة العامة للضرائب، المرجع {{reference}}",
     "customer": "الزبون",
     "number": "الرقم",
