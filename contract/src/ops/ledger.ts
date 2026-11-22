@@ -47,6 +47,8 @@ export const LedgerAccountRow = z.strictObject({
   technical: z.boolean(),
   active: z.boolean(),
   partnerKind: PartnerKind.nullable(),
+  /** True when debits to this account are added back for IS. */
+  isNonDeductible: z.boolean(),
 });
 /** The company's chart (about 890 rows, in code order): the screen builds the tree from parentId. */
 export const ledgerAccounts = defineOp({ name: 'ledger.accounts', input: z.strictObject({}), output: z.array(LedgerAccountRow) });
@@ -117,6 +119,7 @@ export const ledgerEntryGet = defineOp({
     reversesId: Id.nullable(),
     crossedYear: z.boolean(),
     createdAt: z.string(),
+    cashCountId: Id.nullable(),
     lines: z.array(LedgerEntryLine),
   }),
 });
@@ -401,6 +404,8 @@ export const ledgerPostManual = defineOp({
     date: IsoDate,
     label: z.string().trim().min(1).max(200),
     ref: z.string().trim().max(100).nullable().default(null),
+    /** Cash count movement source from the journal, for a supporting OD entry. */
+    cashCountId: Id.nullable().default(null),
     lines: z.array(LedgerManualLine).min(2).max(200),
   }),
   output: IdAnswer,

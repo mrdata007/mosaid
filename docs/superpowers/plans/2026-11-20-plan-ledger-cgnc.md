@@ -807,6 +807,14 @@ Article numbers come from the accounting QA and from the accountant's unsigned r
 | Destroyed goods: deductible, and VAT not paid back, only with an official report (PV d'huissier) (answer 3) | not encoded; checklist note | accountant |
 | Entries can never be changed or deleted, only reversed (his extra ask, loi 9-88) | already the rule since revision 1 (`immutable_row`, reversal entries) | accountant |
 
+### Ledger L2 [Verify] additions (unsigned 22 November 2026 reference)
+
+| Point | Home in the code | Who confirms |
+|---|---|---|
+| CAI-01, cash count differences through 3497 / 4497. At fiscal year close, a remaining shortage goes to 6589 (Autres charges non courantes, marked non-deductible for IS) and a surplus to 7589 (Autres produits non courants, taxable). Both are outside VAT. | `0319_ledger_cash_differences.sql`, `ledger_accounts.is_non_deductible` | accountant |
+| Supplier discounts outside an invoice on expense accounts 613x / 614x use 6149. The current seed reads “Rabais, remises et ristournes obtenus sur autres charges externes”. Confirm that wording and the mapping against the signed chart. | CGNC seed and ACH-03 | accountant |
+| 34551 is recoverable VAT on assets and 34552 is recoverable VAT on expenses. **BLOCKED** pending the exact code and name for a separate 3455x account for withholding suffered under article 117. Candidate 34553 is provisional. Historical 34581 is the existing withholding account and 34582 records VAT on advances. | CGNC seed, VTE-05 and historic rule `vat_withheld` | accountant |
+
 ## QA answers
 
 *History of revisions 2 and 3. Where the accountant later decided otherwise (advances and 4421, exemption kind per line, yearly à-nouveaux, date of the withheld VAT, opening account, cash-difference accounts), the section "Accountant's answers (revision 4)" and the design sections above are the current text.*

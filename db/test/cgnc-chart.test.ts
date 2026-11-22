@@ -11,7 +11,8 @@ import { createTestDb, expectLedgerCoreClean, ledgerOn, MIGRATIONS_DIR, type Tes
 
 const CSV = readFileSync(fileURLToPath(new URL('../data/cgnc.csv', import.meta.url)), 'utf-8');
 const rows = parseCsv(CSV);
-const TECHNICAL = ['8900', '34581', '34582', '51419'];
+const ORIGINAL_TECHNICAL = ['8900', '34581', '34582', '51419'];
+const TECHNICAL = [...ORIGINAL_TECHNICAL, '6589', '7589'];
 
 let t: TestDb;
 let A: SeededCompany;
@@ -73,13 +74,13 @@ describe('the chart file and the migration', () => {
 
   it('the 4 technical codes are not in the official list; their parents are (3458, 5141) or the class root (8)', () => {
     const codes = new Set(rows.map((r) => r.code));
-    for (const c of TECHNICAL) expect([c, codes.has(c)]).toEqual([c, false]);
+    for (const c of ORIGINAL_TECHNICAL) expect([c, codes.has(c)]).toEqual([c, false]);
     expect(codes.has('3458') && codes.has('5141') && codes.has('8')).toBe(true);
   });
 });
 
 describe('a company\'s chart', () => {
-  it('has every account of cgnc_accounts plus the 4 technical ones; levels 1-3 are groups, 4-5 digits postable', async () => {
+  it('has every account of cgnc_accounts plus the technical accounts; levels 1-3 are groups, 4-5 digits postable', async () => {
     const co = (await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO companies (name) VALUES ('Neuve') RETURNING id::text AS id`)))[0]!.id;
     const n = await t.asAdmin((q) =>
       q<{ total: string; tech: string; groups: string; badgroups: string; tpl: string }>(
@@ -93,8 +94,8 @@ describe('a company\'s chart', () => {
       ),
     );
     expect(n[0]).toEqual({
-      total: String(rows.length + 4),
-      tech: '4',
+      total: String(rows.length + TECHNICAL.length),
+      tech: String(TECHNICAL.length),
       groups: String(rows.filter((r) => r.level <= 3).length),
       badgroups: '0',
       tpl: String(rows.length),
