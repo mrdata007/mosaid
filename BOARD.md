@@ -53,6 +53,6 @@ Last update: 2026-11-22.
 
 ## Live now
 
-- Server: main `b4966530` (deployed 2026-11-22), database up to 0507.
+- Server: main `2709e6c1` (deployed 2026-11-22 13:00 UTC: redesign, Mosaid IA), database up to 0507.
 - Mon Atelier: Marchés plan, active.
-- Not yet live: the redesign and the Mosaid IA name. Both are merged into main.
+- Live: the redesign and the Mosaid IA name.
