@@ -200,3 +200,14 @@ html[data-customer] .o-po-kpis__tile[aria-pressed="true"] {
   html[data-customer] .o-po-kpis__row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   html[data-customer] .o-po-kpis__rowlabel { grid-column: 1 / -1; inline-size: auto; padding-block: 0; }
 }
+@media (width < 32em) {
+  .o-field[data-field="supplier"]:has(.o-m2o:focus-within) { grid-template-columns: minmax(0, 1fr); }
+  .o-field[data-field="supplier"] .o-m2o__option,
+  .o-field[data-field="supplier"] .o-m2o__list button {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
