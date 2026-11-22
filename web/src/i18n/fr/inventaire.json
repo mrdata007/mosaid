@@ -42,6 +42,7 @@
   },
   "overview": {
     "open": {"receipts": "Voir les réceptions", "internal": "Voir les transferts", "deliveries": "Voir les livraisons", "returns": "Voir les retours"},
+    "receiptsAccess": "Les entrées de marchandises se trouvent dans Réceptions. Demandez au propriétaire l’accès aux achats pour les voir.",
     "recent": "Derniers mouvements de stock",
     "noMovements": "Les réceptions et les transferts validés apparaîtront ici.",
     "title": "Aperçu du stock",
@@ -313,6 +314,7 @@
     "site": "Chantier"
   },
   "stock": {
+    "quantitiesOnly": "Vous voyez les quantités en stock. Le propriétaire peut aussi vous donner accès à leur valeur en DH.",
     "siteScoped": "Totaux de vos chantiers et du dépôt seulement : les stocks des autres chantiers ne sont pas comptés.",
     "columns": {
       "product": "Produit",

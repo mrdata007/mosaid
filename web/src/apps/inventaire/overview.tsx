@@ -72,7 +72,7 @@ function Card({ card, depot, primary }: { card: OpCard; depot: string; primary: 
   const queued = (card.todo?.count ?? 0) > 0 || showStubs();
   const label = useLabel();
   return (
-    <article className="o-opcard" aria-labelledby={`opcard-${card.id}`}>
+    <article className="o-opcard" data-operation={card.id} aria-labelledby={`opcard-${card.id}`}>
       <div className="o-opcard__head">
         <div className="o-opcard__titles">
           <Link id={`opcard-${card.id}`} className="o-opcard__title" to={card.to}>
@@ -180,6 +180,7 @@ export function InventaireOverview() {
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-opcards-content">
         {body()}
+        {!showStubs() && !seeReceipts && <p className="o-settings__desc o-stock-access">{i18n.t('overview.receiptsAccess', { ns: 'inventaire' })}</p>}
         {!showStubs() && grants(granted, ['stock.view_movements']) && <RecentMovements />}
       </div>
     </div>
