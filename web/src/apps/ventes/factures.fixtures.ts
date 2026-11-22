@@ -45,6 +45,7 @@ export interface InvoicingOptions {
   paymentsView?: boolean;
   /** Today for the invoice date (Casablanca), default 2026-11-18. */
   today?: string;
+  draftZeroVat?: boolean;
 }
 
 const LOCATION = '00000000-0000-4000-8000-000000000071';
@@ -120,7 +121,16 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
   const checkRequests: string[] = [];
   // the form invoices (gates and tests open them by id)
   const invoiced = orders.orderOf(FORM_ORDERS.invoiced);
-  if (invoiced) for (const kind of ['draft', 'posted'] as const) invoices.set(FORM_INVOICES[kind], demoInvoice(kind, invoiced, opts.paymentsView ?? true));
+  if (invoiced) for (const kind of ['draft', 'posted'] as const) {
+    const invoice = demoInvoice(kind, invoiced, opts.paymentsView ?? true);
+    if (kind === 'draft' && opts.draftZeroVat) {
+      const [first, ...rest] = invoice.lines;
+      invoice.lines = [{ ...first!, vatRateBp: 0, vatCentimes: 0, ttcCentimes: first!.htCentimes }, ...rest];
+      invoice.vatCentimes -= first!.vatCentimes;
+      invoice.ttcCentimes -= first!.vatCentimes;
+    }
+    invoices.set(invoice.id, invoice);
+  }
   let seq = 0;
   let number = 11;
 
@@ -334,6 +344,13 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
         salesOrderLineId: l.salesOrderLineId ?? null,
       }));
     }
+    if (i.vatExemptions) {
+      const proof = new Map(i.vatExemptions.map((line) => [line.lineId, line]));
+      lines = lines.map((line) => {
+        const entry = proof.get(line.lineId);
+        return entry ? { ...line, vatExemptionArticle: entry.article, vatExemptionReference: entry.reference } : line;
+      });
+    }
     const sum = (key: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => lines.reduce((n, l) => n + l[key], 0);
     invoices.set(inv.id, { ...inv, invoiceDate, dueDate, lines, htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes') });
     updates.push(i);
@@ -346,6 +363,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (inv.status !== 'draft') return fail(409, 'already_decided');
     if (!opts.live) return fail(409, 'not_live');
     if (opts.unchecked?.includes(inv.customerId)) return fail(409, 'check_required');
+    if (inv.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle)) return fail(400, 'vat_exemption_required');
     // 0077: only a counter-sale item line (no order line, no note) ships at post and needs a location
     if (!i.deliverLocationId && inv.lines.some((l) => l.itemId && !l.salesOrderLineId && !l.deliveryNoteLineId)) return fail(400, 'delivery_required');
     number += 1;

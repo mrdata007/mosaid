@@ -9,6 +9,9 @@ export const API_ONLY_CODES = [
   'pin_required',
   'not_found',
   'internal',
+  'procurement_unavailable',
+  'procurement_document_invalid',
+  'procurement_invalid_response',
   'rate_limited',
   'too_large',
   // Excel / CSV import (plan 2026-11-19 D3): a file refused before any line is read (= contract
@@ -75,6 +78,7 @@ export const API_ONLY_CODES = [
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
 export const DB_CODES = [
+  'vat_exemption_required',
   // 0140 / 0141 Marchés AI (409): the AI task is off for this company (switch set by us), the
   // month's AI budget would be passed by the next call, another AI task runs on this tender.
   'ai_budget_exceeded',

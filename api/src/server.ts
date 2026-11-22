@@ -1,3 +1,4 @@
+import { registerUbl } from './einvoice/routes.js';
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
 import { createHmac } from 'node:crypto';
@@ -18,6 +19,7 @@ import { registerSharedFaceRoutes } from './auth/shared.js';
 import { opRefusedByServer, registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
+import { registerProcurement } from './procurement-intelligence/routes.js';
 import { registerFileRoutes } from './files/routes.js';
 import { registerBankPreview } from './bank/preview.js';
 import { registerImportRoutes } from './imports/routes.js';
@@ -284,6 +286,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       sender: deps.recoverySender ?? null,
       logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
     });
+  });
+
+  void app.register(async scope => {
+    registerUbl(scope, { pool: deps.db, sessions, now }, cookies);
+    registerProcurement(scope, { pool: deps.db, sessions, now }, cookies, config.procurement);
   });
 
   // Own scope: its raw-bytes body parser applies to the file routes only.

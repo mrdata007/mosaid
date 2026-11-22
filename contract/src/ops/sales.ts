@@ -300,6 +300,13 @@ export const invoicesCreate = defineOp({
  * 400 over_invoiced, nothing changed. A changed text (description, rate, terms) needs a new Checker
  * approval (invoices.request_check). Not replay-guarded: sending the same content twice is harmless.
  */
+export const SalesVatExemptionArticle = z.enum(['91', '92', '94']);
+const SalesVatExemptions = z.array(z.strictObject({
+  lineId: Id,
+  article: SalesVatExemptionArticle,
+  reference: z.string().trim().min(1).max(300),
+})).min(1);
+
 export const invoicesUpdate = defineOp({
   name: 'invoices.update',
   input: z.strictObject({
@@ -307,6 +314,7 @@ export const invoicesUpdate = defineOp({
     invoiceDate: IsoDate.nullable().optional(),
     dueDate: IsoDate.nullable().optional(),
     paymentTermsText: z.string().trim().min(1).max(300).nullable().optional(),
+    vatExemptions: SalesVatExemptions.optional(),
     lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200).optional(),
   }),
   output: Ok,
@@ -322,7 +330,11 @@ export const invoicesRequestCheck = defineOp({
 /** sales.post, step-up. Posts (numbers) the invoice; refused with not_live until the company's switch; 0077: 400 over_invoiced when an order line went above its basis since the draft (e.g. a delivery note cancelled). */
 export const invoicesPost = defineOp({
   name: 'invoices.post',
-  input: z.strictObject({ invoiceId: Id, deliverLocationId: Id.nullable().default(null) }),
+  input: z.strictObject({
+    invoiceId: Id,
+    deliverLocationId: Id.nullable().default(null),
+    vatExemptions: SalesVatExemptions.optional(),
+  }),
   output: z.strictObject({ number: z.number().int() }),
   stepUp: true,
 });

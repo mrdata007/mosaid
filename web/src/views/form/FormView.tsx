@@ -505,7 +505,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                     onClick: () => {
                       const next = refusal.follow!;
                       setRefusal(null);
-                      void run(next);
+                      press(next);
                     },
                   },
                 ]

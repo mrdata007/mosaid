@@ -116,3 +116,5 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   onboardingStatus, onboardingSetLater, onboardingHide, onboardingWelcomeOnce,
   companyOnboardingGet, companySetOnboarding,
 ];
+
+export * from './procurement.js';

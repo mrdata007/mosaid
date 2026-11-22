@@ -184,6 +184,7 @@ export interface McpConfig {
 
 export interface Config {
   databaseUrl: string;
+  procurement?: { url: string; key: string };
   host: string;
   port: number;
   dbPoolMax: number;
@@ -349,6 +350,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
+    ...(env.PROCUREMENT_INTERNAL_URL && env.PROCUREMENT_INTERNAL_KEY ? { procurement: { url: new URL(env.PROCUREMENT_INTERNAL_URL).href, key: env.PROCUREMENT_INTERNAL_KEY } } : {}),
     host: e.HOST,
     port: e.PORT,
     dbPoolMax: e.DB_POOL_MAX,

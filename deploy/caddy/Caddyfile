@@ -73,6 +73,10 @@ www.{$SITE_DOMAIN} {
 	import no_admin
 	encode zstd gzip
 
+	@procurement path /tenders/ingest-pv-file /api/v1/pmmp/ingest-pv /api/v1/pmmp/priors /api/v1/tenders/auto-cost-cps /api/v1/tenders/optimize-bid
+	handle @procurement {
+		reverse_proxy api:8080
+	}
 	handle /v1/* {
 		reverse_proxy api:8080
 	}

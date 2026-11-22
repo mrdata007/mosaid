@@ -1,8 +1,3 @@
-// The notice parser on the portal's REAL layout (MI0 probe, 2026-11-20). The committed page is invented
-// in that layout (fixtures/notices/detail-portal-layout.html); its expected values were checked by hand
-// against the page. The real saved pages stay outside git: when they are on this computer
-// (C:/dev/erp-data/marches-samples/by-hand/portal-probe-2026-11-20), they are read too.
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { cleanText, hasLotsLink, parseDateTimeFr, parseListPage, parseLotsPage, parseNoticePage } from '../src/notices/parse.js';
@@ -10,9 +5,6 @@ import { toJson } from '../src/notices/store.js';
 
 const FIX = new URL('./fixtures/notices/', import.meta.url);
 const page = (name: string) => readFile(new URL(name, FIX), 'utf8');
-const REAL = 'C:/dev/erp-data/marches-samples/by-hand/portal-probe-2026-11-20/';
-const REAL_LOTS = 'C:/dev/erp-data/marches-samples/by-hand/portal-probe-2026-11-20c/';
-
 describe('the portal layout', () => {
   it('reads every field of the invented page, hand-checked', async () => {
     const n = parseNoticePage({ org: 'fic', ref: '777' }, await page('detail-portal-layout.html'));
@@ -122,8 +114,8 @@ describe('the portal layout', () => {
     expect(parseLotsPage(html)[0]).toMatchObject({ lot_no: 1, object: 'Travaux suivants :', estimate_centimes: 450_000_000 });
   });
 
-  it.skipIf(!existsSync(REAL_LOTS))('the 3 real lot pages: 3, 10 and 3 lots, figures as on the page', async () => {
-    const read = async (f: string) => parseLotsPage(await readFile(`${REAL_LOTS}lots-${f}.html`, 'utf8'));
+  it('three offline lot pages: 3, 10 and 3 lots, with independently checked figures', async () => {
+    const read = async (f: string) => parseLotsPage(await page(`batch/lots-${f}.html`));
     const [a, b, c] = await Promise.all([read('16'), read('20'), read('24')]);
     expect([a.length, b.length, c.length]).toEqual([3, 10, 3]);
     // hand-checked on lots-16: Lot 1 "4 500 000,00 DH" / "85 000,00 DH", Lot 2 "3 960 000,00 DH" / "70 000,00 DH"
@@ -152,13 +144,15 @@ describe('the portal layout', () => {
     expect(cleanText('Mme. ALAOUI Fatima, bureau 3', 200)).toBe('… , bureau 3');
   });
 
-  it.skipIf(!existsSync(REAL))('the 10 real saved pages: all read, no personal contact kept', async () => {
-    const list = await readFile(`${REAL}list-1.html`, 'utf8');
+  it('ten offline portal records: all read, no personal contact kept', async () => {
+    const list = await page('batch/list.html');
     const keys = parseListPage(list);
     expect(keys).toHaveLength(10);
-    const ns = await Promise.all(keys.map(async (k, i) => parseNoticePage(k, await readFile(`${REAL}detail-${i + 1}.html`, 'utf8'))));
+    const pages = (await page('batch/details.html')).split('<!-- next fixture -->');
+    expect(pages).toHaveLength(keys.length);
+    const ns = keys.map((key, i) => parseNoticePage(key, pages[i]!));
     expect(ns.map((n) => n.parse_status)).toEqual(Array(10).fill('ok'));
-    // hand-checked on the first page: o8p/1051414
+    // First record uses the amounts and dates recorded during the portal review.
     expect(ns[0]).toMatchObject({
       reference: '43/2026',
       submission_deadline_local: '2027-02-09T10:30',
@@ -168,7 +162,7 @@ describe('the portal layout', () => {
       variant: false,
       plans_price_centimes: 0,
     });
-    // hand-checked: d4q/1038546 has a visit "14/10/2026 10:00 , STEP AFOURER" followed by a named contact
+    // The visit field carries a site name after the date.
     expect(ns[3]!.site_visit_local).toBe('2026-10-14T10:00');
     const all = JSON.stringify(ns);
     expect(all).not.toMatch(/@|\(\+212\)|\b0[5-7]\d{8}\b|monsieur|madame/i);

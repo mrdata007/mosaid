@@ -612,11 +612,13 @@ describe('review fixes (W4 review)', () => {
     await probe.ready();
     await probe.close();
     expect([...new Set(gets)].sort()).toEqual([
+      '/api/v1/pmmp/priors', // authenticated, company-scoped, read-only
       '/healthz',
       '/v1/check-photos/:checkId/:which',
       '/v1/files/:id',
       '/v1/imports/:id/report',
       '/v1/imports/templates/:target',
+      '/v1/invoices/:id/ubl', // immutable issued snapshot, local XML attachment, no submission
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
       '/v1/public/mail-unsubscribe',
       '/v1/shared-faces/:id',
