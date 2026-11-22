@@ -1,51 +1,59 @@
 # READY B2 — Personal dashboards on Accueil
 
-| Branch | Implementation | Based on main | B1 checkpoint | Integration base |
+| Branch | Implementation | Based on main | B1 checkpoint | Tested merge |
 | --- | --- | --- | --- | --- |
-| `codex/dashboards-web` | `abe237e56f3cec25ac1526dfc26b746b8224ab0b` | `27f8c126` | `da203818` | `69c73279` |
+| `codex/dashboards-web` | `8340606e0891a94fda3962e491db5f5caab119ec` | `b20f2abbc1ca0613393adc589ced8d4ddba13e20` | `da203818` | `cac849d5033cd3a45c6a0cd4f235f898e4b45c46` |
 
-**Migrations** B2 adds none. It uses B1 migration `0520_personal_dashboards`. The B1 personal-write allow-list and locked-plan test are held for the lead’s F2 confirmation. [Approved plan](https://github.com/mrdata007/mosaid/blob/5fa565dc3a312d8dbc2b80148a788d2dad99ded2/docs/superpowers/plans/2026-11-22-dashboards.md)
+The topic includes main’s Accueil cleanup and the reviewed F1–F3 merges. B2 retains the company query that separates dashboard sessions when a member changes companies.
 
-**What changed** Accueil now lets a member create, rename, reset, delete, select and reorder personal dashboards. The lazy editor supports small, medium and wide tiles, pointer and keyboard moves, touch long-press, edge scrolling and eight-second undo. French and Arabic include RTL controls and move announcements. The pristine and reset boards retain the redesign’s default presentation. Custom layouts and the selected tab persist through B1’s direct API calls.
+**Migrations** B2 uses B1’s `0520_personal_dashboards`. Main now contains the reviewed F2 gate at `e94592b8`. The personal-write allow-list, write inventory and locked-plan test await the lead’s go-ahead on B1. [Approved plan](https://github.com/mrdata007/mosaid/blob/5fa565dc3a312d8dbc2b80148a788d2dad99ded2/docs/superpowers/plans/2026-11-22-dashboards.md)
 
-**Self-check** The 41 Accueil tests cover role-based figures and picker eligibility, opaque and hidden slots, draft isolation, undo, retry with the same event ID, and stale-layout recovery. A denied refetch hides cached figures, banner totals and board names until access succeeds again. Linux Chromium passed all five applicable desktop and phone gesture scenarios, the pristine replica check, and a two-device test with independently enrolled finance browsers on each database engine. The real test verifies shared selection, persisted sizing and preservation of the newer layout on a stale save.
+**What changed** Members can create, rename, reorder, reset, delete and switch personal dashboards. The editor supports small, medium and wide tiles, pointer and keyboard moves, touch long-press, edge scrolling and eight-second undo. French and Arabic include localized move announcements. Custom layouts and the selected tab persist through B1’s direct API calls.
 
-## Test results
+**Accueil refresh** Tabs, the selected board and the editor sit in the main column. Custom boards and the editor use one, two or four grid columns to fit the available width. The sidebar stacks independently, including when the board is empty. On phones the tabs scroll horizontally. The page title stands alone and the urgent strip appears only for overdue receivables visible to the member.
 
-Counts are passed / failed / skipped. Both runs used synthetic data. The web suite uses transport fixtures. Contract, database and API sources match the integration base.
+**Self-check** The 41 Accueil unit tests cover role-based figures and picker eligibility, hidden slots, draft isolation, undo, request retries, stale layouts and removal of cached figures and names after a denied refetch. Five browser cases in `web/e2e/dashboard-columns.spec.ts` check 390, 767, 768, 1024 and 1280 px in French and Arabic. They measure the actual column and sidebar positions, grid tracks, tab scrolling, keyboard focus and page overflow in default, custom, empty and edit states. Five dashboard gesture cases cover mouse, keyboard, touch and RTL. The two-device test enrolls two separate finance browsers and checks shared selection, retained sizing and conflict recovery on both database engines.
+
+## Verification
+
+Passed / failed / skipped. Both engine runs used synthetic data. The PostgreSQL 16.16 server ran locally in a disposable container. Web Vitest uses transport fixtures. Browser results are from Linux Chromium 156.
 
 | Full suite | PGlite 0.5.16 | PostgreSQL 16.16 |
 | --- | ---: | ---: |
 | Contract | 229 / 0 / 0 | 229 / 0 / 0 |
-| Database | 2,063 / 0 / 41 | 2,103 / 0 / 1 |
-| API | 1,850 / 1 / 11 | 1,859 / 1 / 2 |
-| Web Vitest | 1,992 / 0 / 0 | 1,992 / 0 / 0 |
+| Database | 2,064 / 0 / 41 | 2,104 / 0 / 1 |
+| API | 1,873 / 2 / 11 | 1,882 / 2 / 2 |
+| Web Vitest | 1,994 / 0 / 0 | 1,994 / 0 / 0 |
 | Real API Playwright | 5 / 2 / 0 | 5 / 2 / 0 |
 
-The PGlite database row is the full serial run on a quiet host. Earlier full runs had 2,062 passed, 1 failed, 41 skipped and 2,061 passed, 2 failed, 41 skipped. The tender-status fixture tied on import start times, and the second run also missed the 500 ms Marchés recommendation threshold under load. The tender-status file passed all 31 tests on its own. The API failure on both engines is the lead-owned health pin, which expects `0507_mail_buyer_display` and receives `0520_personal_dashboards`.
+The database row uses the full PostgreSQL rerun. The first run was 2,100 / 1 / 4. A permission-matrix case hit its 120-second timeout during concurrent suites. All 19 cases in that file passed in isolation. The first PGlite web run was 1,993 / 1 / 0. A receipt test read the destination before it appeared. Its 52-test file passed alone and the full web rerun passed.
 
-| Linux browser suite | Passed | Failed | Skipped | Follow-up |
-| --- | ---: | ---: | ---: | --- |
-| Standard desktop and phone | 542 | 3 | 37 | The phone quote navigation test passed on its own. The missing voice-preview button reproduced on the base on both projects. |
-| Replica | 27 | 48 | 72 | The new default-board check passed. 46 failing checks also failed in the full base run. Two Documents checks encountered multiple loading indicators, reproduced on base repeats and passed on isolated B2 rerun. The 72 reference images were unavailable locally. |
-| Admin | 8 | 1 | 0 | The AI budget assertion also failed on the base with the same actual amount. |
+Both API runs expose the pending B1 integration through F2’s registry inventory. The eight missing entries are the dashboard bootstrap and seven personal writes. The same inventory test passes on main. The other API failure on each engine is the lead-owned health pin. It expects `0507_mail_buyer_display` and receives `0520_personal_dashboards`.
 
-The real-API imports test waited for a PIN dialog on both engines, as it did on the PGlite base. The Projets test waited for a failed-drag alert on both engines and reproduced on both base engines. Headless Chromium 156 ran the behavioral assertions with snapshot comparisons disabled. **Screenshot baselines — awaiting Windows capture.**
+| Browser suite | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| Standard desktop and phone | 550 | 0 | 42 |
+| Replica | 29 | 46 | 72 |
+| Admin | 8 | 1 | 0 |
 
-All five package typechecks, web lint, the production customer and admin builds, and the customer/admin bundle guards passed. Regression coverage is in `web/src/apps/accueil/__tests__`, `web/e2e/dashboards.spec.ts`, `web/e2e/real-api/dashboards.spec.ts` and `web/e2e/replica/dashboards.spec.ts`.
+All ten viewport and gesture cases passed in the standard run. The pristine dashboard passed in replica mode. All 46 failing replica measurements produced the same assertion output on main. The 72 replica reference images were unavailable locally.
+
+In the real-API suites the imports test waited for a PIN dialog and the Projets test waited for a failed-drag alert. On isolated reruns, imports failed on both branches and both engines. Projets passed on PGlite and failed on PostgreSQL on both B2 and main. The admin AI budget fixture expected 10.00 and received 24.00 USD on both B2 and main. Linux screenshot comparisons were disabled for the behavioral runs.
+
+All five package typechecks, web lint, production customer and admin builds, and their bundle guards passed. **Screenshot baselines — awaiting Windows capture.**
 
 ## Bundle
 
-Both production builds used the repository’s `web/tools/bundle-budget.mjs` on the same host.
+Both production builds used `web/tools/bundle-budget.mjs` on the same machine.
 
-| Gzip JavaScript | Bytes |
+| Customer JavaScript, gzip | Bytes |
 | --- | ---: |
-| First load before B2 | 210,783 |
-| First load on B2 | 211,513 |
-| Change | +730 |
+| Main at `b20f2abb` | 211,875 |
+| Refreshed B2 at `cac849d5` | 212,629 |
+| Increase | 754 |
 | Budget | 256,000 |
-| Headroom | 44,487 |
-| Lazy editor | 3,884 |
-| Shared drag library loaded with the editor | 13,623 |
+| Headroom | 43,371 |
+| Lazy editor | 3,881 |
+| Shared drag library | 13,620 |
 
-The network trace from a cold Accueil visit showed both chunks first requested on **Modifier**, totalling 17,507 bytes gzip. B2 uses the existing `@dnd-kit/core` dependency.
+A cold browser visit to Accueil requested the editor and drag library for the first time on **Modifier**, totalling 17,501 bytes gzip. B2 reuses the existing `@dnd-kit/core` dependency.
