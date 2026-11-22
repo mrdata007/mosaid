@@ -91,6 +91,17 @@ it('preserves opaque slots and rejects stale, oversized or malformed writes atom
   await expect(op(user,'create',{name:'Onze'})).rejects.toThrow('too_many');
 });
 
+it('enforces slot shape and supported sizes even for direct administrative writes', async () => {
+  const actor = ctx(a,'finance');
+  const {activeId} = await op(actor,'list');
+  for (const slot of [null, {}, {tile:'opaque'}, {tile:'opaque',size:null}, {tile:null,size:'s'},
+    {tile:'opaque',size:'x'}, {tile:'opaque',size:'s',amount:1}]) {
+    const layout = [{tile:'cash',size:'s'},slot];
+    await expect(db.asAdmin(q => q('UPDATE user_dashboards SET layout=$2::jsonb WHERE id=$1',
+      [activeId,JSON.stringify(layout)]))).rejects.toMatchObject({code:'23514'});
+  }
+});
+
 it.skipIf(!process.env.TEST_DATABASE_URL)('serializes parallel first calls, cap checks and last-board deletes on PG16', async () => {
   const user = ctx(b,'rh');
   async function independent(action: string, body = {}) {
