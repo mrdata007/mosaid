@@ -2,7 +2,7 @@
 
 Source: `docs/research/2026-11-22-expert-comptable-referentiel-v1.pdf` (9 pages). It answers the 15 follow-up points and adds a posting matrix, the Simpl-TVA payment modes and controls.
 
-**Status: NOT signed.** The sign-off box in section 5 is empty. The ledger stays off for customers until the accountant signs it, with his Ordre stamp.
+**Status:** not signed (the section 5 box is empty). Ali 2026-11-22: build it now ("accountants nowadays use AI for things like these"). Lead calls: market penalties 6581; Simpl-TVA XML built but off by default until checked on the portal; expense without an account refused (option A).
 
 ## Checks before we rely on it
 
