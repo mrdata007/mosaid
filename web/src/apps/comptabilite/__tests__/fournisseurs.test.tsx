@@ -189,6 +189,34 @@ describe('suppliers (C-18)', () => {
     expect(calls('suppliers.get')).toHaveLength(1);
     expect(screen.queryByText('Tissage Azilal')).toBeNull();
   });
+
+  it('shows a missing certificate alongside the Checker warning, and shows an expired certificate to readers', async () => {
+    const { router } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(2)}`, { permissions: BUYER.filter((p) => p !== 'partners.edit') });
+    expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
+    expect(screen.getByText(/en attente du Contrôleur/i)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Date d.attestation/ })).not.toBeInTheDocument();
+    await router.navigate(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
+    expect(await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.')).toBeInTheDocument();
+    expect(screen.getByText('31/08/2024')).toBeInTheDocument();
+  });
+
+  it('saves the date on creation and explicitly clears it on edit', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/fournisseurs/new');
+    await user.type(await screen.findByRole('textbox', { name: 'Nom' }), 'Atelier test');
+    const label = /Date d.attestation de régularité fiscale/;
+    await user.type(screen.getByRole('textbox', { name: label }), '31/08/2024');
+    const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    await user.click(save());
+    await waitFor(() => expect(calls('suppliers.create')).toHaveLength(1));
+    expect(calls('suppliers.create')[0]!.input).toMatchObject({ name: 'Atelier test', legal: { taxCertificateDate: '2024-08-31' } });
+    await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.');
+    await user.clear(screen.getByRole('textbox', { name: label }));
+    await user.click(save());
+    await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
+    expect(calls('suppliers.update')[0]!.input).toMatchObject({ fields: { taxCertificateDate: null } });
+    expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
+  });
+
 });
 
 describe('Confirmer a bill that brings items: where the stock goes (N7)', () => {

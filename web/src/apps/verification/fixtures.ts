@@ -288,7 +288,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     fixture(customersGet, (i) => (i.customerId === SUBJECT.customer ? { ...partner, salesCount: 2, invoiceCount: 1, checkStatus: 'waiting' as const } : null)),
     fixture(suppliersGet, (i) =>
       i.supplierId === SUBJECT.supplier
-        ? { ...partner, id: SUBJECT.supplier, name: 'Ciments Oriental', legalName: 'Ciments Oriental SA', ice: '00987654300001', taxId: null, tradeRegister: null, tradeRegisterCity: null, professionalTax: null, address: null, city: 'Oujda', checkStatus: 'waiting' as const, purchaseOrderCount: null, billCount: null }
+        ? { ...partner, id: SUBJECT.supplier, name: 'Ciments Oriental', legalName: 'Ciments Oriental SA', ice: '00987654300001', taxId: null, tradeRegister: null, tradeRegisterCity: null, professionalTax: null, address: null, city: 'Oujda', checkStatus: 'waiting' as const, purchaseOrderCount: null, billCount: null, taxCertificateDate: null, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' as const }
         : null,
     ),
     fixture(invoicesGet, (i) =>

@@ -853,5 +853,10 @@
     "noReopen": "Aucune facture ne sera rouverte.",
     "unavailable": "Paiement indisponible.",
     "splitSlip": "Un bordereau de plus de 50 instruments doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément."
+  },
+  "supplierCertificate": {
+    "date": "Date d’attestation de régularité fiscale",
+    "missing": "Attestation de régularité fiscale manquante.",
+    "expired": "Attestation de régularité fiscale expirée depuis le {{date}}."
   }
 }

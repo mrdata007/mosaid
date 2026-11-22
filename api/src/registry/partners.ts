@@ -216,6 +216,9 @@ export const PARTNERS_ENTRIES = [
                            'taxId', s.tax_id, 'tradeRegister', s.trade_register,
                            'tradeRegisterCity', s.trade_register_city, 'professionalTax', s.professional_tax, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
                            'paymentTermsDays', s.payment_terms_days, 'active', s.active,
+                           'taxCertificateDate', to_char(s.tax_certificate_date, 'YYYY-MM-DD'),
+                           'taxCertificateExpiresOn', to_char(cert.expires_on, 'YYYY-MM-DD'),
+                           'taxCertificateStatus', cert.status,
                            'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
                            'checkStatus', app.text_check_status('supplier', s.id),
                            'purchaseOrderCount', CASE WHEN (SELECT ok FROM pv) THEN (
@@ -224,7 +227,10 @@ export const PARTNERS_ENTRIES = [
                            'billCount', CASE WHEN (SELECT ok FROM pv) THEN (
                              SELECT count(*)::int FROM public.supplier_invoices b
                               WHERE b.company_id = s.company_id AND b.supplier_id = s.id AND b.kind = 'invoice' AND b.status = 'confirmed') END)
-                    FROM s) AS supplier
+                    FROM s
+                    CROSS JOIN LATERAL app.supplier_tax_certificate(
+                      s.tax_certificate_date, (now() AT TIME ZONE 'Africa/Casablanca')::date
+                    ) cert) AS supplier
             FROM g`,
     params: (i) => [i.supplierId],
     guard: { permission: 'partners.view' },

@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
-import { ActivityState } from './sales.js';
+import { ActivityState, IsoDate } from './sales.js';
 import { legalIdSchema, RC_CITY_MAX } from '../legal-ids.js';
 
 // The legal-id rules (ICE / IF / RC / patente) and the import's header synonyms, exported with the partners.
@@ -278,7 +278,8 @@ export const checksGet = defineOp({
 /**
  * partners.view. One supplier: the customer fields, its activity clock, checkStatus (its legal text,
  * as customers.get) and two counters, purchaseOrderCount (not cancelled) and billCount (confirmed
- * invoices), both null without purchases.view. Null for an unknown id or another company's.
+ * invoices), both null without purchases.view. The certificate status uses the current Casablanca date.
+ * Null for an unknown id or another company's.
  */
 export const suppliersGet = defineOp({
   name: 'suppliers.get',
@@ -288,22 +289,28 @@ export const suppliersGet = defineOp({
     checkStatus: CheckStatus,
     purchaseOrderCount: z.number().int().nullable(),
     billCount: z.number().int().nullable(),
+    taxCertificateDate: IsoDate.nullable(),
+    /** First expired day in Casablanca. */
+    taxCertificateExpiresOn: IsoDate.nullable(),
+    taxCertificateStatus: z.enum(['missing', 'valid', 'expired']),
   }).nullable(),
 });
+
+const SupplierFields = PartnerLegal.extend({ taxCertificateDate: IsoDate.nullable().optional() });
 
 /** partners.edit. As customers.create (opens a Checker check; no photoPath -> PHOTO_PLACEHOLDER_WEB; duplicate ICE -> 409 duplicate_partner). */
 export const suppliersCreate = defineOp({
   name: 'suppliers.create',
-  input: customersCreate.input,
+  input: customersCreate.input.extend({ legal: SupplierFields.default({}) }),
   output: IdAnswer,
 });
 
-/** partners.edit. As customers.update. */
+/** partners.edit. An absent certificate date is unchanged; null clears it. */
 export const suppliersUpdate = defineOp({
   name: 'suppliers.update',
   input: z.strictObject({
     supplierId: Id,
-    fields: PartnerLegal.extend({ name: Name.optional(), photoPath: PhotoPath.optional(), active: z.boolean().optional() }),
+    fields: SupplierFields.extend({ name: Name.optional(), photoPath: PhotoPath.optional(), active: z.boolean().optional() }),
   }),
   output: Ok,
 });
