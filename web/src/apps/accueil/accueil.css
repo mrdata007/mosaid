@@ -218,6 +218,3 @@ a.o-accueil__tile:focus-visible {
   align-items: center;
   white-space: normal;
 }
-[data-customer] [data-tile="owed"] .o-accueil__icon { color: var(--mo-warn-ink); background: var(--mo-warn-bg); }
-[data-customer] [data-tile="cash"] .o-accueil__icon { color: var(--mo-ok-ink); background: var(--mo-ok-bg); }
-[data-customer] [data-tile="check"] .o-accueil__icon { color: var(--o-color-link); background: var(--o-color-hover); }
