@@ -128,6 +128,7 @@ test.describe('Rôles', () => {
     await page.getByRole('tab', { name: "Droits d'accès" }).click();
     await page.getByRole('checkbox', { name: /Modifier les salaires/ }).check();
     await expect(page.getByRole('checkbox', { name: /^Voir les employés/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /^Voir la comptabilité/ })).not.toBeChecked();
     await settle(page);
     await expect(page).toHaveScreenshot('parametres-role-ticks.png');
     await page.getByRole('button', { name: 'Enregistrer les droits' }).click();
