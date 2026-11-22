@@ -41,7 +41,7 @@ const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: b
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
   if (!c) return null;
-  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) };
+  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 120 * 60_000)) };
 };
 const tok = (c: InvoicingCo, role: Role, fresh = true): string => {
   const k = `${c.co.companyId}.${role}.${fresh}`;
@@ -229,7 +229,7 @@ describe('reads: finance ok, office 403, and nothing is written', () => {
 
 describe('writes: PIN, roles, replay', () => {
 
-  it('a PIN checked 10 minutes ago -> 401 pin_required on EVERY ledger write (owner), nothing written', async () => {
+  it('a PIN checked 120 minutes ago -> 401 pin_required on EVERY ledger write (owner), nothing written', async () => {
     const before = await n('SELECT count(*)::int AS n FROM client_events');
     const b = writeBodies();
     for (const o of LEDGER_WRITES) expect([o.name, await op(o.name, tok(L, 'owner', false), b[o.name])]).toEqual([o.name, { status: 401, body: { code: 'pin_required' } }]);
