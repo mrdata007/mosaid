@@ -400,6 +400,7 @@ export function AccueilPage() {
         {showStubs() ? <><TalkToSaid />{guide}{body()}</> : (
           <div className="design-workspace">
             <div className="design-work-main">
+              {guide}
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
                 const to = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null;
@@ -419,7 +420,6 @@ export function AccueilPage() {
                 }
                 return null; // Ali 2026-11-22: no greeting line, the strip only shows something urgent
               })()}
-              {guide}
               {body()}
             </div>
             <aside className="design-work-side" aria-label={shellText('profile')}>
