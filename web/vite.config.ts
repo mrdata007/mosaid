@@ -4,7 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
-import { ALL_OPS } from '../contract/src/index';
+import { ALL_OPS } from '../contract/src/index.js';
 import { i18nLabels } from './tools/i18n-labels.mjs';
 
 // The voice phrase list lives in contract/ (shared with the pack tool); Vite only serves files inside web/
@@ -22,10 +22,10 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
 };
 
-// The first-load app labels (tools/i18n-labels.mjs); the full app catalogues load with the app's screens.
 // The shell's smoke metadata needs only the number, not the schemas at runtime.
 export const CONTRACT_DEFINES = { __MOSAID_OP_COUNT__: JSON.stringify(ALL_OPS.length) };
 
+// The first-load app labels (tools/i18n-labels.mjs); the full app catalogues load with the app's screens.
 export const I18N_LABELS = i18nLabels(fileURLToPath(new URL('./src', import.meta.url)));
 
 // The contract's modules only declare schemas (no side effect): the build may drop the ops a chunk does not use,
