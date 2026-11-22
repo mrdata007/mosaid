@@ -60,9 +60,9 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
     case 'selection': {
       const s = typeof v === 'string' ? v : '';
       const text = options.find((o) => o.value === s)?.label ?? '';
-      if (ro) return col.id === 'vat' && text ? <span className="o-tag">{text}</span> : <span>{text}</span>;
+      if (ro) return col.id === 'vat' && text ? <bdi className="o-tag" dir="ltr">{text}</bdi> : <span>{text}</span>;
       return (
-        <select className="o-field__input" aria-label={name} value={s} onChange={(e) => set(e.target.value || null)}>
+        <select dir={col.id === 'vat' ? 'ltr' : undefined} className="o-field__input" aria-label={name} value={s} onChange={(e) => set(e.target.value || null)}>
           <option value="" />
           {options.map((o) => (
             <option key={o.value} value={o.value}>

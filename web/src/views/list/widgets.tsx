@@ -96,6 +96,6 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
     case 'handle':
       return <span className="o-cell__handle" aria-hidden="true" />;
     case 'text':
-      return v === null ? null : <span>{String(v)}</span>;
+      return v === null ? null : col.id === 'phone' ? <bdi dir="ltr">{String(v)}</bdi> : <span>{String(v)}</span>;
   }
 }

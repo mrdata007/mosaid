@@ -778,3 +778,12 @@
   stroke: var(--o-color-text-strong);
   stroke-linecap: round;
 }
+
+@media (width < 48em) {
+  [data-customer] .o-list [data-col="status"] .o-badge {
+    max-inline-size: 100%;
+    block-size: auto;
+    white-space: normal;
+    line-height: 1.25;
+  }
+}

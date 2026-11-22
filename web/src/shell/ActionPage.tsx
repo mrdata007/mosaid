@@ -9,6 +9,7 @@ import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
+import { usePlan } from '../plan/context';
 import { screensOf } from './app-screens';
 
 export interface Crumb {
@@ -64,7 +65,11 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const location = useLocation();
   const navigate = useNavigate();
   const label = useLabel();
-  const state = useMemo(() => parseViewState(params), [params]);
+  const ownerFilters = usePlan()?.isOwner ? action.ownerFilters : undefined;
+  const state = useMemo(() => {
+    const parsed = parseViewState(params);
+    return parsed.filters === null && ownerFilters ? { ...parsed, filters: ownerFilters } : parsed;
+  }, [params, ownerFilters]);
   const view = state.view && (action.views as string[]).includes(state.view) ? (state.view as ViewType) : (action.views[0] ?? null);
   const base = `/a/${app.id}/${actionId}`;
   // Where the record was opened from (the list with its filters and page); a deep link falls back to the action.

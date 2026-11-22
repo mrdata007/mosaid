@@ -96,10 +96,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     <table className="o-list">
       <colgroup>
         <col className="o-list__col-check" />
-        {columns.map((c) => (
-          // width measured on the reference, set through the CSSOM (allowed by the CSP, unlike style attributes in HTML)
-          <col key={c.id} style={c.width && !c.grow && c.id !== growId ? { width: `${c.width}px` } : undefined} />
-        ))}
+        {columns.map((c) => {
+          const fixed = c.grow || c.id === growId ? undefined : c.width;
+          const width = phone && !showStubs() ? c.phoneWidth ?? fixed : fixed;
+          return <col key={c.id} style={{ width }} />;
+        })}
         <col className="o-list__col-opt" />
       </colgroup>
       <thead>
