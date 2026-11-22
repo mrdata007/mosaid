@@ -255,6 +255,10 @@ function LineRow({ line, n, disabled, onChange, onRemove }: { line: Row; n: numb
           ))}
         </select>
       </label>
+      {line.vatRateBp === '0' && <>
+        <label>{label(k('exemptionCode'))}<input className="o-field__input" value={line.vatExemptionCode ?? ''} maxLength={80} disabled={disabled} onChange={(e) => onChange({ vatExemptionCode: e.target.value })} /></label>
+        <label>{label(k('exemptionReason'))}<input className="o-field__input" value={line.vatExemptionNote ?? ''} maxLength={500} disabled={disabled} onChange={(e) => onChange({ vatExemptionNote: e.target.value })} /></label>
+      </>}
       {onRemove && !disabled ? (
         <button type="button" className="o-link" aria-label={name('remove')} onClick={onRemove}>
           {label(k('remove'))}

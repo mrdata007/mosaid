@@ -105,3 +105,5 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   // sage-task-3
   ...BANK_STATEMENT_OPS,
 ];
+
+export * from './procurement.js';

@@ -1,3 +1,4 @@
+import { InvoiceLineNotes } from './invoice-line-notes';
 // Customer invoice — record (catalogue C-11, comptabilite.md) as V5 needs it: opened from an order
 // ("Créer une facture", smart button "Factures 1") or from the Factures clients list. Backed by invoices.get.
 // N2 (REVIEW STOP: money): a DRAFT invoice is edited here with sales.manage (invoices.update, factures.draft.ts):
@@ -15,7 +16,7 @@
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, itemsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -42,6 +43,8 @@ export interface InvoiceLine {
   /** As typed ("4500,00"); a saved line starts from the database's unit price. */
   price: string;
   vatRateBp: string | null;
+  vatExemptionCode?: string;
+  vatExemptionNote?: string;
   /** The database's HT of the saved line; null once the line is edited (shown again after the save). */
   ht: number | null;
   /** invoices.get: the order line / delivery note line this line comes from (kept; never typed). */
@@ -80,6 +83,8 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
       unitId: l.unitId,
       price: moneyInput(l.unitPriceCentimes),
       vatRateBp: String(l.vatRateBp),
+      vatExemptionCode: l.vatExemptionCode ?? undefined,
+      vatExemptionNote: l.vatExemptionNote ?? undefined,
       ht: l.htCentimes,
       salesOrderLineId: l.salesOrderLineId,
       deliveryNoteLineId: l.deliveryNoteLineId,
@@ -87,7 +92,7 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
   };
 }
 
-const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null, description: l.description, qty: l.qty, unitId: l.unitId, price: l.price, vatRateBp: l.vatRateBp, salesOrderLineId: l.salesOrderLineId });
+const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null, description: l.description, qty: l.qty, unitId: l.unitId, price: l.price, vatRateBp: l.vatRateBp, vatExemptionCode: l.vatExemptionCode, vatExemptionNote: l.vatExemptionNote, salesOrderLineId: l.salesOrderLineId });
 /** An edited line: its saved HT no longer applies (the database gives the new one when saved). */
 const edited = (l: InvoiceLine, patch: Partial<InvoiceLine>): InvoiceLine => ({ ...l, ...patch, ht: null });
 /** The item of a line made from an order or a delivery note is the server's (another item: invalid_event). */
@@ -374,7 +379,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     // and its rows are given: no line added or removed (the server keeps the note's lines)
     fixed: (d) => d.lines.some((l) => l.deliveryNoteLineId !== null),
     // the kept-description warning as a visible line under the table too (the cell's mark is a hover title only)
-    extra: KeptDescriptionNote,
+    extra: (props) => createElement(Fragment, null, createElement(KeptDescriptionNote, props), createElement(InvoiceLineNotes, props)),
     // widths as measured (C-11-invoice-draft.metrics.json lines_th_widths); no Compte / Distribution analytique (no ledger)
     columns: [
       {

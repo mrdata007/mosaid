@@ -652,6 +652,8 @@
     }
   },
   "newInvoice": {
+    "exemptionCode": "Code d’exonération de TVA",
+    "exemptionReason": "Motif légal de l’exonération",
     "title": "Nouvelle facture",
     "intro": "Une facture brouillon est créée, sans numéro. Elle se confirme ensuite depuis la facture (Confirmer). Les montants sont calculés par le serveur.",
     "customer": "Client",

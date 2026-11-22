@@ -194,6 +194,9 @@ describe('T26: demo list and status', () => {
     old = await prospect('Ancien', `now() - interval '40 days'`);
     a = await prospect('Amina');
     b = await prospect('Badr');
+    // Distinct times so 'newest first' never depends on two rows landing in the same millisecond (fast CI).
+    await t.db.query(`UPDATE public.demo_requests SET created_at = now() - interval '2 minutes' WHERE id = $1`, [a]);
+    await t.db.query(`UPDATE public.demo_requests SET created_at = now() - interval '1 minute' WHERE id = $1`, [b]);
   });
 
   it('a new request (raw or through the public form) starts as new, no status fields', async () => {

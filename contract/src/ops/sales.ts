@@ -282,7 +282,7 @@ export const invoicesCreate = defineOp({
     clientEventId: Id,
     customerId: Id,
     /** Lines may name the order line they invoice (invoice from an order, S2). */
-    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200),
+    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional(), vatExemptionCode: z.string().trim().min(1).max(80).optional(), vatExemptionNote: z.string().trim().min(1).max(500).optional() })).min(1).max(200),
     invoiceDate: IsoDate.nullable().default(null),
     dueDate: IsoDate.nullable().default(null),
     /** Invoice from a sales order (S2): the database checks customer and quantities (0077: each order line up to its basis by the item invoicePolicy, other live drafts counted -> 400 over_invoiced, no draft made). */
@@ -304,10 +304,11 @@ export const invoicesUpdate = defineOp({
   name: 'invoices.update',
   input: z.strictObject({
     invoiceId: Id,
+    exemptions: z.array(z.strictObject({ lineId: Id, code: z.string().trim().max(80).nullable(), reason: z.string().trim().max(500).nullable() })).max(200).optional(),
     invoiceDate: IsoDate.nullable().optional(),
     dueDate: IsoDate.nullable().optional(),
     paymentTermsText: z.string().trim().min(1).max(300).nullable().optional(),
-    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200).optional(),
+    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional(), vatExemptionCode: z.string().trim().min(1).max(80).optional(), vatExemptionNote: z.string().trim().min(1).max(500).optional() })).min(1).max(200).optional(),
   }),
   output: Ok,
 });

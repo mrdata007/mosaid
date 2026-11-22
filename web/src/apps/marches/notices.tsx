@@ -1,3 +1,4 @@
+import { PvUpload } from './pv-upload';
 // Marchés › Appels d'offres › Avis publiés (plan new-apps §6.10: M-MP-05 list + cards, M-MP-06 notice sheet). The
 // notices are read from the official portal by the importer (contract ops/notices.ts); this screen only reads them and
 // "follows" one (tenders.create_from_notice). Rules:
@@ -625,6 +626,7 @@ export function NoticeSheet({ rec: n }: { rec: Notice }) {
           {label(nk('openPortal'))}
         </a>
       </div>
+      {canFollow && <PvUpload notice={n} />}
       {!asking && <FollowRefusal error={f.error} />}
       <p className="o-mp-muted o-mp-notice__read" dir="auto">
         {mt('notices.readAt', { at: localText(n.readAtLocal) || n.readAtLocal })}

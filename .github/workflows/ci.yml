@@ -22,6 +22,29 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  procurement:
+    name: Procurement pytest and Fastify integration (PG16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16.16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: pip install -e './services/procurement-intelligence[test]'
+      - run: npm run test:procurement
+      - run: for p in contract knowledge db api; do (cd $p && npm ci); done
+      - run: npm run test:procurement:integration
+
   unit:
     name: Typecheck + unit tests (${{ matrix.pkg }}, PGlite)
     runs-on: ubuntu-latest

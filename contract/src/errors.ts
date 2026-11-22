@@ -9,6 +9,9 @@ export const API_ONLY_CODES = [
   'pin_required',
   'not_found',
   'internal',
+  'procurement_unavailable',
+  'procurement_document_invalid',
+  'procurement_invalid_response',
   'rate_limited',
   'too_large',
   // Excel / CSV import (plan 2026-11-19 D3): a file refused before any line is read (= contract
@@ -135,6 +138,7 @@ export const DB_CODES = [
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',
   'invalid_event',
+  'vat_exemption_required',
   // 0201 automatic e-mails: a customer's e-mail or language that is not acceptable.
   'invalid_input',
   'invalid_ice',
