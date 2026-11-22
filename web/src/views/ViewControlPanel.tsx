@@ -4,6 +4,7 @@
 // lives in the URL), then the pager (when given) and the view switcher.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { grants } from '../apps/permissions';
 import { Link } from 'react-router';
 import { Breadcrumbs, useAction } from '../shell/ActionPage';
 import { usePermissions } from '../shell/context';
@@ -21,7 +22,7 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, ne
   const a = useAction();
   const granted = usePermissions();
   // Nouveau opens the form, as on the list (the form itself hides writes without the right)
-  const canCreate = showNew && a.action.form !== undefined;
+  const canCreate = showNew && a.action.form !== undefined && !a.action.list?.noCreate && grants(granted, a.action.list?.createNeeds ?? []);
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
   return (
     <ControlPanel

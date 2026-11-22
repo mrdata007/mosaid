@@ -36,6 +36,12 @@ type AnyForm = FormDef<any, any, any>;
 export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) {
   const isNew = recordId === 'new';
   const q = def.useRecord(isNew ? null : recordId);
+  const granted = usePermissions();
+  const a = useAction();
+  const { t } = useTranslation('views');
+  if (isNew && !grants(granted, a.action.list?.createNeeds ?? [])) {
+    return <div className="o-content"><Empty title={t('creation.restricted')} help={t('creation.ask')} /><Link to={`/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link></div>;
+  }
   if (!isNew && q.isPending) return <Loading rows={6} />;
   if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
   if ((!isNew && !q.data) || (isNew && def.createStub)) return <NotFound />;
@@ -266,7 +272,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <ControlPanel
         start={
           <>
-            {!def.createStub ? (
+            {!def.createStub && grants(granted, a.action.list?.createNeeds ?? []) ? (
               <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>
@@ -311,7 +317,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                   </Dropdown>
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
-                  <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>
+                  <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={!editable || (!dirty && !isNew)} onClick={() => void save()}>
                     <SaveIcon />
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>

@@ -2,6 +2,7 @@
 // (catalogue V-04: "Tapez pour trouver un client...", teal caret). Arrow keys move, Enter picks, Esc closes.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLabel, usePermissions } from '../../shell/context';
 import type { Many2OneSource, Option } from './types';
 
 export function Many2One({
@@ -34,6 +35,10 @@ export function Many2One({
   const [active, setActive] = useState(0);
   const query = text ?? '';
   const { options, loading } = source.useOptions(open ? query : '');
+  const granted = usePermissions();
+  const translate = useLabel();
+  const [newName, setNewName] = useState<string | null>(null);
+  const create = source.create;
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   // a new value from outside (e.g. a scanned code filled the line): show it, not the typed text
@@ -107,6 +112,14 @@ export function Many2One({
       />
       {/* V-04: a small teal triangle at the end of the underline (drawn with borders, as the reference) */}
       <span className="o-m2o__caret" aria-hidden="true" />
+      {create && granted.has(create.permission) && (
+        <button type="button" className="o-btn o-btn--secondary" onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { setNewName(query.trim()); setOpen(false); }}>{translate(create.label)}</button>
+      )}
+      {create && newName !== null && granted.has(create.permission) && (
+        <create.dialog initialName={newName} onClose={() => setNewName(null)}
+          onCreated={(option) => { pick(option); setNewName(null); }} />
+      )}
       {open && (
         <ul id={listId} role="listbox" className="o-m2o__list">
           {options.map((o, i) => (
@@ -125,7 +138,7 @@ export function Many2One({
               {o.label}
             </li>
           ))}
-          {!loading && options.length === 0 && <li className="o-m2o__empty">{t('form.noResult')}</li>}
+          {!loading && options.length === 0 && <li className="o-m2o__empty">{create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult')}</li>}
         </ul>
       )}
     </div>

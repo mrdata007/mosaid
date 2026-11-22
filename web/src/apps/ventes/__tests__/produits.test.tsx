@@ -77,16 +77,16 @@ describe('values', () => {
 });
 
 describe('Produits kanban / list (V-10)', () => {
-  it('kanban by default: archived left out without a facet, placeholder picture, the stock line; no Nouveau (stub)', async () => {
+  it('kanban by default: archived left out without a facet, placeholder picture, the stock line; catalogue editors can create', async () => {
     const { calls } = renderAt('/a/ventes/produits');
     expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
     expect(calls('stock.items')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     const card = screen.getByText(FIRST.name).closest('article')!;
     expect(card.querySelector('.o-kanban__image svg')).not.toBeNull();
     expect(within(card).getByText(/En stock : \d/)).toBeInTheDocument();
-    // the pilot build shows no stub: no star, no Nouveau (items.save needs a photo)
+    // Catalogue editors can create even when the company has no product photos.
     expect(card.querySelector('.o-kanban__star')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/produits/new');
   });
 
   it('list with costs.view: Coût = server unit cost; En stock; stub columns absent in the pilot build', async () => {

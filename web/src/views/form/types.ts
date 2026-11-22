@@ -16,7 +16,14 @@ export interface Option {
 }
 
 /** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
+export interface Many2OneCreateProps {
+  initialName: string;
+  onCreated: (option: Option) => void;
+  onClose: () => void;
+}
+
 export interface Many2OneSource {
+  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey; dialog: ComponentType<Many2OneCreateProps> };
   useOptions: (text: string) => { options: Option[]; loading: boolean };
 }
 
