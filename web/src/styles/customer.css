@@ -1508,3 +1508,31 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   .tender-card .o-mp-card__title, .tender-card .o-mp-card__link { min-height: var(--design-hit); }
   .o-list-view:has(.tender-overview) .o-list__scroll { margin: var(--mo-s-2); }
 }
+
+@media (max-width: 48rem) {
+  [data-customer] .design-header { position: relative; }
+  .design-header .o-dropdown:has(.o-activity-menu) { position: static; }
+  .design-header .o-dropdown__menu.o-activity-menu {
+    inset-inline: var(--mo-s-2);
+    inset-block-start: 100%;
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: none;
+    max-block-size: 65dvh;
+    overflow-y: auto;
+  }
+}
+@media (min-width: 48rem) and (max-width: 64rem) {
+  [data-customer] .design-path:has(.o-navbar__sections) { position: relative; }
+  .design-path .o-navbar__sections { display: none; }
+  .design-path .o-navbar__burger { display: flex; }
+  .design-path .o-navbar__burger .o-dropdown { position: static; }
+  .design-path .o-navbar__burger .o-dropdown__menu {
+    inset-inline: var(--mo-s-2);
+    inline-size: auto;
+    max-block-size: 65dvh;
+    overflow-y: auto;
+  }
+  [data-customer] .o-apps { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
+  [data-customer] .o-apps > li, [data-customer] .o-app { min-inline-size: 0; }
+}
