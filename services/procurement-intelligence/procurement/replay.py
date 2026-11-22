@@ -56,6 +56,7 @@ def score_document(notice, doc):
                 estimateMad=str(estimate_source.estimate) if estimate_source.estimate else None,
                 estimateBasis=estimate_source.basis,
                 offersBasis=minutes.basis,
+                publishedReferenceMad=str(minutes.published_reference) if minutes.published_reference else None,
                 publishedWinner=minutes.winner if result["outcome"] == "AWARD" else None,
                 awardMad=str(minutes.awarded_amount)
                 if minutes.awarded_amount and result["outcome"] == "AWARD"

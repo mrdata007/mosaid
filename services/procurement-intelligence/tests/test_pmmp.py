@@ -380,6 +380,18 @@ def test_two_financial_columns_are_not_part_of_the_winners_name():
     assert result.winner == "Sté ATLAS" and result.awarded_amount == D("1240")
 
 
+def test_a_ranking_can_supply_the_only_bids_and_the_published_reference_is_separate():
+    result = parse_minutes(
+        read_document(
+            "<p>Le classement donne les résultats suivants :</p>"
+            "<p>Montant des actes</p><p>1 Sté B | 1 100,00</p><p>2 Sté A | 1 000,00</p>"
+            "<p>Le prix de référence est : 1 125,00</p><p>Soumissionnaire retenu : Sté B</p>"
+        )
+    )
+    assert [(offer.bidder, offer.amount) for offer in result.offers] == [("Sté B", D("1100")), ("Sté A", D("1000"))]
+    assert result.published_reference == D("1125") and result.winner == "Sté B"
+
+
 def test_explicit_portal_ingest_follows_only_the_award_attachment():
     path = "index.php?page=entreprise.EntrepriseDownloadAvisJAL&refConsultation=101&orgAcronyme=rsk&idAvis="
     html = (

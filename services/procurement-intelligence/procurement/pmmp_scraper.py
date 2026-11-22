@@ -316,7 +316,7 @@ def _cells(raw):
 
 
 # Strip OCR border marks and bidirectional controls before detecting section headers.
-_BORDER = re.compile(r"^\s*(?:(?:\d{1,2}\s*[-)–:]|[➢“”\"«»>+*•_–|\-]+)\s*)+")
+_BORDER = re.compile(r"^\s*(?:(?:\d{1,2}\s*[-)–:]|[➢❖✓✔“”\"«»>+*•_–|\-]+)\s*)+")
 _CONTROLS = dict.fromkeys(range(0x202A, 0x202F)) | {0x200E: None, 0x200F: None, 0x061C: None}
 _ARABIC_NUMBERS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567890123456789, ")
 _NO_AWARD = re.compile(
@@ -395,28 +395,36 @@ def lot_numbers(doc):
 def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
     if not re.fullmatch(r"[1-9]\d*", lot):
         raise ValueError("Lot must be a positive numeric identifier")
-    original, corrected, excluded = {}, {}, {}
+    original, corrected, ranked, excluded = {}, {}, {}, {}
     flags, section, current_lot = [], "", None
     bases = set()
     winner = awarded = published_reference = None
     unsuccessful, seen_lots, columns = False, set(), {}
+    numbered_bidders = False
     lines = doc.lines
     for raw in lines:
         raw = _source_line(raw)
         line = clean(raw)
         s = fold(line)
         # Each section restarts its own lot numbering, including across page breaks.
+        if re.match(r"(?:le )?classement\b|ترتيب (?:المتنافسين|العروض)", s) and not (
+            section == "winner" and _offer_columns(_cells(raw))
+        ):
+            section, columns, numbered_bidders = "ranked", {}, True
+            continue
         if re.match(
             r"verification des montants|offres (?:corrigees|verifiees)|(?:المبالغ|مبالغ العروض) بعد التصحيح",
             s,
         ):
-            section, columns = "corrected", {}
+            section, columns, numbered_bidders = "corrected", {}, False
             continue
         if re.match(
             r"montants? des actes|offres (?:financieres|des concurrents|recues|admises)|العروض المالية|مبالغ عروض المتنافسين",
             s,
         ):
-            section, columns = "original", {}
+            # A wrapped ranking header can contain just this fragment.
+            if section != "ranked" or not re.fullmatch(r"montants? des actes", s):
+                section, columns, numbered_bidders = "original", {}, False
             continue
         header = re.match(
             r"(?:concurrents? (?:retenu[e]?s?|attributaires?)|soumissionnaire retenu|attributaire(?: du (?:marche|lot))?|adjudicataire|(?:اسم )?(?:المتنافس الفايز|المتنافس الفائز|نائل الصفقة|نايل الصفقة|الحائز على الصفقة))\s*(?:[:|]\s*(.*)|$)",
@@ -425,7 +433,7 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
         if header and _offer_columns(_cells(raw)):
             header = None  # Tabular column captions are not an award decision.
         if header:
-            section, columns = "winner", {}
+            section, columns, numbered_bidders = "winner", {}, False
             if not header[1]:
                 continue
             if current_lot is None or current_lot == lot:
@@ -437,13 +445,13 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
                         winner = name
                     continue
         elif re.match(
-            r"liste des (?:concurrents|soumissionnaires) (?:ecartes|evinces)|concurrents? (?:ecartes?|exclus?)\s*:|المتنافس(?:ون|ين) المقص",
+            r"(?:la )?liste des (?:concurrents|soumissionnaires) (?:ecartes|evinces|elimines)|concurrents? (?:ecartes?|exclus?|elimines?)\s*:|المتنافس(?:ون|ين) المقص",
             s,
         ):
             section, columns = "excluded", {}
             continue
         elif re.match(
-            r"liste des concurrents|justification|date\b|fait a\b|signature\b|motif d|مبررات|تاريخ", s
+            r"(?:la )?liste des concurrents|justification|date\b|fait a\b|signature\b|motif d|مبررات|تاريخ", s
         ):
             section, columns = "", {}
         cells = _cells(raw)
@@ -470,6 +478,12 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             continue
         if not line:
             continue
+        # Framework agreements can publish minimum and maximum commitments for
+        # the same bidder. A single offer amount would misrepresent the PV.
+        if section in ("original", "corrected", "ranked", "winner") and re.match(
+            r"(?:min(?:imum)?|max(?:imum)?)\s*[:|=]\s*\d", s
+        ):
+            raise ValueError(f"Minimum/maximum financial commitments require review in lot {lot}")
         found_flags = list(_decision_flags(line))
         flags.extend(flag for flag in found_flags if flag not in flags)
         if re.search(r"\binfructueu[xs]|\bsans suite\b|عديم(?:ة)? الجدوى|غير مثمر", s):
@@ -478,11 +492,16 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             unsuccessful = True
             section, columns = "", {}
             continue
-        if re.match(r"prix de reference|الثمن المرجعي", s):
-            found = re.search(rf"[:|]\s*({NUMERIC})", line)
+        if re.match(r"(?:le )?prix de reference\b|الثمن المرجعي", s):
+            found = re.match(
+                rf"(?:(?:le )?prix de reference|الثمن المرجعي)\s*(?:est\b|de\b|هو)?\s*[:|=]?\s*({NUMERIC})",
+                s,
+            )
             if found:
                 published_reference = mad(found[1])
             continue
+        if re.match(r"^n[°º◦o](?:\s|\|)", s) and re.search(r"concurrent|soumissionnaire|entreprise", s):
+            numbered_bidders = True
         if header_columns:
             columns, corrected_header, basis = header_columns
             if basis:
@@ -490,7 +509,7 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             if section == "" or corrected_header and section == "original":
                 section = "corrected" if corrected_header else "original"
             continue
-        if section in ("original", "corrected", "winner") and (line_basis := _basis(line)):
+        if section in ("original", "corrected", "ranked", "winner") and (line_basis := _basis(line)):
             bases.add(line_basis)
         if section == "excluded":
             name = re.split(r"[:|–]| - ", line.strip("-• \uf0b7"), maxsplit=1)[0].strip()
@@ -500,7 +519,7 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
                 else "EXCLUDED"
             )
             continue
-        if section not in ("original", "corrected", "winner"):
+        if section not in ("original", "corrected", "ranked", "winner"):
             continue
         offer = None
         if columns and max(columns.values()) < len(cells):
@@ -524,6 +543,12 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             financial_cells = _cells(raw)
             if len(financial_cells) >= 3 and re.fullmatch(NUMERIC, financial_cells[-2]):
                 name = " ".join(financial_cells[:-2])
+            else:
+                # Multiline PDF cells sometimes leave both monetary columns on a
+                # single text line, separated by only one space.
+                name = re.sub(r"\s+(?:\d{1,3}(?:[ .]\d{3})+|\d+)[,.]\d{2}$", "", name)
+            if numbered_bidders:
+                name = re.sub(r"^\d{1,3}\s+", "", name)
             offer = (name, mad(row[2]))
         if offer:
             candidate, amount = offer
@@ -540,7 +565,7 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
                     if re.search(r"ecart[eé]|exclu|rejet[eé]", s)
                     else "ADMITTED"
                 )
-                target = corrected if section == "corrected" else original
+                target = {"corrected": corrected, "original": original, "ranked": ranked}[section]
                 key = _identity(name)
                 record = PVOffer(bidder=name, amount=amount, disposition=disposition)
                 if key in target and target[key] != record:
@@ -559,8 +584,9 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
                 winner = name
     if lot not in (seen_lots or {"1"}):
         raise ValueError(f"Lot {lot} is absent from the PV")
-    # The verified list supersedes the opening list when both are published.
-    offers = corrected or original
+    # A PV can print the same offers at opening, after correction and in rank order.
+    # Use the ranked table as a fallback when it is the only financial list.
+    offers = corrected or original or ranked
     if len(bases) > 1:
         raise ValueError(f"PV financial offers use inconsistent HT/TTC bases in lot {lot}")
     for key, state in excluded.items():

@@ -25,3 +25,11 @@ def test_archived_award_amounts_word_decisions_and_source_digests():
         assert name in lot["publishedWinner"].upper()
     assert docs["1063799"]["lots"][0]["publishedWinner"].startswith("INDUS POMPES")
     assert docs["1063792"]["lots"][0]["outcome"] == "UNSUCCESSFUL"
+    [services] = docs["991996"]["lots"]
+    assert services["offers"] == 9 and services["publishedReferenceMad"] == "227640.00"
+    assert services["awardMad"] == "219024.00" and services["article44"] is None
+    [supplies] = docs["1064010"]["lots"]
+    assert supplies["offers"] == 8 and supplies["awardMad"] == "69424.32"
+    assert "SARGUITRA" in supplies["publishedWinner"]
+    [framework] = docs["991899"]["lots"]
+    assert framework["outcome"] == "REVIEW" and "Minimum/maximum" in framework["reason"]
