@@ -9,7 +9,6 @@ Last update: 2026-11-22.
 
 | # | Item | Who | Done when |
 |---|---|---|---|
-| 1 | **Landing page:** real screenshots of the new app, remove the "Société Exemple SARL" / "Données fictives" labels, Said → Mosaid IA | Landing session | Ali's yes, then deploy |
 | 2 | **Review and merge Codex F1/F2/F3** (F2 first: it unblocks dashboards B1) | Lead + reviewer | Merged, main green |
 | 3 | **Ledger VAT fix** (1 centime moving between rates) | ERPNext session (`claude/ledger-vat-fix`, 0317) | READY, lead pushes it, Codex re-reviews: SHIP |
 
@@ -51,6 +50,6 @@ Last update: 2026-11-22.
 
 ## Live now
 
-- Server: main `2709e6c1` (deployed 2026-11-22 13:00 UTC: redesign, Mosaid IA), database up to 0507.
+- Server: main `85baef39` (deployed 2026-11-22 13:38 UTC: redesign, Mosaid IA, landing real screenshots), database up to 0507.
 - Mon Atelier: Marchés plan, active.
 - Live: the redesign and the Mosaid IA name.
