@@ -1,6 +1,7 @@
 // Plain centred card with the Mosaid logo (restyled on the catalogue's login page J03 in W10).
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
 import logoUrl from '../assets/mosaid-logo.svg';
 import './auth.css';
 
@@ -9,6 +10,7 @@ export function AuthCard({ title, children }: { title: string; children?: ReactN
   return (
     <main className="mo-auth">
       <section className="mo-auth__card" aria-labelledby="mo-auth-title">
+        <AuthLanguageToggle />
         <img className="mo-auth__logo" src={logoUrl} alt={t('logo')} />
         <h1 id="mo-auth-title" className="mo-auth__title">
           {title}

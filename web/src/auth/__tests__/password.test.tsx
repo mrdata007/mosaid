@@ -56,6 +56,23 @@ async function signInWith(user: ReturnType<typeof userEvent.setup>, login: strin
 }
 
 describe('password login on the "no device" screen', () => {
+  it('takes a prepared sheet through first sign-in without storing it between steps', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': session('no_device'),
+      'POST /v1/web/password/login': [{ status: 200, body: { next: 'prepare' } }, { status: 200, body: { needsPin: true } }],
+    });
+    await signInWith(user, LOGIN, SHEET);
+    const fields = screen.getAllByRole('textbox');
+    await user.type(fields[0]!, EMAIL);
+    await user.type(fields[1]!, EMAIL);
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    expect(screen.getByText(/recommencer avec la même fiche/)).toBeVisible();
+    await user.type(screen.getByLabelText('Nouveau mot de passe'), OWN);
+    await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeVisible();
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/password/login')).toHaveLength(2);
+  });
   it('shows the form with the password-manager hints', async () => {
     setup({ 'GET /v1/web/session': session('no_device') });
     expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();

@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
-import { PasswordLoginForm } from './PasswordLoginPage';
+import { SetupPage } from './SetupPage';
+import { PasswordLoginForm, type AccessSheet } from './PasswordLoginPage';
 import { PIN_LENGTH, PinField } from './PinField';
 import { RecoverLink } from './RecoveryPage';
 import { MAX_TRIES, useSession } from './session';
@@ -187,11 +188,13 @@ export function EnrolPage() {
 
 export function NoDevicePage() {
   const { t } = useTranslation('auth');
+  const [sheet, setSheet] = useState<AccessSheet | null>(null);
+  if (sheet) return <SetupPage sheet={sheet} onRestart={() => setSheet(null)} />;
   return (
     <AuthCard title={t('noDevice.title')}>
       <p className="mo-auth__help">{t('noDevice.help')}</p>
       {/* 0193: the access sheet (first connection) or the person's own password (a new computer) */}
-      <PasswordLoginForm />
+      <PasswordLoginForm onPrepare={setSheet} />
       <p className="mo-auth__hint mo-auth__hint--center">{t('noDevice.linkHelp')}</p>
       <RecoverLink />
     </AuthCard>

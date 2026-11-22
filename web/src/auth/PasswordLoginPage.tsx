@@ -26,7 +26,9 @@ export function passwordLoginError(e: unknown): string | null {
   return e instanceof ApiFailure ? (PASSWORD_ERRORS[e.code] ?? null) : null;
 }
 
-export function PasswordLoginForm() {
+export interface AccessSheet { login: string; password: string }
+
+export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessSheet) => void }) {
   const { t } = useTranslation('auth');
   const s = useSession();
   const loginId = useId();
@@ -45,7 +47,11 @@ export function PasswordLoginForm() {
     setBusy(true);
     setError(null);
     try {
-      await s.auth.passwordLogin(login.trim(), password);
+      const result = await s.auth.passwordLogin(login.trim(), password);
+      if (result.next === 'prepare') {
+        onPrepare({ login: login.trim(), password });
+        return;
+      }
       // needs_setup (an access sheet) or signed_out (type the PIN): the session says which
       await s.refresh();
     } catch (err) {

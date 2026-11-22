@@ -151,6 +151,8 @@ export const WebPasswordLoginBody = z.strictObject({ login: LoginIdentifier, pas
 export const WebPasswordLoginAnswer = z.strictObject({ next: z.enum(['setup', 'pin']) });
 /** POST /v1/web/setup — from the browser the sheet made (device cookie). */
 export const WebSetupBody = z.strictObject({ email: SetupEmail, password: PasswordInput });
+export const WebPreparedLoginAnswer = z.strictObject({ next: z.enum(['prepare', 'setup', 'pin']) });
+export const WebActivateBody = WebPasswordLoginBody.extend({ setup: WebSetupBody });
 export const WebSetupAnswer = z.strictObject({ needsPin: z.boolean() });
 export const WeakPasswordAnswer = z.strictObject({ code: z.literal('weak_password'), reason: PasswordProblem });
 /** POST /v1/auth/credentials — owner / users.manage, step-up; the password is in this answer only. */

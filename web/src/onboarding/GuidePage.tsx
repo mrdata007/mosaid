@@ -11,6 +11,7 @@ import { BuildingIcon, ClockIcon, InvoiceIcon, LayersIcon, PersonIcon, CameraPlu
 import { Loading } from '../views/states/states';
 import { guideDestination } from './destinations';
 import { isStaleGuide } from './eligibility';
+import { LanguageButtons } from '../i18n/LanguageSwitch';
 import { GuideHint } from './GuideHint';
 import { hideGuide, setGuideLater } from './status';
 import { useGuideStatus } from './useGuideStatus';
@@ -106,6 +107,7 @@ export function GuidePage() {
     <section className="mo-onboarding" aria-labelledby="onboarding-title">
       <div className="mo-onboarding__intro">
         <Link className="o-btn o-btn--secondary mo-onboarding__button" to={plan?.access === 'blocked' ? '/' : '/a/accueil/accueil'}>{t('back')}</Link>
+        <LanguageButtons />
         <h1 id="onboarding-title">{t('title')}</h1>
         {!forbidden && <p>{t('description')}</p>}
         {status && status.total > 0 && (
