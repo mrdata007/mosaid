@@ -71,6 +71,7 @@
     "delete": "Supprimer"
   },
   "form": {
+    "positiveQuantity": "Saisissez une quantité supérieure à zéro.",
     "save": "Enregistrer manuellement",
     "discard": "Ignorer les changements",
     "saved": "Enregistré",

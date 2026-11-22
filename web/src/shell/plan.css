@@ -177,3 +177,6 @@
   align-self: flex-start;
   text-decoration: none;
 }
+
+[data-customer] .o-plan-strip[data-tone="trial"] { background: #895928; color: #fff; }
+[data-customer] .o-plan-strip__close { min-inline-size: 44px; min-block-size: 44px; }
