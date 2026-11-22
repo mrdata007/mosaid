@@ -29,6 +29,7 @@ import type pointage from './fr/pointage.json';
 import type crm from './fr/crm.json';
 import type inbox from './fr/inbox.json';
 import type poste from './fr/poste.json';
+import type onboarding from './fr/onboarding.json';
 // The admin dashboard's catalogue (its own entry, src/admin/i18n.ts): typed here only, never loaded by the app.
 import type admin from './fr/admin.json';
 
@@ -53,6 +54,7 @@ type LazyCatalogues = {
   crm: typeof crm;
   inbox: typeof inbox;
   poste: typeof poste;
+  onboarding: typeof onboarding;
 };
 export type LazyNamespace = keyof LazyCatalogues;
 type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shell; plan: typeof plan; admin: typeof admin } & LazyCatalogues;
@@ -85,6 +87,7 @@ const AR_LOADERS: Record<LazyNamespace, () => Promise<{ default: Record<string, 
   crm: () => import('./ar/crm.json'),
   inbox: () => import('./ar/inbox.json'),
   poste: () => import('./ar/poste.json'),
+  onboarding: () => import('./ar/onboarding.json'),
 };
 
 const loadedNamespaces = new Set<LazyNamespace>();
