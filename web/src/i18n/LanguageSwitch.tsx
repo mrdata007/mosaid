@@ -14,14 +14,14 @@ const OPTIONS: { code: AppLanguage; label: string; lang: AppLanguage }[] = [
 
 function useAccountLanguage() {
   const session = useOptionalSession();
-  const { t } = useTranslation('common');
+  const { i18n } = useTranslation('common');
   const toast = useToast();
   return async (lng: AppLanguage) => {
     try {
       await setLanguage(lng);
       if (session?.view === 'signed_in') await session.auth.accountLanguage(lng);
     } catch {
-      toast.warning(t('states.mailLanguageSaveError'));
+      toast.warning(i18n.t('states.mailLanguageSaveError', { ns: 'common' }));
     }
   };
 }
