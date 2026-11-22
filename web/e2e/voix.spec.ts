@@ -31,15 +31,15 @@ async function open(page: Page): Promise<{ seen: SeenRequest[]; clips: string[] 
 }
 
 test.describe('Voix card (voice slice 5)', () => {
-  test('owner: one voice (Said), spend bar, ▶ plays the real Said clip, no voice choice', async ({ page }) => {
+  test('owner: one voice (Mosaid IA), spend bar, ▶ plays the real Mosaid IA clip, no voice choice', async ({ page }) => {
     const { seen, clips } = await open(page);
-    const play = page.getByRole('button', { name: /Écouter Said/ });
+    const play = page.getByRole('button', { name: /Écouter Mosaid IA/ });
     await expect(play).toBeVisible();
     expect(clips).toEqual([]); // nothing plays before a tap
     await play.click();
     await expect.poll(() => clips.length).toBeGreaterThan(0);
     expect(clips[0]).toMatch(/^\/voice-pack\/v1\/badr\/ary\/ary\.p\.voice\.sample\.0\.mp3$/);
-    await expect(page.getByRole('button', { name: /^Said/ })).toHaveCount(0); // no tile to choose
+    await expect(page.getByRole('button', { name: /^Mosaid IA/ })).toHaveCount(0); // no tile to choose
     expect(seen.filter((r) => r.path === '/v1/op/company.set_voice')).toHaveLength(0);
     await page.waitForLoadState('networkidle');
     await page.locator('.mo-voice').first().scrollIntoViewIfNeeded();
