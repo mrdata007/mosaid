@@ -21,7 +21,7 @@ Running in the background, no attention needed: the timezone-proof fixes for 6 t
 2. **Move keys to GitHub's encrypted Secrets** (Ali's yes on the list of names first). Company data stays off GitHub.
 3. Review and merge Codex **F1** Arabic emails, **F2** plan gate gaps and **F3** e-invoice discounts, when their READYs come.
 4. Codex **Phase A**: accountant export (after the ledger is merged).
-5. Codex **dashboards**: Astra's plan, lead OK, server part, screens.
+5. Codex **dashboards**: plan APPROVED 2026-11-22 (5fa565dc). Server part B1 now (plan.ts only after F2 is merged); screen part B2 only after the redesign fixes are merged.
 6. Codex **Phase B2**: bank accounts in the ledger.
 7. **Break-and-fix round 3** (Codex) on the new main.
 
