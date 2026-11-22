@@ -272,6 +272,7 @@ export const INVOICING_ENTRIES = [
                                       'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
+                                      'vatExemptionArticle', l.vat_exemption_article, 'vatExemptionReference', l.vat_exemption_reference,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id)
                                     ORDER BY l.position)
                                FROM public.invoice_lines l WHERE l.company_id = i.company_id AND l.invoice_id = i.id), '[]'::json))

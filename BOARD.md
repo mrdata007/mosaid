@@ -13,6 +13,10 @@ Last update: 2026-11-22.
 | 3 | **Ledger VAT fix** (1 centime moving between rates; 0317 done, Codex STOP on a late-allocation case → 0318 "declared amounts are frozen") | ERPNext session (`claude/ledger-vat-fix`, 0317 + 0318) | READY, lead pushes it, Codex re-reviews: SHIP |
 
 
+## Assigned migration ranges
+
+- Procurement intelligence Phase 1 (PR #7, Astra allocation) uses **0540** for the procurement projection, **0542** for the UBL source reader and **0543** for sales-line exemption articles and references, issued evidence, credit-note inheritance and the Article 145 posting check for every company. **0541** is retired. Ledger L2 keeps **0324** for accounting postings against the sales evidence.
+
 ## Next (in this order)
 
 0b. **Onboarding (Codex):** a once-per-person welcome animation at first sign-in, plus a 5-step "Premiers pas" guide for new companies (docs/handoff/2026-11-22-codex-onboarding.md, migrations 0530–0539). Astra's plan first; the build starts after the redesign fixes are merged. Wanted before test companies start.

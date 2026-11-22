@@ -1,4 +1,19 @@
 {
+  "pv": {
+    "upload": "Importer un extrait de PV",
+    "file": "Extrait de PV (PDF, Word ou HTML)",
+    "lot": "Lot",
+    "estimate": "Estimation TTC (DH)",
+    "category": "Catégorie",
+    "date": "Date du PV si absente du fichier",
+    "region": "Région",
+    "submit": "Vérifier le PV",
+    "verified": "PV enregistré. L’attributaire correspond au calcul.",
+    "review": "PV enregistré. Vérifiez le résultat du rapprochement.",
+    "size": "Utilisez un fichier de 1 octet à 12 Mio.",
+    "invalid": "Le PV est illisible ou incomplet. Vérifiez le lot et les données du document.",
+    "unavailable": "Import indisponible. Vous pouvez réessayer avec le même fichier."
+  },
   "app": "Marchés publics",
   "menu": {
     "ao-menu": "Appels d'offres",

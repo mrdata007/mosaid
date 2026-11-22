@@ -27,6 +27,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { CreditNoteDialog } from './factures.avoir';
+import { InvoiceExemptionDialog } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
 
@@ -167,10 +168,19 @@ const a = (id: string, extra: Partial<FormAction<Invoice>> = {}): FormAction<Inv
 
 const MANAGE = ['sales.manage'] as const;
 
+/** The posting refusal opens this dialog with the saved draft lines. */
+const exemptionAction: FormAction<Invoice> = {
+  id: 'vatExemption',
+  labelKey: 'ventes:factureExemption.open',
+  dialog: InvoiceExemptionDialog,
+  needs: MANAGE,
+};
+
 /** Demander la vérification: the first invoice of a customer waits for the Checker (text.check). */
 export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   needs: MANAGE,
   doneKey: k('checkRequested'),
+  errorDialogs: { vat_exemption_required: { titleKey: 'ventes:factureExemption.title', bodyKey: 'ventes:factureExemption.body', follow: exemptionAction } },
   run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
 });
 
@@ -184,6 +194,11 @@ export const postAction: FormAction<Invoice> = a('post', {
   errorDialogs: {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
     check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.body'), follow: requestCheckAction },
+    vat_exemption_required: {
+      titleKey: 'ventes:factureExemption.title',
+      bodyKey: 'ventes:factureExemption.body',
+      follow: exemptionAction,
+    },
   },
   errorKeys: {
     missing_mentions: k('errors.missing_mentions'),
@@ -328,7 +343,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (!r) return [];
     const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...release, stub('duplicate'), stub('delete'), stub('share')];
+    const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
   },
   smartButtons: invoiceSmartButtons,
   left: [
