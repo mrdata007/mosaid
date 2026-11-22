@@ -66,9 +66,9 @@ CREATE POLICY files_stock_destruction_select ON public.files FOR SELECT TO app_u
          AND app._stock_destruction_scan_access(id));
 
 -- Keep scans inside the existing private file store and its daily non-Drive upload limits.
-CREATE FUNCTION app.register_stock_destruction_scan(p_id uuid, p_mime text, p_bytes integer, p_sha256 text)
+CREATE FUNCTION app._register_stock_destruction_scan(p_id uuid, p_mime text, p_bytes integer, p_sha256 text)
   RETURNS uuid
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -114,9 +114,23 @@ CREATE FUNCTION app.register_stock_destruction_scan(p_id uuid, p_mime text, p_by
     RETURN p_id;
   END
   $$;
-ALTER FUNCTION app.register_stock_destruction_scan(uuid, text, integer, text) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app.register_stock_destruction_scan(uuid, text, integer, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.register_stock_destruction_scan(uuid, text, integer, text) TO app_user;
+ALTER FUNCTION app._register_stock_destruction_scan(uuid, text, integer, text) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._register_stock_destruction_scan(uuid, text, integer, text) FROM PUBLIC;
+-- The 0064 plain-file entry point also routes PV uploads through the stock.post guard.
+CREATE OR REPLACE FUNCTION app.register_file(p_id uuid, p_kind text, p_mime text, p_bytes integer, p_sha256 text)
+  RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF p_kind = 'stock_destruction' THEN
+      RETURN app._register_stock_destruction_scan(p_id, p_mime, p_bytes, p_sha256);
+    ELSIF p_kind = 'drive' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    RETURN app.register_file(p_id, p_kind, p_mime, p_bytes, p_sha256, 'none', NULL);
+  END
+  $$;
 
 -- Reserve this source so a manual movement cannot impersonate or reverse a recorded destruction.
 CREATE OR REPLACE FUNCTION app._system_source_types() RETURNS text[]

@@ -28,7 +28,7 @@ it('requires all evidence and books one valued withdrawal, rolling back unsucces
   const costs = async () => (await admin<{ qty: string; value: string }>(
     'SELECT total_qty_base::text AS qty, total_value_centimes::text AS value FROM item_costs WHERE item_id = $1', [item],
   ))[0];
-  await owner(`SELECT app.register_stock_destruction_scan($1, 'image/png', 30, repeat('a', 64))`, [scan]);
+  await owner(`SELECT app.register_file($1, 'stock_destruction', 'image/png', 30, repeat('a', 64))`, [scan]);
   await owner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 2, 701, 'test', NULL)`, [item, site]);
 
   for (const index of [6, 7, 8]) {
