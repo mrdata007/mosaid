@@ -3,6 +3,7 @@
 // (download, restore = a new version), the paper's type and dates (M-DO-31) and the log (owner / audit.view).
 // Buttons follow canWrite / canManage from drive_documents.get and the codes; a read-only company keeps
 // download only. The file is never fetched to draw anything: Aperçu / Télécharger open the file route on click.
+import { folderLabel } from './folder-label';
 import {
   driveDocumentsDeletePermanently,
   driveDocumentsGet,
@@ -37,7 +38,7 @@ import { Loading } from '../../views/states/states';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { uploadKey, uploadThen, withEvent, withEventGoneIsDone } from './events';
-import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, formatBytes, tagLabels, folderLabel, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
+import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, formatBytes, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
 import { useRecordLink } from '../useRecordLink';
 import { FileIcon } from './icons';
 import { downloadFile, openFile } from './open-file';
