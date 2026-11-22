@@ -6,8 +6,8 @@
 //     declared guard says (the answer comes from the database; the API only adds the shop rule)
 //   - plan gate (0060) over the whole registry: read-only -> every read op (the explicit list of
 //     read-ops.ts, or a read-sounding name) runs without account_read_only (catches a "read" that
-//     writes); devices.revoke and people.set_active with active=false (PLAN_READ_ONLY_WRITE_ALLOW)
-//     work, re-activating is refused; every other write is refused, and
+//     writes). Personal dashboards, device revocation and deactivation still work; reactivation
+//     and every other write are refused, and
 //     one write per module changes no row; blocked -> every op but PLAN_BLOCKED_ALLOW answers
 //     account_blocked (devices.revoke included)
 //   - round trip with real logins: an admin (users.manage) adds a person, enrols her phone, resets
@@ -1356,8 +1356,11 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 
-  it('read-only (trial ended 5 days ago): every read op runs; devices.revoke works; every other write is refused (one per module changes no row)', async () => {
-    expect([...PLAN_READ_ONLY_WRITE_ALLOW]).toEqual(['devices.revoke', 'people.set_active']);
+  it('read-only (trial ended 5 days ago): reads and named personal/security writes run; other writes are refused (one per module changes no row)', async () => {
+    expect([...PLAN_READ_ONLY_WRITE_ALLOW].sort()).toEqual([
+      'dashboards.create', 'dashboards.delete', 'dashboards.list', 'dashboards.rename', 'dashboards.reorder',
+      'dashboards.reset', 'dashboards.save_layout', 'dashboards.select', 'devices.revoke', 'people.set_active',
+    ]);
     await setEnd(-5);
     try {
       const k = tok(A, 'owner');
@@ -1382,8 +1385,10 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
           expect([name, again]).toEqual([name, { status: 403, body: { code: 'account_read_only' } }]);
         } else if (PLAN_READ_ONLY_WRITE_ALLOW.includes(name)) {
           expect([name, res.status]).toEqual([name, 200]);
-          const d = await t.asAdmin((q) => q<{ r: boolean }>('SELECT revoked_at IS NOT NULL AS r FROM enrolled_devices WHERE id = $1', [(body as { deviceId: string }).deviceId]));
-          expect(d[0]!.r).toBe(true);
+          if (name === 'devices.revoke') {
+            const d = await t.asAdmin((q) => q<{ r: boolean }>('SELECT revoked_at IS NOT NULL AS r FROM enrolled_devices WHERE id = $1', [(body as { deviceId: string }).deviceId]));
+            expect(d[0]!.r).toBe(true);
+          }
         } else if (res.status === 200) {
           writesPassed.push(name);
         }

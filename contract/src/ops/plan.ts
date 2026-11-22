@@ -34,13 +34,16 @@ export const planStatus = defineOp({
 /** The ops a BLOCKED company may still run (the lock page needs them). Pinned by api/test/plan-trial.test.ts. */
 export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze(['plan.status', 'me.permissions', 'me.company']);
 
-/**
- * The only writes a READ-ONLY company may still make (never when blocked), each with its own rule in
- * planReadOnlyWriteAllowed: devices.revoke (a lost or stolen phone), people.set_active ONLY with
- * active = false (removing a person; re-activating stays refused). Their permission / PIN rules are
- * unchanged. Pinned by api/test/setup-ops.test.ts and api/test/plan-trial.test.ts.
- */
-export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze(['devices.revoke', 'people.set_active']);
+// Personal layout only. Even list may initialize a member's default dashboard and receipt.
+const PERSONAL_DASHBOARD_WRITES: readonly string[] = Object.freeze([
+  'dashboards.list', 'dashboards.create', 'dashboards.select', 'dashboards.rename',
+  'dashboards.reorder', 'dashboards.save_layout', 'dashboards.reset', 'dashboards.delete',
+]);
+
+/** Direct writes permitted on a read-only company. Blocked access still takes precedence. */
+export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze([
+  'devices.revoke', 'people.set_active', ...PERSONAL_DASHBOARD_WRITES,
+]);
 
 /** True when this op with this (already validated) input may write for a read-only company. */
 export function planReadOnlyWriteAllowed(opName: string, input: unknown): boolean {
@@ -48,9 +51,8 @@ export function planReadOnlyWriteAllowed(opName: string, input: unknown): boolea
   if (opName === 'people.set_active') {
     return typeof input === 'object' && input !== null && (input as { active?: unknown }).active === false;
   }
-  return false;
+  return PERSONAL_DASHBOARD_WRITES.includes(opName);
 }
-
 
 export const PLAN_TIER_RANK: Record<PlanTierValue, number> = {
   atelier: 1,

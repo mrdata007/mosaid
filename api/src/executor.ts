@@ -185,9 +185,8 @@ export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOpt
   if (access === 'full') return 'full';
   if (opts.requireFullPlan) throw new ApiError(403, access === 'read_only' ? 'account_read_only' : 'account_blocked');
   if (access === 'read_only') {
-    // Writes stay possible only for PLAN_READ_ONLY_WRITE_ALLOW (devices.revoke; people.set_active
-    // with active = false, checked on the validated input) and the PDF route's own file
-    // registration; everything else runs in a READ ONLY transaction.
+    // Direct write exceptions are named in the contract; the PDF route also registers its file.
+    // A normal batch enters READ ONLY, which its later steps cannot relax.
     if (!opts.allowWriteWhenReadOnly && !planReadOnlyWriteAllowed(opName, input)) await conn.query('SET TRANSACTION READ ONLY');
     return 'read_only';
   }
