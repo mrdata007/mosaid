@@ -226,7 +226,7 @@ BEGIN
     SELECT * INTO STRICT inv FROM public.invoices WHERE company_id=p.company_id AND id=doc FOR UPDATE;
     issued:=inv.invoice_date; total:=inv.ttc_centimes; tax:=inv.vat_centimes; op:=inv.cgi_operation; is_invoice:=inv.kind='invoice';
   END IF;
-  IF NOT is_invoice OR p.paid_on<DATE '2026-01-01' OR issued<DATE '2026-01-01' THEN
+  IF NOT is_invoice OR p.paid_on<DATE '2026-01-01' THEN
     IF evidence<>'{}' THEN RAISE EXCEPTION 'invalid_event'; END IF;
     NEW.fiscal_evidence:=NULL; RETURN NEW;
   END IF;
@@ -276,7 +276,12 @@ BEGIN
   cited:=nullif(btrim(evidence->>'certificate_ref'),'');
   IF (result->>'ras')::bigint>0 AND cited IS NULL THEN RAISE EXCEPTION 'ras_certificate_required'; END IF;
   NEW.fiscal_evidence:=result||jsonb_build_object('terms',terms,'document_total',total,'certificate_ref',cited,
-    'applied_on',greatest(issued,p.paid_on));
+    'applied_on',greatest(issued,p.paid_on),
+    -- 0318 owns the rounded per-rate shares of a previously filed payment stream.
+    -- An ordinary transfer against it has no statutory adjustment to substitute.
+    'preserve_filed_split',p.direction='out' AND p.method<>'cash' AND (result->>'ras')::bigint=0
+      AND (result->>'excluded')::bigint=0 AND EXISTS (SELECT 1 FROM public.payment_allocations earlier
+        WHERE earlier.company_id=p.company_id AND earlier.supplier_invoice_id=doc AND earlier.fiscal_evidence IS NULL));
   RETURN NEW;
 END $$;
 CREATE TRIGGER cgi_settlement BEFORE INSERT ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_allocation();

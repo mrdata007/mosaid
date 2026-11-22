@@ -25,11 +25,11 @@ async function company(live = true) {
   await owner(c, "SELECT app.post_cash_movement($1,'opening',10000000,$2)", [box!.id, date]);
   return { c, box: box!.id };
 }
-async function bill(c: InvoicingCo, operation = 'GOODS', gross = 600000, vat = 100000) {
+async function bill(c: InvoicingCo, operation = 'GOODS', gross = 600000, vat = 100000, issuedOn = date) {
   const header = {
     supplier_id: c.p.supplier,
     supplier_ref: randomUUID(),
-    invoice_date: date,
+    invoice_date: issuedOn,
     total_centimes: gross,
     vat_centimes: vat,
   };
@@ -349,4 +349,14 @@ it('evaluates an advance against the ARF at payment and dates the certificate to
   expect(
     await admin('SELECT withheld_on::text AS day FROM ledger_vat_withholdings WHERE settlement_allocation_id=$1', [allocation.id]),
   ).toEqual([{ day: date }]);
+});
+
+it('assesses a new settlement on a prior-year invoice from its frozen VAT and the actual payment date', async () => {
+  const { c, box } = await company(false);
+  const purchase = await bill(c, 'GOODS', 600000, 100000, '2025-12-28');
+  const cash = await record(c, 'out', purchase, 600000, {}, box);
+  expect(await fact(cash)).toMatchObject({ gross: 600000, recovered: 83333, lost: 16667 });
+  const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000, '2025-12-30');
+  const net = await record(c, 'out', works, 100000, { gross_centimes: 120000, certificate_ref: 'Y-117' });
+  expect(await fact(net)).toMatchObject({ gross: 120000, net: 100000, ras: 20000 });
 });

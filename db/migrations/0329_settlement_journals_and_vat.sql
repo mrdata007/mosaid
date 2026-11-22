@@ -744,6 +744,7 @@ BEGIN
    coalesce(t.vat,h.model_vat),coalesce(t.lost,h.model_lost),h.bill_basis,h.cash_excess
  FROM app._ledger_vat_historical_state(p_company,p_as_of,p_known_at,p_omit) h
  LEFT JOIN public.payment_allocations a ON (a.company_id,a.id)=(p_company,h.aid)
+   AND NOT coalesce((a.fiscal_evidence->>'preserve_filed_split')::boolean,false)
  LEFT JOIN LATERAL (
    SELECT sum(x.ht)::bigint AS ht,sum(x.vat-x.excluded)::bigint AS vat,sum(x.lost)::bigint AS lost
    FROM jsonb_to_recordset(a.fiscal_evidence->'lines') x(rate_bp int,assets boolean,ht bigint,vat bigint,lost bigint,excluded bigint)
