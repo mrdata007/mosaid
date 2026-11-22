@@ -100,6 +100,8 @@ const lazyUsed = (files: Iterable<string>) => {
 const MAIN = join(SRC, 'main.tsx');
 const EAGER = closure([MAIN], false);
 const isLabelSource = (f: string) => /^apps\/(registry|[^/]+\/app)\.ts$/.test(rel(f));
+// These are independently lazy, including when linked from another lazy screen. Each registers its own catalogue.
+const ISOLATED = ['onboarding/GuideHint.tsx', 'views/import/ImportRoute.tsx'].map((f) => join(SRC, f));
 
 const APP_TSX = join(SRC, 'App.tsx');
 /** The screens entry of each app: the import() of its loadScreens. */
@@ -121,8 +123,8 @@ describe('lazy app catalogues', () => {
     expect(screensEntries().length).toBe(APPS.filter((a) => a.loadScreens).length);
   });
 
-  it.each(lazyEntries().map((f) => [rel(f), f]))('%s adds, first, every lazy catalogue it reads', (_name, entry) => {
-    const files = closure([entry], true, EAGER);
+  it.each([...new Set([...lazyEntries(), ...ISOLATED])].map((f) => [rel(f), f]))('%s adds, first, every lazy catalogue it reads', (_name, entry) => {
+    const files = closure([entry], true, new Set([...EAGER, ...ISOLATED.filter((f) => f !== entry)]));
     const used = lazyUsed(files);
     for (const [ns, by] of used) if (by.every((f) => VIEW_USERS[f]?.includes(ns))) used.delete(ns);
     const imp = importsOf(entry).static;
@@ -145,7 +147,7 @@ describe('lazy app catalogues', () => {
   });
 
   it('the shared view engines read no app catalogue (but the guarded ones)', () => {
-    const files = closure(importsOf(APP_TSX).dynamic, true, EAGER);
+    const files = closure(importsOf(APP_TSX).dynamic, true, new Set([...EAGER, ...ISOLATED]));
     const bad: string[] = [];
     for (const [ns, by] of lazyUsed(files)) if (ns !== 'views') for (const f of by) if (!VIEW_USERS[f]?.includes(ns)) bad.push(`${f} reads ${ns}`);
     expect(bad).toEqual([]);

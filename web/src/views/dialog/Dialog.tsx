@@ -10,6 +10,7 @@ export interface DialogButton {
   label: string;
   onClick: () => void;
   primary?: boolean;
+  destructive?: boolean;
   disabled?: boolean;
   /** Drawn inert in the replica build only (e.g. the e-mail composer's Envoyer: no e-mail is ever sent). */
   stub?: boolean;
@@ -71,6 +72,7 @@ export function Dialog({ title, children, buttons, onClose, centered }: { title:
                 key={b.label}
                 type="button"
                 className={b.primary ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
+                data-destructive={b.destructive || undefined}
                 disabled={b.disabled}
                 aria-disabled={b.stub || undefined}
                 onClick={b.stub ? undefined : b.onClick}

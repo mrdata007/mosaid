@@ -2,7 +2,7 @@
 // the general page (no e-mail invitation), people (role change with the PIN asked again, a new device by a one-time
 // link + QR shown on screen), roles (ticks pull in what they require, a shop phone role takes draft codes only),
 // devices (kind, revoke with the PIN) and a new person.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { activityTypesList, companySetConstructionPack, CONSTRUCTION_PACK_CODES, devicesList, meCompany, mePermissions } from '@erp/contract';
 import { failure, fixture } from '../src/api/transport';
 import { DEMO_ACTIVITY_TYPES } from '../src/apps/chatter-fixtures';

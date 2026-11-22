@@ -7,7 +7,7 @@
 // no Odoo reference) of M-MP-01 board, M-MP-02 list, M-MP-10 form at both sizes. W10b: M-MP-40 cautions ("Argent
 // bloqué en banque" from the server, the caution set up and sent to the Checker), M-MP-03 Échéances, Pièces à
 // renouveler, M-MP-90 Configuration, with their baselines (the Checker's side is in verification.spec.ts).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions, tendersMarkSubmitted } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
@@ -53,6 +53,16 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     await expect(page.getByRole('cell', { name: 'AO 14/2026' })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot(`mp-02-list-${size()}.png`);
+    if (size() === 'phone') {
+      const summary = page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' }).locator('.tender-row-detail');
+      await expect(summary).toContainText('Office Démo de Formation');
+      await expect(summary).toContainText(/90\s?000,00\s?DH/);
+      await expect(summary).toContainText('J-2');
+    }
+    await page.locator('.tender-overview').getByRole('link', { name: 'Échéances' }).click();
+    await expect(page).toHaveURL(/\/marches\/echeances$/);
+    await page.locator('.design-back').click();
+    await expect(page).toHaveURL(/\/appels-offres\?view=list$/);
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
     await expect(page.getByRole('list', { name: 'Prêt à déposer ?' }).getByText('Caution provisoire active')).toBeVisible();
     await settle(page);

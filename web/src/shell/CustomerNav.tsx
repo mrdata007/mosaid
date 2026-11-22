@@ -39,6 +39,7 @@ function Appearance() {
           }}
         >
           <img src={mode === 'light' ? sun : moon} alt={''} />
+          <span className="design-hdr-label">{t(`${mode}Short`)}</span>
         </button>
       ))}
     </div>
@@ -46,14 +47,13 @@ function Appearance() {
 }
 
 export function CustomerNav({ utilities, sections, search }: { utilities: ReactNode; sections: ReactNode; search: () => void }) {
-  const { t, i18n } = useTranslation('shell');
+  const { t } = useTranslation('shell');
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const label = useLabel();
   const session = useSession();
   const loc = useLocation();
   const navigate = useNavigate();
-  const [today] = useState(() => new Date());
   const wide = !useMediaQuery('(width < 64em)');
   const match = useMatch('/a/:app/:action/*');
   const allowed = visibleApps(apps, granted);
@@ -115,14 +115,6 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
               title
             )}
           </strong>
-          {grid || app?.id === 'accueil' ? (
-            <time>
-              {new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', {
-                dateStyle: 'long',
-                timeZone: 'Africa/Casablanca',
-              }).format(today)}
-            </time>
-          ) : null}
         </div>
         <button className="design-search" type="button" onClick={search} aria-label={t('search.menu')}>
           <SearchIcon />

@@ -28,7 +28,7 @@ export interface VoiceDeps {
 export const VOICES: readonly VoiceKey[] = ['badr'];
 const LANGS: readonly Lang[] = ['ary', 'fr'];
 /** The voices' own names (not translated). */
-const NAME: Record<VoiceKey, string> = { badr: 'Said' };
+const NAME: Record<VoiceKey, string> = { badr: 'Mosaid IA' };
 
 /** The spend bar colour: green under 80 % of the cap, orange from 80 %, red at 100 %. */
 export function spendLevel(spentMicroUsd: number, capMicroUsd: number): 'ok' | 'warn' | 'over' {

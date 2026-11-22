@@ -17,6 +17,21 @@ export function formatNumber2(value: number): string {
     .join('');
 }
 
+const number0 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0, useGrouping: true });
+
+/** A whole number the same way as money: narrow no-break space between thousands (chart axes, counts). */
+export function formatNumber0(value: number): string {
+  return number0
+    .formatToParts(value)
+    .map((p) => (p.type === 'group' ? GROUP : p.type === 'minusSign' ? '-' : p.value))
+    .join('');
+}
+
+/** The long date of the header in the active language: ar-MA in Arabic, fr-MA otherwise (Casablanca day). */
+export function formatLongDate(date: Date, language: string): string {
+  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long', timeZone: 'Africa/Casablanca' }).format(date);
+}
+
 export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string {
   if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');
   return `${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`;

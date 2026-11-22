@@ -24,6 +24,7 @@ import {
   RECOVERY_CODE_SECONDS,
   WebAccountEmailAnswer,
   WebAccountEmailBody,
+  WebAccountLanguageBody,
   WebAccountPasswordBody,
   WebPasswordResetFinishBody,
   WebPasswordResetStartBody,
@@ -114,6 +115,19 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): 
     const out = WebAccountEmailAnswer.safeParse({ status });
     if (!out.success) throw new Error('set_my_email_answer');
     return out.data;
+  });
+
+  app.post('/v1/web/account/language', { config: authPerIp }, async (req) => {
+    const token = cookieValue(req, cookies.session);
+    if (!token) throw new ApiError(401, 'no_session');
+    const { language } = parse(WebAccountLanguageBody, req.body);
+    await inTransaction(pool, async (conn) => {
+      const s = await deps.sessions(conn, token);
+      if (!s) throw new ApiError(401, 'no_session');
+      await setUserContext(conn, s);
+      await conn.query('SELECT app.set_my_preferred_language($1)', [language]);
+    });
+    return { ok: true };
   });
 
   app.post('/v1/web/account/password', { config: pwPerIp }, async (req, reply) => {

@@ -2,11 +2,13 @@
 // every op answered by invented fixtures: the owner, a sales person and the Checker see different tiles; a figure
 // the server sends as null is never drawn (no 0 in its place); a tile opens its list; "Ouvrir cette page à la
 // connexion" makes / land on Accueil after a reload.
-import { voiceChatStatus } from '@erp/contract';
+import { accountingDashboard, voiceChatStatus } from '@erp/contract';
 import { fixture } from '../src/api/transport';
-import { expect, test, type Page } from '@playwright/test';
-import { ACCUEIL_NOW, accueilServer, CHECKER_ONLY, OWNER, VENTES_ONLY } from '../src/apps/accueil/fixtures';
-import { defaultOps, mockApi, type SeenRequest } from './mock-api';
+import { expect, test, type Page } from './settled';
+import { ACCUEIL_NOW, accueilServer, CHECKER_ONLY, dashboardFor, OWNER, VENTES_ONLY } from '../src/apps/accueil/fixtures';
+import { SESSION_PROOF_HEADER } from '../src/onboarding/eligibility';
+import { GUIDE_TEST_PROOF, guideServer } from '../src/onboarding/fixtures';
+import { defaultOps, mockApi, signedIn, type SeenRequest } from './mock-api';
 
 async function open(page: Page, path: string, permissions: string[]): Promise<SeenRequest[]> {
   await page.clock.setFixedTime(new Date(ACCUEIL_NOW));
@@ -27,6 +29,83 @@ async function settle(page: Page) {
 const tiles = (page: Page) => page.locator('.o-accueil__grid [data-tile]');
 const ids = async (page: Page) => tiles(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-tile')));
 const asked = (seen: SeenRequest[], op: string) => seen.some((r) => r.path === `/v1/op/${op}`);
+const voiceOn = fixture(voiceChatStatus, {
+  available: true, on: true, isOwner: true, monthSecondsLeft: 1200,
+  daySecondsLeft: 300, busy: false, budgetBlocked: false,
+});
+
+test.describe('Premiers pas placement', () => {
+  const scenarios = [
+    { hidden: false, overdue: true },
+    { hidden: false, overdue: false },
+    { hidden: true, overdue: true },
+    { hidden: true, overdue: false },
+  ];
+  for (const { hidden, overdue } of scenarios) {
+    test(`guide ${hidden ? 'hidden' : 'eligible'}, ${overdue ? 'overdue' : 'calm'} Accueil`, async ({ page, isMobile }) => {
+      const dashboard = dashboardFor(OWNER);
+      if (!overdue && dashboard.sales) dashboard.sales.overdue = { count: 0, centimes: 0 };
+      await mockApi(page, {
+        permissions: OWNER,
+        first: [
+          voiceOn,
+          fixture(accountingDashboard, dashboard),
+          ...accueilServer(OWNER).filter(({ op }) => op !== accountingDashboard),
+          ...guideServer({ hidden }),
+        ],
+        routes: {
+          ...signedIn,
+          'GET /v1/web/session': {
+            status: 200,
+            body: { state: 'signed_in', displayName: 'Samir Démo' },
+            headers: new Headers({ [SESSION_PROOF_HEADER]: GUIDE_TEST_PROOF }),
+          },
+        },
+      });
+      await page.goto('/a/accueil/accueil' + (isMobile ? '?lang=ar' : ''));
+      await expect(page.locator('html')).toHaveAttribute('dir', isMobile ? 'rtl' : 'ltr');
+      await expect(tiles(page)).toHaveCount(9);
+      await expect(page.locator('.design-heading time')).toHaveCount(0);
+      await settle(page);
+      const main = page.locator('.design-work-main');
+      const guide = main.locator('.mo-onboarding__card');
+      const strip = main.locator('.design-strip');
+      const metrics = main.locator('.design-metrics');
+      const profile = page.locator('.design-work-side .design-profile');
+      const said = page.locator('.design-work-side .design-said');
+      await expect(guide).toHaveCount(hidden ? 0 : 1);
+      await expect(strip).toHaveCount(overdue ? 1 : 0);
+      await expect(said).toBeVisible();
+      if (overdue) {
+        await expect(strip).toHaveAttribute('data-urgent', '');
+        await expect(strip.getByRole('link')).toHaveAttribute('href', '/a/comptabilite/factures?f=overdue');
+      }
+      const first = hidden ? (overdue ? strip : metrics) : guide;
+      await expect(first).toHaveJSProperty('previousElementSibling', null);
+      const firstBox = (await first.boundingBox())!;
+      const metricsBox = (await metrics.boundingBox())!;
+      if (!hidden && overdue) {
+        const stripBox = (await strip.boundingBox())!;
+        expect(firstBox.y + firstBox.height).toBeLessThan(stripBox.y);
+        expect(stripBox.y + stripBox.height).toBeLessThan(metricsBox.y);
+      } else if (!hidden || overdue) {
+        expect(firstBox.y + firstBox.height).toBeLessThan(metricsBox.y);
+      }
+      if (isMobile) {
+        const workspace = (await page.locator('.design-workspace').boundingBox())!;
+        const saidBox = (await said.boundingBox())!;
+        const top = hidden && !overdue ? saidBox : firstBox;
+        expect(Math.abs(top.y - workspace.y)).toBeLessThan(1);
+        expect(top.width).toBeCloseTo(workspace.width, 0);
+        if (top === firstBox) expect(firstBox.y + firstBox.height).toBeLessThan(saidBox.y);
+      } else {
+        const profileBox = (await profile.boundingBox())!;
+        expect(Math.abs(firstBox.y - profileBox.y)).toBeLessThan(1);
+        expect(firstBox.x + firstBox.width).toBeLessThan(profileBox.x);
+      }
+    });
+  }
+});
 
 test.describe('M-AC-01 Accueil by right', () => {
   test('owner: the nine tiles, first in the app grid, each figure from the server', async ({ page }) => {
@@ -111,7 +190,7 @@ test.describe('M-AC-02 tiles open their list, start page', () => {
 
 test('the Mosaid IA card has a single mic, asks before starting, and follows the banner on phone', async ({ page, isMobile }) => {
   const seen = await mockApi(page, {
-    first: [fixture(voiceChatStatus, { available: true, on: true, isOwner: true, monthSecondsLeft: 1200, daySecondsLeft: 300, busy: false, budgetBlocked: false }), ...accueilServer(OWNER)],
+    first: [voiceOn, ...accueilServer(OWNER)],
     permissions: OWNER,
   });
   await page.goto('/a/accueil/accueil?lang=ar');
@@ -121,7 +200,7 @@ test('the Mosaid IA card has a single mic, asks before starting, and follows the
   await expect(mic).toBeVisible();
   await expect(page.locator('.design-profile h2')).toHaveText('Samir Démo');
   if (isMobile) {
-    const banner = await page.locator('.design-banner').boundingBox();
+    const banner = await page.locator('.design-strip').boundingBox();
     const card = await page.locator('.design-said').boundingBox();
     const metrics = await page.locator('.design-metrics').boundingBox();
     expect(card!.y).toBeGreaterThanOrEqual(banner!.y + banner!.height - 1);

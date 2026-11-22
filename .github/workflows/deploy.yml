@@ -1,0 +1,88 @@
+# Mosaid deploy: the same steps the lead ran by hand (docs: STATUS.md "Deploy procedure").
+# It only starts by hand (Actions > Deploy > Run workflow) and ONLY when Ali (mrdata007) clicked it:
+# the first step refuses any other account (the free plan has no required-reviewer rule).
+# Secrets (GitHub > Settings > Secrets and variables > Actions, environment "production"):
+#   DEPLOY_SSH_KEY      private key of a deploy-only key pair (its public key is on the server)
+#   DEPLOY_HOST         the server address
+#   DEPLOY_KNOWN_HOSTS  the server's host key line (ssh-keyscan), so the first connection is verified
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch to deploy (normally main)'
+        required: true
+        default: main
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to the live server
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: Only Ali can deploy
+        if: github.actor != 'mrdata007' || github.triggering_actor != 'mrdata007'
+        run: |
+          echo "Deploys are started by Ali (mrdata007) only. This run was started by ${{ github.triggering_actor }}."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+      - name: Refuse anything but a commit that is on main
+        run: |
+          git fetch --no-tags --depth=200 origin main
+          git merge-base --is-ancestor HEAD origin/main || { echo "Only commits on main can be deployed."; exit 1; }
+      - name: SSH setup
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+      - name: Package and upload
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          H=$(git rev-parse --short=8 HEAD)
+          echo "H=$H" >> "$GITHUB_ENV"
+          git archive --format=tar.gz -o "mosaid-$H.tgz" HEAD
+          scp -i ~/.ssh/deploy -o BatchMode=yes "mosaid-$H.tgz" "root@$HOST:/opt/mosaid-$H.tgz"
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" "gzip -t /opt/mosaid-$H.tgz"
+      - name: Backup, switch, install, live checks, backup
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        # The script goes up as a file and runs with stdin closed: fed through `bash -s`, the first
+        # docker command read the rest of the script as its own input, so switch/install/checks never
+        # ran and the step still passed (2026-11-22). The final marker line proves the script finished.
+        run: |
+          cat > "deploy-$H.sh" <<'REMOTE'
+          set -euo pipefail
+          H="$1"
+          cd /opt/mosaid-src && bash deploy/mosaid.sh backup | tail -1
+          mkdir -p /opt/_old
+          mv /opt/mosaid-src "/opt/_old/mosaid-src-before-$H-$(date +%s)"
+          mkdir /opt/mosaid-src && tar -xzf "/opt/mosaid-$H.tgz" -C /opt/mosaid-src
+          cd /opt/mosaid-src
+          bash deploy/install.sh > "/root/install-$H.log" 2>&1 || { echo "install failed, see /root/install-$H.log"; tail -30 "/root/install-$H.log"; exit 1; }
+          docker compose -p mosaid ps --format '{{.Service}} {{.Status}}'
+          MOSAID_ENV_FILE=/etc/mosaid/mosaid.env bash deploy/mosaid.sh smoke | tail -25
+          bash deploy/mosaid.sh backup | tail -1
+          echo "DEPLOY-FINISHED $H"
+          REMOTE
+          scp -i ~/.ssh/deploy -o BatchMode=yes "deploy-$H.sh" "root@$HOST:/opt/deploy-$H.sh"
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" bash "/opt/deploy-$H.sh" "$H" < /dev/null | tee remote.log
+          grep -qx "DEPLOY-FINISHED $H" remote.log || { echo "The remote script did not finish."; exit 1; }
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/deploy

@@ -225,7 +225,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       { id: 'qty', labelKey: 'ventes:commandeForm.line.qty', widget: 'number', width: 94, get: (l) => l.qty },
       { id: 'delivered', labelKey: 'ventes:commandeForm.line.delivered', widget: 'number', width: 94, get: (l) => l.delivered },
       { id: 'invoiced', labelKey: 'ventes:commandeForm.line.invoiced', widget: 'number', width: 94, get: (l) => l.invoiced },
-      { id: 'unit', labelKey: 'ventes:commandeForm.line.unit', widget: 'selection', width: 53, get: (l) => l.unitId, useOptions: useUnitOptions },
+      { id: 'unit', labelKey: 'ventes:commandeForm.line.unit', widget: 'selection', width: 96, get: (l) => l.unitId, useOptions: useUnitOptions },
       // I-103 / I-104 (optional, hidden): the line's unit when it is a packaging, and its quantity
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },

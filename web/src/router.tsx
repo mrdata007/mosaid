@@ -4,7 +4,7 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { SessionLoading } from './auth/pages';
-import { ActionPage } from './shell/ActionPage';
+import { Loading } from './views/states/states';
 import { HomeGrid } from './shell/HomeGrid';
 import { HomeStart } from './apps/accueil/start';
 import { RouteError, Shell } from './shell/Shell';
@@ -15,6 +15,15 @@ import { CONSENT_PATH } from './connect/ConsentNoDevice';
 const ConsentPage = lazy(() => import('./connect/ConsentPage').then((m) => ({ default: m.ConsentPage })));
 // 0194: "Mon profil" (own e-mail, password), its own chunk
 const ProfilePage = lazy(() => import('./shell/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+
+// Action screens have their own lazy modules. The shared action frame also belongs only to those routes.
+const ActionPage = lazy(() => import('./shell/ActionPage').then((m) => ({ default: m.ActionPage })));
+
+function ActionRoute({ sub }: { sub?: 'preview' }) {
+  return <Suspense fallback={<Loading rows={6} />}><ActionPage sub={sub} /></Suspense>;
+}
+
+const GuidePage = lazy(() => import('./onboarding/GuidePage').then((m) => ({ default: m.GuidePage })));
 
 export function appRoutes(): RouteObject[] {
   return [
@@ -35,10 +44,11 @@ export function appRoutes(): RouteObject[] {
         // Accueil for a person who chose it (apps/accueil/start.tsx), else the app grid
         { index: true, element: <HomeStart /> },
         { path: 'apps', element: <HomeGrid /> },
-        { path: 'a/:app/:action', element: <ActionPage /> },
-        { path: 'a/:app/:action/:recordId', element: <ActionPage /> },
+        { path: 'a/:app/:action', element: <ActionRoute /> },
+        { path: 'a/:app/:action/:recordId', element: <ActionRoute /> },
         // J12: the document as the customer would see it, inside the app only (no public link)
-        { path: 'a/:app/:action/:recordId/apercu', element: <ActionPage sub="preview" /> },
+        { path: 'a/:app/:action/:recordId/apercu', element: <ActionRoute sub="preview" /> },
+        { path: 'premiers-pas', element: <Suspense fallback={<SessionLoading />}><GuidePage /></Suspense> },
         { path: 'abonnement', element: <SubscriptionPage /> },
         {
           path: 'profil',

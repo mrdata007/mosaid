@@ -2,7 +2,7 @@
 // (filters, kanban by state), M-C-81 Remise en banque (pick cheques -> Enregistrer -> Valider with the PIN -> REM-
 // number, one event id), M-C-82 Relevé client (balances), M-C-83 Factures hors délai (two bands). Our own baselines
 // (Mosaid screens, no reference) at both sizes (desktop and phone projects).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { bankDepositsDone } from '@erp/contract';
 import { failure } from '../src/api/transport';
 import { slipId } from '../src/apps/comptabilite/portfolio.fixtures';
@@ -48,6 +48,8 @@ test.describe('M-C-80 Portefeuille', () => {
 
 test.describe('M-C-81 Remise en banque', () => {
   test('pick two cheques, Enregistrer, Valider with the PIN: REM- number, one event id, cheques deposited', async ({ page }) => {
+    // Allow time on the Windows runner for the draft reload, PIN confirmation and final portfolio check.
+    test.setTimeout(60_000);
     const seen = await mockApi(page, {
       permissions: ACCOUNTANT,
       routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },

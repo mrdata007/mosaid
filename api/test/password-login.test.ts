@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { defineOp, z } from '@erp/contract';
+import { defineOp, WebLoginAnswer, WebSessionAnswer, WebSessionAnswerWithWelcome, z } from '@erp/contract';
 import { ROLES, seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { makePinHasher } from '../src/auth/pin.js';
@@ -17,6 +17,7 @@ import { pgPool, type DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
 import { runOp } from '../src/executor.js';
 import { dbSessions } from '../src/auth/session.js';
+import { SESSION_PROOF_HEADER } from '../src/auth/session-proof.js';
 import { INTERNAL_REGISTRY, registerOp, REGISTRY, type Registry } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import type { Config } from '../src/config.js';
@@ -109,6 +110,7 @@ interface Res {
   status: number;
   body: Record<string, unknown>;
   setCookies: { name: string; value: string; raw: string }[];
+  sessionProof: string;
 }
 
 class Browser {
@@ -143,7 +145,7 @@ class Browser {
     } catch {
       body = {};
     }
-    return { status: res.statusCode, body, setCookies };
+    return { status: res.statusCode, body, setCookies, sessionProof: String(res.headers[SESSION_PROOF_HEADER] ?? '') };
   }
   post(url: string, payload: object = {}, o?: Parameters<Browser['req']>[3]) {
     return this.req('POST', url, payload, o);
@@ -242,18 +244,29 @@ describe('first connection end to end (T5)', () => {
     expect(dev.raw).toMatch(/Secure/);
     expect(dev.raw).toMatch(/SameSite=Strict/);
     expect(JSON.stringify(l.body)).not.toContain(dev.value);
-    expect((await b.get('/v1/web/session')).body).toMatchObject({ state: 'needs_setup' });
+    expect((await b.get('/v1/web/session?welcome=1')).body).toMatchObject({ state: 'needs_setup' });
     // Nothing opens before the set-up: no PIN, no login, no session, every op 401.
     expect(await b.post('/v1/web/pin', { pin: '274819' })).toMatchObject({ status: 401, body: { code: 'pin_not_allowed' } });
     expect(await b.post('/v1/web/login', { pin: '274819' })).toMatchObject({ status: 401 });
     expect(await b.post('/v1/op/notices.mine', {})).toMatchObject({ status: 401, body: { code: 'no_session' } });
     expect(await sql('SELECT 1 FROM auth.sessions WHERE user_id = $1', [p.id])).toEqual([]);
+    expect(await sql('SELECT 1 FROM auth.welcome_reservations WHERE user_id = $1', [p.id])).toEqual([]);
     const password = ownPassword();
     expect(await b.post('/v1/web/setup', { email: 'Yasmine.Essai@Exemple.ma', password })).toMatchObject({ status: 200, body: { needsPin: true } });
     expect((await b.get('/v1/web/session')).body).toMatchObject({ state: 'needs_pin' });
     expect((await b.post('/v1/web/pin', { pin: '274819' })).status).toBe(200);
-    expect((await b.post('/v1/web/login', { pin: '274819' })).status).toBe(200);
-    expect((await b.get('/v1/web/session')).body).toMatchObject({ state: 'signed_in' });
+    const loggedIn = await b.post('/v1/web/login', { pin: '274819' });
+    expect(loggedIn.status).toBe(200);
+    expect(WebLoginAnswer.safeParse(loggedIn.body).success).toBe(true);
+    const bootstrap = await b.get('/v1/web/session');
+    expect(WebSessionAnswer.parse(bootstrap.body).state).toBe('signed_in');
+    const capable = await b.get('/v1/web/session?welcome=1');
+    expect(WebSessionAnswerWithWelcome.parse(capable.body)).toMatchObject({ state: 'signed_in', welcomePending: true });
+    expect(bootstrap.sessionProof).toBe('');
+    expect(capable.sessionProof).toBeTruthy();
+    expect(await b.post('/v1/op/onboarding.welcome_once', {}, { extra: { [SESSION_PROOF_HEADER]: capable.sessionProof } }))
+      .toMatchObject({ status: 200, body: { data: { show: true } } });
+    expect((await b.get('/v1/web/session?welcome=1')).body).toEqual(bootstrap.body);
     expect((await b.post('/v1/op/notices.mine', {})).status).toBe(200);
     // The e-mail is recorded, lower case, not verified.
     const c = await sql<{ email: string; v: string | null }>('SELECT email, email_verified_at AS v FROM auth.credentials WHERE user_id = $1', [p.id]);

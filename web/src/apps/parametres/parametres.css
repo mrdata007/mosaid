@@ -246,3 +246,35 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Onboarding phase B */
+.o-company-metadata {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--o-border, #ddd);
+}
+
+.o-company-metadata .o-field__value {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.o-company-metadata img {
+  display: block;
+  max-inline-size: min(100%, 160px);
+  max-block-size: 80px;
+  object-fit: contain;
+}
+
+.o-company-metadata input[type='file'] {
+  max-inline-size: 100%;
+}
+
+.o-company-metadata button {
+  justify-self: start;
+  min-block-size: 44px;
+  white-space: normal;
+}

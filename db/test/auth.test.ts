@@ -160,6 +160,8 @@ describe('0038 auth: who can touch what', () => {
       'oauth_requests',
       'recoveries',
       'sessions',
+      // First-login onboarding (0530 and 0533).
+      'welcome_reservations',
     ]);
     for (const r of rows) expect(r, r.name).toMatchObject({ owner: 'app_owner', rls: true, policies: 0 });
   });

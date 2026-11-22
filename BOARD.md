@@ -1,0 +1,55 @@
+# Mosaid work board
+
+One page, kept current by the lead. **New requests go into "Next" or "Later" here.** They don't interrupt "Now" unless Ali says it's urgent.
+Rule: at most **3 lead items** in "Now". Finish them before starting more.
+
+Last update: 2026-11-22.
+
+## Now (being finished)
+
+| # | Item | Who | Done when |
+|---|---|---|---|
+| 2 | **Review and merge Codex F1/F2/F3** (F2 first: it unblocks dashboards B1) | Lead + reviewer | Merged, main green |
+| 3 | **Ledger VAT fix** (1 centime moving between rates; 0317 done, Codex STOP on a late-allocation case → 0318 "declared amounts are frozen") | ERPNext session (`claude/ledger-vat-fix`, 0317 + 0318) | READY, lead pushes it, Codex re-reviews: SHIP |
+
+
+## Next (in this order)
+
+0b. **Onboarding (Codex):** a once-per-person welcome animation at first sign-in, plus a 5-step "Premiers pas" guide for new companies (docs/handoff/2026-11-22-codex-onboarding.md, migrations 0530–0539). Astra's plan first; the build starts after the redesign fixes are merged. Wanted before test companies start.
+1. Merge the ledger into main after Codex's SHIP. It stays **off** for customers.
+1b. **Ledger L2:** the accountant's référentiel V1.0 (11 items in docs/research/2026-11-22-expert-comptable-referentiel-v1-notes.md: cash differences, non-deductible categories, RAS vs holdback, supplier certificate date, payment codes 1–7, PV on destruction, discount accounts, block expenses without an account, lock after VAT return, CA/VAT check, exemption codes). Ali 2026-11-22: "just do it" (accountants use AI). Ali: Codex builds it (Sol builds, Astra reviews) on codex/ledger-l2 (0319–0329, 0318 = second VAT fix), cut from the VAT-fix tip after Codex SHIP; the lead reviews independently. Lead calls: expense without an account refused (option A), market penalties 6581, Simpl-TVA XML built but OFF by default until a real portal upload works.
+2. **Move keys to GitHub's encrypted Secrets** (Ali's yes on the list of names first). Company data stays off GitHub.
+3. Review and merge Codex **F1** Arabic emails, **F2** plan gate gaps and **F3** e-invoice discounts, when their READYs come.
+4. Codex **Phase A**: accountant export (after the ledger is merged).
+5. Codex **dashboards**: plan APPROVED 2026-11-22 (5fa565dc). Server part B1 now (plan.ts only after F2 is merged); screen part B2 only after the redesign fixes are merged.
+6. Codex **Phase B2**: bank accounts in the ledger.
+7. **Break-and-fix round 3** (Codex) on the new main.
+
+## Waiting on Ali (outside the code)
+
+- The accountant: his référentiel V1.0 is being built (ledger L2). Still nice to have: his signature on section 5, and a real Simpl-TVA XML sample to check our file against.
+- Company formation. It unlocks the legal page.
+- The CNDP filing (data-protection authority).
+- Deleting the old test Gemini key in Google AI Studio.
+- A native Arabic read of the 16 ledger labels and the new email texts.
+- Later: an install to update Node on this computer (time-zone data 2025c → 2026e).
+
+## Later (parked, not started)
+
+- Payroll (Phase C): only when a pilot company needs it.
+- Wiring the e-invoice file to the DGI: waits for the official spec.
+- Automatic deploys through GitHub: not now, deploys stay with the lead.
+- Mosaid Test company: stays a trial (locks after 21 Dec).
+
+## Who does what
+
+- **Lead (this Claude session):** plans, reviews every change on its own, merges into main, deploys with Ali's yes. Keeps this board current.
+- **Codex:** Astra 6.2 plans and reviews; Sol 6.2 builds; Astra builds the dashboards. Works from `docs/handoff/2026-11-22-codex-*.md`.
+- **Gemini:** break-and-fix, when given a round.
+- **Claude builders:** short fixes the lead hands out.
+
+## Live now
+
+- Server: main `85baef39` (deployed 2026-11-22 13:38 UTC: redesign, Mosaid IA, landing real screenshots), database up to 0507.
+- Mon Atelier: Marchés plan, active.
+- Live: the redesign and the Mosaid IA name.

@@ -28,6 +28,7 @@ export interface OpPreparation {
   readonly conn: DbConn;
   readonly companyId: string;
   readonly filesMasterKey: MasterKey | null;
+  readonly customerSessionHash: string | null;
 }
 
 export interface RegistryEntry {

@@ -30,6 +30,7 @@ export function ActivityMenu() {
       button={
         <>
           <ClockIcon />
+          <span className="design-hdr-label">{t('systray.activities')}</span>
           {due > 0 && <span className="o-systray-counter">{due}</span>}
         </>
       }

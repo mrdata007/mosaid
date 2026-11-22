@@ -4,6 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
+import { ALL_OPS } from '../contract/src/index.js';
 import { i18nLabels } from './tools/i18n-labels.mjs';
 
 // The voice phrase list lives in contract/ (shared with the pack tool); Vite only serves files inside web/
@@ -21,6 +22,9 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
 };
 
+// The shell's smoke metadata needs only the number, not the schemas at runtime.
+export const CONTRACT_DEFINES = { __MOSAID_OP_COUNT__: JSON.stringify(ALL_OPS.length) };
+
 // The first-load app labels (tools/i18n-labels.mjs); the full app catalogues load with the app's screens.
 export const I18N_LABELS = i18nLabels(fileURLToPath(new URL('./src', import.meta.url)));
 
@@ -34,7 +38,10 @@ const API_PROXY = { '/v1': { target: process.env.MOSAID_API_TARGET ?? process.en
 // --mode replica: stubs shown (VITE_REPLICA=1) for the replica gates; never the pilot build.
 export default defineConfig(({ mode }) => ({
   base: '/',
-  define: mode === 'replica' ? { 'import.meta.env.VITE_REPLICA': JSON.stringify('1') } : {},
+  define: {
+    ...CONTRACT_DEFINES,
+    ...(mode === 'replica' ? { 'import.meta.env.VITE_REPLICA': JSON.stringify('1') } : {}),
+  },
   plugins: [react(), I18N_LABELS],
   server: { proxy: API_PROXY, fs: { allow: SPEECH_FS_ALLOW } },
   // preview proxies too: npm run e2e:api runs the real API behind it (plain e2e answers /v1 itself).

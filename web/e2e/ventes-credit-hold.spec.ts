@@ -3,7 +3,7 @@
 // Confirmer is refused with the French sentence; Débloquer -> Confirmer confirms. Our own baselines: the red strip
 // only, at both sizes. Rep path (phone): his own held customer shows the badge and the strip, read-only; another
 // rep's held customer never shows.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { customersGet, customersSetCreditHold, mePermissions, ordersGet, quotesConfirm, quotesCreate, quotesGet, quotesUpdate } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { DEMO_CUSTOMERS } from '../src/apps/ventes/fixtures';

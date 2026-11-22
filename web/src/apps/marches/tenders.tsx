@@ -11,7 +11,7 @@
 import { membersPick, PortalUrl, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersRequestCheck, tendersSetBuyer, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp, opKey } from '../../api/query';
 import { BuyerNotice, BuyerPicker, buyerId, NO_BUYER, type BuyerChoice } from './buyer';
 import { formatMoney } from '../../i18n/format';
@@ -19,6 +19,8 @@ import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { BuildingIcon, CalendarViewIcon, PaperclipIcon, StarIcon } from '../../views/icons';
+import { showStubs } from '../../views/replica';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
@@ -76,7 +78,7 @@ export const TENDERS_LIST = defineList({
   key: 'marches.tenders',
   rowId: (r: TenderRow) => r.id,
   columns: [
-    { id: 'reference', labelKey: mk('columns.reference'), widget: 'text', value: (r: TenderRow) => r.reference, sort: 'reference', strong: true, width: 130 },
+    { id: 'reference', labelKey: mk('columns.reference'), widget: 'text', value: (r: TenderRow) => r.reference, sort: 'reference', strong: true, width: 130, phoneDetail: TenderRowDetail },
     { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: TenderRow) => r.buyerName, width: 180 },
     { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: TenderRow) => r.object, grow: true },
     { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: TenderRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
@@ -99,7 +101,7 @@ export const TENDERS_LIST = defineList({
   createStub: false,
   newPath: `${BASE}?new=1`,
   createNeeds: ['tenders.manage'],
-  banner: NewTenderHost,
+  banner: TenderListBanner,
 });
 
 /** 0506: the caution of a row: "30 000,00 DH", or the sum of the lots' cautions with "(somme des lots)"; '' without one. */
@@ -107,6 +109,39 @@ export function cautionCell(r: Pick<TenderRow, 'cautionCentimes' | 'cautionFromL
   if (r.cautionCentimes === null) return '';
   const amount = formatMoney(r.cautionCentimes);
   return r.cautionFromLots ? `${amount} ${mt('notices.lots.sum')}` : amount;
+}
+
+function TenderOverview() {
+  const label = useLabel();
+  const location = useLocation();
+  const origin = { from: location.pathname + location.search };
+  if (showStubs()) return null;
+  return (
+    <section className="tender-overview" aria-label={label(mk('board.heading'))}>
+      <div className="tender-overview__heading">
+        <BuildingIcon />
+        <h1>{label(mk('board.heading'))}</h1>
+      </div>
+      <div className="tender-overview__links">
+        <Link to="/a/marches/echeances" state={origin}><CalendarViewIcon />{label(mk('menu.echeances'))}</Link>
+        <Link to="/a/marches/recommandes" state={origin}><StarIcon />{label(mk('menu.recommandes'))}</Link>
+      </div>
+    </section>
+  );
+}
+
+function TenderListBanner() {
+  return <><TenderOverview /><NewTenderHost /></>;
+}
+
+function TenderRowDetail({ row }: { row: TenderRow }) {
+  return (
+    <span className="tender-row-detail">
+      <span className="tender-row-detail__buyer">{row.buyerName}</span>
+      {row.estimateCentimes !== null && <Money centimes={row.estimateCentimes} />}
+      <DeadlineChip daysLeft={row.daysLeft} chip={row.deadlineChip} local={row.submissionDeadlineLocal} />
+    </span>
+  );
 }
 
 function chipText(daysLeft: number | null, chip: TenderRow['deadlineChip']): string {
@@ -125,17 +160,18 @@ export function columnInput(base: ReturnType<typeof toListQuery>, stage: Stage):
 function TenderCard({ t }: { t: TenderRow }) {
   const label = useLabel();
   return (
-    <article className="o-mp-card" aria-label={t.reference}>
+    <article className={showStubs() ? 'o-mp-card' : 'o-mp-card tender-card'} aria-label={t.reference}>
       <div className="o-mp-card__top">
         <Link className="o-mp-card__title" to={`${BASE}/${t.id}`}>
           {t.reference}
         </Link>
         <DeadlineChip daysLeft={t.daysLeft} chip={t.deadlineChip} local={t.submissionDeadlineLocal} />
       </div>
-      <span className="o-mp-card__buyer">{t.buyerName}</span>
+      <span className="o-mp-card__buyer">{!showStubs() && <BuildingIcon />}{t.buyerName}</span>
       <span className="o-mp-card__object">{t.object}</span>
       {t.estimateCentimes !== null && (
         <span className="o-mp-card__amount" title={label(mk('fields.estimate'))}>
+          {!showStubs() && <small>{label(mk('columns.estimate'))}</small>}
           <Money centimes={t.estimateCentimes} />
         </span>
       )}
@@ -181,7 +217,10 @@ function TenderCard({ t }: { t: TenderRow }) {
       )}
       <div className="o-mp-card__bottom">
         <ActivityClock state={t.activityState} />
-        <PapersRing ready={t.papersReady} total={t.papersTotal} ring={t.papersRing} />
+        {t.papersRing && <span className={showStubs() ? undefined : 'tender-card__papers'}>
+          {!showStubs() && <><PaperclipIcon /><span>{label(mk('columns.papers'))}</span></>}
+          <PapersRing ready={t.papersReady} total={t.papersTotal} ring={t.papersRing} />
+        </span>}
         {t.portalUrl && (
           <a className="o-mp-card__link" href={t.portalUrl} target="_blank" rel="noreferrer noopener">
             {label(mk('card.notice'))}
@@ -257,7 +296,8 @@ export function TenderBoard() {
     <>
       <ViewControlPanel search={TENDER_SEARCH} prefsKey={TENDERS_LIST.key} showNew={canWrite} newPath={`${BASE}?new=1`} />
       <NewTenderHost />
-      <div className="o-content o-mp-board-content">
+      <div className={showStubs() ? 'o-content o-mp-board-content' : 'o-content o-mp-board-content tender-workboard'}>
+        <TenderOverview />
         {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
         <Refusal error={refusal} />
         {pending ? <Loading rows={4} /> : empty && !failed ? <Empty title={label(mk('board.emptyTitle'))} help={label(mk('board.emptyHelp'))} /> : null}

@@ -536,8 +536,8 @@
   "voice": {
     "title": "Voix",
     "voiceTitle": "La voix de l'application",
-    "voiceHelp": "Said (سعيد) lit à voix haute pour toute la société. Appuyez sur ▶ pour l'écouter.",
-    "badr": "Said (سعيد), voix d'homme",
+    "voiceHelp": "Mosaid IA lit à voix haute pour toute la société. Appuyez sur ▶ pour l'écouter.",
+    "badr": "Mosaid IA, voix d'homme",
     "listen": "Écouter {{name}}",
     "stopListen": "Arrêter {{name}}",
     "packOff": "Cette voix n'est pas disponible pour le moment (pas de connexion ?).",
@@ -744,5 +744,17 @@
       "result": "Résultat",
       "ms": "{{value}} ms"
     }
+  },
+  "onboardingMetadata": {
+    "title": "Informations facultatives",
+    "logo": "Logo de la société",
+    "removeLogo": "Retirer le logo",
+    "tooLarge": "Choisissez une image de 5 Mo maximum.",
+    "vat": "Régime de TVA",
+    "vatHint": "Indiquez le libellé figurant dans vos documents. Ce champ est descriptif.",
+    "invalidVat": "Saisissez un libellé sur une ligne de {{max}} caractères maximum.",
+    "save": "Enregistrer le logo et le régime de TVA",
+    "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
+    "saved": "Informations enregistrées."
   }
 }

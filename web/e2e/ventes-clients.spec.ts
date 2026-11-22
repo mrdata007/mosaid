@@ -1,7 +1,7 @@
 // V4b + verdict V4 Brief B in the built app (customers.* answered by invented fixtures): open Clients from
 // the menu, filter Sociétés, switch to the list, open a customer, change the ICE (goes to the Checker);
 // create a customer (no picture field); find an archived one with "Archivé" and un-archive it.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './settled';
 import { demoCustomers } from '../src/apps/ventes/clients.fixtures';
 import { mockApi } from './mock-api';
 

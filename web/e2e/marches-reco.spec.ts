@@ -5,7 +5,7 @@
 // l'appel d'offres opens the tender; an alert created shows its count. Gate 3 baselines (our own M- ids, no Odoo or
 // LinkedIn reference) at both sizes: M-MP-07 feed (split view on the desktop), M-MP-08 detail, Mes alertes, M-MP-91
 // Profil de recherche. Run on its own port: playwright.reco.config.ts (127.0.0.1:4191).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';

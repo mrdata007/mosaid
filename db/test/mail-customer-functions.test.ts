@@ -150,7 +150,7 @@ describe('C2, C3, owners, the day', () => {
     await admin(`INSERT INTO mail_member_prefs (company_id, user_id, owner_summary) VALUES ($1, $2, true)`, [L.co.companyId, owner]);
     expect(await owners()).toHaveLength(0);
     await admin(`UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1`, [owner]);
-    expect(await owners()).toEqual([{ user_id: owner, name: expect.any(String), address: 'patron@exemple.ma' }]);
+    expect(await owners()).toEqual([{ user_id: owner, name: expect.any(String), address: 'patron@exemple.ma', preferred_language: null }]);
   });
 
   it('the Casablanca day, not the UTC day (Sunday 14 June 2026 23:30 UTC = Monday 00:30 in Casablanca, UTC+1 then)', async () => {
@@ -281,7 +281,14 @@ describe('claim, finish, unsubscribe', () => {
   });
 
   it('nobody but the job may call these (an owner session cannot)', async () => {
-    for (const sql of [`SELECT * FROM app.mail_c1_due($1, 'x', current_date)`, `SELECT * FROM app.mail_companies()`, `SELECT app.mail_claim($1, 'c1_reminder', 'customer', gen_random_uuid(), 'x', 'sending')`]) {
+    for (const sql of [
+      `SELECT * FROM app.mail_c1_due($1, 'x', current_date)`,
+      `SELECT * FROM app.mail_c2_due($1, current_date)`,
+      `SELECT * FROM app.mail_c3_due($1, '2026-10', current_date)`,
+      `SELECT * FROM app.mail_owners($1)`,
+      `SELECT * FROM app.mail_companies()`,
+      `SELECT app.mail_claim($1, 'c1_reminder', 'customer', gen_random_uuid(), 'x', 'sending')`,
+    ]) {
       await expect(t.asUser(L.as('owner'), (q) => q(sql, sql.includes('$1') ? [L.co.companyId] : [])), sql).rejects.toThrow(/permission denied/);
     }
   });

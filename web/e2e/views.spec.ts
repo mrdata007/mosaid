@@ -1,6 +1,6 @@
 // W13 / W14 in the built app (quotes answered by invented fixtures): each view switches from the list,
 // keeps the search, and has its gate 3 baselines (desktop and phone; RTL for the generic components).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {
@@ -36,6 +36,7 @@ for (const rtl of [false, true]) {
   test(`baseline: devis kanban${tag}`, async ({ page }) => {
     await page.goto(`/a/ventes/devis?view=kanban${rtl ? '&rtl=1' : ''}`);
     await settle(page);
+    await expect(page.locator('.o-kanban__card').first()).toBeVisible();
     await expect(page).toHaveScreenshot(`devis-kanban${tag}.png`);
   });
 }
@@ -138,6 +139,13 @@ for (const view of ['calendar', 'pivot', 'graph', 'activity'] as const) {
       test.skip(rtl && isMobile, 'RTL on the desktop frame');
       await page.goto(`/a/ventes/devis?view=${view}${rtl ? '&rtl=1' : ''}`);
       await settle(page);
+      const loaded = {
+        calendar: '.o-cal__event',
+        pivot: '.o-pivot__cell',
+        graph: '.o-graph canvas',
+        activity: '.o-activity-content .o-state--empty',
+      };
+      await expect(page.locator(loaded[view]).first()).toBeVisible();
       await expect(page).toHaveScreenshot(`devis-${view}${tag}.png`);
     });
   }

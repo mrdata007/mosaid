@@ -200,7 +200,8 @@ function makeTask4CreditNote(overrides: Partial<EinvoiceInput> = {}): EinvoiceIn
 function assertXmlTotalsMatchCentimes(xml: string, input: EinvoiceInput): void {
   const lmt = firstTagText(xml, 'cac:LegalMonetaryTotal');
   expect(lmt).not.toBeNull();
-  expect(decimalToCentimes(firstTagText(lmt!, 'cbc:LineExtensionAmount')!)).toBe(input.htCentimes);
+  const documentDiscount = (input.documentDiscounts ?? []).reduce((sum, discount) => sum + discount.amountCentimes, 0);
+  expect(decimalToCentimes(firstTagText(lmt!, 'cbc:LineExtensionAmount')!)).toBe(input.htCentimes + documentDiscount);
   expect(decimalToCentimes(firstTagText(lmt!, 'cbc:TaxExclusiveAmount')!)).toBe(input.htCentimes);
   expect(decimalToCentimes(firstTagText(lmt!, 'cbc:TaxInclusiveAmount')!)).toBe(input.ttcCentimes);
   expect(decimalToCentimes(firstTagText(lmt!, 'cbc:PayableAmount')!)).toBe(input.ttcCentimes);
@@ -238,8 +239,221 @@ function assertXmlTotalsMatchCentimes(xml: string, input: EinvoiceInput): void {
     expect(lineHt).toBe(input.lines[i]!.htCentimes);
     sumLineHt += lineHt;
   }
-  expect(sumLineHt).toBe(input.htCentimes);
+  expect(sumLineHt - documentDiscount).toBe(input.htCentimes);
 }
+
+describe('UBL discounts', () => {
+  const base = makeTask4Invoice();
+  const discountedLine = {
+    ...base.lines[0]!,
+    lineDiscount: { grossUnitPriceCentimes: 10000, amountCentimes: 10010 },
+    unitPriceCentimes: 8999,
+    htCentimes: 89990,
+    vatCentimes: 17998,
+    ttcCentimes: 107988,
+  };
+
+  it.each([
+    { name: 'one line discount', lineDiscount: true, documentDiscount: false, ht: 139990, vat: 22998, payable: 162988 },
+    { name: 'document discount', lineDiscount: false, documentDiscount: true, ht: 142487, vat: 23748, payable: 166235 },
+    { name: 'both discounts across two VAT rates', lineDiscount: true, documentDiscount: true, ht: 132477, vat: 21746, payable: 154223 },
+    { name: 'both discounts across two VAT rates on a credit note', lineDiscount: true, documentDiscount: true, ht: 132477, vat: 21746, payable: 154223, isCreditNote: true },
+  ])('renders $name and reconciles the posted totals', async (scenario) => {
+    const fixture = scenario.isCreditNote ? makeTask4CreditNote : makeTask4Invoice;
+    const input = fixture({
+      lines: [scenario.lineDiscount ? discountedLine : base.lines[0]!, base.lines[1]!],
+      documentDiscounts: scenario.documentDiscount
+        ? [{ amountCentimes: 5008, vatRateBp: 2000 }, { amountCentimes: 2505, vatRateBp: 1000 }]
+        : undefined,
+      htCentimes: scenario.ht,
+      vatCentimes: scenario.vat,
+      ttcCentimes: scenario.payable,
+      vatTotals: [
+        {
+          vatRateBp: 2000,
+          htCentimes: (scenario.lineDiscount ? 89990 : 100000) - (scenario.documentDiscount ? 5008 : 0),
+          vatCentimes: scenario.documentDiscount ? (scenario.lineDiscount ? 16996 : 18998) : 17998,
+        },
+        {
+          vatRateBp: 1000,
+          htCentimes: scenario.documentDiscount ? 47495 : 50000,
+          vatCentimes: scenario.documentDiscount ? 4750 : 5000,
+        },
+      ],
+    });
+
+    const xml = invoiceToUbl(input);
+    assertXmlTotalsMatchCentimes(xml, input);
+    const lineTag = scenario.isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine';
+    const line = allTagBlocks(xml, lineTag)[0]!;
+    const lineAllowances = allTagBlocks(line, 'cac:AllowanceCharge');
+    expect(lineAllowances.map((allowance) => firstTagText(allowance, 'cbc:Amount')))
+      .toEqual(scenario.lineDiscount ? ['100.10'] : []);
+    if (scenario.lineDiscount) {
+      expect(firstTagText(lineAllowances[0]!, 'cbc:ChargeIndicator')).toBe('false');
+      expect(firstTagText(line, 'cbc:PriceAmount')).toBe('100.00');
+    }
+
+    const documentAllowances = allTagBlocks(xml.slice(0, xml.indexOf('<cac:TaxTotal>')), 'cac:AllowanceCharge');
+    expect(documentAllowances.map((allowance) => [
+      firstTagText(allowance, 'cbc:ChargeIndicator'),
+      firstTagText(allowance, 'cbc:Amount'),
+      firstTagText(allowance, 'cbc:Percent'),
+    ])).toEqual(scenario.documentDiscount ? [['false', '50.08', '20'], ['false', '25.05', '10']] : []);
+    const monetaryTotal = firstTagText(xml, 'cac:LegalMonetaryTotal')!;
+    expect(firstTagText(monetaryTotal, 'cbc:AllowanceTotalAmount')).toBe(scenario.documentDiscount ? '75.13' : null);
+    expect(decimalToCentimes(firstTagText(monetaryTotal, 'cbc:PayableAmount')!))
+      .toBe(scenario.ht + scenario.vat);
+    const result = await validateAgainstUbl(xml, scenario.isCreditNote ? 'credit_note' : 'invoice');
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  const zeroRated = {
+    ...base.lines[0]!,
+    qty: '1.000',
+    unitPriceCentimes: 500,
+    vatRateBp: 0,
+    htCentimes: 500,
+    vatCentimes: 0,
+    ttcCentimes: 500,
+  };
+  const exemption = 'Exonération de test';
+  const mixedZeroRateCreditNote = makeTask4CreditNote({
+    lines: [{ ...zeroRated, vatExemptionNote: exemption }, { ...zeroRated, position: 2 }],
+    documentDiscounts: [{ amountCentimes: 151, vatRateBp: 0, vatExemptionNote: exemption }],
+    htCentimes: 849,
+    vatCentimes: 0,
+    ttcCentimes: 849,
+  });
+
+  it.each([
+    { name: 'combined', vatTotals: [{ vatRateBp: 0, htCentimes: 849, vatCentimes: 0 }] },
+    {
+      name: 'combined with an exemption note',
+      vatTotals: [{ vatRateBp: 0, htCentimes: 849, vatCentimes: 0, vatExemptionNote: exemption }],
+    },
+    {
+      name: 'separate',
+      vatTotals: [
+        { vatRateBp: 0, htCentimes: 349, vatCentimes: 0, vatExemptionNote: exemption },
+        { vatRateBp: 0, htCentimes: 500, vatCentimes: 0 },
+      ],
+    },
+  ])('applies an exempt document discount to the exempt base with $name subtotals', async ({ vatTotals }) => {
+    const xml = invoiceToUbl({ ...mixedZeroRateCreditNote, vatTotals });
+
+    const subtotals = allTagBlocks(xml, 'cac:TaxSubtotal');
+    expect(subtotals.map((subtotal) => [
+      firstTagText(subtotal, 'cbc:ID'), firstTagText(subtotal, 'cbc:TaxableAmount'),
+    ])).toEqual([['E', '3.49'], ['Z', '5.00']]);
+    const result = await validateAgainstUbl(xml, 'credit_note');
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it.each([
+    {
+      name: 'discount applied to the zero-rated base',
+      vatTotals: [
+        { vatRateBp: 0, htCentimes: 500, vatCentimes: 0, vatExemptionNote: exemption },
+        { vatRateBp: 0, htCentimes: 349, vatCentimes: 0 },
+      ],
+    },
+    {
+      name: 'multiple unlabelled subtotals for mixed bases',
+      vatTotals: [
+        { vatRateBp: 0, htCentimes: 349, vatCentimes: 0 },
+        { vatRateBp: 0, htCentimes: 500, vatCentimes: 0 },
+      ],
+    },
+  ])('refuses 0% subtotals with $name even when totals balance', ({ vatTotals }) => {
+    expect(() => invoiceToUbl({ ...mixedZeroRateCreditNote, vatTotals }))
+      .toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+  });
+
+  const singleZeroRateSubtotal = { vatRateBp: 0, htCentimes: 400, vatCentimes: 0 };
+  const singleZeroRateCreditNote = {
+    ...mixedZeroRateCreditNote,
+    htCentimes: 400,
+    ttcCentimes: 400,
+  };
+
+  it.each([
+    { name: 'zero-rated', lineNote: undefined, subtotalNote: undefined, category: 'Z' },
+    { name: 'exempt with an inherited reason', lineNote: exemption, subtotalNote: undefined, category: 'E' },
+    { name: 'exempt with a supplied reason', lineNote: exemption, subtotalNote: exemption, category: 'E' },
+  ])('reconciles a single $name subtotal after a discount', async ({ lineNote, subtotalNote, category }) => {
+    const xml = invoiceToUbl({
+      ...singleZeroRateCreditNote,
+      lines: [{ ...zeroRated, vatExemptionNote: lineNote }],
+      documentDiscounts: [{ amountCentimes: 100, vatRateBp: 0, vatExemptionNote: lineNote }],
+      vatTotals: [{ ...singleZeroRateSubtotal, vatExemptionNote: subtotalNote }],
+    });
+
+    const subtotal = firstTagText(xml, 'cac:TaxSubtotal')!;
+    expect(firstTagText(subtotal, 'cbc:ID')).toBe(category);
+    expect(firstTagText(subtotal, 'cbc:TaxableAmount')).toBe('4.00');
+    expect(firstTagText(subtotal, 'cbc:TaxExemptionReason')).toBe(lineNote ?? null);
+    const result = await validateAgainstUbl(xml, 'credit_note');
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it('refuses a single exempt subtotal for zero-rated lines and discount', () => {
+    expect(() => invoiceToUbl({
+      ...singleZeroRateCreditNote,
+      lines: [zeroRated],
+      documentDiscounts: [{ amountCentimes: 100, vatRateBp: 0 }],
+      vatTotals: [{ ...singleZeroRateSubtotal, vatExemptionNote: exemption }],
+    })).toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+  });
+
+  it('refuses a zero-rated discount on an exempt-only subtotal', () => {
+    expect(() => invoiceToUbl({
+      ...singleZeroRateCreditNote,
+      lines: [{ ...zeroRated, vatExemptionNote: exemption }],
+      documentDiscounts: [{ amountCentimes: 100, vatRateBp: 0 }],
+      vatTotals: [singleZeroRateSubtotal],
+    })).toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+  });
+
+  it('refuses VAT charged on a separate 0% subtotal even when header totals balance', () => {
+    expect(() => invoiceToUbl({
+      ...mixedZeroRateCreditNote,
+      vatCentimes: 1,
+      ttcCentimes: 850,
+      vatTotals: [
+        { vatRateBp: 0, htCentimes: 349, vatCentimes: 1, vatExemptionNote: exemption },
+        { vatRateBp: 0, htCentimes: 500, vatCentimes: 0 },
+      ],
+    })).toThrow(expect.objectContaining({
+      code: 'einvoice_invalid_input',
+      message: '0% VAT subtotals must have zero VAT',
+    }));
+  });
+
+  it('refuses inconsistent allowances and mismatched VAT bases even when header totals balance', () => {
+    expect(() => invoiceToUbl({
+      ...base,
+      lines: [{ ...base.lines[0]!, lineDiscount: discountedLine.lineDiscount }, base.lines[1]!],
+    })).toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+
+    const documentDiscounts = [{ amountCentimes: 100, vatRateBp: 1000 }];
+    const adjusted = {
+      ...base,
+      documentDiscounts,
+      htCentimes: 149900,
+      ttcCentimes: 174900,
+      vatTotals: [{ ...base.vatTotals[0]!, htCentimes: 99900 }, base.vatTotals[1]!],
+    };
+    expect(() => invoiceToUbl(adjusted))
+      .toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+    expect(() => invoiceToUbl({
+      ...adjusted, documentDiscounts: [{ amountCentimes: 100, vatRateBp: 1400 }],
+    })).toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+  });
+});
 
 describe('einvoice helpers', () => {
   it('escapes XML special characters, strips illegal XML 1.0 control chars, and preserves Arabic and French Unicode', () => {

@@ -1,7 +1,7 @@
 // Excel / CSV import against the REAL API (plan 2026-11-19 S3; api/src on PGlite, every migration): the owner
 // opens Contacts › Clients, gear › "Importer des enregistrements", sends a 300-line CSV made here (3 lines with
 // an unreadable ICE), keeps the suggested columns, tests (rien n'est enregistré), filters the refused lines,
-// downloads them, imports with the PIN asked by the server (clock moved past the 5 minutes), finds the 297
+// downloads them, imports with the PIN asked by the server (clock moved past the 60-minute window), finds the 297
 // customers in the list, and sends the same file again: nothing is created twice. Then (fix round A) a
 // workbook made here like the QA's: a hidden first sheet, a title row above the header, an empty line in the
 // middle and a total under the data, read on the right sheet and line and imported cleanly.
@@ -188,11 +188,14 @@ test('real API import: Clients from a 300-line file — columns, test, refused l
   await page.getByRole('button', { name: 'Télécharger les lignes refusées' }).click();
   expect((await download).suggestedFilename()).toMatch(/^lignes-refusees-.*\.xlsx$/);
 
-  // 4. Import: the 5 minutes of the PIN have passed (API clock moved): the server asks, the step-up dialog
-  await fetch(`${CONTROL}/advance?ms=360000`, { method: 'POST' });
-  await page.getByRole('button', { name: 'Importer les 297 lignes valides' }).click();
-  await expect(page.getByRole('heading', { name: 'Confirmez avec votre code PIN' })).toBeVisible({ timeout: 30_000 });
-  await fetch(`${CONTROL}/reset`, { method: 'POST' });
+  // 4. Move past the 60-minute business PIN window, then restore the API clock before confirming.
+  try {
+    expect((await fetch(`${CONTROL}/advance?ms=${61 * 60_000}`, { method: 'POST' })).ok).toBe(true);
+    await page.getByRole('button', { name: 'Importer les 297 lignes valides' }).click();
+    await expect(page.getByRole('heading', { name: 'Confirmez avec votre code PIN' })).toBeVisible({ timeout: 30_000 });
+  } finally {
+    expect((await fetch(`${CONTROL}/reset`, { method: 'POST' })).ok).toBe(true);
+  }
   await page.getByLabel(/^Code PIN/).fill(PIN);
   await page.getByRole('button', { name: 'Valider' }).click();
   await expect(page.getByText('Import terminé : 297 lignes enregistrées.')).toBeVisible({ timeout: 120_000 });

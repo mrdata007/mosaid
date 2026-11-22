@@ -221,6 +221,27 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 // ---------------------------------------------------------------------------------------------------
 
+describe('account language', () => {
+  it('saves only the caller’s supported language without requiring a fresh PIN', async () => {
+    const path = '/v1/web/account/language';
+    expect(await new Browser().post(path, { language: 'ar' })).toMatchObject({ status: 401, body: { code: 'no_session' } });
+    const { b, p } = await activate();
+    const other = await person(B);
+    const language = async (id: string) =>
+      (await sql<{ preferred_language: string | null }>('SELECT preferred_language FROM users WHERE id = $1', [id]))[0]!.preferred_language;
+
+    await staleStepUp(b);
+    expect(await b.post(path, { language: 'ar', userId: other.id })).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await b.post(path, { language: 'en' })).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await language(p.id)).toBeNull();
+    expect(await b.post(path, { language: 'ar' })).toMatchObject({ status: 200, body: { ok: true } });
+    expect(await language(p.id)).toBe('ar');
+    expect(await language(other.id)).toBeNull();
+    expect(await b.post(path, { language: 'fr' })).toMatchObject({ status: 200, body: { ok: true } });
+    expect(await language(p.id)).toBe('fr');
+  });
+});
+
 describe('own e-mail (POST /v1/web/account/email)', () => {
   it('any person: PIN again, own row only; account.get shows it unconfirmed; CSRF guard; no session', async () => {
     const a = await activate();

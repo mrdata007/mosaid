@@ -7,7 +7,7 @@ import { planStatus, SHARED_IDLE_MS } from '@erp/contract';
 import { createClient, type AccountCode, type ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
-import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi } from './web-api';
+import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi, type WebSession } from './web-api';
 import { forgetNameClips } from '../voice/name';
 
 export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
@@ -18,6 +18,10 @@ export const MAX_TRIES = 5;
 export interface SessionValue {
   view: SessionView;
   displayName?: string;
+  /** An in-memory identity for the current sign-in; it carries no server identifier. */
+  identity: object | null;
+  sessionProof: string | null;
+  welcomeRole: WebSession['welcomeRole'];
   /** Code read from `#c=` (already wiped from the address bar), only while view = enrol. */
   enrolCode: string | null;
   failure: ApiFailure | null;
@@ -42,13 +46,19 @@ export interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
+export function useOptionalSession(): SessionValue | null {
+  return useContext(SessionContext);
+}
+
 export function useSession(): SessionValue {
-  const v = useContext(SessionContext);
+  const v = useOptionalSession();
   if (!v) throw new Error('useSession outside <SessionProvider>');
   return v;
 }
 
 // 0193: needs_setup = the browser of an access sheet: e-mail + own password first (SetupPage), then the PIN.
+type ConfirmedSession = Pick<SessionValue, 'sessionProof' | 'welcomeRole'> & { identity: object };
+
 const VIEW_OF_STATE = { no_device: 'no_device', needs_setup: 'setup', needs_pin: 'choose_pin', signed_out: 'login', signed_in: 'signed_in', shared: 'shared' } as const;
 
 export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
@@ -56,6 +66,10 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
   const [view, setView] = useState<SessionView>(enrolCode !== null ? 'enrol' : 'loading');
   const [displayName, setDisplayName] = useState<string | undefined>();
+  const [confirmed, setConfirmed] = useState<ConfirmedSession | null>(null);
+  const refreshVersion = useRef(0);
+  const bootstrapProof = useRef<string | null | undefined>(undefined);
+  const loggingOut = useRef(false);
   const [shared, setShared] = useState(false);
   const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [stepUpOpen, setStepUpOpen] = useState(false);
@@ -82,6 +96,11 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   }, []);
 
   const onSignedOut = useCallback(() => {
+    // A late 401 from the old app must not supersede the explicit logout bootstrap.
+    if (loggingOut.current) return;
+    refreshVersion.current++;
+    bootstrapProof.current = undefined;
+    setConfirmed(null);
     queryClient.clear();
     finishStepUp(false);
     setView((v) => (v === 'signed_in' ? 'expired' : 'login'));
@@ -110,17 +129,37 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   }, []);
 
   const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current;
     try {
       const s = await auth.session();
+      if (version !== refreshVersion.current) return;
+      if (s.state === 'signed_in') {
+        if (bootstrapProof.current !== undefined && bootstrapProof.current !== s.sessionProof) {
+          queryClient.clear();
+          finishStepUp(false);
+        }
+        bootstrapProof.current = s.sessionProof;
+        setConfirmed((current) => current?.sessionProof === s.sessionProof ? current : {
+          identity: {},
+          sessionProof: s.sessionProof,
+          welcomeRole: s.welcomePending && s.sessionProof ? s.welcomeRole ?? 'other' : undefined,
+        });
+      } else {
+        bootstrapProof.current = undefined;
+        setConfirmed(null);
+      }
       setFailure(null);
       setDisplayName(s.displayName);
       setShared(s.shared === true);
       setView(VIEW_OF_STATE[s.state]);
     } catch (e) {
+      if (version !== refreshVersion.current) return;
+      bootstrapProof.current = undefined;
+      setConfirmed(null);
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
       setView('error');
     }
-  }, [auth]);
+  }, [auth, finishStepUp, queryClient]);
 
   useEffect(() => {
     if (enrolCode !== null) {
@@ -134,18 +173,29 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   }, [enrolCode, refresh]);
 
   const signedIn = useCallback(async () => {
+    bootstrapProof.current = undefined;
+    setConfirmed(null);
     queryClient.clear();
     await refresh();
   }, [queryClient, refresh]);
 
   // After logout: the login screen this browser needs (a shared device goes back to its faces).
   const logout = useCallback(async () => {
-    await auth.logout();
-    queryClient.clear();
-    // a shared PC: the next person must not hear this company's names (voice slice 6)
-    await forgetNameClips();
-    finishStepUp(false);
-    await refresh();
+    loggingOut.current = true;
+    refreshVersion.current++;
+    setConfirmed((current) => current?.welcomeRole ? { ...current, welcomeRole: undefined } : current);
+    try {
+      await auth.logout();
+      bootstrapProof.current = undefined;
+      setConfirmed(null);
+      queryClient.clear();
+      // a shared PC: the next person must not hear this company's names (voice slice 6)
+      await forgetNameClips();
+      finishStepUp(false);
+      await refresh();
+    } finally {
+      loggingOut.current = false;
+    }
   }, [auth, queryClient, finishStepUp, refresh]);
 
   // 0155: signed in on the shared device -> back to the faces after SHARED_IDLE_MS without a tap or a key
@@ -170,6 +220,9 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     () => ({
       view,
       displayName,
+      identity: confirmed?.identity ?? null,
+      sessionProof: confirmed?.sessionProof ?? null,
+      welcomeRole: confirmed?.welcomeRole,
       enrolCode,
       failure,
       auth,
@@ -185,7 +238,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
+    [view, displayName, confirmed, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
