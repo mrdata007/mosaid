@@ -819,6 +819,7 @@
     }
   },
   "factureExemption": {
+    "creditSourceRequired": "Justifiez la TVA à 0 % sur la facture d’origine avant de confirmer cet avoir.",
     "historic": "Justifier la TVA en comptabilité",
     "historicBody": "Reprenez l’article et la référence de la pièce d’origine pour chaque ligne à 0 %. Ces justificatifs sont enregistrés en comptabilité.",
     "historicSaved": "Justificatifs enregistrés en comptabilité.",

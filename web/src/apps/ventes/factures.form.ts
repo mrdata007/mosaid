@@ -231,6 +231,7 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
   },
   errorKeys: {
     check_required: k('errors.check_required'),
+    vat_exemption_credit_source_required: 'ventes:factureExemption.creditSourceRequired',
     missing_mentions: k('errors.missing_mentions'),
     over_credit: k('errors.over_credit'),
     invalid_date: k('errors.invalid_date'),

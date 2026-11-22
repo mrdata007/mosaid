@@ -241,6 +241,7 @@ export const DB_CODES = [
   'supplier_discount_activation_blocked',
   // L2 VTE-01
   'vat_exemption_required',
+  'vat_exemption_credit_source_required',
   'vat_exemption_out_of_scope',
   'vat_exemption_activation_required',
   'vat_exemption_activation_out_of_scope',

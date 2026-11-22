@@ -94,9 +94,24 @@ CREATE FUNCTION app.tg_require_sales_vat_exemption() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  DECLARE
+    v_live boolean;
   BEGIN
     IF NEW.kind = 'invoice' THEN
       PERFORM app._check_invoice_vat_exemptions(NEW.company_id, NEW.id, true);
+    ELSE
+      SELECT s.live INTO v_live FROM public.ledger_settings s WHERE s.company_id = NEW.company_id FOR SHARE;
+      IF v_live AND EXISTS (
+        SELECT 1
+          FROM public.invoice_lines credit
+          LEFT JOIN public.invoice_lines original ON original.company_id = credit.company_id AND original.id = credit.corrects_line_id
+          LEFT JOIN public.ledger_document_options proof
+            ON proof.company_id = original.company_id AND proof.target_type = 'invoice_line' AND proof.target_id = original.id
+         WHERE credit.company_id = NEW.company_id AND credit.invoice_id = NEW.id AND credit.vat_rate_bp = 0
+           AND original.vat_exemption_article IS NULL AND proof.exemption_reference IS NULL
+      ) THEN
+        RAISE EXCEPTION 'vat_exemption_credit_source_required';
+      END IF;
     END IF;
 
     INSERT INTO public.ledger_document_options
@@ -135,31 +150,44 @@ CREATE TRIGGER invoice_vat_exemption_required BEFORE UPDATE OF status ON public.
   FOR EACH ROW WHEN (OLD.status = 'draft' AND NEW.status = 'posted' AND NEW.kind IN ('invoice', 'credit_note'))
   EXECUTE FUNCTION app.tg_require_sales_vat_exemption();
 
--- Before posting, the sale's article can be chosen again. After posting, a ledger-only
--- retag cannot contradict the legal proof recorded on the source line. Older uncited
--- postings keep the existing option-set rules.
+-- The generic option setter never overwrites a protected legal classification,
+-- including a fallback option tied to the same position and description.
 CREATE FUNCTION app.tg_guard_frozen_sales_vat_exemption() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  DECLARE
+    v_line public.invoice_lines%ROWTYPE;
+    v_existing record;
   BEGIN
-    IF TG_OP = 'UPDATE' AND NEW.exemption_kind IS DISTINCT FROM OLD.exemption_kind
-       AND NEW.exemption_reference IS NOT DISTINCT FROM OLD.exemption_reference
-       AND NEW.exemption_recorded_by IS NOT DISTINCT FROM OLD.exemption_recorded_by
-       AND NEW.exemption_recorded_at IS NOT DISTINCT FROM OLD.exemption_recorded_at THEN
-      NEW.exemption_reference := NULL;
-      NEW.exemption_recorded_by := NULL;
-      NEW.exemption_recorded_at := NULL;
+    SELECT l.* INTO v_line
+      FROM public.invoice_lines l
+      JOIN public.invoices i ON i.company_id = l.company_id AND i.id = l.invoice_id
+     WHERE l.company_id = NEW.company_id AND l.id = NEW.target_id AND i.status = 'posted';
+    IF NOT FOUND THEN
+      RETURN NEW;
     END IF;
-    IF EXISTS (
-      SELECT 1
-        FROM public.invoice_lines l
-        JOIN public.invoices i ON i.company_id = l.company_id AND i.id = l.invoice_id
-       WHERE l.company_id = NEW.company_id AND l.id = NEW.target_id AND i.status = 'posted'
-         AND l.vat_exemption_article IS NOT NULL
-         AND NEW.exemption_kind IS DISTINCT FROM app._sales_vat_exemption_kind(l.vat_exemption_article)
-    ) THEN
+    IF v_line.vat_exemption_article IS NOT NULL
+       AND NEW.exemption_kind IS DISTINCT FROM app._sales_vat_exemption_kind(v_line.vat_exemption_article) THEN
       RAISE EXCEPTION 'immutable_row';
+    END IF;
+
+    SELECT o.target_id, o.exemption_kind, o.exemption_reference INTO v_existing
+      FROM public.ledger_document_options o
+     WHERE o.company_id = NEW.company_id AND o.target_type = 'invoice_line'
+       AND (o.target_id = NEW.target_id OR (o.invoice_id = v_line.invoice_id
+            AND o.line_position = v_line.position AND o.line_desc = v_line.description))
+     ORDER BY (o.target_id = NEW.target_id) DESC, o.created_at DESC
+     LIMIT 1;
+    IF FOUND AND (v_existing.exemption_kind = 'out_of_scope' OR v_existing.exemption_reference IS NOT NULL) THEN
+      IF TG_OP = 'INSERT' AND v_existing.target_id <> NEW.target_id AND NEW.exemption_reference IS NULL THEN
+        RAISE EXCEPTION 'immutable_row';
+      END IF;
+      IF TG_OP = 'UPDATE' AND (NEW.exemption_kind IS DISTINCT FROM OLD.exemption_kind
+         OR NEW.exemption_reference IS DISTINCT FROM OLD.exemption_reference)
+         AND (NEW.exemption_reference IS NULL OR NEW.exemption_reference IS NOT DISTINCT FROM OLD.exemption_reference) THEN
+        RAISE EXCEPTION 'immutable_row';
+      END IF;
     END IF;
     RETURN NEW;
   END
@@ -397,8 +425,8 @@ CREATE TRIGGER ledger_sales_exemption_activation_guard BEFORE UPDATE OF live ON 
   FOR EACH ROW WHEN (NEW.live AND NOT OLD.live AND NEW.books_start IS NOT NULL)
   EXECUTE FUNCTION app.tg_ledger_sales_exemption_activation_guard();
 
--- Accountant-only supplementary proof for an already issued 0% line. Delegate
--- category validation and the declared-VAT freeze to the existing option setter.
+-- Accountant-only supplementary proof or deliberate correction of an issued 0% line.
+-- The ledger options audit trigger records the former classification and reference.
 CREATE FUNCTION app.set_ledger_document_option_once(
   p_event uuid, p_target_type text, p_target_id uuid, p_option text, p_value text, p_reference text
 ) RETURNS uuid
@@ -412,6 +440,8 @@ CREATE FUNCTION app.set_ledger_document_option_once(
     v_id uuid;
     v_reference text;
     v_hash text;
+    v_decl date;
+    v_reg text;
   BEGIN
     IF p_reference IS NULL THEN
       RETURN app.set_ledger_document_option_once(p_event, p_target_type, p_target_id, p_option, p_value);
@@ -430,6 +460,8 @@ CREATE FUNCTION app.set_ledger_document_option_once(
       RETURN v_id;
     END IF;
 
+    -- Serialize the cutoff read and proof write with declaration (0311).
+    PERFORM pg_advisory_xact_lock(hashtextextended('ledger_vat_declare:' || v_company::text, 41));
     SELECT * INTO v_line FROM public.invoice_lines l WHERE l.company_id = v_company AND l.id = p_target_id;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
@@ -438,14 +470,29 @@ CREATE FUNCTION app.set_ledger_document_option_once(
     IF v_invoice.status <> 'posted' OR v_line.vat_rate_bp <> 0 OR v_line.vat_exemption_article IS NOT NULL THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    IF app._ledger_vat_exempt_kind(v_company, v_line.id, v_line.invoice_id, v_line.position, v_line.description) = 'out_of_scope' THEN
-      RAISE EXCEPTION 'vat_exemption_out_of_scope';
+    -- The same freeze as the existing invoice-line option setter (0311).
+    v_decl := app._ledger_vat_declared_through(v_company);
+    v_reg := (app._ledger_vat_cfg(v_company, v_invoice.invoice_date)).vat_regime;
+    IF v_decl IS NOT NULL AND (
+         (v_reg = 'debit' AND v_invoice.invoice_date <= v_decl)
+         OR (v_reg <> 'debit' AND EXISTS (
+           SELECT 1 FROM public.payment_allocations al
+            WHERE al.company_id = v_company AND al.invoice_id = v_invoice.id
+              AND app._ledger_vat_pay_eff(al.company_id, al.payment_id) <= v_decl
+         ))) THEN
+      RAISE EXCEPTION 'document_linked';
     END IF;
-
-    v_id := app.set_ledger_document_option_once(gen_random_uuid(), p_target_type, p_target_id, p_option, p_value);
-    UPDATE public.ledger_document_options o
-       SET exemption_reference = v_reference, exemption_recorded_by = app.current_user_id(), exemption_recorded_at = now()
-     WHERE o.company_id = v_company AND o.id = v_id;
+    INSERT INTO public.ledger_document_options
+      (company_id, target_type, target_id, exemption_kind, invoice_id, line_position, line_desc,
+       exemption_reference, exemption_recorded_by, exemption_recorded_at)
+    VALUES (v_company, 'invoice_line', p_target_id, p_value, v_line.invoice_id, v_line.position, v_line.description,
+            v_reference, app.current_user_id(), now())
+    ON CONFLICT (company_id, target_type, target_id) DO UPDATE SET
+      exemption_kind = EXCLUDED.exemption_kind, invoice_id = EXCLUDED.invoice_id,
+      line_position = EXCLUDED.line_position, line_desc = EXCLUDED.line_desc,
+      exemption_reference = EXCLUDED.exemption_reference, exemption_recorded_by = EXCLUDED.exemption_recorded_by,
+      exemption_recorded_at = EXCLUDED.exemption_recorded_at, created_at = now()
+    RETURNING id INTO v_id;
     RETURN app._event_end(p_event, 'ledger_sales_exemption_reference', v_hash, v_id);
   END
   $$;
