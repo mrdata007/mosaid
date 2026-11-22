@@ -83,7 +83,7 @@ function PhoneMenu({ app }: { app: AppDef }) {
   const menu = visibleMenu(app, granted);
   return (
     <div className="o-navbar__burger">
-      <Dropdown label={t('sections')} button={<MenuIcon />} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
+      <Dropdown label={t('sections')} button={<><MenuIcon />{t('sectionMenuShort')}</>} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
         {(close) => <MenuItems app={app} nodes={menu} close={close} depth={0} />}
       </Dropdown>
     </div>

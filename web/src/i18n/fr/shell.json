@@ -64,6 +64,7 @@
     "failed": "La recherche n'a pas abouti (réseau ou droits). Réessayez.",
     "close": "Fermer"
   },
+  "sectionMenuShort": "Menu",
   "sections": "Menus de l'application",
   "catalogueApps": {
     "discussion": "Discussion",
