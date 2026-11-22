@@ -532,6 +532,7 @@
       "quota_exceeded": "Limite atteinte : 20 fichiers par jour et 3 imports ouverts au plus. Terminez ou annulez un import (Imports récents).",
       "forbidden_role": "Vous n'avez pas le droit d'importer ici.",
       "pack_off": "Le module Chantiers et Marchés est désactivé.",
+      "plan_module_locked": "Ce module n'est pas inclus dans votre formule actuelle.",
       "account_read_only": "Compte en lecture seule : l'import est impossible.",
       "account_blocked": "Compte bloqué : l'import est impossible.",
       "stale": "Les colonnes ont changé entre-temps. Relancez le test.",

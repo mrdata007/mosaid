@@ -156,6 +156,11 @@
     "active": "Abonnement actif",
     "locked": "Suspendue"
   },
+  "tier": {
+    "atelier": "Atelier",
+    "pro": "Pro",
+    "marches": "Marchés"
+  },
   "sector": {
     "btp": "BTP",
     "amenagement": "Aménagement",
@@ -184,6 +189,12 @@
     "loading": "Entreprise",
     "status": "Statut",
     "planState": "Abonnement",
+    "planTier": "Formule",
+    "logins": "Connexions",
+    "loginsValue": "{{used}} / {{max}}",
+    "aiDocs": "Documents IA ce mois",
+    "aiDocsValue": "{{used}} / {{quota}}",
+    "aiDocsValueExtra": "{{used}} / {{quota}} (dont +{{extra}} en plus)",
     "trialEnd": "Fin de l'essai",
     "createdAt": "Créée le",
     "sectors": "Secteurs",
@@ -313,7 +324,15 @@
     "quota": "Quota de stockage",
     "quotaTitle": "Quota de stockage",
     "quotaGo": "Quota (Go)",
-    "quotaHint": "De 0 à {{max}} Go (1 To au plus)."
+    "quotaHint": "De 0 à {{max}} Go (1 To au plus).",
+    "planTier": "Changer la formule",
+    "planTierTitle": "Changer la formule",
+    "planTierLabel": "Formule",
+    "planTierHelp": "Atelier (5 connexions, 100 docs IA), Pro (12 connexions, 300 docs IA), Marchés (25 connexions, 600 docs IA). Une baisse masque les modules sans rien supprimer.",
+    "aiPack": "Ajouter 100 documents IA",
+    "aiPackTitle": "Ajouter un pack de 100 documents IA",
+    "aiPackCount": "Nombre de packs (+100 documents chacun)",
+    "aiPackHelp": "Valable pour le mois en cours (ajoute aussi +4 USD au plafond IA du mois)."
   },
   "demo": {
     "statusFilter": "Filtrer par suivi",

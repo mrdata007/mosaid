@@ -145,6 +145,9 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text)',
         'staff.issue_sheet_once(text,uuid,uuid,uuid,text,integer,text)',
         'staff.owners_not_activated(text,integer)',
+        // plans (0423)
+        'staff.add_ai_doc_pack_once(text,uuid,uuid,integer,text)',
+        'staff.set_plan_tier_once(text,uuid,uuid,text,text)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -257,7 +260,8 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // 0205: 8; 0206: + companies_list, company_get, reveal_phone_once, health; 0207: + 6 company writes;
     // 0208: + demo_list, demo_counts, demo_set_status_once, demo_export_once, ai_usage_by_company, ai_usage_company;
     // 0209: + create_company_once, issue_sheet_once, owners_not_activated
-    expect(fns.length).toBe(27);
+    // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
+    expect(fns.length).toBe(29);
     await createStaff('t3admin', 'admin');
   });
 

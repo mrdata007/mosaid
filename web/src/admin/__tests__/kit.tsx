@@ -85,6 +85,12 @@ export const companyRow = (over: Record<string, unknown> = {}) => ({
   lastActivityDay: '2026-11-19',
   bytesUsed: 536_870_912,
   quotaBytes: 1_073_741_824,
+  planTier: 'pro',
+  maxLogins: 12,
+  activeLogins: 4,
+  monthlyAiDocs: 300,
+  extraAiDocs: 0,
+  usedAiDocs: 25,
   ...over,
 });
 

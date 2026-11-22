@@ -49,6 +49,8 @@ export function errorSentence(code: string): string {
       return 'Cette action se fait dans Mosaid, avec le PIN.';
     case 'pack_off':
       return "Le pack construction (chantiers, pointage, marchés) est désactivé pour cette société. Le patron peut le réactiver dans Mosaid, Paramètres généraux.";
+    case 'plan_module_locked':
+      return "Ce module n'est pas compris dans la formule de la société. Les données déjà saisies restent lisibles dans Mosaid ; pour écrire, le patron peut changer de formule (contact@mosaid.ma).";
     case 'account_blocked':
       return "Le compte Mosaid de la société est bloqué. Seul le patron peut le rouvrir dans Mosaid.";
     case 'account_read_only':

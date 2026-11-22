@@ -1,6 +1,10 @@
 {
   "home": "Menu d'accueil",
   "apps": "Applications",
+  "legacy": {
+    "title": "Données de votre ancienne formule",
+    "help": "Lecture et export seulement : ces modules ne sont plus compris dans votre formule. Rien n'a été supprimé."
+  },
   "userMenu": "Menu utilisateur",
   "logout": "Se déconnecter",
   "notBuilt": "Cet écran arrive bientôt.",

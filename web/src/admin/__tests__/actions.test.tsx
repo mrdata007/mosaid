@@ -37,7 +37,17 @@ describe('who sees what', () => {
     setup('exploitation');
     const bar = await toolbar();
     const names = within(bar).getAllByRole('button').map((b) => b.textContent);
-    expect(names).toEqual(["Prolonger l'essai", 'Passer en abonnement actif', 'Masquer le pack chantier', 'Ajouter un secteur', 'Régler la lecture IA', 'Budget IA', 'Quota de stockage']);
+    expect(names).toEqual([
+      "Prolonger l'essai",
+      'Passer en abonnement actif',
+      'Changer la formule',
+      'Ajouter 100 documents IA',
+      'Masquer le pack chantier',
+      'Ajouter un secteur',
+      'Régler la lecture IA',
+      'Budget IA',
+      'Quota de stockage',
+    ]);
   });
 
   it('exploitation on a suspended company: no plan button (lift is admin)', async () => {

@@ -41,6 +41,8 @@ export const INBOX_REASONS = [
   'model_refused',
   'bad_answer',
   'apply_failed',
+  // 0422: the plan's monthly AI document quota is reached (not read, nothing charged).
+  'ai_doc_quota',
 ] as const;
 /** Pages per item. */
 export const INBOX_MAX_PAGES = 10;

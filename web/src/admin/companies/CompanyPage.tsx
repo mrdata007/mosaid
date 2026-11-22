@@ -176,6 +176,7 @@ export function CompanyView({ company, actions }: { company: Company; actions?: 
               <StatusBadge status={c.status} />
             </Field>
             <Field label={t('company.planState')}>{t(`plan.${c.planState}`)}</Field>
+            <Field label={t('company.planTier')}>{t(`tier.${c.planTier}`)}</Field>
             <Field label={t('company.trialEnd')}>{formatDay(c.trialEndsOn) || '—'}</Field>
             <Field label={t('company.createdAt')}>{formatDateTime(c.createdAt)}</Field>
             <Field label={t('company.sectors')}>{c.sectors.length ? c.sectors.map(sectorLabel).join(', ') : t('company.noSector')}</Field>
@@ -183,6 +184,16 @@ export function CompanyView({ company, actions }: { company: Company; actions?: 
           </div>
           <div>
             <Field label={t('company.users')}>{formatCount(c.activeUsers)}</Field>
+            <Field label={t('company.logins')}>{t('company.loginsValue', { used: formatCount(c.activeLogins), max: formatCount(c.maxLogins) })}</Field>
+            <Field label={t('company.aiDocs')}>
+              {c.extraAiDocs > 0
+                ? t('company.aiDocsValueExtra', {
+                    used: formatCount(c.usedAiDocs),
+                    quota: formatCount(c.monthlyAiDocs + c.extraAiDocs),
+                    extra: formatCount(c.extraAiDocs),
+                  })
+                : t('company.aiDocsValue', { used: formatCount(c.usedAiDocs), quota: formatCount(c.monthlyAiDocs) })}
+            </Field>
             <Field label={t('company.lastActivity')}>{c.lastActivityDay ? formatDay(c.lastActivityDay) : t('companies.never')}</Field>
             <Field label={t('company.storage')}>{t('company.storageValue', { used: formatBytes(c.bytesUsed), quota: formatBytes(c.quotaBytes), pct: used })}</Field>
             <Field label={t('company.aiBudget')}>{t('company.aiBudgetValue', { spent: formatUsd(c.aiBudget.monthSpentMicroUsd), limit: formatUsd(c.aiBudget.limitMicroUsd), pct: spent })}</Field>

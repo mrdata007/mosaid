@@ -5,7 +5,7 @@
 // (plan D1-bis, Ali 2026-11-20): no authenticator code, no step-up; every write takes a reason.
 import { z } from 'zod';
 import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
-import { PlanAccess, PlanState } from './ops/plan.js';
+import { PlanAccess, PlanState, PlanTier } from './ops/plan.js';
 
 /** Header every /admin/v1/* request sends (lower case, as Node sees it), value '1'. */
 export const ADMIN_HEADER = 'x-mosaid-admin';
@@ -191,6 +191,13 @@ export const AdminCompanyRow = z.strictObject({
   lastActivityDay: Day.nullable(),
   bytesUsed: z.number().int(),
   quotaBytes: z.number().int(),
+  // plans
+  planTier: PlanTier,
+  maxLogins: z.number().int(),
+  activeLogins: z.number().int(),
+  monthlyAiDocs: z.number().int(),
+  extraAiDocs: z.number().int(),
+  usedAiDocs: z.number().int(),
 });
 export const AdminCompaniesAnswer = z.strictObject({ rows: z.array(AdminCompanyRow), total: z.number().int() });
 
@@ -306,6 +313,13 @@ export const AdminAiBudgetBody = AdminWriteBase.extend({ limitMicroUsd: z.number
 
 /** POST /admin/v1/companies/:id/storage-quota — bytes (at most 1 TB). */
 export const AdminStorageQuotaBody = AdminWriteBase.extend({ quotaBytes: z.number().int().min(0).max(1_099_511_627_776) });
+
+// plans
+/** POST /admin/v1/companies/:id/plan-tier — atelier / pro / marches (downgrade hides, never deletes). */
+export const AdminSetPlanTierBody = AdminWriteBase.extend({ tier: PlanTier });
+
+/** POST /admin/v1/companies/:id/ai-doc-pack — adds 1..100 packs of 100 AI documents for the current month. */
+export const AdminAddAiDocPackBody = AdminWriteBase.extend({ packs: z.number().int().min(1).max(100) });
 
 export const AdminWriteAnswer = z.strictObject({ data: z.record(z.string(), z.unknown()) });
 
