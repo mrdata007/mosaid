@@ -47,7 +47,8 @@ import {
   type PatternCut,
 } from './analyse-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
-import { mk, mt, Refusal, Row, RowActions, useWrite } from './ui';
+import { RowActions } from './row-actions';
+import { mk, mt, Refusal, Row, useWrite } from './ui';
 
 const ak = (s: string) => mk(`analyse.${s}`);
 const PAGE_SIZE = 80;
