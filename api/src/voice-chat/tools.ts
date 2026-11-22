@@ -96,7 +96,8 @@ export function voiceSessions(_opts?: { readOnly: boolean }): SessionResolver {
     const s = await dbSessions(conn, token);
     if (!s || s.isShop) return null;
     await conn.query('SET TRANSACTION READ ONLY');
-    return { ...s, pinVerifiedAt: null };
+    // No PIN, so nothing to renew either (0410's sliding window never moves from a voice call).
+    return { userId: s.userId, companyId: s.companyId, deviceId: s.deviceId, pinVerifiedAt: null, isShop: s.isShop };
   };
 }
 

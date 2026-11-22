@@ -154,6 +154,9 @@ export const AUDITED_TABLES = [
   'payment_clock_suspensions',
   // sage-task-1
   'bank_accounts',
+  // plans
+  'company_ai_doc_packs',
+  'company_plan_tier_events',
   // sage-task-3
   'bank_statements', 'bank_statement_lines',
   'bank_matches',

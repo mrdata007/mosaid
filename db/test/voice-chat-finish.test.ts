@@ -218,15 +218,29 @@ describe('auth.voice_chat_alive (0226): may a live conversation go on?', () => {
     expect(await alive(token, s.session_id)).toEqual({ state: 'voice_chat_off', company_id: A.companyId });
   });
 
-  it('the user is no longer owner (a second owner takes over, the first is demoted) -> forbidden_role', async () => {
+  it('an admin: ok while the role holds users.manage; removed mid-conversation -> forbidden_role (0502)', async () => {
+    const token = await webSession(A.userIds.admin, A.deviceId);
+    const s = (await as<{ session_id: string; max_seconds: number }>({ userId: A.userIds.admin, companyId: A.companyId }, `SELECT session_id::text AS session_id, max_seconds FROM app.voice_chat_begin($1, 300, 20, 60)`, [MODEL]))[0]!;
+    expect((await alive(token, s.session_id)).state).toBe('ok');
+    const adminRole = (await admin<{ id: string }>(`SELECT role_id::text AS id FROM memberships WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.admin]))[0]!.id;
+    await admin(`DELETE FROM role_permissions WHERE role_id = $1 AND permission_code = 'users.manage'`, [adminRole]);
+    try {
+      expect((await alive(token, s.session_id)).state).toBe('forbidden_role');
+    } finally {
+      await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'users.manage') ON CONFLICT DO NOTHING`, [A.companyId, adminRole]);
+    }
+  });
+
+  it('the user is no longer owner (a second owner takes over, the first is demoted to a role without users.manage) -> forbidden_role', async () => {
     const token = await webSession(A.userIds.owner, A.deviceId);
     const s = await begin();
     const role = async (u: string) => (await admin<{ id: string }>(`SELECT role_id::text AS id FROM memberships WHERE company_id = $1 AND user_id = $2`, [A.companyId, u]))[0]!.id;
     const ownerRole = await role(A.userIds.owner);
     const adminRole = await role(A.userIds.admin);
+    const lowRole = await role(A.userIds.finance);
     // The last-owner guard needs another owner first.
     await admin(`UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.admin, ownerRole]);
-    await admin(`UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.owner, adminRole]);
+    await admin(`UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.owner, lowRole]);
     try {
       expect((await alive(token, s.session_id)).state).toBe('forbidden_role');
     } finally {

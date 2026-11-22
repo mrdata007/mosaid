@@ -21,7 +21,7 @@ let K = '';
 const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'> & { fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
-  return c ? { ...c, pinVerifiedAt: c.fresh ? new Date() : new Date(Date.now() - 10 * 60_000) } : null;
+  return c ? { ...c, pinVerifiedAt: c.fresh ? new Date() : new Date(Date.now() - 61 * 60_000) } : null;
 };
 const tok = (c: InvoicingCo, role: Role, fresh = true) => {
   const k = `${c.co.companyId}.${role}.${fresh}`;

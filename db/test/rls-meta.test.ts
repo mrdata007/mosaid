@@ -34,6 +34,8 @@ const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'templat
 ALLOWLIST.add('legal_parameters');
 // sage-task-1: global audit rules, RLS on, read through the policy's definer function.
 ALLOWLIST.add('audit_read_rules');
+// plans: global pricing tiers catalog, RLS on, read-only for app_user.
+ALLOWLIST.add('plan_tiers');
 
 let t: TestDb;
 

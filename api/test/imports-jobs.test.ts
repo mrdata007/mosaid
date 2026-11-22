@@ -195,7 +195,7 @@ describe('runBatch (executor)', () => {
   const ctx = new Map<string, { userId: string; companyId: string; deviceId: string; isShop: boolean; fresh: boolean }>();
   const sessions: SessionResolver = async (_c, token) => {
     const c = ctx.get(token);
-    return c ? { userId: c.userId, companyId: c.companyId, deviceId: c.deviceId, isShop: c.isShop, pinVerifiedAt: c.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 600_000)) } : null;
+    return c ? { userId: c.userId, companyId: c.companyId, deviceId: c.deviceId, isShop: c.isShop, pinVerifiedAt: c.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) } : null;
   };
   const create = REGISTRY.get('customers.create')!;
   const packSwitch = REGISTRY.get('company.set_construction_pack')!;

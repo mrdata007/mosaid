@@ -33,12 +33,12 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction, setUserContext, stepUpFresh, type Session, type SessionResolver } from '../executor.js';
+import { inTransaction, setUserContext, accountStepUpFresh, type Session, type SessionResolver } from '../executor.js';
 import { cookieValue, type WebCookies } from '../http.js';
 import { passwordProblem } from './common-passwords.js';
 import { normalisePassword, type PasswordHasher } from './password.js';
 import { PASSWORD_IP_MAX_DEFAULT } from './password-routes.js';
-import { normaliseContact, type RecoverySender } from './recovery.js';
+import { normaliseContact, requestMailLang, type RecoverySender } from './recovery.js';
 import { newToken, sha256hex } from './session.js';
 
 /** Default of RESET_IP_MAX_PER_HOUR: password reset requests per IP and hour. */
@@ -83,7 +83,7 @@ async function freshSession(deps: AccountDeps, conn: DbConn, token: string): Pro
   const s = await deps.sessions(conn, token);
   if (!s) throw new ApiError(401, 'no_session');
   if (s.isShop) throw new ApiError(403, 'forbidden_role');
-  if (!stepUpFresh(s, deps.now())) throw new ApiError(401, 'pin_required');
+  if (!accountStepUpFresh(s, deps.now())) throw new ApiError(401, 'pin_required');
   return s;
 }
 
@@ -173,8 +173,9 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): 
       if (r) {
         // Not awaited: the answer takes the same time for a known and an unknown contact; a sender that
         // throws at once never becomes a 500 that only known contacts would get.
+        const lang = requestMailLang(req);
         void Promise.resolve()
-          .then(() => sender.send({ channel: 'email', to: r.destination, code }))
+          .then(() => sender.send({ channel: 'email', to: r.destination, code, lang, purpose: 'password_reset' }))
           .catch((err: unknown) => deps.logError(`recovery_send_failed:email${sendStatus(err)}`));
       }
     }

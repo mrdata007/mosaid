@@ -22,7 +22,9 @@ const GO_RE = /^\d{1,4}([.,]\d)?$/;
 /** The API's cap (AdminStorageQuotaBody) and the database's: 1 TB = 1024 Go. */
 export const QUOTA_MAX_GO = 1024;
 
-type Kind = 'trial' | 'active' | 'locked' | 'lift' | 'pack' | 'sector' | 'ai' | 'budget' | 'quota';
+const PLAN_TIERS = ['atelier', 'pro', 'marches'] as const;
+type PlanTier = (typeof PLAN_TIERS)[number];
+type Kind = 'trial' | 'active' | 'locked' | 'lift' | 'tier' | 'aiPack' | 'pack' | 'sector' | 'ai' | 'budget' | 'quota';
 
 /** '12,5' -> 12 500 000 micro-USD; null when not a valid amount. */
 export function usdToMicro(raw: string): number | null {
@@ -59,6 +61,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   const [failure, setFailure] = useState<string | null>(null);
   // the fields of the open dialog
   const [days, setDays] = useState('30');
+  const [tier, setTier] = useState<PlanTier>(company.planTier);
+  const [aiPacks, setAiPacks] = useState('1');
   const [sector, setSector] = useState('');
   const [docType, setDocType] = useState('');
   const [enabled, setEnabled] = useState(true);
@@ -78,6 +82,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   function start(k: Kind) {
     setFailure(null);
     setDays('30');
+    setTier(c.planTier);
+    setAiPacks('1');
     setSector(missingSectors[0] ?? '');
     setDocType('');
     setEnabled(true);
@@ -107,6 +113,14 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
       case 'locked':
         route = 'plan';
         body = { state: 'locked', trialDays: null };
+        break;
+      case 'tier':
+        route = 'plan-tier';
+        body = { tier };
+        break;
+      case 'aiPack':
+        route = 'ai-doc-pack';
+        body = { packs: Number(aiPacks) };
         break;
       case 'pack':
         route = 'pack';
@@ -140,6 +154,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   }
 
   const daysOk = /^\d{1,3}$/.test(days) && Number(days) >= 1 && Number(days) <= 365;
+  const aiPacksOk = /^\d{1,3}$/.test(aiPacks) && Number(aiPacks) >= 1 && Number(aiPacks) <= 100;
   const marches = docType.trim().startsWith('marches_');
   const modelOk = model.trim() === '' ? true : model.trim().length <= 100 && (!marches || (PRICED_MODELS as readonly string[]).includes(model.trim()));
   const aiOk = DOC_TYPE_RE.test(docType.trim()) && modelOk && packVersion.trim().length <= 32;
@@ -159,6 +174,30 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
     active: { title: t('actions.activeTitle'), ready: true },
     lift: { title: t('actions.liftTitle'), ready: true },
     locked: { title: t('actions.lockTitle'), ready: true, fields: <p className="mo-adm-reason__help">{t('actions.lockHelp')}</p> },
+    tier: {
+      title: t('actions.planTierTitle'),
+      ready: true,
+      fields: (
+        <Field id="mo-adm-tier" label={t('actions.planTierLabel')} hint={t('actions.planTierHelp')}>
+          <select id="mo-adm-tier" className="mo-adm-input" value={tier} onChange={(e) => setTier(e.target.value as PlanTier)}>
+            {PLAN_TIERS.map((x) => (
+              <option key={x} value={x}>
+                {t(`tier.${x}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ),
+    },
+    aiPack: {
+      title: t('actions.aiPackTitle'),
+      ready: aiPacksOk,
+      fields: (
+        <Field id="mo-adm-aipacks" label={t('actions.aiPackCount')} hint={t('actions.aiPackHelp')}>
+          <input id="mo-adm-aipacks" className="mo-adm-input" inputMode="numeric" value={aiPacks} onChange={(e) => setAiPacks(e.target.value)} />
+        </Field>
+      ),
+    },
     pack: {
       title: c.constructionPack ? t('actions.packOffTitle') : t('actions.packOnTitle'),
       ready: true,
@@ -264,6 +303,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
         {!locked && c.planState !== 'active' && btn('active', t('actions.active'))}
         {s.isAdmin && !locked && btn('locked', t('actions.lock'))}
         {s.isAdmin && locked && btn('lift', t('actions.lift'))}
+        {btn('tier', t('actions.planTier'))}
+        {btn('aiPack', t('actions.aiPack'))}
         {btn('pack', c.constructionPack ? t('actions.packOff') : t('actions.packOn'))}
         {missingSectors.length > 0 && btn('sector', t('actions.sectorAdd'))}
         {btn('ai', t('actions.ai'))}

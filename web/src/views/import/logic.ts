@@ -430,7 +430,7 @@ export const isPinRequired = (e: unknown) => e instanceof ApiFailure && e.status
 /**
  * Sends chunk after chunk from `fromRow` until the server says done. A lost answer is harmless: the same
  * fromRow is sent again and the server answers the stored state (replay). pin_required (every run chunk
- * is a PIN call; the 5 minutes may pass mid-way) asks the PIN and sends the same chunk again.
+ * is a PIN call; the PIN window may pass mid-way) asks the PIN and sends the same chunk again.
  */
 export async function chunkLoop(o: LoopOptions): Promise<LoopEnd> {
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));

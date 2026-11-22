@@ -318,6 +318,7 @@ export const discountLimitsSet = defineOp({
     .strictObject({ roleId: Id.nullable().default(null), userId: Id.nullable().default(null), maxDiscountBp: z.number().int().min(0).max(10000).nullable() })
     .refine((v) => (v.roleId === null) !== (v.userId === null), { message: 'one of roleId / userId' }),
   output: Ok,
+  stepUp: true,
 });
 
 export const WHOLESALE_OPS = [

@@ -21,16 +21,33 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction, stepUpFresh, type SessionResolver } from '../executor.js';
+import { inTransaction, accountStepUpFresh, type SessionResolver } from '../executor.js';
 import { cookieValue, type WebCookies } from '../http.js';
+import type { MailLang } from '../mail/templates.js';
 import { newToken, sha256hex } from './session.js';
 import { DEVICE_COOKIE_SECONDS } from './web-routes.js';
+
+export type AuthCodePurpose = 'recovery' | 'email_verify' | 'password_reset';
 
 export interface RecoveryMessage {
   channel: 'sms' | 'email';
   /** E.164 phone or e-mail address, from the owner's credentials. */
   to: string;
   code: string;
+  /** Message language ('fr' default, or 'ar'). */
+  lang?: MailLang;
+  /** Message purpose (defaults to 'recovery'). */
+  purpose?: AuthCodePurpose;
+}
+
+/** Picks 'ar' when the request's primary Accept-Language is Arabic, else 'fr'. */
+export function requestMailLang(req: FastifyRequest): MailLang {
+  const al = req.headers['accept-language'];
+  if (typeof al === 'string') {
+    const primary = al.split(',')[0]?.trim().toLowerCase() ?? '';
+    if (primary === 'ar' || primary.startsWith('ar-')) return 'ar';
+  }
+  return 'fr';
 }
 
 export interface RecoverySender {
@@ -151,8 +168,9 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
       } else if (r) {
         // Not awaited: the answer takes the same time for a known and an unknown contact. Wrapped so a
         // sender that throws at once never turns into a 500 that only known contacts would get.
+        const lang = requestMailLang(req);
         void Promise.resolve()
-          .then(() => sender.send({ channel: r.channel, to: r.destination, code }))
+          .then(() => sender.send({ channel: r.channel, to: r.destination, code, lang, purpose: 'recovery' }))
           .catch((err: unknown) => deps.logError(`recovery_send_failed:${r.channel}${sendStatus(err)}`));
       }
     }
@@ -196,7 +214,7 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     // 0194 STOP 3: a fresh PIN first (a code is mailed; the company's daily cap is in the database).
     const fresh = await inTransaction(pool, async (conn) => {
       const s = await deps.sessions(conn, token);
-      return s ? (stepUpFresh(s, deps.now()) ? 'ok' : 'pin_required') : 'no_session';
+      return s ? (accountStepUpFresh(s, deps.now()) ? 'ok' : 'pin_required') : 'no_session';
     });
     if (fresh !== 'ok') return reply.code(401).send({ code: fresh });
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -206,7 +224,7 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     const r = rows[0];
     if (!r) return reply.code(409).send({ code: 'invalid_code' });
     try {
-      await sender.send({ channel: 'email', to: r.destination, code });
+      await sender.send({ channel: 'email', to: r.destination, code, lang: requestMailLang(req), purpose: 'email_verify' });
     } catch (err) {
       deps.logError(`recovery_send_failed:email${sendStatus(err)}`);
       return reply.code(503).send({ code: 'recovery_unavailable' });

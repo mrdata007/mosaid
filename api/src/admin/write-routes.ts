@@ -7,11 +7,13 @@
 // in one transaction. A refusal for the role is recorded (staffCall -> staff.note_refused).
 import {
   ADMIN_COOKIE,
+  AdminAddAiDocPackBody,
   AdminAddSectorBody,
   AdminAiBudgetBody,
   AdminAiSwitchBody,
   AdminSetPackBody,
   AdminSetPlanBody,
+  AdminSetPlanTierBody,
   AdminStorageQuotaBody,
   AdminWriteAnswer,
   type z,
@@ -115,5 +117,20 @@ export function registerAdminWriteRoutes(app: FastifyInstance, deps: AdminWriteD
     const b = parse(AdminStorageQuotaBody, req.body);
     const id = companyId(req);
     return run(th, 'set_storage_quota_once', [b.clientEventId, id, b.quotaBytes, b.reason]);
+  });
+
+  // plans
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/plan-tier', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminSetPlanTierBody, req.body);
+    const id = companyId(req);
+    return run(th, 'set_plan_tier_once', [b.clientEventId, id, b.tier, b.reason]);
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/ai-doc-pack', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminAddAiDocPackBody, req.body);
+    const id = companyId(req);
+    return run(th, 'add_ai_doc_pack_once', [b.clientEventId, id, b.packs, b.reason]);
   });
 }

@@ -148,4 +148,31 @@ describe('Comptabilité reads', () => {
     expect(await op('bills.list', tok(L, 'ventes'), {})).toMatchObject({ status: 403 });
     expect(await op('vat.summary', tok(L, 'ventes'), { year: 2026, month: 1 })).toMatchObject({ status: 403 });
   });
+
+  it('vat.summary returns 200 with a vatRateBp: null row when a confirmed supplier bill line has no VAT rate', async () => {
+    const today = (await t.asUser(L.as('owner'), (q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+    const achats = tok(L, 'achats');
+    const { id: billId } = await data<{ id: string }>('bills.propose', achats, {
+      clientEventId: randomUUID(),
+      header: { supplierId: L.p.supplier, supplierRef: 'VAT-NULL-1', invoiceDate: today, totalCentimes: 25000, vatCentimes: 3000 },
+      lines: [{ description: 'Frais sans taux', lineTotalCentimes: 25000, vatCentimes: 3000 }],
+    });
+    const { checkId } = await data<{ checkId: string }>('bills.request_check', achats, { billId });
+    await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await data('bills.confirm', achats, { clientEventId: randomUUID(), billId });
+
+    const y = Number(today.slice(0, 4));
+    const m = Number(today.slice(5, 7));
+    const summary = await data<{
+      lines: { side: string; source: string; vatRateBp: number | null; baseHtCentimes: number; vatCentimes: number }[];
+      settled: unknown[];
+    }>('vat.summary', tok(L, 'finance'), { year: y, month: m });
+    expect(summary.lines).toContainEqual({
+      side: 'deductible',
+      source: 'supplier_invoice',
+      vatRateBp: null,
+      baseHtCentimes: 22000,
+      vatCentimes: 3000,
+    });
+  });
 });

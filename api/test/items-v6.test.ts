@@ -163,10 +163,8 @@ describe('items.get', () => {
     expect(pick(await get(L, 'admin', L.cat.wood))).toEqual([null, null, 4, 2, '5.500']);
     // rep + stock_value.view, no costs.view: the value, not the unit cost
     expect(pick(await get(L, 'rep', L.cat.wood))).toEqual([133335, null, null, null, null]);
-    // worker: the row, every protected figure null
-    const w = await get(L, 'worker', L.cat.wood);
-    expect(w).toMatchObject({ id: L.cat.wood, qtyBase: '13.000' });
-    expect(pick(w)).toEqual([null, null, null, null, null]);
+    // worker (0402 / X1-005): refused on items.get (cannot browse company stock)
+    expect(await call('items.get', tok(L, 'worker'), { itemId: L.cat.wood })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });
 
   it('the shop phone is refused; no session -> 401; a bad id -> 400', async () => {
@@ -187,7 +185,8 @@ describe('stock.items unitCostCentimes', () => {
     expect(await unitCost('owner')).toBe(10257);
     // finance holds stock_value.view since 0230 (ledger.view requires it, plan D8): it sees the cost like the owner.
     expect(await unitCost('finance')).toBe(10257);
-    for (const role of ['rep', 'admin', 'ventes', 'worker'] as const) expect([role, await unitCost(role)]).toEqual([role, null]);
+    // 0410: the worker reads stock.items again (quantities), the unit cost stays null.
+    for (const role of ['rep', 'admin', 'ventes', 'magasin', 'worker'] as const) expect([role, await unitCost(role)]).toEqual([role, null]);
   });
 });
 
@@ -256,11 +255,15 @@ describe('0061 item sale price', () => {
     expect(await audits(id, 'update')).toBe(1);
   });
 
-  it('read is null (not 0) without sale_prices.view: worker, production, rh; the shop phone gets null on items.list', async () => {
+  it('read is null (not 0) without sale_prices.view: production (all 3), worker (stock.items + items.list; 403 on items.get), rh (403 on items.get/stock.items, null on items.list); shop gets null on items.list', async () => {
     const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
-    for (const role of ['worker', 'production', 'rh'] as const) {
-      expect([role, await get(L, role, id)]).toEqual([role, expect.objectContaining({ salePriceCentimes: null, saleVatRateBp: null })]);
-      expect([role, await stockRow(L, role, 'PRIX-1')]).toEqual([role, expect.objectContaining({ salePriceCentimes: null, saleVatRateBp: null })]);
+    expect(await get(L, 'production', id)).toMatchObject({ salePriceCentimes: null, saleVatRateBp: null });
+    expect(await stockRow(L, 'production', 'PRIX-1')).toMatchObject({ salePriceCentimes: null, saleVatRateBp: null });
+    expect(await listRow(L, tok(L, 'production'), id)).toMatchObject({ salePriceCentimes: null, saleVatRateBp: null });
+    expect(await stockRow(L, 'worker', 'PRIX-1')).toMatchObject({ salePriceCentimes: null, saleVatRateBp: null });
+    for (const role of ['worker', 'rh'] as const) {
+      expect([role, (await call('items.get', tok(L, role), { itemId: id })).status]).toEqual([role, 403]);
+      if (role === 'rh') expect([role, (await call('stock.items', tok(L, role), { search: { field: 'code', text: 'PRIX-1' } })).status]).toEqual([role, 403]);
       expect([role, await listRow(L, tok(L, role), id)]).toEqual([role, expect.objectContaining({ salePriceCentimes: null, saleVatRateBp: null })]);
     }
     expect(await listRow(L, shopTok, id)).toMatchObject({ salePriceCentimes: null, saleVatRateBp: null });

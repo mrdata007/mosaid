@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { parseExpr } from './expr.js';
-import { packSchema, type Pack, type SectorCode } from './schema.js';
+import { packArSchema, packSchema, type Pack, type PackAr, type SectorCode } from './schema.js';
 
 export interface PackErrorInfo {
   file: string;
@@ -128,4 +128,75 @@ export function loadPacksFor(root: string, sectors: SectorCode[]): Pack[] {
 /** The knowledge version of a reading: every pack in load order, e.g. "commun@1.2.0+btp@1.1.0". Stored as pack_version. */
 export function packVersionString(packs: Pack[]): string {
   return packs.map((p) => `${p.sector}@${p.version}`).join('+');
+}
+
+/** Loads and strictly validates a sector's Arabic companion pack (pack.ar.yaml). */
+export function loadPackAr(dir: string): PackAr {
+  const file = join(dir, 'pack.ar.yaml');
+  let raw: unknown;
+  try {
+    raw = parse(readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw new PackError(file, '(file)', `cannot read or parse YAML: ${(e as Error).message}`);
+  }
+
+  const parsed = packArSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]!;
+    const path = issue.path.join('.') || '(root)';
+    const last = String(issue.path[issue.path.length - 1] ?? '');
+    const problem =
+      issue.code === 'unrecognized_keys'
+        ? `unknown key ${issue.keys.map((k) => `"${k}"`).join(', ')} (a comma or colon in unquoted text? put the text in quotes)`
+        : issue.code === 'invalid_type' && issue.message.toLowerCase().includes('undefined')
+        ? `missing field ${last}`
+        : `${issue.message} (${last})`;
+    throw new PackError(file, path, problem);
+  }
+  const pack = parsed.data;
+
+  const seenTerms = new Set<string>();
+  for (const g of pack.glossary) {
+    const k = fold(g.term);
+    if (seenTerms.has(k)) throw new PackError(file, `glossary.${g.term}`, `duplicate glossary term "${g.term}"`);
+    seenTerms.add(k);
+  }
+
+  const seenDocs = new Set<string>();
+  for (const d of pack.doc_types) {
+    if (seenDocs.has(d.code)) throw new PackError(file, `doc_types.${d.code}`, 'duplicate doc type code');
+    seenDocs.add(d.code);
+
+    const keys = new Set<string>();
+    for (const f of d.fields) {
+      if (keys.has(f.key)) throw new PackError(file, `doc_types.${d.code}.fields.${f.key}`, 'duplicate field key');
+      keys.add(f.key);
+    }
+
+    const checkIds = new Set<string>();
+    for (const c of d.checks) {
+      if (checkIds.has(c.id)) throw new PackError(file, `doc_types.${d.code}.checks.${c.id}`, 'duplicate check id');
+      checkIds.add(c.id);
+    }
+  }
+
+  const seenRules = new Set<string>();
+  for (const r of pack.rules) {
+    if (seenRules.has(r.id)) throw new PackError(file, `rules.${r.id}`, 'duplicate rule id');
+    seenRules.add(r.id);
+  }
+
+  const seenQuestions = new Set<string>();
+  for (const q of pack.owner_questions) {
+    if (seenQuestions.has(q.id)) throw new PackError(file, `owner_questions.${q.id}`, 'duplicate owner question id');
+    seenQuestions.add(q.id);
+  }
+
+  return pack;
+}
+
+/** Loads commun Arabic pack first, then the given sectors' Arabic packs. */
+export function loadPacksArFor(root: string, sectors: SectorCode[]): PackAr[] {
+  const ordered = ['commun', ...sectors.filter((s) => s !== 'commun')] as SectorCode[];
+  return [...new Set(ordered)].map((s) => loadPackAr(join(root, s)));
 }

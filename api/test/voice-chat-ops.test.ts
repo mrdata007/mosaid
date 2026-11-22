@@ -19,6 +19,7 @@ let t: TestDb;
 let A: SeededCompany;
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
+let appOn: ReturnType<typeof buildServer>;
 const SHOP = 'shop-token';
 
 const contexts = new Map<string, Session>();
@@ -26,11 +27,11 @@ const sessions: SessionResolver = async (_c, token) => contexts.get(token) ?? nu
 /** fresh = PIN typed just now; else 10 minutes ago (stale for a step-up op). */
 const tok = (c: SeededCompany, role: Role, fresh = false): string => {
   const k = `${c.companyId}.${role}.${fresh}`;
-  contexts.set(k, { userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId, isShop: false, pinVerifiedAt: new Date(Date.now() - (fresh ? 0 : 10 * 60_000)) });
+  contexts.set(k, { userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId, isShop: false, pinVerifiedAt: new Date(Date.now() - (fresh ? 0 : 61 * 60_000)) });
   return k;
 };
-async function op(name: string, token: string, payload: object = {}) {
-  const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+async function op(name: string, token: string, payload: object = {}, server = app) {
+  const res = await server.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
   return { status: res.statusCode, body: res.json() as { data?: Record<string, unknown>; code?: string } };
 }
 const switchOn = async () => (await t.asAdmin((q) => q<{ v: boolean }>(`SELECT voice_chat AS v FROM companies WHERE id = $1`, [A.companyId])))[0]!.v;
@@ -59,36 +60,55 @@ beforeAll(async () => {
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
+  appOn = buildServer({ db: pool, config: testConfig({ voiceChat: 'fake' }), sessions });
+  await appOn.ready();
 });
 
 afterAll(async () => {
+  await appOn.close();
   await app.close();
   await pool.end();
   await t.db.close();
 });
 
 describe('the company switch', () => {
-  it('ON without a fresh PIN -> 401 pin_required, nothing written; with a fresh PIN -> on', async () => {
-    expect(await op('company.enable_voice_chat', tok(A, 'owner'), { noticeVersion: VOICE_CHAT_NOTICE_VERSION })).toEqual({ status: 401, body: { code: 'pin_required' } });
+  it('VOICE_CHAT=off: owner with fresh PIN -> 403 voice_chat_off, DB stays false; non-owner -> 403 forbidden_role; OFF still works', async () => {
+    expect(await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, app)).toEqual({ status: 403, body: { code: 'voice_chat_off' } });
     expect(await switchOn()).toBe(false);
-    expect(await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION })).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await op('company.enable_voice_chat', tok(A, 'admin', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, app)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('company.disable_voice_chat', tok(A, 'owner'), {}, app)).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await switchOn()).toBe(false);
+  });
+
+  it('VOICE_CHAT=fake: ON without a fresh PIN -> 401 pin_required, nothing written; with a fresh PIN -> on', async () => {
+    expect(await op('company.enable_voice_chat', tok(A, 'owner'), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, appOn)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await switchOn()).toBe(false);
+    expect(await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, appOn)).toEqual({ status: 200, body: { data: { ok: true } } });
     expect(await switchOn()).toBe(true);
   });
 
-  it('not the owner -> forbidden_role, even with a fresh PIN; OFF needs no PIN', async () => {
-    expect(await op('company.enable_voice_chat', tok(A, 'admin', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
-    expect(await op('company.disable_voice_chat', tok(A, 'admin', true))).toEqual({ status: 403, body: { code: 'forbidden_role' } });
-    expect(await op('company.disable_voice_chat', tok(A, 'owner'))).toEqual({ status: 200, body: { data: { ok: true } } });
+  it('not the owner nor an admin -> forbidden_role, even with a fresh PIN; OFF needs no PIN', async () => {
+    expect(await op('company.enable_voice_chat', tok(A, 'finance', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, appOn)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('company.disable_voice_chat', tok(A, 'finance', true), {}, appOn)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('company.disable_voice_chat', tok(A, 'owner'), {}, appOn)).toEqual({ status: 200, body: { data: { ok: true } } });
     expect(await switchOn()).toBe(false);
-    expect((await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: 'Bad Version' })).status).toBe(400);
+    expect((await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: 'Bad Version' }, appOn)).status).toBe(400);
   });
 });
 
 describe('voice_chat.status', () => {
-  it('every role and the shop phone; available false here (VOICE_CHAT off)', async () => {
+  it('an admin may turn it on (fresh PIN) and off (no PIN); ON without the PIN is refused', async () => {
+    expect(await op('company.enable_voice_chat', tok(A, 'admin'), { noticeVersion: VOICE_CHAT_NOTICE_VERSION })).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await op('company.enable_voice_chat', tok(A, 'admin', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION })).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await switchOn()).toBe(true);
+    expect(await op('company.disable_voice_chat', tok(A, 'admin'))).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await switchOn()).toBe(false);
+  });
+
+  it('every role and the shop phone; available false here (VOICE_CHAT off); isOwner = owner or admin', async () => {
     const base = { available: false, on: false, monthSecondsLeft: 3600, daySecondsLeft: 1200, busy: false, budgetBlocked: false };
     expect(await op('voice_chat.status', tok(A, 'owner'))).toEqual({ status: 200, body: { data: { ...base, isOwner: true } } });
-    for (const r of ROLES.filter((x) => x !== 'owner')) expect(await op('voice_chat.status', tok(A, r)), r).toEqual({ status: 200, body: { data: { ...base, isOwner: false } } });
+    for (const r of ROLES.filter((x) => x !== 'owner')) expect(await op('voice_chat.status', tok(A, r)), r).toEqual({ status: 200, body: { data: { ...base, isOwner: r === 'admin' } } });
     expect(await op('voice_chat.status', SHOP)).toEqual({ status: 200, body: { data: { ...base, isOwner: false } } });
   });
 });
@@ -102,8 +122,8 @@ describe('internal begin / finish', () => {
   it('switch off -> 409 voice_chat_off; on -> session; again -> 409 voice_chat_busy; finish twice -> replay', async () => {
     const owner = tok(A, 'owner');
     expect(await internal('voice_chat.begin', owner, BEGIN)).toEqual([409, 'voice_chat_off']);
-    await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION });
-    expect(await internal('voice_chat.begin', tok(A, 'admin'), BEGIN)).toEqual([403, 'forbidden_role']);
+    await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, appOn);
+    expect(await internal('voice_chat.begin', tok(A, 'finance'), BEGIN)).toEqual([403, 'forbidden_role']);
     const s = (await internal('voice_chat.begin', owner, BEGIN)) as { sessionId: string; maxSeconds: number };
     expect(s.maxSeconds).toBe(300);
     expect(await internal('voice_chat.begin', owner, BEGIN)).toEqual([409, 'voice_chat_busy']);

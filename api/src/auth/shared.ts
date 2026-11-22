@@ -8,9 +8,11 @@
 // (auth.begin_face_login), the API compares, then reports (auth.finish_face_login). Unknown person,
 // person not on this device, locked person and wrong PIN all answer the same 401 invalid_login after
 // the same scrypt work.
+import { Readable } from 'node:stream';
 import { FileParams } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbConn, DbPool } from '../db.js';
+import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import { cookieValue, type WebCookies } from '../http.js';
 import { inTransaction, setUserContext } from '../executor.js';
@@ -56,8 +58,17 @@ export function sharedTiles(pool: DbPool, secret: string): Promise<{ companyId: 
   return inTransaction(pool, (conn) => tilesIn(conn, secret));
 }
 
+export interface SharedFacePhotoRow {
+  companyId: string;
+  mime: string;
+  bytes: number;
+  enc: string;
+  keyId: string | null;
+  wrappedKey: string | null;
+}
+
 /** The photo row of one tile of this device (kind face, read as the shop account), or null. One file only. */
-export function sharedFacePhoto(pool: DbPool, secret: string, fileId: string): Promise<{ companyId: string; mime: string; bytes: number } | null> {
+export function sharedFacePhoto(pool: DbPool, secret: string, fileId: string): Promise<SharedFacePhotoRow | null> {
   return inTransaction(pool, async (conn) => {
     const hash = sha256hex(secret);
     await conn.query('SET TRANSACTION READ ONLY');
@@ -72,12 +83,22 @@ export function sharedFacePhoto(pool: DbPool, secret: string, fileId: string): P
     if (on[0]?.ok !== true) return null;
     // As the shop account: the 0113 rule (in _face_file_visible and RLS files_select) has the last word.
     await setUserContext(conn, { userId: d.shop_user_id, companyId: d.company_id, deviceId: d.device_id, pinVerifiedAt: null, isShop: true });
-    const rows = await conn.query<{ mime: string; bytes: number }>(
-      `SELECT f.mime, f.bytes FROM public.files f WHERE f.id = $1::uuid AND f.kind = 'face' AND f.enc = 'none' AND app._face_file_visible(f.id)`,
+    const rows = await conn.query<{ mime: string; bytes: number; enc: string }>(
+      `SELECT f.mime, f.bytes, f.enc FROM public.files f WHERE f.id = $1::uuid AND f.kind = 'face' AND app._face_file_visible(f.id)`,
       [fileId],
     );
     const r = rows[0];
-    return r ? { companyId: d.company_id, mime: r.mime, bytes: Number(r.bytes) } : null;
+    if (!r) return null;
+    if (r.enc === 'aesgcm-v1') {
+      const keys = await conn.query<{ key_id: string; wrapped_key: string }>(
+        `SELECT key_id::text AS key_id, wrapped_key FROM app.face_open_file($1::uuid)`,
+        [fileId],
+      );
+      const k = keys[0];
+      if (!k) return null;
+      return { companyId: d.company_id, mime: r.mime, bytes: Number(r.bytes), enc: r.enc, keyId: k.key_id, wrappedKey: k.wrapped_key };
+    }
+    return { companyId: d.company_id, mime: r.mime, bytes: Number(r.bytes), enc: r.enc, keyId: null, wrappedKey: null };
   });
 }
 
@@ -120,7 +141,10 @@ export async function faceLogin(deps: { pool: DbPool; pins: PinHasher }, deviceS
  * face on that device's tiles, read as its shop account (0113 rule). Not under /v1/web/ so a plain
  * <img> loads it; the web guard still refuses other sites and foreign Origins. Never cached.
  */
-export function registerSharedFaceRoutes(app: FastifyInstance, deps: { pool: DbPool; files: FileStore; cookies: WebCookies; readIpMax: number }): void {
+export function registerSharedFaceRoutes(
+  app: FastifyInstance,
+  deps: { pool: DbPool; files: FileStore; cookies: WebCookies; readIpMax: number; masterKey: MasterKey | null },
+): void {
   // A tile screen loads one photo per person (up to 300): three times the per-IP read limit.
   app.get('/v1/shared-faces/:id', { config: { rateLimit: { max: deps.readIpMax * 3, timeWindow: 60_000 } } }, async (req, reply) => {
     // Same as every answer of the file routes: nothing served here can run in our origin.
@@ -131,6 +155,54 @@ export function registerSharedFaceRoutes(app: FastifyInstance, deps: { pool: DbP
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
     const row = await sharedFacePhoto(deps.pool, secret, p.data.id);
     if (!row) return reply.code(404).send({ code: 'not_found' });
+    if (row.enc === 'aesgcm-v1') {
+      if (!deps.masterKey) {
+        req.log.error('files_master_key_missing');
+        return reply.code(500).send({ code: 'internal' });
+      }
+      if (!row.keyId || !row.wrappedKey) {
+        return reply.code(500).send({ code: 'internal' });
+      }
+      let dk: Buffer;
+      try {
+        dk = unwrapKey(deps.masterKey, row.companyId, row.keyId, row.wrappedKey);
+      } catch {
+        req.log.error({ keyId: row.keyId }, 'file_key_unwrap_failed');
+        return reply.code(500).send({ code: 'internal' });
+      }
+      const raw = await deps.files.get(row.companyId, p.data.id);
+      if (!raw) {
+        dk.fill(0);
+        return reply.code(404).send({ code: 'not_found' });
+      }
+      const it = decryptStream(raw, dk, p.data.id);
+      let first: IteratorResult<Buffer>;
+      try {
+        first = await it.next();
+      } catch {
+        raw.destroy();
+        req.log.error({ fileId: p.data.id }, 'file_decrypt_failed');
+        return reply.code(500).send({ code: 'internal' });
+      } finally {
+        dk.fill(0);
+      }
+      async function* rest(): AsyncGenerator<Buffer> {
+        if (!first.done) yield first.value;
+        for (;;) {
+          const n = await it.next();
+          if (n.done) return;
+          yield n.value;
+        }
+      }
+      return reply
+        .header('content-type', row.mime)
+        .header('content-length', String(row.bytes))
+        .header('cache-control', 'private, no-store')
+        .header('vary', 'Cookie')
+        .header('cross-origin-resource-policy', 'same-origin')
+        .send(Readable.from(rest()));
+    }
+    if (row.enc !== 'none') return reply.code(500).send({ code: 'internal' });
     const stream = await deps.files.get(row.companyId, p.data.id);
     if (!stream) return reply.code(404).send({ code: 'not_found' });
     return reply

@@ -112,6 +112,15 @@ describe('locations (0230)', () => {
     }
     expect(await locIds(memberOnly)).toEqual(all);
   });
+
+  it('0410 (undoes 0402 part 4): driver and rep, not site-scoped, read every location, both chantier stores included', async () => {
+    const all = await allLocIds();
+    for (const r of ['driver', 'rep'] as const) {
+      const got = await locIds(C.as(r));
+      expect([r, got]).toEqual([r, all]);
+      expect([r, got.includes(storeA) && got.includes(storeB)]).toEqual([r, true]);
+    }
+  });
 });
 
 describe('stock_levels', () => {

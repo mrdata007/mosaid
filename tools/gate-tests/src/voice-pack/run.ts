@@ -1,5 +1,5 @@
 /**
- * npm run voice-pack -- [--voices badr,ghalia] [--langs ary,fr] [--include-unchecked] [--max-usd 5] [--confirm-spend]
+ * npm run voice-pack -- [--voices badr] [--langs ary,fr] [--include-unchecked] [--max-usd 5] [--confirm-spend]
  *
  * Makes the pre-made voice clips (voice design §6.3) into out/voice-pack/v1/<voice>/<lang>/.
  * Without --confirm-spend: prints clips, characters and cost, exits 0; no engine is created.
@@ -82,7 +82,7 @@ async function run(argv: string[], deps: PackDeps): Promise<number> {
   const { values } = parseArgs({
     args: argv,
     options: {
-      voices: { type: 'string', default: 'badr,ghalia' },
+      voices: { type: 'string', default: 'badr' },
       langs: { type: 'string', default: 'ary,fr' },
       'include-unchecked': { type: 'boolean', default: false },
       'max-usd': { type: 'string', default: '5' },
@@ -93,7 +93,7 @@ async function run(argv: string[], deps: PackDeps): Promise<number> {
   const langs = [...new Set(values.langs.split(','))] as SpeechLang[];
   const maxUsd = Number(values['max-usd']);
   if (!Number.isFinite(maxUsd) || maxUsd < 0) throw new Error(`--max-usd must be a number of dollars, got "${values['max-usd']}"`);
-  for (const v of voices) if (!(v in VOICES)) throw new Error(`unknown voice ${v} (badr, ghalia)`);
+  for (const v of voices) if (!(v in VOICES)) throw new Error(`unknown voice ${v} (badr)`);
   for (const l of langs) if (l !== 'ary' && l !== 'fr') throw new Error(`unknown language ${l} (ary, fr)`);
   const opts = { includeUnchecked: values['include-unchecked'] };
 

@@ -42,10 +42,17 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
       `SELECT EXISTS (SELECT 1 FROM information_schema.columns
                        WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'prices_include_vat') AS ok`,
     );
+    // plans: test-seeded companies have 14 template roles and exercise all modules including Marchés.
+    const hasPlanTier = await q<{ ok: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'plan_tier') AS ok`,
+    );
     const company = await q<{ id: string }>(
-      hasPricesFlag[0]?.ok
-        ? 'INSERT INTO companies (name, prices_include_vat) VALUES ($1, true) RETURNING id::text AS id'
-        : 'INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id',
+      hasPricesFlag[0]?.ok && hasPlanTier[0]?.ok
+        ? `INSERT INTO companies (name, prices_include_vat, plan_tier) VALUES ($1, true, 'marches') RETURNING id::text AS id`
+        : hasPricesFlag[0]?.ok
+          ? 'INSERT INTO companies (name, prices_include_vat) VALUES ($1, true) RETURNING id::text AS id'
+          : 'INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id',
       [name],
     );
     const companyId = company[0]?.id;

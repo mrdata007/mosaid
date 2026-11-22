@@ -181,3 +181,91 @@ describe('access', () => {
     await expect(move(as(A, 'admin'), r2, 'opening', 100)).rejects.toThrow('invalid_event');
   });
 });
+
+describe('create_cash_register_once (0400)', () => {
+  it('admin creates register, writes audit_log, replays idempotently, rejects conflicts and bad input', async () => {
+    const ev = '11111111-1111-4111-8111-111111111111';
+    const photo = 'file:22222222-2222-4222-8222-222222222222';
+    const id1 = await val<string>(
+      as(A, 'admin'),
+      'SELECT app.create_cash_register_once($1::uuid, $2::text, $3::text)::text AS v',
+      [ev, '  Caisse showroom  ', photo],
+    );
+    // Same event & same trimmed payload -> same id, still 1 row
+    const id2 = await val<string>(
+      as(A, 'admin'),
+      'SELECT app.create_cash_register_once($1::uuid, $2::text, $3::text)::text AS v',
+      [ev, 'Caisse showroom', ` ${photo} `],
+    );
+    expect(id2).toBe(id1);
+
+    const rows = await t.asAdmin((q) =>
+      q<{ id: string; name: string; photo_path: string | null }>(
+        'SELECT id::text, name, photo_path FROM cash_registers WHERE id = $1',
+        [id1],
+      ),
+    );
+    expect(rows).toEqual([{ id: id1, name: 'Caisse showroom', photo_path: photo }]);
+
+    const audit = await t.asAdmin((q) =>
+      q<{ action: string; user_id: string }>(
+        `SELECT action, user_id::text FROM audit_log WHERE table_name = 'cash_registers' AND row_id = $1`,
+        [id1],
+      ),
+    );
+    expect(audit).toEqual([{ action: 'insert', user_id: A.userIds.admin }]);
+
+    // Same event, different name or photo -> invalid_event
+    await expect(
+      val<string>(as(A, 'admin'), 'SELECT app.create_cash_register_once($1::uuid, $2::text, $3::text)::text AS v', [
+        ev,
+        'Autre caisse',
+        photo,
+      ]),
+    ).rejects.toThrow('invalid_event');
+    await expect(
+      val<string>(as(A, 'admin'), 'SELECT app.create_cash_register_once($1::uuid, $2::text, $3::text)::text AS v', [
+        ev,
+        'Caisse showroom',
+        null,
+      ]),
+    ).rejects.toThrow('invalid_event');
+
+    // Blank name, > 120 chars, NULL event -> invalid_event
+    await expect(
+      val<string>(as(A, 'admin'), 'SELECT app.create_cash_register_once($1::uuid, $2::text)::text AS v', [
+        '33333333-3333-4333-8333-333333333333',
+        '   ',
+      ]),
+    ).rejects.toThrow('invalid_event');
+    await expect(
+      val<string>(as(A, 'admin'), 'SELECT app.create_cash_register_once($1::uuid, $2::text)::text AS v', [
+        '33333333-3333-4333-8333-333333333334',
+        'x'.repeat(121),
+      ]),
+    ).rejects.toThrow('invalid_event');
+    await expect(
+      val<string>(as(A, 'admin'), 'SELECT app.create_cash_register_once(NULL, $1::text)::text AS v', ['Valide']),
+    ).rejects.toThrow('invalid_event');
+
+    // Non-cash.manage roles -> forbidden_role
+    for (const role of ['office', 'worker'] as const) {
+      await expect(
+        val<string>(as(A, role), 'SELECT app.create_cash_register_once($1::uuid, $2::text)::text AS v', [
+          '44444444-4444-4444-8444-444444444444',
+          'Refusee',
+        ]),
+      ).rejects.toThrow('forbidden_role');
+    }
+
+    // Cross-company isolation: B can reuse the same clientEventId and gets its own register
+    const bId = await val<string>(
+      as(B, 'admin'),
+      'SELECT app.create_cash_register_once($1::uuid, $2::text)::text AS v',
+      [ev, 'Caisse B'],
+    );
+    expect(bId).not.toBe(id1);
+    const bRegs = await t.asUser(as(B, 'admin'), (q) => q<{ id: string }>('SELECT id::text FROM cash_registers'));
+    expect(bRegs).toEqual([{ id: bId }]);
+  });
+});

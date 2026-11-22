@@ -1,9 +1,8 @@
-// Paramètres › "Voix" (voice design §8, §8b, §9; plan voice slice 5 Part C). One voice per company: the owner
-// picks Badr or Ghalia from two picture tiles (no reading needed), each with ▶ playing the pack's `voice.sample`
-// in that voice; the chosen one carries the green tick; anyone else sees the chosen voice only. One language per
+// Paramètres › "Voix" (voice design §8, §8b, §9; plan voice slice 5 Part C). One voice only, for everyone: Said
+// (male; internal key 'badr'), shown as one tile with ▶ playing the pack's `voice.sample`. No voice choice. One language per
 // user (Darija / French flags), every member but the shop phone. The owner also sees this month's voice spend
 // against the cap. Nothing plays without a tap; a pack out of reach crosses out that ▶ and nothing else breaks.
-import { companySetVoice, voiceSetLanguage, voiceStatus, type OpOutput } from '@erp/contract';
+import { voiceSetLanguage, voiceStatus, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,10 +25,10 @@ export interface VoiceDeps {
   makeAudio?: (url: string) => HTMLAudioElement;
 }
 
-export const VOICES: readonly VoiceKey[] = ['badr', 'ghalia'];
+export const VOICES: readonly VoiceKey[] = ['badr'];
 const LANGS: readonly Lang[] = ['ary', 'fr'];
 /** The voices' own names (not translated). */
-const NAME: Record<VoiceKey, string> = { badr: 'Badr', ghalia: 'Ghalia' };
+const NAME: Record<VoiceKey, string> = { badr: 'Said' };
 
 /** The spend bar colour: green under 80 % of the cap, orange from 80 %, red at 100 %. */
 export function spendLevel(spentMicroUsd: number, capMicroUsd: number): 'ok' | 'warn' | 'over' {
@@ -51,16 +50,6 @@ function ManPicture() {
     <svg className="mo-voice__pic" viewBox="0 0 64 64" aria-hidden="true">
       <circle cx="32" cy="22" r="12" />
       <path d="M10 60c0-13 10-21 22-21s22 8 22 21z" />
-    </svg>
-  );
-}
-
-function WomanPicture() {
-  return (
-    <svg className="mo-voice__pic" viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M17 34c0-16 6-24 15-24s15 8 15 24c-4 3-26 3-30 0z" />
-      <circle cx="32" cy="23" r="10" className="mo-voice__face" />
-      <path d="M8 60c2-12 12-20 24-20s22 8 24 20z" />
     </svg>
   );
 }
@@ -102,7 +91,7 @@ function SpeakerIcon({ off }: { off: boolean }) {
   );
 }
 
-const PICTURE: Record<VoiceKey, () => ReactNode> = { badr: ManPicture, ghalia: WomanPicture };
+const PICTURE: Record<VoiceKey, () => ReactNode> = { badr: ManPicture };
 const FLAG: Record<Lang, () => ReactNode> = { ary: MoroccoFlag, fr: FranceFlag };
 
 // ---- sample player ------------------------------------------------------------------------------------------
@@ -172,45 +161,22 @@ function Box({ title, desc, children }: { title: string; desc?: ReactNode; child
   );
 }
 
-function VoiceTiles({ status, owner, deps }: { status: Status; owner: boolean; deps: VoiceDeps }) {
+function VoiceTiles({ status, deps }: { status: Status; deps: VoiceDeps }) {
   const { t } = useTranslation('parametres');
-  const qc = useQueryClient();
-  const setVoice = useOpMutation(companySetVoice);
   const sample = useSample(status.language, deps);
-  const chosen = setVoice.isPending && setVoice.variables ? setVoice.variables.voice : status.voice;
-
-  if (!owner) {
-    const Pic = PICTURE[status.voice];
-    return (
-      <Box title={t('voice.voiceTitle')} desc={t('voice.voiceReadOnly')}>
-        <div className="mo-voice__tiles">
-          <div className="mo-voice__tile" role="img" aria-label={t(`voice.${status.voice}`)} data-chosen="true">
-            <Pic />
-            <Tick />
-          </div>
-        </div>
-      </Box>
-    );
-  }
-
-  const choose = (voice: VoiceKey) => {
-    if (voice === status.voice || setVoice.isPending) return;
-    setVoice.mutate({ voice }, { onSettled: () => void qc.invalidateQueries({ queryKey: [voiceStatus.name] }) });
-  };
-
+  // One voice only: no choice, just the tile and its ▶.
   return (
     <Box title={t('voice.voiceTitle')} desc={t('voice.voiceHelp')}>
       <div className="mo-voice__tiles">
         {VOICES.map((v) => {
           const Pic = PICTURE[v];
           const isOff = sample.off.has(v);
-          const name = t(`voice.${v}`);
           return (
             <div key={v} className="mo-voice__cell">
-              <button type="button" className="mo-voice__tile" aria-pressed={chosen === v} aria-label={name} data-chosen={chosen === v} onClick={() => choose(v)}>
+              <div className="mo-voice__tile" role="img" aria-label={t(`voice.${v}`)} data-chosen="true">
                 <Pic />
-                {chosen === v && <Tick />}
-              </button>
+                <Tick />
+              </div>
               <button
                 type="button"
                 className="o-btn o-btn--secondary mo-voice__play"
@@ -225,11 +191,6 @@ function VoiceTiles({ status, owner, deps }: { status: Status; owner: boolean; d
           );
         })}
       </div>
-      {setVoice.isError && (
-        <div className="o-settings__desc mo-voice__error" role="alert">
-          {t('voice.saveError')}
-        </div>
-      )}
     </Box>
   );
 }
@@ -290,7 +251,7 @@ export function VoiceSection({ deps = {} }: { deps?: VoiceDeps }) {
     const spend = ownerSpend(q.data);
     body = (
       <>
-        <VoiceTiles status={q.data} owner={spend !== null} deps={deps} />
+        <VoiceTiles status={q.data} deps={deps} />
         {isOfficeMember(granted) && <LanguageTiles status={q.data} />}
         {spend && <SpendBar spent={spend.spent} cap={spend.cap} />}
         <VoiceChatSetting />

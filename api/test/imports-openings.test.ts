@@ -35,7 +35,7 @@ let supplier2 = '';
 const contexts = new Map<string, { s: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
-  return c ? { ...c.s, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) } : null;
+  return c ? { ...c.s, pinVerifiedAt: new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) } : null;
 };
 const tok = (c: InvoicingCo, role: Role, fresh = true) => {
   const k = `${c.co.companyId}.${role}.${fresh}`;
