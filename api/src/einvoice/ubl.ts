@@ -338,9 +338,13 @@ function renderTaxSubtotals(
         continue;
       }
 
-      const lineNote = exemptLines[0]?.vatExemptionNote;
-      const reason = nonEmpty(vt.vatExemptionNote) ?? nonEmpty(lineNote);
-      const catId = taxCategoryId(0, reason);
+      const lineNote = nonEmpty(exemptLines[0]?.vatExemptionNote);
+      const subtotalNote = nonEmpty(vt.vatExemptionNote);
+      if (lineNote === null && subtotalNote !== null) {
+        throw new EinvoiceError('einvoice_invalid_input', 'An exempt VAT subtotal requires exempt invoice lines');
+      }
+      const reason = subtotalNote ?? lineNote;
+      const catId = taxCategoryId(0, lineNote);
       pushSubtotal(vt.htCentimes, vt.vatCentimes, 0, catId, reason);
       continue;
     }

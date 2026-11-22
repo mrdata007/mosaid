@@ -372,6 +372,52 @@ describe('UBL discounts', () => {
       .toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
   });
 
+  const singleZeroRateSubtotal = { vatRateBp: 0, htCentimes: 400, vatCentimes: 0 };
+  const singleZeroRateCreditNote = {
+    ...mixedZeroRateCreditNote,
+    htCentimes: 400,
+    ttcCentimes: 400,
+  };
+
+  it.each([
+    { name: 'zero-rated', lineNote: undefined, subtotalNote: undefined, category: 'Z' },
+    { name: 'exempt with an inherited reason', lineNote: exemption, subtotalNote: undefined, category: 'E' },
+    { name: 'exempt with a supplied reason', lineNote: exemption, subtotalNote: exemption, category: 'E' },
+  ])('reconciles a single $name subtotal after a discount', async ({ lineNote, subtotalNote, category }) => {
+    const xml = invoiceToUbl({
+      ...singleZeroRateCreditNote,
+      lines: [{ ...zeroRated, vatExemptionNote: lineNote }],
+      documentDiscounts: [{ amountCentimes: 100, vatRateBp: 0, vatExemptionNote: lineNote }],
+      vatTotals: [{ ...singleZeroRateSubtotal, vatExemptionNote: subtotalNote }],
+    });
+
+    const subtotal = firstTagText(xml, 'cac:TaxSubtotal')!;
+    expect(firstTagText(subtotal, 'cbc:ID')).toBe(category);
+    expect(firstTagText(subtotal, 'cbc:TaxableAmount')).toBe('4.00');
+    expect(firstTagText(subtotal, 'cbc:TaxExemptionReason')).toBe(lineNote ?? null);
+    const result = await validateAgainstUbl(xml, 'credit_note');
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it('refuses a single exempt subtotal for zero-rated lines and discount', () => {
+    expect(() => invoiceToUbl({
+      ...singleZeroRateCreditNote,
+      lines: [zeroRated],
+      documentDiscounts: [{ amountCentimes: 100, vatRateBp: 0 }],
+      vatTotals: [{ ...singleZeroRateSubtotal, vatExemptionNote: exemption }],
+    })).toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+  });
+
+  it('refuses a zero-rated discount on an exempt-only subtotal', () => {
+    expect(() => invoiceToUbl({
+      ...singleZeroRateCreditNote,
+      lines: [{ ...zeroRated, vatExemptionNote: exemption }],
+      documentDiscounts: [{ amountCentimes: 100, vatRateBp: 0 }],
+      vatTotals: [singleZeroRateSubtotal],
+    })).toThrow(expect.objectContaining({ code: 'einvoice_invalid_input' }));
+  });
+
   it('refuses VAT charged on a separate 0% subtotal even when header totals balance', () => {
     expect(() => invoiceToUbl({
       ...mixedZeroRateCreditNote,
