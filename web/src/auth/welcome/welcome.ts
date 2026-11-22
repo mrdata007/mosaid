@@ -22,17 +22,17 @@ export async function prepareWelcome(identity: object, transport: Transport, ses
       .then(({ show }) => show);
     claims.set(identity, claim);
   }
-  let guide = false;
-  if (role === 'owner' && ordinary) {
-    void import('../../onboarding/eligibility').then(async ({ fetchGuideStatus, showsGuideCard }) => {
-      if (!isCurrent()) return;
-      const status = await fetchGuideStatus(transport, sessionProof);
-      guide = isCurrent() && status.isOwner && showsGuideCard(status);
-    }).catch(() => undefined);
-  }
+  const guide = role === 'owner' && ordinary
+    ? import('../../onboarding/eligibility').then(async ({ fetchGuideStatus, showsGuideCard }) => {
+        if (!isCurrent()) return false;
+        const status = await fetchGuideStatus(transport, sessionProof);
+        return status.isOwner && showsGuideCard(status);
+      }).catch(() => false)
+    : null;
+
   if (!(await claim) || !isCurrent() || typeof HTMLDialogElement.prototype.showModal !== 'function') {
     return null;
   }
   const { WelcomeDialog } = await import('./WelcomeDialog');
-  return { Dialog: WelcomeDialog, openGuide: () => guide };
+  return { Dialog: WelcomeDialog, guide };
 }

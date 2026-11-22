@@ -1,6 +1,6 @@
-import { onboardingStatus, onboardingWelcomeOnce } from '@erp/contract';
+import { onboardingStatus, onboardingWelcomeOnce, type OnboardingStatus } from '@erp/contract';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { createMemoryRouter, Navigate, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
@@ -24,9 +24,15 @@ function pendingAnswer() {
 }
 
 const show: Answer = { status: 200, body: { data: { show: true } } };
+const guideStatus: OnboardingStatus = {
+  isOwner: true, hidden: false, total: 1, done: 0,
+  steps: [{ key: 'company', state: 'open', destinations: ['company'] }],
+};
+const eligibleGuide: Answer = { status: 200, headers, body: { data: guideStatus } };
 
-function Page() {
+function Page({ bind }: { bind: (session: ReturnType<typeof useSession>) => void }) {
   const session = useSession();
+  useLayoutEffect(() => bind(session), [bind, session]);
   return (
     <>
       <button onClick={() => session.onSignedOut()}>Application</button>
@@ -35,14 +41,11 @@ function Page() {
   );
 }
 
-function setup(options: { session?: object; path?: string; claim?: Promise<Answer>; postLogout?: Promise<Answer>; sessionProof?: string | null; accueil?: boolean; staleGuide?: boolean } = {}) {
+function setup(options: { session?: object; path?: string; claim?: Promise<Answer>; guide?: Promise<Answer>; postLogout?: Promise<Answer>; sessionProof?: string | null; accueil?: boolean; staleGuide?: boolean } = {}) {
   if (options.accueil) writeHomeStart('accueil');
   const transport = fixtureTransport([
     fixture(onboardingWelcomeOnce, { show: true }),
-    fixture(onboardingStatus, {
-      isOwner: true, hidden: false, total: 1, done: 0,
-      steps: [{ key: 'company', state: 'open', destinations: ['company'] }],
-    }),
+    fixture(onboardingStatus, guideStatus),
   ], {
     'GET /v1/web/session?welcome=1': {
       status: 200,
@@ -60,16 +63,19 @@ function setup(options: { session?: object; path?: string; claim?: Promise<Answe
       return { status: 200, body: { ok: true } };
     }
     if (options.claim && path.endsWith(onboardingWelcomeOnce.name)) return options.claim;
+    if (options.guide && path.endsWith(onboardingStatus.name)) return options.guide;
     const answer = await post(path, body, requestHeaders);
     if (!path.endsWith(onboardingStatus.name)) return answer;
     const guideHeaders = options.staleGuide ? new Headers({ [SESSION_PROOF_HEADER]: 'other-session' }) : headers;
     return { ...answer, headers: guideHeaders };
   });
+  let session: ReturnType<typeof useSession> | undefined;
+  const page = <Page bind={(value) => { session = value; }} />;
   const router = createMemoryRouter([
-    { path: '/', element: options.accueil ? <Navigate to="/a/accueil/accueil" replace /> : <Page /> },
+    { path: '/', element: options.accueil ? <Navigate to="/a/accueil/accueil" replace /> : page },
     { path: '/premiers-pas', element: <h1>Guide</h1> },
-    { path: '/a/ventes/devis/:id', element: <Page /> },
-    { path: '/a/accueil/accueil', element: <Page /> },
+    { path: '/a/ventes/devis/:id', element: page },
+    { path: '/a/accueil/accueil', element: page },
   ], { initialEntries: [options.path ?? '/'] });
   render(
     <StrictMode>
@@ -79,7 +85,14 @@ function setup(options: { session?: object; path?: string; claim?: Promise<Answe
       </SessionGate>
     </StrictMode>,
   );
-  return { router, transport, claimCalls: () => vi.mocked(transport.post).mock.calls.filter(([path]) => path.endsWith(onboardingWelcomeOnce.name)) };
+  return {
+    router,
+    transport,
+    claimCalls: () => vi.mocked(transport.post).mock.calls.filter(([path]) => path.endsWith(onboardingWelcomeOnce.name)),
+    guideCalls: () => vi.mocked(transport.post).mock.calls.filter(([path]) => path.endsWith(onboardingStatus.name)),
+    signOut: () => session?.onSignedOut(),
+    stepUp: () => { void session?.requestStepUp(); },
+  };
 }
 
 beforeEach(() => {
@@ -132,6 +145,55 @@ describe('first-session welcome', () => {
     fireEvent.click(skip);
     expect(await screen.findByRole('heading', { name: 'Guide' })).toBeVisible();
     expect(router.state.location.search).toBe('?lang=fr');
+  });
+
+  it('dismisses the modal immediately and redirects when pending owner eligibility succeeds', async () => {
+    const guide = pendingAnswer();
+    const { router, guideCalls } = setup({ session: { ...pending, welcomeRole: 'owner' }, guide: guide.promise });
+    const skip = await screen.findByRole('button', { name: 'Passer' });
+    await waitFor(() => expect(guideCalls()).toHaveLength(1));
+    fireEvent.keyDown(skip, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe('/');
+    await act(() => guide.resolve(eligibleGuide));
+    expect(await screen.findByRole('heading', { name: 'Guide' })).toBeVisible();
+  });
+
+  it.each(['interaction', 'navigation', 'sign-out', 'step-up', 'deadline'] as const)(
+    'drops deferred guide navigation after %s following dismissal',
+    async (event) => {
+      const guide = pendingAnswer();
+      const { router, guideCalls, signOut, stepUp } = setup({
+        session: { ...pending, welcomeRole: 'owner' }, guide: guide.promise,
+      });
+      const skip = await screen.findByRole('button', { name: 'Passer' });
+      await waitFor(() => expect(guideCalls()).toHaveLength(1));
+      if (event === 'deadline') vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+      fireEvent.keyDown(skip, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      if (event === 'interaction') fireEvent.pointerDown(screen.getByRole('button', { name: 'Application' }));
+      if (event === 'navigation') await act(() => router.navigate('/a/ventes/devis/new?keep=1'));
+      if (event === 'sign-out') act(signOut);
+      if (event === 'step-up') act(stepUp);
+      if (event === 'deadline') act(() => vi.advanceTimersByTime(1001));
+      await act(() => guide.resolve(eligibleGuide));
+      expect(router.state.location.pathname).toBe(event === 'navigation' ? '/a/ventes/devis/new' : '/');
+      if (event === 'navigation') expect(router.state.location.search).toBe('?keep=1');
+    },
+  );
+
+  it.each([
+    { ...eligibleGuide, body: { data: { ...guideStatus, hidden: true } } },
+    { status: 503, body: { code: 'unavailable' } },
+  ])('keeps the start page if the deferred eligibility probe is negative or fails (%j)', async (answer) => {
+    const guide = pendingAnswer();
+    const { router, guideCalls } = setup({ session: { ...pending, welcomeRole: 'owner' }, guide: guide.promise });
+    const skip = await screen.findByRole('button', { name: 'Passer' });
+    await waitFor(() => expect(guideCalls()).toHaveLength(1));
+    fireEvent.click(skip);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(() => guide.resolve(answer));
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('lets the saved Accueil destination mount and still routes an eligible owner to the guide', async () => {

@@ -6,6 +6,7 @@ import type { WelcomeProps } from './welcome';
 
 type Router = ReturnType<typeof createAppRouter>;
 const settled = new WeakSet<object>();
+const WAIT_MS = 1000;
 
 export function WelcomeGate({ router }: { router: Router }) {
   const { identity, sessionProof, welcomeRole, displayName, transport, stepUpOpen } = useSession();
@@ -34,50 +35,66 @@ export function WelcomeGate({ router }: { router: Router }) {
       settled.add(identity);
       return;
     }
-    let cancelled = false;
-    let showing = false;
-    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
-    const cancel = () => {
-      cancelled = true;
-      settled.add(identity);
-      if (showing) setCard(null);
+    let phase: 'loading' | 'showing' | 'dismissed' | 'cancelled' = 'loading';
+    let expires = performance.now() + WAIT_MS;
+    let deadline: number;
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'click'] as const;
+    const stopWatching = () => {
+      unsubscribe();
+      window.clearTimeout(deadline);
+      for (const event of events) window.removeEventListener(event, onInput, true);
     };
-    const onInput = () => { if (!showing) cancel(); };
+    const cancel = () => {
+      if (phase === 'cancelled') return;
+      if (phase === 'showing') setCard(null);
+      phase = 'cancelled';
+      settled.add(identity);
+      stopWatching();
+    };
+    const onInput = () => { if (phase !== 'showing') cancel(); };
     const unsubscribe = router.subscribe((state) => {
       const next = state.navigation.location ?? state.location;
-      if (next === location || next.key === location.key) return;
-      if (automatic(next, state.historyAction)) {
+      if (next.key === location.key) return;
+      if (phase !== 'dismissed' && automatic(next, state.historyAction)) {
         location = next;
       } else {
         cancel();
       }
     });
-    const expires = performance.now() + 1000;
-    const isCurrent = () => !cancelled && (showing || (!settled.has(identity) && performance.now() < expires));
-    const deadline = window.setTimeout(cancel, 1000);
+    const isCurrent = () => phase !== 'cancelled' && (phase === 'showing' || performance.now() < expires);
+    deadline = window.setTimeout(cancel, WAIT_MS);
     for (const event of events) window.addEventListener(event, onInput, { capture: true, passive: true });
 
     void import('./welcome').then(async ({ prepareWelcome }) => {
       if (!isCurrent()) return;
       const prepared = await prepareWelcome(identity, transport, sessionProof, welcomeRole, ordinary, isCurrent);
-      if (!prepared || !isCurrent()) return cancel();
+      if (!prepared || !isCurrent() || settled.has(identity)) return cancel();
       window.clearTimeout(deadline);
-      showing = true;
+      phase = 'showing';
       settled.add(identity);
       const close: WelcomeProps['onDismiss'] = () => {
-        if (cancelled) return;
-        cancel();
-        if (prepared.openGuide()) void router.navigate('/premiers-pas' + start.search, { replace: true });
+        if (phase !== 'showing') return;
+        phase = 'dismissed';
+        setCard(null);
+        if (!prepared.guide) return cancel();
+
+        // Closing the modal is immediate. Allow its read-only eligibility probe a short grace period
+        // while the user remains on the original destination without starting another action.
+        expires = performance.now() + WAIT_MS;
+        deadline = window.setTimeout(cancel, WAIT_MS);
+        void prepared.guide.then((eligible) => {
+          const open = eligible && isCurrent();
+          cancel();
+          if (open) void router.navigate('/premiers-pas' + start.search, { replace: true });
+        });
       };
       setCard({ identity, node: <prepared.Dialog displayName={displayName} role={welcomeRole} onDismiss={close} /> });
     }).catch(cancel);
 
     return () => {
-      cancelled = true;
-      if (showing) setCard(null);
-      unsubscribe();
-      window.clearTimeout(deadline);
-      for (const event of events) window.removeEventListener(event, onInput, true);
+      if (phase === 'showing') setCard(null);
+      phase = 'cancelled';
+      stopWatching();
     };
   }, [identity, sessionProof, welcomeRole, displayName, transport, router, startup, stepUpOpen]);
 
