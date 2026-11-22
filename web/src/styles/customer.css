@@ -1534,7 +1534,11 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
     max-block-size: 65dvh;
     overflow-y: auto;
   }
-  [data-customer] .o-apps { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
+  [data-customer] .o-apps {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  }
   [data-customer] .o-apps > li, [data-customer] .o-app { min-inline-size: 0; }
 }
 
