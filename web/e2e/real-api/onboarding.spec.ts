@@ -221,6 +221,11 @@ test('only the owner observing all five completed steps permanently dismisses th
   });
   expect(quote.ok()).toBe(true);
   const status = () => op(page, 'onboarding.status', {}).then((response) => response.json());
+  const expectAccueilObservation = async () => {
+    await expect(page.locator('#app')).toHaveAttribute('data-permissions', /^[1-9][0-9]*$/);
+    // Resource timing belongs to the current document, so a previous page's refetch cannot satisfy this.
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByName(new URL('/v1/op/onboarding.status', location.origin).href, 'resource').length)).toBeGreaterThan(0);
+  };
   expect(await status()).toMatchObject({ data: { done: 5, total: 5, hidden: false } });
   expect((await op(page, 'customers.update', { customerId, fields: { name: 'Client progression renommé' } })).ok()).toBe(true);
   expect(await status()).toMatchObject({ data: { done: 5, hidden: false } });
@@ -230,9 +235,9 @@ test('only the owner observing all five completed steps permanently dismisses th
   await page.goto('/a/accueil/accueil');
   expect(await (await automaticHide).json()).toEqual({ data: { ok: true } });
   expect(await status()).toMatchObject({ data: { done: 5, hidden: true } });
-  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === '/v1/op/onboarding.status');
   await page.reload();
-  expect(await (await refreshed).json()).toMatchObject({ data: { done: 5, hidden: true } });
+  await expectAccueilObservation();
+  expect(await status()).toMatchObject({ data: { done: 5, hidden: true } });
   await expect(card).toHaveCount(0);
 
   // Archiving the only customer takes live data progress back to 4/5.
@@ -244,6 +249,7 @@ test('only the owner observing all five completed steps permanently dismisses th
   await expect(dataStep.getByText('À faire', { exact: true })).toBeVisible();
   expect(await status()).toMatchObject({ data: { done: 4, hidden: true } });
   await page.goto('/a/accueil/accueil');
+  await expectAccueilObservation();
   await expect(card).toHaveCount(0);
   expect(hides).toEqual(['POST']);
 });
