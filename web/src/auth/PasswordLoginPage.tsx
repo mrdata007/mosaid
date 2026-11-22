@@ -72,7 +72,6 @@ export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessShee
         <label htmlFor={loginId}>{t('password.login')}</label>
         <input
           id={loginId}
-          dir="ltr"
           ref={loginRef}
           className="mo-auth__input"
           type="text"
