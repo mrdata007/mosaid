@@ -30,7 +30,13 @@ test.describe('A-01 / A-02 Commandes', () => {
     await expect(page.getByRole('row', { name: /BCF-2026-0041/ }).locator('.o-activity-clock')).toHaveAttribute('data-state', 'overdue');
     await settle(page);
     await expect(page).toHaveScreenshot('demandes-de-prix.png');
-    await kpis.locator('[data-kpi="toSend"]').click();
+    const draftQueue = kpis.locator('[data-kpi="toSend"]');
+    await expect(draftQueue).toHaveAttribute('aria-pressed', 'false');
+    await draftQueue.click();
+    await expect(draftQueue).toHaveAttribute('aria-pressed', 'true');
+    await draftQueue.click();
+    await expect(draftQueue).toHaveAttribute('aria-pressed', 'false');
+    await draftQueue.click();
     await expect(page).toHaveURL(/f=draft/);
     await expect(page.getByRole('row', { name: /BCF-2026-0041/ })).toHaveCount(0);
     // En retard = the late filter: exactly the late order
