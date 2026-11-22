@@ -115,10 +115,10 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    */
   source?: { kind: 'local'; page: (all: unknown, query: ListQueryLike) => LocalPage<unknown> } | { kind: 'none' } | { kind: 'empty' };
   /**
-   * 'empty' source (catalogue V-09 / V-27 / V-29 pattern): a list the database never fills (e.g. Ventes incitatives:
-   * no upsell rule), shown in every build: the header and a centred help box with this title and these paragraphs.
+   * Guidance for an empty, unfiltered list. Permanently empty catalogue views use the illustrated help box.
+   * An optional related screen is linked only if the user can open its action.
    */
-  emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[] };
+  emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[]; link?: { labelKey: LabelKey; to: string } };
   /** No "Nouveau" at all, not even as a stub (catalogue V-08 Commandes à facturer has none). */
   noCreate?: boolean;
   /** false: a row opens nothing (no form screen for these records yet). Default true. */

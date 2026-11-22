@@ -441,7 +441,7 @@ describe('0170 site-scope label on Réassort / Stock (Ali 2026-11-19)', () => {
 
   it('no label for the storekeeper', async () => {
     renderAt('/a/inventaire/reassort', { permissions: ['stock.view_movements'] });
-    await waitFor(() => expect(document.body.textContent).toContain('Aucun enregistrement trouvé'));
+    expect(await screen.findByText('Aucun produit à réapprovisionner')).toBeInTheDocument();
     expect(screen.queryByText(/Totaux de vos chantiers/)).toBeNull();
   });
 });
@@ -467,6 +467,17 @@ describe('Réassort › Commander une fois (N5)', () => {
     expect(checkReorder(rows, new Map(), { i1: '1' })).toEqual({ error: 'invalid' });
     const state = reorderState({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
     expect(JSON.parse(state.prefill)).toEqual({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+  });
+
+  it('an empty reorder list explains the threshold and opens stock; an unmatched search offers to clear it', async () => {
+    const { user, router } = renderAt('/a/inventaire/reassort', { first: [fixture(stockReorder, [])] });
+    expect(await screen.findByText('Aucun produit à réapprovisionner')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Voir les niveaux de stock' }));
+    expect(router.state.location).toMatchObject({ pathname: '/a/inventaire/stock', state: { from: '/a/inventaire/reassort' } });
+    cleanup();
+    renderAt('/a/inventaire/reassort?q=name:Inconnu', { first: LOWS });
+    expect(await screen.findByRole('button', { name: 'Effacer la recherche et les filtres' })).toBeInTheDocument();
+    expect(screen.queryByText('Aucun produit à réapprovisionner')).toBeNull();
   });
 
   it('a selection opens the dialog: the missing quantity is proposed, a supplier is needed, then the filled-in request opens (nothing is written)', async () => {

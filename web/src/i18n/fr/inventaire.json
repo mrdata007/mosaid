@@ -55,6 +55,9 @@
     "toCheck_other": "{{count}} à vérifier"
   },
   "reorder": {
+    "emptyTitle": "Aucun produit à réapprovisionner",
+    "emptyHelp": "Les produits apparaissent ici lorsque leur stock disponible passe sous le minimum prévu.",
+    "openStock": "Voir les niveaux de stock",
     "title": "Commander une fois",
     "intro": "Choisissez le fournisseur et les quantités à acheter : une demande de prix s'ouvre, déjà remplie. Vous tapez les prix puis vous l'enregistrez.",
     "supplier": "Fournisseur",

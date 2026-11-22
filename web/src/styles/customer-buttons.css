@@ -60,8 +60,11 @@ html[data-customer] :is(
   }
 
   @media (width < 48em) {
-    min-inline-size: var(--design-hit);
-    min-block-size: var(--design-hit);
+    /* Shop-floor actions and the numeric keypad already have their own larger minimums. */
+    &:not(.o-ps-big, .o-ps-pad__key, .o-pt-big, .o-cw-big) {
+      min-inline-size: var(--design-hit);
+      min-block-size: var(--design-hit);
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -79,7 +82,7 @@ html[data-customer] :is(
   }
 }
 
-html[data-customer] :is(.o-btn--primary, .mo-auth__submit, .o-cw-big[data-primary], .design-ranges button[aria-pressed='true']) {
+html[data-customer] :is(.o-btn--primary, .mo-auth__submit, .o-cw-big:where([data-primary]), :where(.design-ranges) button[aria-pressed='true']) {
   --button-top: var(--design-button-primary-top);
   --button-bottom: var(--design-button-primary-bottom);
   --button-ink: var(--design-on-accent);
@@ -88,8 +91,8 @@ html[data-customer] :is(.o-btn--primary, .mo-auth__submit, .o-cw-big[data-primar
 
 html[data-customer] :is(
     .o-btn--outline, .o-btn--light-primary, .o-btn[aria-pressed='true'], .o-btn[aria-expanded='true'],
-    .design-appearance button[aria-pressed='true'], .o-mp-reco__chip-btn[aria-pressed='true'],
-    .tender-overview a:first-child, .o-list-related a
+    :where(.design-appearance) button[aria-pressed='true'], .o-mp-reco__chip-btn[aria-pressed='true'],
+    :where(.tender-overview) a:first-child, .o-list-related a
   ) {
   --button-top: var(--design-sheet);
   --button-bottom: var(--design-selected);

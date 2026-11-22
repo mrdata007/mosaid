@@ -285,9 +285,19 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   else if (!page || (page.total === 0 && (!def.minRows || !showStubs()))) {
     const filtered = a.state.search.length > 0 || activeFilters(def.search, a.state).length > 0;
     const canCreate = !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
+    const guidance = filtered ? undefined : def.emptyHelp;
+    const related = guidance?.link;
     body = showStubs() ? <Empty /> : (
       <div className="o-list-empty">
-        <Empty help={filtered ? t('list.emptyFiltered') : canCreate ? t('list.emptyCreate') : undefined} />
+        <Empty
+          title={guidance && label(guidance.titleKey)}
+          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : canCreate ? t('list.emptyCreate') : undefined}
+        />
+        {related && openable(related.to) && (
+          <Link className="o-btn o-btn--secondary" to={related.to} state={{ from: location.pathname + location.search }}>
+            {label(related.labelKey)}
+          </Link>
+        )}
         {filtered && (
           <button className="o-btn o-btn--secondary" type="button" onClick={() => setSearch({ filters: [], search: [], groupBy: [] })}>
             {t('list.clearSearch')}
