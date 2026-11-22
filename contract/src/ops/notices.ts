@@ -57,7 +57,10 @@ export const NoticeRow = z.strictObject({
   nature: TenderNature.nullable(),
   reference: z.string().nullable(),
   object: z.string().nullable(),
+  /** The buyer as the portal writes it ("MENESFC / DPK - DIRECTION PROVINCIALE …"). */
   buyerName: z.string().nullable(),
+  /** 0506: the readable buyer, the part after the portal's code block ("DIRECTION PROVINCIALE …"); = buyerName otherwise. */
+  buyerDisplayName: z.string().nullable(),
   place: z.string().nullable(),
   estimateCentimes: z.number().int().nullable(),
   cautionCentimes: z.number().int().nullable(),

@@ -1,4 +1,4 @@
-// "Parler à Said" on screen (plan §5 Web S4): the mic button only for the owner once the server and the company
+// "Parler à Mosaid IA" on screen (plan §5 Web S4): the mic button only for the owner once the server and the company
 // switch are on; the notice before the first conversation on a device (refusing starts nothing); mic refused;
 // start refusals; the countdown; end reasons; tab hidden = stop; the Réglages switch (notice + PIN on, no PIN off).
 // Fake fetch (fixture transport), fake WebSocket (global stub), fake mic / playback. No network, no audio.
@@ -42,11 +42,11 @@ function renderTalk(opts: { status?: VoiceChatStatus | FixtureEntry; start?: Ans
   return { user: userEvent.setup(), mic, playback, openMic, starts, transport };
 }
 
-const talkButton = () => screen.findByRole('button', { name: 'Parler à Said' });
+const talkButton = () => screen.findByRole('button', { name: 'Parler à Mosaid IA' });
 
 async function acceptNotice(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await talkButton());
-  await user.click(await screen.findByRole('button', { name: "J'ai compris, parler à Said" }));
+  await user.click(await screen.findByRole('button', { name: "J'ai compris, parler à Mosaid IA" }));
 }
 
 beforeEach(() => {
@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('Parler à Said button', () => {
+describe('Parler à Mosaid IA button', () => {
   it.each([
     ['server flag off', { ...ON, available: false }],
     ['company switch off', { ...ON, on: false }],
@@ -65,14 +65,14 @@ describe('Parler à Said button', () => {
     const { transport } = renderTalk({ status });
     await waitFor(() => expect(transport.calls.some((c) => c.name === voiceChatStatus.name)).toBe(true));
     await act(async () => {});
-    expect(screen.queryByRole('button', { name: 'Parler à Said' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Parler à Mosaid IA' })).not.toBeInTheDocument();
   });
 
   it('absent when voice_chat.status fails (routes off: 404)', async () => {
     const { transport } = renderTalk({ status: failure(voiceChatStatus, 404, 'not_found') });
     await waitFor(() => expect(transport.calls.some((c) => c.name === voiceChatStatus.name)).toBe(true));
     await act(async () => {});
-    expect(screen.queryByRole('button', { name: 'Parler à Said' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Parler à Mosaid IA' })).not.toBeInTheDocument();
   });
 
   it('first use shows the notice; refusing starts nothing (no mic, no /start, no socket)', async () => {
@@ -101,14 +101,14 @@ describe('Parler à Said button', () => {
     act(() => ws.open());
     expect(ws.texts()).toEqual([{ type: 'start', ticket: 'T1' }]);
     act(() => ws.text({ type: 'ready', maxSeconds: 300 }));
-    expect(await screen.findByRole('button', { name: 'Said vous écoute' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Mosaid IA vous écoute' })).toHaveAttribute('aria-pressed', 'true');
     act(() => ws.text({ type: 'thinking' }));
-    expect(screen.getByRole('button', { name: 'Said cherche…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mosaid IA cherche…' })).toBeInTheDocument();
     act(() => ws.audio(2400));
-    expect(screen.getByRole('button', { name: 'Said parle' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mosaid IA parle' })).toBeInTheDocument();
 
     // tap = stop
-    await user.click(screen.getByRole('button', { name: 'Said parle' }));
+    await user.click(screen.getByRole('button', { name: 'Mosaid IA parle' }));
     expect(ws.texts()).toContainEqual({ type: 'stop' });
     expect(mic.stopped).toBe(true);
     act(() => ws.text({ type: 'end', reason: 'user_stop' }));
@@ -122,7 +122,7 @@ describe('Parler à Said button', () => {
     await waitFor(() => expect(FakeSocket.instances).toHaveLength(2));
   });
 
-  it('mic refused: "Autorisez le micro pour parler à Said." and /start is not called', async () => {
+  it('mic refused: "Autorisez le micro pour parler à Mosaid IA." and /start is not called', async () => {
     const { user, starts } = renderTalk({ openMic: micRefused });
     await acceptNotice(user);
     expect(await screen.findByRole('alert')).toHaveTextContent(MIC_REFUSED);
@@ -168,7 +168,7 @@ describe('Parler à Said button', () => {
     expect(playback.queued).toBe(4800);
     act(() => ws.text({ type: 'interrupted' }));
     expect(playback.queued).toBe(0);
-    expect(screen.getByRole('button', { name: 'Said vous écoute' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mosaid IA vous écoute' })).toBeInTheDocument();
   });
 
   it('tab hidden: stop is sent and the mic released', async () => {
@@ -200,11 +200,11 @@ describe('Parler à Said button', () => {
       </SessionGate>,
     );
     // the Accueil screen is a lazy chunk: its first load can take a while on a busy machine
-    expect(await screen.findByRole('button', { name: 'Parler à Said' }, { timeout: 15_000 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Parler à Mosaid IA' }, { timeout: 15_000 })).toBeInTheDocument();
   });
 });
 
-describe('Réglages › Voix › Parler à Said', () => {
+describe('Réglages › Voix › Parler à Mosaid IA', () => {
   function renderSetting(entries: FixtureEntry[]) {
     const transport = fixtureTransport(entries, { ...SESSION, 'POST /v1/web/step-up': { status: 200, body: { ok: true } } });
     render(
@@ -225,9 +225,9 @@ describe('Réglages › Voix › Parler à Said', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
-  it('off: "Activer Parler à Said"; the switch shows the notice, Annuler sends nothing', async () => {
+  it('off: "Activer Parler à Mosaid IA"; the switch shows the notice, Annuler sends nothing', async () => {
     const { user, calls } = renderSetting([fixture(voiceChatStatus, { ...ON, on: false }), fixture(companyEnableVoiceChat, { ok: true })]);
-    const sw = await screen.findByRole('switch', { name: 'Activer Parler à Said' });
+    const sw = await screen.findByRole('switch', { name: 'Activer Parler à Mosaid IA' });
     expect(sw).not.toBeChecked();
     await user.click(sw);
     expect(await screen.findByRole('dialog')).toHaveTextContent(NOTICE_BODY);
@@ -245,7 +245,7 @@ describe('Réglages › Voix › Parler à Said', () => {
         return { ok: true as const };
       }),
     ]);
-    await user.click(await screen.findByRole('switch', { name: 'Activer Parler à Said' }));
+    await user.click(await screen.findByRole('switch', { name: 'Activer Parler à Mosaid IA' }));
     await user.click(await screen.findByRole('button', { name: 'Activer' }));
     expect(await screen.findByText('Confirmez avec votre code PIN')).toBeInTheDocument();
     expect(calls(companyEnableVoiceChat.name)).toEqual([{ name: companyEnableVoiceChat.name, input: { noticeVersion: VOICE_CHAT_NOTICE_VERSION } }]);
@@ -260,9 +260,9 @@ describe('Réglages › Voix › Parler à Said', () => {
         return { ok: true as const };
       }),
     ]);
-    await user.click(await screen.findByRole('switch', { name: 'Activer Parler à Said' }));
+    await user.click(await screen.findByRole('switch', { name: 'Activer Parler à Mosaid IA' }));
     await user.click(await screen.findByRole('button', { name: 'Activer' }));
-    expect(await screen.findByRole('switch', { name: 'Couper Parler à Said' })).toBeChecked();
+    expect(await screen.findByRole('switch', { name: 'Couper Parler à Mosaid IA' })).toBeChecked();
     expect(screen.getByText(/60 min ce mois-ci, 20 min aujourd'hui/)).toBeInTheDocument();
     expect(calls(companyEnableVoiceChat.name)).toHaveLength(1);
   });
@@ -276,9 +276,9 @@ describe('Réglages › Voix › Parler à Said', () => {
         return { ok: true as const };
       }),
     ]);
-    await user.click(await screen.findByRole('switch', { name: 'Couper Parler à Said' }));
+    await user.click(await screen.findByRole('switch', { name: 'Couper Parler à Mosaid IA' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await screen.findByRole('switch', { name: 'Activer Parler à Said' })).not.toBeChecked();
+    expect(await screen.findByRole('switch', { name: 'Activer Parler à Mosaid IA' })).not.toBeChecked();
     expect(calls(companyDisableVoiceChat.name)).toEqual([{ name: companyDisableVoiceChat.name, input: {} }]);
   });
 });

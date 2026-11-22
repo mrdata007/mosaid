@@ -65,10 +65,14 @@ export const TENDERS_ENTRIES = [
             SELECT t.id, t.reference, t.object, t.buyer_name, t.buyer_customer_id, t.nature, t.procedure, t.stage, t.estimate_centimes,
                    t.caution_centimes, t.submission_deadline, t.opening_at, t.place, t.qualification_text, t.go_decision,
                    t.responsible_user_id, u.display_name AS responsible_name, t.portal_url, t.created_at, ch.days_left, ch.chip,
-                   t.submitted_late_entry, t.site_visit_at
+                   t.submitted_late_entry, t.site_visit_at,
+                   -- 0506: no header caution but cautions on the lots we bid -> their sum, marked as such.
+                   coalesce(t.caution_centimes, lc.total) AS caution_shown, (t.caution_centimes IS NULL AND lc.total IS NOT NULL) AS caution_from_lots
               FROM public.tenders t
               LEFT JOIN public.users u ON u.id = t.responsible_user_id
               CROSS JOIN LATERAL app.deadline_chip(t.submission_deadline, t.stage IN ('repere', 'etude', 'preparation')) ch
+              LEFT JOIN LATERAL (SELECT sum(l.caution_centimes)::bigint AS total FROM public.tender_lots l
+                                  WHERE l.company_id = t.company_id AND l.tender_id = t.id AND l.we_bid AND l.caution_centimes IS NOT NULL) lc ON true
              WHERE t.company_id = app.current_company_id() AND EXISTS (SELECT 1 FROM g)
                AND (NOT ($1::text[] && ARRAY['open', 'repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule'])
                     OR ('open' = ANY ($1::text[]) AND t.stage IN ('repere', 'etude', 'preparation', 'depose'))
@@ -112,7 +116,7 @@ export const TENDERS_ENTRIES = [
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'reference', r.reference, 'object', r.object, 'buyerName', r.buyer_name,
                            'buyerCustomerId', r.buyer_customer_id, 'nature', r.nature, 'procedure', r.procedure, 'stage', r.stage,
-                           'estimateCentimes', r.estimate_centimes, 'cautionCentimes', r.caution_centimes,
+                           'estimateCentimes', r.estimate_centimes, 'cautionCentimes', r.caution_shown, 'cautionFromLots', r.caution_from_lots,
                            'submissionDeadline', r.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(r.submission_deadline),
                            'daysLeft', r.days_left, 'deadlineChip', r.chip, 'openingLocal', app.casablanca_local(r.opening_at),
                            'place', r.place, 'qualificationText', r.qualification_text,
@@ -235,7 +239,8 @@ export const TENDERS_ENTRIES = [
                   || jsonb_build_object(
                     'lots', coalesce((SELECT jsonb_agg(jsonb_build_object(
                                         'id', l.id, 'lotNo', l.lot_no, 'object', l.object, 'estimateCentimes', l.estimate_centimes,
-                                        'cautionCentimes', l.caution_centimes, 'weBid', l.we_bid, 'result', l.result) ORDER BY l.lot_no)
+                                        'cautionCentimes', l.caution_centimes, 'weBid', l.we_bid, 'result', l.result,
+                                        'qualificationText', l.qualification_text, 'agrements', l.agrements) ORDER BY l.lot_no)
                                         FROM public.tender_lots l WHERE l.company_id = t.company_id AND l.tender_id = t.id), '[]'::jsonb),
                     'papersExpired', coalesce((SELECT p.expired FROM p), 0), 'papersMissing', coalesce((SELECT p.missing FROM p), 0),
                     'bidHtCentimes', coalesce((SELECT bid.ht_centimes FROM bid), 0), 'bidVatCentimes', coalesce((SELECT bid.vat_centimes FROM bid), 0),
@@ -248,7 +253,10 @@ export const TENDERS_ENTRIES = [
                     -- 0214 / 0215
                     'buyerCustomerName', (SELECT cu.name FROM public.customers cu WHERE cu.company_id = t.company_id AND cu.id = t.buyer_customer_id),
                     'contractId', (SELECT k.id FROM public.contracts k WHERE k.company_id = t.company_id AND k.tender_id = t.id ORDER BY k.created_at LIMIT 1),
-                    'openingPlace', t.opening_place, 'agrements', t.agrements, 'variant', t.variant)
+                    'openingPlace', t.opening_place, 'agrements', t.agrements, 'variant', t.variant,
+                    -- 0506: copied from the notice on "Suivre"
+                    'publishedLocal', app.casablanca_local(t.published_at), 'noticeType', t.notice_type,
+                    'activityDomains', t.activity_domains, 'plansPriceCentimes', t.plans_price_centimes)
                     FROM t) AS tender`,
     params: (i) => [i.tenderId],
     guard: { permission: 'tenders.view' },

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
+import { LockIcon } from '../views/icons-shell';
 import { PIN_LENGTH, PinField } from './PinField';
 import { useSession } from './session';
 
@@ -48,14 +49,28 @@ export function StepUpDialog() {
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') s.finishStepUp(false);
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      s.finishStepUp(false);
+    }
+    if (e.key !== 'Tab') return;
+    const buttons = e.currentTarget.querySelectorAll<HTMLElement>('input, button:not(:disabled)');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first?.focus();
+    }
   }
 
   return (
     <div className="mo-dialog__backdrop">
       <div className="mo-dialog" role="dialog" aria-modal="true" aria-labelledby="mo-stepup-title" onKeyDown={onKeyDown}>
         <h2 id="mo-stepup-title" className="mo-dialog__title">
-          {t('stepUp.title')}
+          <LockIcon /> {t('stepUp.title')}
         </h2>
         <p className="mo-auth__help">{t('stepUp.help')}</p>
         <form onSubmit={submit} noValidate>

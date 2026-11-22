@@ -31,7 +31,7 @@ import { ViewControlPanel } from '../../views/ViewControlPanel';
 import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, NOTHING_WRITTEN, refusalOf, tenderCode, withTenderEvent } from './events';
-import { localText } from './logic';
+import { buyerText, localText } from './logic';
 import { NoticeRecoTab } from './reco';
 import { DeadlineChip, mk, mt, Row } from './ui';
 
@@ -61,7 +61,7 @@ export function noticeText(n: Notice, field: NoticeField): string | null {
     case 'object':
       return n.object;
     case 'buyer':
-      return n.buyerName;
+      return buyerText(n);
     case 'place':
       return n.place;
     case 'deadline':
@@ -160,7 +160,7 @@ export const NOTICES_LIST = defineList({
   columns: [
     { id: 'procedure', labelKey: nk('columns.procedure'), widget: 'text', value: (r: NoticeRow) => (r.procedure ? mt(`procedure.${r.procedure}`) : ''), width: 150, optional: 'show' },
     { id: 'reference', labelKey: mk('columns.reference'), widget: 'text', value: (r: NoticeRow) => r.reference ?? mt('notices.missing'), strong: true, width: 130 },
-    { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: NoticeRow) => r.buyerName ?? mt('notices.missing'), width: 180 },
+    { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: NoticeRow) => buyerText(r) ?? mt('notices.missing'), width: 180 },
     { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: NoticeRow) => r.object ?? mt('notices.missing'), grow: true },
     { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: NoticeRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
     { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: chipText, danger: (r: NoticeRow) => r.deadlineChip === 'red', width: 90 },
@@ -276,7 +276,7 @@ export function NoticeCard({ n }: { n: NoticeRow }) {
       <Link className="o-mp-card__title" to={`${NOTICES_BASE}/${n.id}`}>
         {n.reference ?? label(nk('missing'))}
       </Link>
-      <span className="o-mp-card__buyer">{n.buyerName ?? <Missing />}</span>
+      <span className="o-mp-card__buyer">{buyerText(n) ?? <Missing />}</span>
       <span className="o-mp-card__object">{n.object ?? <Missing />}</span>
       <span className="o-mp-card__amount" title={label(mk('fields.estimate'))}>
         {n.estimateCentimes !== null ? <Money centimes={n.estimateCentimes} /> : <Missing />}
@@ -383,7 +383,7 @@ export function NoticeBoard() {
 export const NOTICES_KANBAN = defineKanban({
   list: NOTICES_LIST,
   title: (r) => r.reference ?? '',
-  subtitle: (r) => r.buyerName ?? '',
+  subtitle: (r) => buyerText(r) ?? '',
   board: NoticeBoard,
 });
 

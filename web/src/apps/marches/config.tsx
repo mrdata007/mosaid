@@ -484,7 +484,7 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
           <div className="o-field__value o-mp-profile__natures" role="group" aria-label={label(pk('natures'))}>
             {NATURES.map((n) => (
               <label key={n} className="o-mp-profile__check">
-                <input type="checkbox" disabled={disabled} checked={d.natures.includes(n)} onChange={(e) => set('natures', e.target.checked ? [...d.natures, n] : d.natures.filter((x) => x !== n))} />
+                <input type="checkbox" aria-label={mt(`nature.${n}`)} disabled={disabled} checked={d.natures.includes(n)} onChange={(e) => set('natures', e.target.checked ? [...d.natures, n] : d.natures.filter((x) => x !== n))} />
                 {mt(`nature.${n}`)}
               </label>
             ))}
@@ -554,7 +554,14 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
                 {WEIGHTS.map((v) => (
                   <td key={v}>
                     <label className="o-mp-profile__check">
-                      <input type="radio" name={`weight-${c}`} disabled={disabled} checked={d.weights[c] === v} onChange={() => set('weights', { ...d.weights, [c]: v })} />
+                      <input
+                        type="radio"
+                        name={`weight-${c}`}
+                        aria-label={mt('reco.profile.weightOf', { criterion: mt(`reco.criterion.${c}`), weight: mt(`reco.profile.weight.${v}`) })}
+                        disabled={disabled}
+                        checked={d.weights[c] === v}
+                        onChange={() => set('weights', { ...d.weights, [c]: v })}
+                      />
                       {mt(`reco.profile.weight.${v}`)}
                     </label>
                   </td>

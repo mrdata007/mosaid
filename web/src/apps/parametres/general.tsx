@@ -152,8 +152,12 @@ export function PackSection() {
             className="o-check o-settings__check"
             id="pack-construction"
             checked={on}
-            disabled={!owner || set.isPending}
-            onChange={toggle}
+            disabled={!owner}
+            aria-disabled={set.isPending || undefined}
+            onChange={() => {
+              // Keep keyboard focus on the initiating control while the PIN request is pending.
+              if (!set.isPending) toggle();
+            }}
           />
         </div>
         <div className="o-settings__right">

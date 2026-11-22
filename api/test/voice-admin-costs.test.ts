@@ -109,13 +109,12 @@ describe('admin without costs.view through the 9 voice tools', () => {
   }
   const LEAK = /9[\s  .]?876|987654|9876,54|7[\s  .]?654|765432|7654,32|3333|33,33|coût|marge/i;
 
-  it('owner (control): sees the cost estimate / margin / stock value somewhere', async () => {
-    {
-      const out = await runAll(ownerWeb);
-      expect(out.some((o) => LEAK.test(o.text))).toBe(true);
-      expect(out.filter((o) => o.err)).toEqual([]);
-      expect(out.find((o) => o.call.startsWith('stock {"vue":"articles"'))!.text).toMatch(/valeur 7 654,32/);
-    }
+  it('owner (control): no cost, margin or stock value either (R2-T17: nobody gets them by voice)', async () => {
+    const out = await runAll(ownerWeb);
+    for (const o of out) expect([o.call, LEAK.test(o.text)]).toEqual([o.call, false]);
+    // normal data is still served; marges_devis is no longer a valid argument (refused), nothing else may fail
+    expect(out.find((o) => o.call.startsWith('caisses'))!.err).toBe(false);
+    for (const o of out.filter((x) => x.err)) expect(o.call).toMatch(/marges_devis/);
   });
 
   it('admin: no cost, margin or stock value in any of the 9 tools', async () => {
@@ -125,7 +124,10 @@ describe('admin without costs.view through the 9 voice tools', () => {
       // and the admin is still served normal data
       expect(out.find((o) => o.call.startsWith('caisses'))!.err).toBe(false);
       // the only refusals allowed are the permission ones: no rate limit or other failure may hide a leak
-      for (const o of out.filter((x) => x.err)) expect(o.text).toMatch(/ne permet pas/);
+      for (const o of out.filter((x) => x.err)) {
+        if (/marges_devis/.test(o.call)) expect(o.text).toMatch(/mal formée|ne permet pas/);
+        else expect(o.text).toMatch(/ne permet pas/);
+      }
     }
   });
 });

@@ -7,6 +7,7 @@
 import { tenderNoticesGet, tenderNoticesList, tenderNoticesStatus, tendersCreateFromNotice, type OpInput, type OpOutput } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { tenderId, type MarchesServer } from './fixtures';
+import { buyerText } from './logic';
 
 type Notice = OpOutput<typeof tenderNoticesGet>;
 type Status = OpOutput<typeof tenderNoticesStatus>;
@@ -59,6 +60,8 @@ function notice(k: number, o: Partial<Notice>): Notice {
     cautionFromLots: false,
     lots: [],
     ...o,
+    // 0506: the readable buyer, as the database derives it (the part after the portal's code block)
+    buyerDisplayName: o.buyerDisplayName !== undefined ? o.buyerDisplayName : buyerText({ buyerName: o.buyerName ?? null }),
   };
 }
 /** A list row: the notice without the sheet-only details (0212, 0213). */
@@ -236,16 +239,25 @@ export function noticesServer(opts: NoticesOptions = {}) {
           ? opts.mp.addTender({
               reference: n.reference,
               object: n.object,
-              buyerName: n.buyerName,
+              // 0506: the readable buyer, and the notice-only facts (read-only on the tender)
+              buyerName: n.buyerDisplayName ?? n.buyerName,
+              publishedLocal: n.publishedLocal,
+              noticeType: n.noticeType,
+              activityDomains: n.activityDomains,
+              plansPriceCentimes: n.plansPriceCentimes,
+              agrements: n.agrements,
+              openingPlace: n.openingPlace,
+              variant: n.variant,
               nature,
               procedure: n.procedure,
               portalUrl: n.portalUrl,
               estimateCentimes: n.estimateCentimes,
-              cautionCentimes: n.cautionCentimes,
+              // per-lot cautions stay on the lots (the list shows their sum, "somme des lots")
+              cautionCentimes: n.cautionFromLots ? null : n.cautionCentimes,
               qualificationText: n.qualificationText,
               place: n.place,
               ...(n.submissionDeadline ? { submissionDeadline: n.submissionDeadline, submissionDeadlineLocal: n.submissionDeadlineLocal } : {}),
-            })
+            }, n.lots)
           : tenderId(900 + Number(n.id.slice(-3)));
         n.followedTenderId = id;
         answer = ok({ id, created: true });

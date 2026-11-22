@@ -134,6 +134,9 @@ export function LotsPanel({ rec }: { rec: Tender }) {
   const can = editable(rec);
   // S2-3: each lot's result once the tender is decided (gagné / perdu per lot)
   const withResult = rec.lots.some((l) => l.result !== null);
+  // 0506: each lot's qualification and agréments as the notice stated them (columns only when one lot has them)
+  const withQualification = rec.lots.some((l) => l.qualificationText !== null);
+  const withAgrements = rec.lots.some((l) => l.agrements !== null);
   return (
     <div className="o-mp-tab">
       {rec.lots.length === 0 ? (
@@ -146,6 +149,8 @@ export function LotsPanel({ rec }: { rec: Tender }) {
               <th>{label(mk('lots.object'))}</th>
               <th className="o-mp-num">{label(mk('fields.estimate'))}</th>
               <th className="o-mp-num">{label(mk('fields.caution'))}</th>
+              {withQualification && <th>{label(mk('lots.qualification'))}</th>}
+              {withAgrements && <th>{label(mk('lots.agrements'))}</th>}
               <th>{label(mk('lots.weBid'))}</th>
               {withResult && <th>{label(mk('lots.result'))}</th>}
               {can && <th className="o-mp-end" />}
@@ -158,6 +163,8 @@ export function LotsPanel({ rec }: { rec: Tender }) {
                 <td>{l.object}</td>
                 <td className="o-mp-num">{l.estimateCentimes !== null && <Money centimes={l.estimateCentimes} />}</td>
                 <td className="o-mp-num">{l.cautionCentimes !== null && <Money centimes={l.cautionCentimes} />}</td>
+                {withQualification && <td>{l.qualificationText}</td>}
+                {withAgrements && <td>{l.agrements}</td>}
                 <td>{label(mk(l.weBid ? 'lots.yes' : 'lots.no_'))}</td>
                 {withResult && (
                   <td>

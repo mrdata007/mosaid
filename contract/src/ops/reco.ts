@@ -176,7 +176,23 @@ export const RecoReason = z.discriminatedUnion('code', [
     criterion: z.literal('mots'),
     ...CriterionBase,
     /** families = labels of the matching domaines; words = the words found in the object. */
-    data: z.strictObject({ families: z.array(z.string()), words: z.array(z.string()) }),
+    data: z.strictObject({
+      families: z.array(z.string()),
+      words: z.array(z.string()),
+      /** 0505: the words found per family (family label, words as typed), in profile order. */
+      matches: z.array(z.strictObject({ family: z.string(), words: z.array(z.string()) })),
+      /**
+       * 0505: why the words count. domaines_portail = the portal's "domaines d'activité" hold a family word (1) ·
+       * plusieurs_mots = two words of one family (1) · expression = a phrase (1) · seul_mot = one word alone (0,5) ·
+       * contexte = discounted by contextWords (0, or 0,5 when the domains are unknown and several words hit).
+       * Null when no word is found or the criterion is inconnu.
+       */
+      support: z.enum(['domaines_portail', 'plusieurs_mots', 'expression', 'seul_mot', 'contexte']).nullable(),
+      /** 0505: the stop-context words found in the object or the domains (support contexte only; else []). */
+      contextWords: z.array(z.string()),
+      /** 0505: the tier this criterion capped the notice to (the score lowered under that tier's floor); null = no cap applied. */
+      capsTier: z.enum(['a_etudier', 'faible']).nullable(),
+    }),
   }),
   ...(['qualification', 'certificat_expire_avant'] as const).map((code) =>
     z.strictObject({
@@ -188,8 +204,12 @@ export const RecoReason = z.discriminatedUnion('code', [
         match: z.enum(['secteur_et_code', 'secteur', 'aucun']).nullable(),
         sectorCode: z.string().nullable(),
         qualificationCode: z.string().nullable(),
-        /** Shown side by side with the notice's text, never compared ("à vérifier"). */
+        /** Shown side by side with the notice's text, never ranked ("à vérifier"). */
         ourClass: z.string().nullable(),
+        /** 0505: the class the notice asks for the matched qualification ("4", "S"); null when not read or no match. */
+        askedClass: z.string().nullable(),
+        /** 0505: askedClass equals ourClass (true) or not (false); null when either is unknown. Points never depend on it. */
+        classSame: z.boolean().nullable(),
         askedText: z.string().max(300).nullable(),
         certificateExpiresOn: DayText.nullable(),
       }),
@@ -278,7 +298,10 @@ export type RecoReason = z.infer<typeof RecoReason>;
  * weight under 30 % (or no profile) · suivi = the company already follows it.
  */
 export const RecoStatus = z.enum(['classe', 'ecarte_auto', 'profil_incomplet', 'suivi']);
-/** ≥ 75 Très bon · 50–74 À étudier · < 50 Faible. Null when not ranked. */
+/**
+ * 0505: ≥ 90 Très bon · 60–89 À étudier · < 60 Faible (app._reco_defaults tiers). Capped by the trade criterion
+ * (mots contre -> faible, 0,5 / inconnu -> à étudier) when the company has trade families. Null when not ranked.
+ */
 export const RecoTier = z.enum(['tres_bon', 'a_etudier', 'faible']);
 /** Known weight ÷ total weight: élevée ≥ 70 % · moyenne ≥ 40 % · faible below. */
 export const RecoConfidence = z.enum(['elevee', 'moyenne', 'faible']);
@@ -314,6 +337,8 @@ export const RecoSummary = z.strictObject({
   criteriaCount: z.number().int(),
   /** Read for the first time since the caller's previous visit (marches_reco.seen). */
   isNew: z.boolean(),
+  /** 0505: the trade words found in the object (the mots reason's words), for the card's trade line. */
+  matchedWords: z.array(z.string()),
 });
 /** The panel's full view: every criterion's reason (in RecoCriterion order) and the set-aside reasons. */
 export const RecoDetail = z.strictObject({
@@ -331,7 +356,7 @@ export const RecoListRow = NoticeRow.extend({ reco: RecoSummary });
 
 /**
  * pour_vous = "Recommandés pour vous": every open ranked notice (status classe, no tender yet, not
- * marked) · semaine = the same, first read within the last 7 Casablanca days (rolling; the Accueil
+ * marked) of tier très bon or à étudier (0505: faible stays in Avis publiés) · semaine = the same, first read within the last 7 Casablanca days (rolling; the Accueil
  * digest) · suivis = marked suivi (open or closed) · masques = marked masque · ecartes = set aside
  * automatically by a rule (status ecarte_auto), open, not marked masque (never in both Masqués and Écartés).
  */

@@ -32,6 +32,7 @@ import {
 } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { tenderId } from './fixtures';
+import { buyerText } from './logic';
 import { noticeId, noticesServer, rowOf, type NoticesServer } from './notice-fixtures';
 import type { Reason, RecoDetail } from './reco-logic';
 
@@ -44,6 +45,15 @@ type Code = (typeof RecoReasonCode.options)[number];
 
 const W = { weight: 1 as const };
 const known = { unknownBecause: null };
+/** 0505: the mots data (families and words derived from the matches per family). */
+export function motsData(
+  matches: { family: string; words: string[] }[],
+  support: 'domaines_portail' | 'plusieurs_mots' | 'expression' | 'seul_mot' | 'contexte' | null,
+  contextWords: string[] = [],
+  capsTier: 'a_etudier' | 'faible' | null = null,
+) {
+  return { families: matches.map((m) => m.family), words: matches.flatMap((m) => m.words), matches, support, contextWords, capsTier };
+}
 const SET_ASIDE = { criterion: null, state: 'contre' as const, points: null, max: null, weight: null, unknownBecause: null };
 
 /** One sample reason per code (the sentence test walks the contract enum through this table). */
@@ -53,7 +63,7 @@ export const SAMPLE_REASONS: { readonly [K in Code]: Reason } = {
   nature_hors_profil: { code: 'nature_hors_profil', ...SET_ASIDE, data: { nature: 'services' } },
   mot_exclu: { code: 'mot_exclu', ...SET_ASIDE, data: { words: ['gardiennage'] } },
   hors_taille: { code: 'hors_taille', ...SET_ASIDE, data: { estimateCentimes: 3_000_000_000, minCentimes: 50_000_000, maxCentimes: 300_000_000 } },
-  mots: { code: 'mots', criterion: 'mots', state: 'pour', points: 20, max: 20, ...W, ...known, data: { families: ['Voirie'], words: ['voirie', 'trottoirs'] } },
+  mots: { code: 'mots', criterion: 'mots', state: 'pour', points: 20, max: 20, ...W, ...known, data: motsData([{ family: 'Voirie', words: ['voirie', 'trottoirs'] }], 'plusieurs_mots') },
   qualification: {
     code: 'qualification',
     criterion: 'qualification',
@@ -62,7 +72,7 @@ export const SAMPLE_REASONS: { readonly [K in Code]: Reason } = {
     max: 15,
     ...W,
     ...known,
-    data: { match: 'secteur_et_code', sectorCode: 'A', qualificationCode: 'A2', ourClass: '3', askedText: 'Secteur A, qualification A2, classe 3', certificateExpiresOn: '2027-06-30' },
+    data: { match: 'secteur_et_code', sectorCode: 'A', qualificationCode: 'A2', ourClass: '3', askedClass: '3', classSame: true, askedText: 'Secteur A, qualification A2, classe 3', certificateExpiresOn: '2027-06-30' },
   },
   certificat_expire_avant: {
     code: 'certificat_expire_avant',
@@ -72,7 +82,7 @@ export const SAMPLE_REASONS: { readonly [K in Code]: Reason } = {
     max: 15,
     ...W,
     ...known,
-    data: { match: 'secteur_et_code', sectorCode: 'A', qualificationCode: 'A2', ourClass: '3', askedText: 'Secteur A, classe 3', certificateExpiresOn: '2026-12-01' },
+    data: { match: 'secteur_et_code', sectorCode: 'A', qualificationCode: 'A2', ourClass: '3', askedClass: '3', classSame: true, askedText: 'Secteur A, classe 3', certificateExpiresOn: '2026-12-01' },
   },
   zone: { code: 'zone', criterion: 'zone', state: 'pour', points: 20, max: 20, ...W, ...known, data: { zones: ['Rabat-Salé-Kénitra'], words: ['Rabat'], place: 'Rabat' } },
   taille: { code: 'taille', criterion: 'taille', state: 'pour', points: 15, max: 15, ...W, ...known, data: { estimateCentimes: 140_400_000, minCentimes: 50_000_000, maxCentimes: 300_000_000, fit: 'dans' } },
@@ -162,7 +172,7 @@ const SEEDS: Seed[] = [
     confidence: 'elevee',
     knownPct: 75,
     reasons: [
-      { ...S.mots, data: { families: ['Espaces verts'], words: ['espace vert', 'éclairage public'] } } as Reason,
+      { ...S.mots, data: motsData([{ family: 'Espaces verts', words: ['espace vert', 'éclairage public'] }], 'expression') } as Reason,
       unknown(S.qualification, 'avis'),
       { ...S.zone, data: { zones: ['Rabat-Salé-Kénitra'], words: ['Témara'], place: 'Témara' } } as Reason,
       { ...S.taille, state: 'pour', points: 7.5, data: { estimateCentimes: 360_000_000, minCentimes: 50_000_000, maxCentimes: 300_000_000, fit: 'proche' } } as Reason,
@@ -192,7 +202,7 @@ const SEEDS: Seed[] = [
     confidence: 'moyenne',
     knownPct: 55,
     reasons: [
-      { ...S.mots, data: { families: ['Voirie'], words: ['bordures', 'pavés'] } } as Reason,
+      { ...S.mots, data: motsData([{ family: 'Voirie', words: ['bordures', 'pavés'] }], 'plusieurs_mots') } as Reason,
       unknown(S.qualification, 'avis'),
       { ...S.zone, state: 'contre', points: 0, data: { zones: [], words: [], place: 'Larache' } } as Reason,
       unknown(S.taille, 'avis'),
@@ -219,12 +229,12 @@ const SEEDS: Seed[] = [
     week: false,
     isNew: false,
     status: 'classe',
-    score: 58,
+    score: 62,
     tier: 'a_etudier',
     confidence: 'elevee',
     knownPct: 80,
     reasons: [
-      { ...S.mots, data: { families: ['Voirie'], words: ['voirie'] } } as Reason,
+      { ...S.mots, points: 10, data: motsData([{ family: 'Voirie', words: ['voirie'] }], 'seul_mot', [], 'a_etudier') } as Reason,
       unknown(S.qualification, 'avis'),
       { ...S.zone, data: { zones: ['Rabat-Salé-Kénitra'], words: ['Salé'], place: 'Salé' } } as Reason,
       { ...S.taille, data: { estimateCentimes: 210_000_000, minCentimes: 50_000_000, maxCentimes: 300_000_000, fit: 'dans' } } as Reason,
@@ -234,7 +244,8 @@ const SEEDS: Seed[] = [
       HIST_FEW,
       HIDDEN_RETOURS,
     ],
-    top: [0, 2, 4],
+    // the mots reason is not among the three shown: the card's trade line comes from matchedWords
+    top: [2, 3, 4],
   },
   {
     k: 14,
@@ -252,7 +263,7 @@ const SEEDS: Seed[] = [
   },
   {
     k: 15,
-    notice: { reference: 'AO 80/2026', object: 'Construction d’un château d’eau', buyerName: 'ONEE Branche Eau', place: 'Rabat', estimateCentimes: 3_000_000_000, cautionCentimes: 30_000_000, ...due('2026-12-15T10:00', 26, 'green'), ...read('2026-11-16T03:14') },
+    notice: { reference: 'AO 80/2026', object: 'Construction d’un château d’eau', buyerName: 'ONEE / ONEE-BE - ONEE Branche Eau', place: 'Rabat', estimateCentimes: 3_000_000_000, cautionCentimes: 30_000_000, ...due('2026-12-15T10:00', 26, 'green'), ...read('2026-11-16T03:14') },
     week: true,
     isNew: false,
     status: 'ecarte_auto',
@@ -289,7 +300,7 @@ const SEEDS: Seed[] = [
     confidence: 'moyenne',
     knownPct: 60,
     reasons: [
-      { ...S.mots, state: 'contre', points: 0, data: { families: [], words: [] } } as Reason,
+      { ...S.mots, state: 'contre', points: 0, data: motsData([], null, [], 'faible') } as Reason,
       unknown(S.qualification, 'avis'),
       { ...S.zone, state: 'contre', points: 0, data: { zones: [], words: [], place: 'Oujda' } } as Reason,
       { ...S.taille, state: 'pour', points: 7.5, data: { estimateCentimes: 25_000_000, minCentimes: 50_000_000, maxCentimes: 300_000_000, fit: 'proche' } } as Reason,
@@ -391,6 +402,7 @@ export function recoServer(opts: RecoOptions = {}) {
       cautionFromLots: false,
       lots: [],
       ...s.notice,
+      buyerDisplayName: buyerText({ buyerName: s.notice.buyerName ?? null }),
     });
   }
   let profile: Profile | null = opts.noProfile ? null : { ...SAVED_PROFILE };
@@ -426,13 +438,17 @@ export function recoServer(opts: RecoOptions = {}) {
     matchCount: counted(s).filter((r) => r.state === 'pour').length,
     criteriaCount: counted(s).length,
     isNew: s.isNew,
+    // 0505: the trade words found (the mots reason's words), on every row
+    matchedWords: s.reasons.flatMap((r) => (r.code === 'mots' ? r.data.words : [])),
   });
   const row = (s: Seed) => ({ ...rowOf(notice(s)), reco: summary(s) });
   const ranked = (s: Seed) => statusOf(s) === 'classe' && markOf(s) === null;
+  // 0505: Pour vous (and the week's digest) = très bon and à étudier only; faible stays in Avis publiés
+  const forYou = (s: Seed) => ranked(s) && s.tier !== 'faible';
   const inScope = (s: Seed, scope: string) => {
     const m = markOf(s)?.mark ?? null;
-    if (scope === 'pour_vous') return ranked(s);
-    if (scope === 'semaine') return ranked(s) && s.week;
+    if (scope === 'pour_vous') return forYou(s);
+    if (scope === 'semaine') return forYou(s) && s.week;
     if (scope === 'suivis') return m === 'suivi';
     if (scope === 'masques') return m === 'masque';
     return s.status === 'ecarte_auto';

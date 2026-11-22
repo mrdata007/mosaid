@@ -5,6 +5,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { SessionLoading } from './auth/pages';
 import { ActionPage } from './shell/ActionPage';
+import { HomeGrid } from './shell/HomeGrid';
 import { HomeStart } from './apps/accueil/start';
 import { RouteError, Shell } from './shell/Shell';
 import { SubscriptionPage } from './plan/PlanShell';
@@ -33,6 +34,7 @@ export function appRoutes(): RouteObject[] {
       children: [
         // Accueil for a person who chose it (apps/accueil/start.tsx), else the app grid
         { index: true, element: <HomeStart /> },
+        { path: 'apps', element: <HomeGrid /> },
         { path: 'a/:app/:action', element: <ActionPage /> },
         { path: 'a/:app/:action/:recordId', element: <ActionPage /> },
         // J12: the document as the customer would see it, inside the app only (no public link)

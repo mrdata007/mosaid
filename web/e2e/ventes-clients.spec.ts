@@ -44,7 +44,7 @@ test('create a customer: no picture field, drawn silhouette; saved -> the Checke
   await page.getByRole('radio', { name: 'Particulier' }).check();
   await expect(page.locator('.o-sheet__picture svg')).toHaveCount(1);
   await page.getByRole('textbox', { name: 'Nom' }).fill('Hassan K.');
-  await page.getByRole('textbox', { name: 'Ville' }).fill('Fès');
+  await page.getByRole('textbox', { name: 'Ville', exact: true }).fill('Fès');
   await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
   await expect(page.getByText(/Client créé/)).toBeVisible();
   await expect(page).toHaveURL(/\/a\/ventes\/clients\/0{8}-/);

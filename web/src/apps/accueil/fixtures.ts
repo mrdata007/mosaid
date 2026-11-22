@@ -1,7 +1,7 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, activitiesMine, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
 import type { RecoDigest, TenderRow } from './logic';
@@ -14,7 +14,7 @@ export const DIGEST: RecoDigest = {
     { noticeId: '00000000-0000-4000-8690-000000000011', object: 'Réfection de la voirie et des trottoirs du quartier Hay Riad', score: 92, tier: 'tres_bon', daysLeft: 13, deadlineChip: 'neutral' },
     { noticeId: '00000000-0000-4000-8690-000000000012', object: 'Aménagement d’un espace vert et éclairage public', score: 70, tier: 'a_etudier', daysLeft: 16, deadlineChip: 'green' },
     { noticeId: '00000000-0000-4000-8690-000000000013', object: 'Fourniture et pose de bordures et pavés', score: 64, tier: 'a_etudier', daysLeft: 4, deadlineChip: 'orange' },
-    { noticeId: '00000000-0000-4000-8690-000000000018', object: 'Assainissement liquide du centre', score: 58, tier: 'a_etudier', daysLeft: 20, deadlineChip: 'green' },
+    { noticeId: '00000000-0000-4000-8690-000000000018', object: 'Assainissement liquide du centre', score: 62, tier: 'a_etudier', daysLeft: 20, deadlineChip: 'green' },
   ],
   morePicks: 0,
   paperAlerts: 2,
@@ -95,6 +95,7 @@ export function tenderRow(n: number, p: { reference: string; buyer: string; days
     activityState: 'none',
     submittedLateEntry: false,
     siteVisitLocal: null,
+    cautionFromLots: false,
   };
 }
 
@@ -132,6 +133,7 @@ function waitingChecks(n: number): OpOutput<typeof checksWaitingAny> {
 }
 
 export interface AccueilOptions {
+  upcoming?: OpOutput<typeof activitiesMine>['rows'];
   checks?: number;
   tenders?: TenderRow[];
   digest?: RecoDigest;
@@ -187,6 +189,7 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
     fixture(stockReorder, lowStock(o.lowStock ?? 2)),
     fixture(projectsList, { rows: [], total: o.sites ?? 4, groups: [], totals: null }),
     fixture(employeesMissingPhoto, { count: o.photos ?? 3, rows: [] }),
+    fixture(activitiesMine, { rows: o.upcoming ?? [], total: o.upcoming?.length ?? 0, groups: [], totals: null }),
     fixture(activitiesMySummary, o.activities ?? []),
     fixture(attendanceList, signedSheets(o.sheets ?? 0)),
     fixture(siteRequestsList, { rows: [], total: o.requests ?? 0, groups: [], totals: null }),

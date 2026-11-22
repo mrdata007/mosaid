@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp, opKey } from '../../api/query';
 import { BuyerNotice, BuyerPicker, buyerId, NO_BUYER, type BuyerChoice } from './buyer';
+import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -81,6 +82,7 @@ export const TENDERS_LIST = defineList({
     { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: TenderRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
     { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: (r: TenderRow) => chipText(r.daysLeft, r.deadlineChip), danger: (r: TenderRow) => r.deadlineChip === 'red', width: 90 },
     { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: TenderRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
+    { id: 'caution', labelKey: mk('columns.caution'), widget: 'text', value: cautionCell, width: 190, optional: 'show' },
     { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes, width: 150, optional: 'show' },
     { id: 'papers', labelKey: mk('columns.papers'), widget: 'text', value: (r: TenderRow) => (r.papersRing ? mt('ring.text', { ready: r.papersReady, total: r.papersTotal }) : ''), width: 80, optional: 'show' },
     { id: 'siteVisit', labelKey: mk('columns.siteVisit'), widget: 'text', value: (r: TenderRow) => localText(r.siteVisitLocal), width: 140, optional: 'hide' },
@@ -99,6 +101,13 @@ export const TENDERS_LIST = defineList({
   createNeeds: ['tenders.manage'],
   banner: NewTenderHost,
 });
+
+/** 0506: the caution of a row: "30 000,00 DH", or the sum of the lots' cautions with "(somme des lots)"; '' without one. */
+export function cautionCell(r: Pick<TenderRow, 'cautionCentimes' | 'cautionFromLots'>): string {
+  if (r.cautionCentimes === null) return '';
+  const amount = formatMoney(r.cautionCentimes);
+  return r.cautionFromLots ? `${amount} ${mt('notices.lots.sum')}` : amount;
+}
 
 function chipText(daysLeft: number | null, chip: TenderRow['deadlineChip']): string {
   if (chip === null) return '';
@@ -136,6 +145,7 @@ function TenderCard({ t }: { t: TenderRow }) {
             <dt>{label(mk('card.caution'))}</dt>
             <dd>
               <Money centimes={t.cautionCentimes} />
+              {t.cautionFromLots && <span className="o-mp-muted"> {mt('notices.lots.sum')}</span>}
             </dd>
           </div>
         )}
@@ -548,6 +558,22 @@ export function tenderSmartButtons(r: Tender): SmartButton[] {
 }
 
 const locked = (r: Tender | null) => r !== null && isReadOnly(r.stage);
+
+/** 0506: a fact copied from the notice on "Suivre", read-only; not drawn when the tender has none. */
+const fromNotice = (id: string, labelKey: string, value: (r: Tender) => string | null, o: Partial<TF> = {}): TF => ({
+  id,
+  labelKey: mk(labelKey),
+  widget: 'char',
+  get: (_d, r) => (r ? (value(r) ?? '') : ''),
+  readOnly: () => true,
+  hidden: (r) => r === null || value(r) === null,
+  ...o,
+});
+const NOTICE_LEFT: TF[] = [fromNotice('published', 'fields.published', (r) => (r.publishedLocal ? localText(r.publishedLocal) : null)), fromNotice('noticeType', 'fields.noticeType', (r) => r.noticeType)];
+const NOTICE_RIGHT: TF[] = [
+  fromNotice('activityDomains', 'fields.activityDomains', (r) => r.activityDomains, { widget: 'text' }),
+  fromNotice('plansPrice', 'fields.plansPrice', (r) => (r.plansPriceCentimes === null ? null : moneyInput(r.plansPriceCentimes)), { suffix: dh }),
+];
 /** 0215: after filing the opening (date, place) may still move (a postponed opening), and the responsible. */
 const filed = (r: Tender | null) => r !== null && r.stage === 'depose';
 const lockedAfterFiling = (r: Tender | null) => locked(r) && !filed(r);
@@ -630,12 +656,14 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
         localField('siteVisit', 'fields.siteVisit', locked),
         localField('questions', 'fields.questions', locked),
         char('place', 'fields.place', { readOnly: locked }),
+        ...NOTICE_LEFT,
       ],
       right: [
         char('qualification', 'fields.qualification', { widget: 'text', readOnly: locked }),
         char('agrements', 'fields.agrements', { widget: 'text', readOnly: locked }),
         { id: 'variant', labelKey: mk('fields.variant'), widget: 'selection', useOptions: useVariantOptions, get: (d) => d.variant, set: (d, v) => ({ ...d, variant: String(v ?? '') }), readOnly: locked } satisfies TF,
         char('validity', 'fields.validity', { suffix: () => mt('fields.days'), readOnly: locked }),
+        ...NOTICE_RIGHT,
       ],
     },
     { id: 'lots', labelKey: mk('tabs.lots'), panel: LotsPanel },
