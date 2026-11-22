@@ -133,7 +133,12 @@
     "caution": "Caution"
   },
   "chip": {
-    "days": "J-{{n}}",
+    "days_zero": "Aujourd’hui",
+    "days_one": "Dans un jour",
+    "days_two": "Dans deux jours",
+    "days_few": "Dans {{count}} jours",
+    "days_many": "Dans {{count}} jours",
+    "days_other": "Dans {{count}} jours",
     "today": "Aujourd'hui",
     "closed": "Clos"
   },
