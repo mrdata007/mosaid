@@ -398,11 +398,11 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     columns: [
       { id: 'product', labelKey: k('line.product'), widget: 'many2one', width: 180, get: (l) => l.item, set: (l, v) => edited(l, { item: (v as Option | null) ?? null }), source: items, useDisplay: (l) => l.item?.label ?? '' },
       { id: 'description', labelKey: k('line.description'), widget: 'char', get: lineDescription },
-      { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 90, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
+      { id: 'qty', labelKey: k('line.qty'), widget: 'number', positive: true, width: 90, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
       { id: 'received', labelKey: k('line.received'), widget: 'number', width: 70, get: (l) => (l.received === null ? '' : qtyInput(l.received)) },
       { id: 'billed', labelKey: k('line.billed'), widget: 'number', width: 70, get: (l) => (l.billed === null ? '' : qtyInput(l.billed)) },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
       { id: 'vat', labelKey: k('line.taxes'), widget: 'selection', width: 110, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
       { id: 'ht', labelKey: k('line.subtotal'), widget: 'amount', width: 120, get: (l) => l.savedHt },
     ],

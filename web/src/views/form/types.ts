@@ -65,6 +65,8 @@ export interface LineColumn<L> {
   labelKey: LabelKey;
   widget: 'many2one' | 'char' | 'number' | 'money' | 'selection' | 'amount';
   positive?: boolean;
+  /** Prices may be zero, but cannot be negative on a purchase order. */
+  nonnegativePrice?: boolean;
   get: (line: L) => unknown;
   set?: (line: L, value: unknown) => L;
   /** This cell is read-only on this line (e.g. the item of an invoice line made from an order line: the server keeps it). */
