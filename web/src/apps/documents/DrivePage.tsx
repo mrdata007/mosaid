@@ -194,6 +194,7 @@ export function DrivePage() {
           className="o-btn o-btn--primary o-docs__upload-btn"
           aria-disabled={block !== 'none' || undefined}
           title={block === 'none' ? undefined : label(k(block === 'folder_read' ? 'upload.folderRead' : 'upload.notHere'))}
+          aria-describedby={block !== 'none' ? inputId + '-help' : undefined}
           onClick={() => block === 'none' && fileInput.current?.click()}
         >
           {label(k('upload.button'))}
@@ -231,7 +232,10 @@ export function DrivePage() {
       />
       <div className="o-docs__body">
         <WorkspacePanel folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} counts={counts.data ?? []} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
-        <main className="o-docs__main" aria-label={label(k('title'))}>
+        <section className="o-docs__main" aria-label={label(k('title'))}>
+          {(block === 'folder_read' || block === 'not_here') && (
+            <p id={inputId + '-help'} className="o-docs__upload-help">{label(k(block === 'folder_read' ? 'upload.folderRead' : 'upload.notHere'))}</p>
+          )}
           {uploads.length > 0 && (
             <ul className="o-docs__uploads" aria-label={label(k('upload.list'))}>
               {uploads.map((u) => (
@@ -270,7 +274,7 @@ export function DrivePage() {
           ) : (
             <DocsTable rows={rows} categories={cats} selected={selected} state={a.state} onSort={(field) => go({ state: { ...a.state, sort: { field, dir: a.state.sort?.field === field && a.state.sort.dir === 'asc' ? 'desc' : 'asc' } } })} onSelect={(id) => go({ doc: id === selected ? null : id }, true)} />
           )}
-        </main>
+        </section>
         {selected ? <Inspector docId={selected} folders={folderList} categories={cats} onGone={() => go({ doc: null }, true)} /> : <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
       </div>
     </div>
