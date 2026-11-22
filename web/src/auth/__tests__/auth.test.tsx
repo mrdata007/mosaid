@@ -76,7 +76,7 @@ afterEach(() => {
 describe('session states', () => {
   it('no_device -> "ask your admin for a link"', async () => {
     setup({ 'GET /v1/web/session': session('no_device') });
-    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "Connexion à Mosaid" })).toBeInTheDocument();
   });
 
   it('signed_in -> the app', async () => {
@@ -398,7 +398,7 @@ describe('shared device', () => {
 
   it('tiles refused (device revoked) -> back to "not registered"', async () => {
     setup({ 'GET /v1/web/session': [session('shared', 'Tablette'), session('no_device')], 'GET /v1/web/shared/faces': fail(401, 'no_device') });
-    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "Connexion à Mosaid" })).toBeInTheDocument();
   });
 
   it('logout on the shared device -> back to the faces', async () => {
@@ -465,7 +465,7 @@ describe('0156 owner recovery', () => {
       'POST /v1/web/recovery/finish': { status: 200, body: { needsPin: true } },
     });
     await screen.findByRole('heading', { name: 'Connexion' });
-    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
     await screen.findByRole('heading', { name: 'Récupérer le compte du propriétaire' });
     await user.type(screen.getByLabelText('Téléphone ou e-mail'), '06 12 34 56 78');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
@@ -490,8 +490,8 @@ describe('0156 owner recovery', () => {
       'POST /v1/web/recovery/start': ok,
       'POST /v1/web/recovery/finish': fail(401, 'invalid_code'),
     });
-    await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" });
-    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await screen.findByRole('heading', { name: "Connexion à Mosaid" });
+    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
     await user.type(await screen.findByLabelText('Téléphone ou e-mail'), 'patron@example.test');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     await user.type(await screen.findByLabelText(/Code reçu/), CODE6);
@@ -499,7 +499,7 @@ describe('0156 owner recovery', () => {
     expect(await screen.findByText(/Code faux ou expiré/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Code reçu/)).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Retour' }));
-    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "Connexion à Mosaid" })).toBeInTheDocument();
   });
 
   it('e-mail only server: asks for the e-mail; a phone number gets "add and verify an e-mail" and is never sent', async () => {
@@ -508,7 +508,7 @@ describe('0156 owner recovery', () => {
       'POST /v1/web/recovery/channels': { status: 200, body: { sms: false, email: true } },
       'POST /v1/web/recovery/start': ok,
     });
-    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
     expect(await screen.findByText(/La récupération se fait par e-mail uniquement\.$/)).toBeInTheDocument();
     const field = await screen.findByLabelText('E-mail');
     await user.type(field, '06 12 34 56 78');
@@ -525,7 +525,7 @@ describe('0156 owner recovery', () => {
 
   it('the server refuses a phone (409 recovery_email_only) -> the same plain sentence', async () => {
     const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/recovery/start': fail(409, 'recovery_email_only') });
-    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
     await user.type(await screen.findByLabelText('Téléphone ou e-mail'), '+212612345678');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     expect(await screen.findByText(/Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte/)).toBeInTheDocument();
@@ -533,7 +533,7 @@ describe('0156 owner recovery', () => {
 
   it('server without a code sender -> a plain sentence', async () => {
     const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/recovery/start': fail(503, 'recovery_unavailable') });
-    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
     await user.type(await screen.findByLabelText('Téléphone ou e-mail'), '+212612345678');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     expect(await screen.findByText(/pas encore en service/)).toBeInTheDocument();

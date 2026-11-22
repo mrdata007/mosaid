@@ -37,7 +37,7 @@ test('8. create company -> access sheet -> the set-up employee logs into the cus
   const context = await browser.newContext({ baseURL: APP_URL });
   const app = await context.newPage();
   await app.goto('/');
-  await expect(app.getByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeVisible();
+  await expect(app.getByRole('heading', { name: "Connexion à Mosaid" })).toBeVisible();
   await app.getByLabel('Identifiant').fill(login);
   await app.getByLabel('Mot de passe').fill(password);
   await app.getByRole('button', { name: 'Continuer' }).click();
