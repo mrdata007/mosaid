@@ -101,3 +101,38 @@ test('preview and record Back preserve the quote list filters', async ({ page })
   await back.click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis\?f=draft$/);
 });
+
+test('phone header popovers fit the viewport in both reading directions', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone layout');
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const [lang, labels] of Object.entries({
+    fr: ["Activités", "Alertes des comptes"],
+    ar: ["الأنشطة", "تنبيهات الحسابات"],
+  })) {
+    await ready(page, '/a/ventes/devis?lang=' + lang);
+    for (const name of labels) {
+      await page.getByRole('button', { name, exact: true }).click();
+      const menu = page.locator('.design-header .o-activity-menu');
+      await expect(menu).toBeVisible();
+      const bounds = await menu.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(375);
+      await page.keyboard.press('Escape');
+    }
+  }
+});
+
+test('the app grid fits a 768 px tablet in French and Arabic', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'tablet viewport');
+  await page.setViewportSize({ width: 768, height: 1024 });
+  for (const lang of ['fr', 'ar']) {
+    await ready(page, '/apps?lang=' + lang);
+    const tiles = page.locator('.o-apps a.o-app');
+    await expect(tiles.first()).toBeVisible();
+    expect(await tiles.evaluateAll((items) => items.every((item) => {
+      const box = item.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth;
+    }))).toBe(true);
+  }
+});
