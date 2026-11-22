@@ -531,10 +531,17 @@
   font-weight: 600;
 }
 
-.o-mp-reco__card-line {
+.o-mp-reco__card-line,
+.o-mp-reco__card-trade,
+.o-mp-reco__card-aside {
   margin: 0;
   font-size: 12px;
   color: var(--o-color-text);
+}
+
+/* test report R4: why the notice was set aside, on the card */
+.o-mp-reco__card-aside {
+  font-weight: 600;
 }
 
 .o-mp-reco__match,

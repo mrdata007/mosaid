@@ -155,7 +155,7 @@ export function reasonSentence(r: Reason): string {
     case 'hors_taille':
       return mt('reco.reason.hors_taille', { estimate: money(r.data.estimateCentimes), range: rangeText(r.data.minCentimes, r.data.maxCentimes) });
     case 'mots':
-      return r.data.words.length > 0 ? mt('reco.reason.mots_pour', { words: words(r.data.words), families: words(r.data.families) }) : mt('reco.reason.mots_contre');
+      return motsSentence(r);
     case 'qualification':
     case 'certificat_expire_avant': {
       const d = r.data;
@@ -167,8 +167,9 @@ export function reasonSentence(r: Reason): string {
             : mt('reco.reason.qualification_aucun'),
       ];
       if (r.code === 'certificat_expire_avant' && d.certificateExpiresOn) parts.push(mt('reco.reason.certificat_expire_avant', { date: dateText(d.certificateExpiresOn) }));
-      // the class is shown side by side, never compared
-      if (d.askedText && d.ourClass) parts.push(mt('reco.reason.qualification_class', { asked: d.askedText, ours: d.ourClass }));
+      // 0505: the class asked and ours, same or different (never "higher / lower": the points never depend on it)
+      if (d.askedClass && d.ourClass && d.classSame !== null) parts.push(mt(d.classSame ? 'reco.reason.qualification_class_same' : 'reco.reason.qualification_class_other', { asked: d.askedClass, ours: d.ourClass }));
+      else if (d.askedText && d.ourClass) parts.push(mt('reco.reason.qualification_class', { asked: d.askedText, ours: d.ourClass }));
       return parts.join(' ');
     }
     case 'zone':
@@ -217,6 +218,63 @@ export function reasonSentence(r: Reason): string {
       return `${parts.join(' · ')}${example}.`;
     }
   }
+}
+
+/**
+ * Test report R4: the short words of a set-aside rule, for the card ("Délai trop court : 2 jours (vous voulez 10)",
+ * "Mot à éviter : nettoyage", "Nature hors profil : Services"). The whole sentence stays in the detail panel.
+ */
+export function setAsideShort(r: Reason): string {
+  switch (r.code) {
+    case 'avis_illisible':
+      return mt('reco.setAsideShort.avis_illisible');
+    case 'delai_trop_court':
+      return r.data.daysLeft === null || r.data.daysLeft < 0 ? mt('reco.setAsideShort.delai_passe') : mt('reco.setAsideShort.delai_trop_court', { count: r.data.daysLeft, min: r.data.minDays });
+    case 'nature_hors_profil':
+      return mt('reco.setAsideShort.nature_hors_profil', { nature: mt(`nature.${r.data.nature}`) });
+    case 'mot_exclu':
+      return mt('reco.setAsideShort.mot_exclu', { count: r.data.words.length, words: words(r.data.words) });
+    case 'hors_taille':
+      return mt('reco.setAsideShort.hors_taille', { estimate: money(r.data.estimateCentimes) });
+    default:
+      return reasonSentence(r);
+  }
+}
+
+/**
+ * Test report R2: which trade words matched, for the card: "✓ Bâtiment : construction, extension · Voirie : voirie"
+ * (the sign of the mots reason, then its words per family); without the mots reason among the top reasons, the row's
+ * matchedWords ("Mots du métier : …"). Null when no trade word was found or the criterion is inconnu.
+ */
+export function tradeLine(reco: { topReasons: readonly Reason[]; matchedWords: readonly string[] }): string | null {
+  const m = reco.topReasons.find((r): r is MotsReason => r.code === 'mots');
+  if (m && m.state !== 'inconnu' && m.data.words.length > 0) return `${mt(`reco.sign.${m.state}`)} ${familiesText(m.data)}`;
+  // 0505: the mots reason is not among the three shown: the words alone (every row carries them)
+  return reco.matchedWords.length > 0 ? mt('reco.tradeWords', { words: words(reco.matchedWords) }) : null;
+}
+
+type MotsReason = Extract<Reason, { code: 'mots' }>;
+
+/** "Bâtiment : construction, extension · Voirie : voirie" (0505 matches per family; the flat lists when there are none). */
+export function familiesText(d: MotsReason['data']): string {
+  if (d.matches.length > 0) return d.matches.map((m) => mt('reco.tradeLine', { families: m.family, words: words(m.words) })).join(' · ');
+  return d.families.length > 0 ? mt('reco.tradeLine', { families: words(d.families), words: words(d.words) }) : words(d.words);
+}
+
+/**
+ * The mots sentence: the words found per family, why they count (0505 support: the portal's domains, several words,
+ * a phrase, one word alone = half, a context word = not counted / half), and the tier cap the criterion applied.
+ */
+export function motsSentence(r: MotsReason): string {
+  const d = r.data;
+  const parts = [d.words.length > 0 ? mt('reco.reason.mots_found', { found: familiesText(d) }) : mt('reco.reason.mots_contre')];
+  if (d.support === 'contexte') parts.push(mt(r.points !== null && r.points > 0 ? 'reco.reason.mots_support.contexte_moitie' : 'reco.reason.mots_support.contexte', { count: d.contextWords.length, words: words(d.contextWords) }));
+  else if (d.support) parts.push(mt(`reco.reason.mots_support.${d.support}`));
+  if (d.capsTier) {
+    const why = d.capsTier === 'faible' ? 'aucun' : d.support === 'seul_mot' ? 'seul_mot' : d.support === 'contexte' ? 'contexte' : 'incertain';
+    parts.push(mt('reco.reason.mots_cap', { tier: mt(`reco.match.${d.capsTier}`), why: mt(`reco.reason.mots_capWhy.${why}`) }));
+  }
+  return parts.join(' ');
 }
 
 export function docTypeText(docType: string): string {

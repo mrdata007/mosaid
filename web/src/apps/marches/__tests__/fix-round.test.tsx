@@ -2,7 +2,7 @@
 // per lot with the commission's amount (S2-3), no result before the opening (S2-8), plain refusals (S2-5), the
 // paper types (S2-1, S2-6), the notice fields and the échéances of dead tenders.
 import { mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ import { APPS } from '../../registry';
 import { CONTRACT_CODES, contractsServer, WON_TENDER_ID, type ContractsServer } from '../contract-fixtures';
 import { lotId, marchesServer, tenderId, type MarchesServer } from '../fixtures';
 import { buyerOptions, canSetBuyer, offerCreate, openingPending, variantText, variantValue, wonInput } from '../logic';
-import { tenderDraft, tenderFields } from '../tenders';
+import { cautionCell, tenderDraft, tenderFields } from '../tenders';
 import { Refusal } from '../ui';
 
 const VIEWS: ViewRenderers = {
@@ -61,8 +61,8 @@ function filedWithLots(opening: string | null) {
   const mp = marchesServer({ codes: OWNER });
   const t = mp.tenders.find((x) => x.id === tenderId(4))!;
   Object.assign(t, { openingLocal: opening, openingAt: opening ? `${opening}:00.000Z` : null });
-  mp.lots.push({ id: lotId(41), tenderId: t.id, lotNo: 1, object: 'Tables', estimateCentimes: null, cautionCentimes: null, weBid: true, result: null });
-  mp.lots.push({ id: lotId(42), tenderId: t.id, lotNo: 2, object: 'Chaises', estimateCentimes: null, cautionCentimes: null, weBid: true, result: null });
+  mp.lots.push({ id: lotId(41), tenderId: t.id, lotNo: 1, object: 'Tables', estimateCentimes: null, cautionCentimes: null, weBid: true, result: null, qualificationText: null, agrements: null });
+  mp.lots.push({ id: lotId(42), tenderId: t.id, lotNo: 2, object: 'Chaises', estimateCentimes: null, cautionCentimes: null, weBid: true, result: null, qualificationText: null, agrements: null });
   return mp;
 }
 
@@ -335,5 +335,81 @@ describe('Échéances: dead tenders drop out', () => {
     const out = mp.entries.find((e) => e.op.name === 'tenders.calendar')!.answer({ from: '2026-11-01', to: '2026-12-31' }).body as { data: { tenderId: string; kind: string }[] };
     expect(out.data.some((r) => r.tenderId === tenderId(1))).toBe(false);
     expect(out.data.filter((r) => r.tenderId === tenderId(4)).map((r) => r.kind)).toEqual(['opening']);
+  });
+});
+
+describe('0506 notice → tender: the notice-only facts, lot qualification and agréments, caution "somme des lots"', () => {
+  const fromNotice = (mp: MarchesServer) =>
+    mp.addTender(
+      {
+        reference: 'AO 54/2026',
+        object: 'Aménagement de cinq agences',
+        buyerName: 'Poste Maroc',
+        cautionCentimes: null,
+        publishedLocal: '2026-11-04T09:15',
+        noticeType: 'Annonce de consultation',
+        activityDomains: 'Travaux / Bâtiment ; Travaux / Aménagement',
+        plansPriceCentimes: 25_000,
+      },
+      [
+        { lotNo: 1, object: 'Agence Rabat', estimateCentimes: 30_000_000, cautionCentimes: 300_000, qualificationText: 'Secteur A, qualification A.2, classe 4', agrements: null },
+        { lotNo: 2, object: 'Agence Salé', estimateCentimes: 18_000_000, cautionCentimes: 200_000, qualificationText: null, agrements: 'D14 ; D15' },
+      ],
+    );
+
+  it('cautionCell: the amount, "(somme des lots)" when it is the lots\' sum, nothing without a caution', () => {
+    expect(cautionCell({ cautionCentimes: null, cautionFromLots: false }).trim()).toBe('');
+    expect(cautionCell({ cautionCentimes: 3_000_000, cautionFromLots: false }).replace(/\s/g, ' ')).toBe('30 000,00 DH');
+    expect(cautionCell({ cautionCentimes: 500_000, cautionFromLots: true }).replace(/\s/g, ' ')).toBe('5 000,00 DH (somme des lots)');
+  });
+
+  it('the form shows the published date, notice type, business areas and plans price read-only; the lots their qualification and agréments', async () => {
+    const mp = marchesServer({ codes: OWNER });
+    const id = fromNotice(mp);
+    const { user } = renderAt(`/a/marches/appels-offres/${id}`, { mp });
+    await user.click(await screen.findByRole('tab', { name: 'Dates et lieu' }));
+    // read-only: the value is text next to its label, never an input
+    const value = (name: string) => {
+      const l = screen.getByText(name, { selector: 'label' });
+      const el = document.getElementById(l.getAttribute('for') ?? '')!;
+      expect(el.tagName, name).not.toMatch(/INPUT|TEXTAREA|SELECT/);
+      return (el.textContent ?? '').replace(/\s/g, ' ');
+    };
+    await screen.findByText('Date de mise en ligne', { selector: 'label' });
+    expect(value('Date de mise en ligne')).toBe('04/11/2026 09:15');
+    expect(value('Type d’annonce')).toBe('Annonce de consultation');
+    expect(value('Domaines d’activité')).toBe('Travaux / Bâtiment ; Travaux / Aménagement');
+    expect(value('Prix des plans')).toContain('250,00');
+    await user.click(screen.getByRole('tab', { name: 'Lots' }));
+    const table = await screen.findByRole('table', { name: 'Lots' });
+    expect(within(table).getByRole('columnheader', { name: 'Qualification' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Agréments' })).toBeInTheDocument();
+    expect(within(table).getByText('Secteur A, qualification A.2, classe 4')).toBeInTheDocument();
+    expect(within(table).getByText('D14 ; D15')).toBeInTheDocument();
+  });
+
+  it('a tender without notice facts shows none of those fields; a lot table without them has no such columns', async () => {
+    const { user } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
+    await user.click(await screen.findByRole('tab', { name: 'Dates et lieu' }));
+    await screen.findByLabelText("Lieu d'ouverture des plis");
+    expect(screen.queryByText('Date de mise en ligne')).toBeNull();
+    expect(screen.queryByText('Prix des plans')).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Lots' }));
+    const table = await screen.findByRole('table', { name: 'Lots' });
+    expect(within(table).queryByRole('columnheader', { name: 'Agréments' })).toBeNull();
+  });
+
+  it('list and board: the caution is the lots\' sum with "(somme des lots)" when the tender has none of its own', async () => {
+    const mp = marchesServer({ codes: OWNER });
+    fromNotice(mp);
+    renderAt('/a/marches/appels-offres?view=list', { mp });
+    const row = (await screen.findByText('AO 54/2026')).closest('tr')!;
+    expect(row.textContent?.replace(/\s/g, ' ')).toContain('5 000,00 DH (somme des lots)');
+    // tender 1 has its own caution: no mark
+    expect(screen.getByText('AO 21/2026').closest('tr')!.textContent?.replace(/\s/g, ' ')).toMatch(/30 000,00 DH(?! \(somme)/);
+    cleanup();
+    renderAt('/a/marches/appels-offres', { mp });
+    const card = await screen.findByRole('article', { name: 'AO 54/2026' });
+    expect(card.textContent?.replace(/\s/g, ' ')).toContain('5 000,00 DH (somme des lots)');
   });
 });

@@ -109,7 +109,8 @@
     "stage": "المرحلة",
     "siteVisit": "زيارة الموقع",
     "late": "إيداع متأخر",
-    "activity": "الأنشطة"
+    "activity": "الأنشطة",
+    "caution": "الضمان"
   },
   "chip": {
     "days": "باقي {{n}} ي",
@@ -168,7 +169,11 @@
     "localInvalid": "أدخل التاريخ والوقت بهذه الصيغة: 16/12/2026 10:00.",
     "openingPlace": "مكان فتح الأظرفة",
     "agrements": "الاعتمادات المطلوبة",
-    "variant": "العرض البديل مسموح به"
+    "variant": "العرض البديل مسموح به",
+    "published": "تاريخ النشر",
+    "noticeType": "نوع الإعلان",
+    "activityDomains": "مجالات النشاط",
+    "plansPrice": "ثمن التصاميم"
   },
   "tabs": {
     "summary": "الملخص",
@@ -326,7 +331,9 @@
     "invalid": "مطلوب رقم من 1 إلى 999 وموضوع؛ والمبالغ بالدرهم.",
     "result": "النتيجة",
     "result_gagne": "فائزة",
-    "result_perdu": "خاسرة"
+    "result_perdu": "خاسرة",
+    "qualification": "التأهيل",
+    "agrements": "الاعتمادات"
   },
   "papers": {
     "count": "الوثائق الجاهزة: {{ready}} من {{total}}",
@@ -1519,6 +1526,16 @@
       "mot_exclu": "كلمة مستبعَدة",
       "hors_taille": "خارج حجمك المعتاد"
     },
+    "setAsideShort": {
+      "avis_illisible": "إعلان غير قابل للقراءة",
+      "delai_passe": "انتهى الأجل",
+      "delai_trop_court_one": "أجل قصير جداً: {{count}} يوم (تريد {{min}})",
+      "delai_trop_court_other": "أجل قصير جداً: {{count}} أيام (تريد {{min}})",
+      "nature_hors_profil": "طبيعة خارج ملفك: {{nature}}",
+      "mot_exclu_one": "كلمة مستبعَدة: {{words}}",
+      "mot_exclu_other": "كلمات مستبعَدة: {{words}}",
+      "hors_taille": "خارج حجمك المعتاد: {{estimate}}"
+    },
     "reasons": "الأسباب الرئيسية",
     "buttons": {
       "follow": "متابعة",
@@ -1640,12 +1657,31 @@
       "nature_hors_profil": "الطبيعة «{{nature}}»: خارج طبائع ملفك.",
       "mot_exclu": "يحتوي الموضوع على كلمة مستبعَدة: {{words}}.",
       "hors_taille": "التقدير {{estimate}} — خارج حجمك المعتاد ({{range}}).",
-      "mots_pour": "كلمات من مهنتك في الموضوع: {{words}} ({{families}}).",
+      "mots_found": "كلمات من مهنتك في الموضوع: {{found}}.",
       "mots_contre": "لا توجد أي كلمة من مجالاتك في الموضوع.",
+      "mots_support": {
+        "domaines_portail": "المهنة واردة أيضاً في مجالات النشاط على البوابة.",
+        "plusieurs_mots": "عدة كلمات من نفس المهنة.",
+        "expression": "وُجدت عبارة كاملة.",
+        "seul_mot": "كلمة واحدة فقط — تُحتسب بالنصف.",
+        "contexte_one": "كلمة سياق: {{words}} — لا تُحتسب.",
+        "contexte_other": "كلمات سياق: {{words}} — لا تُحتسب.",
+        "contexte_moitie_one": "كلمة سياق: {{words}} — تُحتسب بالنصف.",
+        "contexte_moitie_other": "كلمات سياق: {{words}} — تُحتسب بالنصف."
+      },
+      "mots_cap": "التصنيف محدود عند « {{tier}} »: {{why}}.",
+      "mots_capWhy": {
+        "aucun": "لا توجد أي كلمة من مهنتك",
+        "seul_mot": "كلمة مهنية واحدة فقط",
+        "contexte": "كلمة سياق",
+        "incertain": "المهنة بحاجة إلى تأكيد"
+      },
       "qualification_secteur_et_code": "القطاع {{sector}} والتأهيل {{qualification}} موجودان في الإعلان.",
       "qualification_secteur": "القطاع {{sector}} موجود في الإعلان، دون التأهيل.",
       "qualification_aucun": "لم يُذكر أي من تأهيلاتك في الإعلان.",
       "qualification_class": "المطلوب: «{{asked}}» · ما لديك: الصنف {{ours}} — للتحقق.",
+      "qualification_class_same": "الفئة المطلوبة {{asked}} · فئتك {{ours}} — نفس الفئة.",
+      "qualification_class_other": "الفئة المطلوبة {{asked}} · فئتك {{ours}} — فئة مختلفة، يجب التحقق.",
       "certificat_expire_avant": "تنتهي شهادتك في {{date}}، قبل آخر أجل: تُقسم النقاط على اثنين.",
       "zone_pour": "المكان «{{place}}» ضمن مناطقك ({{zones}}).",
       "zone_contre": "المكان «{{place}}» خارج مناطقك.",
@@ -1705,6 +1741,7 @@
         "1": "عادي",
         "2": "مهم"
       },
+      "weightOf": "{{criterion}}: {{weight}}",
       "qualifications": "تأهيلاتك وتصنيفاتك",
       "qualificationsHelp": "يقرأ معيار «التأهيل والتصنيف» شهاداتك المسجلة أسفل هذه الصفحة.",
       "goQualifications": "عرض تأهيلاتي",
@@ -1747,6 +1784,9 @@
       "faible": "تطابق ضعيف"
     },
     "matchLine": "تطابق {{match}} معايير من أصل {{count}}",
+    "tradeLine": "{{families}}: {{words}}",
+    "tradeWords": "كلمات المهنة: {{words}}",
+    "tradeTitle": "كلمات من مهنتك وُجدت في الموضوع",
     "isNew": "جديد",
     "estimate": "التقدير",
     "caution": "الكفالة",

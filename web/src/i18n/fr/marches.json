@@ -109,7 +109,8 @@
     "stage": "Étape",
     "siteVisit": "Visite des lieux",
     "late": "Dépôt tardif",
-    "activity": "Activités"
+    "activity": "Activités",
+    "caution": "Caution"
   },
   "chip": {
     "days": "J-{{n}}",
@@ -168,7 +169,11 @@
     "localInvalid": "Saisissez la date et l'heure ainsi : 16/12/2026 10:00.",
     "openingPlace": "Lieu d'ouverture des plis",
     "agrements": "Agréments demandés",
-    "variant": "Variante autorisée"
+    "variant": "Variante autorisée",
+    "published": "Date de mise en ligne",
+    "noticeType": "Type d’annonce",
+    "activityDomains": "Domaines d’activité",
+    "plansPrice": "Prix des plans"
   },
   "tabs": {
     "summary": "Résumé",
@@ -326,7 +331,9 @@
     "invalid": "Un numéro de 1 à 999 et un objet sont demandés ; les montants en DH.",
     "result": "Résultat",
     "result_gagne": "Gagné",
-    "result_perdu": "Perdu"
+    "result_perdu": "Perdu",
+    "qualification": "Qualification",
+    "agrements": "Agréments"
   },
   "papers": {
     "count": "Pièces prêtes : {{ready}} sur {{total}}",
@@ -1519,6 +1526,16 @@
       "mot_exclu": "Mot à éviter",
       "hors_taille": "Hors de votre taille"
     },
+    "setAsideShort": {
+      "avis_illisible": "Avis illisible",
+      "delai_passe": "Date limite passée",
+      "delai_trop_court_one": "Délai trop court : {{count}} jour (vous voulez {{min}})",
+      "delai_trop_court_other": "Délai trop court : {{count}} jours (vous voulez {{min}})",
+      "nature_hors_profil": "Nature hors profil : {{nature}}",
+      "mot_exclu_one": "Mot à éviter : {{words}}",
+      "mot_exclu_other": "Mots à éviter : {{words}}",
+      "hors_taille": "Hors de votre taille : {{estimate}}"
+    },
     "reasons": "Raisons principales",
     "buttons": {
       "follow": "Suivre",
@@ -1640,12 +1657,31 @@
       "nature_hors_profil": "Nature « {{nature}} » : hors des natures de votre profil.",
       "mot_exclu": "L’objet contient un mot à éviter : {{words}}.",
       "hors_taille": "Estimation {{estimate}} — hors de votre taille habituelle ({{range}}).",
-      "mots_pour": "Mots de votre métier dans l’objet : {{words}} ({{families}}).",
+      "mots_found": "Mots de votre métier dans l’objet : {{found}}.",
       "mots_contre": "Aucun mot de vos domaines dans l’objet.",
+      "mots_support": {
+        "domaines_portail": "Le métier figure aussi dans les domaines d’activité du portail.",
+        "plusieurs_mots": "Plusieurs mots d’un même métier.",
+        "expression": "Expression complète trouvée.",
+        "seul_mot": "Un seul mot — compté à moitié.",
+        "contexte_one": "Mot de contexte : {{words}} — non compté.",
+        "contexte_other": "Mots de contexte : {{words}} — non comptés.",
+        "contexte_moitie_one": "Mot de contexte : {{words}} — compté à moitié.",
+        "contexte_moitie_other": "Mots de contexte : {{words}} — comptés à moitié."
+      },
+      "mots_cap": "Classement plafonné à « {{tier}} » : {{why}}.",
+      "mots_capWhy": {
+        "aucun": "aucun mot de votre métier",
+        "seul_mot": "un seul mot métier",
+        "contexte": "mot de contexte",
+        "incertain": "métier à confirmer"
+      },
       "qualification_secteur_et_code": "Secteur {{sector}} et qualification {{qualification}} trouvés dans l’avis.",
       "qualification_secteur": "Secteur {{sector}} trouvé dans l’avis, pas la qualification.",
       "qualification_aucun": "Aucune de vos qualifications n’est citée dans l’avis.",
       "qualification_class": "Demandée : « {{asked}} » · la vôtre : classe {{ours}} — à vérifier.",
+      "qualification_class_same": "Classe demandée {{asked}} · la vôtre {{ours}} — même classe.",
+      "qualification_class_other": "Classe demandée {{asked}} · la vôtre {{ours}} — classe différente, à vérifier.",
       "certificat_expire_avant": "Votre certificat expire le {{date}}, avant la date limite : points divisés par deux.",
       "zone_pour": "Lieu « {{place}} » dans vos zones ({{zones}}).",
       "zone_contre": "Lieu « {{place}} » hors de vos zones.",
@@ -1705,6 +1741,7 @@
         "1": "Normal",
         "2": "Important"
       },
+      "weightOf": "{{criterion}} : {{weight}}",
       "qualifications": "Vos qualifications",
       "qualificationsHelp": "Le critère « Qualification » lit vos certificats, plus bas sur cette page.",
       "goQualifications": "Voir mes qualifications",
@@ -1747,6 +1784,9 @@
       "faible": "Match faible"
     },
     "matchLine": "{{match}} critères sur {{count}} correspondent",
+    "tradeLine": "{{families}} : {{words}}",
+    "tradeWords": "Mots du métier : {{words}}",
+    "tradeTitle": "Mots de votre métier trouvés dans l’objet",
     "isNew": "Nouveau",
     "estimate": "Estimation",
     "caution": "Caution",

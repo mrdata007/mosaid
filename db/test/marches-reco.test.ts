@@ -307,10 +307,10 @@ describe('the hand sheet: notice 2001 for company A (every criterion known, impo
   // no-go one day away never counts) · caution 5 (20 000 ≤ 100 000 − 30 000 − 20 000 = 50 000 DH) ·
   // papiers 5 × 2/3 = 3,33 (pouvoirs, certificat valid; references valid today, expired on the deadline
   // day) · historique 10 × (2 + 1)/(5 + 2) = 4,29 · retours inconnu (no feedback yet: its 10 leave the
-  // denominator). Σ = 87,62 / 100 known -> 88; known 100 of 110 = 91 % -> élevée; très bon.
+  // denominator). Σ = 87,62 / 100 known -> 88; known 100 of 110 = 91 % -> élevée; à étudier (0505: très bon from 90).
   it('every criterion equals the hand sheet; total 88', async () => {
     const d = await detail(as(A, 'owner'), '2001');
-    expect([d.status, d.score, d.tier, d.confidence, d.knownPct, d.unknownCount, d.setAside]).toEqual(['classe', 88, 'tres_bon', 'elevee', 91, 1, []]);
+    expect([d.status, d.score, d.tier, d.confidence, d.knownPct, d.unknownCount, d.setAside]).toEqual(['classe', 88, 'a_etudier', 'elevee', 91, 1, []]);
     expect([d.criteriaCount, d.matchCount, d.isNew]).toEqual([8, 5, true]);
     expect(d.reasons.map((r) => [r.code, r.state, r.points, r.max, r.weight])).toEqual([
       ['mots', 'pour', 20, 20, 1],
@@ -324,12 +324,22 @@ describe('the hand sheet: notice 2001 for company A (every criterion known, impo
       ['retours', 'inconnu', null, 10, 1],
     ]);
     expect(crit(d, 'retours')).toMatchObject({ unknownBecause: 'historique', data: { liked: 0, hidden: 0, hiddenReasons: [], example: null } });
-    expect(crit(d, 'mots').data).toEqual({ families: ['Voirie'], words: ['trottoir', 'voirie'] });
+    // 0505: two words of one family -> in context (plusieurs_mots), no stop word, no cap
+    expect(crit(d, 'mots').data).toEqual({
+      families: ['Voirie'],
+      words: ['trottoir', 'voirie'],
+      matches: [{ family: 'Voirie', words: ['trottoir', 'voirie'] }],
+      support: 'plusieurs_mots',
+      contextWords: [],
+      capsTier: null,
+    });
     expect(crit(d, 'qualification').data).toEqual({
       match: 'secteur_et_code',
       sectorCode: 'A',
       qualificationCode: 'A2',
       ourClass: '3',
+      askedClass: '3',
+      classSame: true,
       askedText: 'Secteur A, qualification A2, classe 3',
       certificateExpiresOn: '2030-12-31',
     });
@@ -363,10 +373,11 @@ describe('the hand sheet: notice 2001 for company A (every criterion known, impo
     r = await q();
     expect([r.points, (r.data as { ourClass: string }).ourClass, (await detail(as(A, 'owner'), '2001')).score]).toEqual([15, '1', 88]);
     await admin(`UPDATE company_qualifications SET class = '3' WHERE company_id = $1`, [A.companyId]);
-    // no qualification text on the notice -> inconnu (avis): 87,62 − 15 = 72,62 / 85 -> 85; known 85 / 110 = 77 %
+    // no qualification text on the notice -> inconnu (avis), counted at the neutral 50 % (0505):
+    // (72,62 + 7,5) / 100 -> 80; known 85 / 110 = 77 %
     await admin(`UPDATE tender_notices SET qualification_text = NULL WHERE portal_ref = '2001'`);
     const d = await detail(as(A, 'owner'), '2001');
-    expect([crit(d, 'qualification').state, crit(d, 'qualification').unknownBecause, d.score, d.knownPct]).toEqual(['inconnu', 'avis', 85, 77]);
+    expect([crit(d, 'qualification').state, crit(d, 'qualification').unknownBecause, d.score, d.knownPct]).toEqual(['inconnu', 'avis', 80, 77]);
     await admin(`UPDATE tender_notices SET qualification_text = 'Secteur A, qualification A2, classe 3' WHERE portal_ref = '2001'`);
   });
 
@@ -433,9 +444,9 @@ describe('set aside, inconnu, profile to complete, history', () => {
     }
   });
 
-  it('estimate unknown: taille leaves the denominator (72,62 / 85 -> 85), confidence on 85 / 110 = 77 %', async () => {
+  it('estimate unknown: taille at the neutral 50 % (0505: (72,62 + 7,5) / 100 -> 80), confidence on 85 / 110 = 77 %', async () => {
     const d = await detail(as(A, 'owner'), '2002');
-    expect([d.status, d.score, d.knownPct, d.confidence, d.unknownCount]).toEqual(['classe', 85, 77, 'elevee', 2]);
+    expect([d.status, d.score, d.knownPct, d.confidence, d.unknownCount]).toEqual(['classe', 80, 77, 'elevee', 2]);
     expect(crit(d, 'taille')).toMatchObject({ state: 'inconnu', points: null, unknownBecause: 'avis', data: { estimateCentimes: null, fit: null } });
     // history falls back to the nature (no band without an estimate)
     expect(crit(d, 'historique').data).toMatchObject({ segment: 'nature', band: null, won: 2, decided: 5 });
@@ -591,9 +602,12 @@ describe('the shared-table trap: two companies, one notice list', () => {
     expect((await detail(as(A, 'owner'), '2013')).status).toBe('suivi');
     expect((await list(as(A, 'owner'), 'pour_vous')).map((r) => r.id)).not.toContain(N['2013']);
 
+    // 0505: none of B's words hit either notice (mots contre -> capped faible), so B's feed leaves them out;
+    // B's panel still shows them ranked, unmarked and not followed.
     const bRows = await list(as(B, 'owner'), 'pour_vous');
-    const b1 = bRows.find((r) => r.id === N['2001'])!;
-    const b13 = bRows.find((r) => r.id === N['2013'])!;
+    expect(bRows.map((r) => r.id)).not.toContain(N['2001']);
+    const b1 = await detail(as(B, 'owner'), '2001');
+    const b13 = await detail(as(B, 'owner'), '2013');
     expect([b1.status, b1.mark, b13.status, b13.mark]).toEqual(['classe', null, 'classe', null]);
     const dA = await detail(as(A, 'owner'), '2001');
     const dB = await detail(as(B, 'owner'), '2001');
@@ -731,7 +745,8 @@ describe('rights', () => {
 });
 
 describe('feedback (retours), new since the last visit, similar notices, saved searches — company E', () => {
-  // E counts only two criteria: mots (× 1, its one trade word "travaux" is in every object, so 20 / 20)
+  // E counts only two criteria: mots (× 1, its trade phrases "travaux de" / "travaux d" are in every object, so
+  // 20 / 20: a phrase counts in context, 0505; a lone generic word would give 0,5 and cap the tier)
   // and retours (× 2, max 10 -> weight 20). Total weight 40. A notice without similar feedback: retours
   // inconnu -> 20 / 20 = 100.
   let E: SeededCompany;
@@ -769,7 +784,7 @@ describe('feedback (retours), new since the last visit, similar notices, saved s
       estimate_max_centimes: null,
       caution_ceiling_centimes: null,
       weights: { ...W(0), mots: 1, retours: 2 },
-      terms: [{ kind: 'domaine', label: 'Travaux', words: ['travaux'], region_code: null }],
+      terms: [{ kind: 'domaine', label: 'Travaux', words: ['travaux de', 'travaux d'], region_code: null }],
     }, 0);
   });
 
@@ -850,7 +865,7 @@ describe('feedback (retours), new since the last visit, similar notices, saved s
     let l = await alerts(owner);
     // T3 and T4 match; both were read before the alert was made
     expect(l.alerts.map((x) => [x.id, x.matchCount, x.newCount])).toEqual([[a1, 2, 0]]);
-    await publish([notice('3011', { org: 'cmrabat', reference: 'E-3011', buyer_name: 'Commune de Rabat', object: 'Pose de bordures et caniveaux', place: 'Rabat', submission_deadline_local: at(30) })]);
+    await publish([notice('3011', { org: 'cmrabat', reference: 'E-3011', buyer_name: 'Commune de Rabat', object: 'Travaux de pose de bordures et caniveaux', place: 'Rabat', submission_deadline_local: at(30) })]);
     l = await alerts(owner);
     expect([l.alerts[0]!.matchCount, l.alerts[0]!.newCount, l.newTotal]).toEqual([3, 1, 1]);
     expect((await val<{ alertsNew: number }>(owner, 'SELECT app.marches_reco_digest() AS v')).alertsNew).toBe(1);
@@ -957,7 +972,8 @@ describe('independent review cases (R1 review, folded in) — company F', () => 
     for (const r of REFS) await noticeId(r);
     await save(as(F, 'ventes'), {
       ...FULL, estimate_min_centimes: null, estimate_max_centimes: null, caution_ceiling_centimes: null,
-      terms: [{ kind: 'domaine', label: 'Voirie', words: ['voirie'], region_code: null }],
+      // the phrase makes the trade words count in context (0505), so these notices reach the feed
+      terms: [{ kind: 'domaine', label: 'Voirie', words: ['voirie', 'voirie urbaine'], region_code: null }],
     }, 0);
   });
   const fd = (ref: string) => detail(as(F, 'owner'), ref);
@@ -971,14 +987,15 @@ describe('independent review cases (R1 review, folded in) — company F', () => 
     expect([(await fd('7004')).status, (await fd('7005')).status, (await fd('7006')).status]).toEqual(['classe', 'classe', 'ecarte_auto']);
   });
 
-  it('pour_vous = exactly the notices scored classe and unmarked (the pre-filter only drops what the rules set aside)', async () => {
+  it('pour_vous = exactly the notices scored classe, unmarked, très bon or à étudier (the pre-filter only drops what the rules set aside)', async () => {
     const got = (await list(as(F, 'owner'), 'pour_vous', 100, 0)).map((r) => r.id);
     // every open notice of the database, scored one by one for F
     const open = await admin<{ id: string }>(`SELECT id::text AS id FROM tender_notices WHERE submission_deadline IS NULL OR submission_deadline > now()`);
     const want: string[] = [];
     for (const o of open) {
-      const d = await val<{ status: string }>(as(F, 'owner'), 'SELECT app.tender_recommendation($1) AS v', [o.id]);
-      if (d.status === 'classe') want.push(o.id);
+      const d = await val<{ status: string; tier: string | null }>(as(F, 'owner'), 'SELECT app.tender_recommendation($1) AS v', [o.id]);
+      // 0505: the feed lists the tiers très bon and à étudier only
+      if (d.status === 'classe' && (d.tier === 'tres_bon' || d.tier === 'a_etudier')) want.push(o.id);
     }
     expect(got.sort()).toEqual(want.sort());
   });

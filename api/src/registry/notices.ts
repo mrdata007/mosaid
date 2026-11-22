@@ -15,7 +15,7 @@ export const NOTICES_ENTRIES = [
   registerOp(tenderNoticesList, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok),
           base AS (
-            SELECT n.id, n.procedure, n.nature, n.reference, n.object, n.buyer_name, n.place, n.estimate_centimes, n.caution_centimes,
+            SELECT n.id, n.procedure, n.nature, n.reference, n.object, n.buyer_name, n.buyer_display_name, n.place, n.estimate_centimes, n.caution_centimes,
                    n.qualification_text, n.submission_deadline, n.site_visit_at, n.opening_at, n.official_url, n.read_at, n.parse_status,
                    n.missing_fields, ch.days_left, ch.chip,
                    (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id) AS followed_id
@@ -68,7 +68,7 @@ export const NOTICES_ENTRIES = [
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM filtered) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'procedure', r.procedure, 'nature', r.nature, 'reference', r.reference, 'object', r.object,
-                           'buyerName', r.buyer_name, 'place', r.place, 'estimateCentimes', r.estimate_centimes,
+                           'buyerName', r.buyer_name, 'buyerDisplayName', r.buyer_display_name, 'place', r.place, 'estimateCentimes', r.estimate_centimes,
                            'cautionCentimes', r.caution_centimes, 'qualificationText', r.qualification_text,
                            'submissionDeadline', r.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(r.submission_deadline),
                            'daysLeft', r.days_left, 'deadlineChip', r.chip,
@@ -103,7 +103,7 @@ export const NOTICES_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok)
           SELECT json_build_object(
                    'id', n.id, 'procedure', n.procedure, 'nature', n.nature, 'reference', n.reference, 'object', n.object,
-                   'buyerName', n.buyer_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
+                   'buyerName', n.buyer_name, 'buyerDisplayName', n.buyer_display_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
                    'cautionCentimes', n.caution_centimes, 'qualificationText', n.qualification_text,
                    'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                    'daysLeft', ch.days_left, 'deadlineChip', ch.chip,

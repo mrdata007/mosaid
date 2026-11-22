@@ -231,8 +231,10 @@ describe('marches_reco: profile, replay, stale, marks', () => {
       total: number;
       hasProfile: boolean;
     }>('marches_reco.list', v, { scope: 'pour_vous', sort: 'pertinence' });
-    expect([page.hasProfile, page.total]).toEqual([true, 2]);
-    expect(page.rows.map((r) => r.id)).toEqual([N1, N2]); // the voirie notice hits the trade words
+    // 0505: only the voirie notice hits the trade words; the other (no word of A's families) is capped faible and
+    // stays out of Pour vous (still readable through marches_reco.get and Avis publiés)
+    expect([page.hasProfile, page.total]).toEqual([true, 1]);
+    expect(page.rows.map((r) => r.id)).toEqual([N1]);
     expect(page.rows[0]!.reco).toMatchObject({ status: 'classe', setAside: [], isNew: true });
     expect(page.rows[0]!.reco.topReasons.length).toBe(3);
     expect(page.rows[0]!.reco.criteriaCount).toBeGreaterThan(page.rows[0]!.reco.matchCount);
@@ -301,10 +303,9 @@ describe('marches_reco: the company wall and the personal wall', () => {
     // B's own profile: both notices ranked for B, unmarked, with B's own scores; A's hide / follow are not B's feedback
     expect(await data('marches_reco.profile_save', tok(B, 'ventes'), { ...PROFILE_B, expectedRev: 0 })).toEqual({ rev: 1 });
     const bl = await data<{ rows: { id: string; followedTenderId: string | null; reco: { status: string; mark: unknown; score: number } }[] }>('marches_reco.list', b, { scope: 'pour_vous' });
-    expect(bl.rows.map((r) => [r.id, r.reco.status, r.reco.mark, r.followedTenderId])).toEqual([
-      [N2, 'classe', null, null], // B's trade word is "école"
-      [N1, 'classe', null, null],
-    ]);
+    // B's trade word is "école": N2 in the feed; N1 holds none of B's words -> capped faible, out of the feed (0505)
+    expect(bl.rows.map((r) => [r.id, r.reco.status, r.reco.mark, r.followedTenderId])).toEqual([[N2, 'classe', null, null]]);
+    expect((await data<{ reco: { status: string; tier: string; mark: unknown } }>('marches_reco.get', b, { noticeId: N1 })).reco).toMatchObject({ status: 'classe', tier: 'faible', mark: null });
     const gb = await data<{ reco: { score: number; reasons: { criterion: string; state: string }[] } }>('marches_reco.get', b, { noticeId: N1 });
     expect(gb.reco.reasons.find((r) => r.criterion === 'retours')!.state).toBe('inconnu');
     const cap = await data<{ cautions: { blockedCentimes: number; toSetUpCentimes: number } }>('marches_reco.capacity', b);

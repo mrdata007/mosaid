@@ -135,6 +135,11 @@ export const TenderListRow = TenderRow.extend({
   activityState: ActivityState,
   submittedLateEntry: z.boolean(),
   siteVisitLocal: z.string().nullable(),
+  /**
+   * 0506: true = the tender has no caution of its own and cautionCentimes is the sum of the cautions of the lots
+   * we bid on ("somme des lots"); the header stays empty (tenders.get prints the stored value).
+   */
+  cautionFromLots: z.boolean(),
 });
 export const tendersList = defineOp({ name: 'tenders.list', input: TendersQuery, output: listPage(TenderListRow) });
 
@@ -188,6 +193,9 @@ export const TenderLot = z.strictObject({
   cautionCentimes: z.number().int().nullable(),
   weBid: z.boolean(),
   result: z.enum(['gagne', 'perdu']).nullable(),
+  /** 0506: the lot's qualification and agréments as the notice stated them (copied on "Suivre"; null otherwise). */
+  qualificationText: z.string().nullable(),
+  agrements: z.string().nullable(),
 });
 
 /**
@@ -250,6 +258,12 @@ export const tendersGet = defineOp({
     openingPlace: z.string().nullable(),
     agrements: z.string().nullable(),
     variant: z.boolean().nullable(),
+    /** 0506: copied from the notice on "Suivre" (null otherwise): date de mise en ligne (Casablanca wall-clock), type
+     * d'annonce, domaines d'activité (" ; "-joined), prix d'acquisition des plans. Read-only. */
+    publishedLocal: z.string().nullable(),
+    noticeType: z.string().nullable(),
+    activityDomains: z.string().nullable(),
+    plansPriceCentimes: z.number().int().nullable(),
   }).nullable(),
 });
 

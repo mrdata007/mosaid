@@ -26,7 +26,10 @@ export const MARCHES: AppDef = {
   hue: 'teal',
   needs: ['tenders.view'],
   menu: [
-    head('ao-menu', [leaf('appels-offres'), { ...leaf('recommandes'), badge: AlertsBadge }, leaf('avis')]),
+    // test report R7: Recommandés (with its alerts badge) and Avis publiés are top-level entries; the board stays first (the opening screen)
+    leaf('appels-offres'),
+    { ...leaf('recommandes'), badge: AlertsBadge },
+    leaf('avis'),
     leaf('contrats'),
     leaf('cautions'),
     leaf('decomptes'),
