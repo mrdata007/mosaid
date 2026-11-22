@@ -128,7 +128,8 @@
     "caution": "Caution"
   },
   "chip": {
-    "days": "J-{{n}}",
+    "days_one": "Dans {{count}} jour",
+    "days_other": "Dans {{count}} jours",
     "today": "Aujourd'hui",
     "closed": "Clos"
   },

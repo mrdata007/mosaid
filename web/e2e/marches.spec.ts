@@ -44,7 +44,7 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     await page.getByRole('link', { name: 'Marchés publics', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/marches\/appels-offres$/);
     const card = page.getByRole('region', { name: 'Repéré' }).getByRole('article', { name: 'AO 21/2026' });
-    await expect(card.getByText('J-28')).toBeVisible();
+    await expect(card.getByText('Dans 28 jours')).toBeVisible();
     await settle(page);
     // the pointer off the board: the grid tap (Accueil is the first tile now) must not leave a hover on a card
     await page.mouse.move(1, (page.viewportSize()?.height ?? 600) - 1);
@@ -57,7 +57,7 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
       const summary = page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' }).locator('.tender-row-detail');
       await expect(summary).toContainText('Office Démo de Formation');
       await expect(summary).toContainText(/90\s?000,00\s?DH/);
-      await expect(summary).toContainText('J-2');
+      await expect(summary).toContainText('Dans 2 jours');
     }
     await page.locator('.tender-overview').getByRole('link', { name: 'Échéances' }).click();
     await expect(page).toHaveURL(/\/marches\/echeances$/);
