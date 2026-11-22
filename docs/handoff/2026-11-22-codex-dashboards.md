@@ -1,7 +1,7 @@
-# Mosaid: customizable dashboards (Codex: Astra 6.2 plans and reviews, Sol 6.2 builds)
+# Mosaid: customizable dashboards (Codex: Astra 6.2 plans and builds; the lead reviews)
 
 **Repo:** GitHub `mrdata007/mosaid` (private). Base: the latest `main` (fetch first).
-**Lead:** a Claude session on Ali's computer. It approves the plan, reviews, merges and deploys. **You never merge or push `main`, and you never deploy.**
+**Lead:** a Claude session on Ali's computer. It approves the plan, does the independent review of every part, merges and deploys. Astra (not Sol) writes the code for this feature, per Ali. **You never merge or push `main`, and you never deploy.**
 **Rules:** the "Rules" section of `docs/handoff/2026-11-22-codex-sage-rest.md` holds, and wins over this file. Read `CLAUDE.md` first.
 
 ---
@@ -130,7 +130,7 @@ Migrations: <list>
 What: <short list, files>
 Tests: new <files>; PGlite and PG16: contract x/x, db x/x, api x/x, web x/x, e2e x/x, lint clean
 Bundle: first load <kB> (budget 250)
-Astra's review: <verdict + notes>
+Self-check: <what Astra verified, what it did not>
 Risk / open: <items with options>
 ```
 
