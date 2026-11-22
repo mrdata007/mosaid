@@ -10,7 +10,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
-import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry, type Transport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
@@ -36,13 +36,14 @@ type Role = keyof typeof ROLE_CODES;
 const flat = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');
 const MISSING = 'à vérifier sur le portail';
 
-function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; notices?: NoticesOptions } = {}) {
+function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; notices?: NoticesOptions; upload?: Transport['upload'] } = {}) {
   const codes = ROLE_CODES[opts.role ?? 'owner'];
   const mp = marchesServer({ codes });
   const ns = noticesServer({ codes, mp, ...opts.notices });
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...ns.entries, ...mp.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
+  if (opts.upload) transport.upload = opts.upload;
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
@@ -283,9 +284,43 @@ describe('M-MP-06 notice sheet', () => {
     expect(screen.queryByRole('button', { name: 'Suivre cet appel d’offres' })).toBeNull();
   });
 
+  it('uploads the original PV and reuses the event after a lost response', async () => {
+    const requests: { url: URL; file: Blob }[] = [];
+    const { user } = renderAt('/a/marches/avis/' + noticeId(1), {
+      upload: async (path, file) => {
+        requests.push({ url: new URL(path, 'https://mosaid.test'), file });
+        if (requests.length === 1) return { status: 503, body: { code: 'unavailable' } };
+        return { status: 200, body: {
+          id: noticeId(1), persistence: 'UNCHANGED',
+          publication: { key: { ref_consultation: '1', org_acronyme: 'abc' }, lot: '1',
+            award_date: '2026-03-01', pv_sha256: 'b'.repeat(64), verification: { status: 'MATCH', flags: [] } },
+        } };
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Importer un extrait de PV' }));
+    const send = screen.getByRole('button', { name: 'Vérifier le PV' });
+    expect(send).toBeDisabled();
+    const file = new File(['<html>PV</html>'], 'extrait.html', { type: 'text/html' });
+    await user.upload(screen.getByLabelText('Extrait de PV (PDF ou HTML)'), file);
+    await user.type(screen.getByLabelText('Région'), 'Rabat');
+    await user.click(send);
+    expect(await screen.findByText(/Import indisponible/)).toBeInTheDocument();
+    await user.click(send);
+    expect(await screen.findByText(/PV enregistré. L’attributaire correspond au calcul/)).toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+    const first = requests[0]!;
+    expect(first.file).toBe(file);
+    expect(first.url.pathname).toBe('/tenders/ingest-pv-file');
+    expect(first.url.searchParams.get('noticeId')).toBe(noticeId(1));
+    expect(first.url.searchParams.get('region')).toBe('Rabat');
+    expect(first.url.searchParams.get('clientEventId')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(requests[1]!.url.search).toBe(first.url.search);
+  });
+
   it('without tenders.manage (the Checker): no Suivre, the portal link stays', async () => {
     renderAt(`/a/marches/avis/${noticeId(1)}`, { role: 'checker' });
     expect(await screen.findByRole('link', { name: 'Ouvrir sur le portail' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Importer un extrait de PV' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Suivre cet appel d’offres' })).toBeNull();
   });
 

@@ -25,6 +25,7 @@ describe('company-scoped intelligence projections', () => {
   it('reads book value at the Casablanca cutoff and denies the reader any write', async () => {
     const item = a.cat.wood;
     await t.asAdmin((q) => q("UPDATE companies SET cost_basis='ht' WHERE id=$1", [a.co.companyId]));
+    await t.asAdmin((q) => q("INSERT INTO products(company_id, name, photo_path, stock_item_id) VALUES ($1,'Bois menuiserie calibré','fixture/bois.jpg',$2)", [a.co.companyId, item]));
     for (const [day, cents] of [
       ['2026-03-01', 12345],
       ['2026-03-04', 54321],
@@ -44,12 +45,13 @@ describe('company-scoped intelligence projections', () => {
         a.co.companyId,
         a.co.userIds.owner,
       ]);
-      return q<{ cost: string }>('SELECT unit_cost_centimes::text AS cost FROM app.procurement_catalog($1,$2)', [
+      return q<{ cost: string; designation: string }>('SELECT unit_cost_centimes::text AS cost, designation FROM app.procurement_catalog($1,$2)', [
         '2026-03-02',
         [item, b.cat.wood],
       ]);
     });
     expect(rows).toHaveLength(1);
+    expect(rows[0]!.designation).toContain('Bois menuiserie calibré');
     expect(Number(rows[0]!.cost)).toBe(1234.5);
     const rights = await t.asAdmin((q) =>
       q<{ ok: boolean }>(`SELECT NOT has_table_privilege('app_procurement_reader','public.stock_movements','INSERT')

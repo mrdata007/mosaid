@@ -3,7 +3,7 @@
     "upload": "Importer un extrait de PV",
     "file": "Extrait de PV (PDF ou HTML)",
     "lot": "Lot",
-    "estimate": "Estimation TTC (MAD)",
+    "estimate": "Estimation TTC (DH)",
     "category": "Catégorie",
     "date": "Date du PV si absente du fichier",
     "region": "Région",

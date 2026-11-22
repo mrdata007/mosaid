@@ -75,7 +75,7 @@ function UploadForm({ notice }: { notice: Notice }) {
       <fieldset disabled={busy}>
         <legend>{t('pv.upload')}</legend>
         <label>
-          {t('pv.file')}{' '}
+          {t('pv.file')}
           <input
             type="file"
             accept="application/pdf,text/html,.pdf,.html,.htm"
@@ -87,7 +87,7 @@ function UploadForm({ notice }: { notice: Notice }) {
         </label>
         {notice.lots.length > 0 && (
           <label>
-            {t('pv.lot')}{' '}
+            {t('pv.lot')}
             <select value={lot} onChange={(e) => setLot(e.target.value)}>
               {notice.lots.map((l) => (
                 <option key={l.lotNo} value={l.lotNo}>
@@ -104,7 +104,7 @@ function UploadForm({ notice }: { notice: Notice }) {
         )}
         {!(selected?.nature ?? notice.nature) && (
           <label>
-            {t('pv.category')}{' '}
+            {t('pv.category')}
             <select value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="" />
               {(['travaux', 'fournitures', 'services'] as const).map((n) => (

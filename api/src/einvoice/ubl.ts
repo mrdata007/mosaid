@@ -5,7 +5,7 @@
  * - No XML library at runtime; all text/attribute values pass through `escapeXml`.
  * - Never writes `cac:PaymentMeans` from allocations (only `cbc:DueDate` and stated `cac:PaymentTerms`).
  * - Refuses drafts/cancelled (`einvoice_not_posted`), opening balances (`einvoice_unsupported_kind`),
- *   and décompte holdbacks / VAT withheld at source (`einvoice_holdback_unsupported`).
+ *   and décompte holdbacks without a reconciled Art. 117 certificate (`einvoice_holdback_unsupported`).
  */
 
 import { DGI_PROFILE } from './profile.js';
