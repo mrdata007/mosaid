@@ -350,6 +350,8 @@ export function AccueilPage() {
     const Icon = ICONS[TILE_ICON[id]];
     return <div className="board-preview"><span aria-hidden="true"><Icon/></span><strong>{t(`tile.${id}`)}</strong>
       {tile?.big && <span className="o-accueil__big">{tile.big.kind === 'money' ? <Money centimes={tile.big.centimes}/> : tile.big.atLeast ? t('atLeast',{count:tile.big.n}) : tile.big.n}</span>}
+      {tile?.picks && <Picks picks={tile.picks}/>}
+      {tile?.deadlines && <ul className="o-accueil__dates">{tile.deadlines.map(d => <li key={d.id}><Chip d={d}/><bdi>{d.reference}</bdi></li>)}</ul>}
     </div>;
   };
   const body = (board: Board) => {

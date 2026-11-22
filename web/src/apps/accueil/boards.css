@@ -19,8 +19,8 @@
 .board-edit-grid, .o-accueil__grid.board-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .6rem; }
 :is(.board-edit-grid,.board-grid) > [data-size="m"] { grid-column: span 2; }
 :is(.board-edit-grid,.board-grid) > [data-size="w"] { grid-column: 1 / -1; }
-.board-edit-tabs li, .board-edit-grid li { display: flex; align-items: center; align-content: start; flex-wrap: wrap; gap: .35rem; border: 1px solid #b7bbc4; padding: .5rem; border-radius: .45rem; min-inline-size: 0; }
-.board-edit-tabs li { flex: none; max-inline-size: min(22rem,85vw); }
+.board-edit-tabs > li, .board-edit-grid > li { display: flex; align-items: center; align-content: start; flex-wrap: wrap; gap: .35rem; border: 1px solid #b7bbc4; padding: .5rem; border-radius: .45rem; min-inline-size: 0; }
+.board-edit-tabs > li { flex: none; max-inline-size: min(22rem,85vw); }
 .board-edit-grid strong, .board-tab-name { overflow-wrap: anywhere; }
 .board-step { inline-size: 100%; }
 .board-step button { font-size: .85em; }
@@ -32,7 +32,7 @@
 .board-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .board-notice { margin-block: .5rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .board-edit-grid li, .board-edit-tabs li { transition: background-color .15s, opacity .15s; }
+  .board-edit-grid > li, .board-edit-tabs > li { transition: background-color .15s, opacity .15s; }
   [data-placeholder] { background-color: #eeebf6; }
 }
 @media (width <= 52em) {
@@ -46,7 +46,7 @@
 .board-preview { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 .board-preview svg { width: 1.2rem; height: 1.2rem; }
 .board-preview .o-accueil__big { font-size: 1.25rem; flex-basis: 100%; }
-.board-edit-grid li, .board-edit-tabs li { position: relative; }
+.board-edit-grid > li, .board-edit-tabs > li { position: relative; }
 [data-placeholder="true"]:not([data-lifted])::before {
   content: ""; position: absolute; inset-block: 0; inset-inline-start: -.27rem;
   inline-size: .3rem; background: #514486; border-radius: .2rem;
@@ -71,4 +71,9 @@
 @media (width <= 34em) {
   .board-edit-grid [data-placeholder="true"]:not([data-lifted])::before { inset-inline: 0; inset-block: -.27rem auto; inline-size: auto; block-size: .3rem; }
   .board-edit-grid [data-placeholder="true"][data-after="true"]:not([data-lifted])::before { inset-block: auto -.27rem; }
+}
+
+.board-panel { display: contents; }
+@media (width >= 48em) {
+  .design-workspace .board-panel > :not(:empty) { margin-block-end: var(--design-gap); min-inline-size: 0; }
 }

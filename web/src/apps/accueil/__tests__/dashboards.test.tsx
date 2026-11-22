@@ -46,7 +46,7 @@ function open(entries = dashboardFixtures()) {
   render(<QueryClientProvider client={cache}><ApiProvider client={api}><RouterProvider router={router}/></ApiProvider></QueryClientProvider>);
   return {user:userEvent.setup(),transport,router};
 }
-const button = (name:string) => screen.getByRole('button',{name,exact:true});
+const button = (name:string) => screen.getByRole('button',{name});
 const start = async (u:ReturnType<typeof userEvent.setup>) => {
   await u.click(await screen.findByRole('button',{name:'Modifier'}));
   await screen.findByRole('button',{name:'Terminer'});
@@ -103,4 +103,50 @@ it('reloads after a stale version and returns focus to Modifier',async () => {
   expect(await screen.findByText('Le tableau a changé sur un autre appareil.')).toBeVisible();
   await waitFor(()=>expect(button('Modifier')).toHaveFocus());
   expect(transport.calls.filter(c=>c.name===dashboardsList.name).length).toBeGreaterThan(1);
+});
+
+it('switching the membership remounts the personal editor and isolates drafts from the next caller',async () => {
+  const cache = createQueryClient();
+  const first = createClient(fixtureTransport(dashboardFixtures()));
+  const second = createClient(fixtureTransport(dashboardFixtures()));
+  function member(scope: string) {
+    return <QueryClientProvider client={cache}><ApiProvider client={scope==='A' ? first : second}>
+      <PersonalBoards key={scope} eligible={['cash','owed']} preview={id=>id} salesPanel={null}>
+        {board=><output data-testid="member-version">{board.version}</output>}
+      </PersonalBoards></ApiProvider></QueryClientProvider>;
+  }
+  const router=createMemoryRouter([{path:'/A',element:member('A')},{path:'/B',element:member('B')}],{initialEntries:['/A']});
+  render(<RouterProvider router={router}/>);
+  const user=userEvent.setup();
+  await start(user);
+  await user.selectOptions(size('cash'),'w');
+  await user.click(button('Terminer'));
+  await waitFor(()=>expect(screen.getByTestId('member-version')).toHaveTextContent('2'));
+  await act(async()=>{await router.navigate('/B');});
+  await waitFor(()=>expect(screen.getByTestId('member-version')).toHaveTextContent('1'));
+  await start(user);
+  expect(size('cash')).toHaveValue('s');
+});
+
+it('protects the last board and keeps a staged deletion reversible before committing it',async () => {
+  const {user,transport}=open();
+  await start(user);
+  expect(button('Supprimer le tableau')).toBeDisabled();
+  await user.click(button('Nouveau tableau'));
+  await user.type(screen.getByLabelText('Nom du nouveau tableau'),'Argent');
+  await user.selectOptions(screen.getByLabelText('Icône'),'cash');
+  await user.click(button('Enregistrer'));
+  await waitFor(()=>expect(button('Supprimer le tableau')).toBeEnabled());
+  await user.click(button('Supprimer le tableau'));
+  expect(transport.calls.filter(c=>c.name==='dashboards.delete')).toHaveLength(0);
+  await user.click(button('Annuler'));
+  await user.click(button('Renommer'));
+  expect(screen.getByLabelText('Nom du tableau')).toHaveValue('Argent');
+  expect(screen.getByLabelText('Icône')).toHaveValue('cash');
+  await user.click(button('Fermer'));
+  vi.useFakeTimers();
+  fireEvent.click(button('Supprimer le tableau'));
+  await act(async()=>{await vi.advanceTimersByTimeAsync(8000);});
+  vi.useRealTimers();
+  await waitFor(()=>expect(transport.calls.filter(c=>c.name==='dashboards.delete')).toHaveLength(1));
 });

@@ -80,7 +80,8 @@ export function BoardSort({ entries, label, onMove, disabled, tabs }: SortProps)
   function key(e: KeyboardEvent<HTMLButtonElement>, id: string) {
     if (e.key === ' ' || e.key === 'Spacebar') {
       e.preventDefault(); if (held) drop(id, held.target); else pick(id);
-    } else if (held && e.key === 'Escape') { e.preventDefault(); drop(id); }
+    } else if (held && e.key === 'Tab') { drop(held.id); }
+    else if (held && e.key === 'Escape') { e.preventDefault(); drop(id); }
     else if (held && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const nodes = Array.from(e.currentTarget.closest('ul')!.querySelectorAll<HTMLElement>(':scope > [data-sort-id]'));

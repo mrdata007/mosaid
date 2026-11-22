@@ -1,4 +1,4 @@
-import { dashboardsList, dashboardsSelect, type OpDef, type OpInput } from '@erp/contract';
+import { dashboardsList, dashboardsSelect, type DASHBOARD_OPS, type OpInput } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,8 @@ import './boards.css';
 
 const Editor = lazy(() => import('./BoardEditor').then(m => ({ default: m.BoardEditor })));
 export interface Command { key: string; send: () => Promise<Boards> }
-export type MakeCommand = <T extends OpDef>(op: T, input: Omit<OpInput<T>, 'clientEventId'>) => Command;
+type PersonalOp = (typeof DASHBOARD_OPS)[number];
+export type MakeCommand = <T extends PersonalOp>(op: T, input: Omit<OpInput<T>, 'clientEventId'>) => Command;
 export type Perform = (command: Command) => Promise<Boards | undefined>;
 
 export function PersonalBoards({ eligible, preview, salesPanel, children }: { eligible: TileId[]; preview: (id:TileId) => ReactNode; salesPanel: ReactNode; children: (board: Board) => ReactNode }) {
@@ -20,9 +21,14 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
   const cache = useQueryClient();
   const [epoch] = useState(() => crypto.randomUUID());
   const queryKey = [dashboardsList.name, epoch];
-  const [editing, setEditing] = useState(false);
+  // Pin the version visible when editing starts. An already-running focus refetch
+  // must never rebase an open draft onto another device’s newer version.
+  const [editingState, setEditingState] = useState<Boards | null>(null);
+  const editing = editingState !== null;
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Command | null>(null);
+  const [reloadRequired, setReloadRequired] = useState(false);
+  const tabList = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState('');
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -30,8 +36,23 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const query = useQuery({ queryKey, queryFn: () => api.callOp(dashboardsList, {clientEventId:epoch}),
     enabled: !editing && !busy && !retry, gcTime:0 });
-  const state = query.data;
+  const state = editingState ?? query.data;
   const current = state?.dashboards.find(d => d.id === state.activeId);
+  useEffect(() => {
+    const list = tabList.current;
+    const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !selected) return;
+    const bounds = list.getBoundingClientRect(), tab = selected.getBoundingClientRect();
+    const left = tab.left < bounds.left ? tab.left - bounds.left : Math.max(0, tab.right - bounds.right);
+    if (left) list.scrollBy?.({left});
+  }, [current?.id, editing]);
+  async function reload() {
+    const result = await query.refetch();
+    if (mounted.current && !result.isError) {
+      setReloadRequired(false);
+      requestAnimationFrame(() => editButton.current?.focus());
+    }
+  }
   const command: MakeCommand = (op,input) => {
     const clientEventId = crypto.randomUUID();
     return { key:JSON.stringify([op.name,input]), send:() => api.callOp(op,{...input,clientEventId} as OpInput<typeof op>) as Promise<Boards> };
@@ -44,20 +65,25 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
     try {
       await cache.cancelQueries({queryKey});
       const result = await job.send();
-      if (mounted.current) { cache.setQueryData(queryKey,result); setRetry(null); }
+      if (mounted.current) {
+        cache.setQueryData(queryKey,result);
+        setEditingState(previous => previous ? result : null);
+        setRetry(null);
+      }
       return result;
     } catch (error) {
       if (!mounted.current) return;
       if (error instanceof ApiFailure && (error.code === 'conflict' || error.code === 'not_found' || error.code === 'last_dashboard' || error.code === 'too_many')) {
-        setRetry(null); setEditing(false); setNotice(t('board.conflict'));
-        await query.refetch(); requestAnimationFrame(() => editButton.current?.focus());
+        setRetry(null); setEditingState(null); setNotice(t('board.conflict'));
+        setReloadRequired(true);
+        await reload();
       } else { setRetry(job); setNotice(t('board.failed')); }
       return;
     } finally { lock.current = false; if (mounted.current) setBusy(false); }
   };
-  function close() { setEditing(false); requestAnimationFrame(() => editButton.current?.focus()); }
-  if (!current || !state) return query.isError
-    ? <section role="alert"><p>{t('board.failed')}</p><button type="button" onClick={() => void query.refetch()}>{t('retry')}</button></section>
+  function close() { setEditingState(null); requestAnimationFrame(() => editButton.current?.focus()); }
+  if (!current || !state || reloadRequired) return query.isError
+    ? <section role="alert"><p>{t('board.loadFailed')}</p><button type="button" onClick={() => void reload()}>{t('retry')}</button></section>
     : <Loading rows={2}/>;
   return <>
     {notice && <p className="board-notice" role="status">{notice}{!editing && retry && <button type="button" onClick={() => void perform(retry)}>{t('retry')}</button>}</p>}
@@ -66,9 +92,9 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
         busy={busy} failed={!!retry} close={close} preview={preview}/>{salesPanel}
     </Suspense> : <>
       <div className="board-tools">
-        <div className="board-tabs" role="tablist" aria-label={t('board.boards')}>
-          {state.dashboards.map((board,i) => <button type="button" role="tab" key={board.id} aria-selected={board.id === current.id}
-            tabIndex={board.id === current.id ? 0 : -1} disabled={busy} onKeyDown={e => {
+        <div ref={tabList} className="board-tabs" role="tablist" aria-label={t('board.boards')}>
+          {state.dashboards.map((board,i) => <button type="button" role="tab" key={board.id} id={`board-tab-${board.id}`} aria-controls={board.id === current.id ? `board-panel-${board.id}` : undefined} aria-selected={board.id === current.id}
+            tabIndex={board.id === current.id ? 0 : -1} aria-disabled={busy || !!retry || undefined} onKeyDown={e => {
               const rtl = document.documentElement.dir === 'rtl';
               const dir = e.key === 'ArrowRight' ? (rtl ? -1 : 1) : e.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
               const n = state.dashboards.length;
@@ -78,15 +104,15 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
               const target = e.currentTarget.parentElement?.children[index] as HTMLButtonElement | undefined;
               target?.focus(); target?.click();
             }} onClick={e => {
-              e.currentTarget.scrollIntoView?.({block:'nearest',inline:'nearest'});
+              if (busy || retry) return;
               if (board.id !== current.id) void perform(command(dashboardsSelect,{id:board.id}));
             }}>
             {board.icon && <span aria-hidden="true">{BOARD_ICONS[board.icon]} </span>}<bdi>{board.name}</bdi>
           </button>)}
         </div>
-        <button className="o-btn o-btn--secondary" type="button" ref={editButton} disabled={busy} onClick={() => { setNotice(''); setEditing(true); }}>{t('board.edit')}</button>
+        <button className="o-btn o-btn--secondary" type="button" ref={editButton} disabled={busy || !!retry} onClick={() => { setNotice(''); setEditingState(state); }}>{t('board.edit')}</button>
       </div>
-      {children(current)}
+      <div className="board-panel" role="tabpanel" id={`board-panel-${current.id}`} aria-labelledby={`board-tab-${current.id}`}>{children(current)}</div>
     </>}
   </>;
 }

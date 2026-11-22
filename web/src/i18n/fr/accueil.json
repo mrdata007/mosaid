@@ -187,8 +187,7 @@
     "emptyHelp": "Ajoutez une tuile avec Modifier.",
     "saving": "Enregistrement…",
     "picker": "Tuiles disponibles",
-    "limit": "Limite atteinte",
     "newName": "Nom du nouveau tableau",
-    "saveFirst": "Enregistrer et continuer"
+    "loadFailed": "Impossible de charger vos tableaux."
   }
 }

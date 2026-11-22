@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import { itemsList, mePermissions } from '@erp/contract';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
+import { dashboardFixtures } from '../src/apps/accueil/dashboard-fixtures';
 import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
@@ -78,6 +79,7 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
   const inv = invoicingServer(orders, { ...opts.invoicing, live: opts.invoicingLive ?? false });
   return [
     ...(opts.first ?? []),
+    ...dashboardFixtures().filter(e => !opts.first?.some(first => first.op === e.op)),
     ...(opts.permissions ? [fixture(mePermissions, opts.permissions)] : []),
     ...demo,
     quotesFixture(),
