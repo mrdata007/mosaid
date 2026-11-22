@@ -10,6 +10,7 @@
 // disabled on the general page: the consent text the owner must read is not in the web yet.
 import { aiConnectionsList, aiConnectionsMine, aiConnectionsRevokeMine, aiToolCallsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
+import { LanguageButtons } from '../../i18n/LanguageSwitch';
 import { i18n } from '../../i18n';
 import type { FieldDef, FormDef } from '../../views/form/types';
 import { defineLocalList, localPage, type BadgeTone, type ColumnDef } from '../../views/list/types';
@@ -89,6 +90,8 @@ const common = {
 export const MY_CONNECTIONS_LIST = defineLocalList({
   op: aiConnectionsMine,
   key: 'parametres.ai.mine',
+  emptyHelp: { titleKey: 'parametres:aiEmpty.mine', bodyKeys: ['parametres:aiEmpty.help'] },
+  banner: LanguageButtons,
   rowId: (c: AiConnection) => c.deviceId,
   columns: connectionColumns(false),
   page: (all, q) => connectionPage(all, q),
@@ -99,6 +102,7 @@ export const MY_CONNECTIONS_LIST = defineLocalList({
 export const AI_CONNECTIONS_LIST = defineLocalList({
   op: aiConnectionsList,
   key: 'parametres.ai.connections',
+  emptyHelp: { titleKey: 'parametres:aiEmpty.team', bodyKeys: ['parametres:aiEmpty.help'] },
   rowId: (c: AiConnection) => c.deviceId,
   columns: connectionColumns(true),
   page: (all, q) => connectionPage(all, q),
@@ -124,6 +128,7 @@ const eventText = (r: AiToolCall) => i18n.t(`ai.event.${r.event}`, { ns: 'parame
 export const AI_LOG_LIST = defineLocalList({
   op: aiToolCallsList,
   key: 'parametres.ai.log',
+  emptyHelp: { titleKey: 'parametres:aiEmpty.log', bodyKeys: ['parametres:aiEmpty.logHelp'] },
   rowId: (r: AiToolCall) => String(r.id),
   columns: [
     { id: 'at', labelKey: k('log.at'), widget: 'date', value: (r) => r.at, sort: 'at', width: 170 },

@@ -3,6 +3,7 @@
 // what the person cannot do and says why. Every change to people, roles and devices asks for the PIN again
 // (the ops are stepUp: the client opens the PIN dialog on pin_required and retries once).
 import { Phone, type devicesList, type OpOutput, type peopleList, type rolesAssignable, type rolesList } from '@erp/contract';
+import { i18n } from '../../i18n';
 import type { ListQueryLike } from '../../views/search/model';
 import { localPage, type LocalPage } from '../../views/list/types';
 
@@ -10,6 +11,11 @@ export type Person = OpOutput<typeof peopleList>[number];
 export type Device = OpOutput<typeof devicesList>[number];
 export type RoleRow = OpOutput<typeof rolesList>[number];
 export type AssignableRole = OpOutput<typeof rolesAssignable>[number];
+
+export function roleLabel(name: string): string {
+  const key = 'roleNames.' + name;
+  return i18n.exists(key, { ns: 'parametres' }) ? String(i18n.t(key as 'roleNames.admin', { ns: 'parametres' })) : name;
+}
 
 // ---- people -------------------------------------------------------------------------------------------
 

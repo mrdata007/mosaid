@@ -284,3 +284,9 @@ html[data-customer] .mo-general :is(.o-settings__link, .o-settings__app, .o-btn,
 }
 html[data-customer] .mo-general .mo-admin__go { display: inline-flex; align-items: center; gap: 8px; }
 html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block-size: 20px; color: var(--o-color-primary); }
+@media (width < 48em), (pointer: coarse) {
+  .o-settings :is(.mo-activity-types__edit, .o-field__input, .o-settings__link, .mo-lang__btn) {
+    min-block-size: 44px;
+  }
+  .o-settings__link { display: inline-flex; align-items: center; }
+}
