@@ -28,7 +28,7 @@ export function EmailPreview({ def, form, rec, onClose }: { def: AnyPreview; for
   const session = useSession();
   const company = useOp(meCompany, {});
   const [failure, setFailure] = useState<unknown>(null);
-  const doc = label(def.docKey);
+  const doc = label(typeof def.docKey === 'function' ? def.docKey(rec) : def.docKey);
   const number = def.number(rec);
   const ttc = (form.totals?.(rec) ?? []).find((x) => x.big)?.centimes ?? null;
   const fileName = pdfFileName(doc, number, t('preview.draftWord'));

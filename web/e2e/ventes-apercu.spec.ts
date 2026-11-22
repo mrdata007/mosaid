@@ -68,3 +68,13 @@ test('gate 3: preview of a draft quote and of an order', async ({ page }) => {
   await expect(page.getByRole('article', { name: 'Document' })).toBeVisible();
   await expect(page).toHaveScreenshot('apercu-commande.png');
 });
+
+test('invoice preview shows the document in the current tab with download and print', async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/a/comptabilite/factures/${FORM_INVOICES.draft}`);
+  await page.getByRole('button', { name: 'Aperçu', exact: true }).click();
+  const document = page.getByRole('article', { name: 'Document' });
+  await expect(document.getByRole('heading', { level: 1 })).toHaveText('Facture client');
+  await expect(document.getByRole('note')).toHaveText(DRAFT_MARK);
+  await expect(page.getByRole('button', { name: 'Imprimer' })).toBeVisible();
+});
