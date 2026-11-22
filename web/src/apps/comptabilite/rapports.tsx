@@ -109,7 +109,9 @@ function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
   const label = useLabel();
   const openable = useOpenable();
   return (
-    <div className="o-pf-scroll">
+    <div className="o-pf-aging-region">
+      <p className="o-pf-aging-help">{label(k('aging.scroll'))}</p>
+      <div className="o-pf-scroll" role="region" tabIndex={0} aria-label={label(k('aging.scroll'))}>
       <table className="o-list o-pf-table o-rp-aging">
         <thead>
           <tr>
@@ -146,6 +148,7 @@ function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
