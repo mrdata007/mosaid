@@ -184,3 +184,12 @@ Compared the 16 additions in catchup commit `90b43cb3` with their French keys an
 Integration with main `2e1c1749` also brought in an identical VAT rate label from both branches. Kept the single main definition. The only main change since the PG16 review base `777e3f54` is the queue document.
 
 **PG16 confirmation on the F4 candidate.** On `36322374` (main `2e1c1749` integrated), a fresh local PostgreSQL 16.16 fixture reproduced the blocking case above in both `all` and `excess` modes. In each run the declared January rates were [1, 0] and the frozen February rates were [−1, +1] instead of [0, 0] centimes. The source bill and its lines retained their amounts, journal debits equalled credits and the ledger checks passed before the per-rate assertion failed. **STOP** pending a separately authorized VAT correction.
+
+### Integrated candidate suite evidence
+
+Local runs on `36322374` used the checked-in dependency locks. Typechecking passed in all five packages, web lint passed, and all 228 contract tests passed. The focused PG16 API run passed the three checks for large journal amounts and explicitly linked supplier returns. The separate cash-ceiling probe above remains decisive for the ledger verdict.
+
+| Package and engine | Passed | Failed | Skipped | Follow-up |
+|---|---:|---:|---:|---|
+| Web | 1,970 | 6 | 1 | The two UI timeouts passed individually. Four date assertions also failed on the F1 main-based candidate. An isolated chatter test expected 18 November at 23:30 UTC on 17 November, while this Node runtime's Casablanca calendar yielded 17 November (tzdata 2026e). |
+| Database, PostgreSQL 16.16 | 2,467 | 8 | 41 | The treasury setup timeout skipped 37 tests. All 37 passed on rerun. The VAT exemption assertion passed alone. Both concurrency files passed with a 120-second harness limit (5/5 and 4/4). Project visibility (16/16) and document-open (18/18) passed alone. The tender speed limit and the permission-matrix timeout reproduced independently on the main-based candidates. The matrix timeout was followed by a permissions error in the same fixture. |
