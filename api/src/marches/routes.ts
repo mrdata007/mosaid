@@ -242,11 +242,17 @@ export function registerMarchesRoutes(
               return [lot.lotNo, { estimate, issues, priors }];
             }),
           );
-          const [rule] =
-            m.rasShareBp !== undefined
-              ? await conn.query<{ code: string | null }>('SELECT app.ras_receivable_rule($1) AS code', [m.vatRateBp])
-              : [];
-          return { catalogData: await catalog(conn), lotMarkets, account: resolveRasReceivable(rule?.code) };
+          let account = resolveRasReceivable();
+          if (m.rasShareBp !== undefined) {
+            const [ledger] = await conn.query<{ installed: boolean }>(
+              "SELECT to_regprocedure('app.ras_vat_receivable_code()') IS NOT NULL AS installed",
+            );
+            const [rule] = ledger?.installed
+              ? await conn.query<{ code: string }>('SELECT app.ras_vat_receivable_code() AS code')
+              : await conn.query<{ code: string | null }>('SELECT app.ras_receivable_rule(NULL) AS code');
+            account = resolveRasReceivable(rule?.code);
+          }
+          return { catalogData: await catalog(conn), lotMarkets, account };
         });
         type Bid = Parameters<typeof simulateRas>[0];
         type Lot = { lotNo: number; optimization: Bid | null; rasSimulation?: ReturnType<typeof simulateRas> };

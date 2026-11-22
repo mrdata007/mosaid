@@ -5,7 +5,7 @@ export function resolveRasReceivable(configured?: string | null, recorded?: stri
   return {
     code,
     source: recorded != null ? 'recorded' : configured != null ? 'configured' : 'provisional',
-    verify: recorded == null && configured == null,
+    verify: recorded == null && code === '34553',
   } as const;
 }
 
