@@ -1095,6 +1095,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bank_statements.proposals': async () => ({ lineId: randomUUID() }),
   'bank_statements.grid': async () => ({ clientEventId: randomUUID(), accountId: randomUUID(), start: '2026-01-01',
     end: '2026-01-31', opening: '0', closing: '0', rows: [] }),
+  // dashboards B1
+  'dashboards.list': async () => ({ clientEventId: randomUUID() }),
+  'dashboards.create': async () => ({ clientEventId: randomUUID(), name: 'Essai' }),
+  'dashboards.select': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'dashboards.delete': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'dashboards.rename': async () => ({ clientEventId: randomUUID(), id: randomUUID(), name: 'Essai', icon: null }),
+  'dashboards.reorder': async () => ({ clientEventId: randomUUID(), ids: [randomUUID()] }),
+  'dashboards.reset': async () => ({ clientEventId: randomUUID(), id: randomUUID(), version: 1 }),
+  'dashboards.save_layout': async () => ({ clientEventId: randomUUID(), id: randomUUID(), version: 1, edits: [] }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -1345,7 +1354,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
         const body = await BODIES[name]!();
         const res = await op(name, k, body);
         if (res.status === 500 || res.body.code === 'invalid_input') errors.push(`${name}:${res.status}:${res.body.code}:${errCodeOf(res.body.requestId)}`);
-        if (isRead(name) || READ.test(name)) {
+        if (isRead(name) || (READ.test(name) && name !== 'dashboards.list')) {
           reads++;
           if (res.body.code === 'account_read_only') readRefused.push(name);
         } else if (name === 'people.set_active') {
