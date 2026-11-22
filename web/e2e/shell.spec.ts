@@ -106,11 +106,12 @@ test('preview and record Back preserve the quote list filters', async ({ page })
 
 test('phone header popovers fit the viewport in both reading directions', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone layout');
-  await mockApi(page, { first: [fixture(noticesMine, [{
+  const notice = fixture(noticesMine, [{
     id: '00000000-0000-4000-8000-000000000098', kind: 'new_browser',
     subjectUserId: '00000000-0000-4000-8000-000000000099', subjectName: 'Samir Démo',
     lockMinutes: null, createdAt: '2026-11-18T09:00:00Z', read: true,
-  }])] });
+  }]);
+  await mockApi(page, { ops: [notice, ...defaultOps().filter(entry => entry.op !== noticesMine)] });
   await page.setViewportSize({ width: 375, height: 812 });
   for (const [lang, labels] of Object.entries({
     fr: ["Activités", "Alertes des comptes"],

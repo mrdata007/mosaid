@@ -7,7 +7,9 @@
 // and tenders by name / reference. Nothing is written here.
 import {
   customersList,
+  driveDocumentsList,
   invoicesList,
+  opportunitiesList,
   ordersList,
   projectsList,
   purchaseOrdersList,
@@ -117,6 +119,27 @@ export const SOURCES: readonly SearchSource[] = [
       const ask = (field: 'name' | 'code') => c.callOp(stockItems, { ...common, search: { field, text }, sort: { field, dir: 'asc' } });
       const [byNameRows, byCodeRows] = await Promise.all([ask('name'), ask('code')]);
       return mergeHits([byNameRows.rows, byCodeRows.rows].map((rows) => rows.map((r) => ({ id: r.id, title: r.name, detail: r.code }))));
+    },
+  },
+  {
+    id: 'opportunities',
+    type: 'opportunity',
+    run: async (c, text) => {
+      const page = await c.callOp(opportunitiesList, {
+        ...common, tagId: null, stageId: null, search: { field: 'name', text }, sort: { field: 'name', dir: 'asc' },
+      });
+      return page.rows.map((r) => ({ id: r.id, title: r.name, detail: r.customerName }));
+    },
+  },
+  {
+    id: 'documents',
+    type: 'document',
+    run: async (c, text) => {
+      const page = await c.callOp(driveDocumentsList, {
+        ...common, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false,
+        search: { field: 'name', text }, sort: { field: 'name', dir: 'asc' },
+      });
+      return page.rows.map((r) => ({ id: r.id, title: r.name, detail: null }));
     },
   },
   {
