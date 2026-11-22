@@ -82,7 +82,7 @@ describe('S6 report rules', () => {
     expect(shiftMonth({ year: 2026, month: 1 }, -1)).toEqual({ year: 2025, month: 12 });
     expect(shiftMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
     expect(shiftMonth({ year: 2026, month: 5 }, 1)).toEqual({ year: 2026, month: 6 });
-    expect(thisMonth(new Date('2026-11-30T23:30:00Z'))).toEqual({ year: 2026, month: 12 });
+    expect(thisMonth(new Date('2024-11-30T23:30:00Z'))).toEqual({ year: 2024, month: 12 });
   });
 
   it('the month never leaves the years vat.summary takes (2000..2100); a typed year is four digits in them', () => {

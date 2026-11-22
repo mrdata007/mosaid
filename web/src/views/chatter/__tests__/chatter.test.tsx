@@ -35,8 +35,8 @@ describe('chatter time helpers', () => {
     expect(relativeTime('2026-11-16T15:31:42Z', NOW)).toBe('il y a 1 jour');
     expect(relativeTime('2026-11-17T15:55:00Z', NOW)).toBe('il y a 5 minutes');
     expect(isoDatePlus(NOW, 5)).toBe('2026-11-22');
-    // 23:30 UTC on the 17th is already the 18th in Casablanca (UTC+1)
-    expect(isoDatePlus(new Date('2026-11-17T23:30:00Z'), 0)).toBe('2026-11-18');
+    // 23:30 UTC on 17 June 2024 is already the 18th in Casablanca (UTC+1)
+    expect(isoDatePlus(new Date('2024-06-17T23:30:00Z'), 0)).toBe('2024-06-18');
   });
 });
 

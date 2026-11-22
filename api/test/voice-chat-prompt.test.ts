@@ -2,14 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { casablancaDate, systemPrompt } from '../src/voice-chat/prompt.js';
 
-const NOW = new Date('2026-11-21T23:30:00Z'); // already Sunday 22 in Casablanca (UTC+1)
+const NOW = new Date('2024-06-21T23:30:00Z'); // already Saturday 22 June in Casablanca (UTC+1)
 const p = (o: Partial<Parameters<typeof systemPrompt>[0]> = {}) => systemPrompt({ company: 'Atlas Matériaux SARL', language: 'ary', now: NOW, ...o });
 
 describe('systemPrompt', () => {
   it("carries the company name and today's Casablanca date", () => {
-    expect(casablancaDate(NOW)).toBe('dimanche 22 novembre 2026');
+    expect(casablancaDate(NOW)).toBe('samedi 22 juin 2024');
     expect(p()).toContain('« Atlas Matériaux SARL »');
-    expect(p()).toContain('dimanche 22 novembre 2026');
+    expect(p()).toContain('samedi 22 juin 2024');
   });
 
   it.each(['fr', 'ary'] as const)('gives the spoken name for each reply language with the %s default', (language) => {
