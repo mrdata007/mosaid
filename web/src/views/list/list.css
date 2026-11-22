@@ -778,3 +778,61 @@
   stroke: var(--o-color-text-strong);
   stroke-linecap: round;
 }
+
+/* On a phone each sales record keeps its customer, total and full status together.
+   Sorting, selection and every chosen extra column remain available. */
+.o-list[data-phone-cards] { display: block; min-inline-size: 0; }
+.o-list[data-phone-cards] colgroup { display: none; }
+.o-list[data-phone-cards] :is(thead, tbody, tfoot) { display: block; }
+.o-list[data-phone-cards] thead tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+}
+.o-list[data-phone-cards] thead th { padding: 0; block-size: auto; border: 0; }
+.o-list[data-phone-cards] thead th:not(:has(button, input)) { display: none; }
+.o-list[data-phone-cards] .o-list__sort { min-block-size: 44px; padding-inline: 6px; }
+.o-list[data-phone-cards] thead .o-list__opt { margin-inline-start: auto; }
+.o-list[data-phone-cards] .o-list__row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(0, .95fr);
+  align-items: center;
+  block-size: auto;
+  gap: 4px 8px;
+  padding: 12px 8px 12px 0;
+  border-block-end: 1px solid var(--o-color-border);
+}
+.o-list[data-phone-cards] .o-list__row > td {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.o-list[data-phone-cards] .o-list__row > .o-list__check { grid-area: 1 / 1 / 3; }
+.o-list[data-phone-cards] .o-list__row > .o-list__opt { display: none; }
+.o-list[data-phone-cards] .o-list__row > [data-col="customer"] { grid-area: 1 / 2; font-weight: 700; }
+.o-list[data-phone-cards] .o-list__row > [data-emphasis] { grid-area: 1 / 3; }
+.o-list[data-phone-cards] .o-list__row > [data-col="number"] { grid-area: 2 / 2; font-size: .875em; }
+.o-list[data-phone-cards] .o-list__row > :is([data-col="status"], [data-col="invoiceStatus"]) { grid-column: 3; text-align: end; }
+.o-list[data-phone-cards] .o-list__row > [data-col="status"] { grid-row: 2; }
+.o-list[data-phone-cards] .o-list__row > [data-col="invoiceStatus"]:not(:has(~ [data-col="status"])) { grid-row: 2; }
+.o-list[data-phone-cards] .o-list__row > [data-col] :is(.o-badge, .mo-shape) {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.o-list[data-phone-cards] .o-list__row > [data-phone-label]:not([data-col="customer"], [data-col="number"], [data-col="status"], [data-col="invoiceStatus"], [data-emphasis]) {
+  grid-column: span 2 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.o-list[data-phone-cards] .o-list__row > [data-phone-label]:not([data-col="customer"], [data-col="number"], [data-col="status"], [data-col="invoiceStatus"], [data-emphasis])::before {
+  content: attr(data-phone-label);
+  color: var(--design-muted);
+  font-size: .875em;
+}
