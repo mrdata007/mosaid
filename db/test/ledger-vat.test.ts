@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
-import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { addZeroRateEvidence, approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let t: TestDb;
 
@@ -48,6 +48,7 @@ const saveSettings = (c: InvoicingCo, fields: object): Promise<unknown> =>
 // ---- documents ------------------------------------------------------------------------------------------------------------
 const postInv = async (c: InvoicingCo, lines: object[], date: string): Promise<string> => {
   const inv = await createInvoice(t, c.as('office'), c.p.customer, lines, date);
+  await addZeroRateEvidence(t, c.as('office'), inv); // 0543 evidence on any 0 % line (default kind art. 92)
   await approveInvoiceText(t, c, inv);
   await postInvoice(t, c.as('office'), inv, c.cat.warehouse);
   return inv;
@@ -701,6 +702,8 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     // the draft is saved again: lines are deleted and inserted with new ids
     await t.asUser(X.as('ventes'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [inv, JSON.stringify(lines)]));
     expect((await invoiceLineIds(inv))[0]).not.toBe(l1);
+    // 0543 evidence per 0 % line, matching the ledger kind each line ends up with (art. 92 default for the third)
+    await addZeroRateEvidence(t, X.as('office'), inv, ['92', '91', '92']);
     await approveInvoiceText(t, X, inv);
     await postInvoice(t, X.as('office'), inv, X.cat.warehouse);
     const f = await figs(X, 2025, 3);
@@ -725,6 +728,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     await expect(setKind(X, l2!, 'art94_suspension')).rejects.toThrow('invalid_event');
     // the first line becomes a 20 % line, the 0 % line moves to position 2
     await t.asUser(X.as('ventes'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [inv, JSON.stringify([serviceLine(10000), rate0(30000)])]));
+    await addZeroRateEvidence(t, X.as('office'), inv); // 0543 evidence matching the default kind (art. 92)
     await approveInvoiceText(t, X, inv);
     await postInvoice(t, X.as('office'), inv, X.cat.warehouse);
     const f = await figs(X, 2025, 3);
@@ -1004,6 +1008,7 @@ describe('security read fixes (Task 13)', () => {
     const [l1] = await invoiceLineIds(inv);
     await setKind(X, l1!, 'art94_suspension');
     await t.asUser(X.as('ventes'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [inv, JSON.stringify([rate0(30000, 'Autre export'), serviceLine(10000)])]));
+    await addZeroRateEvidence(t, X.as('office'), inv); // 0543 evidence matching the default kind (art. 92)
     await approveInvoiceText(t, X, inv);
     await postInvoice(t, X.as('office'), inv, X.cat.warehouse);
     const f = await figs(X, 2025, 3);

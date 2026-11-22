@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
-import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { addZeroRateEvidence, approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { ledgerOn } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo } from './fixtures/contracts.js';
 
@@ -76,6 +76,7 @@ async function month(w: World, r: () => number, m: number): Promise<void> {
       const lines: object[] = [serviceLine(ri(5, 90) * 1000, 'Pose', { vat_rate_bp: pick([2000, 2000, 1000, 0]) })];
       if (r() < 0.5) lines.push(serviceLine(ri(2, 40) * 1000, 'Deplacement', { vat_rate_bp: pick([2000, 1000, 0]) }));
       const inv = await createInvoice(t, C.as('office'), C.p.customer, lines, on);
+      await addZeroRateEvidence(t, C.as('office'), inv); // 0543: untagged 0 % lines follow the default kind (art. 92)
       await approveInvoiceText(t, C, inv);
       await postInvoice(t, C.as('office'), inv, C.cat.warehouse);
       const ttc = Number((await rows<{ n: string }>('SELECT ttc_centimes::text AS n FROM invoices WHERE id = $1', [inv]))[0]!.n);
@@ -353,6 +354,7 @@ const status = (who: string, pid: string, s: string, on: string) =>
   t.asUser(D.as(who), (q: any) => q(`SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)`, [pid, s, on]));
 const postInv = async (lines: object[], date: string) => {
   const inv = await createInvoice(t, D.as('office'), D.p.customer, lines, date);
+  await addZeroRateEvidence(t, D.as('office'), inv); // 0543 evidence on any 0 % line
   await approveInvoiceText(t, D, inv);
   await postInvoice(t, D.as('office'), inv, D.cat.warehouse);
   return inv;

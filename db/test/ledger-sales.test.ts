@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
-import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { addZeroRateEvidence, approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let t: TestDb;
 let M: ContractsCo; // main: prices without VAT, ledger on
@@ -93,6 +93,7 @@ const post = async (c: InvoicingCo, lines: object[], date: string, project: stri
   const inv = project
     ? await val<string>(c.as('office'), 'SELECT app.create_invoice($1, $2::jsonb, $3::date, NULL, NULL, $4)::text AS v', [c.p.customer, JSON.stringify(lines), date, project])
     : await createInvoice(t, c.as('office'), c.p.customer, lines, date);
+  await addZeroRateEvidence(t, c.as('office'), inv); // 0543: a 0 % line posts only with its Art. 92 (default kind) evidence
   await approveInvoiceText(t, c, inv);
   await postInvoice(t, c.as('office'), inv, c.cat.warehouse);
   return inv;
@@ -175,6 +176,7 @@ describe('invoice entry', () => {
     const stored = await rows<{ exemption_kind: string }>('SELECT exemption_kind FROM ledger_document_options WHERE id = $1', [opt.v]);
     expect(stored).toEqual([{ exemption_kind: 'art91_without_deduction' }]);
     await expect(setOption(M.as('office'), 'invoice_line', twenty!, 'exemption_kind', 'art91_without_deduction')).rejects.toThrow('invalid_event');
+    await addZeroRateEvidence(t, M.as('office'), inv, '91'); // 0543 evidence matching the art. 91 kind
     await approveInvoiceText(t, M, inv);
     await postInvoice(t, M.as('office'), inv, M.cat.warehouse);
     const e = await entryOf(M.co.companyId, 'invoice', inv);
