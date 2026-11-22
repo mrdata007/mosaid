@@ -262,7 +262,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   );
 
   return (
-    <div className="o-form-view">
+    <div className="o-form-view" data-form={def.key}>
       <ControlPanel
         start={
           <>
@@ -313,9 +313,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>
                     <SaveIcon />
+                    {def.key === 'crm.opportunity.form' && <span>{t('form.save')}</span>}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
                     <RefreshIcon />
+                    {def.key === 'crm.opportunity.form' && <span>{t('form.discard')}</span>}
                   </button>
                 </span>
               </div>

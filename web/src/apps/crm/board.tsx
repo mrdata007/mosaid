@@ -26,7 +26,7 @@ import { ViewControlPanel } from '../../views/ViewControlPanel';
 import { grants } from '../permissions';
 import { StageDialog } from './config';
 import { withCrmEvent } from './events';
-import { activityBar, BASE, ck, columnInput } from './logic';
+import { stageLabel, activityBar, BASE, ck, columnInput } from './logic';
 import { OPP_SEARCH, PIPELINE_LIST, type OppRow } from './opportunities';
 import { Avatar, Refusal, Stars, TagChips } from './ui';
 
@@ -213,14 +213,14 @@ export function PipelineBoard() {
         head: (
           <header className="o-crm-col__head">
             <div className="o-crm-col__line">
-              <span className="o-crm-col__title">{s.name}</span>
+              <span className="o-crm-col__title">{stageLabel(s.name)}</span>
               {canConfigure && (
-                <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'crm', stage: s.name })} title={label(ck('stages.edit'))} onClick={() => setStageEdit(s)}>
+                <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'crm', stage: stageLabel(s.name) })} title={label(ck('stages.edit'))} onClick={() => setStageEdit(s)}>
                   {label(ck('board.gearGlyph'))}
                 </button>
               )}
               {canWrite && (
-                <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'crm', stage: s.name })} title={label(ck('board.quickCreate'))} onClick={() => setQuick(s.id)}>
+                <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'crm', stage: stageLabel(s.name) })} title={label(ck('board.quickCreate'))} onClick={() => setQuick(s.id)}>
                   {label(ck('board.plusGlyph'))}
                 </button>
               )}
@@ -242,7 +242,7 @@ export function PipelineBoard() {
         {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
         <Refusal error={refusal} />
         {empty && !failed && quick === null && <Empty title={label(ck('board.emptyTitle'))} help={label(ck('board.emptyHelp'))} />}
-        {pending ? <Loading rows={4} /> : <DragBoard columns={cols} idOf={(o) => o.id} card={(o) => <OppCard o={o} />} columnLabel={(id) => stages.data.find((s) => s.id === id)?.name ?? ''} canDrag={canWrite} onMove={move} after={canConfigure ? <NewStageButton onClick={() => setStageEdit('new')} /> : undefined} />}
+        {pending ? <Loading rows={4} /> : <DragBoard columns={cols} idOf={(o) => o.id} card={(o) => <OppCard o={o} />} columnLabel={(id) => stageLabel(stages.data.find((s) => s.id === id)?.name ?? '')} canDrag={canWrite} onMove={move} after={canConfigure ? <NewStageButton onClick={() => setStageEdit('new')} /> : undefined} />}
         {stageEdit && <StageDialog stage={stageEdit === 'new' ? null : stageEdit} onClose={() => setStageEdit(null)} />}
       </>
     );
