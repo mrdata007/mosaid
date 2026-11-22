@@ -1364,6 +1364,7 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):is(:hover, :active) {
     transform: none;
   }
+}
 
 /* Marchés publics. The board and list keep the same entry points on the office and site screens. */
 .tender-overview {
