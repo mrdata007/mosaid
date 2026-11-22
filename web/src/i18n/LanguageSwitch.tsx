@@ -18,10 +18,10 @@ function useAccountLanguage() {
   const toast = useToast();
   return async (lng: AppLanguage) => {
     try {
-      if (session?.view === 'signed_in') await session.auth.accountLanguage(lng);
       await setLanguage(lng);
+      if (session?.view === 'signed_in') await session.auth.accountLanguage(lng);
     } catch {
-      toast.warning(t('states.error'));
+      toast.warning(t('states.mailLanguageSaveError'));
     }
   };
 }
