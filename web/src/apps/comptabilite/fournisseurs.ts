@@ -34,7 +34,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
-import { AttachFileDialog, ConfirmBillDialog } from './bills.dialogs';
+import { AttachFileDialog, ConfirmBillDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
@@ -301,7 +301,14 @@ export const confirmBillAction = a('confirm', {
   doneKey: b('confirmed'),
   reloadOnDecided: true,
   errorDialogs: { check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), follow: requestCheckAction } },
-  errorKeys: { invalid_transition: b('errors.invalid_transition'), invalid_event: b('errors.invalid_event'), empty_document: b('errors.empty_document') },
+  errorKeys: {
+    invalid_transition: b('errors.invalid_transition'),
+    invalid_event: b('errors.invalid_event'),
+    empty_document: b('errors.empty_document'),
+    supplier_return_link_required: b('returnLinks.required'),
+    supplier_return_link_invalid: b('returnLinks.invalid'),
+    supplier_return_posting_unavailable: b('returnLinks.unavailable'),
+  },
   run: (c, r) => c.callOp(billsConfirm, { clientEventId: confirmEvent(r.id), billId: r.id, receiveLocationId: null }),
 });
 
@@ -312,6 +319,7 @@ const rejectAction = a('reject', {
   run: (c, r) => c.callOp(billsReject, { billId: r.id }),
 });
 
+const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
@@ -329,7 +337,7 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (open) {
     // a bill made without a file needs the Checker for its current content (also after a file is attached)
     const ask = r.madeWithoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
-    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
+    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
   }
   if (r.status === 'confirmed') {
     const owed = r.kind !== 'credit_note' && r.openCentimes !== null && r.openCentimes > 0;

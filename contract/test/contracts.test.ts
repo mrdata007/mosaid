@@ -25,14 +25,15 @@ describe('contracts ops', () => {
   it('are all registered once, with unique names', () => {
     const names = CONTRACTS_OPS.map((o) => o.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(37);
+    expect(names).toHaveLength(38);
     for (const o of CONTRACTS_OPS) expect(ALL_OPS).toContain(o);
     expect(new Set(ALL_OPS.map((o) => o.name)).size).toBe(ALL_OPS.length);
   });
 
-  it('money-touching contract ops need the PIN', () => {
+  it('money-touching contract ops need the PIN (incl. contracts.holdback_release, ledger Task 14)', () => {
     expect(CONTRACTS_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
       'amendments.approve',
+      'contracts.holdback_release',
       'decomptes.create_invoice',
       'decomptes.record_approved',
     ]);
