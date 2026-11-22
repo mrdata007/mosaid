@@ -149,11 +149,11 @@
   .o-stock-recent__qty { grid-area: 1 / 2 / 3; }
 }
 
-/* Accueil with the urgent / greeting strip (lead fix 2026-11-22): the strip replaced the tall banner, so pairing
+/* Accueil (lead fix 2026-11-22): the strip replaced the tall banner, so pairing
    it with the profile card in row 1 stretched it into a large empty box on wide screens. With the strip, Accueil
    keeps the two independent columns (main: strip, figures, chart; side: profile, voice, summary). */
 @media (width >= 48em) {
-  .design-workspace:has(.design-strip) { align-items: start; row-gap: var(--design-gap); }
-  .design-workspace:has(.design-strip) :is(.design-work-main, .design-work-side) { display: flex; }
-  .design-workspace:has(.design-strip) :is(.design-work-main, .design-work-side) > :not(:empty) { margin-block-end: 0; }
+  .design-workspace { align-items: start; row-gap: var(--design-gap); }
+  .design-workspace :is(.design-work-main, .design-work-side) { display: flex; }
+  .design-workspace :is(.design-work-main, .design-work-side) > :not(:empty) { margin-block-end: 0; }
 }
