@@ -759,7 +759,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     await expectLedgerClean(t, owner(c));
   });
 
-  it('L2 VTE-01: pre-0543 sales need ledger-only proof at activation and resume', async () => {
+  it('L2 VTE-01: activation and resume warn about ambiguous pre-0543 sales and preserve issued evidence', async () => {
     const c = await fresh({ on: false });
     const draft = async (date: string) => {
       const invoice = await createInvoice(t, c.as('office'), c.p.customer, [rate0(10000)], date);
@@ -769,19 +769,30 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     };
     const historical = await draft('2025-02-01'); // carried in, outside the replay gate
     const invoice = await draft('2025-03-10');
+    const unresolved = await draft('2025-03-11');
     const snapshot = (id: string) => rows('SELECT * FROM invoice_lines WHERE invoice_id = $1', [id]);
     const before = await snapshot(invoice);
-    const activate = (dry: boolean) => val<{ ok: boolean }>(owner(c),
-      'SELECT app.ledger_activate($1::date, false, $2) AS v', ['2025-03-01', dry]);
-    await expect(activate(true)).rejects.toThrow('vat_exemption_activation_required');
-    await expect(activate(false)).rejects.toThrow('vat_exemption_activation_required');
-    expect(await rows('SELECT live FROM ledger_settings WHERE company_id = $1', [c.co.companyId])).toEqual([{ live: false }]);
+    const unresolvedBefore = await snapshot(unresolved);
     const [historicalLine] = await invoiceLineIds(invoice);
+    const [unresolvedLine] = await invoiceLineIds(unresolved);
+    type Check = { code: string; blocking: boolean; label: string; actual: number };
+    const activate = (dry: boolean) => val<{ ok: boolean; checks: Check[]; diffs: Check[] }>(owner(c),
+      'SELECT app.ledger_activate($1::date, false, $2) AS v', ['2025-03-01', dry]);
+    const warnings = (checks: Check[]) => checks.filter(check => check.code.startsWith('vat_exemption_history_ambiguous:'));
+    const warning = (doc: string, line: string) => expect.objectContaining({
+      code: 'vat_exemption_history_ambiguous:' + line, label: expect.stringContaining(doc), actual: 10000, blocking: false,
+    });
+    const preview = await activate(true);
+    expect(preview).toMatchObject({ ok: true, diffs: [] });
+    expect(warnings(preview.checks)).toHaveLength(2);
+    expect(preview.checks).toEqual(expect.arrayContaining([warning(invoice, historicalLine!), warning(unresolved, unresolvedLine!)]));
+    expect(await rows('SELECT live FROM ledger_settings WHERE company_id = $1', [c.co.companyId])).toEqual([{ live: false }]);
     await setKind(c, historicalLine!, 'out_of_scope');
     await expect(activate(true)).rejects.toMatchObject({
       message: 'vat_exemption_activation_out_of_scope',
       detail: `invoice_id=${invoice} invoice_line_id=${historicalLine}`,
     });
+    await expect(activate(false)).rejects.toThrow('vat_exemption_activation_out_of_scope');
 
     const annotate = async (id: string, event: string, reference: string, who = owner(c), kind = 'art91_without_deduction') => {
       const [line] = await invoiceLineIds(id);
@@ -810,8 +821,10 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
         FROM audit_log WHERE table_name = 'ledger_document_options' AND row_id = $1 AND action = 'update'`, [proof])).toContainEqual({
       former: 'out_of_scope', proof: 'REF-TEST', user_id: c.co.userIds.owner,
     });
-    expect(await activate(true)).toMatchObject({ ok: true });
-    expect(await activate(false)).toMatchObject({ ok: true });
+    const activation = await activate(false);
+    expect(activation).toMatchObject({ ok: true, diffs: [] });
+    expect(warnings(activation.checks)).toEqual([warning(unresolved, unresolvedLine!)]);
+    expect(await snapshot(unresolved)).toEqual(unresolvedBefore);
     expect(await snapshot(invoice)).toEqual(before);
     const historicalBefore = await snapshot(historical);
     expect(historicalBefore).toMatchObject([{ vat_exemption_article: null, vat_exemption_reference: null }]);
@@ -834,10 +847,17 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
 
     await val(owner(c), 'SELECT app.ledger_pause() AS v');
     const duringPause = await draft('2025-04-10');
+    const [pauseLine] = await invoiceLineIds(duringPause);
+    const pausedSnapshot = await snapshot(duringPause);
     const resumeEvent = randomUUID();
     const resume = () => val<string>(owner(c), 'SELECT app.ledger_resume_once($1) AS v', [resumeEvent]);
-    await expect(resume()).rejects.toThrow('vat_exemption_activation_required');
+    expect(await resume()).toBe(c.co.companyId);
+    const hasPauseWarning = () => t.asUser(owner(c), q => q(
+      'SELECT blocking FROM app.ledger_checks() WHERE code=$1', ['vat_exemption_history_ambiguous:' + pauseLine]));
+    expect(await hasPauseWarning()).toEqual([{ blocking: false }]);
+    expect(await snapshot(duringPause)).toEqual(pausedSnapshot);
     await annotate(duringPause, randomUUID(), 'REF-TEST-PAUSE');
+    expect(await hasPauseWarning()).toEqual([]);
     expect(await resume()).toBe(c.co.companyId);
     await expectLedgerClean(t, owner(c));
   });

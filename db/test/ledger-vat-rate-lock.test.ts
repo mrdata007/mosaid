@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openPg } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
 import { createTestDb, expectLedgerClean, ledgerOn, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
-import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 // Restrict only the test database bootstrap for the historical fixture. All phases
 // still run the real checksum-tracked migrator on the selected database engine.
@@ -412,9 +412,10 @@ describe('0318 STOP: absence of a rounded detail does not make a previously coun
 });
 
 async function withHistoricalVatDb(
-  version: 316 | 317 | 318 | 325,
+  fixture: 316 | 317 | 318 | 325 | '0325-preview',
   run: (upgrade: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
+  const version = fixture === '0325-preview' ? 325 : fixture;
   const current = t;
   const dir = mkdtempSync(join(tmpdir(), 'ledger-vat-history-'));
   let historical: TestDb | undefined;
@@ -424,6 +425,7 @@ async function withHistoricalVatDb(
       copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
     }
     if (version === 318) copyFileSync(new URL('./fixtures/0318-preview.sql', import.meta.url), join(dir, '0318_ledger_vat_frozen_rates.sql'));
+    if (fixture === '0325-preview') copyFileSync(new URL('./fixtures/0325-preview.sql', import.meta.url), join(dir, '0325_ras_receivable_routing.sql'));
     migrationPrefix.directory = dir;
     try {
       historical = await createTestDb();
@@ -438,6 +440,7 @@ async function withHistoricalVatDb(
       for (const file of upgrades) copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
       const applied = await migrate(t.db, dir);
       if (version <= 318) expect(applied).toContain('0318');
+      if (fixture === '0325-preview') expect(applied).toContain('0325');
       expect(applied).toContain('0326');
       expect(await migrate(t.db, dir)).toEqual([]);
     });
@@ -921,32 +924,65 @@ it('upgrades the populated 0318 preview, preserving the original filing and migr
   });
 });
 
-it('records a native allocation checkpoint whenever L2 files a return', async () => {
-  const c = await fresh('all');
-  const bill = await confirmedBill(c, '2025-01-02', codexLines);
-  await suppPay(c, 'transfer', 9, '2025-01-04', bill);
-  await declare(c, 2025, 1);
-  expect(await rows(`SELECT 1 FROM app.vat_deduction_checkpoints c JOIN vat_returns r ON (r.company_id,r.id)=(c.company_id,c.return_id)
-                     WHERE r.company_id=$1 AND r.period_end=c.period_end AND jsonb_array_length(c.allocations)>0`, [c.co.companyId])).toHaveLength(1);
+async function recordOnHistoricalRasAccount(c: Co): Promise<void> {
+  const office = c.as('office');
+  const invoice = await createInvoice(t, office, c.p.customer, [serviceLine(100000)], '2025-01-02');
+  await approveInvoiceText(t, c, invoice);
+  await postInvoice(t, office, invoice);
+  const chooseRas = (code: string) => t.asUser(c.as('owner'), (q) => q(
+    "SELECT app.save_ledger_rule('vat_withheld',NULL,NULL,NULL,(SELECT id FROM ledger_accounts WHERE company_id=app.current_company_id() AND code=$1))", [code]));
+  await chooseRas('34581');
+  await val(office, 'SELECT app.record_vat_withholding_once($1,$2,175,$3,$4) AS v', [randomUUID(), invoice, '2025-01-04', 'ATT-0325']);
+  await chooseRas('34553');
+}
+
+it('0325 alone freezes the deduction allocation and settles RAS on its original account in the same return', { timeout: 120_000 }, async () => {
+  await withHistoricalVatDb(325, async () => {
+    const c = await fresh('all');
+    const bill = await confirmedBill(c, '2025-01-02', codexLines);
+    await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+    await recordOnHistoricalRasAccount(c);
+    const event = randomUUID();
+    const file = () => val<string>(c.as('owner'), 'SELECT app.declare_vat_return_once($1,2025,1) AS v', [event]);
+    const returnId = await file();
+    expect(await file()).toBe(returnId);
+    expect(await rows(`SELECT a.code, s.credit::text, l.credit_centimes::text AS journal_credit
+      FROM vat_returns r JOIN app.vat_deduction_checkpoints h ON (h.company_id,h.return_id,h.period_end)=(r.company_id,r.id,r.period_end)
+      CROSS JOIN LATERAL jsonb_to_recordset(r.ras_settlement) s(account_id uuid, credit bigint)
+      JOIN ledger_accounts a ON a.id=s.account_id JOIN ledger_lines l ON l.account_id=s.account_id
+      WHERE r.id=$1 AND l.entry_id=r.entry_id AND jsonb_array_length(h.allocations)>0`, [returnId]))
+      .toEqual([{ code: '34581', credit: '175', journal_credit: '175' }]);
+    expect(byRate(await vatReturn(c, 2025, 2), [1000,2000])).toEqual([0,0]);
+    await expectLedgerClean(t, c.as('owner'));
+  });
 });
 
 it('backfills a missing 0325 filing checkpoint from signed deductions without rewriting January', { timeout: 120_000 }, async () => {
-  await withHistoricalVatDb(325, async (upgrade) => {
+  await withHistoricalVatDb('0325-preview', async (upgrade) => {
     const c = await fresh('all');
     const bill = await confirmedBill(c, '2025-01-02', codexLines);
     const cash = await suppPay(c, 'cash', 1700008, '2025-01-03', null);
     await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+    await recordOnHistoricalRasAccount(c);
     await declare(c, 2025, 1);
     const checkpoints = () => rows('SELECT period_end::text AS ending FROM app.vat_deduction_checkpoints WHERE company_id=$1 ORDER BY period_end', [c.co.companyId]);
     expect(await checkpoints()).toEqual([]);
-    const january = await filedReturns(c);
+    const signedJanuary = () => rows(`SELECT to_jsonb(r)::text AS filing,
+        (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.line_no)::text FROM ledger_lines l
+          WHERE (l.company_id,l.entry_id)=(r.company_id,r.entry_id)) AS journal
+      FROM vat_returns r WHERE r.company_id=$1 AND r.year=2025 AND r.period_no=1`, [c.co.companyId]);
+    const january = await signedJanuary();
+    expect(january).toHaveLength(1);
+    const installed = () => rows("SELECT applied_at::text FROM schema_migrations WHERE version='0325'");
+    const previewDate = await installed();
     await allocate(c, cash, bill, 1700008);
     await upgrade();
+    expect(await installed()).toEqual(previewDate);
     expect(await checkpoints()).toEqual([{ ending: '2025-01-31' }]);
-    expect(await filedReturns(c)).toEqual(january);
+    expect(await signedJanuary()).toEqual(january);
     expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual([0, 0]);
     await declare(c, 2025, 2);
-    expect((await filedReturns(c)).slice(0, 1)).toEqual(january);
+    expect(await signedJanuary()).toEqual(january);
     await expectLedgerClean(t, c.as('owner'));
   });
 });

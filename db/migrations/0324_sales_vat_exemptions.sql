@@ -172,38 +172,47 @@ CREATE TRIGGER ledger_option_frozen_sales_vat_exemption BEFORE INSERT OR UPDATE 
   FOR EACH ROW WHEN (NEW.target_type = 'invoice_line')
   EXECUTE FUNCTION app.tg_guard_frozen_sales_vat_exemption();
 
--- Same owner transition serves activation, dry-run and resume. Read only invoice
--- events that the ledger is about to replay, with the settings row already locked.
-CREATE OR REPLACE FUNCTION app.tg_ledger_sales_exemption_activation_guard() RETURNS trigger
-  LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  DECLARE
-    v_invoice uuid;
-    v_line uuid;
-    v_out_of_scope boolean;
-  BEGIN
-    SELECT i.id, l.id, coalesce(k.kind = 'out_of_scope', false)
-      INTO v_invoice, v_line, v_out_of_scope
-      FROM app._ledger_pending_events(NEW.company_id) p
-      JOIN public.invoices i ON i.company_id = NEW.company_id AND i.id = p.source_id
-      JOIN public.invoice_lines l ON l.company_id = i.company_id AND l.invoice_id = i.id
+-- Look only at issued, in-period sales. Keep an explicit out-of-scope decision
+-- separate from a legacy line whose article and supporting paper are unknown.
+CREATE OR REPLACE FUNCTION app._ledger_sales_vat_history(p_company uuid, p_start date, p_as_of date)
+  RETURNS TABLE (invoice_id uuid, line_id uuid, line_position integer, ht_centimes bigint, out_of_scope boolean)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+    SELECT i.id, l.id, l.position, l.ht_centimes, k.kind IS NOT DISTINCT FROM 'out_of_scope'
+      FROM public.invoices i
+      JOIN public.invoice_lines l ON (l.company_id,l.invoice_id)=(i.company_id,i.id)
       CROSS JOIN LATERAL (
-        SELECT app._ledger_vat_exempt_kind(l.company_id, l.id, l.invoice_id, l.position, l.description) AS kind
+        SELECT app._ledger_vat_exempt_kind(l.company_id,l.id,l.invoice_id,l.position,l.description) AS kind
       ) k
-     WHERE p.source_type = 'invoice' AND p.source_event = 'post' AND p.event_date >= NEW.books_start
-       AND i.kind IN ('invoice', 'credit_note') AND l.vat_rate_bp = 0
-       AND (k.kind = 'out_of_scope' OR (l.vat_exemption_article IS NULL AND NOT EXISTS (
-         SELECT 1 FROM public.ledger_document_options o
-          WHERE o.company_id = l.company_id AND o.target_type = 'invoice_line' AND o.target_id = l.id
+     WHERE i.company_id=p_company AND i.status='posted' AND i.kind IN ('invoice','credit_note')
+       AND i.invoice_date >= p_start AND (p_as_of IS NULL OR i.invoice_date <= p_as_of) AND l.vat_rate_bp=0
+       AND (k.kind='out_of_scope' OR (to_jsonb(l)->>'vat_exemption_article' IS NULL AND NOT EXISTS (
+         SELECT FROM public.ledger_document_options o
+          WHERE (o.company_id,o.target_type,o.target_id)=(l.company_id,'invoice_line',l.id)
             AND o.exemption_reference IS NOT NULL
        )))
-     ORDER BY (k.kind = 'out_of_scope') DESC NULLS LAST, i.invoice_date, i.id, l.position
+  $$;
+ALTER FUNCTION app._ledger_sales_vat_history(uuid,date,date) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ledger_sales_vat_history(uuid,date,date) FROM PUBLIC;
+
+-- Activation, dry-run and resume share this locked transition. Surface every
+-- ambiguous line in the checks below and give SQL callers a warning during replay.
+CREATE OR REPLACE FUNCTION app.tg_ledger_sales_exemption_activation_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE
+    issue record;
+  BEGIN
+    SELECT h.* INTO issue FROM app._ledger_sales_vat_history(NEW.company_id,NEW.books_start,NULL) h
+      JOIN app._ledger_pending_events(NEW.company_id) p ON p.source_id=h.invoice_id
+     WHERE p.source_type='invoice' AND p.source_event='post'
+     ORDER BY h.out_of_scope DESC, p.event_date, h.invoice_id, h.line_position
      LIMIT 1;
     IF FOUND THEN
-      RAISE EXCEPTION USING
-        MESSAGE = CASE WHEN v_out_of_scope THEN 'vat_exemption_activation_out_of_scope' ELSE 'vat_exemption_activation_required' END,
-        DETAIL = format('invoice_id=%s invoice_line_id=%s', v_invoice, v_line);
+      IF issue.out_of_scope THEN
+        RAISE EXCEPTION 'vat_exemption_activation_out_of_scope'
+          USING DETAIL=format('invoice_id=%s invoice_line_id=%s',issue.invoice_id,issue.line_id);
+      END IF;
+      RAISE WARNING 'vat_exemption_history_ambiguous'
+        USING DETAIL=format('invoice_id=%s invoice_line_id=%s',issue.invoice_id,issue.line_id);
     END IF;
     RETURN NEW;
   END
@@ -215,6 +224,40 @@ DROP TRIGGER IF EXISTS ledger_sales_exemption_activation_guard ON public.ledger_
 CREATE TRIGGER ledger_sales_exemption_activation_guard BEFORE UPDATE OF live ON public.ledger_settings
   FOR EACH ROW WHEN (NEW.live AND NOT OLD.live AND NEW.books_start IS NOT NULL)
   EXECUTE FUNCTION app.tg_ledger_sales_exemption_activation_guard();
+
+-- The activation preview, stored result and regular ledger checks use this same report.
+CREATE OR REPLACE FUNCTION app._ledger_checks_activation(p_as_of date DEFAULT NULL)
+  RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_set     public.ledger_settings;
+    v_n       bigint;
+    v_bal     bigint;
+    v_open    uuid;
+  BEGIN
+    PERFORM app.require_permission('ledger.view');
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
+    IF NOT FOUND OR v_set.books_start IS NULL THEN
+      RETURN;
+    END IF;
+    SELECT count(*) INTO v_n FROM app._ledger_pending_events(v_company) p WHERE p_as_of IS NULL OR p.event_date <= p_as_of;
+    RETURN QUERY SELECT 'events_posted'::text, 'Documents sans écriture ni raison de saut'::text, 0::bigint, v_n, v_n, true;
+    v_open := (app._ledger_rule(v_company, 'opening_balance')).account_id;
+    SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::bigint INTO v_bal
+      FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = v_open AND (p_as_of IS NULL OR l.entry_date <= p_as_of);
+    RETURN QUERY SELECT 'opening_account'::text, 'Bilan d''ouverture déséquilibré (compte 8900)'::text, 0::bigint, v_bal, v_bal, false;
+    RETURN QUERY
+      SELECT 'vat_exemption_history_ambiguous:' || h.line_id::text,
+             format('Justificatif de TVA manquant sur la facture %s, ligne %s', h.invoice_id, h.line_position),
+             0::bigint, h.ht_centimes, h.ht_centimes, false
+        FROM app._ledger_sales_vat_history(v_company,v_set.books_start,p_as_of) h
+       WHERE NOT h.out_of_scope;
+  END
+  $$;
 
 -- Accountant-only supplementary proof or deliberate correction of an issued 0% line.
 -- The ledger options audit trigger records the former classification and reference.

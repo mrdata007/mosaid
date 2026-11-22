@@ -62,22 +62,32 @@ describe('migrate', () => {
     await expect(migrate(db, dir)).rejects.toThrow('migration_changed');
   });
 
-  it('upgrades the published L2 preview once and retains the original installation date', async () => {
+  it('upgrades only known L2 previews, preserving installation dates and the later settlement filer', async () => {
     const t = await createTestDb();
-    const version = '0324';
-    const originalL2 = '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f';
-    const installed = () => t.db.query<{ checksum: string; installed: string }>(
+    const installed = (version: string) => t.db.query<{ checksum: string; installed: string }>(
       'SELECT checksum, applied_at::text AS installed FROM schema_migrations WHERE version = $1', [version],
     );
+    const filer = () => t.db.query("SELECT pg_get_functiondef('app.declare_vat_return_once(uuid,integer,integer)'::regprocedure) AS definition");
     try {
-      const current = await installed();
-      await t.db.query('UPDATE schema_migrations SET checksum = $2 WHERE version = $1', [version, originalL2]);
-      expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([version]);
-      expect(await installed()).toEqual(current);
-      expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([]);
-
-      await t.db.query('UPDATE schema_migrations SET checksum = $2 WHERE version = $1', [version, '0'.repeat(64)]);
-      await expect(migrate(t.db, MIGRATIONS_DIR)).rejects.toThrow('migration_changed');
+      const finalFiler = await filer();
+      for (const [version, previews] of [
+        ['0324', ['52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f',
+                  'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235']],
+        ['0325', ['064d1ce8655e3d72c9b6688a93688e739b8bb6905ace22089e2018481bb91266']],
+      ] as const) {
+        const current = await installed(version);
+        const setChecksum = (hash: string) => t.db.query('UPDATE schema_migrations SET checksum=$2 WHERE version=$1', [version, hash]);
+        for (const preview of previews) {
+          await setChecksum(preview);
+          expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([version]);
+          expect(await installed(version)).toEqual(current);
+          expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([]);
+        }
+        await setChecksum('0'.repeat(64));
+        await expect(migrate(t.db, MIGRATIONS_DIR)).rejects.toThrow('migration_changed');
+        await setChecksum(current[0]!.checksum);
+      }
+      expect(await filer()).toEqual(finalFiler);
     } finally {
       await t.db.close();
     }

@@ -52,8 +52,7 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
     ),
   );
 
-  // Two pre-release migrations shipped under these exact earlier checksums. Reapply
-  // only their known successors. Old filing dates and issued documents are preserved.
+  // Only published preview files may advance to their exact successors.
   const superseded = new Map<string, string>();
   const sales = files.find(f => f.version === '0543');
   for (const f of files) {
@@ -63,10 +62,14 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
       prev === '8716ad629721f579421b9cb598c6714108acfa3426a13b1788d2b892d25a43ff' &&
       f.checksum === '3d1befd5598628a156eace729011333e6ee0981f1a6ec6e864cbf2060a497aeb';
     const knownSales = f.version === '0324' && f.name === 'sales_vat_exemptions' &&
-      prev === '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f' &&
-      f.checksum === 'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235' &&
+      (prev === '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f' ||
+       prev === 'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235') &&
+      f.checksum === '16f81d287e0c9ae21aa28992da92f3ce363008c5c2ec8343d98d508acc58517d' &&
       sales?.name === 'sales_invoice_vat_evidence';
-    if (!knownVat && !knownSales) throw new Error('migration_changed');
+    const knownRas = f.version === '0325' && f.name === 'ras_receivable_routing' &&
+      prev === '064d1ce8655e3d72c9b6688a93688e739b8bb6905ace22089e2018481bb91266' &&
+      f.checksum === 'eeb5449acba0ad9624c97aee7091bdb1bbbdc7c1c06afa3bcd48753edb3de280';
+    if (!knownVat && !knownSales && !knownRas) throw new Error('migration_changed');
     superseded.set(f.version, prev);
   }
 
@@ -85,7 +88,12 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
           continue;
         }
         if (locked?.checksum !== previous) throw new Error('migration_changed');
-        await db.exec(f.sql);
+        // 0326 already installed the checkpoint-aware filer. Replaying 0325 on
+        // that installation could replace the later settlement rules from 0329.
+        const filerAlreadyUpgraded = f.version === '0325' && (await db.query(
+          "SELECT 1 FROM public.schema_migrations WHERE version='0326'",
+        )).length > 0;
+        if (!filerAlreadyUpgraded) await db.exec(f.sql);
         await db.query('UPDATE public.schema_migrations SET checksum=$2 WHERE version=$1', [f.version, f.checksum]);
       } else {
         await db.exec(f.sql);

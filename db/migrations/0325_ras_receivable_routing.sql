@@ -1,19 +1,32 @@
 -- Art. 117 [Verify]. Rules select future postings. A certificate and its reversals keep their
 -- actual posted account even if the accountant changes the rule with a balance outstanding.
-ALTER TABLE public.ledger_rule_defaults DISABLE TRIGGER ledger_rule_defaults_immutable;
-UPDATE public.ledger_rule_defaults SET code='34553' WHERE key='vat_withheld' AND code='34581';
-ALTER TABLE public.ledger_rule_defaults ENABLE TRIGGER ledger_rule_defaults_immutable;
+-- A preview database already has the RAS column and its company-specific rules.
+-- The original column creation and seed were atomic. Only new installations need them.
+DO $seed$
+BEGIN
+  IF EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.vat_returns'::regclass
+             AND attname='ras_settlement' AND NOT attisdropped) THEN
+    RETURN;
+  END IF;
+  ALTER TABLE public.vat_returns ADD COLUMN ras_settlement jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(ras_settlement)='array');
 
-UPDATE public.ledger_account_rules r SET account_id=fresh.id
-FROM public.ledger_accounts old, public.ledger_accounts fresh
-WHERE r.key='vat_withheld' AND r.from_seed AND r.scope_type IS NULL AND r.vat_rate_bp IS NULL
-  AND (old.company_id,old.id)=(r.company_id,r.account_id) AND old.code='34581'
-  AND fresh.company_id=r.company_id AND fresh.code='34553' AND fresh.technical AND fresh.active AND NOT fresh.is_group
-  AND NOT EXISTS (SELECT 1 FROM public.audit_log h WHERE h.company_id=r.company_id AND h.table_name='ledger_account_rules'
-    AND h.row_id=r.id::text AND h.action='update');
+  ALTER TABLE public.ledger_rule_defaults DISABLE TRIGGER ledger_rule_defaults_immutable;
+  UPDATE public.ledger_rule_defaults SET code='34553' WHERE key='vat_withheld' AND code='34581';
+  ALTER TABLE public.ledger_rule_defaults ENABLE TRIGGER ledger_rule_defaults_immutable;
+
+  UPDATE public.ledger_account_rules r SET account_id=fresh.id
+  FROM public.ledger_accounts old, public.ledger_accounts fresh
+  WHERE r.key='vat_withheld' AND r.from_seed AND r.scope_type IS NULL AND r.vat_rate_bp IS NULL
+    AND (old.company_id,old.id)=(r.company_id,r.account_id) AND old.code='34581'
+    AND fresh.company_id=r.company_id AND fresh.code='34553' AND fresh.technical AND fresh.active AND NOT fresh.is_group
+    AND NOT EXISTS (SELECT 1 FROM public.audit_log h WHERE h.company_id=r.company_id AND h.table_name='ledger_account_rules'
+      AND h.row_id=r.id::text AND h.action='update');
+END
+$seed$;
 
 -- Use the same no-scope rule as a withholding posting, including a company's explicit legacy mapping.
-CREATE FUNCTION app.ras_vat_receivable_code() RETURNS text
+CREATE OR REPLACE FUNCTION app.ras_vat_receivable_code() RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
 BEGIN
   PERFORM app.require_permission('costs.view');
@@ -24,12 +37,9 @@ ALTER FUNCTION app.ras_vat_receivable_code() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.ras_vat_receivable_code() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.ras_vat_receivable_code() TO app_user;
 
-ALTER TABLE public.vat_returns ADD COLUMN ras_settlement jsonb NOT NULL DEFAULT '[]'::jsonb
-  CHECK (jsonb_typeof(ras_settlement)='array');
-
 -- The original OD has a single debit on row 1. Tax returns before this migration already
 -- contain an immutable labelled RAS settlement line. Both are reliable across rule changes.
-CREATE FUNCTION app._ras_settlement(p_company uuid,p_books date,p_start date,p_end date) RETURNS jsonb
+CREATE OR REPLACE FUNCTION app._ras_settlement(p_company uuid,p_books date,p_start date,p_end date) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   WITH amounts AS (
     SELECT coalesce(l.account_id, (app._ledger_rule(p_company,'vat_withheld')).account_id) AS account_id,
@@ -121,6 +131,7 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
     v_ras     jsonb;
     v_fig     jsonb;
     v_ded     jsonb;
+    v_checkpoint jsonb;
     r         record;
     v_coll    bigint;
     v_dedt    bigint;
@@ -177,7 +188,8 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
     END IF;
 
     -- The figures and the relevé rows of the period, computed once (one cumulative pass).
-    SELECT c.o_fig, c.o_ded INTO v_fig, v_ded FROM app._ledger_vat_compute(v_company, p_year, p_period, v_kind) c;
+    SELECT c.o_fig, c.o_ded, c.o_checkpoint INTO v_fig, v_ded, v_checkpoint
+      FROM app._ledger_vat_compute_filing(v_company, p_year, p_period, v_kind, true) c;
     SELECT coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'collected'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'deductible'), 0),
            coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'lost'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'withheld'), 0),
            coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'credit_used'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'due'), 0),
@@ -241,6 +253,8 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
     VALUES (v_id, v_company, p_year, p_period, v_kind, v_start, v_end, (app._ledger_vat_cfg(v_company, v_end)).vat_regime,
             coalesce((SELECT jsonb_agg(e) FROM jsonb_array_elements(coalesce(v_fig, '[]'::jsonb)) e WHERE e ->> 'side' <> 'total'), '[]'::jsonb),
             v_ded, v_coll, v_dedt, v_wh, v_lost, v_used, v_due, v_credit, v_entry, app.current_user_id(), v_ras);
+    INSERT INTO app.vat_deduction_checkpoints (company_id, period_end, return_id, allocations)
+    VALUES (v_company, v_end, v_id, v_checkpoint);
     -- If the settlement itself turned a check red, nothing is recorded. Only the checks the settlement can move are read again (the
     -- two core rows, this area, the period rows): the full set ran green just before, under the same advisory lock (speed fix B).
     v_code := app._ledger_mismatch_detail_vat(v_end);
