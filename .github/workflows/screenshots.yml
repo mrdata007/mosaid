@@ -6,8 +6,6 @@ name: Screenshots
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/ci-screens]  # TEMPORARY, removed before merge
 
 permissions:
   contents: write
