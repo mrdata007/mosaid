@@ -25,6 +25,7 @@ import {
   IssueCredentialsBody,
   TEMP_PASSWORD_DAYS,
   WebPasswordLoginBody,
+  WebActivateBody,
   WebSetupBody,
   type z,
 } from '@erp/contract';
@@ -96,7 +97,9 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
   const invalidLogin = async (reply: FastifyReply) => reply.code(401).send({ code: 'invalid_login' });
 
   app.post('/v1/web/password/login', { config: perIp }, async (req, reply) => {
-    const b = parse(WebPasswordLoginBody, req.body);
+    const completing = req.headers['x-mosaid-setup'] === 'complete';
+    const activate = completing ? parse(WebActivateBody, req.body) : null;
+    const b = activate ?? parse(WebPasswordLoginBody, req.body);
     await limit(perLogin, req);
     const old = cookieValue(req, cookies.device);
     const oldSession = cookieValue(req, cookies.session);
@@ -124,16 +127,41 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
     }
     // 3. Report. The device secret is made here, now (never taken from the request). A refused try
     // reports ok = false with no hash: the database records nothing more than a wrong password would.
+    let newHash: string | null = null;
+    if (ok && r?.temporary && (activate || req.headers['x-mosaid-setup'] === 'prepare')) {
+      const [person] = await authTx(pool, (c) =>
+        c.query<{ display_name: string; phone_e164: string; company_name: string }>(
+          'SELECT * FROM auth.access_sheet_context($1,$2)', [login, r.pw_hash]));
+      if (!person) return invalidLogin(reply);
+      if (!activate) return { next: 'prepare' };
+      const password = normalisePassword(activate.setup.password);
+      const problem = passwordProblem(password, { name: person.display_name, phone: person.phone_e164, email: activate.setup.email, company: person.company_name });
+      if (problem) return reply.code(400).send({ code: 'weak_password', reason: problem });
+      if (await passwords.verify(normaliseTemporary(password) ?? password, r.pw_hash)) {
+        return reply.code(400).send({ code: 'weak_password', reason: 'temporary' });
+      }
+      newHash = await passwords.hash(password);
+    } else if (ok && activate) {
+      return invalidLogin(reply);
+    }
     const secret = newToken();
     const done = await authTx(pool, async (c) => {
       const d = await c.query<{ next_step: string; device_id: string | null }>(
         'SELECT next_step, device_id::text AS device_id FROM auth.finish_password_login($1, $2, $3, $4)',
         [login, ok, r ? r.pw_hash : null, sha256hex(secret)],
       );
+      let needsPin: boolean | undefined;
+      if (activate && d[0]?.device_id) {
+        if (d[0].next_step !== 'setup' || !newHash) throw new ApiError(401, 'invalid_login');
+        const [completed] = await c.query<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.finish_setup($1,$2,$3)',
+          [sha256hex(secret), activate.setup.email, newHash]);
+        if (!completed) throw new ApiError(401, 'setup_not_allowed');
+        needsPin = completed.needs_pin;
+      }
       // As /v1/web/enrol: the device and session this browser held before end (only after a right password).
       if (d[0]?.device_id && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
       if (d[0]?.device_id && oldSession) await c.query('SELECT auth.revoke_session($1)', [sha256hex(oldSession)]);
-      return d[0];
+      return d[0] ? { ...d[0], needsPin } : undefined;
     });
     if (!ok || !done) return invalidLogin(reply);
     if (done.next_step === 'too_many') return reply.code(409).send({ code: 'too_many' });
@@ -142,7 +170,7 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
     if (!done.device_id || (done.next_step !== 'setup' && done.next_step !== 'pin')) return invalidLogin(reply);
     reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
     reply.clearCookie(cookies.session, base);
-    return { next: done.next_step };
+    return activate ? { needsPin: done.needsPin } : { next: done.next_step };
   });
 
   app.post('/v1/web/setup', { config: perIp }, async (req, reply) => {

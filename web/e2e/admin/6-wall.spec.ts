@@ -46,7 +46,7 @@ test('6. wall: customer session gets 404 for /admin/v1 on the app host; the staf
   expect(staffCookie, 'the browser sends the staff cookie to localhost:4193 too').toBeDefined();
   const app = await context.newPage();
   await app.goto(`${APP_URL}/`);
-  await expect(app.getByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeVisible();
+  await expect(app.getByRole('heading', { name: "Connexion à Mosaid" })).toBeVisible();
   await expect(app.locator('#app')).toHaveCount(0);
   for (const path of ['/admin/v1/companies', '/admin/v1/session']) expect((await pageFetch(app, 'GET', path)).status, path).toBe(404);
   // the customer API with the staff cookie alone: no session
