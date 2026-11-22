@@ -19,7 +19,9 @@ Updated `api/test/einvoice.ubl.test.ts` covers line-only, document-only and comb
 
 Web Vitest ran once on this branch independently of the database engine and reported 4 failed, 1970 passed, 1 skipped / 1975. Contract, database, API and web typechecks passed, along with web lint.
 
-The two API failures on each engine and four web failures were the known Casablanca date fixtures, since corrected on main at 580692c1. The PGlite database run had one newest-first ordering failure in . The complete file passed 15/15 on an isolated rerun. F3’s database source and tests are identical to the base. PostgreSQL 16 passed that file in the full run.
+The two API failures on each engine and four web failures were the known Casablanca date fixtures, since corrected on main at `580692c1`. The PGlite database run had one newest-first ordering failure in `db/test/ai-knowledge.test.ts`. The complete file passed 15/15 on an isolated rerun. F3’s database source and tests are identical to the base. PostgreSQL 16 passed that file in the full run.
+
+These full results cover the corrected implementation at `91351d0d`. The integrated checkpoint `8f9a2eb1` has identical application code and tests. Its earlier verification record is preserved in [BLOCKED-f3.md](docs/handoff/accounting-ext/BLOCKED-f3.md).
 
 ## Astra’s review
 
@@ -27,4 +29,4 @@ SHIP for the lead’s independent review. Astra found that matching only the 0% 
 
 ## Risk and open items
 
-The lead’s DGI wiring gate remains in effect. The generator operates on supplied posted data and has no transmission step.
+Production wiring awaits the DGI specification. The future adapter needs the frozen gross unit prices, line allowances and document allowance shares by tax rate and category. The invoice tables do not currently store all those inputs.
