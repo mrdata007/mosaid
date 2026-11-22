@@ -3,7 +3,7 @@
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type ViewType } from '../apps/registry';
+import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
@@ -66,10 +66,10 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const navigate = useNavigate();
   const label = useLabel();
   const ownerFilters = usePlan()?.isOwner ? action.ownerFilters : undefined;
-  const state = useMemo(() => {
-    const parsed = parseViewState(params);
-    return parsed.filters === null && ownerFilters ? { ...parsed, filters: ownerFilters } : parsed;
-  }, [params, ownerFilters]);
+  const selectedAction = useMemo(() => ownerFilters && action.list
+    ? { ...action, list: { ...action.list, search: { ...action.list.search, defaultFilters: ownerFilters } } }
+    : action, [action, ownerFilters]);
+  const state = useMemo(() => parseViewState(params), [params]);
   const view = state.view && (action.views as string[]).includes(state.view) ? (state.view as ViewType) : (action.views[0] ?? null);
   const base = `/a/${app.id}/${actionId}`;
   // Where the record was opened from (the list with its filters and page); a deep link falls back to the action.
@@ -97,8 +97,8 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const title = label(action.titleKey);
   const value = useMemo<ActionValue>(() => {
     const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
-    return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
-  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
+    return { app, actionId, action: selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
+  }, [app, actionId, selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
@@ -148,8 +148,14 @@ function ActionBody() {
 }
 
 /** The action with its screens (list / form) from the app's lazy chunk. */
-function WithScreens({ app, actionId, action, sub }: { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null }) {
-  const screens = loadedScreens(app, actionId) ?? use(screensOf(app, actionId));
+type ScreenProps = { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null };
+
+function WithScreens(props: ScreenProps) {
+  const screens = loadedScreens(props.app, props.actionId) ?? use(screensOf(props.app, props.actionId));
+  return <LoadedAction {...props} screens={screens} />;
+}
+
+function LoadedAction({ app, actionId, action, sub, screens }: ScreenProps & { screens: AppScreens }) {
   const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
   return (
     <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>
