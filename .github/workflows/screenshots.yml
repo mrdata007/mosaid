@@ -1,0 +1,70 @@
+# Screenshot baselines are made here, on the same Windows machine that checks them in CI.
+# Run: Actions -> Screenshots -> Run workflow. It redraws only the pictures that changed, puts them on a
+# NEW branch (bot/screenshots-<run id>) and opens a pull request into main. It never pushes main.
+# Review the pictures in the pull request, then the lead merges it.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  baselines:
+    name: Make the screenshot baselines (Windows, Playwright)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install
+        shell: bash
+        run: |
+          (cd contract && npm ci)
+          (cd web && npm ci)
+      - name: Redraw the changed screenshots
+        working-directory: web
+        # A functional failure is not hidden: the step result is kept and the job fails at the end,
+        # after the pictures are pushed, so the pull request still shows what changed.
+        shell: bash
+        run: |
+          set +e
+          npm run e2e -- --update-snapshots=changed --workers=3
+          echo "E2E_EXIT=$?" >> "$GITHUB_ENV"
+          exit 0
+      - name: Push a branch and open the pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$(git status --porcelain -- web/e2e/__screenshots__)" ]; then
+            echo "No screenshot changed: nothing to push."
+            exit 0
+          fi
+          branch="bot/screenshots-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add web/e2e/__screenshots__
+          git commit -m "test(web): screenshot baselines made on GitHub (run ${GITHUB_RUN_ID})"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Screenshot baselines from GitHub (run ${GITHUB_RUN_ID})" \
+            --body "Made by the Screenshots workflow on windows-latest: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Look at each changed picture before merging."
+      - name: Fail if the screen tests failed for another reason
+        shell: bash
+        run: test "${E2E_EXIT:-0}" = "0"
+      - name: Keep the failure pictures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: web/test-results
+          retention-days: 7
