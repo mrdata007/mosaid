@@ -62,6 +62,8 @@ import {
   type TileIcon,
   type TileLine,
 } from './logic';
+import { PersonalBoards } from './Boards';
+import { eligibleTiles, type Board, type Slot } from './layout';
 import './accueil.css';
 
 const SalesPanel = lazy(() => import('./SalesPanel').then((m) => ({ default: m.SalesPanel })));
@@ -166,13 +168,13 @@ function Chip({ d }: { d: Deadline }) {
   );
 }
 
-function TileView({ tile }: { tile: Tile }) {
+function TileView({ tile, size }: { tile: Tile; size?: Slot['size'] }) {
   const { t } = useTranslation('accueil');
   const Icon = ICONS[TILE_ICON[tile.id]];
   const title = t(`tile.${tile.id}`);
   if (tile.deadlines && !showStubs())
     return (
-      <li className="design-panel design-records" data-tile={tile.id}>
+      <li className="design-panel design-records" data-tile={tile.id} data-size={size}>
         <header>
           <h2>{title}</h2>
           {tile.to && <Link to={tile.to}>{t('seeAll')}</Link>}
@@ -247,7 +249,7 @@ function TileView({ tile }: { tile: Tile }) {
     </>
   );
   return (
-    <li className="o-accueil__cell" data-tile={tile.id}>
+    <li className="o-accueil__cell" data-tile={tile.id} data-size={size}>
       {tile.to ? (
         <Link className="o-accueil__tile" to={tile.to}>
           {inner}
@@ -321,30 +323,42 @@ export function AccueilPage() {
     w.papers && expired,
   ].filter((q) => q !== false);
 
-  const body = () => {
-    if (asked.some((q) => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4} />;
-    const failed = asked.filter((q) => q.isError);
-    const s: Sources = {
-      // a figure not asked stays undefined even if another screen cached it (no tile)
-      dashboard: w.dashboard ? dash.data : undefined,
-      checks: w.checks ? checks.data?.length : undefined,
-      kpis: w.kpis ? kpis.data : undefined,
-      tenders: w.tenders ? tenders.data?.rows : undefined,
-      reco: w.tenders ? reco.data : undefined,
-      lowStock: w.stock ? stock.data?.length : undefined,
-      sites: w.sites ? sites.data?.total : undefined,
-      photos: w.photos ? photos.data?.count : undefined,
-      activities: w.activities && activities.data ? dueActivities(activities.data) : undefined,
-      sheets: w.attendance ? sheets.data?.length : undefined,
-      requests: w.requests ? requests.data?.total : undefined,
-      papers: w.papers ? papers.data?.total : undefined,
-      papersExpired: w.papers ? expired.data?.total : undefined,
-    };
-    const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
+  const to = (id: Tile['id']) => targetUrl(apps, granted, TARGETS[id]);
+  const eligible = eligibleTiles(granted,to);
+
+  const failed = asked.filter((q) => q.isError);
+  const s: Sources = {
+    // a figure not asked stays undefined even if another screen cached it (no tile)
+    dashboard: w.dashboard ? dash.data : undefined,
+    checks: w.checks ? checks.data?.length : undefined,
+    kpis: w.kpis ? kpis.data : undefined,
+    tenders: w.tenders ? tenders.data?.rows : undefined,
+    reco: w.tenders ? reco.data : undefined,
+    lowStock: w.stock ? stock.data?.length : undefined,
+    sites: w.sites ? sites.data?.total : undefined,
+    photos: w.photos ? photos.data?.count : undefined,
+    activities: w.activities && activities.data ? dueActivities(activities.data) : undefined,
+    sheets: w.attendance ? sheets.data?.length : undefined,
+    requests: w.requests ? requests.data?.total : undefined,
+    papers: w.papers ? papers.data?.total : undefined,
+    papersExpired: w.papers ? expired.data?.total : undefined,
+  };
+  const available = homeTiles(s, to).filter(tile => eligible.includes(tile.id));
+  const salesPanel = !showStubs() && granted.has('sales.view') ? <Suspense fallback={<Loading rows={3}/>}><SalesPanel/></Suspense> : null;
+  const preview = (id: Tile['id']) => {
+    const tile = available.find(item => item.id === id);
+    const Icon = ICONS[TILE_ICON[id]];
+    return <div className="board-preview"><span aria-hidden="true"><Icon/></span><strong>{t(`tile.${id}`)}</strong>
+      {tile?.big && <span className="o-accueil__big">{tile.big.kind === 'money' ? <Money centimes={tile.big.centimes}/> : tile.big.atLeast ? t('atLeast',{count:tile.big.n}) : tile.big.n}</span>}
+    </div>;
+  };
+  const body = (board: Board) => {
+    if (asked.some(q => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4}/>;
+    const tiles = board.layout.flatMap(slot => available.filter(tile => tile.id === slot.tile));
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
-    if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
+    if (tiles.length === 0) return board.defaultPresentation ? <Empty title={t('empty')} help={t('emptyHelp')} /> : <><Empty title={t('board.empty')} help={t('board.emptyHelp')} />{salesPanel}</>;
     return (
       <>
         {failed.length > 0 && (
@@ -355,7 +369,12 @@ export function AccueilPage() {
             </button>
           </p>
         )}
-        {showStubs() ? (
+        {!board.defaultPresentation ? <>
+          <ul className="o-accueil__grid board-grid" aria-label={t('tiles')}>{tiles.map(tile =>
+            <TileView key={tile.id} tile={tile} size={board.layout.find(slot => slot.tile === tile.id)?.size}/>
+          )}</ul>
+          {salesPanel}
+        </> : showStubs() ? (
           <ul className="o-accueil__grid" aria-label={t('tiles')}>
             {tiles.map((tile) => (
               <TileView key={tile.id} tile={tile} />
@@ -386,15 +405,17 @@ export function AccueilPage() {
     );
   };
 
+  const boards = !showStubs() && company.isPending ? <Loading rows={2}/> :
+    <PersonalBoards key={company.data?.id} eligible={eligible} preview={preview} salesPanel={salesPanel}>{body}</PersonalBoards>;
   return (
     <div className="o-accueil-view">
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
-        {showStubs() ? <><TalkToSaid />{body()}</> : (
+        {showStubs() ? <><TalkToSaid />{boards}</> : (
           <div className="design-workspace">
             <div className="design-work-main">
               {(() => {
-                const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
+                const urgent = eligible.includes('owed') ? urgentStrip(dash.data?.sales) : null;
                 const to = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null;
                 if (urgent) {
                   const text = (
@@ -416,12 +437,12 @@ export function AccueilPage() {
                   </div>
                 );
               })()}
-              {body()}
+              {boards}
             </div>
             <aside className="design-work-side" aria-label={shellText('profile')}>
               <ProfilePanel canSeeActivities={w.activities} />
               <TalkToSaid card />
-              {w.dashboard && dash.data?.sales && (
+              {eligible.includes('owed') && dash.data?.sales && (
                 <section className="design-panel design-summary">
                   <h2>{t('receivables')}</h2>
                   <strong>

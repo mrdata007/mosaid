@@ -4,6 +4,7 @@
 import { accountingDashboard, activitiesMine, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
+import { dashboardFixtures } from './dashboard-fixtures';
 import type { RecoDigest, TenderRow } from './logic';
 
 /** Marchés recommandés (marches_reco.digest): four picks this week (three shown), two papers, one busy week, cautions. */
@@ -181,6 +182,7 @@ function lowStock(n: number): OpOutput<typeof stockReorder> {
 /** The ops of the page (marches_reco.digest too), answered for this set of rights (an op the person may not call is never asked). */
 export function accueilServer(granted: readonly string[], o: AccueilOptions = {}): FixtureEntry[] {
   return [
+    ...dashboardFixtures(),
     fixture(accountingDashboard, dashboardFor(granted)),
     fixture(checksWaitingAny, waitingChecks(o.checks ?? 3)),
     fixture(purchaseOrdersKpis, o.kpis ?? KPIS),

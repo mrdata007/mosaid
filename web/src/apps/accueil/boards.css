@@ -1,0 +1,67 @@
+.board-tools, .board-editor header, .board-actions, .board-form, .board-picker, .board-undo, .board-step {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
+}
+.board-tools { min-inline-size: 0; margin-block: .65rem; justify-content: space-between; flex-wrap: nowrap; }
+.board-tabs, .board-edit-tabs { display: flex; gap: .4rem; overflow-x: auto; min-inline-size: 0; }
+.board-tabs button, .board-editor button, .board-editor select, .board-editor input, .board-notice button {
+  font: inherit; color: inherit; background: var(--design-sheet, white); border: 1px solid #aeb4bd;
+  padding: .45rem .65rem; border-radius: .4rem; min-block-size: 2.5rem;
+}
+.board-tabs button { white-space: nowrap; }
+.board-tabs [aria-selected="true"], .board-editor [aria-current="true"] { border-color: #514486; box-shadow: inset 0 -3px #514486; font-weight: 650; }
+.board-editor button:disabled { opacity: .6; }
+.board-editor { min-inline-size: 0; padding-block: .75rem; }
+.board-editor header { justify-content: flex-end; }
+.board-actions, .board-form, .board-picker { margin-block: .7rem; }
+.board-form label { display: grid; gap: .2rem; }
+.board-form input { max-inline-size: 100%; }
+.board-edit-tabs, .board-edit-grid { list-style: none; padding: .25rem; margin-block: .5rem; }
+.board-edit-grid, .o-accueil__grid.board-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .6rem; }
+:is(.board-edit-grid,.board-grid) > [data-size="m"] { grid-column: span 2; }
+:is(.board-edit-grid,.board-grid) > [data-size="w"] { grid-column: 1 / -1; }
+.board-edit-tabs li, .board-edit-grid li { display: flex; align-items: center; align-content: start; flex-wrap: wrap; gap: .35rem; border: 1px solid #b7bbc4; padding: .5rem; border-radius: .45rem; min-inline-size: 0; }
+.board-edit-tabs li { flex: none; max-inline-size: min(22rem,85vw); }
+.board-edit-grid strong, .board-tab-name { overflow-wrap: anywhere; }
+.board-step { inline-size: 100%; }
+.board-step button { font-size: .85em; }
+.board-handle { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+[data-lifted] { opacity: .7; }
+[data-placeholder] { outline: 3px dashed #514486; outline-offset: -3px; }
+.board-undo { position: sticky; bottom: .75rem; z-index: 2; inline-size: fit-content; background: #262335; color: white; border-radius: .4rem; padding: .65rem; }
+.board-undo button { color: #262335; }
+.board-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.board-notice { margin-block: .5rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .board-edit-grid li, .board-edit-tabs li { transition: background-color .15s, opacity .15s; }
+  [data-placeholder] { background-color: #eeebf6; }
+}
+@media (width <= 52em) {
+  .board-edit-grid, .o-accueil__grid.board-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (width <= 34em) {
+  .board-edit-grid, .o-accueil__grid.board-grid { grid-template-columns: minmax(0,1fr); }
+  :is(.board-edit-grid,.board-grid) > [data-size] { grid-column: 1; }
+  .board-tools, .board-editor, .board-grid, .board-notice { order: 2; }
+}
+.board-preview { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.board-preview svg { width: 1.2rem; height: 1.2rem; }
+.board-preview .o-accueil__big { font-size: 1.25rem; flex-basis: 100%; }
+.board-edit-grid li, .board-edit-tabs li { position: relative; }
+[data-placeholder="true"]:not([data-lifted])::before {
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: -.27rem;
+  inline-size: .3rem; background: #514486; border-radius: .2rem;
+}
+@media (width >= 48em) {
+  .design-workspace:has(.board-tools,.board-editor) .design-strip { grid-area: 1 / 1; }
+  .design-workspace .board-tools { grid-area: 2 / 1; }
+  .design-workspace:has(.board-tools,.board-editor) .design-profile { grid-area: 1 / 2 / span 2; }
+  .design-workspace:has(.board-tools) .design-metrics, .design-workspace .board-grid { grid-area: 3 / 1; }
+  .design-workspace .board-editor { grid-area: 2 / 1 / span 2; }
+  .design-workspace:has(.board-tools,.board-editor) .design-said { grid-area: 3 / 2; }
+  .design-workspace:has(.board-tools,.board-editor) .design-plot { grid-area: 4 / 1; }
+  .design-workspace:has(.board-tools,.board-editor) .design-summary { grid-area: 4 / 2; }
+  .design-workspace:has(.board-tools,.board-editor) .o-state { grid-area: 3 / 1; }
+}
+@media (width < 48em) {
+  .design-workspace .board-tools, .design-workspace .board-editor, .design-workspace .board-grid { order: 2; }
+}
