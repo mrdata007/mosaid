@@ -115,6 +115,8 @@ test.describe('F-03 Vue d’ensemble and the shop floor', () => {
     await expect(page.getByText("Main-d'œuvre")).toHaveCount(0);
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('vue-ensemble.png');
+    await page.getByRole('link', { name: 'Retour', exact: true }).click();
+    await expect(page).toHaveURL('/a/fabrication/ordres/' + FAB_RUNS.closed);
   });
 
   test('with costs.view the labour shows', async ({ page }) => {

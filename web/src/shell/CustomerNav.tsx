@@ -76,19 +76,19 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     const destination = Object.hasOwn(source.actions, path[3]) && source.actions[path[3]];
     return !!destination && grantsAction(granted, destination);
   };
-  const list = permittedOrigin(from) && from !== loc.pathname + loc.search ? from : base;
+  const origin = permittedOrigin(from) && from !== loc.pathname + loc.search ? from : null;
   const preview = Boolean(record?.endsWith('/apercu'));
   const gridOrigin = permittedOrigin(loc.state?.gridOrigin) ? loc.state.gridOrigin : null;
   function backDestination() {
     if (preview) return loc.pathname.slice(0, -'/apercu'.length);
-    if (record) return list;
+    if (record) return origin ?? base;
     const params = new URLSearchParams(loc.search);
     const detail = params.has('import') ? 'import' : app?.id === 'verification' && params.has('c') ? 'c' : null;
     if (detail) {
       params.delete(detail);
       return params.size ? base + '?' + params : base;
     }
-    return '/apps';
+    return origin ?? '/apps';
   }
   const renderApp = (a: (typeof allowed)[number]) => (
     <Link

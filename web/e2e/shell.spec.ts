@@ -88,12 +88,16 @@ test('preview and record Back preserve the quote list filters', async ({ page })
   await mockApi(page, { ops: [list, ...defaultOps().filter(entry => entry.op !== list.op)] });
   await ready(page, '/a/ventes/devis?f=draft');
   await page.locator('tr.o-list__row').first().click();
-  const record = page.url();
+  const record = '/a/ventes/devis/' + FORM_QUOTES.draft;
+  await expect(page).toHaveURL(record);
   await page.getByRole('button', { name: 'Aperçu', exact: true }).click();
   await expect(page).toHaveURL(record + '/apercu');
+  await expect(page.locator('.o-preview-view')).toBeVisible();
   const back = page.getByRole('link', { name: 'Retour', exact: true });
+  await expect(back).toHaveAttribute('href', record);
   await back.click();
   await expect(page).toHaveURL(record);
+  await expect(back).toHaveAttribute('href', '/a/ventes/devis?f=draft');
   await back.click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis\?f=draft$/);
 });
