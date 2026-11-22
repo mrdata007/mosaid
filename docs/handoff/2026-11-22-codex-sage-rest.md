@@ -44,7 +44,12 @@ The accountant screens stay hidden in production (decided).
 
 - Reproduce your original scenarios on PostgreSQL 16 against `claude/ledger-fixes`, merged locally with the latest `main`.
 - Update `docs/reviews/ledger-review-codex.md` on `codex/ledger-review` with a "Re-review 2" section: each finding FIXED / NOT FIXED with evidence, plus a final verdict.
-- Change no code in this step.
+- Branch tip to review: `claude/ledger-fixes` at **833e1f18** (includes `READY-ledger-fixes.md`).
+- Two lead decisions to apply, as Sol's builds on a new branch `codex/ledger-final` cut from `claude/ledger-fixes` (allowed only for these two items; Astra reviews):
+  1. Ambiguous supplier return lines (a credit-note line matching several original bill lines): **refuse** with a clear error asking the user to link the line. Never spread proportionally.
+  2. The activation timing test (`ledger-activation.test.ts` "2 000 posted invoices … real activation") fails on slow machines because of 0314's 10-second rule. Make it deterministic: force the classification through the setting or a test hook instead of real timing. The production rule stays.
+  Use a new migration 0316 if SQL is needed. After that, give your verdict on `codex/ledger-final`.
+- Otherwise change no code in this step.
 - **The ledger merges into `main` only after your SHIP.** It then stays switched off for customers until Ali's accountant answers the 15 questions.
 
 ## Step 1: Phase A, accountant export (after the ledger is on main)
