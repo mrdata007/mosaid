@@ -141,7 +141,7 @@ describe('0045 the wall', () => {
     ).rejects.toThrow(/permission denied/);
   });
   it('F2: app_user cannot call the private record plan check', async () => {
-    await expect(t.asUser(as(A, 'owner'), (q) => q("SELECT app._require_plan_record_write('product')")))
+    await expect(as(owner(), "SELECT app._require_plan_record_write('product')"))
       .rejects.toMatchObject({ code: '42501' });
   });
 });
