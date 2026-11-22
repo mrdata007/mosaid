@@ -228,6 +228,26 @@ const cred = async (id: string) =>
 // ---------------------------------------------------------------------------------------------------
 
 describe('first connection end to end (T5)', () => {
+  it('lets a person close setup, start in a fresh browser and spend the sheet once at password save', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const input = { login: sheet.login, password: sheet.temporaryPassword };
+    const prepare = { extra: { 'x-mosaid-setup': 'prepare' } };
+    const complete = { extra: { 'x-mosaid-setup': 'complete' } };
+    const path = '/v1/web/password/login';
+    const abandoned = new Browser();
+    expect(await abandoned.post(path, input, prepare)).toMatchObject({ status: 200, body: { next: 'prepare' }, setCookies: [] });
+    const returning = new Browser();
+    expect(await returning.post(path, input, prepare)).toMatchObject({ status: 200, body: { next: 'prepare' }, setCookies: [] });
+    const email = `resume${p.phone.slice(-8)}@exemple.ma`;
+    expect(await returning.post(path, { ...input, setup: { email, password: 'court' } }, complete)).toMatchObject({ status: 400, body: { code: 'weak_password' } });
+    expect(await sql('SELECT id FROM public.enrolled_devices WHERE user_id=$1', [p.id])).toEqual([]);
+    const saved = await returning.post(path, { ...input, setup: { email, password: ownPassword() } }, complete);
+    expect(saved).toMatchObject({ status: 200, body: { needsPin: true } });
+    expect((await returning.get('/v1/web/session')).body.state).toBe('needs_pin');
+    expect((await abandoned.post(path, input, prepare)).status).toBe(401);
+    expect(await sql('SELECT id FROM auth.sessions WHERE user_id=$1', [p.id])).toEqual([]);
+  });
   it('sheet -> needs_setup -> e-mail + password -> PIN -> signed in; ops then work with the cookie', async () => {
     const p = await person();
     const sheet = await issue(p.id);
