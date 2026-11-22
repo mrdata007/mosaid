@@ -72,10 +72,11 @@ afterAll(async () => {
 });
 
 describe('the company switch', () => {
-  it('VOICE_CHAT=off: owner with fresh PIN -> 403 voice_chat_off, DB stays false; non-owner -> 403 forbidden_role; OFF still works', async () => {
+  it('VOICE_CHAT=off: owner and admin with fresh PIN -> 403 voice_chat_off, DB stays false; other roles -> 403 forbidden_role; OFF still works', async () => {
     expect(await op('company.enable_voice_chat', tok(A, 'owner', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, app)).toEqual({ status: 403, body: { code: 'voice_chat_off' } });
     expect(await switchOn()).toBe(false);
-    expect(await op('company.enable_voice_chat', tok(A, 'admin', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, app)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('company.enable_voice_chat', tok(A, 'admin', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, app)).toEqual({ status: 403, body: { code: 'voice_chat_off' } });
+    expect(await op('company.enable_voice_chat', tok(A, 'finance', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, app)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('company.disable_voice_chat', tok(A, 'owner'), {}, app)).toEqual({ status: 200, body: { data: { ok: true } } });
     expect(await switchOn()).toBe(false);
   });
@@ -98,10 +99,10 @@ describe('the company switch', () => {
 
 describe('voice_chat.status', () => {
   it('an admin may turn it on (fresh PIN) and off (no PIN); ON without the PIN is refused', async () => {
-    expect(await op('company.enable_voice_chat', tok(A, 'admin'), { noticeVersion: VOICE_CHAT_NOTICE_VERSION })).toEqual({ status: 401, body: { code: 'pin_required' } });
-    expect(await op('company.enable_voice_chat', tok(A, 'admin', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION })).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await op('company.enable_voice_chat', tok(A, 'admin'), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, appOn)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await op('company.enable_voice_chat', tok(A, 'admin', true), { noticeVersion: VOICE_CHAT_NOTICE_VERSION }, appOn)).toEqual({ status: 200, body: { data: { ok: true } } });
     expect(await switchOn()).toBe(true);
-    expect(await op('company.disable_voice_chat', tok(A, 'admin'))).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await op('company.disable_voice_chat', tok(A, 'admin'), {}, appOn)).toEqual({ status: 200, body: { data: { ok: true } } });
     expect(await switchOn()).toBe(false);
   });
 
