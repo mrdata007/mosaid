@@ -182,3 +182,13 @@
 .o-reorder-lines__qty {
   text-align: end;
 }
+
+html[data-customer] .o-opcard :is(.o-opcard__title, .o-opcard__link, .o-opcard__btn) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: 8px;
+}
+html[data-customer] .o-opcard__title svg { inline-size: 20px; block-size: 20px; }
+html[data-customer] .o-opcards { gap: 12px; padding: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+html[data-customer] .o-opcard { margin: 0; padding: 16px; }

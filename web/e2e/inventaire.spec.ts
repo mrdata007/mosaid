@@ -88,7 +88,8 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await expect(page.getByRole('link', { name: /Bon de commande/ })).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('reception-faite.png');
-    await page.getByRole('button', { name: 'Annuler' }).click();
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Annuler' }).click();
     const dialog = page.getByRole('dialog', { name: 'Annuler le transfert' });
     await dialog.getByRole('button', { name: 'Annuler le transfert' }).click();
     await expect(dialog.getByRole('alert')).toHaveText(/motif/);
@@ -98,7 +99,8 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await expect(dialog.getByRole('alert')).toHaveText('Pas assez de stock à cet emplacement pour cette quantité.');
     await dialog.getByRole('button', { name: 'Retour' }).click();
     await page.goto(`/a/inventaire/receptions/${invReceiptId(5)}`);
-    await page.getByRole('button', { name: 'Annuler' }).click();
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Annuler' }).click();
     await dialog.getByRole('textbox', { name: 'Motif' }).fill('Erreur de saisie');
     await dialog.getByRole('button', { name: 'Annuler le transfert' }).click();
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');

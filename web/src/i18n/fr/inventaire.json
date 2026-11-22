@@ -41,6 +41,7 @@
     "modes-expedition": "Modes d'expédition"
   },
   "overview": {
+    "open": {"receipts": "Voir les réceptions", "internal": "Voir les transferts", "deliveries": "Voir les livraisons", "returns": "Voir les retours"},
     "recent": "Derniers mouvements de stock",
     "noMovements": "Les réceptions et les transferts validés apparaîtront ici.",
     "title": "Aperçu du stock",
