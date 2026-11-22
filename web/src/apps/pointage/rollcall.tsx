@@ -305,7 +305,7 @@ export function RollCallPage() {
             <select className="o-field__input o-pt-pick__day" aria-label={t('roll.day')} value={day} onChange={(e) => set('d', e.target.value)}>
               {days.map((d, i) => (
                 <option key={d} value={d}>
-                  {i === 0 ? t('roll.today', {dayLabel(d, i18n.language)bel(d) }) : i === 1 ? t('roll.yesterday', {dayLabel(d, i18n.language)bel(d) }) : dayLabel(d, i18n.language)}
+                  {i === 0 ? t('roll.today', { day: dayLabel(d, i18n.language) }) : i === 1 ? t('roll.yesterday', { day: dayLabel(d, i18n.language) }) : dayLabel(d, i18n.language)}
                 </option>
               ))}
             </select>
