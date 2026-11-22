@@ -76,6 +76,19 @@ afterAll(async () => {
   await t.db.close();
 });
 
+it('preserves the specific CGI reference when a sales user creates and edits an exempt invoice line', async () => {
+  const token = tok(A, 'owner');
+  const line = {itemId:A.cat.wood,qty:1,unitPriceCentimes:12500,vatRateBp:0};
+  const create = {clientEventId:randomUUID(),customerId:A.p.customer};
+  const {id} = await data<{id:string}>('invoices.create',token,{...create,
+    lines:[{...line,cgiExemption:{article:'92',reference:'EX-102'}}]});
+  const read = () => data('invoices.get',token,{invoiceId:id});
+  expect(await read()).toMatchObject({lines:[{vatExemptionNote:'CGI art. 92 — EX-102'}]});
+  await data('invoices.update',token,{invoiceId:id,lines:[{...line,vatExemptionNote:'CGI art. 92 — EX-102',qty:2}]});
+  expect(await read()).toMatchObject({htCentimes:25000,lines:[{vatExemptionNote:'CGI art. 92 — EX-102'}]});
+  expect((await op('invoices.update',token,{invoiceId:id,lines:[{...line,vatRateBp:2000,cgiExemption:{article:'92',reference:'EX-102'}}]})).status).toBe(400);
+});
+
 describe('À facturer: order -> delivery note -> invoice', () => {
   it('live company: note posted with a fresh PIN, listed "to invoice", invoiced from the note, Checker, posted with its printed number', async () => {
     const ventes = tok(L, 'ventes');

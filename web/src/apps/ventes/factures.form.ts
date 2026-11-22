@@ -46,6 +46,7 @@ export interface InvoiceLine {
   ht: number | null;
   /** invoices.get: the order line / delivery note line this line comes from (kept; never typed). */
   salesOrderLineId: string | null;
+  vatExemptionNote?: string;
   deliveryNoteLineId: string | null;
   /** The item was changed and the description typed for the old one was kept: the cell says to check it. */
   descriptionKept?: boolean;
@@ -82,12 +83,13 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
       vatRateBp: String(l.vatRateBp),
       ht: l.htCentimes,
       salesOrderLineId: l.salesOrderLineId,
+      ...(l.vatExemptionNote ? { vatExemptionNote: l.vatExemptionNote } : {}),
       deliveryNoteLineId: l.deliveryNoteLineId,
     })),
   };
 }
 
-const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null, description: l.description, qty: l.qty, unitId: l.unitId, price: l.price, vatRateBp: l.vatRateBp, salesOrderLineId: l.salesOrderLineId });
+const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null, description: l.description, qty: l.qty, unitId: l.unitId, price: l.price, vatRateBp: l.vatRateBp, salesOrderLineId: l.salesOrderLineId, vatExemptionNote: l.vatExemptionNote });
 /** An edited line: its saved HT no longer applies (the database gives the new one when saved). */
 const edited = (l: InvoiceLine, patch: Partial<InvoiceLine>): InvoiceLine => ({ ...l, ...patch, ht: null });
 /** The item of a line made from an order or a delivery note is the server's (another item: invalid_event). */
@@ -411,7 +413,10 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 96, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
-      { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
+      { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null, vatExemptionNote: v === '0' ? l.vatExemptionNote : undefined }), useOptions: useVatOptions },
+      { id: 'vatExemptionNote', labelKey: k('line.vatExemptionNote'), widget: 'char', optional: 'hide', width: 200,
+        get: (l) => l.vatExemptionNote ?? '', set: (l, v) => edited(l, { vatExemptionNote: String(v).trimStart() }),
+        readOnlyFor: (l) => l.vatRateBp !== '0' },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 106, get: (l) => l.ht },
     ],
   },

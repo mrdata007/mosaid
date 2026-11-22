@@ -1330,3 +1330,21 @@ describe('einvoice UBL 2.1 generation & OASIS XSD validation', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('CGI exemption references on posted invoices and credit notes', () => {
+  it.each(['invoice','credit_note'] as const)('keeps two distinct legal grounds on their own %s lines and subtotals', async kind => {
+    const reasons = ['CGI art. 91 — Réf. A&B', 'CGI art. 94 — Attestation 2'];
+    const input = makeTask4Invoice({kind, ...(kind === 'credit_note' ? {correctedInvoiceDisplayNumber:'FA-2026-0001'} : {}),
+      htCentimes:300, vatCentimes:0, ttcCentimes:300,
+      lines:reasons.map((vatExemptionNote,i) => ({position:i+1,description:'Exemple',qty:'1',unitPriceCentimes:(i+1)*100,
+        vatRateBp:0,htCentimes:(i+1)*100,vatCentimes:0,ttcCentimes:(i+1)*100,vatExemptionNote})),
+      vatTotals:[{vatRateBp:0,htCentimes:300,vatCentimes:0}],
+    });
+    const xml=invoiceToUbl(input);
+    expect(allTagBlocks(xml,'cac:ClassifiedTaxCategory').map(b=>unescapeXml(firstTagText(b,'cbc:TaxExemptionReason')!))).toEqual(reasons);
+    expect(allTagBlocks(xml,'cac:TaxSubtotal').map(b=>[firstTagText(b,'cbc:TaxableAmount'),unescapeXml(firstTagText(b,'cbc:TaxExemptionReason')!)])).toEqual([
+      ['1.00',reasons[0]],['2.00',reasons[1]],
+    ]);
+    expect((await validateAgainstUbl(xml,kind)).errors).toEqual([]);
+  });
+});

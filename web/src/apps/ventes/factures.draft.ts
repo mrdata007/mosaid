@@ -39,6 +39,7 @@ export interface TypedLine {
   vatRateBp: string | null;
   /** From invoices.get: the order line this line invoices (kept as is; the server checks the ceiling). */
   salesOrderLineId?: string | null;
+  vatExemptionNote?: string;
 }
 
 /** Why a request is not built (said under the lines; nothing is sent). 'priceDot': "12.500" (a dot then 3 digits) is ambiguous. */
@@ -87,6 +88,7 @@ export function lineInput(l: TypedLine): InvoiceLineInput | LineProblem {
     qty,
     unitPriceCentimes: price,
     vatRateBp,
+    ...(l.vatExemptionNote && Number(l.vatRateBp) === 0 ? { vatExemptionNote: l.vatExemptionNote } : {}),
     ...(l.salesOrderLineId ? { salesOrderLineId: l.salesOrderLineId } : {}),
   };
 }
@@ -227,6 +229,7 @@ export function typedLinesOf(rec: Invoice, fmt: { qty: (decimal: string) => stri
     price: fmt.price(l.unitPriceCentimes),
     vatRateBp: String(l.vatRateBp),
     salesOrderLineId: l.salesOrderLineId,
+    ...(l.vatExemptionNote ? { vatExemptionNote: l.vatExemptionNote } : {}),
   }));
 }
 

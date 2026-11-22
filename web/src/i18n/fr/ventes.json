@@ -844,6 +844,7 @@
       "qty": "Quantité",
       "unit": "UdM",
       "price": "Prix",
+      "vatExemptionNote": "Référence de l’exonération",
       "vat": "TVA",
       "ht": "Hors taxes"
     },

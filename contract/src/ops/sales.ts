@@ -274,6 +274,20 @@ export const ordersGet = defineOp({
   }).nullable(),
 });
 
+/** Structured exemption evidence is frozen in the existing invoice_lines.vat_exemption_note.
+ * Older free-text reasons can be read and saved again when editing a draft. */
+const InvoiceSaleLine = SalesLineInput.extend({
+  salesOrderLineId: Id.optional(),
+  vatExemptionNote: z.string().trim().min(1).max(500).optional(),
+  cgiExemption: z.strictObject({
+    article: z.enum(['91', '92', '94']),
+    reference: z.string().trim().min(1).max(300),
+  }).optional(),
+}).refine(l => !(l.cgiExemption && l.vatExemptionNote) && (!(l.cgiExemption || l.vatExemptionNote) || l.vatRateBp === 0))
+  .transform(({ cgiExemption, ...line }) => cgiExemption
+    ? { ...line, vatExemptionNote: `CGI art. ${cgiExemption.article} — ${cgiExemption.reference}` }
+    : line);
+
 /** sales.manage. A draft invoice typed by hand or from an order (no number until posted). */
 export const invoicesCreate = defineOp({
   name: 'invoices.create',
@@ -282,7 +296,7 @@ export const invoicesCreate = defineOp({
     clientEventId: Id,
     customerId: Id,
     /** Lines may name the order line they invoice (invoice from an order, S2). */
-    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200),
+    lines: z.array(InvoiceSaleLine).min(1).max(200),
     invoiceDate: IsoDate.nullable().default(null),
     dueDate: IsoDate.nullable().default(null),
     /** Invoice from a sales order (S2): the database checks customer and quantities (0077: each order line up to its basis by the item invoicePolicy, other live drafts counted -> 400 over_invoiced, no draft made). */
@@ -307,7 +321,7 @@ export const invoicesUpdate = defineOp({
     invoiceDate: IsoDate.nullable().optional(),
     dueDate: IsoDate.nullable().optional(),
     paymentTermsText: z.string().trim().min(1).max(300).nullable().optional(),
-    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200).optional(),
+    lines: z.array(InvoiceSaleLine).min(1).max(200).optional(),
   }),
   output: Ok,
 });
