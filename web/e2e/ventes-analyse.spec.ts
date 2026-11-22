@@ -2,7 +2,7 @@
 // on the graph with the reference's facets; the pivot's numbers are the SQL sums of the fixture orders
 // (summed here with the server's rule written out again, not by the fixture); a filter is kept when the view
 // changes; Analyse › Clients opens grouped by Client. Gate 3 baselines of the graph and the pivot.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { demoOrders } from '../src/apps/ventes/commandes.fixtures';
 import { mockApi, type SeenRequest } from './mock-api';
 

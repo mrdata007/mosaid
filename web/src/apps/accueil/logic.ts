@@ -212,6 +212,11 @@ export const TARGETS: Readonly<Record<TileId, Target | null>> = {
   photos: { app: 'employes', action: 'photo-manquante' },
 };
 
+/** The most urgent money item of the strip on top: the overdue customer invoices, only when the dashboard sent them. */
+export function urgentStrip(sales: { overdue: { count: number; centimes: number } } | null | undefined): { count: number; centimes: number } | null {
+  return sales && sales.overdue.count > 0 ? { count: sales.overdue.count, centimes: sales.overdue.centimes } : null;
+}
+
 export function targetUrl(apps: readonly AppDef[], granted: ReadonlySet<string>, t: Target | null): string | null {
   if (!t) return null;
   const found = findAction(apps, t.app, t.action);

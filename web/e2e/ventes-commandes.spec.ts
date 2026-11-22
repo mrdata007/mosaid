@@ -1,7 +1,7 @@
 // V4a + verdict V4 Brief B + plan 4b Brief W in the built app (orders.* answered by invented fixtures): open
 // the Commandes list, filter "À facturer", open an order; cancel an order; turn on "Verrouiller les ventes
 // confirmées", lock, unlock, cancel; the calendar keeps the list's filter and search.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { mockApi } from './mock-api';

@@ -7,7 +7,7 @@
 // no Odoo reference) of M-MP-01 board, M-MP-02 list, M-MP-10 form at both sizes. W10b: M-MP-40 cautions ("Argent
 // bloqué en banque" from the server, the caution set up and sent to the Checker), M-MP-03 Échéances, Pièces à
 // renouveler, M-MP-90 Configuration, with their baselines (the Checker's side is in verification.spec.ts).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mePermissions, tendersMarkSubmitted } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';

@@ -1,6 +1,6 @@
 // W12 Contacts in the built app: customers (the Ventes screens) and suppliers (the Comptabilité screens) in one
 // Odoo-look app, over the invented sales / accounting servers of the default mock.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './settled';
 import { mockApi } from './mock-api';
 
 const BUYER = ['partners.view', 'partners.edit', 'sales.view', 'purchases.view', 'purchase_prices.view'];

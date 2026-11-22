@@ -1,6 +1,6 @@
 // W13 / W14 in the built app (quotes answered by invented fixtures): each view switches from the list,
 // keeps the search, and has its gate 3 baselines (desktop and phone; RTL for the generic components).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {

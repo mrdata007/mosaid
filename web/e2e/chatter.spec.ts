@@ -1,7 +1,7 @@
 // W12 in the built app (chatter ops answered by the invented chatter server): post a note, plan an
 // activity and see the systray clock count it, follow / unfollow; gate 3 baselines of the chatter (at rest,
 // note composer open, activity dialog). The clock is fixed so "il y a 1 jour" and due dates do not drift.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { FORM_QUOTES, mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {

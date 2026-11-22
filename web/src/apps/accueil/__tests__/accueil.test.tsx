@@ -19,7 +19,7 @@ import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
 import { accueilServer, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
-import { cutObject, dueActivities, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
+import { cutObject, dueActivities, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, urgentStrip, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
 import { ordersAggregateFixture } from '../../ventes/commandes.fixtures';
 
@@ -190,6 +190,17 @@ describe('logic', () => {
   });
 });
 
+describe('urgent strip', () => {
+  it('shows the overdue invoices (count and money) only when there are some', () => {
+    expect(urgentStrip({ overdue: { count: 2, centimes: 960_000 } })).toEqual({ count: 2, centimes: 960_000 });
+    expect(urgentStrip({ overdue: { count: 0, centimes: 0 } })).toBeNull();
+  });
+  it('shows nothing when the role has no sales figures (the dashboard sent null)', () => {
+    expect(urgentStrip(null)).toBeNull();
+    expect(urgentStrip(undefined)).toBeNull();
+  });
+});
+
 describe('Accueil page', () => {
   it('owner: the nine tiles, figures from the server, each a link to its list', async () => {
     const { asked } = renderAt('/a/accueil/accueil', OWNER);
@@ -201,6 +212,8 @@ describe('Accueil page', () => {
     expect(owed.querySelector('[data-line="late"][data-danger]')).not.toBeNull();
     expect(owed.querySelector('a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
     expect(tile('check').querySelector('.o-accueil__big')?.textContent).toBe('3');
+    expect(document.querySelector('.design-strip[data-urgent] a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=overdue');
+    expect(document.querySelector('.design-strip')?.textContent).toContain('2 factures en retard');
     // tender dates: J-n chips, the past one left out; opens Marchés › Échéances
     const chips = [...tile('tenders').querySelectorAll('.o-accueil__chip')].map((c) => [c.textContent, c.getAttribute('data-chip')]);
     expect(chips).toEqual([

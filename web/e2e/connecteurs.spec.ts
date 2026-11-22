@@ -1,7 +1,7 @@
 // AI connector consent page (MCP plan §3.1 steps 3-5) in the built app, the API answered by fixtures:
 // the screen, Autoriser -> PIN again -> back to the assistant, Refuser, drafts switch off, expired request,
 // a browser that is not enrolled. The assistant's site is answered here too: no real network.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { consentRoutes, DEMO_REDIRECT, DEMO_REQ, demoRequest, failAnswer, type ConsentRouteOptions } from '../src/connect/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 

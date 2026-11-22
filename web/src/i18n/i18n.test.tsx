@@ -1,11 +1,26 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { applyDirection, directionFromSearch } from './direction';
-import { formatMoney } from './format';
+import { formatLongDate, formatMoney, formatNumber0 } from './format';
 import { i18n } from './index';
 import { Money } from './Money';
 
 const plain = (s: string) => s.replace(/\s/g, ' ');
+
+describe('formatNumber0 and formatLongDate', () => {
+  it('whole numbers group with a space, never a dot (chart axis 400 000, not 400.000)', () => {
+    expect(plain(formatNumber0(400000))).toBe('400 000');
+    expect(plain(formatNumber0(350000))).toBe('350 000');
+    expect(plain(formatNumber0(0))).toBe('0');
+  });
+  it('the header date follows the language: French day-month-year, an Arabic date in Arabic', () => {
+    const day = new Date('2026-11-18T12:00:00Z');
+    expect(formatLongDate(day, 'fr')).toBe('18 novembre 2026');
+    const ar = formatLongDate(day, 'ar');
+    expect(ar).toMatch(/[\u0600-\u06FF]/);
+    expect(ar).not.toMatch(/novembre/);
+  });
+});
 
 describe('formatMoney', () => {
   it.each([

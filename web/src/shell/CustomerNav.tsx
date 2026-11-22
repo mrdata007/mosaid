@@ -8,6 +8,7 @@ import { ChevronIcon, MosaidMark } from '../views/icons-shell';
 import { AppIcon } from './HomeGrid';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { useMediaQuery } from '../styles/useMediaQuery';
+import { formatLongDate } from '../i18n/format';
 import { currentTheme, selectTheme } from '../styles/appearance';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import logo from '../assets/mosaid-logo.svg';
@@ -39,6 +40,7 @@ function Appearance() {
           }}
         >
           <img src={mode === 'light' ? sun : moon} alt={''} />
+          <span className="design-hdr-label">{t(`${mode}Short`)}</span>
         </button>
       ))}
     </div>
@@ -116,11 +118,8 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             )}
           </strong>
           {grid || app?.id === 'accueil' ? (
-            <time>
-              {new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', {
-                dateStyle: 'long',
-                timeZone: 'Africa/Casablanca',
-              }).format(today)}
+            <time dateTime={today.toISOString().slice(0, 10)}>
+              <bdi>{formatLongDate(today, i18n.language)}</bdi>
             </time>
           ) : null}
         </div>

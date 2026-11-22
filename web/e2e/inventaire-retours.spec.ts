@@ -2,7 +2,7 @@
 // of 10 -> the draft BR -> Valider with the PIN (one clientEventId across the PIN retry) -> BR-2026-0008, and the BL
 // shows Retourné 3; an over-return said in plain words; the Retours list grouped by reason. Our own baselines of
 // the M-I-60 dialog and the posted BR at desktop and phone sizes.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { deliveryReturnsPost, mePermissions } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';

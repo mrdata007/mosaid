@@ -1,7 +1,7 @@
 // W3 Comptabilité in the built app (every op answered by the invented fixtures): the home cards (null section =
 // no card), the customer invoices with their payment pills and filters, payments (status with PIN, allocate,
 // release), vendor bills without a file ("sans pièce", Checker, attach once), suppliers, Paramètres (owner).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './settled';
 import { paymentsSetStatus } from '@erp/contract';
 import { failure } from '../src/api/transport';
 import { demoDashboard, FORM_BILLS, ledgerInvoiceId, paymentId } from '../src/apps/comptabilite/fixtures';
