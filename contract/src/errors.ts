@@ -69,6 +69,8 @@ export const API_ONLY_CODES = [
   'voice_provider_error', 'voice_name_busy',
   // sage-task-1
   'bank_write_online_only',
+  // plans
+  'plan_module_locked',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -205,6 +207,8 @@ export const DB_CODES = [
   // sage-task-1
   'parameter_missing',
   'rate_unverified',
+  // plans
+  'login_limit_reached',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

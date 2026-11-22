@@ -373,6 +373,8 @@ describe('T28: AI usage per company — numbers only, never proposal_id / user_i
   beforeAll(async () => {
     A = await seedCompany(t, 'IA Alpha SARL');
     B = await seedCompany(t, 'IA Beta SARL');
+    // 0422: with no budget row the limit is the plan's (Pro: 12 USD); pinned, the by-company test counts on it
+    await t.db.query(`UPDATE companies SET plan_tier = 'pro' WHERE id = $1`, [B.companyId]);
     await usage(A, 'tender_read', 'claude-sonnet-5-5', 2_000_000, 'ok');
     await usage(A, 'tender_read', 'claude-sonnet-5-5', 1_000_000, 'echec');
     await usage(A, 'tender_go', 'claude-haiku-5-5', 500_000, 'ok');
@@ -398,7 +400,7 @@ describe('T28: AI usage per company — numbers only, never proposal_id / user_i
     expect(Object.keys(a).sort()).toEqual(
       ['month', 'company_id', 'company_name', 'calls', 'ok_calls', 'failed_calls', 'input_tokens', 'output_tokens', 'cache_write_tokens', 'cache_read_tokens', 'cost_micro_usd', 'limit_micro_usd', 'pct_used'].sort(),
     );
-    expect(Number(mine[1]!.limit_micro_usd)).toBe(10_000_000);
+    expect(Number(mine[1]!.limit_micro_usd)).toBe(12_000_000);
     const json = JSON.stringify(rows);
     expect(json).not.toMatch(/proposal|user/i);
     expect(json).not.toContain(A.userIds.owner);

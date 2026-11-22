@@ -64,6 +64,13 @@ function companyCore(c: Record<string, unknown>) {
     lastActivityDay: c.lastActivityDay ?? null,
     bytesUsed: num(c.bytesUsed),
     quotaBytes: num(c.quotaBytes),
+    // plans
+    planTier: c.planTier,
+    maxLogins: num(c.maxLogins),
+    activeLogins: num(c.activeLogins),
+    monthlyAiDocs: num(c.monthlyAiDocs),
+    extraAiDocs: num(c.extraAiDocs),
+    usedAiDocs: num(c.usedAiDocs),
   };
 }
 
@@ -81,6 +88,8 @@ export function registerAdminReadRoutes(app: FastifyInstance, deps: AdminReadDep
         `SELECT id::text AS id, name, plan_state AS "planState", access, status, trial_ends_on::text AS "trialEndsOn",
                 sectors, construction_pack AS "constructionPack", created_at AS "createdAt", active_users AS "activeUsers",
                 last_activity_day::text AS "lastActivityDay", bytes_used::text AS "bytesUsed", quota_bytes::text AS "quotaBytes",
+                plan_tier AS "planTier", max_logins AS "maxLogins", active_logins AS "activeLogins",
+                monthly_ai_docs AS "monthlyAiDocs", extra_ai_docs AS "extraAiDocs", used_ai_docs AS "usedAiDocs",
                 total::int AS total
            FROM staff.companies_list($1, $2, $3, $4)`,
         [th, q.search ?? null, q.status ?? null, q.page],

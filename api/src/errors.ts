@@ -87,6 +87,8 @@ const CONFLICT: readonly DbCode[] = [
   // sage-task-1
   'parameter_missing',
   'rate_unverified',
+  // plans
+  'login_limit_reached',
 ];
 
 function statusOf(code: DbCode): number {
