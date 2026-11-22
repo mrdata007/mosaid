@@ -6,7 +6,7 @@
 
 The topic includes main’s Accueil cleanup and the reviewed F1–F3 merges. B2 retains the company query that separates dashboard sessions when a member changes companies.
 
-**Migrations** B2 uses B1’s `0520_personal_dashboards`. Main now contains the reviewed F2 gate at `e94592b8`. The personal-write allow-list, write inventory and locked-plan test await the lead’s go-ahead on B1. [Approved plan](https://github.com/mrdata007/mosaid/blob/5fa565dc3a312d8dbc2b80148a788d2dad99ded2/docs/superpowers/plans/2026-11-22-dashboards.md)
+**Migrations** B2 uses B1’s `0520_personal_dashboards`. Main now contains the reviewed F2 gate at `e94592b8`. B1 completed the personal-write allow-list, write inventory and locked-plan test in `5c0b3f81`. The combined branch includes that change at `bd51ad7f`. [Approved plan](https://github.com/mrdata007/mosaid/blob/5fa565dc3a312d8dbc2b80148a788d2dad99ded2/docs/superpowers/plans/2026-11-22-dashboards.md)
 
 **What changed** Members can create, rename, reorder, reset, delete and switch personal dashboards. The editor supports small, medium and wide tiles, pointer and keyboard moves, touch long-press, edge scrolling and eight-second undo. French and Arabic include localized move announcements. Custom layouts and the selected tab persist through B1’s direct API calls.
 
@@ -16,7 +16,7 @@ The topic includes main’s Accueil cleanup and the reviewed F1–F3 merges. B2 
 
 ## Verification
 
-Passed / failed / skipped. Both engine runs used synthetic data. The PostgreSQL 16.16 server ran locally in a disposable container. Web Vitest uses transport fixtures. Browser results are from Linux Chromium 156.
+These checkpoint results are for `cac849d5`, before the final B1 gate. The combined B1+B2 pull request carries the current READY and CI results. Counts are passed / failed / skipped. Both engine runs used synthetic data. The PostgreSQL 16.16 server ran locally in a disposable container. Web Vitest uses transport fixtures. Browser results are from Linux Chromium 156.
 
 | Full suite | PGlite 0.5.16 | PostgreSQL 16.16 |
 | --- | ---: | ---: |
