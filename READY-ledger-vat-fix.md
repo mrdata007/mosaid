@@ -1,3 +1,26 @@
+# READY for Codex re-review · migration 0318
+
+Branch `claude/ledger-vat-fix` · Code `5fd0b28654e27fb3123a48d49a9c3eef9023a6df` · Reviewed base `4df08c0a`.
+
+1. An idle month moved a centime because an allocation whose base, gross VAT and cash loss all rounded to zero disappeared from the filing order. Each declaration now records every counted allocation and its actual shares in the same snapshot as the return.
+2. Upgrading recalculated prior entitlements and could give March an adjustment that disagreed with the filed relevé. The migration carries forward the filed amounts by document, payment, rate and asset class. The populated 0317 fixture now files March with zero movement and byte-identical January and February records.
+
+The five original regression cases failed on each engine at the reviewed base. The repair also covers genuine reversals, surviving shares, earlier 0316 filings, equal transaction timestamps and a concurrent allocation committed after filing. Every 0318 scenario finishes with `expectLedgerClean`.
+
+| Gate | PGlite | PostgreSQL 16.16 |
+| --- | --- | --- |
+| VAT rate lock | 39 passed, 3 two-session cases skipped | 42 passed |
+| Full DB | 2,509 passed, 49 skipped | 2,557 passed, 1 skipped |
+| Full API | 1,903 passed, 2 failed, 11 skipped | 1,912 passed, 2 failed, 2 skipped |
+
+Contract passed all 228 tests. Contract, DB and API typechecks and web lint passed. Both engines reproduced the two API failures on `4df08c0a` and the repair. They concern the Casablanca date in the CSV filename (`admin-demo-ai`) and the Casablanca date in the system prompt (`voice-chat-prompt`).
+
+Older filings stored a combined amount when the same payment had several allocations in one bucket. Where the original individual split cannot be recovered, the migration apportions the exact filed total deterministically. An experimental database that already ran the rejected 0318 has the old checksum. The verified upgrade path starts from 0317 or earlier. The original 20,000-event benchmark was not repeated.
+
+Codex re-review requested for the branch tip containing this report.
+
+---
+
 # READY: ledger VAT per-rate lock (branch claude/ledger-vat-fix, cut from 36322374)
 
 ## Cause (plain words)
