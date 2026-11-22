@@ -1537,3 +1537,13 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   [data-customer] .o-apps { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
   [data-customer] .o-apps > li, [data-customer] .o-app { min-inline-size: 0; }
 }
+
+.design-path .o-menu__action-icon { flex: none; inline-size: 1.15rem; block-size: 1.15rem; color: var(--design-selected-ink); }
+.design-path .o-navbar__burger a.o-menu__item { display: flex; align-items: center; gap: var(--mo-s-2); }
+html[data-customer] .o-app[data-hue="indigo"] .o-app__icon { background: var(--mo-app-indigo); }
+html[data-customer] .o-app[data-hue="violet"] .o-app__icon { background: var(--mo-app-violet); }
+html[data-customer] .o-app[data-hue="blue"] .o-app__icon { background: var(--mo-app-blue); }
+html[data-customer] .o-app[data-hue="teal"] .o-app__icon { background: var(--mo-app-teal); }
+html[data-customer] .o-app[data-hue="pink"] .o-app__icon { background: var(--mo-app-pink); }
+html[data-customer] .o-app[data-hue="slate"] .o-app__icon { background: var(--mo-app-slate); }
+html[data-customer] .o-app__icon .design-app-icon { color: var(--design-sheet); }

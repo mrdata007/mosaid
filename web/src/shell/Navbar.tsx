@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
-import { ChatIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
+import { AppGlyph, ChatIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
+import { BarChartIcon, CalendarViewIcon, GearIcon, InvoiceIcon, PersonIcon, StackIcon, TruckIcon } from '../views/icons';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { ActivityMenu } from './ActivityMenu';
 import { NoticeMenu } from './NoticeMenu';
@@ -19,12 +20,21 @@ import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 // the search dialog (list ops, links) loads on the first click of the magnifier
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
 
-function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number }) {
+const actionIcons: Partial<Record<string, typeof InvoiceIcon>> = {
+  devis: InvoiceIcon, commandes: InvoiceIcon, factures: InvoiceIcon, paiements: InvoiceIcon,
+  clients: PersonIcon, fournisseurs: PersonIcon, utilisateurs: PersonIcon,
+  produits: StackIcon, stock: StackIcon, receptions: TruckIcon, livraisons: TruckIcon,
+  analyse: BarChartIcon, 'tableau-de-bord': BarChartIcon, echeances: CalendarViewIcon,
+  configuration: GearIcon, general: GearIcon,
+};
+
+function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number; icons?: boolean }) {
   const label = useLabel();
   return (
     <>
-      {nodes.map((n) =>
-        n.drop && !n.children ? (
+      {nodes.map((n) => {
+        const Icon = n.action ? actionIcons[n.action] : undefined;
+        return n.drop && !n.children ? (
           // replica build only (visibleMenu): an Odoo-only entry, drawn inert
           <span key={n.id} role="menuitem" aria-disabled="true" className={depth > 0 ? 'o-menu__item o-menu__item--indent' : 'o-menu__item'}>
             {label(n.labelKey)}
@@ -37,6 +47,7 @@ function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[
             to={`/a/${app.id}/${n.action}`}
             onClick={close}
           >
+            {icons && (Icon ? <Icon className="o-menu__action-icon" /> : <AppGlyph icon={app.icon} className="o-menu__action-icon" />)}
             {label(n.labelKey)}
             {n.badge && <n.badge />}
           </Link>
@@ -45,10 +56,10 @@ function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[
             <div className="o-menu__header" aria-hidden="true">
               {label(n.labelKey)}
             </div>
-            <MenuItems app={app} nodes={n.children ?? []} close={close} depth={depth + 1} />
+            <MenuItems app={app} nodes={n.children ?? []} close={close} depth={depth + 1} icons={icons} />
           </div>
-        ),
-      )}
+        );
+      })}
     </>
   );
 }
@@ -84,7 +95,7 @@ function PhoneMenu({ app }: { app: AppDef }) {
   return (
     <div className="o-navbar__burger">
       <Dropdown label={t('sections')} button={<><MenuIcon />{t('sectionMenuShort')}</>} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
-        {(close) => <MenuItems app={app} nodes={menu} close={close} depth={0} />}
+        {(close) => <MenuItems app={app} nodes={menu} close={close} depth={0} icons />}
       </Dropdown>
     </div>
   );
