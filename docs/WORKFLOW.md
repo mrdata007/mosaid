@@ -22,7 +22,7 @@ All work lives on **GitHub** (`mrdata007/mosaid`). Nothing exists only on someon
 5. **The lead reviews**, independently, every change touching money, logins, access or personal data, and merges when CI is green.
    - Only the lead (or Ali) merges into `main`.
    - Codex, Gemini and other Claude sessions never merge.
-6. **Deploy** = GitHub → Actions → **Deploy** → Run workflow (`main`). It waits for **Ali's approval**, then runs:
+6. **Deploy** = GitHub → Actions → **Deploy** → Run workflow (`main`). Only Ali (mrdata007) can start it; any other account is refused. It runs:
    1. backup;
    2. switch to the new version;
    3. 19 live checks;
