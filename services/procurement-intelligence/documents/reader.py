@@ -5,7 +5,7 @@ import binascii
 import re
 import unicodedata
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from io import BytesIO
 
@@ -16,6 +16,7 @@ from pdfplumber.utils.exceptions import PdfminerException
 from pydantic import Field, model_validator
 
 from erp_core.types import Model, money
+from documents.pv_formats import legacy_word_lines, ocr_lines, raster_pdf_lines, word_xml
 
 MAX_BYTES = 12 * 1024 * 1024
 HORIZONTAL = r"[ \u00a0\u202f]"
@@ -41,7 +42,10 @@ def french_decimal(text: str) -> Decimal:
     value = value.replace(" ", "")
     if "," in value or re.fullmatch(r"\d{1,3}(?:\.\d{3})+", value):
         value = value.replace(".", "").replace(",", ".")
-    return Decimal(value)
+    try:
+        return Decimal(value)
+    except InvalidOperation as exc:
+        raise ValueError(f"Ambiguous decimal separators: {text!r}") from exc
 
 
 def mad(text: str) -> Decimal:
@@ -60,7 +64,7 @@ class DocumentInput(Model):
     @model_validator(mode="after")
     def one_format(self):
         if sum(v is not None for v in (self.html, self.pdf_base64, self.file_base64)) != 1:
-            raise ValueError("Supply one HTML string or one base64 PDF")
+            raise ValueError("Supply one HTML string or one base64 document")
         return self
 
     def read(self):
@@ -165,7 +169,7 @@ def read_document(source: bytes | str) -> Document:
                         s.strip() for s in (page.extract_text(layout=True) or "").splitlines() if s.strip()
                     )
                     if not lines and page.images:
-                        raise ValueError(f"Page {index} requires OCR before import")
+                        lines = ocr_lines(page)
                     tables = tuple(
                         tuple(tuple(clean(c) for c in row) for row in table)
                         for table in page.extract_tables()
@@ -173,11 +177,21 @@ def read_document(source: bytes | str) -> Document:
                     pages.append(Page(lines, tables))
         except (PDFException, PdfminerException, EOFError, TypeError, OSError) as exc:
             raise ValueError("Unreadable or encrypted PDF") from exc
+        if not pages:
+            pages = [Page(lines, ()) for lines in raster_pdf_lines(data, 250)]
         if not any(page.lines for page in pages):
             raise ValueError("PDF has no extractable text")
         return Document(tuple(pages), digest)
     if not data.lstrip().startswith(b"<"):
-        raise ValueError("Expected HTML or a text-based PDF")
+        if data.startswith(b"PK\x03\x04"):
+            lines, tables = word_xml(data, MAX_BYTES)
+        elif data.startswith(bytes.fromhex("d0cf11e0a1b11ae1")):
+            lines, tables = legacy_word_lines(data), ()
+        else:
+            raise ValueError("Expected HTML, PDF, DOCX or DOC")
+        if not lines:
+            raise ValueError("Word document has no extractable text")
+        return Document((Page(lines, tables),), digest)
     try:
         # PMMP archives may declare a legacy encoding. Prefer valid UTF-8 locally.
         try:

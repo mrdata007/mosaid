@@ -204,8 +204,6 @@ export const invoicesGet = defineOp({
         qty: Decimal,
         unitPriceCentimes: z.number().int(),
         vatRateBp: z.number().int(),
-        vatExemptionCode: z.string().nullable().optional(),
-        vatExemptionNote: z.string().nullable().optional(),
         htCentimes: z.number().int(),
         vatCentimes: z.number().int(),
         ttcCentimes: z.number().int(),

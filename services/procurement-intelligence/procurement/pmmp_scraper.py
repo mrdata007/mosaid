@@ -25,9 +25,9 @@ from procurement.bid_optimizer import ART_44, ART_44C, rank_retained_bids
 
 PORTAL = "https://www.marchespublics.gov.ma/index.php"
 DETAIL = "entreprise.EntrepriseDetailsConsultation"
-LOT = re.compile(r"\blot\s*(?:n\s*[°ºo.]?\s*)?(\d+)\b", re.I)
+LOT = re.compile(r"(?:\blot|الحصة)\s*(?:(?:n\s*[°ºo.]?|رقم)\s*)?(\d+)\b", re.I)
 OFFER_ROW = re.compile(
-    rf"^(.+?)\s+(?:\|\s*)?({NUMERIC})(?:\s*{CURRENCY})?\s*(?:T\.?T\.?C\.?|H\.?T\.?)?$", re.I
+    rf"^(.+?)\s+(?:\|\s*)?({NUMERIC})(?:\s*{CURRENCY})?\s*(?:T\.?T\.?C\.?|H\.?T\.?|TVA COMPRISE|toutes taxes comprises)?$", re.I
 )
 REF = re.compile(r"(?:n[°º]\s*|r[ée]f[ée]rence\s*[:|]\s*)([\w.-]+(?:/[\w.-]+)+)", re.I)
 MONTHS = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split()
@@ -108,11 +108,26 @@ def fetch_document(url: str, client: httpx.Client) -> Document:
 
 
 def pv_link(notice: Document, base_url: str) -> str:
-    links = {
-        urljoin(base_url, href)
-        for label, href in notice.links
-        if re.search(r"\b(pv|proces.verbal)\b", fold(label + " " + href))
-    }
+    key = ConsultationKey.from_url(base_url)
+    attachments, labeled = set(), set()
+    for label, href in notice.links:
+        url = urljoin(base_url, href)
+        try:
+            query = parse_qs(_portal_url(url).query, keep_blank_values=True)
+        except ValueError:
+            continue
+        if query.get("page") == ["entreprise.EntrepriseDownloadAvisJAL"]:
+            ids = query.get("idAvis", [])
+            if not (len(ids) == 1 and re.fullmatch(r"[1-9]\d*", ids[0])
+                    and query.get("refConsultation") == [key.ref_consultation]
+                    and query.get("orgAcronyme") == [key.org_acronyme]):
+                continue
+            if "avis complementaire" in fold(label) or re.search(r"\bpv\b|proces.verbal", fold(label)):
+                attachments.add(url)
+        elif re.search(r"\b(pv|proces.verbal)\b", fold(label + " " + href)):
+            if "search" not in query.get("page", [""])[0].lower():
+                labeled.add(url)
+    links = attachments or labeled
     if len(links) != 1:
         raise ValueError("Provide pv_url or an archived PV when the notice has no unique PV link")
     return links.pop()
@@ -142,9 +157,9 @@ def _label(lines, pattern):
 
 def _basis(label):
     label = fold(label).replace(".", "")
-    if re.search(r"\bttc\b|toutes taxes comprises", label):
+    if re.search(r"\bttc\b|toutes taxes comprises|tva comprise|مع احتساب الرسوم", label):
         return "TTC"
-    if re.search(r"\bht\b|hors taxes", label):
+    if re.search(r"\bht\b|hors taxes|دون احتساب الرسوم", label):
         return "HT"
     return None
 
@@ -296,6 +311,28 @@ def _cells(raw):
     return [clean(cell) for cell in re.split(separator, raw.strip())]
 
 
+# Strip OCR border marks and bidirectional controls before detecting section headers.
+_BORDER = re.compile(r"^\s*(?:(?:\d{1,2}\s*[-)–:]|[➢“”\"«»>+*•_–|\-]+)\s*)+")
+_CONTROLS = dict.fromkeys(range(0x202a, 0x202f)) | {0x200e: None, 0x200f: None, 0x061c: None}
+_ARABIC_NUMBERS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567890123456789, ")
+_NO_AWARD = re.compile(r"^(?:neant|sans objet|infructueu[xs]\w*|aucun(?: concurrent)?|لا احد|لا شيء|بدون موضوع)\b")
+
+
+def _source_line(raw):
+    return _BORDER.sub("", raw.translate(_CONTROLS).translate(_ARABIC_NUMBERS)).strip()
+
+
+def _bidder_name(value):
+    value = re.sub(r"^\d{1,3}[.)]\s*", "", value.strip(" |_:;-"))
+    label = fold(value)
+    if (not any(c.isalpha() for c in value) or _NO_AWARD.match(label)
+        or re.match(r"^(?:lot\b|lout\s|montant|concurrents?\b|soumissionnaires?\b|entreprises?\s*[:|]|"
+                    r"date |verification|justification|extrait |page |signature|fait [aà]|motif|"
+                    r"le president|liste |raison sociale|d[' ]engagement|nom du|المبلغ|المتنافس(?:ون|ين)?$)", label)):
+        return None
+    return value
+
+
 def _offer_columns(cells):
     labels = [fold(cell) for cell in cells]
     bidder = next(
@@ -303,16 +340,16 @@ def _offer_columns(cells):
             i
             for i, label in enumerate(labels)
             if re.fullmatch(
-                r"(?:nom (?:du |de l')?)?(?:concurrents?|entreprises?|soumissionnaires?)|raison sociale|bidder",
+                r"(?:nom (?:du |de l')?)?(?:concurrents?|entreprises?|soumissionnaires?)(?: (?:attributaires?|retenu[e]?s?))?|raison sociale|bidder|(?:اسم )?المتنافس(?:ون|ين)?",
                 label,
             )
         ),
         None,
     )
-    amounts = [i for i, label in enumerate(labels) if re.search(r"montant|offre|prix", label)]
+    amounts = [i for i, label in enumerate(labels) if re.search(r"montant|offre|prix|مبلغ|المبلغ|الثمن", label)]
     if bidder is None or not amounts:
         return None
-    corrected = [i for i in amounts if re.search(r"corrig|verifi|rectifi", labels[i])]
+    corrected = [i for i in amounts if re.search(r"corrig|verifi|rectifi|بعد التصحيح", labels[i])]
     amount = (corrected or amounts)[-1]
     cols = {"bidder": bidder, "amount": amount}
     for i, label in enumerate(labels):
@@ -331,19 +368,22 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
     unsuccessful, seen_lots, columns = False, set(), {}
     lines = doc.lines
     for raw in lines:
+        raw = _source_line(raw)
         line = clean(raw)
         s = fold(line)
         # Each section restarts its own lot numbering, including across page breaks.
-        if re.match(r"verification des montants|offres (?:corrigees|verifiees)", s):
+        if re.match(r"verification des montants|offres (?:corrigees|verifiees)|(?:المبالغ|مبالغ العروض) بعد التصحيح", s):
             section, columns = "corrected", {}
             continue
-        if re.match(r"montants? des actes|offres (?:financieres|des concurrents|recues|admises)", s):
+        if re.match(r"montants? des actes|offres (?:financieres|des concurrents|recues|admises)|العروض المالية|مبالغ عروض المتنافسين", s):
             section, columns = "original", {}
             continue
         header = re.match(
-            r"(?:concurrents? retenus?|soumissionnaire retenu|attributaire(?: du (?:marche|lot))?|adjudicataire)\s*(?:[:|]\s*(.*)|$)",
+            r"(?:concurrents? (?:retenu[e]?s?|attributaires?)|soumissionnaire retenu|attributaire(?: du (?:marche|lot))?|adjudicataire|(?:اسم )?(?:المتنافس الفايز|المتنافس الفائز|نائل الصفقة|نايل الصفقة|الحائز على الصفقة))\s*(?:[:|]\s*(.*)|$)",
             s,
         )
+        if header and _offer_columns(_cells(raw)):
+            header = None  # Tabular column captions are not an award decision.
         if header:
             section, columns = "winner", {}
             if not header[1]:
@@ -351,12 +391,15 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             if current_lot is None or current_lot == lot:
                 line = re.split(r"[:|]\s*", line, maxsplit=1)[-1]
                 if not OFFER_ROW.match(line):
-                    winner = line
+                    if _NO_AWARD.match(fold(line)):
+                        unsuccessful = True
+                    elif name := _bidder_name(line):
+                        winner = name
                     continue
-        elif re.match(r"liste des concurrents ecartes|concurrents? (?:ecartes?|exclus?)\s*:", s):
+        elif re.match(r"liste des (?:concurrents|soumissionnaires) (?:ecartes|evinces)|concurrents? (?:ecartes?|exclus?)\s*:|المتنافس(?:ون|ين) المقص", s):
             section, columns = "excluded", {}
             continue
-        elif re.match(r"liste des concurrents|justification|date\b|fait a\b|signature\b", s):
+        elif re.match(r"liste des concurrents|justification|date\b|fait a\b|signature\b|motif d|مبررات|تاريخ", s):
             section, columns = "", {}
         cells = _cells(raw)
         lot_column = columns.get("lot")
@@ -371,7 +414,7 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
         elif marker := LOT.match(s.lstrip("-• ")):
             current_lot = str(int(marker[1]))
             seen_lots.add(current_lot)
-            line = re.sub(r"^[-•\s]*lot\s*(?:n\s*[°ºo.]?\s*)?\d+\s*[:|.-]?\s*", "", line, flags=re.I)
+            line = LOT.sub("", line, count=1).lstrip(" :|.-")
             s = fold(line)
         header_columns = _offer_columns(cells)
         if (
@@ -384,9 +427,13 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             continue
         found_flags = list(_decision_flags(line))
         flags.extend(flag for flag in found_flags if flag not in flags)
-        if re.search(r"\binfructueu[xs]|\bsans suite\b", s):
+        if re.search(r"\binfructueu[xs]|\bsans suite\b|عديم(?:ة)? الجدوى|غير مثمر", s):
             unsuccessful = True
-        if re.match(r"prix de reference", s):
+        if section == "winner" and _NO_AWARD.match(s):
+            unsuccessful = True
+            section, columns = "", {}
+            continue
+        if re.match(r"prix de reference|الثمن المرجعي", s):
             found = re.search(rf"[:|]\s*({NUMERIC})", line)
             if found:
                 published_reference = mad(found[1])
@@ -398,6 +445,8 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             if section == "" or corrected_header and section == "original":
                 section = "corrected" if corrected_header else "original"
             continue
+        if section in ("original", "corrected", "winner") and (line_basis := _basis(line)):
+            bases.add(line_basis)
         if section == "excluded":
             name = re.split(r"[:|–]| - ", line.strip("-• \uf0b7"), maxsplit=1)[0].strip()
             excluded[_identity(name)] = (
@@ -411,14 +460,18 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
         offer = None
         if columns and max(columns.values()) < len(cells):
             value = re.sub(r"\s*(?:T\.?T\.?C\.?|H\.?T\.?)$", "", cells[columns["amount"]], flags=re.I)
-            if re.match(r"\d", value):
+            if re.fullmatch(rf"{NUMERIC}(?:\s*{CURRENCY})?", value, re.I):
                 offer = (cells[columns["bidder"]], mad(value))
-            elif "|" in line and not re.search(r"ecart|exclu|rejet", s):
+            elif "|" in line and _bidder_name(cells[columns["bidder"]]) and not re.search(r"ecart|exclu|rejet", s):
                 raise ValueError(f"Missing financial amount for {cells[columns['bidder']]} in lot {lot}")
-        if offer is None and (row := OFFER_ROW.match(line)):
+        if (offer is None and (row := OFFER_ROW.match(line))
+            and (re.search(r"[.,]", row[2]) or re.search(CURRENCY, line, re.I) or "|" in raw)):
             offer = (row[1].strip(" |:"), mad(row[2]))
         if offer:
-            name, amount = offer
+            candidate, amount = offer
+            name = _bidder_name(candidate)
+            if not name or amount <= 0:
+                continue
             if section == "winner":
                 winner, awarded = name, amount
             else:
@@ -444,7 +497,8 @@ def parse_minutes(doc: Document, lot: str = "1") -> Minutes:
             and not winner
             and not re.match(r"montant|concurrent|neant|verification|date|fait a", s)
         ):
-            winner = line
+            if name := _bidder_name(line):
+                winner = name
     if lot not in (seen_lots or {"1"}):
         raise ValueError(f"Lot {lot} is absent from the PV")
     # The verified list supersedes the opening list when both are published.

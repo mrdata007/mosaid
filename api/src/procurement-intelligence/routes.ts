@@ -62,7 +62,8 @@ export function registerProcurement(app: FastifyInstance, deps: ExecDeps, cookie
     if (!sessionToken(req, cookies)) throw new ApiError(401, 'no_session');
   });
   app.addContentTypeParser(
-    ['application/pdf', 'text/html', 'application/octet-stream'],
+    ['application/pdf', 'text/html', 'application/octet-stream', 'application/msword',
+     'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     { parseAs: 'buffer', bodyLimit: maxFile },
     (_req, body, done) => done(null, body),
   );

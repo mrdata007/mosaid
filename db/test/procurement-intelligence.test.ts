@@ -88,33 +88,14 @@ describe('company-scoped intelligence projections', () => {
     }
   });
 });
-describe('Art. 145 sales documents', () => {
-  it('allows drafting an exempt line, enforces both fields on confirmation, and freezes them in the export', async () => {
-    const id = await createInvoice(t, a.as('office'), a.p.customer, [serviceLine(10000, 'Formation', { vat_rate_bp: 0 })]);
-    await approveInvoiceText(t, a, id);
-    await expect(postInvoice(t, a.as('owner'), id)).rejects.toThrow('vat_exemption_required');
-    const [line] = await t.asAdmin((q) => q<{ id: string }>('SELECT id FROM public.invoice_lines WHERE invoice_id=$1', [id]));
-    const set = (reason: string | null) =>
-      t.asUser(a.as('office'), (q) =>
-        q("SELECT app.update_invoice_exemptions($1,'{}',NULL,$2)", [
-          id,
-          JSON.stringify([{ lineId: line!.id, code: 'CGI-91', reason }]),
-        ]),
-      );
-    await set(null);
-    await approveInvoiceText(t, a, id);
-    await expect(postInvoice(t, a.as('owner'), id)).rejects.toThrow('vat_exemption_required');
-    await set('Article 91 CGI');
+describe('UBL reads native invoice evidence', () => {
+  it('reads a posted invoice on a database awaiting the L2 exemption migration', async () => {
+    const id = await createInvoice(t, a.as('office'), a.p.customer, [serviceLine(10000, 'Formation')]);
     await approveInvoiceText(t, a, id);
     await postInvoice(t, a.as('owner'), id);
     const snapshot = await t.asUser(a.as('office'), (q) =>
       q<{ v: { lines: unknown[] } }>('SELECT app.invoice_ubl_source($1) AS v', [id]),
     );
-    expect(snapshot[0]?.v.lines[0]).toMatchObject({
-      vatRateBp: 0,
-      vatExemptionCode: 'CGI-91',
-      vatExemptionNote: 'Article 91 CGI',
-    });
-    await expect(set('Revised')).rejects.toThrow('already_decided');
+    expect(snapshot[0]?.v.lines[0]).toMatchObject({ vatExemptionCode: null, vatExemptionNote: null });
   });
 });

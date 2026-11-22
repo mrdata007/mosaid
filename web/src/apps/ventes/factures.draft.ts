@@ -37,8 +37,6 @@ export interface TypedLine {
   unitId: string | null;
   price: string;
   vatRateBp: string | null;
-  vatExemptionCode?: string;
-  vatExemptionNote?: string;
   /** From invoices.get: the order line this line invoices (kept as is; the server checks the ceiling). */
   salesOrderLineId?: string | null;
 }
@@ -89,8 +87,6 @@ export function lineInput(l: TypedLine): InvoiceLineInput | LineProblem {
     qty,
     unitPriceCentimes: price,
     vatRateBp,
-    ...(vatRateBp === 0 && l.vatExemptionCode?.trim() ? { vatExemptionCode: l.vatExemptionCode.trim() } : {}),
-    ...(vatRateBp === 0 && l.vatExemptionNote?.trim() ? { vatExemptionNote: l.vatExemptionNote.trim() } : {}),
     ...(l.salesOrderLineId ? { salesOrderLineId: l.salesOrderLineId } : {}),
   };
 }
@@ -230,8 +226,6 @@ export function typedLinesOf(rec: Invoice, fmt: { qty: (decimal: string) => stri
     unitId: l.unitId,
     price: fmt.price(l.unitPriceCentimes),
     vatRateBp: String(l.vatRateBp),
-    ...(l.vatExemptionCode ? { vatExemptionCode: l.vatExemptionCode } : {}),
-    ...(l.vatExemptionNote ? { vatExemptionNote: l.vatExemptionNote } : {}),
     salesOrderLineId: l.salesOrderLineId,
   }));
 }
@@ -245,22 +239,13 @@ export function updateInput(rec: Invoice, draft: EditDraft, before: readonly Typ
   const now = linesInput(draft.lines);
   if ('error' in now) return now;
   const was = linesInput(before);
-  const priced = (lines: InvoiceLineInput[]) => lines.map(({ vatExemptionCode: _code, vatExemptionNote: _reason, ...line }) => line);
-  const changed = 'error' in was || JSON.stringify(priced(was.lines)) !== JSON.stringify(priced(now.lines));
-  const exemptions = changed ? [] : now.lines.flatMap((line, i) => {
-    const saved = rec.lines[i]!;
-    const code = line.vatExemptionCode ?? null;
-    const reason = line.vatExemptionNote ?? null;
-    return line.vatRateBp === 0 && ((saved.vatExemptionCode ?? null) !== code || (saved.vatExemptionNote ?? null) !== reason)
-      ? [{ lineId: saved.lineId, code, reason }] : [];
-  });
+  const changed = 'error' in was || JSON.stringify(was.lines) !== JSON.stringify(now.lines);
   return {
     input: {
       invoiceId: rec.id,
       ...(draft.invoiceDate !== rec.invoiceDate ? { invoiceDate: draft.invoiceDate } : {}),
       ...(draft.dueDate !== rec.dueDate ? { dueDate: draft.dueDate } : {}),
       ...(changed ? { lines: now.lines } : {}),
-      ...(exemptions.length ? { exemptions } : {}),
     },
   };
 }
@@ -272,7 +257,7 @@ export function updateInput(rec: Invoice, draft: EditDraft, before: readonly Typ
 export function textChanged(before: readonly TypedLine[], after: readonly TypedLine[], nameOf: (itemId: string) => string | undefined = () => undefined): boolean {
   // an item line left without a description takes the item's name (the database): compared as that name when known
   const shown = (l: TypedLine) => l.description.trim() || (l.itemId ? (nameOf(l.itemId)?.trim() ?? '') : '');
-  const text = (ls: readonly TypedLine[]) => JSON.stringify(ls.map((l) => [shown(l), l.vatRateBp, l.vatExemptionCode, l.vatExemptionNote]));
+  const text = (ls: readonly TypedLine[]) => JSON.stringify(ls.map((l) => [shown(l), l.vatRateBp]));
   return text(before) !== text(after);
 }
 

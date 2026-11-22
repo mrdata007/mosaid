@@ -1,3 +1,4 @@
+-- Exemption evidence belongs to L2 0324. Before L2 is installed these keys are NULL.
 -- Snapshot read for the local UBL export. Access and all document values come from the native invoice.
 CREATE FUNCTION app.ubl_has_holdback(p_invoice uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
@@ -24,7 +25,8 @@ BEGIN
       'lines',coalesce((SELECT jsonb_agg(jsonb_build_object(
         'lineId',l.id,'position',l.position,'description',l.description,'qty',l.qty::text,'unitUblCode',u.ubl_code,
         'unitPriceCentimes',l.unit_price_centimes,'vatRateBp',l.vat_rate_bp,'htCentimes',l.ht_centimes,'vatCentimes',l.vat_centimes,
-        'ttcCentimes',l.ttc_centimes,'vatExemptionCode',l.vat_exemption_code,'vatExemptionNote',l.vat_exemption_note) ORDER BY l.position)
+        'ttcCentimes',l.ttc_centimes,'vatExemptionCode','CGI-' || (to_jsonb(l)->>'vat_exemption_article'),
+        'vatExemptionNote',to_jsonb(l)->>'vat_exemption_reference') ORDER BY l.position)
         FROM public.invoice_lines l LEFT JOIN public.units u ON u.company_id=l.company_id AND u.id=l.unit_id
         WHERE l.company_id=i.company_id AND l.invoice_id=i.id),'[]'),
       'vatTotals',coalesce((SELECT jsonb_agg(jsonb_build_object('vatRateBp',t.vat_rate_bp,'htCentimes',t.ht_centimes,'vatCentimes',t.vat_centimes) ORDER BY t.vat_rate_bp)

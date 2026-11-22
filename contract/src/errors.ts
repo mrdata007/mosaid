@@ -138,7 +138,6 @@ export const DB_CODES = [
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',
   'invalid_event',
-  'vat_exemption_required',
   // 0201 automatic e-mails: a customer's e-mail or language that is not acceptable.
   'invalid_input',
   'invalid_ice',
