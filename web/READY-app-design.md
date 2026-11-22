@@ -14,7 +14,7 @@ The profile uses the member’s name and up to three upcoming activities. Existi
 
 ## Screenshot index
 
-The local branch `codex/app-design-reports` holds the full index and PNGs at `test-reports/app-design/`. The image and gallery commit is `8e69b39c`. Open `test-reports/app-design/modules/index.html` in that worktree for the illustrated module index. Each filename below exists under `{before,after,after-dark}/{fr,ar}/{desktop,phone}/`. This gives 32 requested before images, 32 matching after images and 32 dark-theme images. Twelve additional Accueil images show the reference dashboard in the same combinations.
+The local branch `codex/app-design-reports` holds the full index and PNGs at `test-reports/app-design/`. The images are in `8e69b39c`; the portable gallery is in `fb996c2d`. The reports home screen offers **Télécharger la galerie** for an offline HTML copy with embedded screenshots. Open `test-reports/app-design/modules/index.html` in that worktree for the illustrated module index. Each filename below exists under `{before,after,after-dark}/{fr,ar}/{desktop,phone}/`. This gives 32 requested before images, 32 matching after images and 32 dark-theme images. Twelve additional Accueil images show the reference dashboard in the same combinations.
 
 | Screen | Filename |
 | --- | --- |

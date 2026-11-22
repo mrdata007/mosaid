@@ -199,6 +199,7 @@ function render(focus = false) {
       img.className = 'screen';
       img.alt = txt(entry.title) + ' · ' + txt('Capture en français|لقطة بالفرنسية');
       img.src = entry.image;
+      if (entry.image.startsWith('data:')) a.download = app.id + '-' + entry.id + '.png';
       a.append(img);
       main.append(a);
     } else if (entry.live) {
@@ -217,6 +218,11 @@ function render(focus = false) {
       if (related) main.append(related);
     }
   } else {
+    if (!app && root.dataset.download) {
+      const download = link('Télécharger la galerie|تنزيل المعرض', root.dataset.download, 'review-action');
+      download.download = root.dataset.download;
+      main.append(download);
+    }
     const search = el('input');
     search.type = 'search';
     search.placeholder = txt('Rechercher|بحث');
