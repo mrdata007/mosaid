@@ -112,12 +112,12 @@ describe('voice-chat protocol', () => {
     for (const code of ['voice_chat_off', 'voice_chat_busy', 'forbidden_role', 'account_read_only', 'account_blocked']) {
       expect(startErrorMessage(code)).not.toBe(startErrorMessage('something_else'));
     }
-    expect(startErrorMessage('constructor')).toBe('Said ne peut pas parler pour le moment. Réessayez.');
+    expect(startErrorMessage('constructor')).toBe('Mosaid IA ne peut pas parler pour le moment. Réessayez.');
     expect(endReasonMessage('user_stop')).toBeNull();
     for (const r of ['cap', 'idle', 'browser_closed', 'upstream_closed', 'upstream_goaway', 'upstream_error', 'setup_failed', 'session_invalid', 'shutdown', 'protocol', 'slow_network', 'voice_chat_off', 'forbidden_role']) {
       expect(endReasonMessage(r)).toMatch(/\S/);
     }
-    expect(endReasonMessage('upstream_goaway')).toBe('Said ne peut pas parler pour le moment. Réessayez.');
-    expect(endReasonMessage('toString')).toBe('Said ne peut pas parler pour le moment. Réessayez.');
+    expect(endReasonMessage('upstream_goaway')).toBe('Mosaid IA ne peut pas parler pour le moment. Réessayez.');
+    expect(endReasonMessage('toString')).toBe('Mosaid IA ne peut pas parler pour le moment. Réessayez.');
   });
 });

@@ -1,14 +1,14 @@
-// Said's system prompt for "Parler à Said" (plan 2026-11-21-voice-chat-gemini-live.md §3.5), plus the
+// System prompt for Mosaid IA (plan 2026-11-21-voice-chat-gemini-live.md §3.5), plus the
 // rules the gate test proved (round 3: tools/gate-tests/src/voice-chat/questions.ts SYSTEM_PROMPT_R3):
 // say the tool's amount as given, never compute; repeat the name and period understood; « Pas sûr » ->
 // ask, no figure; not found -> ask to repeat, never conclude zero.
 //
 // Language: Gemini's native audio models take no language code, so the prompt is the only lever. The
-// owner speaks French, Arabic or Moroccan Darija; Said never answers in another language (the gate
-// heard Darija as Spanish / Italian once or twice in 44 and Said then answered in that language). When
-// unsure, Said uses the owner's app language (memberships.voice_language, read through voice.status).
+// owner speaks French, Arabic or Moroccan Darija; the assistant never answers in another language (the gate
+// heard Darija as Spanish / Italian once or twice in 44 and the assistant then answered in that language). When
+// unsure, the assistant uses the owner's app language (memberships.voice_language, read through voice.status).
 // Round 3b (Ali's own recordings): on the two questions with a client name, Google's transcript was
-// nonsense and Said answered in FRENCH although Ali spoke Darija (French brand names, French tool answers
+// nonsense and the assistant answered in FRENCH although Ali spoke Darija (French brand names, French tool answers
 // and this French prompt pulled him). So the reply language is tied to the language the owner SPOKE (his
 // voice: accent, everyday words), never to a transcript, a name or the language of the tool answers;
 // the app setting decides when unsure, and the language stays for the whole conversation unless the
@@ -50,7 +50,8 @@ const FALLBACK: Record<AppLanguage, string> = {
 export function systemPrompt(i: PromptInput): string {
   return [
     "N'ouvre pas la conversation : attends que le patron parle.",
-    `Tu es Saïd, l'assistant vocal de Mosaid pour la société « ${oneLine(i.company)} ». Tu parles au patron. Nous sommes le ${casablancaDate(i.now)} (heure de Casablanca).`,
+    `Tu es l'assistant vocal de Mosaid pour la société « ${oneLine(i.company)} ». Tu parles au patron. Nous sommes le ${casablancaDate(i.now)} (heure de Casablanca).`,
+    'Quand tu dis ton nom, utilise « Mosaid IA » en français et « مساعدك الذكي » en arabe standard comme en darija marocaine.',
     'Réponses courtes : une ou deux phrases.',
     // Language (round 3b: tied to the language spoken, not to a transcript or the tools' French)
     "Le patron parle seulement français, arabe standard ou darija marocaine. Réponds dans la langue qu'il a PARLÉE, telle que tu l'entends dans sa voix (son accent, ses mots de tous les jours) : en darija marocaine s'il parle darija, en arabe standard s'il parle arabe standard, en français s'il parle français.",

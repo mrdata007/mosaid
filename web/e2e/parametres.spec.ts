@@ -70,6 +70,7 @@ test.describe('0175 Pack construction', () => {
     await box.click();
     await typePin(page);
     await expect(box).not.toBeChecked();
+    await expect(box).toBeFocused();
     expect(bodies(seen, '/v1/op/company.set_construction_pack')).toEqual([{ on: false }, { on: false }]);
     await page.goto('/');
     await expect(grid.getByRole('link', { name: 'Paramètres', exact: true })).toBeVisible();
@@ -178,7 +179,7 @@ test.describe('0106 Sociétés: legal details', () => {
   test('a wrong ICE is said in French; a good one asks the PIN and goes to the Checker', async ({ page }) => {
     const seen = await open(page, '/a/parametres/societes');
     await page.getByText('Atelier Démo', { exact: true }).click();
-    await expect(page.getByText(/Toute modification des informations légales part au Vérificateur/)).toBeVisible();
+    await expect(page.getByText(/Toute modification des informations légales est soumise au Vérificateur/)).toBeVisible();
     const ice = page.getByRole('textbox', { name: 'ICE' });
     await expect(ice).toHaveValue('001234567000089');
     await ice.fill('12345');
@@ -186,7 +187,7 @@ test.describe('0106 Sociétés: legal details', () => {
     await ice.fill('0012 3456 7000 090');
     await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
     await typePin(page);
-    await expect(page.getByText('Enregistré. Les informations légales partent au Vérificateur.')).toBeVisible();
+    await expect(page.getByText('Enregistré. Les informations légales sont soumises au Vérificateur.')).toBeVisible();
     expect(bodies(seen, '/v1/op/company.set_legal_details')).toEqual([{ ice: '001234567000090' }, { ice: '001234567000090' }]);
   });
 });
@@ -199,7 +200,7 @@ test.describe('0106 people: rename and face', () => {
     const rename = page.getByRole('dialog', { name: 'Corriger le nom de Karim Exemple' });
     await rename.getByLabel('Nom').fill('Karim Corrigé');
     await rename.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('heading', { name: 'Karim Corrigé' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }).getByRole('textbox', { name: 'Nom' })).toHaveValue('Karim Corrigé');
     expect(bodies(seen, '/v1/op/people.rename')).toEqual([{ userId: PERSON.karim, displayName: 'Karim Corrigé' }]);
     await page.getByRole('button', { name: 'Actions' }).click();
     await page.getByRole('menuitem', { name: 'Changer le visage' }).click();

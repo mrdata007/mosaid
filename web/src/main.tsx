@@ -6,6 +6,9 @@ import './styles/tokens.css';
 import './styles/odoo-metrics.css';
 import './styles/brand-map.css';
 import './styles/base.css';
+import './styles/customer.css';
+import { startAppearance } from './styles/appearance';
+import { showStubs } from './views/replica';
 import { createQueryClient } from './api/query';
 import { cookieTransport } from './api/transport';
 import { App } from './App';
@@ -13,6 +16,11 @@ import { SessionGate } from './auth/SessionGate';
 import { applyDirection, initialLanguage } from './i18n/direction';
 import { i18n, setLanguage } from './i18n';
 import { applyMoLayer } from './mosaid/layer';
+
+if (!showStubs()) {
+  document.documentElement.dataset.customer = '';
+  startAppearance();
+}
 
 const startLang = initialLanguage(window.location.search);
 applyDirection(document, window.location.search, startLang);

@@ -78,6 +78,10 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await expect(page.getByRole('article', { name: 'AO 52/2026' }).getByRole('button', { name: 'Ne plus suivre' })).toBeVisible();
 
   // Analyse: an old result typed by hand, then the figures
+  // The full suite can already have decided tenders in this company.
+  const before = page.waitForResponse((r) => new URL(r.url()).pathname === '/v1/op/marches_reco.patterns' && r.ok());
+  await page.goto('/a/marches/analyse');
+  const { data: totals } = (await (await before).json()) as { data: { won: number; total: number } };
   await page.goto('/a/marches/analyse?tab=anciens');
   await page.getByRole('button', { name: 'Nouveau' }).click();
   const d = page.getByRole('dialog', { name: 'Nouvel ancien résultat' });
@@ -90,7 +94,8 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await d.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('cell', { name: 'Réfection de trottoirs E2E', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Gagné / perdu' }).click();
-  await expect(page.getByText(/^En tout : 0 gagné sur 1 décidés\.$/)).toBeVisible();
+  const wonLabel = totals.won > 1 ? 'gagnés' : 'gagné';
+  await expect(page.getByText(`En tout : ${totals.won} ${wonLabel} sur ${totals.total + 1} décidés.`, { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Prix' }).click();
   await expect(page.getByText(/trop peu pour une médiane/).first()).toBeVisible();
 });

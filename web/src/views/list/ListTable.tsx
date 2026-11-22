@@ -2,6 +2,7 @@
 // optional-columns menu in the last header cell. No total is computed here: group sums are the server's.
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
@@ -47,15 +48,21 @@ const groupId = (key: string | null) => key ?? '\u0000none';
 export function ListTable<Row>(p: ListTableProps<Row>) {
   const { t } = useTranslation('views');
   const label = useLabel();
+  const phone = useMediaQuery('(width < 48em)');
+  // Keep all selected columns, with the identity, state and total first on a narrow display.
+  const columns = phone && !showStubs() && p.columns.length
+    ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
+       ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
+    : p.columns;
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
   // group rows: the label spans up to the first column that carries a server sum
-  const firstSum = p.columns.findIndex((c) => c.groupSum);
-  const span = firstSum < 0 ? p.columns.length + 1 : firstSum + 1;
-  const rest = firstSum < 0 ? [] : p.columns.slice(firstSum);
+  const firstSum = columns.findIndex((c) => c.groupSum);
+  const span = firstSum < 0 ? columns.length + 1 : firstSum + 1;
+  const rest = firstSum < 0 ? [] : columns.slice(firstSum);
   // the flexible column may be a stub hidden in the pilot build (e.g. V-28 Catégorie): then the last column takes the rest
-  const growId = p.columns.some((c) => c.grow) ? null : (p.columns.at(-1)?.id ?? null);
+  const growId = columns.some((c) => c.grow) ? null : (columns.at(-1)?.id ?? null);
 
   const rowKey = (e: KeyboardEvent, id: string, r: Row) => {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);
@@ -67,9 +74,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     return (
       <tr key={id} className="o-list__row" aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
         <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
-          <input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} />
+          <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
-        {p.columns.map((c) => (
+        {columns.map((c) => (
           <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             <Cell col={c} row={r} />
           </td>
@@ -88,7 +95,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     <table className="o-list">
       <colgroup>
         <col className="o-list__col-check" />
-        {p.columns.map((c) => (
+        {columns.map((c) => (
           // width measured on the reference, set through the CSSOM (allowed by the CSP, unlike style attributes in HTML)
           <col key={c.id} style={c.width && !c.grow && c.id !== growId ? { width: `${c.width}px` } : undefined} />
         ))}
@@ -97,16 +104,16 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       <thead>
         <tr>
           <th className="o-list__check">
-            <input
+            <label className="o-list__select"><input
               type="checkbox"
               className="o-check"
               aria-label={t('list.selectAll')}
               // as the reference: unchecked until every row of the page is ticked (no "partly" state)
               checked={all}
               onChange={p.onSelectPage}
-            />
+            /></label>
           </th>
-          {p.columns.map((c) => {
+          {columns.map((c) => {
             const sorted = c.sort && p.sort.field === c.sort ? p.sort.dir : null;
             return (
               <th
@@ -185,7 +192,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         {!p.groups &&
           Array.from({ length: Math.max(0, (p.minRows ?? 0) - p.rows.length) }, (_, i) => (
             <tr key={`blank-${i}`} className="o-list__blank" aria-hidden="true">
-              <td colSpan={p.columns.length + 2} />
+              <td colSpan={columns.length + 2} />
             </tr>
           ))}
       </tbody>

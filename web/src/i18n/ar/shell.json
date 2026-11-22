@@ -1,4 +1,13 @@
 {
+  "appearance": "المظهر",
+  "light": "الوضع الفاتح",
+  "dark": "الوضع الداكن",
+  "rail": "فتح القائمة أو طيها",
+  "back": "رجوع",
+  "navigation": "التنقل",
+  "searchShort": "بحث…",
+  "openApp": "فتح {{name}}",
+  "subscription": "الاشتراك",
   "home": "القائمة الرئيسية",
   "apps": "التطبيقات",
   "legacy": {

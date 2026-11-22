@@ -4,18 +4,9 @@
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { NoticeDialog } from './NoticeDialog';
 import type { Phase } from './session';
-import { S } from './strings';
+import { useTranslation } from 'react-i18next';
 import { useVoiceChat, type AudioDeps } from './useVoiceChat';
 import './voice-chat.css';
-
-const LABEL: Record<Phase, string> = {
-  idle: S.label,
-  connecting: S.connecting,
-  listening: S.listening,
-  thinking: S.thinking,
-  speaking: S.speaking,
-  ending: S.ending,
-};
 
 const MASCOT: Record<Phase, MascotState> = {
   idle: 'idle',
@@ -35,28 +26,36 @@ function MicIcon() {
   );
 }
 
-export function TalkToSaid({ audio }: { audio?: AudioDeps }) {
+export function TalkToSaid({ audio, card = false }: { audio?: AudioDeps; card?: boolean }) {
+  const { t } = useTranslation('accueil');
   const v = useVoiceChat(audio);
   if (!v.shown) return null;
   const { phase, secondsLeft, weak, message } = v.view;
   const active = phase !== 'idle';
   return (
-    <div className="mo-talk" data-phase={phase}>
+    <div className={card ? 'mo-talk design-panel design-said' : 'mo-talk'} data-phase={phase}>
+      {card && <h2>{t('voice.title')}</h2>}
       <Mascot s={MASCOT[phase]} size={40} />
-      <button type="button" className="o-btn o-btn--primary mo-talk__btn" aria-pressed={active} title={active ? S.stop : S.label} onClick={v.tap}>
+      <button
+        type="button"
+        className="o-btn o-btn--primary mo-talk__btn"
+        aria-pressed={active}
+        title={active ? t('voice.stop') : t('voice.idle')}
+        onClick={v.tap}
+      >
         <MicIcon />
         <span className="mo-talk__label" aria-live="polite">
-          {LABEL[phase]}
+          {t(`voice.${phase}`)}
         </span>
       </button>
       {secondsLeft !== null && (
         <span className="mo-talk__countdown" role="timer" aria-live="polite">
-          {S.countdown(secondsLeft)}
+          {t('voice.countdown', { seconds: secondsLeft })}
         </span>
       )}
       {weak && (
         <span className="mo-talk__weak" role="status">
-          {S.weak}
+          {t('voice.weak')}
         </span>
       )}
       {message && !active && (
@@ -64,7 +63,7 @@ export function TalkToSaid({ audio }: { audio?: AudioDeps }) {
           {message}
         </p>
       )}
-      {v.notice && <NoticeDialog acceptLabel={S.noticeAccept} onAccept={v.acceptNotice} onCancel={v.refuseNotice} />}
+      {v.notice && <NoticeDialog acceptLabel={t('voice.noticeAccept')} onAccept={v.acceptNotice} onCancel={v.refuseNotice} />}
     </div>
   );
 }

@@ -43,6 +43,7 @@ for (const rtl of [false, true]) {
 test('baseline: devis kanban grouped by Statut', async ({ page }) => {
   await page.goto('/a/ventes/devis?view=kanban&g=status&f=');
   await settle(page);
+  await expect(page.locator('.o-kanban__card').first()).toBeVisible();
   await expect(page).toHaveScreenshot('devis-kanban-grouped.png');
 });
 

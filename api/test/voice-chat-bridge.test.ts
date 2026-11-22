@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, VoiceBridge, type BrowserLink, type EndReason, type FinishInfo } from '../src/voice-chat/bridge.js';
 import { END_OF_SPEECH_MS, fakeLiveClient, liveClient, LIVE_URL, parseUsage, setupMessage, type LiveSetup, type WsLike } from '../src/voice-chat/live.js';
 
-const SETUP: LiveSetup = { model: 'gemini-3.8-live', voiceName: 'Orus', systemText: 'Tu es Saïd.', tools: [{ name: 'caisses', description: 'Caisses', parameters: { type: 'object', properties: {} } }] };
+const SETUP: LiveSetup = { model: 'gemini-3.8-live', voiceName: 'Orus', systemText: 'Tu es Mosaid IA.', tools: [{ name: 'caisses', description: 'Caisses', parameters: { type: 'object', properties: {} } }] };
 
 function browser(): BrowserLink & { audio: Buffer[]; json: Record<string, unknown>[]; closed: [number, string] | null; queued: number } {
   const b = {
@@ -73,7 +73,7 @@ describe('voice chat bridge', () => {
     expect(b.closed).toEqual([1000, 'user_stop']);
   });
 
-  it('answers a tool call with the read tool result, tells the browser Said is looking', async () => {
+  it('answers a tool call with the read tool result, tells the browser the assistant is looking', async () => {
     const live = fakeLiveClient({ tool: { name: 'caisses', args: { q: 'x' } } });
     const { b, bridge, runTool } = make(live);
     await bridge.start();

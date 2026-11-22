@@ -22,7 +22,7 @@ test.describe('A-01 / A-02 Commandes', () => {
   test('the tile opens Demandes de prix with the KPI header; a tile filters; kanban keeps it, pivot does not', async ({ page }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto('/');
-    await page.getByRole('link', { name: 'Achats' }).click();
+    await page.getByRole('link', { name: 'Achats', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/achats\/demandes$/);
     const kpis = page.getByRole('region', { name: 'Tableau de bord des achats' });
     await expect(kpis.locator('[data-kpi="late"]')).toContainText('1');
@@ -95,7 +95,7 @@ test.describe('A-03 order form', () => {
     await page.goto(`/a/achats/demandes/${FORM_POS.draft}`);
     await expect(page.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     await expect(page.getByRole('textbox', { name: 'Prix unitaire 2' })).toHaveCount(0);
-    await expect(page.getByText(/ancienne ligne, montant saisi/)).toBeVisible();
+    await expect(page.getByText(/ancienne ligne, montant saisi/i)).toBeVisible();
     await page.goto(`/a/achats/bons/${FORM_POS.toBill}`);
     await page.getByRole('button', { name: 'Créer une facture' }).click();
     await page.getByRole('dialog', { name: 'Créer une facture' }).getByRole('button', { name: 'Créer la facture' }).click();

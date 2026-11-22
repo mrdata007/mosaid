@@ -21,10 +21,12 @@ import { ACCUEIL } from '../app';
 import { accueilServer, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
 import { cutObject, dueActivities, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
+import { ordersAggregateFixture } from '../../ventes/commandes.fixtures';
+
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
 function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}) {
-  const transport = fixtureTransport([...first, fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, o)], {
+  const transport = fixtureTransport([...first, ordersAggregateFixture([]), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, o)], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -42,8 +44,8 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
 }
 
 async function tileIds(): Promise<string[]> {
-  const grid = await screen.findByRole('list', { name: 'Chiffres du jour' });
-  return [...grid.querySelectorAll('[data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
+  await screen.findByRole('list', { name: 'Chiffres du jour' });
+  return [...document.querySelectorAll('.o-accueil__grid [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
 }
 const tile = (id: string) => document.querySelector(`[data-tile="${id}"]`) as HTMLElement;
 
@@ -342,7 +344,7 @@ describe('Accueil page', () => {
     renderAt('/a/accueil/accueil', CHECKER_ONLY);
     await waitFor(() => expect(document.querySelector('.o-accueil .o-state--loading')).not.toBeNull());
     await tileIds();
-    expect(document.querySelector('.o-accueil .o-state--loading')).toBeNull();
+    await waitFor(() => expect(document.querySelector('.o-accueil .o-state--loading')).toBeNull());
   });
 
   it('"Ouvrir cette page à la connexion": / sends to Accueil once, then the grid', async () => {
@@ -353,11 +355,15 @@ describe('Accueil page', () => {
     expect(box).toBeChecked();
     await tileIds();
     await router.navigate('/');
-    expect(await screen.findByRole('link', { name: 'Accueil' })).toBeInTheDocument();
+    const grid = await screen.findByRole('region', { name: 'Applications' });
+    expect(within(grid).getByRole('link', { name: 'Accueil' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     await router.navigate('/a/accueil/accueil');
-    await user.click(await screen.findByRole('checkbox', { name: 'Ouvrir cette page à la connexion' }));
-    expect(readHomeStart()).toBe('apps');
+    await tileIds();
+    const preference = await screen.findByRole('checkbox', { name: 'Ouvrir cette page à la connexion' });
+    expect(preference).toBeChecked();
+    await user.click(preference);
+    await waitFor(() => expect(readHomeStart()).toBe('apps'));
   });
 
   it('without the choice, / is the app grid with Accueil first', async () => {

@@ -12,6 +12,8 @@ import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './HomeGrid';
+import { CustomerNav } from './CustomerNav';
+import { ChevronIcon } from '../views/icons-shell';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
@@ -88,7 +90,7 @@ function PhoneMenu({ app }: { app: AppDef }) {
   );
 }
 
-function UserMenu({ onSearch }: { onSearch: () => void }) {
+function UserMenu({ onSearch, extended = false }: { onSearch: () => void; extended?: boolean }) {
   const { t } = useTranslation('shell');
   const s = useSession();
   const initial = (s.displayName ?? '?').trim().charAt(0).toUpperCase() || '?';
@@ -99,9 +101,9 @@ function UserMenu({ onSearch }: { onSearch: () => void }) {
       buttonClassName="o-navbar__item o-navbar__user"
       menuClassName="o-menu"
       button={
-        <span className="o-avatar" aria-hidden="true">
+        <><span className="o-avatar" aria-hidden="true">
           {initial}
-        </span>
+        </span>{extended && <><span className="design-user-name">{s.displayName ?? t('profile')}</span><ChevronIcon /></>}</>
       }
     >
       {(close) => (
@@ -164,6 +166,12 @@ export function Navbar() {
     return () => window.removeEventListener('keydown', open);
   }, []);
 
+  if (!showStubs()) return <>
+    <CustomerNav search={() => setSearching(true)}
+      sections={app && app.id !== 'accueil' && <><AppSections app={app} /><PhoneMenu app={app} /></>}
+      utilities={<><ActivityMenu /><NoticeMenu /><UserMenu extended onSearch={() => setSearching(true)} /></>} />
+    {searching && <Suspense fallback={null}><GlobalSearch onClose={() => setSearching(false)} /></Suspense>}
+  </>;
   return (
     <header className="o-navbar">
       <nav className="o-navbar__nav" aria-label={t('apps')}>

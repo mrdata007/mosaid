@@ -4,7 +4,8 @@
 // stopped, playback closed, socket closed. The audio parts and the start call come in as deps (tests fake
 // them; audio.ts has the browser ones).
 import { MAX_BUFFERED, MicFramer, pcm16ToFloat, resampleLinear, PLAY_RATE, parseServerText, startMessage, STOP_MESSAGE, type ServerMessage } from './protocol';
-import { endReasonMessage, MIC_MISSING, MIC_REFUSED, startErrorMessage } from './strings';
+import { i18n } from '../i18n';
+import { endReasonMessage, startErrorMessage } from './strings';
 
 export type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'ending';
 
@@ -81,8 +82,8 @@ const STOP_GRACE_MS = 1500;
 
 function micMessage(e: unknown): string {
   const name = typeof e === 'object' && e !== null && 'name' in e ? String((e as { name: unknown }).name) : '';
-  if (name === 'SetupError') return endReasonMessage('setup_failed') ?? MIC_REFUSED; // no audio worklet in this browser
-  return name === 'NotFoundError' || name === 'OverconstrainedError' ? MIC_MISSING : MIC_REFUSED;
+  if (name === 'SetupError') return endReasonMessage('setup_failed') ?? i18n.t('accueil:voice.error.refused'); // no audio worklet in this browser
+  return name === 'NotFoundError' || name === 'OverconstrainedError' ? i18n.t('accueil:voice.error.missing') : i18n.t('accueil:voice.error.refused');
 }
 
 export class VoiceChatSession {

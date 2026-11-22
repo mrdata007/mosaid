@@ -1,4 +1,4 @@
-// "Parler à Said": the read tools the live voice may call (plan 2026-11-21 §3.2, slice S2).
+// "Parler à Mosaid IA": the read tools the live voice may call (plan 2026-11-21 §3.2, slice S2).
 // The MCP read tools are reused as they are: registerReadTools() is given a collector instead of an
 // McpServer, and every call still goes through runReadTool (allow-list, stepUp refusal, audit before /
 // after, "no row, no answer"). What changes for voice, through ToolDeps.host:
@@ -46,7 +46,7 @@ export const VOICE_ROWS_MAX = 10;
 export const VOICE_TOOL_TIMEOUT_MS = 10_000;
 export const VOICE_CLIENT_ID = 'mosaid-voice';
 
-export const UNKNOWN_TOOL_SENTENCE = "Cet outil n'existe pas pour Said.";
+export const UNKNOWN_TOOL_SENTENCE = "Cet outil n'existe pas pour Mosaid IA.";
 export const NO_ANSWER_SENTENCE = "Mosaid n'a pas répondu à temps (pas de réponse). Réessayez.";
 
 // ---- the collector -------------------------------------------------------------------------------

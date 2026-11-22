@@ -1,4 +1,4 @@
-// Said's system prompt (plan §3.5 + the rules gate round 3 proved). Pure text checks: no model call.
+// The assistant's system prompt (plan §3.5 + the rules gate round 3 proved). Pure text checks: no model call.
 import { describe, expect, it } from 'vitest';
 import { casablancaDate, systemPrompt } from '../src/voice-chat/prompt.js';
 
@@ -10,6 +10,12 @@ describe('systemPrompt', () => {
     expect(casablancaDate(NOW)).toBe('dimanche 22 novembre 2026');
     expect(p()).toContain('« Atlas Matériaux SARL »');
     expect(p()).toContain('dimanche 22 novembre 2026');
+  });
+
+  it.each(['fr', 'ary'] as const)('gives the spoken name for each reply language with the %s default', (language) => {
+    const prompt = p({ language });
+    expect(prompt).toContain('« Mosaid IA » en français');
+    expect(prompt).toContain('« مساعدك الذكي » en arabe standard comme en darija marocaine');
   });
 
   it('a company name cannot add a line to the prompt', () => {
