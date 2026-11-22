@@ -1,6 +1,6 @@
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
-import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
@@ -66,18 +66,22 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const navigate = useNavigate();
   const label = useLabel();
   const ownerFilters = usePlan()?.isOwner ? action.ownerFilters : undefined;
-  const selectedAction = useMemo(() => ownerFilters && action.list
-    ? { ...action, list: { ...action.list, search: { ...action.list.search, defaultFilters: ownerFilters } } }
-    : action, [action, ownerFilters]);
-  const state = useMemo(() => parseViewState(params), [params]);
+  const state = useMemo(() => {
+    const parsed = parseViewState(params);
+    return parsed.filters === null && ownerFilters ? { ...parsed, filters: ownerFilters } : parsed;
+  }, [params, ownerFilters]);
   const view = state.view && (action.views as string[]).includes(state.view) ? (state.view as ViewType) : (action.views[0] ?? null);
   const base = `/a/${app.id}/${actionId}`;
   // Where the record was opened from (the list with its filters and page); a deep link falls back to the action.
   const from = typeof (location.state as { from?: unknown } | null)?.from === 'string' ? (location.state as { from: string }).from : base;
 
   const setState = useCallback(
-    (next: ViewState, opts: { replace?: boolean } = {}) => setParams(serializeViewState(next), { replace: opts.replace ?? false }),
-    [setParams],
+    (next: ViewState, opts: { replace?: boolean } = {}) => {
+      // Paging or switching views keeps the implicit default out of the URL. A user selection has its own array.
+      const explicit = next.filters === ownerFilters ? { ...next, filters: null } : next;
+      return setParams(serializeViewState(explicit), { replace: opts.replace ?? false });
+    },
+    [setParams, ownerFilters],
   );
   const openRecord = useCallback(
     (id: string, ids?: string[]) => navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}`, ids } }),
@@ -97,8 +101,8 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const title = label(action.titleKey);
   const value = useMemo<ActionValue>(() => {
     const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
-    return { app, actionId, action: selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
-  }, [app, actionId, selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
+    return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
+  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
@@ -151,7 +155,13 @@ function ActionBody() {
 type ScreenProps = { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null };
 
 function WithScreens(props: ScreenProps) {
-  const screens = loadedScreens(props.app, props.actionId) ?? use(screensOf(props.app, props.actionId));
+  // The boundary is keyed by app and action. Keep the same reader while its form is mounted.
+  const [readyOnEntry] = useState(() => loadedScreens(props.app, props.actionId));
+  return readyOnEntry ? <LoadedAction {...props} screens={readyOnEntry} /> : <AwaitScreens {...props} />;
+}
+
+function AwaitScreens(props: ScreenProps) {
+  const screens = use(screensOf(props.app, props.actionId));
   return <LoadedAction {...props} screens={screens} />;
 }
 

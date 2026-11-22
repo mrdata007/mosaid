@@ -38,7 +38,8 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { DocTypeField, docTypeName, docTypeOf, docTypeValue, type DocTypeValue } from '../documents/Inspector';
 import { grants } from '../permissions';
 import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, readyKey, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
-import { DeadlineChip, mk, mt, Refusal, Row, RowActions, useWrite } from './ui';
+import { RowActions } from './row-actions';
+import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
 const editable = (rec: Tender) => rec.canManage && !isReadOnly(rec.stage);

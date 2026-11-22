@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { chatterServer, DEMO_ACTIVITY_TYPES } from '../../../apps/chatter-fixtures';
-import { DEMO_USER_ID } from '../../../apps/fixtures';
+import { DEMO_USER_ID, planFixtures } from '../../../apps/fixtures';
 import { aggregateFixture, answerAggregate, calendarFixture, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -44,7 +44,7 @@ const QUOTES = demoQuotes();
 
 function renderView(path: string, ops: FixtureEntry[] = []) {
   const base = [quotesFixture(QUOTES), aggregateFixture(QUOTES), calendarFixture(QUOTES)].filter((b) => !ops.some((o) => o.op === b.op));
-  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), ...base, ...ops], {
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), ...planFixtures(), ...base, ...ops], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
