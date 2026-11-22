@@ -34,6 +34,17 @@ const isDesktop = () => test.info().project.name === 'desktop';
 const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path === `/v1/op/${name}`);
 
 test.describe('PR-01 Projets', () => {
+  test('explains read access before a salesperson can start creating a project', async ({ page }) => {
+    const seen = await projets(page, { role: 'ventes' });
+    for (const query of ['', '?g=status', '?new=1']) {
+      await page.goto('/a/projet/projets' + query);
+      await expect(page.getByText(/Vous pouvez consulter les projets/)).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Nouveau', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(ops(seen, 'projects.create')).toHaveLength(0);
+  });
+
   test('the tile opens the project cards; a card opens its board', async ({ page }) => {
     await projets(page);
     await page.goto('/');
