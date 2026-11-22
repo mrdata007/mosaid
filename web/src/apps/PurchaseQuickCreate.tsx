@@ -5,26 +5,26 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../api/query';
 import { Dialog } from '../views/dialog/Dialog';
-import type { Many2OneCreateProps, Many2OneSource } from '../views/form/types';
+import type { Many2OneSource, Option } from '../views/form/types';
 import { ErrorState } from '../views/states/states';
 
 type Kind = 'supplier' | 'item' | 'unit';
 
-function CreateRecord({ kind, initialName, onCreated, onClose }: Many2OneCreateProps & { kind: Kind }) {
+function useCreateRecord(kind: Kind, onCreated: (option: Option) => void) {
   const { t } = useTranslation('views');
   const client = useApiClient();
   const cache = useQueryClient();
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState<string | null>(null);
   const [unit, setUnit] = useState('');
   const [unitCode, setUnitCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const units = useOp(unitsList, {}, { enabled: kind === 'item' });
+  const units = useOp(unitsList, {}, { enabled: kind === 'item' && name !== null });
   const firstUnit = kind === 'item' && units.data?.length === 0;
   const unitId = unit || (units.data?.length === 1 ? units.data[0]!.id : '');
-  const ready = name.trim() && (kind !== 'item' || (firstUnit ? unitCode.trim() : unitId));
+  const ready = name?.trim() && (kind !== 'item' || (firstUnit ? unitCode.trim() : unitId));
   async function save() {
-    if (!ready || busy) return;
+    if (name === null || !ready || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -45,6 +45,7 @@ function CreateRecord({ kind, initialName, onCreated, onClose }: Many2OneCreateP
       const keys = kind === 'item' ? ['items.list', 'stock.items'] : kind === 'supplier' ? ['suppliers.list'] : [unitsList.name];
       await Promise.all(keys.map((key) => cache.invalidateQueries({ queryKey: [key] })));
       onCreated({ value: result.id, label: name.trim() });
+      setName(null);
     } catch (failure) {
       setError(failure);
       if (firstUnit) void units.refetch();
@@ -52,8 +53,14 @@ function CreateRecord({ kind, initialName, onCreated, onClose }: Many2OneCreateP
       setBusy(false);
     }
   }
-  return createPortal(
-    <Dialog title={t(`creation.${kind}`)} onClose={() => { if (!busy) onClose(); }}
+  function openCreate(initial: string) {
+    setName(initial);
+    setUnit('');
+    setUnitCode('');
+    setError(null);
+  }
+  const dialog = name !== null && createPortal(
+    <Dialog title={t(`creation.${kind}`)} onClose={() => { if (!busy) setName(null); }}
       buttons={[{ label: t('form.save'), primary: true, disabled: busy || !ready, onClick: () => void save() }]}>
       <label>{t(kind === 'unit' ? 'creation.unitCode' : 'creation.name')}
         <input className="o-field__input" value={name} maxLength={kind === 'unit' ? 40 : 120} onChange={(e) => setName(e.target.value)} />
@@ -69,9 +76,21 @@ function CreateRecord({ kind, initialName, onCreated, onClose }: Many2OneCreateP
       {kind === 'item' && units.isError && <ErrorState error={units.error} onRetry={() => void units.refetch()} />}
       {error != null && <ErrorState error={error} />}
     </Dialog>, document.body);
+  return { openCreate, dialog };
 }
 
-type Create = NonNullable<Many2OneSource['create']>;
-export const newSupplier: Create = { permission: 'partners.edit', label: 'views:creation.supplier', help: 'views:creation.askSupplier', dialog: (props) => <CreateRecord {...props} kind="supplier" /> };
-export const newItem: Create = { permission: 'catalog.edit', label: 'views:creation.item', help: 'views:creation.askItem', dialog: (props) => <CreateRecord {...props} kind="item" /> };
-export const newUnit: Create = { permission: 'catalog.edit', label: 'views:creation.unit', help: 'views:creation.askUnit', dialog: (props) => <CreateRecord {...props} kind="unit" /> };
+const creation: Record<Kind, NonNullable<Many2OneSource['create']>> = {
+  supplier: { permission: 'partners.edit', label: 'views:creation.supplier', help: 'views:creation.askSupplier' },
+  item: { permission: 'catalog.edit', label: 'views:creation.item', help: 'views:creation.askItem' },
+  unit: { permission: 'catalog.edit', label: 'views:creation.unit', help: 'views:creation.askUnit' },
+};
+
+export function purchasePicker(kind: Kind, source: Many2OneSource): Many2OneSource {
+  return {
+    create: creation[kind],
+    useOptions(text, onCreated) {
+      const choices = source.useOptions(text, onCreated);
+      return { ...choices, ...useCreateRecord(kind, onCreated) };
+    },
+  };
+}

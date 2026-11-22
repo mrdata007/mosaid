@@ -1,6 +1,6 @@
 // A form screen is data too (plan W11): a FormDef says which fields, lines, buttons, steps and totals a
 // record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
 import type { PermissionCode } from '../../apps/permissions';
@@ -16,15 +16,14 @@ export interface Option {
 }
 
 /** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
-export interface Many2OneCreateProps {
-  initialName: string;
-  onCreated: (option: Option) => void;
-  onClose: () => void;
-}
-
 export interface Many2OneSource {
-  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey; dialog: ComponentType<Many2OneCreateProps> };
-  useOptions: (text: string) => { options: Option[]; loading: boolean };
+  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey };
+  useOptions: (text: string, onCreated: (option: Option) => void) => {
+    options: Option[];
+    loading: boolean;
+    openCreate?: (name: string) => void;
+    dialog?: ReactNode;
+  };
 }
 
 export interface FieldDef<D, R> {

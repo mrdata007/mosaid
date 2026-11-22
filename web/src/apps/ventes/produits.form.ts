@@ -16,7 +16,7 @@ import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { formatQty } from '../../views/list/widgets';
 import { useUnitOptions } from './devis.form';
-import { newUnit } from '../PurchaseQuickCreate';
+import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
 import { ProductSalePanel } from './wholesale/ProductSalePanel';
 
@@ -90,14 +90,13 @@ export function useProduct(id: string | null) {
   };
 }
 
-const unitSource = {
-  create: newUnit,
+const unitSource = purchasePicker('unit', {
   useOptions(text: string) {
     const options = useUnitOptions();
     const t = text.trim().toLowerCase();
     return { options: t ? options.filter((o) => o.label.toLowerCase().includes(t)) : options, loading: false };
   },
-};
+});
 
 type F = FieldDef<ProductDraft, Product>;
 type Key = F['labelKey'];

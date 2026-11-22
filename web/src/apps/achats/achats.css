@@ -177,3 +177,15 @@
   gap: 12px;
   align-items: baseline;
 }
+
+@media (width < 32em) {
+  .o-field[data-field="supplier"]:has(.o-m2o:focus-within) { grid-template-columns: minmax(0, 1fr); }
+  .o-field[data-field="supplier"] .o-m2o__option,
+  .o-field[data-field="supplier"] .o-m2o__list button {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

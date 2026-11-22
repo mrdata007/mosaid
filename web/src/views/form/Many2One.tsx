@@ -34,10 +34,8 @@ export function Many2One({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const query = text ?? '';
-  const { options, loading } = source.useOptions(open ? query : '');
   const granted = usePermissions();
   const translate = useLabel();
-  const [newName, setNewName] = useState<string | null>(null);
   const create = source.create;
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -54,6 +52,8 @@ export function Many2One({
     setText(null);
     setOpen(false);
   };
+
+  const { options, loading, openCreate, dialog } = source.useOptions(open ? query : '', pick);
 
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown') {
@@ -112,14 +112,11 @@ export function Many2One({
       />
       {/* V-04: a small teal triangle at the end of the underline (drawn with borders, as the reference) */}
       <span className="o-m2o__caret" aria-hidden="true" />
-      {create && granted.has(create.permission) && (
+      {create && openCreate && granted.has(create.permission) && (
         <button type="button" className="o-btn o-btn--secondary" onMouseDown={(e) => e.preventDefault()}
-          onClick={() => { setNewName(query.trim()); setOpen(false); }}>{translate(create.label)}</button>
+          onClick={() => { openCreate(query.trim()); setOpen(false); }}>{translate(create.label)}</button>
       )}
-      {create && newName !== null && granted.has(create.permission) && (
-        <create.dialog initialName={newName} onClose={() => setNewName(null)}
-          onCreated={(option) => { pick(option); setNewName(null); }} />
-      )}
+      {create && granted.has(create.permission) && dialog}
       {open && (
         <ul id={listId} role="listbox" className="o-m2o__list">
           {options.map((o, i) => (

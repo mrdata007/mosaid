@@ -26,7 +26,7 @@ import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { MoneyEvent, refusalOf } from '../comptabilite/money';
-import { newItem, newSupplier } from '../PurchaseQuickCreate';
+import { purchasePicker } from '../PurchaseQuickCreate';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
 import { useUnitOptions, useVatOptions } from '../ventes/devis.form';
@@ -188,8 +188,7 @@ export async function savePo(client: ApiClient, d: PoDraft, rec: PurchaseOrder |
 // ---- choices ------------------------------------------------------------------------------------------
 
 /** The catalogue's active items; typing narrows by code or name. */
-const items: Many2OneSource = {
-  create: newItem,
+const items: Many2OneSource = purchasePicker('item', {
   useOptions(text) {
     const q = useOp(itemsList, {});
     const t = text.trim().toLowerCase();
@@ -197,7 +196,7 @@ const items: Many2OneSource = {
     const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
     return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
   },
-};
+});
 
 // ---- states, buttons, smart buttons -------------------------------------------------------------------
 
@@ -358,7 +357,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }),
       // purchase_orders.update has no supplier: it is chosen once
       readOnly: (r) => r !== null,
-      source: { ...suppliers, create: newSupplier },
+      source: purchasePicker('supplier', suppliers),
     },
     { id: 'supplierRef', labelKey: k('fields.supplierRef'), widget: 'char', get: (d) => d.supplierRef, set: (d, v) => ({ ...d, supplierRef: String(v ?? '') }) },
   ],
