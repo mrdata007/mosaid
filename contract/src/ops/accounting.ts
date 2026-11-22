@@ -114,6 +114,7 @@ export const billsGet = defineOp({
   output: BillRow.extend({
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
+    correctsId: Id.nullable().optional(),
     /** 0074: what the supplier owes us when credit notes exceed what was left (null as openCentimes). */
     creditCentimes: z.number().int().nullable(),
     /** Allocations on this bill, released ones included (empty without supplier_payments.view). */
@@ -142,6 +143,8 @@ export const billsGet = defineOp({
       .nullable(),
     lines: z.array(
       z.strictObject({
+        id: Id.optional(),
+        originalLineId: Id.nullable().optional(),
         position: z.number().int(),
         itemId: Id.nullable(),
         /** A proposal may still miss any of these (needs_check). */
