@@ -57,7 +57,7 @@ jobs:
           git push origin "$branch"
           gh pr create --base main --head "$branch" \
             --title "Screenshot baselines from GitHub (run ${GITHUB_RUN_ID})" \
-            --body "Made by the Screenshots workflow on windows-latest: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Look at each changed picture before merging."
+            --body "Made by the Screenshots workflow on windows-latest: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Look at each changed picture before merging."             || echo "::warning::Branch $branch is pushed but the pull request could not be opened (Settings -> Actions -> General -> allow GitHub Actions to create pull requests). Open it from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch"
       - name: Fail if the screen tests failed for another reason
         shell: bash
         run: test "${E2E_EXIT:-0}" = "0"
