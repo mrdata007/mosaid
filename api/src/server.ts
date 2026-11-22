@@ -202,7 +202,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (status === 413) return reply.code(413).send({ code: 'too_large' });
     if (status >= 400 && status < 500) return reply.code(400).send({ code: 'invalid_input' });
     const mapped = mapDbError(err);
-    if (mapped) return reply.code(mapped.status).send({ code: mapped.code });
+    if (mapped) return reply.code(mapped.status).send(mapped.detail ? { code: mapped.code, detail: mapped.detail } : { code: mapped.code });
     // Log only the kind of error and the request id; the message may carry SQL or user input.
     req.log.error({ errCode: typeof e.code === 'string' ? e.code : 'unknown' }, 'internal_error');
     return reply.code(500).send({ code: 'internal', requestId: req.id });
