@@ -100,6 +100,12 @@ export interface EinvoiceDocumentDiscount {
   vatExemptionNote?: string | null;
 }
 
+export interface RasCertificate {
+  certificateReference: string;
+  withheldOn: string;
+  amountCentimes: number;
+}
+
 export interface EinvoiceInput {
   kind: 'invoice' | 'credit_note' | 'opening';
   status: 'draft' | 'posted' | 'cancelled';
@@ -141,8 +147,9 @@ export interface EinvoiceInput {
   /** Décompte holdbacks: unsupported in F1 (throws `einvoice_holdback_unsupported`). */
   hasUnmappedHoldback?: boolean;
   holdbacks?: readonly EinvoiceHoldback[] | null;
-  /** VAT withheld at source in centimes: unsupported in F1 (throws `einvoice_holdback_unsupported`). */
+  /** Optional control total for the documented VAT withheld at source. */
   vatWithheldCentimes?: number | null;
   /** Verified Art. 117 certificate, independent of contractual holdbacks. */
-  rasWithholding?: { certificateReference: string; withheldOn: string; amountCentimes: number } | null;
+  rasWithholdings?: readonly RasCertificate[];
+  rasWithholding?: RasCertificate | null;
 }

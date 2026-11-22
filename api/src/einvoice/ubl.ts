@@ -413,24 +413,24 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     throw new EinvoiceError('einvoice_unsupported_kind', `Unsupported invoice kind "${input.kind}"`);
   }
 
-  // 3. Refuse décompte holdbacks and VAT withheld at source (F2, waiting for DGI spec).
-  if (
-    input.hasUnmappedHoldback || (input.holdbacks && input.holdbacks.length > 0) ||
-    (input.vatWithheldCentimes !== null &&
-      input.vatWithheldCentimes !== undefined &&
-      input.vatWithheldCentimes !== 0 && !input.rasWithholding)
-  ) {
-    throw new EinvoiceError(
-      'einvoice_holdback_unsupported',
-      'Décompte holdbacks and VAT withheld at source are not mapped until DGI publishes its specification',
-    );
+  const certificates = input.rasWithholdings ?? (input.rasWithholding ? [input.rasWithholding] : []);
+  if (input.rasWithholding && input.rasWithholdings) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Conflicting Art. 117 certificate inputs');
   }
-
-  const ras = input.rasWithholding;
-  if (ras && (input.kind !== 'invoice' || !nonEmpty(ras.certificateReference) || !isValidIsoDate(ras.withheldOn)
-    || !Number.isSafeInteger(ras.amountCentimes) || ras.amountCentimes <= 0 || ras.amountCentimes > input.vatCentimes
-    || (input.vatWithheldCentimes != null && input.vatWithheldCentimes !== ras.amountCentimes))) {
-    throw new EinvoiceError('einvoice_invalid_input', 'Invalid Art. 117 VAT withholding certificate');
+  if (input.hasUnmappedHoldback || input.holdbacks?.length || (input.vatWithheldCentimes && !certificates.length)) {
+    throw new EinvoiceError('einvoice_holdback_unsupported', 'The deduction requires reconciled withholding evidence');
+  }
+  let withheld = 0;
+  for (const certificate of certificates) {
+    if (input.kind !== 'invoice' || !nonEmpty(certificate.certificateReference) || !isValidIsoDate(certificate.withheldOn)
+      || !Number.isSafeInteger(certificate.amountCentimes) || certificate.amountCentimes <= 0) {
+      throw new EinvoiceError('einvoice_invalid_input', 'Invalid Art. 117 VAT withholding certificate');
+    }
+    withheld += certificate.amountCentimes;
+  }
+  if (!Number.isSafeInteger(withheld) || withheld > input.vatCentimes ||
+      (input.vatWithheldCentimes != null && input.vatWithheldCentimes !== withheld)) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Art. 117 certificate total does not reconcile');
   }
 
   // 4. Validate required stored fields.
@@ -603,7 +603,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     out.push(tag('  ', 'cbc:InvoiceTypeCode', DGI_PROFILE.documentTypeCodes.invoice));
   }
 
-  if (ras) out.push(tag('  ', 'cbc:Note', `Art. 117 CGI – RAS TVA – ${ras.certificateReference} (${ras.withheldOn})`));
+  for (const ras of certificates) out.push(tag('  ', 'cbc:Note', `Art. 117 CGI – RAS TVA – ${ras.certificateReference} (${ras.withheldOn})`));
   out.push(tag('  ', 'cbc:DocumentCurrencyCode', currency));
   out.push(tag('  ', 'cbc:LineCountNumeric', String(input.lines.length)));
 
@@ -654,9 +654,9 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   out.push(...renderTaxSubtotals(input.vatTotals, input.lines, taxableBases, currency, '    '));
   out.push('  </cac:TaxTotal>');
 
-  if (ras) {
+  if (withheld > 0) {
     out.push('  <cac:WithholdingTaxTotal>');
-    out.push(tag('    ', 'cbc:TaxAmount', centimesToDecimal(ras.amountCentimes), { currencyID: currency }));
+    out.push(tag('    ', 'cbc:TaxAmount', centimesToDecimal(withheld), { currencyID: currency }));
     out.push('  </cac:WithholdingTaxTotal>');
   }
 
@@ -670,7 +670,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   if (documentDiscountTotal > 0) {
     out.push(tag('    ', 'cbc:AllowanceTotalAmount', centimesToDecimal(documentDiscountTotal), { currencyID: currency }));
   }
-  out.push(tag('    ', 'cbc:PayableAmount', centimesToDecimal(input.ttcCentimes - (ras?.amountCentimes ?? 0)), { currencyID: currency }));
+  out.push(tag('    ', 'cbc:PayableAmount', centimesToDecimal(input.ttcCentimes - withheld), { currencyID: currency }));
   out.push('  </cac:LegalMonetaryTotal>');
 
   // Lines

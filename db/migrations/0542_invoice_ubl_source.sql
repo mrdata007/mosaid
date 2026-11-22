@@ -10,6 +10,24 @@ ALTER FUNCTION app.ubl_has_holdback(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.ubl_has_holdback(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.ubl_has_holdback(uuid) TO app_user;
 
+-- The ledger installation owns the certificate register. A main-only installation has no certificates.
+CREATE FUNCTION app.ubl_ras_certificates(p_invoice uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
+DECLARE certificates jsonb;
+BEGIN
+  PERFORM app.require_permission('sales.view');
+  IF to_regclass('public.ledger_vat_withholdings') IS NULL THEN RETURN '[]'::jsonb; END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('certificateReference',w.certificate_ref,
+    'withheldOn',w.withheld_on,'amountCentimes',w.amount_centimes) ORDER BY w.withheld_on,w.id),'[]'::jsonb)
+    INTO certificates FROM public.ledger_vat_withholdings w
+    WHERE w.company_id=app.current_company_id() AND w.invoice_id=p_invoice AND w.cancelled_on IS NULL;
+  IF jsonb_array_length(certificates)>0 THEN PERFORM app.require_permission('ledger.view'); END IF;
+  RETURN certificates;
+END $$;
+ALTER FUNCTION app.ubl_ras_certificates(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.ubl_ras_certificates(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.ubl_ras_certificates(uuid) TO app_user;
+
 CREATE FUNCTION app.invoice_ubl_source(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,app,public,pg_temp AS $$
 BEGIN
@@ -29,7 +47,7 @@ BEGIN
         WHERE l.company_id=i.company_id AND l.invoice_id=i.id),'[]'),
       'vatTotals',coalesce((SELECT jsonb_agg(jsonb_build_object('vatRateBp',t.vat_rate_bp,'htCentimes',t.ht_centimes,'vatCentimes',t.vat_centimes) ORDER BY t.vat_rate_bp)
         FROM public.invoice_vat_totals t WHERE t.invoice_id=i.id),'[]'),
-      'hasUnmappedHoldback',app.ubl_has_holdback(i.id))
+      'hasUnmappedHoldback',app.ubl_has_holdback(i.id),'rasWithholdings',app.ubl_ras_certificates(i.id))
     FROM public.invoices i LEFT JOIN public.invoices original ON original.company_id=i.company_id AND original.id=i.corrects_invoice_id
     WHERE i.company_id=app.current_company_id() AND i.id=p_id
   );
