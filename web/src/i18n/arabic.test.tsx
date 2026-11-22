@@ -88,6 +88,16 @@ describe('Arabic language switch & RTL direction', () => {
     expect(initialLanguage('?lang=ar', ['fr'])).toBe('ar');
   });
 
+  it('starts a new Arabic phone in RTL and offers French before sign-in', async () => {
+    localStorage.clear();
+    expect(initialLanguage('', ['ar-MA', 'fr'])).toBe('ar');
+    await setLanguage('ar', document, '');
+    render(<SessionGate transport={fixtureTransport([], { 'GET /v1/web/session': { status: 200, body: { state: 'no_device' } } })} queryClient={createQueryClient()}><span /></SessionGate>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Français' }));
+    await waitFor(() => expect(document.documentElement.dir).toBe('ltr'));
+    expect(initialLanguage('', ['ar-MA'])).toBe('fr');
+  });
+
   it('setLanguage("ar") sets dir="rtl", lang="ar", translates keys, and persists; setLanguage("fr") restores ltr', async () => {
     await setLanguage('ar', document, '');
     expect(document.documentElement.dir).toBe('rtl');
