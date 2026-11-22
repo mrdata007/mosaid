@@ -372,7 +372,7 @@ export function SheetsPage() {
             {q.data.map((r) => (
               <tr key={r.id} className="o-list__row o-pt-click" tabIndex={0} data-sheet={r.id} onClick={() => openRow(r)} onKeyDown={rowKey(() => openRow(r))}>
                 <td className="o-list__cell">
-                  <span dir="ltr">{dayLabel(r.workDate)}</span>
+                  <bdi>{dayLabel(r.workDate)}</bdi>
                 </td>
                 <td className="o-list__cell">
                   {r.projectName}

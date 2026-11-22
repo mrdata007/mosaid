@@ -1,12 +1,14 @@
 // Pointage pure helpers: the day window, the marks sent by sheet_save (stable order = same event id), the site's
 // team on the grid, the refusals (four eyes), the event-id rule, the photo checks, the CIN in the note, months.
 import { afterEach, describe, expect, it } from 'vitest';
+import { i18n } from '../../../i18n';
 import { ApiFailure } from '../../../api/errors';
 import { fixtureTransport } from '../../../api/transport';
 import { fileKey, resetPending, uploadPhoto, withEvent } from '../events';
 import { photoUploadRoute } from '../fixtures';
 import {
   countMarks,
+  dayLabel,
   daysInput,
   faces,
   formatMinutes,
@@ -175,6 +177,17 @@ describe('photos and identity', () => {
 });
 
 describe('months and minutes', () => {
+  it('shows the Arabic weekday and month and keeps the numeric date in reading order', async () => {
+    const previous = i18n.language;
+    try {
+      await i18n.changeLanguage('ar');
+      expect(dayLabel('2026-11-18')).toBe('الأربعاء \u206618/11\u2069');
+      expect(monthLabel({ year: 2026, month: 11 })).toBe('نونبر 2026');
+    } finally {
+      await i18n.changeLanguage(previous);
+    }
+  });
+
   it('parse, shift, label', () => {
     expect(parseMonth('2026-02', NOW)).toEqual({ year: 2026, month: 2 });
     expect(parseMonth('2026-13', NOW)).toEqual({ year: 2026, month: 11 });
