@@ -30,6 +30,20 @@ COPY contract/src contract/src
 COPY db/src db/src
 COPY db/migrations db/migrations
 COPY api/src api/src
+COPY pyproject.toml .
+# Worker libraries and French/Arabic OCR live in the API image. A lean development build can
+# set MARCHES_LAYOUT=0; normal builds preload the table and layout models for offline requests.
+ARG MARCHES_LAYOUT=1
+ENV MARCHES_PYTHON=/opt/marches/bin/python DOCLING_ARTIFACTS_PATH=/opt/marches/models
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv tesseract-ocr-fra tesseract-ocr-ara \
+    && rm -rf /var/lib/apt/lists/* && python3 -m venv /opt/marches \
+    && if [ "$MARCHES_LAYOUT" = 1 ]; then \
+         /opt/marches/bin/pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu \
+         && /opt/marches/bin/pip install --no-cache-dir '.[layout]' \
+         && /opt/marches/bin/docling-tools models download --output-dir /opt/marches/models layout tableformer; \
+       else /opt/marches/bin/pip install --no-cache-dir .; fi
+ARG MARCHES_VECTORS=0
+RUN if [ "$MARCHES_VECTORS" = 1 ]; then /opt/marches/bin/pip install --no-cache-dir '.[multilingual,vectors]'; fi
 # Code + every pack folder; tests left out by api.Dockerfile.dockerignore.
 COPY knowledge/ knowledge/
 COPY deploy/scripts/ops /srv/deploy

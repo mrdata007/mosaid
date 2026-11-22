@@ -19,6 +19,7 @@ import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
 import { registerBankPreview } from './bank/preview.js';
+import { registerMarchesRoutes } from './marches/routes.js';
 import { registerImportRoutes } from './imports/routes.js';
 import { IMPORT_TARGETS } from './imports/targets/index.js';
 import type { AnyImportTarget } from './imports/targets/types.js';
@@ -275,6 +276,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       readIpMax: config.opIpMax,
       masterKey: config.filesMasterKey ?? null,
     });
+  });
+
+  void app.register(async scope => {
+    registerMarchesRoutes(scope, { pool: deps.db, sessions, now, cookies, uploadIpMax: config.filesIpMax });
   });
 
   // Excel / CSV imports (0195): raw-bytes upload in its own scope (everything checked before the body),

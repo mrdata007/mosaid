@@ -149,6 +149,8 @@ export const AUDITED_TABLES = [
 
 // Tables with money columns that are deliberately NOT audited, and why.
 const NOT_AUDITED: Record<string, string> = {
+  tender_pv_lots: 'immutable lot snapshots linked to the original PV, its hash, time and uploader (0280)',
+  tender_pv_bids: 'immutable evidence linked to an archived PV lot; a new PV appends a revision (0280)',
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
   run_step_totals: 'written once at close; the close is an audited production_runs row',

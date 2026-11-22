@@ -470,7 +470,7 @@ export const TENDERS_ENTRIES = [
     map: ok,
   }),
   registerOp(tenderLinesImport, {
-    sql: `SELECT app.tender_lines_import($1, $2, $3::jsonb) AS added`,
+    sql: 'SELECT app.tender_lines_import_reviewed($1,$2,$3::jsonb) AS added',
     params: (i) => [i.tenderId, i.lotId, JSON.stringify(i.lines.map((l) => JSON.parse(jsonOf(l)) as unknown))],
     guard: { permission: 'tenders.manage' },
     map: (rows) => ({ added: int(col(rows, 'added') ?? 0) }),

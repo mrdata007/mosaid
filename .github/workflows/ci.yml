@@ -39,6 +39,15 @@ jobs:
         run: |
           for p in contract knowledge db api; do (cd $p && npm ci); done
           if [ "${{ matrix.pkg }}" = web ]; then (cd web && npm ci); fi
+      - uses: actions/setup-python@v5
+        if: matrix.pkg == 'api'
+        with:
+          python-version: '3.12'
+      - name: Offline Marchés worker tests
+        if: matrix.pkg == 'api'
+        run: |
+          python -m pip install '.[test]'
+          python -m pytest -v
       - name: Typecheck
         working-directory: ${{ matrix.pkg }}
         run: npx tsc --noEmit -p .
@@ -78,6 +87,13 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install (the server packages read each other's sources)
         run: for p in contract knowledge db api; do (cd $p && npm ci); done
+      - uses: actions/setup-python@v5
+        if: matrix.pkg == 'api'
+        with:
+          python-version: '3.12'
+      - name: Install Marchés worker
+        if: matrix.pkg == 'api'
+        run: python -m pip install .
       - name: Tests (PG16)
         working-directory: ${{ matrix.pkg }}
         run: npx vitest run --maxWorkers=2 --hookTimeout=180000

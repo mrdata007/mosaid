@@ -116,7 +116,7 @@ export class PoliteFetcher {
     }
   }
 
-  private async raw(u: URL, form?: string): Promise<{ status: number; location: string | null; body: string | null } | { stop: StopReason }> {
+  private async raw(u: URL, form?: string): Promise<{ status: number; location: string | null; body: string | null; bytes?: Buffer } | { stop: StopReason }> {
     if (this.requests >= this.limits.maxRequests) return { stop: 'budget_reached' };
     if (this.last !== null) {
       const wait = this.last + this.limits.minIntervalMs - this.clock.now().getTime();
@@ -126,7 +126,7 @@ export class PoliteFetcher {
     this.requests++;
     this.last = this.clock.now().getTime();
     try {
-      const headers: Record<string, string> = { 'User-Agent': this.agent, Accept: 'text/html,text/plain;q=0.9', 'Accept-Language': 'fr' };
+      const headers: Record<string, string> = { 'User-Agent': this.agent, Accept: 'text/html,application/pdf,text/plain;q=0.9', 'Accept-Language': 'fr' };
       // The session cookie only matters to the page-turning form: kept and sent only when it is allowed.
       const cookies = this.override?.pagerForm === true;
       if (cookies && this.cookies.size > 0) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
@@ -143,7 +143,7 @@ export class PoliteFetcher {
       if (len > this.limits.maxPageBytes) return { status: -1, location: null, body: null };
       const buf = await res.arrayBuffer();
       if (buf.byteLength > this.limits.maxPageBytes) return { status: -1, location: null, body: null };
-      return { status: res.status, location: res.headers.get('location'), body: new TextDecoder('utf-8').decode(buf) };
+      return { status: res.status, location: res.headers.get('location'), body: new TextDecoder('utf-8').decode(buf), bytes: Buffer.from(buf) };
     } catch {
       return { status: -1, location: null, body: null };
     } finally {
@@ -192,6 +192,21 @@ export class PoliteFetcher {
 
   /** A page of the portal, robots.txt obeyed at every hop. */
   async get(path: string): Promise<GetResult> {
+    const r = await this.document(path);
+    return r.kind === 'ok' ? { kind: 'ok', body: r.body, url: r.url } : r;
+  }
+
+  /** Preserve original PDF/HTML bytes for hashing. Back off on transient errors; refusal always stops. */
+  async getDocument(path: string) {
+    let result = await this.document(path);
+    for (let retry = 0; retry < 2 && result.kind === 'error' && (result.status === null || [500,502,503,504].includes(result.status)); retry++) {
+      await this.clock.sleep(this.limits.minIntervalMs * 2 ** (retry + 1));
+      result = await this.document(path);
+    }
+    return result;
+  }
+
+  private async document(path: string): Promise<Exclude<GetResult, {kind:'ok'}> | {kind:'ok'; body:string; bytes:Buffer; url:string}> {
     const first = portalUrl(path);
     if (!first) return { kind: 'stop', reason: 'off_host_redirect' };
     let u: URL = first;
@@ -213,7 +228,7 @@ export class PoliteFetcher {
         continue;
       }
       if (r.status !== 200 || r.body === null) return { kind: 'error', status: r.status > 0 ? r.status : null };
-      return { kind: 'ok', body: r.body, url: u.toString() };
+      return { kind: 'ok', body: r.body, bytes: r.bytes!, url: u.toString() };
     }
     return { kind: 'error', status: null };
   }

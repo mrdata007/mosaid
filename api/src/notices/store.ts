@@ -35,7 +35,7 @@ export function refreshJson(i: RefreshItem): Record<string, unknown> {
   return { ...toJson(i.notice), org: i.org, ref: i.ref, what: 'details' };
 }
 
-async function asImporter<T>(db: Db, sql: string, params: unknown[]): Promise<T[]> {
+export async function asImporter<T>(db: Db, sql: string, params: unknown[]): Promise<T[]> {
   await db.exec('BEGIN');
   try {
     await db.query('SET LOCAL ROLE app_notice_importer');

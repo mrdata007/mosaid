@@ -164,9 +164,11 @@ export function hasLotsLink(html: string): boolean {
 
 /** "1 404 000,00 DH" -> 140400000. Spaces / no-break spaces / dots group thousands; comma = decimals. */
 export function parseAmountFr(raw: string): number | null {
-  let s = raw.replace(/[  ]/g, ' ').trim();
+  let s = raw.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) % 16))
+    .replace(/٫/g, ',').replace(/٬/g, ' ').replace(/[\u200e\u200f\u061c]/g, '')
+    .replace(/[  ]/g, ' ').trim();
   s = s.replace(/\(?\s*(ttc|ht)\s*\)?\s*$/i, '').trim();
-  s = s.replace(/\s*(dhs?|mad|dirhams?)\.?\s*$/i, '').trim();
+  s = s.replace(/\s*(dhs?|mad|dirhams?|درهم)\.?\s*$/i, '').trim();
   s = s.replace(/\(?\s*(ttc|ht)\s*\)?\s*$/i, '').trim();
   const m = /^(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(s);
   if (!m) return null;

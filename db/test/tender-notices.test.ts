@@ -120,14 +120,15 @@ describe('the importer role sees no company data', () => {
     expect(r[0]).toEqual({ n: 0, bypass: false });
   });
 
-  it('executes exactly the five import functions among the definer functions (a new one forgetting its PUBLIC revoke fails here)', async () => {
+  it('executes exactly the authorized import functions among the definer functions (a new one forgetting its PUBLIC revoke fails here)', async () => {
     const r = await admin<{ f: string }>(
       `SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname IN ('app', 'auth', 'public') AND p.prosecdef AND has_function_privilege('app_notice_importer', p.oid, 'EXECUTE')
         ORDER BY 1`,
     );
-    // + the refresh pass (0218)
+    // Notice refresh (0218) and append-only public PV ingestion (0280).
     expect(r.map((x) => x.f)).toEqual([
+      'import_tender_pv',
       'notice_import_begin',
       'notice_import_end',
       'notice_import_history',
@@ -139,6 +140,7 @@ describe('the importer role sees no company data', () => {
   });
 
   it('app_user cannot call the import functions', async () => {
+    expect(await code(user(as(A, 'owner'), "SELECT app.import_tender_pv('{}', ''::bytea, '[]')"))).toMatch(/permission denied/);
     expect(await code(user(as(A, 'owner'), 'SELECT app.notice_import_begin()'))).toMatch(/permission denied/);
     expect(await code(user(as(A, 'owner'), `SELECT app.notice_import_publish(gen_random_uuid(), '[]')`))).toMatch(/permission denied/);
     expect(await code(user(as(A, 'owner'), `SELECT app.notice_import_refresh(gen_random_uuid(), '[]')`))).toMatch(/permission denied/);

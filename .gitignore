@@ -19,6 +19,9 @@ web/test-results/
 web/playwright-report/
 web/tsconfig.tsbuildinfo
 test-reports/
+__pycache__/
+.pytest_cache/
+*.egg-info/
 
 # landing page reference screenshots (other sites) - never committed
 landing/.ref/

@@ -764,7 +764,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
     entry(tenderLinesImport, (q: OpInput<typeof tenderLinesImport>) =>
       guard('tenders.manage', () =>
         openTender(q.tenderId, (t) => {
-          for (const f of q.lines) addLine(t.id, f.lotId ?? q.lotId ?? null, { ...(f as Partial<Line>), quantity: f.quantity == null ? null : f.quantity.toFixed(3), kind: f.kind ?? 'prix' });
+          for (const f of q.lines) addLine(t.id, f.lotId ?? q.lotId ?? null, { ...(f as Partial<Line>), quantity: f.quantity == null ? null : typeof f.quantity === 'string' ? f.quantity : f.quantity.toFixed(3), kind: f.kind ?? 'prix' });
           bump(t);
           return ok({ added: q.lines.length });
         }),

@@ -668,7 +668,13 @@ export const tenderLinesImport = defineOp({
   input: z.strictObject({
     tenderId: Id,
     lotId: Id.nullable().default(null),
-    lines: z.array(TenderLineFields.extend({ designation: ShortText(2000) })).min(1).max(500),
+    lines: z.array(TenderLineFields.extend({
+      designation: ShortText(2000),
+      priceBasis: z.enum(['HT','TTC']).optional(),
+      // PDF quantities can reach PostgreSQL NUMERIC without an intermediate JS floating-point value.
+      quantity: z.union([TenderLineFields.shape.quantity, z.string().regex(/^\d{1,11}(?:\.\d{1,3})?$/)
+        .refine(q => /[1-9]/.test(q))]).optional(),
+    })).min(1).max(500),
   }),
   output: z.strictObject({ added: z.number().int() }),
 });

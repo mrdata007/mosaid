@@ -1,5 +1,6 @@
 // @erp/contract — the shared shape of every API operation (one source of truth for api/ and app/).
 // Zod is re-exported so api/ and app/ use the very same Zod instance as the schemas here.
+export { PvUpload, PricingRequest, PricingMarket } from './marches.js';
 import type { OpDef } from './op.js';
 import { ACCOUNTING_OPS } from './ops/accounting.js';
 import { AI_OPS } from './ops/ai.js';
