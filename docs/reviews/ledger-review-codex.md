@@ -157,3 +157,21 @@ Reviewed `codex/ledger-final` at `eb79dec6`, cut from `bf7f3b57`, with 0316 as t
 - **Ambiguous supplier returns — FIXED.** A credit for 4,800 TTC against two identical original lines on different accounts is refused. The credit stays proposed and has no journal entry. Selecting the second line produces a debit of 4,800 to 4411 and credits of 4,000 to 6142 and 800 to 34552. A link to a different bill is refused. The link is readable via `bills.get`, editable via `bills.update` and included in Checker approval. The purchase screen provides the original-line selector. Commercial discounts retain their own account. An already-confirmed historic credit with ambiguous lines can still block replay. A legacy multi-line posting without reliable line provenance is refused.
 - **Deterministic activation — FIXED.** The test sets the dossier’s CLI-required flag after the dry run, asserts refusal on the ordinary activation path, and runs real activation through the transaction-local CLI setting. The checks still cover replay, stock and balance. Production classification and timeout code are unchanged.
 - **Final VAT verdict — STOP.** The final integration reproduced the same frozen −1/+1 and the same relevé in both modes. The release needs a separate VAT correction and a regression for a transfer followed by a fully disallowed cash payment. The accountant export remains gated on SHIP and the lead’s merge.
+
+### Final verification
+
+I ran the full suites against the local integration of `eb79dec6` and `777e3f54`. The API and web failures below also reproduced on a detached checkout of main `777e3f54`. The independent VAT counterexample is outside these counts.
+
+| Full suite | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Contract | 228 | 0 | 0 |
+| Database, PostgreSQL 16.16 | 2,515 | 0 | 1 |
+| Database, PGlite | 2,469 | 1 | 46 |
+| API, PostgreSQL 16.16 | 1,912 | 2 | 2 |
+| API, PGlite | 1,903 | 2 | 11 |
+| Web | 1,972 | 4 | 1 |
+
+- The PGlite failure was the ordering of Badr and Amina in the staff demo list. The complete file passed 21/21 on the candidate when rerun alone. The PG16 full run passed it.
+- The two API failures concern the Casablanca date in the demo CSV filename and the voice prompt. Both failed identically on main on both database engines. The four web failures concern the demo CSV filename, report month boundary, attendance day window and chatter day label. All four failed identically on main in the same runtime.
+- Final focused PG16 verification passed 83/83 across activation, returns and reports, plus 47/47 across the ledger and bill API files. The 5,000-event dry run and actual CLI activation completed with 2,239 events replayed and two carry-in entries. The ordinary activation path refused the deliberately flagged dossier.
+- Root typecheck and web lint passed. The 16 catchup Arabic strings and the final branch’s new return-link wording still need a native read. That language review is nonblocking.
