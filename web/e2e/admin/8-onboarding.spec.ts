@@ -54,9 +54,11 @@ test('8. create company -> access sheet -> the set-up employee logs into the cus
   await expect(app.getByRole('heading', { name: 'Choisissez votre code PIN' })).toBeVisible();
   await app.getByLabel(/^Code PIN/).fill(PIN);
   await app.getByLabel(/encore une fois/).fill(PIN);
+  const signedIn = app.waitForResponse(async response =>
+    new URL(response.url()).pathname === '/v1/web/session' && response.ok() && (await response.json()).state === 'signed_in',
+  );
   await app.getByRole('button', { name: 'Enregistrer le code PIN' }).click();
   await expect(app.locator('#app')).toHaveAttribute('data-permissions', /^[1-9][0-9]*$/);
-  const session = await app.request.get('/v1/web/session');
-  expect(await session.json()).toMatchObject({ state: 'signed_in', displayName: 'Salma Installatrice' });
+  expect(await (await signedIn).json()).toMatchObject({ state: 'signed_in', displayName: 'Salma Installatrice' });
   await context.close();
 });
