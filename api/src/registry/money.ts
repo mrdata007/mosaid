@@ -1,6 +1,7 @@
 // Money writes (Plan 4b, REVIEW STOP): one app.*_once call each (0047: permission, event lock, replay,
 // then the existing function). stepUp is enforced by the executor from the contract.
 import {
+  fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet,
   billsAttachFile,
   billsConfirm,
   billsPropose,
@@ -39,12 +40,32 @@ const instrument = (i: { instrumentNumber?: string; bankName?: string; drawerNam
     ...(i.dueDate !== undefined ? { due_date: i.dueDate } : {}),
   });
 
-const allocations = (a: readonly { documentId: string; amountCentimes: number }[]) =>
-  JSON.stringify(a.map((x) => ({ document_id: x.documentId, amount_centimes: x.amountCentimes })));
+const allocations = (a: readonly { documentId: string; amountCentimes: number; fiscal?: Record<string, unknown> }[]) =>
+  JSON.stringify(a.map((x) => ({ document_id: x.documentId, amount_centimes: x.amountCentimes, ...(x.fiscal ? { fiscal: snakeKeys(x.fiscal) } : {}) })));
 
 const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(rows[0]?.list) ? (rows[0]!.list as unknown[]) : []);
 
 export const MONEY_ENTRIES = [
+  registerOp(fiscalCompanySet, {
+    sql: "SELECT app.set_cgi_party('company',$1,$2::app.cgi_party_kind,$3,$4,$5::date)",
+    params: i => [i.id, i.kind, i.publicProcurement, i.turnoverCentimes, i.arfIssuedOn], guard: { permission: 'company.edit' }, map: ok,
+  }),
+  registerOp(fiscalCustomerSet, {
+    sql: "SELECT app.set_cgi_party('customer',$1,$2::app.cgi_party_kind,$3,$4,NULL)",
+    params: i => [i.id, i.kind, i.publicProcurement, i.turnoverCentimes], guard: { permission: 'sales.manage' }, map: ok,
+  }),
+  registerOp(fiscalSupplierSet, {
+    sql: "SELECT app.set_cgi_party('supplier',$1,$2::app.cgi_party_kind,true,NULL,$3::date)",
+    params: i => [i.id, i.kind, i.arfIssuedOn], guard: { permission: 'purchases.manage' }, map: ok,
+  }),
+  registerOp(fiscalSaleSet, {
+    sql: "SELECT app.set_cgi_operation('in',$1,$2::app.cgi_operation)",
+    params: i => [i.id, i.operation], guard: { permission: 'sales.manage' }, map: ok,
+  }),
+  registerOp(fiscalPurchaseSet, {
+    sql: "SELECT app.set_cgi_operation('out',$1,$2::app.cgi_operation)",
+    params: i => [i.id, i.operation], guard: { permission: 'purchases.manage' }, map: ok,
+  }),
   registerOp(paymentsRecord, {
     sql: `SELECT app.record_customer_payment_once($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb)::text AS id`,
     params: (i) => [i.clientEventId, i.customerId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations)],
@@ -96,14 +117,14 @@ export const MONEY_ENTRIES = [
   }),
   // 0074: allocate / release an existing payment (permission of the direction, then the event).
   registerOp(paymentsAllocate, {
-    sql: `SELECT app.allocate_payment_once($1, 'in', $2, $3, $4)::text AS id`,
-    params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes],
+    sql: `SELECT app.allocate_payment_once($1, 'in', $2, $3, $4,$5::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes, JSON.stringify(snakeKeys(i.fiscal ?? {}))],
     guard: { permission: 'payments.record' },
     map: idOf,
   }),
   registerOp(supplierPaymentsAllocate, {
-    sql: `SELECT app.allocate_payment_once($1, 'out', $2, $3, $4)::text AS id`,
-    params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes],
+    sql: `SELECT app.allocate_payment_once($1, 'out', $2, $3, $4,$5::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes, JSON.stringify(snakeKeys(i.fiscal ?? {}))],
     guard: { permission: 'supplier_payments.record' },
     map: idOf,
   }),

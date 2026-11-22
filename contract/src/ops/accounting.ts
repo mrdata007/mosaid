@@ -112,6 +112,7 @@ export const billsGet = defineOp({
   name: 'bills.get',
   input: z.strictObject({ billId: Id }),
   output: BillRow.extend({
+    fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
     correctsId: Id.nullable().optional(),

@@ -258,7 +258,7 @@ export const INVOICING_ENTRIES = [
                            'htCentimes', i.ht_centimes, 'vatCentimes', i.vat_centimes, 'ttcCentimes', i.ttc_centimes,
                            'createdAt', i.created_at, 'pricesIncludeVat', i.prices_include_vat,
                            'openCentimes', o.open_centimes, 'paymentState', o.state, 'overdueDays', o.overdue_days,
-                           'creditCentimes', o.credit_centimes,
+                           'fiscalOperation', i.cgi_operation, 'creditCentimes', o.credit_centimes,
                            'payments', coalesce((
                              SELECT json_agg(json_build_object(
                                       'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,

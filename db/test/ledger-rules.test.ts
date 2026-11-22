@@ -56,7 +56,7 @@ const natureEntries = (itemNatureRowId: string) =>
 const DEFAULTS: Record<string, string> = {
   customers: '3421', customer_notes: '3425', customer_holdbacks: '3423', suppliers: '4411', supplier_notes: '4415', supplier_accruals: '4417',
   customer_advances: '4421', supplier_advances: '3411', vat_collected: '4455', vat_deductible: '34552', vat_deductible_assets: '34551',
-  vat_due: '4456', vat_credit: '3456', vat_withheld: '34553', vat_on_advances: '34582', vat_lost_charge: '6165', bank: '5141', cash: '5161',
+  vat_due: '4456', vat_credit: '3456', vat_withheld: '34553', vat_withholding_payable: '44581', vat_on_advances: '34582', vat_lost_charge: '6165', bank: '5141', cash: '5161',
   cheques_in_hand: '51111', cheques_deposited: '51112', notes_deposited: '51132', cheques_issued: '51419', sales_goods: '7111', sales_finished: '7121',
   sales_no_item: '7124', sales_discount_goods: '7119', sales_discount_other: '7129', purchase_discount_goods: '6119', purchase_discount_materials: '6129',
   purchase_goods: '6111', purchase_raw: '6121', purchase_consumable: '6122', purchase_packaging: '6123', purchase_no_item: '6126',
@@ -286,7 +286,7 @@ describe('Block A verdict F1 and the stock-account guard', () => {
 
   it('F1: EVERY seeded rule default re-saves through save_ledger_rule (its own class check accepts its own default)', async () => {
     const defs = await rows<{ key: string; code: string; vat_deductible: boolean }>('SELECT key, code, vat_deductible FROM ledger_rule_defaults ORDER BY key');
-    expect(defs.length).toBe(52);
+    expect(defs.length).toBe(Object.keys(DEFAULTS).length);
     for (const d of defs) {
       await saveRule(owner(), d.key, [null, null], null, await idOf(A, d.code), d.vat_deductible);
       expect([d.key, (await resolve(A, d.key)).code]).toEqual([d.key, d.code]);

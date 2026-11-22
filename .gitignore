@@ -22,3 +22,7 @@ test-reports/
 
 # landing page reference screenshots (other sites) - never committed
 landing/.ref/
+
+# Fiscal reference comparisons run with pytest in CI.
+__pycache__/
+.pytest_cache/

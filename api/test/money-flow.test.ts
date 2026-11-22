@@ -154,3 +154,23 @@ describe('money writes', () => {
     expect(cn).toMatchObject({ kind: 'credit_note', status: 'draft', htCentimes: 50000 });
   });
 });
+
+it('settles Art. 117 through Fastify with the ledger off and replays a cleared payment once', async () => {
+  const sales = tok(B, 'ventes');
+  const id = (await op('invoices.create', sales, { clientEventId: randomUUID(), customerId: B.p.customer,
+    lines: [{ description: 'Travaux', qty: 1, unitPriceCentimes: 100000, vatRateBp: 2000 }] })).body.data!.id;
+  expect((await op('fiscal.set_sale_operation', tok(L, 'owner'), { id, operation: 'EQUIPMENT_WORKS' })).status).toBe(404);
+  expect((await op('fiscal.set_sale_operation', sales, { id, operation: 'EQUIPMENT_WORKS' })).status).toBe(200);
+  const check = (await op('invoices.request_check', sales, { invoiceId: id })).body.data as unknown as { checkId: string };
+  await op('checks.decide', tok(B, 'checker'), { checkId: check.checkId, approve: true });
+  expect((await op('invoices.post', sales, { invoiceId: id })).status).toBe(200);
+  const paidOn = (await t.asAdmin(q => q<{ day: string }>('SELECT app.today()::text AS day')))[0]!.day;
+  const body = { clientEventId: randomUUID(), customerId: B.p.customer, paidOn, method: 'transfer', amountCentimes: 100000,
+    allocations: [{ documentId: id, amountCentimes: 100000, fiscal: { grossCentimes: 120000, certificateRef: 'PV-RAS-2026' } }] };
+  const fin = tok(B, 'finance');
+  const response = await op('payments.record', fin, body);
+  expect(response.status).toBe(200);
+  expect(await op('payments.record', fin, body)).toEqual(response);
+  expect(await t.asAdmin(q => q('SELECT certificate_ref,amount_centimes::int AS ras FROM ledger_vat_withholdings WHERE invoice_id=$1',[id])))
+    .toEqual([{ certificate_ref: 'PV-RAS-2026', ras: 20000 }]);
+});

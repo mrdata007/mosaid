@@ -1,0 +1,924 @@
+-- Journal entries use Mosaid's posting rules, document locks and source-event replay.
+-- Existing technical labels can be updated without changing a single posted account ID.
+ALTER TABLE public.ledger_extra_accounts DISABLE TRIGGER ledger_extra_accounts_immutable;
+UPDATE public.ledger_extra_accounts SET name=name||' [Verify]' WHERE code='34553' AND name='État – RAS de TVA subie (art. 117)';
+ALTER TABLE public.ledger_extra_accounts ENABLE TRIGGER ledger_extra_accounts_immutable;
+UPDATE public.ledger_accounts SET name=name||' [Verify]' WHERE code='34553' AND technical AND name='État – RAS de TVA subie (art. 117)';
+INSERT INTO public.ledger_extra_accounts(code,name) VALUES ('44581','État – RAS de TVA à reverser (art. 117) [Verify]');
+INSERT INTO public.ledger_accounts(company_id,code,name,parent_id,technical)
+ SELECT p.company_id,x.code,x.name,p.id,true FROM public.ledger_extra_accounts x JOIN public.ledger_accounts p ON p.code='4458'
+ WHERE x.code='44581' ON CONFLICT(company_id,code) DO NOTHING;
+INSERT INTO public.ledger_rule_defaults(key,code,allowed_prefixes) VALUES ('vat_withholding_payable','44581','{44}');
+ALTER TABLE public.ledger_account_rules DROP CONSTRAINT ledger_account_rules_key_check,
+  ADD CONSTRAINT ledger_account_rules_key_check CHECK (key IN (
+    'customers', 'customer_notes', 'customer_holdbacks', 'suppliers', 'supplier_notes', 'supplier_accruals',
+    'customer_advances', 'supplier_advances',
+    'vat_collected', 'vat_deductible', 'vat_deductible_assets', 'vat_due', 'vat_credit', 'vat_withheld', 'vat_on_advances', 'vat_withholding_payable',
+    'vat_lost_charge', 'bank', 'cash', 'cheques_in_hand', 'cheques_deposited', 'notes_deposited', 'cheques_issued',
+    'sales_goods', 'sales_finished', 'sales_no_item', 'sales_discount_goods', 'sales_discount_other',
+    'purchase_discount_goods', 'purchase_discount_materials', 'purchase_goods', 'purchase_raw', 'purchase_consumable',
+    'purchase_packaging', 'purchase_no_item', 'stock_goods', 'stock_raw', 'stock_consumable', 'stock_packaging',
+    'stock_finished', 'var_goods', 'var_raw', 'var_consumable', 'var_packaging', 'var_finished', 'expense_default',
+    'contract_penalties', 'holdback_other', 'cash_shortage', 'cash_surplus', 'opening_balance', 'result_profit', 'result_loss'));
+INSERT INTO public.ledger_account_rules(company_id,key,account_id,from_seed)
+ SELECT a.company_id,'vat_withholding_payable',a.id,true FROM public.ledger_accounts a
+ WHERE a.code='44581' AND a.active AND NOT a.is_group ON CONFLICT DO NOTHING;
+
+CREATE FUNCTION app._cgi_ledger_lines(p_id uuid,p_event text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE
+ a public.payment_allocations; p public.payments; day date; facts jsonb; lines jsonb:='[]'; row record;
+ ar uuid; ap uuid; vat_acc uuid; charge uuid; labelled text:='Règlement fiscal CGI'; original uuid;
+BEGIN
+ SELECT * INTO STRICT a FROM public.payment_allocations WHERE id=p_id;
+ SELECT * INTO STRICT p FROM public.payments WHERE company_id=a.company_id AND id=a.payment_id;
+ IF a.direction<>'out' OR p_event NOT IN ('record','release') THEN RAISE EXCEPTION 'invalid_event'; END IF;
+ facts:=a.fiscal_evidence; day:=CASE WHEN p_event='record' THEN p.paid_on ELSE a.released_on END;
+ IF day IS NULL THEN RAISE EXCEPTION 'invalid_date'; END IF;
+ IF p_event='release' THEN
+   SELECT id INTO original FROM public.ledger_entries WHERE company_id=a.company_id AND source_type='fiscal_allocation'
+      AND source_id=p_id AND source_event='record';
+ END IF;
+ IF original IS NOT NULL THEN
+   -- Configuration can change after settlement. Mirror the original journal accounts and tags.
+   SELECT jsonb_agg(jsonb_build_object('account_id',l.account_id,'debit',l.credit_centimes,'credit',l.debit_centimes,
+     'supplier_id',l.supplier_id,'vat_rate_bp',l.vat_rate_bp,'label',l.label) ORDER BY l.line_no)
+     INTO lines FROM public.ledger_lines l WHERE l.company_id=a.company_id AND l.entry_id=original;
+ ELSE
+   IF (facts->>'ras')::bigint>0 THEN
+     ap:=(app._ledger_rule(a.company_id,'suppliers')).account_id;
+     ar:=(app._ledger_rule(a.company_id,'vat_withholding_payable')).account_id;
+     lines:=lines||jsonb_build_array(jsonb_build_object('account_id',ap,'debit',(facts->>'ras')::bigint,
+            'supplier_id',p.supplier_id,'label','RAS TVA fournisseur'),
+            jsonb_build_object('account_id',ar,'credit',(facts->>'ras')::bigint,'label','RAS TVA à reverser'));
+   END IF;
+   charge:=(app._ledger_rule(a.company_id,'vat_lost_charge')).account_id;
+   FOR row IN SELECT x.rate_bp,x.assets,sum(x.lost)::bigint AS amount FROM jsonb_to_recordset(facts->'lines') x(rate_bp int,assets boolean,lost bigint)
+       WHERE x.lost>0 GROUP BY x.rate_bp,x.assets LOOP
+     -- The native bill entry identifies the actual deductible account. A TTC-cost bill
+     -- already expensed its VAT on confirmation and has no such debit to transfer.
+     SELECT l.account_id INTO vat_acc FROM public.ledger_entries e JOIN public.ledger_lines l ON (l.company_id,l.entry_id)=(e.company_id,e.id)
+       JOIN public.ledger_accounts ac ON (ac.company_id,ac.id)=(l.company_id,l.account_id)
+       WHERE e.company_id=a.company_id AND e.source_id=a.supplier_invoice_id AND e.source_type='supplier_invoice' AND e.source_event='confirm'
+        AND l.vat_rate_bp IS NOT DISTINCT FROM row.rate_bp AND l.debit_centimes>0 AND ac.code LIKE '34%'
+        AND (ac.code LIKE '34551%' OR l.account_id=(app._ledger_rule(a.company_id,'vat_deductible_assets',NULL,NULL,row.rate_bp)).account_id)=row.assets
+       ORDER BY l.line_no LIMIT 1;
+     IF vat_acc IS NOT NULL THEN
+       lines:=lines||jsonb_build_array(jsonb_build_object('account_id',charge,'debit',row.amount,'label','TVA non déductible art. 106-II'),
+        jsonb_build_object('account_id',vat_acc,'credit',row.amount,'vat_rate_bp',row.rate_bp,'label','TVA non déductible art. 106-II'));
+     END IF;
+   END LOOP;
+   IF p_event='release' THEN
+     SELECT coalesce(jsonb_agg((x-'debit'-'credit')||jsonb_build_object('debit',coalesce(x->'credit','0'),'credit',coalesce(x->'debit','0'))),'[]')
+       INTO lines FROM jsonb_array_elements(lines) x;
+   END IF;
+ END IF;
+ RETURN jsonb_build_object('journal','OD','date',day,'doc_date',day,'origin','auto','late','refuse','label',labelled,'lines',lines);
+END $$;
+
+CREATE FUNCTION app._cgi_post_allocation(p_id uuid,p_event text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE shaped jsonb:=app._cgi_ledger_lines(p_id,p_event); company uuid;
+BEGIN
+ SELECT company_id INTO STRICT company FROM public.payment_allocations WHERE id=p_id;
+ PERFORM app._ledger_post(company,'OD',(shaped->>'date')::date,(shaped->>'doc_date')::date,'auto','fiscal_allocation',
+ p_id,p_event,shaped->>'label',shaped->'lines','refuse');
+END $$;
+
+-- An existing customer certificate can be attached to its net payment exactly once.
+-- Linking it keeps its original journal, certificate ID and posting account.
+DROP TRIGGER ledger_vat_withholdings_immutable ON public.ledger_vat_withholdings;
+CREATE TRIGGER ledger_vat_withholdings_immutable BEFORE UPDATE OR DELETE ON public.ledger_vat_withholdings
+  FOR EACH ROW EXECUTE FUNCTION app.tg_append_only('cancelled_at','cancelled_on','cancelled_by','cancel_reason','settlement_allocation_id');
+CREATE OR REPLACE FUNCTION app.record_vat_withholding_once(p_event uuid, p_invoice_id uuid, p_amount_centimes bigint, p_withheld_on date,
+                                                p_certificate_ref text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    h         text;
+    v         uuid;
+    inv       public.invoices;
+    v_live    boolean;
+    v_prev    bigint;
+    v_open    bigint;
+    v_linked  bigint;
+    v_id      uuid;
+  BEGIN
+    PERFORM app.require_permission('payments.record');
+    v_company := app.current_company_id();
+    h := md5(jsonb_build_array(p_invoice_id, p_amount_centimes, p_withheld_on, p_certificate_ref)::text);
+    v := app._event_begin(p_event, 'vat_withholding', h);
+    IF v IS NOT NULL THEN
+      RETURN v;
+    END IF;
+    SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = p_invoice_id FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF inv.kind <> 'invoice' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF inv.status <> 'posted' THEN
+      RAISE EXCEPTION 'invalid_transition';
+    END IF;
+    SELECT s.live INTO v_live FROM public.ledger_settings s WHERE s.company_id = v_company FOR SHARE;
+    IF NOT coalesce(v_live, false) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF p_certificate_ref IS NULL OR btrim(p_certificate_ref) = '' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF p_amount_centimes IS NULL OR p_amount_centimes <= 0 THEN
+      RAISE EXCEPTION 'invalid_amount';
+    END IF;
+    IF p_withheld_on IS NULL OR p_withheld_on > app.today() OR p_withheld_on < inv.invoice_date THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.ledger_vat_withholdings w
+        WHERE w.company_id=v_company AND w.invoice_id=inv.id AND w.cancelled_at IS NULL AND w.settlement_allocation_id IS NOT NULL
+          AND w.withheld_on=p_withheld_on AND w.amount_centimes=p_amount_centimes AND w.certificate_ref=btrim(p_certificate_ref)) THEN
+      RAISE EXCEPTION 'document_linked';
+    END IF;
+    SELECT coalesce(sum(w.amount_centimes), 0),
+           coalesce(sum(w.amount_centimes) FILTER (WHERE w.settlement_allocation_id IS NOT NULL),0) INTO v_prev,v_linked
+      FROM public.ledger_vat_withholdings w
+     WHERE w.company_id = v_company AND w.invoice_id = inv.id AND w.cancelled_at IS NULL;
+    -- The open balance already includes RAS discharged by a linked net payment.
+    v_open := app._document_open('in', inv.id) + v_linked;
+    IF v_prev + p_amount_centimes > inv.vat_centimes OR v_prev + p_amount_centimes > v_open THEN
+      RAISE EXCEPTION 'invalid_amount';
+    END IF;
+    INSERT INTO public.ledger_vat_withholdings (company_id, invoice_id, amount_centimes, withheld_on, certificate_ref, created_by)
+    VALUES (v_company, inv.id, p_amount_centimes, p_withheld_on, btrim(p_certificate_ref), app.current_user_id())
+    RETURNING id INTO v_id;
+    RETURN app._event_end(p_event, 'vat_withholding', h, v_id);
+  END
+  $$;
+
+CREATE FUNCTION app.tg_cgi_certificate_link() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+BEGIN
+  IF OLD.settlement_allocation_id IS NOT NULL OR NEW.settlement_allocation_id IS NULL OR OLD.cancelled_at IS NOT NULL
+    OR NOT EXISTS (SELECT 1 FROM public.payment_allocations a JOIN public.payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id)
+      WHERE (a.company_id,a.id)=(NEW.company_id,NEW.settlement_allocation_id) AND a.invoice_id=NEW.invoice_id
+        AND a.released_at IS NULL AND p.paid_on=NEW.withheld_on AND a.fiscal_evidence->>'certificate_ref'=NEW.certificate_ref
+        AND (a.fiscal_evidence->>'ras')::bigint=NEW.amount_centimes) THEN RAISE EXCEPTION 'immutable_row'; END IF;
+  RETURN NEW;
+END $$;
+ALTER FUNCTION app.tg_cgi_certificate_link() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_cgi_certificate_link() FROM PUBLIC;
+CREATE TRIGGER cgi_certificate_link BEFORE UPDATE OF settlement_allocation_id ON public.ledger_vat_withholdings
+  FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_certificate_link();
+
+CREATE FUNCTION app.tg_cgi_post_allocation() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE p public.payments; f jsonb:=NEW.fiscal_evidence; event text:=CASE WHEN TG_OP='INSERT' THEN 'record' ELSE 'release' END; live boolean;
+  vat_total bigint; certified bigint; prior_certificate uuid;
+BEGIN
+ IF f IS NULL THEN RETURN NEW; END IF;
+ SELECT * INTO STRICT p FROM public.payments WHERE company_id=NEW.company_id AND id=NEW.payment_id;
+ -- Release, bounce and cancellation serialize with new settlements on the same document and ceiling.
+ IF TG_OP='UPDATE' THEN
+   IF NEW.direction='out' THEN PERFORM 1 FROM public.supplier_invoices WHERE company_id=NEW.company_id AND id=NEW.supplier_invoice_id FOR UPDATE;
+   ELSE PERFORM 1 FROM public.invoices WHERE company_id=NEW.company_id AND id=NEW.invoice_id FOR UPDATE; END IF;
+   PERFORM app._cgi_partner_lock(NEW.company_id,coalesce(p.supplier_id,p.customer_id),p.paid_on);
+ END IF;
+ SELECT s.live INTO live FROM public.ledger_settings s WHERE s.company_id=NEW.company_id FOR SHARE;
+ IF NEW.direction='in' AND (f->>'ras')::bigint>0 THEN
+   IF TG_OP='INSERT' THEN
+     SELECT w.id INTO prior_certificate FROM public.ledger_vat_withholdings w
+       WHERE w.company_id=NEW.company_id AND w.invoice_id=NEW.invoice_id AND w.cancelled_at IS NULL
+         AND w.certificate_ref=f->>'certificate_ref' AND w.withheld_on=p.paid_on AND w.amount_centimes=(f->>'ras')::bigint
+       ORDER BY w.id LIMIT 1 FOR UPDATE;
+     IF FOUND THEN
+       UPDATE public.ledger_vat_withholdings SET settlement_allocation_id=NEW.id WHERE company_id=NEW.company_id AND id=prior_certificate
+        AND settlement_allocation_id IS NULL;
+       IF NOT FOUND THEN RAISE EXCEPTION 'document_linked'; END IF;
+     ELSE
+       SELECT vat_centimes INTO vat_total FROM public.invoices WHERE company_id=NEW.company_id AND id=NEW.invoice_id;
+       SELECT coalesce(sum(w.amount_centimes),0) INTO certified FROM public.ledger_vat_withholdings w
+        WHERE w.company_id=NEW.company_id AND w.invoice_id=NEW.invoice_id AND w.cancelled_at IS NULL;
+       IF certified+(f->>'ras')::bigint>vat_total THEN RAISE EXCEPTION 'over_allocated'; END IF;
+       INSERT INTO public.ledger_vat_withholdings(company_id,invoice_id,amount_centimes,withheld_on,certificate_ref,created_by,settlement_allocation_id)
+         VALUES (NEW.company_id,NEW.invoice_id,(f->>'ras')::bigint,p.paid_on,f->>'certificate_ref',NEW.created_by,NEW.id);
+     END IF;
+   ELSE
+     IF EXISTS(SELECT 1 FROM public.vat_returns v WHERE v.company_id=NEW.company_id AND v.period_end>=NEW.released_on) THEN
+       RAISE EXCEPTION 'period_locked'; END IF;
+     UPDATE public.ledger_vat_withholdings SET cancelled_at=NEW.released_at,cancelled_on=NEW.released_on,
+       cancelled_by=NEW.released_by,cancel_reason='Annulation du règlement' WHERE company_id=NEW.company_id AND settlement_allocation_id=NEW.id AND cancelled_at IS NULL;
+   END IF;
+ ELSIF NEW.direction='out' AND coalesce(live,false) AND ((f->>'ras')::bigint>0 OR (f->>'lost')::bigint>0) THEN
+   PERFORM app._cgi_post_allocation(NEW.id,event);
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER cgi_post_settlement AFTER INSERT OR UPDATE OF released_at ON public.payment_allocations
+ FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_post_allocation();
+
+CREATE FUNCTION app.tg_linked_certificate_cancel() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+BEGIN
+ IF OLD.settlement_allocation_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.payment_allocations a
+   WHERE (a.company_id,a.id)=(OLD.company_id,OLD.settlement_allocation_id) AND a.released_at IS NULL) THEN RAISE EXCEPTION 'document_linked'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER cgi_linked_certificate BEFORE UPDATE OF cancelled_at ON public.ledger_vat_withholdings
+ FOR EACH ROW EXECUTE FUNCTION app.tg_linked_certificate_cancel();
+CREATE OR REPLACE FUNCTION app._ledger_pending_events(p_company uuid)
+  RETURNS TABLE (source_type text, source_id uuid, source_event text, event_date date, rnk integer, ord1 timestamptz, ord2 bigint)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT x.source_type, x.source_id, x.source_event, x.event_date, x.rnk, x.ord1, x.ord2
+      FROM (
+        SELECT 'invoice'::text AS source_type, i.id AS source_id, 'post'::text AS source_event, i.invoice_date AS event_date,
+               0 AS rnk, i.posted_at AS ord1, 0::bigint AS ord2
+          FROM public.invoices i WHERE i.company_id = p_company AND i.status = 'posted'
+        UNION ALL
+        SELECT 'invoice_holdback', h.id, 'release', h.released_on, 0, h.created_at, 0
+          FROM public.invoice_holdbacks h
+         WHERE h.company_id = p_company AND h.kind = 'retenue_garantie' AND h.released_on IS NOT NULL
+        UNION ALL
+        SELECT 'supplier_invoice', s.id, 'confirm', s.invoice_date, 0, s.decided_at, 0
+          FROM public.supplier_invoices s WHERE s.company_id = p_company AND s.status::text = 'confirmed'
+        UNION ALL
+        SELECT 'expense', e.id, 'confirm', e.expense_date, 0, e.decided_at, 0
+          FROM public.expenses e WHERE e.company_id = p_company AND e.status::text IN ('confirmed', 'cancelled')
+        UNION ALL
+        SELECT 'expense', e.id, 'cancel', app._casablanca_day(e.cancelled_at), 1, e.cancelled_at, 0
+          FROM public.expenses e WHERE e.company_id = p_company AND e.status::text = 'cancelled'
+        UNION ALL
+        SELECT 'payment', h.payment_id, 'status:' || h.seq::text, h.on_day, 0, h.changed_at, h.seq
+          FROM public.payment_status_history h WHERE h.company_id = p_company
+        UNION ALL
+        SELECT 'cash_movement', m.id, 'move', m.occurred_on, 0, m.created_at, m.seq
+          FROM public.cash_movements m WHERE m.company_id = p_company
+        UNION ALL
+        SELECT 'stock_movement', m.id, 'move', app._casablanca_day(m.occurred_at),
+               CASE WHEN m.movement_type::text = 'reversal' THEN 1 ELSE 0 END, m.created_at, 0
+          FROM public.stock_movements m WHERE m.company_id = p_company
+        UNION ALL
+        SELECT 'vat_withholding', w.id, 'record', w.withheld_on, 0, w.created_at, 0
+          FROM public.ledger_vat_withholdings w WHERE w.company_id = p_company
+        UNION ALL
+        SELECT 'vat_withholding', w.id, 'cancel', w.cancelled_on, 1, w.cancelled_at, 0
+          FROM public.ledger_vat_withholdings w WHERE w.company_id = p_company AND w.cancelled_at IS NOT NULL
+        UNION ALL
+        SELECT 'fiscal_allocation', a.id, z.event, z.day, z.rank, z.ts, 0
+          FROM public.payment_allocations a JOIN public.payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id)
+          CROSS JOIN LATERAL (VALUES ('record',p.paid_on,0,a.created_at),('release',a.released_on,1,a.released_at)) z(event,day,rank,ts)
+         WHERE a.company_id=p_company AND a.direction='out' AND z.day IS NOT NULL
+           AND ((a.fiscal_evidence->>'ras')::bigint>0 OR (a.fiscal_evidence->>'lost')::bigint>0)
+      ) x
+     WHERE NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                        WHERE ev.company_id = p_company AND ev.source_type = x.source_type AND ev.source_id = x.source_id
+                          AND ev.source_event = x.source_event)
+  $$;
+CREATE OR REPLACE FUNCTION app._ledger_event_lines(p_type text, p_id uuid, p_event text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_opening_credit jsonb;
+  BEGIN
+    IF p_type='fiscal_allocation' THEN
+      RETURN app._cgi_ledger_lines(p_id,p_event);
+    ELSIF p_type = 'invoice' THEN
+      RETURN app._ledger_lines_invoice(p_id);
+    ELSIF p_type = 'invoice_holdback' THEN
+      RETURN app._ledger_lines_holdback_release(p_id);
+    ELSIF p_type = 'supplier_invoice' THEN
+      SELECT jsonb_build_object('lines', jsonb_build_array(jsonb_build_object(
+               'account_id', (app._ledger_rule(s.company_id, 'suppliers')).account_id,
+               'debit', s.total_centimes, 'supplier_id', s.supplier_id)))
+        INTO v_opening_credit
+        FROM public.supplier_invoices s
+        JOIN public.ledger_document_options o ON (o.company_id, o.target_id) = (s.company_id, s.id)
+       WHERE s.id = p_id AND s.kind = 'credit_note' AND o.target_type = 'supplier_invoice' AND o.credit_note_reason = 'discount';
+      IF FOUND THEN RETURN v_opening_credit; END IF;
+      RETURN app._ledger_lines_supplier_invoice(p_id);
+    ELSIF p_type = 'payment' THEN
+      RETURN app._ledger_lines_payment_status(substr(p_event, 8)::bigint);
+    ELSIF p_type = 'vat_withholding' THEN
+      RETURN app._ledger_lines_vat_withholding(p_id, p_event);
+    END IF;
+    RETURN NULL;
+  END
+  $$;
+CREATE OR REPLACE FUNCTION app._ledger_event_post(p_type text, p_id uuid, p_event text) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF p_type='fiscal_allocation' THEN
+      PERFORM app._cgi_post_allocation(p_id,p_event);
+    ELSIF p_type = 'invoice' THEN
+      PERFORM app._ledger_from_invoice(p_id);
+    ELSIF p_type = 'invoice_holdback' THEN
+      PERFORM app._ledger_from_holdback_release(p_id);
+    ELSIF p_type = 'supplier_invoice' THEN
+      PERFORM app._ledger_from_supplier_invoice(p_id);
+    ELSIF p_type = 'expense' THEN
+      PERFORM app._ledger_from_expense(p_id, p_event);
+    ELSIF p_type = 'payment' THEN
+      PERFORM app._ledger_from_payment_status(substr(p_event, 8)::bigint);
+    ELSIF p_type = 'cash_movement' THEN
+      PERFORM app._ledger_from_cash_movement(p_id);
+    ELSIF p_type = 'stock_movement' THEN
+      PERFORM app._ledger_from_stock_movement(p_id);
+    ELSIF p_type = 'vat_withholding' THEN
+      PERFORM app._ledger_from_vat_withholding(p_id, p_event);
+    ELSE
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+  END
+  $$;
+CREATE OR REPLACE FUNCTION app._ledger_carry_in(p_company uuid, p_start date) RETURNS integer
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_n     integer := 0;
+    v_lines jsonb;
+    v_id    uuid;
+    b       record;
+    v_acc   uuid;
+    v_amt   bigint;
+  BEGIN
+    -- Customers and suppliers: the pure builders over the events before the start, partner-account lines only, netted.
+    FOR b IN SELECT * FROM (VALUES ('customer', 'carry_in:customers', 'Report des soldes clients'),
+                                   ('supplier', 'carry_in:suppliers', 'Report des soldes fournisseurs')) AS q (kind, event, label) LOOP
+      WITH ev AS MATERIALIZED (
+        SELECT p.source_type, p.source_id, p.source_event
+          FROM app._ledger_pending_events(p_company) p
+         WHERE p.event_date < p_start AND p.source_type IN ('invoice', 'invoice_holdback', 'supplier_invoice', 'payment', 'vat_withholding', 'fiscal_allocation')
+      ), net AS (
+        SELECT x.account_id, x.customer_id, x.supplier_id,
+               sum(coalesce(x.debit, 0)) - sum(coalesce(x.credit, 0)) AS net
+          FROM ev
+          CROSS JOIN LATERAL app._ledger_event_lines(ev.source_type, ev.source_id, ev.source_event) j
+          CROSS JOIN LATERAL jsonb_to_recordset(coalesce(j -> 'lines', '[]'::jsonb))
+                 AS x (account_id uuid, debit bigint, credit bigint, customer_id uuid, supplier_id uuid)
+          JOIN public.ledger_accounts a ON a.company_id = p_company AND a.id = x.account_id AND a.partner_kind = b.kind
+         GROUP BY x.account_id, x.customer_id, x.supplier_id
+        HAVING sum(coalesce(x.debit, 0)) - sum(coalesce(x.credit, 0)) <> 0
+      )
+      SELECT coalesce(jsonb_agg(jsonb_build_object('account_id', n.account_id, 'debit', greatest(n.net, 0), 'credit', greatest(-n.net, 0),
+                                                   'customer_id', n.customer_id, 'supplier_id', n.supplier_id, 'label', b.label)), '[]'::jsonb)
+        INTO v_lines FROM net n;
+      v_id := app._ledger_carry_post(p_company, p_start, b.event, b.label, v_lines);
+      IF v_id IS NOT NULL THEN v_n := v_n + 1; END IF;
+    END LOOP;
+
+    -- Stock: the stored value of every movement before the start, per frozen nature, per stock account (the stock check at start - 1).
+    SELECT coalesce(jsonb_agg(jsonb_build_object('account_id', s.account_id, 'debit', greatest(s.net, 0), 'credit', greatest(-s.net, 0),
+                                                 'label', 'Report du stock')), '[]'::jsonb)
+      INTO v_lines
+      FROM (
+        SELECT k.account_id, sum(k.net)::bigint AS net
+          FROM (SELECT (app._ledger_rule(p_company, app._ledger_nature_key('stock_', v.nature))).account_id AS account_id, v.net
+                  FROM (SELECT n.nature, sum(m.value_centimes)::bigint AS net
+                          FROM public.stock_movements m
+                          JOIN public.ledger_item_natures n ON n.company_id = m.company_id AND n.item_id = m.item_id
+                         WHERE m.company_id = p_company AND app._casablanca_day(m.occurred_at) < p_start
+                         GROUP BY n.nature) v) k
+         GROUP BY k.account_id
+        HAVING sum(k.net) <> 0
+      ) s;
+    v_id := app._ledger_carry_post(p_company, p_start, 'carry_in:stock', 'Report du stock', v_lines);
+    IF v_id IS NOT NULL THEN v_n := v_n + 1; END IF;
+
+    -- Cash: per box, the sum of its movements before the start.
+    SELECT coalesce(jsonb_agg(jsonb_build_object('account_id', (app._ledger_rule(p_company, 'cash', 'cash_register', c.register_id)).account_id,
+                                                 'debit', greatest(c.net, 0), 'credit', greatest(-c.net, 0),
+                                                 'cash_register_id', c.register_id, 'label', 'Report de caisse')), '[]'::jsonb)
+      INTO v_lines
+      FROM (SELECT m.register_id, sum(m.amount_centimes)::bigint AS net
+              FROM public.cash_movements m
+             WHERE m.company_id = p_company AND m.occurred_on < p_start
+             GROUP BY m.register_id
+            HAVING sum(m.amount_centimes) <> 0) c;
+    v_id := app._ledger_carry_post(p_company, p_start, 'carry_in:cash', 'Report de caisse', v_lines);
+    IF v_id IS NOT NULL THEN v_n := v_n + 1; END IF;
+
+    -- Cheques and LCN on their own (non partner) accounts: payments whose last status on start - 1 sits there.
+    v_lines := '[]'::jsonb;
+    FOR b IN
+      SELECT * FROM (VALUES
+        ('cheques_in_hand',   'in',  'cheque', ARRAY['recorded']::text[],               1),
+        ('cheques_deposited', 'in',  'cheque', ARRAY['deposited']::text[],              1),
+        ('notes_deposited',   'in',  'lcn',    ARRAY['deposited']::text[],              1),
+        ('cheques_issued',    'out', 'cheque', ARRAY['recorded', 'deposited']::text[], -1)
+      ) AS q (key, direction, method, statuses, sign)
+    LOOP
+      v_acc := (app._ledger_rule(p_company, b.key)).account_id;
+      IF EXISTS (SELECT 1 FROM public.ledger_accounts a WHERE a.company_id = p_company AND a.id = v_acc AND a.partner_kind IS NOT NULL) THEN
+        CONTINUE;   -- a partner account: its balance came with the partner lines
+      END IF;
+      IF b.key = 'cheques_issued' AND EXISTS (SELECT 1 FROM public.ledger_account_rules r WHERE r.company_id = p_company AND r.key = 'bank' AND r.account_id = v_acc) THEN
+        CONTINUE;   -- pointed to the bank: nothing sits on its own account
+      END IF;
+      SELECT coalesce(sum(p.amount_centimes), 0)::bigint INTO v_amt
+        FROM (SELECT DISTINCT ON (hh.payment_id) hh.payment_id, hh.status
+                FROM public.payment_status_history hh
+               WHERE hh.company_id = p_company AND hh.on_day < p_start
+               ORDER BY hh.payment_id, hh.seq DESC) lst
+        JOIN public.payments p ON p.company_id = p_company AND p.id = lst.payment_id
+       WHERE p.direction = b.direction AND p.method::text = b.method AND lst.status::text = ANY (b.statuses);
+      IF v_amt <> 0 THEN
+        v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_acc,
+          CASE WHEN b.sign > 0 THEN 'debit' ELSE 'credit' END, v_amt, 'label', 'Report des chèques et effets'));
+      END IF;
+    END LOOP;
+    v_id := app._ledger_carry_post(p_company, p_start, 'carry_in:instruments', 'Report des chèques et effets', v_lines);
+    IF v_id IS NOT NULL THEN v_n := v_n + 1; END IF;
+
+    -- Everything before the start is now handled: a row per event, so events_posted does not count it.
+    INSERT INTO public.ledger_source_events (company_id, source_type, source_id, source_event, entry_id, reason)
+    SELECT p_company, p.source_type, p.source_id, p.source_event, NULL, 'before_start'
+      FROM app._ledger_pending_events(p_company) p
+     WHERE p.event_date < p_start
+    ON CONFLICT (company_id, source_type, source_id, source_event) DO NOTHING;
+    RETURN v_n;
+  END
+  $$;
+CREATE FUNCTION app._cgi_supplier_ras(p_company uuid,p_as_of date)
+RETURNS TABLE(supplier uuid,amount bigint) LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
+ SELECT p.supplier_id,sum((a.fiscal_evidence->>'ras')::bigint)::bigint
+ FROM public.payment_allocations a JOIN public.payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id)
+ WHERE a.company_id=p_company AND a.direction='out' AND (a.fiscal_evidence->>'ras')::bigint>0
+ AND (p_as_of IS NULL OR p.paid_on<=p_as_of) AND (a.released_at IS NULL OR a.released_on>p_as_of) GROUP BY p.supplier_id
+$$;
+CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NULL)
+  RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
+    v_set     public.ledger_settings;
+    v_start   date;
+    v_ht      boolean;
+    v_exp     bigint;
+    v_act     bigint;
+    v_manual  bigint;
+    v_accrual bigint;
+    v_n       bigint;
+    v_missing bigint := 0;
+  BEGIN
+    PERFORM app.require_permission('ledger.view');
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
+    IF NOT FOUND OR NOT v_set.live THEN
+      RETURN;
+    END IF;
+    v_start := coalesce(v_set.books_start, date '0001-01-01');
+    SELECT c.cost_basis = 'ht' INTO v_ht FROM public.companies c WHERE c.id = v_company;
+
+    -- Payables.
+    SELECT coalesce(sum(l.credit_centimes - l.debit_centimes), 0) INTO v_act
+      FROM public.ledger_lines l
+      JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'supplier'
+     WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)));
+    SELECT coalesce(sum(l.credit_centimes - l.debit_centimes) FILTER (WHERE e.origin = 'manual'), 0),
+           coalesce(sum(l.credit_centimes - l.debit_centimes) FILTER (WHERE e.origin = 'accrual'), 0)
+      INTO v_manual, v_accrual
+      FROM public.ledger_lines l
+      JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id AND e.origin IN ('manual', 'accrual')
+      JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'supplier'
+     WHERE l.company_id = v_company AND (p_as_of IS NULL OR l.entry_date <= p_as_of);
+    SELECT
+      coalesce((SELECT sum(CASE WHEN s.kind = 'credit_note' THEN -s.total_centimes ELSE s.total_centimes END)
+                  FROM public.supplier_invoices s
+                 WHERE s.company_id = v_company AND s.status = 'confirmed' AND (p_as_of IS NULL OR s.invoice_date <= p_as_of)), 0)
+      -- Supplier payments by their status on p_as_of (last history row with on_day <= p_as_of, highest seq; no row = not
+      -- counted). Counted when cleared, or a cheque recorded / deposited (the money left 441x for 51419 / the bank). Not
+      -- counted: bounced, cancelled, and an LCN recorded / deposited (it sits on supplier_notes 4415, a SUPPLIER partner
+      -- account (prefix 441), so it is still in "actual"; keep this in step with the account class of that key).
+      - coalesce((SELECT sum(p.amount_centimes)
+                    FROM public.payments p
+                    JOIN LATERAL (SELECT h.status FROM public.payment_status_history h
+                                   WHERE h.company_id = p.company_id AND h.payment_id = p.id AND (p_as_of IS NULL OR h.on_day <= p_as_of)
+                                   ORDER BY h.seq DESC LIMIT 1) st ON true
+                   WHERE p.company_id = v_company AND p.direction = 'out'
+                     AND (st.status::text = 'cleared' OR (p.method::text = 'cheque' AND st.status::text IN ('recorded', 'deposited')))), 0)
+      - coalesce((SELECT sum(amount) FROM app._cgi_supplier_ras(v_company,p_as_of)),0)
+      + v_manual + v_accrual
+      INTO v_exp;
+    RETURN QUERY SELECT 'payables'::text, 'Fournisseurs : écritures = factures, avoirs, règlements'::text, v_exp, v_act, v_act - v_exp, true;
+
+    -- Deductible VAT of bills and expenses.
+    SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
+      FROM public.ledger_lines l
+      JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id AND e.origin = 'auto'
+                                  AND e.source_type IN ('supplier_invoice', 'expense')
+     WHERE l.company_id = v_company
+       AND l.account_id IN (SELECT r.account_id FROM public.ledger_account_rules r
+                             WHERE r.company_id = v_company AND r.key IN ('vat_deductible', 'vat_deductible_assets'))
+       AND e.doc_date >= v_start AND (p_as_of IS NULL OR e.doc_date <= p_as_of);
+    -- Expected = what is booked + the deductible VAT of documents whose event was never handled (no source-event row):
+    -- a rule, a supplier's IF or a setting changed after posting never makes this row differ, a missing entry does.
+    v_exp := v_act;
+    IF v_ht THEN
+      SELECT coalesce(sum(CASE WHEN s.kind = 'credit_note' THEN -x.vat_centimes ELSE x.vat_centimes END), 0) INTO v_missing
+        FROM public.supplier_invoices s
+        JOIN public.supplier_invoice_lines x ON x.company_id = s.company_id AND x.supplier_invoice_id = s.id
+        CROSS JOIN LATERAL app._ledger_bill_line_rule(x.id) g
+       WHERE s.company_id = v_company AND s.status = 'confirmed' AND s.kind IN ('invoice', 'credit_note')
+         AND s.invoice_date >= v_start AND (p_as_of IS NULL OR s.invoice_date <= p_as_of)
+         AND g.deductible
+         AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                          WHERE ev.company_id = s.company_id AND ev.source_type = 'supplier_invoice' AND ev.source_id = s.id AND ev.source_event = 'confirm');
+      v_missing := v_missing
+        + coalesce((SELECT sum(x.vat_centimes)
+                      FROM public.expenses x CROSS JOIN LATERAL app._ledger_expense_rule(x.id) g
+                     WHERE x.company_id = v_company AND x.status::text IN ('confirmed', 'cancelled') AND g.deductible
+                       AND x.expense_date >= v_start AND (p_as_of IS NULL OR x.expense_date <= p_as_of)
+                       AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                                        WHERE ev.company_id = x.company_id AND ev.source_type = 'expense' AND ev.source_id = x.id AND ev.source_event = 'confirm')), 0)
+        - coalesce((SELECT sum(x.vat_centimes)
+                      FROM public.expenses x CROSS JOIN LATERAL app._ledger_expense_rule(x.id) g
+                     WHERE x.company_id = v_company AND x.status::text = 'cancelled' AND g.deductible
+                       AND x.expense_date >= v_start
+                       AND app._casablanca_day(x.cancelled_at) >= v_start
+                       AND (p_as_of IS NULL OR app._casablanca_day(x.cancelled_at) <= p_as_of)
+                       AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                                        WHERE ev.company_id = x.company_id AND ev.source_type = 'expense' AND ev.source_id = x.id AND ev.source_event = 'cancel')), 0);
+      v_exp := v_exp + v_missing;
+    END IF;
+    RETURN QUERY SELECT 'purchase_vat'::text, 'TVA récupérable : écritures = factures et dépenses'::text, v_exp, v_act, v_act - v_exp, true;
+
+    -- Blocking, needs no rule: the VAT of every bill / expense entry is bounded by the document itself (V = sum of debit - credit
+    -- of the lines that carry a VAT base). Catches VAT booked for more than the document, a wrong sign, VAT on a bill that
+    -- should carry none. Under-booking (deductible VAT left in the charge) stays invisible by design.
+    --   bill invoice: 0 <= V <= vat;  credit note: -vat <= V <= 0;  opening: V = 0;
+    --   expense confirm: V in (0, vat);  expense cancel: V = -(V of the confirm entry).
+    SELECT count(*) INTO v_n
+      FROM (SELECT en.id, en.source_type, en.source_id, en.source_event,
+                   coalesce((SELECT sum(l.debit_centimes - l.credit_centimes) FROM public.ledger_lines l
+                              WHERE l.company_id = en.company_id AND l.entry_id = en.id AND l.vat_base_centimes IS NOT NULL), 0) AS v
+              FROM public.ledger_entries en
+             WHERE en.company_id = v_company AND en.source_type IN ('supplier_invoice', 'expense') AND en.source_event IN ('confirm', 'cancel')
+               AND (p_as_of IS NULL OR en.entry_date <= p_as_of)) q
+      LEFT JOIN public.supplier_invoices s ON q.source_type = 'supplier_invoice' AND s.company_id = v_company AND s.id = q.source_id
+      LEFT JOIN public.expenses x ON q.source_type = 'expense' AND x.company_id = v_company AND x.id = q.source_id
+      LEFT JOIN LATERAL (SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) AS v, count(DISTINCT c.id) AS n
+                           FROM public.ledger_entries c
+                           JOIN public.ledger_lines l ON l.company_id = c.company_id AND l.entry_id = c.id AND l.vat_base_centimes IS NOT NULL
+                          WHERE c.company_id = v_company AND c.source_type = 'expense' AND c.source_id = q.source_id AND c.source_event = 'confirm'
+                            AND q.source_type = 'expense' AND q.source_event = 'cancel') cv ON true
+     WHERE CASE
+             WHEN q.source_type = 'supplier_invoice' THEN
+               CASE s.kind::text
+                 WHEN 'invoice'     THEN NOT (q.v >= 0 AND q.v <= s.vat_centimes)
+                 WHEN 'credit_note' THEN NOT (q.v <= 0 AND q.v >= -s.vat_centimes)
+                 WHEN 'opening'     THEN q.v <> 0
+                 ELSE false
+               END
+             WHEN q.source_event = 'confirm' THEN q.v NOT IN (0, x.vat_centimes)
+             -- Task 8: the confirm was carried in at activation (source row before_start, no entry): the cancel reverses the
+             -- deductible VAT of the document, so 0 >= V >= -vat, like a bill credit note.
+             WHEN cv.n = 0 AND EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                                        WHERE ev.company_id = v_company AND ev.source_type = 'expense' AND ev.source_id = q.source_id
+                                          AND ev.source_event = 'confirm' AND ev.reason = 'before_start')
+               THEN NOT (q.v <= 0 AND q.v >= -x.vat_centimes)
+             ELSE q.v <> -cv.v
+           END;
+    RETURN QUERY SELECT 'purchase_vat_docs'::text, 'TVA récupérable : écritures bornées par les documents'::text, 0::bigint, v_n, v_n, true;
+
+    -- Information: expenses booked on the default account because their category is not mapped yet.
+    SELECT count(*) INTO v_n
+      FROM public.expenses x
+     WHERE x.company_id = v_company AND x.status::text = 'confirmed' AND x.expense_date >= v_start
+       AND (p_as_of IS NULL OR x.expense_date <= p_as_of)
+       AND NOT EXISTS (SELECT 1 FROM public.ledger_account_rules r
+                        WHERE r.company_id = x.company_id AND r.key = 'expense_default'
+                          AND r.scope_type = 'expense_category' AND r.scope_id = x.category_id);
+    RETURN QUERY SELECT 'expenses_on_default_account'::text, 'Dépenses sur le compte par défaut (catégorie non reliée)'::text, v_n, v_n, 0::bigint, false;
+  END
+  $$;
+CREATE OR REPLACE FUNCTION app.ledger_checks_by_partner(p_kind text, p_as_of date DEFAULT NULL)
+  RETURNS TABLE (partner_id uuid, partner_name text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
+  BEGIN
+    PERFORM app.require_permission('ledger.view');
+    IF p_kind IS NULL OR p_kind NOT IN ('customer', 'supplier') THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF p_kind = 'customer' THEN
+      RETURN QUERY
+        WITH docs AS (
+          SELECT i.customer_id AS pid, sum(CASE WHEN i.kind = 'credit_note' THEN -i.ttc_centimes ELSE i.ttc_centimes END)::bigint AS v
+            FROM public.invoices i
+           WHERE i.company_id = v_company AND i.status = 'posted' AND (p_as_of IS NULL OR i.invoice_date <= p_as_of)
+           GROUP BY 1
+          UNION ALL
+          SELECT i.customer_id, -sum(h.amount_centimes)::bigint
+            FROM public.invoice_holdbacks h
+            JOIN public.invoices i ON i.company_id = h.company_id AND i.id = h.invoice_id
+           WHERE h.company_id = v_company AND h.kind IN ('penalite', 'autre') AND i.status = 'posted' AND i.kind = 'invoice'
+             AND (p_as_of IS NULL OR i.invoice_date <= p_as_of)
+           GROUP BY 1
+          UNION ALL
+          SELECT p.customer_id, -sum(p.amount_centimes)::bigint
+            FROM public.payments p
+            JOIN LATERAL (SELECT hh.status FROM public.payment_status_history hh
+                           WHERE hh.company_id = p.company_id AND hh.payment_id = p.id AND (p_as_of IS NULL OR hh.on_day <= p_as_of)
+                           ORDER BY hh.seq DESC LIMIT 1) st ON true
+           WHERE p.company_id = v_company AND p.direction = 'in'
+             AND (st.status::text IN ('cleared', 'deposited') OR (st.status::text = 'recorded' AND p.method::text <> 'lcn'))
+           GROUP BY 1
+          UNION ALL
+          SELECT i.customer_id, -sum(w.amount_centimes)::bigint
+            FROM public.ledger_vat_withholdings w
+            JOIN public.invoices i ON i.company_id = w.company_id AND i.id = w.invoice_id
+           WHERE w.company_id = v_company AND (p_as_of IS NULL OR w.withheld_on <= p_as_of)
+           GROUP BY 1
+          UNION ALL
+          SELECT i.customer_id, sum(w.amount_centimes)::bigint
+            FROM public.ledger_vat_withholdings w
+            JOIN public.invoices i ON i.company_id = w.company_id AND i.id = w.invoice_id
+           WHERE w.company_id = v_company AND w.cancelled_on IS NOT NULL AND (p_as_of IS NULL OR w.cancelled_on <= p_as_of)
+           GROUP BY 1
+          UNION ALL
+          SELECT l.customer_id, sum(l.debit_centimes - l.credit_centimes)::bigint
+            FROM public.ledger_lines l
+            JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id AND e.origin = 'manual'
+            JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'customer'
+           WHERE l.company_id = v_company AND (p_as_of IS NULL OR l.entry_date <= p_as_of)
+           GROUP BY 1
+        ), exp AS (
+          SELECT d.pid, sum(d.v)::bigint AS v FROM docs d GROUP BY d.pid
+        ), act AS (
+          SELECT l.customer_id AS pid, sum(l.debit_centimes - l.credit_centimes)::bigint AS v
+            FROM public.ledger_lines l
+            JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'customer'
+           WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)))
+           GROUP BY 1
+        )
+        SELECT coalesce(e.pid, a.pid), c.name, coalesce(e.v, 0)::bigint, coalesce(a.v, 0)::bigint, (coalesce(a.v, 0) - coalesce(e.v, 0))::bigint
+          FROM exp e
+          FULL JOIN act a ON a.pid = e.pid
+          LEFT JOIN public.customers c ON c.company_id = v_company AND c.id = coalesce(e.pid, a.pid)
+         WHERE coalesce(e.v, 0) <> 0 OR coalesce(a.v, 0) <> 0
+         ORDER BY abs(coalesce(a.v, 0) - coalesce(e.v, 0)) DESC, c.name;
+    ELSE
+      RETURN QUERY
+        WITH docs AS (
+          SELECT f.supplier AS pid,-f.amount AS v FROM app._cgi_supplier_ras(v_company,p_as_of) f
+          UNION ALL
+          SELECT s.supplier_id AS pid, sum(CASE WHEN s.kind = 'credit_note' THEN -s.total_centimes ELSE s.total_centimes END)::bigint AS v
+            FROM public.supplier_invoices s
+           WHERE s.company_id = v_company AND s.status = 'confirmed' AND (p_as_of IS NULL OR s.invoice_date <= p_as_of)
+           GROUP BY 1
+          UNION ALL
+          SELECT p.supplier_id, -sum(p.amount_centimes)::bigint
+            FROM public.payments p
+            JOIN LATERAL (SELECT hh.status FROM public.payment_status_history hh
+                           WHERE hh.company_id = p.company_id AND hh.payment_id = p.id AND (p_as_of IS NULL OR hh.on_day <= p_as_of)
+                           ORDER BY hh.seq DESC LIMIT 1) st ON true
+           WHERE p.company_id = v_company AND p.direction = 'out'
+             AND (st.status::text = 'cleared' OR (p.method::text = 'cheque' AND st.status::text IN ('recorded', 'deposited')))
+           GROUP BY 1
+          UNION ALL
+          SELECT l.supplier_id, sum(l.credit_centimes - l.debit_centimes)::bigint
+            FROM public.ledger_lines l
+            JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id AND e.origin IN ('manual', 'accrual')
+            JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'supplier'
+           WHERE l.company_id = v_company AND (p_as_of IS NULL OR l.entry_date <= p_as_of)
+           GROUP BY 1
+        ), exp AS (
+          SELECT d.pid, sum(d.v)::bigint AS v FROM docs d GROUP BY d.pid
+        ), act AS (
+          SELECT l.supplier_id AS pid, sum(l.credit_centimes - l.debit_centimes)::bigint AS v
+            FROM public.ledger_lines l
+            JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id AND a.partner_kind = 'supplier'
+           WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)))
+           GROUP BY 1
+        )
+        SELECT coalesce(e.pid, a.pid), c.name, coalesce(e.v, 0)::bigint, coalesce(a.v, 0)::bigint, (coalesce(a.v, 0) - coalesce(e.v, 0))::bigint
+          FROM exp e
+          FULL JOIN act a ON a.pid = e.pid
+          LEFT JOIN public.suppliers c ON c.company_id = v_company AND c.id = coalesce(e.pid, a.pid)
+         WHERE coalesce(e.v, 0) <> 0 OR coalesce(a.v, 0) <> 0
+         ORDER BY abs(coalesce(a.v, 0) - coalesce(e.v, 0)) DESC, c.name;
+    END IF;
+  END
+  $$;
+ALTER FUNCTION app._cgi_ledger_lines(uuid,text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_ledger_lines(uuid,text) FROM PUBLIC,app_user;
+ALTER FUNCTION app._cgi_post_allocation(uuid,text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_post_allocation(uuid,text) FROM PUBLIC,app_user;
+ALTER FUNCTION app.tg_cgi_post_allocation() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_cgi_post_allocation() FROM PUBLIC,app_user;
+ALTER FUNCTION app.tg_linked_certificate_cancel() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_linked_certificate_cancel() FROM PUBLIC,app_user;
+ALTER FUNCTION app._cgi_supplier_ras(uuid,date) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_supplier_ras(uuid,date) FROM PUBLIC,app_user;
+
+-- Pre-2026 and pre-upgrade rows continue to use the filed-share reconstruction. New
+-- settlements already have exact centimes per source line, including their assessed cash loss.
+ALTER FUNCTION app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[]) RENAME TO _ledger_vat_historical_state;
+CREATE FUNCTION app._ledger_vat_ded_state(p_company uuid, p_as_of date, p_known_at timestamptz DEFAULT NULL,
+                                    p_omit uuid[] DEFAULT '{}'::uuid[])
+  RETURNS TABLE (r_kind text, r_doc uuid, r_pay uuid, r_eff date, r_rate integer, r_assets boolean, r_base bigint, r_vat bigint,
+                 r_lost bigint, r_prorata integer, r_excluded text, r_flag text,
+                 aid uuid, first_end date, model_base bigint, model_vat bigint, model_lost bigint, bill_basis jsonb, cash_excess bigint)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+BEGIN
+ IF p_known_at IS NOT NULL OR NOT EXISTS(SELECT 1 FROM public.payment_allocations a
+      WHERE a.company_id=p_company AND a.fiscal_evidence IS NOT NULL AND a.direction='out') THEN
+   RETURN QUERY SELECT * FROM app._ledger_vat_historical_state(p_company,p_as_of,p_known_at,p_omit);
+   RETURN;
+ END IF;
+ RETURN QUERY
+ SELECT h.r_kind,h.r_doc,h.r_pay,h.r_eff,h.r_rate,h.r_assets,coalesce(t.ht,h.r_base),coalesce(t.vat,h.r_vat),
+   coalesce(t.lost,h.r_lost),h.r_prorata,h.r_excluded,h.r_flag,h.aid,h.first_end,coalesce(t.ht,h.model_base),
+   coalesce(t.vat,h.model_vat),coalesce(t.lost,h.model_lost),h.bill_basis,h.cash_excess
+ FROM app._ledger_vat_historical_state(p_company,p_as_of,p_known_at,p_omit) h
+ LEFT JOIN public.payment_allocations a ON (a.company_id,a.id)=(p_company,h.aid)
+ LEFT JOIN LATERAL (
+   SELECT sum(x.ht)::bigint AS ht,sum(x.vat-x.excluded)::bigint AS vat,sum(x.lost)::bigint AS lost
+   FROM jsonb_to_recordset(a.fiscal_evidence->'lines') x(rate_bp int,assets boolean,ht bigint,vat bigint,lost bigint,excluded bigint)
+   WHERE x.rate_bp=h.r_rate AND x.assets=h.r_assets AND x.excluded=0
+ ) t ON true;
+END $$;
+ALTER FUNCTION app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[]) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[]) FROM PUBLIC,app_user;
+CREATE INDEX payment_allocations_fiscal_purchase ON public.payment_allocations(company_id) WHERE fiscal_evidence IS NOT NULL AND direction='out';
+CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year integer, p_period integer) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  SET plan_cache_mode = force_custom_plan   -- the checks it runs must be planned for this company and date, never from a cached generic plan
+  AS $$
+  DECLARE
+    v_company uuid;
+    h         text;
+    v         uuid;
+    s         public.ledger_settings;
+    v_kind    text;
+    v_start   date;
+    v_end     date;
+    v_decl    date;
+    v_req     date;
+    v_id      uuid := gen_random_uuid();
+    v_entry   uuid;
+    v_lines   jsonb := '[]'::jsonb;
+    v_ras     jsonb;
+    v_fig     jsonb;
+    v_ded     jsonb;
+    v_checkpoint jsonb;
+    r         record;
+    v_coll    bigint;
+    v_dedt    bigint;
+    v_code    text;
+    v_lost    bigint;
+    v_wh      bigint;
+    v_used    bigint;
+    v_due     bigint;
+    v_credit  bigint;
+    v_acc     uuid;
+    v_lostacc uuid;
+    v_posted_loss bigint;
+  BEGIN
+    PERFORM app.require_permission('periods.close');
+    v_company := app.current_company_id();
+    IF p_year IS NULL OR p_period IS NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    h := md5(jsonb_build_array(p_year, p_period)::text);
+    v := app._event_begin(p_event, 'ledger_vat_declare', h);
+    IF v IS NOT NULL THEN
+      RETURN v;
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('ledger_vat_declare:' || v_company::text, 41));
+    SELECT * INTO s FROM public.ledger_settings x WHERE x.company_id = v_company FOR SHARE;
+    IF NOT FOUND OR NOT s.live THEN
+      RAISE EXCEPTION 'ledger_not_live';
+    END IF;
+    v_kind := s.vat_period;
+    v_start := app._ledger_vat_pstart(v_kind, p_year, p_period);
+    v_end := app._ledger_vat_pend(v_kind, p_year, p_period);
+    IF v_end < s.books_start THEN
+      RAISE EXCEPTION 'invalid_transition';   -- before the first declarable period
+    END IF;
+    IF v_end > app.today() THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
+    -- The settlement belongs to the last day of the period: that month must be open (even when there is nothing to post).
+    IF EXISTS (SELECT 1 FROM public.fiscal_periods fp
+                WHERE fp.company_id = v_company AND fp.start_date <= v_end AND fp.end_date >= v_end AND fp.status = 'locked') THEN
+      RAISE EXCEPTION 'period_locked';
+    END IF;
+    v_decl := app._ledger_vat_declared_through(v_company);
+    v_req := CASE WHEN v_decl IS NOT NULL THEN v_decl + 1
+                  WHEN v_kind = 'quarterly' THEN date_trunc('quarter', s.books_start::timestamp)::date
+                  ELSE date_trunc('month', s.books_start::timestamp)::date END;
+    IF v_start <> v_req THEN
+      RAISE EXCEPTION 'invalid_transition';   -- in order, once
+    END IF;
+    -- An irreversible tax step: refused while a blocking ledger check differs on the last day of the period (the month lock reads the
+    -- same state). The view stays readable. Verdict final batch F1.
+    v_code := app._ledger_mismatch_detail(v_end);
+    IF v_code IS NOT NULL THEN
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
+    END IF;
+
+    -- The figures and the relevé rows of the period, computed once (one cumulative pass).
+    SELECT c.o_fig, c.o_ded, c.o_checkpoint INTO v_fig, v_ded, v_checkpoint
+      FROM app._ledger_vat_compute_filing(v_company, p_year, p_period, v_kind, true) c;
+    SELECT coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'collected'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'deductible'), 0),
+           coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'lost'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'withheld'), 0),
+           coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'credit_used'), 0), coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'due'), 0),
+           coalesce(sum(x.vat_centimes) FILTER (WHERE x.line = 'credit'), 0)
+      INTO v_coll, v_dedt, v_lost, v_wh, v_used, v_due, v_credit
+      FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_centimes bigint)
+     WHERE x.side = 'total';
+
+    -- Lines and relevé are read in two statements: refuse when a concurrent change made them disagree (security read L1 / verdict S2).
+    -- Relevé net VAT (before the prorata) = deducted + VAT lost to the prorata.
+    IF coalesce((SELECT sum(x.vat - x.lost) FROM jsonb_to_recordset(v_ded) AS x (vat bigint, lost bigint, excluded text) WHERE x.excluded IS NULL), 0)
+       IS DISTINCT FROM
+       coalesce((SELECT sum(x.vat_centimes) FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_centimes bigint)
+                  WHERE x.side = 'deductible' OR (x.side = 'lost' AND x.line LIKE 'prorata:%')), 0) THEN
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = 'vat_releve';
+    END IF;
+    -- Independently reconcile per-account cash flows with the frozen fiscal figure.
+    v_ras := app._ras_settlement(v_company,s.books_start,v_start,v_end);
+    IF (SELECT coalesce(sum(x.credit-x.debit),0) FROM jsonb_to_recordset(v_ras) x(credit bigint,debit bigint)) <> v_wh THEN
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL='ras_settlement';
+    END IF;
+    v_lines := v_ras;
+    v_lostacc := (app._ledger_rule(v_company, 'vat_lost_charge')).account_id;
+    FOR r IN SELECT x.side, x.line, x.vat_rate_bp AS rate, x.vat_centimes AS vat
+               FROM jsonb_to_recordset(coalesce(v_fig, '[]'::jsonb)) AS x (side text, line text, vat_rate_bp integer, vat_centimes bigint)
+              WHERE x.side IN ('collected', 'deductible', 'lost') AND x.vat_centimes <> 0 LOOP
+      -- Settlement ODs already transferred the native cash loss. Only the remaining
+      -- fiscal loss is posted here. The relevé and filed figures retain their full amounts.
+      IF r.side='lost' AND r.line LIKE 'cash:%' THEN
+        SELECT coalesce(sum(d.lost),0) INTO v_posted_loss
+        FROM jsonb_to_recordset(v_ded) d(kind text,doc uuid,pay uuid,rate int,assets boolean,lost bigint,excluded text)
+        WHERE d.kind='bill' AND d.excluded IS NULL AND d.rate=r.rate AND d.assets=(r.line='cash:assets')
+          AND EXISTS(SELECT 1 FROM public.payment_allocations a JOIN public.ledger_entries e
+            ON (e.company_id,e.source_id)=(a.company_id,a.id) AND e.source_type='fiscal_allocation' AND e.source_event='record'
+            JOIN public.ledger_lines l ON (l.company_id,l.entry_id)=(e.company_id,e.id)
+            WHERE a.company_id=v_company AND a.supplier_invoice_id=d.doc AND a.payment_id=d.pay
+              AND l.vat_rate_bp=d.rate AND l.credit_centimes>0);
+        r.vat:=r.vat-v_posted_loss;
+        IF r.vat=0 THEN CONTINUE; END IF;
+      END IF;
+      IF r.side = 'collected' THEN
+        v_acc := (CASE WHEN r.line = 'advance' THEN app._ledger_rule(v_company, 'vat_on_advances')
+                       ELSE app._ledger_rule(v_company, 'vat_collected', NULL, NULL, r.rate) END).account_id;
+        v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_acc, 'debit', greatest(r.vat, 0), 'credit', greatest(-r.vat, 0),
+                                                                    'label', 'TVA facturée déclarée'));
+      ELSE
+        v_acc := (app._ledger_rule(v_company,
+                    CASE WHEN r.line LIKE '%assets' THEN 'vat_deductible_assets' ELSE 'vat_deductible' END, NULL, NULL, r.rate)).account_id;
+        v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_acc, 'credit', greatest(r.vat, 0), 'debit', greatest(-r.vat, 0),
+                                                                    'label', 'TVA déductible déclarée'));
+        IF r.side = 'lost' THEN
+          v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_lostacc, 'debit', greatest(r.vat, 0), 'credit', greatest(-r.vat, 0),
+                                                                      'label', 'TVA non déductible (plafond espèces / prorata)'));
+        END IF;
+      END IF;
+    END LOOP;
+    IF v_used > 0 THEN
+      v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', (app._ledger_rule(v_company, 'vat_credit')).account_id,
+                                                                  'credit', v_used, 'label', 'Crédit de TVA utilisé'));
+    END IF;
+    IF v_credit > 0 THEN
+      v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', (app._ledger_rule(v_company, 'vat_credit')).account_id,
+                                                                  'debit', v_credit, 'label', 'Crédit de TVA à reporter'));
+    END IF;
+    IF v_due > 0 THEN
+      v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', (app._ledger_rule(v_company, 'vat_due')).account_id,
+                                                                  'credit', v_due, 'label', 'TVA due'));
+    END IF;
+    v_entry := app._ledger_post(v_company, 'OD', v_end, v_end, 'vat', 'vat_return', v_id, 'declare',
+                                'Déclaration de TVA ' || p_year::text || ' période ' || p_period::text, v_lines, 'refuse');
+
+    INSERT INTO public.vat_returns (id, company_id, year, period_no, period_kind, period_start, period_end, regime, lines, deductions,
+                                    collected_centimes, deductible_centimes, withheld_centimes, lost_centimes, credit_used_centimes,
+                                    due_centimes, credit_centimes, entry_id, declared_by, ras_settlement)
+    VALUES (v_id, v_company, p_year, p_period, v_kind, v_start, v_end, (app._ledger_vat_cfg(v_company, v_end)).vat_regime,
+            coalesce((SELECT jsonb_agg(e) FROM jsonb_array_elements(coalesce(v_fig, '[]'::jsonb)) e WHERE e ->> 'side' <> 'total'), '[]'::jsonb),
+            v_ded, v_coll, v_dedt, v_wh, v_lost, v_used, v_due, v_credit, v_entry, app.current_user_id(), v_ras);
+    INSERT INTO app.vat_deduction_checkpoints (company_id, period_end, return_id, allocations)
+    VALUES (v_company, v_end, v_id, v_checkpoint);
+    -- If the settlement itself turned a check red, nothing is recorded. Only the checks the settlement can move are read again (the
+    -- two core rows, this area, the period rows): the full set ran green just before, under the same advisory lock (speed fix B).
+    v_code := app._ledger_mismatch_detail_vat(v_end);
+    IF v_code IS NOT NULL THEN
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
+    END IF;
+    RETURN app._event_end(p_event, 'ledger_vat_declare', h, v_id);
+  END
+  $$;

@@ -7,6 +7,7 @@
 // as printed on the supplier's bill (typed, never recomputed); open amounts are the server's and null without
 // supplier_payments.view (nothing drawn). Confirmer needs the PIN (bills.confirm, one event id per page and
 // bill). Supplier payments: "Enregistrer un paiement" (supplier_payments.record + allocation, PIN).
+import { PurchaseFiscalDialog } from './fiscal-operation';
 import {
   billsConfirm,
   billsGet,
@@ -411,7 +412,10 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     smartButtons: (r) =>
       paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),
     actions: billActions,
-    gear: (r) => (r && r.payments.some((p) => !p.released) ? [releaseAction] : []),
+    gear: (r) => [
+      ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
+      ...(r?.payments.some(p => !p.released) ? [releaseAction] : []),
+    ],
     left: [
       { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
       field('supplierRef', b('fields.reference'), 'char'),

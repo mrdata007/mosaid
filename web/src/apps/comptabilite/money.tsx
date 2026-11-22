@@ -33,6 +33,8 @@ import { useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
 
+import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
+
 const k = (s: string) => `compta:money.${s}` as LabelKey;
 
 export type Direction = 'in' | 'out';
@@ -60,7 +62,7 @@ export const REFUSALS = [
   'network',
   'pin',
   'forbidden',
-  'over_allocated',
+  'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch',
   'partner_mismatch',
   'invalid_transition',
   'invalid_date',
@@ -99,7 +101,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -189,7 +191,7 @@ export interface PaymentTarget {
 }
 
 /** The record input: the typed payment, allocated to the document up to its open amount (the rest stays free). */
-export function recordInput(t: PaymentTarget, f: { method: Method; amountCentimes: number; paidOn: string; number: string; bank: string; dueDate: string | null; cashRegisterId: string | null }, clientEventId: string) {
+export function recordInput(t: PaymentTarget, f: { method: Method; amountCentimes: number; paidOn: string; number: string; bank: string; dueDate: string | null; cashRegisterId: string | null }, clientEventId: string, form: ProofForm = {}) {
   const instrument = f.method === 'cheque' || f.method === 'lcn';
   const base = {
     clientEventId,
@@ -198,7 +200,7 @@ export function recordInput(t: PaymentTarget, f: { method: Method; amountCentime
     paidOn: f.paidOn,
     instrument: instrument ? { instrumentNumber: f.number.trim(), ...(f.bank.trim() ? { bankName: f.bank.trim() } : {}), ...(f.dueDate ? { dueDate: f.dueDate } : {}) } : {},
     cashRegisterId: f.method === 'cash' ? f.cashRegisterId : null,
-    allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
+    allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}), amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
   };
   return t.direction === 'in' ? { ...base, customerId: t.partnerId } : { ...base, supplierId: t.partnerId };
 }
@@ -300,6 +302,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const client = useApiClient();
   const w = useMoneyWrite();
   const ids = useId();
+  const [form, setForm] = useState<ProofForm>({});
   const f = usePaymentFields(target.openCentimes === null ? '' : moneyInput(target.openCentimes));
 
   function submit() {
@@ -307,7 +310,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
     if (!fields) return;
     void w.run(
       (eventId) => {
-        const input = recordInput(target, fields, eventId);
+        const input = recordInput(target, fields, eventId, form);
         return target.direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
@@ -328,6 +331,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
     >
       <div className="o-money">
         <PaymentFields f={f} ids={ids} />
+        {target.openCentimes !== null && target.openCentimes > 0 && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </div>
@@ -411,6 +415,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
   const w = useMoneyWrite();
   const ids = useId();
   const open = useOpenDocuments(direction, payment.partnerId, payment.partnerName);
+  const [form, setForm] = useState<ProofForm>({});
   const [chosen, setChosen] = useState<string | null>(null);
   const [amount, setAmount] = useState<string | null>(null);
   const doc = open.docs.find((d) => d.id === chosen) ?? null;
@@ -419,7 +424,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
   function submit() {
     const cents = parseMoney(shown);
     if (!doc || cents === null || cents < 1) return;
-    void w.run((clientEventId) => client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents }), onClose, k('allocated'));
+    void w.run((clientEventId) => client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) }), onClose, k('allocated'));
   }
   return (
     <Dialog
@@ -453,6 +458,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
                   onChange={() => {
                     setChosen(d.id);
                     setAmount(null);
+                    setForm({});
                   }}
                 />
                 <span className="o-money__doc-number">{d.number}</span>
@@ -467,6 +473,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
             <input id={`${ids}-a`} className="o-field__input" inputMode="decimal" value={shown} onChange={(e) => setAmount(e.target.value)} />
           </Row>
         )}
+        {doc && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </div>

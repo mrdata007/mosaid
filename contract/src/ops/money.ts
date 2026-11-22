@@ -7,6 +7,28 @@ import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
 
+const SettlementEvidence = z.strictObject({
+  grossCentimes: z.number().int().positive().max(1_000_000_000_000).optional(),
+  certificateRef: z.string().trim().min(1).max(180).optional(),
+  cashException: z.enum(['RAW_AGRI','RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE']).optional(),
+  exceptionReference: z.string().trim().min(1).max(250).optional(),
+  betweenTraders: z.boolean().optional(),
+});
+const FiscalKind = z.enum(['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'LARGE_CORP_ASSUJETTI', 'CREDIT_INSTITUTION', 'INSURER', 'INDIVIDUAL_SUPPLIER', 'OTHER']);
+const BuyerTerms = z.strictObject({
+  id: Id, kind: FiscalKind, publicProcurement: z.boolean(), turnoverCentimes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+});
+export const fiscalCompanySet = defineOp({
+  name: 'fiscal.set_company', input: BuyerTerms.extend({ arfIssuedOn: IsoDate.nullable() }), output: Ok, stepUp: true,
+});
+export const fiscalCustomerSet = defineOp({ name: 'fiscal.set_customer', input: BuyerTerms, output: Ok, stepUp: true });
+export const fiscalSupplierSet = defineOp({
+  name: 'fiscal.set_supplier', input: z.strictObject({ id: Id, kind: FiscalKind, arfIssuedOn: IsoDate.nullable() }), output: Ok, stepUp: true,
+});
+const Operation = z.strictObject({ id: Id, operation: z.enum(['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE']) });
+export const fiscalSaleSet = defineOp({ name: 'fiscal.set_sale_operation', input: Operation, output: Ok, stepUp: true });
+export const fiscalPurchaseSet = defineOp({ name: 'fiscal.set_purchase_operation', input: Operation, output: Ok, stepUp: true });
+
 const Payment = {
   clientEventId: Id,
   method: z.enum(['cash', 'cheque', 'transfer', 'lcn']),
@@ -22,7 +44,7 @@ const Payment = {
     })
     .default({}),
   cashRegisterId: Id.nullable().default(null),
-  allocations: z.array(z.strictObject({ documentId: Id, amountCentimes: z.number().int().min(1).max(1_000_000_000_000) })).max(100).default([]),
+  allocations: z.array(z.strictObject({ documentId: Id, fiscal: SettlementEvidence.optional(), amountCentimes: z.number().int().min(1).max(1_000_000_000_000) })).max(100).default([]),
 };
 
 export const paymentsRecord = defineOp({
@@ -130,6 +152,7 @@ export const billsReject = defineOp({
  * credit note), not_found (a payment / document of another company or of the other direction).
  */
 const Allocate = {
+  fiscal: SettlementEvidence.optional(),
   clientEventId: Id,
   paymentId: Id,
   documentId: Id,
@@ -419,6 +442,7 @@ export const cashBankBalanceSet = defineOp({
 });
 
 export const MONEY_OPS = [
+  fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet,
   paymentsRecord,
   supplierPaymentsRecord,
   creditNotesCreate,

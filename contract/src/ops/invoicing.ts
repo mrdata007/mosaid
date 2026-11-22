@@ -188,6 +188,7 @@ export const invoicesGet = defineOp({
   name: 'invoices.get',
   input: z.strictObject({ invoiceId: Id }),
   output: InvoiceRow.extend({
+    fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     pricesIncludeVat: z.boolean(),
     /** 0074: what we owe the customer when credit notes exceed what was left (null as openCentimes). */
     creditCentimes: z.number().int().nullable(),

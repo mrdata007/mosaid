@@ -15,6 +15,7 @@
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
+import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { createElement } from 'react';
 import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, itemsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
@@ -349,7 +350,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.status === 'posted' && r.kind !== 'opening' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle)) {
       exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
     }
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
   },
   smartButtons: invoiceSmartButtons,
   left: [
