@@ -7,9 +7,6 @@ import { ApiFailure } from '../../api/errors';
 import { i18n, LOCALE } from '../../i18n';
 
 export type Folder = OpOutput<typeof driveFoldersList>[number];
-export function folderLabel(folder: Pick<Folder, 'systemKey' | 'name'>): string {
-  return folder.systemKey && i18n.language === 'ar' ? i18n.t(`systemFolders.${folder.systemKey}`, { ns: 'documents' }) : folder.name;
-}
 export type TagCategory = OpOutput<typeof driveTagsList>[number];
 export type DocDetail = NonNullable<OpOutput<typeof driveDocumentsGet>>;
 
