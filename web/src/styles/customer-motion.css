@@ -1,0 +1,87 @@
+/* The outlet groups the mounted view roots without adding a box to the shell's flex layout. */
+.mo-route-content {
+  display: contents;
+}
+
+@media screen and (width >= 64em) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html[data-customer] {
+    --btn-ease: var(--mo-fast) var(--mo-ease);
+    --mo-inspector-offset: 8px;
+  }
+
+  html[data-customer][dir='rtl'] {
+    --mo-inspector-offset: -8px;
+  }
+
+  /* Each route/view mounts its own content. An edit or query refresh leaves that surface in place. */
+  [data-customer] .mo-route-content[data-enter] > :not([aria-busy='true'], .o-dialog-backdrop),
+  [data-customer] :is(.mo-auth__card, .o-plan-lock__card),
+  [data-customer] #root > .o-offers {
+    animation: mo-screen-enter var(--mo-slow) var(--mo-ease);
+  }
+
+  [data-customer] :is(.o-dialog-backdrop, .mo-dialog__backdrop) {
+    animation: mo-backdrop-enter var(--mo-fast) var(--mo-ease);
+  }
+
+  [data-customer] :is(.o-dialog, .mo-dialog, .o-dropdown__menu, .o-searchview__suggestions, .o-m2o__list, .o-toast) {
+    animation: mo-panel-enter var(--mo-fast) var(--mo-ease);
+  }
+
+  [data-customer] .o-docs__inspector--doc {
+    animation: mo-inspector-enter var(--mo-slow) var(--mo-ease);
+  }
+
+  [data-customer] :is(a.o-app, a.o-accueil__tile) {
+    transition: translate var(--mo-fast) var(--mo-ease), border-color var(--mo-fast) var(--mo-ease);
+  }
+
+  [data-customer] :is(a.o-app, a.o-accueil__tile):hover {
+    translate: 0 -2px;
+    border-color: var(--design-accent);
+  }
+
+  [data-customer] :is(a.o-app, a.o-accueil__tile):active {
+    translate: 0 1px;
+  }
+
+  [data-customer] :is(.design-destinations a, .design-rail-foot a, .design-rail-foot button,
+      .design-brand button, .o-menu__item, .o-notebook__tab, .mo-faces__tile, .mo-auth__submit,
+      .mo-auth__secondary, .o-list__row, .o-dragboard__column) {
+    transition-property: background-color, border-color, color;
+    transition-duration: var(--mo-fast);
+    transition-timing-function: var(--mo-ease);
+  }
+
+  [data-customer] .o-list__row > td {
+    transition: border-block-end-color var(--mo-fast) var(--mo-ease);
+  }
+
+  [data-customer] :is(.design-profile-link, .design-upcoming a, .design-records a, .design-strip a) {
+    transition: color var(--mo-fast) var(--mo-ease);
+  }
+
+  [data-customer] :is(.design-profile-link, .design-upcoming a, .design-records a, .design-strip a):hover {
+    color: var(--design-accent);
+  }
+
+  @keyframes mo-screen-enter {
+    from { opacity: 0.45; }
+    to { opacity: 1; }
+  }
+
+  @keyframes mo-backdrop-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes mo-panel-enter {
+    from { opacity: 0; translate: 0 4px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  @keyframes mo-inspector-enter {
+    from { opacity: 0.5; translate: var(--mo-inspector-offset) 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}

@@ -43,7 +43,8 @@ async function drag(page: Page, card: Locator, target: Locator) {
 }
 
 test.describe('CR-01 pipeline', () => {
-  test('the tile opens the board; a card dragged to the next stage is placed by the server', async ({ page }) => {
+  test('the tile opens the board; a card dragged to the next stage is placed by the server', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const seen = await crm(page);
     await page.goto('/');
     await page.getByRole('link', { name: 'CRM', exact: true }).click();
@@ -52,6 +53,7 @@ test.describe('CR-01 pipeline', () => {
     const qualifie = page.getByRole('region', { name: 'Qualifié' });
     await expect(nouveau.getByRole('link', { name: 'Cuisine sur mesure' })).toBeVisible();
     await expect(qualifie.getByRole('link', { name: 'Portes intérieures' })).toBeVisible();
+    await expect(qualifie).toHaveCSS('transition-duration', isMobile ? '0s' : '0.12s');
     await page.waitForLoadState('networkidle');
     const before = ops(seen, 'opportunities.list').length;
     await drag(page, nouveau.getByRole('article', { name: 'Cuisine sur mesure' }), qualifie.getByRole('article', { name: 'Portes intérieures' }));

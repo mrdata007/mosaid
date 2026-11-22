@@ -1,10 +1,11 @@
 // The signed-in frame: the plan strip and the navbar on top, the routed page below, toasts, and a crash
 // guard per page. A blocked company (plan.status access = blocked) gets the lock page instead of the frame;
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
-import { useEffect, useState } from 'react';
-import { Link, Outlet, useMatch, useRouteError } from 'react-router';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
+import { showStubs } from '../views/replica';
 import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
@@ -12,6 +13,43 @@ import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
 import './shell.css';
 import './plan.css';
+
+function RoutedContent() {
+  const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
+  const view = params.get('view');
+  const importJob = params.get('import');
+  const check = pathname.startsWith('/a/verification/') ? params.get('c') : null;
+  const outlet = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const content = outlet.current;
+    if (!content) return;
+    if (content.hasAttribute('data-enter')) {
+      // Back or another view switch can interrupt an entrance on the same DOM node.
+      // Let CSS cancel the old animation before starting the next one.
+      content.removeAttribute('data-enter');
+      content.getAnimations?.({ subtree: true });
+    }
+    content.setAttribute('data-enter', '');
+  }, [pathname, view, importJob, check]);
+
+  // The first visible view after Suspense consumes the entrance. The outlet stays mounted
+  // so editing, filtering and query refreshes preserve component state and scroll.
+  return (
+    <div
+      ref={outlet}
+      className="mo-route-content"
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'mo-screen-enter' && event.target instanceof Element && event.target.parentElement === event.currentTarget) {
+          event.currentTarget.removeAttribute('data-enter');
+        }
+      }}
+    >
+      <Outlet />
+    </div>
+  );
+}
 
 function Frame() {
   const granted = usePermissions();
@@ -31,7 +69,7 @@ function Frame() {
             <OwnerNotices />
           </ErrorBoundary>
           <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
-            <Outlet />
+            {showStubs() ? <Outlet /> : <RoutedContent />}
           </ErrorBoundary>
         </main>
       </LegacyPermissions>
