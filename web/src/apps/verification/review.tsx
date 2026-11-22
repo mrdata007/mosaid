@@ -137,13 +137,14 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
   const { t } = useTranslation('verification');
   const show = (v: string | number | null) => (v === null || v === '' ? t('partner.empty') : render ? render(v) : v);
   const changed = asked !== undefined && asked !== now;
+  const askedLabel = `${t('review.askedLabel')} `;
   return (
     <Field label={label} changed={changed}>
       <span>{show(now)}</span>
       {changed && (
         <div className="o-field__hint o-verif__asked">
           <Shape s="warn" />
-          {t('review.askedLabel')}{' '}
+          {askedLabel}
           <span>{show(asked)}</span>
         </div>
       )}
