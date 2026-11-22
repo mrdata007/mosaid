@@ -27,7 +27,7 @@ import { registerAiRoutes } from './ai/routes.js';
 import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
-import { ApiError, mapDbError } from './errors.js';
+import { DashboardConflictError, ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, type SessionResolver } from './executor.js';
 import { bearerToken, cookieValue, sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
@@ -192,6 +192,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ code: 'not_found' }));
 
   app.setErrorHandler(async (err: unknown, req, reply) => {
+    if (err instanceof DashboardConflictError) return reply.code(409).send(err.current);
     if (err instanceof ApiError) return reply.code(err.status).send({ code: err.code });
     const e = err as { statusCode?: number; code?: string };
     const status = typeof e.statusCode === 'number' ? e.statusCode : 500;

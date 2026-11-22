@@ -14,7 +14,7 @@
 //     her PIN, and is refused when touching the owner
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
-import { PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW } from '@erp/contract';
+import { DashboardState, PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
 import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
@@ -367,7 +367,19 @@ const newSlip = () => asOwner('SELECT app.save_bank_deposit($1::jsonb)::text AS 
 const newCustomerPrice = async () =>
   asOwner('SELECT app.save_customer_price($1::jsonb)::text AS id', [JSON.stringify({ customer_id: await newCustomer(), item_id: cat.wood, price_centimes: 100 })]);
 
-const BODIES: Record<string, () => Promise<object>> = {
+// Dashboards B1: operations address personal boards. Build valid fixtures under the
+// same membership as the probe, including the shared shop account.
+async function dashboardFixture(ctx = ownerCtx(), extra = false) {
+  const [row] = await t.asUser(ctx, q => q<{ state: unknown }>(
+    'SELECT app.dashboard_once($1,$2,$3::jsonb) AS state',
+    [extra ? 'create' : 'list', randomUUID(), extra ? '{"name":"À supprimer"}' : '{}'],
+  ));
+  const state = DashboardState.parse(row!.state);
+  const active = state.dashboards.find(board => board.id === state.activeId)!;
+  return { id: active.id, version: active.version, ids: state.dashboards.map(board => board.id) };
+}
+
+const BODIES: Record<string, (ctx?: UserCtx) => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
   'plan.status': async () => ({}),
@@ -1095,6 +1107,21 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bank_statements.proposals': async () => ({ lineId: randomUUID() }),
   'bank_statements.grid': async () => ({ clientEventId: randomUUID(), accountId: randomUUID(), start: '2026-01-01',
     end: '2026-01-31', opening: '0', closing: '0', rows: [] }),
+  // dashboards B1
+  'dashboards.list': async () => ({ clientEventId: randomUUID() }),
+  'dashboards.create': async () => ({ clientEventId: randomUUID(), name: 'Essai' }),
+  'dashboards.select': async ctx => ({ clientEventId: randomUUID(), id: (await dashboardFixture(ctx)).id }),
+  'dashboards.delete': async ctx => ({ clientEventId: randomUUID(), id: (await dashboardFixture(ctx, true)).id }),
+  'dashboards.rename': async ctx => ({ clientEventId: randomUUID(), id: (await dashboardFixture(ctx)).id, name: 'Essai', icon: null }),
+  'dashboards.reorder': async ctx => ({ clientEventId: randomUUID(), ids: (await dashboardFixture(ctx)).ids }),
+  'dashboards.reset': async ctx => {
+    const { id, version } = await dashboardFixture(ctx);
+    return { clientEventId: randomUUID(), id, version };
+  },
+  'dashboards.save_layout': async ctx => {
+    const { id, version } = await dashboardFixture(ctx);
+    return { clientEventId: randomUUID(), id, version, edits: [] };
+  },
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -1200,7 +1227,7 @@ describe('shop probe: every registry op as the shop phone', () => {
     const got: Record<string, string> = {};
     const want: Record<string, string> = {};
     for (const e of REGISTRY.values()) {
-      const r = await op(e.op.name, SHOP, await BODIES[e.op.name]!());
+      const r = await op(e.op.name, SHOP, await BODIES[e.op.name]!({ companyId: A.companyId, userId: shopUser }));
       got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
       // The shop account here sits on the worker role: a shop op its role lacks (receipts.draft needs
       // purchases.draft, held by Magasin) is refused by the database, with the same code.
@@ -1229,7 +1256,7 @@ describe('matrix through the API: every op x every template role = its declared 
       const got: Record<string, string> = {};
       const want: Record<string, string> = {};
       for (const e of REGISTRY.values()) {
-        const res = await op(e.op.name, tok(A, r), await BODIES[e.op.name]!());
+        const res = await op(e.op.name, tok(A, r), await BODIES[e.op.name]!({ companyId: A.companyId, userId: A.userIds[r] }));
         // A refusal by the guard is forbidden_role; anything else means the guard let it through
         // (it may still be a business answer such as run_closed). A bad body or a bug would show here.
         expect([e.op.name, res.status === 500 || res.body.code === 'invalid_input']).toEqual([e.op.name, false]);
@@ -1345,7 +1372,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
         const body = await BODIES[name]!();
         const res = await op(name, k, body);
         if (res.status === 500 || res.body.code === 'invalid_input') errors.push(`${name}:${res.status}:${res.body.code}:${errCodeOf(res.body.requestId)}`);
-        if (isRead(name) || READ.test(name)) {
+        if (isRead(name) || (READ.test(name) && name !== 'dashboards.list')) {
           reads++;
           if (res.body.code === 'account_read_only') readRefused.push(name);
         } else if (name === 'people.set_active') {

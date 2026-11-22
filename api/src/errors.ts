@@ -1,7 +1,7 @@
 // One table from database error to { status, code }. Business functions raise their code as the
 // message (RAISE EXCEPTION 'forbidden_role', SQLSTATE P0001). Anything not in the table is a bug:
 // 500 internal, logged with the request id only.
-import { DB_CODES, type ApiErrorCode } from '@erp/contract';
+import { DB_CODES, type ApiErrorCode, type DashboardConflictBody } from '@erp/contract';
 
 export class ApiError extends Error {
   constructor(
@@ -9,6 +9,13 @@ export class ApiError extends Error {
     readonly code: ApiErrorCode,
   ) {
     super(code);
+  }
+}
+
+// dashboards B1: only the owning caller receives these fields. Never log the payload.
+export class DashboardConflictError extends ApiError {
+  constructor(readonly current: DashboardConflictBody) {
+    super(409, 'conflict');
   }
 }
 
@@ -89,6 +96,8 @@ const CONFLICT: readonly DbCode[] = [
   'rate_unverified',
   // plans
   'login_limit_reached',
+  // dashboards B1
+  'last_dashboard',
 ];
 
 function statusOf(code: DbCode): number {

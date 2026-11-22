@@ -135,6 +135,9 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');
   OWNER_POLICY.add('bank_matches');
+  // dashboards B1: forced RLS on the private tables, accessed through the definer only.
+  OWNER_POLICY.add('user_dashboards');
+  OWNER_POLICY.add('user_dashboard_preferences');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

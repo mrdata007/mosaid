@@ -71,6 +71,8 @@ export const API_ONLY_CODES = [
   'bank_write_online_only',
   // plans
   'plan_module_locked',
+  // dashboards B1
+  'conflict',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -209,6 +211,8 @@ export const DB_CODES = [
   'rate_unverified',
   // plans
   'login_limit_reached',
+  // dashboards B1
+  'last_dashboard',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];
