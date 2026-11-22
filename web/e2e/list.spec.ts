@@ -35,16 +35,25 @@ test('keyboard: the search panel opens with Enter, arrows move, Esc returns focu
   await expect(page.getByRole('menuitemcheckbox', { name: 'Mes devis' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/f=draft/);
+  await expect.poll(() => new URL(page.url()).searchParams.get('f')?.split(',')).toEqual(['mine', 'draft']);
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
 });
 
-test('phone width: no sideways page scroll (the table scrolls in its own box)', async ({ page, isMobile }) => {
+test('phone sales records show the customer, amount and full status without scrolling sideways', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone frame only');
   await ready(page, '/a/ventes/devis');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  const row = page.locator('.o-list__row').first();
+  // Customer is the subtitle of the reference in the existing table at phone width.
+  for (const selector of ['.o-list__partner', '[data-col="total"]', '[data-col="status"]']) {
+    const bounds = await row.locator(selector).boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+
 });
 
 for (const rtl of [false, true]) {
