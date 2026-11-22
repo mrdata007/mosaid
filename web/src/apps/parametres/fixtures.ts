@@ -5,6 +5,8 @@
 // a one-time code per request (never twice the same).
 import {
   companyLegalGet,
+  companyOnboardingGet,
+  companySetOnboarding,
   companySetLegalDetails,
   devicesList,
   devicesRevoke,
@@ -29,6 +31,7 @@ import {
   rolesSetActive,
   rolesSetPermissions,
   type OpDef,
+  type OpInput,
   type OpOutput,
 } from '@erp/contract';
 import type { Answer, FixtureEntry, RouteFixtures } from '../../api/transport';
@@ -174,6 +177,7 @@ export function adminServer(opts: AdminOptions = {}) {
     return p && p.manageable ? p : null;
   };
 
+  let metadata: OpOutput<typeof companyOnboardingGet> = { logoFileId: null, vatLabel: null };
   const entries: FixtureEntry[] = [
     { op: peopleList, answer: () => ok(state.people) },
     { op: rolesList, answer: () => (owner ? ok(counted()) : fail(403, 'forbidden_role')) },
@@ -316,6 +320,11 @@ export function adminServer(opts: AdminOptions = {}) {
       return ok({ ok: true });
     }),
     { op: companyLegalGet, answer: () => ok(state.legal) },
+    { op: companyOnboardingGet, answer: () => ok(metadata) },
+    { op: companySetOnboarding, answer: (input) => {
+      metadata = { ...metadata, ...input as OpInput<typeof companySetOnboarding> };
+      return ok({ ok: true });
+    } },
     { op: planSummary, answer: () => ok({ planTier: 'pro', maxLogins: 12, activeLogins: 5, monthlyAiDocs: 300, extraAiDocs: 0, usedAiDocs: 42 }) },
     guarded(companySetLegalDetails, (i) => {
       // the server's checks: digits once the spaces are removed, an RC with its court city
@@ -340,7 +349,14 @@ export function adminServer(opts: AdminOptions = {}) {
   ];
 
   const routes: RouteFixtures = {
-    'POST /v1/files': faceUploadRoute,
+    'POST /v1/files': (body) => {
+      const b = body as { query?: string; bytes?: number };
+      const query = new URLSearchParams(b.query);
+      if (query.get('kind') === 'catalog' && query.has('id')) {
+        return { status: 200, body: { id: query.get('id'), mime: 'image/png', bytes: b.bytes ?? 0 } };
+      }
+      return faceUploadRoute(body);
+    },
     'POST /v1/auth/step-up': (body) => {
       if ((body as { pin?: string } | undefined)?.pin !== GOOD_PIN) return fail(401, 'invalid_login');
       state.fresh = true;

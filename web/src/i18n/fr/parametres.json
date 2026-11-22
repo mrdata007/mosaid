@@ -740,5 +740,17 @@
       "result": "Résultat",
       "ms": "{{value}} ms"
     }
+  },
+  "onboardingMetadata": {
+    "title": "Informations facultatives",
+    "logo": "Logo de la société",
+    "removeLogo": "Retirer le logo",
+    "tooLarge": "Choisissez une image de 5 Mo maximum.",
+    "vat": "Régime de TVA",
+    "vatHint": "Indiquez le libellé figurant dans vos documents. Ce champ est descriptif.",
+    "invalidVat": "Saisissez un libellé sur une ligne de {{max}} caractères maximum.",
+    "save": "Enregistrer le logo et le régime de TVA",
+    "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
+    "saved": "Informations enregistrées."
   }
 }
