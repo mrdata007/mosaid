@@ -80,7 +80,9 @@ for (const width of [390,767,768,1024,1280]) {
     await tabs.nth(1).press('End');
     await expect(tabs.last()).toHaveAttribute('aria-selected','true');
     await expect(tabs.last()).toBeFocused();
-    await contained(page,main,'.board-panel .o-state');
+    const emptyBoard = '.board-panel > .o-state--empty';
+    await expect(page.locator(emptyBoard)).toBeVisible();
+    await contained(page,main,emptyBoard);
     const strip = await bounds(page,'.board-tabs'), active=await tabs.last().boundingBox();
     expect(active!.x+active!.width).toBeGreaterThan(strip.x);
     expect(active!.x).toBeLessThan(strip.x+strip.width);
