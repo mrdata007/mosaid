@@ -38,7 +38,7 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { DocTypeField, docTypeName, docTypeOf, docTypeValue, type DocTypeValue } from '../documents/Inspector';
 import { grants } from '../permissions';
 import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, readyKey, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
-import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
+import { DeadlineChip, mk, mt, Refusal, Row, RowActions, useWrite } from './ui';
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
 const editable = (rec: Tender) => rec.canManage && !isReadOnly(rec.stage);
@@ -180,9 +180,10 @@ export function LotsPanel({ rec }: { rec: Tender }) {
                     <button type="button" className="o-btn o-btn--link" onClick={() => setEditing(l)}>
                       {label(mk('edit'))}
                     </button>
-                    <button type="button" className="o-btn o-btn--link" onClick={() => void w.run(() => client.callOp(tenderLotsDelete, { lotId: l.id }), () => undefined, mk('deleted'))}>
-                      {label(mk('delete'))}
-                    </button>
+                    <RowActions name={l.object} actions={[{
+                      label: label(mk('delete')), description: mt('deleteLotBody', { name: l.object }),
+                      onSelect: () => void w.run(() => client.callOp(tenderLotsDelete, { lotId: l.id }), () => undefined, mk('deleted')),
+                    }]} />
                   </td>
                 )}
               </tr>
@@ -334,14 +335,16 @@ export function PapersPanel({ rec }: { rec: Tender }) {
                           <button type="button" className="o-btn o-btn--link" onClick={() => setAttach(r)}>
                             {label(mk(r.documentId ? 'papers.change' : 'papers.attach'))}
                           </button>
-                          {r.documentId && (
-                            <button type="button" className="o-btn o-btn--link" onClick={() => void w.run(() => client.callOp(tenderRequirementsAttach, { requirementId: r.id, documentId: null }), () => undefined)}>
-                              {label(mk('papers.detach'))}
-                            </button>
-                          )}
-                          <button type="button" className="o-btn o-btn--link" onClick={() => void w.run(() => client.callOp(tenderRequirementsDelete, { requirementId: r.id }), () => undefined, mk('deleted'))}>
-                            {label(mk('delete'))}
-                          </button>
+                          <RowActions name={r.label} actions={[
+                            ...(r.documentId ? [{
+                              label: label(mk('papers.detach')), description: mt('detachPaperBody', { name: r.label }),
+                              onSelect: () => void w.run(() => client.callOp(tenderRequirementsAttach, { requirementId: r.id, documentId: null }), () => undefined),
+                            }] : []),
+                            {
+                              label: label(mk('delete')), description: mt('deletePaperBody', { name: r.label }),
+                              onSelect: () => void w.run(() => client.callOp(tenderRequirementsDelete, { requirementId: r.id }), () => undefined, mk('deleted')),
+                            },
+                          ]} />
                         </td>
                       )}
                     </tr>
@@ -633,9 +636,9 @@ function LineButtons({ line, onEdit, onDelete }: { line: Line; onEdit: () => voi
       <button type="button" className="o-btn o-btn--link" aria-label={mt('lines.editOne', { name: line.designation })} onClick={onEdit}>
         {label(mk('edit'))}
       </button>
-      <button type="button" className="o-btn o-btn--link" aria-label={mt('lines.deleteOne', { name: line.designation })} onClick={onDelete}>
-        {label(mk('delete'))}
-      </button>
+      <RowActions name={line.designation} actions={[{
+        label: mt('lines.deleteOne', { name: line.designation }), description: mt('deleteLineBody', { name: line.designation }), onSelect: onDelete,
+      }]} />
     </td>
   );
 }

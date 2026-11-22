@@ -44,6 +44,8 @@ test('cancel an order: the dialog names it and its customer; confirm -> Annulé,
   const seen = await mockApi(page);
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+  await expect(page.locator('.o-form-view .o-btn--primary:visible')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Annuler', exact: true }).click();
   const dialog = page.getByRole('dialog');

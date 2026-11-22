@@ -184,7 +184,7 @@ html[data-customer] .o-po-kpis__tile {
   justify-content: center;
   min-block-size: 44px;
   padding: 8px;
-  border: 1px solid var(--o-color-border);
+  border: 1px solid var(--design-edge);
   background: var(--o-color-surface);
   color: var(--o-color-text);
   text-transform: none;

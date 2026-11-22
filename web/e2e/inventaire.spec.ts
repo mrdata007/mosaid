@@ -37,7 +37,8 @@ test.describe('I-01 Vue d’ensemble', () => {
     const receipts = page.getByRole('article', { name: 'Réceptions' });
     await expect(receipts.getByRole('link', { name: '2 à traiter' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Livraisons' }).getByRole('link', { name: '1 à traiter' })).toBeVisible();
-    await expect(page.getByRole('article', { name: 'Transferts internes' })).toBeVisible();
+    await expect(page.locator('.o-opcards .o-btn--primary')).toHaveCount(1);
+    await expect(page.getByRole('article', { name: 'Transferts internes' }).getByRole('link', { name: 'Voir les transferts' })).toHaveAttribute('href', '/a/inventaire/interne');
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('apercu.png');
     await receipts.getByRole('link', { name: '2 à traiter' }).click();
