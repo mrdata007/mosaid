@@ -8,7 +8,7 @@ import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
 
-export type FieldWidget = 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags';
+export type FieldWidget = 'phone' | 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags';
 
 export interface Option {
   value: string;
@@ -105,6 +105,7 @@ export interface FormAction<R> {
   /** Draws the words itself when they depend on live data (e.g. 0186 gear: Bloquer / Débloquer le client); labelKey stays the fallback. */
   labelAs?: ComponentType<{ rec: R }>;
   primary?: boolean;
+  destructive?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
   stub?: boolean;
   /**

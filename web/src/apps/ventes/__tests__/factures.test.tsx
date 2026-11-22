@@ -394,7 +394,8 @@ describe('V5 screens', () => {
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture brouillon' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     const ask = screen.getByRole('dialog');
     expect(ask).toHaveTextContent('Annuler la facture brouillon de Atelier Atlas ?');
     await user.click(within(ask).getByRole('button', { name: 'Annuler le brouillon' }));
@@ -407,8 +408,9 @@ describe('V5 screens', () => {
     expect(await screen.findByRole('button', { name: 'Aperçu' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
     document.body.innerHTML = '';
-    renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { permissions: ['sales.view', 'sales.manage'] });
-    expect(await screen.findByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { permissions: ['sales.view', 'sales.manage'] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Annuler' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
   });
 

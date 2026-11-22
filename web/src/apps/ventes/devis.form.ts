@@ -290,6 +290,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     const preview = a('preview', { opens: 'preview' });
     const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
     const cancel = a('cancel', {
+      destructive: true,
       confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
       reloadOnDecided: true,
       needs: MANAGE,

@@ -157,3 +157,19 @@
   .design-workspace :is(.design-work-main, .design-work-side) { display: flex; }
   .design-workspace :is(.design-work-main, .design-work-side) > :not(:empty) { margin-block-end: 0; }
 }
+
+/* A whole control is reachable with one tap, including compact list and record toolbars. */
+html[data-customer] [data-record-controls] {
+  --o-btn-h: 44px;
+}
+html[data-customer] [data-record-controls] :is(.o-btn, .o-pager__btn, .o-switcher__btn, .o-searchview__toggle,
+  .o-menu__item, .o-list__opt-btn, .o-statusbar__step-btn, .o-notebook__tab, .o-form-dirty__btn) {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+html[data-customer] [data-record-controls] .o-list__select {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}

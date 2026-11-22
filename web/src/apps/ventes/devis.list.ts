@@ -3,6 +3,7 @@
 import { quotesList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
+import { showStubs } from '../../views/replica';
 import { listNumber } from './display-number';
 import { defineList, type BadgeTone } from '../../views/list/types';
 
@@ -60,7 +61,7 @@ export const DEVIS_LIST = defineList({
       { id: 'customer', labelKey: 'ventes:devis.search.customer' },
       { id: 'number', labelKey: 'ventes:devis.search.number' },
     ],
-    defaultFilters: ['mine'],
+    defaultFilters: showStubs() ? ['mine'] : [],
     maxGroupBys: 1,
   },
   sortFields: ['date', 'number', 'customer', 'total', 'status'],

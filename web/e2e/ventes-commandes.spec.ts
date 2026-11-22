@@ -44,7 +44,8 @@ test('cancel an order: the dialog names it and its customer; confirm -> Annulé,
   const seen = await mockApi(page);
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Annuler', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Annuler la commande BC-2026-0087 de Atelier Atlas ?');
   await expect(dialog).toContainText('Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.');
@@ -59,7 +60,8 @@ test('cancel an order: the dialog names it and its customer; confirm -> Annulé,
 test('an order with a posted delivery note: cancel answers in a plain sentence', async ({ page }) => {
   await mockApi(page);
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Annuler', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler la commande' }).click();
   await expect(page.getByRole('alert')).toContainText('Un bon de livraison ou une facture existe déjà pour cette commande.');
 });
@@ -69,7 +71,9 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   // setting off: the open order has no Verrouiller
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Annuler', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Annuler', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Verrouiller', exact: true })).toHaveCount(0);
   // Ventes › Configuration › Paramètres: tick, Enregistrer
   if (isMobile) await page.goto('/a/ventes/parametres');
@@ -86,7 +90,7 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   expect(seen.filter((r) => r.path === '/v1/op/company.set_lock_confirmed_orders').map((r) => r.body)).toEqual([{ on: true }]);
   // back on the order: Verrouiller after Annuler, one click, no dialog
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
-  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Aperçu', 'Annuler', 'Verrouiller']);
+  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Aperçu', 'Verrouiller']);
   await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.o-sheet__badge')).toHaveText('Verrouillé');
@@ -95,7 +99,8 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   // unlock, then cancel works
   await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
   await expect(page.locator('.o-sheet__badge')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Annuler', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler la commande' }).click();
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');
   const ops = seen.filter((r) => /orders\.(lock|unlock|cancel)$/.test(r.path)).map((r) => r.path.replace('/v1/op/', ''));

@@ -37,13 +37,13 @@ const dataRows = () => screen.getAllByRole('row').filter((r) => r.classList.cont
 beforeEach(() => localStorage.clear());
 
 describe('list view: loading, rows, pager', () => {
-  it('shows the skeleton, then 80 rows, the pager and the default facet', async () => {
+  it('shows the skeleton, then 80 rows, the pager without an owner facet', async () => {
     const { lastQuery } = renderList();
     expect(await screen.findByRole('status', { name: 'Chargement…' })).toBeInTheDocument();
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
     expect(dataRows()).toHaveLength(80);
-    expect(screen.getByText('Mes devis')).toBeInTheDocument();
-    expect(lastQuery()).toEqual({ filters: ['mine'], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
+    expect(screen.queryByText('Mes devis')).toBeNull();
+    expect(lastQuery()).toEqual({ filters: [], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
     // money from the server, French format, isolated LTR; badge with its shape
     const first = dataRows()[0]!;
     expect(first.querySelector('.mo-money')).toHaveAttribute('dir', 'ltr');
@@ -149,7 +149,7 @@ describe('search', () => {
   });
 
   it('removing the default facet is kept (f= in the URL); Backspace removes the last facet', async () => {
-    const { user, router, lastQuery } = renderList();
+    const { user, router, lastQuery } = renderList('/a/ventes/devis?f=mine');
     await screen.findByText('1-80 / 95');
     await user.click(screen.getByRole('button', { name: 'Supprimer Mes devis' }));
     await waitFor(() => expect(lastQuery().filters).toEqual([]));
@@ -184,7 +184,7 @@ describe('search', () => {
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveFocus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(lastQuery().filters).toEqual(['mine', 'draft']));
+    await waitFor(() => expect(lastQuery().filters).toEqual(['draft']));
     expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('Devis', { selector: '.o-facet__values' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
@@ -198,7 +198,7 @@ describe('search', () => {
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis envoyé' }));
-    await waitFor(() => expect(lastQuery().filters).toEqual(['mine', 'draft', 'sent']));
+    await waitFor(() => expect(lastQuery().filters).toEqual(['draft', 'sent']));
     expect(screen.getByText('Devis ou Devis envoyé')).toBeInTheDocument();
   });
 

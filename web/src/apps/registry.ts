@@ -115,6 +115,8 @@ export interface AppDef {
   loadScreens?: () => Promise<AppScreens>;
   /** Small entry points for pages that can render without the rest of their app. */
   screenLoaders?: Record<string, () => Promise<AppScreens>>;
+  /** Customer forms give the next task one primary button and move destructive actions into Actions. */
+  recordActionMenu?: boolean;
 }
 
 const sales = (titleKey: LabelKey, views: ViewType[] = []): ActionDef => ({ titleKey, needs: ['sales.view'], views });
@@ -124,6 +126,7 @@ const configList = (titleKey: LabelKey): ActionDef => ({ titleKey, needs: ['sale
 
 export const VENTES: AppDef = {
   id: 'ventes',
+  recordActionMenu: true,
   nameKey: 'ventes:app',
   icon: 'sales',
   hue: 'indigo',

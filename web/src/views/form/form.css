@@ -807,3 +807,16 @@
 a.o-smart {
   text-decoration: none;
 }
+
+.o-form-view[data-task-menu] .o-form-crumbs__row {
+  block-size: auto;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+}
+.o-form-view[data-task-menu] .o-form-dirty:not([data-visible]) { display: none; }
+.o-form-view[data-task-menu] :is(.o-form-dirty__btn, .o-btn, .o-menu__item) {
+  min-inline-size: var(--design-hit);
+  min-block-size: var(--design-hit);
+}
+.o-form-view[data-task-menu] .o-form-crumbs__row .o-btn svg { inline-size: var(--o-icon); }
+.o-form-view[data-task-menu] [data-destructive] { color: var(--o-color-danger); }

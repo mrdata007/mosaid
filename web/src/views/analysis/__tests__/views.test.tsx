@@ -69,13 +69,13 @@ afterEach(() => vi.useRealTimers());
 const cellText = (n: number) => new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(n / 100).map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.value)).join('');
 
 describe('pivot (W14)', () => {
-  it('rows = months, column Total, measure Total: every number is the server answer (Mes devis applied)', async () => {
+  it('rows = months, column Total, measure Total: every number is the server answer (all visible quotes)', async () => {
     const { calls } = renderView('/a/ventes/devis?view=pivot');
     const table = await screen.findByRole('table');
-    const sums = answerAggregate(QUOTES, { rows: 'month', filters: ['mine'] });
+    const sums = answerAggregate(QUOTES, { rows: 'month', filters: [] });
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
     expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
-    expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: ['mine'] });
+    expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: [] });
     expect(screen.queryByRole('note')).toBeNull();
   });
 

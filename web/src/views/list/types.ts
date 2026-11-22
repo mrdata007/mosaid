@@ -11,7 +11,7 @@ import type { ListQueryLike, SearchDef } from '../search/model';
 export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 'neutral';
 
 /** number = a quantity (decimal string from the server), right-aligned, 2 decimals as the reference. */
-export type Widget = 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
+export type Widget = 'phone' | 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
 
 /** One record a cell names (audit L5): drawn as a link only when the person may open its screen (apps/record-links.ts). */
 export interface CellLink {

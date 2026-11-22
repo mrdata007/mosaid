@@ -254,6 +254,7 @@ export const creditNoteAction: FormAction<Invoice> = a('creditNote', { needs: MA
 
 /** Annuler (draft only): invoices.cancel_draft; its quantities are to invoice again on the order. */
 export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
+  destructive: true,
   needs: MANAGE,
   confirm: { titleKey: k('cancelConfirm.title'), bodyKey: k('cancelConfirm.body'), confirmKey: k('cancelConfirm.confirm'), backKey: k('back'), values: (r) => ({ customer: r.customerName }) },
   reloadOnDecided: true,

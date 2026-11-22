@@ -46,8 +46,8 @@ describe('kanban view (W13)', () => {
     expect(first.querySelector('.o-kanban__amount .mo-money')).toHaveTextContent(/DH$/);
     expect(first.querySelector('.o-kanban__sub')).toHaveTextContent(/^(DV-\d{4}-\d{4}|Brouillon) \d{2}\/\d{2}\/\d{4}/);
     expect(first.querySelector('.o-badge')).not.toBeNull();
-    expect(screen.getByText('Mes devis')).toBeInTheDocument();
-    expect(queries()[0]).toMatchObject({ filters: ['mine'], groupBy: null, offset: 0, limit: 80 });
+    expect(screen.queryByText('Mes devis')).toBeNull();
+    expect(queries()[0]).toMatchObject({ filters: [], groupBy: null, offset: 0, limit: 80 });
     // the activity clock of each card = the row's activityState from the server (pilot build, no stub)
     const page = answerQuotes(demoQuotes(), { filters: ['mine'] }).rows;
     expect(cards().map((c) => c.querySelector('.o-kanban__activity')?.getAttribute('data-state'))).toEqual(page.map((q) => q.activityState));

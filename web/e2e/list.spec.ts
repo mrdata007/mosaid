@@ -35,7 +35,7 @@ test('keyboard: the search panel opens with Enter, arrows move, Esc returns focu
   await expect(page.getByRole('menuitemcheckbox', { name: 'Mes devis' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/f=mine%2Cdraft|f=mine,draft/);
+  await expect(page).toHaveURL(/f=draft/);
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
 });

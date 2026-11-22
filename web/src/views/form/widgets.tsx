@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { formatPhone } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { grantedRecordPath } from '../../apps/record-links';
 import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
@@ -155,6 +156,11 @@ function Widget<D, R>({
       const v = typeof value === 'string' ? value : '';
       if (readOnly) return <span className="o-field__text" id={id}>{v}</span>;
       return <textarea {...common} className="o-field__input o-field__textarea" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
+    }
+    case 'phone': {
+      const phone = typeof value === 'string' ? value : '';
+      if (readOnly) return <bdi className="o-field__text" id={id} dir="ltr">{formatPhone(phone)}</bdi>;
+      return <input {...common} className="o-field__input" type="tel" dir="ltr" value={phone} onChange={(e) => onChange(e.target.value)} />;
     }
     case 'char': {
       const v = typeof value === 'string' ? value : '';
