@@ -22,6 +22,20 @@
   inline-size: auto;
 }
 
+.o-verif__filters select.o-field__input {
+  max-inline-size: 100%;
+  min-block-size: 44px;
+}
+
+.o-verif__waiting {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.o-verif__waiting td:nth-child(2) {
+  white-space: normal;
+}
+
 .o-verif__count {
   color: var(--o-color-muted);
   white-space: nowrap;

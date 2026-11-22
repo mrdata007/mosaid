@@ -33,6 +33,16 @@ async function settle(page: Page) {
 const decides = (seen: SeenRequest[]) => seen.filter((r) => r.path === '/v1/op/checks.decide').map((r) => r.body);
 const review = (id: string) => `/a/verification/attente?c=${id}`;
 
+test('identifies the customer in the queue and the open review in both languages', async ({ page }) => {
+  for (const lang of ['fr', 'ar']) {
+    await open(page, '/a/verification/attente?type=customer&lang=' + lang);
+    const row = page.locator('[data-check="' + CK.customer + '"]');
+    await expect(row).toContainText('Riad Essaouira');
+    await row.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Riad Essaouira' })).toBeVisible();
+  }
+});
+
 test.describe('M-CH-01 À vérifier', () => {
   test('the tile opens the waiting list, oldest first; the systray counts them', async ({ page }) => {
     await open(page, '/');

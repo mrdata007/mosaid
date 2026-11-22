@@ -60,7 +60,7 @@ const rowKey = (open: () => void) => (e: KeyboardEvent) => {
 function WaitingTable({ rows, now, onOpen }: { rows: WaitingRow[]; now: Date; onOpen: (id: string) => void }) {
   const { t } = useTranslation('verification');
   return (
-    <div className="o-list__scroll">
+    <div className="o-list__scroll o-verif__waiting" role="region" aria-label={t('waiting.title')} tabIndex={0}>
       <table className="o-list o-verif__list">
         <thead>
           <tr>
@@ -78,6 +78,8 @@ function WaitingTable({ rows, now, onOpen }: { rows: WaitingRow[]; now: Date; on
                 <SubjectCell type={r.subjectType} />
               </td>
               <td className="o-list__cell">
+                {r.partnerName && <bdi>{r.partnerName}</bdi>}
+                {!r.partnerName && (r.subjectType === 'customer' || r.subjectType === 'supplier') && t('waiting.partnerHidden')}
                 {r.bill && (
                   <span className="o-verif__bill">
                     <span>{[r.bill.supplierName, r.bill.supplierRef].filter(Boolean).join(' · ')}</span>
@@ -137,7 +139,7 @@ function Filters({ rows, f, onChange }: { rows: WaitingRow[]; f: WaitingFilters;
 function ReviewScreen({ checkId, asked }: { checkId: string; asked: WaitingRow | undefined }) {
   const { t } = useTranslation('verification');
   const q = useOp(checksGetAny, { checkId });
-  const crumbs = useCrumbs(q.data ? t(`subject.${subjectOf(q.data.subjectType)}`) : t('review.back'));
+  const crumbs = useCrumbs(asked?.partnerName ?? (q.data ? t(`subject.${subjectOf(q.data.subjectType)}`) : t('review.back')));
   return (
     <div className="o-form-view o-verif">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
@@ -152,7 +154,7 @@ export function WaitingPage() {
   const { t } = useTranslation('verification');
   const [params, setParams] = useSearchParams();
   const [now] = useState(() => new Date());
-  const q = useOp(checksWaitingAny, {});
+  const q = useOp(checksWaitingAny, { includePartnerName: true });
   const f = parseFilters(params);
   const crumbs = useCrumbs(null);
   const open = params.get('c');
