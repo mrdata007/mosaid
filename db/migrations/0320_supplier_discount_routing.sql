@@ -580,10 +580,6 @@ CREATE OR REPLACE FUNCTION app.text_check_get(p_check_id uuid) RETURNS jsonb
         SELECT u.display_name INTO v_proposed_by_name FROM public.users u WHERE u.id = s.proposed_by;
         v_bill := jsonb_build_object(
           'id', s.id, 'kind', s.kind, 'status', s.status,
-          'creditNoteReason', CASE WHEN s.kind = 'credit_note' THEN coalesce((
-          SELECT o.credit_note_reason FROM public.ledger_document_options o
-           WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return') END,
-          'requestedCreditNoteReason', c.snapshot ->> 'credit_note_reason',
           'supplierName', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
           'supplierRef', s.supplier_ref, 'invoiceDate', s.invoice_date, 'dueDate', s.due_date,
           'totalCentimes', s.total_centimes, 'vatCentimes', s.vat_centimes, 'fileAttached', s.photo_path IS NOT NULL,
@@ -599,6 +595,14 @@ CREATE OR REPLACE FUNCTION app.text_check_get(p_check_id uuid) RETURNS jsonb
               FROM public.supplier_invoice_lines l
               LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
              WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb));
+        IF s.kind = 'credit_note' THEN
+          v_bill := v_bill || jsonb_build_object('creditNoteReason', coalesce((
+            SELECT o.credit_note_reason FROM public.ledger_document_options o
+             WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return'));
+          IF c.snapshot ->> 'credit_note_reason' IS NOT NULL THEN
+            v_bill := v_bill || jsonb_build_object('requestedCreditNoteReason', c.snapshot ->> 'credit_note_reason');
+          END IF;
+        END IF;
       END IF;
     END IF;
     RETURN jsonb_build_object(

@@ -155,7 +155,6 @@ export const PARTNERS_ENTRIES = [
                  c.requested_by::text AS requested_by, u.display_name AS requested_by_name,
                  CASE WHEN w.subject_type = 'supplier_invoice' THEN json_build_object(
                    'supplierName', c.snapshot ->> 'supplier_name', 'supplierRef', c.snapshot ->> 'supplier_ref',
-                   'creditNoteReason', c.snapshot ->> 'credit_note_reason',
                    'invoiceDate', c.snapshot ->> 'invoice_date', 'totalCentimes', (c.snapshot ->> 'total_centimes')::bigint,
                    'vatCentimes', (c.snapshot ->> 'vat_centimes')::bigint, 'fileAttached', coalesce((c.snapshot ->> 'file_attached')::boolean, false),
                    'lines', coalesce((SELECT json_agg(json_build_object(
@@ -163,7 +162,10 @@ export const PARTNERS_ENTRIES = [
                                         'unitPriceCentimes', (l ->> 'unit_price_centimes')::bigint, 'vatCentimes', (l ->> 'vat_centimes')::bigint,
                                         'vatRateBp', (l ->> 'vat_rate_bp')::int, 'lineTotalCentimes', (l ->> 'line_total_centimes')::bigint)
                                       ORDER BY n)
-                                        FROM jsonb_array_elements(c.snapshot -> 'lines') WITH ORDINALITY AS e (l, n)), '[]'::json)) END AS bill
+                                        FROM jsonb_array_elements(c.snapshot -> 'lines') WITH ORDINALITY AS e (l, n)), '[]'::json))::jsonb
+                   || CASE WHEN c.snapshot ->> 'kind' = 'credit_note' AND c.snapshot ->> 'credit_note_reason' IS NOT NULL
+                           THEN jsonb_build_object('creditNoteReason', c.snapshot ->> 'credit_note_reason')
+                           ELSE '{}'::jsonb END END AS bill
             FROM app.waiting_checks() w
             JOIN public.text_checks c ON c.id = w.id
             LEFT JOIN public.users u ON u.id = c.requested_by

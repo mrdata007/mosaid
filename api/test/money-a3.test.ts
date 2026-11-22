@@ -326,6 +326,17 @@ describe('vendor bills without a file (sans pièce)', () => {
       });
       await data('checks.decide', checker, { checkId, approve: true });
     };
+    const { checkId: legacyCheck } = await data<{ checkId: string }>('bills.request_check', buyer, { billId: credit });
+    // This is the shape of a stored snapshot created before reasons were captured.
+    await t.asAdmin((q) => q("UPDATE text_checks SET snapshot = snapshot - 'credit_note_reason' WHERE id = $1", [legacyCheck]));
+    const checker = tok(L, 'checker');
+    const waiting = await data<{ id: string; bill: unknown }[]>('checks.waiting', checker);
+    expect(waiting.find((item) => item.id === legacyCheck)?.bill).toMatchObject({ supplierRef: 'REASON-CREDIT' });
+    expect(waiting.find((item) => item.id === legacyCheck)?.bill).not.toHaveProperty('creditNoteReason');
+    const legacyDetail = await data<{ bill: unknown }>('checks.get', checker, { checkId: legacyCheck });
+    expect(legacyDetail.bill).toMatchObject({ creditNoteReason: 'return' });
+    expect(legacyDetail.bill).not.toHaveProperty('requestedCreditNoteReason');
+    await t.asAdmin((q) => q("UPDATE text_checks SET snapshot = snapshot || jsonb_build_object('credit_note_reason', 'return') WHERE id = $1", [legacyCheck]));
     for (const reason of ['discount', 'return']) {
       await approve(reason === 'discount' ? 'return' : 'discount');
       await data('ledger.document_option_set', buyer, {
@@ -408,6 +419,10 @@ describe('vendor bills without a file (sans pièce)', () => {
         },
       }),
     );
+    const ordinaryDetail = await data<{ bill: unknown }>('checks.get', tok(L, 'checker'), { checkId });
+    expect(ordinaryDetail.bill).toMatchObject({ kind: 'invoice' });
+    expect(ordinaryDetail.bill).not.toHaveProperty('creditNoteReason');
+    expect(ordinaryDetail.bill).not.toHaveProperty('requestedCreditNoteReason');
     expect(waiting.filter((w) => w.subjectType !== 'supplier_invoice').every((w) => (w as unknown as { bill: unknown }).bill === null)).toBe(true);
     await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
     expect((await data<{ fileCheck: unknown; madeWithoutFile: boolean }>('bills.get', tok(L, 'achats'), { billId: id }))).toMatchObject({
