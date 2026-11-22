@@ -12,6 +12,18 @@ FIXTURES = Path(__file__).parent / "fixtures"
 KEY = {"org": "q1s", "ref": "979488"}
 
 
+def test_arabic_pv_estimate_and_corrected_bid():
+    html = """<p>صاحب المشروع : الجماعة</p><p>الجهة : MA-06</p><p>الصنف : أشغال</p>
+    <p>تاريخ فتح الأظرفة : 17/11/2026</p><p>التكلفة التقديرية دون احتساب الرسوم : ١٠٠٬٠٠٠ درهم</p>
+    <table><tr><th>المتنافس</th><th>الحالة</th><th>بعد التصحيح دون احتساب الرسوم</th><th>الفائز</th></tr>
+    <tr><td>المقاولة أ</td><td>مقبول</td><td>٩٥٬٠٠٠٫٥٠ درهم</td><td>نعم</td></tr></table>"""
+    parsed = parse_pv(html.encode(), KEY)
+    assert parsed["meta"]["category"] == "travaux"
+    (lot,) = parsed["lots"]
+    assert lot["estimateHtCentimes"] == "10000000"
+    assert lot["bids"][0]["afterHtCentimes"] == "9500050" and lot["bids"][0]["officialWinner"]
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [

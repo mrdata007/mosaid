@@ -18,7 +18,7 @@ FIELDS = {
     "after": r"apres|corrig|rectifi|بعد التصحيح",
     "status": r"statut|decision|motif|admissibilite|الحالة",
     "local": r"installe|etabli|etablissement|domicil|pays|المغرب",
-    "winner": r"attributaire|adjudicataire|gagnant|الفائز",
+    "winner": r"attributaire|adjudicataire|gagnant|الفايز",
     "lot": r"\blot\b|الحصة",
 }
 
@@ -128,7 +128,15 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
             if match:
                 context[key] = match[1].strip()
     if context.get("category"):
-        context["category"] = fold(context["category"])
+        category = fold(context["category"])
+        context["category"] = {
+            "اشغال": "travaux",
+            "الاشغال": "travaux",
+            "توريدات": "fournitures",
+            "التوريدات": "fournitures",
+            "خدمات": "services",
+            "الخدمات": "services",
+        }.get(category, category)
     if context.get("openingDate"):
         day = context["openingDate"]
         context["openingDate"] = (
@@ -138,7 +146,8 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
 
     estimates = {}
     for m in re.finditer(
-        r"(?:estimation|estime)[^:;\n]{0,65}:\s*([0-9٠-٩۰-۹][\d .,\u00a0\u202f\u066b\u066c]*(?:\s*(?:MAD|DHS?|TTC|HT))*)",
+        r"(?:estimation|estime|التكلفة التقديرية|المبلغ التقديري)[^:;\n]{0,65}:\s*"
+        r"([0-9٠-٩۰-۹][\d .,\u00a0\u202f\u066b\u066c]*(?:\s*(?:MAD|DHS?|TTC|HT|درهم|دون احتساب الرسوم|مع احتساب الرسوم))*)",
         text,
         re.I,
     ):

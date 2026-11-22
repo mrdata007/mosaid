@@ -14,7 +14,7 @@ VALUE = re.compile(r"[+-]?\d+(?:[.,\u066b\u066c'’ \u00a0\u202f]\d+)*")
 
 
 def fold(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text).casefold().replace("’", "'")
+    text = unicodedata.normalize("NFKD", text).casefold().replace("’", "'").replace("٪", "%")
     return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
 
 

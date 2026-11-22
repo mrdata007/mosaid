@@ -12,7 +12,7 @@ from .values import VALUE, fold, ht_centimes, money, number, tax_basis
 
 COLUMNS = {
     "code": r"^(?:n(?:[°ºo.]|\s|umero)*\s*(?:de\s+|du\s+|des\s+)?prix|n[°º]|رقم(?: الثمن| السعر)?)$",
-    "description": r"designation|libelle|description|تعيين|بيان الأشغال|بيان الخدمات",
+    "description": r"designation|libelle|description|تعيين|بيان الاشغال|بيان الخدمات",
     "unit": r"^(?:unite(?: de mesure)?|u\.?|الوحدة)$",
     "quantity": r"quantite|^qte$|الكمية",
     "price": r"prix\s+unitaire|^p\.?\s*u\.?\b|ثمن الوحدة|السعر الوحدوي",
@@ -64,7 +64,7 @@ def compliance(pages: list[Page], issues: list[dict]) -> CPSComplianceSummary:
                 summary.evidence.append({"field": key, "page": p.number, "text": match[0]})
 
         for m in re.finditer(
-            r"(?:caution(?:nement)? provisoire|الضمان المؤقت)[^.:;\d]{0,60}[: ]*\s*("
+            r"(?:caution(?:nement)? provisoire|الضمان الموقت)[^.:;\d]{0,60}[: ]*\s*("
             + VALUE.pattern
             + r")\s*(?:mad|dhs?|dirhams?|درهم)\b",
             text,
@@ -78,7 +78,7 @@ def compliance(pages: list[Page], issues: list[dict]) -> CPSComplianceSummary:
                 issues.append({"page": p.number, "reason": "calendar_month_deadline", "text": m[0]})
             else:
                 capture("delaiExecutionDays", m, int(m[1]) * (7 if m[2].startswith("semaine") else 1))
-        for clause in re.finditer(r"(?:penalite.{0,20}retard|غرامة التأخير).{0,220}", text):
+        for clause in re.finditer(r"(?:penalite.{0,20}retard|غرامة التاخير).{0,220}", text):
             m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:/\s*(\d+)|([‰%])|pour mille)", clause[0])
             if m and m[2] != "0":
                 divisor = int(m[2]) if m[2] else 100 if m[3] == "%" else 1000

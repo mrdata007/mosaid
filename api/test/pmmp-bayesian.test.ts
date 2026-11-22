@@ -8,6 +8,7 @@ import { fitPriors, type Observation } from '../src/marches/priors.js';
 import { consultationKey, consultationUrls, harvestPv } from '../src/notices/pv.js';
 import { PoliteFetcher } from '../src/notices/fetcher.js';
 import { CEILINGS } from '../src/notices/config.js';
+import { estimateCentimes } from '../src/marches/amounts.js';
 
 const bid = (name: string, amount: number, winner = false): Bid => ({
   competitorName: name,
@@ -69,6 +70,11 @@ it('follows published result and PDF links, backs off on a 503 and archives the 
 });
 
 describe('reference price and market fit', () => {
+  it('reads canonical API decimals and French tender estimates as the same integer centimes', () => {
+    expect(estimateCentimes('105000.50')).toBe(10_500_050n);
+    expect(estimateCentimes('105 000,50 DH HT')).toBe(10_500_050n);
+    expect(() => estimateCentimes('105000.50 TTC')).toThrow();
+  });
   it('uses the exact rational P when a rounded centime would change rank one', () => {
     const a = auditLot({ lotNo: 1, estimateHtCentimes: '101', bids: [bid('Low', 99, true), bid('High', 101)] });
     expect(a).toMatchObject({
