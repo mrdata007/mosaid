@@ -418,6 +418,19 @@ describe('Nouveau on Factures clients (dialog)', () => {
 describe('editing a draft invoice (invoices.update)', () => {
   const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
 
+  it('shows the exemption field when a line changes to 0% and saves its legal reference', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+    const vat = await screen.findByRole('combobox', { name: 'TVA 1' });
+    const field = { name: 'Référence de l’exonération 1' };
+    expect(screen.queryByRole('textbox', field)).toBeNull();
+    await user.selectOptions(vat, '0');
+    await user.type(await screen.findByRole('textbox', field), 'CGI art. 92 — EX-102');
+    await user.click(save());
+    await waitFor(() => expect(calls(invoicesUpdate.name)[0]).toMatchObject({
+      lines: expect.arrayContaining([expect.objectContaining({vatRateBp:0,vatExemptionNote:'CGI art. 92 — EX-102'})]),
+    }));
+  });
+
   it('a draft: a quantity changed -> every line sent with its order line, the server HT shown after the save', async () => {
     const { user, calls, inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
     const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });

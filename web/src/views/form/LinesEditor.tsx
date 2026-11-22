@@ -104,9 +104,10 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
   const lines = def.get(draft);
   const replace = (i: number, l: L) => onChange(def.set(draft, lines.map((x, j) => (j === i ? l : x))));
   // optional columns (V-48 / I-103): chosen per visit in the menu at the header's end, as the reference's one2many
-  const optional = def.columns.filter((c) => c.optional);
+  const applicable = def.columns.filter((c) => !c.appliesTo || lines.some(c.appliesTo));
+  const optional = applicable.filter((c) => c.optional);
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(optional.filter((c) => c.optional === 'show').map((c) => c.id)));
-  const columns = def.columns.filter((c) => !c.optional || shown.has(c.id));
+  const columns = applicable.filter((c) => !c.optional || shown.has(c.id));
   const toggle = (id: string) => setShown((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
   const Extra = def.extra;
   // given rows (no add link, no trash): always, or for this record only (e.g. an invoice made from delivery notes)

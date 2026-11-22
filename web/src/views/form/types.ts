@@ -62,6 +62,8 @@ export interface LineColumn<L> {
   set?: (line: L, value: unknown) => L;
   /** This cell is read-only on this line (e.g. the item of an invoice line made from an order line: the server keeps it). */
   readOnlyFor?: (line: L) => boolean;
+  /** Show the column only while at least one line uses this field. */
+  appliesTo?: (line: L) => boolean;
   width?: number;
   required?: boolean;
   useOptions?: () => Option[];
