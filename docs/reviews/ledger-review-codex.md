@@ -158,6 +158,33 @@ Reviewed `codex/ledger-final` at `eb79dec6`, cut from `bf7f3b57`, with 0316 as t
 - **Deterministic activation — FIXED.** The test sets the dossier’s CLI-required flag after the dry run, asserts refusal on the ordinary activation path, and runs real activation through the transaction-local CLI setting. The checks still cover replay, stock and balance. Production classification and timeout code are unchanged.
 - **Final VAT verdict — STOP.** The final integration reproduced the same frozen −1/+1 and the same relevé in both modes. The release needs a separate VAT correction and a regression for a transfer followed by a fully disallowed cash payment. The accountant export remains gated on SHIP and the lead’s merge.
 
+### F4 — Arabic ledger wording
+
+Compared the 16 additions in catchup commit `90b43cb3` with their French keys and the existing Arabic accounting catalogue, including the trial balance, VAT and closing labels. “Keep” retains the Arabic in the preceding column. Ali’s native reader should check the medium-confidence rows. Wording does not affect the STOP verdict above.
+
+| Key | French | Current Arabic (catchup) | Proposed Arabic | Confidence / reader note |
+|---|---|---|---|---|
+| `ledgerErrors.period_locked` | Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré. | هذا الشهر مقفل: اختر تاريخًا في شهر مفتوح. لم يتم تسجيل أي شيء. | Keep | High |
+| `ledgerErrors.year_closed` | Cet exercice est clôturé : choisissez une date dans un exercice ouvert. Rien n'a été enregistré. | هذه السنة المحاسبية مقفلة: اختر تاريخًا في سنة مفتوحة. لم يتم تسجيل أي شيء. | Keep | Medium — Ali to confirm the local distinction between year close and month lock. |
+| `ledgerErrors.unbalanced_entry` | L'écriture n'est pas équilibrée (débit différent du crédit). Rien n'a été enregistré. | القيد غير متوازن (المدين لا يساوي الدائن). لم يتم تسجيل أي شيء. | Keep | High |
+| `ledgerErrors.account_not_postable` | Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif. | هذا الحساب لا يقبل قيودًا (حساب تجميعي أو معطّل). اختر حسابًا تفصيليًا نشطًا. | Keep | High |
+| `ledgerErrors.account_in_use` | Ce compte a déjà des écritures, des sous-comptes ou une règle comptable : il ne peut pas être modifié ainsi. | هذا الحساب يحتوي على قيود أو حسابات فرعية أو قاعدة محاسبية: لا يمكن تعديله بهذه الطريقة. | Keep | High |
+| `ledgerErrors.ledger_mismatch` | Les contrôles de la comptabilité montrent un écart : corrigez-le avant de verrouiller, de clôturer ou d'activer (l'essai à blanc montre les écarts). Rien n'a été enregistré. | تُظهر ضوابط المحاسبة فرقًا: صحّحه قبل القفل أو الإقفال أو التفعيل (التجربة الجافة تُظهر الفروق). لم يتم تسجيل أي شيء. | تُظهر ضوابط المحاسبة فرقًا: صحّحه قبل القفل أو الإقفال أو التفعيل (تُظهر المحاكاة الفروق). لم يتم تسجيل أي شيء. | High — the literal “dry experiment” means something different. Use the accounting simulation term. |
+| `ledgerErrors.ledger_cli_required` | L'activation est trop longue pour cette fenêtre (plus de 15 secondes). Rien n'a été enregistré : demandez-nous de la lancer depuis le serveur (commande ledger-activate). | التفعيل يستغرق وقتًا أطول من هذه النافذة (أكثر من 15 ثانية). لم يتم تسجيل أي شيء: اطلب منا تشغيله من الخادم (الأمر ledger-activate). | Keep | Medium — faithful to French. Both texts say 15 seconds. Migration 0314 also classifies a dry run above 10 seconds. Lead to confirm the explanatory number in both languages. |
+| `ledgerErrors.ledger_not_live` | La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause. | المحاسبة غير مفعّلة لهذه الشركة، أو أنها معطّلة أو متوقفة مؤقتًا. | Keep | High |
+| `ledgerErrors.rule_missing` | Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles. | تنقص قاعدة محاسبية لهذه العملية: اطلب من المحاسب إكمالها في المحاسبة، القواعد. | Keep | Medium — Ali to confirm the navigation wording. |
+| `ledgerErrors.basis_conflict` | La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré. | أساس التكلفة (شامل الضريبة) لا يتوافق مع الضريبة على القيمة المضافة: الشركة التي تُفوتر الضريبة يجب أن تكون على أساس خارج الضريبة. لم يتم تسجيل أي شيء. | Keep | Medium — Ali to confirm the Moroccan HT/TTC phrasing. |
+| `ledgerErrors.control_account` | Ce compte (stock, caisse, chèques ou effets en portefeuille) ne reçoit pas d'écriture manuelle : il suit les documents. Choisissez un autre compte. | هذا الحساب (المخزون أو الصندوق أو الشيكات أو الأوراق التجارية في المحفظة) لا يقبل قيدًا يدويًا: فهو يتبع المستندات. اختر حسابًا آخر. | Keep | High |
+| `rapports.vat.rateUnknown` | Taux non précisé | نسبة غير محددة | Keep | High |
+| `codes.ledger_view` | Voir la comptabilité (grand livre, balance, états) | عرض المحاسبة (دفتر الأستاذ، ميزان المراجعة، القوائم) | Keep | Medium — Ali to confirm whether القوائم needs المالية for clarity. |
+| `codes.ledger_post_manual` | Passer des écritures comptables manuelles | تسجيل قيود محاسبية يدوية | Keep | High |
+| `codes.ledger_setup` | Régler le plan comptable et les règles d'écriture | ضبط المخطط المحاسبي وقواعد القيد | Keep | Medium — Ali to confirm the local term for plan comptable. |
+| `codes.periods_close` | Verrouiller les mois et clôturer l'exercice | قفل الأشهر وإقفال السنة المحاسبية | Keep | High |
+
+Integration with main `2e1c1749` also brought in an identical VAT rate label from both branches. Kept the single main definition. The only main change since the PG16 review base `777e3f54` is the queue document.
+
+**PG16 confirmation on the F4 candidate.** On `36322374` (main `2e1c1749` integrated), a fresh local PostgreSQL 16.16 fixture reproduced the blocking case above in both `all` and `excess` modes. In each run the declared January rates were [1, 0] and the frozen February rates were [−1, +1] instead of [0, 0] centimes. The source bill and its lines retained their amounts, journal debits equalled credits and the ledger checks passed before the per-rate assertion failed. **STOP** pending a separately authorized VAT correction.
+
 ### Final verification
 
 I ran the full suites against the local integration of `eb79dec6` and `777e3f54`. The API and web failures below also reproduced on a detached checkout of main `777e3f54`. The independent VAT counterexample is outside these counts.
