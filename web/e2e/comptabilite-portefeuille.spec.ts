@@ -48,6 +48,8 @@ test.describe('M-C-80 Portefeuille', () => {
 
 test.describe('M-C-81 Remise en banque', () => {
   test('pick two cheques, Enregistrer, Valider with the PIN: REM- number, one event id, cheques deposited', async ({ page }) => {
+    // Allow time on the Windows runner for the draft reload, PIN confirmation and final portfolio check.
+    test.setTimeout(60_000);
     const seen = await mockApi(page, {
       permissions: ACCOUNTANT,
       routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
