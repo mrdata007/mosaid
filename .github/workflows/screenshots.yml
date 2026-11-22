@@ -17,6 +17,12 @@ on:
       - codex/design-marches
       - codex/design-comptabilite
       - codex/design-parametres
+      - codex/design-crm
+      - codex/design-documents
+      - codex/design-menu
+      - codex/design-pointage
+      - codex/design-verification
+      - codex/design-projets
     paths-ignore:
       - 'web/e2e/__screenshots__/**'
 
@@ -60,6 +66,12 @@ jobs:
               codex/design-marches) specs=(marches.spec marches-reco.spec marches-contrats.spec marches-analyse.spec);;
               codex/design-comptabilite) specs=(comptabilite.spec comptabilite-portefeuille.spec ventes-factures.spec);;
               codex/design-parametres) specs=(parametres.spec credentials.spec);;
+              codex/design-crm) specs=(crm.spec);;
+              codex/design-documents) specs=(documents.spec);;
+              codex/design-menu) specs=(shell.spec);;
+              codex/design-pointage) specs=(pointage.spec);;
+              codex/design-verification) specs=(verification.spec);;
+              codex/design-projets) specs=(projets.spec);;
               *) exit 1;;
             esac
           fi
