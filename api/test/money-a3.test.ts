@@ -256,6 +256,39 @@ describe('vendor bills without a file (sans pièce)', () => {
   const lines = [{ description: 'Transport', lineTotalCentimes: 12000, vatCentimes: 2000, vatRateBp: 2000 }];
   type Bill = { id: string; withoutFile: boolean; status: string; photoPath: string | null; openCentimes: number | null; paymentState: string | null; payments: unknown[] };
 
+  it('links an ambiguous supplier return through bills.update and requires a fresh Checker approval', async () => {
+    const buyer = tok(L, 'achats');
+    const { id: original } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), fileId: await registerFile(L),
+      header: { ...header('RETURN-ORIGINAL'), totalCentimes: 24000, vatCentimes: 4000 },
+      lines: [lines[0], lines[0]],
+    });
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: original });
+    const { id: credit } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), kind: 'credit_note', header: { ...header('RETURN-CREDIT'), correctsId: original }, lines,
+    });
+    const approve = async () => {
+      const { checkId } = await data<{ checkId: string }>('bills.request_check', buyer, { billId: credit });
+      await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    };
+    await approve();
+    const confirmCredit = () => op('bills.confirm', buyer, { clientEventId: randomUUID(), billId: credit });
+    expect(await confirmCredit()).toMatchObject({ status: 409, body: { code: 'supplier_return_link_required' } });
+
+    type BillLinks = { correctsId: string | null; lines: { id: string; originalLineId: string | null }[] };
+    const source = await data<BillLinks>('bills.get', buyer, { billId: original });
+    const draft = await data<BillLinks>('bills.get', buyer, { billId: credit });
+    expect(draft.correctsId).toBe(original);
+    await data('bills.update', buyer, { billId: credit, originalLineLinks: [{ lineId: draft.lines[0]!.id, originalLineId: source.lines[1]!.id }] });
+    expect(await data('bills.get', buyer, { billId: credit })).toMatchObject({
+      lines: [{ id: draft.lines[0]!.id, originalLineId: source.lines[1]!.id }],
+      fileCheck: { matchesCurrent: false },
+    });
+    expect(await confirmCredit()).toMatchObject({ status: 409, body: { code: 'check_required' } });
+    await approve();
+    expect(await confirmCredit()).toMatchObject({ status: 200 });
+  });
+
   it('propose without a file -> withoutFile; replay same / other content; confirm -> 409 check_required until the Checker approves', async () => {
     const ev = randomUUID();
     const body = { clientEventId: ev, header: header('SP-1'), lines };
