@@ -52,31 +52,31 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
     ),
   );
 
-  // One unpublished L2 build installed the sales gate in 0324 before Phase 1 took ownership
-  // in 0543. Reapply the accounting-only SQL for that exact pair of releases. The existing
-  // row keeps its original applied_at and receives the new checksum only after the SQL succeeds.
-  const priorL2 = '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f';
-  const splitL2 = 'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235';
+  // Two pre-release migrations shipped under these exact earlier checksums. Reapply
+  // only their known successors. Old filing dates and issued documents are preserved.
+  const superseded = new Map<string, string>();
   const sales = files.find(f => f.version === '0543');
-  let upgrade: MigrationFile | undefined;
-  // Validate the entire set before applying any pending or superseding SQL.
   for (const f of files) {
     const prev = applied.get(f.version);
     if (prev === undefined || prev === f.checksum) continue;
-    if (f.version === '0324' && f.name === 'sales_vat_exemptions' && prev === priorL2 &&
-        f.checksum === splitL2 && sales?.name === 'sales_invoice_vat_evidence') {
-      upgrade = f;
-    } else {
-      throw new Error('migration_changed');
-    }
+    const knownVat = f.version === '0318' && f.name === 'ledger_vat_frozen_rates' &&
+      prev === '8716ad629721f579421b9cb598c6714108acfa3426a13b1788d2b892d25a43ff' &&
+      f.checksum === '3d1befd5598628a156eace729011333e6ee0981f1a6ec6e864cbf2060a497aeb';
+    const knownSales = f.version === '0324' && f.name === 'sales_vat_exemptions' &&
+      prev === '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f' &&
+      f.checksum === 'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235' &&
+      sales?.name === 'sales_invoice_vat_evidence';
+    if (!knownVat && !knownSales) throw new Error('migration_changed');
+    superseded.set(f.version, prev);
   }
 
   const done: string[] = [];
   for (const f of files) {
-    if (applied.has(f.version) && f !== upgrade) continue;
+    const previous = superseded.get(f.version);
+    if (applied.has(f.version) && previous === undefined) continue;
     await db.exec('BEGIN');
     try {
-      if (f === upgrade) {
+      if (previous !== undefined) {
         const [locked] = await db.query<{ checksum: string }>(
           'SELECT checksum FROM public.schema_migrations WHERE version=$1 FOR UPDATE', [f.version],
         );
@@ -84,7 +84,7 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
           await db.exec('COMMIT');
           continue;
         }
-        if (locked?.checksum !== priorL2) throw new Error('migration_changed');
+        if (locked?.checksum !== previous) throw new Error('migration_changed');
         await db.exec(f.sql);
         await db.query('UPDATE public.schema_migrations SET checksum=$2 WHERE version=$1', [f.version, f.checksum]);
       } else {

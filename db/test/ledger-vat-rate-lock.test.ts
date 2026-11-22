@@ -354,7 +354,7 @@ describe('0318: a late allocation of an earlier-dated payment never re-splits a 
 });
 
 const filedReturns = (c: Co): Promise<{ filed: string }[]> =>
-  rows<{ filed: string }>('SELECT to_jsonb(r)::text AS filed FROM vat_returns r WHERE r.company_id = $1 ORDER BY r.period_start', [c.co.companyId]);
+  rows<{ filed: string }>("SELECT (to_jsonb(r) - 'ras_settlement')::text AS filed FROM vat_returns r WHERE r.company_id = $1 ORDER BY r.period_start", [c.co.companyId]);
 const signedReleve = (c: Co, month: number): Promise<{ rate: number; vat: string; lost: string }[]> =>
   t.asUser(c.as('owner'), (q) => q<{ rate: number; vat: string; lost: string }>(
     'SELECT vat_rate_bp AS rate, vat_centimes::text AS vat, lost_centimes::text AS lost FROM app.ledger_vat_deductions(2025, $1) ORDER BY vat_rate_bp, vat_centimes',
@@ -412,7 +412,7 @@ describe('0318 STOP: absence of a rounded detail does not make a previously coun
 });
 
 async function withHistoricalVatDb(
-  version: 316 | 317,
+  version: 316 | 317 | 318,
   run: (upgrade: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
   const current = t;
@@ -423,6 +423,7 @@ async function withHistoricalVatDb(
     for (const file of files.filter((file) => Number(file.slice(0, 4)) <= version)) {
       copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
     }
+    if (version === 318) copyFileSync(new URL('./fixtures/0318-preview.sql', import.meta.url), join(dir, '0318_ledger_vat_frozen_rates.sql'));
     migrationPrefix.directory = dir;
     try {
       historical = await createTestDb();
@@ -433,9 +434,12 @@ async function withHistoricalVatDb(
     expect(await rows("SELECT version FROM schema_migrations WHERE version >= $1 ORDER BY version", [String(version).padStart(4, '0')]))
       .toEqual([{ version: String(version).padStart(4, '0') }]);
     await run(async () => {
-      const upgrades = files.filter((file) => Number(file.slice(0, 4)) > version && Number(file.slice(0, 4)) <= 318);
+      const upgrades = files.filter((file) => Number(file.slice(0, 4)) >= Math.min(version + 1, 318));
       for (const file of upgrades) copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
-      expect(await migrate(t.db, dir)).toEqual(version === 316 ? ['0317', '0318'] : ['0318']);
+      const applied = await migrate(t.db, dir);
+      expect(applied).toContain('0318');
+      expect(applied).toContain('0326');
+      expect(await migrate(t.db, dir)).toEqual([]);
     });
   } finally {
     t = current;
@@ -895,4 +899,33 @@ describe('0318: property, late allocations of earlier-dated payments after each 
       });
     }
   }
+});
+
+it('upgrades the populated 0318 preview, preserving the original filing and migration dates', { timeout: 120_000 }, async () => {
+  await withHistoricalVatDb(318, async (upgrade) => {
+    const c = await fresh('all');
+    const bill = await confirmedBill(c, '2025-01-02', codexLines);
+    await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+    await declare(c, 2025, 1);
+    const filed = await filedReturns(c);
+    const installed = () => rows("SELECT applied_at::text FROM schema_migrations WHERE version='0318'");
+    const original = await installed();
+    await upgrade();
+    expect(await filedReturns(c)).toEqual(filed);
+    expect(await installed()).toEqual(original);
+    expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual([0, 0]);
+    await declare(c, 2025, 2);
+    expect(await rows('SELECT period_end::text FROM app.vat_deduction_checkpoints WHERE company_id=$1 ORDER BY period_end', [c.co.companyId]))
+      .toEqual([{ period_end: '2025-01-31' }, { period_end: '2025-02-28' }]);
+    await expectLedgerClean(t, c.as('owner'));
+  });
+});
+
+it('records a native allocation checkpoint whenever L2 files a return', async () => {
+  const c = await fresh('all');
+  const bill = await confirmedBill(c, '2025-01-02', codexLines);
+  await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+  await declare(c, 2025, 1);
+  expect(await rows(`SELECT 1 FROM app.vat_deduction_checkpoints c JOIN vat_returns r ON (r.company_id,r.id)=(c.company_id,c.return_id)
+                     WHERE r.company_id=$1 AND r.period_end=c.period_end AND jsonb_array_length(c.allocations)>0`, [c.co.companyId])).toHaveLength(1);
 });
