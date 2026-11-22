@@ -95,6 +95,8 @@ export interface ActionDef {
    * group-by facet "Client" on V-16). Applied once on entry; removing the facet afterwards keeps it removed.
    */
   initialQuery?: string;
+  /** Opening filters for the owner when the URL has no explicit filters. */
+  ownerFilters?: string[];
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */
@@ -231,7 +233,7 @@ export const VENTES: AppDef = {
   ],
   loadScreens: () => import('./ventes/screens').then((m) => m.SCREENS),
   actions: {
-    devis: sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
+    devis: { ...sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']), ownerFilters: [] },
     // V-05: same views as the Devis (calendar on orders.calendar since verdict V4 Brief B)
     commandes: sales('ventes:commandes.title', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
     equipes: sales('ventes:menu.equipes'),

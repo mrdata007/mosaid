@@ -266,8 +266,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     </div>
   );
 
+  const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" data-task-menu={taskMenu || undefined}>
+    <div className="o-form-view" data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
       <ControlPanel
         start={
           <>
@@ -318,10 +319,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
                   <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || !editable} onClick={() => void save()}>
-                    <SaveIcon />{savingForm && t('form.save')}
+                    <SaveIcon />{(savingForm || showActionLabels) && t('form.save')}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
-                    <RefreshIcon />
+                    <RefreshIcon />{showActionLabels && <span>{t('form.discard')}</span>}
                   </button>
                 </span>
               </div>
