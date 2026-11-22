@@ -61,6 +61,7 @@ function AppSections({ app }: { app: AppDef }) {
           {section.action ? (
             <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`}>
               {label(section.labelKey)}
+              {section.badge && <section.badge />}
             </Link>
           ) : (
             <Dropdown button={label(section.labelKey)} buttonClassName="o-navbar__item" menuClassName="o-menu">

@@ -68,8 +68,9 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
 
     // the ranked feed
     await page.goto('/a/marches/recommandes');
-    await expect(cards(page)).toHaveCount(5);
-    expect(await cards(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual([RECO_REFS.top, RECO_REFS.second, RECO_REFS.third, RECO_REFS.fourth, RECO_REFS.weak]);
+    // 0505: Pour vous = très bon and à étudier only (the weak notice stays in Avis publiés)
+    await expect(cards(page)).toHaveCount(4);
+    expect(await cards(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual([RECO_REFS.top, RECO_REFS.second, RECO_REFS.third, RECO_REFS.fourth]);
     await expect(page.getByRole('article', { name: RECO_REFS.top }).getByText('Très bon match')).toBeVisible();
     expect(ops(seen, 'marches_reco.seen').length).toBeGreaterThan(0);
 
@@ -139,6 +140,35 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     await expect(page.getByRole('region', { name: 'Profil de recherche' }).getByRole('list', { name: 'Voirie' })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot(`mp-91-profile-${size()}.png`);
+  });
+
+  test('test report §5: Recommandés and Avis publiés in the top menu; Écartés cards say why; trade words and readable buyer on the cards', async ({ page }) => {
+    await reco(page);
+    await page.goto('/a/marches/recommandes');
+    await expect(page.getByRole('article', { name: RECO_REFS.top })).toBeVisible();
+    // R7: top-level entries (desktop: the bar; phone: the sections menu)
+    const nav = page.getByRole('navigation', { name: 'Applications' });
+    if (phone()) {
+      await nav.getByRole('button', { name: "Menus de l'application" }).click();
+      await expect(page.getByRole('menuitem', { name: /^Recommandés/ })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Avis publiés' })).toBeVisible();
+      await expect(page.getByRole('group', { name: "Appels d'offres" })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+    } else {
+      await expect(nav.getByRole('link', { name: /^Recommandés/ })).toHaveAttribute('href', '/a/marches/recommandes');
+      await expect(nav.getByRole('link', { name: 'Avis publiés' })).toHaveAttribute('href', '/a/marches/avis');
+      await expect(nav.getByRole('link', { name: /^Recommandés/ }).getByRole('status')).toHaveText('1');
+    }
+    // R2: the trade words that matched
+    await expect(page.getByRole('article', { name: RECO_REFS.top })).toContainText('✓ Voirie : voirie, trottoirs');
+    // R4: Écartés, the rule on each card
+    await tab(page, 'Écartés').click();
+    await expect(page.getByRole('article', { name: 'AO 77/2026' })).toContainText('✗ Nature hors profil : Services');
+    await expect(page.getByRole('article', { name: 'AO 81/2026' })).toContainText('✗ Délai trop court : 3 jours (vous voulez 5)');
+    // R5: the readable buyer, not the portal code
+    const onee = page.getByRole('article', { name: 'AO 80/2026' });
+    await expect(onee).toContainText('ONEE Branche Eau');
+    await expect(onee).not.toContainText('ONEE / ONEE-BE');
   });
 
   test('without tenders.manage: no Suivre, Masquer or Créer', async ({ page }) => {

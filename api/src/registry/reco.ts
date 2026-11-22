@@ -74,7 +74,7 @@ export const RECO_ENTRIES = [
                  (SELECT coalesce(max(r.total), 0)::int FROM r) AS total,
                  (SELECT json_agg(json_build_object(
                            'id', n.id, 'procedure', n.procedure, 'nature', n.nature, 'reference', n.reference, 'object', n.object,
-                           'buyerName', n.buyer_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
+                           'buyerName', n.buyer_name, 'buyerDisplayName', n.buyer_display_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
                            'cautionCentimes', n.caution_centimes, 'qualificationText', n.qualification_text,
                            'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                            'daysLeft', ch.days_left, 'deadlineChip', ch.chip,
@@ -85,7 +85,8 @@ export const RECO_ENTRIES = [
                            'reco', json_build_object('status', r.status, 'tier', r.tier, 'score', r.score, 'confidence', r.confidence,
                                                      'knownPct', r.known_pct, 'mark', r.mark, 'topReasons', r.top_reasons,
                                                      'setAside', r.set_aside, 'matchCount', r.match_count,
-                                                     'criteriaCount', r.criteria_count, 'isNew', r.is_new))
+                                                     'criteriaCount', r.criteria_count, 'isNew', r.is_new,
+                                                     'matchedWords', r.matched_words))
                            ORDER BY r.rn)
                     FROM r
                     JOIN public.tender_notices n ON n.id = r.notice_id
@@ -103,7 +104,7 @@ export const RECO_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok)
           SELECT json_build_object(
                    'id', n.id, 'procedure', n.procedure, 'nature', n.nature, 'reference', n.reference, 'object', n.object,
-                   'buyerName', n.buyer_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
+                   'buyerName', n.buyer_name, 'buyerDisplayName', n.buyer_display_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
                    'cautionCentimes', n.caution_centimes, 'qualificationText', n.qualification_text,
                    'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                    'daysLeft', ch.days_left, 'deadlineChip', ch.chip,
@@ -173,7 +174,7 @@ export const RECO_ENTRIES = [
           r AS MATERIALIZED (SELECT x.* FROM app.tender_recommendation_similar($1) x WHERE EXISTS (SELECT 1 FROM g))
           SELECT (SELECT json_agg(json_build_object(
                            'id', n.id, 'procedure', n.procedure, 'nature', n.nature, 'reference', n.reference, 'object', n.object,
-                           'buyerName', n.buyer_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
+                           'buyerName', n.buyer_name, 'buyerDisplayName', n.buyer_display_name, 'place', n.place, 'estimateCentimes', n.estimate_centimes,
                            'cautionCentimes', n.caution_centimes, 'qualificationText', n.qualification_text,
                            'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                            'daysLeft', ch.days_left, 'deadlineChip', ch.chip,
@@ -184,7 +185,8 @@ export const RECO_ENTRIES = [
                            'reco', json_build_object('status', r.status, 'tier', r.tier, 'score', r.score, 'confidence', r.confidence,
                                                      'knownPct', r.known_pct, 'mark', r.mark, 'topReasons', r.top_reasons,
                                                      'setAside', r.set_aside, 'matchCount', r.match_count,
-                                                     'criteriaCount', r.criteria_count, 'isNew', r.is_new),
+                                                     'criteriaCount', r.criteria_count, 'isNew', r.is_new,
+                                                     'matchedWords', r.matched_words),
                            'sharedWords', to_json(r.shared_words))
                            ORDER BY r.rn)
                     FROM r

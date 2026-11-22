@@ -107,6 +107,13 @@ describe('M1 new recommended notices (app.mail_m1_data)', () => {
     const later = (await admin<{ v: string }>(`SELECT (now() + interval '1 minute')::text AS v`))[0]!.v;
     expect((await m1(A, 'ventes', later)).notices).toHaveLength(0);
   });
+  it('0507: the buyer is printed readable (the part after the portal code block)', async () => {
+    await publish([notice('3005', { buyer_name: 'MENESFC / DPMENSS - DIRECTION PROVINCIALE DE L’EDUCATION NATIONALE DE SALE' })]);
+    const all = await asMailer<{ v: { notices: { reference: string; buyer: string }[] } }>(
+      'SELECT app.mail_m1_data($1, $2, $3::timestamptz, 25) AS v', [A.companyId, A.userIds.ventes, '2000-01-01T00:00:00Z']);
+    expect(all[0]!.v.notices.find((n) => n.reference === '3005/2026')?.buyer).toBe('DIRECTION PROVINCIALE DE L’EDUCATION NATIONALE DE SALE');
+    expect(all[0]!.v.notices.find((n) => n.reference === '3001/2026')?.buyer).toBe('Commune de Salé');
+  });
   it('the cursor moves; saved searches are the person\'s own', async () => {
     await asMailer('SELECT app.mail_set_m1_cursor($1, $2, now())', [A.companyId, A.userIds.ventes]);
     const p = await admin<{ last_m1_at: string | null }>('SELECT last_m1_at FROM mail_member_prefs WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.ventes]);

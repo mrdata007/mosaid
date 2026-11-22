@@ -171,6 +171,10 @@ export function marchesServer(opts: MarchesOptions = {}) {
     openingPlace: null,
     agrements: null,
     variant: null,
+    publishedLocal: null,
+    noticeType: null,
+    activityDomains: null,
+    plansPriceCentimes: null,
     checkRev: null,
     checkWaiting: false,
     ...extra,
@@ -194,7 +198,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
         }),
         tender(4, 'AO 09/2026', 'Fourniture de mobilier scolaire', 'depose', { ...deadline('2026-11-10T10:00'), nature: 'fournitures', cautionCentimes: 600_000, goDecision: 'go', submittedAt: '2026-11-09T15:00:00.000Z', submittedBy: DEMO_USER_ID, submittedRev: 1, estimateCentimes: 30_000_000 }),
       ];
-  const lots: (Lot & { tenderId: string })[] = opts.empty ? [] : [{ id: lotId(1), tenderId: tenderId(3), lotNo: 1, object: 'Lot unique — aménagement', estimateCentimes: 9_000_000, cautionCentimes: 90_000, weBid: true, result: null }];
+  const lots: (Lot & { tenderId: string })[] = opts.empty ? [] : [{ id: lotId(1), tenderId: tenderId(3), lotNo: 1, object: 'Lot unique — aménagement', estimateCentimes: 9_000_000, cautionCentimes: 90_000, weBid: true, result: null, qualificationText: 'Secteur A, qualification A2, classe 4', agrements: null }];
   /** The company's customers (customers.list / create); publicBuyer = marked by public_buyers.set or tenders.set_buyer. */
   const customers: { id: string; name: string; active: boolean; publicBuyer: boolean }[] = [
     { id: buyerId(1), name: 'Commune Démo', active: true, publicBuyer: true },
@@ -337,7 +341,10 @@ export function marchesServer(opts: MarchesOptions = {}) {
   const row = (t: T): Row => {
     const p = gatePapers(t.id);
     const tot = totals(t.id).find((x) => x.isTotal)!;
-    const { checkRev: _c, checkWaiting: _w, portalRef: _pr, portalOrg: _po, openingAt: _oa, siteVisitAt: _sa, siteVisitLocal: _sl, questionsDeadline: _q, questionsDeadlineLocal: _ql, offerValidityDays: _ov, projectId: _pj, pricesIncludeVat: _pi, bidRev: _br, goDecidedBy: _gb, goDecidedAt: _ga, goNote: _gn, submittedAt: _sat, submittedBy: _sb, submittedRev: _sr, submittedLateEntry: _sle, submittedNote: _sn, portalReceiptDocumentId: _prd, winnerName: _wn, winningAmountCentimes: _wa, ourRank: _or, lostReason: _lr, resultAt: _ra, cancelReason: _cr, driveFolderId: _df, documentCount: _dc, contractId: _ci, openingPlace: _op, agrements: _ag, variant: _va, ...base } = t;
+    const { checkRev: _c, checkWaiting: _w, portalRef: _pr, portalOrg: _po, openingAt: _oa, siteVisitAt: _sa, siteVisitLocal: _sl, questionsDeadline: _q, questionsDeadlineLocal: _ql, offerValidityDays: _ov, projectId: _pj, pricesIncludeVat: _pi, bidRev: _br, goDecidedBy: _gb, goDecidedAt: _ga, goNote: _gn, submittedAt: _sat, submittedBy: _sb, submittedRev: _sr, submittedLateEntry: _sle, submittedNote: _sn, portalReceiptDocumentId: _prd, winnerName: _wn, winningAmountCentimes: _wa, ourRank: _or, lostReason: _lr, resultAt: _ra, cancelReason: _cr, driveFolderId: _df, documentCount: _dc, contractId: _ci, openingPlace: _op, agrements: _ag, variant: _va, publishedLocal: _pl, noticeType: _nt, activityDomains: _ad, plansPriceCentimes: _pp, ...base } = t;
+    // 0506: no caution of its own -> the sum of the cautions of the lots we bid on ("somme des lots")
+    const lotCautions = lotsOf(t.id).filter((l) => l.weBid && l.cautionCentimes !== null);
+    const cautionFromLots = t.cautionCentimes === null && lotCautions.length > 0;
     return {
       ...base,
       ...chip(t),
@@ -350,16 +357,20 @@ export function marchesServer(opts: MarchesOptions = {}) {
       activityState: activities.get(t.id) ?? 'none',
       submittedLateEntry: t.submittedLateEntry,
       siteVisitLocal: t.siteVisitLocal,
+      cautionCentimes: cautionFromLots ? lotCautions.reduce((s, l) => s + (l.cautionCentimes ?? 0), 0) : t.cautionCentimes,
+      cautionFromLots,
     };
   };
   const get = (t: T): TenderRec => {
     const p = gatePapers(t.id);
     const tot = totals(t.id).find((x) => x.isTotal)!;
     const { checkRev: _c, checkWaiting: _w, ...rest } = t;
-    const { activityState: _as, ...listRow } = row(t);
+    const { activityState: _as, cautionFromLots: _cl, ...listRow } = row(t);
     return {
       ...rest,
       ...listRow,
+      // tenders.get prints the stored value (the header stays empty when the cautions are per lot)
+      cautionCentimes: t.cautionCentimes,
       buyerCustomerName: t.buyerCustomerId ? (customers.find((c) => c.id === t.buyerCustomerId)?.name ?? null) : null,
       lots: lotsOf(t.id).map(({ tenderId: _t, ...l }) => l),
       papersExpired: p.expired,
@@ -654,7 +665,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
           const lot = q.lotId ? lots.find((l) => l.id === q.lotId) : undefined;
           const no = q.lotNo ?? lot?.lotNo ?? lotsOf(t.id).length + 1;
           if (lots.some((l) => l.tenderId === t.id && l.lotNo === no && l.id !== lot?.id)) return fail(409, 'code_taken');
-          const next = { id: lot?.id ?? lotId(n++), tenderId: t.id, lotNo: no, object: q.object ?? lot?.object ?? '', estimateCentimes: q.estimateCentimes !== undefined ? q.estimateCentimes : (lot?.estimateCentimes ?? null), cautionCentimes: q.cautionCentimes !== undefined ? q.cautionCentimes : (lot?.cautionCentimes ?? null), weBid: q.weBid ?? lot?.weBid ?? true, result: null };
+          const next = { id: lot?.id ?? lotId(n++), tenderId: t.id, lotNo: no, object: q.object ?? lot?.object ?? '', estimateCentimes: q.estimateCentimes !== undefined ? q.estimateCentimes : (lot?.estimateCentimes ?? null), cautionCentimes: q.cautionCentimes !== undefined ? q.cautionCentimes : (lot?.cautionCentimes ?? null), weBid: q.weBid ?? lot?.weBid ?? true, result: null, qualificationText: lot?.qualificationText ?? null, agrements: lot?.agrements ?? null };
           if (lot) Object.assign(lot, next);
           else lots.push(next);
           bump(t);
@@ -931,9 +942,11 @@ export function marchesServer(opts: MarchesOptions = {}) {
     lots,
     expiringDoc,
     /** A tender at stage repere made from a notice (notice-fixtures.ts, tenders.create_from_notice); its id. */
-    addTender(fields: Partial<T> & { reference: string; object: string }): string {
+    addTender(fields: Partial<T> & { reference: string; object: string }, noticeLots: readonly { lotNo: number; object: string | null; estimateCentimes: number | null; cautionCentimes: number | null; qualificationText: string | null; agrements: string | null }[] = []): string {
       const t = tender(n++, fields.reference, fields.object, 'repere', { ...fields, createdAt: stamp() });
       tenders.push(t);
+      // 0213 / 0506: the notice's lots, with their qualification and agréments
+      for (const l of noticeLots) lots.push({ id: lotId(n++), tenderId: t.id, lotNo: l.lotNo, object: l.object ?? '', estimateCentimes: l.estimateCentimes, cautionCentimes: l.cautionCentimes, weBid: true, result: null, qualificationText: l.qualificationText, agrements: l.agrements });
       applyTemplate(t.id);
       return t.id;
     },

@@ -175,6 +175,49 @@ describe('tender_notices through the API', () => {
     expect(JSON.stringify(seen.body)).not.toContain('1/2030');
   });
 
+  it('0506: readable buyer on the row; "Suivre" keeps published date, domains, plans price, per-lot qualification; list shows the lot caution sum', async () => {
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_notice_importer');
+      const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
+      await q('SELECT app.notice_import_publish($1, $2::jsonb)', [
+        run,
+        JSON.stringify([
+          {
+            org: 'cmsale', ref: '5006', procedure: 'aoo', nature: 'travaux', reference: '6/2030', object: 'Construction de deux écoles',
+            buyer_name: 'MENESFC / DPT - DIRECTION PROVINCIALE DE L’EDUCATION NATIONALE DE TAZA', place: 'Taza',
+            estimate_centimes: 300_000_000, submission_deadline_local: '2030-12-22T10:00', missing: ['caution'],
+            published_local: '2030-11-10T09:30', notice_type: 'Annonce de consultation', plans_price_centimes: 20_000,
+            activity_domains: 'Travaux / Travaux de construction et d’aménagement',
+            lots: [
+              { lot_no: 1, object: 'École A', nature: 'travaux', estimate_centimes: 150_000_000, caution_centimes: 2_000_000,
+                qualification_text: 'Equipement / A- Construction / A.2- Travaux courants / Classe 4', agrements: null },
+              { lot_no: 2, object: 'École B', nature: 'travaux', estimate_centimes: 150_000_000, caution_centimes: 3_000_000, qualification_text: null, agrements: 'D14' },
+            ],
+          },
+        ]),
+      ]);
+      await q('SELECT app.notice_import_end($1, 1, 0, 0, NULL)', [run]);
+    });
+    const list = await data<{ rows: (Row & { buyerName: string; buyerDisplayName: string })[] }>('tender_notices.list', tok(A, 'ventes'), {});
+    const row = list.rows.find((r) => r.reference === '6/2030')!;
+    expect([row.buyerName, row.buyerDisplayName]).toEqual(['MENESFC / DPT - DIRECTION PROVINCIALE DE L’EDUCATION NATIONALE DE TAZA', 'DIRECTION PROVINCIALE DE L’EDUCATION NATIONALE DE TAZA']);
+    expect(list.rows.find((r) => r.reference === '1/2030')).toMatchObject({ buyerDisplayName: 'Commune de Salé' });
+    const f = await data<{ id: string }>('tenders.create_from_notice', tok(A, 'ventes'), { clientEventId: randomUUID(), noticeId: row.id });
+    const tg = await data<Record<string, unknown> & { lots: Record<string, unknown>[] }>('tenders.get', tok(A, 'ventes'), { tenderId: f.id });
+    expect(tg).toMatchObject({
+      buyerName: 'DIRECTION PROVINCIALE DE L’EDUCATION NATIONALE DE TAZA', cautionCentimes: null, publishedLocal: '2030-11-10T09:30',
+      noticeType: 'Annonce de consultation', activityDomains: 'Travaux / Travaux de construction et d’aménagement', plansPriceCentimes: 20_000,
+    });
+    expect(tg.lots.map((l) => [l.lotNo, l.cautionCentimes, l.qualificationText, l.agrements])).toEqual([
+      [1, 2_000_000, 'Equipement / A- Construction / A.2- Travaux courants / Classe 4', null],
+      [2, 3_000_000, null, 'D14'],
+    ]);
+    // the list and the board: the lots' sum, marked as such (the header itself stays empty)
+    const tl = await data<{ rows: { id: string; cautionCentimes: number | null; cautionFromLots: boolean }[] }>('tenders.list', tok(A, 'ventes'), {});
+    expect(tl.rows.find((r) => r.id === f.id)).toMatchObject({ cautionCentimes: 5_000_000, cautionFromLots: true });
+    expect(tl.rows.filter((r) => r.id !== f.id).every((r) => r.cautionFromLots === false)).toBe(true);
+  });
+
   it('match_link: a pasted link of a notice already read', async () => {
     const list = await data<Page>('tender_notices.list', tok(A, 'ventes'), {});
     const id = list.rows.find((r) => r.reference === '2/2030')!.id;
@@ -203,7 +246,7 @@ describe('tender_notices through the API', () => {
   it('trial ended (read-only): reads the notices, cannot follow', async () => {
     await admin(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 5 WHERE id = $1`, [B.companyId]);
     const list = await data<Page>('tender_notices.list', tok(B, 'owner'), {});
-    expect(list.total).toBe(2);
+    expect(list.total).toBe(3); // the two open notices of the setup + 6/2030 (0506 case)
     expect(await op('tenders.create_from_notice', tok(B, 'owner'), { clientEventId: randomUUID(), noticeId: list.rows[1]!.id })).toMatchObject({
       status: 403,
       body: { code: 'account_read_only' },

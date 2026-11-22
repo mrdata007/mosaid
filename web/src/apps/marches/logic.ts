@@ -391,6 +391,21 @@ export function buyerOptions(publicBuyers: readonly { id: string; name: string }
   return [...publicBuyers.filter((b) => hit(b.name)).map((b) => ({ id: b.id, name: b.name, publicBuyer: true })), ...customers.filter((c) => !seen.has(c.id) && hit(c.name)).map((c) => ({ id: c.id, name: c.name, publicBuyer: false }))];
 }
 
+// The portal writes the buyer as "MENESFC / DPMENSS - DIRECTION PROVINCIALE …": ministry code / service code - name.
+const PORTAL_BUYER = /^\s*[A-Z0-9][A-Z0-9._&-]*(?:\s*\/\s*[A-Z0-9][A-Z0-9._&-]*)+\s+-\s+(\S.*)$/u;
+
+/**
+ * Test report R5: the buyer's readable name. A display field from the server (buyerDisplayName, when it exists) wins;
+ * else the portal form "CODE / SUB - NAME" keeps only NAME; any other text is shown as it is. Null stays null.
+ */
+export function buyerText(n: { buyerName: string | null; buyerDisplayName?: string | null }): string | null {
+  const shown = n.buyerDisplayName?.trim();
+  if (shown) return shown;
+  if (n.buyerName === null) return null;
+  const m = PORTAL_BUYER.exec(n.buyerName);
+  return m ? m[1]!.trim() : n.buyerName;
+}
+
 /** "Créer le client « X »" is offered when the name typed is not already a customer of the list (same name). */
 export function offerCreate(name: string, options: readonly BuyerOption[]): boolean {
   const n = name.trim().toLocaleLowerCase('fr');

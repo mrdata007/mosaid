@@ -95,6 +95,7 @@ export function tenderRow(n: number, p: { reference: string; buyer: string; days
     activityState: 'none',
     submittedLateEntry: false,
     siteVisitLocal: null,
+    cautionFromLots: false,
   };
 }
 

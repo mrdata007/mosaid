@@ -45,7 +45,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
-import { localText } from './logic';
+import { buyerText, localText } from './logic';
 import { FollowButton, ImportStatus, TENDERS_BASE } from './notices';
 import {
   alertDraft,
@@ -68,9 +68,11 @@ import {
   reasonSentence,
   recoButtons,
   SCOPES,
+  setAsideShort,
   setupSteps,
   SORTS,
   tierTone,
+  tradeLine,
   type Alert,
   type AlertDraft,
   type AlertError,
@@ -311,6 +313,7 @@ function RecoCard({ row, selected, canManage, onOpen, onHide }: { row: RecoRow; 
   const label = useLabel();
   const r = row.reco;
   const line = matchLine(r);
+  const trade = tradeLine(r);
   const ref = row.reference ?? row.object ?? '';
   return (
     <article className="o-mp-reco__card" aria-label={ref} aria-current={selected || undefined} data-selected={selected || undefined}>
@@ -320,7 +323,7 @@ function RecoCard({ row, selected, canManage, onOpen, onHide }: { row: RecoRow; 
         <DeadlineChip daysLeft={row.daysLeft} chip={row.deadlineChip} local={row.submissionDeadlineLocal} />
       </div>
       <button type="button" className="o-mp-reco__card-open" aria-label={mt('reco.buttons.open', { ref })} onClick={onOpen}>
-        <span className="o-mp-reco__card-buyer">{row.buyerName ?? label(rk('missing'))}</span>
+        <span className="o-mp-reco__card-buyer">{buyerText(row) ?? label(rk('missing'))}</span>
         <span className="o-mp-reco__card-object">{row.object ?? label(rk('missing'))}</span>
       </button>
       <p className="o-mp-reco__card-facts">
@@ -336,7 +339,16 @@ function RecoCard({ row, selected, canManage, onOpen, onHide }: { row: RecoRow; 
           {line}
         </p>
       )}
-      {r.status === 'ecarte_auto' && r.setAside.length > 0 && <p className="o-mp-reco__card-line">{r.setAside.map((x) => `${mt('reco.sign.contre')} ${reasonSentence(x)}`).join(' ')}</p>}
+      {trade && (
+        <p className="o-mp-reco__card-trade" title={mt('reco.tradeTitle')}>
+          {trade}
+        </p>
+      )}
+      {r.status === 'ecarte_auto' && r.setAside.length > 0 && (
+        <p className="o-mp-reco__card-aside" title={r.setAside.map(reasonSentence).join(' ')}>
+          {r.setAside.map((x) => `${mt('reco.sign.contre')} ${setAsideShort(x)}`).join(' · ')}
+        </p>
+      )}
       {r.mark && (
         <p className="o-mp-muted o-mp-reco__mark">
           {[mt(`reco.marked.${r.mark.mark}`, { at: localText(r.mark.markedAtLocal) }), r.mark.reason ? mt(`reco.dismissReason.${r.mark.reason}`) : null, r.mark.note].filter(Boolean).join(' · ')}
@@ -383,7 +395,7 @@ function Detail({ noticeId, canManage, wide, onBack, onOpen, onHide }: { noticeI
   const n = q.data.notice;
   const d = q.data.reco;
   // the summary fields the actions read (mark, status) come from the detail; the rest is the notice
-  const row = { ...n, reco: { ...d, topReasons: [] } } as NoticeLike;
+  const row = { ...n, reco: { ...d, topReasons: [], matchedWords: [] } } as NoticeLike;
   const line = matchLine(d);
   return (
     <section className="o-mp-reco__detail" aria-label={n.reference ?? n.object ?? label(rk('title'))}>
@@ -398,7 +410,7 @@ function Detail({ noticeId, canManage, wide, onBack, onOpen, onHide }: { noticeI
         </div>
         {line && <p className="o-mp-reco__card-line">{line}</p>}
         <h2 className="o-mp-reco__detail-title">{n.object ?? label(rk('missing'))}</h2>
-        <p className="o-mp-reco__detail-buyer">{[n.buyerName, n.reference].filter(Boolean).join(' · ')}</p>
+        <p className="o-mp-reco__detail-buyer">{[buyerText(n), n.reference].filter(Boolean).join(' · ')}</p>
       </header>
       <dl className="o-mp-reco__facts">
         <Fact name={mt('reco.place')} value={n.place ?? mt('reco.missing')} />
@@ -440,7 +452,7 @@ function Similar({ noticeId, onOpen }: { noticeId: string; onOpen: (id: string) 
                 <DeadlineChip daysLeft={s.daysLeft} chip={s.deadlineChip} />
               </span>
               <span className="o-mp-reco__card-object">{s.object}</span>
-              <span className="o-mp-muted">{[s.buyerName, s.place].filter(Boolean).join(' · ')}</span>
+              <span className="o-mp-muted">{[buyerText(s), s.place].filter(Boolean).join(' · ')}</span>
               <span className="o-mp-muted">{mt('reco.detail.shared', { words: s.sharedWords.join(', ') })}</span>
             </button>
           </li>
