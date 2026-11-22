@@ -312,6 +312,7 @@
     "site": "Chantier"
   },
   "stock": {
+    "quantitiesOnly": "Vous voyez les quantités en stock. Le propriétaire peut aussi vous donner accès à leur valeur en DH.",
     "siteScoped": "Totaux de vos chantiers et du dépôt seulement : les stocks des autres chantiers ne sont pas comptés.",
     "columns": {
       "product": "Produit",
