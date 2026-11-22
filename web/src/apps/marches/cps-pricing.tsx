@@ -135,7 +135,7 @@ export function CpsPricing({ rec }: { rec: Tender }) {
       <form onSubmit={calculate} onChange={() => setDirty(true)}>
         <fieldset disabled={busy}>
           <label>
-            {mt('cps.pdf')}{' '}
+            {mt('cps.pdf')}
             <input
               type="file"
               required
@@ -151,7 +151,7 @@ export function CpsPricing({ rec }: { rec: Tender }) {
             />
           </label>
           <label>
-            {mt('cps.estimate')}{' '}
+            {mt('cps.estimate')}
             <input inputMode="decimal" value={estimate} onChange={(e) => setEstimate(e.target.value)} />
           </label>
           <label>
@@ -159,14 +159,14 @@ export function CpsPricing({ rec }: { rec: Tender }) {
           </label>
           <small>{mt('cps.columns')}</small>
           <label>
-            <input type="checkbox" checked={scenario} onChange={(e) => setScenario(e.target.checked)} />{' '}
+            <input type="checkbox" checked={scenario} onChange={(e) => setScenario(e.target.checked)} />
             {mt('cps.scenario')}
           </label>
           {scenario && (
             <div>
               {(['turnout', 'ratio', 'std'] as const).map((name, i) => (
                 <label key={name}>
-                  {mt('cps.' + name)}{' '}
+                  {mt('cps.' + name)}
                   <input
                     name={name}
                     type="number"
@@ -185,7 +185,7 @@ export function CpsPricing({ rec }: { rec: Tender }) {
               <h4>{mt('cps.lot', { n: lot.lotNo })}</h4>
               {result.lots.length > 1 && (
                 <label>
-                  {mt('cps.lotEstimate')}{' '}
+                  {mt('cps.lotEstimate')}
                   <input
                     inputMode="decimal"
                     value={lotEstimates[lot.lotNo] ?? ''}
@@ -197,7 +197,7 @@ export function CpsPricing({ rec }: { rec: Tender }) {
               {lot.lines.map((line, index) => (
                 <div key={index} className="o-mp-cps__line">
                   <label>
-                    {mt('cps.line', { no: line.priceNo, name: line.designation, qty: line.quantity, unit: line.unit })}{' '}
+                    {mt('cps.line', { no: line.priceNo, name: line.designation, qty: line.quantity, unit: line.unit })}
                     <input
                       aria-label={mt('cps.cost', { no: line.priceNo, unit: line.unit })}
                       placeholder={mt('cps.cost', { no: line.priceNo, unit: line.unit })}

@@ -13,7 +13,7 @@ Mosaid returns a proposed HT offer for review. The principal can import the revi
 | SKU and CMUP | `item_cmup` in `0006_stock.sql`, `item_unit_conversions`, confirmed supplier invoice lines and the company cost basis | `marches/routes.ts` reads a tenant-scoped snapshot. `worker/sku_matcher.py` ranks descriptions and historical aliases, checks technical specifications, converts units and prices from live stock |
 | Fiscal controls and UBL | `0016_vat.sql`, `0029_invoices.sql`, the invoice Checker, the UBL 2.1 generator and its discount handling | Invoice draft operations and the sales form preserve the exemption reference. `api/src/einvoice/ubl.ts` emits the corresponding legal ground on each exempt line and subtotal of invoices and credit notes |
 
-The CGNC chart and posting rules for deductible VAT on fixed assets (34551), deductible VAT on expenses (34552) and VAT withheld at source (34581) are in migrations 0301 and 0302 on the repository's separate `claude/ledger-vat-fix` branch. This feature records estimates and calls existing stock and invoice functions. Ledger rollout remains with that accounting branch.
+The L2 accounting branch owns the CGNC chart and posting rules. Migrations 0301 and 0302 define deductible VAT on fixed assets (34551), deductible VAT on expenses (34552) and the historical VAT withheld account (34581). Migrations 0319 and 0325 on `codex/ledger-l2` add the provisional 34553 account and resolve the company's configured account for new Article 117 postings. The tender and UBL integration uses that resolver and preserves posted evidence.
 
 ## API
 
