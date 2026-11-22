@@ -193,6 +193,7 @@ export function draftErrorSentence(code: string): string {
     case 'no_session':
     case 'pin_required':
     case 'pack_off':
+    case 'plan_module_locked':
     case 'account_blocked':
     case 'account_read_only':
     case 'rate_limited':

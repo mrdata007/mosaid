@@ -145,7 +145,7 @@ const fields = {
     suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
   } satisfies F,
   code: { id: 'code', labelKey: f('code'), widget: 'char', get: (d) => d.code, set: (d, v) => ({ ...d, code: String(v) }) } satisfies F,
-  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => (r ? `${formatQty(r.qtyBase)} ${r.unitCode}` : '') } satisfies F,
+  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => (r && r.qtyBase != null ? `${formatQty(r.qtyBase)} ${r.unitCode}` : '') } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
   tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };

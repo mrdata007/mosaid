@@ -48,8 +48,9 @@ export function partnerPath(side: AgingSide, partnerId: string): string {
 }
 
 const percent = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2, useGrouping: false });
-/** "20 %" from 2000 bp, "5,5 %" from 550 (a rate, not money; the catalogue's pattern). */
-export function rateText(bp: number): string {
+/** "20 %" from 2000 bp, "5,5 %" from 550, or "Taux non précisé" when null (a rate, not money). */
+export function rateText(bp: number | null): string {
+  if (bp === null) return i18n.t('rapports.vat.rateUnknown', { ns: 'compta' });
   return i18n.t('rapports.vat.rate', { ns: 'compta', value: percent.format(bp / 100) });
 }
 

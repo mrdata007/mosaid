@@ -69,7 +69,6 @@ export const READ_TOOL_OPS = {
     'purchase_orders.aggregate',
     'chantiers.aggregate',
     'purchase_orders.kpis',
-    'quotes.margin_analysis',
   ],
   creances_clients: ['receivables.aging'],
   dettes_fournisseurs: ['payables.aging'],
@@ -455,8 +454,25 @@ export const GET_TYPES = [...LIST_TYPES, 'demandes_chantier', 'ordres_fabricatio
 // op field cannot slip through).
 // 0223 (lead, for Ali): never labour or wages, not even a run's output value (materials + labour: labour
 // would come back by subtraction from the usage values).
-const DROP_RE = /photo|file|path|body|secret|token|hash|labou?r|wage|salar|hourly|dayrate|outputvalue/i;
-const DROP = new Set(['photoPath', 'fileId', 'work', 'labourCentimes', 'outputValueCentimes', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
+const DROP_RE = /photo|file|path|body|secret|token|hash|labou?r|wage|salar|hourly|dayrate|outputvalue|estimate_?cost|^costcentimes$|^margincentimes$/i;
+const DROP = new Set([
+  'photoPath',
+  'fileId',
+  'work',
+  'labourCentimes',
+  'outputValueCentimes',
+  'costCentimes',
+  'marginCentimes',
+  'estimateCostCentimes',
+  'body',
+  'deletable',
+  'canWrite',
+  'canManage',
+  'canClose',
+  'canManageTasks',
+  'canSubmit',
+  'canSeeCosts',
+]);
 
 /** A record as the op returned it: null / absent keys stay absent, strings cut at 300, at most 100 items per list. */
 export function clean(v: unknown): unknown {
@@ -677,8 +693,9 @@ const PRINTED = /^[A-Za-z]{0,4}[-\s]?\d[\d\-/]*$/;
 
 const isRefusal = (e: unknown): boolean => {
   const code = e instanceof ApiError ? e.code : mapDbError(e)?.code;
-  // 0175: a construction-pack list while the pack is off is skipped like a missing right
-  return code === 'forbidden_role' || code === 'not_member' || code === 'pack_off';
+  // 0175: a construction-pack list while the pack is off is skipped like a missing right; so is a
+  // module the company's plan does not include (0420)
+  return code === 'forbidden_role' || code === 'not_member' || code === 'pack_off' || code === 'plan_module_locked';
 };
 
 /** What a list op accepts (filters, sort fields, search fields), read from its own input schema. */
@@ -815,13 +832,12 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
     bons_de_commande: 'purchase_orders.aggregate',
     chantiers: 'chantiers.aggregate',
     indicateurs_achats: 'purchase_orders.kpis',
-    marges_devis: 'quotes.margin_analysis',
   } as const;
   const PAR = { statut: 'status', client: 'customer', fournisseur: 'supplier', mois: 'month', annee: 'year', article: 'item', ville: 'city', mode: 'site_mode' } as const;
   tool(
     'totaux',
     'Totaux',
-    "Totaux regroupés (nombre, HT, TVA, TTC) : devis, commandes, factures, bons_de_commande (par statut, client / fournisseur, mois, année, article), chantiers (par ville, statut, mode) ; indicateurs_achats ; marges_devis (coûts et marges, seulement pour les rôles qui voient les coûts). Dates du / au en AAAA-MM-JJ.",
+    "Totaux regroupés (nombre, HT, TVA, TTC) : devis, commandes, factures, bons_de_commande (par statut, client / fournisseur, mois, année, article), chantiers (par ville, statut, mode) ; indicateurs_achats. Dates du / au en AAAA-MM-JJ.",
     z.strictObject({
       type: z.enum(Object.keys(AGG) as [keyof typeof AGG, ...(keyof typeof AGG)[]]).describe('Quoi totaliser'),
       par: z.enum(Object.keys(PAR) as [keyof typeof PAR, ...(keyof typeof PAR)[]]).optional().describe('Regroupement (statut par défaut)'),
@@ -865,8 +881,6 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
           `${String(c.count)} document(s)`,
           money(c, 'htCentimes', 'HT '),
           money(c, 'ttcCentimes', 'TTC '),
-          money(c, 'costCentimes', 'coût '),
-          money(c, 'marginCentimes', 'marge '),
         ).join(' ; ')}`;
       const tot = out.totals ? `\nTotal : ${facts(`${String(out.totals.count)} document(s)`, money(out.totals, 'htCentimes', 'HT '), money(out.totals, 'ttcCentimes', 'TTC ')).join(' ; ')}` : '';
       const text = `${args.type.replace(/_/g, ' ')} par ${args.par ?? 'statut'}${args.du || args.au ? ` (du ${date(args.du) || '…'} au ${date(args.au) || '…'})` : ''} :\n${cells.map(cell).join('\n') || '(aucune donnée)'}${tot}${out.truncated ? '\n(Liste tronquée par Mosaid.)' : ''}${more ? `\nSuite : page ${p.page + 1}.` : ''}`;
@@ -948,7 +962,7 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
       const head = `TVA de ${String(month).padStart(2, '0')}/${year} :`;
       const text = [
         head,
-        ...(v.lines.length === 0 ? ['(aucune opération)'] : v.lines.map((l) => `- ${word(l.side)} — ${word(l.source)} — taux ${pct(l.vatRateBp as number)} : base HT ${dh(l.baseHtCentimes as number)}, TVA ${dh(l.vatCentimes as number)}`)),
+        ...(v.lines.length === 0 ? ['(aucune opération)'] : v.lines.map((l) => `- ${word(l.side)} — ${word(l.source)} — ${l.vatRateBp === null ? 'taux non précisé' : `taux ${pct(l.vatRateBp as number)}`} : base HT ${dh(l.baseHtCentimes as number)}, TVA ${dh(l.vatCentimes as number)}`)),
         ...(v.settled.length > 0 ? ['TVA réglée :', ...v.settled.map((x) => `- ${word(x.side)} : ${dh(x.vatCentimes as number)}`)] : []),
       ].join('\n');
       return { text, structured: { annee: year, mois: month, lignes: clean(v.lines), reglee: clean(v.settled) }, rows: v.lines.length };

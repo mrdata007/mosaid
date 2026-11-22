@@ -1,4 +1,4 @@
-// "Parler à Said" (0225): voice_chat.status (any member), the company switch (owner only; ON needs a
+// "Parler à Said" (0225): voice_chat.status (any member), the company switch (owner or admin = users.manage, 0502; ON needs a
 // fresh PIN, OFF does not: two ops), and the internal begin / finish used only by the API's
 // voice-chat routes (api/src/voice-chat/).
 import {
@@ -49,6 +49,28 @@ export function voiceChatStatusEntry(o: VoiceChatStatusOptions): RegistryEntry {
   });
 }
 
+/**
+ * company.enable_voice_chat. Refused with 403 voice_chat_off when VOICE_CHAT=off (the plain
+ * REGISTRY holds `available: false`; the server swaps in `available: true` when VOICE_CHAT is on).
+ * Checks app.is_owner() first so non-owners still get 403 forbidden_role.
+ */
+export function companyEnableVoiceChatEntry(available: boolean): RegistryEntry {
+  // Owner or admin (users.manage; the database refuses anyone else: forbidden_role); stepUp in the contract.
+  return registerOp(companyEnableVoiceChat, {
+    sql: `SELECT app.set_company_voice_chat(true, $1) AS done`,
+    async prepare(i, { conn }) {
+      if (!available) {
+        const rows = await conn.query<{ ok: boolean }>("SELECT (app.is_owner() OR app.has_permission('users.manage')) AS ok");
+        if (!rows[0]?.ok) throw new ApiError(403, 'forbidden_role');
+        throw new ApiError(403, 'voice_chat_off');
+      }
+      return [i.noticeVersion];
+    },
+    guard: 'users_admin',
+    map: ok,
+  });
+}
+
 export const VOICE_CHAT_ENTRIES = [
   voiceChatStatusEntry({
     available: false,
@@ -56,18 +78,12 @@ export const VOICE_CHAT_ENTRIES = [
     dayMinutes: VOICE_CHAT_DEFAULT_DAY_MINUTES,
     monthMinutes: VOICE_CHAT_DEFAULT_MONTH_MINUTES,
   }),
-  // Owner only (the database refuses anyone else: forbidden_role); stepUp in the contract.
-  registerOp(companyEnableVoiceChat, {
-    sql: `SELECT app.set_company_voice_chat(true, $1) AS done`,
-    params: (i) => [i.noticeVersion],
-    guard: 'owner',
-    map: ok,
-  }),
-  // Owner only; no PIN.
+  companyEnableVoiceChatEntry(false),
+  // Owner or admin; no PIN.
   registerOp(companyDisableVoiceChat, {
     sql: `SELECT app.set_company_voice_chat(false, NULL) AS done`,
     params: () => [],
-    guard: 'owner',
+    guard: 'users_admin',
     map: ok,
   }),
 ];
@@ -77,11 +93,11 @@ export const VOICE_CHAT_ENTRIES = [
 // ---------------------------------------------------------------------------------------------
 
 export const VOICE_CHAT_INTERNAL_ENTRIES = [
-  // Owner only, not a shop device (the database refuses anyone else: forbidden_role).
+  // Owner or admin, not a shop device (the database refuses anyone else: forbidden_role).
   registerOp(voiceChatBegin, {
     sql: `SELECT * FROM app.voice_chat_begin($1, $2::int, $3::int, $4::int)`,
     params: (i) => [i.model, i.sessionSeconds, i.dayMinutes, i.monthMinutes],
-    guard: 'owner',
+    guard: 'users_admin',
     map: (rows) => {
       const r = rows[0];
       if (!r) throw new ApiError(403, 'forbidden_role');

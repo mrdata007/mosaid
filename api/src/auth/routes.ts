@@ -195,7 +195,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     return { token, expiresInSeconds: SESSION_SECONDS };
   });
 
-  // PIN again on the current session (valid 5 minutes for step-up operations).
+  // PIN again on the current session (valid STEP_UP_MS = 60 minutes for step-up operations, renewed by each one).
   app.post('/v1/auth/step-up', { config: perIp }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });

@@ -21,6 +21,7 @@ import {
   peopleUnlock,
   peopleUnlockNow,
   peopleUnlockPassword,
+  planSummary,
   rolesAssignable,
   rolesCreate,
   rolesList,
@@ -315,6 +316,7 @@ export function adminServer(opts: AdminOptions = {}) {
       return ok({ ok: true });
     }),
     { op: companyLegalGet, answer: () => ok(state.legal) },
+    { op: planSummary, answer: () => ok({ planTier: 'pro', maxLogins: 12, activeLogins: 5, monthlyAiDocs: 300, extraAiDocs: 0, usedAiDocs: 42 }) },
     guarded(companySetLegalDetails, (i) => {
       // the server's checks: digits once the spaces are removed, an RC with its court city
       for (const [key, [min, max]] of Object.entries(LEGAL_DIGITS)) {

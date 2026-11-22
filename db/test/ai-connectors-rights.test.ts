@@ -180,7 +180,8 @@ describe('switches and the AI log', () => {
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_ai_connectors(true, ARRAY['cursor'], 'v1')`))).rejects.toThrow(/invalid_event/);
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_ai_connectors(true, ARRAY['claude'], ' ')`))).rejects.toThrow(/invalid_event/);
     await t.asUser(owner, (q) => q(`SELECT app.set_ai_connectors(true, ARRAY['chatgpt', 'claude', 'claude'], 'cgu-ia-v1')`));
-    const s = await t.asUser(ctx('worker', A.deviceId), (q) => q<Record<string, unknown>>('SELECT * FROM app.ai_connector_settings()'));
+    await expect(t.asUser(ctx('worker', A.deviceId), (q) => q('SELECT * FROM app.ai_connector_settings()'))).rejects.toThrow(/forbidden_role/);
+    const s = await t.asUser(owner, (q) => q<Record<string, unknown>>('SELECT * FROM app.ai_connector_settings()'));
     expect(s[0]).toMatchObject({ connectors_allowed: true, drafts_allowed: false, vendors: ['chatgpt', 'claude'], consent_version: 'cgu-ia-v1' });
     await t.asUser(owner, (q) => q('SELECT app.set_ai_connectors(false, NULL, NULL)'));
     const off = await t.asUser(owner, (q) => q<Record<string, unknown>>('SELECT * FROM app.ai_connector_settings()'));

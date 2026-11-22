@@ -322,9 +322,9 @@ describe('approval: web session + fresh PIN + connectors.link + company switch',
     const shown = await ownerBrowser.post('/v1/connectors/request', { req });
     expect(shown.status).toBe(200);
     expect(shown.body).toMatchObject({ assistant: 'Claude', vendor: 'claude', clientNameUnverified: 'Claude', companyName: 'Atelier A', roleName: 'owner', scopes: ['mosaid.read'], draftsAllowed: false });
-    // Stale PIN (6 minutes) -> pin_required.
+    // Stale PIN (61 minutes, past the 60-minute window) -> pin_required.
     expect((await ownerBrowser.post('/v1/auth/step-up', { pin: OWNER_PIN })).status).toBe(200);
-    skewMs = 6 * 60_000;
+    skewMs = 61 * 60_000;
     try {
       expect(await ownerBrowser.post('/v1/connectors/approve', { req, drafts: false })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     } finally {

@@ -4,7 +4,7 @@
 // and credit notes are invoices.list / invoices.get (invoicing.ts, filters 'invoices' / 'credit_notes').
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { GroupKey, Id, listPage, listQuery, Timestamp } from './common.js';
+import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Timestamp } from './common.js';
 import { DocumentPayment, PaymentState } from './invoicing.js';
 import { IsoDate } from './sales.js';
 
@@ -180,7 +180,7 @@ export const vatSummary = defineOp({
   input: z.strictObject({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) }),
   output: z.strictObject({
     lines: z.array(
-      z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),
+      z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int().nullable(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),
     ),
     settled: z.array(z.strictObject({ side: z.string(), vatCentimes: z.number().int() })),
   }),
@@ -193,6 +193,18 @@ export const cashRegisters = defineOp({
   output: z.array(
     z.strictObject({ id: Id, name: z.string(), photoPath: z.string().nullable(), active: z.boolean(), balanceCentimes: z.number().int() }),
   ),
+});
+
+/** cash.manage (PIN required, replay-safe). Create a cash register (0032 / 0400). */
+export const cashRegistersCreate = defineOp({
+  name: 'cash.create_register',
+  stepUp: true,
+  input: z.strictObject({
+    clientEventId: Id,
+    name: z.string().trim().min(1).max(120),
+    photoPath: PhotoPath.nullable().default(null),
+  }),
+  output: IdAnswer,
 });
 
 const CountSum = z.strictObject({ count: z.number().int(), centimes: z.number().int() });
@@ -229,4 +241,5 @@ export const ACCOUNTING_OPS = [
   payablesAging,
   vatSummary,
   cashRegisters,
+  cashRegistersCreate,
 ] as const;

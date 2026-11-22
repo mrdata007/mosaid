@@ -17,7 +17,8 @@ export const S = {
   settingTitle: 'Parler à Said',
   settingOn: (month: number, day: number) =>
     `Activé. Le bouton micro est sur l'Accueil. Il reste ${month} min ce mois-ci, ${day} min aujourd'hui.`,
-  settingOff: 'Coupé. Said peut répondre à voix haute avec les chiffres de la société, si vous l\'activez.',
+  settingOff:
+    'Coupé. Réservé au propriétaire et aux administrateurs. Said peut répondre à voix haute avec les chiffres que chacun a le droit de voir, si vous l\'activez.',
   enable: 'Activer Parler à Said',
   enableConfirm: 'Activer',
   disable: 'Couper Parler à Said',
@@ -36,11 +37,11 @@ const CANNOT_TALK = 'Said ne peut pas parler pour le moment. Réessayez.';
 
 /** POST /v1/voice-chat/start refusals (plan §3.7). */
 const START: Record<string, string> = {
-  voice_chat_off: 'Parler à Said est coupé. Le propriétaire peut l\'activer dans Réglages, Voix.',
+  voice_chat_off: 'Parler à Said est coupé. Le propriétaire ou un administrateur peut l\'activer dans Réglages, Voix.',
   voice_minutes_reached: 'Minutes de conversation du mois (ou du jour) utilisées.',
   ai_budget_exceeded: 'Budget IA du mois atteint.',
   voice_chat_busy: 'Une conversation avec Said est déjà en cours. Réessayez dans un instant.',
-  forbidden_role: 'Seul le propriétaire peut parler à Said pour le moment.',
+  forbidden_role: 'Seuls le propriétaire et les administrateurs peuvent parler à Said.',
   account_read_only: 'Votre compte est en lecture seule : Parler à Said n\'est pas disponible.',
   account_blocked: 'Votre compte est bloqué : Parler à Said n\'est pas disponible.',
   no_session: 'Votre session a pris fin. Reconnectez-vous.',
@@ -66,7 +67,7 @@ const END: Record<string, string | null> = {
   protocol: 'La conversation a été coupée (erreur technique). Réessayez.',
   slow_network: 'Connexion trop lente : la conversation a été arrêtée.',
   voice_chat_off: "Parler à Said vient d'être coupé dans Réglages : la conversation est arrêtée.",
-  forbidden_role: 'Seul le propriétaire peut parler à Said : la conversation est arrêtée.',
+  forbidden_role: 'Seuls le propriétaire et les administrateurs peuvent parler à Said : la conversation est arrêtée.',
   connection_lost: 'La connexion avec Said a été coupée. Réessayez.',
 };
 

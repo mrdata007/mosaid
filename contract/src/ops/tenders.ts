@@ -774,12 +774,13 @@ const GuaranteeDate = { guaranteeId: Id, on: IsoDate.nullable().default(null) };
 /** tenders.manage. active / a_liberer -> mainlevee_demandee (on: null = today; never in the future). */
 export const guaranteesRequestRelease = defineOp({ name: 'guarantees.request_release', input: z.strictObject(GuaranteeDate), output: Ok });
 /** tenders.manage. active / a_liberer / mainlevee_demandee -> liberee. */
-export const guaranteesMarkReleased = defineOp({ name: 'guarantees.mark_released', input: z.strictObject(GuaranteeDate), output: Ok });
+export const guaranteesMarkReleased = defineOp({ name: 'guarantees.mark_released', input: z.strictObject(GuaranteeDate), output: Ok, stepUp: true });
 /** tenders.manage. active / a_liberer / mainlevee_demandee -> saisie (called by the buyer). */
 export const guaranteesMarkCalled = defineOp({
   name: 'guarantees.mark_called',
   input: z.strictObject({ ...GuaranteeDate, note: z.string().trim().max(500).nullable().default(null) }),
   output: Ok,
+  stepUp: true,
 });
 /** tenders.manage. The Checker compares amount, bank and reference with the bank's paper (not while a_constituer). */
 export const guaranteesRequestCheck = defineOp({

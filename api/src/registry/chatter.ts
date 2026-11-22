@@ -237,7 +237,7 @@ export const CHATTER_ENTRIES = [
   registerOp(membersPick, {
     sql: `SELECT user_id::text AS user_id, display_name, face_photo_path FROM app.chatter_members($1)`,
     params: (i) => [i.q],
-    guard: 'member_no_shop',
+    guard: { anyOf: ['chatter.post', 'users.manage'] },
     map: (rows) => rows.map(person),
   }),
 ];

@@ -81,9 +81,10 @@ describe('defaults and CHECKs', () => {
 });
 
 describe('company voice: owner only', () => {
-  it('owner sets ghalia then badr; every other role -> forbidden_role; bad value -> invalid_input', async () => {
-    await t.asUser(as(A, 'owner'), (q) => q(`SELECT app.set_company_voice('ghalia')`));
-    expect((await status(as(A, 'worker'))).voice).toBe('ghalia');
+  it('owner sets badr (the only voice); ghalia is refused; every other role -> forbidden_role; bad value -> invalid_input', async () => {
+    await expect(t.asUser(as(A, 'owner'), (q) => q(`SELECT app.set_company_voice('ghalia')`))).rejects.toThrow('invalid_input');
+    await t.asUser(as(A, 'owner'), (q) => q(`SELECT app.set_company_voice('badr')`));
+    expect((await status(as(A, 'worker'))).voice).toBe('badr');
     expect((await status(as(B, 'worker'))).voice).toBe('badr');
     for (const r of ROLES.filter((x) => x !== 'owner')) {
       await expect(t.asUser(as(A, r), (q) => q(`SELECT app.set_company_voice('badr')`)), r).rejects.toThrow('forbidden_role');

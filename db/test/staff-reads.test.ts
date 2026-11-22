@@ -248,8 +248,9 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
     expect(r.aiBudget).toEqual({ limitMicroUsd: 25000000, monthSpentMicroUsd: 0 });
     expect((r.planEvents as { toState: string; note: string }[])[0]).toMatchObject({ toState: 'trial', note: 'prolongé pour essai' });
     expect(Object.keys(r).sort()).toEqual(
-      ['access', 'activeUsers', 'aiBudget', 'aiSwitches', 'bytesUsed', 'constructionPack', 'createdAt', 'id', 'lastActivityDay', 'name',
-        'people', 'planEvents', 'planState', 'quotaBytes', 'sectors', 'status', 'trialEndsOn'].sort(),
+      ['access', 'activeLogins', 'activeUsers', 'aiBudget', 'aiSwitches', 'bytesUsed', 'constructionPack', 'createdAt', 'extraAiDocs', 'id',
+        'lastActivityDay', 'maxLogins', 'monthlyAiDocs', 'name', 'people', 'planEvents', 'planState', 'planTier', 'quotaBytes', 'sectors',
+        'status', 'trialEndsOn', 'usedAiDocs'].sort(),
     );
   });
 

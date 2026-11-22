@@ -140,6 +140,27 @@ describe('M2 deadlines this week (app.mail_m2_data)', () => {
   });
 });
 
+describe('construction_pack gate (R2-T14-001)', () => {
+  it('pack off: mail_members returns none, mail_m1_data and mail_m2_data return empty; pack back on restores everything', async () => {
+    await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_construction_pack(false)'));
+    try {
+      expect(await asMailer('SELECT * FROM app.mail_members($1)', [A.companyId])).toEqual([]);
+      expect(await m1(A, 'ventes', '2000-01-01T00:00:00Z')).toEqual({ notices: [], alerts: [] });
+      expect(await m1(A, 'owner', '2000-01-01T00:00:00Z')).toEqual({ notices: [], alerts: [] });
+      const m2Off = (await asMailer<{ v: { items: unknown[] } }>('SELECT app.mail_m2_data($1, $2, $3::date) AS v', [A.companyId, A.userIds.ventes, today]))[0]!.v;
+      expect(m2Off).toEqual({ items: [] });
+    } finally {
+      await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_construction_pack(true)'));
+    }
+    const membersOn = await asMailer<{ user_id: string }>('SELECT * FROM app.mail_members($1)', [A.companyId]);
+    expect(membersOn.map((r) => r.user_id)).toEqual([A.userIds.ventes]);
+    expect((await m1(A, 'ventes', '2000-01-01T00:00:00Z')).notices.length).toBeGreaterThan(0);
+    expect((await m1(A, 'owner', '2000-01-01T00:00:00Z')).alerts.map((a) => a.label)).toEqual(['Voirie du patron']);
+    const m2On = (await asMailer<{ v: { items: { reference: string }[] } }>('SELECT app.mail_m2_data($1, $2, $3::date) AS v', [A.companyId, A.userIds.ventes, today]))[0]!.v;
+    expect(m2On.items.map((i) => i.reference)).toContain('AO-77/2026');
+  });
+});
+
 describe('queued e-mails (app.mail_queued: the cap catch-up)', () => {
   it("lists one company's queued rows of one kind, nothing else", async () => {
     await admin(

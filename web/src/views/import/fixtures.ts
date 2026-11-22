@@ -32,7 +32,7 @@ export interface ImportServerOptions {
   errorLines?: readonly number[];
   /** The job as the server holds it when the screen opens (null: not uploaded yet). */
   start?: { status: ImportJobStatus; nextRow: number; sheetName?: string; headerRow?: number } | null;
-  /** run fromRow values that answer 401 pin_required once (the 5 minutes passed mid-import). */
+  /** run fromRow values that answer 401 pin_required once (the PIN window passed mid-import). */
   pinAt?: readonly number[];
   /** Upload answers in turn before the real one (e.g. a network failure). */
   uploadFirst?: readonly Answer[];

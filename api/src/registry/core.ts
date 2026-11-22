@@ -9,6 +9,8 @@ import {
   meCompany,
   mePermissions,
   planStatus,
+  planLegacy,
+  planSummary,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { registerOp } from '../op-registry.js';
@@ -16,10 +18,11 @@ import { jsonOf, ok } from '../rows.js';
 
 export const CORE_ENTRIES = [
   registerOp(mePermissions, {
-    // 0175: the construction pack's codes are left out while the pack is off (the web hides its apps);
-    // the database's own permission checks are unchanged.
+    // 0175 / 0420: construction pack codes (when pack is off) and plan-excluded codes are left out
+    // so the web hides gated apps; the database's own permission checks are unchanged.
     sql: `SELECT ARRAY(SELECT u.c FROM unnest(app.my_permissions()) WITH ORDINALITY AS u(c, n)
-                         WHERE app.construction_pack_on() OR u.c <> ALL (app.construction_pack_codes())
+                         WHERE (app.construction_pack_on() OR u.c <> ALL (app.construction_pack_codes()))
+                           AND u.c <> ALL (app.plan_excluded_codes())
                          ORDER BY u.n) AS codes`,
     params: () => [],
     guard: 'member',
@@ -90,7 +93,8 @@ export const CORE_ENTRIES = [
   }),
   // 0060: the caller's plan; dates for the owner only (the function returns null for others).
   registerOp(planStatus, {
-    sql: `SELECT p.state, p.access, p.is_owner, p.trial_ends_on::text AS trial_ends_on, p.days_left FROM app.plan_status() p`,
+    sql: `SELECT p.state, p.access, p.is_owner, p.trial_ends_on::text AS trial_ends_on, p.days_left, app.company_plan_tier() AS tier
+            FROM app.plan_status() p`,
     params: () => [],
     guard: 'member',
     map: (rows) => {
@@ -102,7 +106,33 @@ export const CORE_ENTRIES = [
         daysLeft: r.days_left === null || r.days_left === undefined ? null : Number(r.days_left),
         trialEndsOn: r.trial_ends_on === null || r.trial_ends_on === undefined ? null : String(r.trial_ends_on),
         isOwner: r.is_owner === true,
+        ...(r.tier === 'atelier' || r.tier === 'pro' || r.tier === 'marches' ? { tier: r.tier as 'atelier' | 'pro' | 'marches' } : {}),
       };
     },
+  }),
+  // plans: read-only pricing plan summary for Paramètres (tier, logins, monthly AI docs).
+  registerOp(planSummary, {
+    sql: `SELECT p.tier, p.max_logins, p.active_logins, p.monthly_ai_docs, p.extra_ai_docs, p.used_ai_docs FROM app.plan_summary() p`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) => {
+      const r = rows[0];
+      if (!r) throw new ApiError(403, 'not_member');
+      return {
+        planTier: r.tier as 'atelier' | 'pro' | 'marches',
+        maxLogins: Number(r.max_logins),
+        activeLogins: Number(r.active_logins),
+        monthlyAiDocs: Number(r.monthly_ai_docs),
+        extraAiDocs: Number(r.extra_ai_docs),
+        usedAiDocs: Number(r.used_ai_docs),
+      };
+    },
+  }),
+  // 0424: the locked modules with records, and the caller's codes there (read-only entry of the web).
+  registerOp(planLegacy, {
+    sql: `SELECT m.module, m.codes FROM app.plan_legacy_modules() m`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) => rows.map((r) => ({ module: r.module as never, codes: (r.codes as string[] | null) ?? [] })),
   }),
 ];

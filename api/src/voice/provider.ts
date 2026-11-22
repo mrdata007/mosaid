@@ -4,7 +4,7 @@
 // Same call as the pack tool (tools/gate-tests/src/voice-pack/provider.ts).
 import type { SpeechLang } from '@erp/contract';
 
-export type VoiceKey = 'badr' | 'ghalia';
+export type VoiceKey = 'badr';
 
 export interface SpeechProvider {
   /** The clip bytes (mp3). Throws on any failure; the error message never holds the key or the text. */
@@ -12,7 +12,7 @@ export interface SpeechProvider {
 }
 
 /** Voice key -> ElevenLabs voice id. Lives only here. */
-export const VOICE_IDS: Readonly<Record<VoiceKey, string>> = Object.freeze({ badr: 'pNCAEmZFNur1TpjR9TC0', ghalia: 'ugVysa6SU3kBjf7zmeSV' });
+export const VOICE_IDS: Readonly<Record<VoiceKey, string>> = Object.freeze({ badr: 'pNCAEmZFNur1TpjR9TC0' });
 
 /**
  * The price of a name, dated (spec §9: 0.08 USD / 1000 characters on eleven_v4, read 2026-11-18).

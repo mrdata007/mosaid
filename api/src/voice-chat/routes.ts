@@ -29,7 +29,7 @@ import { sha256hex } from '../auth/session.js';
 import { authTx } from '../oauth/store.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
-import { voiceChatStatusEntry } from '../registry/voice-chat.js';
+import { companyEnableVoiceChatEntry, voiceChatStatusEntry } from '../registry/voice-chat.js';
 import { LIMITS, VoiceBridge, type BrowserLink, type EndReason, type FinishInfo } from './bridge.js';
 import type { FunctionDeclaration, LiveClient } from './live.js';
 import { systemPrompt, type AppLanguage } from './prompt.js';
@@ -41,21 +41,25 @@ export const TICKET_MS = 30_000;
 export const FIRST_FRAME_MS = 5_000;
 
 /** The company's voice (companies.voice, as voice.status reads it) -> a Google prebuilt voice. */
-export const LIVE_VOICES: Record<'badr' | 'ghalia', string> = { badr: 'Orus', ghalia: 'Kore' };
+export const LIVE_VOICES: Record<'badr', string> = { badr: 'Orus' };
 
 export type VoiceChatMode = 'off' | 'fake' | 'gemini';
 
-/** voice_chat.status answering with this server's flag and caps (the plain REGISTRY holds `available: false`). */
+/** voice_chat.status and company.enable_voice_chat bound to this server's flag and caps (plain REGISTRY holds `available: false`). */
 export function withVoiceChatStatus(
   registry: ReadonlyMap<string, RegistryEntry>,
   o: { available: boolean; dayMinutes: number; monthMinutes: number },
 ): ReadonlyMap<string, RegistryEntry> {
-  const current = registry.get('voice_chat.status');
-  if (!current) return registry;
-  const entry = voiceChatStatusEntry({ available: o.available, model: VOICE_CHAT_MODEL, dayMinutes: o.dayMinutes, monthMinutes: o.monthMinutes });
-  if (current.op !== entry.op) return registry;
+  const status = registry.get('voice_chat.status');
+  const enable = registry.get('company.enable_voice_chat');
+  const statusEntry = voiceChatStatusEntry({ available: o.available, model: VOICE_CHAT_MODEL, dayMinutes: o.dayMinutes, monthMinutes: o.monthMinutes });
+  const enableEntry = companyEnableVoiceChatEntry(o.available);
+  const swapStatus = status !== undefined && status.op === statusEntry.op;
+  const swapEnable = enable !== undefined && enable.op === enableEntry.op;
+  if (!swapStatus && !swapEnable) return registry;
   const copy = new Map(registry);
-  copy.set('voice_chat.status', entry);
+  if (swapStatus) copy.set('voice_chat.status', statusEntry);
+  if (swapEnable) copy.set('company.enable_voice_chat', enableEntry);
   return copy;
 }
 
@@ -104,7 +108,7 @@ interface Ticket {
   timer: ReturnType<typeof setTimeout>;
   company: string;
   language: AppLanguage;
-  voice: 'badr' | 'ghalia';
+  voice: 'badr';
 }
 
 const hash = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex');
@@ -303,7 +307,7 @@ export function registerVoiceChatRoutes(app: FastifyInstance, hub: VoiceChatHub)
     if (hub.isClosing || hub.live + hub.pendingTickets >= d.caps.maxLive) return reply.code(409).send({ code: 'voice_chat_busy' });
     // Read as the caller before anything is reserved (any refusal here reserves nothing).
     const co = (await runOp(exec, company, token, {})) as { name: string };
-    const vs = (await runOp(exec, voiceStatus, token, {})) as { voice: 'badr' | 'ghalia'; language: AppLanguage };
+    const vs = (await runOp(exec, voiceStatus, token, {})) as { voice: 'badr'; language: AppLanguage };
     const b = (await runOp(exec, beginEntry, token, {
       model: VOICE_CHAT_MODEL,
       sessionSeconds: d.caps.sessionSeconds,
@@ -317,7 +321,7 @@ export function registerVoiceChatRoutes(app: FastifyInstance, hub: VoiceChatHub)
       maxSeconds: b.maxSeconds,
       company: co.name,
       language: vs.language === 'fr' ? 'fr' : 'ary',
-      voice: vs.voice === 'ghalia' ? 'ghalia' : 'badr',
+      voice: 'badr',
     });
     req.log.info({ voiceSessionId: b.sessionId, maxSeconds: b.maxSeconds }, 'voice_chat_started');
     return reply.header('cache-control', 'no-store').send({ sessionId: b.sessionId, ticket, maxSeconds: b.maxSeconds });

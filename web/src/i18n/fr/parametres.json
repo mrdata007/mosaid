@@ -79,7 +79,19 @@
     "constructionPackHelp": "Chantiers, Pointage, stocks de chantier et Marchés publics. Pour une entreprise de construction ou d'aménagement.",
     "constructionPackOffNote": "Désactiver masque ces applications et leurs menus. Rien n'est supprimé : en le réactivant, tout revient comme avant.",
     "constructionPackOwner": "Seul le propriétaire peut changer ce réglage (code PIN demandé).",
-    "constructionPackError": "Le réglage n'a pas été changé. Réessayez."
+    "constructionPackError": "Le réglage n'a pas été changé. Réessayez.",
+    "planSection": "Formule et limites",
+    "planCurrent": "Formule {{tier}}",
+    "planTier": {
+      "atelier": "Atelier",
+      "pro": "Pro",
+      "marches": "Marchés"
+    },
+    "planLogins": "{{used}} / {{max}} connexions utilisées",
+    "planAiDocs": "{{used}} / {{quota}} documents IA lus ce mois-ci",
+    "planAiDocsExtra": "dont +{{extra}} documents en plus ce mois-ci",
+    "planChange": "Changer de formule",
+    "planHelp": "La formule et les packs de documents supplémentaires sont réglés par l'équipe Mosaid."
   },
   "users": {
     "columns": {
@@ -209,6 +221,7 @@
     "unsupported": "Ce navigateur ne peut pas envoyer de photo.",
     "refused": {
       "phone_taken": "Ce numéro est déjà celui d'une autre personne.",
+      "login_limit_reached": "Limite de connexions de votre formule atteinte : désactivez un compte ou changez de formule.",
       "forbidden_role": "Vous ne pouvez pas donner ce rôle.",
       "draft_only_role": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "role_inactive": "Ce rôle est archivé."
@@ -519,10 +532,8 @@
   "voice": {
     "title": "Voix",
     "voiceTitle": "La voix de l'application",
-    "voiceHelp": "Une seule voix pour toute la société. Appuyez sur ▶ pour l'écouter, sur l'image pour la choisir.",
-    "voiceReadOnly": "Le propriétaire choisit la voix de la société.",
-    "badr": "Badr (voix d'homme)",
-    "ghalia": "Ghalia (voix de femme)",
+    "voiceHelp": "Said (سعيد) lit à voix haute pour toute la société. Appuyez sur ▶ pour l'écouter.",
+    "badr": "Said (سعيد), voix d'homme",
     "listen": "Écouter {{name}}",
     "stopListen": "Arrêter {{name}}",
     "packOff": "Cette voix n'est pas disponible pour le moment (pas de connexion ?).",

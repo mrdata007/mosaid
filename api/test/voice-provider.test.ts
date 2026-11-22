@@ -32,15 +32,15 @@ describe('ElevenLabs provider (stubbed fetch)', () => {
   it('same call as the pack tool: voice id in the URL, xi-api-key header, eleven_v4, language code', async () => {
     const f = stubFetch([audio]);
     const p = createElevenLabs(KEY, f.fn, 0);
-    const out = await p.synthesize('Benali', 'ghalia', 'ary');
+    const out = await p.synthesize('Benali', 'badr', 'ary');
     expect([...out]).toEqual([0x49, 0x44, 0x33, 1, 2, 3]);
     expect(f.calls).toHaveLength(1);
-    expect(f.calls[0]!.url).toBe(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_IDS.ghalia}?output_format=mp3_44100_64`);
+    expect(f.calls[0]!.url).toBe(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_IDS.badr}?output_format=mp3_44100_64`);
     expect(f.calls[0]!.init.method).toBe('POST');
     expect(f.calls[0]!.init.headers).toMatchObject({ 'xi-api-key': KEY, 'Content-Type': 'application/json', Accept: 'audio/mpeg' });
     expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ text: 'Benali', model_id: 'eleven_v4', language_code: 'ar' });
     await createElevenLabs(KEY, stubFetch([audio]).fn, 0).synthesize('Benali', 'badr', 'fr');
-    expect(VOICE_IDS).toEqual({ badr: 'pNCAEmZFNur1TpjR9TC0', ghalia: 'ugVysa6SU3kBjf7zmeSV' });
+    expect(VOICE_IDS).toEqual({ badr: 'pNCAEmZFNur1TpjR9TC0' });
   });
 
   it('3 tries on a network error, 429 or 5xx; never a retry on another 4xx; the error never holds the key', async () => {
@@ -88,7 +88,7 @@ describe('choosing the provider', () => {
     const f = createFakeSpeech();
     const a = await f.synthesize('Benali', 'badr', 'ary');
     expect(await f.synthesize('Benali', 'badr', 'ary')).toEqual(a);
-    expect(await f.synthesize('Benali', 'ghalia', 'ary')).not.toEqual(a);
+    expect(await f.synthesize('Benali', 'badr', 'fr')).not.toEqual(a);
     expect(f.calls).toHaveLength(3);
     f.fail = true;
     await expect(f.synthesize('Benali', 'badr', 'ary')).rejects.toThrow();

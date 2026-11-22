@@ -1,4 +1,4 @@
-// Réglages › Voix, line "Parler à Said" (plan §3.4): owner only, and only when the server has it. Turning it on
+// Réglages › Voix, line "Parler à Said" (plan §3.4): owner or admin, and only when the server has it. Turning it on
 // shows the notice and asks the PIN (company.enable_voice_chat is a step-up op: the client's PIN dialog opens
 // on 401 pin_required); turning it off needs nothing.
 import { useQueryClient } from '@tanstack/react-query';

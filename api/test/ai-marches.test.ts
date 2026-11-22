@@ -96,6 +96,8 @@ beforeAll(async () => {
   t = await createTestDb();
   A = await seedCompany(t, 'IA API A');
   B = await seedCompany(t, 'IA API B');
+  // 0422: the default AI limit is the plan's (Marchés: 24 USD); pinned here, ai.budget counts on it
+  await admin(`UPDATE companies SET plan_tier = 'marches' WHERE id IN ($1, $2)`, [A.companyId, B.companyId]);
   dir = mkdtempSync(join(tmpdir(), 'erp-ai-'));
   const master = parseMasterKey(randomBytes(32).toString('base64'), 't1')!;
   pool = poolFor(t, 4);
@@ -325,7 +327,7 @@ describe('cost ops', () => {
     expect(await data('ai.budget', key(A, 'ventes'))).toEqual({ warn: false, blocked: false, canRead: true, canAdvise: true, limitMicroUsd: null, spentMicroUsd: null });
     const own = await data<{ limitMicroUsd: number; spentMicroUsd: number }>('ai.budget', key(A, 'owner'));
     // 7000 (reading) + 600 (failed call) + bad answer 7000 + advice 800 x 0.1 + 200 x 0.5 = 180
-    expect(own).toEqual({ warn: false, blocked: false, canRead: true, canAdvise: true, limitMicroUsd: 10000000, spentMicroUsd: 14780 });
+    expect(own).toEqual({ warn: false, blocked: false, canRead: true, canAdvise: true, limitMicroUsd: 24000000, spentMicroUsd: 14780 });
     expect((await op('ai.usage_summary', key(A, 'ventes'))).status).toBe(403);
     const s = await data<{ spentMicroUsd: number; recent: unknown[] }>('ai.usage_summary', key(A, 'owner'));
     expect(s.spentMicroUsd).toBe(14780);

@@ -18,8 +18,9 @@ const NoticeVersion = z.string().regex(/^[a-z0-9._-]{1,32}$/);
 
 /**
  * Any member, shop phone too (it sees isOwner false). `available` = the server has voice chat
- * switched on (VOICE_CHAT not off; filled by the API). The web shows the mic button only when
- * available && on && isOwner.
+ * switched on (VOICE_CHAT not off; filled by the API). `isOwner` is true for the owner AND for an admin
+ * (a role holding users.manage, 0502): the right to use voice chat and its switch; the name is kept.
+ * The web shows the mic button only when available && on && isOwner.
  */
 export const voiceChatStatus = defineOp({
   name: 'voice_chat.status',
@@ -40,7 +41,7 @@ export const voiceChatStatus = defineOp({
   shop: true,
 });
 
-/** OWNER ONLY, fresh PIN: turns "Parler à Said" on for the company; stores who, when and the notice version. Audited. */
+/** OWNER OR ADMIN (users.manage), fresh PIN: turns "Parler à Said" on for the company; stores who, when and the notice version. Audited. */
 export const companyEnableVoiceChat = defineOp({
   name: 'company.enable_voice_chat',
   input: z.strictObject({ noticeVersion: NoticeVersion }),
@@ -48,7 +49,7 @@ export const companyEnableVoiceChat = defineOp({
   stepUp: true,
 });
 
-/** OWNER ONLY, no PIN (a privacy switch must be easy to cut). Audited. */
+/** OWNER OR ADMIN (users.manage), no PIN (a privacy switch must be easy to cut). Audited. */
 export const companyDisableVoiceChat = defineOp({
   name: 'company.disable_voice_chat',
   input: z.strictObject({}),
@@ -62,7 +63,7 @@ export const VOICE_CHAT_OPS = [voiceChatStatus, companyEnableVoiceChat, companyD
 // ---------------------------------------------------------------------------------------------
 
 /**
- * POST /v1/voice-chat/start. Owner, not a shop device; plan full; switch on; no open conversation;
+ * POST /v1/voice-chat/start. Owner or admin (users.manage), not a shop device; plan full; switch on; no open conversation;
  * minutes left; budget reserve. Codes: forbidden_role, account_read_only, account_blocked,
  * voice_chat_off, voice_chat_busy, voice_minutes_reached, ai_budget_exceeded, invalid_input.
  */

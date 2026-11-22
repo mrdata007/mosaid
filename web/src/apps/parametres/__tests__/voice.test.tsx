@@ -1,6 +1,6 @@
-// Voice slice 5 Part C (voice design §8, §8b, §9): the Paramètres "Voix" card. The owner picks Badr / Ghalia
-// (two picture tiles, a ▶ sample in that voice, the green tick on the chosen one) and sees this month's voice
-// spend against the cap; anyone else sees the chosen voice, cannot change it, sees no spend; every user but the
+// Voice slice 5 Part C (voice design §8, §8b, §9): the Paramètres "Voix" card. One voice only, Said (key badr):
+// one tile with a ▶ sample, no choice, for everyone; the owner also sees this month's voice
+// spend against the cap; every user but the
 // shop phone picks Darija / French. The sample never breaks the card when the pack is out of reach.
 import { companySetVoice, mePermissions, phraseClipId, voiceSetLanguage, voiceStatus, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -92,19 +92,16 @@ describe('spend level', () => {
 });
 
 describe('Voix card', () => {
-  it('owner: two voice tiles (Badr chosen), the spend bar; a tap on Ghalia calls company.set_voice', async () => {
-    const { user, calls } = renderCard();
-    const badr = await screen.findByRole('button', { name: /^Badr/ });
-    const ghalia = screen.getByRole('button', { name: /^Ghalia/ });
-    expect(badr).toHaveAttribute('aria-pressed', 'true');
-    expect(ghalia).toHaveAttribute('aria-pressed', 'false');
+  it('owner: one voice tile (Said, no choice), the spend bar; the name Badr / Ghalia appears nowhere', async () => {
+    const { calls } = renderCard();
+    expect(await screen.findByRole('img', { name: /^Said/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Said/ })).toBeNull();
+    expect(screen.queryByText(/Badr|Ghalia/)).toBeNull();
     const bar = screen.getByRole('meter', { name: /dépense vocale/i });
     expect(bar).toHaveAttribute('aria-valuenow', '20');
     expect(bar).toHaveAttribute('data-level', 'ok');
     expect(screen.getByText(/0,40 \$ sur 2,00 \$/)).toBeInTheDocument();
-    await user.click(ghalia);
-    await waitFor(() => expect(calls('company.set_voice').map((c) => c.input)).toEqual([{ voice: 'ghalia' }]));
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Ghalia/ })).toHaveAttribute('aria-pressed', 'true'));
+    expect(calls('company.set_voice')).toHaveLength(0);
   });
 
   it('owner: the bar turns orange from 80 % and red at the cap', async () => {
@@ -114,11 +111,10 @@ describe('Voix card', () => {
     expect(bar).toHaveAttribute('aria-valuenow', '100');
   });
 
-  it('a non-owner sees the chosen voice, no spend bar, and cannot change the voice', async () => {
-    const { calls } = renderCard({ status: { ...BASE, voice: 'ghalia' }, permissions: ['users.manage'] });
-    expect(await screen.findByRole('img', { name: /^Ghalia/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Badr/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Ghalia/ })).toBeNull();
+  it('a non-owner sees the voice, no spend bar, and cannot change the voice', async () => {
+    const { calls } = renderCard({ status: { ...BASE }, permissions: ['users.manage'] });
+    expect(await screen.findByRole('img', { name: /^Said/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Said/ })).toBeNull();
     expect(screen.queryByRole('meter')).toBeNull();
     expect(calls('company.set_voice')).toHaveLength(0);
   });
@@ -135,7 +131,7 @@ describe('Voix card', () => {
 
   it('the shop phone has no language tiles', async () => {
     renderCard({ status: { ...BASE }, permissions: ['stock.view_movements', 'production.draft'] });
-    expect(await screen.findByRole('img', { name: /^Badr/ })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /^Said/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Darija/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Français/ })).toBeNull();
   });
@@ -144,30 +140,29 @@ describe('Voix card', () => {
     const audio = fakeAudio();
     const fetchFn = packFetch();
     const { user, calls } = renderCard({ status: { ...OWNER_STATUS, language: 'fr' }, deps: { fetchFn, makeAudio: audio.make } });
-    const play = await screen.findByRole('button', { name: /Écouter Ghalia/ });
+    const play = await screen.findByRole('button', { name: /Écouter Said/ });
     expect(audio.played).toEqual([]);
     await user.click(play);
     const id = phraseClipId('voice.sample', 'fr', 0);
-    await waitFor(() => expect(audio.played).toEqual([`/voice-pack/v1/ghalia/fr/${encodeURIComponent(`${id}.mp3`)}`]));
+    await waitFor(() => expect(audio.played).toEqual([`/voice-pack/v1/badr/fr/${encodeURIComponent(`${id}.mp3`)}`]));
     // listening is not choosing
     expect(calls('company.set_voice')).toHaveLength(0);
   });
 
   it('a pack out of reach: that ▶ is crossed out, the card still works', async () => {
-    const { user, calls } = renderCard({ deps: { fetchFn: packFetch(['ghalia']), makeAudio: fakeAudio().make } });
-    const play = await screen.findByRole('button', { name: /Écouter Ghalia/ });
+    const { user, calls } = renderCard({ deps: { fetchFn: packFetch(['badr']), makeAudio: fakeAudio().make } });
+    const play = await screen.findByRole('button', { name: /Écouter Said/ });
     await user.click(play);
     await waitFor(() => expect(play).toHaveAttribute('data-off', 'true'));
     expect(play.getAttribute('title')).toMatch(/pas disponible/i);
-    await user.click(screen.getByRole('button', { name: /^Ghalia/, pressed: false }));
-    await waitFor(() => expect(calls('company.set_voice')).toHaveLength(1));
+    expect(calls('company.set_voice')).toHaveLength(0);
   });
 
   it('a crossed-out ▶ is never dead: the next tap tries again, and coming back online clears it (review fix)', async () => {
-    const down = ['ghalia'];
+    const down = ['badr'];
     const audio = fakeAudio();
     const { user } = renderCard({ deps: { fetchFn: packFetch(down), makeAudio: audio.make } });
-    const play = await screen.findByRole('button', { name: /Écouter Ghalia/ });
+    const play = await screen.findByRole('button', { name: /Écouter Said/ });
     await user.click(play);
     await waitFor(() => expect(play).toHaveAttribute('data-off', 'true'));
     expect(play).not.toBeDisabled();
@@ -202,6 +197,6 @@ describe('Paramètres généraux', () => {
       </SessionGate>,
     );
     const section = await screen.findByRole('region', { name: 'Voix' });
-    expect(await within(section).findByRole('button', { name: /^Badr/ })).toBeInTheDocument();
+    expect(await within(section).findByRole('img', { name: /^Said/ })).toBeInTheDocument();
   });
 });

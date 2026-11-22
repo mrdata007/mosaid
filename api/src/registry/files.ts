@@ -36,6 +36,36 @@ export const filesFacePlaceholder = defineOp({
   output: z.boolean(),
 });
 
+/** The company's data key for a face upload (any active member); inserts the server's candidate when none. */
+export const filesFaceKey = defineOp({
+  name: 'files.face_key',
+  input: z.strictObject({ candidateId: z.uuid(), candidateWrapped: z.string() }),
+  output: z.strictObject({ keyId: z.uuid(), wrappedKey: z.string(), companyId: z.uuid() }),
+  shop: true,
+});
+
+/** One encrypted face photo (any active member). */
+export const filesRegisterFace = defineOp({
+  name: 'files.register_face',
+  input: z.strictObject({
+    id: z.uuid(),
+    mime: z.string(),
+    bytes: z.number().int(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    keyId: z.uuid(),
+  }),
+  output: z.strictObject({ id: z.uuid(), companyId: z.uuid() }),
+  shop: true,
+});
+
+/** The wrapped key of an encrypted face photo the caller may see (else not_found). */
+export const filesOpenFace = defineOp({
+  name: 'files.open_face',
+  input: z.strictObject({ id: z.uuid() }),
+  output: z.strictObject({ keyId: z.uuid(), wrappedKey: z.string() }),
+  shop: true,
+});
+
 export const FILES_INTERNAL_ENTRIES = [
   registerOp(filesRegister, {
     sql: `SELECT app.register_file($1::uuid, $2::text, $3::text, $4::integer, $5::text)::text AS id,
@@ -60,5 +90,24 @@ export const FILES_INTERNAL_ENTRIES = [
     params: (i) => [i.id],
     guard: 'member',
     map: (rows) => rows[0]?.v === true,
+  }),
+  registerOp(filesFaceKey, {
+    sql: `SELECT * FROM app.face_upload_key($1, $2)`,
+    params: (i) => [i.candidateId, i.candidateWrapped],
+    guard: 'member',
+    map: (rows) => ({ keyId: str(rows[0]?.key_id), wrappedKey: str(rows[0]?.wrapped_key), companyId: str(rows[0]?.company_id) }),
+  }),
+  registerOp(filesRegisterFace, {
+    sql: `SELECT app.register_face_file($1::uuid, $2::text, $3::integer, $4::text, $5::uuid)::text AS id,
+                 app.current_company_id()::text AS company_id`,
+    params: (i) => [i.id, i.mime, i.bytes, i.sha256, i.keyId],
+    guard: 'member',
+    map: (rows) => ({ id: str(rows[0]?.id), companyId: str(rows[0]?.company_id) }),
+  }),
+  registerOp(filesOpenFace, {
+    sql: `SELECT * FROM app.face_open_file($1)`,
+    params: (i) => [i.id],
+    guard: 'member',
+    map: (rows) => ({ keyId: str(rows[0]?.key_id), wrappedKey: str(rows[0]?.wrapped_key) }),
   }),
 ];

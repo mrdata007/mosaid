@@ -78,6 +78,7 @@ describe('S6 report rules', () => {
     expect(partnerPath('suppliers', 'x')).toBe('/a/comptabilite/fournisseurs/x');
     expect(rateText(2000).replace(/\s/g, ' ')).toBe('20 %');
     expect(rateText(550).replace(/\s/g, ' ')).toBe('5,5 %');
+    expect(rateText(null)).toBe('Taux non précisé');
     expect(shiftMonth({ year: 2026, month: 1 }, -1)).toEqual({ year: 2025, month: 12 });
     expect(shiftMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
     expect(shiftMonth({ year: 2026, month: 5 }, 1)).toEqual({ year: 2026, month: 6 });
@@ -229,5 +230,20 @@ describe('S6 Rapport de taxes', () => {
     renderAt('/a/comptabilite/rapport-taxes', { first: [fixture(vatSummary, { lines: [], settled: [] })] });
     expect(await screen.findByText('Aucune TVA ce mois-ci.')).toBeInTheDocument();
     expect(screen.getByText('Aucun règlement avec TVA ce mois-ci.')).toBeInTheDocument();
+  });
+
+  it('a line with null vatRateBp shows the unspecified rate label', async () => {
+    renderAt('/a/comptabilite/rapport-taxes', {
+      first: [
+        fixture(vatSummary, {
+          lines: [{ side: 'deductible', source: 'supplier_invoice', vatRateBp: null, baseHtCentimes: 22000, vatCentimes: 3000 }],
+          settled: [],
+        }),
+      ],
+    });
+    const lines = await screen.findByRole('region', { name: 'TVA du mois' });
+    expect(within(lines).getByText('Taux non précisé')).toBeInTheDocument();
+    expect(flat(lines)).toContain(money(22000));
+    expect(flat(lines)).toContain(money(3000));
   });
 });

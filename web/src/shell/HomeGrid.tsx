@@ -10,7 +10,7 @@ import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
 import { prefetchApp } from './ActionPage';
 import { appIconUrl } from './app-icons';
-import { useLabel, usePermissions, useShellConfig } from './context';
+import { legacyCodesFor, useLabel, useLegacyModules, usePermissions, useShellConfig } from './context';
 
 /** Our drawn icon of the app (W10c-5), else the generic glyph. Decorative: the caption names the app. */
 export function AppIcon({ app, className }: { app: AppDef; className?: string }) {
@@ -24,7 +24,13 @@ export function HomeGrid() {
   const granted = usePermissions();
   const label = useLabel();
   const shown = visibleApps(apps, granted);
-  if (shown.length === 0) return <Empty />;
+  // 0424: the apps of a module the plan no longer includes, where the company has records (read only)
+  const legacy = useLegacyModules();
+  const old = apps
+    .filter((a) => !shown.some((s) => s.id === a.id))
+    .map((a) => ({ app: a, action: firstAction(a, new Set([...granted, ...legacyCodesFor(legacy, a.id)])) }))
+    .filter((x): x is { app: AppDef; action: string } => x.action !== null && legacyCodesFor(legacy, x.app.id).length > 0);
+  if (shown.length === 0 && old.length === 0) return <Empty />;
 
   const live = (a: AppDef) => (
     <li key={a.id}>
@@ -58,6 +64,26 @@ export function HomeGrid() {
             })
           : shown.map(live)}
       </ul>
+      {old.length > 0 && (
+        <section className="o-home__legacy" aria-labelledby="o-home-legacy">
+          <h2 id="o-home-legacy" className="o-home__legacy-title">
+            {t('legacy.title')}
+          </h2>
+          <p className="o-home__legacy-help">{t('legacy.help')}</p>
+          <ul className="o-apps">
+            {old.map(({ app: a, action }) => (
+              <li key={a.id}>
+                <Link className="o-app" data-hue={a.hue} data-legacy="" to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a)} onFocus={() => prefetchApp(a)}>
+                  <span className="o-app__icon">
+                    <AppIcon app={a} />
+                  </span>
+                  <span className="o-app__caption">{label(a.nameKey)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }
