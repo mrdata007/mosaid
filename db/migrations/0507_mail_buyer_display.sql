@@ -1,7 +1,8 @@
 -- 0507: the Marchés digests (M1 new recommended notices, M2 deadlines this week) print the readable buyer of a
 -- notice (tender_notices.buyer_display_name, 0506: the part after the portal's code block) instead of the raw
--- portal text "MENESFC / DPK - …". app.mail_m1_data and app.mail_m2_data restated from 0204; nothing else changed
--- (owner and grants are kept by CREATE OR REPLACE). Tenders already hold the readable name since 0506.
+-- portal text "MENESFC / DPK - …". app.mail_m1_data and app.mail_m2_data restated from 0406 (the construction_pack
+-- gate of R2-T14-001 kept as it is); only the notice's buyer changes. Owner and grants are kept by CREATE OR REPLACE.
+-- Tenders already hold the readable name since 0506.
 
 CREATE OR REPLACE FUNCTION app.mail_m1_data(p_company uuid, p_user uuid, p_since timestamptz, p_limit integer) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -14,7 +15,9 @@ CREATE OR REPLACE FUNCTION app.mail_m1_data(p_company uuid, p_user uuid, p_since
     IF p_since IS NULL OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 25 THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
-    IF NOT app._mail_act_as_member(p_company, p_user) OR NOT app.has_permission('tenders.view') THEN
+    IF NOT coalesce((SELECT c.construction_pack FROM public.companies c WHERE c.id = p_company), false)
+       OR NOT app._mail_act_as_member(p_company, p_user)
+       OR NOT app.has_permission('tenders.view') THEN
       PERFORM app._mail_act_end();
       RETURN jsonb_build_object('notices', '[]'::jsonb, 'alerts', '[]'::jsonb);
     END IF;
@@ -54,7 +57,9 @@ CREATE OR REPLACE FUNCTION app.mail_m2_data(p_company uuid, p_user uuid, p_as_of
       RAISE EXCEPTION 'invalid_input';
     END IF;
     v_from := date_trunc('week', p_as_of)::date;
-    IF NOT app._mail_act_as_member(p_company, p_user) OR NOT app.has_permission('tenders.view') THEN
+    IF NOT coalesce((SELECT c.construction_pack FROM public.companies c WHERE c.id = p_company), false)
+       OR NOT app._mail_act_as_member(p_company, p_user)
+       OR NOT app.has_permission('tenders.view') THEN
       PERFORM app._mail_act_end();
       RETURN jsonb_build_object('items', '[]'::jsonb);
     END IF;

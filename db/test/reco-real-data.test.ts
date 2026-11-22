@@ -156,6 +156,25 @@ describe('qualification items: the portal formats (R1)', () => {
     expect(await items(null)).toBeNull();
   });
 
+  it('QA F2: after "secteur" only an upper-case code followed by a list mark or the end; never "d’activité" or "à"', async () => {
+    expect(await items("Secteur d'activité : bâtiment")).toEqual([]);
+    expect(await items('Secteur : à préciser dans le dossier')).toEqual([]);
+    expect(await items('secteur a, classe 2')).toEqual([]); // lower case: the French "a", not a sector
+    expect(await items('Secteur BTP')).toEqual([]);
+    expect(await items('Secteur A')).toEqual(['a||']);
+    expect(await items('Secteur : A ; classe 3')).toEqual(['a||']); // ";" splits the parts: the class belongs to the next part
+    expect(await items('Secteurs A, B ou C - classe 2')).toEqual(['a||2', 'b||2', 'c||2']);
+    expect(await items('Secteur 9, qualification 9.1, classe 5')).toEqual(['9|9.1|5']);
+  });
+
+  it('QA F3: a numbered code only in the portal form "/ 9.1" or after "qualification"; versions, articles, amounts are no codes', async () => {
+    expect(await items('Version 2.1 du dossier')).toEqual([]);
+    expect(await items("Conformément à l'article 3.2 du CPS")).toEqual([]);
+    expect(await items('Prix du dossier : 15.50 DH')).toEqual([]);
+    expect(await items('Qualification 9.1 classe 4')).toEqual(['9|9.1|4']);
+    expect(await items('Habitat / 9 Gros-oeuvre / 9.1 Travaux courant en béton armé et maçonnerie. / Classe 6')).toEqual(['9|9.1|6']);
+  });
+
   it('a certificate is normalised the same way: A2 / A.2 / "A 2" / "a-2" / "2" with sector A -> a.2; "9.1" stays; classes', async () => {
     const r = await admin<{ a: string; b: string; c: string; d: string; e: string; f: string; g: string; s1: string; s2: string; k1: string; k2: string }>(
       `SELECT app._reco_qual_code('A', 'A2') AS a, app._reco_qual_code('A', 'A.2') AS b, app._reco_qual_code('A', 'A 2') AS c,
@@ -286,6 +305,11 @@ describe('readable buyer and "Suivre" (R5, R6)', () => {
     expect(await d('MS / GSTCS - GROUPEMENT SANITAIRE TERRITORIAL CASABLANCA - SETTAT')).toBe('GROUPEMENT SANITAIRE TERRITORIAL CASABLANCA - SETTAT');
     expect(await d('RSMD / CUKMG - Commune urbaine de KALAAT M\'GOUNA')).toBe('Commune urbaine de KALAAT M\'GOUNA');
     expect(await d('Commune de Salé')).toBe('Commune de Salé');
+    // QA F4: a name before the dash is not a code block; the 2 real names of the 1 497 that keep their raw form
+    expect(await d('ONCF / OFFICE NATIONAL DES CHEMINS DE FER - Direction')).toBe('ONCF / OFFICE NATIONAL DES CHEMINS DE FER - Direction');
+    expect(await d('MEFPE / CNSS / POLY-EL JADIDA - POLYCLINIQUE CNSS – EL JADIDA')).toBe('MEFPE / CNSS / POLY-EL JADIDA - POLYCLINIQUE CNSS – EL JADIDA');
+    expect(await d("M3 / DRDELBSEDPDEL - DIRECTEUR REGIONAL DE L'EQUIPEMENT")).toBe("DIRECTEUR REGIONAL DE L'EQUIPEMENT");
+    expect(await d('M3 / ASTM/TMPA - AGENCE SPECIALE TANGER MEDITERRANEE / TANGER MED PORT AUTHORITY')).toBe('AGENCE SPECIALE TANGER MEDITERRANEE / TANGER MED PORT AUTHORITY');
     expect(await d('Office X / Branche eau - Direction')).toBe('Office X / Branche eau - Direction');
     expect(await d(null)).toBeNull();
     const col = await admin<{ v: string }>('SELECT buyer_display_name AS v FROM tender_notices WHERE id = $1', [ID.n28]);

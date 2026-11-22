@@ -89,6 +89,18 @@ overlap, the same answer as the whole-word rule with a final s / x), phrases sti
 the exclusion and zone words and for the reasons of a page (`app._reco_has`). Results checked identical after the change
 (top 50 with their reasons, band counts, qualification counts, score makeup and the probes, compared run to run).
 
+## 4b. After the QA fixes (2026-11-22, merged branch 4674b214)
+
+Stricter qualification parsing (a sector after "secteur" only as an upper-case code followed by a list mark; a numbered
+code only in the portal form "/ 9.1" or after "qualification") and a stricter buyer helper. Re-run on the same data:
+every number above is unchanged (qualification 417 / 180 / 762; Pour vous 752 = 50 très bon + 702 à étudier; the
+ranked 1 921 by tier; the score spread; the top 50 with their reasons; the probes). Speed on the merged branch, machine
+loaded (about 40 node processes from other work): real set, three sessions of 3 runs: 481 / 575 / 473, 519 / 582 / 445,
+458 / 498 / 441 ms (ranking pass 259–322 ms); 5 000 invented notices 424 / 423 / 367 ms (run alone; 724 ms min inside the
+full suite with 2 workers).
+Buyer helper on the 1 497 distinct real buyer names: 1 495 made readable, 2 kept raw (a code with a space,
+"POLY-EL JADIDA" / "OFPPT INCPHMEDSR").
+
 ## 5. Labelled lists
 
 ### Before

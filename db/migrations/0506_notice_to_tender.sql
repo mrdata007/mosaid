@@ -18,17 +18,15 @@
 -- 1. Readable buyer
 -- ---------------------------------------------------------------------------------------------
 
--- The name after the portal's code block: the text starts with a code (1–12 upper-case letters / digits) and a
--- "/", and everything before the first " - " is codes (upper case, digits, "/", "-", "_", ".", "&", spaces). Else
--- the text as it is. NULL for NULL.
+-- The name after the portal's code block: 2 to 4 short codes joined by "/" (each upper-case letters, digits, "_", ".",
+-- "&", "'", "-", no space, at most 20 characters: the portal's acronyms reach 17, e.g. "POLY-DERB-GHALLEF"), then " - ",
+-- then the name. Anything else stays as it is ("ONCF / OFFICE NATIONAL DES CHEMINS DE FER - Direction" too: a name, not
+-- codes, before the dash). NULL for NULL.
 CREATE FUNCTION app._notice_buyer_display(p text) RETURNS text
   LANGUAGE sql IMMUTABLE
   AS $$
-    SELECT CASE WHEN p ~ '^[A-Z0-9]{1,12} ?/' AND pg_catalog.strpos(p, ' - ') BETWEEN 2 AND 80
-                     AND pg_catalog.left(p, pg_catalog.strpos(p, ' - ') - 1) ~ '^[A-Z0-9 /_.&''-]+$'
-                     AND pg_catalog.btrim(pg_catalog.substr(p, pg_catalog.strpos(p, ' - ') + 3)) <> ''
-                THEN pg_catalog.btrim(pg_catalog.substr(p, pg_catalog.strpos(p, ' - ') + 3))
-                ELSE p END
+    SELECT coalesce(nullif(pg_catalog.btrim((pg_catalog.regexp_match(p,
+             '^[A-Z0-9][A-Z0-9_.&''-]{0,19}(?: ?/ ?[A-Z0-9][A-Z0-9_.&''-]{0,19}){1,3} - (.+)$'))[1]), ''), p)
   $$;
 ALTER FUNCTION app._notice_buyer_display(text) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._notice_buyer_display(text) FROM PUBLIC;

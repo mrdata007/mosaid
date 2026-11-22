@@ -26,7 +26,9 @@
 --    capsTier says so). (c) "Pour vous" and "semaine" list the tiers of feedTiers only (très bon, à étudier):
 --    faible notices stay readable in Avis publiés.
 -- 4. app._reco_score and app.tender_recommendations restated from 0180 (nothing else changed); app._reco_defaults
---    restated with the new keys (stopWords and sigMinLength unchanged: reco_object_sig needs no rewrite). Tiers
+--    restated with the new keys (stopWords and sigMinLength unchanged: reco_object_sig needs no rewrite).
+--    The parsing (qualification items, word stems) is stored in generated columns: a later change of those functions
+--    needs those columns rewritten in the same migration (see section 2). Tiers
 --    raised to très bon >= 90, à étudier >= 60 (measured on the real notices).
 -- 5. app._reco_summaries, app.tender_recommendations and app.tender_recommendation_similar gain matched_words (the
 --    trade words found, for the card's line even when mots is not among the three top reasons): return types
@@ -126,6 +128,8 @@ CREATE FUNCTION app._reco_qual_items(p text) RETURNS text[]
   DECLARE
     part text;
     t text;
+    o text;
+    r text;
     cls text;
     m text[];
     m2 text[];
@@ -138,21 +142,29 @@ CREATE FUNCTION app._reco_qual_items(p text) RETURNS text[]
       RETURN NULL;
     END IF;
     FOREACH part IN ARRAY pg_catalog.regexp_split_to_array(p, '\s*;\s*') LOOP
-      t := pg_catalog.translate(pg_catalog.lower(part),
-                                'àâäáãçéèêëíìîïñóòôöõúùûüýÿÀÂÄÁÃÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝŸ',
-                                'aaaaaceeeeiiiinooooouuuuyyaaaaaceeeeiiiinooooouuuuyy');
+      -- o: accents folded, case kept (a sector letter after "secteur" must be upper case); t: o in lower case.
+      o := pg_catalog.translate(part, 'àâäáãçéèêëíìîïñóòôöõúùûüýÿÀÂÄÁÃÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝŸ',
+                                'aaaaaceeeeiiiinooooouuuuyyAAAAACEEEEIIIINOOOOOUUUUYY');
+      t := pg_catalog.lower(o);
       cls := (pg_catalog.regexp_match(t, '\mclasses?\s*:?\s*([0-9]{1,2}|s)\M'))[1];
       codes := '{}';
       secs := '{}';
-      FOR m IN SELECT pg_catalog.regexp_matches(t, '(?:^|[^a-z0-9.])([a-z]{1,2}|[0-9]{1,2}) ?\. ?([0-9]{1,2})(?![0-9])', 'g') LOOP
+      -- a letter code with a dot anywhere ("A.2-", "B.11 "); a numbered one only in the portal's form, right after a
+      -- "/" ("/ 9.1 Travaux", "/ 1.1.Travaux"): "Version 2.1", "article 3.2", "15.50 DH" are no codes.
+      FOR m IN SELECT pg_catalog.regexp_matches(t, '(?:^|[^a-z0-9.])([a-z]{1,2}) ?\. ?([0-9]{1,2})(?![0-9])', 'g') LOOP
+        codes := codes || (m[1] || '.' || m[2]);
+      END LOOP;
+      FOR m IN SELECT pg_catalog.regexp_matches(t, '/\s*([0-9]{1,2}) ?\. ?([0-9]{1,2})(?![0-9,])', 'g') LOOP
         codes := codes || (m[1] || '.' || m[2]);
       END LOOP;
       -- the portal also writes some sub-classes without the dot: "/ Y1- Travaux de recalibrage …"
       FOR m IN SELECT pg_catalog.regexp_matches(t, '/\s*([a-z]{1,2}) ?([0-9]{1,2}) ?-\s', 'g') LOOP
         codes := codes || (m[1] || '.' || m[2]);
       END LOOP;
-      FOR m IN SELECT pg_catalog.regexp_matches(t, '\mqualifications?\s*:?\s*((?:[a-z]{1,2} ?[.-]? ?[0-9]{1,2}(?![0-9])(?:\s*(?:,|et|/|&)\s*)?)+)', 'g') LOOP
-        FOR m2 IN SELECT pg_catalog.regexp_matches(m[1], '([a-z]{1,2}) ?[.-]? ?([0-9]{1,2})(?![0-9])', 'g') LOOP
+      -- after "qualification(s)": letter codes with or without the dot ("A2", "A.2"), numbered ones with a dot or a
+      -- dash ("9.1", "9-1")
+      FOR m IN SELECT pg_catalog.regexp_matches(t, '\mqualifications?\s*:?\s*((?:(?:[a-z]{1,2} ?[.-]? ?|[0-9]{1,2} ?[.-] ?)[0-9]{1,2}(?![0-9])(?:\s*(?:,|et|/|&)\s*)?)+)', 'g') LOOP
+        FOR m2 IN SELECT pg_catalog.regexp_matches(m[1], '([a-z]{1,2}|[0-9]{1,2}(?= ?[.-])) ?[.-]? ?([0-9]{1,2})(?![0-9])', 'g') LOOP
           codes := codes || (m2[1] || '.' || m2[2]);
         END LOOP;
       END LOOP;
@@ -162,11 +174,19 @@ CREATE FUNCTION app._reco_qual_items(p text) RETURNS text[]
       FOR m IN SELECT pg_catalog.regexp_matches(t, '/\s*([0-9]{1,2})\s+[a-z]', 'g') LOOP
         secs := secs || m[1];
       END LOOP;
-      FOR m IN SELECT pg_catalog.regexp_matches(t, '\msecteurs?\s*:?\s*((?:[a-z0-9]{1,2}(?![a-z0-9])(?:\s*(?:,|et|/|&)\s*)?)+)', 'g') LOOP
-        FOR m2 IN SELECT pg_catalog.regexp_matches(m[1], '([a-z0-9]{1,2})(?![a-z0-9])', 'g') LOOP
-          IF m2[1] <> 'et' THEN
-            secs := secs || m2[1];
-          END IF;
+      -- after "secteur(s)": a list of codes, each an UPPER-CASE letter (one or two) or a number, not followed by an
+      -- apostrophe or another letter, and followed by ",", ";", "/", ")", "et", "ou", "&", "-", "qualification",
+      -- "classe" or the end ("secteur d'activité", "secteur : à" read nothing).
+      FOR m IN SELECT pg_catalog.regexp_matches(o, '\m[Ss][Ee][Cc][Tt][Ee][Uu][Rr][Ss]?\M(.*)$', 'g') LOOP
+        r := m[1];
+        LOOP
+          r := pg_catalog.regexp_replace(r, '^\s*:?\s*', '');
+          m2 := pg_catalog.regexp_match(r, '^([A-Z]{1,2}|[0-9]{1,2})(?=\s*(?:,|;|/|\)|-|&|$|et\M|ou\M|[Qq]ualification|[Cc]lasse))');
+          EXIT WHEN m2 IS NULL;
+          secs := secs || pg_catalog.lower(m2[1]);
+          r := pg_catalog.substr(r, pg_catalog.length(m2[1]) + 1);
+          EXIT WHEN r !~ '^\s*(?:,|et\M|ou\M|&|/)';
+          r := pg_catalog.regexp_replace(r, '^\s*(?:,|et|ou|&|/)\s*', '');
         END LOOP;
       END LOOP;
       FOREACH x IN ARRAY codes LOOP
@@ -194,6 +214,9 @@ CREATE FUNCTION app._reco_stems(p_words text) RETURNS text[]
   $$;
 
 -- Parsed once when the notice (or lot) is written, as the other reco_* columns (read by the definer functions only).
+-- CAREFUL: these are stored generated columns. Changing app._reco_qual_items, app._reco_stems, app._reco_stem or
+-- app._reco_words later does NOT recompute them: the same migration must rewrite them (e.g. UPDATE public.tender_notices
+-- SET qualification_text = qualification_text, object = object, …; the same on tender_notice_lots), or drop / re-add.
 ALTER TABLE public.tender_notices
   ADD COLUMN reco_qual_items    text[] GENERATED ALWAYS AS (app._reco_qual_items(qualification_text)) STORED,
   ADD COLUMN reco_domain_words  text GENERATED ALWAYS AS (app._reco_words(activity_domains)) STORED,

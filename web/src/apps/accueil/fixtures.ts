@@ -14,7 +14,7 @@ export const DIGEST: RecoDigest = {
     { noticeId: '00000000-0000-4000-8690-000000000011', object: 'Réfection de la voirie et des trottoirs du quartier Hay Riad', score: 92, tier: 'tres_bon', daysLeft: 13, deadlineChip: 'neutral' },
     { noticeId: '00000000-0000-4000-8690-000000000012', object: 'Aménagement d’un espace vert et éclairage public', score: 70, tier: 'a_etudier', daysLeft: 16, deadlineChip: 'green' },
     { noticeId: '00000000-0000-4000-8690-000000000013', object: 'Fourniture et pose de bordures et pavés', score: 64, tier: 'a_etudier', daysLeft: 4, deadlineChip: 'orange' },
-    { noticeId: '00000000-0000-4000-8690-000000000018', object: 'Assainissement liquide du centre', score: 58, tier: 'a_etudier', daysLeft: 20, deadlineChip: 'green' },
+    { noticeId: '00000000-0000-4000-8690-000000000018', object: 'Assainissement liquide du centre', score: 62, tier: 'a_etudier', daysLeft: 20, deadlineChip: 'green' },
   ],
   morePicks: 0,
   paperAlerts: 2,
