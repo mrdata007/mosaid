@@ -15,6 +15,7 @@ on:
       - codex/design-achats
       - codex/design-stock
       - codex/design-marches
+      - codex/design-comptabilite
       - codex/design-parametres
     paths-ignore:
       - 'web/e2e/__screenshots__/**'
@@ -57,6 +58,7 @@ jobs:
               codex/design-achats) specs=(achats.spec);;
               codex/design-stock) specs=(inventaire.spec inventaire-retours.spec);;
               codex/design-marches) specs=(marches.spec marches-reco.spec marches-contrats.spec marches-analyse.spec);;
+              codex/design-comptabilite) specs=(comptabilite.spec comptabilite-portefeuille.spec ventes-factures.spec);;
               codex/design-parametres) specs=(parametres.spec credentials.spec);;
               *) exit 1;;
             esac
