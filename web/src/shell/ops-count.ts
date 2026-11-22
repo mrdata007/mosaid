@@ -1,4 +1,4 @@
-// The number of public operations (data-ops of the frame, Shell.tsx), in a lazy chunk: ALL_OPS holds every op schema.
-import { ALL_OPS } from '@erp/contract';
+// The customer shell's smoke metadata, computed from the contract by Vite without sending every op schema.
+declare const __MOSAID_OP_COUNT__: number;
 
-export const OPS_COUNT = ALL_OPS.length;
+export const OPS_COUNT = __MOSAID_OP_COUNT__;

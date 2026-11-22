@@ -320,3 +320,51 @@ describe('workers.list site fields', () => {
     expect(code(await op('workers.list', tok(A, 'ventes')))).toEqual([403, 'forbidden_role']);
   });
 });
+
+describe('company onboarding metadata (0532)', () => {
+  const get = 'company.onboarding_get';
+  const set = 'company.set_onboarding';
+
+  it('uses validated file bytes and normal company, permission and plan gates without PIN renewal', async () => {
+    const owner = tok(A, 'owner', false);
+    const foreignOwner = tok(B, 'owner');
+    const file = randomUUID();
+    const foreign = randomUUID();
+    const wrongKind = randomUUID();
+    expect(await upload(owner, file, 'catalog')).toBe(200);
+    expect(await upload(foreignOwner, foreign, 'catalog')).toBe(200);
+    expect(await upload(owner, wrongKind, 'material')).toBe(200);
+    expect(await upload(owner, randomUUID(), 'catalog', Buffer.from('pretend JPEG'))).toBe(400);
+
+    for (const logoFileId of [foreign, wrongKind]) {
+      expect(code(await op(set, owner, { logoFileId }))).toEqual([404, 'not_found']);
+    }
+    expect(await data(get, foreignOwner)).toEqual({ logoFileId: null, vatLabel: null });
+    expect(await data(set, owner, { logoFileId: file, vatLabel: 'Libellé fictif' })).toEqual({ ok: true });
+    expect((await download(owner, file)).statusCode).toBe(200);
+    expect((await download(foreignOwner, file)).statusCode).toBe(404);
+    const saved = { logoFileId: file, vatLabel: 'Libellé fictif' };
+    expect(await data(get, owner)).toEqual(saved);
+    expect(code(await op(get, 'no-session'))).toEqual([401, 'no_session']);
+    const shopToken = 'onboarding-shop';
+    contexts.set(shopToken, { ...contexts.get(owner)!, ctx: { ...contexts.get(owner)!.ctx, isShop: true } });
+    expect(code(await op(get, shopToken))).toEqual([403, 'forbidden_role']);
+    expect(code(await op(set, shopToken, { vatLabel: null }))).toEqual([403, 'forbidden_role']);
+    expect(code(await op(set, tok(A, 'ventes'), { vatLabel: null }))).toEqual([403, 'forbidden_role']);
+    expect(code(await op(get, tok(A, 'ventes')))).toEqual([403, 'forbidden_role']);
+
+    try {
+      await readOnly(A);
+      expect(await data(get, owner)).toEqual(saved);
+      expect(code(await op(set, owner, { logoFileId: null }))).toEqual([403, 'account_read_only']);
+      expect(await upload(owner, randomUUID(), 'catalog')).toBe(403);
+      await blocked(A);
+      expect(code(await op(get, owner))).toEqual([403, 'account_blocked']);
+      expect(code(await op(set, owner, { vatLabel: null }))).toEqual([403, 'account_blocked']);
+    } finally {
+      await active(A);
+    }
+    expect(await data(set, owner, { logoFileId: null })).toEqual({ ok: true });
+    expect(await data(get, owner)).toEqual({ ...saved, logoFileId: null });
+  });
+});

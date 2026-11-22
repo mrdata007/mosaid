@@ -92,13 +92,21 @@ function UsersSection() {
   );
 }
 
-function CompanySection({ canEdit }: { canEdit: boolean }) {
+function CompanySection({ canEdit, manage }: { canEdit: boolean; manage: boolean }) {
   const { t } = useTranslation('parametres');
+  const { t: guide } = useTranslation('onboarding');
   const company = useOp(meCompany, {});
   if (company.isPending) return <Loading rows={2} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
   return (
     <>
+      {(company.data.isOwner || manage) && (
+        <Section id="onboarding" title={guide('title')}>
+          <Box title={guide('description')}>
+            <Go to="/premiers-pas">{guide('reopen')}</Go>
+          </Box>
+        </Section>
+      )}
       <Section id="companies" title={t('general.companies')}>
         <Box title={company.data.name} desc={t('general.companyHelp')}>
           {canEdit && <Go to={`/a/parametres/societes/${encodeURIComponent(company.data.id)}`}>{t('general.updateInfo')}</Go>}
@@ -298,7 +306,7 @@ export function GeneralSettingsPage() {
             </Box>
           </Section>
           {manage && <UsersSection />}
-          <CompanySection canEdit={companyEdit} />
+          <CompanySection canEdit={companyEdit} manage={manage} />
           <PackSection />
           {companyEdit && <ActivityTypesSection />}
           <VoiceSection />

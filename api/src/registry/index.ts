@@ -47,6 +47,11 @@ import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_ENTRIES } from './bank-statements.js';
 
+// Onboarding
+import { ONBOARDING_ENTRIES } from './onboarding.js';
+import { ONBOARDING_WELCOME_ENTRIES } from './onboarding-welcome.js';
+import { COMPANY_ONBOARDING_ENTRIES } from './company-onboarding.js';
+
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
 /** Ops a client may call through POST /v1/op/:name. */
@@ -92,6 +97,10 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...BANK_ACCOUNTS_ENTRIES,
   // sage-task-3
   ...BANK_STATEMENT_ENTRIES,
+  // Onboarding
+  ...ONBOARDING_ENTRIES,
+  ...ONBOARDING_WELCOME_ENTRIES,
+  ...COMPANY_ONBOARDING_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

@@ -11,6 +11,7 @@ import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
 import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions, sha256hex } from './auth/session.js';
+import { makeSessionProof, matchesSessionProof, SESSION_PROOF_HEADER } from './auth/session-proof.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
@@ -231,7 +232,29 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       // 0221: what this server cannot send refuses the op before its SQL (no SMS: no SMS route).
       const refused = opRefusedByServer(entry.op.name, input.data, deps.recoverySender ?? null);
       if (refused) return reply.code(409).send({ code: refused });
-      const data = await runOp({ pool: deps.db, sessions, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
+      const observesSession = entry.op.name === 'onboarding.status';
+      const checksSession = entry.op.name === 'onboarding.hide'
+        || entry.op.name === 'onboarding.set_later'
+        || entry.op.name === 'onboarding.welcome_once';
+      const providedProof = req.headers[SESSION_PROOF_HEADER];
+      const requireProof = checksSession && (!bearerToken(req.headers.authorization) || providedProof !== undefined);
+      let observedProof: string | undefined;
+      const resolve: SessionResolver = observesSession || requireProof
+        ? async (conn, credential) => {
+          const session = await sessions(conn, credential);
+          if (!session) return null;
+          const proof = session.customerSessionHash
+            ? makeSessionProof(config.pinPepper, session.customerSessionHash, session.companyId)
+            : undefined;
+          if (requireProof && !matchesSessionProof(providedProof, proof)) throw new ApiError(409, 'stale');
+          if (observesSession) observedProof = proof;
+          return session;
+        }
+        : sessions;
+      const data = await runOp({ pool: deps.db, sessions: resolve, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
+      if (observedProof !== undefined) {
+        reply.header(SESSION_PROOF_HEADER, observedProof).header('cache-control', 'private, no-store');
+      }
       return { data };
     });
   });
