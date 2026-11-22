@@ -278,3 +278,10 @@
   min-block-size: 44px;
   white-space: normal;
 }
+
+@media (width < 48em), (pointer: coarse) {
+  .o-settings :is(.mo-activity-types__edit, .o-field__input, .o-settings__link, .mo-lang__btn) {
+    min-block-size: 44px;
+  }
+  .o-settings__link { display: inline-flex; align-items: center; }
+}

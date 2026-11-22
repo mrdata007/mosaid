@@ -66,22 +66,22 @@ function UsersSection() {
   const { t } = useTranslation('parametres');
   const people = useOp(peopleList, {});
   const devices = useOp(devicesList, {});
-  if (people.isPending || devices.isPending) return <Loading rows={2} />;
-  if (people.error) return <ErrorState error={people.error} onRetry={() => void people.refetch()} />;
-  const active = people.data.filter((p) => p.active && !p.isShopAccount).length;
-  const liveDevices = (devices.data ?? []).filter((d) => d.revokedAt === null).length;
+  const active = people.data?.filter((p) => p.active && !p.isShopAccount).length;
+  const liveDevices = devices.data?.filter((d) => d.revokedAt === null).length;
   return (
     <>
       <Section id="users" title={t('general.users')}>
         <Box title={t('general.addPerson')} desc={t('general.addPersonHelp')}>
           <Go to="/a/parametres/nouvel-utilisateur">{t('general.addPersonLink')}</Go>
         </Box>
-        <Box title={t('general.activeUsers', { count: active })}>
+        <Box title={active === undefined ? t('general.users') : t('general.activeUsers', { count: active })}>
+          {people.error && <ErrorState error={people.error} onRetry={() => void people.refetch()} />}
           <Go to="/a/parametres/utilisateurs">{t('general.manageUsers')}</Go>
         </Box>
       </Section>
       <Section id="devices" title={t('general.devices')}>
-        <Box title={t('general.activeDevices', { count: liveDevices })} desc={t('general.devicesHelp')}>
+        <Box title={liveDevices === undefined ? t('general.devices') : t('general.activeDevices', { count: liveDevices })} desc={t('general.devicesHelp')}>
+          {devices.error && <ErrorState error={devices.error} onRetry={() => void devices.refetch()} />}
           <Go to="/a/parametres/appareils">{t('general.manageDevices')}</Go>
         </Box>
         <Box title={t('general.roles')} desc={t('general.rolesHelp')}>
