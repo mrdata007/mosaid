@@ -20,6 +20,7 @@ import {
   isPlanReadOp,
   MARCHES_CHECK_SUBJECTS,
   PLAN_BLOCKED_ALLOW,
+  planOnboardingWriteAllowed,
   planReadOnlyWriteAllowed,
   planTierAllows,
   requiredPlanForOp,
@@ -38,6 +39,8 @@ export interface Session {
   /** When the PIN was really typed in this session (login or step-up); null for shop phones. */
   pinVerifiedAt: Date | null;
   isShop: boolean;
+  /** Set only by the verified customer-session resolver. Never serialized. */
+  customerSessionHash?: string;
   /**
    * Last business step-up op that renewed the sliding window (0410 auth.sessions.step_up_renewed_at);
    * absent / null = never renewed. Never counts for ACCOUNT_STEP_UP_OPS.
@@ -185,16 +188,14 @@ export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOpt
   if (access === 'full') return 'full';
   if (opts.requireFullPlan) throw new ApiError(403, access === 'read_only' ? 'account_read_only' : 'account_blocked');
   if (access === 'read_only') {
-    // Writes stay possible only for PLAN_READ_ONLY_WRITE_ALLOW (devices.revoke; people.set_active
-    // with active = false, checked on the validated input) and the PDF route's own file
-    // registration; everything else runs in a READ ONLY transaction.
+    // Only the validated write exceptions and the PDF route's own file registration can write.
     if (!opts.allowWriteWhenReadOnly && !planReadOnlyWriteAllowed(opName, input)) await conn.query('SET TRANSACTION READ ONLY');
     return 'read_only';
   }
   // 'blocked', or anything unexpected: deny.
   if (!PLAN_BLOCKED_ALLOW.includes(opName)) throw new ApiError(403, 'account_blocked');
-  // An allowed op on a blocked account still never writes.
-  await conn.query('SET TRANSACTION READ ONLY');
+  // The onboarding exceptions have dedicated flag/claim SQL and are refused inside batches.
+  if (access !== 'blocked' || !planOnboardingWriteAllowed(opName)) await conn.query('SET TRANSACTION READ ONLY');
   return 'blocked';
 }
 
@@ -266,6 +267,7 @@ export interface GateOp {
  * itself typed in the last ACCOUNT_STEP_UP_MS (5 minutes). For runOp, runBatch's entry, and every step of a batch.
  */
 export function checkCaller(session: Session, op: GateOp, now: Date): void {
+  if (op.name === 'onboarding.welcome_once' && !session.customerSessionHash) throw new ApiError(403, 'forbidden_role');
   if (session.isShop && !op.shop) throw new ApiError(403, 'forbidden_role');
   if (op.stepUp && !(ACCOUNT_STEP_UP_OPS.has(op.name) ? accountStepUpFresh(session, now) : stepUpFresh(session, now))) {
     throw new ApiError(401, 'pin_required');
@@ -288,6 +290,7 @@ export async function enterAsCaller(
 ): Promise<{ session: Session; access: PlanAccess; lockedRead: boolean }> {
   const session = await deps.sessions(conn, token);
   if (!session) throw new ApiError(401, 'no_session');
+  if (batch && planOnboardingWriteAllowed(op.name)) throw new ApiError(403, 'forbidden_role');
   checkCaller(session, op, deps.now());
   // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
   // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
@@ -311,7 +314,12 @@ function outputOf(entry: RegistryEntry, rows: Record<string, unknown>[]): unknow
 /** Resolve server-only parameters after the caller gates, inside the same transaction. */
 async function opStatement(deps: ExecDeps, conn: DbConn, session: Session, entry: RegistryEntry, input: unknown) {
   const args = entry.prepare
-    ? await entry.prepare(input as never, { conn, companyId: session.companyId, filesMasterKey: deps.filesMasterKey ?? null })
+    ? await entry.prepare(input as never, {
+      conn,
+      companyId: session.companyId,
+      filesMasterKey: deps.filesMasterKey ?? null,
+      customerSessionHash: session.customerSessionHash ?? null,
+    })
     : entry.params(input as never);
   return conn.query<Record<string, unknown>>(entry.sql, args);
 }
@@ -398,6 +406,7 @@ export async function runBatch<T>(
       const tx: BatchTx = {
         session,
         async run(entry, input) {
+          if (planOnboardingWriteAllowed(entry.op.name)) throw new ApiError(403, 'forbidden_role');
           if (!opts.allowEntry(entry)) throw new Error(`batch_entry_refused:${entry.op.name}`);
           if (ONLINE_ONLY_BANK_WRITES.has(entry.op.name)) throw new ApiError(409, 'bank_write_online_only');
           const parsed = entry.op.input.safeParse(input);

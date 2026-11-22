@@ -11,7 +11,7 @@
 // Cookies: HttpOnly; SameSite=Strict; Path=/; no Domain; `__Host-` names + Secure unless the dev
 // mode of config.ts (COOKIE_SECURE=false, loopback only). Device cookie: 400 days (the longest a
 // browser keeps a cookie under RFC 6265bis), renewed at each login. Session cookie: 12 hours.
-import { SHARED_SESSION_SECONDS, WebEnrolBody, WebFaceLoginBody, WebFacesAnswer, WebLoginBody, WebPinBody, WebSessionAnswerWithSetup } from '@erp/contract';
+import { SHARED_SESSION_SECONDS, WebEnrolBody, WebFaceLoginBody, WebFacesAnswer, WebLoginBody, WebPinBody, WebSessionAnswerWithSetup, WebSessionAnswerWithWelcome } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
@@ -22,6 +22,7 @@ import type { PinHasher } from './pin.js';
 import { choosePin, pinLogin } from './routes.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
 import { faceLogin, sharedTiles } from './shared.js';
+import { pendingWelcomeRole, wantsWelcome } from './welcome.js';
 
 export interface WebDeps {
   pool: DbPool;
@@ -175,6 +176,9 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     const r = rows[0];
     if (!r) return { state: 'no_device' };
     // 0193: + needs_setup (a browser made by an access sheet, set-up not done).
-    return WebSessionAnswerWithSetup.parse({ state: r.state, displayName: r.display_name, ...(shared ? { shared: true } : {}) });
+    const answer = WebSessionAnswerWithSetup.parse({ state: r.state, displayName: r.display_name, ...(shared ? { shared: true } : {}) });
+    if (answer.state !== 'signed_in' || !token || !wantsWelcome(req.query)) return answer;
+    const welcomeRole = await pendingWelcomeRole(pool, token);
+    return WebSessionAnswerWithWelcome.parse(welcomeRole ? { ...answer, welcomePending: true, welcomeRole } : answer);
   });
 }

@@ -20,6 +20,8 @@ export const SetPinBody = z.strictObject({ deviceSecret: Secret, pin: Pin });
 /** POST /v1/auth/login — personal phone: device secret + PIN. */
 export const LoginBody = z.strictObject({ deviceSecret: Secret, pin: Pin });
 export const SessionAnswer = z.strictObject({ token: Secret, expiresInSeconds: z.number().int() });
+/** The successful phone reply for clients requesting ?welcome=1. */
+export const SessionAnswerWithWelcome = SessionAnswer.extend({ welcomePending: z.boolean().optional() });
 
 /** POST /v1/auth/shop — shop phone: device secret only. */
 export const ShopBody = z.strictObject({ deviceSecret: Secret });
@@ -70,6 +72,13 @@ export const WebSessionAnswer = z.strictObject({
   faceFileId: z.uuid().optional(),
   /** 0155: true when signed in on the shared device (the web goes back to the faces when nobody uses it). */
   shared: z.boolean().optional(),
+});
+
+export const WelcomeRole = z.enum(['owner', 'workshop', 'other']);
+/** Successful opted-in bootstrap. Older servers omit both optional fields. */
+export const WebSessionAnswerWithWelcome = WebSessionAnswer.extend({
+  welcomePending: z.boolean().optional(),
+  welcomeRole: WelcomeRole.optional(),
 });
 
 // ---- shared device: face tiles + the person's own PIN (0155) -----------------------------------

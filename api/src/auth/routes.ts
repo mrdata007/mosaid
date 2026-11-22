@@ -14,6 +14,7 @@ import {
   CreateEnrolmentBody,
   EnrolBody,
   LoginBody,
+  SessionAnswerWithWelcome,
   SetPinBody,
   ShopBody,
   StepUpBody,
@@ -28,6 +29,7 @@ import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { bearerToken, cookieValue, sessionToken, type WebCookies } from '../http.js';
 import { isWeakPin, type PinHasher } from './pin.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
+import { pendingWelcomeRole, wantsWelcome } from './welcome.js';
 
 export interface AuthDeps {
   pool: DbPool;
@@ -179,8 +181,10 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     await limitDevice(req);
     const r = await pinLogin(deps, b.deviceSecret, b.pin);
     if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
-    const token = r.token;
-    return { token, expiresInSeconds: SESSION_SECONDS };
+    const answer = { token: r.token, expiresInSeconds: SESSION_SECONDS };
+    if (!wantsWelcome(req.query)) return answer;
+    const pending = await pendingWelcomeRole(pool, r.token);
+    return SessionAnswerWithWelcome.parse(pending ? { ...answer, welcomePending: true } : answer);
   });
 
   // Shop phone: device secret only -> session for the shop account (draft-only role).
