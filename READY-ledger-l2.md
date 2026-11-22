@@ -49,3 +49,10 @@ The contract, DB, API and web TypeScript checks passed. Web lint passed. The Che
 - In each package, run its standard test script. Run DB and API once with `TEST_DATABASE_URL` unset and again against a disposable PostgreSQL 16 database. The web and contract suites are engine-independent.
 - Cash and evidence coverage is in `db/test/ledger-cash-differences.test.ts`, `db/test/cgnc-chart.test.ts` and `db/test/stock-destruction-pv.test.ts`. Supplier and sales coverage is in `db/test/partners.test.ts`, `db/test/ledger-purchases.test.ts`, `db/test/ledger-sales.test.ts` and `db/test/ledger-activation.test.ts`. API tests exercise real posting, uploads, permissions, duplicate requests, the Checker and the ledger switch.
 - The local runtime's timezone dataset is `2026e`. Four web assertions and two API assertions assume a different Casablanca offset for hard-coded 2026 instants. Each failed on the untouched `23bd7f23` base. An isolated checkout with only the six upstream fixture changes passed the affected tests. The two complete API files passed 24/24 on each engine. [Upstream portable fixtures](https://github.com/mrdata007/mosaid/commit/81c6d549)
+
+
+### Marchés integration
+
+Migration 0325 changes the prospective Article 117 default to provisional 34553 [Verify]. An explicit company rule wins, including one that keeps 34581. The upgrade preserves a company's unrelated account already occupying 34553. Historical postings keep their original account IDs. A cancellation reverses the original debit and customer credit. The VAT return freezes each receivable account's share of settlement and reconciles their total to the fiscal figure.
+
+The chart, rule, treasury and VAT suites passed 141 tests on both PostgreSQL 16 and PGlite. Applying the Marchés and ledger migrations in either order also preserved an explicit 34581 override. The Marchés branch owns 0280–0281.

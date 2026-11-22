@@ -434,14 +434,20 @@ describe('VAT withheld at source, penalty, retenue de garantie (D7 d, e, f)', ()
 
     const E = await decompteCo();
     await custPay(E.D, 'transfer', 870000, '2025-04-10', { allocs: [{ document_id: E.inv, amount_centimes: 870000 }] });
-    const w2 = await withhold(E.D, E.inv, 150000, '2025-04-10');
+    const choose = (code:string) => t.asUser(owner(E.D), (q) => q(
+      "SELECT app.save_ledger_rule('vat_withheld',NULL,NULL,NULL,(SELECT id FROM ledger_accounts WHERE company_id=app.current_company_id() AND code=$1))", [code]));
+    await choose('34581');
+    const w2 = await withhold(E.D, E.inv, 75000, '2025-04-10');
+    await choose('34553');
+    await withhold(E.D, E.inv, 75000, '2025-04-11');
     await declare(E.D, 2025, 3);
     await declare(E.D, 2025, 4);
     await expect(val(E.D.as('office'), 'SELECT app.cancel_vat_withholding_once($1, $2, $3)::text AS v', [randomUUID(), w2, 'Erreur'])).rejects.toThrow('document_linked');
-    // the settlement of April: collected 191905 (Dr 4455), withheld 150000 (Cr 34581), due 41905
+    // the settlement of April: collected 191905 (Dr 4455), withheld 150000 (Cr 34553), due 41905
     const ret = (await rows<{ id: string }>(`SELECT id::text FROM vat_returns WHERE company_id = $1 AND period_no = 4`, [E.D.co.companyId]))[0]!.id;
-    expect((await settlement(E.D, ret)).lines).toEqual(['Cr 34581 150000', 'Cr 4456 41905', 'Dr 4455 191905']);
-    expect(await balance(E.D, '34581')).toBe(0); // the withholding entry debited it, the settlement credited it
+    expect((await settlement(E.D, ret)).lines).toEqual(['Cr 34553 75000', 'Cr 34581 75000', 'Cr 4456 41905', 'Dr 4455 191905']);
+    expect(await balance(E.D, '34581')).toBe(0);
+    expect(await balance(E.D, '34553')).toBe(0); // the withholding entry debited it, the settlement credited it
   });
 });
 

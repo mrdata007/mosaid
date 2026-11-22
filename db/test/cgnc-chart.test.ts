@@ -108,7 +108,7 @@ describe('a company\'s chart', () => {
     expect(tech).toEqual(TECHNICAL.slice().sort().map((code) => ({ code, is_group: false, from_template: false })));
   });
 
-  it('the provisional 34553 leaf is opt-in for RAS setup', async () => {
+  it('new RAS postings default to 34553 and accept an explicit legacy account', async () => {
     const get = () => t.asAdmin((q) => q<{ code: string }>(`
       SELECT a.code FROM ledger_account_rules r
       JOIN ledger_accounts a ON a.company_id = r.company_id AND a.id = r.account_id
@@ -120,19 +120,20 @@ describe('a company\'s chart', () => {
        WHERE a.company_id = $1 AND a.code = '34553'
     `, [B.companyId]));
     expect(seeded).toMatchObject({ name: RAS_NAME, parent: '3455', is_group: false });
-    expect(await get()).toEqual([{ code: '34581' }]);
-    await t.asUser(as(B, 'owner'), (q) => q(
-      "SELECT app.save_ledger_rule('vat_withheld', NULL, NULL, NULL, $1)", [seeded!.id],
-    ));
     expect(await get()).toEqual([{ code: '34553' }]);
+    await t.asUser(as(B, 'owner'), (q) => q(
+      "SELECT app.save_ledger_rule('vat_withheld', NULL, NULL, NULL, (SELECT id FROM ledger_accounts WHERE company_id=app.current_company_id() AND code='34581'))",
+    ));
+    expect(await get()).toEqual([{ code: '34581' }]);
   });
 
   it('upgrades existing charts and leaves a preexisting 34553 and historical RAS lines intact', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cgnc-ras-'));
     const file = '0319_ledger_cash_differences.sql';
+    const routing = '0325_ras_receivable_routing.sql';
     let previous: TestDb | undefined;
     try {
-      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file)) {
+      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && name !== routing)) {
         copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
       }
       const upgrade = previous = await createTestDb(dir);
@@ -179,6 +180,13 @@ describe('a company\'s chart', () => {
       expect(rule?.account_id).toBe(oldRas.id);
       expect(await migrate(upgrade.db, dir)).toEqual([]);
       expect(await chart(existing.companyId)).toEqual(existingAfter);
+      copyFileSync(join(MIGRATIONS_DIR, routing), join(dir, routing));
+      expect(await migrate(upgrade.db, dir)).toEqual(['0325']);
+      const account = (id:string) => upgrade.db.query<{code:string}>(
+        "SELECT a.code FROM ledger_account_rules r JOIN ledger_accounts a ON (a.company_id,a.id)=(r.company_id,r.account_id) WHERE r.company_id=$1 AND r.key='vat_withheld'", [id]);
+      expect(await account(existing.companyId)).toEqual([{code:'34553'}]);
+      expect(await account(custom.companyId)).toEqual([{code:'34581'}]);
+      expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();
       rmSync(dir, { recursive: true, force: true });
