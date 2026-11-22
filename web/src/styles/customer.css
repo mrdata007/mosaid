@@ -1364,4 +1364,135 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):is(:hover, :active) {
     transform: none;
   }
+
+/* Marchés publics. The board and list keep the same entry points on the office and site screens. */
+.tender-overview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-4);
+  margin: var(--mo-s-4) var(--mo-s-4) 0;
+  padding: var(--mo-s-5);
+  border-radius: var(--design-radius);
+  background: var(--design-banner);
+  color: white;
+}
+.tender-overview__heading, .tender-overview__links, .tender-overview a, .tender-card__papers {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+.tender-overview__heading > svg {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: var(--design-card-radius);
+}
+.tender-overview h1 {
+  margin: 0;
+  color: inherit;
+  font: 650 clamp(20px, 2vw, 29px)/1.25 var(--design-font);
+}
+.tender-overview a {
+  min-height: var(--design-hit);
+  padding-inline: var(--mo-s-3);
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: var(--design-card-radius);
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tender-overview a:first-child { background: white; color: var(--design-indigo); }
+.tender-overview a:hover { text-decoration: underline; }
+.tender-overview a:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.tender-overview a svg, .tender-card__papers > svg, .tender-card .o-mp-card__buyer svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+[data-customer] .tender-workboard .o-dragboard { padding: var(--mo-s-4); gap: var(--mo-s-3); }
+[data-customer] .tender-workboard .o-dragboard__column {
+  width: min(19rem, 84vw);
+  padding: var(--mo-s-2);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-radius);
+  background: var(--design-inset);
+}
+[data-customer] .tender-workboard .o-dragboard__column[data-over] { border-color: var(--design-accent); }
+[data-customer] .tender-workboard .o-mp-col__head {
+  align-items: center;
+  gap: 4px 8px;
+  padding: var(--mo-s-2);
+  color: var(--design-selected-ink);
+}
+.tender-workboard .o-mp-col__head::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--design-bar);
+}
+.tender-workboard [data-stage='etude']::before { background: var(--design-accent); }
+.tender-workboard [data-stage='preparation']::before { background: var(--mo-warn-ink); }
+.tender-workboard [data-stage='gagne']::before { background: var(--mo-ok-ink); }
+.tender-workboard [data-stage='perdu']::before { background: var(--mo-danger-ink); }
+.tender-workboard .o-mp-col__count {
+  padding: 2px 9px;
+  border-radius: var(--design-card-radius);
+  background: var(--design-selected);
+  color: var(--design-selected-ink);
+  font-weight: 650;
+}
+.tender-workboard .o-mp-col__count[data-zero] { opacity: 1; }
+.tender-workboard .o-mp-col__sum { padding-inline-start: 18px; font-variant-numeric: tabular-nums; }
+[data-customer] .tender-card { gap: var(--mo-s-2); padding: var(--mo-s-3); }
+.tender-card .o-mp-card__title {
+  flex: none;
+  max-width: 68%;
+  display: inline-flex;
+  align-items: center;
+  color: var(--design-selected-ink);
+}
+.tender-card .o-mp-card__top { justify-content: space-between; }
+.tender-card .o-mp-card__object { font-size: 15px; font-weight: 650; color: var(--design-ink); }
+.tender-card .o-mp-card__buyer { display: flex; align-items: center; gap: 6px; color: var(--design-muted); }
+.tender-card .o-mp-card__amount {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--design-bar);
+  border-radius: 7px;
+  background: var(--design-inset);
+  color: var(--design-ink);
+}
+.tender-card .o-mp-card__amount small { font-size: 12px; font-weight: 500; color: var(--design-muted); }
+.tender-card .o-mp-card__facts { gap: 5px; }
+.tender-card .o-mp-card__facts div { justify-content: space-between; }
+.tender-card .o-mp-card__facts dd { text-align: end; }
+.tender-card .o-mp-card__bottom { flex-wrap: wrap; border-block-start: 1px solid var(--design-rule); padding-block-start: 6px; }
+.tender-card__papers { gap: 4px; font-size: 12px; color: var(--design-muted); }
+.tender-card .o-mp-ring { min-inline-size: 0; border: 0; color: var(--design-ink); font-weight: 650; }
+:is(.tender-card, .tender-row-detail) :is(.o-mp-ring, .o-mp-chip)[data-tone='green'] { background: var(--mo-ok-bg); color: var(--mo-ok-ink); }
+:is(.tender-card, .tender-row-detail) :is(.o-mp-ring, .o-mp-chip)[data-tone='red'] { background: var(--mo-danger-bg); color: var(--mo-danger-ink); }
+:is(.tender-card, .tender-row-detail) :is(.o-mp-ring, .o-mp-chip)[data-tone='orange'] { background: var(--mo-warn-bg); color: var(--mo-warn-ink); }
+.tender-card .o-mp-chip[data-tone='grey'], .tender-row-detail .o-mp-chip[data-tone='grey'] { background: var(--design-inset); color: var(--design-muted); }
+.tender-card .o-mp-card__link { display: inline-flex; align-items: center; }
+.o-list-view:has(.tender-overview) .o-list__scroll {
+  margin: var(--mo-s-4);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  background: var(--design-sheet);
+}
+.tender-row-detail { display: grid; justify-items: start; gap: 4px; padding-block: 4px; white-space: normal; }
+.tender-row-detail__buyer { font-weight: 450; color: var(--design-muted); }
+@media (width < 48em) {
+  .tender-overview { flex-wrap: wrap; padding: var(--mo-s-3); gap: var(--mo-s-2); margin: var(--mo-s-2) var(--mo-s-2) 0; }
+  .tender-overview__heading > svg { width: 32px; height: 32px; padding: 6px; }
+  .tender-overview a { padding-inline: 10px; }
+  [data-customer] .tender-workboard .o-dragboard { padding: var(--mo-s-2); }
+  .tender-card .o-mp-card__title, .tender-card .o-mp-card__link { min-height: var(--design-hit); }
+  .o-list-view:has(.tender-overview) .o-list__scroll { margin: var(--mo-s-2); }
 }

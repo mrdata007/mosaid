@@ -63,6 +63,7 @@ test.describe('M-MP-60 Analyse', () => {
     await p.getByLabel('Lignes collées').fill('01/09/2026\tperdu\ttravaux\tCommune A\tObjet A\t\t100 000\t90 000\n02/09/2026\tgagné\tservices\tCommune B\tObjet B\t\t50 000\t50 000\tHT');
     await expect(p.getByRole('table', { name: 'Aperçu' }).getByRole('row')).toHaveCount(3);
     await p.getByRole('button', { name: 'Ajouter 2 résultats' }).click();
+    await expect(p).toBeHidden();
     await expect(page.getByRole('table', { name: 'Anciens résultats' }).getByRole('cell', { name: 'Objet B', exact: true })).toBeVisible();
     expect((ops(seen, 'marches_reco.history_import')[0]!.body as { rows: unknown[] }).rows).toHaveLength(2);
   });

@@ -7,6 +7,7 @@ import './styles/odoo-metrics.css';
 import './styles/brand-map.css';
 import './styles/base.css';
 import './styles/customer.css';
+import './styles/customer-layout.css';
 import { startAppearance } from './styles/appearance';
 import { showStubs } from './views/replica';
 import { createQueryClient } from './api/query';

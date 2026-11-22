@@ -577,7 +577,7 @@ function DeleteNoteDialog({ note, onClose, onDeleted }: { note: ThreadItem; onCl
       title={t('chatter.deleteNoteTitle')}
       onClose={onClose}
       buttons={[
-        { label: t('chatter.deleteNote'), primary: true, disabled: busy, onClick: () => void remove() },
+        { label: t('chatter.deleteNote'), primary: true, destructive: true, disabled: busy, onClick: () => void remove() },
         { label: t('dialog.cancel'), onClick: onClose },
       ]}
     >
