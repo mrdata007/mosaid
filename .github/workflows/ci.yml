@@ -35,13 +35,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Install contract (linked by api and web)
-        if: matrix.pkg == 'api' || matrix.pkg == 'web'
-        working-directory: contract
-        run: npm ci
-      - name: Install
-        working-directory: ${{ matrix.pkg }}
-        run: npm ci
+      - name: Install (the server packages read each other's sources)
+        run: |
+          for p in contract knowledge db api; do (cd $p && npm ci); done
+          if [ "${{ matrix.pkg }}" = web ]; then (cd web && npm ci); fi
       - name: Typecheck
         working-directory: ${{ matrix.pkg }}
         run: npx tsc --noEmit -p .
@@ -79,13 +76,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Install contract
-        if: matrix.pkg == 'api'
-        working-directory: contract
-        run: npm ci
-      - name: Install
-        working-directory: ${{ matrix.pkg }}
-        run: npm ci
+      - name: Install (the server packages read each other's sources)
+        run: for p in contract knowledge db api; do (cd $p && npm ci); done
       - name: Tests (PG16)
         working-directory: ${{ matrix.pkg }}
         run: npx vitest run --maxWorkers=2 --hookTimeout=180000
