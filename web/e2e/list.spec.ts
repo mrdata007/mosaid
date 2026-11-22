@@ -40,11 +40,19 @@ test('keyboard: the search panel opens with Enter, arrows move, Esc returns focu
   await expect(toggle).toBeFocused();
 });
 
-test('phone width: no sideways page scroll (the table scrolls in its own box)', async ({ page, isMobile }) => {
+test('phone sales records show the customer, amount and full status without scrolling sideways', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone frame only');
   await ready(page, '/a/ventes/devis');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  const row = page.locator('.o-list__row').first();
+  for (const column of ['customer', 'total', 'status']) {
+    const bounds = await row.locator(`[data-col="${column}"]`).boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+
 });
 
 for (const rtl of [false, true]) {

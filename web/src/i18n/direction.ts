@@ -26,8 +26,9 @@ export function saveLanguage(lng: AppLanguage): void {
   writePref(`ui.lang`, lng);
 }
 
-export function initialLanguage(search: string): AppLanguage {
-  return languageFromSearch(search) ?? storedLanguage() ?? 'fr';
+export function initialLanguage(search: string, languages: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages): AppLanguage {
+  const browserLanguage = languages.map((tag) => tag.toLowerCase().split('-')[0]).find(isAppLanguage);
+  return languageFromSearch(search) ?? storedLanguage() ?? browserLanguage ?? 'fr';
 }
 
 export function directionFor(lng: AppLanguage, search = ''): Dir {
