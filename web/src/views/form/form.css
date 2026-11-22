@@ -807,3 +807,30 @@
 a.o-smart {
   text-decoration: none;
 }
+
+.o-form-view[data-action-labels] .o-form-crumbs__row {
+  block-size: auto;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.o-form-view[data-action-labels] .o-form-dirty:not([data-visible]) { display: none; }
+.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex-wrap: wrap; gap: 4px; }
+.o-form-view[data-action-labels] .o-form-dirty__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  inline-size: auto;
+  block-size: auto;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  color: var(--o-color-link);
+  font: inherit;
+}
+.o-form-view[data-action-labels] :is(.o-field__input, .o-sheet__title-input):not(:focus):not([aria-invalid="true"]) {
+  border-block-end: 1px solid var(--o-color-border-strong);
+}
+@media (width < 48em) {
+  .o-form-view[data-action-labels] .o-lines { max-inline-size: 100%; overflow-x: auto; }
+  .o-form-view[data-action-labels] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
+}
