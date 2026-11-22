@@ -246,7 +246,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
     if (!d.customer) e.customer = 'required';
     if (d.lines.length === 0) e.lines = 'noLines';
-    else if (d.lines.some((l) => parseQty(l.qty) === null)) e.lines = 'invalidNumber';
+    else if (d.lines.some((l) => (parseQty(l.qty) ?? 0) <= 0)) e.lines = 'invalidNumber';
     else if (d.lines.some((l) => parseMoney(l.price) === null)) e.lines = 'invalidAmount';
     else if (d.lines.some((l) => parsePercentBp(l.discount) === 'invalid')) e.lines = 'invalidNumber';
     else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';
@@ -401,7 +401,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         useEnterText: scanInto<LineDraft>((l, hit) => newItem(l, hit.item, hit.unitId)),
       },
       { id: 'description', labelKey: 'ventes:devisForm.line.description', widget: 'char', get: (l) => l.description, set: (l, v) => edited(l, { description: String(v) }) },
-      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
+      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', positive: true, width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
       {
         id: 'unit',
         labelKey: 'ventes:devisForm.line.unit',

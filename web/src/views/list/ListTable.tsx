@@ -54,6 +54,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
        ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : p.columns;
+  const partner = !showStubs() && columns[0]?.id === 'number' ? columns.find((c) => c.id === 'customer' || c.id === 'partner') : undefined;
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
@@ -79,6 +80,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         {columns.map((c) => (
           <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             <Cell col={c} row={r} />
+            {partner && c === columns[0] && <small className="o-list__partner"><bdi>{String(partner.value(r) ?? '')}</bdi></small>}
             {phone && !showStubs() && c.phoneDetail && <c.phoneDetail row={r} />}
           </td>
         ))}
