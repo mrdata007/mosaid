@@ -11,7 +11,7 @@
 // Cookies: HttpOnly; SameSite=Strict; Path=/; no Domain; `__Host-` names + Secure unless the dev
 // mode of config.ts (COOKIE_SECURE=false, loopback only). Device cookie: 400 days (the longest a
 // browser keeps a cookie under RFC 6265bis), renewed at each login. Session cookie: 12 hours.
-import { SHARED_SESSION_SECONDS, WebEnrolBody, WebFaceLoginBody, WebFacesAnswer, WebLoginBody, WebPinBody, WebSessionAnswerWithSetup, WebSessionAnswerWithWelcome } from '@erp/contract';
+import { SHARED_SESSION_SECONDS, WebEnrolBody, WebFaceLoginBody, WebFacesAnswer, WebLoginBody, WebPinBody, WebSessionAnswerWithSetup, WebSessionAnswerWithWelcome, WelcomeRole } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
@@ -23,7 +23,7 @@ import { choosePin, pinLogin } from './routes.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
 import { makeSessionProof, SESSION_PROOF_HEADER } from './session-proof.js';
 import { faceLogin, sharedTiles } from './shared.js';
-import { pendingWelcomeRole, wantsWelcome } from './welcome.js';
+import { wantsWelcome, welcomeAuthTx } from './welcome.js';
 
 export interface WebDeps {
   pool: DbPool;
@@ -168,27 +168,26 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     const token = cookieValue(req, cookies.session);
     const tokenHash = token ? sha256hex(token) : null;
     const negotiated = wantsWelcome(req.query);
-    const { rows, shared, welcomeRole } = await authTx(pool, async (c) => {
-      const rows = await c.query<{ state: string; display_name: string; company_id: string | null }>(
-        `SELECT state, display_name,
+    const [r] = await welcomeAuthTx(pool, negotiated ? 'auth.web_session(text,text)' : undefined, (c, welcome) =>
+      c.query<{ state: string; display_name: string; shared: boolean; company_id: string | null; welcome_role?: string | null }>(
+        welcome
+          ? `SELECT state, display_name, shared, company_id::text, welcome_role
+               FROM auth.web_session($1, $2)`
+          : `SELECT state, display_name,
+                CASE WHEN state = 'signed_in' THEN EXISTS (SELECT 1 FROM auth.shared_device($1)) ELSE false END AS shared,
                 CASE WHEN $3::boolean AND state = 'signed_in' THEN
                   (SELECT company_id::text FROM auth.session_context($2))
                 END AS company_id
            FROM auth.web_state($1, $2)`,
-        [secretHash, tokenHash, negotiated],
-      );
-      // 0155: signed in on the shared device -> the web signs out by itself when nobody uses it.
-      const signedIn = rows[0]?.state === 'signed_in';
-      const shared = signedIn && (await c.query('SELECT 1 FROM auth.shared_device($1)', [secretHash])).length > 0;
-      const welcomeRole = signedIn && tokenHash && negotiated ? await pendingWelcomeRole(c, tokenHash) : undefined;
-      return { rows, shared, welcomeRole };
-    });
-    const r = rows[0];
+        welcome ? [secretHash, tokenHash] : [secretHash, tokenHash, negotiated],
+      ),
+    );
     if (!r) return { state: 'no_device' };
     // 0193: + needs_setup (a browser made by an access sheet, set-up not done).
-    const answer = WebSessionAnswerWithSetup.parse({ state: r.state, displayName: r.display_name, ...(shared ? { shared: true } : {}) });
+    const answer = WebSessionAnswerWithSetup.parse({ state: r.state, displayName: r.display_name, ...(r.shared ? { shared: true } : {}) });
     if (tokenHash && r.company_id) reply.header(SESSION_PROOF_HEADER, makeSessionProof(config.pinPepper, tokenHash, r.company_id));
-    if (!welcomeRole) return answer;
-    return WebSessionAnswerWithWelcome.parse({ ...answer, welcomePending: true, welcomeRole });
+    if (r.welcome_role == null) return answer;
+    const role = WelcomeRole.safeParse(r.welcome_role);
+    return role.success ? WebSessionAnswerWithWelcome.parse({ ...answer, welcomePending: true, welcomeRole: role.data }) : answer;
   });
 }

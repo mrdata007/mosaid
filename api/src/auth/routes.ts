@@ -29,7 +29,7 @@ import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { bearerToken, cookieValue, sessionToken, type WebCookies } from '../http.js';
 import { isWeakPin, type PinHasher } from './pin.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
-import { pendingWelcomeRole, wantsWelcome } from './welcome.js';
+import { wantsWelcome, welcomeAuthTx } from './welcome.js';
 
 export interface AuthDeps {
   pool: DbPool;
@@ -112,11 +112,15 @@ export async function pinLogin(
   const ok = await pins.verify(pin, r.pin_hash, r.pin_salt);
   const token = newToken();
   const tokenHash = sha256hex(token);
-  return authTx(pool, async (c) => {
-    const done = await c.query<{ id: string | null }>('SELECT auth.finish_login($1, $2, $3)::text AS id', [secretHash, ok, tokenHash]);
-    if (!ok || !done[0]?.id) return { status: 401, code: 'invalid_login' };
-    const pending = requestWelcome && await pendingWelcomeRole(c, tokenHash);
-    return pending ? { token, welcomePending: true } : { token };
+  return welcomeAuthTx(pool, requestWelcome && ok ? 'auth.finish_login_with_welcome(text,boolean,text)' : undefined, async (c, welcome) => {
+    const [done] = await c.query<{ id: string | null; welcome_pending?: boolean }>(
+      welcome
+        ? 'SELECT id::text, welcome_pending FROM auth.finish_login_with_welcome($1, $2, $3)'
+        : 'SELECT auth.finish_login($1, $2, $3)::text AS id',
+      [secretHash, ok, tokenHash],
+    );
+    if (!ok || !done?.id) return { status: 401, code: 'invalid_login' };
+    return done.welcome_pending ? { token, welcomePending: true } : { token };
   });
 }
 

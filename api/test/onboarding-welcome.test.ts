@@ -61,6 +61,14 @@ function expectClaim(answer: Awaited<ReturnType<typeof claim>>, show: boolean) {
   expect(answer).toEqual({ status: 200, body: { data: { show } } });
 }
 
+async function signInBrowser(device: { deviceSecret: string }) {
+  const headers = { origin: 'https://app.test.ma', 'x-mosaid-web': '1', cookie: '__Host-mo_dev=' + device.deviceSecret };
+  const response = await harness.app.inject({ method: 'POST', url: '/v1/web/login', payload: { pin: PIN }, headers });
+  expect(response.statusCode).toBe(200);
+  const token = response.cookies.find(({ name }) => name === '__Host-mo_sess')!.value;
+  return { token, headers: { ...headers, cookie: headers.cookie + '; __Host-mo_sess=' + token } };
+}
+
 describe('first human session', () => {
   it('reserves once across companies and does not transfer an unclaimed welcome', async () => {
     const userId = company.userIds.ventes;
@@ -160,49 +168,86 @@ describe('optional metadata failures', () => {
     expect(await db.db.query('SELECT 1 FROM auth.welcome_reservations WHERE user_id = $1', [userId])).toEqual([]);
   });
 
-  it('a missing lookup function affects neither web bootstrap nor phone credentials', async () => {
-    const phone = await enrol(company.userIds.finance, { choosePin: true });
-    const web = await enrol(company.userIds.magasin, { choosePin: true });
-    const header = { origin: 'https://app.test.ma', 'x-mosaid-web': '1' };
-    const browserDevice = '__Host-mo_dev=' + web.deviceSecret;
-    const browser = await harness.app.inject({
-      method: 'POST', url: '/v1/web/login', payload: { pin: PIN }, headers: { ...header, cookie: browserDevice },
-    });
-    expect(browser.statusCode).toBe(200);
-    const webToken = browser.cookies.find((v) => v.name === '__Host-mo_sess')!.value;
-    const cookie = browserDevice + '; __Host-mo_sess=' + webToken;
-    await db.db.exec('ALTER FUNCTION auth.pending_welcome_role(text) RENAME TO test_unavailable_welcome_role');
-    try {
-      const result = await login(phone);
-      expect(result.status).toBe(200);
-      const token = SessionAnswer.parse(result.body).token;
-      expect((await post(harness.app, '/v1/op/me.company', {}, token)).status).toBe(200);
-      const bootstrap = await harness.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers: { ...header, cookie } });
-      expect(bootstrap.statusCode).toBe(200);
-      expect(WebSessionAnswer.parse(bootstrap.json()).state).toBe('signed_in');
-    } finally {
-      await db.db.exec('ALTER FUNCTION auth.test_unavailable_welcome_role(text) RENAME TO pending_welcome_role');
-    }
-    const restored = await harness.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers: { ...header, cookie } });
-    expect(restored.json()).toMatchObject({ state: 'signed_in', welcomePending: true });
-  });
+  const missingHint = {
+    before: 'ALTER FUNCTION auth._pending_welcome_role_for_session(uuid, uuid, text) RENAME TO test_unavailable_hint',
+    after: 'ALTER FUNCTION auth.test_unavailable_hint(uuid, uuid, text) RENAME TO _pending_welcome_role_for_session',
+  };
+  const oldSchema = {
+    before: `
+      ALTER FUNCTION auth.web_session(text, text) RENAME TO test_unavailable_web_session;
+      ALTER FUNCTION auth.finish_login_with_welcome(text, boolean, text) RENAME TO test_unavailable_login`,
+    after: `
+      ALTER FUNCTION auth.test_unavailable_web_session(text, text) RENAME TO web_session;
+      ALTER FUNCTION auth.test_unavailable_login(text, boolean, text) RENAME TO finish_login_with_welcome`,
+  };
+  const hintFunction = 'auth._pending_welcome_role_for_session(uuid,uuid,text)';
 
-  it('uses the core auth connections when extra pool acquisitions are unavailable', async () => {
+  it.each(['older schema', 'missing hint', 'canceled hint'] as const)(
+    '%s leaves web bootstrap, proof, and phone credentials usable',
+    async (failure) => {
+      const co = await seedCompany(db, 'Synthetic unavailable welcome');
+      const phone = await enrol(co.userIds.owner, { other: co, choosePin: true });
+      const { headers } = await signInBrowser(await enrol(co.userIds.worker, { other: co, choosePin: true }));
+      const bootstrap = () => harness.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers });
+      const original = await bootstrap();
+      const proof = original.headers[SESSION_PROOF_HEADER];
+      expect(original.json()).toMatchObject({ state: 'signed_in', welcomePending: true });
+      expect(proof).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+      let ddl = failure === 'older schema' ? oldSchema : missingHint;
+      if (failure === 'canceled hint') {
+        const [originalHint] = await db.db.query<{ ddl: string }>(
+          'SELECT pg_get_functiondef($1::regprocedure) AS ddl', [hintFunction],
+        );
+        ddl = {
+          before: `CREATE OR REPLACE FUNCTION auth._pending_welcome_role_for_session(
+              p_user_id uuid, p_company_id uuid, p_token_hash text
+            ) RETURNS text LANGUAGE plpgsql AS $$
+              BEGIN RAISE EXCEPTION 'fault in optional hint' USING ERRCODE = '57014'; END
+            $$`,
+          after: originalHint!.ddl,
+        };
+      }
+
+      await db.db.exec(ddl.before);
+      let phoneToken: string;
+      try {
+        const result = await login(phone);
+        expect(result.status).toBe(200);
+        phoneToken = SessionAnswer.parse(result.body).token;
+        expect((await post(harness.app, '/v1/op/me.company', {}, phoneToken)).status).toBe(200);
+        const response = await bootstrap();
+        expect(response.statusCode).toBe(200);
+        expect(WebSessionAnswer.parse(response.json()).state).toBe('signed_in');
+        expect(response.headers[SESSION_PROOF_HEADER]).toBe(proof);
+      } finally {
+        await db.db.exec(ddl.after);
+      }
+      expect((await bootstrap()).json()).toEqual(original.json());
+      expectClaim(await claim(phoneToken), true);
+    },
+  );
+
+  it('uses only the core auth connections and round trips for all welcome states', async () => {
     const co = await seedCompany(db, 'Synthetic saturated pool');
     const phone = await enrol(co.userIds.owner, { other: co, choosePin: true });
-    const browser = await enrol(co.userIds.worker, { other: co, choosePin: true });
-    const webHeaders = { origin: 'https://app.test.ma', 'x-mosaid-web': '1', cookie: '__Host-mo_dev=' + browser.deviceSecret };
-    const browserLogin = await harness.app.inject({ method: 'POST', url: '/v1/web/login', headers: webHeaders, payload: { pin: PIN } });
-    expect(browserLogin.statusCode).toBe(200);
-    webHeaders.cookie += '; __Host-mo_sess=' + browserLogin.cookies.find((v) => v.name === '__Host-mo_sess')!.value;
+    const { headers: webHeaders, token } = await signInBrowser(await enrol(co.userIds.worker, { other: co, choosePin: true }));
 
     let connections = 0;
     let allowed = 2;
+    const statements: string[] = [];
     const saturated = await authApp({
       async connect() {
         connections++;
         if (connections > allowed) throw new Error('no additional auth connection available');
-        return pool.connect();
+        const conn = await pool.connect();
+        return {
+          query<T>(sql: string, params?: unknown[]): Promise<T[]> {
+            statements.push(sql);
+            return conn.query<T>(sql, params);
+          },
+          release: (broken) => conn.release(broken),
+        };
       },
       async end() {},
     });
@@ -211,15 +256,71 @@ describe('optional metadata failures', () => {
       expect(loggedIn.status).toBe(200);
       expect(SessionAnswerWithWelcome.parse(loggedIn.body).welcomePending).toBe(true);
       expect(connections).toBe(2);
+      expect(statements).toHaveLength(10);
+      expect(statements.filter((sql) => sql.includes('FROM auth.finish_login_with_welcome('))).toHaveLength(1);
 
-      allowed++;
-      const state = await saturated.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers: webHeaders });
-      expect(state.statusCode).toBe(200);
-      expect(state.json()).toMatchObject({ state: 'signed_in', welcomePending: true });
-      expect(connections).toBe(3);
+      async function bootstrap(negotiated: boolean) {
+        allowed++;
+        statements.length = 0;
+        const state = await saturated.app.inject({
+          method: 'GET', url: '/v1/web/session' + (negotiated ? '?welcome=1' : ''), headers: webHeaders,
+        });
+        expect(state.statusCode).toBe(200);
+        expect(connections).toBe(allowed);
+        expect(statements).toHaveLength(5);
+        const entry = negotiated ? 'auth.web_session' : 'auth.web_state';
+        expect(statements.filter((sql) => sql.includes('FROM ' + entry + '('))).toHaveLength(1);
+        return state;
+      }
+
+      const legacy = await bootstrap(false);
+      expect(legacy.headers[SESSION_PROOF_HEADER]).toBeUndefined();
+      expect(WebSessionAnswer.parse(legacy.json()).state).toBe('signed_in');
+      const pending = await bootstrap(true);
+      expect(pending.json()).toMatchObject({ state: 'signed_in', welcomePending: true, welcomeRole: 'workshop' });
+      expect(pending.headers[SESSION_PROOF_HEADER]).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+      expectClaim(await claim(token), true);
+      const consumed = await bootstrap(true);
+      expect(consumed.json()).toEqual(legacy.json());
+      expect(consumed.headers[SESSION_PROOF_HEADER]).toBe(pending.headers[SESSION_PROOF_HEADER]);
+
+      await db.db.query('DELETE FROM auth.welcome_reservations WHERE user_id = $1', [co.userIds.worker]);
+      const noReservation = await bootstrap(true);
+      expect(noReservation.json()).toEqual(legacy.json());
+      expect(noReservation.headers[SESSION_PROOF_HEADER]).toBe(pending.headers[SESSION_PROOF_HEADER]);
     } finally {
       await saturated.app.close();
     }
+  });
+
+  it.skipIf(!onPg)('authenticates bootstrap once and skips the role lookup after the welcome or without a reservation', async () => {
+    const co = await seedCompany(db, 'Synthetic bootstrap query stats');
+    const device = await enrol(co.userIds.owner, { other: co, choosePin: true });
+    const { token } = await signInBrowser(device);
+    const [roleTable] = await db.db.query<{ id: number }>("SELECT 'public.company_roles'::regclass::oid AS id");
+
+    async function probe(expectedRole: string | null) {
+      const conn = await openPg(db.url!);
+      try {
+        await conn.exec("BEGIN; SET LOCAL track_functions = 'all'; SET LOCAL ROLE app_auth");
+        expect(await conn.query('SELECT welcome_role FROM auth.web_session($1, $2)', [
+          sha256hex(device.deviceSecret), sha256hex(token),
+        ])).toEqual([{ welcome_role: expectedRole }]);
+        expect(await conn.query(`
+          SELECT pg_stat_get_xact_function_calls('auth.session_context(text)'::regprocedure) AS sessions,
+                 EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND relation = $1 AND granted) AS role_read
+        `, [roleTable!.id])).toEqual([{ sessions: '1', role_read: expectedRole !== null }]);
+      } finally {
+        await conn.close();
+      }
+    }
+
+    await probe('owner');
+    expectClaim(await claim(token), true);
+    await probe(null);
+    await db.db.query('DELETE FROM auth.welcome_reservations WHERE user_id = $1', [co.userIds.owner]);
+    await probe(null);
   });
 
   it.skipIf(!onPg)('does not wait for an unrelated onboarding table lock', async () => {
@@ -292,18 +393,22 @@ describe('cutover and serialized issuance', () => {
   it.skipIf(!onPg)('omits the hint when a related role table is locked', async () => {
     const co = await seedCompany(db, 'Synthetic metadata lock');
     const device = await enrol(co.userIds.owner, { other: co, choosePin: true });
+    const { headers } = await signInBrowser(await enrol(co.userIds.worker, { other: co, choosePin: true }));
     const locker = await openPg(db.url!);
     const abort = new AbortController();
     let firstToken: string;
     try {
       await locker.exec('BEGIN');
       await locker.exec('LOCK TABLE public.company_roles IN ACCESS EXCLUSIVE MODE');
-      const result = await Promise.race([
-        login(device),
-        delay(1500, undefined, { signal: abort.signal }).then(() => { throw new Error('login waited for the role table'); }),
+      const [result, bootstrap] = await Promise.race([
+        Promise.all([login(device), harness.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers })]),
+        delay(1500, undefined, { signal: abort.signal }).then(() => { throw new Error('welcome lookup waited for the role table'); }),
       ]);
       expect(result.status).toBe(200);
       firstToken = SessionAnswer.parse(result.body).token;
+      expect(bootstrap.statusCode).toBe(200);
+      expect(WebSessionAnswer.parse(bootstrap.json()).state).toBe('signed_in');
+      expect(bootstrap.headers[SESSION_PROOF_HEADER]).toMatch(/^[A-Za-z0-9_-]{43}$/);
     } finally {
       abort.abort();
       await locker.exec('ROLLBACK');
@@ -314,21 +419,14 @@ describe('cutover and serialized issuance', () => {
 
   it.skipIf(!onPg)('bootstrap reads its pending hint through a locked reservation row', async () => {
     const device = await enrol(company.userIds.checker, { choosePin: true });
-    const header = { origin: 'https://app.test.ma', 'x-mosaid-web': '1' };
-    const browserDevice = '__Host-mo_dev=' + device.deviceSecret;
-    const browser = await harness.app.inject({
-      method: 'POST', url: '/v1/web/login', payload: { pin: PIN }, headers: { ...header, cookie: browserDevice },
-    });
-    expect(browser.statusCode).toBe(200);
-    const token = browser.cookies.find((v) => v.name === '__Host-mo_sess')!.value;
-    const cookie = browserDevice + '; __Host-mo_sess=' + token;
+    const { headers } = await signInBrowser(device);
     const locker = await openPg(db.url!);
     const abort = new AbortController();
     try {
       await locker.exec('BEGIN');
       expect(await locker.query('SELECT 1 FROM auth.welcome_reservations WHERE user_id = $1 FOR UPDATE', [company.userIds.checker])).toHaveLength(1);
       const response = await Promise.race([
-        harness.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers: { ...header, cookie } }),
+        harness.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers }),
         delay(1500, undefined, { signal: abort.signal }).then(() => { throw new Error('bootstrap waited for the reservation row'); }),
       ]);
       expect(response.statusCode).toBe(200);
@@ -385,16 +483,6 @@ describe('cutover and serialized issuance', () => {
 
 it('binds a browser claim to the signed-in session observed by bootstrap', async () => {
   const co = await seedCompany(db, 'Synthetic browser switch');
-  const webHeaders = { origin: 'https://app.test.ma', 'x-mosaid-web': '1' };
-  async function signedIn(userId: string) {
-    const device = await enrol(userId, { other: co, choosePin: true });
-    const cookie = '__Host-mo_dev=' + device.deviceSecret;
-    const issued = await harness.app.inject({
-      method: 'POST', url: '/v1/web/login', headers: { ...webHeaders, cookie }, payload: { pin: PIN },
-    });
-    expect(issued.statusCode).toBe(200);
-    return { ...webHeaders, cookie: cookie + '; __Host-mo_sess=' + issued.cookies.find((v) => v.name === '__Host-mo_sess')!.value };
-  }
   async function observe(headers: Record<string, string>) {
     const bootstrap = await harness.app.inject({ method: 'GET', url: '/v1/web/session?welcome=1', headers });
     expect(bootstrap.statusCode).toBe(200);
@@ -402,11 +490,18 @@ it('binds a browser claim to the signed-in session observed by bootstrap', async
     expect(bootstrap.headers[SESSION_PROOF_HEADER]).toMatch(/^[A-Za-z0-9_-]{43}$/);
     return String(bootstrap.headers[SESSION_PROOF_HEADER]);
   }
-  const first = await signedIn(co.userIds.owner);
+  const { headers: first, token: firstToken } = await signInBrowser(await enrol(co.userIds.owner, { other: co, choosePin: true }));
   const proofA = await observe(first);
-  const second = await signedIn(co.userIds.worker);
+  const { headers: second, token: secondToken } = await signInBrowser(await enrol(co.userIds.worker, { other: co, choosePin: true }));
   const proofB = await observe(second);
   expect(proofA).not.toBe(proofB);
+  const wrongDevice = await harness.app.inject({
+    method: 'GET', url: '/v1/web/session?welcome=1',
+    headers: { ...first, cookie: first.cookie.replace(firstToken, secondToken) },
+  });
+  expect(wrongDevice.statusCode).toBe(200);
+  expect(WebSessionAnswer.parse(wrongDevice.json()).state).toBe('signed_out');
+  expect(wrongDevice.headers[SESSION_PROOF_HEADER]).toBeUndefined();
   const submit = (headers: Record<string, string>) => harness.app.inject({
     method: 'POST', url: claimPath, headers, payload: {},
   });
