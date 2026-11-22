@@ -150,7 +150,7 @@ export const NOTICE_SEARCH: SearchDef = {
 function chipText(r: NoticeRow): string {
   if (r.deadlineChip === null) return '';
   if (r.deadlineChip === 'grey') return mt('chip.closed');
-  return r.daysLeft === 0 ? mt('chip.today') : mt('chip.days', { n: r.daysLeft ?? 0 });
+  return r.daysLeft === 0 ? mt('chip.today') : mt('chip.days', { count: r.daysLeft ?? 0 });
 }
 
 /** M-MP-05 list: Procédure · Référence · Acheteur · Objet · Date limite · J-n · Estimation · Caution · Lieu · Suivi. */

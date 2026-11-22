@@ -239,14 +239,14 @@ describe('M-MP-01 board', () => {
     const { calls } = renderAt('/a/marches/appels-offres');
     const repere = await screen.findByRole('region', { name: 'Repéré' });
     const card = await within(repere).findByRole('article', { name: 'AO 21/2026' });
-    expect(within(card).getByText('J-28')).toHaveAttribute('data-tone', 'green');
+    expect(within(card).getByText('Dans 28 jours')).toHaveAttribute('data-tone', 'green');
     expect(within(card).getByText('Réfection de la voirie du quartier Démo')).toBeInTheDocument();
     expect(flat(card.textContent)).toContain(flat(formatMoney(245_000_000)));
     expect(within(card).getByRole('img', { name: 'Pièces prêtes : 0 sur 5' })).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Avis officiel' })).toHaveAttribute('target', '_blank');
     const keys = calls('tenders.list').map((c) => (c.input as OpInput<typeof tendersList>).groupKey?.value);
     expect(keys).toEqual(expect.arrayContaining(['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu']));
-    expect(within(screen.getByRole('region', { name: 'Étude' })).getByText('J-7')).toHaveAttribute('data-tone', 'orange');
+    expect(within(screen.getByRole('region', { name: 'Étude' })).getByText('Dans 7 jours')).toHaveAttribute('data-tone', 'orange');
     noRawKeys();
   });
 
