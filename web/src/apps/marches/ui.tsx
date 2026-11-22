@@ -17,7 +17,7 @@ export const mt = (key: string, values: Record<string, unknown> = {}) => i18n.t(
 export function DeadlineChip({ daysLeft, chip, local }: { daysLeft: number | null; chip: ChipTone | null; local?: string | null }) {
   const w = chipWords(daysLeft, chip);
   if (!w) return null;
-  const words = w.key === 'days' ? mt('chip.days', { n: w.n }) : mt(`chip.${w.key}`);
+  const words = w.key === 'days' ? mt('chip.days', { count: w.n }) : mt(`chip.${w.key}`);
   return (
     <span className="o-mp-chip" data-tone={chip ?? undefined} title={local ? localText(local) : undefined}>
       {words}
