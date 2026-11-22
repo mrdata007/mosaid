@@ -219,7 +219,7 @@ describe('Accueil page', () => {
     expect(tile('tenders')).toBeVisible();
     await refresh(accountingDashboard.name);
     await waitFor(() => expect(tile('owed')).toBeNull());
-    expect(document.querySelector('.design-summary, .design-strip[data-urgent]')).toBeNull();
+    expect(document.querySelector('.design-summary, .design-strip')).toBeNull();
     await refresh(marchesRecoDigest.name);
     expect(tile('reco')).toBeNull();
     await refresh(marchesRecoDigest.name);
