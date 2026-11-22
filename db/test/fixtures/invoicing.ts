@@ -105,7 +105,7 @@ export async function approveAndPostWithExemptions(
   return postInvoice(t, c.as('office'), invoice, location);
 }
 
-/** Seed a Checker approval that a historical invoice could have received before migration 0324. */
+/** Seed a Checker approval that a historical invoice could have received before migration 0543. */
 export async function approveLegacyInvoiceText(t: TestDb, c: InvoicingCo, invoice: string): Promise<void> {
   const checkId = await t.asAdmin(async (q) => {
     const who = c.as('office');
@@ -117,14 +117,16 @@ export async function approveLegacyInvoiceText(t: TestDb, c: InvoicingCo, invoic
   await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check($1, true)', [checkId]));
 }
 
-/** Reproduce a historical posting without its migration 0324 gate, inside this test database transaction. */
+/** Reproduce a historical posting before the statutory and ledger evidence triggers existed, inside this test database transaction. */
 export async function postLegacyInvoice(t: TestDb, who: UserCtx, invoice: string, location: string | null = null): Promise<number> {
   return t.asAdmin(async (q) => {
     await q('ALTER TABLE public.invoices DISABLE TRIGGER invoice_vat_exemption_required');
+    await q('ALTER TABLE public.invoices DISABLE TRIGGER invoice_document_vat_evidence');
     await q("SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [who.userId, who.companyId]);
     await q('SET LOCAL ROLE app_user');
     const rows = await q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]);
     await q('RESET ROLE');
+    await q('ALTER TABLE public.invoices ENABLE TRIGGER invoice_document_vat_evidence');
     await q('ALTER TABLE public.invoices ENABLE TRIGGER invoice_vat_exemption_required');
     return rows[0]!.v;
   });

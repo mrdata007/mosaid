@@ -758,12 +758,12 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     await expectLedgerClean(t, owner(c));
   });
 
-  it('L2 VTE-01: ledger-off sales post normally, then replay needs ledger-only proof at activation and resume', async () => {
+  it('L2 VTE-01: pre-0543 sales need ledger-only proof at activation and resume', async () => {
     const c = await fresh({ on: false });
     const draft = async (date: string) => {
       const invoice = await createInvoice(t, c.as('office'), c.p.customer, [rate0(10000)], date);
-      await approveInvoiceText(t, c, invoice);
-      await postInvoice(t, c.as('office'), invoice);
+      await approveLegacyInvoiceText(t, c, invoice);
+      await postLegacyInvoice(t, c.as('office'), invoice);
       return invoice;
     };
     const historical = await draft('2025-02-01'); // carried in, outside the replay gate
@@ -850,9 +850,9 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     await expect(val(c.as('office'), 'SELECT app.update_invoice_draft($1, NULL, NULL, $2::jsonb) AS v', [invoice, proof]))
       .rejects.toThrow('vat_exemption_out_of_scope');
     await expect(val(c.as('office'), 'SELECT app.request_invoice_check($1) AS v', [invoice]))
-      .rejects.toThrow('vat_exemption_out_of_scope');
+      .rejects.toThrow('vat_exemption_required');
     await expect(val(c.as('office'), 'SELECT app.post_invoice($1, $2, $3::jsonb) AS v', [invoice, null, proof]))
-      .rejects.toThrow('vat_exemption_out_of_scope');
+      .rejects.toThrow('vat_exemption_required');
     expect(await rows('SELECT exemption_kind FROM ledger_document_options WHERE target_id = $1', [line])).toEqual([{ exemption_kind: 'out_of_scope' }]);
     expect(await rows('SELECT vat_exemption_article, vat_exemption_reference FROM invoice_lines WHERE id = $1', [line]))
       .toEqual([{ vat_exemption_article: null, vat_exemption_reference: null }]);
@@ -865,8 +865,8 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     const [oldLine] = await invoiceLineIds(invoice);
     await setKind(c, oldLine!, 'out_of_scope');
     await t.asUser(c.as('office'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [invoice, JSON.stringify(lines)]));
-    await approveInvoiceText(t, c, invoice);
-    await postInvoice(t, c.as('office'), invoice);
+    await approveLegacyInvoiceText(t, c, invoice);
+    await postLegacyInvoice(t, c.as('office'), invoice);
 
     const [currentLine] = await invoiceLineIds(invoice);
     expect(currentLine).not.toBe(oldLine);

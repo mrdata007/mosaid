@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openPglite, type Db } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
-import { createTestDb } from '../src/testing.js';
+import { createTestDb, MIGRATIONS_DIR } from '../src/testing.js';
 
 let dir: string;
 let db: Db;
@@ -60,6 +60,27 @@ describe('migrate', () => {
     writeFileSync(join(dir, '0001_a.sql'), 'CREATE TABLE a (id int, x int);\n');
 
     await expect(migrate(db, dir)).rejects.toThrow('migration_changed');
+  });
+
+  it('upgrades the published L2 preview once and retains the original installation date', async () => {
+    const t = await createTestDb();
+    const version = '0324';
+    const originalL2 = '52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f';
+    const installed = () => t.db.query<{ checksum: string; installed: string }>(
+      'SELECT checksum, applied_at::text AS installed FROM schema_migrations WHERE version = $1', [version],
+    );
+    try {
+      const current = await installed();
+      await t.db.query('UPDATE schema_migrations SET checksum = $2 WHERE version = $1', [version, originalL2]);
+      expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([version]);
+      expect(await installed()).toEqual(current);
+      expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([]);
+
+      await t.db.query('UPDATE schema_migrations SET checksum = $2 WHERE version = $1', [version, '0'.repeat(64)]);
+      await expect(migrate(t.db, MIGRATIONS_DIR)).rejects.toThrow('migration_changed');
+    } finally {
+      await t.db.close();
+    }
   });
 
   it('CRLF line endings are not treated as a change', async () => {
