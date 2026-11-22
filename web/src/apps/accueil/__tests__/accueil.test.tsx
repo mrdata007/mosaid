@@ -44,7 +44,7 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
 }
 
 async function tileIds(): Promise<string[]> {
-  await screen.findByRole('list', { name: 'Chiffres du jour' });
+  await screen.findByRole('list', { name: 'Chiffres du jour', busy: false });
   return [...document.querySelectorAll('.o-accueil__grid [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
 }
 const tile = (id: string) => document.querySelector(`[data-tile="${id}"]`) as HTMLElement;
@@ -144,7 +144,7 @@ describe('logic', () => {
 
   it('cash without a typed bank balance: no bank line', () => {
     const [t] = homeTiles({ dashboard: { sales: null, bills: null, cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } } }, () => '/a/comptabilite/tableau-de-bord');
-    expect(t!.lines).toEqual([{ key: 'cashRegisters' }]);
+    expect(t!.lines).toEqual([{ key: 'cashRegisters' }, { key: 'bankMissing' }]);
   });
 
   it('B5: the cash tile only shows when its target opens for this person; the dashboard is asked by the codes that open it', () => {

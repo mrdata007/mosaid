@@ -201,3 +201,13 @@ a.o-accueil__tile:focus-visible {
     min-block-size: 0;
   }
 }
+
+[data-customer] .design-metrics [data-tile="cash"] [data-line="bankMissing"]:not(:first-child) {
+  position: static;
+  padding: 0;
+  border: 0;
+  visibility: visible;
+}
+@media (width < 48em), (pointer: coarse) {
+  .design-records a, .o-accueil__start { display: inline-flex; align-items: center; min-block-size: 44px; }
+}

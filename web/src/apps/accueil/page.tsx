@@ -109,6 +109,8 @@ function Line({ line }: { line: TileLine }) {
     switch (line.key) {
       case 'bank':
         return t('line.bank', { date: line.date ? formatDateValue(line.date) : '' });
+      case 'bankMissing':
+        return t('line.bankMissing');
       case 'cashRegisters':
         return t('line.cashRegisters');
       case 'cautions':
@@ -329,7 +331,7 @@ export function AccueilPage() {
   ].filter((q) => q !== false);
 
   const body = () => {
-    if (asked.some((q) => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4} />;
+    const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
     const failed = asked.filter((q) => q.isError);
     const s: Sources = {
       // a figure not asked stays undefined even if another screen cached it (no tile)
@@ -350,6 +352,7 @@ export function AccueilPage() {
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
+    if (tiles.length === 0 && pending) return <Loading rows={4} />;
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
     if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
     return (
@@ -363,14 +366,14 @@ export function AccueilPage() {
           </p>
         )}
         {showStubs() ? (
-          <ul className="o-accueil__grid" aria-label={t('tiles')}>
+          <ul className="o-accueil__grid" aria-busy={pending} aria-label={t('tiles')}>
             {tiles.map((tile) => (
               <TileView key={tile.id} tile={tile} />
             ))}
           </ul>
         ) : (
           <>
-            <ul className="o-accueil__grid design-metrics" aria-label={t('tiles')}>
+            <ul className="o-accueil__grid design-metrics" aria-busy={pending} aria-label={t('tiles')}>
               {headlineTiles.map((tile) => (
                 <TileView key={tile.id} tile={tile} />
               ))}
@@ -380,7 +383,7 @@ export function AccueilPage() {
                 <SalesPanel />
               </Suspense>
             )}
-            <ul className="o-accueil__grid design-other-tiles" aria-label={t('moreFigures')}>
+            <ul className="o-accueil__grid design-other-tiles" aria-busy={pending} aria-label={t('moreFigures')}>
               {tiles
                 .filter((tile) => !headlineTiles.includes(tile))
                 .map((tile) => (
