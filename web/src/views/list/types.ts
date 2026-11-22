@@ -47,6 +47,8 @@ export interface ColumnDef<Row> {
   width?: number;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
+  /** Extra context underneath the primary cell on a phone. */
+  phoneDetail?: ComponentType<{ row: Row }>;
   /** Only the value in the strong weight (e.g. totals), the cell keeps the normal weight. */
   emphasis?: boolean;
   /** The reference's text-info decoration on this cell (e.g. totals of confirmed orders, #0180a5). */

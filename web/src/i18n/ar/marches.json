@@ -131,6 +131,7 @@
     "stageLate": "مودَع (سُجّل متأخراً)"
   },
   "board": {
+    "heading": "تتبّع طلبات العروض",
     "moveRefused": "تم رفض النقل",
     "emptyTitle": "لا يوجد أي طلب عروض",
     "emptyHelp": "الصق رابط إعلان من بوابة marchespublics.gov.ma عبر زر «جديد»."

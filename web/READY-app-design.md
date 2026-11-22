@@ -14,7 +14,7 @@ The profile uses the member’s name and up to three upcoming activities. Existi
 
 ## Screenshot index
 
-The local branch `codex/app-design-reports` holds the full index and PNGs at `test-reports/app-design/`. The image and gallery commit is `41b23c3c`. Open `test-reports/app-design/modules/index.html` in that worktree for the illustrated module index. Each filename below exists under `{before,after,after-dark}/{fr,ar}/{desktop,phone}/`. This gives 32 requested before images, 32 matching after images and 32 dark-theme images. Twelve additional Accueil images show the reference dashboard in the same combinations.
+The local branch `codex/app-design-reports` holds the full index and PNGs at `test-reports/app-design/`. The image and gallery commit is `294a456a`. Open `test-reports/app-design/modules/index.html` in that worktree for the illustrated module index. Each filename below exists under `{before,after,after-dark}/{fr,ar}/{desktop,phone}/`. This gives 32 requested before images, 32 matching after images and 32 dark-theme images. Twelve additional Accueil images show the reference dashboard in the same combinations.
 
 | Screen | Filename |
 | --- | --- |
@@ -23,10 +23,12 @@ The local branch `codex/app-design-reports` holds the full index and PNGs at `te
 | Draft quote form | `quote.png` |
 | Posted invoice | `invoice.png` |
 | Stock overview | `stock.png` |
-| Tenders | `tenders.png` |
+| Tender list | `tenders.png` |
 | General settings | `settings.png` |
 | PIN dialog | `pin.png` |
 | Accueil dashboard | `accueil.png` |
+
+The Marchés publics board is also available as `tender-board.png` under each light and dark after directory. Its refreshed gallery image is `modules/live/marches/appels-offres.png`.
 
 Six additional launcher images in `icons/{fr,ar}/` show all 18 app icons on desktop and both ends of the scrollable grid on phone.
 
@@ -53,3 +55,11 @@ The approved implementation starts at `5dfd375d` on top of main `5c540503`. The 
 | Visual regression images | Compared all 299 screenshot baselines and visually reviewed and updated the 282 that changed in this round. The orders-list capture now waits for its first real row so a loading skeleton cannot become the approved list image. |
 
 The machine’s Node 24.22.3 time-zone data differs from the Casablanca dates assumed in four existing tests, also reproduced on clean main. The full Vitest result above uses Node 24.12.0 with tzdata 2025b. The app continues to use the runtime’s Casablanca time zone. The accessibility checks cover rendered views and keyboard behavior. A listening session with a French or Arabic screen-reader user remains unverified.
+
+## Marchés publics board and list
+
+The board puts the tender reference beside its deadline, the buyer above the contract description, the estimate in its own band and the document count in the footer. The list keeps the buyer, estimate and remaining time visible in the first cell on phones. Échéances and Recommandés open from either view. Back returns to the originating board or list with its query parameters.
+
+Reviewed and refreshed four board and list Playwright baselines. The prepared tender form kept its existing baselines. Axe reported zero text-contrast violations in the 16 French and Arabic captures, spanning both views, screen sizes and themes. Each capture fit the viewport. At 320 and 390 CSS px, all fully visible enabled buttons, links and inputs checked in both languages had 44 × 44 CSS px hit areas, including associated labels. The web unit suite passed all 1,956 tests. TypeScript and lint passed, and the production build measured 204.3 kB compressed on first load against the 250 kB budget.
+
+The full customer Playwright run finished with 537 first-attempt passes, one phone quote-activity screenshot passing on retry, and 32 project-specific skips. Both tender baseline journeys and the drag-and-drop check passed.
