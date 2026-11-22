@@ -167,7 +167,7 @@ describe('S4 Mes connexions IA', () => {
 
   it('none: the empty list', async () => {
     renderAt('/a/parametres/mes-connexions-ia', { first: [fixture(aiConnectionsMine, [])] });
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun assistant connecté')).toBeInTheDocument();
   });
 
   it('refused by the server: the error state, no rows', async () => {
