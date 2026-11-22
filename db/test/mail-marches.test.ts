@@ -121,8 +121,8 @@ describe('M2 deadlines this week (app.mail_m2_data)', () => {
   it("a recommended notice due this week, and the company's followed tender due this week", async () => {
     await admin(
       `INSERT INTO tenders (company_id, reference, buyer_name, object, nature, stage, submission_deadline, created_by)
-       VALUES ($1, 'AO-77/2026', 'Commune Test', 'Réfection de chaussée', 'travaux', 'preparation', now() + interval '1 day', $2)`,
-      [A.companyId, A.userIds.owner],
+       VALUES ($1, 'AO-77/2026', 'Commune Test', 'Réfection de chaussée', 'travaux', 'preparation', ($3::date + interval '12 hours') AT TIME ZONE 'Africa/Casablanca', $2)`,
+      [A.companyId, A.userIds.owner, today],
     );
     const v = (await asMailer<{ v: { items: { reference: string; deadline: string }[] } }>('SELECT app.mail_m2_data($1, $2, $3::date) AS v', [A.companyId, A.userIds.ventes, today]))[0]!.v;
     const refs = v.items.map((i) => i.reference);
