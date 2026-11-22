@@ -145,3 +145,11 @@
     gap: var(--o-jcard-btn-gap);
   }
 }
+
+/* A journal entry remains a readable link beside its amount at phone width. */
+[data-customer] .o-jcard :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
