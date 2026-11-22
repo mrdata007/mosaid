@@ -112,7 +112,7 @@ describe('VoiceChatSession', () => {
     expect(last().weak).toBe(false);
   });
 
-  it('server audio is played and shows "Said parle"; interrupted empties the playback at once', async () => {
+  it('server audio is played and shows "Mosaid IA parle"; interrupted empties the playback at once', async () => {
     const { ws, playback, last } = await live();
     ws.audio(2400);
     ws.audio(2400);
@@ -125,7 +125,7 @@ describe('VoiceChatSession', () => {
     expect(last().phase).toBe('listening');
   });
 
-  it('thinking shows "Said cherche…"; turn_complete goes back to listening once the queued audio has played', async () => {
+  it('thinking shows "Mosaid IA cherche…"; turn_complete goes back to listening once the queued audio has played', async () => {
     vi.useFakeTimers();
     const { ws, last } = await live();
     ws.text({ type: 'thinking' });

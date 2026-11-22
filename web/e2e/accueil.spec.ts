@@ -109,13 +109,14 @@ test.describe('M-AC-02 tiles open their list, start page', () => {
   });
 });
 
-test('the Said card has a single mic, asks before starting, and follows the banner on phone', async ({ page, isMobile }) => {
+test('the Mosaid IA card has a single mic, asks before starting, and follows the banner on phone', async ({ page, isMobile }) => {
   const seen = await mockApi(page, {
     first: [fixture(voiceChatStatus, { available: true, on: true, isOwner: true, monthSecondsLeft: 1200, daySecondsLeft: 300, busy: false, budgetBlocked: false }), ...accueilServer(OWNER)],
     permissions: OWNER,
   });
   await page.goto('/a/accueil/accueil?lang=ar');
-  const mic = page.getByRole('button', { name: 'تحدّث مع سعيد' });
+  await expect(page.getByRole('heading', { name: 'مساعدك الذكي', exact: true })).toBeVisible();
+  const mic = page.getByRole('button', { name: 'تحدّث مع مساعدك الذكي' });
   await expect(mic).toHaveCount(1);
   await expect(mic).toBeVisible();
   await expect(page.locator('.design-profile h2')).toHaveText('Samir Démo');
@@ -128,6 +129,7 @@ test('the Said card has a single mic, asks before starting, and follows the bann
   }
   await mic.click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('مساعدك الذكي');
   await expect(dialog).toContainText('Google');
   await dialog.getByRole('button', { name: 'إلغاء' }).click();
   await expect(dialog).toHaveCount(0);

@@ -4,17 +4,17 @@ Ali’s dashboard reference is implemented on Accueil. The desktop layout uses t
 
 Applications remains the opening grid unless the member chooses Accueil. The signed-in toolbar provides Home and Back on desktop and phone. A quote preview returns to the record, then to its filtered list. A direct record link has its own return path. Leaving an edited form uses the existing unsaved-changes guard. Arabic mirrors the rail, controls and back arrow. References and amounts retain their reading order.
 
-## Approved profile, Said AI and app-wide screens
+## Approved profile, Mosaid IA and app-wide screens
 
-At 1300 × 940 in French, the rail begins at x 22 and measures 228 px wide. The hero begins at (272, 116) and measures 699 × 168 px. The profile begins at (993, 116), 285 px wide. Said AI begins at (993, 429), below the profile, with receivables below it. The four figures start at y 306, the sales chart at y 480 and the deadlines table at y 819. This two-column arrangement incorporates Ali’s second reference. Arabic places the profile column at the left. At 390 CSS px wide, Said AI sits directly below the hero and above the figures.
+At 1300 × 940 in French, the rail begins at x 22 and measures 228 px wide. The hero begins at (272, 116) and measures 699 × 168 px. The profile begins at (993, 116), 285 px wide. Mosaid IA begins at (993, 429), below the profile, with receivables below it. The four figures start at y 306, the sales chart at y 480 and the deadlines table at y 819. This two-column arrangement incorporates Ali’s second reference. Arabic places the profile column at the left. At 390 CSS px wide, Mosaid IA sits directly below the hero and above the figures.
 
-The profile uses the member’s name and up to three upcoming activities. Existing permissions control record links. The Said AI card opens the existing voice conversation for eligible owners, with the consent notice, microphone states and settings in French and Arabic. All 18 live apps have purpose-specific symbols drawn on the hero’s indigo palette. Lists, forms, boards, shop-floor screens and dialogs share the customer shell and design tokens.
+The profile uses the member’s name and up to three upcoming activities. Existing permissions control record links. The assistant is called **Mosaid IA** in French and **مساعدك الذكي** in Arabic. The dashboard, consent notice, microphone states and voice settings use the localized name. The live voice uses the French name for French replies and the Arabic name for Arabic and Darija replies. All 18 live apps have purpose-specific symbols drawn on the hero’s indigo palette. Lists, forms, boards, shop-floor screens and dialogs share the customer shell and design tokens.
 
 [Open the standalone screen gallery](design-preview/index.html). It covers 264 module screens in 40 app groups. The reports edition includes 139 images of live screens across the 18 customer apps. The other 125 are bilingual design mockups, including 22 catalogue-only products. Each gallery entry has its own navigation address. The preview works independently of customer data and the gallery adds zero bytes to the app entry bundle.
 
 ## Screenshot index
 
-The local branch `codex/app-design-reports` holds the full index and PNGs at `test-reports/app-design/`. The image and gallery commit is `81c813d2`. Open `test-reports/app-design/modules/index.html` in that worktree for the illustrated module index. Each filename below exists under `{before,after,after-dark}/{fr,ar}/{desktop,phone}/`. This gives 32 requested before images, 32 matching after images and 32 dark-theme images. Twelve additional Accueil images show the reference dashboard in the same combinations.
+The local branch `codex/app-design-reports` holds the full index and PNGs at `test-reports/app-design/`. The image and gallery commit is `41b23c3c`. Open `test-reports/app-design/modules/index.html` in that worktree for the illustrated module index. Each filename below exists under `{before,after,after-dark}/{fr,ar}/{desktop,phone}/`. This gives 32 requested before images, 32 matching after images and 32 dark-theme images. Twelve additional Accueil images show the reference dashboard in the same combinations.
 
 | Screen | Filename |
 | --- | --- |

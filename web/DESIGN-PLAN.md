@@ -4,7 +4,7 @@
 
 Each live app uses its own recognisable symbol on the same indigo gradient as the Accueil hero. The app grid and the navigation rail share that symbol and label. Lists, forms, boards, settings, field tools and dialogs retain their existing routes, permissions and actions.
 
-On desktop, the second dashboard reference places the profile gradient at the top of the trailing column. The signed-in member’s profile and upcoming activities occupy that panel. A separate Said AI card below it opens the existing owner voice experience. On phones, Said AI follows the hero, before the figures. Arabic mirrors the columns and gradient accents.
+On desktop, the second dashboard reference places the profile gradient at the top of the trailing column. The signed-in member’s profile and upcoming activities occupy that panel. A separate Mosaid IA card below it opens the existing owner voice experience. On phones, Mosaid IA follows the hero, before the figures. Arabic mirrors the columns and gradient accents.
 
 The review gallery covers every action registered in the ERP and the additional catalogue-only products. Hidden modules and unbuilt products have standalone, bilingual design mockups with sample records. The reports edition includes an actual French desktop capture of each live action. The implementation and gallery source belong on `codex/app-design`. The screenshots stay on the local `codex/app-design-reports` branch.
 
@@ -29,7 +29,7 @@ The desktop reference has a light presentation. Dark mode uses the same geometry
 
 ## What to carry over from mosaid.ma
 
-The home page uses bright indigo for its facts band and deep indigo for Said. Tarifs pairs white outlined cards with a quiet grey-lilac ground, then switches to a deep band for the trial section. Archivo’s wider headings and the round-ended line drawings are especially recognisable. Use those cues where staff orient themselves. Reserve most of a list or form for the work. Use the two indigos as the gradient stops in the dashboard banner and contextual rail tile. Keep the launcher title in the utility header.
+The home page uses bright indigo for its facts band and deep indigo for Mosaid IA. Tarifs pairs white outlined cards with a quiet grey-lilac ground, then switches to a deep band for the trial section. Archivo’s wider headings and the round-ended line drawings are especially recognisable. Use those cues where staff orient themselves. Reserve most of a list or form for the work. Use the two indigos as the gradient stops in the dashboard banner and contextual rail tile. Keep the launcher title in the utility header.
 
 The pricing plan specifies 1 px card edges, 8–11 px control corners, 16–22 px card corners and much more space around whole sections than between related details. Scale the section spacing down for a working screen. The polish review also flags sticky bars merging into white content, menu headers covering the first item, unequal field heights and Arabic line breaks. Give the app bar an opaque surface and an edge, let field labels wrap and check both scripts at the narrowest width. [Landing home](../landing/index.html) · [Tarifs](../landing/tarifs.html) · [Landing tokens](../landing/styles.css) · [Polish review](../landing/PLAN-polish.md) · [Pricing design](../landing/PLAN-tarifs.md)
 
@@ -142,4 +142,4 @@ Use a dedicated grid destination inside the signed-in shell (proposed `/apps` re
 
 From `web/`, run the full Vitest suite (`npm test`), `npm run lint`, `npm run build` and the existing Playwright suites (`npm run e2e`, `e2e:api`, `e2e:replica`, `e2e:admin` and the imports/recommendations configs). Record unique results and overlapping runs separately. The build measures the entry JS plus all transitive static imports, gzipped. Keep first load below 250 kB and record the measured value. Write `web/READY-app-design.md` with base and result commits, the screenshot index, review findings, pass/fail/skip counts per suite and the bundle figure.
 
-The lead and Ali approved implementation in the task thread. The follow-up also approved the profile and Said AI cards, role-specific app symbols and the demo-only mockups.
+The lead and Ali approved implementation in the task thread. The follow-up also approved the profile and Mosaid IA cards, role-specific app symbols and the demo-only mockups.
