@@ -11,9 +11,19 @@ ALTER FUNCTION app.ubl_has_holdback(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.ubl_has_holdback(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.ubl_has_holdback(uuid) TO app_user;
 
--- The ledger installation owns the certificate register. A main-only installation has no certificates.
-CREATE FUNCTION app.ubl_ras_certificates(p_invoice uuid) RETURNS jsonb
+-- The native ledger RLS policy controls access to certificates. Check the visible row count
+-- against the complete tenant-scoped set so a restricted export cannot overstate the payable.
+CREATE FUNCTION app.ubl_ras_complete(p_invoice uuid,p_visible integer) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
+BEGIN
+  PERFORM app.require_permission('sales.view');
+  IF to_regclass('public.ledger_vat_withholdings') IS NULL THEN RETURN p_visible=0; END IF;
+  RETURN (SELECT count(*)=p_visible FROM public.ledger_vat_withholdings w
+    WHERE w.company_id=app.current_company_id() AND w.invoice_id=p_invoice AND w.cancelled_on IS NULL);
+END $$;
+
+CREATE FUNCTION app.ubl_ras_certificates(p_invoice uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,app,public,pg_temp AS $$
 DECLARE certificates jsonb;
 BEGIN
   PERFORM app.require_permission('sales.view');
@@ -22,12 +32,13 @@ BEGIN
     'withheldOn',w.withheld_on,'amountCentimes',w.amount_centimes) ORDER BY w.withheld_on,w.id),'[]'::jsonb)
     INTO certificates FROM public.ledger_vat_withholdings w
     WHERE w.company_id=app.current_company_id() AND w.invoice_id=p_invoice AND w.cancelled_on IS NULL;
-  IF jsonb_array_length(certificates)>0 THEN PERFORM app.require_permission('ledger.view'); END IF;
+  IF NOT app.ubl_ras_complete(p_invoice,jsonb_array_length(certificates)) THEN RAISE EXCEPTION 'forbidden_role'; END IF;
   RETURN certificates;
 END $$;
+ALTER FUNCTION app.ubl_ras_complete(uuid,integer) OWNER TO app_owner;
 ALTER FUNCTION app.ubl_ras_certificates(uuid) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app.ubl_ras_certificates(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.ubl_ras_certificates(uuid) TO app_user;
+REVOKE ALL ON FUNCTION app.ubl_ras_complete(uuid,integer),app.ubl_ras_certificates(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.ubl_ras_complete(uuid,integer),app.ubl_ras_certificates(uuid) TO app_user;
 
 CREATE FUNCTION app.invoice_ubl_source(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,app,public,pg_temp AS $$
