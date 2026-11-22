@@ -261,12 +261,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     </div>
   );
 
+  const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" data-form={def.key}>
+    <div className="o-form-view" data-form={def.key} data-action-labels={showActionLabels || undefined}>
       <ControlPanel
         start={
           <>
-            {!def.createStub ? (
+            {!def.createStub && (!isNew || !showActionLabels) ? (
               <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>
@@ -312,12 +313,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>
-                    <SaveIcon />
-                    {def.key === 'crm.opportunity.form' && <span>{t('form.save')}</span>}
+                    <SaveIcon />{showActionLabels && <span>{t('form.save')}</span>}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
-                    <RefreshIcon />
-                    {def.key === 'crm.opportunity.form' && <span>{t('form.discard')}</span>}
+                    <RefreshIcon />{showActionLabels && <span>{t('form.discard')}</span>}
                   </button>
                 </span>
               </div>
