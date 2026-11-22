@@ -1,4 +1,28 @@
 {
+  "aiEmpty": {
+    "mine": "Aucun assistant connecté",
+    "team": "Aucune connexion à un assistant",
+    "log": "Aucune activité des assistants",
+    "help": "Les connexions apparaissent ici après autorisation depuis votre assistant.",
+    "logHelp": "Les actions de vos assistants apparaîtront ici après leur première utilisation."
+  },
+  "roleChoiceHelp": "Vous pouvez attribuer les rôles dont vous possédez tous les droits. Pour un rôle absent, par exemple Finance, adressez-vous au propriétaire.",
+  "roleNames": {
+    "owner": "Propriétaire",
+    "admin": "Administrateur",
+    "checker": "Vérification",
+    "worker": "Atelier",
+    "rep": "Commercial",
+    "driver": "Chauffeur",
+    "office": "Bureau",
+    "Achats": "Achats",
+    "Ventes": "Ventes",
+    "Finance": "Finance",
+    "RH": "Ressources humaines",
+    "Magasin": "Magasin",
+    "Production": "Production",
+    "Chef de chantier": "Chef de chantier"
+  },
   "app": "Paramètres",
   "menu": {
     "general": "Paramètres généraux",
