@@ -11,6 +11,11 @@ INSERT INTO public.ledger_extra_accounts (code, name, cash_close_kind) VALUES
   ('6589', 'Autres charges non courantes', 'shortage'),
   ('7589', 'Autres produits non courants', 'surplus');
 
+-- [Verify] This provisional leaf is available for explicit account setup under art. 117.
+-- The default RAS rule and historical entries keep their current account.
+INSERT INTO public.ledger_extra_accounts (code, name) VALUES
+  ('34553', 'État – RAS de TVA subie (art. 117)');
+
 -- The ordinary chart seed applies the account flag on insertion for new companies.
 CREATE OR REPLACE FUNCTION app._seed_ledger_accounts(p_company uuid) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER
@@ -42,6 +47,14 @@ SELECT p.company_id, x.code, x.name, p.id, true, x.cash_close_kind = 'shortage'
 ON CONFLICT (company_id, code) DO UPDATE
   SET is_non_deductible = excluded.is_non_deductible
   WHERE a.is_non_deductible IS DISTINCT FROM excluded.is_non_deductible;
+
+-- Preserve a company's own account when this code is already occupied.
+INSERT INTO public.ledger_accounts (company_id, code, name, parent_id, technical)
+SELECT p.company_id, x.code, x.name, p.id, true
+  FROM public.ledger_extra_accounts x
+  JOIN public.ledger_accounts p ON p.code = left(x.code, length(x.code) - 1)
+ WHERE x.code = '34553'
+ON CONFLICT (company_id, code) DO NOTHING;
 
 -- Private, append-only link between a supporting OD entry and just one cash observation.
 -- The accountant uses the existing manual journal workflow and its permission and PIN.
