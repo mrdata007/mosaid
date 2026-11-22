@@ -1,0 +1,51 @@
+# READY — Ledger L2 first tranche
+
+**SHIP for independent lead review of the eight changes in migrations 0319–0324.** The overall ledger remains on hold at 0318.
+
+| Review detail | Value |
+|---|---|
+| Branch | `codex/ledger-l2` |
+| Base | `claude/ledger-vat-fix` at `23bd7f23`, including the two decisions from `codex/ledger-final` |
+| Code under review | `6c43a442` |
+| Migrations | 0319–0324 |
+
+### What changed
+
+| Migration | Operation and accounting result |
+|---|---|
+| 0319 | CAI-01 keeps each count discrepancy in 3497 or 4497. A supporting manual journal entry can reference that individual count. Fiscal year close transfers the unexplained remainder to 6589 for a shortage or 7589 for a surplus before determining the year's result. Reopening reverses it. 6589 carries the IS non-deductible flag. |
+| 0319 | The chart seeds 6589, 7589 and provisional 34553. A company can explicitly select 34553 for Article 117 RAS. Existing RAS rules, issued entries and custom 34553 accounts retain their identity and history. The ledger plan's `[Verify]` register records the names and uses requiring accountant confirmation. |
+| 0320 | On the supplier credit form, the operator selects return or off-invoice discount and links the original bill and lines where required. The Checker sees the treatment and a change requires fresh approval. Ordinary bill responses keep their fields. Older credit approvals show a requested reason only when the snapshot captured it. ACH-03 credits 6119 for 611x, 6129 for 612x and 6149 for 613x/614x. ACH-04 credits the original 23xx asset. Commercial discounts leave stock quantity and CMUP unchanged. |
+| 0321 | With the ledger active, confirming an expense requires an explicit category-to-CGNC mapping. Before activation, normal expense confirmation stays available. Dry-run, activation and resume validate the expenses entering the books. An accountant can prepare the category mapping through `ledger.rule_save`. For a previously confirmed expense that has no category, a per-expense mapping supplies an accounting destination without editing the source and freezes after posting. |
+| 0322 | The supplier fiche records the tax regularity certificate's issue date and alerts when it is missing or expired. The expiry day is six calendar months after issue, using the Casablanca business date and the last valid day of the target month. |
+| 0323 | Voluntary destruction requires the authority's PV number, date and uploaded scan. It posts a single terminal withdrawal at CMUP and retains the evidence with company and stock-location access controls. PV uploads use the standard five-argument file registration function with a stock posting permission check. The existing damaged-stock transfer remains reversible. |
+| 0324 | A 0% sale in an active ledger requires Article 91, 92 or 94 and a reference per exempt line. The Checker sees changes to the legal text before posting. A linked credit takes the original basis. Ledger-off sales can post normally. Activation and resume identify incomplete sales entering the books. Authorized accountants can record documentary proof against an already issued line without altering its text or folio. |
+| Web | The décompte and payment screens distinguish retention of guarantee in 3423 from VAT withheld against a certificate under Article 117, in French and Arabic. |
+
+### Verification and release decisions
+
+- Astra reviewed the eight changes through `6c43a442`. All L2 checks passed. The six timezone assertions below also fail on the base `23bd7f23` and constitute the agreed test exception.
+- An upgrade of a populated 0317 fixture preserved its posted sources, journal entries and stored declaration. All 23 existing `_ledger_vat_*` definitions had identical hashes. On a second fixture, a missing expense mapping and missing sales proof each rolled back activation. Adding the correct evidence let the same books start successfully on both PGlite and PostgreSQL 16.
+- On an explicitly out-of-scope 0% sale, activation identifies the invoice and line. A truly out-of-scope sale needs a decision from the lead and accountant before it can enter these books. An accountant who establishes that the original classification was mistaken can record a documented correction. The old classification and attribution remain in the audit history.
+- The separate 0318 review at code `4df08c0a` is **STOP**. Its original late-allocation reproduction passes. An unchanged month can still gain or lose deductible VAT, and upgrading previously filed periods can block the next declaration. [0318 review](https://github.com/mrdata007/mosaid/blob/74e34feb/docs/reviews/ledger-review-codex.md#0318-re-review--stop-at-4df08c0a).
+- The non-deductible VAT categories, payment modes 1–7 for the relevé and XML, post-declaration lock, monthly CA/TVA reconciliation, and 7,200 DH cash case await a 0318 SHIP. The dedicated XML export also needs the official XSD or a real exported sample specified in the lead's notes.
+
+### Package results
+
+| Suite | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Contract | 228 | 0 | 0 |
+| DB, PGlite | 2,501 | 0 | 46 |
+| DB, PostgreSQL 16.16 | 2,546 | 0 | 1 |
+| API, PGlite | 1,910 | 2 timezone fixtures | 11 |
+| API, PostgreSQL 16.16 | 1,919 | 2 timezone fixtures | 2 |
+| Web | 1,982 | 4 timezone fixtures | 1 |
+| Web with the upstream portable dates in a disposable checkout | 1,986 | 0 | 1 |
+
+The contract, DB, API and web TypeScript checks passed. Web lint passed. The Checker suite passed all 50 cases, including pending and historical reviews in French and Arabic. The upload, stock and registry checks passed 33/33 in the API and 7/7 in the DB on both engines.
+
+### Reproducing the checks
+
+- In each package, run its standard test script. Run DB and API once with `TEST_DATABASE_URL` unset and again against a disposable PostgreSQL 16 database. The web and contract suites are engine-independent.
+- Cash and evidence coverage is in `db/test/ledger-cash-differences.test.ts`, `db/test/cgnc-chart.test.ts` and `db/test/stock-destruction-pv.test.ts`. Supplier and sales coverage is in `db/test/partners.test.ts`, `db/test/ledger-purchases.test.ts`, `db/test/ledger-sales.test.ts` and `db/test/ledger-activation.test.ts`. API tests exercise real posting, uploads, permissions, duplicate requests, the Checker and the ledger switch.
+- The local runtime's timezone dataset is `2026e`. Four web assertions and two API assertions assume a different Casablanca offset for hard-coded 2026 instants. Each failed on the untouched `23bd7f23` base. An isolated checkout with only the six upstream fixture changes passed the affected tests. The two complete API files passed 24/24 on each engine. [Upstream portable fixtures](https://github.com/mrdata007/mosaid/commit/81c6d549)
