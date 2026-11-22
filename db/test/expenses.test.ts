@@ -19,6 +19,7 @@ import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { useAndConfirm } from './fixtures/estimate.js';
 import { acceptPendingSteps } from './fixtures/steps.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 let B: SeededCompany;
@@ -59,6 +60,7 @@ async function fresh(basis: 'ttc' | 'ht' = 'ttc'): Promise<Co> {
       ),
     )
   )[0]!.id;
+  await mapFixtureExpenseCategory(t, as('owner'), category);
   return { co, cat, p, as, register, category };
 }
 
@@ -203,7 +205,7 @@ describe('confirmation (admin)', () => {
   it('cash above the register balance -> insufficient_cash, nothing confirmed', async () => {
     const id = await propose(c.as('driver'), { total_centimes: 76001, vat_centimes: 0 });
     await expect(
-      confirm(c.as('admin'), id, { expense_date: '2025-03-11', paid_from: 'cash', cash_register_id: c.register }),
+      confirm(c.as('admin'), id, { expense_date: '2025-03-11', paid_from: 'cash', cash_register_id: c.register, category_id: c.category }),
     ).rejects.toThrow('insufficient_cash');
     expect(await expense(id)).toMatchObject({ status: 'proposed', number: null });
     expect(await balance(c.register)).toBe(76000);

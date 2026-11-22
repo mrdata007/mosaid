@@ -1,16 +1,11 @@
--- L2 DEP-02 option A. Every confirmation in an activated company's books must have a category
--- mapped to a postable CGNC account. Drafts and historical confirmations remain as recorded.
+-- L2 DEP-02 option A. A new confirmation requires a category mapped to a postable CGNC
+-- account, including before ledger activation. Drafts and historical confirmations stay as recorded.
 -- The original function and its idempotent wrapper share this status transition.
 CREATE FUNCTION app.tg_expense_confirmation_account() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.ledger_settings s
-                    WHERE s.company_id = NEW.company_id AND s.books_start IS NOT NULL) THEN
-      RETURN NEW;
-    END IF;
-
     -- A company-wide default is not an explicit mapping. Hold the selected mapping until the
     -- ledger builder posts, so a concurrent removal cannot make it fall back to the default.
     PERFORM 1

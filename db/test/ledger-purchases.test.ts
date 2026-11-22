@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedPartners, type Role, type SeededCatalog, type SeededCompany, type SeededPartners } from '../src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -370,6 +371,7 @@ describe('locked month, off, rejected', () => {
   it('ledger off: confirmed, no entry, no source-event row; rejected bill / rejected expense: nothing', async () => {
     const id = await bill(O, 120000, 20000, [goodsLine(O, 120000, 20000)]);
     expect(await entryOf(O.co.companyId, 'supplier_invoice', id)).toBeNull();
+    await mapFixtureExpenseCategory(t, O.as('owner'), O.category);
     const ex = await confirmExpense(O, expenseFields(O));
     expect(await entryOf(O.co.companyId, 'expense', ex)).toBeNull();
     expect(await countEntries(O.co.companyId)).toBe(0);
@@ -488,6 +490,7 @@ describe('expenses', () => {
 describe('cancel without a confirm entry', () => {
   it('pre-start expense cancelled after go-live: nothing posted, purchase_vat stays 0', async () => {
     const E = await fresh({ on: false });
+    await mapFixtureExpenseCategory(t, E.as('owner'), E.category);
     const id = await confirmExpense(E, expenseFields(E, { expense_date: '2025-01-10' }));
     await ledgerOn(t, E.co.companyId, '2025-02-01');
     await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'erreur')`, [id]));

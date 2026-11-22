@@ -29,6 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedPartners, type Role, type SeededCatalog, type SeededCompany, type SeededPartners } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, chairLine, seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { createMappedFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -374,6 +375,7 @@ interface ExpCo {
   p: SeededPartners;
   as: (role: Role) => UserCtx;
   register: string;
+  category: string;
 }
 
 async function expenseCo(): Promise<ExpCo> {
@@ -384,7 +386,8 @@ async function expenseCo(): Promise<ExpCo> {
   const p = await seedPartners(t, co);
   const register = await val<string>(as('admin'), `SELECT app.create_cash_register('Caisse')::text AS v`);
   await t.asUser(as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 100000, '2025-01-01')`, [register]));
-  return { co, cat, p, as, register };
+  const category = await createMappedFixtureExpenseCategory(t, as('owner'));
+  return { co, cat, p, as, register, category };
 }
 
 async function confirmedExpense(c: ExpCo, fields: object): Promise<string> {
@@ -393,7 +396,7 @@ async function confirmedExpense(c: ExpCo, fields: object): Promise<string> {
     'test/ticket.jpg',
     JSON.stringify({ total_centimes: 24000, vat_centimes: 4000 }),
   ]);
-  await t.asUser(c.as('admin'), (q) => q('SELECT app.confirm_expense($1, $2::jsonb)', [id, JSON.stringify(fields)]));
+  await t.asUser(c.as('admin'), (q) => q('SELECT app.confirm_expense($1, $2::jsonb)', [id, JSON.stringify({ category_id: c.category, ...fields })]));
   return id;
 }
 

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -66,6 +67,7 @@ beforeAll(async () => {
       q<{ id: string }>(`INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Carburant', 'icons/fuel.svg') RETURNING id::text AS id`, [A.companyId]),
     )
   )[0]!.id;
+  await mapFixtureExpenseCategory(t, as(A, 'owner'), category);
 });
 afterAll(async () => {
   await t.db.close();
@@ -78,7 +80,11 @@ describe('confirm_expense_once / cancel_expense_once', () => {
     const before = await balance(reg);
     expect(await confirmOnce(admin(), ev, id)).toBe(id);
     expect(await balance(reg)).toBe(before - 24000);
+    await t.asUser(as(A, 'owner'), (q) =>
+      q("SELECT app.save_ledger_rule('expense_default', 'expense_category', $1, NULL, NULL, true)", [category]),
+    );
     expect(await confirmOnce(admin(), ev, id)).toBe(id);
+    await mapFixtureExpenseCategory(t, as(A, 'owner'), category);
     expect(await balance(reg)).toBe(before - 24000);
     await expect(confirmOnce(admin(), ev, id, { ...FIELDS(), total_centimes: 24001 })).rejects.toThrow('invalid_event');
     await expect(cancelOnce(admin(), ev, id)).rejects.toThrow('invalid_event');

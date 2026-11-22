@@ -97,11 +97,21 @@ afterAll(async () => {
 });
 
 describe('expenses.*', () => {
-  it('confirm: right role works, replay -> same id and one cash movement, other content -> invalid_event', async () => {
+  it('refuses an unmapped category with the ledger off, then confirms after setup and replays only once', async () => {
     const id = await proposed();
     const ev = randomUUID();
     const before = await balance(reg);
-    const a = await data<{ id: string }>('expenses.confirm', admin(), { clientEventId: ev, expenseId: id, fields: FIELDS() });
+    const body = { clientEventId: ev, expenseId: id, fields: FIELDS() };
+    expect(await op('expenses.confirm', admin(), body))
+      .toEqual({ status: 409, body: { code: 'expense_category_account_required' } });
+    expect(await balance(reg)).toBe(before);
+    expect(await data('expenses.get', admin(), { id })).toMatchObject({ status: 'proposed', number: null });
+    const accountId = (await t.asAdmin((q) => q<{ id: string }>(
+      "SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '6145'", [L.co.companyId],
+    )))[0]!.id;
+    await data('ledger.rule_save', tok(L, 'owner'), { key: 'expense_default', scopeType: 'expense_category', scopeId: category, accountId });
+
+    const a = await data<{ id: string }>('expenses.confirm', admin(), body);
     expect(a.id).toBe(id);
     expect(await balance(reg)).toBe(before - 24000);
     const b = await data<{ id: string }>('expenses.confirm', admin(), { clientEventId: ev, expenseId: id, fields: FIELDS() });
