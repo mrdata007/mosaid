@@ -124,7 +124,6 @@ const app = buildServer({
   },
   pins: makePinHasher(pepper, { cost: 1024 }),
 });
-await app.listen({ host: '127.0.0.1', port: PORT });
 
 // A second device of the owner (a phone, Bearer): the browser will revoke it, a step-up operation.
 const phoneCode = await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e phone' });
@@ -182,4 +181,6 @@ for (const label of ['dashboard A', 'dashboard B']) {
   dashboardCodes.push(await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.finance, isShop: false, label }));
 }
 writeFileSync(STATE_FILE, JSON.stringify({ dashboardCodes, webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode }));
+// Readiness probes use the same connection as the fixture. Listen only after seeding commits.
+await app.listen({ host: '127.0.0.1', port: PORT });
 console.log(`real API ready on ${PORT}`);
