@@ -71,6 +71,7 @@
     "delete": "Supprimer"
   },
   "form": {
+    "nonnegativePrice": "Saisissez un prix de zéro ou plus.",
     "positiveQuantity": "Saisissez une quantité supérieure à zéro.",
     "save": "Enregistrer manuellement",
     "discard": "Ignorer les changements",
