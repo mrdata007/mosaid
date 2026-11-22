@@ -30,7 +30,6 @@ const invoiceBadge = (r: { invoiceStatus: string; status: string }): Badge =>
 export const COMMANDES_LIST = defineList({
   op: ordersList,
   key: 'ventes.commandes.list',
-  phoneCards: true,
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: 'ventes:commandes.columns.number', widget: 'text', value: (r) => r.displayNumber, sort: 'number', strong: true, width: 110 }, // BC-2026-0211 (as the Devis list, W10c)
