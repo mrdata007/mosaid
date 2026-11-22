@@ -1,6 +1,6 @@
 // A form screen is data too (plan W11): a FormDef says which fields, lines, buttons, steps and totals a
 // record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
 import type { PermissionCode } from '../../apps/permissions';
@@ -17,7 +17,13 @@ export interface Option {
 
 /** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
 export interface Many2OneSource {
-  useOptions: (text: string) => { options: Option[]; loading: boolean };
+  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey };
+  useOptions: (text: string, onCreated: (option: Option) => void) => {
+    options: Option[];
+    loading: boolean;
+    openCreate?: (name: string) => void;
+    dialog?: ReactNode;
+  };
 }
 
 export interface FieldDef<D, R> {
@@ -58,6 +64,9 @@ export interface LineColumn<L> {
   id: string;
   labelKey: LabelKey;
   widget: 'many2one' | 'char' | 'number' | 'money' | 'selection' | 'amount';
+  positive?: boolean;
+  /** Prices may be zero, but cannot be negative on a purchase order. */
+  nonnegativePrice?: boolean;
   get: (line: L) => unknown;
   set?: (line: L, value: unknown) => L;
   /** This cell is read-only on this line (e.g. the item of an invoice line made from an order line: the server keeps it). */
@@ -169,9 +178,9 @@ export interface PreviewLine {
  * figure is the record's (the database's); the official file stays the server's PDF.
  */
 export interface PreviewDef<R> {
-  pdf: 'quote' | 'order' | 'purchase_order';
+  pdf: 'quote' | 'order' | 'purchase_order' | 'invoice';
   /** The document's name: "Devis", "Bon de commande". */
-  docKey: LabelKey;
+  docKey: LabelKey | ((rec: R) => LabelKey);
   /** The label before the partner's name (default "Client"; a purchase order: "Fournisseur"). */
   partyKey?: LabelKey;
   /** The printed number, or null (a draft has none: it carries the draft mark instead). */

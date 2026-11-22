@@ -1,6 +1,7 @@
 // Editable lines inside the sheet (catalogue V-03 §5): one row per line, cells edited in place, a trash
 // per row, "Ajouter un produit" under the rows. Line amounts are the server's (shown once saved).
-import { useState, type ReactNode } from 'react';
+import { parseMoney, parseQty } from './parse';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -18,6 +19,7 @@ const noMark = () => null;
 function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string }) {
   const { t } = useTranslation('views');
   const label = useLabel();
+  const errorId = useId();
   const shared = (col.useOptions ?? noOptions)();
   const own = (col.useLineOptions ?? noLineOptions)(line);
   const options = own ?? shared;
@@ -75,8 +77,14 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
     default: {
       const s = typeof v === 'string' ? v : '';
       if (ro) return col.widget === 'number' || col.widget === 'money' ? <bdi dir="ltr">{display ?? s}</bdi> : <span>{display ?? s}</span>;
+      const entered = s.trim() !== '';
+      const invalidQty = col.positive && entered && (parseQty(s) ?? 0) <= 0;
+      const invalidPrice = col.nonnegativePrice && entered && (parseMoney(s) ?? -1) < 0;
+      const message = invalidQty ? t('form.positiveQuantity') : invalidPrice ? t('form.nonnegativePrice') : null;
       return (
-        <input
+        <><input
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? errorId : undefined}
           className="o-field__input"
           aria-label={name}
           dir={col.widget === 'number' || col.widget === 'money' ? 'ltr' : undefined}
@@ -84,6 +92,8 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
           value={s}
           onChange={(e) => set(e.target.value)}
         />
+          {message && <small id={errorId} className="o-field__error" role="alert">{message}</small>}
+        </>
       );
     }
   }

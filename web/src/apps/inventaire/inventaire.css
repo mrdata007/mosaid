@@ -192,3 +192,12 @@ html[data-customer] .o-opcard :is(.o-opcard__title, .o-opcard__link, .o-opcard__
 html[data-customer] .o-opcard__title svg { inline-size: 20px; block-size: 20px; }
 html[data-customer] .o-opcards { gap: 12px; padding: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 html[data-customer] .o-opcard { margin: 0; padding: 16px; }
+[data-customer] .o-opcard__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+[data-customer] .o-opcard__title svg { inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
+.o-opcard[data-operation="receipts"] .o-opcard__title svg { color: var(--mo-success); }
+.o-opcard[data-operation="deliveries"] .o-opcard__title svg { color: var(--mo-warning); }
+.o-stock-access { margin: var(--mo-s-3) var(--design-gap); }

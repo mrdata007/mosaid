@@ -9,6 +9,7 @@ import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
+import { usePlan } from '../plan/context';
 import { loadedScreens, screensOf } from './app-screens';
 
 export interface Crumb {
@@ -64,6 +65,10 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const location = useLocation();
   const navigate = useNavigate();
   const label = useLabel();
+  const ownerFilters = usePlan()?.isOwner ? action.ownerFilters : undefined;
+  const selectedAction = useMemo(() => ownerFilters && action.list
+    ? { ...action, list: { ...action.list, search: { ...action.list.search, defaultFilters: ownerFilters } } }
+    : action, [action, ownerFilters]);
   const state = useMemo(() => parseViewState(params), [params]);
   const view = state.view && (action.views as string[]).includes(state.view) ? (state.view as ViewType) : (action.views[0] ?? null);
   const base = `/a/${app.id}/${actionId}`;
@@ -92,8 +97,8 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   const title = label(action.titleKey);
   const value = useMemo<ActionValue>(() => {
     const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
-    return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
-  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
+    return { app, actionId, action: selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
+  }, [app, actionId, selectedAction, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
