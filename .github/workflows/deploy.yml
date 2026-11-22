@@ -1,6 +1,6 @@
 # Mosaid deploy: the same steps the lead ran by hand (docs: STATUS.md "Deploy procedure").
-# It only starts by hand (Actions > Deploy > Run workflow) and waits for Ali's approval:
-# the "production" environment has Ali as required reviewer (GitHub > Settings > Environments).
+# It only starts by hand (Actions > Deploy > Run workflow) and ONLY when Ali (mrdata007) clicked it:
+# the first step refuses any other account (the free plan has no required-reviewer rule).
 # Secrets (GitHub > Settings > Secrets and variables > Actions, environment "production"):
 #   DEPLOY_SSH_KEY      private key of a deploy-only key pair (its public key is on the server)
 #   DEPLOY_HOST         the server address
@@ -29,6 +29,11 @@ jobs:
     environment: production
     timeout-minutes: 45
     steps:
+      - name: Only Ali can deploy
+        if: github.actor != 'mrdata007' || github.triggering_actor != 'mrdata007'
+        run: |
+          echo "Deploys are started by Ali (mrdata007) only. This run was started by ${{ github.triggering_actor }}."
+          exit 1
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
