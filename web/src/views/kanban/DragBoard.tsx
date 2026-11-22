@@ -20,6 +20,8 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { showStubs } from '../replica';
 import './dragboard.css';
 
 export interface BoardColumn<T> {
@@ -100,12 +102,13 @@ function DraggableCard({ id, column, disabled, children }: { id: string; column:
 }
 
 function Column({ id, head, top, folded, label, children }: { id: string; head: ReactNode; top?: ReactNode; folded?: boolean; label: string; children: ReactNode }) {
+  const { t } = useTranslation('views');
   const { setNodeRef, isOver } = useDroppable({ id: `col:${id}`, data: { column: id, itemId: null } });
   return (
     <section ref={setNodeRef} className="o-dragboard__column" data-folded={folded || undefined} data-over={isOver || undefined} aria-label={label}>
       {head}
       {top}
-      {!folded && <div className="o-dragboard__cards">{children}</div>}
+      {!folded && <div className="o-dragboard__cards">{Array.isArray(children) && !children.length && !showStubs() ? <p className="o-dragboard__empty">{t('kanban.emptyStage')}</p> : children}</div>}
     </section>
   );
 }

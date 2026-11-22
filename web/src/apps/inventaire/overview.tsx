@@ -5,13 +5,14 @@
 // (never a 0). Odoo's per-warehouse cards: our operation types are not per depot (gaps I-00); the subtitle is
 // the company's default depot. The ⋮ menu, Manufacturing / PdV cards and the search are stubs.
 // GW5: the Retours card (after Livraisons, as the reference's): the bons de retour, "N À traiter" = drafts.
-import { deliveriesList, deliveryReturnsList, locationsList, receiptsList } from '@erp/contract';
-import { Link } from 'react-router';
+import { deliveriesList, deliveryReturnsList, locationsList, receiptsList, stockMoves } from '@erp/contract';
+import { Link, useLocation } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
@@ -100,6 +101,38 @@ function Card({ card, depot }: { card: OpCard; depot: string }) {
   );
 }
 
+function RecentMovements() {
+  const label = useLabel();
+  const location = useLocation();
+  const movements = useOp(stockMoves, { ...COUNT, limit: 5, groupKey: null, filters: [], sort: { field: 'date', dir: 'desc' } });
+  return (
+    <section className="o-stock-recent" aria-labelledby="stock-recent-heading">
+      <header>
+        <h2 id="stock-recent-heading">{label(k('recent'))}</h2>
+        <Link className="o-btn o-btn--secondary" to={`${BASE}/historique`} state={{ from: location.pathname + location.search }}>
+          {label('inventaire:menu.historique')}
+        </Link>
+      </header>
+      {movements.isPending ? <Loading rows={2} /> : movements.isError ? (
+        <ErrorState error={movements.error} onRetry={() => void movements.refetch()} />
+      ) : movements.data.rows.length ? (
+        <ul>
+          {movements.data.rows.map((move) => (
+            <li key={move.id}>
+              <div>
+                <strong><bdi>{move.itemName}</bdi></strong>
+                <small>{i18n.t(`moveType.${move.type}`, { ns: 'inventaire' })} · <time dateTime={move.occurredAt} dir="ltr">{formatDateValue(move.occurredAt)}</time></small>
+              </div>
+              <span className="o-stock-recent__location"><bdi>{move.locationName}</bdi></span>
+              <span className="o-stock-recent__qty"><bdi dir="ltr">{formatQty(move.qtyBase)} {move.unitCode}</bdi></span>
+            </li>
+          ))}
+        </ul>
+      ) : <p>{label(k('noMovements'))}</p>}
+    </section>
+  );
+}
+
 export function InventaireOverview() {
   const a = useAction();
   const label = useLabel();
@@ -136,7 +169,10 @@ export function InventaireOverview() {
   return (
     <div className="o-opcards-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
-      <div className="o-content o-opcards-content">{body()}</div>
+      <div className="o-content o-opcards-content">
+        {body()}
+        {!showStubs() && grants(granted, ['stock.view_movements']) && <RecentMovements />}
+      </div>
     </div>
   );
 }

@@ -165,7 +165,7 @@ function DeleteCinDialog({ p, onClose }: { p: { id: string; displayName: string 
       title={t('office.deleteCinTitle', { name: p.displayName })}
       onClose={onClose}
       buttons={[
-        { label: t('office.deleteCinConfirm'), primary: true, disabled: d.busy, onClick: () => void d.run(() => client.callOp(workersDeleteIdNumber, { proposalId: p.id }), t('office.cinDeleted'), onClose) },
+        { label: t('office.deleteCinConfirm'), primary: true, destructive: true, disabled: d.busy, onClick: () => void d.run(() => client.callOp(workersDeleteIdNumber, { proposalId: p.id }), t('office.cinDeleted'), onClose) },
         { label: t('add.cancel'), onClick: onClose },
       ]}
     >

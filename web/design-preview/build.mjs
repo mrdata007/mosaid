@@ -47,7 +47,10 @@ try {
           image = asset;
         } catch {}
       }
-      entries.push({ id, title: await label(key), live: !mock, image, sample });
+      const views = !mock && app.actions[id]?.views.length > 1
+        ? await Promise.all(app.actions[id].views.map(async (view) => ({ id: view, title: await label('shell:views.' + view) })))
+        : undefined;
+      entries.push({ id, title: await label(key), live: !mock, image, sample, views });
     }
     for (const [id, action] of Object.entries(app.actions)) {
       const mock = all.some((n) => n.action === id) && !visible.has(id);
@@ -69,7 +72,8 @@ try {
 const assets = (await Promise.all(['src/assets/app-symbols.svg', 'design-preview/product-symbols.svg'].map(read)))
   .map((svg) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')))
   .join('\n');
-const tokens = (await read('src/styles/customer.css')).match(/html\[data-customer\](?:\[data-theme='dark'\])?\s*\{[^}]+\}/g).join('\n');
+const customerStyles = await Promise.all(['src/styles/customer.css', 'src/styles/customer-buttons.css'].map(read));
+const tokens = customerStyles.join('\n').match(/html\[data-customer\](?:\[data-theme='dark'\])?\s*\{[^}]+\}/g).join('\n');
 const font = (await readFile(path.join(root, 'src/assets/archivo-latin-var.woff2'))).toString('base64');
 const arabicFont = (
   await readFile(path.join(root, 'node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2'))

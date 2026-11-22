@@ -28,9 +28,38 @@ function icon(id) {
 function title(value, level = 2) {
   return el('h' + level, value);
 }
+// Cross-app destinations for the catalogue products that each have a single screen.
+const workGroups = [
+  ['accueil', 'tableauxDeBord', 'applications', 'parametres'],
+  ['inbox', 'discussion', 'whatsapp', 'contacts', 'crm', 'assistance', 'sondages'],
+  ['calendrier', 'rendezVous', 'planning', 'todo', 'projet', 'feuillesDeTemps'],
+  ['poste', 'fabrication', 'inventaire', 'qualite', 'codeBarres', 'iot', 'achats'],
+  ['employes', 'recrutement', 'presences', 'conges', 'paie', 'pointage'],
+  ['documents', 'connaissances', 'signature', 'verification', 'marches', 'chantiers'],
+  ['ventes', 'pointDeVente', 'comptabilite', 'notesDeFrais'],
+];
+function relatedModules(app, entry) {
+  const panel = el('section', undefined, 'module-links');
+  const single = app.entries.length === 1;
+  const siblings = single
+    ? (workGroups.find((group) => group.includes(app.id)) ?? []).filter((id) => id !== app.id).map((id) => catalogue.find((a) => a.id === id))
+    : app.entries.filter((e) => e !== entry);
+  if (!siblings.length) return null;
+  panel.append(title(single ? 'Applications associées|تطبيقات مرتبطة' : 'Autres modules|وحدات أخرى'));
+  const grid = el('div', undefined, 'module-grid');
+  for (const next of siblings.slice(0, 4)) {
+    const item = link(undefined, single ? '#' + next.id : '#' + app.id + '/' + next.id);
+    item.append(icon(single ? next.id : app.id), el('span', next.title));
+    grid.append(item);
+  }
+  panel.append(grid);
+  return panel;
+}
 function showSample([kind, cols, rows]) {
   const panel = el('section', undefined, 'sample ' + kind);
   if (kind === 'board') {
+    panel.tabIndex = 0;
+    panel.setAttribute('aria-label', txt('Tableau par étape|لوحة حسب المرحلة'));
     rows.forEach((r, i) => {
       const col = el('article');
       col.append(title(cols[i], 3), el('p', r[0]), el('small', r[1]));
@@ -98,8 +127,8 @@ function button(label, fn) {
 }
 function render(focus = false) {
   const [appId, id] = location.hash.slice(1).split('/');
-  const app = catalogue.find((a) => a.id === appId),
-    entry = app?.entries.find((e) => e.id === id);
+  const app = catalogue.find((a) => a.id === appId);
+  const entry = (!id && app?.entries.length === 1) ? app.entries[0] : app?.entries.find((e) => e.id === id);
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -125,7 +154,7 @@ function render(focus = false) {
   root.append(bar);
   const layout = el('div', undefined, 'review-layout');
   root.append(layout);
-  if (entry && !entry.live) {
+  if (entry && !entry.image) {
     const rail = el('aside');
     rail.setAttribute('aria-label', txt('Applications|التطبيقات'));
     rail.append(link('Applications|التطبيقات', '#'));
@@ -141,14 +170,15 @@ function render(focus = false) {
   layout.append(main);
   if (app) {
     const nav = el('nav');
-    const back = link((lang === 'ar' ? '› ' : '‹ ') + txt('Retour|رجوع'), entry ? '#' + app.id : '#');
+    const hasModules = app.entries.length > 1;
+    const back = link((lang === 'ar' ? '› ' : '‹ ') + txt('Retour|رجوع'), entry && hasModules ? '#' + app.id : '#');
     nav.append(back, link('Applications|التطبيقات', '#'));
-    if (entry) nav.append(link(txt(app.title), '#' + app.id));
+    if (entry && hasModules) nav.append(link(txt(app.title), '#' + app.id));
     main.append(nav);
   }
   const heading = title(entry?.title ?? app?.title ?? 'Applications|التطبيقات', 1);
   heading.tabIndex = -1;
-  if (entry && !entry.live) {
+  if (entry && !entry.image) {
     const head = el('div', undefined, 'module-heading');
     head.append(icon(app.id), heading);
     main.append(head);
@@ -158,7 +188,7 @@ function render(focus = false) {
     const type = el(
       'p',
       entry.live
-        ? 'Écran du logiciel · Données de démonstration|شاشة التطبيق · بيانات تجريبية'
+        ? entry.image ? 'Écran du logiciel · Données de démonstration|شاشة التطبيق · بيانات تجريبية' : 'Disponible dans votre espace Mosaid|متاح في فضاء مساعد الخاص بك'
         : 'Maquette · Données de démonstration|تصميم تجريبي · بيانات توضيحية',
       'sub',
     );
@@ -171,9 +201,21 @@ function render(focus = false) {
       img.src = entry.image;
       a.append(img);
       main.append(a);
-    } else if (entry.live)
-      main.append(link('Ouvrir dans Mosaid|فتح في مساعد', 'https://app.mosaid.ma/a/' + encodeURIComponent(app.id) + '/' + encodeURIComponent(entry.id)));
-    else main.append(showSample(entry.sample));
+    } else if (entry.live) {
+      const url = new URL('https://app.mosaid.ma/a/' + encodeURIComponent(app.id) + '/' + encodeURIComponent(entry.id));
+      url.searchParams.set('lang', lang);
+      const links = el('div', undefined, 'live-actions');
+      links.append(link('Ouvrir dans Mosaid|فتح في مساعد', url.href, 'review-action primary'));
+      for (const view of entry.views ?? []) {
+        url.searchParams.set('view', view.id);
+        links.append(link(view.title, url.href, 'review-action'));
+      }
+      main.append(links);
+    } else main.append(showSample(entry.sample));
+    if (!entry.image) {
+      const related = relatedModules(app, entry);
+      if (related) main.append(related);
+    }
   } else {
     const search = el('input');
     search.type = 'search';
@@ -194,7 +236,15 @@ function render(focus = false) {
         else tile.append(el('small', item.live ? 'Logiciel|التطبيق' : 'Maquette|تصميم'));
         grid.append(tile);
       }
-      if (!grid.childElementCount) grid.append(el('p', 'Aucun résultat|لا توجد نتائج'));
+      if (!grid.childElementCount) {
+        const empty = el('div', undefined, 'search-empty');
+        empty.append(el('p', 'Aucun résultat|لا توجد نتائج'), button('Effacer la recherche|مسح البحث', () => {
+          search.value = '';
+          populate();
+          search.focus();
+        }));
+        grid.append(empty);
+      }
     }
     search.oninput = populate;
     populate();

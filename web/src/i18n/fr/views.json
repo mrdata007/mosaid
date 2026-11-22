@@ -32,6 +32,10 @@
     "next": "Suivant"
   },
   "list": {
+    "related": "Autres écrans · {{app}}",
+    "emptyFiltered": "Essayez une recherche plus large ou retirez les filtres.",
+    "emptyCreate": "Choisissez « Nouveau » pour ajouter le premier enregistrement.",
+    "clearSearch": "Effacer la recherche et les filtres",
     "selectAll": "Tout sélectionner sur la page",
     "selectRow": "Sélectionner la ligne",
     "selected": "{{count}} sélectionné(s)",
@@ -233,6 +237,7 @@
     }
   },
   "kanban": {
+    "emptyStage": "Aucune fiche à cette étape.",
     "add": "+",
     "loadMore": "Charger plus"
   },

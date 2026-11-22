@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { batchesSuggest, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { batchesSuggest, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockMoves, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -96,13 +96,19 @@ describe('overview cards', () => {
     expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
   });
 
-  it('renders the server totals', async () => {
-    renderAt('/a/inventaire/apercu');
+  it('renders the server totals and the latest five posted movements', async () => {
+    const { calls, inv } = renderAt('/a/inventaire/apercu');
     const receipts = await screen.findByRole('article', { name: 'Réceptions' });
     await waitFor(() => expect(within(receipts).getByRole('link', { name: '2 à traiter' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft'));
     expect(within(receipts).getByText('Dépôt principal')).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Livraisons' })).getByRole('link', { name: '1 à traiter' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Transferts internes' })).toBeInTheDocument();
+    const history = screen.getByRole('region', { name: 'Derniers mouvements de stock' });
+    const rows = await within(history).findAllByRole('listitem');
+    const expected = [...inv.moves].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).slice(0, 5);
+    expect(rows.map((row) => row.querySelector('time')?.dateTime)).toEqual(expected.map((row) => row.occurredAt));
+    expect(calls(stockMoves.name)[0]!.input).toMatchObject({ limit: 5, sort: { field: 'date', dir: 'desc' } });
+    expect(within(history).getByRole('link')).toHaveAttribute('href', '/a/inventaire/historique');
   });
 
   it('without sales.view: no Livraisons card', async () => {

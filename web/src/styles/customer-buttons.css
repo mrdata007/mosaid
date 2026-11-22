@@ -1,0 +1,122 @@
+/* A lit top edge and a darker lower lip give buttons depth inside their existing hit areas. */
+html[data-customer] {
+  --design-button-neutral-top: var(--design-sheet);
+  --design-button-neutral-bottom: color-mix(in srgb, var(--design-inset) 82%, var(--design-lavender));
+  --design-button-primary-top: var(--design-iris);
+  --design-button-primary-bottom: var(--design-indigo);
+  --design-button-danger-top: var(--mo-danger-ink);
+  --design-button-danger-bottom: color-mix(in srgb, var(--mo-danger-ink) 78%, #10101c);
+  --design-button-glint: rgb(255 255 255 / 35%);
+  --design-button-lip: rgb(27 18 69 / 23%);
+}
+
+html[data-customer][data-theme='dark'] {
+  --design-button-primary-top: var(--design-lavender);
+  --design-button-primary-bottom: var(--design-accent);
+  --design-button-danger-top: var(--mo-danger-ink);
+  --design-button-danger-bottom: color-mix(in srgb, var(--mo-danger-ink) 82%, var(--design-bar));
+  --design-button-glint: rgb(255 255 255 / 22%);
+  --design-button-lip: rgb(0 0 0 / 38%);
+}
+
+html[data-customer] :is(
+    .o-btn:not(.o-btn--link), button.o-btn--link, .o-smart:not(.o-smart--menu),
+    .mo-auth__submit, .mo-auth__secondary, .o-cw-big, .mo-lang__btn,
+    .o-form-dirty__btn, .o-chatter__tool, .o-chatter__follow, .o-activity__plan, .mo-speaker,
+    .o-pt-step, .o-cw-stepper__btn, .o-lines__delete, .mo-activity-types__edit,
+    .o-cp__gear, .o-crm-iconbtn, .o-crm-col__btn, .o-pj-col__btn, .o-list__opt-btn,
+    .o-cal__mini-arrow, .o-cal__sidebar-btn, .o-mp-reco__chip-btn, .o-docs__caret,
+    .o-dialog__close, .o-toast__close, .o-plan-strip__close, .o-list-related a,
+    .design-banner a, .design-records header a, .tender-overview a, .design-ranges button,
+    .design-back, .design-home, .design-search, .design-header .o-navbar__item,
+    .design-appearance button, .design-brand button, .design-rail-foot button
+  ) {
+  background-color: var(--button-top, var(--design-button-neutral-top));
+  background-image: linear-gradient(174deg, var(--button-top, var(--design-button-neutral-top)), var(--button-bottom, var(--design-button-neutral-bottom)));
+  box-shadow: inset 0 1px var(--design-button-glint), inset 0 -2px var(--design-button-lip);
+  color: var(--button-ink, var(--design-ink));
+
+  &:is(:disabled, [aria-disabled='true']) {
+    box-shadow: none;
+    background: var(--design-inset);
+    color: var(--design-muted);
+    border-color: var(--design-rule);
+    opacity: 1;
+    cursor: default;
+  }
+
+  &:not(:disabled, [aria-disabled='true']):hover {
+    box-shadow: inset 0 1px var(--design-button-glint), inset 0 -3px var(--design-button-lip);
+  }
+
+  &:not(:disabled, [aria-disabled='true']):active {
+    box-shadow: inset 0 2px var(--design-button-lip);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--design-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--design-sheet), inset 0 1px var(--design-button-glint), inset 0 -2px var(--design-button-lip);
+  }
+
+  @media (width < 48em) {
+    min-inline-size: var(--design-hit);
+    min-block-size: var(--design-hit);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled, [aria-disabled='true']):active { translate: 0 1px; }
+  }
+
+  @media (forced-colors: active) {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+
+    &:is(:disabled, [aria-disabled='true']) { color: GrayText; }
+    &:focus-visible { outline-color: Highlight; }
+  }
+}
+
+html[data-customer] :is(.o-btn--primary, .mo-auth__submit, .o-cw-big[data-primary], .design-ranges button[aria-pressed='true']) {
+  --button-top: var(--design-button-primary-top);
+  --button-bottom: var(--design-button-primary-bottom);
+  --button-ink: var(--design-on-accent);
+  border-color: var(--design-button-primary-bottom);
+}
+
+html[data-customer] :is(
+    .o-btn--outline, .o-btn--light-primary, .o-btn[aria-pressed='true'], .o-btn[aria-expanded='true'],
+    .design-appearance button[aria-pressed='true'], .o-mp-reco__chip-btn[aria-pressed='true'],
+    .tender-overview a:first-child, .o-list-related a
+  ) {
+  --button-top: var(--design-sheet);
+  --button-bottom: var(--design-selected);
+  --button-ink: var(--design-selected-ink);
+  border-color: var(--design-bar);
+}
+
+html[data-customer] :is(.o-btn[data-destructive], .o-docs__forever-btn, .o-lines__delete) {
+  --button-top: var(--mo-danger-bg);
+  --button-bottom: color-mix(in srgb, var(--mo-danger-bg) 88%, var(--mo-danger-ink));
+  --button-ink: var(--mo-danger-ink);
+}
+
+html[data-customer] .o-btn--primary[data-destructive] {
+  --button-top: var(--design-button-danger-top);
+  --button-bottom: var(--design-button-danger-bottom);
+  --button-ink: var(--design-on-accent);
+  border-color: var(--design-button-danger-bottom);
+}
+
+html[data-customer] :is(.o-ps-big[data-tone='done'], .o-chatter__follow[data-following]) {
+  --button-top: var(--mo-ok-bg);
+  --button-bottom: color-mix(in srgb, var(--mo-ok-bg) 90%, var(--mo-ok-ink));
+  --button-ink: var(--mo-ok-ink);
+}
+
+html[data-customer] .mo-talk:is([data-phase='listening'], [data-phase='speaking']) .mo-talk__btn {
+  outline: 2px solid var(--design-accent);
+  outline-offset: 2px;
+}

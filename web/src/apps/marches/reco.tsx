@@ -688,7 +688,7 @@ function Alerts({ active, onOpen }: { active: string | null; onOpen: (a: Alert) 
           title={label(rk('alerts.deleteTitle'))}
           onClose={() => setDeleting(null)}
           buttons={[
-            { label: label(mk('delete')), primary: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(marchesRecoAlertDelete, { alertId: deleting.id }), () => setDeleting(null), rk('alerts.deleted')) },
+            { label: label(mk('delete')), primary: true, destructive: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(marchesRecoAlertDelete, { alertId: deleting.id }), () => setDeleting(null), rk('alerts.deleted')) },
             { label: label('views:dialog.cancel' as LabelKey), onClick: () => setDeleting(null) },
           ]}
         >
