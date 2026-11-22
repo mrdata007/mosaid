@@ -76,6 +76,7 @@ function WaitingTable({ rows, now, onOpen }: { rows: WaitingRow[]; now: Date; on
             <tr key={r.id} className="o-list__row" tabIndex={0} data-check={r.id} onClick={() => onOpen(r.id)} onKeyDown={rowKey(() => onOpen(r.id))}>
               <td className="o-list__cell">
                 <SubjectCell type={r.subjectType} />
+                {r.requestedByName && <small className="o-verif__compact"><span>{t('col.requestedBy')}</span><bdi>{r.requestedByName}</bdi></small>}
               </td>
               <td className="o-list__cell">
                 {r.partnerName && <bdi>{r.partnerName}</bdi>}
@@ -86,6 +87,10 @@ function WaitingTable({ rows, now, onOpen }: { rows: WaitingRow[]; now: Date; on
                     {r.bill.totalCentimes !== null && <Money centimes={r.bill.totalCentimes} />}
                   </span>
                 )}
+                <small className="o-verif__compact">
+                  <time dir="ltr" dateTime={r.requestedAt}>{formatDateValue(r.requestedAt)}</time>
+                  <AgeCell requestedAt={r.requestedAt} now={now} />
+                </small>
               </td>
               <td className="o-list__cell">{r.requestedByName}</td>
               <td className="o-list__cell">
