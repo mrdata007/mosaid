@@ -46,8 +46,12 @@ export interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
+export function useOptionalSession(): SessionValue | null {
+  return useContext(SessionContext);
+}
+
 export function useSession(): SessionValue {
-  const v = useContext(SessionContext);
+  const v = useOptionalSession();
   if (!v) throw new Error('useSession outside <SessionProvider>');
   return v;
 }

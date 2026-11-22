@@ -253,3 +253,6 @@ export const enrolmentsCancel = defineOp({
 });
 
 export const AUTH_OPS = [devicesList, devicesRevoke, enrolmentsList, enrolmentsCancel] as const;
+
+// F1: save the signed-in person's language for automatic business emails.
+export const WebAccountLanguageBody = z.strictObject({ language: z.enum(['fr', 'ar']) });
