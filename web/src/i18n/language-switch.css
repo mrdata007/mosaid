@@ -9,7 +9,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 36px;
+  min-block-size: 44px;
   padding-inline: var(--mo-s-5);
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-radius-sm);
@@ -36,6 +36,8 @@
 }
 
 .mo-lang__link {
+  min-inline-size: 44px;
+  min-block-size: 44px;
   border: none;
   background: none;
   padding-block: var(--mo-s-1);
