@@ -331,7 +331,13 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
 
       FOR a IN
         SELECT al.id AS aid, al.amount_centimes AS amt, al.payment_id AS pid, x.eff, p.method::text AS method,
-               p.paid_on, p.amount_centimes AS pamt, p.created_at AS pts
+               p.paid_on, p.amount_centimes AS pamt, p.created_at AS pts,
+               -- 0318: first declared period that froze this allocation (a stored relevé row for this bill and payment, declared after
+               -- the allocation was made, covering its day); frozen allocations run first, in that order
+               coalesce((SELECT min(r.period_end) FROM public.vat_returns r CROSS JOIN LATERAL jsonb_array_elements(r.deductions) dd
+                          WHERE r.company_id = p_company AND r.period_end <= p_as_of AND r.period_end >= x.eff AND r.declared_at > al.created_at
+                            AND dd->>'kind' IN ('bill', 'old_bill') AND (dd->>'doc')::uuid = d.id AND (dd->>'pay')::uuid = al.payment_id),
+                        'infinity'::date) AS rk
           FROM public.payment_allocations al
           JOIN public.payments p ON p.company_id = al.company_id AND p.id = al.payment_id
           CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff,
@@ -342,7 +348,7 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
            AND (al.released_at IS NULL
                 OR (coalesce(al.released_on, app._casablanca_day(al.released_at)) > p_as_of
                     AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > x.eff))
-         ORDER BY x.eff, p.created_at, al.id
+         ORDER BY 9, x.eff, p.created_at, al.id   -- 9 = rk
       LOOP
         v_cum_a := v_cum_a + a.amt;
         -- Exact cumulative VAT entitlement bounded by v_v (never accumulates per-allocation rounding drift).
