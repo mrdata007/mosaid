@@ -1,5 +1,7 @@
 // W6 in the built app (API answered by fixtures): keyboard order and visible focus, and gate 3 baselines
 // of the home grid and an empty app, at both sizes, left-to-right and right-to-left.
+import { noticesMine } from '@erp/contract';
+import { fixture } from '../src/api/transport';
 import { expect, test, type Page } from './settled';
 import { demoQuotes, quotesFixture } from '../src/apps/ventes/fixtures';
 import { defaultOps, FORM_QUOTES, mockApi } from './mock-api';
@@ -104,6 +106,11 @@ test('preview and record Back preserve the quote list filters', async ({ page })
 
 test('phone header popovers fit the viewport in both reading directions', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone layout');
+  await mockApi(page, { first: [fixture(noticesMine, [{
+    id: '00000000-0000-4000-8000-000000000098', kind: 'new_browser',
+    subjectUserId: '00000000-0000-4000-8000-000000000099', subjectName: 'Samir Démo',
+    lockMinutes: null, createdAt: '2026-11-18T09:00:00Z', read: true,
+  }])] });
   await page.setViewportSize({ width: 375, height: 812 });
   for (const [lang, labels] of Object.entries({
     fr: ["Activités", "Alertes des comptes"],
