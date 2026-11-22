@@ -257,8 +257,10 @@ describe('UBL discounts', () => {
     { name: 'one line discount', lineDiscount: true, documentDiscount: false, ht: 139990, vat: 22998, payable: 162988 },
     { name: 'document discount', lineDiscount: false, documentDiscount: true, ht: 142487, vat: 23748, payable: 166235 },
     { name: 'both discounts across two VAT rates', lineDiscount: true, documentDiscount: true, ht: 132477, vat: 21746, payable: 154223 },
+    { name: 'both discounts across two VAT rates on a credit note', lineDiscount: true, documentDiscount: true, ht: 132477, vat: 21746, payable: 154223, isCreditNote: true },
   ])('renders $name and reconciles the posted totals', async (scenario) => {
-    const input = makeTask4Invoice({
+    const fixture = scenario.isCreditNote ? makeTask4CreditNote : makeTask4Invoice;
+    const input = fixture({
       lines: [scenario.lineDiscount ? discountedLine : base.lines[0]!, base.lines[1]!],
       documentDiscounts: scenario.documentDiscount
         ? [{ amountCentimes: 5008, vatRateBp: 2000 }, { amountCentimes: 2505, vatRateBp: 1000 }]
@@ -282,7 +284,8 @@ describe('UBL discounts', () => {
 
     const xml = invoiceToUbl(input);
     assertXmlTotalsMatchCentimes(xml, input);
-    const line = allTagBlocks(xml, 'cac:InvoiceLine')[0]!;
+    const lineTag = scenario.isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine';
+    const line = allTagBlocks(xml, lineTag)[0]!;
     const lineAllowances = allTagBlocks(line, 'cac:AllowanceCharge');
     expect(lineAllowances.map((allowance) => firstTagText(allowance, 'cbc:Amount')))
       .toEqual(scenario.lineDiscount ? ['100.10'] : []);
@@ -301,7 +304,7 @@ describe('UBL discounts', () => {
     expect(firstTagText(monetaryTotal, 'cbc:AllowanceTotalAmount')).toBe(scenario.documentDiscount ? '75.13' : null);
     expect(decimalToCentimes(firstTagText(monetaryTotal, 'cbc:PayableAmount')!))
       .toBe(scenario.ht + scenario.vat);
-    const result = await validateAgainstUbl(xml, 'invoice');
+    const result = await validateAgainstUbl(xml, scenario.isCreditNote ? 'credit_note' : 'invoice');
     expect(result.errors).toEqual([]);
     expect(result.valid).toBe(true);
   });
