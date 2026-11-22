@@ -62,6 +62,13 @@ describe('migrate', () => {
     await expect(migrate(db, dir)).rejects.toThrow('migration_changed');
   });
 
+  it('requires the Phase 1 UBL reader before applying the ledger sales override', async () => {
+    writeFileSync(join(dir, '0324_sales_vat_exemptions.sql'), 'CREATE TABLE sales_override (id int);');
+    writeFileSync(join(dir, '0543_sales_invoice_vat_evidence.sql'), 'CREATE TABLE issued_evidence (id int);');
+    await expect(migrate(db, dir)).rejects.toThrow('0324 requires 0542_invoice_ubl_source');
+    expect(await db.query('SELECT version FROM schema_migrations')).toEqual([]);
+  });
+
   it('upgrades only known L2 previews, preserving installation dates and the later settlement filer', async () => {
     const t = await createTestDb();
     const installed = (version: string) => t.db.query<{ checksum: string; installed: string }>(

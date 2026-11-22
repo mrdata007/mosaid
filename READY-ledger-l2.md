@@ -18,6 +18,8 @@ PostgreSQL 16.16 upgraded three disposable databases from the actual migrations 
 
 The two preview databases retained the complete signed return records and replayed the same declaration IDs. The former L2 database also kept its three historical VAT carry rows and two accountant-review rows. The three RAS checkpoint upgrade scenarios passed on PGlite and PostgreSQL 16.
 
+A partial migration set containing 0324 also needs the 0542 UBL reader and the 0543 issued evidence. The runner accepts prerequisites already installed or supplied in the same set. The 0325 preview fixture exercises that upgrade through its next declaration.
+
 A cash expense or purchase with 600,000 centimes gross and 100,000 of VAT can recognize 16,667 of cash loss before filing. The filing tests cover a missing supplier tax ID, its subsequent correction, cancellation, a changed account mapping and a late journal entry. A legacy duplicate is corrected in an open period by a separate balanced entry. A private receipt prevents a second correction when another idle period is filed.
 
 ### Separate reproduction on main

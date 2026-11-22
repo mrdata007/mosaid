@@ -46,19 +46,25 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
   `);
 
   const files = await loadFiles(dir);
-  // 0324 extends both the issued 0543 evidence and the UBL snapshot from 0542.
-  const evidence = files.findIndex(f => f.version === '0543' && f.name === 'sales_invoice_vat_evidence');
-  const ledgerSales = files.findIndex(f => f.version === '0324' && f.name === 'sales_vat_exemptions');
-  if (ledgerSales !== -1) {
-    if (evidence === -1) throw new Error('0324 requires 0543_sales_invoice_vat_evidence');
-    const [file] = files.splice(ledgerSales, 1);
-    files.splice(evidence, 0, file!);
-  }
   const applied = new Map(
     (await db.query<{ version: string; checksum: string }>('SELECT version, checksum FROM public.schema_migrations')).map(
       (r) => [r.version, r.checksum],
     ),
   );
+  // 0324 restates the UBL reader from 0542 and reads the issued evidence from 0543.
+  const ledgerSales = files.findIndex(f => f.version === '0324' && f.name === 'sales_vat_exemptions');
+  if (ledgerSales !== -1) {
+    let after = ledgerSales;
+    for (const [version, name] of [['0542', 'invoice_ubl_source'], ['0543', 'sales_invoice_vat_evidence']] as const) {
+      const index = files.findIndex(f => f.version === version && f.name === name);
+      if (index === -1 && !applied.has(version)) throw new Error(`0324 requires ${version}_${name}`);
+      after = Math.max(after, index);
+    }
+    if (after > ledgerSales) {
+      const [file] = files.splice(ledgerSales, 1);
+      files.splice(after, 0, file!);
+    }
+  }
 
   // Each published preview may advance only to the reviewed file for that version.
   // Validate the entire set before any SQL runs. Unknown changes remain fatal.

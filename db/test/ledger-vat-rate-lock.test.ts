@@ -421,7 +421,8 @@ async function withHistoricalVatDb(
   let historical: TestDb | undefined;
   try {
     const files = readdirSync(MIGRATIONS_DIR).filter((file) => /^\d{4}_.*\.sql$/.test(file));
-    for (const file of files.filter((file) => Number(file.slice(0, 4)) <= version || (version === 325 && file.startsWith('0543_')))) {
+    const prerequisites = version === 325 ? ['0542', '0543'] : [];
+    for (const file of files.filter((file) => Number(file.slice(0, 4)) <= version || prerequisites.includes(file.slice(0, 4)))) {
       copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
     }
     if (version === 318) copyFileSync(new URL('./fixtures/0318-preview.sql', import.meta.url), join(dir, '0318_ledger_vat_frozen_rates.sql'));
@@ -433,8 +434,9 @@ async function withHistoricalVatDb(
       migrationPrefix.directory = undefined;
     }
     t = historical;
-    expect(await rows("SELECT version FROM schema_migrations WHERE version >= $1 AND version < '0543' ORDER BY version", [String(version).padStart(4, '0')]))
-      .toEqual([{ version: String(version).padStart(4, '0') }]);
+    const last = String(version).padStart(4, '0');
+    expect(await rows('SELECT version FROM schema_migrations WHERE version >= $1 ORDER BY version', [last]))
+      .toEqual([last, ...prerequisites].map(version => ({ version })));
     await run(async () => {
       const upgrades = files.filter((file) => Number(file.slice(0, 4)) >= Math.min(version + 1, 318));
       for (const file of upgrades) copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
