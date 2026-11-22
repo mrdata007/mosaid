@@ -497,7 +497,8 @@ describe('M-MP-10 form', () => {
   it('Perdu (M-MP-11): winner, amount, rank, reason; the caution goes "à libérer"', async () => {
     const mp = marchesServer();
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(4)}`, { mp });
-    await user.click(await screen.findByRole('button', { name: 'Perdu' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Perdu' }));
     const dialog = await screen.findByRole('dialog', { name: 'Marché perdu' });
     await user.type(within(dialog).getByLabelText('Attributaire'), 'Société Démo SARL');
     await user.type(within(dialog).getByLabelText('Montant retenu'), '280 000,00');

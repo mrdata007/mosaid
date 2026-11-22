@@ -61,7 +61,7 @@ describe('Analyse (pure)', () => {
   it('rate sentences from key + counts; no rate from the server = "trop peu pour un taux"', () => {
     expect(flat(rateSentence('natureBand', { key: 'travaux|b1', decided: 10, won: 3, lost: 7, ratePct: 30 }))).toBe('Travaux, 500 000 à 2 M DH : 3 gagnés sur 10 (30 %)');
     expect(flat(rateSentence('natureBand', { key: 'travaux|b2', decided: 4, won: 1, lost: 3, ratePct: null }))).toBe('Travaux, 2 M à 5 M DH : 1 gagné sur 4 — trop peu pour un taux');
-    expect(rateSentence('buyerType', { key: 'etat', decided: 6, won: 0, lost: 6, ratePct: 0 })).toBe('État : 0 gagné sur 6 (0 %)');
+    expect(rateSentence('buyerType', { key: 'etat', decided: 6, won: 0, lost: 6, ratePct: 0 })).toBe('État : 0 gagné sur 6 (0 %)');
     const p = { natureBand: [
       { key: 'travaux|b2', decided: 2, won: 1, lost: 1, ratePct: null },
       { key: 'travaux|b1', decided: 8, won: 2, lost: 6, ratePct: 25 },
@@ -71,12 +71,12 @@ describe('Analyse (pure)', () => {
   });
 
   it('price sentences: au-dessus, en dessous, au niveau, trop peu for a median; signed gaps', () => {
-    expect(priceSentence('family', { key: 'Voirie', n: 6, medianGapPct: 8, minGapPct: 2, maxGapPct: 14 })).toBe('Voirie : votre prix est en médiane 8 % au-dessus du moins-disant (6 dossiers)');
-    expect(priceSentence('family', { key: 'Voirie', n: 4, medianGapPct: -5.5, minGapPct: -9, maxGapPct: 1 })).toBe('Voirie : votre prix est en médiane 5,5 % en dessous du moins-disant (4 dossiers)');
+    expect(priceSentence('family', { key: 'Voirie', n: 6, medianGapPct: 8, minGapPct: 2, maxGapPct: 14 })).toBe('Voirie : votre prix est en médiane 8 % au-dessus du moins-disant (6 dossiers)');
+    expect(priceSentence('family', { key: 'Voirie', n: 4, medianGapPct: -5.5, minGapPct: -9, maxGapPct: 1 })).toBe('Voirie : votre prix est en médiane 5,5 % en dessous du moins-disant (4 dossiers)');
     expect(priceSentence('family', { key: 'Voirie', n: 3, medianGapPct: 0, minGapPct: -1, maxGapPct: 1 })).toBe('Voirie : votre prix est en médiane au niveau du moins-disant (3 dossiers)');
     expect(priceSentence('buyerType', { key: 'etat', n: 2, medianGapPct: null, minGapPct: null, maxGapPct: null })).toBe('État : 2 dossiers — trop peu pour une médiane, voir la liste');
-    expect(gapText(13.5)).toBe('+13,5 %');
-    expect(gapText(-4)).toBe('−4 %');
+    expect(gapText(13.5)).toBe('+13,5 %');
+    expect(gapText(-4)).toBe('−4 %');
   });
 
   it('old result form: TTC by default, errors said, a won result has rank 1 or none', () => {
@@ -118,9 +118,9 @@ describe('Analyse (pure)', () => {
   });
 
   it('signs read after rounding: never "−0 %", a median rounding to 0 is "au niveau"', () => {
-    expect(gapText(-0.04)).toBe('0 %');
-    expect(gapText(0.04)).toBe('0 %');
-    expect(gapText(-0.06)).toBe('−0,1 %');
+    expect(gapText(-0.04)).toBe('0 %');
+    expect(gapText(0.04)).toBe('0 %');
+    expect(gapText(-0.06)).toBe('−0,1 %');
     expect(priceSentence('family', { key: 'Voirie', n: 4, medianGapPct: -0.02, minGapPct: -1, maxGapPct: 1 })).toBe('Voirie : votre prix est en médiane au niveau du moins-disant (4 dossiers)');
   });
 

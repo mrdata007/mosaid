@@ -224,7 +224,8 @@ test.describe('win path', () => {
   test('lost: winner and amount; the caution goes "à libérer" in Cautions', async ({ page }) => {
     await marches(page);
     await page.goto(`/a/marches/appels-offres/${tenderId(4)}`);
-    await page.getByRole('button', { name: 'Perdu' }).click();
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Perdu' }).click();
     const d = page.getByRole('dialog', { name: 'Marché perdu' });
     await d.getByLabel('Attributaire').fill('Société Démo SARL');
     await d.getByLabel('Montant retenu').fill('280 000,00');

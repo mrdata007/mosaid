@@ -17,7 +17,7 @@ export const mt = (key: string, values: Record<string, unknown> = {}) => i18n.t(
 export function DeadlineChip({ daysLeft, chip, local }: { daysLeft: number | null; chip: ChipTone | null; local?: string | null }) {
   const w = chipWords(daysLeft, chip);
   if (!w) return null;
-  const words = w.key === 'days' ? mt('chip.days', { n: w.n }) : mt(`chip.${w.key}`);
+  const words = w.key === 'days' ? mt('chip.days', { n: i18n.language === 'ar' ? `\u2066${w.n}\u2069` : w.n }) : mt(`chip.${w.key}`);
   return (
     <span className="o-mp-chip" data-tone={chip ?? undefined} title={local ? localText(local) : undefined}>
       {words}
@@ -30,9 +30,9 @@ export function PapersRing({ ready, total, ring }: { ready: number; total: numbe
   if (ring === null) return null;
   return (
     <span className="o-mp-ring" data-tone={ring} role="img" aria-label={mt('ring.label', { ready, total })} title={mt('ring.label', { ready, total })}>
-      <span aria-hidden="true" dir="ltr">
+      <bdi aria-hidden="true" dir="ltr">
         {mt('ring.text', { ready, total })}
-      </span>
+      </bdi>
     </span>
   );
 }
