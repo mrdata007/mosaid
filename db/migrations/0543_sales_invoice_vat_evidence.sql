@@ -21,28 +21,27 @@ LANGUAGE sql STABLE SET search_path=app,public,pg_temp AS $$
   FROM public.invoice_lines l WHERE l.company_id=app.current_company_id() AND l.invoice_id=p_invoice_id
 $$;
 
-CREATE OR REPLACE FUNCTION app._check_invoice_vat_exemptions(p_company uuid,p_invoice uuid,p_require_all boolean)
+CREATE OR REPLACE FUNCTION app.require_invoice_vat_evidence(p_company uuid,p_invoice uuid)
 RETURNS void LANGUAGE plpgsql STABLE SET search_path=app,public,pg_temp AS $$
 BEGIN
-  IF p_require_all AND EXISTS (SELECT FROM public.invoice_lines l WHERE l.company_id=p_company
+  IF EXISTS (SELECT FROM public.invoice_lines l WHERE l.company_id=p_company
     AND l.invoice_id=p_invoice AND l.vat_rate_bp=0 AND (l.vat_exemption_article IS NULL OR l.vat_exemption_reference IS NULL))
   THEN RAISE EXCEPTION 'vat_exemption_required'; END IF;
 END $$;
-ALTER FUNCTION app._check_invoice_vat_exemptions(uuid,uuid,boolean) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._check_invoice_vat_exemptions(uuid,uuid,boolean) FROM PUBLIC;
+ALTER FUNCTION app.require_invoice_vat_evidence(uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.require_invoice_vat_evidence(uuid,uuid) FROM PUBLIC;
 
-CREATE OR REPLACE FUNCTION app.tg_require_sales_vat_exemption() RETURNS trigger
+CREATE OR REPLACE FUNCTION app.tg_require_invoice_document_vat_evidence() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
 BEGIN
-  PERFORM app._check_invoice_vat_exemptions(NEW.company_id,NEW.id,true);
+  PERFORM app.require_invoice_vat_evidence(NEW.company_id,NEW.id);
   RETURN NEW;
 END $$;
-ALTER FUNCTION app.tg_require_sales_vat_exemption() OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app.tg_require_sales_vat_exemption() FROM PUBLIC;
-DROP TRIGGER IF EXISTS invoice_vat_exemption_required ON public.invoices;
-CREATE TRIGGER invoice_vat_exemption_required BEFORE UPDATE OF status ON public.invoices
+ALTER FUNCTION app.tg_require_invoice_document_vat_evidence() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_require_invoice_document_vat_evidence() FROM PUBLIC;
+CREATE TRIGGER invoice_document_vat_evidence BEFORE UPDATE OF status ON public.invoices
   FOR EACH ROW WHEN (NEW.kind='invoice' AND NEW.status='posted' AND OLD.status IS DISTINCT FROM NEW.status)
-  EXECUTE FUNCTION app.tg_require_sales_vat_exemption();
+  EXECUTE FUNCTION app.tg_require_invoice_document_vat_evidence();
 
 -- A linked credit reverses the original line's legal basis and frozen reference.
 CREATE OR REPLACE FUNCTION app.tg_credit_note_copy_vat_exemption() RETURNS trigger
@@ -189,7 +188,7 @@ CREATE OR REPLACE FUNCTION app.request_invoice_check(p_invoice_id uuid) RETURNS 
     IF i.status <> 'draft' THEN
       RAISE EXCEPTION 'already_decided';
     END IF;
-    PERFORM app._check_invoice_vat_exemptions(v_company, i.id, true);
+    PERFORM app.require_invoice_vat_evidence(v_company, i.id);
     SELECT c.id, c.status INTO v_id, v_status FROM public.text_checks c
      WHERE c.company_id = v_company AND c.subject_type = 'invoice' AND c.subject_id = i.id AND c.subject_rev = i.text_rev;
     IF v_id IS NOT NULL THEN
@@ -227,7 +226,7 @@ CREATE OR REPLACE FUNCTION app.post_invoice(p_invoice_id uuid, p_deliver_locatio
       RAISE EXCEPTION 'already_decided';
     END IF;
     PERFORM app._require_invoicing_live();
-    PERFORM app._check_invoice_vat_exemptions(v_company, i.id, true);
+    PERFORM app.require_invoice_vat_evidence(v_company, i.id);
 
     IF p_vat_exemptions IS NOT NULL THEN
       FOR v_entry IN SELECT * FROM app._invoice_vat_exemption_entries(p_vat_exemptions) LOOP
