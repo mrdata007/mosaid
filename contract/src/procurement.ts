@@ -4,6 +4,7 @@ const decimal = z.string().regex(/^-?\d+(?:\.\d+)?$/);
 const amount = z.union([decimal, z.number().int().safe()]);
 const category = z.enum(['TRAVAUX', 'FOURNITURES', 'SERVICES']);
 const day = z.iso.date();
+const lot = z.string().regex(/^[1-9]\d{0,8}$/);
 const doc = z.union([
   z.strictObject({ html: z.string().min(1) }),
   z.strictObject({ pdf_base64: z.string().min(4) }),
@@ -19,10 +20,7 @@ const source = {
     .regex(/^[\w-]{1,40}$/)
     .optional(),
   consultation_url: z.string().optional(),
-  lot: z
-    .string()
-    .regex(/^[1-9]\d{0,8}$/)
-    .default('1'),
+  lot: lot.default('1'),
   estimate: amount.optional(),
   category: category.optional(),
   basis: z.enum(['HT', 'TTC']).optional(),
@@ -30,8 +28,7 @@ const source = {
   award_date: day.optional(),
 };
 export const ProcurementUpload = z.strictObject({ ...source, noticeId: z.uuid().optional(), clientEventId: z.uuid() });
-export const ProcurementPvInput = z.strictObject({ ...source, notice: doc.optional(), pv: doc.optional(), fetch_from_portal: z.boolean().optional(), clientEventId: z.uuid() })
-  .refine((v) => v.fetch_from_portal ? !v.pv && !v.notice : !!v.pv);
+export const ProcurementPvInput = z.strictObject({ ...source, notice: doc.optional(), pv: doc, clientEventId: z.uuid() });
 export const ProcurementPriorQuery = z.strictObject({
   category: category.optional(),
   region: z.string().optional(),
@@ -72,7 +69,7 @@ export const ProcurementBid = z.strictObject({
 });
 export const PvPublication = z.looseObject({
   key: z.object({ ref_consultation: z.string(), org_acronyme: z.string() }),
-  lot: z.string(),
+  lot,
   award_date: day,
   pv_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   verification: z.looseObject({

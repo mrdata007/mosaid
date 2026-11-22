@@ -392,7 +392,7 @@ def test_a_ranking_can_supply_the_only_bids_and_the_published_reference_is_separ
     assert result.published_reference == D("1125") and result.winner == "Sté B"
 
 
-def test_explicit_portal_ingest_follows_only_the_award_attachment():
+def test_portal_collector_follows_only_the_award_attachment():
     path = "index.php?page=entreprise.EntrepriseDownloadAvisJAL&refConsultation=101&orgAcronyme=rsk&idAvis="
     html = (
         (FIX / "pmmp-notice.html")
@@ -411,8 +411,15 @@ def test_explicit_portal_ingest_follows_only_the_award_attachment():
         )
 
     with httpx.Client(transport=httpx.MockTransport(serve)) as client:
-        result = parse_publication(
-            IngestPV(consultation_url=KEY.canonical_url, fetch_from_portal=True), client=client
-        )
+        notice_doc = fetch_document(KEY.canonical_url, client)
+        pv_doc = fetch_document(pv_link(notice_doc, KEY.canonical_url), client)
     assert fetched == [KEY.canonical_url, "https://www.marchespublics.gov.ma/" + path + "9"]
-    assert result.verification.status == "MATCH"
+    notice = parse_notice(notice_doc)
+    assert verify_pv(parse_minutes(pv_doc), notice.estimate, notice.category).status == "MATCH"
+
+
+def test_pv_upload_requires_the_document_and_rejects_a_fetch_flag():
+    with pytest.raises(ValueError, match="pv"):
+        IngestPV(consultation_url=KEY.canonical_url)
+    with pytest.raises(ValueError, match="fetch_from_portal"):
+        IngestPV(consultation_url=KEY.canonical_url, pv={"html": "<p/>"}, fetch_from_portal=True)

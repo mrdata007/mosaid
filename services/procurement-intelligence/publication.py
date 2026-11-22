@@ -1,8 +1,6 @@
-"""Boundary models for a public PMMP import. Transport is injectable for offline replay."""
+"""Parse uploaded PMMP evidence with no network access."""
 
 from datetime import date
-
-import httpx
 from typing import Literal
 
 from pydantic import AliasChoices, Field, model_validator
@@ -13,8 +11,6 @@ from erp_core.types import Model, Price
 from procurement.bayesian_calibrator import Publication
 from procurement.pmmp_scraper import (
     ConsultationKey,
-    fetch_document,
-    pv_link,
     lot_numbers,
     parse_minutes,
     parse_notice,
@@ -32,8 +28,7 @@ class IngestPV(Model):
     org_acronyme: str | None = Field(None, validation_alias=AliasChoices("org_acronyme", "orgAcronyme"))
     lot: str = Field("1", pattern=r"^[1-9]\d{0,8}$")
     notice: DocumentInput | None = None
-    pv: DocumentInput | None = None
-    fetch_from_portal: bool = False
+    pv: DocumentInput
     estimate: Price | None = None
     category: Category | None = None
     region: str | None = Field(None, min_length=1)
@@ -51,8 +46,6 @@ class IngestPV(Model):
     @model_validator(mode="after")
     def check_sources(self):
         key = self.key
-        if self.fetch_from_portal == (self.pv is not None) or self.fetch_from_portal and self.notice:
-            raise ValueError("Choose an archived PV or an explicit portal fetch")
         if self.consultation_url and ConsultationKey.from_url(self.consultation_url) != key:
             raise ValueError("Consultation URL and identity disagree")
         return self
@@ -67,17 +60,10 @@ def _field(label, parsed, supplied):
     return value
 
 
-def parse_publication(request: IngestPV, *, client: httpx.Client | None = None) -> Publication:
+def parse_publication(request: IngestPV) -> Publication:
     key = request.key
-    if request.fetch_from_portal:
-        if client is None:
-            with httpx.Client(timeout=15) as portal:
-                return parse_publication(request, client=portal)
-        notice_doc = fetch_document(key.canonical_url, client)
-        pv_doc = fetch_document(pv_link(notice_doc, key.canonical_url), client)
-    else:
-        notice_doc = request.notice.read() if request.notice else None
-        pv_doc = request.pv.read()
+    notice_doc = request.notice.read() if request.notice else None
+    pv_doc = request.pv.read()
     notice = parse_notice(notice_doc or pv_doc, request.lot)
     minutes = parse_minutes(pv_doc, request.lot)
     if notice.reference and minutes.reference and notice.reference.casefold() != minutes.reference.casefold():

@@ -20,6 +20,15 @@ import { compute, type ProcurementConnection } from './client.js';
 
 type Cookies = Parameters<typeof sessionToken>[1];
 const maxFile = 12 * 1024 * 1024;
+// These start new Marchés work. Historical tender reads keep their own read/export entitlements.
+const permissions = {
+  'tenders.ingest_pv': 'tenders.manage',
+  'tenders.procurement_priors': 'tenders.view',
+  'tenders.auto_cost_cps': 'costs.view',
+  'tenders.optimize_bid': 'costs.view',
+} as const;
+type ProcurementOp = keyof typeof permissions;
+
 function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const value = schema.safeParse(input);
   if (!value.success) throw new ApiError(400, 'invalid_input');
@@ -29,22 +38,21 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
 export function registerProcurement(app: FastifyInstance, deps: ExecDeps, cookies: Cookies, service?: ProcurementConnection) {
   function asCaller<T>(
     req: FastifyRequest,
-    op: string,
-    permission: string,
+    op: ProcurementOp,
     work: (conn: DbConn, session: Session) => Promise<T>,
   ) {
     const token = sessionToken(req, cookies);
     if (!token) throw new ApiError(401, 'no_session');
     return inTransaction(deps.pool, async (conn) => {
-      const write = op === 'ingest_pv';
       const { session } = await enterAsCaller(
         conn,
         deps,
         token,
-        { name: write ? 'tenders.update' : 'tenders.get', stepUp: false, shop: false },
+        { name: op, stepUp: false, shop: false },
         {},
-        { requireFullPlan: write },
+        { requireFullPlan: true },
       );
+      const permission = permissions[op];
       await conn.query("SELECT app.require_permission('tenders.view'), app.require_permission($1)", [permission]);
       if (permission === 'costs.view') {
         const rows = await conn.query<{ allowed: boolean }>('SELECT app.can_see_stock_value() AS allowed');
@@ -53,13 +61,23 @@ export function registerProcurement(app: FastifyInstance, deps: ExecDeps, cookie
       return work(conn, session);
     });
   }
-  const caller = (req: FastifyRequest, op: string, permission: string) => asCaller(req, op, permission, async (_, s) => s);
+  const caller = (req: FastifyRequest, op: ProcurementOp) => asCaller(req, op, async (_, s) => s);
   app.addHook('onSend', async (_req, reply, payload) => {
     reply.header('Cache-Control', 'no-store').header('Cross-Origin-Resource-Policy', 'same-origin');
     return payload;
   });
   app.addHook('onRequest', async (req) => {
     if (!sessionToken(req, cookies)) throw new ApiError(401, 'no_session');
+  });
+  // As on file imports, resolve the session after the IP rate limit and before Fastify reads the body.
+  // The handler checks it again under the caller's role after the upload.
+  app.addHook('preParsing', async (req, _reply, payload) => {
+    if (req.method === 'POST') {
+      const token = sessionToken(req, cookies);
+      const session = token ? await inTransaction(deps.pool, (conn) => deps.sessions(conn, token)) : null;
+      if (!session) throw new ApiError(401, 'no_session');
+    }
+    return payload;
   });
   app.addContentTypeParser(
     ['application/pdf', 'text/html', 'application/octet-stream', 'application/msword',
@@ -70,9 +88,9 @@ export function registerProcurement(app: FastifyInstance, deps: ExecDeps, cookie
   const options = { bodyLimit: 34 * 1024 * 1024, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
   async function ingest(req: FastifyRequest, input: z.output<typeof ProcurementPvInput>) {
     const { clientEventId, ...document } = input;
-    const who = await caller(req, 'ingest_pv', 'tenders.manage');
+    const who = await caller(req, 'tenders.ingest_pv');
     const publication = await compute(service, who, '/api/v1/pmmp/ingest-pv', PvPublication, document);
-    const saved = await asCaller(req, 'ingest_pv', 'tenders.manage', async (conn, session) => {
+    const saved = await asCaller(req, 'tenders.ingest_pv', async (conn, session) => {
       if (session.companyId !== who.companyId || session.userId !== who.userId) throw new ApiError(403, 'forbidden_role');
       const rows = await conn.query<{ receipt: { id: string; persistence: string } }>(
         'SELECT app.procurement_record_pv($1,$2::jsonb) AS receipt',
@@ -87,7 +105,7 @@ export function registerProcurement(app: FastifyInstance, deps: ExecDeps, cookie
     const { noticeId, ...meta } = parse(ProcurementUpload, req.query);
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new ApiError(400, 'invalid_input');
     const notice = noticeId
-      ? await asCaller(req, 'ingest_pv', 'tenders.view', async (conn) => {
+      ? await asCaller(req, 'tenders.ingest_pv', async (conn) => {
           const rows = await conn.query<{
             consultation_url: string;
             estimate: string | null;
@@ -118,16 +136,16 @@ export function registerProcurement(app: FastifyInstance, deps: ExecDeps, cookie
     );
   });
   app.get('/api/v1/pmmp/priors', options, async (req) => {
-    const who = await caller(req, 'procurement_priors', 'tenders.view');
+    const who = await caller(req, 'tenders.procurement_priors');
     const query = parse(ProcurementPriorQuery, req.query);
     return compute(service, who, '/api/v1/pmmp/priors?' + new URLSearchParams(query).toString(), ProcurementPriors);
   });
   app.post('/api/v1/tenders/auto-cost-cps', options, async (req) => {
-    const who = await caller(req, 'auto_cost', 'costs.view');
+    const who = await caller(req, 'tenders.auto_cost_cps');
     return compute(service, who, '/api/v1/tenders/auto-cost-cps', ProcurementCosts, parse(ProcurementCps, req.body));
   });
   app.post('/api/v1/tenders/optimize-bid', options, async (req) => {
-    const who = await caller(req, 'optimize_bid', 'costs.view');
+    const who = await caller(req, 'tenders.optimize_bid');
     const result = await compute(
       service,
       who,
@@ -138,7 +156,7 @@ export function registerProcurement(app: FastifyInstance, deps: ExecDeps, cookie
     const summary = result.allocation?.submission_summary;
     if (summary && result.allocation) {
       const lines = result.allocation.lines;
-      const match = await asCaller(req, 'optimize_bid', 'costs.view', async (conn) =>
+      const match = await asCaller(req, 'tenders.optimize_bid', async (conn) =>
         conn.query<{ ok: boolean }>(
           `
         WITH lines AS (SELECT (tva_rate*100)::int rate, round(quantity*unit_price_ht*100)::bigint cents

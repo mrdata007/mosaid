@@ -58,7 +58,9 @@ DECLARE
   tenant uuid := app.current_company_id();
   ref text := p_publication #>> '{key,ref_consultation}';
   org text := lower(p_publication #>> '{key,org_acronyme}');
-  lot integer := (p_publication ->> 'lot')::integer;
+  lot_text text := p_publication ->> 'lot';
+  lot integer;
+  award_day text := p_publication ->> 'award_date';
   digest text := p_publication ->> 'pv_sha256';
   fingerprint text := md5(p_publication::text);
   prev public.tender_pv_revisions;
@@ -67,7 +69,10 @@ DECLARE
 BEGIN
   PERFORM app.require_permission('tenders.manage');
   IF ref IS NULL OR ref !~ '^[0-9]{1,20}$' OR org IS NULL OR org !~ '^[a-z0-9_-]{1,40}$'
-     OR lot IS NULL OR lot < 1 OR digest IS NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+     OR coalesce(lot_text, '') !~ '^[1-9][0-9]{0,8}$'
+     OR coalesce(award_day, '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR NOT pg_input_is_valid(award_day, 'date')
+     OR coalesce(digest, '') !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'invalid_event'; END IF;
+  lot := lot_text::integer;
   seen := app._event_begin(p_event, 'procurement_pv', fingerprint);
   IF seen IS NOT NULL THEN
     RETURN jsonb_build_object('id', seen, 'persistence', 'UNCHANGED');
@@ -80,8 +85,9 @@ BEGIN
     outcome := 'UNCHANGED';
   ELSE
     INSERT INTO public.tender_pv_revisions(company_id,portal_ref,portal_org,lot_no,notice_id,revision,award_date,pv_sha256,publication)
-    VALUES (tenant,ref,org,lot,(SELECT n.id FROM public.tender_notices n WHERE lower(n.portal_org)=org AND n.portal_ref=ref LIMIT 1),
-      coalesce(prev.revision,0)+1,(p_publication->>'award_date')::date,digest,p_publication) RETURNING id INTO seen;
+    VALUES (tenant,ref,org,lot,(SELECT n.id FROM public.tender_notices n WHERE lower(n.portal_org)=org AND n.portal_ref=ref
+      ORDER BY n.read_at DESC, n.id LIMIT 1),
+      coalesce(prev.revision,0)+1,award_day::date,digest,p_publication) RETURNING id INTO seen;
     outcome := CASE WHEN prev.id IS NULL THEN 'CREATED' ELSE 'UPDATED' END;
   END IF;
   PERFORM app._event_end(p_event,'procurement_pv',fingerprint,seen);

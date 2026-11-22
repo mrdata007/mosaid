@@ -89,8 +89,47 @@ describe('company-scoped intelligence projections', () => {
       expect(rows.map((x) => x.p)).toEqual(co === a ? [changed] : []);
     }
   });
+  it('rejects malformed award dates and lots before saving or reserving the event', async () => {
+    const pub = { key: { ref_consultation: '9002', org_acronyme: 'essai' }, lot: '1', award_date: '2024-02-29', pv_sha256: 'c'.repeat(64) };
+    const event = randomUUID();
+    const save = (body: object) => t.asUser(a.as('owner'), (q) =>
+      q<{ receipt: { persistence: string } }>('SELECT app.procurement_record_pv($1,$2) AS receipt', [event, JSON.stringify(body)]));
+    for (const fields of [
+      { lot: undefined }, { lot: '0' }, { lot: '1.5' }, { lot: '9999999999' },
+      { award_date: null }, { award_date: '2026-02-29' }, { award_date: 'infinity' }, { award_date: '01/03/2026' },
+    ]) {
+      await expect(save({ ...pub, ...fields })).rejects.toThrow('invalid_event');
+    }
+    expect((await save(pub))[0]?.receipt.persistence).toBe('CREATED');
+  });
+  it('links a normalized portal identity to the most recently read notice, breaking ties by ID', async () => {
+    const ids = [randomUUID(), randomUUID(), randomUUID()].sort();
+    for (const [index, org] of ['Essai', 'ESSAI', 'essai'].entries()) {
+      await t.asAdmin((q) => q(`INSERT INTO public.tender_notices(id,portal_ref,portal_org,official_url,parse_status,read_at)
+        VALUES ($1,'9003',$2,$3,'illisible',$4)`, [ids[index], org,
+        'https://www.marchespublics.gov.ma/?refConsultation=9003&orgAcronyme=' + org,
+        index === 0 ? '2026-01-01' : '2026-02-01']));
+    }
+    const pub = { key: { ref_consultation: '9003', org_acronyme: 'essai' }, lot: '1', award_date: '2026-03-01', pv_sha256: 'd'.repeat(64) };
+    const [row] = await t.asUser(a.as('owner'), (q) =>
+      q<{ id: string }>("SELECT app.procurement_record_pv($1,$2)->>'id' AS id", [randomUUID(), JSON.stringify(pub)]));
+    const [saved] = await t.asAdmin((q) => q<{ notice_id: string }>('SELECT notice_id FROM public.tender_pv_revisions WHERE id=$1', [row!.id]));
+    expect(saved?.notice_id).toBe(ids[1]);
+  });
 });
 describe('UBL reads native invoice evidence', () => {
+  it('projects legacy zero-rate notes verbatim and leaves an unrecorded article empty', async () => {
+    const id = await createInvoice(t, a.as('office'), a.p.customer, [
+      serviceLine(10000, 'Formation', { vat_rate_bp: 0, vat_exemption_note: 'Attestation sur la facture originale' }),
+      serviceLine(5000, 'Livraison', { vat_rate_bp: 0 }),
+    ]);
+    const [source] = await t.asUser(a.as('office'), (q) =>
+      q<{ doc: { lines: object[] } }>('SELECT app.invoice_ubl_source($1) AS doc', [id]));
+    expect(source?.doc.lines).toMatchObject([
+      { vatRateBp: 0, vatExemptionCode: null, vatExemptionNote: 'Attestation sur la facture originale' },
+      { vatRateBp: 0, vatExemptionCode: null, vatExemptionNote: null },
+    ]);
+  });
   it('freezes the approved article and reference on the sale and its linked credit', async () => {
     const sale = await createInvoice(t, a.as('office'), a.p.customer, [serviceLine(10000, 'Formation', { vat_rate_bp: 0 })]);
     const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id=$1',[sale])))[0]!.id;

@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { InjectOptions } from 'fastify';
 import { createTestDb } from '../../db/src/testing.js';
 import { seedInvoicing } from '../../db/test/fixtures/invoicing.js';
 import { buildServer } from '../src/server.js';
@@ -80,6 +81,27 @@ try {
       category: 'TRAVAUX',
       region: 'Rabat',
     }).toString();
+  // Same small fixture, different sessions. Only a live cookie reaches the raw body-size check.
+  for (const [cookie, status] of [['x'.repeat(43), 401], [requestA, 413]] as const) {
+    const res = await api.inject({
+      method: 'POST', url: uploadUrl, payload: 'PV',
+      headers: {
+        cookie: '__Host-mo_sess=' + cookie, origin: 'https://app.test.ma', 'x-mosaid-web': '1',
+        'content-type': 'text/html', 'content-length': String(12 * 1024 * 1024 + 1),
+      },
+    });
+    assert.equal(res.statusCode, status, res.body);
+    if (status === 401) assert.equal(res.json().code, 'no_session');
+  }
+  const identity = { ref_consultation: '101', org_acronyme: 'rsk', clientEventId: randomUUID() };
+  const documents = { notice: { html: (await fixture('pmmp-notice.html')).toString() }, pv: { html: html.toString() } };
+  for (const fields of [{}, { fetch_from_portal: true }, { ...documents, fetch_from_portal: false }]) {
+    const res = await api.inject({
+      method: 'POST', url: '/api/v1/pmmp/ingest-pv', headers: bearer(requestA), payload: { ...identity, ...fields },
+    });
+    assert.equal(res.statusCode, 400, res.body);
+    assert.equal(res.json().code, 'invalid_input');
+  }
   async function upload() {
     const res = await api.inject({
       method: 'POST',
@@ -92,6 +114,11 @@ try {
   }
   assert.equal((await upload()).publication.verification.status, 'MATCH');
   assert.equal((await upload()).persistence, 'UNCHANGED');
+  const publication = await api.inject({
+    method: 'POST', url: '/api/v1/pmmp/ingest-pv', headers: bearer(requestA), payload: { ...identity, ...documents },
+  });
+  assert.equal(publication.statusCode, 200, publication.body);
+  assert.equal(publication.json().publication.verification.status, 'MATCH');
   for (const [token, expected] of [
     [requestA, 1],
     [requestB, 0],
@@ -125,17 +152,37 @@ try {
   });
   assert.equal(bid.statusCode, 200, bid.body);
   assert.equal(bid.json().allocation?.submission_summary?.by_rate?.length, 2);
+  const gatedRequests: InjectOptions[] = [
+    { method: 'GET', url: '/api/v1/pmmp/priors' },
+    { method: 'POST', url: '/api/v1/tenders/auto-cost-cps', payload: {} },
+    { method: 'POST', url: '/api/v1/tenders/optimize-bid', payload: {} },
+    { method: 'POST', url: '/api/v1/pmmp/ingest-pv', payload: { ...identity, ...documents } },
+    { method: 'POST', url: uploadUrl, payload: html, headers: { 'content-type': 'text/html' } },
+  ];
+  async function expectDenied(code: string) {
+    for (const request of gatedRequests) {
+      const res = await api.inject({ ...request, headers: { ...bearer(requestA), ...request.headers } });
+      assert.equal(res.statusCode, 403, request.url + ' ' + res.body);
+      assert.equal(res.json().code, code, String(request.url));
+    }
+  }
+  for (const tier of ['atelier', 'pro']) {
+    await db.asAdmin((q) => q('UPDATE companies SET plan_tier=$2 WHERE id=$1', [a.co.companyId, tier]));
+    await expectDenied('plan_module_locked');
+  }
+  await db.asAdmin((q) => q("UPDATE companies SET plan_tier='marches' WHERE id=$1", [a.co.companyId]));
   await db.asUser(a.as('owner'), (q) => q('SELECT app.set_construction_pack(false)'));
-  const off = await api.inject({
-    method: 'POST',
-    url: uploadUrl,
-    headers: { ...bearer(requestA), 'content-type': 'text/html' },
-    payload: html,
-  });
-  assert.equal(off.statusCode, 403, off.body);
-  assert.equal(off.json().code, 'pack_off');
+  await expectDenied('pack_off');
+  await db.asUser(a.as('owner'), (q) => q('SELECT app.set_construction_pack(true)'));
+  for (const [days, code] of [[-5, 'account_read_only'], [-31, 'account_blocked']] as const) {
+    await db.asAdmin((q) => q(
+      "UPDATE companies SET plan_state='trial', trial_ends_on=app._casablanca_day(now())+$2::int WHERE id=$1",
+      [a.co.companyId, days],
+    ));
+    await expectDenied(code);
+  }
   console.log(
-    'Verified real PDF/HTML ingestion, replay, priors, tenant isolation, costing, native BPDE reconciliation and pack gating.',
+    'Verified pre-buffer session validation, upload-only PVs, replay, isolated priors, costing, BPDE and Marchés plan and pack gates.',
   );
 } finally {
   child.kill();
