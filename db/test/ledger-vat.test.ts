@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
-import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
@@ -693,6 +693,38 @@ const setKind = (c: InvoicingCo, line: string, kind: string): Promise<unknown> =
   t.asUser(c.as('office'), (q) => q(`SELECT app.set_ledger_document_option_once($1, 'invoice_line', $2, 'exemption_kind', $3)`, [randomUUID(), line, kind]));
 
 describe('sales at 0 %: exemption kinds (D7)', () => {
+  it('L2 VTE-01: the posted articles drive the draft VAT return and each linked credit reverses its bucket', async () => {
+    const c = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
+    const invoice = await createInvoice(t, c.as('office'), c.p.customer, [
+      rate0(30000, 'Article 91'), rate0(20000, 'Article 92'), rate0(10000, 'Article 94'), serviceLine(10000),
+    ], '2025-03-10');
+    await approveInvoiceText(t, c, invoice);
+    const ids = await invoiceLineIds(invoice);
+    const exemptions = ['91', '92', '94'].map((article, index) => ({
+      line_id: ids[index]!, article, reference: `REF-TEST-${article}`,
+    }));
+    await expect(postInvoice(t, c.as('office'), invoice, c.cat.warehouse)).rejects.toThrow('vat_exemption_required');
+    await val<number>(c.as('office'), 'SELECT app.post_invoice($1, $2, $3::jsonb) AS v',
+      [invoice, c.cat.warehouse, JSON.stringify(exemptions)]);
+    await expect(setKind(c, ids[0]!, 'art92_with_deduction')).rejects.toThrow('immutable_row');
+
+    const buckets = async () => {
+      const f = await figs(c, 2025, 3);
+      return ['art91_without_deduction', 'art92_with_deduction', 'art94_suspension'].map(
+        (kind) => lineBase(f, 'collected', `exempt:${kind}`),
+      );
+    };
+    expect(await buckets()).toEqual([30000, 20000, 10000]);
+    const credit = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb, $3::date)::text AS v', [
+      invoice, JSON.stringify(exemptions.map((entry) => ({ invoice_line_id: entry.line_id, qty: 0.5 }))), '2025-03-11',
+    ]);
+    expect(await rows('SELECT vat_exemption_article, vat_exemption_reference FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [credit]))
+      .toEqual(exemptions.map(({ article, reference }) => ({ vat_exemption_article: article, vat_exemption_reference: reference })));
+    await val<number>(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [credit]);
+    expect(await buckets()).toEqual([15000, 10000, 5000]);
+    await expectLedgerClean(t, owner(c));
+  });
+
   it('30000 tagged art. 92 and 20000 tagged art. 91 -> two lines; an untagged 0 % line follows default_exemption_kind; the choice survives a new save of the draft; art. 91 with prorata 100 % warns', async () => {
     const X = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
     const lines = [rate0(30000, 'Export A'), rate0(20000, 'Export B'), rate0(10000, 'Export C'), serviceLine(10000)];
@@ -704,7 +736,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     await t.asUser(X.as('ventes'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [inv, JSON.stringify(lines)]));
     expect((await invoiceLineIds(inv))[0]).not.toBe(l1);
     await approveInvoiceText(t, X, inv);
-    await postInvoice(t, X.as('office'), inv, X.cat.warehouse);
+    await postLegacyInvoice(t, X.as('office'), inv, X.cat.warehouse);
     const f = await figs(X, 2025, 3);
     expect(lineBase(f, 'collected', 'exempt:art92_with_deduction')).toBe(40000);
     expect(lineBase(f, 'collected', 'exempt:art91_without_deduction')).toBe(20000);
@@ -728,7 +760,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     // the first line becomes a 20 % line, the 0 % line moves to position 2
     await t.asUser(X.as('ventes'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [inv, JSON.stringify([serviceLine(10000), rate0(30000)])]));
     await approveInvoiceText(t, X, inv);
-    await postInvoice(t, X.as('office'), inv, X.cat.warehouse);
+    await postLegacyInvoice(t, X.as('office'), inv, X.cat.warehouse);
     const f = await figs(X, 2025, 3);
     expect(lineBase(f, 'collected', 'exempt:art92_with_deduction')).toBe(30000); // default kind: the position-1 option is not on a 0 % line
     expect(lineBase(f, 'collected', 'exempt:art94_suspension')).toBe(0);
@@ -1007,7 +1039,7 @@ describe('security read fixes (Task 13)', () => {
     await setKind(X, l1!, 'art94_suspension');
     await t.asUser(X.as('ventes'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [inv, JSON.stringify([rate0(30000, 'Autre export'), serviceLine(10000)])]));
     await approveInvoiceText(t, X, inv);
-    await postInvoice(t, X.as('office'), inv, X.cat.warehouse);
+    await postLegacyInvoice(t, X.as('office'), inv, X.cat.warehouse);
     const f = await figs(X, 2025, 3);
     expect(lineBase(f, 'collected', 'exempt:art94_suspension')).toBe(0);
     expect(lineBase(f, 'collected', 'exempt:art92_with_deduction')).toBe(30000);
@@ -1076,7 +1108,9 @@ describe('verdict Task 13 F1-F5, S1, S2', () => {
 
   it('F4: the exemption kind of a posted invoice line can be corrected until a declared return counted it (debit and encaissement)', async () => {
     const X = await fresh({ booksStart: '2025-03-01', settings: { vat_regime: 'debit' } });
-    const inv = await postInv(X, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
+    const inv = await createInvoice(t, X.as('office'), X.p.customer, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
+    await approveInvoiceText(t, X, inv);
+    await postLegacyInvoice(t, X.as('office'), inv, X.cat.warehouse);
     const [l1] = await invoiceLineIds(inv);
     expect(lineBase(await figs(X, 2025, 3), 'collected', 'exempt:art92_with_deduction')).toBe(30000);
     await setKind(X, l1!, 'art94_suspension');
@@ -1087,7 +1121,9 @@ describe('verdict Task 13 F1-F5, S1, S2', () => {
     await expect(setKind(X, l1!, 'art91_without_deduction')).rejects.toThrow('document_linked');
     // encaissement: refused once a payment of the invoice counted in a declared period
     const E = await fresh({ booksStart: '2025-03-01' });
-    const inv2 = await postInv(E, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
+    const inv2 = await createInvoice(t, E.as('office'), E.p.customer, [rate0(30000, 'Export A'), serviceLine(10000)], '2025-03-10');
+    await approveInvoiceText(t, E, inv2);
+    await postLegacyInvoice(t, E.as('office'), inv2, E.cat.warehouse);
     const [m1] = await invoiceLineIds(inv2);
     await setKind(E, m1!, 'art94_suspension');
     await declare(E, 2025, 3); // nothing paid yet: not counted

@@ -45,6 +45,7 @@ export interface InvoicingOptions {
   paymentsView?: boolean;
   /** Today for the invoice date (Casablanca), default 2026-11-18. */
   today?: string;
+  draftZeroVat?: boolean;
 }
 
 const LOCATION = '00000000-0000-4000-8000-000000000071';
@@ -120,7 +121,16 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
   const checkRequests: string[] = [];
   // the form invoices (gates and tests open them by id)
   const invoiced = orders.orderOf(FORM_ORDERS.invoiced);
-  if (invoiced) for (const kind of ['draft', 'posted'] as const) invoices.set(FORM_INVOICES[kind], demoInvoice(kind, invoiced, opts.paymentsView ?? true));
+  if (invoiced) for (const kind of ['draft', 'posted'] as const) {
+    const invoice = demoInvoice(kind, invoiced, opts.paymentsView ?? true);
+    if (kind === 'draft' && opts.draftZeroVat) {
+      const [first, ...rest] = invoice.lines;
+      invoice.lines = [{ ...first!, vatRateBp: 0, vatCentimes: 0, ttcCentimes: first!.htCentimes }, ...rest];
+      invoice.vatCentimes -= first!.vatCentimes;
+      invoice.ttcCentimes -= first!.vatCentimes;
+    }
+    invoices.set(invoice.id, invoice);
+  }
   let seq = 0;
   let number = 11;
 
@@ -346,12 +356,18 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (inv.status !== 'draft') return fail(409, 'already_decided');
     if (!opts.live) return fail(409, 'not_live');
     if (opts.unchecked?.includes(inv.customerId)) return fail(409, 'check_required');
+    const exemptions = new Map(i.vatExemptions?.map((line) => [line.lineId, line]));
+    if (inv.lines.some((line) => line.vatRateBp === 0 && !exemptions.has(line.lineId))) return fail(400, 'vat_exemption_required');
     // 0077: only a counter-sale item line (no order line, no note) ships at post and needs a location
     if (!i.deliverLocationId && inv.lines.some((l) => l.itemId && !l.salesOrderLineId && !l.deliveryNoteLineId)) return fail(400, 'delivery_required');
     number += 1;
     const pay = opts.paymentsView ?? true;
     const done: DemoInvoice = {
       ...inv,
+      lines: inv.lines.map((line) => {
+        const exemption = exemptions.get(line.lineId);
+        return exemption ? { ...line, vatExemptionArticle: exemption.article, vatExemptionReference: exemption.reference } : line;
+      }),
       status: 'posted',
       number,
       year: 2026,

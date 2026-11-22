@@ -245,6 +245,40 @@ describe('invoices: posting gates', () => {
     expect(r[0]).toEqual({ ttc: '360000', status: 'posted' });
   });
 
+  it('VTE-01: posts mixed-rate invoices only with an article and reference for every 0% line', async () => {
+    const ventes = tok(L, 'ventes');
+    const { id } = await data<{ id: string }>('invoices.create', ventes, {
+      clientEventId: randomUUID(), customerId: L.p.customer,
+      lines: [{ ...line(1, 3000, 'Prestation exonérée'), vatRateBp: 0 },
+        { ...line(1, 2000, 'Prestation en suspension'), vatRateBp: 0 }, line(1, 1000)],
+    });
+    const snapshot = () => data<{ lines: { lineId: string }[] }>('invoices.get', ventes, { invoiceId: id });
+    const [exempt, suspended, taxed] = (await snapshot()).lines;
+    const first = { lineId: exempt!.lineId, article: '91', reference: '  REF-TEST-91  ' };
+    const second = { lineId: suspended!.lineId, article: '94', reference: 'REF-TEST-94' };
+    const post = (vatExemptions?: object[]) => op('invoices.post', ventes, { invoiceId: id, vatExemptions });
+    expect(await post()).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
+    expect(await post([{ ...first, article: '93' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await post([{ ...first, reference: '  ' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await post([first, first, second])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    expect(await post([first, second, { ...first, lineId: taxed!.lineId }])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    expect(await post([first])).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
+    expect(await snapshot()).toMatchObject({ status: 'draft', number: null, lines: [
+      { vatExemptionArticle: null, vatExemptionReference: null },
+      { vatExemptionArticle: null, vatExemptionReference: null },
+      { vatExemptionArticle: null, vatExemptionReference: null },
+    ] });
+    expect(await post([first, second])).toMatchObject({ status: 200, body: { data: { number: 2 } } });
+    const posted = await snapshot();
+    expect(posted).toMatchObject({ status: 'posted', htCentimes: 6000, vatCentimes: 200, ttcCentimes: 6200, lines: [
+      { vatExemptionArticle: '91', vatExemptionReference: 'REF-TEST-91' },
+      { vatExemptionArticle: '94', vatExemptionReference: 'REF-TEST-94' },
+      { vatExemptionArticle: null, vatExemptionReference: null },
+    ] });
+    expect(await post([{ ...first, reference: 'changed' }, second])).toMatchObject({ status: 409, body: { code: 'already_decided' } });
+    expect(await snapshot()).toEqual(posted);
+  });
+
   it('a new customer: created through the API -> its check waits -> an invoice for it -> 409 check_required (customer not approved)', async () => {
     const office = tok(L, 'owner');
     const { id: cust } = await data<{ id: string }>('customers.create', office, {

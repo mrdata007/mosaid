@@ -111,6 +111,7 @@ export function HoldbacksTable({ contractId }: { contractId: string | null }) {
   if (q.data.rows.length === 0) return <Empty help={label(mk('hb.none'))} />;
   return (
     <>
+      <p className="o-mp-hint" role="note">{label(mk('dInvoice.holdbackWarning'))}</p>
       <p className="o-mp-hb-open">
         {label(mk('hb.open'))} <Money centimes={q.data.openCentimes} />
       </p>

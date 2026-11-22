@@ -237,6 +237,8 @@ export const DB_CODES = [
   'supplier_discount_original_required',
   'supplier_discount_account_unavailable',
   'expense_category_account_required',
+  // L2 VTE-01
+  'vat_exemption_required',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

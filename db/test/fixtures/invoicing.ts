@@ -90,6 +90,31 @@ export async function postInvoice(t: TestDb, who: UserCtx, invoice: string, loca
   return rows[0]!.v;
 }
 
+/** Post a new 0% fixture with a synthetic reference on each zero-rate line. */
+export async function postInvoiceWithExemptions(
+  t: TestDb, who: UserCtx, invoice: string, location: string | null, article: '91' | '92' | '94',
+): Promise<number> {
+  return t.asUser(who, async (q) => {
+    const lines = await q<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0', [invoice]);
+    if (!lines.length) return (await q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]))[0]!.v;
+    const exemptions = lines.map(({ id }, index) => ({ line_id: id, article, reference: `REF-TEST-${article}-${index + 1}` }));
+    return (await q<{ v: number }>('SELECT app.post_invoice($1, $2, $3::jsonb) AS v', [invoice, location, JSON.stringify(exemptions)]))[0]!.v;
+  });
+}
+
+/** Reproduce a historical posting without its migration 0324 gate, inside this test database transaction. */
+export async function postLegacyInvoice(t: TestDb, who: UserCtx, invoice: string, location: string | null = null): Promise<number> {
+  return t.asAdmin(async (q) => {
+    await q('ALTER TABLE public.invoices DISABLE TRIGGER invoice_vat_exemption_required');
+    await q("SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [who.userId, who.companyId]);
+    await q('SET LOCAL ROLE app_user');
+    const rows = await q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]);
+    await q('RESET ROLE');
+    await q('ALTER TABLE public.invoices ENABLE TRIGGER invoice_vat_exemption_required');
+    return rows[0]!.v;
+  });
+}
+
 /** Fixtures only: switch invoicing on directly as the admin (no mention-rule check). */
 export async function goLive(t: TestDb, companyId: string): Promise<void> {
   await t.asAdmin((q) => q('UPDATE companies SET invoicing_live = true WHERE id = $1', [companyId]));

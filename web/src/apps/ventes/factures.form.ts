@@ -27,6 +27,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { CreditNoteDialog } from './factures.avoir';
+import { InvoiceExemptionDialog } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
 
@@ -174,6 +175,13 @@ export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
 });
 
+/** The posting refusal opens this dialog with the saved draft lines. */
+const exemptionAction: FormAction<Invoice> = {
+  id: 'vatExemption',
+  labelKey: 'ventes:factureExemption.open',
+  dialog: InvoiceExemptionDialog,
+};
+
 /** Confirmer: numbers and posts the draft (PIN). */
 export const postAction: FormAction<Invoice> = a('post', {
   primary: true,
@@ -184,6 +192,11 @@ export const postAction: FormAction<Invoice> = a('post', {
   errorDialogs: {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
     check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.body'), follow: requestCheckAction },
+    vat_exemption_required: {
+      titleKey: 'ventes:factureExemption.title',
+      bodyKey: 'ventes:factureExemption.body',
+      follow: exemptionAction,
+    },
   },
   errorKeys: {
     missing_mentions: k('errors.missing_mentions'),

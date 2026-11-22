@@ -447,8 +447,8 @@ export const SALES_ENTRIES = [
     map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
   }),
   registerOp(invoicesPost, {
-    sql: `SELECT app.post_invoice($1, $2) AS number`,
-    params: (i) => [i.invoiceId, i.deliverLocationId],
+    sql: `SELECT app.post_invoice($1, $2, $3::jsonb) AS number`,
+    params: (i) => [i.invoiceId, i.deliverLocationId, i.vatExemptions ? JSON.stringify(i.vatExemptions.map(snakeKeys)) : null],
     guard: { permission: 'sales.post' },
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),

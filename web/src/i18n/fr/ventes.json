@@ -818,6 +818,17 @@
       "paid": "Payé"
     }
   },
+  "factureExemption": {
+    "title": "Justifier la TVA à 0 %",
+    "body": "Choisissez l’article du CGI et saisissez la référence du justificatif pour chaque ligne à 0 %.",
+    "open": "Renseigner les justificatifs",
+    "article": "Article du CGI",
+    "choose": "Choisir un article",
+    "article91": "Art. 91 — Exonération sans droit à déduction",
+    "article92": "Art. 92 — Exonération avec droit à déduction",
+    "article94": "Art. 94 — Suspension de TVA",
+    "reference": "Référence du justificatif"
+  },
   "factureForm": {
     "subtitle": "Facture client",
     "creditSubtitle": "Note de crédit client",

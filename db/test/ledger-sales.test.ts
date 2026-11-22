@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
-import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let t: TestDb;
 let M: ContractsCo; // main: prices without VAT, ledger on
@@ -167,7 +167,7 @@ describe('invoice entry', () => {
     await expectClean(M);
   });
 
-  it('a line HT 30000 at 0 %: revenue line tagged rate 0, no VAT line; exemption kind: stored on the 0 % line, refused on a 20 % line, locked after posting', async () => {
+  it('historical sale: a line HT 30000 at 0 %: revenue line tagged rate 0, no VAT line; exemption kind: stored on the 0 % line, refused on a 20 % line, locked after posting', async () => {
     const inv = await createInvoice(t, M.as('office'), M.p.customer, [serviceLine(30000, 'Export', { vat_rate_bp: 0 }), serviceLine(10000, 'Pose')], '2025-02-05');
     const [zero, twenty] = await lineIds(inv);
     const opt = await setOption(M.as('office'), 'invoice_line', zero!, 'exemption_kind', 'art91_without_deduction');
@@ -176,13 +176,16 @@ describe('invoice entry', () => {
     expect(stored).toEqual([{ exemption_kind: 'art91_without_deduction' }]);
     await expect(setOption(M.as('office'), 'invoice_line', twenty!, 'exemption_kind', 'art91_without_deduction')).rejects.toThrow('invalid_event');
     await approveInvoiceText(t, M, inv);
-    await postInvoice(t, M.as('office'), inv, M.cat.warehouse);
+    await postLegacyInvoice(t, M.as('office'), inv, M.cat.warehouse);
     const e = await entryOf(M.co.companyId, 'invoice', inv);
     expect(texts(e)).toEqual(['Cr 4455 2000', 'Cr 7124 10000', 'Cr 7124 30000', 'Dr 3421 42000'].sort());
     expect(e!.lines.find((x) => x.txt === 'Cr 7124 30000')!.rate).toBe(0); // 0 % line: revenue tagged rate 0, no VAT line for it
     expect(e!.lines.filter((x) => x.txt.startsWith('Cr 4455')).map((x) => [x.rate, x.base])).toEqual([[2000, '10000']]);
+    const snapshot = await rows('SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [inv]);
+    expect(snapshot[0]).toMatchObject({ vat_exemption_article: null, vat_exemption_reference: null });
     // Task 13 (0241): a posted line can still be re-tagged until a declared return counted it
     await setOption(M.as('office'), 'invoice_line', zero!, 'exemption_kind', 'out_of_scope');
+    expect(await rows('SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [inv])).toEqual(snapshot);
     await expectClean(M);
   });
 
