@@ -51,6 +51,17 @@ def score_document(notice, doc):
             source = parse_notice(notice, lot)
             estimate_source = source if source.estimate or len(lots) > 1 else parse_notice(doc, lot)
             category = source.category or estimate_source.category
+            result.update(
+                category=category,
+                estimateMad=str(estimate_source.estimate) if estimate_source.estimate else None,
+                estimateBasis=estimate_source.basis,
+                offersBasis=minutes.basis,
+                publishedWinner=minutes.winner if result["outcome"] == "AWARD" else None,
+                awardMad=str(minutes.awarded_amount)
+                if minutes.awarded_amount and result["outcome"] == "AWARD"
+                else None,
+                awardDate=minutes.award_date.isoformat() if minutes.award_date else None,
+            )
             if (
                 result["outcome"] == "AWARD"
                 and estimate_source.estimate
@@ -58,7 +69,12 @@ def score_document(notice, doc):
                 and estimate_source.basis
                 and minutes.basis == estimate_source.basis
             ):
-                result["article44"] = verify_pv(minutes, estimate_source.estimate, category).status
+                checked = verify_pv(minutes, estimate_source.estimate, category)
+                result["article44"] = checked.status
+                result["referencePriceMad"] = (
+                    str(checked.reference_price) if checked.reference_price else None
+                )
+
         except ValueError as exc:
             result["reason"] = str(exc).splitlines()[0][:200]
         results.append(result)
@@ -84,6 +100,9 @@ def replay_one(task):
     row = {
         "org": entry["org"],
         "ref": entry["ref"],
+        "consultationUrl": key.canonical_url,
+        "attachmentUrl": url,
+        "detailSha256": notice_sha,
         "sha256": exhibit["sha256"],
         "kind": exhibit["kind"],
         "pages": 0,

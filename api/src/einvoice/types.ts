@@ -67,7 +67,7 @@ export interface EinvoiceLine {
   vatCentimes: number;
   /** Stored line TTC in integer centimes (copied, never recomputed). */
   ttcCentimes: number;
-  /** Optional VAT exemption wording (`invoice_lines.vat_exemption_note`). */
+  /** Optional legal reference recorded on the issued line by ledger migration 0324. */
   vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
 }

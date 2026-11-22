@@ -301,7 +301,9 @@ describe('M-MP-06 notice sheet', () => {
     const send = screen.getByRole('button', { name: 'Vérifier le PV' });
     expect(send).toBeDisabled();
     const file = new File(['<html>PV</html>'], 'extrait.html', { type: 'text/html' });
-    await user.upload(screen.getByLabelText('Extrait de PV (PDF ou HTML)'), file);
+    const input = screen.getByLabelText('Extrait de PV (PDF, Word ou HTML)');
+    expect(input).toHaveAttribute('accept', expect.stringContaining('.docx'));
+    await user.upload(input, file);
     await user.type(screen.getByLabelText('Région'), 'Rabat');
     await user.click(send);
     expect(await screen.findByText(/Import indisponible/)).toBeInTheDocument();
