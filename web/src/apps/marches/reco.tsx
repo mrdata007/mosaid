@@ -83,7 +83,8 @@ import {
   type RecoRow,
   type Sort,
 } from './reco-logic';
-import { DeadlineChip, mk, mt, Refusal, Row, RowActions, useWrite } from './ui';
+import { RowActions } from './row-actions';
+import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 
 const rk = (s: string) => mk(`reco.${s}`);
 const PAGE_SIZE = 50;
