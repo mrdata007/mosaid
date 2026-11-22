@@ -3,10 +3,25 @@
 // gross VAT per rate). Rule held here: a per-rate deduction already declared never changes in a later month; a disallowance only
 // removes what the payment itself brought, per rate; no rate goes negative without a real reversal. Invented amounts, 2025 dates.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDb, expectLedgerClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { openPg } from '../src/db.js';
+import { migrate } from '../src/migrate.js';
+import { createTestDb, expectLedgerClean, ledgerOn, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+
+// Restrict only the test database bootstrap for the historical fixture. All phases
+// still run the real checksum-tracked migrator on the selected database engine.
+const migrationPrefix = vi.hoisted(() => ({ directory: undefined as string | undefined }));
+vi.mock('../src/migrate.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/migrate.js')>();
+  return {
+    ...real,
+    migrate: (db: Parameters<typeof real.migrate>[0], dir: string) => real.migrate(db, migrationPrefix.directory ?? dir),
+  };
+});
 
 let t: TestDb;
 
@@ -138,6 +153,7 @@ describe('0317: a disallowed payment takes back only what it brought, per rate',
     expect(await releveByRate(c, 2025, 2, [1000, 2000])).toEqual(r);
     await declare(c, 2025, 2);
     expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual(r);
+    await expectLedgerClean(t, c.as('owner'));
   });
 });
 
@@ -333,7 +349,387 @@ describe('0318: a late allocation of an earlier-dated payment never re-splits a 
     const fr = await frozenRows(c);
     expect(fr.filter((r) => r.period_end === '2025-02-28' && r.pay === transfer)).toEqual([]);
     expectNoRefrozenPayment(fr);
+    await expectLedgerClean(t, c.as('owner'));
   });
+});
+
+const filedReturns = (c: Co): Promise<{ filed: string }[]> =>
+  rows<{ filed: string }>('SELECT to_jsonb(r)::text AS filed FROM vat_returns r WHERE r.company_id = $1 ORDER BY r.period_start', [c.co.companyId]);
+const signedReleve = (c: Co, month: number): Promise<{ rate: number; vat: string; lost: string }[]> =>
+  t.asUser(c.as('owner'), (q) => q<{ rate: number; vat: string; lost: string }>(
+    'SELECT vat_rate_bp AS rate, vat_centimes::text AS vat, lost_centimes::text AS lost FROM app.ledger_vat_deductions(2025, $1) ORDER BY vat_rate_bp, vat_centimes',
+    [month],
+  ));
+
+describe('0318 STOP: absence of a rounded detail does not make a previously counted allocation new', () => {
+  it.each(['all', 'excess', 'off'] as const)('preserves an unchanged filed allocation with zero detail, ceiling %s', async (mode) => {
+    const c = await fresh(mode);
+    const bill = await confirmedBill(c, '2025-01-02', [
+      { description: 'R10', line_total_centimes: 11000, vat_centimes: 1000, vat_rate_bp: 1000 },
+      { description: 'R20', line_total_centimes: 12000, vat_centimes: 2000, vat_rate_bp: 2000 },
+    ]);
+    if (mode === 'excess') await suppPay(c, 'cash', 500000, '2025-01-03', null);
+    const zero = await suppPay(c, 'cash', 1, '2025-01-03', bill);
+    const transfer = await suppPay(c, 'transfer', 3, '2025-01-04', bill);
+    await declare(c, 2025, 1);
+    expect(byRate(await vatReturn(c, 2025, 1), [1000, 2000])).toEqual([0, 1]);
+    const jan = await frozenRows(c);
+    expect(jan.map((row) => row.pay)).toContain(transfer);
+    expect(jan.map((row) => row.pay)).not.toContain(zero);
+    const [filedJan] = await filedReturns(c);
+
+    const draft = byRate(await vatReturn(c, 2025, 2), [1000, 2000]);
+    const draftRows = await signedReleve(c, 2);
+    await declare(c, 2025, 2);
+    expect((await filedReturns(c))[0]).toEqual(filedJan);
+    const febRows = (await frozenRows(c)).filter((row) => row.period_end === '2025-02-28');
+    // Check row identity as well as totals: a fabricated +1 and -1 cancel when ceilings are off.
+    expect({ draft, draftRows, febRows }).toEqual({ draft: [0, 0], draftRows: [], febRows: [] });
+    await expectLedgerClean(t, c.as('owner'));
+  });
+
+  it('does not create positive VAT after a rounded zero followed by a fully disallowed cash allocation', async () => {
+    const c = await fresh('all');
+    const bill = await confirmedBill(c, '2025-01-02', [
+      { description: 'R10', line_total_centimes: 1100000, vat_centimes: 100000, vat_rate_bp: 1000 },
+      { description: 'R20', line_total_centimes: 1200000, vat_centimes: 200000, vat_rate_bp: 2000 },
+    ]);
+    const zero = await suppPay(c, 'transfer', 1, '2025-01-03', bill);
+    await suppPay(c, 'cash', 700001, '2025-01-04', bill);
+    await declare(c, 2025, 1);
+    expect(byRate(await vatReturn(c, 2025, 1), [1000, 2000])).toEqual([0, 0]);
+    expect((await frozenRows(c)).map((row) => row.pay)).not.toContain(zero);
+    const [filedJan] = await filedReturns(c);
+
+    const draft = byRate(await vatReturn(c, 2025, 2), [1000, 2000]);
+    const draftRows = await signedReleve(c, 2);
+    await declare(c, 2025, 2);
+    expect((await filedReturns(c))[0]).toEqual(filedJan);
+    const febRows = (await frozenRows(c)).filter((row) => row.period_end === '2025-02-28');
+    expect({ draft, draftRows, febRows }).toEqual({ draft: [0, 0], draftRows: [], febRows: [] });
+    await expectLedgerClean(t, c.as('owner'));
+  });
+});
+
+async function withHistoricalVatDb(
+  version: 316 | 317,
+  run: (upgrade: () => Promise<void>) => Promise<void>,
+): Promise<void> {
+  const current = t;
+  const dir = mkdtempSync(join(tmpdir(), 'ledger-vat-history-'));
+  let historical: TestDb | undefined;
+  try {
+    const files = readdirSync(MIGRATIONS_DIR).filter((file) => /^\d{4}_.*\.sql$/.test(file));
+    for (const file of files.filter((file) => Number(file.slice(0, 4)) <= version)) {
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    }
+    migrationPrefix.directory = dir;
+    try {
+      historical = await createTestDb();
+    } finally {
+      migrationPrefix.directory = undefined;
+    }
+    t = historical;
+    expect(await rows("SELECT version FROM schema_migrations WHERE version >= $1 ORDER BY version", [String(version).padStart(4, '0')]))
+      .toEqual([{ version: String(version).padStart(4, '0') }]);
+    await run(async () => {
+      const upgrades = files.filter((file) => Number(file.slice(0, 4)) > version && Number(file.slice(0, 4)) <= 318);
+      for (const file of upgrades) copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+      expect(await migrate(t.db, dir)).toEqual(version === 316 ? ['0317', '0318'] : ['0318']);
+    });
+  } finally {
+    t = current;
+    await historical?.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+it('0318 STOP: upgrades populated 0317 filings without moving old values or creating VAT in empty March', { timeout: 120_000 }, async () => {
+  await withHistoricalVatDb(317, async (upgrade) => {
+    const c = await fresh('all');
+    const bill = await confirmedBill(c, '2025-01-02', codexLines);
+    const cash = await suppPay(c, 'cash', 1700008, '2025-01-03', null);
+    await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+    // A distinct, fully deductible transfer exercises the real reversal path later.
+    const otherBill = await confirmedBill(c, '2025-01-05', [
+      { description: 'R20 reversal', line_total_centimes: 12000, vat_centimes: 2000, vat_rate_bp: 2000 },
+    ]);
+    const reversible = await suppPay(c, 'transfer', 12000, '2025-01-06', otherBill);
+    await declare(c, 2025, 1);
+    await allocate(c, cash, bill, 1700008);
+    await declare(c, 2025, 2);
+    expect(byRate(await vatReturn(c, 2025, 1), [1000, 2000])).toEqual([1, 2000]);
+    expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual([-1, 1]);
+    const stored = await filedReturns(c);
+    const publicReturn = (month: number) => t.asUser(c.as('owner'), (q) =>
+      q('SELECT * FROM app.ledger_vat_return(2025, $1, NULL) ORDER BY side, line, vat_rate_bp', [month]));
+    const publicFigures = async () => [await publicReturn(1), await publicReturn(2)];
+    const figures = await publicFigures();
+    expect(byRate(await vatReturn(c, 2025, 3), [1000, 2000])).toEqual([0, 0]);
+    expect(await signedReleve(c, 3)).toEqual([]);
+    await expectLedgerClean(t, c.as('owner'));
+
+    await upgrade();
+    expect(await filedReturns(c)).toEqual(stored);
+    expect(await publicFigures()).toEqual(figures);
+
+    const march = byRate(await vatReturn(c, 2025, 3), [1000, 2000]);
+    const marchRows = await signedReleve(c, 3);
+    // The settled balance must be valid even though the historic filings have offsetting rates.
+    const marchResult = await declare(c, 2025, 3).then(() => 'declared', (error: Error) => error.message);
+    expect({ march, marchRows, marchResult }).toEqual({ march: [0, 0], marchRows: [], marchResult: 'declared' });
+    expect((await frozenRows(c)).filter((row) => row.period_end === '2025-03-31')).toEqual([]);
+
+    const filedThroughMarch = await filedReturns(c);
+    await val(c.as('admin'), "SELECT app.set_payment_status($1, 'cancelled'::app.payment_status, '2025-04-08'::date) AS v", [reversible]);
+    expect(byRate(await vatReturn(c, 2025, 4), [1000, 2000])).toEqual([0, -2000]);
+    await declare(c, 2025, 4);
+    expect((await filedReturns(c)).slice(0, 3)).toEqual(filedThroughMarch);
+    expect(await publicFigures()).toEqual(figures);
+    await expectLedgerClean(t, c.as('owner'));
+  });
+});
+
+it('0318 reverses the signed shares actually filed under 0316 after an idle return', { timeout: 120_000 }, async () => {
+  await withHistoricalVatDb(316, async (upgrade) => {
+    const c = await fresh('all');
+    const bill = await confirmedBill(c, '2025-01-02', codexLines);
+    await suppPay(c, 'transfer', 9, '2025-01-03', bill);
+    await declare(c, 2025, 1);
+    const cash = await suppPay(c, 'cash', 1700008, '2025-02-03', bill);
+    await declare(c, 2025, 2);
+    // 0316 assigned the extra centime of gross and cash loss to opposite rates.
+    expect((await frozenRows(c)).filter((row) => row.pay === cash).map(({ rate, vat, lost }) => ({ rate, vat, lost }))).toEqual([
+      { rate: 1000, vat: '100000', lost: '100001' },
+      { rate: 2000, vat: '100001', lost: '100000' },
+    ]);
+    expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual([-1, 1]);
+    const filed = await filedReturns(c);
+
+    await upgrade();
+    expect(await signedReleve(c, 3)).toEqual([]);
+    expect(byRate(await vatReturn(c, 2025, 3), [1000, 2000])).toEqual([0, 0]);
+    await declare(c, 2025, 3);
+    const throughMarch = await filedReturns(c);
+    expect(throughMarch.slice(0, 2)).toEqual(filed);
+
+    await val(c.as('admin'), "SELECT app.set_payment_status($1, 'cancelled'::app.payment_status, '2025-04-08'::date) AS v", [cash]);
+    expect(await signedReleve(c, 4)).toEqual([
+      { rate: 1000, vat: '1', lost: '-100001' },
+      { rate: 2000, vat: '-1', lost: '-100000' },
+    ]);
+    expect(byRate(await vatReturn(c, 2025, 4), [1000, 2000])).toEqual([1, -1]);
+    await declare(c, 2025, 4);
+    expect((await frozenRows(c)).filter((row) => row.period_end === '2025-04-30').map(({ pay, rate, vat, lost }) => ({ pay, rate, vat, lost }))).toEqual([
+      { pay: cash, rate: 1000, vat: '-100000', lost: '-100001' },
+      { pay: cash, rate: 2000, vat: '-100001', lost: '-100000' },
+    ]);
+    expect((await filedReturns(c)).slice(0, 3)).toEqual(throughMarch);
+
+    const replacement = await suppPay(c, 'transfer', 1700008, '2025-05-08', null);
+    await allocate(c, replacement, bill, 1700008);
+    expect(byRate(await vatReturn(c, 2025, 5), [1000, 2000])).toEqual([100000, 100001]);
+    await declare(c, 2025, 5);
+    expect((await filedReturns(c)).slice(0, 3)).toEqual(throughMarch);
+    await expectLedgerClean(t, c.as('owner'));
+  });
+});
+
+
+const setSupplierTaxId = (c: Co, taxId: string | null) =>
+  rows('UPDATE suppliers SET tax_id = $2 WHERE id = $1', [c.p.supplier, taxId]);
+
+async function expectSameTimestampFiling(upgrade?: () => Promise<void>, excluded = false): Promise<void> {
+  const c = await fresh('off');
+  if (excluded) await setSupplierTaxId(c, null);
+  const bill = await confirmedBill(c, '2025-01-02', codexLines);
+  const early = await suppPay(c, 'transfer', 9, '2025-01-03', null);
+  const filed = await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+  const allocation = await t.asUser(c.as('owner'), async (q) => {
+    await q('SELECT app.declare_vat_return_once($1, 2025, 1)', [randomUUID()]);
+    const result = await q<{ id: string }>('SELECT app.allocate_payment_once($1, $2, $3, $4, 9)::text AS id', [
+      randomUUID(), 'out', early, bill,
+    ]);
+    return result[0]!.id;
+  });
+  expect(await rows(
+    `SELECT a.created_at = r.declared_at AS tied
+       FROM payment_allocations a JOIN vat_returns r ON a.company_id = r.company_id
+      WHERE a.id = $1 AND r.period_end = '2025-01-31'`,
+    [allocation],
+  )).toEqual([{ tied: true }]);
+  const filedJanuary = await filedReturns(c);
+  if (upgrade) await upgrade();
+  if (excluded) await setSupplierTaxId(c, '12345678');
+  expect(await filedReturns(c)).toEqual(filedJanuary);
+  expect(byRate(await vatReturn(c, 2025, 1), [1000, 2000])).toEqual(excluded ? [0, 0] : [1, 0]);
+  const expectedFebruary = excluded ? [1, 1] : [0, 1];
+  expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual(expectedFebruary);
+  await declare(c, 2025, 2);
+  expect((await filedReturns(c)).slice(0, 1)).toEqual(filedJanuary);
+  expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual(expectedFebruary);
+  const detail = await frozenRows(c);
+  if (!excluded) expect(detail.map(({ period_end, pay, rate, vat }) => ({ period_end, pay, rate, vat }))).toEqual([
+    { period_end: '2025-01-31', pay: filed, rate: 1000, vat: '1' },
+    { period_end: '2025-01-31', pay: filed, rate: 2000, vat: '0' },
+    { period_end: '2025-02-28', pay: early, rate: 1000, vat: '0' },
+    { period_end: '2025-02-28', pay: early, rate: 2000, vat: '1' },
+  ]);
+  await expectLedgerClean(t, c.as('owner'));
+}
+
+it('native 0318 distinguishes a late allocation from filing at the same transaction timestamp', async () => {
+  await expectSameTimestampFiling();
+});
+
+it('0317 upgrade to 0318 distinguishes a late allocation from filing at the same transaction timestamp', { timeout: 120_000 }, async () => {
+  await withHistoricalVatDb(317, expectSameTimestampFiling);
+});
+
+it('0317 upgrade recovers excluded entitlement with a same-transaction timestamp tie', { timeout: 120_000 }, async () => {
+  await withHistoricalVatDb(317, (upgrade) => expectSameTimestampFiling(upgrade, true));
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)('0317 upgrade with a filing concurrent with an uncommitted allocation', () => {
+  it.each(['distinct payments', 'same payment', 'excluded supplier'] as const)('%s', { timeout: 120_000 }, async (fixture) => {
+    await withHistoricalVatDb(317, async (upgrade) => {
+      const c = await fresh('off');
+      const excluded = fixture === 'excluded supplier';
+      if (excluded) await setSupplierTaxId(c, null);
+      const bill = await confirmedBill(c, '2025-01-02', codexLines);
+      const early = await suppPay(c, 'transfer', fixture === 'same payment' ? 18 : 9, '2025-01-03', null);
+      const filed = fixture === 'same payment' ? early : await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+      if (fixture === 'same payment') await allocate(c, filed, bill, 9);
+      const owner = c.as('owner');
+      const conn = await openPg(t.url!);
+      const { lateId, january } = await (async () => {
+        try {
+          await conn.exec('BEGIN');
+          await conn.exec('SET LOCAL ROLE app_user');
+          await conn.query(
+            "SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true)",
+            [owner.userId, owner.companyId, owner.deviceId ?? ''],
+          );
+          const [late] = await conn.query<{ id: string }>(
+            'SELECT app.allocate_payment_once($1, $2, $3, $4, 9)::text AS id', [randomUUID(), 'out', early, bill],
+          );
+          await t.asUser(owner, async (q) => {
+            await q("SET LOCAL lock_timeout = '3s'");
+            await q('SELECT app.declare_vat_return_once($1, 2025, 1)', [randomUUID()]);
+          });
+          const january = await filedReturns(c);
+          expect(byRate(await vatReturn(c, 2025, 1), [1000, 2000])).toEqual(excluded ? [0, 0] : [1, 0]);
+          await conn.exec('COMMIT');
+          return { lateId: late!.id, january };
+        } finally {
+          await conn.close();
+        }
+      })();
+      expect(await rows(
+        `SELECT a.created_at <= r.declared_at AS allocation_timestamp_precedes_filing
+           FROM payment_allocations a JOIN vat_returns r ON a.company_id = r.company_id
+          WHERE a.id = $1 AND r.period_end = '2025-01-31'`,
+        [lateId],
+      )).toEqual([{ allocation_timestamp_precedes_filing: true }]);
+
+      await upgrade();
+      if (excluded) await setSupplierTaxId(c, '12345678');
+      expect(await filedReturns(c)).toEqual(january);
+      const expectedFebruary = excluded ? [1, 1] : [0, 1];
+      expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual(expectedFebruary);
+      await declare(c, 2025, 2);
+      expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual(expectedFebruary);
+      expect((await filedReturns(c)).slice(0, 1)).toEqual(january);
+      if (!excluded) expect((await frozenRows(c)).filter((row) => row.period_end === '2025-02-28').map(({ pay, rate, vat, lost }) => ({
+        pay, rate, vat, lost,
+      }))).toEqual([
+        { pay: early, rate: 1000, vat: '0', lost: '0' },
+        { pay: early, rate: 2000, vat: '1', lost: '0' },
+      ]);
+      await expectLedgerClean(t, owner);
+    });
+  });
+});
+
+it('0318 preserves an idle checkpoint through a partial release and a replacement allocation', async () => {
+  const c = await fresh('off');
+  const bill = await confirmedBill(c, '2025-01-02', codexLines);
+  const first = await suppPay(c, 'transfer', 9, '2025-01-03', null);
+  await allocate(c, first, bill, 9);
+  const second = await suppPay(c, 'transfer', 9, '2025-01-04', null);
+  const released = await allocate(c, second, bill, 9);
+  await declare(c, 2025, 1);
+  expect(byRate(await vatReturn(c, 2025, 1), [1000, 2000])).toEqual([1, 1]);
+  expect(await signedReleve(c, 2)).toEqual([]);
+  await declare(c, 2025, 2);
+  const frozen = await filedReturns(c);
+  // The normal release operation uses the Casablanca business day of the transaction.
+  const today = await val<string>(c.as('admin'), 'SELECT app.today()::text AS v');
+  const [year, month] = today.split('-').map(Number);
+  await val(c.as('admin'), 'SELECT app.release_allocation_once($1, $2, $3) AS v', [randomUUID(), 'out', released]);
+  expect(byRate(await vatReturn(c, year!, month!), [1000, 2000])).toEqual([0, -1]);
+
+  const replacement = await suppPay(c, 'transfer', 18, today, null);
+  await allocate(c, replacement, bill, 18);
+  expect(byRate(await vatReturn(c, year!, month!), [1000, 2000])).toEqual([1, 0]);
+  expect(await filedReturns(c)).toEqual(frozen);
+  await expectLedgerClean(t, c.as('owner'));
+});
+
+it.each(['transfer', 'cash'] as const)('0318 releases the first filed %s allocation without re-splitting its survivor', async (method) => {
+  const c = await fresh(method === 'cash' ? 'all' : 'off');
+  const bill = await confirmedBill(c, '2025-01-02', codexLines);
+  const first = await suppPay(c, method, method === 'cash' ? 1700008 : 9, '2025-01-03', null);
+  const released = await allocate(c, first, bill, 9);
+  const survivor = await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+  await declare(c, 2025, 1);
+  const frozen = await filedReturns(c);
+  type PaymentShare = Pick<DedRow, 'pay' | 'rate' | 'vat' | 'lost'>;
+  const financialShares = (detail: PaymentShare[], pay: string) => detail.filter((row) => row.pay === pay)
+    .map(({ rate, vat, lost }) => ({ rate, vat: Number(vat), lost: Number(lost) }));
+  const initial = await frozenRows(c);
+  const firstShares = financialShares(initial, first);
+  expect(firstShares).toEqual([
+    { rate: 1000, vat: 1, lost: method === 'cash' ? 1 : 0 },
+    { rate: 2000, vat: 0, lost: 0 },
+  ]);
+  expect(financialShares(initial, survivor)).toEqual([
+    { rate: 1000, vat: 0, lost: 0 },
+    { rate: 2000, vat: 1, lost: 0 },
+  ]);
+
+  const today = await t.asUser(c.as('admin'), async (q) => {
+    await q('SELECT app.release_allocation_once($1, $2, $3)', [randomUUID(), 'out', released]);
+    const [day] = await q<{ today: string }>('SELECT app.today()::text AS today');
+    return day!.today;
+  });
+  const [year, month] = today.split('-').map(Number);
+  const draft = () => rows<PaymentShare>(
+    `SELECT d->>'pay' AS pay, (d->>'rate')::int AS rate, d->>'vat' AS vat, d->>'lost' AS lost
+       FROM app._ledger_vat_compute($1, $2, $3, 'monthly') f
+       CROSS JOIN LATERAL jsonb_array_elements(f.o_ded) d
+      ORDER BY (d->>'rate')::int`,
+    [c.co.companyId, year, month],
+  );
+  const reversal = await draft();
+  expect(financialShares(reversal, first)).toEqual(firstShares.map(({ rate, vat, lost }) => ({
+    rate, vat: 0 - vat, lost: 0 - lost,
+  })));
+  expect(reversal.filter((row) => row.pay !== first)).toEqual([]);
+  expect(byRate(await vatReturn(c, year!, month!), [1000, 2000])).toEqual([method === 'cash' ? 0 : -1, 0]);
+
+  const replacement = await suppPay(c, 'transfer', 18, today, null);
+  await allocate(c, replacement, bill, 18);
+  const afterReplacement = await draft();
+  expect(financialShares(afterReplacement, first)).toEqual(financialShares(reversal, first));
+  expect(financialShares(afterReplacement, survivor)).toEqual([]);
+  expect(financialShares(afterReplacement, replacement)).toEqual([
+    { rate: 1000, vat: 2, lost: 0 },
+    { rate: 2000, vat: 0, lost: 0 },
+  ]);
+  expect(byRate(await vatReturn(c, year!, month!), [1000, 2000])).toEqual([method === 'cash' ? 2 : 1, 0]);
+  expect(await filedReturns(c)).toEqual(frozen);
+  await expectLedgerClean(t, c.as('owner'));
 });
 
 // ---- 0318 property: payments recorded first, some allocated only after later months are declared, in random orders ---------------

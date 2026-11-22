@@ -332,12 +332,14 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
       FOR a IN
         SELECT al.id AS aid, al.amount_centimes AS amt, al.payment_id AS pid, x.eff, p.method::text AS method,
                p.paid_on, p.amount_centimes AS pamt, p.created_at AS pts,
-               -- 0318: first declared period that froze this allocation (a stored relevé row for this bill and payment, declared after
-               -- the allocation was made, covering its day); frozen allocations run first, in that order
-               coalesce((SELECT min(r.period_end) FROM public.vat_returns r CROSS JOIN LATERAL jsonb_array_elements(r.deductions) dd
-                          WHERE r.company_id = p_company AND r.period_end <= p_as_of AND r.period_end >= x.eff AND r.declared_at > al.created_at
-                            AND dd->>'kind' IN ('bill', 'old_bill') AND (dd->>'doc')::uuid = d.id AND (dd->>'pay')::uuid = al.payment_id),
-                        'infinity'::date) AS rk
+               -- The loop models the amounts itself. Filing order comes from the recorded
+               -- allocation IDs, including an allocation whose amounts all rounded to zero.
+               coalesce((SELECT x.first_end
+                           FROM (SELECT h.allocations FROM app.vat_deduction_checkpoints h
+                                  WHERE h.company_id = p_company AND h.period_end <= p_as_of
+                                  ORDER BY h.period_end DESC LIMIT 1) h
+                           CROSS JOIN LATERAL jsonb_to_recordset(h.allocations) AS x(aid uuid, first_end date)
+                          WHERE x.aid = al.id LIMIT 1), 'infinity'::date) AS rk
           FROM public.payment_allocations al
           JOIN public.payments p ON p.company_id = al.company_id AND p.id = al.payment_id
           CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff,
