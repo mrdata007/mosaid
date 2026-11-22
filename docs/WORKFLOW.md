@@ -40,7 +40,7 @@ All work lives on **GitHub** (`mrdata007/mosaid`). Nothing exists only on someon
   - `api/test/health.test.ts`, `STATUS.md` and `DECISIONS.md` are the lead's.
 - **Money:** integer centimes, debits equal credits, a declared period never changes.
 - **PIN:** asked only for rare high-stakes actions; one PIN lasts 60 minutes.
-- **Screenshot baselines:** made on Windows. If you work on Linux, don't commit new baselines; CI shows the difference, and the lead regenerates them.
+- **Screenshot baselines are made on GitHub:** Actions → Screenshots → Run → review the PR. The workflow redraws only the changed pictures on windows-latest (the same machine that checks them), pushes a `bot/screenshots-<run id>` branch and opens a pull request into main; it never pushes main. Don't commit baselines from your own computer. The browser is pinned in `web/playwright.config.ts` (Casablanca time, fr-FR, light, fixed viewports). A pull request opened by the workflow does not start CI by itself (GitHub rule): close and reopen it, or push an empty commit, to run the checks.
 - **Unclear money, tax or legal point:** write it in the pull request as BLOCKED, with options. Never guess.
 
 ## READY block (pull request description)
