@@ -232,3 +232,7 @@ html[data-customer] [data-record-controls] .o-list__select {
   color: var(--design-muted);
   font-size: .875em;
 }
+
+[data-customer] [data-tile="owed"] .o-accueil__icon { color: var(--mo-warn-ink); background: var(--mo-warn-bg); }
+[data-customer] [data-tile="cash"] .o-accueil__icon { color: var(--mo-ok-ink); background: var(--mo-ok-bg); }
+[data-customer] [data-tile="check"] .o-accueil__icon { color: var(--o-color-link); background: var(--o-color-hover); }
