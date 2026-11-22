@@ -1,7 +1,7 @@
 // TanStack Query on top of callOp: query key = [op name, input]. 4xx answers are never retried
 // (asking again will not change them); offline and 5xx are retried twice.
 import type { OpDef, OpInput, OpOutput } from '@erp/contract';
-import { keepPreviousData, QueryClient, useMutation, useQuery, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
+import { hashKey, keepPreviousData, QueryCache, QueryClient, useMutation, useQuery, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
 import { ApiFailure } from './errors';
@@ -28,8 +28,20 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   return failureCount < 2;
 }
 
+// A transient failure after a refusal cannot authorize the last successful response.
+const refusedQueries = new WeakSet<object>();
+export function queryAccessRefused(client: QueryClient, key: readonly unknown[]) {
+  const query = client.getQueryCache().get(hashKey(key));
+  return !!query && refusedQueries.has(query);
+}
+
 export function createQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: shouldRetry }, mutations: { retry: false } } });
+  return new QueryClient({ queryCache: new QueryCache({
+    onError(error, query) {
+      if (error instanceof ApiFailure && (error.status === 401 || error.status === 403)) refusedQueries.add(query);
+    },
+    onSuccess(_data, query) { refusedQueries.delete(query); },
+  }), defaultOptions: { queries: { retry: shouldRetry }, mutations: { retry: false } } });
 }
 
 /** keepPrevious: while the next page / filter loads, the current rows stay on screen (no flash). */

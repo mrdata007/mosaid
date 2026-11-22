@@ -1,8 +1,8 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { accountingDashboard, dashboardsList, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,8 +30,9 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const cache = createQueryClient();
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={cache}>
       <ShellConfigProvider apps={APPS} views={{}}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
@@ -40,7 +41,7 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
   const asked = () => [...new Set(transport.calls.map((c) => c.name).filter((n) => ALL_OPS.includes(n)))].sort();
   const input = (name: string) => transport.calls.find((c) => c.name === name)?.input as Record<string, unknown> | undefined;
   const inputs = (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>);
-  return { router, user: userEvent.setup(), asked, input, inputs };
+  return { cache, router, user: userEvent.setup(), asked, input, inputs };
 }
 
 async function tileIds(): Promise<string[]> {
@@ -202,6 +203,57 @@ describe('urgent strip', () => {
 });
 
 describe('Accueil page', () => {
+  it('withdraws cached financial and pack figures until each operation succeeds again', async () => {
+    const { cache } = renderAt('/a/accueil/accueil', OWNER, [
+      fixture(accountingDashboard, dashboardFor(OWNER)), failure(accountingDashboard, 403, 'forbidden'),
+      fixture(marchesRecoDigest, DIGEST), failure(marchesRecoDigest, 500, 'internal'),
+      failure(marchesRecoDigest, 403, 'pack_off'), failure(marchesRecoDigest, 500, 'internal'),
+    ]);
+    cache.setDefaultOptions({queries:{retry:false}});
+    const refresh = (name: string) => act(async () => { await cache.refetchQueries({queryKey:[name]}); });
+    expect(await tileIds()).toContain('reco');
+    await refresh(marchesRecoDigest.name);
+    expect(tile('reco')).toBeInTheDocument();
+    await refresh(marchesRecoDigest.name);
+    await waitFor(() => expect(tile('reco')).toBeNull());
+    expect(tile('tenders')).toBeVisible();
+    await refresh(accountingDashboard.name);
+    await waitFor(() => expect(tile('owed')).toBeNull());
+    expect(document.querySelector('.design-summary, .design-strip[data-urgent]')).toBeNull();
+    await refresh(marchesRecoDigest.name);
+    expect(tile('reco')).toBeNull();
+    await refresh(marchesRecoDigest.name);
+    await waitFor(() => expect(tile('reco')).toBeVisible());
+    expect(tile('owed')).toBeNull();
+    await refresh(accountingDashboard.name);
+    await waitFor(() => expect(tile('owed')).toBeVisible());
+  });
+
+  it('updates the open picker after pack refusal, role loss and restored access', async () => {
+    const id = '00000000-0000-4000-8000-000000000121';
+    const { cache, user } = renderAt('/a/accueil/accueil', OWNER, [
+      fixture(dashboardsList,{activeId:id,dashboards:[{id,name:'Accueil',icon:null,position:0,version:1,layout:[],defaultPresentation:false}]}),
+      fixture(marchesRecoDigest,DIGEST), failure(marchesRecoDigest,403,'pack_off'),
+      fixture(mePermissions,OWNER), fixture(mePermissions,VENTES_ONLY), fixture(mePermissions,OWNER),
+    ]);
+    await user.click(await screen.findByRole('button',{name:'Modifier'}));
+    await user.click(await screen.findByRole('button',{name:'Ajouter une tuile'}));
+    const picker = within(document.querySelector('.board-picker') as HTMLElement);
+    const reco = () => picker.queryByRole('button',{name:'Marchés recommandés'});
+    const stock = () => picker.queryByRole('button',{name:/stock bas/i});
+    expect(reco()).toBeVisible();
+    const refresh = (name: string) => act(async () => { await cache.refetchQueries({queryKey:[name]}); });
+    await refresh(marchesRecoDigest.name);
+    await waitFor(() => expect(reco()).toBeNull());
+    expect(stock()).toBeVisible();
+    await refresh(mePermissions.name);
+    await waitFor(() => expect(stock()).toBeNull());
+    await refresh(mePermissions.name);
+    await waitFor(() => expect(stock()).toBeVisible());
+    await refresh(marchesRecoDigest.name);
+    await waitFor(() => expect(reco()).toBeVisible());
+  });
+
   it('owner: the nine tiles, figures from the server, each a link to its list', async () => {
     const { asked } = renderAt('/a/accueil/accueil', OWNER);
     expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']);

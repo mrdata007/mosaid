@@ -2,7 +2,7 @@ import { dashboardsList, dashboardsSelect, type DASHBOARD_OPS, type OpInput } fr
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useApiClient } from '../../api/query';
+import { queryAccessRefused, useApiClient } from '../../api/query';
 import { ApiFailure } from '../../api/errors';
 import { Loading } from '../../views/states/states';
 import { BOARD_ICONS, type Board, type Boards } from './layout';
@@ -36,7 +36,9 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const query = useQuery({ queryKey, queryFn: () => api.callOp(dashboardsList, {clientEventId:epoch}),
     enabled: !editing && !busy && !retry, gcTime:0 });
-  const state = editingState ?? query.data;
+  const refused = queryAccessRefused(cache, queryKey);
+  if (refused && editingState) setEditingState(null);
+  const state = refused ? undefined : editingState ?? query.data;
   const current = state?.dashboards.find(d => d.id === state.activeId);
   useEffect(() => {
     const list = tabList.current;

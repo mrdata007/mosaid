@@ -44,7 +44,7 @@ function open(entries = dashboardFixtures()) {
       {board=><output data-testid="layout">{JSON.stringify(board.layout)}</output>}
     </PersonalBoards>},{path:'/next',element:<p>Arrivée</p>}]);
   render(<QueryClientProvider client={cache}><ApiProvider client={api}><RouterProvider router={router}/></ApiProvider></QueryClientProvider>);
-  return {user:userEvent.setup(),transport,router};
+  return {user:userEvent.setup(),transport,router,cache};
 }
 const button = (name:string) => screen.getByRole('button',{name});
 const start = async (u:ReturnType<typeof userEvent.setup>) => {
@@ -53,6 +53,21 @@ const start = async (u:ReturnType<typeof userEvent.setup>) => {
 };
 const size = (tile:string) => document.querySelector<HTMLSelectElement>(`[data-sort-id="${tile}"] select`)!;
 const remove = (tile:string) => document.querySelector<HTMLButtonElement>(`[data-sort-id="${tile}"] button[aria-label^="Retirer"]`)!;
+
+it('hides a cached personal layout on explicit list refusal and reloads it on regain',async () => {
+  let refused = false;
+  const entries = dashboardFixtures().map(entry => entry.op === dashboardsList
+    ? {op:entry.op,answer(input:unknown) { return refused ? {status:403,body:{code:'forbidden'}} : entry.answer(input); }} : entry);
+  const {cache,user} = open(entries);
+  expect(await screen.findByRole('tab',{name:'Accueil'})).toBeVisible();
+  refused = true;
+  await act(async () => { await cache.refetchQueries({queryKey:[dashboardsList.name]}); });
+  await waitFor(() => expect(screen.queryByRole('tab')).toBeNull());
+  expect(screen.queryByTestId('layout')).toBeNull();
+  refused = false;
+  await user.click(button('Réessayer'));
+  expect(await screen.findByRole('tab',{name:'Accueil'})).toBeVisible();
+});
 
 it('undo keeps later edits and the original slot, and committing expiry uses the edited draft',async () => {
   const {user,transport}=open();

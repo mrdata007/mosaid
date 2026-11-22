@@ -21,7 +21,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ProfilePanel } from './ProfilePanel';
 import { showStubs } from '../../views/replica';
-import { useOp } from '../../api/query';
+import type { OpDef, OpInput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useOp, opKey, queryAccessRefused } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
@@ -282,6 +284,16 @@ function StartToggle() {
   );
 }
 
+function useHomeOp<T extends OpDef>(op: T, input: OpInput<T>, options: { enabled: boolean }) {
+  const client = useQueryClient();
+  const query = useOp(op, input, options);
+  const refused = queryAccessRefused(client, opKey(op, input));
+  return {
+    refused, data: refused ? undefined : query.data,
+    isPending: query.isPending, isError: query.isError, error: query.error, refetch: query.refetch,
+  };
+}
+
 export function AccueilPage() {
   const { t } = useTranslation('accueil');
   const { t: shellText } = useTranslation('shell');
@@ -289,25 +301,25 @@ export function AccueilPage() {
   const granted = usePermissions();
   const { apps } = useShellConfig();
   const w = wanted(granted);
-  const company = useOp(meCompany, {}, { enabled: !showStubs() });
+  const company = useHomeOp(meCompany, {}, { enabled: !showStubs() });
   useEffect(() => markAccueilSeen(), []);
 
-  const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
-  const checks = useOp(checksWaitingAny, {}, { enabled: w.checks });
-  const kpis = useOp(purchaseOrdersKpis, {}, { enabled: w.kpis });
-  const tenders = useOp(tendersList, TENDERS_INPUT, { enabled: w.tenders });
+  const dash = useHomeOp(accountingDashboard, {}, { enabled: w.dashboard });
+  const checks = useHomeOp(checksWaitingAny, {}, { enabled: w.checks });
+  const kpis = useHomeOp(purchaseOrdersKpis, {}, { enabled: w.kpis });
+  const tenders = useHomeOp(tendersList, TENDERS_INPUT, { enabled: w.tenders });
   // Marchés recommandés: same right as the tender dates (tenders.view), one call (marches_reco.digest). A refusal
   // (e.g. 403 pack_off) only leaves its tile out: it never raises the "Réessayer" line nor the error state.
-  const reco = useOp(marchesRecoDigest, {}, { enabled: w.tenders });
-  const stock = useOp(stockReorder, {}, { enabled: w.stock });
-  const sites = useOp(projectsList, SITES_INPUT, { enabled: w.sites });
-  const photos = useOp(employeesMissingPhoto, {}, { enabled: w.photos });
-  const activities = useOp(activitiesMySummary, {}, { enabled: w.activities });
-  const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: w.attendance });
-  const requests = useOp(siteRequestsList, REQUESTS_INPUT, { enabled: w.requests });
-  const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: w.papers });
+  const reco = useHomeOp(marchesRecoDigest, {}, { enabled: w.tenders });
+  const stock = useHomeOp(stockReorder, {}, { enabled: w.stock });
+  const sites = useHomeOp(projectsList, SITES_INPUT, { enabled: w.sites });
+  const photos = useHomeOp(employeesMissingPhoto, {}, { enabled: w.photos });
+  const activities = useHomeOp(activitiesMySummary, {}, { enabled: w.activities });
+  const sheets = useHomeOp(attendanceList, SHEETS_INPUT, { enabled: w.attendance });
+  const requests = useHomeOp(siteRequestsList, REQUESTS_INPUT, { enabled: w.requests });
+  const papers = useHomeOp(driveDocumentsList, PAPERS_INPUT, { enabled: w.papers });
   // red only when one is already expired (its own total); "expiring" alone stays neutral
-  const expired = useOp(driveDocumentsList, EXPIRED_INPUT, { enabled: w.papers });
+  const expired = useHomeOp(driveDocumentsList, EXPIRED_INPUT, { enabled: w.papers });
   const asked = [
     w.dashboard && dash,
     w.checks && checks,
@@ -324,7 +336,15 @@ export function AccueilPage() {
   ].filter((q) => q !== false);
 
   const to = (id: Tile['id']) => targetUrl(apps, granted, TARGETS[id]);
-  const eligible = eligibleTiles(granted,to);
+  const refused: Record<Tile['id'], boolean> = {
+    owed: dash.refused || dash.data?.sales === null,
+    owe: dash.refused || (!!dash.data && !dash.data.bills?.unpaid),
+    cash: dash.refused || dash.data?.cash === null,
+    check: checks.refused, purchases: kpis.refused, tenders: tenders.refused, reco: reco.refused,
+    stock: stock.refused, sites: sites.refused, photos: photos.refused, activities: activities.refused,
+    attendance: sheets.refused, requests: requests.refused, papers: papers.refused || expired.refused,
+  };
+  const eligible = eligibleTiles(granted,to).filter(id => !refused[id]);
 
   const failed = asked.filter((q) => q.isError);
   const s: Sources = {
