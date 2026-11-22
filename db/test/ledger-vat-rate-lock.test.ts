@@ -412,7 +412,7 @@ describe('0318 STOP: absence of a rounded detail does not make a previously coun
 });
 
 async function withHistoricalVatDb(
-  version: 316 | 317 | 318,
+  version: 316 | 317 | 318 | 325,
   run: (upgrade: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
   const current = t;
@@ -420,7 +420,7 @@ async function withHistoricalVatDb(
   let historical: TestDb | undefined;
   try {
     const files = readdirSync(MIGRATIONS_DIR).filter((file) => /^\d{4}_.*\.sql$/.test(file));
-    for (const file of files.filter((file) => Number(file.slice(0, 4)) <= version)) {
+    for (const file of files.filter((file) => Number(file.slice(0, 4)) <= version || (version === 325 && file.startsWith('0543_')))) {
       copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
     }
     if (version === 318) copyFileSync(new URL('./fixtures/0318-preview.sql', import.meta.url), join(dir, '0318_ledger_vat_frozen_rates.sql'));
@@ -431,13 +431,13 @@ async function withHistoricalVatDb(
       migrationPrefix.directory = undefined;
     }
     t = historical;
-    expect(await rows("SELECT version FROM schema_migrations WHERE version >= $1 ORDER BY version", [String(version).padStart(4, '0')]))
+    expect(await rows("SELECT version FROM schema_migrations WHERE version >= $1 AND version < '0543' ORDER BY version", [String(version).padStart(4, '0')]))
       .toEqual([{ version: String(version).padStart(4, '0') }]);
     await run(async () => {
       const upgrades = files.filter((file) => Number(file.slice(0, 4)) >= Math.min(version + 1, 318));
       for (const file of upgrades) copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
       const applied = await migrate(t.db, dir);
-      expect(applied).toContain('0318');
+      if (version <= 318) expect(applied).toContain('0318');
       expect(applied).toContain('0326');
       expect(await migrate(t.db, dir)).toEqual([]);
     });
@@ -928,4 +928,25 @@ it('records a native allocation checkpoint whenever L2 files a return', async ()
   await declare(c, 2025, 1);
   expect(await rows(`SELECT 1 FROM app.vat_deduction_checkpoints c JOIN vat_returns r ON (r.company_id,r.id)=(c.company_id,c.return_id)
                      WHERE r.company_id=$1 AND r.period_end=c.period_end AND jsonb_array_length(c.allocations)>0`, [c.co.companyId])).toHaveLength(1);
+});
+
+it('backfills a missing 0325 filing checkpoint from signed deductions without rewriting January', { timeout: 120_000 }, async () => {
+  await withHistoricalVatDb(325, async (upgrade) => {
+    const c = await fresh('all');
+    const bill = await confirmedBill(c, '2025-01-02', codexLines);
+    const cash = await suppPay(c, 'cash', 1700008, '2025-01-03', null);
+    await suppPay(c, 'transfer', 9, '2025-01-04', bill);
+    await declare(c, 2025, 1);
+    const checkpoints = () => rows('SELECT period_end::text AS ending FROM app.vat_deduction_checkpoints WHERE company_id=$1 ORDER BY period_end', [c.co.companyId]);
+    expect(await checkpoints()).toEqual([]);
+    const january = await filedReturns(c);
+    await allocate(c, cash, bill, 1700008);
+    await upgrade();
+    expect(await checkpoints()).toEqual([{ ending: '2025-01-31' }]);
+    expect(await filedReturns(c)).toEqual(january);
+    expect(byRate(await vatReturn(c, 2025, 2), [1000, 2000])).toEqual([0, 0]);
+    await declare(c, 2025, 2);
+    expect((await filedReturns(c)).slice(0, 1)).toEqual(january);
+    await expectLedgerClean(t, c.as('owner'));
+  });
 });
