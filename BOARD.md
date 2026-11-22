@@ -14,7 +14,6 @@ Last update: 2026-11-22.
 | 2 | **Deploy the redesign** (Mosaid IA name included) | Lead | After #1 + Ali's yes; 19 live checks + backups |
 | 3 | **Ledger VAT fix** (1 centime moving between rates) | ERPNext session (`claude/ledger-vat-fix`, 0317) | READY, lead pushes it, Codex re-reviews: SHIP |
 
-Running in the background, no attention needed: the timezone-proof fixes for 6 tests (Claude builder, `claude/tz-test-fixes`).
 
 ## Next (in this order)
 
