@@ -1,4 +1,4 @@
--- Exemption evidence belongs to L2 0324. Before L2 is installed these keys are NULL.
+-- 0543 provides the frozen tax evidence. The JSON lookup also supports the earlier schema.
 -- Snapshot read for the local UBL export. Access and all document values come from the native invoice.
 CREATE FUNCTION app.ubl_has_holdback(p_invoice uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$

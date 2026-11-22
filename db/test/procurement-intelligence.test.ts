@@ -91,7 +91,30 @@ describe('company-scoped intelligence projections', () => {
   });
 });
 describe('UBL reads native invoice evidence', () => {
-  it('reads a posted invoice on a database awaiting the L2 exemption migration', async () => {
+  it('freezes the approved article and reference on the sale and its linked credit', async () => {
+    const sale = await createInvoice(t, a.as('office'), a.p.customer, [serviceLine(10000, 'Formation', { vat_rate_bp: 0 })]);
+    const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id=$1',[sale])))[0]!.id;
+    const update = (reference: string) => t.asUser(a.as('office'), (q) => q("SELECT app.update_invoice_draft($1,'{}',NULL,$2)",
+      [sale,JSON.stringify([{line_id:line,article:'91',reference}])]));
+    await expect(approveInvoiceText(t,a,sale)).rejects.toThrow('vat_exemption_required');
+    await update('Attestation A');
+    await approveInvoiceText(t,a,sale);
+    await update('Attestation B');
+    await expect(postInvoice(t,a.as('owner'),sale)).rejects.toThrow('check_required');
+    await approveInvoiceText(t,a,sale);
+    const checked = await t.asAdmin((q) => q<{ evidence: string }>(
+      "SELECT snapshot #>> '{lines,0,vat_exemption_reference}' evidence FROM text_checks WHERE subject_id=$1 AND status='approved' ORDER BY subject_rev DESC LIMIT 1",[sale]));
+    expect(checked[0]?.evidence).toBe('Attestation B');
+    await postInvoice(t,a.as('owner'),sale);
+    await expect(update('Later')).rejects.toThrow('already_decided');
+    const [credit] = await t.asUser(a.as('office'), (q) => q<{ id: string }>('SELECT app.create_credit_note($1,$2,NULL) AS id',
+      [sale, JSON.stringify([{invoice_line_id:line,qty:1}])]));
+    for (const id of [sale,credit!.id]) {
+      const [snapshot] = await t.asUser(a.as('office'), (q) => q<{ doc: { lines: object[] } }>('SELECT app.invoice_ubl_source($1) doc',[id]));
+      expect(snapshot?.doc.lines[0]).toMatchObject({vatRateBp:0,vatExemptionCode:'CGI-91',vatExemptionNote:'Attestation B'});
+    }
+  });
+  it('reads the issued taxable line without adding exemption evidence', async () => {
     const id = await createInvoice(t, a.as('office'), a.p.customer, [serviceLine(10000, 'Formation')]);
     await approveInvoiceText(t, a, id);
     await postInvoice(t, a.as('owner'), id);

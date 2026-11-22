@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
-import { IsoDate } from './sales.js';
+import { IsoDate, SalesVatExemptionArticle } from './sales.js';
 
 // ---- delivery notes ---------------------------------------------------------------------------
 
@@ -204,6 +204,8 @@ export const invoicesGet = defineOp({
         qty: Decimal,
         unitPriceCentimes: z.number().int(),
         vatRateBp: z.number().int(),
+        vatExemptionArticle: SalesVatExemptionArticle.nullable().optional(),
+        vatExemptionReference: z.string().nullable().optional(),
         htCentimes: z.number().int(),
         vatCentimes: z.number().int(),
         ttcCentimes: z.number().int(),
