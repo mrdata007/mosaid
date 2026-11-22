@@ -160,7 +160,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
     const recoveryPage = await recovered.newPage();
     const recoveryRequests = watchWelcome(recoveryPage);
     await recoveryPage.goto('/');
-    await recoveryPage.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }).click();
+    await recoveryPage.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }).click();
     await recoveryPage.getByLabel('Téléphone ou e-mail').fill(ownerSheet.login);
     await recoveryPage.getByRole('button', { name: 'Recevoir un code' }).click();
     await expect(recoveryPage.getByLabel('Code reçu')).toBeVisible();

@@ -28,6 +28,7 @@ export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart
   const [step, setStep] = useState<'email' | 'password'>('email');
   const [email, setEmail] = useState('');
   const [emailAgain, setEmailAgain] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +84,7 @@ export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart
       setPassword('');
       setAgain('');
       // a person with no PIN chooses it now; someone who had one types it (the login screen)
-      if (r.needsPin) s.go('choose_pin');
+      if (r.needsPin) s.go('setup_pin');
       else await s.refresh();
     } catch (err) {
       setAgain('');
@@ -174,7 +175,7 @@ export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart
               id={ids.password}
               ref={passwordRef}
               className="mo-auth__input"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               maxLength={512}
               value={password}
@@ -194,7 +195,7 @@ export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart
               id={ids.again}
               ref={againRef}
               className="mo-auth__input"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               maxLength={512}
               value={again}
@@ -202,6 +203,9 @@ export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart
               aria-invalid={error !== null}
             />
           </div>
+          <button className="mo-auth__reveal" type="button" aria-controls={ids.password + ' ' + ids.again} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
+            {t(showPassword ? 'password.hide' : 'password.show')}
+          </button>
           <AuthError text={error} />
           <div className="mo-dialog__actions">
             <button className="mo-auth__submit" type="submit" disabled={busy || !lengthOk || again.length === 0}>

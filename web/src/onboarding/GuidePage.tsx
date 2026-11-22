@@ -33,6 +33,7 @@ function StepList({ status, blocked, busy, setLater }: {
   const { t } = useTranslation('onboarding');
   const { apps } = useShellConfig();
   const granted = usePermissions();
+  const nextStep = status.steps.find((step) => step.state !== 'done' && step.state !== 'later');
   const has = (destination: 'company' | 'phone') => !blocked && status.steps.some((step) => step.destinations.includes(destination));
   const company = useOp(meCompany, {}, { enabled: has('company') });
   const people = useOp(peopleList, {}, { enabled: has('phone') });
@@ -56,7 +57,7 @@ function StepList({ status, blocked, busy, setLater }: {
                 {!blocked && step.destinations.map((destination) => {
                   const to = guideDestination(destination, apps, granted, company.data?.id, owner?.userId);
                   return to && (
-                    <Link key={destination} to={to} state={destination === 'quote' ? { onboarding: true } : undefined} className="o-btn o-btn--secondary mo-onboarding__button">
+                    <Link key={destination} to={to} state={destination === 'quote' ? { onboarding: true } : undefined} className={'o-btn mo-onboarding__button ' + (step === nextStep && destination === step.destinations[0] ? 'o-btn--primary' : 'o-btn--secondary')}>
                       {t(`destination.${destination}`)}
                     </Link>
                   );

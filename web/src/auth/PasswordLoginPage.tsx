@@ -34,6 +34,7 @@ export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessShee
   const loginId = useId();
   const passwordId = useId();
   const [login, setLogin] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,7 +96,7 @@ export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessShee
           id={passwordId}
           ref={passwordRef}
           className="mo-auth__input"
-          type="password"
+          type={showPassword ? 'text' : 'password'}
           autoComplete="current-password"
           maxLength={512}
           value={password}
@@ -103,6 +104,9 @@ export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessShee
           aria-invalid={error !== null}
         />
       </div>
+      <button className="mo-auth__reveal" type="button" aria-controls={passwordId} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
+        {t(showPassword ? 'password.hide' : 'password.show')}
+      </button>
       <AuthError text={error} />
       <button className="mo-auth__submit" type="submit" disabled={!ready || busy}>
         {t('password.submit')}

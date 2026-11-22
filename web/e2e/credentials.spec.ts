@@ -72,7 +72,7 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   const server = personServer({ hasPassword: false, hasPin: false });
   const seen = await mockApi(page, { routes: server.routes });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Connexion à Mosaid" })).toBeVisible();
   await expect(page.getByLabel('Identifiant')).toHaveAttribute('autocomplete', 'username');
   await expect(page.getByLabel('Mot de passe')).toHaveAttribute('autocomplete', 'current-password');
   await page.evaluate(() => document.fonts.ready);
@@ -148,7 +148,7 @@ test('wrong sheet: one plain sentence, the password field emptied, still on the 
   await expect(page.getByText('Identifiant ou mot de passe incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).')).toBeVisible();
   await expect(page.getByLabel('Mot de passe')).toHaveValue('');
   await expect(page.getByLabel('Identifiant')).toHaveValue(LOGIN);
-  await expect(page.getByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Connexion à Mosaid" })).toBeVisible();
   expect(server.tries()).toBe(1);
 });
 

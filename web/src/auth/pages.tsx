@@ -55,7 +55,7 @@ export function LoginPage() {
   );
 }
 
-export function ChoosePinPage() {
+export function ChoosePinPage({ firstSignIn = false }: { firstSignIn?: boolean }) {
   const { t } = useTranslation('auth');
   const s = useSession();
   const [pin, setPin] = useState('');
@@ -88,6 +88,10 @@ export function ChoosePinPage() {
 
   return (
     <AuthCard title={t('choosePin.title')}>
+      {firstSignIn && <>
+        <h2 className="mo-auth__step">{t('choosePin.step')}</h2>
+        <p className="mo-auth__hint">{t('choosePin.passwordSaved')}</p>
+      </>}
       <p className="mo-auth__help">{t('choosePin.help')}</p>
       <form onSubmit={submit} noValidate>
         <PinField label={t('pin.label')} value={pin} onChange={setPin} invalid={error !== null} autoFocus />

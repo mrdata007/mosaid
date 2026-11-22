@@ -75,7 +75,7 @@ describe('password login on the "no device" screen', () => {
   });
   it('shows the form with the password-manager hints', async () => {
     setup({ 'GET /v1/web/session': session('no_device') });
-    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "Connexion à Mosaid" })).toBeInTheDocument();
     expect(screen.getByLabelText('Identifiant')).toHaveAttribute('autocomplete', 'username');
     expect(screen.getByLabelText('Mot de passe')).toHaveAttribute('autocomplete', 'current-password');
     expect(screen.getByLabelText('Mot de passe')).toHaveAttribute('type', 'password');
@@ -249,7 +249,7 @@ describe('first connection (needs_setup)', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
     expect(await screen.findByText(/n'est plus possible sur ce navigateur/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Revenir à la connexion' }));
-    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "Connexion à Mosaid" })).toBeInTheDocument();
   });
 
   it('an unknown session state -> the error view (fail safe)', async () => {
