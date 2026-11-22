@@ -103,7 +103,7 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
               e.preventDefault();
               const target = e.currentTarget.parentElement?.children[index] as HTMLButtonElement | undefined;
               target?.focus(); target?.click();
-            }} onClick={e => {
+            }} onClick={() => {
               if (busy || retry) return;
               if (board.id !== current.id) void perform(command(dashboardsSelect,{id:board.id}));
             }}>
