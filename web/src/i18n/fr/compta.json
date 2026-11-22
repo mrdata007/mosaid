@@ -110,6 +110,7 @@
     "billsOverdue_other": "{{count}} Factures en retard",
     "sequenceGaps": "Écarts dans la séquence",
     "cashBalance": "Solde des caisses",
+    "bankMissing": "Aucun solde bancaire saisi. Cette carte affiche le dernier solde saisi à partir du relevé bancaire.",
     "bankBalance": "Solde saisi au {{date}}",
     "empty": "Rien à montrer ici avec vos droits.",
     "buckets": {

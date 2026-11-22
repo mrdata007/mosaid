@@ -107,7 +107,9 @@ const APP_TSX = join(SRC, 'App.tsx');
 /** The screens entry of each app: the import() of its loadScreens. */
 function screensEntries(): string[] {
   const out = new Set<string>();
-  for (const f of EAGER) if (isLabelSource(f)) for (const d of importsOf(f).dynamic) out.add(d);
+  for (const f of EAGER) if (isLabelSource(f)) {
+    for (const d of importsOf(f).dynamic) if (d.endsWith('screens.ts')) out.add(d);
+  }
   return [...out].sort();
 }
 /** Every lazy chunk entry of the first load. */

@@ -5,6 +5,8 @@
 // cash / bank cards: the cash position (a bank balance only when one was typed). Odoo's buttons with no op
 // (Nouvelle facture, Charger, Connecter la banque, Nouvelle transaction), the ⋮ menus, "Écarts dans la séquence",
 // the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
+import '../../i18n/ns/compta';
+import '../../i18n/ns/views';
 import { accountingDashboard, type OpOutput } from '@erp/contract';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
@@ -104,7 +106,7 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
         { id: 'import', labelKey: k('importFile'), stub: true },
       ],
       // the last bank balance typed (none typed: no line, never 0)
-      stats: c.bankCentimes !== null ? [{ id: 'bank', text: i18n.t('dashboard.bankBalance', { ns: 'compta', date: c.bankAsOf ? formatDateValue(c.bankAsOf) : '' }), centimes: c.bankCentimes }] : [],
+      stats: c.bankCentimes !== null ? [{ id: 'bank', text: i18n.t('dashboard.bankBalance', { ns: 'compta', date: c.bankAsOf ? formatDateValue(c.bankAsOf) : '' }), centimes: c.bankCentimes }] : [{ id: 'bankMissing', text: i18n.t('dashboard.bankMissing', { ns: 'compta' }), centimes: null }],
       chart: 'line',
     });
     cards.push({

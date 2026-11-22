@@ -45,7 +45,7 @@ describe('dashboardCards', () => {
     expect(bills.stats.map((s) => s.id)).toEqual(['toValidate']);
     expect(bills.links).toEqual([]);
     const noBank = dashboardCards({ ...demoDashboard(['cash']), cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } }, new Set());
-    expect(noBank.find((c) => c.id === 'bank')!.stats).toEqual([]);
+    expect(noBank.find((c) => c.id === 'bank')!.stats).toEqual([expect.objectContaining({ id: 'bankMissing', centimes: null, text: expect.stringContaining('Aucun solde bancaire saisi') })]);
     expect(noBank.find((c) => c.id === 'cash')!.stats[0]!.centimes).toBe(0);
   });
 

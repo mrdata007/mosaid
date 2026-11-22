@@ -144,8 +144,8 @@ function ActionBody() {
 
 /** The action with its screens (list / form) from the app's lazy chunk. */
 function WithScreens({ app, actionId, action, sub }: { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null }) {
-  const screens = use(screensOf(app));
-  const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
+  const screens = action.page ? undefined : use(screensOf(app));
+  const full = useMemo(() => screens ? { ...action, ...screens[actionId] } : action, [action, screens, actionId]);
   return (
     <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>
       <ActionBody />

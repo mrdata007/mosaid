@@ -1,5 +1,6 @@
 // The apps of the home grid, their top menus and their actions (plan W6). Screens are data: an action
 // points at view definitions rendered by the generic components in views/ (W7: list).
+import { lazy } from 'react';
 import type { Namespace } from '../i18n';
 import type { ComponentType } from 'react';
 import type { FormDef } from '../views/form/types';
@@ -328,7 +329,10 @@ export const COMPTABILITE: AppDef = {
   actions: {
     ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, compta(`compta:menu.${id}` as LabelKey, [])])) as Record<string, ActionDef>),
     // C-01: one card per section the person may see (accounting.dashboard answers null for the others)
-    'tableau-de-bord': { titleKey: 'compta:dashboard.title', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view'], views: [] },
+    'tableau-de-bord': {
+      titleKey: 'compta:dashboard.title', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view'], views: [],
+      page: lazy(() => import('./comptabilite/dashboard').then(({ ComptaDashboard }) => ({ default: ComptaDashboard }))),
+    },
     // C-10 / C-13: List · Kanban · Activity in the reference (kanban / activity: not built)
     factures: compta('compta:menu.factures', ['sales.view'], ['list'], ['list', 'kanban', 'activity']),
     avoirs: compta('compta:menu.avoirs', ['sales.view'], ['list'], ['list', 'kanban', 'activity']),

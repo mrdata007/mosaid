@@ -145,3 +145,13 @@
     gap: var(--o-jcard-btn-gap);
   }
 }
+
+@media (width < 48em), (pointer: coarse) {
+  .o-jcard__body { grid-template-columns: minmax(0, 1fr); }
+  .o-jcard a:is(.o-jcard__title, .o-jcard__link) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .o-jcard__stat { column-gap: 8px; }
+}
