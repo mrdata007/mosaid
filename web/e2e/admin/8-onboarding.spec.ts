@@ -43,7 +43,7 @@ test('8. create company -> access sheet -> the set-up employee logs into the cus
   await app.getByRole('button', { name: 'Continuer' }).click();
 
   await expect(app.getByRole('heading', { name: 'Première connexion' })).toBeVisible();
-  await expect(app.getByText('Bonjour Salma Installatrice')).toBeVisible();
+  await expect(app.getByRole('heading', { name: /Étape 1 sur 3.*votre e-mail/ })).toBeVisible();
   await app.getByLabel('E-mail', { exact: true }).fill('salma.installatrice@exemple.test');
   await app.getByLabel('Le même e-mail, encore une fois').fill('salma.installatrice@exemple.test');
   await app.getByRole('button', { name: 'Continuer' }).click();
@@ -56,5 +56,7 @@ test('8. create company -> access sheet -> the set-up employee logs into the cus
   await app.getByLabel(/encore une fois/).fill(PIN);
   await app.getByRole('button', { name: 'Enregistrer le code PIN' }).click();
   await expect(app.locator('#app')).toHaveAttribute('data-permissions', /^[1-9][0-9]*$/);
+  const session = await app.request.get('/v1/web/session');
+  expect(await session.json()).toMatchObject({ state: 'signed_in', displayName: 'Salma Installatrice' });
   await context.close();
 });
