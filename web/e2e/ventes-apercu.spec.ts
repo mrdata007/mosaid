@@ -2,6 +2,7 @@
 // as the customer would see it, inside the app (no public link); the draft carries "BROUILLON — sans valeur"
 // and no number; Imprimer opens the server PDF in a tab opened inside the click; no e-mail can be sent.
 // Gate 3 baselines of the preview page (draft quote, order).
+import { FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { expect, test, type Page } from './settled';
 import { DRAFT_MARK } from '@erp/contract';
 import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
