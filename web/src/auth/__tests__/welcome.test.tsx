@@ -41,7 +41,7 @@ function Page({ bind }: { bind: (session: ReturnType<typeof useSession>) => void
   );
 }
 
-function setup(options: { session?: object; path?: string; claim?: Promise<Answer>; guide?: Promise<Answer>; postLogout?: Promise<Answer>; sessionProof?: string | null; accueil?: boolean; staleGuide?: boolean } = {}) {
+function setup(options: { session?: object; path?: string; claim?: Promise<Answer>; guide?: Promise<Answer>; postLogout?: Promise<Answer>; sessionProof?: string | null; accueil?: boolean; staleGuide?: boolean; onStepUpCommit?: () => void } = {}) {
   if (options.accueil) writeHomeStart('accueil');
   const transport = fixtureTransport([
     fixture(onboardingWelcomeOnce, { show: true }),
@@ -70,7 +70,10 @@ function setup(options: { session?: object; path?: string; claim?: Promise<Answe
     return { ...answer, headers: guideHeaders };
   });
   let session: ReturnType<typeof useSession> | undefined;
-  const page = <Page bind={(value) => { session = value; }} />;
+  const page = <Page bind={(value) => {
+    session = value;
+    if (value.stepUpOpen) options.onStepUpCommit?.();
+  }} />;
   const router = createMemoryRouter([
     { path: '/', element: options.accueil ? <Navigate to="/a/accueil/accueil" replace /> : page },
     { path: '/premiers-pas', element: <h1>Guide</h1> },
@@ -181,6 +184,29 @@ describe('first-session welcome', () => {
       if (event === 'navigation') expect(router.state.location.search).toBe('?keep=1');
     },
   );
+
+  it('rejects a guide callback during the step-up commit before passive cleanup', async () => {
+    let deliver: (() => void) | undefined;
+    // Deliver the continuation during the sibling's layout effect to exercise the commit gap.
+    const guide = new Promise<boolean>(() => {});
+    vi.spyOn(guide, 'then').mockImplementation((accept) => {
+      deliver = () => { accept?.(true); };
+      return new Promise<never>(() => {});
+    });
+    const prepare = vi.spyOn(await import('../welcome/welcome'), 'prepareWelcome')
+      .mockResolvedValue({ Dialog: WelcomeDialog, guide });
+    const onStepUpCommit = vi.fn(() => deliver?.());
+    try {
+      const { router, stepUp } = setup({ session: { ...pending, welcomeRole: 'owner' }, onStepUpCommit });
+      fireEvent.keyDown(await screen.findByRole('button', { name: 'Passer' }), { key: 'Escape' });
+      expect(deliver).toBeTypeOf('function');
+      act(stepUp);
+      expect(onStepUpCommit).toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/');
+    } finally {
+      prepare.mockRestore();
+    }
+  });
 
   it.each([
     { ...eligibleGuide, body: { data: { ...guideStatus, hidden: true } } },

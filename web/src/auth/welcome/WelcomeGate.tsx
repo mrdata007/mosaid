@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { createAppRouter } from '../../router';
 import { ACCUEIL_PATH, startOnAccueil } from '../../apps/accueil/start-pref';
 import { useSession } from '../session';
@@ -11,6 +11,13 @@ const WAIT_MS = 1000;
 export function WelcomeGate({ router }: { router: Router }) {
   const { identity, sessionProof, welcomeRole, displayName, transport, stepUpOpen } = useSession();
   const [card, setCard] = useState<{ identity: object; node: ReactNode } | null>(null);
+
+  const committed = useRef<object | null>(null);
+  // Invalidate stale async work as the new session or PIN dialog commits, before passive cleanup.
+  useLayoutEffect(() => {
+    committed.current = identity && sessionProof && !stepUpOpen ? {} : null;
+    return () => { committed.current = null; };
+  }, [identity, sessionProof, stepUpOpen]);
 
   // Capture the URL before HomeStart's own effect can replace it with the saved Accueil preference.
   const startup = useMemo(() => {
@@ -27,6 +34,8 @@ export function WelcomeGate({ router }: { router: Router }) {
       settled.add(identity);
       return;
     }
+    const epoch = committed.current;
+    if (!epoch) return;
     const { location: start, ordinary, accueilRedirect } = startup;
     const automatic = (next: typeof start, action: string) =>
       accueilRedirect && action === 'REPLACE' && next.pathname === ACCUEIL_PATH && !next.search && !next.hash;
@@ -61,7 +70,8 @@ export function WelcomeGate({ router }: { router: Router }) {
         cancel();
       }
     });
-    const isCurrent = () => phase !== 'cancelled' && (phase === 'showing' || performance.now() < expires);
+    const isCurrent = () => committed.current === epoch && phase !== 'cancelled' &&
+      (phase === 'showing' || performance.now() < expires);
     deadline = window.setTimeout(cancel, WAIT_MS);
     for (const event of events) window.addEventListener(event, onInput, { capture: true, passive: true });
 
