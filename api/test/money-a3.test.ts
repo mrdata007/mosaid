@@ -315,12 +315,19 @@ describe('vendor bills without a file (sans pièce)', () => {
     const { id: credit } = await data<{ id: string }>('bills.propose', buyer, {
       clientEventId: randomUUID(), kind: 'credit_note', header: { ...header('REASON-CREDIT'), correctsId: original }, lines,
     });
-    const approve = async () => {
+    const approve = async (reason: string) => {
       const { checkId } = await data<{ checkId: string }>('bills.request_check', buyer, { billId: credit });
-      await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+      const checker = tok(L, 'checker');
+      expect(await data('checks.waiting', checker)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: checkId, bill: expect.objectContaining({ creditNoteReason: reason }) }),
+      ]));
+      expect(await data('checks.get', checker, { checkId })).toMatchObject({
+        bill: { creditNoteReason: reason, requestedCreditNoteReason: reason },
+      });
+      await data('checks.decide', checker, { checkId, approve: true });
     };
     for (const reason of ['discount', 'return']) {
-      await approve();
+      await approve(reason === 'discount' ? 'return' : 'discount');
       await data('ledger.document_option_set', buyer, {
         clientEventId: randomUUID(), targetType: 'supplier_invoice', targetId: credit, option: 'credit_note_reason', value: reason,
       });
@@ -330,7 +337,7 @@ describe('vendor bills without a file (sans pièce)', () => {
       expect(await op('bills.confirm', buyer, { clientEventId: randomUUID(), billId: credit }))
         .toMatchObject({ status: 409, body: { code: 'check_required' } });
     }
-    await approve();
+    await approve('return');
     await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: credit });
   });
 

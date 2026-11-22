@@ -36,6 +36,49 @@ CREATE FUNCTION app._ledger_supplier_discount_account(p_company uuid, p_original
 ALTER FUNCTION app._ledger_supplier_discount_account(uuid, uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._ledger_supplier_discount_account(uuid, uuid) FROM PUBLIC;
 
+-- Linkage and stock semantics can be checked before the original has a ledger entry.
+CREATE FUNCTION app._validate_supplier_discount(p_company uuid, p_credit uuid, p_original uuid) RETURNS void
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    l record;
+  BEGIN
+    IF p_original IS NULL THEN
+      RAISE EXCEPTION 'supplier_discount_original_required';
+    END IF;
+    FOR l IN SELECT id, position, return_qty FROM public.supplier_invoice_lines
+              WHERE company_id = p_company AND supplier_invoice_id = p_credit ORDER BY position
+    LOOP
+      IF l.return_qty IS NOT NULL THEN
+        RAISE EXCEPTION 'supplier_discount_stock_return';
+      END IF;
+      IF app._supplier_return_original_line(p_original, l.id) IS NULL THEN
+        RAISE EXCEPTION 'supplier_return_link_invalid' USING DETAIL = format('Line %s', l.position);
+      END IF;
+    END LOOP;
+  END
+  $$;
+ALTER FUNCTION app._validate_supplier_discount(uuid, uuid, uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._validate_supplier_discount(uuid, uuid, uuid) FROM PUBLIC;
+
+-- p_start is the first-activation cutoff. While off, or during resume, a still-unhandled
+-- original can replay even when its invoice date precedes the established books start.
+CREATE FUNCTION app._supplier_discount_original_pending(p_company uuid, p_original uuid, p_start date) RETURNS boolean
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT EXISTS (
+      SELECT 1 FROM public.supplier_invoices b
+       WHERE b.company_id = p_company AND b.id = p_original AND b.kind = 'invoice' AND b.status = 'confirmed'
+         AND (p_start IS NULL OR b.invoice_date >= p_start)
+         AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events e
+                          WHERE e.company_id = b.company_id AND e.source_type = 'supplier_invoice'
+                            AND e.source_id = b.id AND e.source_event = 'confirm'))
+  $$;
+ALTER FUNCTION app._supplier_discount_original_pending(uuid, uuid, date) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._supplier_discount_original_pending(uuid, uuid, date) FROM PUBLIC;
+
 -- Restated from 0316. Returns still use 0316's original-line rules and historical fallback.
 -- Off-invoice discounts require the original posting so a later rule edit cannot change the route.
 CREATE OR REPLACE FUNCTION app._ledger_lines_supplier_invoice(p_id uuid) RETURNS jsonb
@@ -97,13 +140,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_supplier_invoice(p_id uuid) RETURNS
 
     -- A linked credit note follows the original payable and per-line posting.
     IF v_swap AND v_reason = 'discount' THEN
-      IF s.corrects_id IS NULL THEN
-        RAISE EXCEPTION 'supplier_discount_original_required';
-      END IF;
-      IF EXISTS (SELECT 1 FROM public.supplier_invoice_lines x
-                  WHERE x.company_id = s.company_id AND x.supplier_invoice_id = s.id AND x.return_qty IS NOT NULL) THEN
-        RAISE EXCEPTION 'supplier_discount_stock_return';
-      END IF;
+      PERFORM app._validate_supplier_discount(s.company_id, s.id, s.corrects_id);
     END IF;
     IF v_swap AND s.corrects_id IS NOT NULL THEN
       SELECT e.id INTO v_orig_entry
@@ -287,11 +324,18 @@ CREATE FUNCTION app.tg_supplier_discount_confirmation() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  DECLARE
+    v_live boolean;
   BEGIN
     IF EXISTS (SELECT 1 FROM public.ledger_document_options o
                 WHERE o.company_id = NEW.company_id AND o.target_type = 'supplier_invoice'
                   AND o.target_id = NEW.id AND o.credit_note_reason = 'discount') THEN
-      PERFORM app._ledger_lines_supplier_invoice(NEW.id);
+      SELECT s.live INTO v_live FROM public.ledger_settings s WHERE s.company_id = NEW.company_id FOR SHARE;
+      IF NOT v_live AND app._supplier_discount_original_pending(NEW.company_id, NEW.corrects_id, NULL) THEN
+        PERFORM app._validate_supplier_discount(NEW.company_id, NEW.id, NEW.corrects_id);
+      ELSE
+        PERFORM app._ledger_lines_supplier_invoice(NEW.id);
+      END IF;
     END IF;
     RETURN NEW;
   END
@@ -310,23 +354,29 @@ CREATE FUNCTION app.tg_supplier_discount_activation_preflight() RETURNS trigger
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_id uuid;
+    v_credit record;
+    v_cutoff date := CASE WHEN OLD.books_start IS NULL THEN NEW.books_start END;
   BEGIN
-    FOR v_id IN
-      SELECT s.id
+    FOR v_credit IN
+      SELECT s.id, s.corrects_id
         FROM public.ledger_document_options o
         JOIN public.supplier_invoices s ON (s.company_id, s.id) = (o.company_id, o.target_id)
        WHERE o.company_id = NEW.company_id AND o.target_type = 'supplier_invoice' AND o.credit_note_reason = 'discount'
          AND s.kind = 'credit_note' AND s.status = 'confirmed'
+         AND (v_cutoff IS NULL OR s.invoice_date >= v_cutoff)
          AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events e
                           WHERE e.company_id = s.company_id AND e.source_type = 'supplier_invoice'
                             AND e.source_id = s.id AND e.source_event = 'confirm')
        ORDER BY s.invoice_date, s.id
     LOOP
       BEGIN
-        PERFORM app._ledger_lines_supplier_invoice(v_id);
+        IF app._supplier_discount_original_pending(NEW.company_id, v_credit.corrects_id, v_cutoff) THEN
+          PERFORM app._validate_supplier_discount(NEW.company_id, v_credit.id, v_credit.corrects_id);
+        ELSE
+          PERFORM app._ledger_lines_supplier_invoice(v_credit.id);
+        END IF;
       EXCEPTION WHEN raise_exception THEN
-        RAISE EXCEPTION 'supplier_discount_activation_blocked' USING DETAIL = v_id::text || ' ' || SQLERRM;
+        RAISE EXCEPTION 'supplier_discount_activation_blocked' USING DETAIL = v_credit.id::text || ' ' || SQLERRM;
       END;
     END LOOP;
     RETURN NEW;
@@ -374,7 +424,7 @@ CREATE OR REPLACE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETUR
     -- in a transaction) before the loop, every 1 000 events, and once after it so the checks that follow plan on real numbers.
     ANALYZE public.ledger_entries; ANALYZE public.ledger_lines; ANALYZE public.ledger_source_events;
     FOR r IN
-      SELECT p.source_type, p.source_id, p.source_event
+      SELECT p.source_type, p.source_id, p.source_event, o.target_id IS NOT NULL AS is_discount
         FROM app._ledger_pending_events(p_company) p
         LEFT JOIN public.ledger_document_options o
           ON p.source_type = 'supplier_invoice' AND o.company_id = p_company AND o.target_type = 'supplier_invoice'
@@ -387,7 +437,15 @@ CREATE OR REPLACE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETUR
                                                            WHERE m.id = p.source_id AND m.kind IN ('expense', 'reversal', 'payment_in', 'payment_out')))
        ORDER BY greatest(p.event_date, orig.invoice_date), CASE WHEN orig.id IS NOT NULL THEN 1 ELSE p.rnk END, p.ord1, p.ord2, p.source_type, p.source_id
     LOOP
-      PERFORM app._ledger_event_post(r.source_type, r.source_id, r.source_event);
+      IF r.is_discount THEN
+        BEGIN
+          PERFORM app._ledger_event_post(r.source_type, r.source_id, r.source_event);
+        EXCEPTION WHEN raise_exception THEN
+          RAISE EXCEPTION 'supplier_discount_activation_blocked' USING DETAIL = r.source_id::text || ' ' || SQLERRM;
+        END;
+      ELSE
+        PERFORM app._ledger_event_post(r.source_type, r.source_id, r.source_event);
+      END IF;
       v_n := v_n + 1;
       IF v_n % 1000 = 0 THEN
         ANALYZE public.ledger_entries; ANALYZE public.ledger_lines; ANALYZE public.ledger_source_events;
@@ -403,5 +461,155 @@ CREATE OR REPLACE FUNCTION app._ledger_replay(p_company uuid, p_from date) RETUR
     END LOOP;
     ANALYZE public.ledger_entries; ANALYZE public.ledger_lines; ANALYZE public.ledger_source_events;
     RETURN v_n;
+  END
+  $$;
+
+-- Carry-in reads only the supplier balance for pre-start discounts. It does not post (or guess) a charge or VAT account.
+CREATE OR REPLACE FUNCTION app._ledger_event_lines(p_type text, p_id uuid, p_event text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_opening_credit jsonb;
+  BEGIN
+    IF p_type = 'invoice' THEN
+      RETURN app._ledger_lines_invoice(p_id);
+    ELSIF p_type = 'invoice_holdback' THEN
+      RETURN app._ledger_lines_holdback_release(p_id);
+    ELSIF p_type = 'supplier_invoice' THEN
+      SELECT jsonb_build_object('lines', jsonb_build_array(jsonb_build_object(
+               'account_id', (app._ledger_rule(s.company_id, 'suppliers')).account_id,
+               'debit', s.total_centimes, 'supplier_id', s.supplier_id)))
+        INTO v_opening_credit
+        FROM public.supplier_invoices s
+        JOIN public.ledger_document_options o ON (o.company_id, o.target_id) = (s.company_id, s.id)
+       WHERE s.id = p_id AND s.kind = 'credit_note' AND o.target_type = 'supplier_invoice' AND o.credit_note_reason = 'discount';
+      IF FOUND THEN RETURN v_opening_credit; END IF;
+      RETURN app._ledger_lines_supplier_invoice(p_id);
+    ELSIF p_type = 'payment' THEN
+      RETURN app._ledger_lines_payment_status(substr(p_event, 8)::bigint);
+    ELSIF p_type = 'vat_withholding' THEN
+      RETURN app._ledger_lines_vat_withholding(p_id, p_event);
+    END IF;
+    RETURN NULL;
+  END
+  $$;
+
+-- The Checker sees the treatment both as requested and as it is now.
+CREATE OR REPLACE FUNCTION app.request_supplier_invoice_check(p_id uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    s public.supplier_invoices%ROWTYPE;
+    v_hash text;
+    v_id uuid;
+    v_status app.check_status;
+    v_rev integer;
+  BEGIN
+    PERFORM app.require_permission('purchases.manage');
+    v_company := app.current_company_id();
+    SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = p_id FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF s.status NOT IN ('proposed', 'needs_check') THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF s.kind = 'opening' OR (s.photo_path IS NOT NULL AND NOT s.made_without_file) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_hash := app._supplier_invoice_content_hash(s.id);
+    SELECT c.id, c.status INTO v_id, v_status FROM public.text_checks c
+     WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = s.id
+       AND c.snapshot ->> 'hash' = v_hash
+     ORDER BY c.subject_rev DESC LIMIT 1;
+    IF v_id IS NOT NULL THEN
+      IF v_status IN ('waiting', 'approved') THEN
+        RETURN v_id;
+      END IF;
+      IF v_status = 'rejected' THEN
+        RAISE EXCEPTION 'already_decided';
+      END IF;
+    END IF;
+    SELECT coalesce(max(c.subject_rev), 0) + 1 INTO v_rev FROM public.text_checks c
+     WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = s.id;
+    RETURN app._open_text_check('supplier_invoice', s.id, v_rev,
+      jsonb_build_object(
+        'hash', v_hash, 'kind', s.kind, 'supplier_id', s.supplier_id,
+        'credit_note_reason', CASE WHEN s.kind = 'credit_note' THEN coalesce((
+          SELECT o.credit_note_reason FROM public.ledger_document_options o
+           WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return') END,
+        'supplier_name', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
+        'supplier_ref', s.supplier_ref, 'invoice_date', s.invoice_date, 'due_date', s.due_date,
+        'total_centimes', s.total_centimes, 'vat_centimes', s.vat_centimes, 'file_attached', s.photo_path IS NOT NULL,
+        'lines', coalesce((
+          SELECT jsonb_agg(jsonb_build_object(
+                   'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                   'unit_price_centimes', CASE WHEN l.qty > 0 AND l.line_total_centimes IS NOT NULL
+                                               THEN round(l.line_total_centimes / l.qty)::bigint END,
+                   'vat_centimes', l.vat_centimes, 'vat_rate_bp', l.vat_rate_bp, 'line_total_centimes', l.line_total_centimes)
+                 ORDER BY l.position)
+            FROM public.supplier_invoice_lines l
+            LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+           WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb)));
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION app.text_check_get(p_check_id uuid) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    c public.text_checks%ROWTYPE;
+    s public.supplier_invoices%ROWTYPE;
+    v_bill jsonb;
+    v_proposed_by_name text;
+  BEGIN
+    PERFORM app.require_permission('text.check');
+    v_company := app.current_company_id();
+    SELECT * INTO c FROM public.text_checks x WHERE x.company_id = v_company AND x.id = p_check_id;
+    IF NOT FOUND THEN
+      RETURN NULL;
+    END IF;
+    IF c.subject_type = 'supplier_invoice' THEN
+      SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = c.subject_id;
+      IF FOUND THEN
+        SELECT u.display_name INTO v_proposed_by_name FROM public.users u WHERE u.id = s.proposed_by;
+        v_bill := jsonb_build_object(
+          'id', s.id, 'kind', s.kind, 'status', s.status,
+          'creditNoteReason', CASE WHEN s.kind = 'credit_note' THEN coalesce((
+          SELECT o.credit_note_reason FROM public.ledger_document_options o
+           WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return') END,
+          'requestedCreditNoteReason', c.snapshot ->> 'credit_note_reason',
+          'supplierName', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
+          'supplierRef', s.supplier_ref, 'invoiceDate', s.invoice_date, 'dueDate', s.due_date,
+          'totalCentimes', s.total_centimes, 'vatCentimes', s.vat_centimes, 'fileAttached', s.photo_path IS NOT NULL,
+          'proposedBy', s.proposed_by, 'proposedByName', v_proposed_by_name,
+          'contentChanged', (c.snapshot ->> 'hash') IS DISTINCT FROM app._supplier_invoice_content_hash(s.id),
+          'lines', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                     'position', l.position, 'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                     'unitPriceCentimes', CASE WHEN l.qty > 0 AND l.line_total_centimes IS NOT NULL
+                                               THEN round(l.line_total_centimes / l.qty)::bigint END,
+                     'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp, 'lineTotalCentimes', l.line_total_centimes)
+                   ORDER BY l.position)
+              FROM public.supplier_invoice_lines l
+              LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+             WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb));
+      END IF;
+    END IF;
+    RETURN jsonb_build_object(
+      'id', c.id, 'subjectType', c.subject_type, 'subjectId', c.subject_id, 'subjectRev', c.subject_rev,
+      'status', c.status, 'requestedBy', c.requested_by,
+      'requestedByName', (SELECT u.display_name FROM public.users u WHERE u.id = c.requested_by),
+      'requestedAt', c.requested_at, 'decidedBy', c.decided_by,
+      'decidedByName', (SELECT u.display_name FROM public.users u WHERE u.id = c.decided_by),
+      'decidedAt', c.decided_at,
+      'selfApproved', c.decided_by IS NOT NULL
+                      AND (c.decided_by = c.requested_by OR (c.subject_type = 'supplier_invoice' AND c.decided_by = s.proposed_by)),
+      'bill', v_bill);
   END
   $$;

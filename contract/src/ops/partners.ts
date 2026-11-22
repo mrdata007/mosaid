@@ -175,6 +175,7 @@ export const checksWaiting = defineOp({
         .strictObject({
           supplierName: z.string().nullable(),
           supplierRef: z.string().nullable(),
+          creditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
           invoiceDate: z.string().nullable(),
           totalCentimes: z.number().int().nullable(),
           vatCentimes: z.number().int().nullable(),
@@ -248,6 +249,8 @@ export const checksGet = defineOp({
           status: z.enum(['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']),
           supplierName: z.string().nullable(),
           supplierRef: z.string().nullable(),
+          creditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
+          requestedCreditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
           invoiceDate: z.string().nullable(),
           dueDate: z.string().nullable(),
           totalCentimes: z.number().int().nullable(),

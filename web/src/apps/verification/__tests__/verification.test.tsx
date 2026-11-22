@@ -24,6 +24,7 @@ import { CK, FACE_FILE, PEOPLE, VERIF_NOW, verificationServer, type Verification
 import {
   ageDays,
   clearHistory,
+  checksGetAny,
   checksWaitingAny,
   decidable,
   decideRefusalOf,
@@ -232,6 +233,17 @@ describe('À vérifier', () => {
 
 describe('review and decide', () => {
   const at = (id: string) => `/a/verification/attente?c=${id}`;
+
+  it('shows the requested and current supplier credit treatment to the Checker', async () => {
+    const { detail } = verificationServer().checks.get(CK.bill)!;
+    renderAt(at(CK.bill), { first: [fixture(checksGetAny, {
+      ...detail,
+      bill: { ...detail.bill!, kind: 'credit_note', creditNoteReason: 'discount', requestedCreditNoteReason: 'return', contentChanged: true },
+    })] });
+    expect(await screen.findByText('Motif de l’avoir')).toBeInTheDocument();
+    expect(screen.getByText('Remise hors facture')).toBeInTheDocument();
+    expect(screen.getByText('Retour')).toBeInTheDocument();
+  });
 
   it('bill without a file: lines, "Sans pièce", approve -> checks.decide, Approuvée, in the history', async () => {
     const { user, calls } = renderAt(at(CK.bill));

@@ -127,7 +127,10 @@
     "qty": "الكمية",
     "unitPrice": "الثمن الوحدوي",
     "vatRate": "TVA",
-    "lineTotal": "المجموع"
+    "lineTotal": "المجموع",
+    "creditReason": "سبب إشعار الدائن",
+    "discountReason": "خصم خارج الفاتورة",
+    "returnReason": "إرجاع"
   },
   "worker": {
     "name": "الاسم",

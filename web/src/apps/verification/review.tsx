@@ -206,12 +206,15 @@ export const sameLines = (asked: AskedBill['lines'], now: Bill['lines']) => aske
 function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
   const { t } = useTranslation('verification');
   const a = asked ?? undefined;
+  const reason = (value: string | number) => t(value === 'discount' ? 'bill.discountReason' : 'bill.returnReason');
   return (
     <>
       <div className="o-sheet__groups">
         <div className="o-sheet__group">
           <Compared label={t('bill.supplier')} now={bill.supplierName} asked={a?.supplierName} />
           <Compared label={t('bill.ref')} now={bill.supplierRef} asked={a?.supplierRef} />
+          {bill.kind === 'credit_note' && <Compared label={t('bill.creditReason')}
+            now={bill.creditNoteReason ?? null} asked={a?.creditNoteReason ?? bill.requestedCreditNoteReason ?? undefined} render={reason} />}
           <Compared label={t('bill.invoiceDate')} now={bill.invoiceDate} asked={a?.invoiceDate} render={date} />
           <Compared label={t('bill.dueDate')} now={bill.dueDate} render={date} />
         </div>

@@ -366,6 +366,47 @@ describe('supplier credit notes and openings', () => {
     await expectClean(E);
   });
 
+  it('routes stock-item discounts from replay postings even on equal or earlier document dates', async () => {
+    const E = await fresh({ on: false });
+    await t.asUser(E.as('owner'), (q) => q("SELECT app.set_item_ledger_nature_once($1, $2, 'raw_material')", [randomUUID(), E.cat.screw]));
+    const goods = goodsLine(E, 12000, 2000);
+    const raw = { ...goods, item_id: E.cat.screw };
+    const original = await bill(E, 24000, 4000, [goods, raw], '2025-03-15');
+    const source = () => rows(`SELECT to_jsonb(s) AS header,
+      (SELECT jsonb_agg(to_jsonb(l) ORDER BY position) FROM supplier_invoice_lines l WHERE l.supplier_invoice_id = s.id) AS lines
+      FROM supplier_invoices s WHERE id = $1`, [original]);
+    const stock = () => rows(`SELECT item_id, total_qty_base::text AS qty, total_value_centimes::text AS value,
+                              total_value_centimes / total_qty_base AS cmup FROM item_costs
+                             WHERE company_id = $1 ORDER BY item_id`, [E.co.companyId]);
+    const before = await source();
+    const stockBefore = await stock();
+    const credit = async (line: typeof goods, date: string) => {
+      const id = await propose(E, header(E, 1200, 200, date, { corrects_id: original }),
+        [{ ...line, qty: 1, line_total_centimes: 1200, vat_centimes: 200 }], 'credit_note');
+      await setOption(E.as('achats'), 'supplier_invoice', id, 'credit_note_reason', 'discount');
+      await confirmBill(E, id);
+      return id;
+    };
+    const early = await credit(goods, '2025-03-14');
+    const sameDay = await credit(raw, '2025-03-15');
+    const afterCutoff = await credit(goods, '2025-04-02');
+    await expect(val(E.as('owner'), "SELECT app.ledger_activate('2025-04-01', true, true) AS v"))
+      .rejects.toMatchObject({ message: 'supplier_discount_activation_blocked', detail: afterCutoff + ' supplier_return_posting_unavailable' });
+    expect(await stock()).toEqual(stockBefore);
+    const activate = (dry: boolean) => val<{ ok: boolean }>(E.as('owner'), "SELECT app.ledger_activate('2025-01-01', true, $1) AS v", [dry]);
+    expect((await activate(true)).ok).toBe(true);
+    expect(await countEntries(E.co.companyId)).toBe(0);
+    expect((await activate(false)).ok).toBe(true);
+    const ordering = await rows<{ id: string }>('SELECT source_id::text AS id FROM ledger_entries WHERE company_id = $1 AND source_type = $2 ORDER BY seq',
+      [E.co.companyId, 'supplier_invoice']);
+    expect(ordering[0]).toEqual({ id: original });
+    expect(texts(await entryOf(E.co.companyId, 'supplier_invoice', early))).toEqual(['Cr 34552 200', 'Cr 6119 1000', 'Dr 4411 1200']);
+    expect(texts(await entryOf(E.co.companyId, 'supplier_invoice', sameDay))).toEqual(['Cr 34552 200', 'Cr 6129 1000', 'Dr 4411 1200']);
+    expect(await source()).toEqual(before);
+    expect(await stock()).toEqual(stockBefore);
+    await expectClean(E);
+  });
+
   it('preflight identifies a grandfathered discount that has no original invoice', async () => {
     const E = await fresh({ on: false });
     const cn = await bill(E, 1200, 200, [freeLine(1200, 200)], '2025-03-12', 'credit_note');
@@ -377,6 +418,14 @@ describe('supplier credit notes and openings', () => {
     expect(await rows('SELECT status FROM supplier_invoices WHERE id = $1', [cn])).toEqual([{ status: 'confirmed' }]);
     expect(await rows('SELECT live FROM ledger_settings WHERE company_id = $1', [E.co.companyId])).toEqual([{ live: false }]);
     expect(await countEntries(E.co.companyId)).toBe(0);
+
+    const activateLater = (dry: boolean) => val<{ ok: boolean }>(E.as('owner'), "SELECT app.ledger_activate('2025-04-01', true, $1) AS v", [dry]);
+    expect((await activateLater(true)).ok).toBe(true);
+    expect((await activateLater(false)).ok).toBe(true);
+    expect(await rows("SELECT reason FROM ledger_source_events WHERE source_id = $1 AND source_type = 'supplier_invoice'", [cn]))
+      .toEqual([{ reason: 'before_start' }]);
+    expect(await entryOf(E.co.companyId, 'supplier_invoice', cn)).toBeNull();
+    await expectClean(E);
   });
 
   it('the reason: only on a supplier credit note, return | discount, and with a right', async () => {

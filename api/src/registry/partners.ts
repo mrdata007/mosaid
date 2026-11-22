@@ -155,6 +155,7 @@ export const PARTNERS_ENTRIES = [
                  c.requested_by::text AS requested_by, u.display_name AS requested_by_name,
                  CASE WHEN w.subject_type = 'supplier_invoice' THEN json_build_object(
                    'supplierName', c.snapshot ->> 'supplier_name', 'supplierRef', c.snapshot ->> 'supplier_ref',
+                   'creditNoteReason', c.snapshot ->> 'credit_note_reason',
                    'invoiceDate', c.snapshot ->> 'invoice_date', 'totalCentimes', (c.snapshot ->> 'total_centimes')::bigint,
                    'vatCentimes', (c.snapshot ->> 'vat_centimes')::bigint, 'fileAttached', coalesce((c.snapshot ->> 'file_attached')::boolean, false),
                    'lines', coalesce((SELECT json_agg(json_build_object(

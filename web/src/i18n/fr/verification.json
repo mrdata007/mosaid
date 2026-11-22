@@ -127,7 +127,10 @@
     "qty": "Quantité",
     "unitPrice": "Prix unitaire",
     "vatRate": "TVA",
-    "lineTotal": "Total"
+    "lineTotal": "Total",
+    "creditReason": "Motif de l’avoir",
+    "discountReason": "Remise hors facture",
+    "returnReason": "Retour"
   },
   "worker": {
     "name": "Nom",
