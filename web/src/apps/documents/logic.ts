@@ -63,14 +63,14 @@ export function folderTree(folders: readonly Folder[], open: ReadonlySet<string>
 }
 
 /** "Projets / Chantier A" (catalogue DO-10: the full path in the Espace de travail column). */
-export function folderPath(folders: readonly Folder[], id: string): string {
+export function folderPath(folders: readonly Folder[], id: string, label: (f: Folder) => string = (f) => f.name): string {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const names: string[] = [];
   const seen = new Set<string>();
   let cur = byId.get(id);
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id);
-    names.unshift(folderLabel(cur));
+    names.unshift(label(cur));
     cur = cur.parentId ? byId.get(cur.parentId) : undefined;
   }
   return names.join(' / ');

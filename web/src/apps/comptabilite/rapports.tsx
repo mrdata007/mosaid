@@ -112,42 +112,42 @@ function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
     <div className="o-pf-aging-region">
       <p className="o-pf-aging-help">{label(k('aging.scroll'))}</p>
       <div className="o-pf-scroll" role="region" tabIndex={0} aria-label={label(k('aging.scroll'))}>
-      <table className="o-list o-pf-table o-rp-aging">
-        <thead>
-          <tr>
-            <th>{label(k(side === 'customers' ? 'aging.customer' : 'aging.supplier'))}</th>
-            {AGING_COLUMNS.map((c) => (
-              <th key={c} className="o-pf-col-money" data-num>
-                {label(k(`aging.${c}`))}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const name = r.partnerName ?? label(k('aging.noName'));
-            const to = openable(partnerPath(side, r.partnerId));
-            return (
-              <tr key={r.partnerId}>
-                <td>
-                  {to ? (
-                    <Link className="o-link" to={to}>
-                      {name}
-                    </Link>
-                  ) : (
-                    name
-                  )}
-                </td>
-                {AGING_COLUMNS.map((c) => (
-                  <td key={c} data-num data-strong={c === 'totalOpenCentimes' ? true : undefined}>
-                    <Money centimes={r[c]} />
+        <table className="o-list o-pf-table o-rp-aging">
+          <thead>
+            <tr>
+              <th>{label(k(side === 'customers' ? 'aging.customer' : 'aging.supplier'))}</th>
+              {AGING_COLUMNS.map((c) => (
+                <th key={c} className="o-pf-col-money" data-num>
+                  {label(k(`aging.${c}`))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const name = r.partnerName ?? label(k('aging.noName'));
+              const to = openable(partnerPath(side, r.partnerId));
+              return (
+                <tr key={r.partnerId}>
+                  <td>
+                    {to ? (
+                      <Link className="o-link" to={to}>
+                        {name}
+                      </Link>
+                    ) : (
+                      name
+                    )}
                   </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  {AGING_COLUMNS.map((c) => (
+                    <td key={c} data-num data-strong={c === 'totalOpenCentimes' ? true : undefined}>
+                      <Money centimes={r[c]} />
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );
