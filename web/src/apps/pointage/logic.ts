@@ -2,7 +2,6 @@
 // office screens. The site chief taps each face (présent / demi-journée / absent, overtime minutes) and signs
 // with his PIN; the office validates. Mosaid COUNTS days: no amount is computed here (the gross comes from the
 // server, wages.view only).
-import { i18n } from '../../i18n';
 import type { attendanceDayCorrect, attendanceSheetGet, attendanceSheetSave, OpInput, OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 
@@ -326,16 +325,16 @@ export function shiftMonth(ym: YearMonth, n: number): YearMonth {
 export const monthParam = (ym: YearMonth) => `${ym.year}-${String(ym.month).padStart(2, '0')}`;
 
 /** "novembre 2026". */
-export function monthLabel(ym: YearMonth): string {
-  return new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(ym.year, ym.month - 1, 1)));
+export function monthLabel(ym: YearMonth, language = 'fr'): string {
+  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(ym.year, ym.month - 1, 1)));
 }
 
 /** "mer. 18/11": the short day of a roll call date. */
-export function dayLabel(iso: string): string {
+export function dayLabel(iso: string, language = 'fr'): string {
   const d = new Date(`${iso}T00:00:00Z`);
-  const wd = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { weekday: 'short', timeZone: 'UTC' }).format(d);
+  const wd = new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { weekday: 'short', timeZone: 'UTC' }).format(d);
   const date = `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-  return `${wd} ${i18n.language === 'ar' ? `\u2066${date}\u2069` : date}`;
+  return `${wd} ${language === 'ar' ? `\u2066${date}\u2069` : date}`;
 }
 
 /** Days worked as a number of days: 5 full + 1 half -> 5.5 (counting only, never an amount). */

@@ -184,14 +184,14 @@ type SheetFilter = (typeof SHEET_FILTERS)[number];
 type SheetListRow = OpOutput<typeof attendanceList>[number];
 
 function SheetDetail({ row }: { row: { id: string; projectId: string; projectName: string; workDate: string } }) {
-  const { t } = useTranslation('pointage');
+  const { t, i18n } = useTranslation('pointage');
   const client = useApiClient();
   const q = useOp(attendanceSheetGet, { projectId: row.projectId, workDate: row.workDate });
   const d = useDecision(true);
   const [rejecting, setRejecting] = useState(false);
   // C4: a day of a validated sheet corrected (attendance.day_correct, PIN)
   const [correcting, setCorrecting] = useState<DayRow | null>(null);
-  const crumbs = useCrumbs(`${row.projectName} · ${dayLabel(row.workDate)}`, ['s', 'p', 'd']);
+  const crumbs = useCrumbs(`${row.projectName} · ${dayLabel(row.workDate, i18n.language)}`, ['s', 'p', 'd']);
 
   let body;
   if (q.isPending) body = <Loading rows={5} />;
@@ -323,7 +323,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
 }
 
 export function SheetsPage() {
-  const { t } = useTranslation('pointage');
+  const { t, i18n } = useTranslation('pointage');
   const [params, setParams] = useSearchParams();
   const raw = params.get('st');
   const filter: SheetFilter = SHEET_FILTERS.includes(raw as SheetFilter) ? (raw as SheetFilter) : 'signe';
@@ -372,7 +372,7 @@ export function SheetsPage() {
             {q.data.map((r) => (
               <tr key={r.id} className="o-list__row o-pt-click" tabIndex={0} data-sheet={r.id} onClick={() => openRow(r)} onKeyDown={rowKey(() => openRow(r))}>
                 <td className="o-list__cell">
-                  <bdi>{dayLabel(r.workDate)}</bdi>
+                  <bdi>{dayLabel(r.workDate, i18n.language)}</bdi>
                 </td>
                 <td className="o-list__cell">
                   {r.projectName}
@@ -679,7 +679,7 @@ export function downloadCsv(filename: string, csv: string): void {
 }
 
 export function MonthPage() {
-  const { t } = useTranslation('pointage');
+  const { t, i18n } = useTranslation('pointage');
   const client = useApiClient();
   const granted = usePermissions();
   const wages = granted.has('wages.view');
@@ -795,7 +795,7 @@ export function MonthPage() {
               {t('month.prevShort')}
             </button>
             <span className="o-pt-month__label" aria-live="polite">
-              {monthLabel(ym)}
+              {monthLabel(ym, i18n.language)}
             </span>
             <button type="button" className="o-btn o-btn--secondary" aria-label={t('month.next')} disabled={atCurrent} onClick={() => set('m', monthParam(shiftMonth(ym, 1)))}>
               {t('month.nextShort')}
