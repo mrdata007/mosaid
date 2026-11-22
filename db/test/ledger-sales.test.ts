@@ -247,21 +247,27 @@ describe('décompte invoice with holdbacks, and the release of the retenue', () 
   let hbPenalty = '';
 
   it('L2 VTE-01: saved proof on a real 0% décompte keeps its frozen commercial figures', async () => {
-    const contract = await createContract(t, M, {
+    // runDecompte posts a 2026 invoice. Keep it separate from the shared 2025 sales sequence.
+    const company = await seedContractsCo(t, 'Atelier TVA L2');
+    await prepare(company, { inclVat: false, on: true });
+    const contract = await createContract(t, company, {
       lines: M001_LINES.map((line) => line.price_no ? { ...line, vat_rate_bp: 0 } : line),
     });
-    await approveTerms(t, M, contract);
+    await approveTerms(t, company, contract);
     const prices = await priceLines(t, contract);
-    const { id: decompte, invoice } = await runDecompte(t, M, contract, { [prices.l1]: 40 });
+    const { id: decompte, invoice } = await runDecompte(t, company, contract, { [prices.l1]: 40 });
     const [zero] = await lineIds(invoice!);
     const figures = () => rows('SELECT frozen_figures FROM decomptes WHERE id = $1', [decompte]);
     const before = await figures();
-    await approveAndPostWithExemptions(t, M, invoice!, M.cat.warehouse, '94');
+    await approveAndPostWithExemptions(t, company, invoice!, company.cat.warehouse, '94');
     expect(await figures()).toEqual(before);
     expect(await rows(
       'SELECT vat_exemption_article, ht_centimes::text AS ht, vat_centimes::text AS vat FROM invoice_lines WHERE id = $1', [zero],
     )).toEqual([{ vat_exemption_article: '94', ht: '200000', vat: '0' }]);
-    await expectClean(M);
+    expect(await entryOf(company.co.companyId, 'invoice', invoice!)).toMatchObject({
+      journal: 'VT', total: '200000',
+    });
+    await expectClean(company);
   });
 
   it('HT 1 000 000 + VAT 200 000 with retenue 70 000, penalty 10 000, advance refund 100 000, retenue à la source 150 000', async () => {
