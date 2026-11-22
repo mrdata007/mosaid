@@ -1,6 +1,7 @@
 // Home (G-01): one tile per app the person may open — a branded symbol and a caption.
 // Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { CATALOGUE_TILES } from '../apps/catalogue';
@@ -36,6 +37,17 @@ export function HomeGrid() {
     .filter((a) => !shown.some((s) => s.id === a.id))
     .map((a) => ({ app: a, action: firstAction(a, new Set([...granted, ...legacyCodesFor(legacy, a.id)])) }))
     .filter((x): x is { app: AppDef; action: string } => x.action !== null && legacyCodesFor(legacy, x.app.id).length > 0);
+  // Warm only the frequent, permitted dashboards while the launcher is idle. No customer data is fetched.
+  useEffect(() => {
+    if (showStubs() || !window.requestIdleCallback || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const idle = window.requestIdleCallback(() => {
+      for (const app of visibleApps(apps, granted)) {
+        const action = firstAction(app, granted);
+        if (action && (app.id === 'accueil' || app.screenLoaders?.[action])) prefetchApp(app, action);
+      }
+    });
+    return () => window.cancelIdleCallback(idle);
+  }, [apps, granted]);
   if (shown.length === 0 && old.length === 0) return <Empty />;
 
   const live = (a: AppDef) => {
