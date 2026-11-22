@@ -49,12 +49,13 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const phone = useMediaQuery('(width < 48em)');
+  const compact = useMediaQuery('(width <= 64em)');
   // Keep all selected columns, with the identity, state and total first on a narrow display.
   const columns = phone && !showStubs() && p.columns.length
     ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
        ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : p.columns;
-  const partner = !showStubs() && columns[0]?.id === 'number' ? columns.find((c) => c.id === 'customer' || c.id === 'partner') : undefined;
+  const partner = compact && !showStubs() && columns[0]?.id === 'number' ? columns.find((c) => c.id === 'customer' || c.id === 'partner') : undefined;
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
