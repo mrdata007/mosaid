@@ -78,6 +78,8 @@ const NO_WALL = new Set([
   // 0145: the previous bodies, renamed and wrapped by app.chatter_require / app._chatter_table (which
   // CALLS test); revoked from app_user, called only by the wrappers.
   '_chatter_require_before_crm', '_chatter_table_before_crm',
+  // F2: private tier check called after authorization. It takes no record ID and reads no chatter.
+  '_require_plan_record_write',
 ]);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>
@@ -137,6 +139,10 @@ describe('0045 the wall', () => {
         A.userIds.owner,
       ]),
     ).rejects.toThrow(/permission denied/);
+  });
+  it('F2: app_user cannot call the private record plan check', async () => {
+    await expect(t.asUser(as(A, 'owner'), (q) => q("SELECT app._require_plan_record_write('product')")))
+      .rejects.toMatchObject({ code: '42501' });
   });
 });
 
