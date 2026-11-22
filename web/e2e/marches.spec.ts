@@ -154,7 +154,11 @@ test.describe('win path', () => {
     await expect(page.getByText('Expire avant le dépôt', { exact: true })).toBeVisible();
     for (const r of mp.reqs.filter((x) => x.tenderId === id)) {
       const row = page.getByRole('row').filter({ hasText: r.label });
-      if (r.id === first.id) await row.getByRole('button', { name: 'Retirer' }).click();
+      if (r.id === first.id) {
+        await row.getByRole('button', { name: `Options pour ${r.label}` }).click();
+        await row.getByRole('menuitem', { name: 'Retirer' }).click();
+        await page.getByRole('dialog', { name: 'Retirer' }).getByRole('button', { name: 'Retirer' }).click();
+      }
       await expect(row.getByRole('checkbox', { name: 'Sans objet' })).toBeVisible();
       const box = row.getByRole('checkbox', { name: r.docType === null ? 'Prête' : 'Sans objet' });
       // the box shows the server's answer (ticked once tender_requirements.save is done and read again)

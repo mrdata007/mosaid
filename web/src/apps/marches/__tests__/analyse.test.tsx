@@ -210,7 +210,8 @@ describe('M-MP-60 Analyse', () => {
     expect((calls('marches_reco.history_import')[0]!.input as { rows: unknown[] }).rows).toHaveLength(2);
     expect(await screen.findByText('Objet B')).toBeInTheDocument();
     // delete
-    await user.click(screen.getByRole('button', { name: 'Supprimer le résultat Objet A' }));
+    await user.click(screen.getByRole('button', { name: 'Options pour Objet A' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Supprimer le résultat Objet A' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer ce résultat ?' })).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(screen.queryByText('Objet A')).toBeNull());
     noRawKeys();
@@ -223,7 +224,7 @@ describe('M-MP-60 Analyse', () => {
     expect(await screen.findByText('Seul un responsable des marchés peut ajouter ou modifier des résultats.')).toBeInTheDocument();
     expect(await screen.findByText('Réfection de la voirie du quartier Bettana')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Supprimer le résultat/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Options pour/ })).toBeNull();
   });
 
   it('nothing decided yet: the empty states say what to do', async () => {
