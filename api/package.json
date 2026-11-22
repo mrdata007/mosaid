@@ -14,6 +14,7 @@
     "issue-credentials": "tsx src/cli/issue-credentials.ts",
     "seed-demo": "tsx src/cli/seed-demo.ts",
     "purge-events": "tsx src/cli/purge-events.ts",
+    "ledger-activate": "tsx src/cli/ledger-activate.ts",
     "purge-imports": "tsx src/cli/purge-imports.ts",
     "purge-drive": "tsx src/cli/purge-drive.ts",
     "purge-oauth": "tsx src/cli/purge-oauth.ts",
