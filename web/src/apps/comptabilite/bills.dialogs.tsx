@@ -176,6 +176,7 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string }; onClo
 
 
 const linkKey = (s: string) => `compta:bills.returnLinks.${s}` as LabelKey;
+const billLineLabel = (line: Bill['lines'][number]) => `${line.position}. ${line.description ?? ''}`;
 
 export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose: () => void }) {
   const label = useLabel();
@@ -225,7 +226,8 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
         return (
           <div key={id} className="o-field">
             <label className="o-field__label" htmlFor={`${ids}-${id}`}>
-              {`${line.position}. ${line.description ?? ''}`} {line.lineTotalCentimes !== null && <Money centimes={line.lineTotalCentimes} />}
+              {billLineLabel(line)}
+              {line.lineTotalCentimes !== null && <Money centimes={line.lineTotalCentimes} />}
             </label>
             <select
               id={`${ids}-${id}`}
@@ -234,7 +236,7 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
               onChange={(e) => setChoices({ ...choices, [id]: e.target.value })}
             >
               <option value="">{label(linkKey(candidates.length ? 'automatic' : 'noMatch'))}</option>
-              {candidates.map((l) => <option key={l.id} value={l.id}>{`${l.position}. ${l.description ?? ''}`}</option>)}
+              {candidates.map((l) => <option key={l.id} value={l.id}>{billLineLabel(l)}</option>)}
             </select>
           </div>
         );
