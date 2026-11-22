@@ -14,7 +14,7 @@ export function isConsentPath(pathname: string): boolean {
 export function ConsentNoDevicePage() {
   const { t } = useTranslation('auth');
   return (
-    <AuthCard title={t('connect.noDeviceTitle')}>
+    <AuthCard languageSwitch={false} title={t('connect.noDeviceTitle')}>
       <p className="mo-auth__help">{t('connect.noDeviceHelp')}</p>
     </AuthCard>
   );

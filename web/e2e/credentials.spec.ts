@@ -23,20 +23,18 @@ function personServer(start: { hasPassword: boolean; hasPin: boolean }) {
   const routes = {
     'GET /v1/web/session': () => ({ status: 200, body: { state, displayName: 'Karim Exemple' } }),
     'POST /v1/web/password/login': (body: unknown) => {
-      const b = body as { login: string; password: string };
+      const b = body as { login: string; password: string; setup?: { email: string; password: string } };
       tries += 1;
       if (b.login !== LOGIN || b.password !== password) return { status: 401, body: { code: 'invalid_login' } };
-      const sheet = password === SHEET;
-      state = sheet ? 'needs_setup' : 'signed_out';
-      return { status: 200, body: { next: sheet ? 'setup' : 'pin' } };
-    },
-    'POST /v1/web/setup': (body: unknown) => {
-      const b = body as { email: string; password: string };
-      if (state !== 'needs_setup') return { status: 401, body: { code: 'setup_not_allowed' } };
-      if (b.password === 'motdepasse123') return { status: 400, body: { code: 'weak_password', reason: 'common' } };
-      password = b.password;
-      state = hasPin ? 'signed_out' : 'needs_pin';
-      return { status: 200, body: { needsPin: !hasPin } };
+      if (password === SHEET) {
+        if (!b.setup) return { status: 200, body: { next: 'prepare' } };
+        if (b.setup.password === 'motdepasse123') return { status: 400, body: { code: 'weak_password', reason: 'common' } };
+        password = b.setup.password;
+        state = hasPin ? 'signed_out' : 'needs_pin';
+        return { status: 200, body: { needsPin: !hasPin } };
+      }
+      state = 'signed_out';
+      return { status: 200, body: { next: 'pin' } };
     },
     'POST /v1/web/pin': () => {
       hasPin = true;
@@ -74,7 +72,7 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   const server = personServer({ hasPassword: false, hasPin: false });
   const seen = await mockApi(page, { routes: server.routes });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Connexion à Mosaid" })).toBeVisible();
   await expect(page.getByLabel('Identifiant')).toHaveAttribute('autocomplete', 'username');
   await expect(page.getByLabel('Mot de passe')).toHaveAttribute('autocomplete', 'current-password');
   await page.evaluate(() => document.fonts.ready);
@@ -91,6 +89,7 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   await page.getByRole('button', { name: 'Continuer' }).click();
 
   await expect(page.getByText('12 caractères ou plus. Par exemple, trois mots faciles à retenir pour vous.')).toBeVisible();
+  await expect(page).toHaveScreenshot('credentials-setup-password.png');
   // a refused password is said in plain French
   await page.getByLabel('Nouveau mot de passe').fill('motdepasse123');
   await page.getByLabel('Le même mot de passe, encore une fois').fill('motdepasse123');
@@ -99,7 +98,6 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   await page.getByLabel('Nouveau mot de passe').fill(OWN);
   await expect(page.getByText('18 caractères (12 au moins)')).toBeVisible();
   await page.getByLabel('Le même mot de passe, encore une fois').fill(OWN);
-  await expect(page).toHaveScreenshot('credentials-setup-password.png');
   await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
 
   await expect(page.getByRole('heading', { name: 'Choisissez votre code PIN' })).toBeVisible();
@@ -109,9 +107,28 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   await expect(page.locator('#app')).toHaveAttribute('data-permissions', '5');
 
   expect(seen.find((r) => r.path === '/v1/web/password/login')?.body).toEqual({ login: LOGIN, password: SHEET });
-  expect(seen.filter((r) => r.path === '/v1/web/setup').at(-1)?.body).toEqual({ email: EMAIL, password: OWN });
+  expect(seen.filter((r) => r.path === '/v1/web/password/login').at(-1)?.body).toEqual({ login: LOGIN, password: SHEET, setup: { email: EMAIL, password: OWN } });
   expect(seen.filter((r) => r.webHeader !== '1')).toEqual([]);
   await nothingKept(page, [SHEET, OWN, PIN]);
+});
+
+test('closing the first sign-in tab at the password step leaves the access sheet usable', async ({ page, context }) => {
+  const server = personServer({ hasPassword: false, hasPin: false });
+  await mockApi(page, { routes: server.routes });
+  await page.goto('/');
+  await passwordLogin(page, LOGIN, SHEET);
+  await page.getByLabel('E-mail', { exact: true }).fill(EMAIL);
+  await page.getByLabel('Le même e-mail, encore une fois').fill(EMAIL);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByLabel('Nouveau mot de passe')).toBeVisible();
+  await nothingKept(page, [SHEET, EMAIL]);
+  await page.close();
+
+  const reopened = await context.newPage();
+  await mockApi(reopened, { routes: server.routes });
+  await reopened.goto('/');
+  await passwordLogin(reopened, LOGIN, SHEET);
+  await expect(reopened.getByLabel('E-mail', { exact: true })).toBeVisible();
 });
 
 test('new computer: own password -> PIN -> signed in', async ({ page }) => {
@@ -135,7 +152,7 @@ test('wrong sheet: one plain sentence, the password field emptied, still on the 
   await expect(page.getByText('Identifiant ou mot de passe incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).')).toBeVisible();
   await expect(page.getByLabel('Mot de passe')).toHaveValue('');
   await expect(page.getByLabel('Identifiant')).toHaveValue(LOGIN);
-  await expect(page.getByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Connexion à Mosaid" })).toBeVisible();
   expect(server.tries()).toBe(1);
 });
 
@@ -158,8 +175,8 @@ test('admin: Générer des identifiants (PIN) -> the access sheet shown once, go
   await expect(sheet.getByText(/Ce mot de passe ne sera plus affiché/)).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Imprimer' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Copier' })).toBeVisible();
-  // Keep the URL, login and one-time password out of the review image.
-  await expect(page).toHaveScreenshot('credentials-access-sheet.png', { mask: [sheet.locator('.mo-sheet__lines dd')] });
+  // Compare the instructions and controls while keeping all access details out of screenshots.
+  await expect(page).toHaveScreenshot('credentials-access-sheet.png', { mask: [sheet.locator('.mo-sheet dd')] });
   expect(seen.filter((r) => r.path === '/v1/auth/credentials').map((r) => r.body)).toEqual([{ userId: PERSON.karim }, { userId: PERSON.karim }]);
   await nothingKept(page, [password]);
 
