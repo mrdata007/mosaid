@@ -353,6 +353,7 @@ export const ledgerDocumentOptionSet = defineOp({
     targetId: Id,
     option: z.enum(['credit_note_reason', 'exemption_kind', 'advance_vat_rate_bp']),
     value: z.string().trim().min(1).max(40),
+    reference: z.string().trim().min(1).max(300).optional(),
   }),
   output: IdAnswer,
   stepUp: true,

@@ -306,8 +306,8 @@ export function verificationServer(opts: VerificationOptions = {}) {
             customerName: 'Riad Essaouira',
             salesOrderId: null,
             htCentimes: 450_000,
-            vatCentimes: 90_000,
-            ttcCentimes: 540_000,
+            vatCentimes: 0,
+            ttcCentimes: 450_000,
             createdAt: at(1, 11),
             openCentimes: null,
             paymentState: null,
@@ -316,7 +316,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
             creditCentimes: null,
             payments: [],
             lines: [
-              { lineId: id(401), position: 1, itemId: null, description: 'Table basse en cèdre', qty: '3', unitId: null, unitPriceCentimes: 150_000, vatRateBp: 2000, htCentimes: 450_000, vatCentimes: 90_000, ttcCentimes: 540_000, deliveryNoteLineId: null, salesOrderLineId: null },
+              { lineId: id(401), position: 1, itemId: null, description: 'Table basse en cèdre', qty: '3', unitId: null, unitPriceCentimes: 150_000, vatRateBp: 0, vatExemptionArticle: '92' as const, vatExemptionReference: 'REF-EXPORT-TEST', htCentimes: 450_000, vatCentimes: 0, ttcCentimes: 450_000, deliveryNoteLineId: null, salesOrderLineId: null },
             ],
           }
         : null,

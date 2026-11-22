@@ -108,6 +108,9 @@ const CONFLICT: readonly DbCode[] = [
   'expense_category_account_required',
   'supplier_discount_stock_return',
   'supplier_discount_activation_blocked',
+  // L2 sales activation preflight
+  'vat_exemption_activation_required',
+  'vat_exemption_activation_out_of_scope',
 ];
 
 function statusOf(code: DbCode): number {
@@ -121,8 +124,15 @@ export const DB_ERRORS: Readonly<Record<string, { status: number; code: ApiError
   Object.fromEntries(DB_CODES.map((c) => [c, { status: statusOf(c), code: c }])),
 );
 
-/** Codes whose database DETAIL (the names of the checks that differ) is useful to the screen and safe to show. */
-const DETAIL_CODES: readonly string[] = ['ledger_mismatch', 'supplier_discount_activation_blocked', 'expense_category_account_required'];
+/** Codes whose database DETAIL contains only check names or record identifiers. */
+const DETAIL_CODES: readonly string[] = [
+  'ledger_mismatch',
+  // Ledger L2 activation preflight
+  'supplier_discount_activation_blocked',
+  'expense_category_account_required',
+  'vat_exemption_activation_required',
+  'vat_exemption_activation_out_of_scope',
+];
 const DETAIL_MAX = 500;
 
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */

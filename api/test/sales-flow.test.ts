@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, ledgerOn, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { DEMO_CUSTOMERS, DEMO_NAME, DEMO_QUOTES, seedDemo } from '../src/cli/seed-demo.js';
 import type { DbPool } from '../src/db.js';
@@ -246,6 +246,7 @@ describe('invoices: posting gates', () => {
   });
 
   it('VTE-01: posts mixed-rate invoices only with an article and reference for every 0% line', async () => {
+    await ledgerOn(t, L.co.companyId);
     const ventes = tok(L, 'ventes');
     const { id } = await data<{ id: string }>('invoices.create', ventes, {
       clientEventId: randomUUID(), customerId: L.p.customer,
@@ -258,16 +259,21 @@ describe('invoices: posting gates', () => {
     const second = { lineId: suspended!.lineId, article: '94', reference: 'REF-TEST-94' };
     const post = (vatExemptions?: object[]) => op('invoices.post', ventes, { invoiceId: id, vatExemptions });
     expect(await post()).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
-    expect(await post([{ ...first, article: '93' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
-    expect(await post([{ ...first, reference: '  ' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
-    expect(await post([first, first, second])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
-    expect(await post([first, second, { ...first, lineId: taxed!.lineId }])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
-    expect(await post([first])).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
+    const save = (vatExemptions: object[]) => op('invoices.update', ventes, { invoiceId: id, vatExemptions });
+    expect(await save([{ ...first, article: '93' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await save([{ ...first, reference: '  ' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    expect(await save([first, first, second])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    expect(await save([first, second, { ...first, lineId: taxed!.lineId }])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    expect(await post([first, second])).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
     expect(await snapshot()).toMatchObject({ status: 'draft', number: null, lines: [
       { vatExemptionArticle: null, vatExemptionReference: null },
       { vatExemptionArticle: null, vatExemptionReference: null },
       { vatExemptionArticle: null, vatExemptionReference: null },
     ] });
+    expect(await save([first])).toMatchObject({ status: 200 });
+    expect(await post()).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
+    expect(await save([second])).toMatchObject({ status: 200 });
+    expect(await post([{ ...first, reference: 'unreviewed proof' }, second])).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
     expect(await post([first, second])).toMatchObject({ status: 200, body: { data: { number: 2 } } });
     const posted = await snapshot();
     expect(posted).toMatchObject({ status: 'posted', htCentimes: 6000, vatCentimes: 200, ttcCentimes: 6200, lines: [

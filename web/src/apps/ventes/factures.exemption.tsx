@@ -1,4 +1,4 @@
-import { invoicesPost, SalesVatExemptionArticle } from '@erp/contract';
+import { invoicesUpdate, ledgerDocumentOptionSet, SalesVatExemptionArticle } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ApiFailure } from '../../api/errors';
@@ -8,19 +8,26 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, useToast } from '../../views/states/states';
 import type { Invoice } from './factures.form';
 
-export function InvoiceExemptionDialog({ rec, onClose }: { rec: Invoice; onClose: () => void }) {
+const exemptionKinds = { '91': 'art91_without_deduction', '92': 'art92_with_deduction', '94': 'art94_suspension' } as const;
+
+export function HistoricInvoiceExemptionDialog(props: { rec: Invoice; onClose: () => void }) {
+  return <InvoiceExemptionDialog {...props} historic />;
+}
+
+export function InvoiceExemptionDialog({ rec, onClose, historic = false }: { rec: Invoice; onClose: () => void; historic?: boolean }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
   const submitting = useRef(false);
+  const events = useRef(new Map<string, string>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [choices, setChoices] = useState(() => Object.fromEntries(rec.lines.filter((line) => line.vatRateBp === 0).map((line) => [
     line.lineId,
     { article: line.vatExemptionArticle ?? '', reference: line.vatExemptionReference ?? '' },
   ])));
-  const lines = rec.lines.filter((line) => line.vatRateBp === 0);
+  const lines = rec.lines.filter((line) => line.vatRateBp === 0 && (!historic || !line.vatExemptionArticle));
   const ready = lines.length > 0 && lines.every((line) => {
     const choice = choices[line.lineId];
     return choice && choice.article && choice.reference.trim();
@@ -37,9 +44,24 @@ export function InvoiceExemptionDialog({ rec, onClose }: { rec: Invoice; onClose
     setBusy(true);
     setError(null);
     try {
-      await client.callOp(invoicesPost, { invoiceId: rec.id, deliverLocationId: null, vatExemptions });
+      if (historic) {
+        for (const proof of vatExemptions) {
+          const key = JSON.stringify(proof);
+          let clientEventId = events.current.get(key);
+          if (!clientEventId) {
+            clientEventId = crypto.randomUUID();
+            events.current.set(key, clientEventId);
+          }
+          await client.callOp(ledgerDocumentOptionSet, {
+            clientEventId, targetType: 'invoice_line', targetId: proof.lineId,
+            option: 'exemption_kind', value: exemptionKinds[proof.article], reference: proof.reference,
+          });
+        }
+      } else {
+        await client.callOp(invoicesUpdate, { invoiceId: rec.id, vatExemptions });
+      }
       await queryClient.invalidateQueries();
-      toast.success(label('ventes:factureForm.posted'));
+      toast.success(label(historic ? 'ventes:factureExemption.historicSaved' : 'ventes:factureExemption.saved'));
       onClose();
     } catch (err) {
       if (err instanceof ApiFailure && err.code === 'already_decided') {
@@ -56,10 +78,10 @@ export function InvoiceExemptionDialog({ rec, onClose }: { rec: Invoice; onClose
 
   return (
     <Dialog title={label('ventes:factureExemption.title')} onClose={onClose} buttons={[
-      { label: label('ventes:factureForm.actions.post'), primary: true, disabled: busy || !ready, onClick: () => void submit() },
+      { label: label('ventes:factureExemption.save'), primary: true, disabled: busy || !ready, onClick: () => void submit() },
       { label: label('views:dialog.cancel'), disabled: busy, onClick: onClose },
     ]}>
-      <p>{label('ventes:factureExemption.body')}</p>
+      <p>{label(historic ? 'ventes:factureExemption.historicBody' : 'ventes:factureExemption.body')}</p>
       {lines.map((line) => (
         <fieldset key={line.lineId} disabled={busy}>
           <legend>{[line.position, line.description].join(' · ')}</legend>
@@ -84,7 +106,13 @@ export function InvoiceExemptionDialog({ rec, onClose }: { rec: Invoice; onClose
           </label>
         </fieldset>
       ))}
-      {error !== null && <ErrorState error={error} />}
+      {error !== null && (
+        <ErrorState error={error} message={
+          error instanceof ApiFailure && error.code === 'vat_exemption_out_of_scope'
+            ? label('ventes:factureExemption.outOfScope')
+            : undefined
+        } />
+      )}
     </Dialog>
   );
 }

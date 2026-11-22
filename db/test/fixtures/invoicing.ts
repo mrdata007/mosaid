@@ -90,16 +90,31 @@ export async function postInvoice(t: TestDb, who: UserCtx, invoice: string, loca
   return rows[0]!.v;
 }
 
-/** Post a new 0% fixture with a synthetic reference on each zero-rate line. */
-export async function postInvoiceWithExemptions(
-  t: TestDb, who: UserCtx, invoice: string, location: string | null, article: '91' | '92' | '94',
+/** Save proof, request approval and post a new fixture through the normal sales operations. */
+export async function approveAndPostWithExemptions(
+  t: TestDb, c: InvoicingCo, invoice: string, location: string | null, article: '91' | '92' | '94',
 ): Promise<number> {
-  return t.asUser(who, async (q) => {
-    const lines = await q<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0', [invoice]);
-    if (!lines.length) return (await q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]))[0]!.v;
+  const lines = await t.asUser(c.as('office'), (q) =>
+    q<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0', [invoice]));
+  if (lines.length) {
     const exemptions = lines.map(({ id }, index) => ({ line_id: id, article, reference: `REF-TEST-${article}-${index + 1}` }));
-    return (await q<{ v: number }>('SELECT app.post_invoice($1, $2, $3::jsonb) AS v', [invoice, location, JSON.stringify(exemptions)]))[0]!.v;
+    await t.asUser(c.as('office'), (q) =>
+      q('SELECT app.update_invoice_draft($1, NULL, NULL, $2::jsonb)', [invoice, JSON.stringify(exemptions)]));
+  }
+  await approveInvoiceText(t, c, invoice);
+  return postInvoice(t, c.as('office'), invoice, location);
+}
+
+/** Seed a Checker approval that a historical invoice could have received before migration 0324. */
+export async function approveLegacyInvoiceText(t: TestDb, c: InvoicingCo, invoice: string): Promise<void> {
+  const checkId = await t.asAdmin(async (q) => {
+    const who = c.as('office');
+    await q("SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [who.userId, who.companyId]);
+    return (await q<{ id: string }>(`SELECT app._open_text_check('invoice', i.id, i.text_rev,
+      jsonb_build_object('customer_id', i.customer_id, 'payment_terms_text', i.payment_terms_text, 'lines', app._invoice_text(i.id))) AS id
+      FROM public.invoices i WHERE i.company_id = $1 AND i.id = $2`, [who.companyId, invoice]))[0]!.id;
   });
+  await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check($1, true)', [checkId]));
 }
 
 /** Reproduce a historical posting without its migration 0324 gate, inside this test database transaction. */

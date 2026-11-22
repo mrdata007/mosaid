@@ -431,11 +431,12 @@ export const SALES_ENTRIES = [
   // 0076: app.update_invoice_draft = app.update_invoice + the order's to-invoice ceiling
   // (over_invoiced). Only the header keys sent are passed (absent = unchanged, null = cleared).
   registerOp(invoicesUpdate, {
-    sql: `SELECT app.update_invoice_draft($1, $2::jsonb, $3::jsonb) AS done`,
+    sql: `SELECT app.update_invoice_draft($1, $2::jsonb, $3::jsonb, $4::jsonb) AS done`,
     params: (i) => [
       i.invoiceId,
       JSON.stringify(snakeKeys({ invoiceDate: i.invoiceDate, dueDate: i.dueDate, paymentTermsText: i.paymentTermsText })),
       i.lines === undefined ? null : linesJson(i.lines),
+      i.vatExemptions ? JSON.stringify(i.vatExemptions.map(snakeKeys)) : null,
     ],
     guard: { permission: 'sales.manage' },
     map: ok,

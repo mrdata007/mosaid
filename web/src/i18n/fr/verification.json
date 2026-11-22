@@ -157,6 +157,8 @@
     "iceMissing": "ICE non renseigné."
   },
   "invoice": {
+    "exemptionTitle": "Justificatifs des lignes à 0 %",
+    "exemptionProof": "Ligne {{position}} — Art. {{article}} CGI, référence {{reference}}",
     "customer": "Client",
     "number": "Numéro",
     "draft": "Brouillon",

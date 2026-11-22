@@ -277,8 +277,8 @@ export const LEDGER_ENTRIES = [
   // ledger.setup, or the document's own right, chosen by the target type: invoice / invoice_line -> sales.manage, supplier_invoice ->
   // purchases.post, payment -> payments.record. The guard names the first two (what the matrix test's invoice sample needs).
   registerOp(ledgerDocumentOptionSet, {
-    sql: `SELECT app.set_ledger_document_option_once($1, $2, $3, $4, $5)::text AS id`,
-    params: (i) => [i.clientEventId, i.targetType, i.targetId, i.option, i.value],
+    sql: `SELECT app.set_ledger_document_option_once($1, $2, $3, $4, $5, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.targetType, i.targetId, i.option, i.value, i.reference ?? null],
     guard: { anyOf: ['ledger.setup', 'sales.manage'] },
     map: idOf,
   }),

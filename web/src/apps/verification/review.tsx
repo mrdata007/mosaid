@@ -372,6 +372,15 @@ function InvoiceBody({ id }: { id: string }) {
             caption={t('bill.lines')}
             lines={inv.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatCentimes: l.vatCentimes, vatRateBp: l.vatRateBp, lineTotalCentimes: l.ttcCentimes }))}
           />
+          {inv.lines.some((line) => line.vatExemptionArticle) && (
+            <ul aria-label={t('invoice.exemptionTitle')}>
+              {inv.lines.filter((line) => line.vatExemptionArticle).map((line) => (
+                <li key={line.lineId}>{t('invoice.exemptionProof', {
+                  position: line.position, article: line.vatExemptionArticle, reference: line.vatExemptionReference,
+                })}</li>
+              ))}
+            </ul>
+          )}
           <CustomerBody id={inv.customerId} />
         </>
       )}

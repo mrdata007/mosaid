@@ -374,6 +374,7 @@ describe('review and decide', () => {
   it('first invoice of a customer: the invoice and its customer card', async () => {
     renderAt(at(CK.invoice));
     expect(await screen.findByText('Table basse en cèdre')).toBeInTheDocument();
+    expect(await screen.findByText('Ligne 1 — Art. 92 CGI, référence REF-EXPORT-TEST')).toBeInTheDocument();
     expect(await screen.findByText('Riad Essaouira SARL')).toBeInTheDocument();
     expect(screen.getByText('Brouillon')).toBeInTheDocument();
   });

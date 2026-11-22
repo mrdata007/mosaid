@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
-import { approveInvoiceText, createInvoice, postInvoice, postInvoiceWithExemptions, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveAndPostWithExemptions, approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { ledgerOn } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo } from './fixtures/contracts.js';
 import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
@@ -78,8 +78,7 @@ async function month(w: World, r: () => number, m: number): Promise<void> {
       const lines: object[] = [serviceLine(ri(5, 90) * 1000, 'Pose', { vat_rate_bp: pick([2000, 2000, 1000, 0]) })];
       if (r() < 0.5) lines.push(serviceLine(ri(2, 40) * 1000, 'Deplacement', { vat_rate_bp: pick([2000, 1000, 0]) }));
       const inv = await createInvoice(t, C.as('office'), C.p.customer, lines, on);
-      await approveInvoiceText(t, C, inv);
-      await postInvoiceWithExemptions(t, C.as('office'), inv, C.cat.warehouse, '92');
+      await approveAndPostWithExemptions(t, C, inv, C.cat.warehouse, '92');
       const ttc = Number((await rows<{ n: string }>('SELECT ttc_centimes::text AS n FROM invoices WHERE id = $1', [inv]))[0]!.n);
       w.invs.push({ id: inv, rem: ttc });
     } else if (k < 0.55) {
@@ -356,8 +355,7 @@ const status = (who: string, pid: string, s: string, on: string) =>
   t.asUser(D.as(who), (q: any) => q(`SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)`, [pid, s, on]));
 const postInv = async (lines: object[], date: string, article: '91' | '92' = '92') => {
   const inv = await createInvoice(t, D.as('office'), D.p.customer, lines, date);
-  await approveInvoiceText(t, D, inv);
-  await postInvoiceWithExemptions(t, D.as('office'), inv, D.cat.warehouse, article);
+  await approveAndPostWithExemptions(t, D, inv, D.cat.warehouse, article);
   return inv;
 };
 const propose = (header: object, lines: object[], kind = 'invoice') =>

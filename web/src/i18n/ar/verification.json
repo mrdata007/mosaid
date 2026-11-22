@@ -157,6 +157,8 @@
     "iceMissing": "رقم ICE غير محدّد."
   },
   "invoice": {
+    "exemptionTitle": "الوثائق المثبتة للسطور بنسبة 0٪",
+    "exemptionProof": "السطر {{position}} — المادة {{article}} من المدونة العامة للضرائب، المرجع {{reference}}",
     "customer": "الزبون",
     "number": "الرقم",
     "draft": "مسودة",
