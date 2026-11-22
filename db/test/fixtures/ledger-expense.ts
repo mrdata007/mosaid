@@ -8,15 +8,3 @@ export async function mapFixtureExpenseCategory(t: TestDb, owner: UserCtx, categ
     [category, owner.companyId],
   ));
 }
-
-/** A fake category for tests that only need to confirm an expense. */
-export async function createMappedFixtureExpenseCategory(t: TestDb, owner: UserCtx): Promise<string> {
-  const result = await t.asAdmin((q) => q<{ id: string }>(
-    `INSERT INTO public.expense_categories (company_id, name, icon)
-      VALUES ($1, 'Frais de test', 'icons/box.svg') RETURNING id::text AS id`,
-    [owner.companyId],
-  ));
-  const id = result[0]!.id;
-  await mapFixtureExpenseCategory(t, owner, id);
-  return id;
-}

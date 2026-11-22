@@ -12,7 +12,8 @@
     "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
     "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré.",
     "control_account": "Ce compte (stock, caisse, chèques ou effets en portefeuille) ne reçoit pas d'écriture manuelle : il suit les documents. Choisissez un autre compte.",
-    "expense_category_account_required": "Associez la catégorie de cette dépense à un compte CGNC actif dans Comptabilité, Règles, puis confirmez la dépense."
+    "expense_category_account_required": "Demandez à votre comptable d’associer la catégorie de cette dépense à un compte CGNC actif, puis confirmez la dépense.",
+    "supplier_discount_activation_blocked": "Un avoir fournisseur enregistré avant l’activation n’a pas de provenance comptable exploitable. Demandez au comptable de vérifier la facture et la ligne d’origine."
   },
   "menu": {
     "tableau-de-bord": "Tableau de bord",
@@ -333,7 +334,14 @@
       "saveError": "Impossible d’enregistrer les liens. Rechargez l’avoir et vérifiez les lignes sélectionnées.",
       "required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
       "invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même article et le même taux de TVA.",
-      "unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir."
+      "unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir.",
+      "reasonTitle": "Motif de l’avoir",
+      "reasonReturn": "Retour",
+      "reasonDiscount": "Remise hors facture",
+      "reasonSaved": "Motif de l’avoir enregistré.",
+      "originalReference": "Référence de la facture fournisseur",
+      "originalInvoice": "Facture d’origine",
+      "chooseOriginal": "Choisir une facture"
     },
     "confirmStore": {
       "title": "Confirmer la facture",
@@ -484,7 +492,8 @@
       "other": "Réponse inattendue du serveur. Réessayez (rien ne sera enregistré deux fois) ou rechargez pour vérifier.",
       "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs.",
       "supplier_discount_original_required": "Associez cet avoir à sa facture d’origine et indiquez la ligne concernée.",
-      "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures."
+      "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
+      "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour »."
     }
   },
   "attach": {

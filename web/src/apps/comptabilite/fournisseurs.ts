@@ -34,7 +34,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
-import { AttachFileDialog, ConfirmBillDialog, SupplierReturnLinksDialog } from './bills.dialogs';
+import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
@@ -311,6 +311,7 @@ export const confirmBillAction = a('confirm', {
     supplier_return_posting_unavailable: b('returnLinks.unavailable'),
     supplier_discount_original_required: 'compta:money.refusal.supplier_discount_original_required' as LabelKey,
     supplier_discount_account_unavailable: 'compta:money.refusal.supplier_discount_account_unavailable' as LabelKey,
+    supplier_discount_stock_return: 'compta:money.refusal.supplier_discount_stock_return' as LabelKey,
   },
   run: (c, r) => c.callOp(billsConfirm, { clientEventId: confirmEvent(r.id), billId: r.id, receiveLocationId: null }),
 });
@@ -322,6 +323,7 @@ const rejectAction = a('reject', {
   run: (c, r) => c.callOp(billsReject, { billId: r.id }),
 });
 
+const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
 const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
@@ -340,7 +342,7 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (open) {
     // a bill made without a file needs the Checker for its current content (also after a file is attached)
     const ask = r.madeWithoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
-    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
+    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(r.kind === 'credit_note' ? [creditReasonAction, ...(r.correctsId ? [linkReturnAction] : [])] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
   }
   if (r.status === 'confirmed') {
     const owed = r.kind !== 'credit_note' && r.openCentimes !== null && r.openCentimes > 0;

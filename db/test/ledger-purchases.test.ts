@@ -294,6 +294,17 @@ describe('supplier credit notes and openings', () => {
     await setLineAccount(E.as('owner'), asset!, await accountId(E, '2355'), true);
     await confirmBill(E, original);
     const originalPosting = await entryOf(E.co.companyId, 'supplier_invoice', original);
+    const stock = () => rows(`SELECT total_qty_base::text AS qty, total_value_centimes::text AS value
+                                FROM item_costs WHERE company_id = $1 AND item_id = $2`, [E.co.companyId, E.cat.wood]);
+    const stockBefore = await stock();
+    const physical = await propose(E, header(E, 1200, 200, '2025-03-12', { corrects_id: original }), [
+      { ...goodsLine(E, 1200, 200), return_qty: 1 },
+    ], 'credit_note');
+    await setOption(E.as('achats'), 'supplier_invoice', physical, 'credit_note_reason', 'discount');
+    await expect(confirmBill(E, physical)).rejects.toThrow('supplier_discount_stock_return');
+    expect(await stock()).toEqual(stockBefore);
+    expect(await entryOf(E.co.companyId, 'supplier_invoice', physical)).toBeNull();
+    expect(await rows('SELECT id FROM stock_movements WHERE source_id = $1', [(await lineIds(physical))[0]])).toEqual([]);
 
     // A later supplier rule edit must not change how the already-posted invoice is credited.
     await saveRule(E, 'purchase_no_item', ['supplier', E.p.supplier], await accountId(E, '6142'));
@@ -311,6 +322,7 @@ describe('supplier credit notes and openings', () => {
       'Cr 6119 1000', 'Cr 6129 1000', 'Cr 6149 2000', 'Dr 4411 6000',
     ].sort());
     expect(await entryOf(E.co.companyId, 'supplier_invoice', original)).toEqual(originalPosting);
+    expect(await stock()).toEqual(stockBefore);
     await expect(setOption(E.as('achats'), 'supplier_invoice', cn, 'credit_note_reason', 'return')).rejects.toThrow('already_decided');
     await expectClean(E);
   });
@@ -323,6 +335,48 @@ describe('supplier credit notes and openings', () => {
     expect(await entryOf(E.co.companyId, 'supplier_invoice', cn)).toBeNull();
     expect(await rows('SELECT status FROM supplier_invoices WHERE id = $1', [cn])).toEqual([{ status: 'proposed' }]);
     await expectClean(E);
+  });
+
+  it('validates a draft discount while off and replays its posted asset provenance on activation', async () => {
+    const E = await fresh({ on: false });
+    const original = await propose(E, header(E, 24000, 4000, '2025-03-13'), [
+      freeLine(12000, 2000), freeLine(12000, 2000),
+    ]);
+    const [charge, asset] = await lineIds(original);
+    await setLineAccount(E.as('owner'), charge!, await accountId(E, '6142'), true);
+    await setLineAccount(E.as('owner'), asset!, await accountId(E, '2355'), true);
+    await confirmBill(E, original);
+    const cn = await propose(E, header(E, 1200, 200, '2025-03-12'), [freeLine(1200, 200)], 'credit_note');
+    await setOption(E.as('achats'), 'supplier_invoice', cn, 'credit_note_reason', 'discount');
+    await expect(confirmBill(E, cn)).rejects.toThrow('supplier_discount_original_required');
+    await t.asUser(E.as('achats'), (q) => q('SELECT app.update_supplier_invoice($1, $2, NULL)', [cn, JSON.stringify({ corrects_id: original })]));
+    await expect(confirmBill(E, cn)).rejects.toThrow('supplier_return_link_required');
+    const [line] = await lineIds(cn);
+    await t.asUser(E.as('achats'), (q) => q('SELECT app.update_supplier_invoice($1, NULL, NULL, $2)', [
+      cn, JSON.stringify([{ line_id: line, original_line_id: asset }]),
+    ]));
+    await confirmBill(E, cn);
+    expect(await countEntries(E.co.companyId)).toBe(0);
+
+    await val(E.as('owner'), "SELECT app.ledger_activate('2025-01-01', true, false) AS v");
+    const ordering = await rows<{ id: string }>(`SELECT source_id::text AS id FROM ledger_entries
+       WHERE company_id = $1 AND source_type = 'supplier_invoice' ORDER BY seq`, [E.co.companyId]);
+    expect(ordering).toEqual([{ id: original }, { id: cn }]);
+    expect(texts(await entryOf(E.co.companyId, 'supplier_invoice', cn))).toEqual(['Cr 2355 1000', 'Cr 34551 200', 'Dr 4411 1200']);
+    await expectClean(E);
+  });
+
+  it('preflight identifies a grandfathered discount that has no original invoice', async () => {
+    const E = await fresh({ on: false });
+    const cn = await bill(E, 1200, 200, [freeLine(1200, 200)], '2025-03-12', 'credit_note');
+    // Fixture for a discount confirmed before 0320. The business API still forbids this mutation.
+    await rows(`INSERT INTO ledger_document_options (company_id, target_type, target_id, credit_note_reason)
+                VALUES ($1, 'supplier_invoice', $2, 'discount')`, [E.co.companyId, cn]);
+    await expect(val(E.as('owner'), "SELECT app.ledger_activate('2025-01-01', true, true) AS v"))
+      .rejects.toMatchObject({ message: 'supplier_discount_activation_blocked', detail: cn + ' supplier_discount_original_required' });
+    expect(await rows('SELECT status FROM supplier_invoices WHERE id = $1', [cn])).toEqual([{ status: 'confirmed' }]);
+    expect(await rows('SELECT live FROM ledger_settings WHERE company_id = $1', [E.co.companyId])).toEqual([{ live: false }]);
+    expect(await countEntries(E.co.companyId)).toBe(0);
   });
 
   it('the reason: only on a supplier credit note, return | discount, and with a right', async () => {
@@ -415,6 +469,56 @@ describe('expenses', () => {
     await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
     await confirm(expenseFields(E));
     expect(texts(await entryOf(E.co.companyId, 'expense', id))).toEqual(['Cr 5161 24000', 'Dr 34552 4000', 'Dr 6145 20000']);
+    await expectClean(E);
+  });
+
+  it('validates pending expenses at activation and resumes, preserving confirmed history', async () => {
+    const E = await fresh({ on: false });
+    const historical = await confirmExpense(E, expenseFields(E, { paid_from: 'bank', cash_register_id: null, category_id: null, expense_date: '2025-01-12' }));
+    const pending = await confirmExpense(E, expenseFields(E, { paid_from: 'bank', cash_register_id: null }));
+    const activation = (dry: boolean) => val(E.as('owner'), "SELECT app.ledger_activate('2025-03-01', true, $1) AS v", [dry]);
+    for (const dry of [true, false]) {
+      await expect(activation(dry)).rejects.toMatchObject({ message: 'expense_category_account_required', detail: pending });
+      expect(await rows('SELECT live FROM ledger_settings WHERE company_id = $1', [E.co.companyId])).toEqual([{ live: false }]);
+      expect(await countEntries(E.co.companyId)).toBe(0);
+    }
+    await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
+    await activation(true);
+    expect(await countEntries(E.co.companyId)).toBe(0);
+    await activation(false);
+    expect(await entryOf(E.co.companyId, 'expense', historical)).toBeNull();
+    expect(texts(await entryOf(E.co.companyId, 'expense', pending))).toEqual(['Cr 5141 24000', 'Dr 34552 4000', 'Dr 6145 20000']);
+    await expectClean(E);
+
+    await t.asUser(E.as('owner'), (q) => q('SELECT app.ledger_pause()'));
+    await t.asUser(E.as('owner'), (q) => q("SELECT app.save_ledger_rule('expense_default', 'expense_category', $1, NULL, NULL)", [E.category]));
+    const late = await confirmExpense(E, expenseFields(E, { paid_from: 'bank', cash_register_id: null, expense_date: '2025-01-20' }));
+    const resume = () => val(E.as('owner'), 'SELECT app.ledger_resume_once($1) AS v', [randomUUID()]);
+    await expect(resume()).rejects.toMatchObject({ message: 'expense_category_account_required', detail: late });
+    await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
+    await resume();
+    expect(texts(await entryOf(E.co.companyId, 'expense', late))).toEqual(['Cr 5141 24000', 'Dr 34552 4000', 'Dr 6145 20000']);
+    await expectClean(E);
+  });
+
+  it('assigns an old uncategorized expense in the ledger without editing the business record', async () => {
+    const E = await fresh({ on: false });
+    const id = await confirmExpense(E, expenseFields(E, { paid_from: 'bank', cash_register_id: null, category_id: null }));
+    const source = () => rows(`SELECT status, number, category_id, total_centimes::text AS total, vat_centimes::text AS vat,
+                                    decided_at::text AS decided FROM expenses WHERE id = $1`, [id]);
+    const original = await source();
+    const activate = () => val(E.as('owner'), "SELECT app.ledger_activate('2025-01-01', true, false) AS v");
+    await expect(activate()).rejects.toMatchObject({ message: 'expense_category_account_required', detail: id });
+    const account = await accountId(E, '6142');
+    const assign = (c: UserCtx, target: string) => t.asUser(c, (q) =>
+      q("SELECT app.save_ledger_rule('expense_default', 'expense', $1, NULL, $2)", [target, account]),
+    );
+    await expect(assign(E.as('admin'), id)).rejects.toThrow('forbidden_role');
+    await assign(E.as('owner'), id);
+    await activate();
+    expect(texts(await entryOf(E.co.companyId, 'expense', id))).toEqual(['Cr 5141 24000', 'Dr 34552 4000', 'Dr 6142 20000']);
+    expect(await source()).toEqual(original);
+    await expect(assign(E.as('owner'), id)).rejects.toThrow('already_decided');
     await expectClean(E);
   });
 

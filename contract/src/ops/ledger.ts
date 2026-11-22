@@ -238,7 +238,7 @@ export const ledgerCloseChecklist = defineOp({
 export const LedgerRuleRow = z.strictObject({
   id: Id,
   key: z.string(),
-  scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item']).nullable(),
+  scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item', 'expense']).nullable(),
   scopeId: Id.nullable(),
   vatRateBp: z.number().int().nullable(),
   accountId: Id,
@@ -289,7 +289,7 @@ export const ledgerRuleSave = defineOp({
   name: 'ledger.rule_save',
   input: z.strictObject({
     key: z.string().regex(/^[a-z_]{3,40}$/),
-    scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item']).nullable().default(null),
+    scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item', 'expense']).nullable().default(null),
     scopeId: Id.nullable().default(null),
     vatRateBp: z.number().int().min(0).max(10000).nullable().default(null),
     accountId: Id,

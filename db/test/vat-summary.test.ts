@@ -20,7 +20,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, chairLine, seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
-import { createMappedFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -114,10 +113,7 @@ describe('vat_summary (by document date)', () => {
       crypto.randomUUID(),
       JSON.stringify({ total_centimes: 24000, vat_centimes: 4000 }),
     ]);
-    const category = await createMappedFixtureExpenseCategory(t, c.as('owner'));
-    await t.asUser(c.as('admin'), (q) => q('SELECT app.confirm_expense($1, $2::jsonb)', [
-      e, JSON.stringify({ expense_date: '2025-03-12', paid_from: 'bank', category_id: category }),
-    ]));
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.confirm_expense($1, '{"expense_date": "2025-03-12", "paid_from": "bank"}'::jsonb)`, [e]));
     // A rejected expense and a draft invoice in March count nowhere.
     const r = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 999, "vat_centimes": 99}'::jsonb)::text AS v`, [
       crypto.randomUUID(),
@@ -200,10 +196,7 @@ describe('vat_settled_summary (by the day money moved)', () => {
     const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
       crypto.randomUUID(),
     ]);
-    const category = await createMappedFixtureExpenseCategory(t, c.as('owner'));
-    await t.asUser(c.as('admin'), (q) => q('SELECT app.confirm_expense($1, $2::jsonb)', [
-      e, JSON.stringify({ expense_date: '2025-08-20', paid_from: 'bank', category_id: category }),
-    ]));
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.confirm_expense($1, '{"expense_date": "2025-08-20", "paid_from": "bank"}'::jsonb)`, [e]));
     expect(await settled(c.as('admin'), 2025, 6)).toEqual([['collected', 1667]]);
     expect(await settled(c.as('admin'), 2025, 7)).toEqual([
       ['collected', 1667],

@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, chairLine, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
-import { createMappedFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 let c: InvoicingCo;
@@ -167,10 +166,7 @@ describe('0107 deliberate permanent delete: only a record cancelled from its dra
     const e1 = await expense();
     await run('SELECT app.reject_expense($1)', [e1]);
     const e2 = await expense();
-    const category = await createMappedFixtureExpenseCategory(t, c.as('owner'));
-    await run('SELECT app.confirm_expense($1, $2::jsonb)', [
-      e2, JSON.stringify({ expense_date: '2025-03-12', paid_from: 'bank', category_id: category }),
-    ], 'finance');
+    await run(`SELECT app.confirm_expense($1, '{"expense_date": "2025-03-12", "paid_from": "bank"}'::jsonb)`, [e2], 'finance');
     await run(`SELECT app.cancel_expense($1, 'doublon')`, [e2], 'finance');
     got.expense = [await deletable('expense', e1), await deletable('expense', e2)];
     // sales order: born confirmed (numbered) -> never.

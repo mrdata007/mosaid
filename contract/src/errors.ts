@@ -237,6 +237,8 @@ export const DB_CODES = [
   'supplier_discount_original_required',
   'supplier_discount_account_unavailable',
   'expense_category_account_required',
+  'supplier_discount_stock_return',
+  'supplier_discount_activation_blocked',
   // L2 VTE-01
   'vat_exemption_required',
 ] as const;

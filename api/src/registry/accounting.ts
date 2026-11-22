@@ -356,6 +356,7 @@ export const ACCOUNTING_ENTRIES = [
                            'totalCentimes', b.total_centimes, 'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
                            'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
                            'madeWithoutFile', b.made_without_file, 'correctsId', b.corrects_id,
+                           'creditNoteReason', app.supplier_credit_note_reason(b.id),
                            'fileCheck', (SELECT json_build_object(
                                            'checkId', k.check_id, 'status', k.status, 'requestedBy', k.requested_by,
                                            'requestedByName', k.requested_by_name, 'requestedAt', k.requested_at,

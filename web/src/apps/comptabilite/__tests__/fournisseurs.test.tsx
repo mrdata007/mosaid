@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, locationsList, mePermissions } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -267,5 +267,20 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
+  });
+});
+
+it('saves the commercial discount reason from the draft supplier credit form', async () => {
+  const credit = { ...bill('selfApproved'), kind: 'credit_note' as const, creditNoteReason: 'return' as const, correctsId: FORM_BILLS.withFile };
+  const { user, calls } = renderAt(`/a/comptabilite/remboursements/${credit.id}`, {
+    first: [fixture(billsGet, credit), fixture(ledgerDocumentOptionSet, { id: credit.id })],
+  });
+  await user.click(await screen.findByRole('button', { name: 'Motif de l’avoir' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Motif de l’avoir' });
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Motif de l’avoir' }), 'discount');
+  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+  await waitFor(() => expect(calls(ledgerDocumentOptionSet.name)).toHaveLength(1));
+  expect(calls(ledgerDocumentOptionSet.name)[0]!.input).toMatchObject({
+    targetType: 'supplier_invoice', targetId: credit.id, option: 'credit_note_reason', value: 'discount',
   });
 });

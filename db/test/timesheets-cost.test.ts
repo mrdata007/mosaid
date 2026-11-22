@@ -15,7 +15,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCompany, type SeededPartners, type SeededProduction } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { acceptPendingSteps } from './fixtures/steps.js';
-import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 let C: SeededCompany;
@@ -143,7 +142,6 @@ describe('hand-checked labour: two runs + three timesheet lines', () => {
       `INSERT INTO expense_categories (company_id, name, icon, cost_kind) VALUES ($1, 'Carburant', 'icons/fuel.svg', 'transport') RETURNING id::text AS v`,
       [C.companyId],
     );
-    await mapFixtureExpenseCategory(t, as(C, 'owner'), category);
     const e = await val<string>(as(C, 'driver'), `SELECT app.propose_expense(gen_random_uuid(), 'test/t.jpg', NULL, $1::jsonb)::text AS v`, [
       JSON.stringify({ total_centimes: 24000, vat_centimes: 4000, category_id: category }),
     ]);

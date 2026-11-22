@@ -301,6 +301,39 @@ describe('vendor bills without a file (sans pièce)', () => {
     await expectLedgerClean(t, c.as('owner'));
   });
 
+  it('requires a fresh Checker approval each time the credit reason changes', async () => {
+    const buyer = tok(L, 'achats');
+    const { id: original } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), fileId: await registerFile(L), header: header('REASON-ORIGINAL'), lines,
+    });
+    const { lines: [originalLine] } = await data<{ lines: { id: string }[] }>('bills.get', buyer, { billId: original });
+    const accountId = (await t.asAdmin((q) => q<{ id: string }>(
+      "SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '6142'", [L.co.companyId],
+    )))[0]!.id;
+    await data('ledger.bill_line_account_set', tok(L, 'owner'), { clientEventId: randomUUID(), lineId: originalLine!.id, accountId });
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: original });
+    const { id: credit } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), kind: 'credit_note', header: { ...header('REASON-CREDIT'), correctsId: original }, lines,
+    });
+    const approve = async () => {
+      const { checkId } = await data<{ checkId: string }>('bills.request_check', buyer, { billId: credit });
+      await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    };
+    for (const reason of ['discount', 'return']) {
+      await approve();
+      await data('ledger.document_option_set', buyer, {
+        clientEventId: randomUUID(), targetType: 'supplier_invoice', targetId: credit, option: 'credit_note_reason', value: reason,
+      });
+      expect(await data('bills.get', buyer, { billId: credit })).toMatchObject({
+        creditNoteReason: reason, fileCheck: { matchesCurrent: false },
+      });
+      expect(await op('bills.confirm', buyer, { clientEventId: randomUUID(), billId: credit }))
+        .toMatchObject({ status: 409, body: { code: 'check_required' } });
+    }
+    await approve();
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: credit });
+  });
+
   it('links an ambiguous supplier return through bills.update and requires a fresh Checker approval', async () => {
     const buyer = tok(L, 'achats');
     const { id: original } = await data<{ id: string }>('bills.propose', buyer, {

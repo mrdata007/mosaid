@@ -106,6 +106,8 @@ const CONFLICT: readonly DbCode[] = [
   'supplier_discount_original_required',
   'supplier_discount_account_unavailable',
   'expense_category_account_required',
+  'supplier_discount_stock_return',
+  'supplier_discount_activation_blocked',
 ];
 
 function statusOf(code: DbCode): number {
@@ -120,7 +122,7 @@ export const DB_ERRORS: Readonly<Record<string, { status: number; code: ApiError
 );
 
 /** Codes whose database DETAIL (the names of the checks that differ) is useful to the screen and safe to show. */
-const DETAIL_CODES: readonly string[] = ['ledger_mismatch'];
+const DETAIL_CODES: readonly string[] = ['ledger_mismatch', 'supplier_discount_activation_blocked', 'expense_category_account_required'];
 const DETAIL_MAX = 500;
 
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
