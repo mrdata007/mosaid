@@ -290,7 +290,28 @@ function renderTaxSubtotals(
     out.push(`${indent}</cac:TaxSubtotal>`);
   };
 
-  const zeroVatTotalsCount = vatTotals.filter((vt) => vt.vatRateBp === 0).length;
+  const zeroVatTotals = vatTotals.filter((vt) => vt.vatRateBp === 0);
+  const zeroLines = lines.filter((line) => line.vatRateBp === 0);
+
+  if (zeroVatTotals.some((vt) => vt.vatCentimes !== 0)) {
+    throw new EinvoiceError('einvoice_invalid_input', '0% VAT subtotals must have zero VAT');
+  }
+
+  // A single 0% row may come from the per-rate view. Multiple rows declare their categories.
+  if (zeroVatTotals.length > 1) {
+    const reportedBases = new Map<string, number>();
+    for (const vt of zeroVatTotals) {
+      const key = taxableBaseKey(0, vt.vatExemptionNote);
+      reportedBases.set(key, (reportedBases.get(key) ?? 0) + vt.htCentimes);
+    }
+    const expectedKeys = new Set(zeroLines.map((line) => taxableBaseKey(0, line.vatExemptionNote)));
+    if (
+      reportedBases.size !== expectedKeys.size ||
+      [...expectedKeys].some((key) => reportedBases.get(key) !== taxableBases.get(key))
+    ) {
+      throw new EinvoiceError('einvoice_invalid_input', '0% taxable amounts do not match the net line bases per VAT category');
+    }
+  }
 
   for (const vt of vatTotals) {
     if (vt.vatRateBp > 0) {
@@ -298,18 +319,11 @@ function renderTaxSubtotals(
       continue;
     }
 
-    if (zeroVatTotalsCount === 1) {
-      const zeroLines = lines.filter((l) => l.vatRateBp === 0);
+    if (zeroVatTotals.length === 1) {
       const exemptLines = zeroLines.filter((l) => nonEmpty(l.vatExemptionNote) !== null);
       const zeroRatedLines = zeroLines.filter((l) => nonEmpty(l.vatExemptionNote) === null);
 
       if (exemptLines.length > 0 && zeroRatedLines.length > 0) {
-        if (vt.vatCentimes !== 0) {
-          throw new EinvoiceError(
-            'einvoice_invalid_input',
-            `0% VAT subtotal must have vatCentimes === 0 when splitting E and Z categories, got ${vt.vatCentimes}`,
-          );
-        }
         const exemptHt = taxableBases.get(taxableBaseKey(0, exemptLines[0]!.vatExemptionNote)) ?? 0;
         const zeroRatedHt = taxableBases.get(taxableBaseKey(0)) ?? 0;
         if (exemptHt + zeroRatedHt !== vt.htCentimes) {
