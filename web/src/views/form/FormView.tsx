@@ -271,7 +271,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <ControlPanel
         start={
           <>
-            {!def.createStub && !(taskMenu && isNew) ? (
+            {!def.createStub && !(taskMenu && isNew) && grants(granted, a.action.list?.createNeeds ?? []) ? (
               <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>

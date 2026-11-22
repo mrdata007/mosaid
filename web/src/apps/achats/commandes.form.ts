@@ -218,6 +218,7 @@ export const sendAction = (primary: boolean) =>
   });
 
 export const cancelAction = act('cancel', {
+  destructive: true,
   needs: MANAGE,
   reloadOn: ['invalid_transition', 'already_decided'],
   confirm: { titleKey: k('cancelConfirm.title'), bodyKey: k('cancelConfirm.body'), values: (r) => ({ number: poNumber(r), supplier: r.supplierName }), confirmKey: k('cancelConfirm.confirm'), backKey: k('cancelConfirm.back') },

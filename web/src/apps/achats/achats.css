@@ -177,3 +177,26 @@
   gap: 12px;
   align-items: baseline;
 }
+
+html[data-customer] .o-po-kpis__left { gap: 8px; }
+html[data-customer] .o-po-kpis__row { gap: 8px; }
+html[data-customer] .o-po-kpis__tile {
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 8px;
+  border: 1px solid var(--o-color-border);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  text-transform: none;
+}
+html[data-customer] .o-po-kpis__tile:hover,
+html[data-customer] .o-po-kpis__tile[aria-pressed="true"] {
+  color: var(--o-color-primary);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (max-width: 600px) {
+  html[data-customer] .o-po-kpis { padding: 16px; }
+  html[data-customer] .o-po-kpis__row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-customer] .o-po-kpis__rowlabel { grid-column: 1 / -1; inline-size: auto; padding-block: 0; }
+}
