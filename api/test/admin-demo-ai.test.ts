@@ -210,7 +210,7 @@ describe('T27: CSV export', () => {
   });
 
   it('the file name is the Casablanca day', () => {
-    expect(exportFileName(new Date('2026-11-20T23:30:00Z'))).toBe('demandes-demo-2026-11-21.csv');
+    expect(exportFileName(new Date('2024-06-20T23:30:00Z'))).toBe('demandes-demo-2024-06-21.csv');
   });
 });
 
