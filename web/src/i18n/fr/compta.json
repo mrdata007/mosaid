@@ -292,6 +292,7 @@
       "cancelled": "Annulé"
     },
     "fields": {
+      "printedVat": "Recopiez la TVA indiquée sur la facture du fournisseur. Le taux de chaque ligne sert au rapport de taxes.",
       "supplier": "Fournisseur",
       "reference": "Référence de la facture",
       "file": "Pièce",
