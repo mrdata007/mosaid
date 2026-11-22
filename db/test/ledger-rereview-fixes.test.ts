@@ -17,13 +17,13 @@ async function val<T>(c: UserCtx, sql: string, params: unknown[] = []): Promise<
 }
 
 let seq = 0;
-async function fresh(): Promise<InvoicingCo> {
+async function fresh(on = true): Promise<InvoicingCo> {
   seq += 1;
   const c = await seedInvoicing(t, `ReReview ${seq}`);
   await rows('UPDATE companies SET prices_include_vat = false WHERE id = $1', [c.co.companyId]);
   await t.asUser(c.as('owner'), (q) => q(`SELECT app.set_company_cost_basis('ht')`));
   await rows(`UPDATE suppliers SET tax_id = '12345678' WHERE id = $1`, [c.p.supplier]);
-  await ledgerOn(t, c.co.companyId, '2025-01-01');
+  if (on) await ledgerOn(t, c.co.companyId, '2025-01-01');
   return c;
 }
 
@@ -446,22 +446,57 @@ describe('Finding 2: multi-line returns', () => {
     await expectLedgerClean(t, c.as('owner'));
   });
 
-  it('purchases: a credit-note line that matches several original lines is spread over them in proportion; a commercial discount keeps its own account', async () => {
+  it('purchases: ambiguity blocks confirmation before activation and linking leaves the source ready for replay', async () => {
+    const c = await fresh(false);
+    const line = { description: 'Prestation', line_total_centimes: 6000, vat_centimes: 1000, vat_rate_bp: 2000 };
+    const bill = await proposeBill(c, '2025-04-03', [line, line]);
+    await confirm(c, bill);
+    const cn = await proposeBill(c, '2025-04-10', [line], 'credit_note', bill);
+    await expect(confirm(c, cn)).rejects.toThrow('supplier_return_link_required');
+    const [returnLine] = await billLineIds(cn);
+    const [, second] = await billLineIds(bill);
+    await t.asUser(c.as('achats'), (q) => q('SELECT app.update_supplier_invoice($1, NULL, NULL, $2)', [
+      cn, JSON.stringify([{ line_id: returnLine, original_line_id: second }]),
+    ]));
+    await confirm(c, cn);
+    await val(c.as('owner'), "SELECT app.ledger_activate('2025-01-01', true, false) AS v");
+    expect(net(await entryOf(c, 'supplier_invoice', cn))).toEqual({ '4411': 6000, '6126': -5000, '34552': -1000 });
+    await expectLedgerClean(t, c.as('owner'));
+  });
+
+  it('purchases: an ambiguous credit-note line requires an original line; identical linked lines retain their own accounts', async () => {
     const c = await fresh();
     const bill = await proposeBill(c, '2025-04-03', [
       { description: 'Prestation', line_total_centimes: 6000, vat_centimes: 1000, vat_rate_bp: 2000 },
-      { description: 'Prestation', line_total_centimes: 18000, vat_centimes: 3000, vat_rate_bp: 2000 },
+      { description: 'Prestation', line_total_centimes: 6000, vat_centimes: 1000, vat_rate_bp: 2000 },
+      { description: 'Prestation', line_total_centimes: 5500, vat_centimes: 500, vat_rate_bp: 1000 },
     ]);
-    const [, l2] = await billLineIds(bill);
+    const [, l2, differentRate] = await billLineIds(bill);
     const acc6142 = await accountId(c, '6142');
     await t.asUser(c.as('owner'), async (q) => q('SELECT app.set_bill_line_account_once($1, $2, $3, true)', [randomUUID(), l2, acc6142]));
     await confirm(c, bill);
-    expect(net(await entryOf(c, 'supplier_invoice', bill))).toEqual({ '4411': -24000, '6126': 5000, '6142': 15000, '34552': 4000 });
+    expect(net(await entryOf(c, 'supplier_invoice', bill))).toEqual({ '4411': -17500, '6126': 10000, '6142': 5000, '34552': 2500 });
 
-    // 'Prestation' matches both lines: 4,800 TTC spread 1:3
-    const cn = await proposeBill(c, '2025-04-10', [{ description: 'Prestation', line_total_centimes: 4800, vat_centimes: 800, vat_rate_bp: 2000 }], 'credit_note', bill);
+    const line = { description: 'Prestation', line_total_centimes: 4800, vat_centimes: 800, vat_rate_bp: 2000 };
+    const cn = await proposeBill(c, '2025-04-10', [line], 'credit_note', bill);
+    const docs = await billTotals([bill, cn]);
+    await expect(confirm(c, cn)).rejects.toThrow('supplier_return_link_required');
+    expect(await rows('SELECT status FROM supplier_invoices WHERE id = $1', [cn])).toEqual([{ status: 'proposed' }]);
+    expect(await rows('SELECT id FROM ledger_entries WHERE source_id = $1', [cn])).toEqual([]);
+
+    const [returnLine] = await billLineIds(cn);
+    const wrongBill = await proposeBill(c, '2025-04-04', [line]);
+    await confirm(c, wrongBill);
+    const [wrongLine] = await billLineIds(wrongBill);
+    const link = (original: string) => t.asUser(c.as('achats'), (q) => q('SELECT app.update_supplier_invoice($1, NULL, NULL, $2)', [
+      cn, JSON.stringify([{ line_id: returnLine, original_line_id: original }]),
+    ]));
+    await expect(link(wrongLine!)).rejects.toThrow('supplier_return_link_invalid');
+    await expect(link(differentRate!)).rejects.toThrow('supplier_return_link_invalid');
+    await link(l2!);
     await confirm(c, cn);
-    expect(net(await entryOf(c, 'supplier_invoice', cn))).toEqual({ '4411': 4800, '6126': -1000, '6142': -3000, '34552': -800 });
+    expect(net(await entryOf(c, 'supplier_invoice', cn))).toEqual({ '4411': 4800, '6142': -4000, '34552': -800 });
+    expect(await billTotals([bill, cn])).toBe(docs);
 
     // Commercial discount: purchase_discount_materials, not the original accounts
     const disc = await proposeBill(c, '2025-04-12', [{ description: 'Prestation', line_total_centimes: 1200, vat_centimes: 200, vat_rate_bp: 2000 }], 'credit_note', bill);

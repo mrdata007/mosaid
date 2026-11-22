@@ -98,6 +98,10 @@ const CONFLICT: readonly DbCode[] = [
   'rate_unverified',
   // plans
   'login_limit_reached',
+  // Ledger Step 0
+  'supplier_return_link_required',
+  'supplier_return_link_invalid',
+  'supplier_return_posting_unavailable',
 ];
 
 function statusOf(code: DbCode): number {

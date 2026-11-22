@@ -260,6 +260,10 @@ export const billsUpdate = defineOp({
       })
       .default({}),
     lines: z.array(BillLine).max(200).nullable().default(null),
+    /** Link existing credit-note lines to lines of the corrected bill without replacing any line. */
+    originalLineLinks: z.array(z.strictObject({ lineId: Id, originalLineId: Id.nullable() })).max(200).optional(),
+  }).refine((v) => v.originalLineLinks === undefined || (v.lines === null && Object.keys(v.header).length === 0), {
+    message: 'originalLineLinks: send links without header or line replacements',
   }),
   output: Ok,
 });

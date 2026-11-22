@@ -982,8 +982,13 @@ describe('timing on a larger company (PGlite; the 50 000-event run on Postgres 1
     const r = await dry(c.owner, '2025-01-01');
     expect(r.ok).toBe(true);
     expect(r.events_replayed).toBeGreaterThan(1000);
+    await rows('UPDATE ledger_settings SET cli_activation_required = true WHERE company_id = $1', [co]);
+    await expect(activate(c.owner, '2025-01-01')).rejects.toThrow('ledger_cli_required');
     const t0 = Date.now();
-    await activate(c.owner, '2025-01-01');
+    await t.asUser(c.owner, async (q) => {
+      await q("SELECT set_config('app.ledger_cli', 'on', true)");
+      await q('SELECT app.ledger_activate_once($1, $2::date, true)', [randomUUID(), '2025-01-01']);
+    });
     const real = Date.now() - t0;
     process.stderr.write(`ledger activation timing: 5 000 source events (2 000 invoices + 3 000 stock movements), dry run ${r.ms} ms inside the call, real activation ${real} ms round trip, ${r.events_replayed} events replayed, ${r.carry_in_entries} carry-in entries
 `);

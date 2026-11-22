@@ -210,6 +210,7 @@
       "cancelled": "Annulé"
     },
     "actions": {
+      "linkReturn": "Associer les lignes à la facture d’origine",
       "allocate": "Affecter",
       "deposited": "Marquer comme déposé",
       "cleared": "Marquer comme encaissé",
@@ -321,6 +322,17 @@
       "reject": "Annuler",
       "pay": "Enregistrer un paiement",
       "release": "Annuler le lettrage"
+    },
+    "returnLinks": {
+      "title": "Associer les lignes à la facture d’origine",
+      "save": "Enregistrer",
+      "loadError": "Impossible de charger la facture d’origine.",
+      "automatic": "Association automatique",
+      "noMatch": "Aucune ligne du même article et taux de TVA",
+      "saveError": "Impossible d’enregistrer les liens. Rechargez l’avoir et vérifiez les lignes sélectionnées.",
+      "required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
+      "invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même article et le même taux de TVA.",
+      "unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir."
     },
     "confirmStore": {
       "title": "Confirmer la facture",
@@ -454,6 +466,9 @@
       "network": "Pas de réponse du serveur. Réessayez : rien ne sera enregistré deux fois.",
       "check_required": "Cette facture doit d'abord être vérifiée par le Vérificateur : demandez la vérification sur la facture.",
       "empty_document": "Cette facture n'a aucune ligne : rien à confirmer.",
+      "supplier_return_link_required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
+      "supplier_return_link_invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même article et le même taux de TVA.",
+      "supplier_return_posting_unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir.",
       "batch_required": "Un article de cette facture suit des lots : le lot doit être indiqué avant de recevoir le stock.",
       "pin": "Code PIN non saisi : rien n'a été enregistré.",
       "forbidden": "Vous n'avez pas le droit de faire cela.",

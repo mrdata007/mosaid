@@ -229,6 +229,10 @@ export const DB_CODES = [
   'rate_unverified',
   // plans
   'login_limit_reached',
+  // Ledger Step 0
+  'supplier_return_link_required',
+  'supplier_return_link_invalid',
+  'supplier_return_posting_unavailable',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

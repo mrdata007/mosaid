@@ -130,8 +130,11 @@ export const MONEY_ENTRIES = [
     map: idOf,
   }),
   registerOp(billsUpdate, {
-    sql: `SELECT app.update_supplier_invoice($1, $2::jsonb, $3::jsonb) AS done`,
-    params: (i) => [i.billId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : JSON.stringify(i.lines.map((l) => snakeKeys(l)))],
+    sql: `SELECT app.update_supplier_invoice($1, $2::jsonb, $3::jsonb, $4::jsonb) AS done`,
+    params: (i) => [
+      i.billId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : JSON.stringify(i.lines.map((l) => snakeKeys(l))),
+      i.originalLineLinks === undefined ? null : JSON.stringify(i.originalLineLinks.map((l) => snakeKeys(l))),
+    ],
     guard: { permission: 'purchases.manage' },
     map: ok,
   }),
