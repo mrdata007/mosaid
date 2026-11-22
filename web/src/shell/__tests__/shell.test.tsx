@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
 import { failure, fixture, fixtureTransport } from '../../api/transport';
 import { PERMISSION_CODES } from '../../apps/permissions';
-import { allLabelKeys, APPS, VENTES, visibleMenu } from '../../apps/registry';
+import { allLabelKeys, APPS, COMPTABILITE, findAction, VENTES, visibleMenu } from '../../apps/registry';
 import { SessionGate } from '../../auth/SessionGate';
 import { i18n } from '../../i18n';
 import { appRoutes } from '../../router';
@@ -258,6 +258,37 @@ describe('routes and view state', () => {
     expect(ids(true)).toContain('"config-equipes"');
   });
 
+  // Codex re-review finding 6: the accountant's ledger screens open only after the accountant's review.
+  const LEDGER_SCREENS = ['plan-comptable', 'journaux', 'pieces', 'ecritures', 'verrouillage', 'bilan', 'compte-resultat', 'grand-livre', 'balance-generale', 'rapport-journal', 'livre-tiers'];
+
+  it('pilot build: the ledger screens are neither in the Comptabilité menu nor reachable by URL, whatever the rights', async () => {
+    const all = new Set<string>(PERMISSION_CODES);
+    const menu = JSON.stringify(visibleMenu(COMPTABILITE, all, false));
+    for (const id of LEDGER_SCREENS) {
+      expect([id, menu.includes(`"${id}"`)]).toEqual([id, false]);
+      expect([id, findAction(APPS, 'comptabilite', id, false)]).toEqual([id, null]);
+    }
+    const { router } = renderShell('/a/comptabilite/grand-livre', [...PERMISSION_CODES]);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(screen.queryByText('Cet écran arrive bientôt.')).not.toBeInTheDocument();
+  });
+
+  it('replica build: the ledger screens stay "not built" stubs, reachable from the menu and by URL', async () => {
+    const all = new Set<string>(PERMISSION_CODES);
+    const menu = JSON.stringify(visibleMenu(COMPTABILITE, all, true));
+    for (const id of LEDGER_SCREENS) {
+      expect([id, menu.includes(`"${id}"`)]).toEqual([id, true]);
+      expect(findAction(APPS, 'comptabilite', id, true)).not.toBeNull();
+    }
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      renderShell('/a/comptabilite/grand-livre', [...PERMISSION_CODES]);
+      expect(await screen.findByText('Cet écran arrive bientôt.')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('a crashing view shows the error state; the navbar stays', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const Crash = () => {
@@ -292,7 +323,7 @@ describe('states', () => {
     [new ApiFailure(0, 'network'), 'Pas de connexion'],
     [new ApiFailure(403, 'forbidden_role'), "Vous n'avez pas l'autorisation"],
     [new ApiFailure(404, 'not_found'), "n'existe pas"],
-    [new ApiFailure(429, 'rate_limited'), 'Trop de demandes'],
+    [new ApiFailure(429, 'rate_limited'), 'Le serveur est occupé ou trop sollicité'],
     [new Error('x'), 'Une erreur est survenue'],
     [new ApiFailure(500, 'internal', 'req-9'), 'Référence : req-9'],
   ])('error %#', (error, text) => {
