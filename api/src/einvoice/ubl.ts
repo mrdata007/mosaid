@@ -8,6 +8,7 @@
  *   and décompte holdbacks / VAT withheld at source (`einvoice_holdback_unsupported`).
  */
 
+import { resolveRasReceivable } from '../ras.js';
 import { DGI_PROFILE } from './profile.js';
 import {
   EinvoiceError,
@@ -411,18 +412,16 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     throw new EinvoiceError('einvoice_unsupported_kind', `Unsupported invoice kind "${input.kind}"`);
   }
 
-  // 3. Refuse décompte holdbacks and VAT withheld at source (F2, waiting for DGI spec).
-  if (
-    (input.holdbacks && input.holdbacks.length > 0) ||
-    (input.vatWithheldCentimes !== null &&
-      input.vatWithheldCentimes !== undefined &&
-      input.vatWithheldCentimes !== 0)
-  ) {
-    throw new EinvoiceError(
-      'einvoice_holdback_unsupported',
-      'Décompte holdbacks and VAT withheld at source are not mapped until DGI publishes its specification',
-    );
+  const withheld = input.vatWithheldCentimes ?? 0;
+  const ras = input.rasVat;
+  if (input.holdbacks?.length || (withheld !== 0 && (!ras || input.kind !== 'invoice'))) {
+    throw new EinvoiceError('einvoice_holdback_unsupported', 'Withholding needs a posted invoice and a frozen Art. 117 allocation');
   }
+  if (!Number.isSafeInteger(withheld) || withheld < 0 || (ras && (
+    !Number.isSafeInteger(ras.taxableVatCentimes) || ras.taxableVatCentimes <= 0 || ras.taxableVatCentimes > input.vatCentimes ||
+    !Number.isInteger(ras.shareBp) || ras.shareBp <= 0 || ras.shareBp > 10000 || !/^[0-9]{1,10}$/.test(ras.recordedAccountCode) ||
+    (BigInt(ras.taxableVatCentimes) * BigInt(ras.shareBp) + 5000n) / 10000n !== BigInt(withheld) || withheld === 0
+  ))) throw new EinvoiceError('einvoice_invalid_input', 'Invalid frozen Art. 117 figures');
 
   // 4. Validate required stored fields.
   const docId =
@@ -644,6 +643,20 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   out.push(...renderTaxSubtotals(input.vatTotals, input.lines, taxableBases, currency, '    '));
   out.push('  </cac:TaxTotal>');
 
+  if (ras) {
+    const account = resolveRasReceivable(null, ras.recordedAccountCode);
+    out.push('  <cac:WithholdingTaxTotal>');
+    out.push(tag('    ', 'cbc:TaxAmount', centimesToDecimal(withheld), { currencyID: currency }));
+    out.push('    <cac:TaxSubtotal>');
+    out.push(tag('      ', 'cbc:TaxableAmount', centimesToDecimal(ras.taxableVatCentimes), { currencyID: currency }));
+    out.push(tag('      ', 'cbc:TaxAmount', centimesToDecimal(withheld), { currencyID: currency }));
+    out.push('      <cac:TaxCategory>');
+    out.push(tag('        ', 'cbc:Name', `RAS TVA article 117 · CGNC ${account.code}`));
+    out.push(tag('        ', 'cbc:Percent', bpToPercent(ras.shareBp)));
+    out.push('        <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>');
+    out.push('      </cac:TaxCategory>', '    </cac:TaxSubtotal>', '  </cac:WithholdingTaxTotal>');
+  }
+
   // LegalMonetaryTotal (copied from stored htCentimes and ttcCentimes)
   const htDec = centimesToDecimal(input.htCentimes);
   const ttcDec = centimesToDecimal(input.ttcCentimes);
@@ -654,7 +667,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   if (documentDiscountTotal > 0) {
     out.push(tag('    ', 'cbc:AllowanceTotalAmount', centimesToDecimal(documentDiscountTotal), { currencyID: currency }));
   }
-  out.push(tag('    ', 'cbc:PayableAmount', ttcDec, { currencyID: currency }));
+  out.push(tag('    ', 'cbc:PayableAmount', centimesToDecimal(input.ttcCentimes - withheld), { currencyID: currency }));
   out.push('  </cac:LegalMonetaryTotal>');
 
   // Lines

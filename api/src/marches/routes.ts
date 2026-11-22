@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
-import { PricingMarket, PricingRequest, PvUpload } from '@erp/contract';
+import { CpsPricingUpload, PricingMarket, PricingRequest, PvUpload } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DbConn } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
 import { enterAsCaller, inTransaction, type ExecDeps } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
+import { portalEncoding } from '../notices/encoding.js';
 import { consultationKey } from '../notices/pv.js';
 import { estimateCentimes } from './amounts.js';
-import { getCalibratedTenderPriors } from './priors.js';
+import { costRows, supplierQuote } from './quote.js';
+import { resolveRasReceivable, simulateRas } from '../ras.js';
+import { fitPriors, marketObservations, getCalibratedTenderPriors } from './priors.js';
 import { MarchesError, readPv, worker } from './worker.js';
 
 const maxBytes = 20 * 1024 * 1024;
@@ -39,7 +42,14 @@ async function catalog(conn: DbConn) {
     const [index] = await conn.query<{ ready: boolean }>(
       "SELECT to_regclass('app.marches_catalog_vectors') IS NOT NULL AS ready",
     );
-    if (!index?.ready || !process.env.MARCHES_EMBEDDING_MODEL) throw new MarchesError(503, 'vector_index_unavailable');
+    if (!index?.ready || !process.env.MARCHES_EMBEDDING_MODEL) {
+      return {
+        catalog: rows,
+        basis: company!.basis,
+        companyId: company!.companyId,
+        disableCalibration: !process.env.MARCHES_EMBEDDING_MODEL,
+      };
+    }
     // Optional deployment view over a pgvector index, scoped to the live catalog and encoder.
     const vectors = await conn.query<{ designation: string; embedding: string }>(
       `SELECT v.designation, v.embedding::text AS embedding FROM app.marches_catalog_vectors v
@@ -52,7 +62,10 @@ async function catalog(conn: DbConn) {
   return { catalog: rows, basis: company!.basis, companyId: company!.companyId, storedVectors };
 }
 
-export function registerMarchesRoutes(app: FastifyInstance, deps: ExecDeps & { cookies: WebCookies; uploadIpMax: number }) {
+export function registerMarchesRoutes(
+  app: FastifyInstance,
+  deps: ExecDeps & { cookies: WebCookies; uploadIpMax: number },
+) {
   const config = { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } };
   async function asCaller<T>(req: FastifyRequest, mode: Mode, use: (conn: DbConn) => Promise<T>) {
     const token = sessionToken(req, deps.cookies);
@@ -109,6 +122,8 @@ export function registerMarchesRoutes(app: FastifyInstance, deps: ExecDeps & { c
           key = consultationKey(m);
         const parsed = await readPv(raw, {
           ...key,
+          encoding:
+            raw.subarray(0, 5).toString() === '%PDF-' ? undefined : portalEncoding(raw, req.headers['content-type']),
           category: m.category,
           region: m.regionCode,
           buyer: m.buyerName,
@@ -144,7 +159,7 @@ export function registerMarchesRoutes(app: FastifyInstance, deps: ExecDeps & { c
       );
     });
     app.post(
-      prefix + '/tenders/auto-cost-cps',
+      prefix + '/tenders/cps-page',
       {
         config,
         bodyLimit: maxBytes,
@@ -153,22 +168,104 @@ export function registerMarchesRoutes(app: FastifyInstance, deps: ExecDeps & { c
         },
       },
       async (req) => {
-        const input = PricingRequest.safeParse(req.query);
-        if (!input.success || !Buffer.isBuffer(req.body) || req.body.subarray(0, 5).toString() !== '%PDF-') {
+        const page = Number((req.query as Record<string, unknown>).page);
+        if (
+          !Number.isInteger(page) ||
+          page < 1 ||
+          page > 500 ||
+          !Buffer.isBuffer(req.body) ||
+          req.body.subarray(0, 5).toString() !== '%PDF-'
+        ) {
           throw new MarchesError(400, 'invalid_input');
         }
-        const m = input.data,
-          estimate = readEstimate(m.estimateHt);
-        const market = await asCaller(req, 'cost', async (conn) => ({
-          ...(await catalog(conn)),
-          priors: await getCalibratedTenderPriors(conn, m.category, m.orgAcronyme, m.regionCode, estimate),
-        }));
-        return worker({
-          operation: 'cost',
-          file: req.body.toString('base64'),
-          spec: { ...m, estimateHtCentimes: estimate.toString() },
-          ...market,
+        return worker({ operation: 'page', file: req.body.toString('base64'), page });
+      },
+    );
+    app.post(
+      prefix + '/tenders/auto-cost-cps',
+      {
+        config,
+        bodyLimit: 35 * 1024 * 1024,
+        onRequest: async (req) => {
+          await asCaller(req, 'cost', async () => undefined);
+        },
+      },
+      async (req) => {
+        const input = PricingRequest.safeParse(req.query);
+        if (!input.success) throw new MarchesError(400, 'invalid_input');
+        const m = input.data;
+        if (m.rasShareBp !== undefined && m.vatRateBp === undefined) throw new MarchesError(400, 'ras_requires_vat_rate');
+        const envelope = Buffer.isBuffer(req.body) ? undefined : CpsPricingUpload.safeParse(req.body);
+        if (envelope && !envelope.success) throw new MarchesError(400, 'invalid_cost_upload');
+        const form = envelope?.data;
+        const pdf = form ? Buffer.from(form.pdf, 'base64') : req.body;
+        if (!Buffer.isBuffer(pdf) || pdf.length > maxBytes || pdf.subarray(0, 5).toString() !== '%PDF-') {
+          throw new MarchesError(400, 'invalid_input');
+        }
+        const costs = [
+          ...costRows(form?.costs ?? [], 'inline'),
+          ...(form?.quote ? await supplierQuote(Buffer.from(form.quote, 'base64')) : []),
+        ];
+        const parsed = await worker<{ lots: { lotNo: number; estimateHtCentimes: string | null }[] }>({
+          operation: 'parse_cps',
+          file: pdf.toString('base64'),
+          spec: m,
         });
+        const estimates = new Map(
+          (form?.lotEstimates ?? []).map((r) => [r.lotNo, readEstimate(r.estimateHt).toString()]),
+        );
+        if (
+          estimates.size !== (form?.lotEstimates?.length ?? 0) ||
+          [...estimates.keys()].some((n) => !parsed.lots.some((l) => l.lotNo === n))
+        ) {
+          throw new MarchesError(400, 'unknown_or_duplicate_lot');
+        }
+        const market = await asCaller(req, 'cost', async (conn) => {
+          const observations = await marketObservations(conn, m.category);
+          const lotMarkets = Object.fromEntries(
+            parsed.lots.map((lot) => {
+              const supplied =
+                estimates.get(lot.lotNo) ??
+                (parsed.lots.length === 1 && m.estimateHt ? readEstimate(m.estimateHt).toString() : null);
+              const estimate = lot.estimateHtCentimes ?? supplied;
+              const issues =
+                supplied && lot.estimateHtCentimes && supplied !== lot.estimateHtCentimes
+                  ? [{ reason: 'conflicting_lot_estimates' }]
+                  : [];
+              const empirical = estimate
+                ? fitPriors(observations, m.orgAcronyme ?? '', m.regionCode ?? '', BigInt(estimate))
+                : { available: false };
+              const priors =
+                !empirical.available && form?.scenario
+                  ? { ...form.scenario, available: true, source: 'user_scenario', financialAdmissionRate: 1 }
+                  : empirical;
+              return [lot.lotNo, { estimate, issues, priors }];
+            }),
+          );
+          const [rule] =
+            m.rasShareBp !== undefined
+              ? await conn.query<{ code: string | null }>('SELECT app.ras_receivable_rule($1) AS code', [m.vatRateBp])
+              : [];
+          return { catalogData: await catalog(conn), lotMarkets, account: resolveRasReceivable(rule?.code) };
+        });
+        type Bid = Parameters<typeof simulateRas>[0];
+        type Lot = { lotNo: number; optimization: Bid | null; rasSimulation?: ReturnType<typeof simulateRas> };
+        const result = await worker<{ lots: Lot[]; rasSimulation?: ReturnType<typeof simulateRas> }>({
+          operation: 'cost_parsed',
+          package: parsed,
+          spec: m,
+          costs,
+          lotMarkets: market.lotMarkets,
+          ...market.catalogData,
+        });
+        if (m.rasShareBp !== undefined && m.vatRateBp !== undefined) {
+          for (const lot of result.lots)
+            if (lot.optimization)
+              lot.rasSimulation = simulateRas(lot.optimization, m.vatRateBp, m.rasShareBp, market.account);
+          const single = result.lots.length === 1 && result.lots[0]?.rasSimulation;
+          if (single) result.rasSimulation = single;
+        }
+        return result;
       },
     );
   }

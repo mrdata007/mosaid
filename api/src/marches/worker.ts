@@ -60,7 +60,7 @@ export async function worker<T>(payload: object): Promise<T> {
           const result = JSON.parse(Buffer.concat(parts).toString()) as { data?: T; error?: string };
           if (result.error)
             return reject(
-              new MarchesError(['invalid_document', 'no_pv_bid_table'].includes(result.error) ? 422 : 503, result.error),
+              new MarchesError(['invalid_document', 'no_pv_bid_table', 'unknown_or_duplicate_cost_line'].includes(result.error) ? 422 : 503, result.error),
             );
           if (result.data === undefined) throw new Error();
           resolve(result.data);
@@ -84,6 +84,7 @@ export interface PvMeta {
   openingDate: string;
   mediaType: 'text/html' | 'application/pdf';
   sourceUrl?: string;
+  encoding?: string;
 }
 export async function readPv(bytes: Buffer, meta: object) {
   const result = await worker<{ meta: PvMeta; lots: PvLot[] }>({ operation: 'pv', file: bytes.toString('base64'), meta });

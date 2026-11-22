@@ -5,6 +5,7 @@
 // followed; 403 / 429 / a captcha page stop the night. Never a browser disguise, never a retry from
 // another address. Node's built-in fetch, injected so the tests run on a fake portal and a fake clock.
 import { PORTAL_HOST, PORTAL_ORIGIN, inWindow, type ImportLimits } from './config.js';
+import { portalEncoding } from './encoding.js';
 import { isListPage } from './permission.js';
 import { robotsAllows, type Robots } from './robots.js';
 
@@ -116,7 +117,7 @@ export class PoliteFetcher {
     }
   }
 
-  private async raw(u: URL, form?: string): Promise<{ status: number; location: string | null; body: string | null; bytes?: Buffer } | { stop: StopReason }> {
+  private async raw(u: URL, form?: string): Promise<{ status: number; location: string | null; body: string | null; bytes?: Buffer; encoding?: string | undefined } | { stop: StopReason }> {
     if (this.requests >= this.limits.maxRequests) return { stop: 'budget_reached' };
     if (this.last !== null) {
       const wait = this.last + this.limits.minIntervalMs - this.clock.now().getTime();
@@ -143,7 +144,9 @@ export class PoliteFetcher {
       if (len > this.limits.maxPageBytes) return { status: -1, location: null, body: null };
       const buf = await res.arrayBuffer();
       if (buf.byteLength > this.limits.maxPageBytes) return { status: -1, location: null, body: null };
-      return { status: res.status, location: res.headers.get('location'), body: new TextDecoder('utf-8').decode(buf), bytes: Buffer.from(buf) };
+      const bytes = Buffer.from(buf);
+      const encoding = bytes.subarray(0, 5).toString() === '%PDF-' ? undefined : portalEncoding(bytes, res.headers.get('content-type'));
+      return { status: res.status, location: res.headers.get('location'), body: encoding ? new TextDecoder(encoding).decode(bytes) : '', bytes, encoding };
     } catch {
       return { status: -1, location: null, body: null };
     } finally {
@@ -206,7 +209,7 @@ export class PoliteFetcher {
     return result;
   }
 
-  private async document(path: string): Promise<Exclude<GetResult, {kind:'ok'}> | {kind:'ok'; body:string; bytes:Buffer; url:string}> {
+  private async document(path: string): Promise<Exclude<GetResult, {kind:'ok'}> | {kind:'ok'; body:string; bytes:Buffer; encoding?:string | undefined; url:string}> {
     const first = portalUrl(path);
     if (!first) return { kind: 'stop', reason: 'off_host_redirect' };
     let u: URL = first;
@@ -228,7 +231,7 @@ export class PoliteFetcher {
         continue;
       }
       if (r.status !== 200 || r.body === null) return { kind: 'error', status: r.status > 0 ? r.status : null };
-      return { kind: 'ok', body: r.body, bytes: r.bytes!, url: u.toString() };
+      return { kind: 'ok', body: r.body, bytes: r.bytes!, encoding: r.encoding, url: u.toString() };
     }
     return { kind: 'error', status: null };
   }

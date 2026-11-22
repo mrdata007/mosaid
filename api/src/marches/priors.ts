@@ -128,10 +128,11 @@ export async function getCalibratedTenderPriors(
   region: string,
   estimate: bigint,
 ) {
-  // The database divides exact NUMERIC centimes first; only dimensionless moments cross as double.
-  const rows = await conn.query<Observation & Record<string, unknown>>('SELECT * FROM app.tender_pv_observations($1,$2)', [
-    category,
-    lowerPercent(category),
+  return fitPriors(await marketObservations(conn, category), org, region, estimate);
+}
+
+export function marketObservations(conn: DbConn, category: Nature) {
+  return conn.query<Observation & Record<string, unknown>>('SELECT * FROM app.tender_pv_observations($1,$2)', [
+    category, lowerPercent(category),
   ]);
-  return fitPriors(rows, org, region, estimate);
 }

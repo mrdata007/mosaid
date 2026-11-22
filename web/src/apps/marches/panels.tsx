@@ -1,3 +1,4 @@
+import { CpsPricing } from './cps-pricing';
 // The tabs of the tender form (M-MP-10; Verdict MP1 W10a): Résumé (J-n, the "prêt à déposer ?" list, the bid
 // check), Lots, Dossier (papers per envelope with their state on the submission day), Bordereau des prix (lines HT
 // only, the foot per lot = Total HT / TVA x % / Total TTC from tender_lines.list totals: the web adds nothing up,
@@ -543,6 +544,7 @@ export function BordereauPanel({ rec }: { rec: Tender }) {
   return (
     <div className="o-mp-tab">
       <p className="o-mp-muted">{label(mk('lines.htOnly'))}</p>
+      {canSeeCosts && rec.canManage && <CpsPricing key={rec.id} rec={rec} />}
       {lines.length === 0 ? (
         <Empty help={label(mk('lines.none'))} />
       ) : (

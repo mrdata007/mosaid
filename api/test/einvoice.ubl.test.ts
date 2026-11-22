@@ -1348,3 +1348,17 @@ describe('CGI exemption references on posted invoices and credit notes', () => {
     expect((await validateAgainstUbl(xml,kind)).errors).toEqual([]);
   });
 });
+
+it('preserves frozen Art. 117 account codes, gross VAT and net payable in schema-valid UBL', async () => {
+  for (const account of ['34553','34581','345539']) {
+    const input=makeTask4Invoice({vatWithheldCentimes:18750, rasVat:{taxableVatCentimes:25000,shareBp:7500,recordedAccountCode:account}});
+    const xml=invoiceToUbl(input);
+    const checked=await validateAgainstUbl(xml,'invoice');
+    expect(checked.valid,JSON.stringify(checked.errors)).toBe(true);
+    expect(xml).toContain('RAS TVA article 117 · CGNC '+account);
+    expect(xml).toContain('<cbc:TaxInclusiveAmount currencyID="MAD">1750.00');
+    expect(xml).toContain('<cbc:PayableAmount currencyID="MAD">1562.50');
+    expect(xml).toContain('<cac:WithholdingTaxTotal>');
+    expect(()=>invoiceToUbl({...input,vatWithheldCentimes:18749})).toThrow();
+  }
+});

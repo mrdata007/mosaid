@@ -137,6 +137,8 @@ export interface EinvoiceInput {
   vatTotals: readonly EinvoiceVatTotal[];
   /** Décompte holdbacks: unsupported in F1 (throws `einvoice_holdback_unsupported`). */
   holdbacks?: readonly EinvoiceHoldback[] | null;
-  /** VAT withheld at source in centimes: unsupported in F1 (throws `einvoice_holdback_unsupported`). */
+  /** Frozen Art. 117 certificate allocation. The accounting code comes from the recorded posting. */
+  rasVat?: { taxableVatCentimes: number; shareBp: number; recordedAccountCode: string } | null;
+  /** Stored VAT withheld from the gross amount payable, in centimes. */
   vatWithheldCentimes?: number | null;
 }

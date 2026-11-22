@@ -21,7 +21,10 @@ def test_arabic_pv_estimate_and_corrected_bid():
     assert parsed["meta"]["category"] == "travaux"
     (lot,) = parsed["lots"]
     assert lot["estimateHtCentimes"] == "10000000"
-    assert lot["bids"][0]["afterHtCentimes"] == "9500050" and lot["bids"][0]["officialWinner"]
+    assert (
+        lot["bids"][0]["afterHtCentimes"] == "9500050"
+        and lot["bids"][0]["officialWinner"]
+    )
 
 
 @pytest.mark.parametrize(
@@ -40,7 +43,9 @@ def test_money(raw, expected):
     assert money(raw).as_tuple().exponent == -2
 
 
-@pytest.mark.parametrize("bad", [12.50, "1 2,00", "20 EUR", "1,2,3", D("NaN"), True, "-1"])
+@pytest.mark.parametrize(
+    "bad", [12.50, "1 2,00", "20 EUR", "1,2,3", D("NaN"), True, "-1"]
+)
 def test_refuse_ambiguous_amounts(bad):
     with pytest.raises(ValueError):
         money(bad)
@@ -69,12 +74,17 @@ def test_read_real_bytes_from_both_formats(file):
         False,
     )
     assert b["officialWinner"] and b["afterHtCentimes"] is None
-    assert c["status"] == "ECARTEE_ANORMALEMENT_BASSE" and d["establishedInMorocco"] is None
+    assert (
+        c["status"] == "ECARTEE_ANORMALEMENT_BASSE"
+        and d["establishedInMorocco"] is None
+    )
 
 
 def test_multiple_lots_cannot_reuse_notice_total_as_lot_estimate():
     html = (FIXTURES / "extrait.html").read_text()
-    second = html[html.index("<table>") : html.index("</table>") + 8].replace("Lot 1", "Lot 2")
+    second = html[html.index("<table>") : html.index("</table>") + 8].replace(
+        "Lot 1", "Lot 2"
+    )
     with pytest.raises(ValueError, match="missing_lot_estimate"):
         parse_pv((html + second).encode(), KEY)
     html = (
@@ -82,11 +92,18 @@ def test_multiple_lots_cannot_reuse_notice_total_as_lot_estimate():
         + "<p>Estimation lot 2 HT : 90 000,00 DH</p>"
         + second
     )
-    assert [l["estimateHtCentimes"] for l in parse_pv(html.encode(), KEY)["lots"]] == ["10500000", "9000000"]
+    assert [l["estimateHtCentimes"] for l in parse_pv(html.encode(), KEY)["lots"]] == [
+        "10500000",
+        "9000000",
+    ]
 
 
 def test_unreadable_status_aborts_whole_document():
-    raw = (FIXTURES / "extrait.html").read_bytes().replace(b"Retenue", b"Analyse en cours", 1)
+    raw = (
+        (FIXTURES / "extrait.html")
+        .read_bytes()
+        .replace(b"Retenue", b"Analyse en cours", 1)
+    )
     with pytest.raises(ValueError, match="unknown_bid_status"):
         parse_pv(raw, KEY)
 
@@ -95,9 +112,16 @@ def test_unknown_tax_basis_requires_evidence_and_rectification_is_not_an_initial
     with pytest.raises(ValueError, match="unknown_amount_tax_basis"):
         ht_centimes("120,00 DH")
     assert ht_centimes("120,00 DH", vat_rate=D(".2"), default_basis="TTC") == "10000"
-    raw = (FIXTURES / "extrait.html").read_text().replace("avant correction HT", "avant rectification HT")
+    raw = (
+        (FIXTURES / "extrait.html")
+        .read_text()
+        .replace("avant correction HT", "avant rectification HT")
+    )
     raw = raw.replace("après correction HT", "après rectification HT")
-    assert parse_pv(raw.encode(), KEY)["lots"][0]["bids"][0]["afterHtCentimes"] == "9800000"
+    assert (
+        parse_pv(raw.encode(), KEY)["lots"][0]["bids"][0]["afterHtCentimes"]
+        == "9800000"
+    )
 
 
 def test_article_44_and_147_on_corrected_offers_in_the_native_audit():
@@ -116,7 +140,11 @@ console.log(JSON.stringify(auditLot(JSON.parse(readFileSync(0,'utf8')))));"""
         timeout=30,
     )
     audit = json.loads(proc.stdout)
-    assert (audit["referenceHtCentimes"], audit["theoreticalWinners"], audit["divergenceFlag"]) == (
+    assert (
+        audit["referenceHtCentimes"],
+        audit["theoreticalWinners"],
+        audit["divergenceFlag"],
+    ) == (
         "10100000",
         ["Entreprise A"],
         True,
@@ -141,5 +169,31 @@ console.log(JSON.stringify([fit(1),fit(50)]));"""
     )
     sparse, dense = json.loads(proc.stdout)
     assert 0.90 < sparse["compRatioMean"] < 0.94 < 1.07 < dense["compRatioMean"] < 1.10
-    assert 4 < sparse["expectedCompetitorsLambda"] < 5 < 8 < dense["expectedCompetitorsLambda"] < 9
+    assert (
+        4
+        < sparse["expectedCompetitorsLambda"]
+        < 5
+        < 8
+        < dense["expectedCompetitorsLambda"]
+        < 9
+    )
     assert [p["diagnostics"][-1]["tenders"] for p in [sparse, dense]] == [1, 50]
+
+
+def test_latin1_exhibit_preserves_accents_and_original_hash():
+    from hashlib import sha256
+
+    path = Path(__file__).parent / "fixtures" / "extrait.html"
+    source = (
+        path.read_text()
+        .replace("Entreprise A", "Société d’Études")
+        .replace('charset="utf-8"', 'charset="windows-1252"')
+    )
+    raw = source.encode("cp1252")
+    result = parse_pv(raw, {"org": "q1s", "ref": "979488", "encoding": "windows-1252"})
+    assert any(
+        b["competitorName"] == "Société d’Études"
+        for l in result["lots"]
+        for b in l["bids"]
+    )
+    assert sha256(raw).digest() != sha256(source.encode()).digest()

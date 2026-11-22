@@ -1071,3 +1071,12 @@
   padding: 0;
   border: 0;
 }
+
+.o-mp-cps { margin-block: 1rem; }
+.o-mp-cps summary, .o-mp-cps button { cursor: pointer; }
+.o-mp-cps fieldset { display: grid; gap: .75rem; min-inline-size: 0; margin-block: .75rem; }
+.o-mp-cps label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.o-mp-cps__line { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-block: .4rem; }
+.o-mp-cps__page { position: relative; width: min(100%, 50rem); }
+.o-mp-cps__page img { display: block; width: 100%; }
+.o-mp-cps__page span { position: absolute; border: 2px solid #963e00; background: #ffb20042; box-sizing: border-box; pointer-events: none; }

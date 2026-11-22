@@ -166,3 +166,34 @@ it('checks identity, costs permissions and the construction pack before parsing 
     code: 'pack_off',
   });
 });
+
+it('prices a stockless, uncalibrated company using inline, CSV and Excel costs and independently reconciles its RAS simulation', async () => {
+  const { writeXlsx } = await import('../src/imports/xlsx-write.js');
+  await db.asAdmin(q => q('UPDATE companies SET construction_pack=true WHERE id=$1',[b.companyId]));
+  const noStock=await db.asAdmin(q=>q<{n:number}>('SELECT count(*)::int AS n FROM stock_movements WHERE company_id=$1',[b.companyId]));
+  expect(noStock[0]?.n).toBe(0);
+  const pdf=fixture('bordereau.pdf').toString('base64');
+  const costs=[{lotNo:1,priceNo:'1',unit:'ml',unitCostHt:'10,00'}, {lotNo:1,priceNo:'2',unit:'ml',unitCostHt:'15,00'}];
+  const scenario={expectedCompetitorsLambda:2, compRatioMean:.96,compRatioStd:.02};
+  const data=[['Lot','N° Prix','Unité','Coût unitaire HT'],['1','1','ml','10,00'],['1','2','ml','15,00']];
+  const submit=(payload:object)=>app.inject({method:'POST',url:'/v1/tenders/auto-cost-cps?category=fournitures&estimateHt=105000&rasShareBp=7500&vatRateBp=2000',headers:bearer('b'),payload:{pdf,...payload}});
+  const empty=await submit({costs});
+  expect(empty.json().issues).toContainEqual({reason:'insufficient_history'});
+  vi.stubEnv('MARCHES_VECTOR_MODEL_ID','optional-index-absent');
+  try {
+    for (const input of [{costs}, {quote:Buffer.from(data.map(row=>row.join(';')).join('\n')).toString('base64')},
+      {quote:writeXlsx([{name:'Devis',rows:data}]).toString('base64')}]) {
+      const response=await submit({...input,scenario});
+      expect(response.statusCode,response.body).toBe(200);
+      const value=response.json();
+      expect(value.optimization?.costHtCentimes,JSON.stringify(value.issues)).toBe('6000000');
+      expect(value.priors.source).toBe('user_scenario');
+      expect(value.lines.every((l:{itemId:string|null;cmupUnitHtCentimes:string|null})=>l.itemId===null && l.cmupUnitHtCentimes===null)).toBe(true);
+      expect(value.rasSimulation.account).toEqual({code:'34553',source:'provisional',verify:true});
+      expect(BigInt(value.rasSimulation.netReceivableCentimes)).toBe(BigInt(value.optimization.bidHtCentimes)+BigInt(value.rasSimulation.vatCentimes)-BigInt(value.rasSimulation.withheldCentimes));
+    }
+    const mismatch=await submit({costs:[{...costs[0],unit:'kg'},costs[1]],scenario});
+    expect(mismatch.json().optimization).toBeNull();
+    expect((await submit({costs:[costs[0],costs[0]],scenario})).statusCode).toBe(422);
+  } finally { vi.stubEnv('MARCHES_VECTOR_MODEL_ID',''); }
+});

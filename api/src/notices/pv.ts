@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { link, mkdir, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { noticeDetailPath, PORTAL_ORIGIN } from './config.js';
 import { portalUrl, type PoliteFetcher } from './fetcher.js';
@@ -55,6 +55,7 @@ export async function archiveRaw(directory: string, bytes: Buffer) {
       await link(temp, file);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      if (createHash('sha256').update(await readFile(file)).digest('hex') !== hash) throw new Error('pv_archive_hash_mismatch');
     }
   } finally {
     await unlink(temp).catch((err) => {
@@ -123,6 +124,7 @@ export async function harvestPv(
         openingDate: notice.opening_local?.slice(0, 10),
         ...supplied,
         sourceUrl: d.url,
+        encoding: d.encoding,
       });
     } catch (err) {
       if (d === results && err instanceof MarchesError && err.code === 'no_pv_bid_table') continue;

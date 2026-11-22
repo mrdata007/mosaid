@@ -31,9 +31,9 @@ def status_of(text):
         return "ECARTEE_EXCESSIVE"
     if ("technique" in s or "تقنيا" in s) and re.search(r"ecart|elim|rejet|مقص", s):
         return "ECARTEE_TECHNIQUE"
-    if re.search(r"\b(retenu[e]?s?|admis(?:e|es)?|admissible|attributaire)\b|مقبول", s) and not re.search(
-        r"\bnon\b|ecart", s
-    ):
+    if re.search(
+        r"\b(retenu[e]?s?|admis(?:e|es)?|admissible|attributaire)\b|مقبول", s
+    ) and not re.search(r"\bnon\b|ecart", s):
         return "RETENUE"
     return None
 
@@ -63,18 +63,39 @@ def flag(value, *, location=False):
     raise ValueError("unknown_winner_indicator")
 
 
-def html_tables(raw):
-    soup = BeautifulSoup(raw, "html.parser", from_encoding="utf-8")
+def html_tables(raw, encoding=None):
+    if encoding not in (None, "utf-8", "windows-1252"):
+        raise ValueError("unsupported_html_encoding")
+    if not encoding:
+        declared = re.search(
+            rb"""<meta\b[^>]*?charset\s*=\s*["']?\s*([\w.-]+)""", raw[:4096], re.I
+        )
+        if declared and declared[1].lower() in (
+            b"iso-8859-1",
+            b"windows-1252",
+            b"latin1",
+        ):
+            encoding = "windows-1252"
+    try:
+        html = raw.decode(encoding or "utf-8-sig")
+    except UnicodeDecodeError:
+        html = raw.decode("windows-1252")
+    soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style"]):
         tag.decompose()
     tables = []
     for table in soup.find_all("table"):
-        heading = table.find("caption") or table.find_previous(["h1", "h2", "h3", "h4", "legend", "strong"])
+        heading = table.find("caption") or table.find_previous(
+            ["h1", "h2", "h3", "h4", "legend", "strong"]
+        )
         rows = []
         for tr in table.find_all("tr"):
             if tr.find_parent("table") is table:
                 rows.append(
-                    tuple(c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"], recursive=False))
+                    tuple(
+                        c.get_text(" ", strip=True)
+                        for c in tr.find_all(["th", "td"], recursive=False)
+                    )
                 )
         tables.append((heading.get_text(" ", strip=True) if heading else "", rows))
     return soup.get_text("\n", strip=True), tables
@@ -85,16 +106,24 @@ def pdf_tables(raw, backend):
     missing = [
         p.number
         for p in pages
-        if p.scanned or not p.tables and re.search(r"concurrent|soumissionnaire|rectification", p.text, re.I)
+        if p.scanned
+        or not p.tables
+        and re.search(r"concurrent|soumissionnaire|rectification", p.text, re.I)
     ]
     if missing:
-        recovered = {p.number: p for p in (backend or DoclingLayout()).extract(raw, missing)}
+        recovered = {
+            p.number: p for p in (backend or DoclingLayout()).extract(raw, missing)
+        }
         for n in missing:
             if n not in recovered or (
                 not recovered[n].tables
                 and (
                     not recovered[n].text.strip()
-                    or re.search(r"concurrent|soumissionnaire|rectification|المتنافس", recovered[n].text, re.I)
+                    or re.search(
+                        r"concurrent|soumissionnaire|rectification|المتنافس",
+                        recovered[n].text,
+                        re.I,
+                    )
                 )
             ):
                 raise ValueError("unreadable_pv_page")
@@ -104,7 +133,12 @@ def pdf_tables(raw, backend):
         for table in page.tables:
             header = table[0].cells if table else ()
             line = next(
-                (i for i, t in enumerate(page.text.splitlines()) if header and fold(header[0]) in fold(t)), 0
+                (
+                    i
+                    for i, t in enumerate(page.text.splitlines())
+                    if header and fold(header[0]) in fold(t)
+                ),
+                0,
             )
             heading = " ".join(page.text.splitlines()[max(0, line - 2) : line])
             tables.append((heading, [r.cells for r in table]))
@@ -113,7 +147,11 @@ def pdf_tables(raw, backend):
 
 def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
     is_pdf = raw.startswith(b"%PDF-")
-    text, tables = pdf_tables(raw, backend) if is_pdf else html_tables(raw)
+    text, tables = (
+        pdf_tables(raw, backend)
+        if is_pdf
+        else html_tables(raw, supplied.get("encoding"))
+    )
     context = dict(supplied)
     method = award_method(text, context.get("awardMethod"))
     labels = {
@@ -140,9 +178,15 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
     if context.get("openingDate"):
         day = context["openingDate"]
         context["openingDate"] = (
-            datetime.strptime(day, "%d/%m/%Y").date() if "/" in day else date.fromisoformat(day)
+            datetime.strptime(day, "%d/%m/%Y").date()
+            if "/" in day
+            else date.fromisoformat(day)
         ).isoformat()
-    rate = Decimal(context["vatRateBp"]) / 10000 if context.get("vatRateBp") is not None else None
+    rate = (
+        Decimal(context["vatRateBp"]) / 10000
+        if context.get("vatRateBp") is not None
+        else None
+    )
 
     estimates = {}
     for m in re.finditer(
@@ -175,11 +219,14 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
             detected = {}
             for key, pattern in FIELDS.items():
                 for i, c in enumerate(normalized):
-                    if re.search(pattern, c) and not (key == "after" and re.search(FIELDS["before"], c)):
+                    if re.search(pattern, c) and not (
+                        key == "after" and re.search(FIELDS["before"], c)
+                    ):
                         detected[key] = i
                         break
             if "name" in detected and (
-                {"before", "after", "status", "winner"} & detected.keys() or status_of(heading)
+                {"before", "after", "status", "winner"} & detected.keys()
+                or status_of(heading)
             ):
                 if not ({"before", "after"} & detected.keys()):
                     for i, c in enumerate(normalized):
@@ -188,7 +235,13 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
                 columns, header = detected, cells
                 current_cols, current_header = columns, header
                 continue
-            if not columns and is_pdf and idx == 0 and len(cells) == len(current_header) and not detected:
+            if (
+                not columns
+                and is_pdf
+                and idx == 0
+                and len(cells) == len(current_header)
+                and not detected
+            ):
                 columns, header = current_cols, current_header
             if not columns:
                 continue
@@ -220,9 +273,18 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
 
             def amount(key):
                 v = get(key)
-                if fold(v) in ("", "-", "—", "neant", "sans correction", "sans rectification"):
+                if fold(v) in (
+                    "",
+                    "-",
+                    "—",
+                    "neant",
+                    "sans correction",
+                    "sans rectification",
+                ):
                     return None
-                return ht_centimes(v, tax_basis(header[columns[key]]), rate, context.get("amountBasis"))
+                return ht_centimes(
+                    v, tax_basis(header[columns[key]]), rate, context.get("amountBasis")
+                )
 
             values = {
                 "competitorName": name,
@@ -230,7 +292,8 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
                 "establishedInMorocco": flag(get("local"), location=True),
                 "beforeHtCentimes": amount("before"),
                 "afterHtCentimes": amount("after"),
-                "officialWinner": explicit_winner is True or "attributaire" in fold(get("status") or heading),
+                "officialWinner": explicit_winner is True
+                or "attributaire" in fold(get("status") or heading),
             }
             lot = lots.setdefault(num, {})
             ident = fold(name)
@@ -247,7 +310,9 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
                 lot[ident] = values
     if not lots:
         raise ValueError("no_pv_bid_table")
-    if any(not context.get(k) for k in (*labels, "ref", "org")) or context["category"] not in (
+    if any(not context.get(k) for k in (*labels, "ref", "org")) or context[
+        "category"
+    ] not in (
         "travaux",
         "fournitures",
         "services",
@@ -260,14 +325,19 @@ def parse_pv(raw: bytes, supplied: dict, backend: LayoutBackend | None = None):
             raise ValueError("missing_lot_estimate_ht")
         if len(lots) == 1:
             for match in re.finditer(
-                r"(?:attributaire|concurrent retenu pour l.attribution)\s*:\s*([^\n;]+)", text, re.I
+                r"(?:attributaire|concurrent retenu pour l.attribution)\s*:\s*([^\n;]+)",
+                text,
+                re.I,
             ):
                 name = fold(match[1])
                 if name not in competitors:
                     raise ValueError("unidentified_official_winner")
                 competitors[name]["officialWinner"] = True
         for b in competitors.values():
-            if b["status"] == "RETENUE" and int(b["afterHtCentimes"] or b["beforeHtCentimes"] or 0) <= 0:
+            if (
+                b["status"] == "RETENUE"
+                and int(b["afterHtCentimes"] or b["beforeHtCentimes"] or 0) <= 0
+            ):
                 raise ValueError("retained_bid_missing_amount")
         results.append(
             {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { join } from 'node:path';
 import { BOT_INFO_URL, DEFAULT_LIST_PATH, checkPortalPath, limitsFromEnv, userAgent } from '../notices/config.js';
@@ -15,6 +16,7 @@ const { values: v } = parseArgs({
     url: { type: 'string' },
     ref: { type: 'string' },
     org: { type: 'string' },
+    smoke: { type: 'boolean' },
     batch: { type: 'boolean' },
     region: { type: 'string' },
     'estimate-ht': { type: 'string' },
@@ -35,7 +37,7 @@ const fetcher = new PoliteFetcher(
     : null,
 );
 const single = v.batch ? null : consultationKey({ portalUrl: v.url, refConsultation: v.ref, orgAcronyme: v.org });
-if (v.batch && (v.url || v.ref || v.org || v.region || v['estimate-ht'] || v['opening-date'] || v['vat-rate-bp'])) {
+if (v.batch && (v.smoke || v.url || v.ref || v.org || v.region || v['estimate-ht'] || v['opening-date'] || v['vat-rate-bp'])) {
   throw new Error('batch_requires_per_document_metadata');
 }
 const rawDir = join(requireEnv('NOTICE_RAW_DIR'), 'pv');
@@ -51,7 +53,7 @@ const list = single
     });
 if (list?.stop) throw new Error(list.stop);
 if (list && (list.firstPage !== 'ok' || list.ended === 'error')) throw new Error('unreadable_notice_list');
-const db = await openAdminDb(requireEnv('DATABASE_NOTICE_URL'));
+const db = v.smoke ? null : await openAdminDb(requireEnv('DATABASE_NOTICE_URL'));
 try {
   for (const key of single ? [single] : list!.keys) {
     const metadata = {
@@ -66,6 +68,17 @@ try {
         key,
         rawDir,
         async (exhibits) => {
+          if (!db) {
+            for (const {raw,pv} of exhibits) {
+              const sha256 = createHash('sha256').update(raw).digest('hex');
+              console.info(JSON.stringify({key, sha256, source:pv.meta.sourceUrl, media:pv.meta.mediaType,
+                encoding:pv.meta.encoding, category:pv.meta.category, lots:pv.lots.map(l=>({lot:l.lotNo,
+                  official:l.bids.filter(b=>b.officialWinner).map(b=>b.competitorName), ...l.audit}))}));
+              if (pv.lots.some(l=>!l.audit.rankingApplicable || l.audit.divergenceFlag !== false || l.audit.theoreticalWinners.length !== 1)) process.exitCode=1;
+            }
+            if (!exhibits.some(({pv})=>pv.meta.mediaType==='application/pdf')) process.exitCode=1;
+            return;
+          }
           await asImporter(
             db,
             `SELECT app.import_tender_pv(e->'meta', decode(e->>'file','base64'), e->'lots')
@@ -75,6 +88,7 @@ try {
         },
         metadata,
       );
+      if (v.smoke && !count) process.exitCode=1;
       console.info(key.org, key.ref, count ? 'published' : 'no_published_pv', count);
     } catch (err) {
       if (!v.batch || !(err instanceof MarchesError) || err.status !== 422) throw err;
@@ -83,5 +97,5 @@ try {
     }
   }
 } finally {
-  await db.close();
+  await db?.close();
 }
