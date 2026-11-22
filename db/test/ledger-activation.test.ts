@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -202,6 +203,7 @@ async function fresh(opts: { basis?: 'ht' | 'ttc' } = {}): Promise<Co> {
   await rows(`UPDATE suppliers SET tax_id = '12345678' WHERE id = $1`, [c.p.supplier]);
   const box = await val<string>(as('admin'), `SELECT app.create_cash_register('Caisse')::text AS v`);
   const category = (await rows<{ id: string }>(`INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Téléphone', 'icons/phone.svg') RETURNING id::text AS id`, [c.co.companyId]))[0]!.id;
+  await mapFixtureExpenseCategory(t, c.as('owner'), category);
   return { ...c, box, category, owner: as('owner') };
 }
 

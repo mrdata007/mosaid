@@ -11,6 +11,7 @@ import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { ledgerOn } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo } from './fixtures/contracts.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -37,6 +38,7 @@ async function fresh(settings: object = {}, booksStart = '2025-01-01'): Promise<
   const category = (
     await rows<{ id: string }>(`INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Téléphone', 'icons/phone.svg') RETURNING id::text AS id`, [c.co.companyId])
   )[0]!.id;
+  await mapFixtureExpenseCategory(t, c.as('owner'), category);
   await ledgerOn(t, c.co.companyId, booksStart);
   await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 1000000000, $2::date)`, [register, booksStart]));
   if (Object.keys(settings).length) await saveSettings(c, settings);
@@ -329,6 +331,7 @@ if (OPEN) await step('opening customer items', async () => {
   oldInv = await val(D.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-1', 60001, '2024-12-20'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
   oldInv2 = await val(D.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-2', 33333, '2024-12-21'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
 });
+await mapFixtureExpenseCategory(t, D.as('owner'), category);
 await ledgerOn(t, co, '2025-01-01');
 await t.asUser(D.as('admin'), (q: any) => q(`SELECT app.post_cash_movement($1, 'opening', 1000000000, '2025-01-01'::date)`, [register]));
 const save = (f: object) => t.asUser(D.as('owner'), (q: any) => q('SELECT app.save_ledger_settings($1::jsonb)', [JSON.stringify(f)]));

@@ -309,6 +309,8 @@ export const confirmBillAction = a('confirm', {
     supplier_return_link_required: b('returnLinks.required'),
     supplier_return_link_invalid: b('returnLinks.invalid'),
     supplier_return_posting_unavailable: b('returnLinks.unavailable'),
+    supplier_discount_original_required: 'compta:money.refusal.supplier_discount_original_required' as LabelKey,
+    supplier_discount_account_unavailable: 'compta:money.refusal.supplier_discount_account_unavailable' as LabelKey,
   },
   run: (c, r) => c.callOp(billsConfirm, { clientEventId: confirmEvent(r.id), billId: r.id, receiveLocationId: null }),
 });

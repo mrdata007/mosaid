@@ -102,6 +102,10 @@ const CONFLICT: readonly DbCode[] = [
   'supplier_return_link_required',
   'supplier_return_link_invalid',
   'supplier_return_posting_unavailable',
+  // Ledger L2 purchases and expenses
+  'supplier_discount_original_required',
+  'supplier_discount_account_unavailable',
+  'expense_category_account_required',
 ];
 
 function statusOf(code: DbCode): number {

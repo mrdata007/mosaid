@@ -280,19 +280,48 @@ describe('supplier credit notes and openings', () => {
     await expectClean(A);
   });
 
-  it('reason discount on goods: 6119 and the VAT; on a service line 6129; set after confirmation -> already_decided', async () => {
-    const goods = await propose(A, header(A, 2400, 400, '2025-03-12'), [{ item_id: A.cat.wood, unit_id: A.cat.piece, qty: 1, line_total_centimes: 2400, vat_centimes: 400 }], 'credit_note');
-    await setOption(A.as('achats'), 'supplier_invoice', goods, 'credit_note_reason', 'discount');
-    await confirmBill(A, goods);
-    expect(texts(await entryOf(A.co.companyId, 'supplier_invoice', goods))).toEqual(['Cr 34552 400', 'Cr 6119 2000', 'Dr 4411 2400']);
+  it('routes each discount by the original posted charge or asset account, with exact VAT credits', async () => {
+    const E = await fresh();
+    const goods = goodsLine(E, 12000, 2000);
+    const charge = (description: string) => freeLine(12000, 2000, { description });
+    const original = await propose(E, header(E, 60000, 10000), [
+      goods, charge('Matières'), charge('Loyer'), charge('Transport'), charge('Installation'),
+    ]);
+    const [, , rent, transport, asset] = await lineIds(original);
+    await setLineAccount(E.as('owner'), rent!, await accountId(E, '6131'), true);
+    await setLineAccount(E.as('owner'), transport!, await accountId(E, '6142'), true);
+    await setLineAccount(E.as('owner'), asset!, await accountId(E, '2355'), true);
+    await confirmBill(E, original);
+    const originalPosting = await entryOf(E.co.companyId, 'supplier_invoice', original);
 
-    const service = await propose(A, header(A, 2400, 400, '2025-03-12'), [freeLine(2400, 400)], 'credit_note');
-    await setOption(A.as('achats'), 'supplier_invoice', service, 'credit_note_reason', 'discount');
-    await confirmBill(A, service);
-    expect(texts(await entryOf(A.co.companyId, 'supplier_invoice', service))).toEqual(['Cr 34552 400', 'Cr 6129 2000', 'Dr 4411 2400']);
+    // A later supplier rule edit must not change how the already-posted invoice is credited.
+    await saveRule(E, 'purchase_no_item', ['supplier', E.p.supplier], await accountId(E, '6142'));
+    const discount = (description: string) => freeLine(1200, 200, { description });
+    const cn = await propose(E, header(E, 6000, 1000, '2025-03-12', { corrects_id: original }), [
+      { ...goodsLine(E, 1200, 200), qty: 1 },
+      discount('Matières'), discount('Loyer'), discount('Transport'), discount('Installation'),
+    ], 'credit_note');
+    await setOption(E.as('achats'), 'supplier_invoice', cn, 'credit_note_reason', 'discount');
+    await confirmBill(E, cn);
+    const credited = await entryOf(E.co.companyId, 'supplier_invoice', cn);
+    expect(credited).toMatchObject({ journal: 'AC', total: '6000' });
+    expect(texts(credited)).toEqual([
+      'Cr 34551 200', 'Cr 34552 800', 'Cr 2355 1000',
+      'Cr 6119 1000', 'Cr 6129 1000', 'Cr 6149 2000', 'Dr 4411 6000',
+    ].sort());
+    expect(await entryOf(E.co.companyId, 'supplier_invoice', original)).toEqual(originalPosting);
+    await expect(setOption(E.as('achats'), 'supplier_invoice', cn, 'credit_note_reason', 'return')).rejects.toThrow('already_decided');
+    await expectClean(E);
+  });
 
-    await expect(setOption(A.as('achats'), 'supplier_invoice', service, 'credit_note_reason', 'return')).rejects.toThrow('already_decided');
-    await expectClean(A);
+  it('refuses off-invoice discounts without an original bill and writes no posting', async () => {
+    const E = await fresh();
+    const cn = await propose(E, header(E, 1200, 200), [freeLine(1200, 200)], 'credit_note');
+    await setOption(E.as('achats'), 'supplier_invoice', cn, 'credit_note_reason', 'discount');
+    await expect(confirmBill(E, cn)).rejects.toThrow('supplier_discount_original_required');
+    expect(await entryOf(E.co.companyId, 'supplier_invoice', cn)).toBeNull();
+    expect(await rows('SELECT status FROM supplier_invoices WHERE id = $1', [cn])).toEqual([{ status: 'proposed' }]);
+    await expectClean(E);
   });
 
   it('the reason: only on a supplier credit note, return | discount, and with a right', async () => {
@@ -370,12 +399,20 @@ describe('expenses', () => {
     await expectClean(E);
   });
 
-  it('the same with an unmapped category: Dr 61251 and the information row expenses_on_default_account = 1', async () => {
+  it('requires a mapped category on confirmation, leaving drafts, cash and ledger untouched on refusal', async () => {
     const E = await fresh();
-    const id = await confirmExpense(E, expenseFields(E));
-    expect(texts(await entryOf(E.co.companyId, 'expense', id))).toEqual(['Cr 5161 24000', 'Dr 34552 4000', 'Dr 61251 20000']);
-    const info = (await purchaseChecks(E.as('owner'))).find((r) => r.code === 'expenses_on_default_account')!;
-    expect([info.actual, info.diff, info.blocking]).toEqual(['1', '0', false]);
+    const id = await proposeExpense(E);
+    const confirm = (fields: object) => t.asUser(E.as('admin'), (q) => q('SELECT app.confirm_expense($1, $2::jsonb)', [id, JSON.stringify(fields)]));
+    const draft = await rows('SELECT status, number FROM expenses WHERE id = $1', [id]);
+    for (const categoryId of [null, E.category]) {
+      await expect(confirm(expenseFields(E, { category_id: categoryId }))).rejects.toThrow('expense_category_account_required');
+      expect(await entryOf(E.co.companyId, 'expense', id)).toBeNull();
+      expect(await rows('SELECT status, number FROM expenses WHERE id = $1', [id])).toEqual(draft);
+      expect(await rows('SELECT id FROM cash_movements WHERE source_id = $1', [id])).toEqual([]);
+    }
+    await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
+    await confirm(expenseFields(E));
+    expect(texts(await entryOf(E.co.companyId, 'expense', id))).toEqual(['Cr 5161 24000', 'Dr 34552 4000', 'Dr 6145 20000']);
     await expectClean(E);
   });
 
@@ -408,10 +445,11 @@ describe('expenses', () => {
 
   it('the hole: paid from the bank -> BQ, Cr 5141', async () => {
     const E = await fresh();
+    await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
     const id = await confirmExpense(E, expenseFields(E, { paid_from: 'bank', cash_register_id: null }));
     const e = await entryOf(E.co.companyId, 'expense', id);
     expect(e).toMatchObject({ journal: 'BQ' });
-    expect(texts(e)).toEqual(['Cr 5141 24000', 'Dr 34552 4000', 'Dr 61251 20000']);
+    expect(texts(e)).toEqual(['Cr 5141 24000', 'Dr 34552 4000', 'Dr 6145 20000']);
     await expectClean(E);
   });
 
@@ -424,13 +462,15 @@ describe('expenses', () => {
   });
 
   it('basis ttc: no VAT line', async () => {
+    await saveRule(T, 'expense_default', ['expense_category', T.category], await accountId(T, '6145'));
     const id = await confirmExpense(T, expenseFields(T));
-    expect(texts(await entryOf(T.co.companyId, 'expense', id))).toEqual(['Cr 5161 24000', 'Dr 61251 24000']);
+    expect(texts(await entryOf(T.co.companyId, 'expense', id))).toEqual(['Cr 5161 24000', 'Dr 6145 24000']);
     await expectClean(T);
   });
 
   it('cancelled: a second entry, the first one\'s sides swapped, dated the cancel day; once only', async () => {
     const E = await fresh();
+    await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
     const id = await confirmExpense(E, expenseFields(E));
     await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'doublon')`, [id]));
     const day = (await rows<{ d: string }>(`SELECT app._casablanca_day(cancelled_at)::text AS d FROM expenses WHERE id = $1`, [id]))[0]!.d;
@@ -438,8 +478,8 @@ describe('expenses', () => {
     const second = await entryOf(E.co.companyId, 'expense', id, 'cancel');
     expect(second).toMatchObject({ journal: 'CS', total: '24000', docDate: day });
     expect(second!.date >= day).toBe(true);
-    expect(texts(second)).toEqual(['Cr 34552 4000', 'Cr 61251 20000'].concat(['Dr 5161 24000']).sort());
-    expect(texts(first)).toEqual(['Cr 5161 24000', 'Dr 34552 4000', 'Dr 61251 20000']);
+    expect(texts(second)).toEqual(['Cr 34552 4000', 'Cr 6145 20000'].concat(['Dr 5161 24000']).sort());
+    expect(texts(first)).toEqual(['Cr 5161 24000', 'Dr 34552 4000', 'Dr 6145 20000']);
     expect(await countEntries(E.co.companyId)).toBe(2); // the confirm and the cancel (bills and expenses only)
     await expectClean(E);
   });
@@ -468,6 +508,7 @@ describe('cancel without a confirm entry', () => {
   it('confirmed while the ledger was paused, cancelled while live: no entry, no source-event row, checks clean; a replay would book confirm then cancel', async () => {
     const E = await fresh();
     await rows('UPDATE ledger_settings SET live = false WHERE company_id = $1', [E.co.companyId]);
+    await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
     const id = await confirmExpense(E, expenseFields(E));
     await rows('UPDATE ledger_settings SET live = true WHERE company_id = $1', [E.co.companyId]);
     await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'erreur')`, [id]));
@@ -560,6 +601,7 @@ describe('purchase_vat_docs (blocking: the VAT of an entry is bounded by its doc
     await bill(E, 120000, 20000, [goodsLine(E, 120000, 20000)]);
     await bill(E, 24000, 4000, [goodsLine(E, 24000, 4000)], '2025-03-12', 'credit_note');
     await val<string>(E.as('admin'), `SELECT app.set_supplier_opening_balance($1, 45000, '2025-02-20')::text AS v`, [E.p.supplier]);
+    await saveRule(E, 'expense_default', ['expense_category', E.category], await accountId(E, '6145'));
     const ex = await confirmExpense(E, expenseFields(E));
     await t.asUser(E.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'doublon')`, [ex]));
     const row = (await purchaseChecks(E.as('owner'))).find((x) => x.code === 'purchase_vat_docs');

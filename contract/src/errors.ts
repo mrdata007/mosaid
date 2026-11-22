@@ -233,6 +233,10 @@ export const DB_CODES = [
   'supplier_return_link_required',
   'supplier_return_link_invalid',
   'supplier_return_posting_unavailable',
+  // Ledger L2 purchases and expenses
+  'supplier_discount_original_required',
+  'supplier_discount_account_unavailable',
+  'expense_category_account_required',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

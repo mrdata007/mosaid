@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -36,6 +37,7 @@ async function fresh(opts: { on?: boolean; settings?: object; basis?: 'ht' | 'tt
   const category = (
     await rows<{ id: string }>(`INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Téléphone', 'icons/phone.svg') RETURNING id::text AS id`, [c.co.companyId])
   )[0]!.id;
+  await mapFixtureExpenseCategory(t, c.as('owner'), category);
   if (opts.on !== false) await ledgerOn(t, c.co.companyId, opts.booksStart ?? '2025-01-01');
   if (opts.on !== false) await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 100000000, $2::date)`, [register, opts.booksStart ?? '2025-01-01']));
   if (opts.settings) await saveSettings(c, opts.settings);

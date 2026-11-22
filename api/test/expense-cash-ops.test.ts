@@ -254,11 +254,24 @@ describe('ledger', () => {
         q<{ id: string }>('SELECT app.propose_expense($1, $2, NULL, $3::jsonb)::text AS id', [randomUUID(), 'test/ticket.jpg', JSON.stringify({ total_centimes: 24000 })]),
       )
     )[0]!.id;
-    await data('expenses.confirm', x('admin'), {
+    const body = {
       clientEventId: randomUUID(),
       expenseId: id,
       fields: { totalCentimes: 24000, vatCentimes: 4000, vatRateBp: 2000, expenseDate: '2026-10-05', paidFrom: 'cash', cashRegisterId: xreg, categoryId: xcat },
-    });
+    };
+    expect(await op('expenses.confirm', x('admin'), { ...body, fields: { ...body.fields, categoryId: null } }))
+      .toEqual({ status: 409, body: { code: 'expense_category_account_required' } });
+    expect(await op('expenses.confirm', x('admin'), body))
+      .toEqual({ status: 409, body: { code: 'expense_category_account_required' } });
+    expect(await balance(xreg)).toBe(100000);
+    expect(await n('SELECT count(*)::int AS n FROM ledger_entries WHERE source_id = $1', [id])).toBe(0);
+    expect(await data('expenses.get', x('admin'), { id })).toMatchObject({ status: 'proposed', number: null });
+
+    const accountId = (await t.asAdmin((q) => q<{ id: string }>(
+      "SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '6145'", [X.co.companyId],
+    )))[0]!.id;
+    await data('ledger.rule_save', x('owner'), { key: 'expense_default', scopeType: 'expense_category', scopeId: xcat, accountId });
+    expect(await data('expenses.confirm', x('admin'), body)).toEqual({ id });
     const lines = await t.asAdmin((q) =>
       q<{ journal: string; day: string; side: string; code: string; amount: string; cash: string | null }>(
         `SELECT j.code AS journal, e.entry_date::text AS day, CASE WHEN l.debit_centimes > 0 THEN 'Dr' ELSE 'Cr' END AS side, a.code,
@@ -272,9 +285,9 @@ describe('ledger', () => {
         [X.co.companyId, id],
       ),
     );
-    // no supplier on the expense: its VAT stays in the charge; the category is not mapped: the default charge account
+    // No supplier on the expense, so its VAT stays in the mapped charge.
     expect(lines.map((l) => `${l.journal} ${l.day} ${l.side} ${l.code} ${l.amount}`)).toEqual([
-      'CS 2026-10-05 Dr 61251 24000',
+      'CS 2026-10-05 Dr 6145 24000',
       'CS 2026-10-05 Cr 5161 24000',
     ]);
     expect(lines[1]!.cash).toBe(xreg);

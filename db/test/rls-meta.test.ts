@@ -36,6 +36,8 @@ ALLOWLIST.add('legal_parameters');
 ALLOWLIST.add('audit_read_rules');
 // plans: global pricing tiers catalog, RLS on, read-only for app_user.
 ALLOWLIST.add('plan_tiers');
+// Ledger L2 ACH-03/04: global account routing reference, no app_user privileges.
+ALLOWLIST.add('ledger_supplier_discount_accounts');
 
 let t: TestDb;
 
