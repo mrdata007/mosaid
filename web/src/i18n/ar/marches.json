@@ -136,9 +136,9 @@
     "days_zero": "اليوم",
     "days_one": "بعد يوم واحد",
     "days_two": "بعد يومين",
-    "days_few": "بعد {{count}} أيام",
-    "days_many": "بعد {{count}} يوماً",
-    "days_other": "بعد {{count}} يوم",
+    "days_few": "بعد ⁦{{count}}⁩ أيام",
+    "days_many": "بعد ⁦{{count}}⁩ يوماً",
+    "days_other": "بعد ⁦{{count}}⁩ يوم",
     "today": "اليوم",
     "closed": "مغلق"
   },
