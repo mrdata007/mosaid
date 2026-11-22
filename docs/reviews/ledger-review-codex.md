@@ -185,6 +185,24 @@ Integration with main `2e1c1749` also brought in an identical VAT rate label fro
 
 **PG16 confirmation on the F4 candidate.** On `36322374` (main `2e1c1749` integrated), a fresh local PostgreSQL 16.16 fixture reproduced the blocking case above in both `all` and `excess` modes. In each run the declared January rates were [1, 0] and the frozen February rates were [−1, +1] instead of [0, 0] centimes. The source bill and its lines retained their amounts, journal debits equalled credits and the ledger checks passed before the per-rate assertion failed. **STOP** pending a separately authorized VAT correction.
 
+### Final verification
+
+I ran the full suites against the local integration of `eb79dec6` and `777e3f54`. The API and web failures below also reproduced on a detached checkout of main `777e3f54`. The independent VAT counterexample is outside these counts.
+
+| Full suite | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Contract | 228 | 0 | 0 |
+| Database, PostgreSQL 16.16 | 2,515 | 0 | 1 |
+| Database, PGlite | 2,469 | 1 | 46 |
+| API, PostgreSQL 16.16 | 1,912 | 2 | 2 |
+| API, PGlite | 1,903 | 2 | 11 |
+| Web | 1,972 | 4 | 1 |
+
+- The PGlite failure was the ordering of Badr and Amina in the staff demo list. The complete file passed 21/21 on the candidate when rerun alone. The PG16 full run passed it.
+- The two API failures concern the Casablanca date in the demo CSV filename and the voice prompt. Both failed identically on main on both database engines. The four web failures concern the demo CSV filename, report month boundary, attendance day window and chatter day label. All four failed identically on main in the same runtime.
+- Final focused PG16 verification passed 83/83 across activation, returns and reports, plus 47/47 across the ledger and bill API files. The 5,000-event dry run and actual CLI activation completed with 2,239 events replayed and two carry-in entries. The ordinary activation path refused the deliberately flagged dossier.
+- Root typecheck and web lint passed. The 16 catchup Arabic strings and the final branch’s new return-link wording still need a native read. That language review is nonblocking.
+
 ### Integrated candidate suite evidence
 
 Local runs on `36322374` used the checked-in dependency locks. Typechecking passed in all five packages, web lint passed, and all 228 contract tests passed. The focused PG16 API run passed the three checks for large journal amounts and explicitly linked supplier returns. The separate cash-ceiling probe above remains decisive for the ledger verdict.
