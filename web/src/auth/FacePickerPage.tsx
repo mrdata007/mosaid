@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
+import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { PIN_LENGTH, PinField } from './PinField';
@@ -116,6 +117,7 @@ export function FacePickerPage() {
   return (
     <main className="mo-auth">
       <section className="mo-auth__card mo-auth__card--wide" aria-labelledby="mo-faces-title">
+        <AuthLanguageToggle />
         <h1 id="mo-faces-title" className="mo-auth__title">
           {t('shared.title')}
         </h1>

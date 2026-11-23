@@ -4,7 +4,7 @@
 // shows its method, number and today's status (a bounced cheque says Rejeté); its give-back line is a debit.
 import { customersStatement, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
@@ -122,12 +122,25 @@ export function ReleveClient() {
   const a = useAction();
   const label = useLabel();
   const ids = useId();
-  const [customer, setCustomer] = useState<Option | null>(null);
-  const [from, setFrom] = useState<string | null>(() => yearStart(todayIso()));
-  const [to, setTo] = useState<string | null>(() => todayIso());
+  const [params, setParams] = useSearchParams();
+  const [picked, setPicked] = useState<Option | null>(null);
+  const schema = customersStatement.input.shape;
+  const customerId = schema.customerId.safeParse(params.get('customer')).data;
+  const today = todayIso();
+  const from = schema.from.safeParse(params.get('from') ?? yearStart(today)).data ?? null;
+  const to = schema.to.safeParse(params.get('to') ?? today).data ?? null;
   const badRange = from !== null && to !== null && from > to;
-  const ready = customer !== null && from !== null && to !== null && !badRange;
-  const q = useOp(customersStatement, { customerId: customer?.value ?? '', from: from ?? '', to: to ?? '' }, { enabled: ready, keepPrevious: true });
+  const ready = Boolean(customerId && from && to && !badRange);
+  const q = useOp(customersStatement, { customerId: customerId ?? '', from: from ?? '', to: to ?? '' }, { enabled: ready });
+  const name = q.data?.customerName ?? (picked?.value === customerId ? picked?.label : undefined);
+  const customer = customerId ? { value: customerId, label: name ?? label(k('customer')) } : null;
+
+  function updateFilter(key: string, value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  }
 
   let body;
   if (!customer) body = <Empty help={label(k('pick'))} />;
@@ -147,7 +160,10 @@ export function ReleveClient() {
               {label(k('customer'))}
             </label>
             <div className="o-field__value">
-              <Many2One id={`${ids}-c`} label={label(k('customer'))} value={customer} onChange={setCustomer} source={customers} />
+              <Many2One id={`${ids}-c`} label={label(k('customer'))} value={customer} onChange={(option) => {
+                setPicked(option);
+                updateFilter('customer', option?.value ?? null);
+              }} source={customers} />
             </div>
           </div>
           <div className="o-field">
@@ -155,7 +171,7 @@ export function ReleveClient() {
               {label(k('from'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-f`} value={from} onChange={setFrom} invalid={!from || badRange} required />
+              <DateInput id={`${ids}-f`} value={from} onChange={(value) => updateFilter('from', value ?? '')} invalid={!from || badRange} required />
             </div>
           </div>
           <div className="o-field">
@@ -163,7 +179,7 @@ export function ReleveClient() {
               {label(k('to'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-t`} value={to} onChange={setTo} invalid={!to || badRange} required />
+              <DateInput id={`${ids}-t`} value={to} onChange={(value) => updateFilter('to', value ?? '')} invalid={!to || badRange} required />
             </div>
           </div>
         </div>

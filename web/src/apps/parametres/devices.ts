@@ -78,7 +78,7 @@ export const DEVICE_FORM: FormDef<Device, Record<string, never>> = {
   banner: (d) => (d.revokedAt ? { tone: 'info', labelKey: k('banner.revoked') } : deviceKind(d) === 'connector' ? { tone: 'info', labelKey: k('banner.connector') } : null),
   actions: (d) =>
     d && !d.revokedAt
-      ? [{ id: 'revoke', labelKey: k('revoke'), needs: MANAGE, confirm: { titleKey: k('revokeTitle'), bodyKey: k('revokeBody'), values: (x) => ({ label: x.label }), confirmKey: k('revoke') }, run: (c, x) => c.callOp(devicesRevoke, { deviceId: x.id }), doneKey: k('revoked') }]
+      ? [{ id: 'revoke', destructive: true, labelKey: k('revoke'), needs: MANAGE, confirm: { titleKey: k('revokeTitle'), bodyKey: k('revokeBody'), values: (x) => ({ label: x.label }), confirmKey: k('revoke') }, run: (c, x) => c.callOp(devicesRevoke, { deviceId: x.id }), doneKey: k('revoked') }]
       : [],
   left: [ro('person', (d) => d.displayName), ro('kind', kindText)],
   right: [ro('enrolledAt', (d) => d.enrolledAt, 'date'), ro('lastSessionAt', (d) => d.lastSessionAt, 'date'), ro('revokedAt', (d) => d.revokedAt, 'date')],

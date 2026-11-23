@@ -64,7 +64,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const def = form.preview!;
-  const doc = label(def.docKey);
+  const doc = label(typeof def.docKey === 'function' ? def.docKey(rec) : def.docKey);
   const number = def.number(rec);
   const mark = def.mark(rec);
   const totals = form.totals?.(rec) ?? [];
@@ -184,9 +184,9 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
             </tbody>
           </table>
           <dl className="o-portal__totals" data-testid="preview-totals">
-            {totals.map((x) => (
-              <div key={x.labelKey} data-big={x.big || undefined}>
-                <dt>{label(x.labelKey)}</dt>
+            {totals.map((x, i) => (
+              <div key={`${x.labelKey}-${i}`} data-big={x.big || undefined}>
+                <dt>{x.text ?? label(x.labelKey)}</dt>
                 <dd>
                   <Money centimes={x.centimes} />
                 </dd>

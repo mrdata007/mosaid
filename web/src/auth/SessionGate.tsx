@@ -24,6 +24,8 @@ function Gate({ children }: { children: ReactNode }) {
       return isConsentPath(window.location.pathname) ? <ConsentNoDevicePage /> : <NoDevicePage />;
     case 'setup':
       return <SetupPage />;
+    case 'setup_pin':
+      return <ChoosePinPage firstSignIn />;
     case 'choose_pin':
       return <ChoosePinPage />;
     case 'login':

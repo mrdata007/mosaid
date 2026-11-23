@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { grantedRecordPath } from '../../apps/record-links';
+import { formatPhone } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { LOCALE } from '../../i18n';
 import { Shape } from '../../mosaid/Shape';
@@ -17,7 +18,7 @@ const qtyFmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximum
 /** A quantity the server sends as a decimal string ("12.500") -> "12,50" (2 to 3 decimals, as the reference's 0,00). */
 export function formatQty(v: string | number): string {
   const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) ? qtyFmt.format(n) : String(v);
+  return Number.isFinite(n) ? qtyFmt.formatToParts(n).map((part) => part.type === 'group' ? ' ' : part.value).join('') : String(v);
 }
 const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
 const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ });
@@ -64,6 +65,8 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
   if (col.links) return <CellLinks links={col.links(row)} />;
   const v = col.value(row);
   switch (col.widget) {
+    case 'phone':
+      return typeof v === 'string' ? <bdi dir="ltr">{formatPhone(v)}</bdi> : null;
     case 'money':
       return typeof v === 'number' ? <Money centimes={v} /> : null;
     case 'number':
@@ -96,6 +99,6 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
     case 'handle':
       return <span className="o-cell__handle" aria-hidden="true" />;
     case 'text':
-      return v === null ? null : <span>{String(v)}</span>;
+      return v === null ? null : col.id === 'phone' ? <bdi dir="ltr">{String(v)}</bdi> : <span>{String(v)}</span>;
   }
 }

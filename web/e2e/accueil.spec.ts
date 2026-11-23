@@ -194,7 +194,7 @@ test('the Mosaid IA card has a single mic, asks before starting, and follows the
     permissions: OWNER,
   });
   await page.goto('/a/accueil/accueil?lang=ar');
-  await expect(page.getByRole('heading', { name: 'مساعدك الذكي', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مساعد Mosaid الذكي', exact: true })).toBeVisible();
   const mic = page.getByRole('button', { name: 'تحدّث مع مساعدك الذكي' });
   await expect(mic).toHaveCount(1);
   await expect(mic).toBeVisible();

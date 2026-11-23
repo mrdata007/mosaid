@@ -47,6 +47,7 @@ import {
   type PatternCut,
 } from './analyse-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
+import { RowActions } from './row-actions';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
 const ak = (s: string) => mk(`analyse.${s}`);
@@ -395,9 +396,7 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
                     <button type="button" className="o-btn o-btn--link" aria-label={mt('analyse.history.edit', { name: r.object })} onClick={() => setEditing(r)}>
                       {label(mk('edit'))}
                     </button>
-                    <button type="button" className="o-btn o-btn--link" aria-label={mt('analyse.history.delete', { name: r.object })} onClick={() => setDeleting(r)}>
-                      {label(mk('delete'))}
-                    </button>
+                    <RowActions name={r.object} actions={[{ label: mt('analyse.history.delete', { name: r.object }), onSelect: () => setDeleting(r) }]} />
                   </td>
                 )}
               </tr>

@@ -209,14 +209,16 @@ describe('screens', () => {
 
   it('Annuler a draft BR (asks first)', async () => {
     const { user, inv } = renderAt(`/a/inventaire/retours/${INV_RETURNS.draft}`);
-    await user.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler le retour' }));
     await waitFor(() => expect(inv.returns.get(INV_RETURNS.draft)!.status).toBe('cancelled'));
   });
 
   it('a BL with a posted BR cannot be cancelled: document_linked in plain words', async () => {
     const { user } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`);
-    await user.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByRole('textbox'), 'Erreur de saisie');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler le transfert' }));

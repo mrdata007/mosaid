@@ -292,6 +292,7 @@
       "cancelled": "Annulé"
     },
     "fields": {
+      "printedVat": "Recopiez la TVA indiquée sur la facture du fournisseur. Le taux de chaque ligne sert au rapport de taxes.",
       "supplier": "Fournisseur",
       "reference": "Référence de la facture",
       "file": "Pièce",
@@ -730,6 +731,7 @@
     "asOf": "Au",
     "asOfToday": "Date vide : aujourd'hui.",
     "aging": {
+      "scroll": "Faites défiler le tableau pour lire tous les montants.",
       "note": "Montants calculés par la base de données à la date choisie, sans total. Tranches : 1 à 30, 31 à 60, 61 à 90 et plus de 90 jours après l'échéance.",
       "customer": "Client",
       "supplier": "Fournisseur",

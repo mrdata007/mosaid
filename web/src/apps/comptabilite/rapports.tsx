@@ -7,7 +7,7 @@
 // A partner's name opens his record only when the person may open it (apps/links.ts).
 import { payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n, LOCALE } from '../../i18n';
 import { Money } from '../../i18n/Money';
@@ -109,43 +109,46 @@ function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
   const label = useLabel();
   const openable = useOpenable();
   return (
-    <div className="o-pf-scroll">
-      <table className="o-list o-pf-table o-rp-aging">
-        <thead>
-          <tr>
-            <th>{label(k(side === 'customers' ? 'aging.customer' : 'aging.supplier'))}</th>
-            {AGING_COLUMNS.map((c) => (
-              <th key={c} className="o-pf-col-money" data-num>
-                {label(k(`aging.${c}`))}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const name = r.partnerName ?? label(k('aging.noName'));
-            const to = openable(partnerPath(side, r.partnerId));
-            return (
-              <tr key={r.partnerId}>
-                <td>
-                  {to ? (
-                    <Link className="o-link" to={to}>
-                      {name}
-                    </Link>
-                  ) : (
-                    name
-                  )}
-                </td>
-                {AGING_COLUMNS.map((c) => (
-                  <td key={c} data-num data-strong={c === 'totalOpenCentimes' ? true : undefined}>
-                    <Money centimes={r[c]} />
+    <div className="o-pf-aging-region">
+      <p className="o-pf-aging-help">{label(k('aging.scroll'))}</p>
+      <div className="o-pf-scroll" role="region" tabIndex={0} aria-label={label(k('aging.scroll'))}>
+        <table className="o-list o-pf-table o-rp-aging">
+          <thead>
+            <tr>
+              <th>{label(k(side === 'customers' ? 'aging.customer' : 'aging.supplier'))}</th>
+              {AGING_COLUMNS.map((c) => (
+                <th key={c} className="o-pf-col-money" data-num>
+                  {label(k(`aging.${c}`))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const name = r.partnerName ?? label(k('aging.noName'));
+              const to = openable(partnerPath(side, r.partnerId));
+              return (
+                <tr key={r.partnerId}>
+                  <td>
+                    {to ? (
+                      <Link className="o-link" to={to}>
+                        {name}
+                      </Link>
+                    ) : (
+                      name
+                    )}
                   </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  {AGING_COLUMNS.map((c) => (
+                    <td key={c} data-num data-strong={c === 'totalOpenCentimes' ? true : undefined}>
+                      <Money centimes={r[c]} />
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -327,7 +330,16 @@ export function RapportTaxes() {
   const a = useAction();
   const label = useLabel();
   const ids = useId();
-  const [period, setPeriod] = useState(thisMonth);
+  const [params, setParams] = useSearchParams();
+  const saved = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get('period') ?? '');
+  const year = saved ? parseYear(saved[1]!) : null;
+  const period = saved && year !== null ? { year, month: Number(saved[2]) } : thisMonth();
+  const setPeriod = (change: (current: Period) => Period) => {
+    const next = change(period);
+    const query = new URLSearchParams(params);
+    query.set('period', `${next.year}-${String(next.month).padStart(2, '0')}`);
+    setParams(query, { replace: true });
+  };
   const q = useOp(vatSummary, period, { keepPrevious: true });
   let body;
   if (q.isPending) body = <Loading rows={4} />;

@@ -136,14 +136,14 @@ export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body
         <input
           id="mo-recovery-email"
           className="o-field__input"
-          type="email"
+          type="email" dir="ltr"
           autoComplete="email"
           maxLength={254}
           value={value}
           onChange={(e) => (setDraft(e.target.value), setBad(false))}
           aria-invalid={bad || failure !== null}
         />
-        <button type="submit" className="o-btn o-btn--primary" disabled={save.isPending || value.trim() === current}>
+        <button type="submit" className="o-btn o-btn--secondary" disabled={save.isPending || value.trim() === current}>
           {t('recovery.save')}
         </button>
         {(bad || failure) && (

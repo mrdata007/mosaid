@@ -9,7 +9,7 @@ import { checksWaitingAny } from './logic';
 
 export function Counter() {
   const { t } = useTranslation('verification');
-  const q = useOp(checksWaitingAny, {});
+  const q = useOp(checksWaitingAny, { includePartnerName: true });
   const n = q.data?.length ?? 0;
   if (n === 0) return null;
   return (
