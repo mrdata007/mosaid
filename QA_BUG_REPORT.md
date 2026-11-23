@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 38 open · 3 fixed · 2 blocked.
+Bug dispositions: 37 open · 3 fixed · 3 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -116,7 +116,7 @@ The real-API staff scenario, 23 unit tests, all typechecks, lint and the staff b
 
 <a id="bug-006"></a>
 
-## [OPEN] BUG-006: Invoice activation with unverified legal mentions returns HTTP 409
+## [BLOCKED] BUG-006: Invoice activation with unverified legal mentions returns HTTP 409
 
 **Screen** Comptabilité / Configuration / Paramètres
 
@@ -131,6 +131,8 @@ The real-API staff scenario, 23 unit tests, all typechecks, lint and the staff b
 **Actual** The setting remained off and a message explained that a required company mention was unverified.
 
 **Network and console** POST /v1/op/company.set_invoicing_live → 409. The visible alert reads « La facturation ne peut pas être mise en service : une mention obligatoire de la société n’est pas encore vérifiée. »
+
+Blocked Notes: The local owner reproduced the 409. The settings page identified the unverified statutory mention and invoicing stayed off after reload. The server enforces this prerequisite, and the settings response exposes no authoritative readiness flag for suppressing the attempted save.
 
 <a id="bug-007"></a>
 
