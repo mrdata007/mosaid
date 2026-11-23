@@ -307,7 +307,7 @@ export function AccueilPage() {
     <ErrorBoundary fallback={() => null}><AccueilGuideCard /></ErrorBoundary>
   );
 
-  const checks = useOp(checksWaitingAny, {}, { enabled: w.checks });
+  const checks = useOp(checksWaitingAny, { includePartnerName: true }, { enabled: w.checks });
   const kpis = useOp(purchaseOrdersKpis, {}, { enabled: w.kpis });
   const tenders = useOp(tendersList, TENDERS_INPUT, { enabled: details && w.tenders });
   // Marchés recommandés: same right as the tender dates (tenders.view), one call (marches_reco.digest). A refusal
