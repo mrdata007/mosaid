@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 14 open · 11 fixed · 19 blocked.
+Bug dispositions: 13 open · 12 fixed · 19 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -621,7 +621,7 @@ On this entry point the used unit was read-only, a product name change saved suc
 
 <a id="bug-031"></a>
 
-## [OPEN] BUG-031: POST /v1/op/items.save 400 when saving Stock
+## [FIXED] BUG-031: POST /v1/op/items.save 400 when saving Stock
 
 **Screen** Inventaire / Stock
 
@@ -636,6 +636,10 @@ On this entry point the used unit was read-only, a product name change saved suc
 **Actual** Une erreur est survenue. Réessayez.
 
 **Network and console** POST /v1/op/items.save 400 | Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+Fix Summary:
+The shared product form change in BUG-029 also applies to inventory stock. The original submission from this screen returned 400.
+On this entry point the used unit was read-only, a product name change saved successfully, and the reloaded record matched with zero browser errors.
 
 <a id="bug-032"></a>
 
