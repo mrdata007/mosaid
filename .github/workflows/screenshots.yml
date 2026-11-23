@@ -9,7 +9,6 @@ on:
   # A screen group receives its Windows images on its own branch before its PR opens.
   push:
     branches:
-      - codex/dashboards-web
       - codex/design-accueil
       - codex/design-sign-in
       - codex/design-ventes
@@ -59,7 +58,6 @@ jobs:
           specs=()
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             case "$GITHUB_REF_NAME" in
-              codex/dashboards-web) specs=(accueil.spec dashboards.spec dashboard-columns.spec);;
               codex/design-accueil) specs=(accueil.spec comptabilite.spec);;
               codex/design-sign-in) specs=(credentials.spec auth.spec shared-device.spec account.spec connecteurs.spec);;
               codex/design-ventes) specs=(ventes- form.spec list.spec views.spec shell.spec chatter.spec contacts.spec comptabilite.spec arabic.spec);;
@@ -80,10 +78,6 @@ jobs:
           npm run e2e -- "${specs[@]}" --update-snapshots=changed --workers=3 --retries=1
           echo "E2E_EXIT=$?" >> "$GITHUB_ENV"
           exit 0
-      - name: Capture the pristine replica dashboard
-        if: github.event_name == 'push' && github.ref_name == 'codex/dashboards-web' && env.E2E_EXIT == '0'
-        working-directory: web
-        run: npm run e2e:replica -- dashboards.spec --update-snapshots=changed
       - name: Put verified Windows baselines on the screen branch
         if: github.event_name == 'push' && env.E2E_EXIT == '0'
         shell: bash
