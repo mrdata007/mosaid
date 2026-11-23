@@ -117,9 +117,8 @@ test.describe('PR-T05 board of one project', () => {
 });
 
 test.describe('Feuilles de temps and the close', () => {
-  test('log 1:30 on a task, validate in À valider, then the close passes; refused while drafts wait', async ({ page }) => {
-    const seen = await projets(page);
-    // the close first: refused, three drafts wait
+  test('refusing a close with draft hours links to À valider', async ({ page }) => {
+    await projets(page);
     await page.goto(`/a/projet/projets/${projId(1)}`);
     await page.getByRole('button', { name: 'Clôturer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Clôturer le projet' });
@@ -130,7 +129,10 @@ test.describe('Feuilles de temps and the close', () => {
     await expect(page.getByRole('row', { name: /Hamid Tazi/ }).getByText('Coût horaire non renseigné')).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('a-valider.png');
-    // a line logged on a task
+  });
+
+  test('log 1:30 on a task, validate all drafts, then close the project', async ({ page }) => {
+    const seen = await projets(page);
     await page.goto(`/a/projet/taches/${taskId(3)}`);
     await page.getByRole('tab', { name: 'Feuilles de temps' }).click();
     const form = page.getByRole('form', { name: 'Ajouter une ligne' });

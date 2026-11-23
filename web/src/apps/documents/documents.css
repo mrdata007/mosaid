@@ -729,7 +729,7 @@ html[data-customer]:not([data-theme="dark"]) .o-docs {
 }
 html[data-customer]:not([data-theme="dark"]) .o-docs__inspector { border-inline-start: 1px solid var(--o-color-border); }
 html[data-customer]:not([data-theme="dark"]) .o-docs__inspector :is(a, .o-btn--link) { color: var(--o-color-link); }
-html[data-customer]:not([data-theme="dark"]) .o-docs__inspector .o-docs__refusal { color: var(--mo-danger); }
+html[data-customer]:not([data-theme="dark"]) .o-docs__inspector .o-docs__refusal { color: var(--o-color-danger); }
 @media (width < 48em) {
   [data-customer] .o-docs__panel { max-block-size: 46dvh; overflow-y: auto; }
 }
