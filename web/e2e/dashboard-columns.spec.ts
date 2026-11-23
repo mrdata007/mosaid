@@ -62,6 +62,9 @@ for (const width of [390,767,768,1024,1280]) {
       if(overdue) {
         const strip=await bounds(page,'.design-strip'), profile=await bounds(page,'.design-profile');
         expect(strip.height).toBeLessThan(profile.height);
+        const gap = await page.locator(main).evaluate(el => parseFloat(getComputedStyle(el).rowGap));
+        const metrics = await bounds(page, '.design-metrics');
+        expect(metrics.y - strip.y - strip.height).toBeCloseTo(gap, 0);
       }
     } else {
       if(overdue) await above(page,'.design-strip','.design-said');

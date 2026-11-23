@@ -66,6 +66,7 @@
 }
 
 .board-panel { display: flex; flex-direction: column; min-inline-size: 0; gap: var(--design-gap); }
+.design-work-main > .design-strip + :is(.board-panel, .board-editor) { margin-block-start: 0; }
 @media (width >= 48em) {
   .design-work-main { container: board-column / inline-size; }
   .design-workspace > .board-tools { grid-column: 1; margin-block: 0; }
