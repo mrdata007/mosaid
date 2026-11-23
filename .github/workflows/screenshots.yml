@@ -23,6 +23,7 @@ on:
       - codex/design-pointage
       - codex/design-verification
       - codex/design-projets
+      - integrate/screens-2026-11-23
     paths-ignore:
       - 'web/e2e/__screenshots__/**'
 
@@ -72,6 +73,13 @@ jobs:
               codex/design-pointage) specs=(pointage.spec);;
               codex/design-verification) specs=(verification.spec);;
               codex/design-projets) specs=(projets.spec);;
+              integrate/screens-2026-11-23)
+                specs=(--project=phone comptabilite-portefeuille.spec.ts:50 comptabilite.spec.ts:121 ventes-analyse.spec.ts:77)
+                # Regenerate only the three requested files in the runner's checkout.
+                rm -- e2e/__screenshots__/comptabilite-portefeuille.spec.ts/remise-draft-phone.png \
+                  e2e/__screenshots__/comptabilite.spec.ts/facture-sans-piece-phone.png \
+                  e2e/__screenshots__/ventes-analyse.spec.ts/analyse-ventes-pivot-phone.png
+                ;;
               *) exit 1;;
             esac
           fi
