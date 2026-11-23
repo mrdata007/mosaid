@@ -7,6 +7,10 @@ import { test, expect } from './settled';
 import { mockApi } from './mock-api';
 import { ACCUEIL_NOW, accueilServer, OWNER } from '../src/apps/accueil/fixtures';
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(ACCUEIL_NOW));
+});
+
 async function open(page:Page,ar=false) {
   await mockApi(page,{first:accueilServer(OWNER),permissions:OWNER});
   await page.goto('/a/accueil/accueil'+(ar?'?lang=ar':''));
@@ -140,7 +144,6 @@ test.describe('Personal dashboards in French and Arabic', () => {
         const copy = rtl ? ar : fr;
         const personal = rtl ? 'متابعة المالية' : 'Suivi financier';
         await page.setViewportSize({ width, height: isMobile ? 812 : 900 });
-        await page.clock.setFixedTime(new Date(ACCUEIL_NOW));
         await mockApi(page, { permissions: OWNER, first: [
           fixture(voiceChatStatus, { available: true, on: true, isOwner: true, monthSecondsLeft: 1200,
             daySecondsLeft: 300, busy: false, budgetBlocked: false }),
