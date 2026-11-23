@@ -142,9 +142,9 @@ describe('logic', () => {
     expect(targetUrl(APPS, new Set(['sales.view']), TARGETS.papers)).toBeNull();
   });
 
-  it('cash without a typed bank balance: no bank line', () => {
+  it('cash without a recorded bank balance explains the missing amount', () => {
     const [t] = homeTiles({ dashboard: { sales: null, bills: null, cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } } }, () => '/a/comptabilite/tableau-de-bord');
-    expect(t!.lines).toEqual([{ key: 'cashRegisters' }]);
+    expect(t!.lines).toEqual([{ key: 'cashRegisters' }, { key: 'bankMissing' }]);
   });
 
   it('B5: the cash tile only shows when its target opens for this person; the dashboard is asked by the codes that open it', () => {
@@ -204,7 +204,7 @@ describe('urgent strip', () => {
 describe('Accueil page', () => {
   it('owner: the nine tiles, figures from the server, each a link to its list', async () => {
     const { asked } = renderAt('/a/accueil/accueil', OWNER);
-    expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']);
+    await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']));
     const owed = tile('owed');
     expect(within(owed).getByText('On vous doit')).toBeInTheDocument();
     expect(owed.textContent).toContain('7 factures');
@@ -246,7 +246,7 @@ describe('Accueil page', () => {
 
   it('reco tile without a profile: one line "Réglez votre profil de recherche", no figure', async () => {
     const transport = renderAt('/a/accueil/accueil', OWNER, [fixture(marchesRecoDigest, DIGEST_NO_PROFILE)]);
-    await tileIds();
+    await waitFor(() => expect(tile('reco')).toBeInTheDocument());
     const reco = tile('reco');
     expect(reco.textContent).toContain('Réglez votre profil de recherche');
     expect(reco.querySelector('.o-accueil__big')).toBeNull();
@@ -255,6 +255,7 @@ describe('Accueil page', () => {
 
   it('the digest refused (403 pack_off): only the reco tile is left out, no Réessayer line', async () => {
     renderAt('/a/accueil/accueil', OWNER, [failure(marchesRecoDigest, 403, 'pack_off')]);
+    await waitFor(() => expect(tile('tenders')).toBeInTheDocument());
     const ids = await tileIds();
     expect(ids).not.toContain('reco');
     expect(ids).toContain('tenders');
@@ -270,7 +271,7 @@ describe('Accueil page', () => {
 
   it('ventes: only what sales and payments show; ops of other rights never called', async () => {
     const { asked } = renderAt('/a/accueil/accueil', VENTES_ONLY);
-    expect(await tileIds()).toEqual(['owed', 'sites']);
+    await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'sites']));
     expect(asked()).toEqual([accountingDashboard.name, projectsList.name].sort());
     // no "Vous devez" / "Trésorerie" text drawn at all, and no 0 amount in their place
     expect(screen.queryByText('Vous devez')).toBeNull();
@@ -279,14 +280,14 @@ describe('Accueil page', () => {
 
   it('checker: À vérifier and the jobs; the dashboard is not even asked', async () => {
     const { asked } = renderAt('/a/accueil/accueil', CHECKER_ONLY);
-    expect(await tileIds()).toEqual(['check', 'sites']);
+    await waitFor(async () => expect(await tileIds()).toEqual(['check', 'sites']));
     expect(asked()).toEqual([checksWaitingAny.name, projectsList.name].sort());
     expect(tile('check').querySelector('a')?.getAttribute('href')).toBe('/a/verification/attente');
   });
 
   it('employees.edit: the photos to take, opening Employés › Photo manquante', async () => {
     renderAt('/a/accueil/accueil', ['employees.view', 'employees.edit']);
-    expect(await tileIds()).toEqual(['sites', 'photos']);
+    await waitFor(async () => expect(await tileIds()).toEqual(['sites', 'photos']));
     expect(tile('photos').querySelector('.o-accueil__big')?.textContent).toBe('3');
     expect(tile('photos').textContent).toContain('employés sans photo');
     expect(tile('photos').querySelector('a')?.getAttribute('href')).toBe('/a/employes/photo-manquante');
@@ -295,7 +296,7 @@ describe('Accueil page', () => {
   it('S7: activities due, sheets to validate, requests waiting and papers to renew, each from its op', async () => {
     const granted = ['sites.view', 'attendance.approve', 'attendance.draft', 'drive.view'];
     const { input } = renderAt('/a/accueil/accueil', granted, [], { activities: [{ recordType: 'quote', overdue: 1, today: 1, planned: 5 }], sheets: 3, requests: 2, papers: 4 });
-    expect(await tileIds()).toEqual(['activities', 'attendance', 'requests', 'papers', 'sites']);
+    await waitFor(async () => expect(await tileIds()).toEqual(['activities', 'attendance', 'requests', 'papers', 'sites']));
     const act = tile('activities');
     expect(within(act).getByText('Mes activités')).toBeInTheDocument();
     expect(act.querySelector('.o-accueil__big')?.textContent).toBe('2');
@@ -330,7 +331,7 @@ describe('Accueil page', () => {
     const ids = await tileIds();
     expect(ids).toContain('requests');
     expect(ids).not.toContain('papers');
-    expect(screen.getByRole('alert')).toHaveTextContent("Certains chiffres n'ont pas pu être chargés.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Certains chiffres n'ont pas pu être chargés.");
   });
 
   it('shop-only account: no op asked, the empty state, never a Réessayer', async () => {
@@ -344,7 +345,7 @@ describe('Accueil page', () => {
   it('one figure fails: its tile is left out, one line offers Réessayer', async () => {
     renderAt('/a/accueil/accueil', OWNER, [failure(purchaseOrdersKpis, 403, 'forbidden')]);
     expect(await tileIds()).not.toContain('purchases');
-    expect(screen.getByRole('alert')).toHaveTextContent("Certains chiffres n'ont pas pu être chargés.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Certains chiffres n'ont pas pu être chargés.");
   });
 
   it('everything fails: the error state with Réessayer', async () => {

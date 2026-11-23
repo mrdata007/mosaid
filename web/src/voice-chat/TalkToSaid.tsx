@@ -26,7 +26,7 @@ function MicIcon() {
   );
 }
 
-export function TalkToSaid({ audio, card = false }: { audio?: AudioDeps; card?: boolean }) {
+export function TalkToSaid({ audio, card = false, primary = true }: { audio?: AudioDeps; card?: boolean; primary?: boolean }) {
   const { t } = useTranslation('accueil');
   const v = useVoiceChat(audio);
   if (!v.shown) return null;
@@ -38,7 +38,7 @@ export function TalkToSaid({ audio, card = false }: { audio?: AudioDeps; card?: 
       <Mascot s={MASCOT[phase]} size={40} />
       <button
         type="button"
-        className="o-btn o-btn--primary mo-talk__btn"
+        className={`o-btn o-btn--${primary ? 'primary' : 'secondary'} mo-talk__btn`}
         aria-pressed={active}
         title={active ? t('voice.stop') : t('voice.idle')}
         onClick={v.tap}

@@ -1,15 +1,15 @@
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
-import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type ViewType } from '../apps/registry';
+import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
-import { screensOf } from './app-screens';
+import { loadedScreens, screensOf } from './app-screens';
 
 export interface Crumb {
   label: string;
@@ -143,8 +143,20 @@ function ActionBody() {
 }
 
 /** The action with its screens (list / form) from the app's lazy chunk. */
-function WithScreens({ app, actionId, action, sub }: { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null }) {
-  const screens = use(screensOf(app));
+type ScreenProps = { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null };
+
+function WithScreens(props: ScreenProps) {
+  // The boundary is keyed by app and action. Keep the same reader while its form is mounted.
+  const [readyOnEntry] = useState(() => loadedScreens(props.app, props.actionId));
+  return readyOnEntry ? <LoadedAction {...props} screens={readyOnEntry} /> : <AwaitScreens {...props} />;
+}
+
+function AwaitScreens(props: ScreenProps) {
+  const screens = use(screensOf(props.app, props.actionId));
+  return <LoadedAction {...props} screens={screens} />;
+}
+
+function LoadedAction({ app, actionId, action, sub, screens }: ScreenProps & { screens: AppScreens }) {
   const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
   return (
     <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>

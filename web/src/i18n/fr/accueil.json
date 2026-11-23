@@ -9,8 +9,8 @@
   "salesHt": "Ventes HT (DH)",
   "unbilled": "Reste à facturer (DH)",
   "months": "{{n}} mois",
-  "noSales": "Aucune vente sur cette période.",
-  "receivables": "Encaissements clients",
+  "noSales": "Aucune vente sur cette période. Essayez une période plus longue ou consultez vos commandes.",
+  "receivables": "Factures clients à encaisser",
   "overdue": "En retard",
   "current": "À échéance",
   "seeAll": "Voir tout",
@@ -25,7 +25,7 @@
   "title": "Accueil",
   "tiles": "Chiffres du jour",
   "empty": "Rien à afficher ici pour vous.",
-  "emptyHelp": "Les chiffres apparaissent selon vos droits : ventes, achats, trésorerie, vérifications, marchés.",
+  "emptyHelp": "Ouvrez Applications pour choisir une activité disponible.",
   "partial": "Certains chiffres n'ont pas pu être chargés.",
   "retry": "Réessayer",
   "startHere": "Ouvrir cette page à la connexion",
@@ -33,7 +33,7 @@
   "tile": {
     "owed": "On vous doit",
     "owe": "Vous devez",
-    "cash": "Trésorerie",
+    "cash": "Solde des caisses",
     "check": "À vérifier",
     "activities": "Mes activités",
     "attendance": "Pointage à valider",
@@ -90,7 +90,8 @@
     "picks_one": "avis recommandé cette semaine",
     "picks_other": "avis recommandés cette semaine",
     "alertsNew_one": "{{count}} nouvel avis dans vos alertes",
-    "alertsNew_other": "{{count}} nouveaux avis dans vos alertes"
+    "alertsNew_other": "{{count}} nouveaux avis dans vos alertes",
+    "bankMissing": "Solde bancaire à renseigner"
   },
   "upcoming": "Activités à venir",
   "nothingUpcoming": "Aucune activité prévue.",
@@ -147,5 +148,6 @@
     "enableConfirm": "Activer",
     "disable": "Couper Parler à Mosaid IA",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
-  }
+  },
+  "reviewOverdue": "Voir les factures"
 }

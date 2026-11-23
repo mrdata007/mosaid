@@ -113,6 +113,8 @@ export interface AppDef {
   actions: Record<string, ActionDef>;
   /** Loads the app's screens on first use: one lazy chunk per app (bundle budget, W10b-8). */
   loadScreens?: () => Promise<AppScreens>;
+  /** Small entry points for pages that can render without the rest of their app. */
+  screenLoaders?: Record<string, () => Promise<AppScreens>>;
 }
 
 const sales = (titleKey: LabelKey, views: ViewType[] = []): ActionDef => ({ titleKey, needs: ['sales.view'], views });
@@ -334,6 +336,7 @@ export const COMPTABILITE: AppDef = {
       ch('h-analytique', [cs('modeles-distribution'), cs('comptes-analytiques'), cs('plans-analytiques')]),
     ]),
   ],
+  screenLoaders: { 'tableau-de-bord': () => import('./comptabilite/dashboard').then((m) => ({ 'tableau-de-bord': { page: m.ComptaDashboard } })) },
   loadScreens: () => import('./comptabilite/screens').then((m) => m.SCREENS),
   actions: {
     ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, { ...compta(`compta:menu.${id}` as LabelKey, []), replicaOnly: true }])) as Record<string, ActionDef>),

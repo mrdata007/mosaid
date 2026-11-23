@@ -123,6 +123,7 @@
     "billsOverdue_other": "{{count}} Factures en retard",
     "sequenceGaps": "Écarts dans la séquence",
     "cashBalance": "Solde des caisses",
+    "bankMissing": "Aucun solde bancaire saisi. Demandez au responsable de trésorerie de renseigner le solde du relevé.",
     "bankBalance": "Solde saisi au {{date}}",
     "empty": "Rien à montrer ici avec vos droits.",
     "buckets": {

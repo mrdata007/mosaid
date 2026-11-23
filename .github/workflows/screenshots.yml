@@ -6,6 +6,18 @@ name: Screenshots
 
 on:
   workflow_dispatch:
+  # A screen group receives its Windows images on its own branch before its PR opens.
+  push:
+    branches:
+      - codex/design-accueil
+      - codex/design-sign-in
+      - codex/design-ventes
+      - codex/design-achats
+      - codex/design-stock
+      - codex/design-marches
+      - codex/design-parametres
+    paths-ignore:
+      - 'web/e2e/__screenshots__/**'
 
 permissions:
   contents: write
@@ -36,10 +48,34 @@ jobs:
         shell: bash
         run: |
           set +e
-          npm run e2e -- --update-snapshots=changed --workers=3
+          specs=()
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            case "$GITHUB_REF_NAME" in
+              codex/design-accueil) specs=(accueil.spec comptabilite.spec);;
+              codex/design-sign-in) specs=(credentials.spec auth.spec shared-device.spec account.spec connecteurs.spec);;
+              codex/design-ventes) specs=(ventes- form.spec list.spec views.spec shell.spec chatter.spec contacts.spec comptabilite.spec arabic.spec);;
+              codex/design-achats) specs=(achats.spec);;
+              codex/design-stock) specs=(inventaire.spec inventaire-retours.spec);;
+              codex/design-marches) specs=(marches.spec marches-reco.spec marches-contrats.spec marches-analyse.spec);;
+              codex/design-parametres) specs=(parametres.spec credentials.spec);;
+              *) exit 1;;
+            esac
+          fi
+          npm run e2e -- "${specs[@]}" --update-snapshots=changed --workers=3 --retries=1
           echo "E2E_EXIT=$?" >> "$GITHUB_ENV"
           exit 0
+      - name: Put verified Windows baselines on the screen branch
+        if: github.event_name == 'push' && env.E2E_EXIT == '0'
+        shell: bash
+        run: |
+          git add web/e2e/__screenshots__/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update Windows screen baselines (run ${GITHUB_RUN_ID})"
+          git push origin "HEAD:${GITHUB_REF}"
       - name: Push a branch and open the pull request
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

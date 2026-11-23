@@ -91,6 +91,8 @@ html[data-customer] {
   --o-color-home-tile: var(--design-sheet);
   --o-color-danger: var(--mo-danger-ink);
   --o-color-text-danger: var(--mo-danger-ink);
+  --o-color-plan-trial-bg: var(--mo-warn-bg);
+  --o-color-plan-trial-text: var(--mo-warn-ink);
   --o-color-badge-success: #075e39;
   --o-color-badge-danger: #9e1029;
   --o-color-badge-info: #373188;
@@ -1166,9 +1168,12 @@ html[data-customer][dir='rtl'] {
 /* Accueil strip: overdue customer invoices. */
 .design-strip {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mo-s-3);
   align-items: center;
   min-block-size: 52px;
-  padding: 8px 18px;
+  padding: var(--mo-s-3) var(--mo-s-5);
   border: 1px solid var(--design-rule);
   border-radius: var(--design-radius);
   background: var(--design-sheet);
@@ -1180,14 +1185,9 @@ html[data-customer][dir='rtl'] {
   background: var(--mo-danger-bg);
   color: var(--mo-danger-ink);
 }
-.design-strip a {
-  display: flex;
-  align-items: center;
-  inline-size: 100%;
-  min-block-size: 44px;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.design-strip .o-btn {
+  min-block-size: var(--design-hit);
+  text-decoration: none;
 }
 .design-strip + * {
   margin-block-start: var(--design-gap);
@@ -1498,3 +1498,5 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   .tender-card .o-mp-card__title, .tender-card .o-mp-card__link { min-height: var(--design-hit); }
   .o-list-view:has(.tender-overview) .o-list__scroll { margin: var(--mo-s-2); }
 }
+
+[data-customer] .o-plan-strip__close { min-inline-size: 44px; min-block-size: 44px; }
