@@ -1,0 +1,72 @@
+// Only reviewed business tables may enter a copy. New tenant tables must be classified first.
+// Shared dictionaries (CGNC, plan tiers, official Marchés notices, etc.) stay in place.
+export const copyTables = `
+app.onboarding_flags app.vat_deduction_checkpoints
+activity_types ai_proposals attachement_lines attachements attendance_days attendance_sheets
+bank_accounts bank_balance_entries bank_deposit_lines bank_deposits bank_matches bank_statement_lines bank_statements
+batches cash_movements cash_registers chantiers company_drive_retention company_legal_details company_onboarding_metadata
+company_qualifications company_roles company_sectors company_storage contract_amendments contract_price_lines
+contract_receptions contract_term_sets contracts crm_lost_reasons crm_stages crm_tags customer_item_prices customers
+decompte_adjustments decompte_lines decomptes delivery_note_lines delivery_notes delivery_return_lines delivery_returns
+delivery_zones discount_limits document_counters document_date_guards drive_document_tags drive_document_versions
+drive_documents drive_folder_access drive_folders drive_tag_categories drive_tags employees expense_categories expenses
+files fiscal_periods fiscal_years guarantees import_refs inbox_item_files inbox_items invoice_holdbacks invoice_lines invoices
+item_barcodes item_costs item_sale_prices item_unit_conversions items ledger_account_rules ledger_accounts ledger_document_options
+ledger_entries ledger_item_natures ledger_journals ledger_line_accounts ledger_lines ledger_opening_vat ledger_settings
+ledger_source_events ledger_source_line_postings ledger_vat_settings_history ledger_vat_withholdings locations material_usages
+opportunities opportunity_tags payment_allocations payment_clock_suspensions payment_clocks payment_status_history payments
+price_list_rules price_lists product_steps production_runs products project_budget_lines project_budgets project_cost_lots
+project_lots project_tag_links project_tags project_task_assignees project_task_stages project_task_tag_links project_tasks
+projects purchase_order_lines purchase_orders quote_lines quotes receipt_lines receipts record_activities record_notes
+rep_scopes role_permissions run_step_totals sales_order_lines sales_orders service_orders site_request_lines site_requests
+step_events stock_levels stock_movements supplier_invoice_lines supplier_invoices suppliers tender_ai_proposals
+tender_history_entries tender_lots tender_notice_marks tender_price_lines tender_pv_revisions tender_reco_profiles
+tender_reco_terms tender_requirement_templates tender_requirements tenders text_checks timesheet_lines units vat_rates
+vat_returns worker_proposal_ids worker_proposals`
+  .trim()
+  .split(/\s+/);
+
+export const skippedTables = {
+  'Seats, access, personal subscriptions and devices': [
+    'memberships',
+    'enrolled_devices',
+    'chantier_members',
+    'record_followers',
+    'mail_member_prefs',
+    'tender_reco_alerts',
+    'tender_reco_visits',
+    'voice_chat_sessions',
+    'voice_consents',
+    'voice_name_clips',
+  ],
+  'Audit, security, usage and operational history': [
+    'audit_log',
+    'client_events',
+    'company_plan_events',
+    'company_plan_tier_events',
+    'drive_events',
+    'ledger_activations',
+    'ledger_period_events',
+    'ai_calls',
+    'ai_corrections',
+    'ai_tool_calls',
+    'ai_usage',
+  ],
+  'Raw import staging, queues and commercial leads': [
+    'import_jobs',
+    'import_job_rows',
+    'drive_purge_queue',
+    'mail_outbox',
+    'demo_requests',
+  ],
+  'Reset for the test company': [
+    'ai_budgets',
+    'ai_doc_switches',
+    'company_ai_doc_packs',
+    'mail_settings',
+    'company_file_keys',
+    'face_placeholders',
+    'app.test_companies',
+    'app.company_record_actors',
+  ],
+} as const;
