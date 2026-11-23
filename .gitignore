@@ -30,3 +30,6 @@ __pycache__/
 .hypothesis/
 *.egg-info/
 .venv/
+
+# Visual polish screenshots & temporary auth state (never committed)
+ui_polish_logs/

@@ -1,0 +1,109 @@
+# Mosaid UI Polish Checklist
+
+Visual polish tracker for `feat/erp-visual-polish`.
+Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are polished first and set the shared component and CSS standards for all subsequent screens.
+
+---
+
+## [PENDING] SCREEN-001: Ventes > Factures [GOLD STANDARD LIST] (/a/ventes/factures)
+- Page & list def: `web/src/apps/ventes/factures.list.ts`, `web/src/apps/ventes/factures.css`
+- Modals / dialogs: `web/src/apps/ventes/factures.new.tsx`, `web/src/apps/ventes/factures.dialog.tsx`
+- Shared list engine: `web/src/views/list/ListView.tsx`, `web/src/views/list/ListTable.tsx`, `web/src/views/list/list.css`, `web/src/views/list/widgets.tsx`, `web/src/views/ControlPanel.tsx`, `web/src/views/search/SearchBar.tsx`, `web/src/views/search/SearchPanel.tsx`, `web/src/views/dialog/Dialog.tsx`, `web/src/views/dialog/dialog.css`, `web/src/styles/customer.css`
+
+## [PENDING] SCREEN-002: Ventes > Facture Form [GOLD STANDARD FORM] (/a/ventes/factures/:recordId)
+- Page & form def: `web/src/apps/ventes/factures.form.ts`, `web/src/apps/ventes/factures.draft.ts`, `web/src/apps/ventes/factures.css`
+- Modals / dialogs / tabs: `web/src/apps/ventes/factures.avoir.tsx`, `web/src/apps/ventes/factures.exemption.tsx`, `web/src/apps/comptabilite/money.tsx`, `web/src/views/preview/DocumentPreview.tsx`
+- Shared form engine: `web/src/views/form/FormView.tsx`, `web/src/views/form/LinesEditor.tsx`, `web/src/views/form/Statusbar.tsx`, `web/src/views/form/Many2One.tsx`, `web/src/views/form/DateInput.tsx`, `web/src/views/form/widgets.tsx`, `web/src/views/form/form.css`, `web/src/views/chatter/Chatter.tsx`, `web/src/views/chatter/chatter.css`, `web/src/styles/customer.css`
+
+## [PENDING] SCREEN-003: Auth > Sign-in, PIN & Setup (/, /enrol)
+- Pages & modals: `web/src/auth/PasswordLoginPage.tsx`, `web/src/auth/FacePickerPage.tsx`, `web/src/auth/SetupPage.tsx`, `web/src/auth/PasswordResetPage.tsx`, `web/src/auth/RecoveryPage.tsx`, `web/src/auth/AuthCard.tsx`, `web/src/auth/PinField.tsx`, `web/src/auth/StepUpDialog.tsx`, `web/src/auth/AccessSheetDialog.tsx`, `web/src/auth/auth.css`, `web/src/auth/access-sheet.css`, `web/src/auth/welcome/WelcomeDialog.tsx`, `web/src/auth/welcome/welcome.css`
+
+## [PENDING] SCREEN-004: Shell, Navigation Rail, Header & App Grid (/apps)
+- Shell & navigation: `web/src/shell/Shell.tsx`, `web/src/shell/CustomerNav.tsx`, `web/src/shell/Navbar.tsx`, `web/src/shell/HomeGrid.tsx`, `web/src/shell/GlobalSearch.tsx`, `web/src/shell/ActivityMenu.tsx`, `web/src/shell/NoticeMenu.tsx`, `web/src/shell/shell.css`, `web/src/shell/global-search.css`, `web/src/shell/activity-records.css`, `web/src/shell/plan.css`, `web/src/styles/customer.css`, `web/src/styles/customer-layout.css`
+
+## [PENDING] SCREEN-005: Accueil > Tableau de bord (/a/accueil/accueil)
+- Page & panels: `web/src/apps/accueil/page.tsx`, `web/src/apps/accueil/ProfilePanel.tsx`, `web/src/apps/accueil/SalesPanel.tsx`, `web/src/apps/accueil/start.tsx`, `web/src/apps/accueil/accueil.css`, `web/src/voice-chat/TalkToSaid.tsx`, `web/src/voice-chat/voice-chat.css`, `web/src/onboarding/GuideEntry.tsx`, `web/src/onboarding/onboarding.css`
+
+## [PENDING] SCREEN-006: Ventes > Devis (List, Kanban, Calendar, Pivot, Graph, Activity & Form) (/a/ventes/devis)
+- List & views: `web/src/apps/ventes/devis.list.ts`, `web/src/apps/ventes/devis.kanban.ts`, `web/src/apps/ventes/devis.analysis.ts`, `web/src/apps/ventes/devis.form.ts`, `web/src/apps/ventes/QuoteGuideHint.tsx`, `web/src/views/kanban/KanbanView.tsx`, `web/src/views/kanban/kanban.css`, `web/src/views/calendar/CalendarView.tsx`, `web/src/views/calendar/calendar.css`, `web/src/views/pivot/PivotView.tsx`, `web/src/views/pivot/pivot.css`, `web/src/views/graph/GraphView.tsx`, `web/src/views/graph/graph.css`
+
+## [PENDING] SCREEN-007: Ventes > Bons de commande & À facturer (/a/ventes/commandes, /a/ventes/a-facturer, /a/ventes/livraisons-a-facturer)
+- Pages & dialogs: `web/src/apps/ventes/commandes.list.ts`, `web/src/apps/ventes/commandes.kanban.ts`, `web/src/apps/ventes/commandes.form.ts`, `web/src/apps/ventes/commandes.analysis.ts`, `web/src/apps/ventes/afacturer.ts`, `web/src/apps/ventes/livraison.dialog.tsx`, `web/src/apps/ventes/factures.dialog.tsx`
+
+## [PENDING] SCREEN-008: Ventes > Clients (Kanban, List & Form) (/a/ventes/clients)
+- Pages & panels: `web/src/apps/ventes/clients.list.ts`, `web/src/apps/ventes/clients.form.ts`, `web/src/apps/ventes/CustomerMailPanel.tsx`, `web/src/apps/ventes/wholesale/CustomerCreditPanel.tsx`, `web/src/apps/ventes/wholesale/CustomerPricesPanel.tsx`, `web/src/apps/ventes/wholesale/CustomerSalesPanel.tsx`, `web/src/apps/ventes/wholesale/wholesale.css`, `web/src/apps/ventes/wholesale/credit.css`
+
+## [PENDING] SCREEN-009: Ventes > Produits & Variantes (/a/ventes/produits, /a/ventes/variantes)
+- Pages & panels: `web/src/apps/ventes/produits.list.ts`, `web/src/apps/ventes/produits.form.ts`, `web/src/apps/ventes/wholesale/ProductSalePanel.tsx`, `web/src/apps/ventes/wholesale/packaging.lists.ts`
+
+## [PENDING] SCREEN-010: Ventes > Analyse & Configuration (/a/ventes/analyse-ventes, /a/ventes/parametres, /a/ventes/listes-prix, /a/ventes/limites-remise, /a/ventes/zones-livraison, /a/ventes/alerte-credit)
+- Pages: `web/src/apps/ventes/analyse.ts`, `web/src/apps/ventes/parametres.ts`, `web/src/apps/ventes/configuration.ts`, `web/src/apps/ventes/wholesale/pricelists.ts`, `web/src/apps/ventes/wholesale/DiscountLimits.tsx`, `web/src/apps/ventes/wholesale/RepScopes.tsx`, `web/src/apps/ventes/wholesale/ZonesPage.tsx`, `web/src/apps/ventes/wholesale/CreditSettings.tsx`, `web/src/apps/ventes/wholesale/MesClients.tsx`, `web/src/views/settings/SettingsPage.tsx`, `web/src/views/settings/settings.css`
+
+## [PENDING] SCREEN-011: Comptabilité > Tableau de bord (/a/comptabilite/tableau-de-bord)
+- Page: `web/src/apps/comptabilite/dashboard.tsx`, `web/src/apps/comptabilite/comptabilite.css`
+
+## [PENDING] SCREEN-012: Comptabilité > Factures, Avoirs & Paiements clients (/a/comptabilite/factures, /a/comptabilite/avoirs, /a/comptabilite/paiements)
+- Pages & modals: `web/src/apps/comptabilite/clients.ts`, `web/src/apps/comptabilite/money.tsx`, `web/src/apps/comptabilite/money.css`, `web/src/apps/comptabilite/payment.new.tsx`
+
+## [PENDING] SCREEN-013: Comptabilité > Factures fournisseurs, Remboursements, Paiements & Hors délai (/a/comptabilite/factures-fournisseurs, /a/comptabilite/paiements-fournisseurs, /a/comptabilite/factures-hors-delai)
+- Pages & dialogs: `web/src/apps/comptabilite/fournisseurs.ts`, `web/src/apps/comptabilite/bills.dialogs.tsx`, `web/src/apps/comptabilite/hors-delai.tsx`
+
+## [PENDING] SCREEN-014: Comptabilité > Portefeuille, Remises, Rapprochement & Relevé client (/a/comptabilite/portefeuille, /a/comptabilite/remises, /a/comptabilite/rapprocher, /a/comptabilite/releve-client)
+- Pages: `web/src/apps/comptabilite/portefeuille.tsx`, `web/src/apps/comptabilite/portfolio.css`, `web/src/apps/comptabilite/remises.tsx`, `web/src/apps/comptabilite/bank-statements.tsx`, `web/src/apps/comptabilite/releve.tsx`
+
+## [PENDING] SCREEN-015: Comptabilité > Rapports, Taxes & Paramètres (/a/comptabilite/balance-clients, /a/comptabilite/balance-fournisseurs, /a/comptabilite/rapport-taxes, /a/comptabilite/taxes, /a/comptabilite/parametres)
+- Pages & dialogs: `web/src/apps/comptabilite/rapports.tsx`, `web/src/apps/comptabilite/configuration.ts`, `web/src/apps/comptabilite/taxes.dialogs.tsx`
+
+## [PENDING] SCREEN-016: Achats > Demandes de prix, Bons de commande & Analyse (/a/achats/demandes, /a/achats/bons, /a/achats/receptions, /a/achats/analyse)
+- Pages & dialogs: `web/src/apps/achats/commandes.list.ts`, `web/src/apps/achats/commandes.form.ts`, `web/src/apps/achats/kpis.tsx`, `web/src/apps/achats/facture.tsx`, `web/src/apps/achats/receptions.tsx`, `web/src/apps/achats/analyse.ts`, `web/src/apps/achats/achats.css`
+
+## [PENDING] SCREEN-017: Inventaire > Vue d'ensemble (/a/inventaire/apercu)
+- Page: `web/src/apps/inventaire/overview.tsx`, `web/src/apps/inventaire/inventaire.css`
+
+## [PENDING] SCREEN-018: Inventaire > Réceptions, Livraisons, Retours, Transferts & Rebut (/a/inventaire/receptions, /a/inventaire/livraisons, /a/inventaire/retours, /a/inventaire/interne, /a/inventaire/rebut)
+- Pages & dialogs: `web/src/apps/inventaire/receptions.tsx`, `web/src/apps/inventaire/livraisons.tsx`, `web/src/apps/inventaire/retours.tsx`, `web/src/apps/inventaire/transferts.tsx`, `web/src/apps/inventaire/reassort.dialog.tsx`
+
+## [PENDING] SCREEN-019: Inventaire > Stock, Emplacements, Historique & Entrepôts (/a/inventaire/stock, /a/inventaire/emplacements, /a/inventaire/historique, /a/inventaire/reassort, /a/inventaire/entrepots)
+- Pages: `web/src/apps/inventaire/stock.tsx`, `web/src/apps/inventaire/configuration.ts`, `web/src/apps/inventaire/inventaire.css`
+
+## [PENDING] SCREEN-020: Fabrication > Ordres de fabrication, Consommations & Atelier (/a/fabrication/ordres, /a/fabrication/consommations, /a/fabrication/atelier, /a/fabrication/fiches)
+- Pages: `web/src/apps/fabrication/ordres.tsx`, `web/src/apps/fabrication/apercu.tsx`, `web/src/apps/fabrication/consommations.tsx`, `web/src/apps/fabrication/produits.tsx`, `web/src/apps/fabrication/configuration.ts`, `web/src/apps/fabrication/fabrication.css`
+
+## [PENDING] SCREEN-021: CRM > Pipeline, Activités, Prévision & Configuration (/a/crm/pipeline, /a/crm/mes-activites, /a/crm/prevision, /a/crm/analyse, /a/crm/etapes)
+- Pages: `web/src/apps/crm/board.tsx`, `web/src/apps/crm/opportunities.tsx`, `web/src/apps/crm/config.tsx`, `web/src/apps/crm/ui.tsx`, `web/src/apps/crm/crm.css`, `web/src/views/kanban/DragBoard.tsx`, `web/src/views/kanban/dragboard.css`
+
+## [PENDING] SCREEN-022: Contacts > Contacts & Fournisseurs (/a/contacts/contacts, /a/contacts/fournisseurs)
+- Pages: `web/src/apps/contacts/screens.ts`, `web/src/apps/contacts/config.ts`
+
+## [PENDING] SCREEN-023: Documents > Drive, Inspecteur, Pièces & Espaces (/a/documents/documents, /a/documents/pieces, /a/documents/espaces, /a/documents/etiquettes, /a/documents/parametres)
+- Pages & inspector: `web/src/apps/documents/DrivePage.tsx`, `web/src/apps/documents/Inspector.tsx`, `web/src/apps/documents/RecordDocuments.tsx`, `web/src/apps/documents/espaces.tsx`, `web/src/apps/documents/etiquettes.tsx`, `web/src/apps/documents/documents.css`, `web/src/apps/documents/record-documents.css`
+
+## [PENDING] SCREEN-024: Projet > Projets, Tableau de tâches, Feuilles de temps & Analyse (/a/projet/projets, /a/projet/mes-taches, /a/projet/taches, /a/projet/feuilles, /a/projet/analyse)
+- Pages: `web/src/apps/projets/projects.tsx`, `web/src/apps/projets/board.tsx`, `web/src/apps/projets/tasks.tsx`, `web/src/apps/projets/timesheets.tsx`, `web/src/apps/projets/bilan.tsx`, `web/src/apps/projets/config.tsx`, `web/src/apps/projets/ui.tsx`, `web/src/apps/projets/projets.css`
+
+## [PENDING] SCREEN-025: Marchés > Appels d'offres, Avis publiés & Recommandés (/a/marches/appels-offres, /a/marches/avis, /a/marches/recommandes)
+- Pages & panels: `web/src/apps/marches/tenders.tsx`, `web/src/apps/marches/notices.tsx`, `web/src/apps/marches/reco.tsx`, `web/src/apps/marches/dialogs.tsx`, `web/src/apps/marches/panels.tsx`, `web/src/apps/marches/marches.css`, `web/src/apps/marches/notices.css`, `web/src/apps/marches/reco.css`
+
+## [PENDING] SCREEN-026: Marchés > Contrats, Cautions, Décomptes, Paiements, Échéances & Analyse (/a/marches/contrats, /a/marches/cautions, /a/marches/decomptes, /a/marches/paiements, /a/marches/echeances, /a/marches/analyse, /a/marches/configuration)
+- Pages: `web/src/apps/marches/contracts.tsx`, `web/src/apps/marches/contract-panels.tsx`, `web/src/apps/marches/dossier.tsx`, `web/src/apps/marches/guarantees.tsx`, `web/src/apps/marches/decomptes.tsx`, `web/src/apps/marches/payments.tsx`, `web/src/apps/marches/next.tsx`, `web/src/apps/marches/analyse.tsx`, `web/src/apps/marches/analyse.css`, `web/src/apps/marches/config.tsx`, `web/src/apps/marches/ai-costs.tsx`
+
+## [PENDING] SCREEN-027: Vérification > En attente & Historique (/a/verification/attente, /a/verification/historique)
+- Pages: `web/src/apps/verification/pages.tsx`, `web/src/apps/verification/review.tsx`, `web/src/apps/verification/tender.tsx`, `web/src/apps/verification/contract.tsx`, `web/src/apps/verification/verification.css`
+
+## [PENDING] SCREEN-028: Chantiers > Chantiers, Sur le chantier & Demandes (/a/chantiers/chantiers, /a/chantiers/terrain, /a/chantiers/demandes)
+- Pages: `web/src/apps/chantiers/chantiers.tsx`, `web/src/apps/chantiers/terrain.tsx`, `web/src/apps/chantiers/requests.tsx`, `web/src/apps/chantiers/panels.tsx`, `web/src/apps/chantiers/store.tsx`, `web/src/apps/chantiers/ui.tsx`, `web/src/apps/chantiers/chantiers.css`
+
+## [PENDING] SCREEN-029: Employés > Employés, Photos manquantes & Nouvel employé (/a/employes/employes, /a/employes/photo-manquante, /a/employes/nouveau)
+- Pages: `web/src/apps/employes/screens.ts`, `web/src/apps/employes/new.tsx`, `web/src/apps/employes/photo.tsx`, `web/src/apps/employes/wage.tsx`
+
+## [PENDING] SCREEN-030: Pointage > Appel, À valider, Journaliers & Mois (/a/pointage/appel, /a/pointage/a-valider, /a/pointage/journaliers, /a/pointage/mois)
+- Pages: `web/src/apps/pointage/rollcall.tsx`, `web/src/apps/pointage/office.tsx`, `web/src/apps/pointage/journalier.tsx`, `web/src/apps/pointage/correct.tsx`, `web/src/apps/pointage/ui.tsx`, `web/src/apps/pointage/pointage.css`
+
+## [PENDING] SCREEN-031: Boîte de réception & Poste de travail (/a/inbox/boite, /a/poste/travail)
+- Pages: `web/src/apps/inbox/pages.tsx`, `web/src/apps/inbox/item.tsx`, `web/src/apps/inbox/upload.tsx`, `web/src/apps/inbox/inbox.css`, `web/src/apps/poste/poste.tsx`, `web/src/apps/poste/poste.css`
+
+## [PENDING] SCREEN-032: Paramètres > Général, Utilisateurs, Rôles, Appareils, Sociétés & IA (/a/parametres/general, /a/parametres/utilisateurs, /a/parametres/roles, /a/parametres/appareils, /a/parametres/societes)
+- Pages & dialogs: `web/src/apps/parametres/general.tsx`, `web/src/apps/parametres/users.ts`, `web/src/apps/parametres/new-person.tsx`, `web/src/apps/parametres/person-edit.tsx`, `web/src/apps/parametres/people-dialogs.tsx`, `web/src/apps/parametres/roles.tsx`, `web/src/apps/parametres/rights.tsx`, `web/src/apps/parametres/devices.ts`, `web/src/apps/parametres/enrolments.ts`, `web/src/apps/parametres/company.ts`, `web/src/apps/parametres/company-metadata.tsx`, `web/src/apps/parametres/notifications.tsx`, `web/src/apps/parametres/voice.tsx`, `web/src/apps/parametres/parametres.css`, `web/src/apps/parametres/voice.css`
+
+## [PENDING] SCREEN-033: Profil, Abonnement & Premiers pas (/profil, /abonnement, /premiers-pas)
+- Pages: `web/src/shell/ProfilePage.tsx`, `web/src/plan/PlanShell.tsx`, `web/src/onboarding/GuidePage.tsx`, `web/src/onboarding/onboarding.css`, `web/src/shell/plan.css`
