@@ -24,7 +24,9 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Verified: FR & AR at 1440x900, 1024x768, 375x812; zero console/network errors, zero overflow, zero small tap targets, `lint` & 32 auth/styles tests green.
 - Pages & modals: `web/src/auth/PasswordLoginPage.tsx`, `web/src/auth/FacePickerPage.tsx`, `web/src/auth/SetupPage.tsx`, `web/src/auth/PasswordResetPage.tsx`, `web/src/auth/RecoveryPage.tsx`, `web/src/auth/AuthCard.tsx`, `web/src/auth/PinField.tsx`, `web/src/auth/StepUpDialog.tsx`, `web/src/auth/AccessSheetDialog.tsx`, `web/src/auth/auth.css`, `web/src/auth/access-sheet.css`, `web/src/auth/welcome/WelcomeDialog.tsx`, `web/src/auth/welcome/welcome.css`
 
-## [PENDING] SCREEN-004: Shell, Navigation Rail, Header & App Grid (/apps)
+## [DONE] SCREEN-004: Shell, Navigation Rail, Header & App Grid (/apps)
+- Summary: Expanded the App Grid to fill the workspace cleanly (6x3 balanced desktop grid, 2-column phone grid) with crisp hover borders, Outfit 800 header titles, semibold active rail links, and zero wasted right-hand margin.
+- Verified: FR & AR at 1440x900, 1024x768, 375x812 + Global Search dialog; zero console/network errors, zero overflow, zero small tap targets, `lint` & 42 shell/global-search tests green.
 - Shell & navigation: `web/src/shell/Shell.tsx`, `web/src/shell/CustomerNav.tsx`, `web/src/shell/Navbar.tsx`, `web/src/shell/HomeGrid.tsx`, `web/src/shell/GlobalSearch.tsx`, `web/src/shell/ActivityMenu.tsx`, `web/src/shell/NoticeMenu.tsx`, `web/src/shell/shell.css`, `web/src/shell/global-search.css`, `web/src/shell/activity-records.css`, `web/src/shell/plan.css`, `web/src/styles/customer.css`, `web/src/styles/customer-layout.css`
 
 ## [PENDING] SCREEN-005: Accueil > Tableau de bord (/a/accueil/accueil)

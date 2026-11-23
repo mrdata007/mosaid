@@ -2240,4 +2240,59 @@ html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primar
   }
 }
 
+/* ============================================================================
+   Shell, Navigation Rail, Header & App Grid Polish (SCREEN-004)
+   ============================================================================ */
+[data-customer] .design-heading strong {
+  font-family: Outfit, var(--design-font);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+[data-customer] :lang(ar) .design-heading strong {
+  font-family: var(--design-font);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+[data-customer] .design-destinations a[aria-current],
+[data-customer] .design-rail-foot a[aria-current] {
+  font-weight: 600;
+}
+[data-customer] .o-home {
+  scrollbar-gutter: auto;
+}
+[data-customer] .o-apps {
+  inline-size: 100%;
+  max-inline-size: none;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr));
+  gap: var(--mo-s-4);
+  padding: var(--mo-s-4) 0 var(--mo-s-7);
+}
+[data-customer] .o-app {
+  block-size: auto;
+  min-block-size: 112px;
+  padding: var(--mo-s-4);
+  border-radius: var(--design-card-radius);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+[data-customer] .o-app:hover {
+  border-color: var(--design-accent);
+  background: var(--design-sheet);
+}
+[data-customer] .o-app__caption {
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (width < 48em) {
+  [data-customer] .o-apps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mo-s-3);
+    padding: var(--mo-s-3) 0 var(--mo-s-6);
+  }
+  [data-customer] .o-app {
+    min-block-size: 104px;
+    padding: var(--mo-s-3);
+  }
+}
+
+
 
