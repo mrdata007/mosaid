@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 16 open · 9 fixed · 19 blocked.
+Bug dispositions: 15 open · 10 fixed · 19 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -577,7 +577,7 @@ Blocked Notes: The saved return on the invoiced delivery was refused with 409 (r
 
 <a id="bug-029"></a>
 
-## [OPEN] BUG-029: POST /v1/op/items.save 400 when saving Produits
+## [FIXED] BUG-029: POST /v1/op/items.save 400 when saving Produits
 
 **Screen** Ventes / Produits
 
@@ -592,6 +592,10 @@ Blocked Notes: The saved return on the invoiced delivery was refused with 409 (r
 **Actual** Une erreur est survenue. Réessayez.
 
 **Network and console** POST /v1/op/items.save 400 | Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+Fix Summary:
+Product detail now uses the stock detail for its exact ID. Its base unit is read-only when the visible stock balance or movement history establishes that it has been used. Unused items retain the unit picker.
+Changing WOOD from piece to box previously returned 400. The repaired form explained the locked unit, saved a product-name edit and retained it after reload. The local browser recorded zero errors and 100 relevant tests passed.
 
 <a id="bug-030"></a>
 

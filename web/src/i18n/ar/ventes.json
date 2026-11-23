@@ -435,6 +435,7 @@
     "kanbanStock": "في المخزون: {{qty}} {{unit}}"
   },
   "produitForm": {
+    "unitLocked": "لا يمكن تغيير وحدة القياس بعد تسجيل حركة مخزون.",
     "nameLabel": "اسم المنتج",
     "name": "اسم المنتج",
     "namePlaceholder": "مثلاً: برغر بالجبن",
