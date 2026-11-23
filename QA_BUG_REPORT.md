@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 36 open · 4 fixed · 4 blocked.
+Bug dispositions: 35 open · 5 fixed · 4 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -177,7 +177,7 @@ The regression failed before the change. All 48 relevant tests, typechecks, lint
 
 <a id="bug-009"></a>
 
-## [OPEN] BUG-009: Opening a new import requests a nonexistent job and receives HTTP 404
+## [FIXED] BUG-009: Opening a new import requests a nonexistent job and receives HTTP 404
 
 **Screen** Import wizard on customer, supplier, article, stock and employee lists
 
@@ -192,6 +192,10 @@ The regression failed before the change. All 48 relevant tests, typechecks, lint
 **Actual** The file picker opens. The app first fetches a fresh UUID from imports.get and treats its 404 as a new job.
 
 **Network and console** POST /v1/op/imports.get 404 | Failed to load resource: the server responded with a status of 404 (Not Found)
+
+Fix Summary:
+Reserved import URLs now skip the resume lookup until a file is submitted. Existing uploaded jobs still reopen by ID.
+A local CSV with one Fès customer survived reloads before upload, after upload and after validation. The same ID was retained, the dry run found one valid row, and the browser recorded zero errors.
 
 <a id="bug-010"></a>
 
