@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 29 open · 8 fixed · 7 blocked.
+Bug dispositions: 28 open · 8 fixed · 8 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -322,7 +322,7 @@ Blocked Notes: The stock_opening upload returned 200 on the paced local retest. 
 
 <a id="bug-016"></a>
 
-## [OPEN] BUG-016: Owner recovery returns 401 after requesting a replacement email code
+## [BLOCKED] BUG-016: Owner recovery returns 401 after requesting a replacement email code
 
 **Screen** Session / Owner account recovery
 
@@ -337,6 +337,8 @@ Blocked Notes: The stock_opening upload returned 200 on the paced local retest. 
 **Actual** The second start showed code entry. Submitting the most recently captured mail value returned 401, and the PIN setup did not open.
 
 **Network and console** POST /v1/web/recovery/start 200. POST /v1/web/recovery/finish 401. Chromium recorded Failed to load resource: 401.
+
+Blocked Notes: The local sender delivered a distinct replacement code. Submitting it returned 200, and PIN setup survived a reload with zero browser errors. The original 401 could not be reproduced with a confirmed new delivery.
 
 <a id="bug-017"></a>
 
