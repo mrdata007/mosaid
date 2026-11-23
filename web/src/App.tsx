@@ -3,6 +3,7 @@
 import { RouterProvider } from 'react-router';
 import { lazy, useState } from 'react';
 import { createAppRouter } from './router';
+import { WelcomeGate } from './auth/welcome/WelcomeGate';
 import { ShellConfigProvider, type ViewRenderers } from './shell/context';
 import './views/dialog/dialog.css';
 // view CSS is shared between the lazy view chunks (pager, buttons, tags): loaded once, up front,
@@ -38,6 +39,7 @@ export function App() {
   const [router] = useState(createAppRouter);
   return (
     <ShellConfigProvider views={VIEWS}>
+      <WelcomeGate router={router} />
       <RouterProvider router={router} />
     </ShellConfigProvider>
   );

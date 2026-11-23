@@ -119,6 +119,7 @@
     "tasks_other": "{{count}} tâches ouvertes"
   },
   "create": {
+    "readOnly": "Vous pouvez consulter les projets. Une personne autorisée à gérer les projets peut en créer un.",
     "title": "Créer un projet",
     "placeholder": "par ex. Cuisine villa",
     "submit": "Créer un projet",

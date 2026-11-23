@@ -4,6 +4,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e/replica',
+  snapshotPathTemplate: '{testDir}/../__screenshots__/replica/{testFileName}/{arg}-{projectName}{ext}',
   outputDir: './test-results/replica',
   reporter: [['list']],
   workers: 1,

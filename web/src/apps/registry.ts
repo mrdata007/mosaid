@@ -7,6 +7,7 @@ import type { ActivityViewDef, AggregateViewDef, CalendarViewDef } from '../view
 import type { KanbanViewDef } from '../views/kanban/types';
 import type { ListViewDef } from '../views/list/types';
 import type { SettingsDef } from '../views/settings/types';
+import { showStubs } from '../views/replica';
 import { grants, type PermissionCode } from './permissions';
 import { INVENTAIRE } from './inventaire/app';
 import { PROJET } from './projets/app';
@@ -84,10 +85,18 @@ export interface ActionDef {
   /** A screen of its own instead of views (e.g. the Comptabilité home cards, C-01). */
   page?: ComponentType;
   /**
+   * The action exists in the replica build only: in the pilot build it is unreachable even by URL (findAction answers null,
+   * the route goes home). The Comptabilité stubs, among them the accountant's ledger screens, which open only after the
+   * accountant's review (Codex re-review finding 6).
+   */
+  replicaOnly?: true;
+  /**
    * The query string the action opens with when the URL has none (e.g. "g=customer": the reference's
    * group-by facet "Client" on V-16). Applied once on entry; removing the facet afterwards keeps it removed.
    */
   initialQuery?: string;
+  /** Opening filters for the owner when the URL has no explicit filters. */
+  ownerFilters?: string[];
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */
@@ -106,6 +115,10 @@ export interface AppDef {
   actions: Record<string, ActionDef>;
   /** Loads the app's screens on first use: one lazy chunk per app (bundle budget, W10b-8). */
   loadScreens?: () => Promise<AppScreens>;
+  /** Small entry points for pages that can render without the rest of their app. */
+  screenLoaders?: Record<string, () => Promise<AppScreens>>;
+  /** Customer forms give the next task one primary button and move destructive actions into Actions. */
+  recordActionMenu?: boolean;
 }
 
 const sales = (titleKey: LabelKey, views: ViewType[] = []): ActionDef => ({ titleKey, needs: ['sales.view'], views });
@@ -115,6 +128,7 @@ const configList = (titleKey: LabelKey): ActionDef => ({ titleKey, needs: ['sale
 
 export const VENTES: AppDef = {
   id: 'ventes',
+  recordActionMenu: true,
   nameKey: 'ventes:app',
   icon: 'sales',
   hue: 'indigo',
@@ -219,7 +233,7 @@ export const VENTES: AppDef = {
   ],
   loadScreens: () => import('./ventes/screens').then((m) => m.SCREENS),
   actions: {
-    devis: sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
+    devis: { ...sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']), ownerFilters: [] },
     // V-05: same views as the Devis (calendar on orders.calendar since verdict V4 Brief B)
     commandes: sales('ventes:commandes.title', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
     equipes: sales('ventes:menu.equipes'),
@@ -280,10 +294,13 @@ export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'n
 // ---- Comptabilité (catalogue comptabilite.md C-00 … C-77; plan §7 W3) ---------------------------------------
 // Live: the home cards (accounting.dashboard), customer invoices / credit notes / payments, vendor bills /
 // refunds / supplier payments, suppliers, customers (the Ventes screens), Paramètres (owner switches) and
-// Taxes (vat.rates). Everything the database lacks (ledger, journals, reports, reconciliation, follow-ups,
-// expenses, banks) is a stub of the replica build (the "not built" page there), absent from the pilot build.
+// Taxes (vat.rates). The CGNC general ledger backend (0300-0314) is live via API, while its accountant web
+// screens (plan-comptable, journaux, pieces, ecritures, verrouillage, bilan, compte-resultat, grand-livre,
+// balance-generale, rapport-journal, livre-tiers) and other not-yet-built screens stay hidden in pilot/prod
+// builds (`replicaOnly: true` on the menu entry AND the action, so not reachable by URL either; decided: they open
+// only after the accountant's review) and show the "not built" stub page in replica mode.
 const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] = [], refViews?: ViewType[]): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
-/** Replica-only menu entries and their "not built" actions (no data in the database; gaps C-00). */
+/** Replica-only menu entries and their "not built" actions (hidden when stubs=false; gaps C-00). */
 const COMPTA_STUBS = [
   'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'comptes-bancaires', 'produits-fournisseurs',
   'pieces', 'ecritures', 'transferts', 'analytiques', 'immobilisations', 'verrouillage',
@@ -324,9 +341,10 @@ export const COMPTABILITE: AppDef = {
       ch('h-analytique', [cs('modeles-distribution'), cs('comptes-analytiques'), cs('plans-analytiques')]),
     ]),
   ],
+  screenLoaders: { 'tableau-de-bord': () => import('./comptabilite/dashboard').then((m) => ({ 'tableau-de-bord': { page: m.ComptaDashboard } })) },
   loadScreens: () => import('./comptabilite/screens').then((m) => m.SCREENS),
   actions: {
-    ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, compta(`compta:menu.${id}` as LabelKey, [])])) as Record<string, ActionDef>),
+    ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, { ...compta(`compta:menu.${id}` as LabelKey, []), replicaOnly: true }])) as Record<string, ActionDef>),
     // C-01: one card per section the person may see (accounting.dashboard answers null for the others)
     'tableau-de-bord': { titleKey: 'compta:dashboard.title', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view'], views: [] },
     // C-10 / C-13: List · Kanban · Activity in the reference (kanban / activity: not built)
@@ -371,6 +389,7 @@ const PO_VIEWS: ViewType[] = ['list', 'kanban', 'pivot', 'graph', 'calendar', 'a
 
 export const ACHATS: AppDef = {
   id: 'achats',
+  recordActionMenu: true,
   nameKey: 'achats:app',
   icon: 'purchases',
   hue: 'violet',
@@ -517,9 +536,11 @@ export function visibleApps(apps: readonly AppDef[], granted: ReadonlySet<string
   return apps.filter((a) => grantsApp(granted, a) && firstAction(a, granted) !== null);
 }
 
-export function findAction(apps: readonly AppDef[], appId: string, actionId: string): { app: AppDef; action: ActionDef } | null {
+/** The app and action of a route; null for an unknown one, and for a replica-only action outside the replica build. */
+export function findAction(apps: readonly AppDef[], appId: string, actionId: string, stubs = showStubs()): { app: AppDef; action: ActionDef } | null {
   const app = apps.find((a) => a.id === appId);
   const action = app && Object.hasOwn(app.actions, actionId) ? app.actions[actionId] : undefined;
+  if (action?.replicaOnly && !stubs) return null;
   return app && action ? { app, action } : null;
 }
 

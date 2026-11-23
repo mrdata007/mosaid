@@ -21,8 +21,8 @@ test('3. lock a company -> the customer app shows the blocked screen -> unlock',
   await expect(status).toContainText('Suspendue');
   await expect(toolbar.getByRole('button', { name: 'Suspendre' })).toHaveCount(0);
 
-  // the customer app, reloaded: the lock page replaces the shell
-  await customer.page.reload();
+  // The setup guide remains available during a lock. Open the signed-in home to check the protected shell.
+  await customer.page.goto('/a/accueil/accueil');
   await expect(customer.page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeVisible();
   await expect(customer.page.locator('#app')).toHaveCount(0);
 

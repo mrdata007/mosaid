@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { chatterServer, DEMO_ACTIVITY_TYPES } from '../../../apps/chatter-fixtures';
-import { DEMO_USER_ID } from '../../../apps/fixtures';
+import { DEMO_USER_ID, planFixtures } from '../../../apps/fixtures';
 import { aggregateFixture, answerAggregate, calendarFixture, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -44,7 +44,7 @@ const QUOTES = demoQuotes();
 
 function renderView(path: string, ops: FixtureEntry[] = []) {
   const base = [quotesFixture(QUOTES), aggregateFixture(QUOTES), calendarFixture(QUOTES)].filter((b) => !ops.some((o) => o.op === b.op));
-  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), ...base, ...ops], {
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), ...planFixtures(), ...base, ...ops], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -69,13 +69,13 @@ afterEach(() => vi.useRealTimers());
 const cellText = (n: number) => new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(n / 100).map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.value)).join('');
 
 describe('pivot (W14)', () => {
-  it('rows = months, column Total, measure Total: every number is the server answer (Mes devis applied)', async () => {
+  it('rows = months, column Total, measure Total: every number is the server answer (all visible quotes)', async () => {
     const { calls } = renderView('/a/ventes/devis?view=pivot');
     const table = await screen.findByRole('table');
-    const sums = answerAggregate(QUOTES, { rows: 'month', filters: ['mine'] });
+    const sums = answerAggregate(QUOTES, { rows: 'month', filters: [] });
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
     expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
-    expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: ['mine'] });
+    expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: [] });
     expect(screen.queryByRole('note')).toBeNull();
   });
 

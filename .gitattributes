@@ -1,1 +1,3 @@
 *.sql text eol=lf
+# Preserve the OASIS distribution byte-for-byte, including whitespace in its notices.
+api/src/einvoice/schemas/**/*.xsd -whitespace

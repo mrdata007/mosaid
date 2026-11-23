@@ -16,6 +16,7 @@ import {
   vatRates,
   type OpOutput,
 } from '@erp/contract';
+import { QuoteGuideHint } from './QuoteGuideHint';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
@@ -223,6 +224,7 @@ export function quoteSmartButtons(r: Quote): SmartButton[] {
 }
 
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
+  newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
   notice: QuoteCreditAlert,
@@ -241,10 +243,10 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     return p ? quoteFromPrefill(base, p) : null;
   },
   validate(d) {
-    const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
+    const e: ReturnType<FormDef<Quote, QuoteDraft>['validate']> = {};
     if (!d.customer) e.customer = 'required';
     if (d.lines.length === 0) e.lines = 'noLines';
-    else if (d.lines.some((l) => parseQty(l.qty) === null)) e.lines = 'invalidNumber';
+    else if (d.lines.some((l) => (parseQty(l.qty) ?? 0) <= 0)) e.lines = 'positiveQuantity';
     else if (d.lines.some((l) => parseMoney(l.price) === null)) e.lines = 'invalidAmount';
     else if (d.lines.some((l) => parsePercentBp(l.discount) === 'invalid')) e.lines = 'invalidNumber';
     else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';
@@ -288,6 +290,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     const preview = a('preview', { opens: 'preview' });
     const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
     const cancel = a('cancel', {
+      destructive: true,
       confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
       reloadOnDecided: true,
       needs: MANAGE,
@@ -399,7 +402,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         useEnterText: scanInto<LineDraft>((l, hit) => newItem(l, hit.item, hit.unitId)),
       },
       { id: 'description', labelKey: 'ventes:devisForm.line.description', widget: 'char', get: (l) => l.description, set: (l, v) => edited(l, { description: String(v) }) },
-      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
+      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', positive: true, width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
       {
         id: 'unit',
         labelKey: 'ventes:devisForm.line.unit',

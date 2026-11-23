@@ -1,0 +1,73 @@
+.mo-welcome {
+  inline-size: min(34rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  padding: clamp(1.25rem, 5vw, 3rem);
+  border: 0;
+  border-radius: 1.5rem;
+  color: #fff;
+  background: var(--design-banner, linear-gradient(115deg, #5541d6, #1c1466));
+  box-shadow: 0 1.5rem 4rem #140e5a66;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mo-welcome::backdrop {
+  background: #140e5a85;
+}
+
+.mo-welcome__intro {
+  animation: mo-welcome-reveal 700ms ease-out both;
+}
+
+.mo-welcome .mo-mascot {
+  max-inline-size: 100%;
+  margin-inline-start: 1.5rem;
+}
+
+.mo-welcome h1 {
+  margin-block: 0.5rem;
+  font-size: clamp(1.75rem, 6vw, 3rem);
+  line-height: 1.2;
+}
+
+.mo-welcome p {
+  margin-block: 0;
+  font-size: clamp(1rem, 4vw, 1.35rem);
+}
+
+.mo-welcome__action {
+  min-inline-size: min(8rem, 100%);
+  min-block-size: 44px;
+  margin-block-start: 1.5rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  color: #22176c;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mo-welcome__action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+@keyframes mo-welcome-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-welcome__intro {
+    animation: none;
+  }
+}

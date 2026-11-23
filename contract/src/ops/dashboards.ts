@@ -18,7 +18,7 @@ export type DashboardConflictBody = z.infer<typeof DashboardConflict>;
 export const DashboardState = z.strictObject({
   activeId: z.uuid(),
   dashboards: z.array(z.strictObject({
-    id: z.uuid(), name, icon: DashboardIcon.nullable(), position: z.number().int().nonnegative(),
+    id: z.uuid(), name, defaultName: z.boolean().optional(), icon: DashboardIcon.nullable(), position: z.number().int().nonnegative(),
     layout: DashboardLayout, version, defaultPresentation: z.boolean(),
   })).min(1).max(10),
 });

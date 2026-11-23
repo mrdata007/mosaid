@@ -67,7 +67,7 @@ describe('form: read and states', () => {
 
   it.each([
     // pilot build: stubs (Envoyer par e-mail, PRO FORMA, Créer une facture) are not drawn
-    ['sent', 'Envoyé', ['Confirmer', 'Aperçu', 'Annuler']],
+    ['sent', 'Envoyé', ['Confirmer', 'Aperçu']],
     // cancelled: read-only, no "Mettre en devis" (Fable task D)
     ['cancelled', 'Annulé', ['Aperçu']],
     ['accepted', 'Bon de commande', ['Aperçu']],
@@ -130,6 +130,17 @@ describe('form: editing', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
     expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-12-20' });
+  });
+
+  it.each(['-1', '0'])('rejects quote quantity %s before sending the lines', async (value) => {
+    const { user, calls } = renderForm(path());
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, value);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.some((a) => a.textContent?.includes('La quantité doit être supérieure à zéro'))).toBe(true);
+    expect(calls('quotes.update')).toHaveLength(0);
   });
 
   it('invalid amount and empty lines are refused before sending', async () => {
@@ -261,7 +272,7 @@ describe('form: actions', () => {
       const { user, calls } = renderForm(path());
       await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
-      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Confirmer', 'Aperçu', 'Annuler']);
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Confirmer', 'Aperçu']);
       await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
       await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
       expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
@@ -281,7 +292,8 @@ describe('form: actions', () => {
     it('sent -> Annuler asks in a dialog, then quotes.cancel', async () => {
       const { user, calls, server } = renderForm(path(), [demoQuote('sent')]);
       await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
-      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
       const dialog = await screen.findByRole('dialog', { name: 'Annuler le devis' });
       expect(calls('quotes.cancel')).toHaveLength(0);
       await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));

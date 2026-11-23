@@ -42,12 +42,16 @@
 
 .o-form-crumbs__row {
   display: flex;
+  max-inline-size: 100%;
   align-items: center;
   gap: var(--mo-s-1);
   block-size: var(--o-breadcrumb-current-line); /* the gear and the save / discard icons never make the line taller */
 }
 
 .o-form-crumbs__current {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--o-breadcrumb-current-font);
   line-height: var(--o-breadcrumb-current-line);
   color: var(--o-color-text);
@@ -56,6 +60,7 @@
 
 .o-form-dirty {
   display: inline-flex;
+  flex: none;
   visibility: hidden;
 }
 
@@ -806,4 +811,43 @@
 /* a smart button that opens a record (V5 "Factures 1", "Bons de commande 1") looks like the others */
 a.o-smart {
   text-decoration: none;
+}
+
+.o-form-view[data-task-menu] .o-form-crumbs__row {
+  block-size: auto;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+}
+.o-form-view[data-task-menu] .o-form-dirty:not([data-visible]) { display: none; }
+.o-form-view[data-task-menu] :is(.o-form-dirty__btn, .o-btn, .o-menu__item) {
+  min-inline-size: var(--design-hit);
+  min-block-size: var(--design-hit);
+}
+.o-form-view[data-task-menu] .o-form-crumbs__row .o-btn svg { inline-size: var(--o-icon); }
+.o-form-view[data-task-menu] [data-destructive] { color: var(--o-color-danger); }
+.o-form-view[data-action-labels] .o-form-crumbs__row {
+  block-size: auto;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.o-form-view[data-action-labels] .o-form-dirty:not([data-visible]) { display: none; }
+.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex: 1 1 auto; min-inline-size: 0; flex-wrap: wrap; gap: var(--mo-s-1); }
+.o-form-view[data-action-labels] .o-form-dirty__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mo-s-1);
+  inline-size: auto;
+  block-size: auto;
+  min-block-size: var(--design-hit);
+  padding-inline: var(--mo-s-2);
+  color: var(--o-color-link);
+  font: inherit;
+}
+.o-form-view[data-action-labels] :is(.o-field__input, .o-sheet__title-input):not(:focus):not([aria-invalid="true"]) {
+  border-block-end: var(--o-hairline) solid var(--o-color-border-strong);
+}
+@media (width < 48em) {
+  .o-form-view[data-action-labels] .o-lines { max-inline-size: 100%; overflow-x: auto; }
+  .o-form-view[data-action-labels] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
 }

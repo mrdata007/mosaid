@@ -1,6 +1,6 @@
 // Audit S2: the magnifier of the navbar opens a search by number or name. Each source is one existing list op, asked
 // only when the person may open its screen; a hit links to the record; a source that fails is left out.
-import { customersList, mePermissions, quotesList } from '@erp/contract';
+import { customersList, driveDocumentsList, mePermissions, opportunitiesList, quotesList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -9,6 +9,8 @@ import { createQueryClient } from '../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../api/transport';
 import { SessionGate } from '../../auth/SessionGate';
 import '../../i18n';
+import { crmServer, oppId } from '../../apps/crm/fixtures';
+import { DOCS, driveServer } from '../../apps/documents/fixtures';
 import { demoQuotes, quotesFixture } from '../../apps/ventes/fixtures';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider } from '../context';
@@ -59,9 +61,26 @@ describe('global search dialog', () => {
     expect(calls(quotesList.name).at(-1)?.search).toEqual({ field: 'number', text: 'DV-2026-0101' });
     // no partners.view: customers are not asked
     expect(calls(customersList.name)).toHaveLength(0);
+    expect(calls(opportunitiesList.name)).toHaveLength(0);
+    expect(calls(driveDocumentsList.name)).toHaveLength(0);
     await user.click(link);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\//));
     expect(screen.queryByRole('dialog', { name: 'Rechercher une fiche' })).toBeNull();
+  });
+
+  it('finds a visible opportunity and opens a document in its existing inspector', async () => {
+    const permissions = ['crm.view', 'drive.view'];
+    const { user } = renderHome(permissions, [
+      ...crmServer({ codes: permissions }).entries, ...driveServer({ permissions }).entries,
+    ]);
+    await openSearch(user);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Rechercher une fiche' }));
+    const box = dialog.getByRole('searchbox');
+    await user.type(box, 'Cuisine');
+    expect(await dialog.findByRole('link', { name: /Cuisine sur mesure/ })).toHaveAttribute('href', '/a/crm/pipeline/' + oppId(1));
+    await user.clear(box);
+    await user.type(box, 'fiscale');
+    expect(await dialog.findByRole('link', { name: /Attestation fiscale 2026/ })).toHaveAttribute('href', '/a/documents/documents?doc=' + DOCS.attestation);
   });
 
   it('says so when nothing matches, and waits for 2 characters before asking', async () => {

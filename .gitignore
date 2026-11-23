@@ -22,3 +22,11 @@ test-reports/
 
 # landing page reference screenshots (other sites) - never committed
 landing/.ref/
+
+# Python procurement service
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+.venv/

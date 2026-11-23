@@ -5,7 +5,7 @@
  * - No XML library at runtime; all text/attribute values pass through `escapeXml`.
  * - Never writes `cac:PaymentMeans` from allocations (only `cbc:DueDate` and stated `cac:PaymentTerms`).
  * - Refuses drafts/cancelled (`einvoice_not_posted`), opening balances (`einvoice_unsupported_kind`),
- *   and décompte holdbacks / VAT withheld at source (`einvoice_holdback_unsupported`).
+ *   and décompte holdbacks without a reconciled Art. 117 certificate (`einvoice_holdback_unsupported`).
  */
 
 import { DGI_PROFILE } from './profile.js';
@@ -127,6 +127,7 @@ function renderAllowance(
       tag(i2, 'cbc:ID', taxCategoryId(tax.vatRateBp, reason)),
       tag(i2, 'cbc:Percent', bpToPercent(tax.vatRateBp)),
     );
+    if (reason && tax.vatExemptionCode) out.push(tag(i2, 'cbc:TaxExemptionReasonCode', tax.vatExemptionCode));
     if (reason) out.push(tag(i2, 'cbc:TaxExemptionReason', reason));
     out.push(
       `${i2}<cac:TaxScheme>`,
@@ -162,8 +163,8 @@ function validateLineDiscount(line: EinvoiceLine, qty: string): void {
   }
 }
 
-function taxableBaseKey(rate: number, exemptionNote?: string | null): string {
-  return `${rate}/${taxCategoryId(rate, exemptionNote)}`;
+function taxableBaseKey(rate: number, exemptionNote?: string | null, exemptionCode?: string | null): string {
+  return JSON.stringify([rate, rate === 0 ? nonEmpty(exemptionCode) : null, rate === 0 ? nonEmpty(exemptionNote) : null]);
 }
 
 function renderParty(party: EinvoicePartyLegal, indent: string): string[] {
@@ -273,6 +274,7 @@ function renderTaxSubtotals(
     vatRateBp: number,
     catId: string,
     exemptionReason: string | null,
+    exemptionCode?: string | null,
   ): void => {
     out.push(`${indent}<cac:TaxSubtotal>`);
     out.push(tag(i1, 'cbc:TaxableAmount', centimesToDecimal(htCentimes), { currencyID: currency }));
@@ -281,6 +283,7 @@ function renderTaxSubtotals(
     out.push(tag(i2, 'cbc:ID', catId));
     out.push(tag(i2, 'cbc:Percent', bpToPercent(vatRateBp)));
     if (vatRateBp === 0 && catId === DGI_PROFILE.taxCategories.exempt && exemptionReason) {
+      if (exemptionCode) out.push(tag(i2, 'cbc:TaxExemptionReasonCode', exemptionCode));
       out.push(tag(i2, 'cbc:TaxExemptionReason', exemptionReason));
     }
     out.push(`${i2}<cac:TaxScheme>`);
@@ -301,10 +304,10 @@ function renderTaxSubtotals(
   if (zeroVatTotals.length > 1) {
     const reportedBases = new Map<string, number>();
     for (const vt of zeroVatTotals) {
-      const key = taxableBaseKey(0, vt.vatExemptionNote);
+      const key = taxableBaseKey(0, vt.vatExemptionNote, vt.vatExemptionCode);
       reportedBases.set(key, (reportedBases.get(key) ?? 0) + vt.htCentimes);
     }
-    const expectedKeys = new Set(zeroLines.map((line) => taxableBaseKey(0, line.vatExemptionNote)));
+    const expectedKeys = new Set(zeroLines.map((line) => taxableBaseKey(0, line.vatExemptionNote, line.vatExemptionCode)));
     if (
       reportedBases.size !== expectedKeys.size ||
       [...expectedKeys].some((key) => reportedBases.get(key) !== taxableBases.get(key))
@@ -320,38 +323,22 @@ function renderTaxSubtotals(
     }
 
     if (zeroVatTotals.length === 1) {
-      const exemptLines = zeroLines.filter((l) => nonEmpty(l.vatExemptionNote) !== null);
-      const zeroRatedLines = zeroLines.filter((l) => nonEmpty(l.vatExemptionNote) === null);
-
-      if (exemptLines.length > 0 && zeroRatedLines.length > 0) {
-        const exemptHt = taxableBases.get(taxableBaseKey(0, exemptLines[0]!.vatExemptionNote)) ?? 0;
-        const zeroRatedHt = taxableBases.get(taxableBaseKey(0)) ?? 0;
-        if (exemptHt + zeroRatedHt !== vt.htCentimes) {
-          throw new EinvoiceError(
-            'einvoice_invalid_input',
-            `0% line HT sum (${exemptHt + zeroRatedHt}) does not equal 0% vatTotals HT (${vt.htCentimes})`,
-          );
-        }
-        const reason = nonEmpty(vt.vatExemptionNote) ?? nonEmpty(exemptLines[0]!.vatExemptionNote);
-        pushSubtotal(exemptHt, 0, 0, DGI_PROFILE.taxCategories.exempt, reason);
-        pushSubtotal(zeroRatedHt, 0, 0, DGI_PROFILE.taxCategories.zeroRated, null);
-        continue;
-      }
-
-      const lineNote = nonEmpty(exemptLines[0]?.vatExemptionNote);
-      const subtotalNote = nonEmpty(vt.vatExemptionNote);
-      if (lineNote === null && subtotalNote !== null) {
+      const groups = new Map(zeroLines.map(line => [
+        taxableBaseKey(0, line.vatExemptionNote, line.vatExemptionCode), line,
+      ]));
+      if (nonEmpty(vt.vatExemptionNote) && !zeroLines.some(l => nonEmpty(l.vatExemptionNote) === nonEmpty(vt.vatExemptionNote))) {
         throw new EinvoiceError('einvoice_invalid_input', 'An exempt VAT subtotal requires exempt invoice lines');
       }
-      const reason = subtotalNote ?? lineNote;
-      const catId = taxCategoryId(0, lineNote);
-      pushSubtotal(vt.htCentimes, vt.vatCentimes, 0, catId, reason);
+      for (const [key, line] of groups) {
+        const reason = nonEmpty(line.vatExemptionNote);
+        pushSubtotal(taxableBases.get(key) ?? 0, 0, 0, taxCategoryId(0, reason), reason, line.vatExemptionCode);
+      }
       continue;
     }
 
     const reason = nonEmpty(vt.vatExemptionNote);
     const catId = taxCategoryId(0, reason);
-    pushSubtotal(vt.htCentimes, vt.vatCentimes, 0, catId, reason);
+    pushSubtotal(vt.htCentimes, vt.vatCentimes, 0, catId, reason, vt.vatExemptionCode);
   }
 
   return out;
@@ -396,6 +383,8 @@ function renderLine(
   out.push(`${i2}<cac:ClassifiedTaxCategory>`);
   out.push(tag(i3, 'cbc:ID', catId));
   out.push(tag(i3, 'cbc:Percent', bpToPercent(line.vatRateBp)));
+  if (line.vatRateBp === 0 && line.vatExemptionCode) out.push(tag(i3, 'cbc:TaxExemptionReasonCode', line.vatExemptionCode));
+  if (line.vatRateBp === 0 && line.vatExemptionNote) out.push(tag(i3, 'cbc:TaxExemptionReason', line.vatExemptionNote));
   out.push(`${i3}<cac:TaxScheme>`);
   out.push(tag(`${i3}  `, 'cbc:ID', DGI_PROFILE.taxSchemeId));
   out.push(`${i3}</cac:TaxScheme>`);
@@ -424,17 +413,30 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     throw new EinvoiceError('einvoice_unsupported_kind', `Unsupported invoice kind "${input.kind}"`);
   }
 
-  // 3. Refuse décompte holdbacks and VAT withheld at source (F2, waiting for DGI spec).
-  if (
-    (input.holdbacks && input.holdbacks.length > 0) ||
-    (input.vatWithheldCentimes !== null &&
-      input.vatWithheldCentimes !== undefined &&
-      input.vatWithheldCentimes !== 0)
-  ) {
-    throw new EinvoiceError(
-      'einvoice_holdback_unsupported',
-      'Décompte holdbacks and VAT withheld at source are not mapped until DGI publishes its specification',
-    );
+  const certificates = input.rasWithholdings ?? (input.rasWithholding ? [input.rasWithholding] : []);
+  if (input.rasWithholding && input.rasWithholdings) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Conflicting Art. 117 certificate inputs');
+  }
+  const holdbacks = input.holdbacks ?? [];
+  if (input.hasUnmappedHoldback || holdbacks.some((h) => h.kind !== 'retenue_source')
+    || ((holdbacks.length || input.vatWithheldCentimes) && !certificates.length)) {
+    throw new EinvoiceError('einvoice_holdback_unsupported', 'The deduction requires reconciled withholding evidence');
+  }
+  let withheld = 0;
+  for (const certificate of certificates) {
+    if (input.kind !== 'invoice' || !nonEmpty(certificate.certificateReference) || !isValidIsoDate(certificate.withheldOn)
+      || !Number.isSafeInteger(certificate.amountCentimes) || certificate.amountCentimes <= 0) {
+      throw new EinvoiceError('einvoice_invalid_input', 'Invalid Art. 117 VAT withholding certificate');
+    }
+    withheld += certificate.amountCentimes;
+  }
+  if (holdbacks.length && (holdbacks.some((h) => !Number.isSafeInteger(h.amountCentimes) || h.amountCentimes <= 0)
+    || holdbacks.reduce((sum, h) => sum + h.amountCentimes, 0) !== withheld)) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Contractual retained VAT differs from the certified installments');
+  }
+  if (!Number.isSafeInteger(withheld) || withheld > input.vatCentimes ||
+      (input.vatWithheldCentimes != null && input.vatWithheldCentimes !== withheld)) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Art. 117 certificate total does not reconcile');
   }
 
   // 4. Validate required stored fields.
@@ -518,7 +520,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     }
     lineHtSum += line.htCentimes;
     const rate = line.vatRateBp;
-    const key = taxableBaseKey(rate, line.vatExemptionNote);
+    const key = taxableBaseKey(rate, line.vatExemptionNote, line.vatExemptionCode);
     taxableBases.set(key, (taxableBases.get(key) ?? 0) + line.htCentimes);
     taxableByRate.set(rate, (taxableByRate.get(rate) ?? 0) + line.htCentimes);
   }
@@ -526,7 +528,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   let documentDiscountTotal = 0;
   for (const discount of documentDiscounts) {
     const { amountCentimes, vatRateBp, vatExemptionNote } = discount;
-    const key = taxableBaseKey(vatRateBp, vatExemptionNote);
+    const key = taxableBaseKey(vatRateBp, vatExemptionNote, discount.vatExemptionCode);
     const base = taxableBases.get(key) ?? 0;
     if (!Number.isSafeInteger(amountCentimes) || amountCentimes <= 0 || amountCentimes > base) {
       throw new EinvoiceError('einvoice_invalid_input', 'Document discount must be positive and within its VAT base');
@@ -607,6 +609,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     out.push(tag('  ', 'cbc:InvoiceTypeCode', DGI_PROFILE.documentTypeCodes.invoice));
   }
 
+  for (const ras of certificates) out.push(tag('  ', 'cbc:Note', `Art. 117 CGI – RAS TVA – ${ras.certificateReference} (${ras.withheldOn})`));
   out.push(tag('  ', 'cbc:DocumentCurrencyCode', currency));
   out.push(tag('  ', 'cbc:LineCountNumeric', String(input.lines.length)));
 
@@ -657,6 +660,12 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   out.push(...renderTaxSubtotals(input.vatTotals, input.lines, taxableBases, currency, '    '));
   out.push('  </cac:TaxTotal>');
 
+  if (withheld > 0) {
+    out.push('  <cac:WithholdingTaxTotal>');
+    out.push(tag('    ', 'cbc:TaxAmount', centimesToDecimal(withheld), { currencyID: currency }));
+    out.push('  </cac:WithholdingTaxTotal>');
+  }
+
   // LegalMonetaryTotal (copied from stored htCentimes and ttcCentimes)
   const htDec = centimesToDecimal(input.htCentimes);
   const ttcDec = centimesToDecimal(input.ttcCentimes);
@@ -667,7 +676,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
   if (documentDiscountTotal > 0) {
     out.push(tag('    ', 'cbc:AllowanceTotalAmount', centimesToDecimal(documentDiscountTotal), { currencyID: currency }));
   }
-  out.push(tag('    ', 'cbc:PayableAmount', ttcDec, { currencyID: currency }));
+  out.push(tag('    ', 'cbc:PayableAmount', centimesToDecimal(input.ttcCentimes - withheld), { currencyID: currency }));
   out.push('  </cac:LegalMonetaryTotal>');
 
   // Lines

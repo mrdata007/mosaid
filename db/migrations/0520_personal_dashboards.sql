@@ -25,6 +25,7 @@ CREATE TABLE public.user_dashboards (
   company_id uuid NOT NULL,
   user_id uuid NOT NULL,
   name text NOT NULL CHECK (name = btrim(name) AND char_length(name) BETWEEN 1 AND 40),
+  default_name boolean NOT NULL DEFAULT false,
   icon text CHECK (icon IN ('home','star','building','cash')),
   position integer NOT NULL CHECK (position BETWEEN 0 AND 9),
   layout jsonb NOT NULL CHECK (app.dashboard_layout_valid(layout)),
@@ -119,7 +120,7 @@ $$;
 CREATE FUNCTION app.dashboard_state() RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public, app AS $$
   SELECT jsonb_build_object('activeId',p.active_id,'dashboards',
-    jsonb_agg(jsonb_build_object('id',d.id,'name',d.name,'icon',d.icon,'position',d.position,
+    jsonb_agg(jsonb_build_object('id',d.id,'name',d.name,'defaultName',d.default_name,'icon',d.icon,'position',d.position,
       'layout',d.layout,'version',d.version,'defaultPresentation',d.default_presentation) ORDER BY d.position))
   FROM public.user_dashboard_preferences p JOIN public.user_dashboards d USING (company_id,user_id)
   WHERE p.company_id = app.current_company_id() AND p.user_id = app.current_user_id()
@@ -164,8 +165,8 @@ BEGIN
   INSERT INTO public.user_dashboard_preferences(company_id,user_id) VALUES (c,u) ON CONFLICT DO NOTHING;
   SELECT active_id INTO selected FROM public.user_dashboard_preferences WHERE company_id=c AND user_id=u FOR UPDATE;
   IF selected IS NULL THEN
-    INSERT INTO public.user_dashboards(company_id,user_id,name,position,layout,default_presentation)
-      VALUES(c,u,'Accueil',0,app.dashboard_default_layout(),true) RETURNING id INTO selected;
+    INSERT INTO public.user_dashboards(company_id,user_id,name,default_name,position,layout,default_presentation)
+      VALUES(c,u,'Accueil',true,0,app.dashboard_default_layout(),true) RETURNING id INTO selected;
     UPDATE public.user_dashboard_preferences SET active_id=selected WHERE company_id=c AND user_id=u;
   END IF;
   IF target IS NOT NULL THEN
@@ -183,7 +184,7 @@ BEGIN
       INSERT INTO public.user_dashboards(company_id,user_id,name,icon,position,layout)
         VALUES(c,u,body->>'name',body->>'icon',n,'[]') RETURNING id INTO selected;
     WHEN 'rename' THEN
-      UPDATE public.user_dashboards SET name=body->>'name', icon=body->>'icon', updated_at=now()
+      UPDATE public.user_dashboards SET name=body->>'name', default_name=false, icon=body->>'icon', updated_at=now()
         WHERE company_id=c AND user_id=u AND id=target;
     WHEN 'select' THEN selected := target;
     WHEN 'delete' THEN

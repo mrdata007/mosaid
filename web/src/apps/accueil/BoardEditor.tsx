@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { BoardSort } from './BoardSort';
-import { BOARD_ICONS, editLayout, isTile, moveTo, type Board, type Boards, type Edit, type Slot } from './layout';
+import { boardTitle, BOARD_ICONS, editLayout, isTile, moveTo, type Board, type Boards, type Edit, type Slot } from './layout';
 import type { Command, MakeCommand, Perform } from './Boards';
 import type { TileId } from './logic';
 
@@ -118,7 +118,7 @@ export function BoardEditor({ state, board, eligible, command, perform, busy, fa
   }
   function removeBoard() {
     setDeleting(true);
-    stageRemoval(board.name,() => setDeleting(false),() => save({job:command(dashboardsDelete,{id:board.id})},close));
+    stageRemoval(boardTitle(board, t('title')),() => setDeleting(false),() => save({job:command(dashboardsDelete,{id:board.id})},close));
   }
   function moveTile(id: string, target: string) {
     if (!isTile(id) || !isTile(target)) return;
@@ -127,7 +127,7 @@ export function BoardEditor({ state, board, eligible, command, perform, busy, fa
   }
   function openForm(mode: 'rename'|'create') {
     setForm(mode);
-    setName(mode === 'rename' ? board.name : '');
+    setName(mode === 'rename' ? boardTitle(board, t('title')) : '');
     setIcon(mode === 'rename' ? board.icon : null);
   }
   const addable = eligible.filter(id => id !== undo?.tile && !layout.some(s => s.tile === id));
@@ -139,9 +139,9 @@ export function BoardEditor({ state, board, eligible, command, perform, busy, fa
     </header>
     <BoardSort tabs label={t('board.boards')} disabled={disabled} onMove={(id,to) => setOrder(moveTo(order,id,to))}
       entries={ordered.filter(d => !deleting || d.id !== board.id).map(d => ({
-        id:d.id,label:d.name,content:<button className="board-tab-name" type="button" aria-current={d.id === board.id || undefined} disabled={disabled}
+        id:d.id,label:boardTitle(d, t('title')),content:<button className="board-tab-name" type="button" aria-current={d.id === board.id || undefined} disabled={disabled}
           onClick={() => { if (d.id !== board.id) save({job:command(dashboardsSelect,{id:d.id})}); }}>
-          {d.icon && <span aria-hidden="true">{BOARD_ICONS[d.icon]} </span>}<bdi>{d.name}</bdi></button>,
+          {d.icon && <span aria-hidden="true">{BOARD_ICONS[d.icon]} </span>}<bdi>{boardTitle(d, t('title'))}</bdi></button>,
       }))}/>
     {!deleting && <>
       <div className="board-actions">

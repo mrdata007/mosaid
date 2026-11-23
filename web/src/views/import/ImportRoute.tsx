@@ -6,7 +6,7 @@
 import '../../i18n/ns/views';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
@@ -22,6 +22,8 @@ export default function ImportRoute({ target }: { target: string }) {
   const granted = usePermissions();
   const [params, setParams] = useSearchParams();
   const value = params.get(IMPORT_PARAM) ?? '';
+  const location = useLocation();
+  const unuploaded = (location.state as { unuploadedImport?: string } | null)?.unuploadedImport === value;
 
   // the list (or the record) as it was, without the import
   const backTo = useMemo(() => {
@@ -33,10 +35,10 @@ export default function ImportRoute({ target }: { target: string }) {
   }, [params, a.app.id, a.actionId, a.recordId]);
 
   const open = useCallback(
-    (v: string, replace: boolean) => {
+    (v: string, replace: boolean, newJob = false) => {
       const p = new URLSearchParams(params);
       p.set(IMPORT_PARAM, v);
-      setParams(p, { replace });
+      setParams(p, { replace, state: newJob ? { unuploadedImport: v } : null });
     },
     [params, setParams],
   );
@@ -44,7 +46,7 @@ export default function ImportRoute({ target }: { target: string }) {
   // the job id is made once, here, and written into the address before anything is sent. "Nouvel import"
   // replaces the old job's entry too (replace), so Back leads to the list, not to the closed job.
   useEffect(() => {
-    if (value === 'new') open(crypto.randomUUID(), true);
+    if (value === 'new') open(crypto.randomUUID(), true, true);
   }, [value, open]);
 
   const crumbs: Crumb[] = [...a.crumbs.map((c, i) => (i === a.crumbs.length - 1 ? { label: c.label, to: backTo } : c)), { label: t(value === 'recent' ? 'import.crumbRecent' : 'import.crumb') }];
@@ -53,7 +55,17 @@ export default function ImportRoute({ target }: { target: string }) {
   if (!canImport(granted, target)) body = <p className="o-import__note">{t('import.notAllowed')}</p>;
   else if (value === 'recent') body = <ImportHistory onOpen={(id) => open(id, false)} />;
   else if (isJobId(value))
-    body = <ImportScreen key={value} jobId={value} target={target} recordId={a.recordId} backTo={backTo} onNewJob={() => open('new', true)} />;
+    body = (
+      <ImportScreen
+        key={value}
+        jobId={value}
+        target={target}
+        recordId={a.recordId}
+        backTo={backTo}
+        onNewJob={() => open('new', true)}
+        onFirstUpload={unuploaded ? () => open(value, true) : undefined}
+      />
+    );
   else body = <Loading rows={4} />;
 
   return (

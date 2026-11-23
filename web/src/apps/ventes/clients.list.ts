@@ -15,7 +15,7 @@ export const CLIENTS_LIST = defineList({
   rowId: (r) => r.id,
   columns: [
     { id: 'name', labelKey: 'ventes:clients.columns.name', widget: 'text', value: (r) => r.name, sort: 'name', grow: true },
-    { id: 'phone', labelKey: 'ventes:clients.columns.phone', widget: 'text', value: (r) => r.phone, optional: 'show', width: 150 },
+    { id: 'phone', labelKey: 'ventes:clients.columns.phone', widget: 'phone', value: (r) => r.phone, optional: 'show', width: 150 },
     { id: 'email', labelKey: 'ventes:clients.columns.email', widget: 'text', value: () => null, optional: 'show', width: 200, stub: true },
     { id: 'salesperson', labelKey: 'ventes:clients.columns.salesperson', widget: 'text', value: () => null, optional: 'show', width: 150, stub: true },
     { id: 'activity', labelKey: 'ventes:clients.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 63 },

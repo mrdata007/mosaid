@@ -306,7 +306,8 @@ describe('Utilisateurs', () => {
     await user.click(await screen.findByRole('tab', { name: 'Appareils' }));
     const row = (await screen.findByText('Téléphone de Karim')).closest('tr')!;
     expect(within(screen.getByText('Ancien téléphone').closest('tr')!).queryByRole('button', { name: 'Révoquer' })).toBeNull();
-    await user.click(within(row).getByRole('button', { name: 'Révoquer' }));
+    await user.click(within(row).getByRole('button', { name: /Options pour/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Révoquer' }));
     await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: 'Révoquer' }));
     await waitFor(() => expect(calls('devices.revoke')).toHaveLength(1));
     expect(calls('devices.revoke')[0]!.input).toEqual({ deviceId: DEVICE.karimPhone });
@@ -453,7 +454,8 @@ describe('Appareils', () => {
     expect(screen.queryByText('Ancien téléphone')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
     await user.click(screen.getByText('Téléphone de Nadia'));
-    await user.click(await screen.findByRole('button', { name: 'Révoquer' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Révoquer' }));
     await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: 'Révoquer' }));
     await typePin(user);
     await waitFor(() => expect(calls('devices.revoke')).toHaveLength(2));
@@ -681,7 +683,8 @@ describe('0106 codes d\'inscription', () => {
     expect(screen.getByText("Téléphone d'atelier 2")).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
     await user.click(screen.getByText('Téléphone de Hind'));
-    await user.click(await screen.findByRole('button', { name: 'Annuler le lien' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler le lien' }));
     await user.click(within(await screen.findByRole('dialog', { name: "Annuler le lien d'inscription" })).getByRole('button', { name: 'Annuler le lien' }));
     await typePin(user);
     await waitFor(() => expect(calls('enrolments.cancel')).toHaveLength(2));
@@ -699,5 +702,37 @@ describe('0106 codes d\'inscription', () => {
     renderAt('/a/parametres/inscriptions', { first: [fixture(enrolmentsList, [])] });
     expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
     expect(screen.queryByText('Téléphone de Hind')).toBeNull();
+  });
+});
+
+describe('company onboarding metadata', () => {
+  it('saves each changed field and removes its binding without saving legal details or requiring PIN', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByText('Atelier Démo'));
+    const vat = await screen.findByRole('textbox', { name: 'Régime de TVA' });
+    const save = screen.getByRole('button', { name: 'Enregistrer le logo et le régime de TVA' });
+    expect(vat).toHaveValue('');
+    expect(save).toBeDisabled();
+
+    await user.type(vat, 'Libellé fictif');
+    await user.click(save);
+    await screen.findByText('Informations enregistrées.');
+    expect(calls('company.set_onboarding').map((call) => call.input)).toEqual([{ vatLabel: 'Libellé fictif' }]);
+
+    await user.upload(screen.getByLabelText('Logo de la société'), new File(['fake PNG'], 'logo.png', { type: 'image/png' }));
+    await user.click(save);
+    const logo = await screen.findByRole('img', { name: 'Logo de la société' });
+    const logoFileId = logo.getAttribute('src')?.split('/').at(-1);
+    expect(logoFileId).toBeTruthy();
+    expect(calls('company.set_onboarding').at(-1)?.input).toEqual({ logoFileId });
+    expect(vat).toHaveValue('Libellé fictif');
+
+    await user.click(screen.getByRole('button', { name: 'Retirer le logo' }));
+    await user.click(save);
+    await screen.findByText('Informations enregistrées.');
+    expect(screen.queryByRole('img', { name: 'Logo de la société' })).not.toBeInTheDocument();
+    expect(calls('company.set_onboarding').at(-1)?.input).toEqual({ logoFileId: null });
+    expect(calls('company.set_legal_details')).toHaveLength(0);
+    expect(screen.queryByRole('dialog', { name: 'Confirmez avec votre code PIN' })).not.toBeInTheDocument();
   });
 });

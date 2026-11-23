@@ -1,4 +1,28 @@
 {
+  "aiEmpty": {
+    "mine": "Aucun assistant connecté",
+    "team": "Aucune connexion à un assistant",
+    "log": "Aucune activité des assistants",
+    "help": "Les connexions apparaissent ici après autorisation depuis votre assistant.",
+    "logHelp": "Les actions de vos assistants apparaîtront ici après leur première utilisation."
+  },
+  "roleChoiceHelp": "Vous pouvez attribuer les rôles dont vous possédez tous les droits. Pour un rôle absent, par exemple Finance, adressez-vous au propriétaire.",
+  "roleNames": {
+    "owner": "Propriétaire",
+    "admin": "Administrateur",
+    "checker": "Vérification",
+    "worker": "Atelier",
+    "rep": "Commercial",
+    "driver": "Chauffeur",
+    "office": "Bureau",
+    "Achats": "Achats",
+    "Ventes": "Ventes",
+    "Finance": "Finance",
+    "RH": "Ressources humaines",
+    "Magasin": "Magasin",
+    "Production": "Production",
+    "Chef de chantier": "Chef de chantier"
+  },
   "app": "Paramètres",
   "menu": {
     "general": "Paramètres généraux",
@@ -150,7 +174,7 @@
       "pwLockedFor_one": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minute. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
       "pwLockedFor_other": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minutes. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
       "owner": "Propriétaire du compte : personne d'autre ne peut le modifier.",
-      "notManageable": "Vous ne pouvez pas modifier cette personne : elle a des droits que vous n'avez pas.",
+      "notManageable": "Cette personne a des droits que vous n’avez pas. Demandez au propriétaire de modifier son accès.",
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
     },
     "actions": {
@@ -275,6 +299,7 @@
     "connector": "Assistant IA (connecteur)"
   },
   "devices": {
+    "actionsFor": "Options pour {{label}}",
     "columns": {
       "label": "Appareil",
       "person": "Personne",
@@ -467,6 +492,10 @@
     "supplier_payments_record": "Enregistrer un paiement fournisseur",
     "cash_view": "Voir les caisses",
     "cash_manage": "Gérer les caisses",
+    "ledger_view": "Voir la comptabilité (grand livre, balance, états)",
+    "ledger_post_manual": "Passer des écritures comptables manuelles",
+    "ledger_setup": "Régler le plan comptable et les règles d'écriture",
+    "periods_close": "Verrouiller les mois et clôturer l'exercice",
     "expenses_draft": "Photographier une dépense (brouillon)",
     "expenses_view": "Voir les dépenses",
     "expenses_confirm": "Valider les dépenses",
@@ -740,5 +769,17 @@
       "result": "Résultat",
       "ms": "{{value}} ms"
     }
+  },
+  "onboardingMetadata": {
+    "title": "Informations facultatives",
+    "logo": "Logo de la société",
+    "removeLogo": "Retirer le logo",
+    "tooLarge": "Choisissez une image de 5 Mo maximum.",
+    "vat": "Régime de TVA",
+    "vatHint": "Indiquez le libellé figurant dans vos documents. Ce champ est descriptif.",
+    "invalidVat": "Saisissez un libellé sur une ligne de {{max}} caractères maximum.",
+    "save": "Enregistrer le logo et le régime de TVA",
+    "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
+    "saved": "Informations enregistrées."
   }
 }

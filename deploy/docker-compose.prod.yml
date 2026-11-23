@@ -30,6 +30,7 @@ x-hardening: &hardening
 
 # Limits sized for a 4 vCPU / 8 GB server (db 3 GB, api 1.5 GB, web 512 MB, ops 1 GB, migrate 512 MB,
 # admin-api 256 MB: about 6.8 GB worst case, the rest for the system and the page cache).
+# The optional procurement profile adds up to 1.5 GB for OCR, including its 256 MB temporary filesystem.
 
 # The `admin` network (Caddy <-> admin program only) has a fixed range so Caddy has a fixed address
 # there: the admin program believes X-Forwarded-For from that one address only (ADMIN_TRUSTED_PROXY).
@@ -49,11 +50,13 @@ services:
     cpus: 2
     pids_limit: 300
     environment:
+      ERP_PROCUREMENT_PASSWORD: ${ERP_PROCUREMENT_PASSWORD:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
       ERP_MIGRATOR_PASSWORD: ${ERP_MIGRATOR_PASSWORD:?set ERP_MIGRATOR_PASSWORD in the env file}
       ERP_API_PASSWORD: ${ERP_API_PASSWORD:?set ERP_API_PASSWORD in the env file}
       TZ: Africa/Casablanca
     volumes:
+      - ./procurement-reader-login.sql:/bootstrap/procurement-reader-login.sql:ro
       - pgdata:/var/lib/postgresql/data
       - ./bootstrap.sql:/bootstrap/bootstrap.sql:ro
       - ./roles.sql:/bootstrap/roles.sql:ro
@@ -101,10 +104,32 @@ services:
       db: { condition: service_healthy }
     restart: "no"
 
+  procurement-intelligence:
+    profiles: [procurement]
+    build: ../services/procurement-intelligence
+    <<: *hardening
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    pids_limit: 200
+    cpus: 2
+    mem_limit: 1536m
+    environment:
+      DATABASE_PROCUREMENT_URL: postgres://erp_procurement_reader:${ERP_PROCUREMENT_PASSWORD:-}@db:5432/erp
+      PROCUREMENT_INTERNAL_KEY: ${PROCUREMENT_INTERNAL_KEY:-}
+    depends_on: [db]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [backend]
   api:
     image: mosaid-api:${MOSAID_IMAGE_TAG:-local}
     restart: unless-stopped
     environment:
+      PROCUREMENT_INTERNAL_URL: http://procurement-intelligence:8000
+      PROCUREMENT_INTERNAL_KEY: ${PROCUREMENT_INTERNAL_KEY:-}
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "8080"
@@ -292,6 +317,7 @@ services:
     # Host name in alert messages (mosaid.sh passes the server's own).
     hostname: ${MOSAID_HOSTNAME:-mosaid-ops}
     environment:
+      PMMP_PROXY_URL: ${PMMP_PROXY_URL:-}
       # Password through PGPASSWORD: pg_dump / psql / pg_restore never carry it on their command line.
       DATABASE_ADMIN_URL: postgres://erp_migrator@db:5432/erp
       PGPASSWORD: ${ERP_MIGRATOR_PASSWORD:?set ERP_MIGRATOR_PASSWORD in the env file}
@@ -312,6 +338,13 @@ services:
       # Automatic e-mails (deploy/mosaid.sh send-notifications, design 2026-11-20). Empty = the job only
       # previews. DATABASE_MAILER_URL: the erp_mailer login of deploy/mailer-login.sql.
       DATABASE_MAILER_URL: ${DATABASE_MAILER_URL:-}
+      # Nightly public tender notice import (deploy/mosaid.sh import-notices, timer mosaid-import-notices):
+      # DATABASE_NOTICE_URL = the erp_notice_importer login of deploy/notice-importer-login.sql. Empty = the
+      # import stops with a configuration error. NOTICE_ROBOTS_OVERRIDE = the TGR permission record, mounted
+      # read-only below at /srv/notices/robots-override.json.
+      DATABASE_NOTICE_URL: ${DATABASE_NOTICE_URL:-}
+      NOTICE_ROBOTS_OVERRIDE: ${NOTICE_ROBOTS_OVERRIDE:-}
+      NOTICE_RAW_DIR: /tmp/notice-raw
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
       MAIL_PUBLIC_URL: ${MAIL_PUBLIC_URL:-}
       RECOVERY_EMAIL_URL: ${RECOVERY_EMAIL_URL:-}
@@ -341,6 +374,7 @@ services:
       RCLONE_CONFIG: /tmp/rclone.conf
       TZ: Africa/Casablanca
     volumes:
+      - ./notices/robots-override.json:/srv/notices/robots-override.json:ro
       - files:/data/files
       - backups:/backup
     read_only: true

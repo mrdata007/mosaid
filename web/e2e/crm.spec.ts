@@ -2,9 +2,10 @@
 // server of the quote forms): the tile opens the pipeline board, a drag between stages (opportunities.set_stage, the
 // columns read again), quick create, the form (Perdu with a reason, Restaurer), "Nouveau devis" landing on the quote
 // form in Ventes with the card's customer, the list view and a filter.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { CRM_ROLE_CODES, crmServer, crmStageId, oppId } from '../src/apps/crm/fixtures';
 import { demoQuote } from '../src/apps/ventes/fixtures';
+import { dragCardAfter, waitForBoardOp } from './drag-board';
 import { formServer, mockApi, signedIn, type SeenRequest } from './mock-api';
 
 function crm(page: Page): Promise<SeenRequest[]> {
@@ -28,23 +29,10 @@ const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path ===
 /** A button of the form's statusbar start ("Gagné" is also a stage). */
 const action = (page: Page, name: string) => page.locator('.o-statusbar__buttons').getByRole('button', { name, exact: true });
 
-/** A pointer drag in small steps (dnd-kit starts after 5 px), dropped on the lower half of `target`. */
-async function drag(page: Page, card: Locator, target: Locator) {
-  const from = (await card.boundingBox())!;
-  const to = (await target.boundingBox())!;
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2 + 10, { steps: 5 });
-  // the phone frame shows only the start of the next column: drop on its visible part, away from the edge (the
-  // board scrolls sideways when the pointer nears it)
-  const width = page.viewportSize()!.width;
-  await page.mouse.move(Math.max(to.x + 24, Math.min(to.x + to.width / 2, width - 80)), to.y + to.height - 10, { steps: 15 });
-  await page.mouse.up();
-}
-
 test.describe('CR-01 pipeline', () => {
-  test('the tile opens the board; a card dragged to the next stage is placed by the server', async ({ page }) => {
-    const seen = await crm(page);
+  test('the tile opens the board; a card dragged to the next stage is placed by the server', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await crm(page);
     await page.goto('/');
     await page.getByRole('link', { name: 'CRM', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/crm\/pipeline$/);
@@ -52,13 +40,17 @@ test.describe('CR-01 pipeline', () => {
     const qualifie = page.getByRole('region', { name: 'Qualifié' });
     await expect(nouveau.getByRole('link', { name: 'Cuisine sur mesure' })).toBeVisible();
     await expect(qualifie.getByRole('link', { name: 'Portes intérieures' })).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    const before = ops(seen, 'opportunities.list').length;
-    await drag(page, nouveau.getByRole('article', { name: 'Cuisine sur mesure' }), qualifie.getByRole('article', { name: 'Portes intérieures' }));
-    await expect(qualifie.getByRole('link', { name: 'Cuisine sur mesure' })).toBeVisible();
-    await expect(nouveau.getByRole('link', { name: 'Cuisine sur mesure' })).toHaveCount(0);
-    expect(ops(seen, 'opportunities.set_stage')[0]!.body).toEqual({ opportunityId: oppId(1), stageId: crmStageId(2), afterId: oppId(3) });
-    await expect.poll(() => ops(seen, 'opportunities.list').length).toBeGreaterThanOrEqual(before + 2);
+    await expect(qualifie).toHaveCSS('transition-duration', isMobile ? '0s' : '0.12s');
+    const [drop] = await Promise.all([
+      waitForBoardOp(page, 'opportunities.set_stage'),
+      waitForBoardOp(page, 'opportunities.list', crmStageId(1)),
+      waitForBoardOp(page, 'opportunities.list', crmStageId(2)),
+      dragCardAfter(page, nouveau.getByRole('article', { name: 'Cuisine sur mesure' }), qualifie.getByRole('article', { name: 'Portes intérieures' }), oppId(3)),
+    ]);
+    expect(drop.request().postDataJSON()).toEqual({ opportunityId: oppId(1), stageId: crmStageId(2), afterId: oppId(3) });
+    await expect(page.locator('.o-dragboard')).not.toHaveAttribute('aria-busy', 'true');
+    await expect(nouveau.getByRole('link')).toHaveCount(0);
+    await expect(qualifie.getByRole('link')).toHaveText(['Portes intérieures', 'Cuisine sur mesure']);
   });
 
   test('quick create at the top of a column', async ({ page }) => {
@@ -125,3 +117,18 @@ test.describe('CR-02 list', () => {
     expect((ops(seen, 'opportunities.list').at(-1)!.body as { filters: string[] }).filters).toEqual(expect.arrayContaining(['mine', 'lost']));
   });
 });
+
+for (const lang of ['fr', 'ar']) {
+  test(`Save stays clickable beside the quote counter in ${lang}`, async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: isMobile ? 375 : 1440, height: isMobile ? 812 : 900 });
+    const seen = await crm(page);
+    await page.goto(`/a/crm/pipeline/${oppId(1)}?lang=${lang}`);
+    await page.locator('.o-sheet__title-input').fill('Cuisine sur mesure Atlas');
+    const save = page.locator('.o-form-dirty__btn').first();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect.poll(() => ops(seen, 'opportunities.update').length).toBe(1);
+    await expect(page.locator('.o-form-dirty')).toBeHidden();
+    await expect(page.locator('.o-smart-buttons')).toBeVisible();
+  });
+}

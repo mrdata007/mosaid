@@ -13,6 +13,7 @@
 // --sleeping lists the owners who have not activated their seat N days (default 30) after joining
 // (app.admin_owners_not_activated, 0194): "le propriétaire n'a pas encore activé son compte".
 // Needs PIN_PEPPER (the server's: the sheet is hashed with it) and WEB_APP_URL.
+import { randomInt } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
 import { assertPasswordHashingWorks, makePasswordHasher } from '../auth/password.js';
@@ -23,6 +24,7 @@ import { openAdminDb, requireEnv } from './pg-db.js';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE = [
   'usage: issue-credentials --company <uuid> --user <uuid> [--confirm] [--confirm-phone-tail NNNN (owner seat)]',
+  '   or: issue-credentials --company <test company uuid> --new-test-owner "<name>" [--confirm]',
   '   or: issue-credentials --sleeping [--days 30]',
 ];
 
@@ -72,6 +74,42 @@ export async function runIssueCredentials(argv: readonly string[], deps: CliDeps
 
   const companyId = argOf(argv, 'company');
   const userId = argOf(argv, 'user');
+  if (argv.includes('--new-test-owner')) {
+    const name = argOf(argv, 'new-test-owner')?.trim();
+    if (!companyId || !UUID_RE.test(companyId) || !name || name.length > 80 || argv.includes('--user')) {
+      return fail('the first test owner needs a test company UUID and a name');
+    }
+    const db = await deps.openDb();
+    try {
+      await db.exec('BEGIN');
+      const [company] = await db.query<{ name: string }>(`
+        SELECT c.name FROM public.companies c JOIN app.test_companies t ON t.company_id=c.id WHERE c.id=$1 FOR UPDATE OF c`, [companyId]);
+      if (!company || (await db.query('SELECT FROM public.memberships WHERE company_id=$1 LIMIT 1', [companyId])).length) {
+        throw new Error('first test owner requires a registered test company with no members');
+      }
+      if (!argv.includes('--confirm')) {
+        await db.exec('ROLLBACK');
+        out('First test owner for ' + company.name + ': ' + name + '. Run with --confirm to issue a sheet.');
+        return 2;
+      }
+      // Use an unassigned +999 sign-in identifier. Never reuse an existing login or a source contact.
+      const phone = '+999' + String(randomInt(1_000_000_000_000)).padStart(12, '0');
+      const [user] = await db.query<{ id: string }>('INSERT INTO public.users(display_name) VALUES ($1) RETURNING id', [name]);
+      await db.query(`INSERT INTO public.memberships(company_id, user_id, role_id)
+        SELECT company_id, $2, id FROM public.company_roles WHERE company_id=$1 AND is_owner`, [companyId, user!.id]);
+      await db.query('INSERT INTO auth.credentials(user_id, phone_e164) VALUES ($1,$2)', [user!.id, phone]);
+      const sheet = await issueStaffSheet(db, await deps.hasher(), { companyId, userId: user!.id });
+      await db.exec('COMMIT');
+      out('Test owner ' + user!.id);
+      for (const line of sheetLines(sheet, deps.appUrl)) out(line);
+      return 0;
+    } catch (err) {
+      await db.exec('ROLLBACK');
+      return fail((err as Error).message);
+    } finally {
+      await db.close();
+    }
+  }
   if (!companyId || !userId || !UUID_RE.test(companyId) || !UUID_RE.test(userId)) return fail('--company and --user: ids (uuid)');
 
   const db: Db = await deps.openDb();

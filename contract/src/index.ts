@@ -40,6 +40,7 @@ import { CREDIT_OPS } from './ops/credit.js';
 import { REPS_OPS } from './ops/reps.js';
 import { VOICE_OPS } from './ops/voice.js';
 import { VOICE_CHAT_OPS } from './ops/voice-chat.js';
+import { LEDGER_OPS } from './ops/ledger.js';
 
 export { z } from 'zod';
 export { defineOp, type OpDef, type OpInput, type OpOutput } from './op.js';
@@ -82,6 +83,7 @@ export * from './ops/credit.js';
 export * from './ops/reps.js';
 export * from './ops/voice.js';
 export * from './ops/voice-chat.js';
+export * from './ops/ledger.js';
 export * from './ops/connectors.js';
 export * from './ops/crm.js';
 export * from './ops/inbox.js';
@@ -98,16 +100,28 @@ export * from './ops/bank-accounts.js';
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
 export * from './ops/bank-statements.js';
 
+// Onboarding
+import { onboardingHide, onboardingSetLater, onboardingStatus } from './ops/onboarding.js';
+import { onboardingWelcomeOnce } from './ops/onboarding-welcome.js';
+import { companyOnboardingGet, companySetOnboarding } from './ops/company-onboarding.js';
+export * from './ops/onboarding.js';
+export * from './ops/onboarding-welcome.js';
+export * from './ops/company-onboarding.js';
 // dashboards B1
 import { DASHBOARD_OPS } from './ops/dashboards.js';
 export * from './ops/dashboards.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS,
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
   // sage-task-1
   ...BANK_ACCOUNTS_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
+  // Onboarding
+  onboardingStatus, onboardingSetLater, onboardingHide, onboardingWelcomeOnce,
+  companyOnboardingGet, companySetOnboarding,
   // dashboards B1
   ...DASHBOARD_OPS,
 ];
+
+export * from './procurement.js';

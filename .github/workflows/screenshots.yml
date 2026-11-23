@@ -1,0 +1,126 @@
+# Screenshot baselines are made here, on the same Windows machine that checks them in CI.
+# Run: Actions -> Screenshots -> Run workflow. It redraws only the pictures that changed, puts them on a
+# NEW branch (bot/screenshots-<run id>) and opens a pull request into main. It never pushes main.
+# Review the pictures in the pull request, then the lead merges it.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  # A screen group receives its Windows images on its own branch before its PR opens.
+  push:
+    branches:
+      - codex/dashboards-web
+      - codex/design-accueil
+      - codex/design-sign-in
+      - codex/design-ventes
+      - codex/design-achats
+      - codex/design-stock
+      - codex/design-marches
+      - codex/design-comptabilite
+      - codex/design-parametres
+      - codex/design-crm
+      - codex/design-documents
+      - codex/design-menu
+      - codex/design-pointage
+      - codex/design-verification
+      - codex/design-projets
+    paths-ignore:
+      - 'web/e2e/__screenshots__/**'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  baselines:
+    name: Make the screenshot baselines (Windows, Playwright)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install
+        shell: bash
+        run: |
+          (cd contract && npm ci)
+          (cd web && npm ci)
+      - name: Redraw the changed screenshots
+        working-directory: web
+        # A functional failure is not hidden: the step result is kept and the job fails at the end,
+        # after the pictures are pushed, so the pull request still shows what changed.
+        shell: bash
+        run: |
+          set +e
+          specs=()
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            case "$GITHUB_REF_NAME" in
+              codex/dashboards-web) specs=(accueil.spec dashboards.spec dashboard-columns.spec);;
+              codex/design-accueil) specs=(accueil.spec comptabilite.spec);;
+              codex/design-sign-in) specs=(credentials.spec auth.spec shared-device.spec account.spec connecteurs.spec);;
+              codex/design-ventes) specs=(ventes- form.spec list.spec views.spec shell.spec chatter.spec contacts.spec comptabilite.spec arabic.spec);;
+              codex/design-achats) specs=(achats.spec ventes-produits.spec contacts.spec);;
+              codex/design-stock) specs=(inventaire.spec inventaire-retours.spec);;
+              codex/design-marches) specs=(marches.spec marches-reco.spec marches-contrats.spec marches-analyse.spec);;
+              codex/design-comptabilite) specs=(comptabilite.spec comptabilite-portefeuille.spec ventes-factures.spec);;
+              codex/design-parametres) specs=(parametres.spec credentials.spec);;
+              codex/design-crm) specs=(crm.spec);;
+              codex/design-documents) specs=(documents.spec);;
+              codex/design-menu) specs=(shell.spec);;
+              codex/design-pointage) specs=(pointage.spec);;
+              codex/design-verification) specs=(verification.spec);;
+              codex/design-projets) specs=(projets.spec);;
+              *) exit 1;;
+            esac
+          fi
+          npm run e2e -- "${specs[@]}" --update-snapshots=changed --workers=3 --retries=1
+          echo "E2E_EXIT=$?" >> "$GITHUB_ENV"
+          exit 0
+      - name: Capture the pristine replica dashboard
+        if: github.event_name == 'push' && github.ref_name == 'codex/dashboards-web' && env.E2E_EXIT == '0'
+        working-directory: web
+        run: npm run e2e:replica -- dashboards.spec --update-snapshots=changed
+      - name: Put verified Windows baselines on the screen branch
+        if: github.event_name == 'push' && env.E2E_EXIT == '0'
+        shell: bash
+        run: |
+          git add web/e2e/__screenshots__/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update Windows screen baselines (run ${GITHUB_RUN_ID})"
+          git push origin "HEAD:${GITHUB_REF}"
+      - name: Push a branch and open the pull request
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$(git status --porcelain -- web/e2e/__screenshots__)" ]; then
+            echo "No screenshot changed: nothing to push."
+            exit 0
+          fi
+          branch="bot/screenshots-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add web/e2e/__screenshots__
+          git commit -m "test(web): screenshot baselines made on GitHub (run ${GITHUB_RUN_ID})"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Screenshot baselines from GitHub (run ${GITHUB_RUN_ID})" \
+            --body "Made by the Screenshots workflow on windows-latest: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Look at each changed picture before merging."             || echo "::warning::Branch $branch is pushed but the pull request could not be opened (Settings -> Actions -> General -> allow GitHub Actions to create pull requests). Open it from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch"
+      - name: Fail if the screen tests failed for another reason
+        shell: bash
+        run: test "${E2E_EXIT:-0}" = "0"
+      - name: Keep the failure pictures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: web/test-results
+          retention-days: 7

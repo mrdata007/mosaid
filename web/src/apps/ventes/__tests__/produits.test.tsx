@@ -59,7 +59,7 @@ describe('values', () => {
   });
 
   it('changedFields: only the keys that changed, the id always', () => {
-    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
+    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', movesIn: 1, movesOut: 0, unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
     const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false, invoicePolicy: 'order' as const };
     expect(changedFields(same, rec)).toEqual({ id: FIRST.id });
     expect(changedFields({ ...same, name: ' Table basse ', minQty: '', tracksBatches: true }, rec)).toEqual({ id: FIRST.id, name: 'Table basse', minQtyBase: null, tracksBatches: true });
@@ -77,16 +77,16 @@ describe('values', () => {
 });
 
 describe('Produits kanban / list (V-10)', () => {
-  it('kanban by default: archived left out without a facet, placeholder picture, the stock line; no Nouveau (stub)', async () => {
+  it('kanban by default: archived left out without a facet, placeholder picture, the stock line; catalogue editors can create', async () => {
     const { calls } = renderAt('/a/ventes/produits');
     expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
     expect(calls('stock.items')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     const card = screen.getByText(FIRST.name).closest('article')!;
     expect(card.querySelector('.o-kanban__image svg')).not.toBeNull();
     expect(within(card).getByText(/En stock : \d/)).toBeInTheDocument();
-    // the pilot build shows no stub: no star, no Nouveau (items.save needs a photo)
+    // Catalogue editors can create even when the company has no product photos.
     expect(card.querySelector('.o-kanban__star')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/produits/new');
   });
 
   it('list with costs.view: Coût = server unit cost; En stock; stub columns absent in the pilot build', async () => {
@@ -138,12 +138,18 @@ describe('Product form (V-11)', () => {
     expect(screen.getByText('Nom du produit', { selector: '.o-sheet__title-label' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Informations générales' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('textbox', { name: 'Référence interne' })).toHaveValue(FIRST.code);
+    expect(screen.queryByRole('combobox', { name: 'Unité de mesure' })).toBeNull();
     expect(screen.getByText(`par ${FIRST.unitCode}`)).toBeInTheDocument();
     // stubs are not in the pilot build: no Prix de vente, no Attributs tab, no smart buttons
     expect(screen.queryByText('Prix de vente')).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Attributs & Variantes' })).toBeNull();
     expect(document.querySelector('.o-smart')).toBeNull();
     expect(document.querySelector('.o-sheet__photo svg')).not.toBeNull();
+  });
+
+  it('keeps the base unit editable for an unused stock item', async () => {
+    renderAt(`/a/ventes/produits/${all[3]!.id}`);
+    expect(await screen.findByRole('combobox', { name: 'Unité de mesure' })).toBeEnabled();
   });
 
   it('save sends only the changed keys (name, minimum on the Inventaire tab)', async () => {

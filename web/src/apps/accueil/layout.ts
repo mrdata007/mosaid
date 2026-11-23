@@ -6,6 +6,7 @@ export type Board = Boards['dashboards'][number];
 export type Slot = Board['layout'][number];
 export type Edit = z.infer<typeof DashboardEdit>;
 export const BOARD_ICONS = { home: '⌂', star: '★', building: '▦', cash: '◈' };
+export const boardTitle = (board: Board, homeTitle: string) => board.defaultName ? homeTitle : board.name;
 export const isTile = (id: string): id is TileId => TILE_ORDER.some(tile => tile === id);
 
 export function eligibleTiles(granted: ReadonlySet<string>, to: (id: TileId) => string | null) {

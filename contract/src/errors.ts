@@ -9,6 +9,9 @@ export const API_ONLY_CODES = [
   'pin_required',
   'not_found',
   'internal',
+  'procurement_unavailable',
+  'procurement_document_invalid',
+  'procurement_invalid_response',
   'rate_limited',
   'too_large',
   // Excel / CSV import (plan 2026-11-19 D3): a file refused before any line is read (= contract
@@ -77,6 +80,7 @@ export const API_ONLY_CODES = [
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
 export const DB_CODES = [
+  'vat_exemption_required',
   // 0140 / 0141 Marchés AI (409): the AI task is off for this company (switch set by us), the
   // month's AI budget would be passed by the next call, another AI task runs on this tender.
   'ai_budget_exceeded',
@@ -128,6 +132,26 @@ export const DB_CODES = [
   'forbidden_role',
   'format_locked',
   'immutable_row',
+  // 0230 ledger: an entry that does not balance (400), a line on a group / inactive account (400), a
+  // document dated in a locked month (409) or in a closed year (409)
+  'unbalanced_entry',
+  'account_not_postable',
+  'period_locked',
+  'year_closed',
+  // 0238: a blocking ledger check differs at a month lock / year close (409); the ledger is not switched on (409)
+  'ledger_mismatch',
+  'ledger_not_live',
+  // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
+  'account_in_use',
+  // Task 14: the activation (or its dry run) did not finish inside the API's 15 s cut: nothing recorded; run it from the
+  // server with `npm run ledger-activate` (api package), which has no time limit (409, not worth retrying here)
+  'ledger_cli_required',
+  // 0232: a posting rule key that has no row (400: a company setup problem, never silently another account)
+  'rule_missing',
+  // 0237 activation: the cost basis does not fit the VAT answer (400), the checks are not clean (409)
+  'basis_conflict',
+  // 0239: a manual line on a control account - stock, cash, cheques, notes in hand (400)
+  'control_account',
   'insufficient_cash',
   'insufficient_stock',
   // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)
@@ -211,6 +235,10 @@ export const DB_CODES = [
   'rate_unverified',
   // plans
   'login_limit_reached',
+  // Ledger Step 0
+  'supplier_return_link_required',
+  'supplier_return_link_invalid',
+  'supplier_return_posting_unavailable',
   // dashboards B1
   'last_dashboard',
 ] as const;

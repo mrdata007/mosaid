@@ -10,14 +10,14 @@
 // Odoo's Virtuellement disponible / Entrant / Sortant / Quantité réservée, the row buttons (Historique, Réassort,
 // Prévisions), the pencil "Ajustement de stock", the left search panel (Entrepôts / Catégorie) are stubs: no
 // forecast, reservation or count op (gaps I-00).
-import { itemsGet, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
-import { useOp } from '../../api/query';
+import { stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
+import { useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import type { LabelKey } from '../registry';
-import { PRODUIT_FORM, useProduct, type Product, type ProductDraft } from '../ventes/produits.form';
+import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
 import { ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 
@@ -43,10 +43,12 @@ export function isStockSiteScoped(granted: ReadonlySet<string>): boolean {
 
 export function SiteScopeBanner() {
   const granted = usePermissions();
-  if (!isStockSiteScoped(granted)) return null;
+  const scoped = isStockSiteScoped(granted);
+  const quantitiesOnly = useAction().actionId === 'stock' && !granted.has('stock_value.view');
+  if (!scoped && !quantitiesOnly) return null;
   return (
     <p className="o-form-banner o-stock-site-scope" role="status" data-tone="info">
-      {i18n.t('stock.siteScoped', { ns: 'inventaire' })}
+      {[scoped && i18n.t('stock.siteScoped', { ns: 'inventaire' }), quantitiesOnly && i18n.t('stock.quantitiesOnly', { ns: 'inventaire' })].filter(Boolean).join(' ')}
     </p>
   );
 }
@@ -257,24 +259,7 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
 
 // ---- Produits: the Ventes product form with the stock smart buttons (I-31) ------------------------------
 
-export type StockProduct = Product & { movesIn: number | null; movesOut: number | null };
-
-/** The product (Ventes useProduct) joined with items.get's counts. */
-function useStockProduct(id: string | null) {
-  const base = useProduct(id);
-  const counts = useOp(itemsGet, { itemId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
-  const data: StockProduct | null | undefined =
-    base.data === undefined || counts.isPending ? undefined : base.data === null ? null : { ...base.data, movesIn: counts.data?.movesIn ?? null, movesOut: counts.data?.movesOut ?? null };
-  return {
-    data,
-    isPending: base.isPending || counts.isPending,
-    error: base.error ?? counts.error,
-    refetch: () => {
-      base.refetch();
-      void counts.refetch();
-    },
-  };
-}
+export type StockProduct = Product;
 
 /**
  * I-31 smart buttons: Disponible (the quantity in every location, opens Emplacements on this item) and Entrée /
@@ -291,8 +276,7 @@ export function stockSmartButtons(r: StockProduct): SmartButton[] {
 }
 
 export const INV_PRODUIT_FORM: FormDef<StockProduct, ProductDraft> = {
-  ...(PRODUIT_FORM as unknown as FormDef<StockProduct, ProductDraft>),
+  ...PRODUIT_FORM,
   key: 'inventaire.produits.form',
-  useRecord: useStockProduct,
   smartButtons: stockSmartButtons,
 };

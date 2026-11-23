@@ -117,8 +117,13 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
     const body = req.method() !== 'POST' ? undefined : path === '/v1/files' ? { query: url.search.slice(1), bytes: req.postDataBuffer()?.length ?? 0 } : (req.postDataJSON() as unknown);
     seen.push({ method: req.method(), path, body, webHeader: req.headers()['x-mosaid-web'] });
     try {
-      const answer = req.method() === 'GET' ? await transport.get(path) : await transport.post(path, body);
-      await route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
+      const answer = req.method() === 'GET' ? await transport.get(path + url.search) : await transport.post(path, body);
+      await route.fulfill({
+        status: answer.status,
+        contentType: 'application/json',
+        headers: answer.headers ? Object.fromEntries(answer.headers) : undefined,
+        body: JSON.stringify(answer.body),
+      });
     } catch {
       await route.abort('internetdisconnected');
     }

@@ -14,7 +14,7 @@
 //     her PIN, and is refused when touching the owner
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
-import { DashboardState, PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW } from '@erp/contract';
+import { DashboardState, PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW, planOnboardingWriteAllowed } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
 import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
@@ -606,6 +606,64 @@ const BODIES: Record<string, (ctx?: UserCtx) => Promise<object>> = {
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
+  // 0242: expenses and cash ops (unknown ids -> not_found after the permission check).
+  'expenses.list': async () => ({}),
+  'expenses.get': async () => ({ id: randomUUID() }),
+  'expenses.confirm': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID() }),
+  'expenses.reject': async () => ({ expenseId: randomUUID() }),
+  'expenses.cancel': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID(), reason: 'test' }),
+  'cash.move': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), kind: 'from_bank', amountCentimes: 100, occurredOn: '2026-01-15' }),
+  'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
+  'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
+  // Ledger Task 14 (0230-0243): reads, and writes on unknown ids (not_found / invalid_event past the permission check).
+  'ledger.accounts': async () => ({}),
+  'ledger.journals': async () => ({}),
+  'ledger.entries': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.entry_get': async () => ({ id: randomUUID() }),
+  'ledger.account_lines': async () => ({ accountId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.trial_balance': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.partner_ledger': async () => ({ kind: 'customer', partnerId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.balance_sheet': async () => ({ asOf: '2026-01-31' }),
+  'ledger.cpc': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.vat_return': async () => ({ year: 2026, period: 1 }),
+  'ledger.vat_deductions': async () => ({ year: 2026, period: 1 }),
+  'ledger.vat_deductions_csv': async () => ({ year: 2026, period: 1 }),
+  'ledger.vat_declare': async () => ({ clientEventId: randomUUID(), year: 2026, period: 1 }),
+  'ledger.opening_vat_set': async () => ({ clientEventId: randomUUID(), kind: 'invoice', documentId: randomUUID(), vatCentimes: 0, rateBp: 2000 }),
+  'ledger.periods': async () => ({}),
+  'ledger.checks': async () => ({}),
+  'ledger.partner_checks': async () => ({ kind: 'customer' }),
+  'ledger.close_checklist': async () => ({ fiscalYearId: randomUUID() }),
+  'ledger.rules': async () => ({}),
+  'ledger.settings': async () => ({}),
+  'ledger.account_save': async () => ({ id: randomUUID(), fields: { name: 'Sonde' } }),
+  'ledger.rule_save': async () => ({ key: 'customers', accountId: randomUUID() }),
+  'ledger.settings_save': async () => ({ fields: { penaltyVatDue: true } }),
+  'ledger.item_nature_set': async () => ({ clientEventId: randomUUID(), itemId: randomUUID(), nature: 'goods' }),
+  'ledger.bill_line_account_set': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), accountId: randomUUID() }),
+  'ledger.document_option_set': async () => ({ clientEventId: randomUUID(), targetType: 'invoice', targetId: randomUUID(), option: 'credit_note_reason', value: 'return' }),
+  'ledger.vat_withholding_record': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), amountCentimes: 100, withheldOn: '2026-01-15', certificateRef: 'CERT-1' }),
+  'ledger.vat_withholding_cancel': async () => ({ clientEventId: randomUUID(), id: randomUUID(), reason: 'test' }),
+  'ledger.post_manual': async () => ({
+    clientEventId: randomUUID(),
+    journal: 'OD',
+    date: '2026-01-15',
+    label: 'Sonde',
+    lines: [
+      { account: '6111', debit: 100 },
+      { account: '5141', credit: 100 },
+    ],
+  }),
+  'ledger.reverse': async () => ({ clientEventId: randomUUID(), entryId: randomUUID(), date: '2026-01-15', reason: 'test' }),
+  'ledger.period_lock': async () => ({ clientEventId: randomUUID(), year: 2026, month: 1 }),
+  'ledger.period_unlock': async () => ({ clientEventId: randomUUID(), year: 2026, month: 1, reason: 'test' }),
+  'ledger.year_close': async () => ({ clientEventId: randomUUID(), fiscalYearId: randomUUID() }),
+  'ledger.year_reopen': async () => ({ clientEventId: randomUUID(), fiscalYearId: randomUUID(), reason: 'test' }),
+  'ledger.activate_check': async () => ({ booksStart: '2026-01-01', recoversVat: false }),
+  'ledger.activate': async () => ({ clientEventId: randomUUID(), booksStart: '2026-01-01', recoversVat: false }),
+  'ledger.pause': async () => ({}),
+  'ledger.resume': async () => ({ clientEventId: randomUUID() }),
+  'contracts.holdback_release': async () => ({ clientEventId: randomUUID(), holdbackId: randomUUID(), releasedOn: '2026-01-15' }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
   // 0175: on -> no change (the pack stays on for the rest of the matrix)
@@ -1107,6 +1165,13 @@ const BODIES: Record<string, (ctx?: UserCtx) => Promise<object>> = {
   'bank_statements.proposals': async () => ({ lineId: randomUUID() }),
   'bank_statements.grid': async () => ({ clientEventId: randomUUID(), accountId: randomUUID(), start: '2026-01-01',
     end: '2026-01-31', opening: '0', closing: '0', rows: [] }),
+  // Onboarding
+  'onboarding.status': async () => ({}),
+  'onboarding.set_later': async () => ({ key: 'team', later: false }),
+  'onboarding.hide': async () => ({}),
+  'onboarding.welcome_once': async () => ({}),
+  'company.onboarding_get': async () => ({}),
+  'company.set_onboarding': async () => ({ vatLabel: null }),
   // dashboards B1
   'dashboards.list': async () => ({ clientEventId: randomUUID() }),
   'dashboards.create': async () => ({ clientEventId: randomUUID(), name: 'Essai' }),
@@ -1261,7 +1326,8 @@ describe('matrix through the API: every op x every template role = its declared 
         // (it may still be a business answer such as run_closed). A bad body or a bug would show here.
         expect([e.op.name, res.status === 500 || res.body.code === 'invalid_input']).toEqual([e.op.name, false]);
         got[e.op.name] = res.status === 403 && res.body.code === 'forbidden_role' ? 'deny' : 'allow';
-        want[e.op.name] = allowedFor(r, e.guard) ? 'allow' : 'deny';
+        // Onboarding welcome requires a real customer session, unlike the matrix fixtures.
+        want[e.op.name] = e.op.name !== 'onboarding.welcome_once' && allowedFor(r, e.guard) ? 'allow' : 'deny';
       }
       expect(got).toEqual(want);
       // ~270 ops per role since 0066: over the 30 s default on a loaded machine (as db permission-matrix).
@@ -1359,7 +1425,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   it('read-only (trial ended 5 days ago): reads and named personal/security writes run; other writes are refused (one per module changes no row)', async () => {
     expect([...PLAN_READ_ONLY_WRITE_ALLOW].sort()).toEqual([
       'dashboards.create', 'dashboards.delete', 'dashboards.list', 'dashboards.rename', 'dashboards.reorder',
-      'dashboards.reset', 'dashboards.save_layout', 'dashboards.select', 'devices.revoke', 'people.set_active',
+      'dashboards.reset', 'dashboards.save_layout', 'dashboards.select', 'devices.revoke',
+      'onboarding.hide', 'onboarding.set_later', 'onboarding.welcome_once', 'people.set_active',
     ]);
     await setEnd(-5);
     try {
@@ -1383,6 +1450,9 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
           expect([name, (body as { active: boolean }).active, res.status]).toEqual([name, false, 200]);
           const again = await op(name, k, { ...body, active: true });
           expect([name, again]).toEqual([name, { status: 403, body: { code: 'account_read_only' } }]);
+        } else if (planOnboardingWriteAllowed(name)) {
+          expect([name, res.status]).toEqual([name, name === 'onboarding.welcome_once' ? 403 : 200]);
+          if (name === 'onboarding.welcome_once') expect(res.body.code).toBe('forbidden_role');
         } else if (PLAN_READ_ONLY_WRITE_ALLOW.includes(name)) {
           expect([name, res.status]).toEqual([name, 200]);
           if (name === 'devices.revoke') {
@@ -1408,7 +1478,12 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   }, 240_000);
 
   it('blocked (trial ended 31 days ago): only PLAN_BLOCKED_ALLOW runs; every other op -> 403 account_blocked', async () => {
-    expect([...PLAN_BLOCKED_ALLOW].sort()).toEqual(['me.company', 'me.permissions', 'plan.status']);
+    expect([...PLAN_BLOCKED_ALLOW].sort()).toEqual([
+      'me.company', 'me.permissions',
+      // Onboarding
+      'onboarding.hide', 'onboarding.set_later', 'onboarding.status', 'onboarding.welcome_once',
+      'plan.status',
+    ]);
     await setEnd(-31);
     try {
       const got: Record<string, string> = {};
@@ -1416,7 +1491,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
       for (const e of REGISTRY.values()) {
         const res = await op(e.op.name, tok(A, 'owner'), await BODIES[e.op.name]!());
         got[e.op.name] = res.status === 200 ? 'ok' : `${res.status}:${res.body.code}`;
-        want[e.op.name] = PLAN_BLOCKED_ALLOW.includes(e.op.name) ? 'ok' : '403:account_blocked';
+        want[e.op.name] = e.op.name === 'onboarding.welcome_once' ? '403:forbidden_role'
+          : PLAN_BLOCKED_ALLOW.includes(e.op.name) ? 'ok' : '403:account_blocked';
       }
       expect(got).toEqual(want);
       expect(got['devices.revoke']).toBe('403:account_blocked');

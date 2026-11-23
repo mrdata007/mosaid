@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { queryAccessRefused, useApiClient } from '../../api/query';
 import { ApiFailure } from '../../api/errors';
 import { Loading } from '../../views/states/states';
-import { BOARD_ICONS, type Board, type Boards } from './layout';
+import { boardTitle, BOARD_ICONS, type Board, type Boards } from './layout';
 import type { TileId } from './logic';
 import './boards.css';
 
@@ -15,7 +15,18 @@ type PersonalOp = (typeof DASHBOARD_OPS)[number];
 export type MakeCommand = <T extends PersonalOp>(op: T, input: Omit<OpInput<T>, 'clientEventId'>) => Command;
 export type Perform = (command: Command) => Promise<Boards | undefined>;
 
-export function PersonalBoards({ eligible, preview, salesPanel, children }: { eligible: TileId[]; preview: (id:TileId) => ReactNode; salesPanel: ReactNode; children: (board: Board) => ReactNode }) {
+interface Props {
+  eligible: TileId[];
+  preview: (id: TileId) => ReactNode;
+  salesPanel: ReactNode;
+  children: (board: Board) => ReactNode;
+  workspace?: (controls: ReactNode, panel: ReactNode) => ReactNode;
+  fallback?: () => ReactNode;
+}
+
+export function PersonalBoards({ eligible, preview, salesPanel, children, fallback,
+  workspace = (controls, panel) => <>{controls}{panel}</>,
+}: Props) {
   const { t } = useTranslation('accueil');
   const api = useApiClient();
   const cache = useQueryClient();
@@ -84,15 +95,21 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
     } finally { lock.current = false; if (mounted.current) setBusy(false); }
   };
   function close() { setEditingState(null); requestAnimationFrame(() => editButton.current?.focus()); }
-  if (!current || !state || reloadRequired) return query.isError
-    ? <section role="alert"><p>{t('board.loadFailed')}</p><button type="button" onClick={() => void reload()}>{t('retry')}</button></section>
-    : <Loading rows={2}/>;
-  return <>
-    {notice && <p className="board-notice" role="status">{notice}{!editing && retry && <button type="button" onClick={() => void perform(retry)}>{t('retry')}</button>}</p>}
-    {editing ? <Suspense fallback={<Loading rows={2}/>}>
-      <Editor key={current.id} state={state} board={current} eligible={eligible} command={command} perform={perform}
-        busy={busy} failed={!!retry} close={close} preview={preview}/>{salesPanel}
-    </Suspense> : <>
+  if (!current || !state || reloadRequired) {
+    const error = query.isError && <section role="alert" className="board-notice">
+      <p>{t('board.loadFailed')}</p>
+      <button type="button" onClick={() => void reload()}>{t('retry')}</button>
+    </section>;
+    return workspace(null, <>{error}{fallback ? fallback() : !error && <Loading rows={2}/>}</>);
+  }
+  const message = notice && <p className="board-notice" role="status">
+    {notice}{!editing && retry && <button type="button" onClick={() => void perform(retry)}>{t('retry')}</button>}
+  </p>;
+  if (editing) return workspace(null, <>{message}<Suspense fallback={<Loading rows={2}/>}>
+    <Editor key={current.id} state={state} board={current} eligible={eligible} command={command} perform={perform}
+      busy={busy} failed={!!retry} close={close} preview={preview}/>{salesPanel}
+  </Suspense></>);
+  const controls = (
       <div className="board-tools">
         <div ref={tabList} className="board-tabs" role="tablist" aria-label={t('board.boards')}>
           {state.dashboards.map((board,i) => <button type="button" role="tab" key={board.id} id={`board-tab-${board.id}`} aria-controls={board.id === current.id ? `board-panel-${board.id}` : undefined} aria-selected={board.id === current.id}
@@ -109,12 +126,15 @@ export function PersonalBoards({ eligible, preview, salesPanel, children }: { el
               if (busy || retry) return;
               if (board.id !== current.id) void perform(command(dashboardsSelect,{id:board.id}));
             }}>
-            {board.icon && <span aria-hidden="true">{BOARD_ICONS[board.icon]} </span>}<bdi>{board.name}</bdi>
+            {board.icon && <span aria-hidden="true">{BOARD_ICONS[board.icon]} </span>}<bdi>{boardTitle(board, t('title'))}</bdi>
           </button>)}
         </div>
         <button className="o-btn o-btn--secondary" type="button" ref={editButton} disabled={busy || !!retry} onClick={() => { setNotice(''); setEditingState(state); }}>{t('board.edit')}</button>
       </div>
-      <div className="board-panel" role="tabpanel" id={`board-panel-${current.id}`} aria-labelledby={`board-tab-${current.id}`}>{children(current)}</div>
-    </>}
-  </>;
+  );
+  return workspace(controls, <>{message}
+    <div className="board-panel" role="tabpanel" id={`board-panel-${current.id}`} aria-labelledby={`board-tab-${current.id}`}>
+      {children(current)}
+    </div>
+  </>);
 }

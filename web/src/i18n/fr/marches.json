@@ -1,4 +1,24 @@
 {
+  "rowActions": "Options pour {{name}}",
+  "deleteLotBody": "Le lot « {{name}} » sera supprimé de cet appel d’offres.",
+  "deletePaperBody": "La pièce « {{name}} » sera supprimée de la liste des pièces à fournir.",
+  "deleteLineBody": "La ligne « {{name}} » sera supprimée du bordereau.",
+  "detachPaperBody": "Le document sera détaché de « {{name}} ». Il restera dans Documents.",
+  "pv": {
+    "upload": "Importer un extrait de PV",
+    "file": "Extrait de PV (PDF, Word ou HTML)",
+    "lot": "Lot",
+    "estimate": "Estimation TTC (DH)",
+    "category": "Catégorie",
+    "date": "Date du PV si absente du fichier",
+    "region": "Région",
+    "submit": "Vérifier le PV",
+    "verified": "PV enregistré. L’attributaire correspond au calcul.",
+    "review": "PV enregistré. Vérifiez le résultat du rapprochement.",
+    "size": "Utilisez un fichier de 1 octet à 12 Mio.",
+    "invalid": "Le PV est illisible ou incomplet. Vérifiez le lot et les données du document.",
+    "unavailable": "Import indisponible. Vous pouvez réessayer avec le même fichier."
+  },
   "app": "Marchés publics",
   "menu": {
     "ao-menu": "Appels d'offres",
@@ -113,7 +133,12 @@
     "caution": "Caution"
   },
   "chip": {
-    "days": "J-{{n}}",
+    "days_zero": "Aujourd’hui",
+    "days_one": "Dans un jour",
+    "days_two": "Dans deux jours",
+    "days_few": "Dans {{count}} jours",
+    "days_many": "Dans {{count}} jours",
+    "days_other": "Dans {{count}} jours",
     "today": "Aujourd'hui",
     "closed": "Clos"
   },
@@ -135,6 +160,8 @@
     "heading": "Suivi des appels d’offres",
     "moveRefused": "Déplacement refusé",
     "emptyTitle": "Aucun appel d'offres",
+    "emptyFiltered": "Effacez les filtres de recherche pour retrouver les autres appels d’offres.",
+    "emptyReadOnly": "Demandez au responsable des marchés d’ajouter le premier appel d’offres.",
     "emptyHelp": "Collez le lien d'un avis du portail marchespublics.gov.ma avec « Nouveau »."
   },
   "create": {
@@ -1815,7 +1842,7 @@
       "error": "Le détail n’a pas pu être chargé."
     },
     "completeness": {
-      "label": "Profil complété à {{pct}} %",
+      "label": "Profil complété à {{pct}} %",
       "next": "Prochaine étape : {{step}}",
       "step": {
         "natures": "cochez vos natures",
@@ -1879,9 +1906,9 @@
     "rate": {
       "none": "Aucun résultat décidé pour le moment. Ajoutez vos anciens résultats pour commencer.",
       "few": "trop peu pour un taux",
-      "pct": "{{pct}} %",
-      "sentence_one": "{{cut}} : {{count}} gagné sur {{decided}} ({{pct}} %)",
-      "sentence_other": "{{cut}} : {{count}} gagnés sur {{decided}} ({{pct}} %)",
+      "pct": "{{pct}} %",
+      "sentence_one": "{{cut}} : {{count}} gagné sur {{decided}} ({{pct}} %)",
+      "sentence_other": "{{cut}} : {{count}} gagnés sur {{decided}} ({{pct}} %)",
       "sentenceFew_one": "{{cut}} : {{count}} gagné sur {{decided}} — trop peu pour un taux",
       "sentenceFew_other": "{{cut}} : {{count}} gagnés sur {{decided}} — trop peu pour un taux",
       "total_one": "En tout : {{count}} gagné sur {{total}} décidés.",
@@ -1924,17 +1951,17 @@
       "count": "{{reason}} : {{count}}"
     },
     "price": {
-      "above": "{{cut}} : votre prix est en médiane {{pct}} % au-dessus du moins-disant ({{n}} dossiers)",
-      "below": "{{cut}} : votre prix est en médiane {{pct}} % en dessous du moins-disant ({{n}} dossiers)",
+      "above": "{{cut}} : votre prix est en médiane {{pct}} % au-dessus du moins-disant ({{n}} dossiers)",
+      "below": "{{cut}} : votre prix est en médiane {{pct}} % en dessous du moins-disant ({{n}} dossiers)",
       "level": "{{cut}} : votre prix est en médiane au niveau du moins-disant ({{n}} dossiers)",
       "few_one": "{{cut}} : {{count}} dossier — trop peu pour une médiane, voir la liste",
       "few_other": "{{cut}} : {{count}} dossiers — trop peu pour une médiane, voir la liste",
       "none": "Aucun marché perdu avec votre montant et celui de l’attributaire. Saisissez-les dans vos anciens résultats.",
       "notComparable_one": "{{count}} dossier non comparable (base HT ou inconnue)",
       "notComparable_other": "{{count}} dossiers non comparables (base HT ou inconnue)",
-      "estimate": "Par rapport à l’estimation (TTC) : votre prix {{ours}} %, l’attributaire {{winner}} %",
+      "estimate": "Par rapport à l’estimation (TTC) : votre prix {{ours}} %, l’attributaire {{winner}} %",
       "rows": "Dossiers comparés",
-      "gap": "{{sign}}{{pct}} %",
+      "gap": "{{sign}}{{pct}} %",
       "col": {
         "date": "Décidé le",
         "object": "Objet",
@@ -2064,7 +2091,6 @@
     "dialogHelp": "Le client reste le même ; seule sa marque d'acheteur public change.",
     "empty": "Aucun acheteur public",
     "emptyHelp": "Ajoutez les communes, offices et ministères qui publient vos appels d'offres.",
-    "emptyReadOnly": "Aucun client n'est encore marqué comme acheteur public.",
     "editOne": "Modifier : {{name}}",
     "remove": "Retirer",
     "removeOne": "Retirer : {{name}}",

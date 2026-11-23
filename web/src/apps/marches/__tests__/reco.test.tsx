@@ -142,7 +142,7 @@ describe('reasons -> French sentences (pure)', () => {
     expect([matchWord('tres_bon'), matchWord('a_etudier'), matchWord('faible'), matchWord(null)]).toEqual(['Très bon match', 'Bon match', 'Match faible', null]);
     expect(matchLine({ matchCount: 6, criteriaCount: 8 })).toBe('6 critères sur 8 correspondent');
     expect(matchLine({ matchCount: 0, criteriaCount: 0 })).toBeNull();
-    expect(completenessText({ completenessPct: 60, nextStep: 'zones' })).toEqual({ label: 'Profil complété à 60 %', next: 'Prochaine étape : choisissez vos zones' });
+    expect(completenessText({ completenessPct: 60, nextStep: 'zones' })).toEqual({ label: 'Profil complété à 60\u00a0%', next: 'Prochaine étape : choisissez vos zones' });
     expect(completenessText({ completenessPct: 100, nextStep: null }).next).toBeNull();
   });
 
@@ -368,7 +368,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
     expect(within(first).getByText('Nouveau')).toBeInTheDocument();
     expect(within(first).getByText('7 critères sur 8 correspondent')).toBeInTheDocument();
     expect(within(first).getByText('Commune de Rabat')).toBeInTheDocument();
-    expect(within(first).getByText('J-13')).toBeInTheDocument();
+    expect(within(first).getByText('Dans 13 jours')).toBeInTheDocument();
     expect(flat(first.textContent)).toContain('1 404 000,00 DH TTC');
     expect(within(card(RECO_REFS.second)).getByText('Bon match')).toHaveAttribute('data-tone', 'orange');
     expect(within(card(RECO_REFS.third)).queryByText('Nouveau')).toBeNull();
@@ -378,7 +378,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
     expect(within(card(RECO_REFS.fourth)).getByText('Mots du métier : voirie')).toBeInTheDocument();
     expect(within(within(first).getByRole('group', { name: `Actions sur ${RECO_REFS.top}` })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Suivre', 'Masquer', 'Créer l’appel d’offres']);
     expect(tab('Pour vous')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('region', { name: 'Profil complété à 90 %' })).toHaveTextContent('Prochaine étape : ajoutez vos qualifications');
+    expect(screen.getByRole('region', { name: 'Profil complété à 90\u00a0%' })).toHaveTextContent('Prochaine étape : ajoutez vos qualifications');
     await waitFor(() => expect(calls('marches_reco.seen')).toHaveLength(1));
     noRawKeys();
   });
@@ -531,7 +531,8 @@ describe('M-MP-07 Recommandés pour vous', () => {
     expect(created).toHaveTextContent('1 avis');
     expect(created).toHaveTextContent('1 nouveau');
     expect((calls('marches_reco.alert_save')[0]!.input as { fields: unknown }).fields).toEqual({ label: 'Espaces verts', words: ['espace vert', 'éclairage'], regionCode: null, natures: ['travaux'], estimateMinCentimes: null, estimateMaxCentimes: null });
-    await user.click(within(block).getByRole('button', { name: 'Supprimer l’alerte Espaces verts' }));
+    await user.click(within(block).getByRole('button', { name: 'Options pour Espaces verts' }));
+    await user.click(within(block).getByRole('menuitem', { name: 'Supprimer l’alerte Espaces verts' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer cette alerte ?' })).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(within(block).queryByRole('button', { name: 'Ouvrir l’alerte Espaces verts' })).toBeNull());
     noRawKeys();

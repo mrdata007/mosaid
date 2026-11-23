@@ -1,7 +1,11 @@
 import type { Locator, Page } from '@playwright/test';
+import { voiceChatStatus } from '@erp/contract';
+import { fixture } from '../src/api/transport';
+import ar from '../src/i18n/ar/accueil.json';
+import fr from '../src/i18n/fr/accueil.json';
 import { test, expect } from './settled';
 import { mockApi } from './mock-api';
-import { accueilServer, OWNER } from '../src/apps/accueil/fixtures';
+import { ACCUEIL_NOW, accueilServer, OWNER } from '../src/apps/accueil/fixtures';
 
 async function open(page:Page,ar=false) {
   await mockApi(page,{first:accueilServer(OWNER),permissions:OWNER});
@@ -124,4 +128,45 @@ test('phone scroll before pickup and edge auto-scroll while dragging',async({pag
   await emit('touchMove',[{x:px,y:edge}]);
   await expect.poll(scroll).toBeGreaterThan(start);
   await emit('touchEnd',[]);
+});
+
+test.describe('Personal dashboards in French and Arabic', () => {
+  test.use({ deviceScaleFactor: 1 });
+  for (const width of [375, 1440]) {
+    for (const lang of ['fr', 'ar'] as const) {
+      test(`two boards at ${width}px in ${lang}`, async ({ page, isMobile }) => {
+        test.skip(isMobile !== (width === 375), 'Each width runs on its matching device');
+        const rtl = lang === 'ar';
+        const copy = rtl ? ar : fr;
+        const personal = rtl ? 'متابعة المالية' : 'Suivi financier';
+        await page.setViewportSize({ width, height: isMobile ? 812 : 900 });
+        await page.clock.setFixedTime(new Date(ACCUEIL_NOW));
+        await mockApi(page, { permissions: OWNER, first: [
+          fixture(voiceChatStatus, { available: true, on: true, isOwner: true, monthSecondsLeft: 1200,
+            daySecondsLeft: 300, busy: false, budgetBlocked: false }),
+          ...accueilServer(OWNER),
+        ] });
+        await page.goto('/a/accueil/accueil?lang=' + lang);
+        await expect(page.locator('html')).toHaveAttribute('dir', rtl ? 'rtl' : 'ltr');
+        await page.getByRole('button', { name: copy.board.edit, exact: true }).click();
+        await page.getByRole('button', { name: copy.board.new }).click();
+        await page.getByLabel(copy.board.newName).fill(personal);
+        await page.getByRole('button', { name: copy.board.apply, exact: true }).click();
+        await expect(page.locator('.board-edit-tabs [aria-current="true"]')).toHaveText(personal);
+        await page.getByRole('button', { name: copy.board.add }).click();
+        await page.locator('.board-picker').getByRole('button', { name: copy.tile.cash }).click();
+        await page.getByRole('button', { name: copy.board.done }).click();
+        await expect(page.getByRole('tab', { name: personal })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('.board-grid [data-tile="cash"]')).toBeVisible();
+        await page.getByRole('tab', { name: copy.title, exact: true }).click();
+        await expect(page.getByRole('tab', { name: copy.title, exact: true })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('.o-accueil__grid [data-tile]')).toHaveCount(9);
+        await expect(page.locator('.design-said')).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await page.locator('.o-accueil').evaluate(el => { el.scrollTop = 0; });
+        await page.mouse.move(1, 1);
+        await expect(page).toHaveScreenshot(`accueil-${lang}-${width}.png`);
+      });
+    }
+  }
 });

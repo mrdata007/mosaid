@@ -11,6 +11,7 @@ const MANAGE = ['users.manage'] as const;
 
 export const PARAMETRES: AppDef = {
   id: 'parametres',
+  recordActionMenu: true,
   nameKey: 'parametres:app',
   icon: 'settings',
   hue: 'slate',
@@ -39,6 +40,7 @@ export const PARAMETRES: AppDef = {
       ],
     },
   ],
+  screenLoaders: { general: () => import('./general').then((m) => ({ general: { page: m.GeneralSettingsPage } })) },
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
     general: { titleKey: 'parametres:general.title', needs: [], anyOf: ['users.manage', 'company.edit'], views: [] },

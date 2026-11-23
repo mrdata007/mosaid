@@ -27,7 +27,7 @@ it('initializes once and isolates memberships, events, selection and layout', as
   const initial = await op(alice,'list',{},event);
   expect(initial.dashboards).toHaveLength(1);
   const first = initial.activeId;
-  expect(initial.dashboards[0]).toMatchObject({ id:first, name:'Accueil', version:1, defaultPresentation:true });
+  expect(initial.dashboards[0]).toMatchObject({ id:first, name:'Accueil', defaultName:true, version:1, defaultPresentation:true });
   expect(initial.dashboards[0]!.layout.map(s => s.tile)).toEqual(['owed','owe','cash','check','activities','attendance','requests','papers','tenders','reco','purchases','stock','sites','photos']);
   expect(await op(alice,'list',{},event)).toEqual(initial);
   await expect(op(ctx(a),'list',{},event)).rejects.toThrow('invalid_event');
@@ -35,7 +35,7 @@ it('initializes once and isolates memberships, events, selection and layout', as
   const create = {name:'المال', icon:'cash'};
   const next = await op(alice,'create',create,createEvent);
   const id = next.activeId;
-  expect(next.dashboards[1]).toMatchObject({id, layout:[],defaultPresentation:false});
+  expect(next.dashboards[1]).toMatchObject({id, layout:[],defaultName:false,defaultPresentation:false});
   await op(alice,'select',{id:first});
   expect((await op(alice,'create',create,createEvent)).activeId).toBe(first);
   await expect(op(alice,'create',{name:'changed'},createEvent)).rejects.toThrow('invalid_event');

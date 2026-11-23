@@ -13,6 +13,11 @@ Last update: 2026-11-22.
 | 3 | **Ledger VAT fix** (1 centime moving between rates; 0317 done, Codex STOP on a late-allocation case → 0318 "declared amounts are frozen") | ERPNext session (`claude/ledger-vat-fix`, 0317 + 0318) | READY, lead pushes it, Codex re-reviews: SHIP |
 
 
+## Assigned migration ranges
+
+- Test-company copies use **0550** for isolated historical authors and test-company delivery controls.
+- Procurement intelligence Phase 1 (PR #7, Astra allocation) uses **0540** for the procurement projection, **0542** for the UBL source reader and **0543** for sales-line exemption articles and references, issued evidence, credit-note inheritance and the Article 145 posting check for every company. **0541** is retired. Ledger L2 keeps **0324** for accounting postings against the sales evidence.
+
 ## Next (in this order)
 
 0b. **Onboarding (Codex):** a once-per-person welcome animation at first sign-in, plus a 5-step "Premiers pas" guide for new companies (docs/handoff/2026-11-22-codex-onboarding.md, migrations 0530–0539). Astra's plan first; the build starts after the redesign fixes are merged. Wanted before test companies start.
@@ -24,6 +29,7 @@ Last update: 2026-11-22.
 5. Codex **dashboards**: plan APPROVED 2026-11-22 (5fa565dc). Server part B1 now (plan.ts only after F2 is merged); screen part B2 only after the redesign fixes are merged.
 6. Codex **Phase B2**: bank accounts in the ledger.
 7. **Break-and-fix round 3** (Codex) on the new main.
+8. Bulk verification: Vérification should let the owner select many documents and approve them in one go (with one PIN), not one at a time. Ali 2026-11-23.
 
 ## Waiting on Ali (outside the code)
 

@@ -1,3 +1,4 @@
+import { registerUbl } from './einvoice/routes.js';
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
 import { createHmac } from 'node:crypto';
@@ -11,12 +12,14 @@ import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
 import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions, sha256hex } from './auth/session.js';
+import { makeSessionProof, matchesSessionProof, SESSION_PROOF_HEADER } from './auth/session-proof.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
 import { opRefusedByServer, registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
+import { registerProcurement } from './procurement-intelligence/routes.js';
 import { registerFileRoutes } from './files/routes.js';
 import { registerBankPreview } from './bank/preview.js';
 import { registerImportRoutes } from './imports/routes.js';
@@ -200,7 +203,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (status === 413) return reply.code(413).send({ code: 'too_large' });
     if (status >= 400 && status < 500) return reply.code(400).send({ code: 'invalid_input' });
     const mapped = mapDbError(err);
-    if (mapped) return reply.code(mapped.status).send({ code: mapped.code });
+    if (mapped) return reply.code(mapped.status).send(mapped.detail ? { code: mapped.code, detail: mapped.detail } : { code: mapped.code });
     // Log only the kind of error and the request id; the message may carry SQL or user input.
     req.log.error({ errCode: typeof e.code === 'string' ? e.code : 'unknown' }, 'internal_error');
     return reply.code(500).send({ code: 'internal', requestId: req.id });
@@ -232,7 +235,29 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       // 0221: what this server cannot send refuses the op before its SQL (no SMS: no SMS route).
       const refused = opRefusedByServer(entry.op.name, input.data, deps.recoverySender ?? null);
       if (refused) return reply.code(409).send({ code: refused });
-      const data = await runOp({ pool: deps.db, sessions, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
+      const observesSession = entry.op.name === 'onboarding.status';
+      const checksSession = entry.op.name === 'onboarding.hide'
+        || entry.op.name === 'onboarding.set_later'
+        || entry.op.name === 'onboarding.welcome_once';
+      const providedProof = req.headers[SESSION_PROOF_HEADER];
+      const requireProof = checksSession && (!bearerToken(req.headers.authorization) || providedProof !== undefined);
+      let observedProof: string | undefined;
+      const resolve: SessionResolver = observesSession || requireProof
+        ? async (conn, credential) => {
+          const session = await sessions(conn, credential);
+          if (!session) return null;
+          const proof = session.customerSessionHash
+            ? makeSessionProof(config.pinPepper, session.customerSessionHash, session.companyId)
+            : undefined;
+          if (requireProof && !matchesSessionProof(providedProof, proof)) throw new ApiError(409, 'stale');
+          if (observesSession) observedProof = proof;
+          return session;
+        }
+        : sessions;
+      const data = await runOp({ pool: deps.db, sessions: resolve, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
+      if (observedProof !== undefined) {
+        reply.header(SESSION_PROOF_HEADER, observedProof).header('cache-control', 'private, no-store');
+      }
       return { data };
     });
   });
@@ -262,6 +287,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       sender: deps.recoverySender ?? null,
       logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
     });
+  });
+
+  void app.register(async scope => {
+    registerUbl(scope, { pool: deps.db, sessions, now }, cookies);
+    registerProcurement(scope, { pool: deps.db, sessions, now }, cookies, config.procurement);
   });
 
   // Own scope: its raw-bytes body parser applies to the file routes only.

@@ -44,9 +44,14 @@ import { VOICE_CHAT_ENTRIES, VOICE_CHAT_INTERNAL_ENTRIES } from './voice-chat.js
 import { MAIL_ENTRIES } from './mail.js';
 // sage-task-1
 import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
+import { LEDGER_ENTRIES } from './ledger.js';
 // sage-task-3
 import { BANK_STATEMENT_ENTRIES } from './bank-statements.js';
 
+// Onboarding
+import { ONBOARDING_ENTRIES } from './onboarding.js';
+import { ONBOARDING_WELCOME_ENTRIES } from './onboarding-welcome.js';
+import { COMPANY_ONBOARDING_ENTRIES } from './company-onboarding.js';
 // dashboards B1
 import { DASHBOARD_ENTRIES } from './dashboards.js';
 
@@ -86,6 +91,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...VOICE_ENTRIES,
   ...VOICE_CHAT_ENTRIES,
   ...MAIL_ENTRIES,
+  ...LEDGER_ENTRIES,
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
   ...AI_ENTRIES,
@@ -95,6 +101,10 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...BANK_ACCOUNTS_ENTRIES,
   // sage-task-3
   ...BANK_STATEMENT_ENTRIES,
+  // Onboarding
+  ...ONBOARDING_ENTRIES,
+  ...ONBOARDING_WELCOME_ENTRIES,
+  ...COMPANY_ONBOARDING_ENTRIES,
   // dashboards B1
   ...DASHBOARD_ENTRIES,
 ]);

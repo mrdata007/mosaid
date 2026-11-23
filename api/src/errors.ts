@@ -56,6 +56,15 @@ const CONFLICT: readonly DbCode[] = [
   'file_in_use',
   'format_locked',
   'immutable_row',
+  // 0230 ledger: a locked month / a closed year (the user picks another day)
+  'period_locked',
+  'year_closed',
+  // 0238: a blocking check differs at a lock / close; the ledger is not switched on (409)
+  'ledger_mismatch',
+  'ledger_not_live',
+  'account_in_use',
+  // Task 14: the activation did not finish inside the 15 s cut: run it from the server (npm run ledger-activate)
+  'ledger_cli_required',
   'import_busy',
   'import_column_pruned',
   'insufficient_cash',
@@ -96,6 +105,10 @@ const CONFLICT: readonly DbCode[] = [
   'rate_unverified',
   // plans
   'login_limit_reached',
+  // Ledger Step 0
+  'supplier_return_link_required',
+  'supplier_return_link_invalid',
+  'supplier_return_posting_unavailable',
   // dashboards B1
   'last_dashboard',
 ];
@@ -111,14 +124,22 @@ export const DB_ERRORS: Readonly<Record<string, { status: number; code: ApiError
   Object.fromEntries(DB_CODES.map((c) => [c, { status: statusOf(c), code: c }])),
 );
 
-/** Maps an error thrown by a query. null = unknown (answer 500 internal). */
-export function mapDbError(err: unknown): { status: number; code: ApiErrorCode } | null {
+/** Codes whose database DETAIL (the names of the checks that differ) is useful to the screen and safe to show. */
+const DETAIL_CODES: readonly string[] = ['ledger_mismatch'];
+const DETAIL_MAX = 500;
+
+/** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
+export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; detail?: string } | null {
   if (err instanceof ApiError) return { status: err.status, code: err.code };
-  const e = err as { code?: unknown; message?: unknown };
+  const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
-    return DB_ERRORS[message] ?? null;
+    const mapped = DB_ERRORS[message] ?? null;
+    if (mapped && DETAIL_CODES.includes(message) && typeof e.detail === 'string' && e.detail.trim() !== '') {
+      return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
+    }
+    return mapped;
   }
   // 0225: a paid AI begin function checks the plan itself (no spending on an unpaid account) and
   // raises the plan gate's own codes. 0406 raises pack_off. F2 record writes can raise plan_module_locked.
@@ -133,5 +154,7 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode }
   if (sqlstate === '22P02') return { status: 400, code: 'invalid_input' };
   // numeric_value_out_of_range: a number too big for its column that passed the input schema.
   if (sqlstate === '22003') return { status: 400, code: 'invalid_input' };
+  // deadlock_detected / lock_not_available: nothing was written, the caller can simply try again (0238 locks).
+  if (sqlstate === '40P01' || sqlstate === '55P03') return { status: 409, code: 'busy' };
   return null;
 }

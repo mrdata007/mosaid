@@ -1,4 +1,5 @@
 // The counter of AlertsBadge (alerts-badge.tsx), in its own small chunk with the Marchés catalogue and the op.
+import '../../i18n/ns/views';
 import '../../i18n/ns/marches';
 import { marchesRecoAlertsList } from '@erp/contract';
 import { useOp } from '../../api/query';

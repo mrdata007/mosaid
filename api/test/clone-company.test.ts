@@ -1,0 +1,521 @@
+// Synthetic tenants only. CI runs this suite with PGlite and a fresh PostgreSQL 16 database.
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { Readable } from 'node:stream';
+import { join } from 'node:path';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { openPg, type Db } from '../../db/src/db.js';
+import { createTestDb, ledgerOn, type TestDb } from '../../db/src/testing.js';
+import {
+  approveInvoiceText,
+  createInvoice,
+  postInvoice,
+  seedInvoicing,
+  serviceLine,
+  type InvoicingCo,
+} from '../../db/test/fixtures/invoicing.js';
+import { makePasswordHasher } from '../src/auth/password.js';
+import { cloneCompany, deleteTestCompany } from '../src/cli/clone-company.js';
+import { catalog } from '../src/cli/company-copy-data.js';
+import { copyTables, skippedTables } from '../src/cli/company-copy-policy.js';
+import { runIssueCredentials } from '../src/cli/issue-credentials.js';
+import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey } from '../src/files/crypto.js';
+import { SILHOUETTE_PNG } from '../src/files/silhouette.js';
+import { buildServer } from '../src/server.js';
+import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+
+let t: TestDb;
+let source: InvoicingCo;
+let root: string;
+let sourceId: string;
+let draft: string;
+let posted: string;
+let driveBytes: Buffer;
+const master = { id: 'test', key: newDataKey() };
+const driveFile = randomUUID();
+const plainFile = randomUUID();
+const faceFile = randomUUID();
+const notice = randomUUID();
+const document = randomUUID();
+const attachment = Buffer.from('synthetic attachment\n'.repeat(5000));
+const photo = Buffer.from('synthetic catalog photo');
+const rib = Buffer.from('000000000000000000001234');
+const email = 'fixture@customer.example';
+const phone = '+212699001234';
+const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
+const query = <T>(sql: string, params: unknown[] = []) => t.db.query<T>(sql, params);
+async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
+  const [row] = await query<T>(sql, params);
+  if (!row) throw new Error('Expected a fixture row for ' + sql);
+  return row;
+}
+async function bytes(iter: AsyncIterable<Buffer>) {
+  const chunks: Buffer[] = [];
+  for await (const chunk of iter) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+// Fingerprint every tenant table independently of the copy policy, including auth, staff and
+// excluded queues. Sorted row digests include all columns and duplicate rows.
+async function fingerprint(company: string) {
+  const tables = await catalog(t.db);
+  const parts: string[] = [];
+  for (const [name, columns] of tables) {
+    const key = name === 'companies' ? 'id' : 'company_id';
+    if (!columns.some((c) => c.name === key)) continue;
+    parts.push(`SELECT '${name}' AS name, count(*)::int AS rows,
+      md5(coalesce(string_agg(digest, '' ORDER BY digest),'')) AS hash
+      FROM (SELECT md5(to_jsonb(r)::text) AS digest FROM ${name} r WHERE ${key}=$1) s`);
+  }
+  const rows = await query<{ name: string; rows: number; hash: string }>(parts.join(' UNION ALL '), [company]);
+  return Object.fromEntries(rows.map((r) => [r.name, { rows: r.rows, hash: r.hash }]));
+}
+
+async function identities() {
+  const tables = [
+    'users',
+    'auth.credentials',
+    'auth.device_secrets',
+    'auth.connector_tokens',
+    'auth.welcome_reservations',
+    'staff.staff_users',
+  ];
+  return query(
+    tables
+      .map(
+        (name) =>
+          `SELECT '${name}' AS name, count(*)::int, md5(string_agg(to_jsonb(r)::text,'' ORDER BY to_jsonb(r)::text)) FROM ${name} r`,
+      )
+      .join(' UNION ALL '),
+  );
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  root = await mkdtemp(join(tmpdir(), 'mosaid-clone-'));
+  source = await seedInvoicing(t, 'Synthetic workshop');
+  sourceId = source.co.companyId;
+  const owner = source.co.userIds.owner;
+  await t.asUser(source.as('owner'), (q) =>
+    q("SELECT app.dashboard_once('create', $1, $2::jsonb)", [randomUUID(), JSON.stringify({ name: 'Private fixture board' })]),
+  );
+  await mkdir(join(root, sourceId));
+  await query('UPDATE customers SET email=$1, phone=$2 WHERE id=$3', [email, phone, source.p.customer]);
+  await query('UPDATE suppliers SET phone=$1 WHERE id=$2', [phone, source.p.supplier]);
+  await query("UPDATE companies SET ai_connectors_allowed=true, ai_vendors=ARRAY['claude'] WHERE id=$1", [sourceId]);
+  await query('INSERT INTO mail_settings(company_id,master_on,c1_on) VALUES ($1,true,true)', [sourceId]);
+  await query(
+    `INSERT INTO mail_outbox(company_id,kind,recipient_kind,recipient_id,period_key,status)
+    VALUES ($1,'c1_reminder','customer',$2,'test','queued')`,
+    [sourceId, source.p.customer],
+  );
+  await query("INSERT INTO auth.credentials(user_id,phone_e164) VALUES ($1,'+999111111111')", [owner]);
+  await t.asUser(source.as('owner'), (q) =>
+    q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',10,50000,'test',NULL)", [source.cat.wood, source.cat.warehouse]),
+  );
+  posted = await createInvoice(t, source.as('office'), source.p.customer, [serviceLine(18000)]);
+  await approveInvoiceText(t, source, posted);
+  await postInvoice(t, source.as('office'), posted);
+  draft = await createInvoice(t, source.as('office'), source.p.customer, [serviceLine(19100)]);
+  await approveInvoiceText(t, source, draft);
+  for (const ref of ['approved', 'waiting', 'stale']) {
+    const [bill] = await t.asUser(source.as('achats'), (q) =>
+      q<{ id: string }>("SELECT app.propose_supplier_bill_once($1,NULL,'invoice',$2::jsonb,$3::jsonb) AS id", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: source.p.supplier,
+          supplier_ref: ref,
+          invoice_date: '2025-05-02',
+          due_date: '2025-06-01',
+          total_centimes: 120000,
+          vat_centimes: 20000,
+        }),
+        JSON.stringify([{ description: 'Fixture service', line_total_centimes: 120000, vat_centimes: 20000, vat_rate_bp: 2000 }]),
+      ]),
+    );
+    const [check] = await t.asUser(source.as('achats'), (q) =>
+      q<{ id: string }>('SELECT app.request_supplier_invoice_check($1) AS id', [bill!.id]),
+    );
+    if (ref !== 'waiting') await t.asUser(source.as('checker'), (q) => q('SELECT app.decide_text_check($1,true)', [check!.id]));
+    if (ref === 'stale') await query("UPDATE supplier_invoices SET supplier_ref='edited' WHERE id=$1", [bill!.id]);
+  }
+  await ledgerOn(t, sourceId);
+  await t.asUser(source.as('office'), (q) =>
+    q("SELECT app.record_customer_payment($1,'cheque',6000,current_date,$2::jsonb,NULL,'[]',NULL,NULL)", [
+      source.p.customer,
+      JSON.stringify({ number: 'TEST-17', bank_name: 'Fixture bank' }),
+    ]),
+  );
+  await t.asUser(source.as('achats'), (q) =>
+    q('SELECT app.create_purchase_order($1,$2::jsonb,NULL)', [
+      source.p.supplier,
+      JSON.stringify([
+        { item_id: source.cat.wood, unit_id: source.cat.piece, qty: 2, unit_price_centimes: 500, vat_rate_bp: 2000 },
+      ]),
+    ]),
+  );
+  const project = await one<{ id: string }>(
+    `INSERT INTO projects(company_id,number,year,name,photo_path,created_by)
+    VALUES ($1,42,2026,'Fixture site','catalog/site.png',$2) RETURNING id`,
+    [sourceId, owner],
+  );
+  await query(
+    `INSERT INTO timesheet_lines(company_id,employee_id,project_id,work_date,minutes,hourly_cost_centimes,created_by)
+    VALUES ($1,$2,$3,current_date,90,5000,$4)`,
+    [sourceId, source.prod.e1, project.id, owner],
+  );
+  await query(
+    `INSERT INTO record_notes(company_id,record_type,record_id,kind,author_user_id,body)
+    VALUES ($1,'invoice',$2,'note',$3,$4)`,
+    [sourceId, draft, owner, email + ' / ' + phone],
+  );
+  await query(
+    `INSERT INTO import_refs(company_id,source,entity,external_ref,target_id,data,imported_by)
+    VALUES ($1,'odoo','customer',$5,$2,$3,$4)`,
+    [
+      sourceId,
+      source.p.customer,
+      JSON.stringify({
+        nested: [{ email, phone, account: { access_token: { value: 'synthetic-token' } } }],
+        [source.p.customer]: { amount: 19001 },
+      }),
+      owner,
+      email,
+    ],
+  );
+  await query(
+    `INSERT INTO record_notes(company_id,record_type,record_id,kind,author_user_id,body)
+    VALUES ($1,'customer',$2,'note',$3,repeat('x',3993)||' a@b.co')`,
+    [sourceId, source.p.customer, owner],
+  );
+  await query(
+    `INSERT INTO tender_notices(id,portal_ref,portal_org,parse_status,official_url) VALUES ($1,'123','fixture','illisible',
+    'https://www.marchespublics.gov.ma/test?refConsultation=123&orgAcronyme=fixture')`,
+    [notice],
+  );
+  await query("INSERT INTO tender_notice_marks(company_id,notice_id,mark,marked_by) VALUES ($1,$2,'suivi',$3)", [
+    sourceId,
+    notice,
+    owner,
+  ]);
+
+  const dataKey = newDataKey();
+  const kid = randomUUID();
+  await query('INSERT INTO company_file_keys(company_id,id,wrapped_key) VALUES ($1,$2,$3)', [
+    sourceId,
+    kid,
+    wrapKey(master, sourceId, kid, dataKey),
+  ]);
+  driveBytes = await bytes(encryptStream(Readable.from([attachment]), dataKey, driveFile));
+  await writeFile(join(root, sourceId, driveFile), driveBytes);
+  await writeFile(join(root, sourceId, plainFile), photo);
+  // No face file on disk. A successful copy proves the copier did not open it.
+  for (const [id, kind, mime, plain] of [
+    [driveFile, 'drive', 'text/plain', attachment],
+    [plainFile, 'catalog', 'image/png', photo],
+    [faceFile, 'face', 'image/png', Buffer.from('private face')],
+  ] as const) {
+    await query(
+      `INSERT INTO files(company_id,id,kind,mime,bytes,sha256,created_by,enc,key_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [
+        sourceId,
+        id,
+        kind,
+        mime,
+        plain.length,
+        sha(plain),
+        owner,
+        kind === 'drive' ? 'aesgcm-v1' : 'none',
+        kind === 'drive' ? kid : null,
+      ],
+    );
+  }
+  await query("UPDATE employees SET face_photo_path='file:'||$2::text WHERE company_id=$1", [sourceId, faceFile]);
+  await query(
+    `INSERT INTO drive_documents(company_id,id,folder_id,name,owner_id,linked_type,linked_id)
+    SELECT $1,$2,id,'Attachment',$3,'invoice',$4 FROM drive_folders WHERE company_id=$1 LIMIT 1`,
+    [sourceId, document, owner, draft],
+  );
+  await query(
+    `INSERT INTO drive_document_versions(company_id,document_id,version_no,file_id,bytes,sha256,created_by)
+    VALUES ($1,$2,1,$3,$4,$5,$6)`,
+    [sourceId, document, driveFile, attachment.length, sha(attachment), owner],
+  );
+  const account = randomUUID();
+  const sealed = await bytes(encryptStream(Readable.from([rib]), dataKey, 'mosaid-bank-rib-v1:' + sourceId + ':' + account));
+  await query(
+    `INSERT INTO bank_accounts(company_id,id,label,bank_name,rib_key_id,rib_enc,rib_last4)
+    VALUES ($1,$2,'Fixture','Synthetic',$3,decode($4,'hex'),'1234')`,
+    [sourceId, account, kid, sealed.toString('hex')],
+  );
+  dataKey.fill(0);
+});
+
+afterAll(async () => {
+  await t?.db.close();
+  if (root) await rm(root, { recursive: true, force: true });
+});
+
+it('copies the business graph and files, provisions an independent test seat, and posts only in the copy', async () => {
+  const before = await fingerprint(sourceId);
+  const globalBefore = await identities();
+  const result = await cloneCompany(t.db, root, master, sourceId, 'Synthetic workshop (copie test)');
+  const id = result.id;
+  expect(id).not.toBe(sourceId);
+  expect(result.files).toBe(2);
+  expect(result.contacts).toBeGreaterThanOrEqual(2);
+  expect(await identities()).toEqual(globalBefore);
+  expect(await fingerprint(sourceId)).toEqual(before);
+  const copied = await fingerprint(id);
+  for (const name of copyTables) {
+    // The one source face becomes a new neutral silhouette. Its bytes do not count as copied.
+    expect(result.rows[name], name).toBe(before[name]!.rows - (name === 'files' ? 1 : 0));
+    expect(copied[name]!.rows, name).toBe(before[name]!.rows);
+  }
+  for (const group of Object.values(skippedTables).slice(0, 3)) {
+    for (const name of group) expect(copied[name]!.rows, name).toBe(0);
+  }
+  for (const name of Object.keys(copied).filter((n) => n.startsWith('auth.') || n.startsWith('staff.')))
+    expect(copied[name]!.rows, name).toBe(0);
+  expect(await one('SELECT plan_tier,ai_connectors_allowed,voice_chat FROM companies WHERE id=$1', [id])).toEqual({
+    plan_tier: 'marches',
+    ai_connectors_allowed: false,
+    voice_chat: false,
+  });
+  const customer = await one<{ id: string; name: string; phone: string; email: string }>(
+    'SELECT id,name,email,phone FROM customers WHERE company_id=$1',
+    [id],
+  );
+  expect(customer).toMatchObject({
+    name: 'Client 1',
+    phone: expect.stringMatching(/^\+000/),
+    email: expect.stringMatching(/@example\.invalid$/),
+  });
+  expect(customer.id).not.toBe(source.p.customer);
+  expect(await one('SELECT phone FROM suppliers WHERE company_id=$1', [id])).toEqual({ phone: customer.phone });
+  const { data, external_ref } = await one<{ data: object; external_ref: string }>(
+    'SELECT data,external_ref FROM import_refs WHERE company_id=$1',
+    [id],
+  );
+  expect(external_ref).toBe(customer.email);
+  const note = await one<{ body: string }>("SELECT body FROM record_notes WHERE company_id=$1 AND record_type='customer'", [id]);
+  expect(note.body).toMatch(/^x{3993} ~[A-Za-z0-9+/]+$/);
+  expect(note.body.length).toBeLessThanOrEqual(4000);
+  expect(data).toEqual({
+    nested: [{ email: customer.email, phone: customer.phone, account: { access_token: null } }],
+    [customer.id]: { amount: 19001 },
+  });
+  const { id: newDraft } = await one<{ id: string }>("SELECT id FROM invoices WHERE company_id=$1 AND status='draft'", [id]);
+  expect(newDraft).not.toBe(draft);
+  expect(await one("SELECT record_id,body FROM record_notes WHERE company_id=$1 AND record_type='invoice'", [id])).toEqual({
+    record_id: newDraft,
+    body: customer.email + ' / ' + customer.phone,
+  });
+  expect(await one('SELECT notice_id FROM tender_notice_marks WHERE company_id=$1', [id])).toEqual({ notice_id: notice });
+  const file = await one<{ id: string; wrapped_key: string; key_id: string; linked_id: string }>(
+    `
+    SELECT f.id,f.key_id,k.wrapped_key,d.linked_id FROM drive_documents d JOIN drive_document_versions v ON v.company_id=d.company_id AND v.document_id=d.id
+    JOIN files f ON f.company_id=v.company_id AND f.id=v.file_id JOIN company_file_keys k ON k.id=f.key_id WHERE d.company_id=$1`,
+    [id],
+  );
+  expect(file.linked_id).toBe(newDraft);
+  expect(
+    await one(
+      `SELECT e.source_event='status:'||h.seq AS linked FROM ledger_source_events e
+    JOIN payment_status_history h ON h.company_id=e.company_id AND h.payment_id=e.source_id
+    WHERE e.company_id=$1 AND e.source_type='payment'`,
+      [id],
+    ),
+  ).toEqual({ linked: true });
+  expect(
+    await one(
+      `SELECT e.display_name AS employee,p.number,t.minutes FROM timesheet_lines t
+    JOIN projects p ON p.id=t.project_id AND p.company_id=t.company_id
+    JOIN employees e ON e.id=t.employee_id AND e.company_id=t.company_id WHERE t.company_id=$1`,
+      [id],
+    ),
+  ).toEqual({ employee: 'E1', number: 42, minutes: 90 });
+  expect(file.id).not.toBe(driveFile);
+  const newKey = unwrapKey(master, id, file.key_id, file.wrapped_key);
+  const stored = await readFile(join(root, id, file.id));
+  expect(stored.equals(driveBytes)).toBe(false);
+  expect(await bytes(decryptStream(Readable.from([stored]), newKey, file.id))).toEqual(attachment);
+  const account = await one<{ id: string; sealed: string }>(
+    "SELECT id,encode(rib_enc,'hex') AS sealed FROM bank_accounts WHERE company_id=$1",
+    [id],
+  );
+  expect(
+    await bytes(
+      decryptStream(Readable.from([Buffer.from(account.sealed, 'hex')]), newKey, 'mosaid-bank-rib-v1:' + id + ':' + account.id),
+    ),
+  ).toEqual(rib);
+  newKey.fill(0);
+  const portrait = await one<{ id: string }>('SELECT file_id AS id FROM face_placeholders WHERE company_id=$1', [id]);
+  expect(await readFile(join(root, id, portrait.id))).toEqual(SILHOUETTE_PNG);
+  expect(await query('SELECT DISTINCT face_photo_path,user_id FROM employees WHERE company_id=$1', [id])).toEqual([
+    { face_photo_path: 'file:' + portrait.id, user_id: null },
+  ]);
+  expect(await one("SELECT f.id FROM files f WHERE f.company_id=$1 AND kind='catalog'", [id])).not.toEqual({ id: plainFile });
+  expect(
+    await one('SELECT count(*)::int AS n FROM app.company_record_actors a JOIN users u ON u.id=a.user_id WHERE a.company_id=$1', [
+      id,
+    ]),
+  ).toEqual({ n: 0 });
+  expect(await one('SELECT live FROM ledger_settings WHERE company_id=$1', [id])).toEqual({ live: false });
+  expect(await one('SELECT app._ai_limit($1)::text AS budget', [id])).toEqual({ budget: '0' });
+  await expect(query('UPDATE ledger_settings SET live=true,live_at=now() WHERE company_id=$1', [id])).rejects.toThrow(
+    'test_company_ledger_disabled',
+  );
+  await expect(query('UPDATE mail_settings SET master_on=true WHERE company_id=$1', [id])).rejects.toThrow(
+    'test_company_delivery_disabled',
+  );
+  await expect(query('UPDATE companies SET ai_connectors_allowed=true WHERE id=$1', [id])).rejects.toThrow(
+    'test_company_connectors_disabled',
+  );
+  expect(await one("SELECT app.mail_claim($1,'c1_reminder','customer',$2,'again','queued') AS id", [id, customer.id])).toEqual({
+    id: null,
+  });
+  await query('UPDATE ai_budgets SET monthly_limit_micro_usd=50 WHERE company_id=$1', [id]);
+  expect(await one('SELECT app._ai_limit($1)::text AS budget', [id])).toEqual({ budget: '50' });
+
+  const messages: string[] = [];
+  const cli = {
+    openDb: async () => ({ ...t.db, close: async () => {} }),
+    hasher: async () => makePasswordHasher(testConfig().pinPepper),
+    appUrl: 'https://fixture.example',
+    out: (line: string) => messages.push(line),
+  };
+  const args = ['--company', id, '--new-test-owner', 'Fixture operator'];
+  expect(await runIssueCredentials(args, cli)).toBe(2);
+  expect(await runIssueCredentials([...args, '--confirm'], cli), messages.join('\n')).toBe(0);
+  expect(await runIssueCredentials([...args, '--confirm'], cli)).toBe(1);
+  const { user_id: user } = await one<{ user_id: string }>('SELECT user_id FROM memberships WHERE company_id=$1', [id]);
+  const device = await one<{ id: string }>(
+    "INSERT INTO enrolled_devices(company_id,user_id,label,enrolled_by) VALUES ($1,$2,'Fixture',$2) RETURNING id",
+    [id, user],
+  );
+  const credential = await one<{ phone_e164: string }>(
+    "UPDATE auth.credentials SET email='operator@fixture.example',email_verified_at=now() WHERE user_id=$1 RETURNING phone_e164",
+    [user],
+  );
+  for (const [contact, sms] of [
+    ['operator@fixture.example', false],
+    [credential.phone_e164, true],
+  ] as const) {
+    if (sms) await query("UPDATE auth.credentials SET recovery_channel='sms' WHERE user_id=$1", [user]);
+    expect(await query("SELECT * FROM auth.start_owner_recovery($1,repeat('1',64),repeat('2',64),$2)", [contact, sms])).toEqual(
+      [],
+    );
+  }
+  expect(await one('SELECT auth._company_code_cap($1,$2) AS denied', [id, user])).toEqual({ denied: true });
+  const pool = poolFor(t);
+  const server = buildServer({
+    db: pool,
+    config: testConfig(),
+    sessions: fakeSessions({
+      copy: { companyId: id, userId: user, deviceId: device.id, pinVerifiedAt: new Date() },
+    }),
+  });
+  try {
+    const op = async (name: string, payload: object) => {
+      const response = await server.inject({ method: 'POST', url: '/v1/op/' + name, headers: bearer('copy'), payload });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json().data;
+    };
+    const boards = await op('dashboards.list', { clientEventId: randomUUID() });
+    expect(boards.dashboards).toEqual([expect.objectContaining({ name: 'Accueil', defaultName: true })]);
+    const bills = await query<{ id: string; ref: string; check_id: string; current: boolean }>(
+      `
+      SELECT b.id, b.supplier_ref AS ref, c.id AS check_id, c.snapshot->>'hash'=app._supplier_invoice_content_hash(b.id) AS current
+        FROM supplier_invoices b JOIN text_checks c ON c.company_id=b.company_id AND c.subject_id=b.id AND c.subject_type='supplier_invoice'
+       WHERE b.company_id=$1 ORDER BY b.supplier_ref`,
+      [id],
+    );
+    expect(bills.map((b) => [b.ref, b.current])).toEqual([
+      ['approved', true],
+      ['edited', false],
+      ['waiting', true],
+    ]);
+    await op('checks.decide', { checkId: bills[2]!.check_id, approve: true });
+    for (const bill of [bills[0]!, bills[2]!]) await op('bills.confirm', { clientEventId: randomUUID(), billId: bill.id });
+    const list = await op('invoices.list', {});
+    expect(list.rows).toHaveLength(2);
+    const original = await one<{ number: string }>('SELECT display_number AS number FROM invoices WHERE id=$1', [posted]);
+    expect(list.rows).toContainEqual(expect.objectContaining({ displayNumber: original.number }));
+    expect(await op('invoices.get', { invoiceId: draft })).toBeNull();
+    expect(await op('invoices.get', { invoiceId: newDraft })).toMatchObject({
+      status: 'draft',
+      customerId: customer.id,
+      ttcCentimes: 19100,
+    });
+    expect(await op('invoices.post', { invoiceId: newDraft })).toEqual({ number: 2 });
+    expect(await op('invoices.get', { invoiceId: newDraft })).toMatchObject({ status: 'posted' });
+  } finally {
+    await server.close();
+    await pool.end();
+  }
+  await deleteTestCompany(t.db, root, id);
+  expect(await query('SELECT FROM companies WHERE id=$1', [id])).toEqual([]);
+  expect(await readdir(root)).not.toContain(id);
+  expect(await readFile(join(root, sourceId, driveFile))).toEqual(driveBytes);
+  expect(await fingerprint(sourceId)).toEqual(before);
+}, 120_000);
+
+it('refuses existing targets, protects ordinary companies and rolls back a damaged file or failed database commit', async () => {
+  const before = await fingerprint(sourceId);
+  for (const existing of [sourceId, '  SYNTHETIC WORKSHOP  ']) {
+    await expect(cloneCompany(t.db, root, master, sourceId, existing)).rejects.toThrow('existing company');
+  }
+  await expect(cloneCompany(t.db, root, master, randomUUID(), 'absent')).rejects.toThrow('Source company not found');
+  await expect(deleteTestCompany(t.db, root, sourceId)).rejects.toThrow('registered test company');
+  const unregistered = await one<{ id: string }>("INSERT INTO companies(name) VALUES ('Ordinary (copie test)') RETURNING id");
+  await expect(deleteTestCompany(t.db, root, unregistered.id)).rejects.toThrow('registered test company');
+  await writeFile(join(root, sourceId, plainFile), 'wrong bytes');
+  await expect(cloneCompany(t.db, root, master, sourceId, 'Rollback file')).rejects.toThrow('checksum mismatch');
+  await writeFile(join(root, sourceId, plainFile), photo);
+  const failingDb: Db = {
+    ...t.db,
+    exec: async (sql) => {
+      if (sql === 'COMMIT') throw new Error('synthetic commit failure');
+      return t.db.exec(sql);
+    },
+  };
+  await expect(cloneCompany(failingDb, root, master, sourceId, 'Rollback database')).rejects.toThrow('synthetic commit failure');
+  expect(await query("SELECT FROM companies WHERE name LIKE 'Rollback %'")).toEqual([]);
+  expect((await readdir(root)).filter((name) => !name.startsWith('.'))).toEqual([sourceId]);
+  expect(await readdir(join(root, '.test-company-operations'))).toEqual([]);
+  const copy = await cloneCompany(t.db, root, master, sourceId, 'Registered without suffix');
+  await expect(deleteTestCompany(t.db, root, copy.id)).rejects.toThrow('ends in');
+  await query("UPDATE companies SET name='Renamed (copie test)' WHERE id=$1", [copy.id]);
+  await deleteTestCompany(t.db, root, copy.id);
+  expect(await fingerprint(sourceId)).toEqual(before);
+}, 120_000);
+
+it('keeps ordinary authorship tied to a real seat', async () => {
+  await expect(
+    query('INSERT INTO app.company_record_actors(company_id,user_id) VALUES ($1,$2)', [sourceId, randomUUID()]),
+  ).rejects.toThrow(/foreign key/);
+  await expect(t.asUser(source.as('owner'), (q) => q('SELECT * FROM app.test_companies'))).rejects.toThrow(/permission denied/);
+});
+
+it.skipIf(!process.env.TEST_DATABASE_URL)(
+  'serializes two operators requesting the same name',
+  async () => {
+    const otherConnection = await openPg(t.url!);
+    try {
+      const results = await Promise.allSettled(
+        [t.db, otherConnection].map((db) => cloneCompany(db, root, master, sourceId, 'Concurrent (copie test)')),
+      );
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const rejected = results.find((r) => r.status === 'rejected');
+      expect(String(rejected?.reason)).toMatch(/existing company/);
+      const { id } = await one<{ id: string }>("SELECT id FROM companies WHERE name='Concurrent (copie test)'");
+      await deleteTestCompany(t.db, root, id);
+    } finally {
+      await otherConnection.close();
+    }
+  },
+  120_000,
+);

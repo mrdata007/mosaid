@@ -156,6 +156,7 @@ say "7. systemd units"
 for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer \
          mosaid-purge-drive.service mosaid-purge-drive.timer mosaid-purge-demo-requests.service mosaid-purge-demo-requests.timer \
          mosaid-mail.service mosaid-mail.timer mosaid-health-beat.service mosaid-health-beat.timer \
+         mosaid-import-notices.service mosaid-import-notices.timer \
          mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done
@@ -163,6 +164,13 @@ chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
 systemctl daemon-reload
 systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer >/dev/null
 systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer
+# Nightly public tender notice import: only once its database login is set (DATABASE_NOTICE_URL in the env
+# file, from deploy/notice-importer-login.sql). Ali switched it on 2026-11-22.
+if grep -qE '^DATABASE_NOTICE_URL=.+' "$ENV_FILE"; then
+  systemctl enable --now mosaid-import-notices.timer >/dev/null
+else
+  systemctl disable --now mosaid-import-notices.timer >/dev/null 2>&1 || true
+fi
 
 say "7b. admin dashboard database login (erp_admin), before the migrations"
 # deploy/admin-login.sql as the db superuser, only when erp_admin is missing (plan R3: without it

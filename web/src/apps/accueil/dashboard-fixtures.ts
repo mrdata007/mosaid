@@ -7,7 +7,7 @@ import { TILE_ORDER } from './logic';
 export function dashboardFixtures(): FixtureEntry[] {
   const defaults = () => TILE_ORDER.map(tile => ({ tile, size:(tile === 'tenders' ? 'w' : ['reco','purchases'].includes(tile) ? 'm' : 's') as 's'|'m'|'w' }));
   const initial = '00000000-0000-4000-8000-000000000121';
-  const state: Boards = { activeId:initial, dashboards:[{id:initial,name:'Accueil',icon:null,position:0,version:1,layout:defaults(),defaultPresentation:true}] };
+  const state: Boards = { activeId:initial, dashboards:[{id:initial,name:'Accueil',defaultName:true,icon:null,position:0,version:1,layout:defaults(),defaultPresentation:true}] };
   const applied = new Set<string>();
   const board = (id: string) => state.dashboards.find(d => d.id === id)!;
   const snapshot = () => structuredClone(state);
@@ -26,7 +26,7 @@ export function dashboardFixtures(): FixtureEntry[] {
       state.activeId = id;
     })),
     fixture(dashboardsSelect,i => once(i.clientEventId,() => { state.activeId=i.id; })),
-    fixture(dashboardsRename,i => once(i.clientEventId,() => { Object.assign(board(i.id),{name:i.name,icon:i.icon}); })),
+    fixture(dashboardsRename,i => once(i.clientEventId,() => { Object.assign(board(i.id),{name:i.name,defaultName:false,icon:i.icon}); })),
     fixture(dashboardsReorder,i => once(i.clientEventId,() => { state.dashboards=i.ids.map((id,position) => ({...board(id),position})); })),
     fixture(dashboardsDelete,i => once(i.clientEventId,() => {
       const index=state.dashboards.findIndex(b => b.id===i.id);

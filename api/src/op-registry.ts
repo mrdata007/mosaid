@@ -12,6 +12,7 @@ import type { MasterKey } from './files/crypto.js';
  *   owner       — the owner role only (role editing)
  *   users_admin — the owner, or a role holding users.manage (within its limits, 0039)
  *   { permission } — a role holding that code (the owner holds every code)
+ *   { anyOf }    — a role holding at least one of these codes (the database accepts either, e.g. ledger.document_option_set)
  * api/test/setup-ops.test.ts runs every op for every template role and compares the real answer
  * with this declaration.
  */
@@ -27,6 +28,7 @@ export interface OpPreparation {
   readonly conn: DbConn;
   readonly companyId: string;
   readonly filesMasterKey: MasterKey | null;
+  readonly customerSessionHash: string | null;
 }
 
 export interface RegistryEntry {

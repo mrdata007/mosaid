@@ -4,12 +4,13 @@
 // and validated in "À valider", the close refused while hours wait (decision 13) and allowed after, and the role run
 // (owner sees the Bilan, admin sees no Bilan and sends no projects.sheet, ventes has no Journal). Gate 3 baselines
 // of the main screens (desktop).
-import { expect, test, type Locator, type Page } from './settled';
+import { expect, test, type Page } from './settled';
 import { mePermissions, tasksSetStage } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { projId, projetsServer, ROLE_CODES, stageId, taskId, type ProjetsOptions } from '../src/apps/projets/fixtures';
+import { dragCardAfter, waitForBoardOp } from './drag-board';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 type Role = keyof typeof ROLE_CODES;
@@ -32,20 +33,18 @@ async function settle(page: Page) {
 const isDesktop = () => test.info().project.name === 'desktop';
 const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path === `/v1/op/${name}`);
 
-/** A pointer drag in small steps (dnd-kit starts after 5 px), dropped on the lower half of `target`. */
-async function drag(page: Page, card: Locator, target: Locator) {
-  const from = (await card.boundingBox())!;
-  const to = (await target.boundingBox())!;
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2 + 10, { steps: 5 });
-  // the phone frame shows only the start of the next column: drop on its visible part
-  const width = page.viewportSize()!.width;
-  await page.mouse.move(Math.min(to.x + to.width / 2, width - 12), to.y + to.height - 10, { steps: 15 });
-  await page.mouse.up();
-}
-
 test.describe('PR-01 Projets', () => {
+  test('explains read access before a salesperson can start creating a project', async ({ page }) => {
+    const seen = await projets(page, { role: 'ventes' });
+    for (const query of ['', '?g=status', '?new=1']) {
+      await page.goto('/a/projet/projets' + query);
+      await expect(page.getByText(/Vous pouvez consulter les projets/)).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Nouveau', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(ops(seen, 'projects.create')).toHaveLength(0);
+  });
+
   test('the tile opens the project cards; a card opens its board', async ({ page }) => {
     await projets(page);
     await page.goto('/');
@@ -81,16 +80,20 @@ test.describe('PR-T05 board of one project', () => {
     const todo = page.getByRole('region', { name: 'À faire' });
     const doing = page.getByRole('region', { name: 'En cours' });
     await expect(todo.getByRole('link', { name: 'Montage caissons' })).toBeVisible();
-    await settle(page);
-    if (isDesktop()) await expect(page).toHaveScreenshot('board.png');
-    const before = ops(seen, 'tasks.list').length;
-    await drag(page, todo.getByRole('article', { name: 'Montage caissons' }), doing.getByRole('article', { name: 'Découpe des panneaux' }));
-    await expect(doing.getByRole('link', { name: 'Montage caissons' })).toBeVisible();
-    await expect(todo.getByRole('link', { name: 'Montage caissons' })).toHaveCount(0);
-    const move = ops(seen, 'tasks.set_stage')[0]!.body;
-    expect(move).toEqual({ taskId: taskId(3), stageId: stageId(2), afterTaskId: taskId(2) });
-    // the two columns were read again (positions are the server's)
-    await expect.poll(() => ops(seen, 'tasks.list').length).toBeGreaterThanOrEqual(before + 2);
+    await expect(doing.getByRole('link', { name: 'Découpe des panneaux' })).toBeVisible();
+    if (isDesktop()) {
+      await settle(page);
+      await expect(page).toHaveScreenshot('board.png');
+    }
+    const [drop] = await Promise.all([
+      waitForBoardOp(page, 'tasks.set_stage'),
+      waitForBoardOp(page, 'tasks.list', stageId(1)),
+      waitForBoardOp(page, 'tasks.list', stageId(2)),
+      dragCardAfter(page, todo.getByRole('article', { name: 'Montage caissons' }), doing.getByRole('article', { name: 'Découpe des panneaux' }), taskId(2)),
+    ]);
+    expect(drop.request().postDataJSON()).toEqual({ taskId: taskId(3), stageId: stageId(2), afterTaskId: taskId(2) });
+    await expect(page.locator('.o-dragboard')).not.toHaveAttribute('aria-busy', 'true');
+    await expect(todo.getByRole('link')).toHaveText(['Pose plan de travail', 'Percer les charnières']);
     await expect(doing.getByRole('link')).toHaveText(['Découpe des panneaux', 'Montage caissons']);
     // quick create in a column
     await page.getByRole('button', { name: 'Créer une tâche dans À faire' }).click();
@@ -106,7 +109,7 @@ test.describe('PR-T05 board of one project', () => {
     const todo = page.getByRole('region', { name: 'À faire' });
     const doing = page.getByRole('region', { name: 'En cours' });
     await expect(todo.getByRole('link', { name: 'Pose plan de travail' })).toBeVisible();
-    await drag(page, todo.getByRole('article', { name: 'Pose plan de travail' }), doing.getByRole('article', { name: 'Découpe des panneaux' }));
+    await dragCardAfter(page, todo.getByRole('article', { name: 'Pose plan de travail' }), doing.getByRole('article', { name: 'Découpe des panneaux' }), taskId(2));
     await expect(page.getByRole('alert').filter({ hasText: 'Ce projet est clôturé ou annulé' })).toBeVisible();
     await expect(todo.getByRole('link', { name: 'Pose plan de travail' })).toBeVisible();
     await expect(doing.getByRole('link', { name: 'Pose plan de travail' })).toHaveCount(0);
@@ -114,9 +117,8 @@ test.describe('PR-T05 board of one project', () => {
 });
 
 test.describe('Feuilles de temps and the close', () => {
-  test('log 1:30 on a task, validate in À valider, then the close passes; refused while drafts wait', async ({ page }) => {
-    const seen = await projets(page);
-    // the close first: refused, three drafts wait
+  test('refusing a close with draft hours links to À valider', async ({ page }) => {
+    await projets(page);
     await page.goto(`/a/projet/projets/${projId(1)}`);
     await page.getByRole('button', { name: 'Clôturer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Clôturer le projet' });
@@ -127,7 +129,12 @@ test.describe('Feuilles de temps and the close', () => {
     await expect(page.getByRole('row', { name: /Hamid Tazi/ }).getByText('Coût horaire non renseigné')).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('a-valider.png');
-    // a line logged on a task
+  });
+
+  test('log 1:30 on a task, validate all drafts, then close the project', async ({ page }) => {
+    // Three page loads plus logging, validation and closure share this budget on the Windows runner.
+    test.setTimeout(60_000);
+    const seen = await projets(page);
     await page.goto(`/a/projet/taches/${taskId(3)}`);
     await page.getByRole('tab', { name: 'Feuilles de temps' }).click();
     const form = page.getByRole('form', { name: 'Ajouter une ligne' });

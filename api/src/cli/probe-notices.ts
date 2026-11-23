@@ -1,3 +1,4 @@
+import { noticeTransport } from '../notices/transport.js';
 // `npm run probe-notices -- <outDir> [--notices N] [--list-pages N]`
 // MI0: one careful look at www.marchespublics.gov.ma before any nightly import (plan §6.10, Ali's rules of
 // 2026-11-19, see notices/probe.ts): our bot page live first, robots.txt first, at most three pages one at a
@@ -12,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BOT_INFO_URL, CEILINGS, DEFAULT_LIST_PATH, checkPortalPath, inWindow, userAgent } from '../notices/config.js';
 import { describeOverride, overrideFromEnv, type RobotsOverride } from '../notices/permission.js';
-import { realClock, type FetchFn } from '../notices/fetcher.js';
+import { realClock } from '../notices/fetcher.js';
 import { runProbe } from '../notices/probe.js';
 
 /** Our own page answers 200 and names the bot. */
@@ -73,7 +74,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     log('inside the 01:00-05:00 Casablanca window: starting');
   }
   const report = await runProbe({
-    fetchFn: fetch as unknown as FetchFn,
+    fetchFn: noticeTransport(process.env.PMMP_PROXY_URL),
     clock: realClock,
     agent,
     infoUrl,

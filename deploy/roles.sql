@@ -15,11 +15,11 @@
 \set ON_ERROR_STOP on
 
 SELECT format('CREATE ROLE %I NOLOGIN NOBYPASSRLS', r)
-  FROM unnest(ARRAY['app_owner', 'app_user', 'app_auth', 'app_notice_importer', 'app_mailer', 'app_staff']) AS r
+  FROM unnest(ARRAY['app_owner', 'app_user', 'app_auth', 'app_notice_importer', 'app_mailer', 'app_staff', 'app_procurement_reader']) AS r
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) \gexec
 
 -- Only when erp_migrator exists (it is created just before this file in bootstrap.sql, so always there).
-SELECT 'GRANT app_owner, app_user, app_auth, app_notice_importer, app_mailer, app_staff TO erp_migrator WITH ADMIN OPTION'
+SELECT 'GRANT app_owner, app_user, app_auth, app_notice_importer, app_mailer, app_staff, app_procurement_reader TO erp_migrator WITH ADMIN OPTION'
  WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'erp_migrator') \gexec
 
 -- 0064 (see bootstrap.sql): SET privilege on the custom setting, PostgreSQL 15+.

@@ -469,7 +469,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
       {!waiting && c.selfApproved && <Banner tone="warning">{t(s === 'supplier_invoice' && !(c.bill?.fileAttached ?? false) ? 'review.selfApprovedBill' : 'review.selfApproved', { name: c.decidedByName ?? '' })}</Banner>}
       <div className="o-sheet o-verif__sheet" data-subject={s}>
         <div className="o-sheet__title-label">{t(`subject.${s}`)}</div>
-        <h1 className="o-sheet__title">{c.bill?.supplierName ?? iq.data?.current.displayName ?? mp.title ?? t(`subject.${s}`)}</h1>
+        <h1 className="o-sheet__title"><bdi>{asked?.partnerName ?? c.bill?.supplierName ?? iq.data?.current.displayName ?? mp.title ?? t(`subject.${s}`)}</bdi></h1>
         <p className="o-verif__meta">
           <span>{t('review.requested', { name: c.requestedByName ?? '', date: formatDateValue(c.requestedAt) })}</span>
           {c.decidedAt && <span>{t('review.decided', { name: c.decidedByName ?? '', date: formatDateValue(c.decidedAt) })}</span>}

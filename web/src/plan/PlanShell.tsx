@@ -113,7 +113,7 @@ export function PlanStrip() {
 }
 
 /** Blocked: this page instead of the shell. Owner: offers, contact, sign out; others: "voyez le patron", sign out. */
-export function LockPage() {
+export function LockPage({ guideLink }: { guideLink?: ReactNode }) {
   const { t } = useTranslation('plan');
   const plan = usePlan();
   const session = useSession();
@@ -135,6 +135,7 @@ export function LockPage() {
               {t('links.contact')}
             </a>
           )}
+          {guideLink}
           <button type="button" className="o-btn o-btn--secondary" onClick={() => void session.logout()}>
             {t('links.logout')}
           </button>

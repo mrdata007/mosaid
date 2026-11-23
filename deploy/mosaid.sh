@@ -14,6 +14,7 @@
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
+#   deploy/mosaid.sh clone-company <source uuid> "<new name>" / delete-test-company <test uuid>
 #   deploy/mosaid.sh health-beat  disk free % of / and of the backup folder -> admin dashboard (every 15 min)
 #   deploy/mosaid.sh admin-login  once, before the migration 0205: the admin dashboard's database login
 #                                 erp_admin (deploy/admin-login.sql, as the db superuser); nothing when it exists
@@ -64,6 +65,9 @@ ensure_roles() {
   done
   echo "roles: applying deploy/roles.sql as the database superuser"
   "${COMPOSE[@]}" exec -T db psql -X -q -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 -f - < "${MOSAID_ROLES_SQL:-$HERE/roles.sql}"     || { echo "ERROR: deploy/roles.sql failed (see the message above); the migrations were NOT started" >&2; return 1; }
+  if "${COMPOSE[@]}" exec -T db sh -c 'test -n "$ERP_PROCUREMENT_PASSWORD"'; then
+    "${COMPOSE[@]}" exec -T db psql -X -q -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 -f - < "$HERE/procurement-reader-login.sql"
+  fi
 }
 # roles, then the migrations + everything else. When the stack does not come up, show why (the
 # `migrate` one-shot's own error is what the operator needs, not compose's one-line summary).
@@ -180,6 +184,7 @@ case "$cmd" in
   staff) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
   send-notifications) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-notifications.ts "$@" ;;
   create-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/create-company.ts "$@" ;;
+  clone-company|delete-test-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/clone-company.ts "$cmd" "$@" ;;
   issue-credentials) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/issue-credentials.ts "$@" ;;
   alert) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/alert.sh "${*:-Mosaid alert}" ;;
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;

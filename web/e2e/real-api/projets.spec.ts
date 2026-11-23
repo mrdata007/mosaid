@@ -40,12 +40,18 @@ function op<T = unknown>(page: Page, name: string, input: object): Promise<{ sta
 }
 
 async function drag(page: Page, card: Locator, target: Locator) {
+  await card.scrollIntoViewIfNeeded();
   const from = (await card.boundingBox())!;
-  const to = (await target.boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2 + 10, { steps: 5 });
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 10, { steps: 15 });
+  await expect(page.locator('.o-dragboard__overlay')).toBeVisible();
+  await target.scrollIntoViewIfNeeded();
+  const to = (await target.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  const middle = (a: number, size: number, limit: number) => (Math.max(0, a) + Math.min(limit, a + size)) / 2;
+  await page.mouse.move(middle(to.x, to.width, viewport.width), middle(to.y, to.height, viewport.height), { steps: 15 });
+  await expect(target).toHaveAttribute('data-over', 'true');
   await page.mouse.up();
 }
 
@@ -88,7 +94,10 @@ test('real API Projets: create -> board, drag (a failed drag goes back) -> accep
 
   // 4. a drag whose request fails (network cut once): the card goes back and the page says why
   await owner.route('**/v1/op/tasks.set_stage', (r) => r.abort('internetdisconnected'), { times: 1 });
-  await drag(owner, todo.getByRole('article', { name: 'Pose E2E' }), done);
+  await Promise.all([
+    owner.waitForEvent('requestfailed', (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/op/tasks.set_stage'),
+    drag(owner, todo.getByRole('article', { name: 'Pose E2E' }), done),
+  ]);
   await expect(owner.getByRole('alert').filter({ hasText: 'Pas de connexion' })).toBeVisible();
   await expect(todo.getByRole('link', { name: 'Pose E2E' })).toBeVisible();
   await expect(done.getByRole('link', { name: 'Pose E2E' })).toHaveCount(0);

@@ -6,6 +6,7 @@
 // Not in the database: the "Actions N" smart button (workflow rules, DO-21: stub), the Actif toggle of the
 // list (archive is a gear action), the rules per folder in the list (drive_folders.list has no access: the two
 // group columns are replica-only stubs; gap A-DO-2), deleting a tag category (no op: refused in plain words).
+import { folderLabel } from './folder-label';
 import { driveFoldersArchive, driveFoldersGet, driveFoldersList, driveFoldersMove, driveFoldersSave, driveFoldersSetAccess, driveTagsList, driveTagsSaveCategory, rolesAssignable, type OpOutput } from '@erp/contract';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -48,7 +49,7 @@ export function espaceRows(folders: readonly Folder[], cats: readonly TagCategor
   const text = search.trim().toLocaleLowerCase('fr');
   return folders
     .filter((f) => f.archived === archivedOnly)
-    .map((f) => ({ folder: f, path: folderPath(folders, f.id), categories: cats.filter((c) => c.folderId === f.id).map((c) => c.name).join(', ') }))
+    .map((f) => ({ folder: f, path: folderPath(folders, f.id, folderLabel), categories: cats.filter((c) => c.folderId === f.id).map((c) => c.name).join(', ') }))
     .filter((r) => !text || r.path.toLocaleLowerCase('fr').includes(text));
 }
 
@@ -184,7 +185,7 @@ type F = FieldDef<EspaceDraft, Espace>;
 function useFolderOptions(): Option[] {
   const q = useOp(driveFoldersList, { includeArchived: false });
   const all = q.data ?? [];
-  return all.map((f) => ({ value: f.id, label: folderPath(all, f.id) }));
+  return all.map((f) => ({ value: f.id, label: folderPath(all, f.id, folderLabel) }));
 }
 function useRoleOptions(): Option[] {
   // roles the caller may give (owner: all active roles); the owner role is never listed (set_access refuses it)

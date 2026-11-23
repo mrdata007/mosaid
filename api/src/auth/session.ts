@@ -40,6 +40,7 @@ export const dbSessions: SessionResolver = async (conn: DbConn, token: string): 
     renewStepUp: async (c: DbConn) => {
       await c.query('SELECT auth.renew_step_up($1)', [hash]);
     },
+    customerSessionHash: hash,
     userId: r.user_id,
     companyId: r.company_id,
     deviceId: r.device_id,

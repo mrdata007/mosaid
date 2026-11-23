@@ -19,7 +19,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
-import { BuildingIcon, CameraPlusIcon, CaretDownIcon, ChevronIcon, FlaskIcon, GearIcon, InOutIcon, InvoiceIcon, LockIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, StarIcon, SwapIcon, TruckIcon } from '../icons';
+import { BuildingIcon, CameraPlusIcon, CaretDownIcon, ChevronIcon, FlaskIcon, GearIcon, MoreIcon, InOutIcon, InvoiceIcon, LockIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, StarIcon, SwapIcon, TruckIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
@@ -36,6 +36,12 @@ type AnyForm = FormDef<any, any, any>;
 export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) {
   const isNew = recordId === 'new';
   const q = def.useRecord(isNew ? null : recordId);
+  const granted = usePermissions();
+  const a = useAction();
+  const { t } = useTranslation('views');
+  if (isNew && !grants(granted, a.action.list?.createNeeds ?? [])) {
+    return <div className="o-content"><Empty title={t('creation.restricted')} help={t('creation.ask')} /><Link to={`/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link></div>;
+  }
   if (!isNew && q.isPending) return <Loading rows={6} />;
   if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
   if ((!isNew && !q.data) || (isNew && def.createStub)) return <NotFound />;
@@ -224,8 +230,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     }
   }
   const allowed = (x: FormAction<unknown>) => (!x.stub || showStubs()) && grants(granted, x.needs ?? []);
-  const actions = def.actions(rec, ctx).filter(allowed);
+  const taskMenu = a.app.recordActionMenu && !showStubs();
+  const permitted = def.actions(rec, ctx).filter(allowed);
+  const actions = taskMenu ? permitted.filter((x) => !x.destructive) : permitted;
   const gear = (def.gear?.(rec) ?? []).filter(allowed);
+  if (taskMenu) gear.push(...permitted.filter((x) => x.destructive));
+  const savingForm = taskMenu && (isNew || dirty);
+  const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
   const title = def.title(rec) ?? t('form.newTitle');
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
@@ -261,12 +272,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     </div>
   );
 
+  const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view">
+    <div className="o-form-view" data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
       <ControlPanel
         start={
           <>
-            {!def.createStub ? (
+            {!def.createStub && !(taskMenu && isNew) && grants(granted, a.action.list?.createNeeds ?? []) ? (
               <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>
@@ -284,11 +296,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 </Link>
               ) : null}
               <div className="o-form-crumbs__row">
-                <span className="o-form-crumbs__current" aria-current="page">
+                <span className="o-form-crumbs__current" aria-current="page" title={title}>
                   {title}
                 </span>
                 {gear.length > 0 && (
-                  <Dropdown label={t('actions')} button={<GearIcon />} buttonClassName="o-cp__gear" menuClassName="o-menu">
+                  <Dropdown label={t('actions')} button={taskMenu ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={taskMenu ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
                     {(close) =>
                       gear.map((x) => (
                         <button
@@ -296,6 +308,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                           type="button"
                           role="menuitem"
                           className="o-menu__item"
+                          data-destructive={taskMenu && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
                           disabled={busy}
                           onClick={() => {
@@ -311,11 +324,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                   </Dropdown>
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
-                  <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>
-                    <SaveIcon />
+                  <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || !editable} onClick={() => void save()}>
+                    <SaveIcon />{(savingForm || showActionLabels) && t('form.save')}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
-                    <RefreshIcon />
+                    <RefreshIcon />{showActionLabels && <span>{t('form.discard')}</span>}
                   </button>
                 </span>
               </div>
@@ -367,7 +380,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <div className="o-content">
         <div className="o-form-bg">
         {(steps.length > 0 || actions.length > 0) && (
-          <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={press} onStep={stepRun ? (id) => void moveTo(id) : undefined} />
+          <Statusbar actions={actions} primaryId={taskMenu ? primary?.id ?? null : undefined} steps={steps} current={status} busy={busy} onAction={press} onStep={stepRun ? (id) => void moveTo(id) : undefined} />
         )}
         {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
         {banner && (
@@ -375,6 +388,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             {banner.text ?? label(banner.labelKey)}
           </p>
         )}
+        {isNew && def.newIntro && <def.newIntro state={location.state} />}
         {rec !== null && def.notice && <def.notice rec={rec} />}
         <div className="o-sheet">
           {ribbon && (
@@ -504,7 +518,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                     onClick: () => {
                       const next = refusal.follow!;
                       setRefusal(null);
-                      void run(next);
+                      press(next);
                     },
                   },
                 ]

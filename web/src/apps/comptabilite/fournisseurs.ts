@@ -34,7 +34,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
-import { AttachFileDialog, ConfirmBillDialog } from './bills.dialogs';
+import { AttachFileDialog, ConfirmBillDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
@@ -301,7 +301,14 @@ export const confirmBillAction = a('confirm', {
   doneKey: b('confirmed'),
   reloadOnDecided: true,
   errorDialogs: { check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), follow: requestCheckAction } },
-  errorKeys: { invalid_transition: b('errors.invalid_transition'), invalid_event: b('errors.invalid_event'), empty_document: b('errors.empty_document') },
+  errorKeys: {
+    invalid_transition: b('errors.invalid_transition'),
+    invalid_event: b('errors.invalid_event'),
+    empty_document: b('errors.empty_document'),
+    supplier_return_link_required: b('returnLinks.required'),
+    supplier_return_link_invalid: b('returnLinks.invalid'),
+    supplier_return_posting_unavailable: b('returnLinks.unavailable'),
+  },
   run: (c, r) => c.callOp(billsConfirm, { clientEventId: confirmEvent(r.id), billId: r.id, receiveLocationId: null }),
 });
 
@@ -312,6 +319,7 @@ const rejectAction = a('reject', {
   run: (c, r) => c.callOp(billsReject, { billId: r.id }),
 });
 
+const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
@@ -329,7 +337,7 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (open) {
     // a bill made without a file needs the Checker for its current content (also after a file is attached)
     const ask = r.madeWithoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
-    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
+    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
   }
   if (r.status === 'confirmed') {
     const owed = r.kind !== 'credit_note' && r.openCentimes !== null && r.openCentimes > 0;
@@ -414,7 +422,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       field('invoiceDate', b('fields.invoiceDate'), 'date'),
       field('dueDate', b('fields.dueDate'), 'date'),
       field('total', b('fields.total'), 'money'),
-      field('vat', b('fields.vat'), 'money'),
+      { ...field('vat', b('fields.vat'), 'money'), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',
@@ -473,7 +481,7 @@ export const FOURNISSEURS_LIST = defineList({
   rowId: (r: SupplierRow) => r.id,
   columns: [
     { id: 'name', labelKey: 'ventes:clients.columns.name', widget: 'text', value: (r: SupplierRow) => r.name, sort: 'name', grow: true },
-    { id: 'phone', labelKey: 'ventes:clients.columns.phone', widget: 'text', value: (r: SupplierRow) => r.phone, optional: 'show', width: 150 },
+    { id: 'phone', labelKey: 'ventes:clients.columns.phone', widget: 'phone', value: (r: SupplierRow) => r.phone, optional: 'show', width: 150 },
     { id: 'ice', labelKey: 'ventes:clientForm.ice', widget: 'text', value: (r: SupplierRow) => r.ice, optional: 'show', width: 160 },
     { id: 'city', labelKey: 'ventes:clients.columns.city', widget: 'text', value: (r: SupplierRow) => r.city, sort: 'city', optional: 'show', width: 150 },
   ],
@@ -549,6 +557,9 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
   return {
     ...(base as unknown as FormDef<Supplier, CustomerDraft>),
     key: 'compta.fournisseurs.form',
+    // Credit holds, sales terms and email preferences all require a customer ID.
+    notice: undefined,
+    tabs: [],
     useRecord(id) {
       const q = useOp(suppliersGet, { supplierId: id ?? NO_ID }, { enabled: id !== null });
       return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };

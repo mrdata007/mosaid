@@ -24,6 +24,7 @@ const PICKING_VIEWS: ViewType[] = ['list', 'kanban', 'calendar', 'activity'];
 
 export const INVENTAIRE: AppDef = {
   id: 'inventaire',
+  recordActionMenu: true,
   nameKey: 'inventaire:app',
   icon: 'stock',
   hue: 'blue',

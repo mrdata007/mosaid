@@ -1,0 +1,48 @@
+import { z } from '@erp/contract';
+import type { FastifyInstance } from 'fastify';
+import { enterAsCaller, inTransaction, type ExecDeps } from '../executor.js';
+import { sessionToken, type WebCookies } from '../http.js';
+import { ApiError } from '../errors.js';
+import { EinvoiceError, type EinvoiceInput } from './types.js';
+
+/** Export from the issued legal snapshots under the existing invoices.get entitlement. */
+export function registerUbl(app: FastifyInstance, deps: ExecDeps, cookies: WebCookies) {
+  app.get<{ Params: { id: string } }>(
+    '/v1/invoices/:id/ubl',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const token = sessionToken(req, cookies);
+      if (!token) throw new ApiError(401, 'no_session');
+      if (!z.uuid().safeParse(req.params.id).success) throw new ApiError(400, 'invalid_input');
+      const source = await inTransaction(deps.pool, async (conn) => {
+        await enterAsCaller(
+          conn,
+          deps,
+          token,
+          { name: 'invoices.get', shop: false, stepUp: false },
+          { invoiceId: req.params.id },
+        );
+        const rows = await conn.query<{ invoice: EinvoiceInput | null }>('SELECT app.invoice_ubl_source($1) AS invoice', [
+          req.params.id,
+        ]);
+        return rows[0]?.invoice;
+      });
+      if (!source) throw new ApiError(404, 'not_found');
+      try {
+        const { validatedInvoiceToUbl } = await import('./validate.js');
+        const xml = await validatedInvoiceToUbl(source);
+        return reply
+          .header('Cross-Origin-Resource-Policy', 'same-origin')
+          .header('X-Content-Type-Options', 'nosniff')
+          .header('Cache-Control', 'no-store')
+          .header('X-Clearance-Status', 'VALIDATED_LOCAL')
+          .header('Content-Disposition', 'attachment; filename="' + req.params.id + '.xml"')
+          .type('application/xml')
+          .send(xml);
+      } catch (error) {
+        if (error instanceof EinvoiceError) return reply.code(422).send({ code: error.code });
+        throw error;
+      }
+    },
+  );
+}
