@@ -146,7 +146,7 @@ describe('the fetcher', () => {
   const limits: ImportLimits = { ...CEILINGS };
 
   it('override off: a robots "Disallow" is obeyed, no request', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(() => ({ body: 'x' }), clock);
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT);
     f.setRobots(parseRobots(ROBOTS_ALL_CLOSED.body!));
@@ -155,7 +155,7 @@ describe('the fetcher', () => {
   });
 
   it('override on: notice pages fetched and logged; a tender file stays closed', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(() => ({ body: 'x' }), clock);
     const lines: string[] = [];
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT, { covers: noticePages(LIST), log: (l) => lines.push(l) });
@@ -206,7 +206,7 @@ function memStore() {
 
 describe('a night of import with the override', () => {
   async function night(route: (p: string) => Reply, override: RobotsOverride | null, m: ReturnType<typeof memStore>, resume = false) {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(route, clock);
     const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
     const logs: string[] = [];
@@ -265,7 +265,7 @@ describe('a night of import with the override', () => {
       batches.push(ns.length);
       return publish(run, ns);
     };
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(portal(ROBOTS_403, ok), clock);
     const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
     const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST), log: () => {} });
@@ -279,7 +279,7 @@ describe('a night of import with the override', () => {
   it('the portal "unavailable" (503) three times in a row: stop for now, not halted, nothing more asked', async () => {
     const ok = await fixture('detail-ok.html');
     const m = memStore();
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const base = portal(ROBOTS_403, ok);
     const p = fakePortal((path) => (/refConsultation=90000[3-9]/.test(path) ? { status: 503, body: 'Service Unavailable' } : base(path)), clock);
     const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
@@ -298,7 +298,7 @@ describe('a night of import with the override', () => {
     const closed = ok.replace(/09\/12\/2030/g, '09/12/2029');
     expect(closed).not.toBe(ok);
     const m = memStore();
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const base = portal(ROBOTS_403, ok);
     const p = fakePortal((path) => (/refConsultation=90000([4-9]|10)\b/.test(path) || path.includes('900010') ? { body: closed } : base(path)), clock);
     const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
@@ -356,7 +356,7 @@ describe('lot pages (0213; Ali, 2026-11-20: "read the lots")', () => {
     };
   }
   async function night(override: RobotsOverride, special: Record<string, Reply> = {}) {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(await route(special), clock);
     const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
     const m = memStore();
@@ -371,7 +371,7 @@ describe('lot pages (0213; Ali, 2026-11-20: "read the lots")', () => {
     expect(lotCalls(r.calls)).toEqual([]);
     expect(r.m.published.every((n) => n.lots.length === 0)).toBe(true);
     // and the fetcher refuses the page even if asked
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const f = new PoliteFetcher(fakePortal(() => ({ body: 'x' }), clock).fn, clock, { ...CEILINGS }, AGENT, { covers: noticePages(LIST), log: () => {} });
     expect(await f.get(noticeLotsPath('org2', '900002'))).toEqual({ kind: 'disallowed' });
   });
@@ -406,7 +406,7 @@ describe('lot pages (0213; Ali, 2026-11-20: "read the lots")', () => {
 
 describe('the probe with the override', () => {
   async function probe(route: (p: string) => Reply, opts: { override?: RobotsOverride | null; notices?: number; listPages?: number; at?: Date } = {}) {
-    const clock = new FakeClock(opts.at ?? casablancaAt(1));
+    const clock = new FakeClock(opts.at ?? casablancaAt(8));
     const p = fakePortal(route, clock);
     const outDir = await mkdtemp(join(tmpdir(), 'mi0o-'));
     const report = await runProbe({
@@ -474,8 +474,8 @@ describe('the probe with the override', () => {
     expect(calls).toHaveLength(1 + 3 + 5);
   });
 
-  it('on: only inside the night window (started at 04:59, it stops when 05:00 comes)', async () => {
-    const at = new Date(casablancaAt(4, 59).getTime());
+  it('on: only inside the morning window (started at 11:59, it stops when 12:00 comes)', async () => {
+    const at = new Date(casablancaAt(11, 59).getTime());
     const { report, calls } = await probe(portal(ROBOTS_403, await fixture('detail-ok.html')), { notices: 25, listPages: 3, at });
     expect(report.stopped).toBe('window_ended');
     expect(calls.length).toBeLessThanOrEqual(7);

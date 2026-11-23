@@ -7,7 +7,7 @@ import { noticeTransport } from '../notices/transport.js';
 // Environment: NOTICE_BOT_INFO_URL (default https://mosaid.ma/bot/), NOTICE_LIST_PATH (optional),
 // NOTICE_ROBOTS_OVERRIDE (optional: the TGR permission record, deploy/notices/robots-override.json). With
 // the override the probe may read up to 3 list pages and 30 notices (--list-pages / --notices), and it
-// waits for the 01:00-05:00 Casablanca window before its first request.
+// waits for the 08:00-12:00 Casablanca window before its first request.
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -62,7 +62,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (override) log(describeOverride(override));
   if (override && anyHour) log('--now: outside the night window, one-off test');
   if (override && !anyHour) {
-    // The night window: wait for 01:00 Casablanca (at most a day), checking once a minute.
+    // The night window: wait for 08:00 Casablanca (at most a day), checking once a minute.
     const until = Date.now() + 25 * 3_600_000;
     while (!inWindow(new Date(), CEILINGS)) {
       if (Date.now() > until) {
@@ -71,7 +71,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       }
       await new Promise((r) => setTimeout(r, 60_000));
     }
-    log('inside the 01:00-05:00 Casablanca window: starting');
+    log('inside the 08:00-12:00 Casablanca window: starting');
   }
   const report = await runProbe({
     fetchFn: noticeTransport(process.env.PMMP_PROXY_URL),

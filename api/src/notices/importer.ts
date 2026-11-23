@@ -2,7 +2,7 @@
 //   1. halted?  the last three nights were refused (403 / 429 / captcha, robots unreadable, off-host
 //      redirect), or the last run was 'halted' -> record a 'halted' run and stop, until a person runs
 //      it once with --resume.
-//   2. outside 01:00-05:00 Casablanca -> nothing at all (no request, no run row).
+//   2. outside 08:00-12:00 Casablanca -> nothing at all (no request, no run row).
 //   3. robots.txt: refused -> 'blocked'; anything but a readable file -> 'robots_unreadable'; the list
 //      path disallowed -> 'robots_disallowed'.
 //   4. list pages (until one brings no new key); the keys already in the table are never asked again.
