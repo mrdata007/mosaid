@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 42 open · 1 fixed · 0 blocked.
+Bug dispositions: 41 open · 1 fixed · 1 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -32,7 +32,7 @@ The regression failed before the change. All 60 auth and welcome tests, typechec
 
 <a id="bug-002"></a>
 
-## [OPEN] BUG-002: POST /v1/op/customers.list 401 on Clients
+## [BLOCKED] BUG-002: POST /v1/op/customers.list 401 on Clients
 
 **Screen** Ventes / Clients (/a/ventes/clients)
 
@@ -47,6 +47,8 @@ The regression failed before the change. All 60 auth and welcome tests, typechec
 **Actual** The browser observed an error during the interaction. POST /v1/op/customers.list 401
 
 **Network and console** POST /v1/op/customers.list 401 | Failed to load resource: the server responded with a status of 401 (Unauthorized)
+
+Blocked Notes: The signed-in owner selected Particuliers, reloaded, confirmed the saved facet and restored the original list. customers.list returned 200 with no console errors. The baseline 401 did not recur with an active session.
 
 <a id="bug-003"></a>
 
