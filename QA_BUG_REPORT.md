@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 32 open · 8 fixed · 4 blocked.
+Bug dispositions: 31 open · 8 fixed · 5 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -265,7 +265,7 @@ Reopened the same supplier twice, edited its city and verified it after reload. 
 
 <a id="bug-013"></a>
 
-## [OPEN] BUG-013: POST /v1/imports 409 importing suppliers
+## [BLOCKED] BUG-013: POST /v1/imports 409 importing suppliers
 
 **Screen** Comptabilité / Fournisseurs
 
@@ -279,6 +279,8 @@ Reopened the same supplier twice, edited its city and verified it after reload. 
 **Actual** locator.waitFor: Timeout 12000ms exceeded.
 
 **Network and console** POST /v1/imports 409 | Failed to load resource: the server responded with a status of 409 (Conflict)
+
+Blocked Notes: The suppliers upload returned 200 on the paced local retest. Its filename and parsed header survived reload, and the test job was cancelled through recent imports. The original 409 could not be reproduced with quota available.
 
 <a id="bug-014"></a>
 
