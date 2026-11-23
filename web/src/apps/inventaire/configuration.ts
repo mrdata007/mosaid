@@ -124,7 +124,12 @@ export const LOCATION_FORM: FormDef<Location, LocationDraft> = {
   titleField: { id: 'name', labelKey: c('columns.name'), widget: 'char', required: true, get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) } satisfies LF,
   title: (l) => l?.name ?? null,
   toDraft: locationDraft,
-  validate: (d): Record<string, 'required'> => (d.name.trim() ? {} : { name: 'required' }),
+  validate: (d) => {
+    const errors: Record<string, 'required' | 'defaultWarehouse'> = {};
+    if (!d.name.trim()) errors.name = 'required';
+    if (d.isDefault && d.kind !== 'warehouse') errors.isDefault = 'defaultWarehouse';
+    return errors;
+  },
   async save(client: ApiClient, d, rec) {
     return (await client.callOp(locationsSave, locationSaveInput(d, rec))).id;
   },

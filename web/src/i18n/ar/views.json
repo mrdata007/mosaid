@@ -63,6 +63,7 @@
     "newTitle": "جديد",
     "required": "هذا الحقل إلزامي",
     "invalidNumber": "رقم غير صالح",
+    "defaultWarehouse": "يمكن تعيين مستودع فقط كموقع افتراضي.",
     "positiveQuantity": "يجب أن تكون الكمية أكبر من صفر.",
     "invalidDate": "تاريخ غير صالح (ي ي/ش ش/س س س س)",
     "invalidAmount": "مبلغ غير صالح (مثال: 1 234,50)",

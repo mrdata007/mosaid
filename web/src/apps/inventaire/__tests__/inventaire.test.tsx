@@ -24,7 +24,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
 import { INVENTAIRE } from '../app';
-import { locationSaveInput, locationDraft } from '../configuration';
+import { LOCATION_FORM, locationSaveInput, locationDraft } from '../configuration';
 import { StockEvent, withStockEvent } from '../events';
 import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
@@ -407,6 +407,15 @@ describe('configuration', () => {
     expect(locationSaveInput({ name: ' Dépôt Nord ', kind: 'warehouse', isDefault: false, active: true }, null)).toEqual({ kind: 'warehouse', name: 'Dépôt Nord', isDefault: false, active: true });
     expect(locationSaveInput(locationDraft(depot), depot)).toEqual({ id: depot.id });
     expect(locationSaveInput({ ...locationDraft(depot), isDefault: true }, depot)).toEqual({ id: depot.id, isDefault: true });
+  });
+
+  it('only warehouses can be selected as a default location', () => {
+    const draft = { ...locationDraft(null), name: 'Dépôt Nord', isDefault: true };
+    expect(LOCATION_FORM.validate(draft, null)).toEqual({});
+    for (const kind of ['vehicle', 'damaged'] as const) {
+      expect(LOCATION_FORM.validate({ ...draft, kind }, null)).toHaveProperty('isDefault');
+      expect(LOCATION_FORM.validate({ ...draft, kind, isDefault: false }, null)).toEqual({});
+    }
   });
 
   it('Entrepôts lists the depots only', async () => {

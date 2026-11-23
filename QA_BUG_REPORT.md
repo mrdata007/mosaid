@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 35 open · 5 fixed · 4 blocked.
+Bug dispositions: 34 open · 6 fixed · 4 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -199,7 +199,7 @@ A local CSV with one Fès customer survived reloads before upload, after upload 
 
 <a id="bug-010"></a>
 
-## [OPEN] BUG-010: POST /v1/op/locations.save 400 when saving Entrepôts
+## [FIXED] BUG-010: POST /v1/op/locations.save 400 when saving Entrepôts
 
 **Screen** Inventaire / Entrepôts
 
@@ -214,6 +214,10 @@ A local CSV with one Fès customer survived reloads before upload, after upload 
 **Actual** The specialized form did not issue a successful save.
 
 **Network and console** POST /v1/op/locations.save 400 | Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+Fix Summary:
+The location form now explains that only a warehouse can serve as the default depot and keeps an incompatible draft editable.
+Reproduced HTTP 400 on an existing depot. After the fix, Playwright saw the field message, saved the corrected warehouse, and matched its new name and kind after reload with zero browser errors.
 
 <a id="bug-011"></a>
 
