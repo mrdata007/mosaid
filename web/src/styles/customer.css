@@ -2341,6 +2341,99 @@ html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primar
   }
 }
 
+/* ============================================================================
+   Shared View Engines Polish: Kanban, Calendar, Pivot, Graph, Activity (SCREEN-006)
+   ============================================================================ */
+[data-customer] .o-kanban {
+  padding: 0 0 var(--mo-s-7);
+  gap: var(--mo-s-4);
+}
+[data-customer] .o-kanban__card {
+  padding: var(--mo-s-4);
+  gap: var(--mo-s-2);
+  transition: border-color 120ms ease;
+}
+[data-customer] .o-kanban__card:hover {
+  border-color: var(--design-accent);
+}
+[data-customer] .o-kanban__amount {
+  font-variant-numeric: tabular-nums;
+}
+[data-customer] .o-kanban--grouped {
+  padding: 0 0 var(--mo-s-5);
+  gap: var(--mo-s-4);
+}
+[data-customer] .o-kanban__column {
+  padding: var(--mo-s-3);
+  background: var(--design-inset);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .o-analysis__toolbar {
+  padding: var(--mo-s-3) var(--mo-s-4);
+  margin-block-end: var(--mo-s-3);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .o-pivot__scroll {
+  padding: var(--mo-s-4);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .o-pivot {
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+}
+[data-customer] .o-pivot th {
+  background: var(--design-inset);
+  font-weight: 600;
+}
+[data-customer] .o-graph {
+  margin-block-start: 0;
+  padding: var(--mo-s-4);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .o-cal {
+  padding: var(--mo-s-4);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .o-activity {
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  overflow: auto;
+}
+@media (width < 48em) {
+  [data-customer] .o-kanban {
+    gap: var(--mo-s-3);
+  }
+  [data-customer] .o-kanban--grouped {
+    scroll-snap-type: x mandatory;
+  }
+  [data-customer] .o-kanban__column {
+    inline-size: min(86vw, 310px);
+    scroll-snap-align: start;
+  }
+  [data-customer] .o-cp__end {
+    justify-content: space-between;
+    inline-size: 100%;
+  }
+  [data-customer] .o-switcher {
+    margin-inline-start: 0;
+  }
+  [data-customer] .o-analysis__toolbar .o-analysis__icon,
+  [data-customer] .o-pivot__header-btn {
+    min-inline-size: var(--design-hit);
+    min-block-size: var(--design-hit);
+  }
+}
+
+
 
 
 

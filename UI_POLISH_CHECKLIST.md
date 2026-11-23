@@ -34,7 +34,9 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Verified: FR & AR at 1440x900, 1024x768, 375x812; zero console/network errors, zero overflow, zero small tap targets, `lint` & 29 Accueil tests green.
 - Page & panels: `web/src/apps/accueil/page.tsx`, `web/src/apps/accueil/ProfilePanel.tsx`, `web/src/apps/accueil/SalesPanel.tsx`, `web/src/apps/accueil/start.tsx`, `web/src/apps/accueil/accueil.css`, `web/src/voice-chat/TalkToSaid.tsx`, `web/src/voice-chat/voice-chat.css`, `web/src/onboarding/GuideEntry.tsx`, `web/src/onboarding/onboarding.css`
 
-## [PENDING] SCREEN-006: Ventes > Devis (List, Kanban, Calendar, Pivot, Graph, Activity & Form) (/a/ventes/devis)
+## [DONE] SCREEN-006: Ventes > Devis (List, Kanban, Calendar, Pivot, Graph, Activity & Form) (/a/ventes/devis)
+- Summary: Framed Kanban columns, Pivot tables, Graph charts, Calendar, and Activity views in consistent bordered white cards with tabular figures, hover highlights, mobile horizontal scroll-snap on grouped boards, and 44px mobile tap targets for analysis/pivot controls.
+- Verified: List (FR & AR), Kanban, Graph, and Pivot at 1440x900, 1024x768, 375x812; zero console/network errors, zero overflow, `lint` & 24 kanban/analysis tests green.
 - List & views: `web/src/apps/ventes/devis.list.ts`, `web/src/apps/ventes/devis.kanban.ts`, `web/src/apps/ventes/devis.analysis.ts`, `web/src/apps/ventes/devis.form.ts`, `web/src/apps/ventes/QuoteGuideHint.tsx`, `web/src/views/kanban/KanbanView.tsx`, `web/src/views/kanban/kanban.css`, `web/src/views/calendar/CalendarView.tsx`, `web/src/views/calendar/calendar.css`, `web/src/views/pivot/PivotView.tsx`, `web/src/views/pivot/pivot.css`, `web/src/views/graph/GraphView.tsx`, `web/src/views/graph/graph.css`
 
 ## [PENDING] SCREEN-007: Ventes > Bons de commande & À facturer (/a/ventes/commandes, /a/ventes/a-facturer, /a/ventes/livraisons-a-facturer)
