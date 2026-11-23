@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 6 open · 13 fixed · 25 blocked.
+Bug dispositions: 5 open · 13 fixed · 26 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -783,7 +783,7 @@ Blocked Notes: The user menu opened Mon profil, its account fields loaded after 
 
 <a id="bug-039"></a>
 
-## [OPEN] BUG-039: A manually entered quote discount disappears on reload
+## [BLOCKED] BUG-039: A manually entered quote discount disappears on reload
 
 **Screen** Ventes / Devis / order lines
 
@@ -798,6 +798,8 @@ Blocked Notes: The user menu opened Mon profil, its account fields loaded after 
 **Actual** The Rem.% input is empty after reload and the unit price is MAD 95. The calculated MAD 190 net, MAD 38 VAT and MAD 228 total are correct.
 
 **Network and console** The save completed without an HTTP or console error. Playwright read “95,00” in Prix unitaire 1 and an empty string in Rem.% 1 after reloading the same UUID.
+
+Blocked Notes: Reproduced in both VAT modes. The form sent MAD 100, 5% and MAD 95 net. The server retained MAD 95 and cleared the display fields under its documented price-proposal rule. The exclusive quote reloaded at MAD 190 before tax, MAD 38 VAT and MAD 228 total. Preserving an unmatched manual reference price requires a pricing-contract decision.
 
 <a id="bug-040"></a>
 
