@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 19 open · 8 fixed · 17 blocked.
+Bug dispositions: 18 open · 9 fixed · 17 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -518,7 +518,7 @@ Blocked Notes: A freshly enrolled local shared device returned 401 for a single 
 
 <a id="bug-026"></a>
 
-## [OPEN] BUG-026: The shared face picker requests missing employee photos
+## [FIXED] BUG-026: The shared face picker requests missing employee photos
 
 **Screen** Session / Shared workstation
 
@@ -532,6 +532,10 @@ Blocked Notes: A freshly enrolled local shared device returned 401 for a single 
 **Actual** Initials appeared after the photo requests returned 404.
 
 **Network and console** GET /v1/shared-faces/:id 404 on three requests. Chromium reported three failed resource loads.
+
+Fix Summary:
+The real-API fixture now stores the neutral silhouette PNG and matching metadata for both synthetic workers. Its onboarding test checks that both images decode.
+The original picker returned 404 and rendered initials. On a fresh shared device both images decoded at 96 pixels, including after switching back and reloading. The live check, 16 API tests and the real-API onboarding test passed.
 
 <a id="bug-027"></a>
 
