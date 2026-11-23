@@ -633,3 +633,65 @@ it('reconciles an excluded published-preview bill once, alongside a previously o
      WHERE r.company_id=$1 AND r.period_start=DATE '2026-09-01'`, [c.co.companyId])).toEqual(legacy);
   await expectLedgerClean(db,c.as('owner'));
 });
+
+const evidence = async (payment: string) =>
+  (await admin<{ ras_due_bp: number; ras_required: boolean; art_193_warning: boolean }>(
+    `SELECT (fiscal_evidence->>'ras_due_bp')::int AS ras_due_bp,(fiscal_evidence->>'ras_required')::boolean AS ras_required,
+            (fiscal_evidence->>'art_193_warning')::boolean AS art_193_warning FROM payment_allocations WHERE payment_id=$1`,
+    [payment],
+  ))[0]!;
+
+it('1c: ledger off, Art. 117 RAS is evidence only on works and listed services (net = paid, nothing required)', async () => {
+  const { c } = await company(false);
+  const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000);
+  const w = await record(c, 'out', works, 120000);
+  expect(await fact(w)).toMatchObject({ gross: 120000, net: 120000, ras: 0 });
+  expect(await evidence(w)).toMatchObject({ ras_due_bp: 10000, ras_required: false });
+  // A private buyer with no closed turnover: the ledger would ask for it; off, it is not required.
+  const service = await bill(c, 'LISTED_SERVICE');
+  const s = await record(c, 'out', service, 600000);
+  expect(await fact(s)).toMatchObject({ gross: 600000, net: 600000, ras: 0 });
+  expect(await evidence(s)).toMatchObject({ ras_required: false });
+  expect(await admin('SELECT id FROM ledger_entries WHERE company_id=$1', [c.co.companyId])).toEqual([]);
+});
+
+it('1c: ledger on, Art. 117 RAS stays required on works and listed services', async () => {
+  const { c } = await company();
+  const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000);
+  await expect(record(c, 'out', works, 120000)).rejects.toThrow('net_settlement_mismatch');
+  const service = await bill(c, 'LISTED_SERVICE');
+  await expect(record(c, 'out', service, 600000)).rejects.toThrow('last_closed_turnover_ht_required');
+  expect(await admin('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId])).toEqual([]);
+  const p = await record(c, 'out', works, 100000, { gross_centimes: 120000, certificate_ref: 'RAS-1C' });
+  expect(await evidence(p)).toMatchObject({ ras_due_bp: 10000, ras_required: true });
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('1b: ledger on, installments typed out of date order are not backdated; an earlier cash payment under the cap still is', async () => {
+  const { c, box } = await company();
+  const doc = await bill(c);
+  await record(c, 'out', doc, 300000, {}, null, randomUUID(), '2026-09-05');
+  await expect(record(c, 'out', doc, 300000, {}, null, randomUUID(), '2026-09-02')).resolves.toBeTruthy();
+  await expectLedgerClean(db, c.as('owner'));
+  // The cash cap of 2026-09-05 was frozen without an earlier cash payment: that one is refused.
+  const other = await bill(c, 'GOODS', 120000, 20000);
+  const later = await bill(c, 'GOODS', 120000, 20000);
+  await record(c, 'out', later, 1000, {}, box, randomUUID(), '2026-09-05');
+  await expect(record(c, 'out', other, 1000, {}, box, randomUUID(), '2026-09-02')).rejects.toThrow('backdated_settlement');
+});
+
+it('1a: ledger off, a large cash settlement is recorded with art_193_warning (ledger on refuses it)', async () => {
+  const { c, box } = await company(false);
+  const large = await bill(c, 'GOODS', 2000000, 300000);
+  const small = await bill(c, 'GOODS', 120000, 20000);
+  const call = (doc: string) =>
+    owner<{ payment_id: string; art_193_warning: boolean }>(
+      c,
+      `SELECT payment_id::text,art_193_warning FROM app.record_supplier_payment_warned($1,$2,'cash',100,$3::date,'{}',$4,$5::jsonb)`,
+      [randomUUID(), c.p.supplier, date, box, JSON.stringify([{ document_id: doc, amount_centimes: 100, fiscal: {} }])],
+    );
+  const [warned] = await call(large);
+  expect(warned!.art_193_warning).toBe(true);
+  expect(await evidence(warned!.payment_id)).toMatchObject({ art_193_warning: true });
+  expect((await call(small))[0]!.art_193_warning).toBe(false);
+});

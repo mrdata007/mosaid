@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, supplierPaymentsRecord } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -172,6 +172,18 @@ describe('vendor bills screens', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('supplier_payments.record').map((c) => c.input)).toEqual([expect.objectContaining({ supplierId: supplierId(2), allocations: [{ documentId: FORM_BILLS.overdue, amountCentimes: 240_000 }] })]);
     expect(compta.bills.get(FORM_BILLS.overdue)!.paymentState).toBe('paid');
+  });
+
+  it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [fixture(supplierPaymentsRecord, { id: '00000000-0000-4000-8000-000000000193', art193Warning: true })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/article 193 du CGI/);
+    await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('a Checker (text.check, no purchases.view) has no Fournisseurs menu and cannot open a bill here', async () => {

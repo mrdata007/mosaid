@@ -156,6 +156,32 @@ export function useMoneyWrite(shared?: MoneyEvent) {
   return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
 }
 
+/**
+ * Art. 193 (ledger off): a cash settlement of a bill of 20 000 DH or more is recorded, not refused, and
+ * supplier_payments.record answers art193Warning. The dialog then stays open on the warning until closed.
+ */
+export function useArt193Warning(onClose: () => void) {
+  const warned = useRef(false);
+  const [shown, setShown] = useState(false);
+  return {
+    shown,
+    note: <T,>(answer: T): T => {
+      if ((answer as { art193Warning?: boolean } | null)?.art193Warning) warned.current = true;
+      return answer;
+    },
+    done: () => (warned.current ? setShown(true) : onClose()),
+  };
+}
+
+export function Art193Notice() {
+  const label = useLabel();
+  return (
+    <p className="o-money__refusal" role="alert" data-testid="art193-warning">
+      {label(k('art193Warning'))}
+    </p>
+  );
+}
+
 export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
   const label = useLabel();
   return refusal ? (
@@ -304,6 +330,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const ids = useId();
   const [form, setForm] = useState<ProofForm>({});
   const f = usePaymentFields(target.openCentimes === null ? '' : moneyInput(target.openCentimes));
+  const art193 = useArt193Warning(onClose);
 
   function submit() {
     const fields = f.validate();
@@ -313,10 +340,20 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
         const input = recordInput(target, fields, eventId, form);
         return target.direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
-          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
+          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]).then(art193.note);
       },
-      onClose,
+      art193.done,
       k('recorded'),
+    );
+  }
+
+  if (art193.shown) {
+    return (
+      <Dialog title={label(k('register.title'))} onClose={onClose} buttons={[{ label: label(k('close')), primary: true, onClick: onClose }]}>
+        <div className="o-money">
+          <Art193Notice />
+        </div>
+      </Dialog>
     );
   }
 

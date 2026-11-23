@@ -1168,3 +1168,19 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
     RETURN app._event_end(p_event, 'ledger_vat_declare', h, v_id);
   END
   $$;
+
+-- Ledger off, a large cash settlement is not refused under Art. 193; the person who records it
+-- still has to see the warning. Same write as record_supplier_payment_once, plus the flag.
+CREATE OR REPLACE FUNCTION app.record_supplier_payment_warned(p_event uuid,p_supplier uuid,p_method app.payment_method,
+  p_amount bigint,p_paid_on date,p_instrument jsonb,p_register uuid,p_allocations jsonb)
+RETURNS TABLE (payment_id uuid, art_193_warning boolean) LANGUAGE plpgsql VOLATILE
+SET search_path=app,public,pg_temp AS $$
+DECLARE v_id uuid;
+BEGIN
+  v_id:=app.record_supplier_payment_once(p_event,p_supplier,p_method,p_amount,p_paid_on,p_instrument,p_register,p_allocations);
+  RETURN QUERY SELECT v_id,coalesce((SELECT bool_or(coalesce((x.fiscal_evidence->>'art_193_warning')::boolean,false))
+    FROM public.payment_allocations x WHERE x.company_id=app.current_company_id() AND x.payment_id=v_id AND x.released_at IS NULL),false);
+END $$;
+ALTER FUNCTION app.record_supplier_payment_warned(uuid,uuid,app.payment_method,bigint,date,jsonb,uuid,jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.record_supplier_payment_warned(uuid,uuid,app.payment_method,bigint,date,jsonb,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.record_supplier_payment_warned(uuid,uuid,app.payment_method,bigint,date,jsonb,uuid,jsonb) TO app_user;

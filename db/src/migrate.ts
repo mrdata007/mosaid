@@ -86,13 +86,16 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
       '20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
       '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0',
     ] },
-    '0327': { name: 'cgi_settlement_math', current: 'a1c69036e1ff2aca1a1047cd4c2e7209c92da43732edd6e6917f29551221ff2e', previous: [
+    '0327': { name: 'cgi_settlement_math', current: '79c4a6bb477408f7998621a98b31ecf5946b18354bbf1d91bdfde68069e2d8e9', previous: [
+      'a1c69036e1ff2aca1a1047cd4c2e7209c92da43732edd6e6917f29551221ff2e',
       'aaf25821c8ff9d11f8161764604c43fcf5e38136ab1d012add212c12cd5eebd5',
     ] },
-    '0328': { name: 'locked_payment_settlement', current: '5b474e9cfd278b78342cfefed05b06ea664b8774b2feeffdf1bf87388dc4b931', previous: [
+    '0328': { name: 'locked_payment_settlement', current: '509f766d7fe3a9e534b2a478251fea94389ea332220080d29bb909cbe2a0ab96', previous: [
+      '5b474e9cfd278b78342cfefed05b06ea664b8774b2feeffdf1bf87388dc4b931',
       '39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f',
     ] },
-    '0329': { name: 'settlement_journals_and_vat', current: '91c9442e24ec12f32775cc069d4c5c1dab6881cf25584fa9347256aa137d14a3', previous: [
+    '0329': { name: 'settlement_journals_and_vat', current: '637b0f8117a1272f83431e7df044d79c780e6c42193ba6c5fd78a6e003ebb410', previous: [
+      '91c9442e24ec12f32775cc069d4c5c1dab6881cf25584fa9347256aa137d14a3',
       'b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8',
     ] },
   };

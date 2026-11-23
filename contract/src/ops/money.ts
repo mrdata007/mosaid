@@ -55,10 +55,14 @@ export const paymentsRecord = defineOp({
   stepUp: true,
 });
 
+/**
+ * art193Warning: a cash settlement of a bill of 20,000 MAD or more without a legal exception. Ledger
+ * on, it is refused (seller_cash_art_193); ledger off, it is recorded and this flag tells the user.
+ */
 export const supplierPaymentsRecord = defineOp({
   name: 'supplier_payments.record',
   input: z.strictObject({ ...Payment, supplierId: Id }),
-  output: IdAnswer,
+  output: z.strictObject({ id: z.uuid(), art193Warning: z.boolean() }),
   stepUp: true,
 });
 

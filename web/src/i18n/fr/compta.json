@@ -388,6 +388,8 @@
   "money": {
     "done": "Fait.",
     "recorded": "Paiement enregistré.",
+    "art193Warning": "Paiement enregistré, mais attention : article 193 du CGI. Cette facture atteint 20 000 DH ; un règlement en espèces sans justificatif prévu par la loi n'est pas admis. Payez plutôt par chèque, virement ou effet, ou joignez le justificatif.",
+    "close": "Fermer",
     "allocated": "Paiement affecté.",
     "released": "Lettrage annulé : le document est de nouveau dû.",
     "retry": "Réessayer",

@@ -392,19 +392,28 @@ BEGIN
   IF evidence->>'cash_exception' IS NOT NULL AND evidence->>'cash_exception' NOT IN ('RAW_AGRI','RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE') THEN
     RAISE EXCEPTION 'invalid_event';
   END IF;
+  gross:=coalesce((evidence->>'gross_centimes')::bigint,NEW.amount_centimes);
+  -- Ledger off: RAS is evidence only. Nothing is required and net = paid, unless the user
+  -- declares a withholding (gross above the cash paid), which is then checked as usual.
   terms:=terms||jsonb_build_object('document_total',total,'operation',op,'direction',p.direction,'method',p.method,'paid_on',p.paid_on,
     'cash_exception',evidence->'cash_exception','exception_reference',evidence->'exception_reference','between_traders',evidence->'between_traders',
-    'enforce_art_193',coalesce(live,false));
+    'enforce_art_193',coalesce(live,false),'enforce_ras',coalesce(live,false) OR gross<>NEW.amount_centimes);
   history:=app._cgi_allocation_history(p,doc);
-  IF coalesce(live,false) AND (p.paid_on < (history->>'last_document_date')::date OR
-     (p.direction='out' AND p.method='cash' AND p.paid_on < (history->>'last_cash')::date) OR
-     (op='LISTED_SERVICE' AND p.paid_on < (history->>'last_service')::date)) THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
-  gross:=coalesce((evidence->>'gross_centimes')::bigint,NEW.amount_centimes);
   IF gross>app._document_open(p.direction,doc) THEN RAISE EXCEPTION 'over_allocated'; END IF;
   remaining:=app._cgi_remaining_lines(p.company_id,p.direction,doc,lines);
   IF remaining IS NOT NULL THEN lines:=remaining; history:=history||jsonb_build_object('previous',0); END IF;
   result:=app._cgi_settlement(lines,terms,history,gross);
   IF result->>'status'='BLOCKED' THEN RAISE EXCEPTION '%',result->'errors'->>0; END IF;
+  -- Backdating is refused only where a later frozen result depends on this one: the daily and
+  -- monthly cash cap (when this allocation counts toward it) and the monthly listed-service
+  -- threshold (when this allocation registers the service). Installments on one document are
+  -- apportioned cumulatively, so their date order changes nothing already frozen.
+  IF coalesce(live,false) AND (
+     (coalesce((result->>'cash_counted')::boolean,false) AND p.paid_on < (history->>'last_cash')::date) OR
+     (op='LISTED_SERVICE' AND NOT coalesce((history->>'service_registered')::boolean,false)
+      AND p.paid_on < (history->>'last_service')::date)) THEN
+    RAISE EXCEPTION 'backdated_settlement';
+  END IF;
   IF (result->>'net')::bigint<>NEW.amount_centimes THEN RAISE EXCEPTION 'net_settlement_mismatch'; END IF;
   cited:=nullif(btrim(evidence->>'certificate_ref'),'');
   IF (result->>'ras')::bigint>0 AND cited IS NULL THEN RAISE EXCEPTION 'ras_certificate_required'; END IF;

@@ -73,10 +73,11 @@ export const MONEY_ENTRIES = [
     map: idOf,
   }),
   registerOp(supplierPaymentsRecord, {
-    sql: `SELECT app.record_supplier_payment_once($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb)::text AS id`,
+    sql: `SELECT w.payment_id::text AS id, w.art_193_warning
+            FROM app.record_supplier_payment_warned($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb) w`,
     params: (i) => [i.clientEventId, i.supplierId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations)],
     guard: { permission: 'supplier_payments.record' },
-    map: idOf,
+    map: (rows) => ({ ...idOf(rows), art193Warning: rows[0]?.art_193_warning === true }),
   }),
   registerOp(creditNotesCreate, {
     sql: `SELECT app.create_credit_note_once($1, $2, $3::jsonb, $4::date)::text AS id`,

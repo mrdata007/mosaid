@@ -15,7 +15,7 @@ import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
-import { PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+import { Art193Notice, PaymentFields, RefusalLine, useArt193Warning, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
 
@@ -69,6 +69,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const [proof, setProof] = useState<Record<string, ProofForm>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<'partner' | 'allocation' | 'allocTooMuch' | null>(null);
+  const art193 = useArt193Warning(onClose);
 
   function submit() {
     if (!partner) return setProblem('partner');
@@ -88,10 +89,20 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
         const input = newPaymentInput(direction, partner.id, fields, allocations, eventId);
         return direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
-          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
+          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]).then(art193.note);
       },
-      onClose,
+      art193.done,
       k('recorded'),
+    );
+  }
+
+  if (art193.shown) {
+    return (
+      <Dialog title={label(k('new.title'))} onClose={onClose} buttons={[{ label: label(k('close')), primary: true, onClick: onClose }]}>
+        <div className="o-money">
+          <Art193Notice />
+        </div>
+      </Dialog>
     );
   }
 

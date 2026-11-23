@@ -479,7 +479,10 @@ export function comptaServer(opts: ComptaOptions = {}) {
         refreshDoc(al.documentId);
       }
       refreshPayment(p);
-      return data({ id: pid });
+      if (direction === 'in') return data({ id: pid });
+      // ledger off (the demo): Art. 193 warns instead of refusing a cash settlement of a 20 000 DH bill
+      const art193Warning = i.method === 'cash' && i.allocations.some((al) => (bills.get(al.documentId)?.totalCentimes ?? 0) >= 2_000_000 && !al.fiscal?.cashException);
+      return data({ id: pid, art193Warning });
     });
   };
 

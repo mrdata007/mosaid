@@ -244,3 +244,24 @@ it('settles Art. 117 through Fastify with the ledger off and replays a cleared p
   expect(await t.asAdmin(q => q('SELECT certificate_ref,amount_centimes::int AS ras FROM ledger_vat_withholdings WHERE invoice_id=$1',[id])))
     .toEqual([{ certificate_ref: 'PV-RAS-2026', ras: 20000 }]);
 });
+
+it('supplier_payments.record answers art193Warning: a large bill paid in cash with the ledger off', async () => {
+  const owner = (sql: string, args: unknown[] = []) => t.asUser(B.as('owner'), (q) => q<{ id: string }>(sql, args));
+  await t.asAdmin((q) => q("UPDATE suppliers SET tax_id='12233' WHERE id=$1", [B.p.supplier]));
+  const paidOn = (await t.asAdmin(q => q<{ day: string }>('SELECT app.today()::text AS day')))[0]!.day;
+  const bill = async (gross: number) => {
+    const header = { supplier_id: B.p.supplier, supplier_ref: randomUUID(), invoice_date: paidOn, total_centimes: gross, vat_centimes: gross / 6 };
+    const lines = [{ description: 'Fourniture', line_total_centimes: gross, vat_centimes: gross / 6, vat_rate_bp: 2000 }];
+    const [row] = await owner("SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,'invoice') AS id",
+      [randomUUID(), JSON.stringify(header), JSON.stringify(lines)]);
+    await owner('SELECT app.confirm_supplier_invoice($1)', [row!.id]);
+    return row!.id;
+  };
+  const [box] = await owner("SELECT app.create_cash_register('Caisse 193') AS id");
+  await owner("SELECT app.post_cash_movement($1,'opening',1000000,$2)", [box!.id, paidOn]);
+  const fin = tok(B, 'finance');
+  const cash = (doc: string) => op('supplier_payments.record', fin, { clientEventId: randomUUID(), supplierId: B.p.supplier, method: 'cash',
+    amountCentimes: 100, paidOn, cashRegisterId: box!.id, allocations: [{ documentId: doc, amountCentimes: 100 }] });
+  expect(await cash(await bill(2_400_000))).toMatchObject({ status: 200, body: { data: { art193Warning: true } } });
+  expect(await cash(await bill(600_000))).toMatchObject({ status: 200, body: { data: { art193Warning: false } } });
+});

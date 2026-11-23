@@ -43,6 +43,9 @@ DECLARE
   settled_vat bigint := 0; recovered bigint := 0; cash_lost bigint := 0; excluded bigint := 0; non_deductible bigint := 0;
   permanent boolean; line_reintegration bigint; rate integer := 0; prior_basis bigint; ras bigint;
   shares jsonb := '[]'; errors text[] := '{}'; l jsonb;
+  -- The ledger switch gates both rules. Off: Art. 193 is a warning and RAS is evidence only
+  -- (nothing withheld unless the user declares a withholding, so net = paid).
+  ras_required boolean := coalesce((p_terms->>'enforce_ras')::boolean,true); art_193 boolean := false; ras_due_bp integer;
 BEGIN
   SELECT array_agg((x->>'gross')::bigint ORDER BY n),array_agg((x->>'vat')::bigint ORDER BY n),sum((x->>'gross')::bigint)
   INTO weights,taxes,total FROM jsonb_array_elements(p_lines) WITH ORDINALITY AS a(x,n);
@@ -50,10 +53,10 @@ BEGIN
     RAISE EXCEPTION 'over_allocated';
   END IF;
   SELECT c.status='valid' INTO arf FROM app.supplier_tax_certificate((p_terms->>'arf_issued_on')::date,pay_day) c;
-  IF coalesce((p_terms->>'enforce_art_193')::boolean,true) AND cash
-     AND coalesce((p_terms->>'document_total')::bigint,total)>=2000000 AND NOT (documented AND
+  art_193 := cash AND coalesce((p_terms->>'document_total')::bigint,total)>=2000000 AND NOT (documented AND
       (coalesce(exception IN ('RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE'),false) OR
-       (coalesce(exception='RAW_AGRI',false) AND NOT coalesce((p_terms->>'between_traders')::boolean,false)))) THEN
+       (coalesce(exception='RAW_AGRI',false) AND NOT coalesce((p_terms->>'between_traders')::boolean,false))));
+  IF coalesce((p_terms->>'enforce_art_193')::boolean,true) AND art_193 THEN
     errors := array_append(errors,'seller_cash_art_193');
   END IF;
   cash_counted := cash AND purchase AND NOT (documented AND coalesce(exception='RAW_AGRI',false));
@@ -72,10 +75,12 @@ BEGIN
     IF buyer='PUBLIC_ENTITY' THEN rate:=7500;
     ELSIF seller='INDIVIDUAL_SUPPLIER' OR (threshold IS NOT NULL AND (buyer IN ('CREDIT_INSTITUTION','INSURER') OR turnover>=threshold)) THEN
       rate:=CASE WHEN arf THEN 7500 ELSE 10000 END;
-    ELSIF threshold IS NOT NULL AND buyer IN ('PRIVATE_ASSUJETTI','LARGE_CORP_ASSUJETTI') AND turnover IS NULL THEN
+    ELSIF threshold IS NOT NULL AND buyer IN ('PRIVATE_ASSUJETTI','LARGE_CORP_ASSUJETTI') AND turnover IS NULL AND ras_required THEN
       errors:=array_append(errors,'last_closed_turnover_ht_required');
     END IF;
   END IF;
+  ras_due_bp := rate;
+  IF NOT ras_required THEN rate := 0; END IF;
   IF cardinality(errors)>0 THEN RETURN jsonb_build_object('status','BLOCKED','errors',errors); END IF;
 
   before_gross := app._cgi_apportion(previously,weights);
@@ -102,7 +107,8 @@ BEGIN
   ras:=round((prior_basis+settled_vat)::numeric*rate/10000)-round(prior_basis::numeric*rate/10000);
   RETURN jsonb_build_object('status','ACCEPTED','gross',p_gross,'net',p_gross-ras,'eligible',eligible,'vat',settled_vat,
     'recovered',recovered,'lost',cash_lost,'excluded',excluded,'reintegration_ht',non_deductible,'ras',ras,'ras_bp',rate,
-    'arf_valid',arf,'cash_counted',cash_counted,'service_registered',op='LISTED_SERVICE','lines',shares);
+    'arf_valid',arf,'cash_counted',cash_counted,'service_registered',op='LISTED_SERVICE','lines',shares,
+    'art_193_warning',art_193,'ras_required',ras_required,'ras_due_bp',ras_due_bp);
 END $$;
 ALTER FUNCTION app._cgi_apportion(bigint,bigint[]) OWNER TO app_owner;
 ALTER FUNCTION app._cgi_settlement(jsonb,jsonb,jsonb,bigint) OWNER TO app_owner;
