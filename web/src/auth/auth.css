@@ -8,8 +8,8 @@
 }
 
 .mo-auth__card {
-  inline-size: min(100%, 360px);
-  padding: var(--mo-s-8) var(--mo-s-7);
+  inline-size: min(100%, 408px);
+  padding: var(--mo-s-7) var(--mo-s-6);
   background: var(--o-color-surface);
   border: 1px solid var(--o-color-border);
   border-radius: var(--mo-r-lg);
@@ -18,22 +18,33 @@
 
 .mo-auth__logo {
   display: block;
-  inline-size: 160px;
+  inline-size: 148px;
   block-size: auto;
-  margin: 0 auto var(--mo-s-6);
+  margin: 0 auto var(--mo-s-5);
 }
 
 .mo-auth__title {
-  margin: 0 0 var(--mo-s-4);
-  font-size: var(--mo-text-xl);
-  font-weight: var(--mo-weight-bold);
+  margin: 0 0 var(--mo-s-3);
+  font-family: Outfit, var(--mo-font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
   color: var(--o-color-text-strong);
   text-align: center;
+}
+
+:lang(ar) .mo-auth__title {
+  font-family: var(--mo-font-ui);
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 .mo-auth__hello,
 .mo-auth__help {
   margin: 0 0 var(--mo-s-5);
+  font-size: var(--mo-text-md);
+  line-height: 1.5;
   color: var(--o-color-muted);
   text-align: center;
 }
@@ -45,20 +56,31 @@
 }
 
 .mo-auth__field label {
-  font-weight: var(--mo-weight-medium);
+  font-size: 13px;
+  font-weight: var(--mo-weight-bold);
   color: var(--o-color-text-strong);
 }
 
 .mo-auth__pin {
-  block-size: var(--mo-tap-min);
+  min-block-size: 44px;
   padding-inline: var(--mo-s-4);
   font-size: var(--mo-text-xl);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.4em;
   text-align: center;
   direction: ltr;
   border: 1px solid var(--o-color-border-strong);
   border-radius: var(--o-btn-radius);
   background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.mo-auth__pin:focus,
+.mo-auth__input:focus {
+  border-color: var(--o-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--o-color-primary) 18%, transparent);
+  outline: none;
 }
 
 .mo-auth__pin[aria-invalid="true"] {
@@ -68,22 +90,31 @@
 .mo-auth__error {
   min-block-size: 1.45em;
   margin: 0 0 var(--mo-s-3);
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border-radius: var(--o-btn-radius);
+  background: var(--mo-danger-bg);
   color: var(--mo-danger-ink);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .mo-auth__error:empty {
   min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
 }
 
 .mo-auth__submit,
 .mo-auth__secondary {
   inline-size: 100%;
-  min-block-size: var(--mo-tap-min);
-  padding-inline: var(--o-btn-pad-inline);
+  min-block-size: 44px;
+  padding: var(--mo-s-2) var(--mo-s-4);
   border: 1px solid transparent;
   border-radius: var(--o-btn-radius);
   font-weight: var(--o-btn-font-weight);
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 .mo-auth__submit {
@@ -101,8 +132,15 @@
 }
 
 .mo-auth__secondary {
-  background: var(--o-color-secondary-bg);
+  margin-block-start: var(--mo-s-3);
+  background: transparent;
+  border-color: var(--o-color-border);
   color: var(--o-color-secondary-text);
+}
+
+.mo-auth__secondary:hover:not(:disabled) {
+  background: var(--o-color-secondary-bg);
+  border-color: var(--o-color-border-strong);
 }
 
 .mo-dialog__backdrop {
@@ -207,13 +245,15 @@
 
 /* 0156: the owner recovery contact (phone or e-mail) */
 .mo-auth__input {
-  block-size: var(--mo-tap-min);
-  padding-inline: var(--mo-s-4);
-  font-size: var(--mo-text-lg);
+  min-block-size: 44px;
+  padding: var(--mo-s-2) var(--mo-s-4);
+  font-size: var(--mo-text-md);
   direction: ltr;
   border: 1px solid var(--o-color-border-strong);
   border-radius: var(--o-btn-radius);
   background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .mo-auth__input[aria-invalid="true"] {
@@ -222,7 +262,9 @@
 
 /* 0193: password login and first connection (identifier, password, e-mail; counter and help under a field) */
 .mo-auth__form {
-  margin-block-end: var(--mo-s-4);
+  margin-block-end: var(--mo-s-5);
+  padding-block-end: var(--mo-s-5);
+  border-block-end: 1px solid var(--o-color-border);
 }
 
 .mo-auth__step {

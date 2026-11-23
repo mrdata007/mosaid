@@ -19,7 +19,9 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Modals / dialogs / tabs: `web/src/apps/ventes/factures.avoir.tsx`, `web/src/apps/ventes/factures.exemption.tsx`, `web/src/apps/comptabilite/money.tsx`, `web/src/views/preview/DocumentPreview.tsx`
 - Shared form engine: `web/src/views/form/FormView.tsx`, `web/src/views/form/LinesEditor.tsx`, `web/src/views/form/Statusbar.tsx`, `web/src/views/form/Many2One.tsx`, `web/src/views/form/DateInput.tsx`, `web/src/views/form/widgets.tsx`, `web/src/views/form/form.css`, `web/src/views/chatter/Chatter.tsx`, `web/src/views/chatter/chatter.css`, `web/src/styles/customer.css`
 
-## [PENDING] SCREEN-003: Auth > Sign-in, PIN & Setup (/, /enrol)
+## [DONE] SCREEN-003: Auth > Sign-in, PIN & Setup (/, /enrol)
+- Summary: Widened auth card to 408px with Outfit 800 / IBM Plex Sans Arabic titles, 44px bordered inputs with indigo focus rings, tinted error banners, clean vertical separation between primary submit and ghost-bordered secondary buttons, and a subtle divider above recovery actions.
+- Verified: FR & AR at 1440x900, 1024x768, 375x812; zero console/network errors, zero overflow, zero small tap targets, `lint` & 32 auth/styles tests green.
 - Pages & modals: `web/src/auth/PasswordLoginPage.tsx`, `web/src/auth/FacePickerPage.tsx`, `web/src/auth/SetupPage.tsx`, `web/src/auth/PasswordResetPage.tsx`, `web/src/auth/RecoveryPage.tsx`, `web/src/auth/AuthCard.tsx`, `web/src/auth/PinField.tsx`, `web/src/auth/StepUpDialog.tsx`, `web/src/auth/AccessSheetDialog.tsx`, `web/src/auth/auth.css`, `web/src/auth/access-sheet.css`, `web/src/auth/welcome/WelcomeDialog.tsx`, `web/src/auth/welcome/welcome.css`
 
 ## [PENDING] SCREEN-004: Shell, Navigation Rail, Header & App Grid (/apps)
