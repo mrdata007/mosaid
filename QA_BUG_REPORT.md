@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 1 open · 14 fixed · 29 blocked.
+Bug dispositions: 0 open · 15 fixed · 29 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -882,7 +882,7 @@ Blocked Notes: An entitled local owner created a new Fès chantier with a carpen
 
 <a id="bug-044"></a>
 
-## [OPEN] BUG-044: Supplier smart buttons overlap the save button on a long record name
+## [FIXED] BUG-044: Supplier smart buttons overlap the save button on a long record name
 
 **Screen** Comptabilité / Fournisseurs / fiche
 
@@ -896,3 +896,7 @@ Blocked Notes: An entitled local owner created a new Fès chantier with a carpen
 **Actual** The save button is enabled and measures 26 px wide, but the middle section of the control panel covers its center. The save click does not reach the button.
 
 **Network and console** Playwright timed out: an SVG with class o-smart__icon in .o-cp__middle intercepted pointer events. Browser hit testing confirmed the overlap at 1,280 px.
+
+Fix Summary:
+Long record names now truncate within the form header. The full name remains available on hover, and the save and discard buttons retain their space.
+The long accounting supplier’s save button was covered at 1,280 px. Its center now receives pointer clicks at 390, 1,280 and 1,680 px. A city edit survived reload at each width with zero browser errors.
