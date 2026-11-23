@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 41 open · 1 fixed · 1 blocked.
+Bug dispositions: 40 open · 2 fixed · 1 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -52,7 +52,7 @@ Blocked Notes: The signed-in owner selected Particuliers, reloaded, confirmed th
 
 <a id="bug-003"></a>
 
-## [OPEN] BUG-003: Negative quote quantity reaches the API instead of field validation
+## [FIXED] BUG-003: Negative quote quantity reaches the API instead of field validation
 
 **Screen** Ventes / Devis / Nouveau
 
@@ -67,6 +67,10 @@ Blocked Notes: The signed-in owner selected Particuliers, reloaded, confirmed th
 **Actual** The browser submits the quote and the server rejects it. The UI says “Une erreur est survenue. Réessayez.”.
 
 **Network and console** POST /v1/op/quotes.create 400 | Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+Fix Summary:
+Validate that each quote line has a positive quantity before submitting, and show the quantity error in French or Arabic.
+Both new regression cases failed before the change. All 100 relevant tests, typechecks, lint and the build passed. The browser rejected −1 locally and saved two units at MAD 100, still MAD 240 including VAT after reload, with no HTTP or console errors.
 
 <a id="bug-004"></a>
 

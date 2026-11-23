@@ -63,6 +63,7 @@
     "newTitle": "Nouveau",
     "required": "Ce champ est obligatoire",
     "invalidNumber": "Nombre invalide",
+    "positiveQuantity": "La quantité doit être supérieure à zéro.",
     "invalidDate": "Date invalide (jj/mm/aaaa)",
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
     "noLines": "Ajoutez au moins une ligne",

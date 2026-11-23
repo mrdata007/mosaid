@@ -132,6 +132,16 @@ describe('form: editing', () => {
     expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-12-20' });
   });
 
+  it.each(['-1', '0'])('rejects quote quantity %s before sending the lines', async (value) => {
+    const { user, calls } = renderForm(path());
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, value);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('La quantité doit être supérieure à zéro');
+    expect(calls('quotes.update')).toHaveLength(0);
+  });
+
   it('invalid amount and empty lines are refused before sending', async () => {
     const { user, calls } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
