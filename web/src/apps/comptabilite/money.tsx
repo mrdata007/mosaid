@@ -20,7 +20,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -157,48 +157,30 @@ export function useMoneyWrite(shared?: MoneyEvent) {
   return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
 }
 
-/**
- * Art. 193 (ledger off): a cash settlement of a document of 20 000 DH or more is recorded, not refused.
- * After a successful money write, payments.write_warning reads the flag saved by that write (by its event
- * id); when set, the dialog stays open on the warning until closed. The writes themselves keep answering
- * { id }. A failed read shows no warning and never fails the write.
- */
-export function useArt193Warning(onClose: () => void) {
-  const client = useApiClient();
-  const warned = useRef(false);
-  const [shown, setShown] = useState(false);
-  return {
-    shown,
-    after: async <T,>(answer: T, clientEventId: string): Promise<T> => {
-      try {
-        if ((await client.callOp(paymentsWriteWarning, { clientEventId })).art193Warning) warned.current = true;
-      } catch {
-        // the payment is written; the warning is only advice
-      }
-      return answer;
-    },
-    done: () => (warned.current ? setShown(true) : onClose()),
-  };
-}
-
-/** The dialog a money write leaves open when Art. 193 warns. */
-export function Art193Dialog({ titleKey, onClose }: { titleKey: LabelKey; onClose: () => void }) {
+/** After the write commits, only its immutable warning is read or retried. */
+export function Art193Dialog({ eventId, titleKey, onClose }: { eventId: string; titleKey: LabelKey; onClose: () => void }) {
   const label = useLabel();
+  const warning = useOp(paymentsWriteWarning, { clientEventId: eventId }, { retry: false });
+  useEffect(() => {
+    if (warning.isSuccess && warning.data.art193Warning === false) onClose();
+  }, [warning.isSuccess, warning.data, onClose]);
+
+  const close = { label: label(k('close')), onClick: onClose };
+  const buttons = warning.isError
+    ? [{ label: label(k('retry')), primary: true, disabled: warning.isFetching, onClick: () => void warning.refetch() }, close]
+    : [{ ...close, primary: true }];
   return (
-    <Dialog title={label(titleKey)} onClose={onClose} buttons={[{ label: label(k('close')), primary: true, onClick: onClose }]}>
+    <Dialog title={label(titleKey)} onClose={onClose} buttons={buttons}>
       <div className="o-money">
-        <Art193Notice />
+        {warning.isError ? (
+          <p role="alert">{label(k('art193ReadFailed'))}</p>
+        ) : warning.data?.art193Warning ? (
+          <p className="o-money__refusal" role="alert" data-testid="art193-warning">{label(k('art193Warning'))}</p>
+        ) : (
+          <p role="status">{label(k('art193Checking'))}</p>
+        )}
       </div>
     </Dialog>
-  );
-}
-
-export function Art193Notice() {
-  const label = useLabel();
-  return (
-    <p className="o-money__refusal" role="alert" data-testid="art193-warning">
-      {label(k('art193Warning'))}
-    </p>
   );
 }
 
@@ -350,7 +332,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const ids = useId();
   const [form, setForm] = useState<ProofForm>({});
   const f = usePaymentFields(target.openCentimes === null ? '' : moneyInput(target.openCentimes));
-  const art193 = useArt193Warning(onClose);
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
 
   function submit() {
     const fields = f.validate();
@@ -358,17 +340,16 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
     void w.run(
       (eventId) => {
         const input = recordInput(target, fields, eventId, form);
-        const written = target.direction === 'in'
+        return target.direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
-        return written.then((r) => art193.after(r, eventId));
       },
-      art193.done,
+      () => setRecordedEvent(w.eventId()),
       k('recorded'),
     );
   }
 
-  if (art193.shown) return <Art193Dialog titleKey={k('register.title')} onClose={onClose} />;
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('register.title')} onClose={onClose} />;
 
   return (
     <Dialog
@@ -471,20 +452,18 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
   const doc = open.docs.find((d) => d.id === chosen) ?? null;
   const shown = amount ?? (doc ? moneyInput(Math.min(doc.openCentimes, payment.freeCentimes)) : '');
   const op = direction === 'in' ? paymentsAllocate : supplierPaymentsAllocate;
-  const art193 = useArt193Warning(onClose);
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
   function submit() {
     const cents = parseMoney(shown);
     if (!doc || cents === null || cents < 1) return;
     void w.run(
       (clientEventId) =>
-        client
-          .callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) })
-          .then((r) => art193.after(r, clientEventId)),
-      art193.done,
+        client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) }),
+      () => setRecordedEvent(w.eventId()),
       k('allocated'),
     );
   }
-  if (art193.shown) return <Art193Dialog titleKey={k('allocate.title')} onClose={onClose} />;
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('allocate.title')} onClose={onClose} />;
   return (
     <Dialog
       title={label(k('allocate.title'))}

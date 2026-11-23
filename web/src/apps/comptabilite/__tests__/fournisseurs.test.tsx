@@ -186,6 +186,30 @@ describe('vendor bills screens', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('keeps a committed cash payment open after a 503 and retries just its Art. 193 warning', async () => {
+    let unavailable = true;
+    const { user, compta, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [{ op: paymentsWriteWarning, answer: () => unavailable
+        ? { status: 503, body: { code: 'unavailable' } }
+        : { status: 200, body: { data: { art193Warning: true } } } }],
+      permissions: [...BUYER, 'cash.view'],
+    });
+    compta.bills.get(FORM_BILLS.overdue)!.totalCentimes = 2_400_000;
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const form = screen.getByRole('dialog');
+    await user.selectOptions(within(form).getByLabelText('Mode de paiement'), 'cash');
+    await within(form).findByRole('option', { name: 'Caisse atelier' });
+    await user.click(within(form).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Opération enregistrée. La vérification');
+    unavailable = false;
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByTestId('art193-warning')).toHaveTextContent(/article 193 du CGI/);
+    const input = calls('supplier_payments.record')[0]!.input;
+    expect(calls('supplier_payments.record')).toHaveLength(1);
+    const event = { clientEventId: (input as { clientEventId: string }).clientEventId };
+    expect(calls('payments.write_warning').map(call => call.input)).toEqual([event, event]);
+  });
+
   it('Art. 193 in the fixture matches the database: an exception counts only when documented, RAW_AGRI not between traders', () => {
     const big = 2_400_000;
     expect(art193Warns('cash', big, undefined)).toBe(true);

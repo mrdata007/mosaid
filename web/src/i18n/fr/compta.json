@@ -390,6 +390,8 @@
   "money": {
     "done": "Fait.",
     "recorded": "Paiement enregistré.",
+    "art193Checking": "Opération enregistrée. Vérification de l’avertissement de l’article 193 en cours.",
+    "art193ReadFailed": "Opération enregistrée. La vérification de l’article 193 a échoué. Réessayez pour consulter l’avertissement.",
     "art193Warning": "Enregistré, mais attention : article 193 du CGI. Ce document atteint 20 000 DH ; un règlement en espèces sans justificatif prévu par la loi n'est pas admis. Réglez plutôt par chèque, virement ou effet, ou joignez le justificatif.",
     "close": "Fermer",
     "allocated": "Paiement affecté.",

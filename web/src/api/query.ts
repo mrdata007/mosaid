@@ -33,12 +33,13 @@ export function createQueryClient(): QueryClient {
 }
 
 /** keepPrevious: while the next page / filter loads, the current rows stay on screen (no flash). */
-export function useOp<T extends OpDef>(op: T, input: OpInput<T>, options: { enabled?: boolean; keepPrevious?: boolean } = {}): UseQueryResult<OpOutput<T>, ApiFailure> {
+export function useOp<T extends OpDef>(op: T, input: OpInput<T>, options: { enabled?: boolean; keepPrevious?: boolean; retry?: false } = {}): UseQueryResult<OpOutput<T>, ApiFailure> {
   const client = useApiClient();
   return useQuery<OpOutput<T>, ApiFailure>({
     queryKey: opKey(op, input),
     queryFn: () => client.callOp(op, input),
     enabled: options.enabled ?? true,
+    ...(options.retry === false ? { retry: false } : {}),
     ...(options.keepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
 }

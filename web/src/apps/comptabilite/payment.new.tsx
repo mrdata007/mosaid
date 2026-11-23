@@ -15,7 +15,7 @@ import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
-import { Art193Dialog, PaymentFields, RefusalLine, useArt193Warning, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+import { Art193Dialog, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
 
@@ -69,7 +69,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const [proof, setProof] = useState<Record<string, ProofForm>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<'partner' | 'allocation' | 'allocTooMuch' | null>(null);
-  const art193 = useArt193Warning(onClose);
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
 
   function submit() {
     if (!partner) return setProblem('partner');
@@ -87,17 +87,16 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     void w.run(
       (eventId) => {
         const input = newPaymentInput(direction, partner.id, fields, allocations, eventId);
-        const written = direction === 'in'
+        return direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
-        return written.then((r) => art193.after(r, eventId));
       },
-      art193.done,
+      () => setRecordedEvent(w.eventId()),
       k('recorded'),
     );
   }
 
-  if (art193.shown) return <Art193Dialog titleKey={k('new.title')} onClose={onClose} />;
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('new.title')} onClose={onClose} />;
 
   return (
     <Dialog
