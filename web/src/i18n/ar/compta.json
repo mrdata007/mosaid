@@ -136,6 +136,7 @@
     }
   },
   "factures": {
+    "opening": "الرصيد الافتتاحي",
     "overdueDays_one": "منذ {{count}} يوم",
     "overdueDays_other": "منذ {{count}} أيام",
     "columns": {
@@ -154,7 +155,8 @@
     "status": {
       "draft": "مسودة",
       "posted": "مصادق عليه",
-      "cancelled": "ملغى"
+      "cancelled": "ملغى",
+      "opening": "رصيد افتتاحي"
     },
     "paymentState": {
       "not_paid": "غير مؤداة",

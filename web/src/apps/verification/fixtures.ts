@@ -304,6 +304,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
             number: null,
             year: null,
             displayNumber: null,
+            openingRef: null,
             invoiceDate: '2026-11-17',
             dueDate: '2026-12-17',
             customerId: SUBJECT.customer,

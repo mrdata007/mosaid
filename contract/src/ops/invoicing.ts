@@ -148,6 +148,8 @@ export const InvoiceRow = z.strictObject({
   year: z.number().int().nullable(),
   /** The printed number (e.g. FA-2026-0001), set by the database at posting. */
   displayNumber: z.string().nullable(),
+  /** Original invoice number from a prior system on an imported opening invoice (kind = 'opening'); null otherwise. */
+  openingRef: z.string().nullable(),
   invoiceDate: IsoDate.nullable(),
   dueDate: IsoDate.nullable(),
   customerId: Id,
@@ -169,10 +171,11 @@ export const InvoiceRow = z.strictObject({
 });
 
 /**
- * sales.view. Filters: 'mine' AND (status filters OR-ed) AND (kind filters OR-ed) AND (payment
- * filters OR-ed: 'unpaid' = something owed, 'paid' = paid or in payment, 'overdue' = owed and past
- * due; they match nothing for a caller without payments.view). Search: customer (contains) or number
- * (the printed number, exact). Groups: customer / status with server sums.
+ * sales.view. Filters: 'mine' AND (status filters OR-ed) AND (kind filters OR-ed: 'invoices' includes
+ * 'invoice' and 'opening') AND (payment filters OR-ed: 'unpaid' = something owed, 'paid' = paid or in
+ * payment, 'overdue' = owed and past due; they match nothing for a caller without payments.view).
+ * Search: customer (contains) or number (the printed number or opening_ref, exact). Groups: customer /
+ * status with server sums.
  */
 export const InvoicesQuery = listQuery({
   filters: ['mine', 'draft', 'posted', 'cancelled', 'invoices', 'credit_notes', 'unpaid', 'paid', 'overdue'],

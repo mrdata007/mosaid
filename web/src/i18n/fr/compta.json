@@ -136,6 +136,7 @@
     }
   },
   "factures": {
+    "opening": "Solde d'ouverture",
     "overdueDays_one": "il y a {{count}} jour",
     "overdueDays_other": "il y a {{count}} jours",
     "columns": {
@@ -154,7 +155,8 @@
     "status": {
       "draft": "Brouillon",
       "posted": "Comptabilisé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "opening": "Solde d'ouverture"
     },
     "paymentState": {
       "not_paid": "Non payée",

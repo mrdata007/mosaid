@@ -377,7 +377,13 @@ type BillRowT = OpOutput<typeof billsList>['rows'][number];
 
 /** Open documents of this partner, as the server lists them (search by name, then the partner's own id). */
 export function openInvoicesOf(rows: InvoiceRowT[], partnerId: string): OpenDocument[] {
-  return rows.filter((r) => r.customerId === partnerId && r.openCentimes !== null && r.openCentimes > 0).map((r) => ({ id: r.id, number: r.displayNumber ?? '', date: r.invoiceDate, openCentimes: r.openCentimes! }));
+  return rows
+    .filter((r) => r.customerId === partnerId && r.openCentimes !== null && r.openCentimes > 0)
+    .map((r) => {
+      const opening = i18n.t('factures.opening', { ns: 'compta' });
+      const number = r.displayNumber ?? (r.kind === 'opening' ? (r.openingRef ? `${r.openingRef} (${opening})` : opening) : '');
+      return { id: r.id, number, date: r.invoiceDate, openCentimes: r.openCentimes! };
+    });
 }
 export function openBillsOf(rows: BillRowT[], partnerId: string): OpenDocument[] {
   return rows.filter((r) => r.supplierId === partnerId && r.openCentimes !== null && r.openCentimes > 0).map((r) => ({ id: r.id, number: r.supplierRef ?? billNumber(r), date: r.invoiceDate, openCentimes: r.openCentimes! }));

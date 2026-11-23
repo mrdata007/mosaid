@@ -122,8 +122,10 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     const before = { vat: await vat(), sales: await salesAgg(), po: await poAgg(), kpis: await poKpis(), recv: await recv(), pay: await pay(), dash: await dash() };
     expect(before.recv).toBe(120_000);
 
-    const c1 = await data<{ id: string }>('customer_open_items.add', ventes, custItem({ amountCentimes: 250_000 }));
-    const c2 = await data<{ id: string }>('customer_open_items.add', ventes, custItem({ amountCentimes: 70_000, dueDate: today }));
+    const c1Ref = 'OLD-INV-2025-001';
+    const c2Ref = 'OLD-INV-2025-002';
+    const c1 = await data<{ id: string }>('customer_open_items.add', ventes, custItem({ reference: c1Ref, amountCentimes: 250_000 }));
+    const c2 = await data<{ id: string }>('customer_open_items.add', ventes, custItem({ reference: c2Ref, amountCentimes: 70_000, dueDate: today }));
     const s1 = await data<{ id: string }>('supplier_open_items.add', achats, supItem({ amountCentimes: 180_000, supplierRef: 'F-77' }));
 
     // Not revenue, not VAT, not purchase analysis.
@@ -143,10 +145,36 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     const d1 = await dash();
     expect(d1.sales.unpaid).toEqual({ count: before.dash.sales.unpaid.count + 2, centimes: before.dash.sales.unpaid.centimes + 320_000 });
     expect(d1.bills.unpaid).toEqual({ count: before.dash.bills.unpaid.count + 1, centimes: before.dash.bills.unpaid.centimes + 180_000 });
-    const g = await data<{ kind: string; status: string; openCentimes: number; vatCentimes: number; displayNumber: string | null }>(
+    const g = await data<{ kind: string; status: string; openCentimes: number; vatCentimes: number; displayNumber: string | null; openingRef: string | null }>(
       'invoices.get', fin, { invoiceId: c1.id },
     );
-    expect(g).toMatchObject({ kind: 'opening', status: 'posted', openCentimes: 250_000, vatCentimes: 0, displayNumber: null });
+    expect(g).toMatchObject({ kind: 'opening', status: 'posted', openCentimes: 250_000, vatCentimes: 0, displayNumber: null, openingRef: c1Ref });
+    // Factures clients (implicit filter 'invoices') and Affecter / Nouveau paiement (posted + invoices + unpaid) must see opening items with openingRef.
+    const facturesPage = await data<{ rows: { id: string; kind: string; openingRef: string | null; openCentimes: number }[] }>('invoices.list', fin, {
+      filters: ['invoices'], limit: 50,
+    });
+    expect(facturesPage.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: c1.id, kind: 'opening', openingRef: c1Ref, openCentimes: 250_000 }),
+      expect.objectContaining({ id: c2.id, kind: 'opening', openingRef: c2Ref, openCentimes: 70_000 }),
+    ]));
+    const openForPay = await data<{ rows: { id: string; openingRef: string | null }[] }>('invoices.list', fin, {
+      filters: ['posted', 'invoices', 'unpaid'], limit: 50,
+    });
+    expect(openForPay.rows.map((r) => r.id)).toEqual(expect.arrayContaining([c1.id, c2.id]));
+    const byNumber = await data<{ rows: { id: string }[] }>('invoices.list', fin, {
+      filters: ['invoices'], search: { field: 'number', text: c1Ref }, limit: 50,
+    });
+    expect(byNumber.rows.map((r) => r.id)).toEqual([c1.id]);
+
+    // Relevé client must show the original invoice number (opening_ref) on imported opening items.
+    const stmt = await data<{ lines: { documentId: string; kind: string; number: string | null }[] }>('customers.statement', fin, {
+      customerId: L.p.customer, from: '2025-01-01', to: today,
+    });
+    expect(stmt.lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ documentId: c1.id, kind: 'opening', number: c1Ref }),
+      expect.objectContaining({ documentId: c2.id, kind: 'opening', number: c2Ref }),
+    ]));
+
     const unpaid = await data<{ rows: { id: string; openCentimes: number }[] }>('invoices.list', fin, {
       filters: ['unpaid'], limit: 50,
     });
@@ -156,10 +184,14 @@ describe('opening items are an opening balance (Ali Q3)', () => {
 
     // A payment allocated to an opening item (customer side and supplier side); VAT settled unchanged.
     const vatBeforePay = await vat();
-    await data('payments.record', fin, {
+    const p1 = await data<{ id: string }>('payments.record', fin, {
       clientEventId: randomUUID(), customerId: L.p.customer, method: 'transfer', amountCentimes: 100_000, paidOn: today,
       allocations: [{ documentId: c1.id, amountCentimes: 100_000 }],
     });
+    const p1Detail = await data<{ allocations: { documentId: string; displayNumber: string | null; amountCentimes: number }[] }>('payments.get', fin, { paymentId: p1.id });
+    expect(p1Detail.allocations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ documentId: c1.id, displayNumber: c1Ref, amountCentimes: 100_000 }),
+    ]));
     await data('supplier_payments.record', fin, {
       clientEventId: randomUUID(), supplierId: L.p.supplier, method: 'transfer', amountCentimes: 180_000, paidOn: today,
       allocations: [{ documentId: s1.id, amountCentimes: 180_000 }],
@@ -179,6 +211,9 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     expect((await data<{ openCentimes: number; paymentState: string }>('bills.get', fin, { billId: s1.id }))).toMatchObject({
       openCentimes: 0, paymentState: 'paid',
     });
+    // Paying opening invoices lowers "On vous doit" on dashboard (sales.unpaid) and aging.
+    const d2 = await dash();
+    expect(d2.sales.unpaid).toEqual({ count: before.dash.sales.unpaid.count + 1, centimes: before.dash.sales.unpaid.centimes + 150_000 });
     expect(await recv()).toBe(before.recv + 150_000);
     expect(await pay()).toBe(before.pay);
     expect(await vat()).toEqual(vatBeforePay);

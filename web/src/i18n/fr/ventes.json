@@ -807,10 +807,12 @@
       "customer": "Client",
       "number": "Numéro"
     },
+    "opening": "Solde d'ouverture",
     "status": {
       "draft": "Brouillon",
       "posted": "Comptabilisé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "opening": "Solde d'ouverture"
     },
     "paymentState": {
       "not_paid": "Non payées",
@@ -835,6 +837,7 @@
   "factureForm": {
     "subtitle": "Facture client",
     "creditSubtitle": "Note de crédit client",
+    "openingSubtitle": "Solde d'ouverture",
     "draftTitle": "Brouillon",
     "customer": "Client",
     "deliveryAddress": "Adresse de livraison",

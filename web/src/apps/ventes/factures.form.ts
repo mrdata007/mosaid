@@ -322,9 +322,12 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'invoice', recordId: r.id }),
-  titleLabelKey: (r) => (r?.kind === 'credit_note' ? k('creditSubtitle') : k('subtitle')),
-  // a draft has no number: "Brouillon" (C-11)
-  title: (r) => (r ? (r.displayNumber ?? i18n.t('factureForm.draftTitle', { ns: 'ventes' })) : null),
+  titleLabelKey: (r) => (r?.kind === 'credit_note' ? k('creditSubtitle') : r?.kind === 'opening' ? k('openingSubtitle') : k('subtitle')),
+  // a draft has no number: "Brouillon" (C-11); an opening invoice shows its original opening_ref (or Solde d'ouverture)
+  title: (r) =>
+    r
+      ? (r.displayNumber ?? r.openingRef ?? i18n.t(r.kind === 'opening' ? 'factureForm.openingSubtitle' : 'factureForm.draftTitle', { ns: 'ventes' }))
+      : null,
   toDraft,
   validate: validateInvoice,
   save: saveInvoice,
@@ -345,6 +348,10 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   ribbon: ribbonOf,
   actions(r) {
     if (!r) return [];
+    if (r.kind === 'opening') {
+      const owed = r.openCentimes !== null && r.openCentimes > 0;
+      return owed ? [paymentAction] : [];
+    }
     if (r.kind === 'credit_note') {
       // C-13: as the invoice, no Avoir
       if (r.status === 'draft') return [creditPostAction, preview, cancelDraftAction];
@@ -360,8 +367,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   },
   gear(r) {
     if (!r) return [];
-    const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
+    if (r.kind === 'opening') return release;
+    const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
     return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
   },

@@ -70,6 +70,7 @@ export function demoInvoice(kind: keyof typeof FORM_INVOICES, order: DemoOrder, 
     number: posted ? 12 : null,
     year: posted ? 2026 : null,
     displayNumber: posted ? 'FA-2026-0012' : null,
+    openingRef: null,
     invoiceDate: posted ? '2026-11-16' : null,
     dueDate: posted ? '2026-12-16' : null,
     customerId: order.customerId,
@@ -215,6 +216,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       number: null,
       year: null,
       displayNumber: null,
+      openingRef: null,
       invoiceDate: dates.invoiceDate,
       dueDate: dates.dueDate,
       customerId: customer.id,
@@ -490,7 +492,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       let rows = [...invoices.values()].map(row);
       const status = q.filters.filter((f) => f === 'draft' || f === 'posted' || f === 'cancelled');
       if (status.length) rows = rows.filter((r) => (status as string[]).includes(r.status));
-      const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice'] : f === 'credit_notes' ? ['credit_note'] : []));
+      const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice', 'opening'] : f === 'credit_notes' ? ['credit_note'] : []));
       if (kinds.length) rows = rows.filter((r) => kinds.includes(r.kind));
       // W3 payment filters, OR-ed (the server matches nothing for a caller without payments.view: open amounts null)
       const pay = q.filters.filter((f) => f === 'unpaid' || f === 'paid' || f === 'overdue');
@@ -502,7 +504,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
             (pay.includes('overdue') && (r.overdueDays ?? 0) > 0),
         );
       if (q.search?.field === 'customer') rows = rows.filter((r) => r.customerName.toLowerCase().includes(q.search!.text.toLowerCase()));
-      if (q.search?.field === 'number') rows = rows.filter((r) => r.displayNumber === q.search!.text);
+      if (q.search?.field === 'number') rows = rows.filter((r) => r.displayNumber === q.search!.text || r.openingRef === q.search!.text);
       rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id.localeCompare(a.id)));
       const offset = q.offset ?? 0;
       return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };

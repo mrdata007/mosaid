@@ -807,10 +807,12 @@
       "customer": "الزبون",
       "number": "الرقم"
     },
+    "opening": "الرصيد الافتتاحي",
     "status": {
       "draft": "مسودة",
       "posted": "مقيّدة محاسبياً",
-      "cancelled": "ملغى"
+      "cancelled": "ملغى",
+      "opening": "رصيد افتتاحي"
     },
     "paymentState": {
       "not_paid": "غير مؤداة",
@@ -835,6 +837,7 @@
   "factureForm": {
     "subtitle": "فاتورة زبون",
     "creditSubtitle": "إشعار دائن للزبون",
+    "openingSubtitle": "الرصيد الافتتاحي",
     "draftTitle": "مسودة",
     "customer": "الزبون",
     "deliveryAddress": "عنوان التسليم",
