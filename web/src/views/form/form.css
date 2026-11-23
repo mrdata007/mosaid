@@ -831,7 +831,7 @@ a.o-smart {
   min-inline-size: 0;
 }
 .o-form-view[data-action-labels] .o-form-dirty:not([data-visible]) { display: none; }
-.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex-wrap: wrap; gap: var(--mo-s-1); }
+.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex: 1 1 auto; min-inline-size: 0; flex-wrap: wrap; gap: var(--mo-s-1); }
 .o-form-view[data-action-labels] .o-form-dirty__btn {
   display: inline-flex;
   align-items: center;
