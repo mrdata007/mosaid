@@ -16,18 +16,24 @@ async function open(page:Page,ar=false) {
   await page.goto('/a/accueil/accueil'+(ar?'?lang=ar':''));
   await page.getByRole('button',{name:ar?'تعديل':'Modifier',exact:true}).click();
 }
-async function mouseMove(page:Page,cell:Locator,target:Locator) {
-  const handle=cell.locator('.board-handle');
+async function mouseMove(page: Page, source: Locator, target: Locator) {
+  const handle = source.locator('.board-handle');
   await handle.scrollIntoViewIfNeeded();
-  const h=(await handle.boundingBox())!, a=(await cell.boundingBox())!, b=(await target.boundingBox())!;
-  const x=h.x+h.width/2,y=h.y+h.height/2;
-  await page.mouse.move(x,y); await page.mouse.down();
-  await page.mouse.move(x+7,y,{steps:3});
-  await page.mouse.move(x+(b.x+b.width/2)-(a.x+a.width/2),y+(b.y+b.height/2)-(a.y+a.height/2),{steps:15});
+  const grip = (await handle.boundingBox())!;
+  const from = (await source.boundingBox())!;
+  const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+  const offsetX = x - (from.x + from.width / 2), offsetY = y - (from.y + from.height / 2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 7, y, { steps: 3 });
+  await expect(source).toHaveAttribute('data-lifted', 'true');
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2 + offsetX, to.y + to.height / 2 + offsetY, { steps: 15 });
+  await expect(target).toHaveAttribute('data-placeholder', 'true');
   await page.mouse.up();
 }
 const cell=(page:Page,id:string)=>page.locator(`.board-edit-grid [data-sort-id="${id}"]`);
-const tileOrder=(page:Page)=>page.locator('.board-edit-grid > li').evaluateAll(els=>els.map(e=>(e as HTMLElement).dataset.sortId));
+const tileOrder=(page:Page)=>page.locator('.board-edit-grid > li').evaluateAll(els=>els.map(el=>el.getAttribute('data-sort-id')));
 
 async function captureEditor(page: Page, name: string) {
   // Drag auto-scroll depends on the duration of the gesture. Frame the same controls after every drop.
@@ -90,17 +96,25 @@ test('desktop move crosses grid rows and preserves order outside edit mode',asyn
   await page.goto('/a/accueil/accueil');
   await expect(page.getByRole('tab',{name:'Accueil'})).toBeVisible();
   await expect(page.locator('.design-metrics > li').first()).toBeVisible();
-  await expect(page.locator('.o-accueil__grid [data-tile]')).toHaveCount(9);
+  const visibleTiles = page.locator('.o-accueil__grid [data-tile]');
+  await expect(visibleTiles).toHaveCount(9);
+  const visibleIds = await visibleTiles.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('data-tile')));
   await expect(page.locator('.board-handle')).toHaveCount(0);
   await expect(page).toHaveScreenshot('dashboards-pristine-desktop.png');
   await page.getByRole('button',{name:'Modifier',exact:true}).click();
   await expect(cell(page,'owed')).toBeVisible();
   const before=await tileOrder(page);
   const nextRow=cell(page,'activities');
-  await nextRow.scrollIntoViewIfNeeded();
+  // Keep both rows away from the scroll edges while moving the pointer between them.
+  await nextRow.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await mouseMove(page,cell(page,'owed'),nextRow);
-  await expect.poll(()=>tileOrder(page)).toEqual([...before.slice(1,5),'owed',...before.slice(5)]);
+  const reordered = [...before.slice(1,5), 'owed', ...before.slice(5)];
+  await expect.poll(() => tileOrder(page)).toEqual(reordered);
   await captureEditor(page, 'dashboards-edited-desktop.png');
+  await page.getByRole('button', { name: 'Terminer', exact: true }).click();
+  const savedTiles = page.locator('.board-grid [data-tile]');
+  await expect.poll(() => savedTiles.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('data-tile'))))
+    .toEqual(reordered.filter(id => visibleIds.includes(id)));
 });
 
 test('phone scroll before pickup and edge auto-scroll while dragging',async({page,isMobile})=>{
