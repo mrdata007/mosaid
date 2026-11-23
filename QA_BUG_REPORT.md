@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 25 open · 8 fixed · 11 blocked.
+Bug dispositions: 24 open · 8 fixed · 12 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -401,7 +401,7 @@ Blocked Notes: Saved a favourite, reapplied its search facet after reload, and r
 
 <a id="bug-020"></a>
 
-## [OPEN] BUG-020: POST /v1/op/me.permissions 429 on Livraisons
+## [BLOCKED] BUG-020: POST /v1/op/me.permissions 429 on Livraisons
 
 **Screen** Inventaire / Livraisons
 
@@ -415,6 +415,8 @@ Blocked Notes: Saved a favourite, reapplied its search facet after reload, and r
 **Actual** locator.waitFor: Timeout 8500ms exceeded.
 
 **Network and console** POST /v1/op/me.permissions 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: Opened the delivery cancellation dialog and checked the reason field without cancelling the delivery. The original 429 did not recur at normal interaction speed. No rate-limit change was justified.
 
 <a id="bug-021"></a>
 
