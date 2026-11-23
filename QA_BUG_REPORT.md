@@ -4,13 +4,13 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 43 open · 0 fixed · 0 blocked.
+Bug dispositions: 42 open · 1 fixed · 0 blocked.
 
 Last recorded checklist item: 156.010.
 
 <a id="bug-001"></a>
 
-## [OPEN] BUG-001: A background checks request returns 401 during the sign-out round trip
+## [FIXED] BUG-001: A background checks request returns 401 during the sign-out round trip
 
 **Screen** Applications / Menu utilisateur
 
@@ -25,6 +25,10 @@ Last recorded checklist item: 156.010.
 **Actual** The user regains access, but a checks.waiting request returns HTTP 401 during the transition.
 
 **Network and console** `POST /v1/op/checks.waiting` → 401. Chromium reported “Failed to load resource: the server responded with a status of 401 (Unauthorized)”.
+
+Fix Summary:
+Unmount the signed-in application after the logout response, before clearing its query cache and refreshing the session.
+The regression failed before the change. All 60 auth and welcome tests, typechecks, lint and web build passed. Two local sign-out, PIN sign-in and reload cycles produced zero HTTP or console errors.
 
 <a id="bug-002"></a>
 
