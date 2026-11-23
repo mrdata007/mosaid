@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 33 open · 7 fixed · 4 blocked.
+Bug dispositions: 32 open · 8 fixed · 4 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -243,7 +243,7 @@ Independently repeated the invalid combination from Emplacements, corrected it, 
 
 <a id="bug-012"></a>
 
-## [OPEN] BUG-012: POST /v1/op/customers.credit_hold 404 on Fournisseurs
+## [FIXED] BUG-012: POST /v1/op/customers.credit_hold 404 on Fournisseurs
 
 **Screen** Comptabilité / Fournisseurs (/a/comptabilite/fournisseurs)
 
@@ -258,6 +258,10 @@ Independently repeated the invalid combination from Emplacements, corrected it, 
 **Actual** Opened the row and verified its address and detail title after reloading. POST /v1/op/customers.credit_hold 404
 
 **Network and console** POST /v1/op/customers.credit_hold 404 | Failed to load resource: the server responded with a status of 404 (Not Found)
+
+Fix Summary:
+The supplier identity handling from BUG-008 (52987582) also fixes reopening an existing accounting supplier.
+Reopened the same supplier twice, edited its city and verified it after reload. The supplier update returned 200 and the browser recorded zero errors or customer credit requests.
 
 <a id="bug-013"></a>
 
