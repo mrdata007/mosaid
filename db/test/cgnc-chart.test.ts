@@ -133,7 +133,7 @@ describe('a company\'s chart', () => {
     const routing = '0325_ras_receivable_routing.sql';
     let previous: TestDb | undefined;
     try {
-      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && name !== routing && !/^032[6-9]_/.test(name))) {
+      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && (name < routing || name >= '0400'))) {
         copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
       }
       const upgrade = previous = await createTestDb(dir);
