@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 37 open · 3 fixed · 4 blocked.
+Bug dispositions: 36 open · 4 fixed · 4 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -155,7 +155,7 @@ Blocked Notes: Reproduced on a saved MAD 120 draft for a second local customer. 
 
 <a id="bug-008"></a>
 
-## [OPEN] BUG-008: POST /v1/op/customers.credit_hold 404 when saving Fournisseurs
+## [FIXED] BUG-008: POST /v1/op/customers.credit_hold 404 when saving Fournisseurs
 
 **Screen** Comptabilité / Fournisseurs
 
@@ -170,6 +170,10 @@ Blocked Notes: Reproduced on a saved MAD 120 draft for a second local customer. 
 **Actual** A request failed while submitting the form.
 
 **Network and console** POST /v1/op/customers.credit_hold 404 | Failed to load resource: the server responded with a status of 404 (Not Found)
+
+Fix Summary:
+Keep customer credit holds, sales settings and mail preferences on customer records. Supplier forms now load the supplier API without sending a supplier ID to customer endpoints.
+The regression failed before the change. All 48 relevant tests, typechecks, lint and the build passed. Supplier city edits survived reload in Accounting, Purchasing and Contacts, and the customer credit lookup still returned 200. All four browser runs were clean.
 
 <a id="bug-009"></a>
 

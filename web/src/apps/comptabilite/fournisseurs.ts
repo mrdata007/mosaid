@@ -557,6 +557,9 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
   return {
     ...(base as unknown as FormDef<Supplier, CustomerDraft>),
     key: 'compta.fournisseurs.form',
+    // Credit holds, sales terms and email preferences all require a customer ID.
+    notice: undefined,
+    tabs: [],
     useRecord(id) {
       const q = useOp(suppliersGet, { supplierId: id ?? NO_ID }, { enabled: id !== null });
       return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };

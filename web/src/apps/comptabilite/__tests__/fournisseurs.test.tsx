@@ -187,6 +187,9 @@ describe('suppliers (C-18)', () => {
     await user.click(await screen.findByText('Quincaillerie Derb Omar'));
     expect(await screen.findByText(/en attente|vérif/i)).toBeInTheDocument();
     expect(calls('suppliers.get')).toHaveLength(1);
+    expect(calls('customers.credit_hold')).toHaveLength(0);
+    expect(screen.queryByRole('tab', { name: 'Ventes & achats' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'E-mails' })).not.toBeInTheDocument();
     expect(screen.queryByText('Tissage Azilal')).toBeNull();
   });
 });
