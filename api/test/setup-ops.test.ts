@@ -577,6 +577,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'supplier_payments.list': async () => ({}),
   'payments.get': async () => ({ paymentId: randomUUID() }),
   'supplier_payments.get': async () => ({ paymentId: randomUUID() }),
+  'payments.write_warning': async () => ({ clientEventId: randomUUID() }),
   'bills.list': async () => ({ filters: ['confirmed'] }),
   'bills.get': async () => ({ billId: randomUUID() }),
   'receivables.aging': async () => ({}),

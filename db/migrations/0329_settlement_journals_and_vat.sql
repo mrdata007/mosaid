@@ -1174,7 +1174,7 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
 -- saves the flag once, keyed by its client event: a retry answers the value of the original
 -- write, whatever was released or allocated since. The write ops keep answering { id } so a
 -- browser built before this change still accepts the answer; the flag is read by its own op.
-CREATE TABLE public.cgi_write_warnings (
+CREATE TABLE IF NOT EXISTS public.cgi_write_warnings (
   company_id      uuid NOT NULL REFERENCES public.companies (id),
   client_event_id uuid NOT NULL,
   art_193         boolean NOT NULL,
@@ -1184,13 +1184,14 @@ CREATE TABLE public.cgi_write_warnings (
 ALTER TABLE public.cgi_write_warnings OWNER TO app_owner;
 ALTER TABLE public.cgi_write_warnings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cgi_write_warnings FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS cgi_write_warnings_company ON public.cgi_write_warnings;
 CREATE POLICY cgi_write_warnings_company ON public.cgi_write_warnings FOR ALL TO app_owner
   USING (company_id = (SELECT app.current_company_id())) WITH CHECK (company_id = (SELECT app.current_company_id()));
 REVOKE ALL ON public.cgi_write_warnings FROM PUBLIC;
 
 -- First write only (ON CONFLICT keeps the original). p_allocation: the one allocation the event
 -- made; otherwise every allocation of the payment, all made by this event on its first write.
-CREATE FUNCTION app._cgi_note_warning(p_event uuid, p_payment uuid, p_allocation uuid) RETURNS void
+CREATE OR REPLACE FUNCTION app._cgi_note_warning(p_event uuid, p_payment uuid, p_allocation uuid) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   INSERT INTO public.cgi_write_warnings (company_id, client_event_id, art_193)
   SELECT app.current_company_id(), p_event, coalesce(bool_or(coalesce((a.fiscal_evidence->>'art_193_warning')::boolean,false)),false)
@@ -1200,7 +1201,7 @@ CREATE FUNCTION app._cgi_note_warning(p_event uuid, p_payment uuid, p_allocation
   ON CONFLICT (company_id, client_event_id) DO NOTHING
 $$;
 
-CREATE FUNCTION app.record_customer_payment_noted(p_event uuid, p_customer uuid, p_method app.payment_method, p_amount bigint,
+CREATE OR REPLACE FUNCTION app.record_customer_payment_noted(p_event uuid, p_customer uuid, p_method app.payment_method, p_amount bigint,
   p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   DECLARE v uuid;
@@ -1210,7 +1211,7 @@ CREATE FUNCTION app.record_customer_payment_noted(p_event uuid, p_customer uuid,
     RETURN v;
   END $$;
 
-CREATE FUNCTION app.record_supplier_payment_noted(p_event uuid, p_supplier uuid, p_method app.payment_method, p_amount bigint,
+CREATE OR REPLACE FUNCTION app.record_supplier_payment_noted(p_event uuid, p_supplier uuid, p_method app.payment_method, p_amount bigint,
   p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   DECLARE v uuid;
@@ -1220,7 +1221,7 @@ CREATE FUNCTION app.record_supplier_payment_noted(p_event uuid, p_supplier uuid,
     RETURN v;
   END $$;
 
-CREATE FUNCTION app.allocate_payment_noted(p_event uuid, p_direction text, p_payment uuid, p_document uuid, p_amount bigint, p_fiscal jsonb)
+CREATE OR REPLACE FUNCTION app.allocate_payment_noted(p_event uuid, p_direction text, p_payment uuid, p_document uuid, p_amount bigint, p_fiscal jsonb)
   RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   DECLARE v uuid;
   BEGIN
@@ -1230,7 +1231,7 @@ CREATE FUNCTION app.allocate_payment_noted(p_event uuid, p_direction text, p_pay
   END $$;
 
 -- The saved flag of one of the caller's own money writes (false when none was saved).
-CREATE FUNCTION app.payment_write_warning(p_event uuid) RETURNS TABLE (art_193_warning boolean)
+CREATE OR REPLACE FUNCTION app.payment_write_warning(p_event uuid) RETURNS TABLE (art_193_warning boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   BEGIN
     PERFORM app.require_any_permission(ARRAY['payments.record', 'supplier_payments.record']);

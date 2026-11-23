@@ -94,7 +94,7 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
       '5b474e9cfd278b78342cfefed05b06ea664b8774b2feeffdf1bf87388dc4b931',
       '39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f',
     ] },
-    '0329': { name: 'settlement_journals_and_vat', current: 'f6f14122ea4ec5ec0ebfcb7af3a2dd82b5cb8ee7fd23091eb1699a9a74ee6b7d', previous: [
+    '0329': { name: 'settlement_journals_and_vat', current: 'b3f378ffaa68844adc6b2c672b641e867d3ea1189b408517cbfb03a471997989', previous: [
       '91c9442e24ec12f32775cc069d4c5c1dab6881cf25584fa9347256aa137d14a3',
       'b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8',
     ] },
