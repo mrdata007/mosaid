@@ -186,6 +186,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     setConfirmed((current) => current?.welcomeRole ? { ...current, welcomeRole: undefined } : current);
     try {
       await auth.logout();
+      setView('loading');
       bootstrapProof.current = undefined;
       setConfirmed(null);
       queryClient.clear();

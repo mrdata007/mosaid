@@ -3,7 +3,7 @@
 // page, groups per unit); items.list gives every item; items.save changes the list in memory and records what
 // the web sent. The first three are the quote fixtures' items (same ids, codes and names), so the quote form's
 // item picker keeps working when this server replaces the sales server's items.list.
-import { itemsList, itemsSave, stockItems, type OpInput, type OpOutput } from '@erp/contract';
+import { itemsGet, itemsList, itemsSave, stockItems, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { DEMO_ITEMS, DEMO_UNITS } from './fixtures';
 
@@ -82,6 +82,10 @@ export function productsServer(all = demoProducts()): { entries: FixtureEntry[];
   const saves: unknown[] = [];
   const entries: FixtureEntry[] = [
     fixture(stockItems, (q) => answerProducts(products, q)),
+    fixture(itemsGet, ({ itemId }) => {
+      const item = products.find((p) => p.id === itemId);
+      return item ? { ...item, movesIn: null, movesOut: null, qtySold: null } : null;
+    }),
     fixture(itemsList, () =>
       products.map((p) => ({ id: p.id, code: p.code, name: p.name, photoPath: p.photoPath, baseUnitId: p.unitId, minQtyBase: p.minQtyBase, tracksBatches: p.tracksBatches, active: p.active, qtyBase: p.qtyBase, salePriceCentimes: p.salePriceCentimes, saleVatRateBp: p.saleVatRateBp, invoicePolicy: p.invoicePolicy })),
     ),

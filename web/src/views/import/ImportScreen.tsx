@@ -116,14 +116,18 @@ export interface ImportScreenProps {
   backTo: string;
   /** A fresh job (another file): the route makes a new id. */
   onNewJob: () => void;
+  /** A new history entry has no server job until its first upload attempt. */
+  onFirstUpload?: () => void;
 }
 
 /** Loads the targets and the job (404 = not uploaded yet), then the steps. */
 export function ImportScreen(props: ImportScreenProps) {
   const targets = useOp(importsTargets, {});
-  const job = useOp(importsGet, { jobId: props.jobId });
+  // Keep the upload steps mounted when the route becomes resumable. A reload reads the new history state.
+  const [resume] = useState(() => !props.onFirstUpload);
+  const job = useOp(importsGet, { jobId: props.jobId }, { enabled: resume });
   const jobMissing = job.isError && job.error instanceof ApiFailure && job.error.status === 404;
-  if (targets.isPending || (job.isPending && !jobMissing)) return <Loading rows={6} />;
+  if (targets.isPending || (resume && job.isPending)) return <Loading rows={6} />;
   if (targets.isError) return <ErrorState error={targets.error} onRetry={() => void targets.refetch()} />;
   if (job.isError && !jobMissing) return <ErrorState error={job.error} onRetry={() => void job.refetch()} />;
   const loaded = jobMissing ? null : (job.data ?? null);
@@ -153,7 +157,7 @@ function initialOptions(meta: TargetMeta, job: Job | null, recordId: string | un
   return base;
 }
 
-function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScreenProps & { meta: TargetMeta; job: Job | null }) {
+function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, job }: ImportScreenProps & { meta: TargetMeta; job: Job | null }) {
   const { t } = useTranslation('views');
   const client = useApiClient();
   const session = useSession();
@@ -265,7 +269,10 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
   }
 
   async function upload(file: File) {
-    await lock(async () => uploaded(file, await uploadFile(client, session.transport, { id: jobId, target: meta.key, file })));
+    await lock(async () => {
+      onFirstUpload?.();
+      uploaded(file, await uploadFile(client, session.transport, { id: jobId, target: meta.key, file }));
+    });
   }
 
   /**

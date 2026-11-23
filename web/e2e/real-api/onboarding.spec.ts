@@ -290,6 +290,10 @@ test('shared face selection and a rejected PIN do not welcome, sessions stay dis
   test.setTimeout(60_000);
   await page.goto(`/enrol#c=${fixture().shared}`);
   await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible();
+  for (const name of ['Samira Exemple', 'Yanis Exemple']) {
+    const photo = page.getByRole('button', { name }).locator('img');
+    await expect(photo).toHaveJSProperty('naturalWidth', 96);
+  }
   await page.getByRole('button', { name: 'Samira Exemple' }).click();
   const requests = watchWelcome(page);
   await page.getByLabel(/^Code PIN/).fill('111222');

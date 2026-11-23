@@ -296,7 +296,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 </Link>
               ) : null}
               <div className="o-form-crumbs__row">
-                <span className="o-form-crumbs__current" aria-current="page">
+                <span className="o-form-crumbs__current" aria-current="page" title={title}>
                   {title}
                 </span>
                 {gear.length > 0 && (

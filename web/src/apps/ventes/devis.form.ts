@@ -243,10 +243,10 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     return p ? quoteFromPrefill(base, p) : null;
   },
   validate(d) {
-    const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
+    const e: ReturnType<FormDef<Quote, QuoteDraft>['validate']> = {};
     if (!d.customer) e.customer = 'required';
     if (d.lines.length === 0) e.lines = 'noLines';
-    else if (d.lines.some((l) => (parseQty(l.qty) ?? 0) <= 0)) e.lines = 'invalidNumber';
+    else if (d.lines.some((l) => (parseQty(l.qty) ?? 0) <= 0)) e.lines = 'positiveQuantity';
     else if (d.lines.some((l) => parseMoney(l.price) === null)) e.lines = 'invalidAmount';
     else if (d.lines.some((l) => parsePercentBp(l.discount) === 'invalid')) e.lines = 'invalidNumber';
     else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';

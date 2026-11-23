@@ -42,12 +42,16 @@
 
 .o-form-crumbs__row {
   display: flex;
+  max-inline-size: 100%;
   align-items: center;
   gap: var(--mo-s-1);
   block-size: var(--o-breadcrumb-current-line); /* the gear and the save / discard icons never make the line taller */
 }
 
 .o-form-crumbs__current {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--o-breadcrumb-current-font);
   line-height: var(--o-breadcrumb-current-line);
   color: var(--o-color-text);
@@ -56,6 +60,7 @@
 
 .o-form-dirty {
   display: inline-flex;
+  flex: none;
   visibility: hidden;
 }
 
@@ -826,7 +831,7 @@ a.o-smart {
   min-inline-size: 0;
 }
 .o-form-view[data-action-labels] .o-form-dirty:not([data-visible]) { display: none; }
-.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex-wrap: wrap; gap: var(--mo-s-1); }
+.o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex: 1 1 auto; min-inline-size: 0; flex-wrap: wrap; gap: var(--mo-s-1); }
 .o-form-view[data-action-labels] .o-form-dirty__btn {
   display: inline-flex;
   align-items: center;

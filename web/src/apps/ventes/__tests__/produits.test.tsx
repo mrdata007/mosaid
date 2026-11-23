@@ -59,7 +59,7 @@ describe('values', () => {
   });
 
   it('changedFields: only the keys that changed, the id always', () => {
-    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
+    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', movesIn: 1, movesOut: 0, unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
     const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false, invoicePolicy: 'order' as const };
     expect(changedFields(same, rec)).toEqual({ id: FIRST.id });
     expect(changedFields({ ...same, name: ' Table basse ', minQty: '', tracksBatches: true }, rec)).toEqual({ id: FIRST.id, name: 'Table basse', minQtyBase: null, tracksBatches: true });
@@ -138,12 +138,18 @@ describe('Product form (V-11)', () => {
     expect(screen.getByText('Nom du produit', { selector: '.o-sheet__title-label' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Informations générales' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('textbox', { name: 'Référence interne' })).toHaveValue(FIRST.code);
+    expect(screen.queryByRole('combobox', { name: 'Unité de mesure' })).toBeNull();
     expect(screen.getByText(`par ${FIRST.unitCode}`)).toBeInTheDocument();
     // stubs are not in the pilot build: no Prix de vente, no Attributs tab, no smart buttons
     expect(screen.queryByText('Prix de vente')).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Attributs & Variantes' })).toBeNull();
     expect(document.querySelector('.o-smart')).toBeNull();
     expect(document.querySelector('.o-sheet__photo svg')).not.toBeNull();
+  });
+
+  it('keeps the base unit editable for an unused stock item', async () => {
+    renderAt(`/a/ventes/produits/${all[3]!.id}`);
+    expect(await screen.findByRole('combobox', { name: 'Unité de mesure' })).toBeEnabled();
   });
 
   it('save sends only the changed keys (name, minimum on the Inventaire tab)', async () => {
