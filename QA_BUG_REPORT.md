@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 5 open · 13 fixed · 26 blocked.
+Bug dispositions: 4 open · 13 fixed · 27 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -803,7 +803,7 @@ Blocked Notes: Reproduced in both VAT modes. The form sent MAD 100, 5% and MAD 9
 
 <a id="bug-040"></a>
 
-## [OPEN] BUG-040: POST /v1/imports 409 importing customers
+## [BLOCKED] BUG-040: POST /v1/imports 409 importing customers
 
 **Screen** Contacts / Contacts
 
@@ -817,6 +817,8 @@ Blocked Notes: Reproduced in both VAT modes. The form sent MAD 100, 5% and MAD 9
 **Actual** locator.waitFor: Timeout 12000ms exceeded.
 
 **Network and console** POST /v1/imports 409 | Failed to load resource: the server responded with a status of 409 (Conflict)
+
+Blocked Notes: The customers upload returned 200 on the paced local retest. Its filename and parsed header survived reload, and the test job was cancelled through recent imports. The original 409 could not be reproduced with quota available.
 
 <a id="bug-041"></a>
 
