@@ -1,8 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { voiceChatStatus } from '@erp/contract';
 import { fixture } from '../src/api/transport';
-import ar from '../src/i18n/ar/accueil.json';
-import fr from '../src/i18n/fr/accueil.json';
+import ar from '../src/i18n/ar/accueil.json' with { type: 'json' };
+import fr from '../src/i18n/fr/accueil.json' with { type: 'json' };
 import { test, expect } from './settled';
 import { mockApi } from './mock-api';
 import { ACCUEIL_NOW, accueilServer, OWNER } from '../src/apps/accueil/fixtures';
