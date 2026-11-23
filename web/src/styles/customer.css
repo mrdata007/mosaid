@@ -1931,3 +1931,313 @@ html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primar
   font-weight: 500;
 }
 
+/* ============================================================================
+   Gold Standard Form Sheet, Lines Editor, Statusbar & Chatter (SCREEN-002)
+   ============================================================================ */
+[data-customer] .o-form-bg {
+  padding: var(--mo-s-3) 0 var(--mo-s-7);
+}
+[data-customer] .o-statusbar {
+  max-inline-size: var(--o-sheet-max);
+  margin-inline: auto;
+  margin-block-end: var(--mo-s-3);
+  gap: var(--mo-s-3);
+}
+[data-customer] .o-statusbar__steps {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--design-rule);
+}
+[data-customer] .o-statusbar__step {
+  border: 0;
+  border-inline-end: 1px solid var(--design-rule);
+  background: var(--design-sheet);
+  color: var(--design-muted);
+  font-size: 13px;
+}
+[data-customer] .o-statusbar__step:last-child {
+  border-inline-end: 0;
+}
+[data-customer] .o-statusbar__step[aria-current='step'] {
+  background: var(--design-selected);
+  color: var(--design-selected-ink);
+  font-weight: 600;
+}
+[data-customer] .o-sheet {
+  padding: var(--mo-s-6) var(--mo-s-7);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-radius);
+  background: var(--design-sheet);
+}
+[data-customer] .o-sheet__title-label {
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  color: var(--design-muted);
+  margin-block-end: var(--mo-s-1);
+}
+[data-customer] .o-sheet__title {
+  font-family: Outfit, var(--design-font);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-block-end: var(--mo-s-5);
+}
+[data-customer] :lang(ar) .o-sheet__title {
+  font-family: var(--design-font);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+[data-customer] .o-sheet__groups {
+  column-gap: var(--mo-s-8);
+  row-gap: var(--mo-s-2);
+}
+[data-customer] .o-sheet .o-field {
+  align-items: center;
+  gap: var(--mo-s-3);
+  margin-block-end: var(--mo-s-3);
+}
+[data-customer] .o-sheet .o-field__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--design-muted);
+}
+
+/* Visible borders on all editable sheet inputs */
+[data-customer] .o-sheet :is(.o-field__input, .o-m2o__input, .o-date__input) {
+  min-block-size: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--design-rule);
+  border-radius: 8px;
+  background: var(--design-sheet);
+  color: var(--design-ink);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+[data-customer] .o-sheet :is(.o-field__input, .o-m2o__input, .o-date__input):hover:not(:disabled) {
+  border-color: var(--design-edge);
+}
+[data-customer] .o-sheet :is(.o-field__input, .o-m2o__input, .o-date__input):focus {
+  border-color: var(--design-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--design-accent) 18%, transparent);
+  outline: none;
+}
+[data-customer] .o-sheet .o-field__input[aria-invalid='true'] {
+  border-color: var(--mo-danger-ink);
+  background: var(--mo-danger-bg);
+}
+[data-customer] .o-sheet .o-field__error {
+  margin-block-start: var(--mo-s-1);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mo-danger-ink);
+}
+
+/* Notebook tabs: clean active indigo underline */
+[data-customer] .o-notebook__tabs {
+  gap: var(--mo-s-2);
+  border-block-end: 1px solid var(--design-rule);
+}
+[data-customer] .o-notebook__tab {
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  font-weight: 500;
+  color: var(--design-muted);
+}
+[data-customer] .o-notebook__tab[aria-selected='true'] {
+  border-color: transparent;
+  border-block-end-color: var(--design-accent);
+  color: var(--design-selected-ink);
+  font-weight: 650;
+  background: transparent;
+}
+
+/* Lines editor table: crisp spacing, no truncated inputs at 1024px, aligned numeric cells */
+[data-customer] .o-lines {
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  overflow-x: auto;
+  background: var(--design-sheet);
+}
+[data-customer] .o-lines__table {
+  min-inline-size: 650px;
+}
+[data-customer] .o-lines__table thead th {
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-s-2);
+  font-size: 12px;
+}
+[data-customer] .o-lines__table td {
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-s-1);
+  vertical-align: middle;
+}
+[data-customer] .o-lines__table td[data-col='description'] {
+  min-inline-size: 145px;
+}
+[data-customer] .o-lines__table td[data-col='product'] {
+  min-inline-size: 105px;
+}
+[data-customer] .o-lines__table td[data-col='qty'] {
+  min-inline-size: 62px;
+}
+[data-customer] .o-lines__table td[data-col='price'] {
+  min-inline-size: 86px;
+}
+[data-customer] .o-lines__table td[data-col='vat'] {
+  min-inline-size: 104px;
+}
+[data-customer] .o-lines__table td[data-num] .o-field__input {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+[data-customer] .o-lines__add {
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border-block-start: 1px solid var(--design-rule);
+  background: var(--design-inset);
+}
+
+/* Totals block: RTL-safe inline-end alignment & crisp tabular figures */
+[data-customer] .o-totals {
+  margin-block: var(--mo-s-5) 0;
+  margin-inline: auto 0;
+  inline-size: fit-content;
+  min-inline-size: min(100%, 340px);
+  max-inline-size: 100%;
+  padding: var(--mo-s-4);
+  background: var(--design-inset);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  gap: var(--mo-s-2);
+}
+[data-customer] .o-totals__row {
+  gap: var(--mo-s-5);
+  align-items: baseline;
+}
+[data-customer] .o-totals__row dt {
+  color: var(--design-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+[data-customer] .o-totals__row dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--design-ink);
+}
+[data-customer] .o-totals__row[data-big] dt,
+[data-customer] .o-totals__row[data-big] dd {
+  color: var(--design-ink);
+  font-family: Outfit, var(--design-font);
+  font-weight: 800;
+}
+[data-customer] :lang(ar) .o-totals__row[data-big] dt {
+  font-family: var(--design-font);
+  font-weight: 700;
+}
+
+/* Chatter card framing */
+[data-customer] .o-chatter {
+  max-inline-size: var(--o-sheet-max);
+  margin: var(--mo-s-4) auto 0;
+  padding: var(--mo-s-4) var(--mo-s-5);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+
+/* Phone (< 48em) Form Sheet & Stacked Line Cards */
+@media (width < 48em) {
+  [data-customer] .o-form-view .o-content {
+    scrollbar-gutter: auto;
+  }
+  [data-customer] .o-sheet {
+    padding: var(--mo-s-4);
+    border-radius: var(--design-card-radius);
+  }
+  [data-customer] :is(.o-sheet, .o-dialog, .mo-dialog) :is(.o-field__input, .o-m2o__input, .o-date__input, input:not([type='checkbox'], [type='radio'], [type='hidden']), select, textarea) {
+    min-block-size: var(--design-hit);
+  }
+  [data-customer] .o-sheet .o-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mo-s-1);
+  }
+  [data-customer] .o-sheet__title {
+    font-size: 24px;
+    margin-block-end: var(--mo-s-4);
+  }
+  [data-customer] .o-lines {
+    background: transparent;
+    border: 0;
+    overflow: visible;
+  }
+  [data-customer] .o-lines__table {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  [data-customer] .o-lines__table colgroup,
+  [data-customer] .o-lines__table thead {
+    display: none;
+  }
+  [data-customer] .o-lines__table tbody {
+    display: block;
+  }
+  [data-customer] .o-lines__table tbody tr.o-lines__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mo-s-2) var(--mo-s-3);
+    padding: var(--mo-s-3);
+    margin-block-end: var(--mo-s-3);
+    background: var(--design-inset);
+    border: 1px solid var(--design-rule);
+    border-radius: var(--design-card-radius);
+  }
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td.o-lines__handle {
+    display: none;
+  }
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mo-s-1);
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+    white-space: normal;
+  }
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--design-muted);
+    text-align: start;
+  }
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td[data-col='product'],
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td[data-col='description'] {
+    grid-column: 1 / -1;
+  }
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td[data-col='ht'],
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td[data-col='subtotal'] {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-block-start: var(--mo-s-2);
+    border-block-start: 1px solid var(--design-rule);
+    font-weight: 700;
+  }
+  [data-customer] .o-lines__table tbody tr.o-lines__row > td.o-lines__trash {
+    grid-column: 1 / -1;
+    align-items: flex-end;
+  }
+  [data-customer] .o-lines__add {
+    border: 1px dashed var(--design-edge);
+    border-radius: var(--design-card-radius);
+    justify-content: center;
+  }
+  [data-customer] .o-totals {
+    inline-size: 100%;
+  }
+  [data-customer] .o-chatter {
+    padding: var(--mo-s-3);
+  }
+}
+
+

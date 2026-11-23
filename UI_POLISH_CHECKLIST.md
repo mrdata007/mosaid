@@ -12,7 +12,9 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Modals / dialogs: `web/src/apps/ventes/factures.new.tsx`, `web/src/apps/ventes/factures.dialog.tsx`
 - Shared list engine: `web/src/views/list/ListView.tsx`, `web/src/views/list/ListTable.tsx`, `web/src/views/list/list.css`, `web/src/views/list/widgets.tsx`, `web/src/views/ControlPanel.tsx`, `web/src/views/search/SearchBar.tsx`, `web/src/views/search/SearchPanel.tsx`, `web/src/views/dialog/Dialog.tsx`, `web/src/views/dialog/dialog.css`, `web/src/styles/customer.css`
 
-## [PENDING] SCREEN-002: Ventes > Facture Form [GOLD STANDARD FORM] (/a/ventes/factures/:recordId)
+## [DONE] SCREEN-002: Ventes > Facture Form [GOLD STANDARD FORM] (/a/ventes/factures/:recordId)
+- Summary: Styled form sheets with Outfit 800 titles, crisp visible borders and focus rings on all editable inputs/selects/dates, right-aligned tabular line numbers, fit-content RTL-safe totals cards, framed chatter, and 1-column stacked line cards with 44px tap targets on phone (`375px`).
+- Verified: FR & AR at 1440x900, 1024x768, 375x812; zero console/network errors, zero overflow, zero small tap targets, all columns fit at 1024px, `tsc`/`lint`/`vitest` (89/89 form tests) green.
 - Page & form def: `web/src/apps/ventes/factures.form.ts`, `web/src/apps/ventes/factures.draft.ts`, `web/src/apps/ventes/factures.css`
 - Modals / dialogs / tabs: `web/src/apps/ventes/factures.avoir.tsx`, `web/src/apps/ventes/factures.exemption.tsx`, `web/src/apps/comptabilite/money.tsx`, `web/src/views/preview/DocumentPreview.tsx`
 - Shared form engine: `web/src/views/form/FormView.tsx`, `web/src/views/form/LinesEditor.tsx`, `web/src/views/form/Statusbar.tsx`, `web/src/views/form/Many2One.tsx`, `web/src/views/form/DateInput.tsx`, `web/src/views/form/widgets.tsx`, `web/src/views/form/form.css`, `web/src/views/chatter/Chatter.tsx`, `web/src/views/chatter/chatter.css`, `web/src/styles/customer.css`

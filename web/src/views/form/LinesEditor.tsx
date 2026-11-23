@@ -89,10 +89,10 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
 }
 
 /** A cell's td; its warning (LineColumn.useMark) is an orange mark with the sentence as the cell's title. */
-function Td<L>({ col, line, children }: { col: LineColumn<L>; line: L; children: ReactNode }) {
+function Td<L>({ col, line, labelText, children }: { col: LineColumn<L>; line: L; labelText: string; children: ReactNode }) {
   const mark = (col.useMark ?? noMark)(line);
   return (
-    <td data-col={col.id} data-num={col.widget === 'amount' || col.widget === 'money' || col.widget === 'number' || undefined} data-mark={mark ? 'warning' : undefined} title={mark ?? undefined}>
+    <td data-col={col.id} data-label={labelText} data-num={col.widget === 'amount' || col.widget === 'money' || col.widget === 'number' || undefined} data-mark={mark ? 'warning' : undefined} title={mark ?? undefined}>
       {children}
     </td>
   );
@@ -153,7 +153,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
             <tr key={def.key(l)} className="o-lines__row">
               <td className="o-lines__handle" />
               {columns.map((c) => (
-                <Td key={c.id} col={c} line={l}>
+                <Td key={c.id} col={c} line={l} labelText={label(c.labelKey)}>
                   <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} />
                 </Td>
               ))}
