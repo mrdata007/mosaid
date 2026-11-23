@@ -69,7 +69,7 @@ export function ProductSalePanel({ rec }: { rec: Product }) {
                   <span className="o-wholesale-muted">{i18n.t('wholesale.product.ratio', { ns: 'ventes', factor: factorText(p.factorToBase), unit: pack.baseUnitCode })}</span>
                 </button>
                 {canEdit && (
-                  <button type="button" aria-label={`${label(k('remove'))} ${packagingName(p)}`} disabled={busy} onClick={() => removePackaging(p)}>
+                  <button type="button" className="o-wholesale-tag__remove" aria-label={`${label(k('remove'))} ${packagingName(p)}`} disabled={busy} onClick={() => removePackaging(p)}>
                     <CloseIcon />
                   </button>
                 )}

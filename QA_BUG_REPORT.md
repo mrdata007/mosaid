@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 8 open · 12 fixed · 24 blocked.
+Bug dispositions: 7 open · 13 fixed · 24 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -742,7 +742,7 @@ Blocked Notes: A paced attempt opened the local list. The list did not yield a r
 
 <a id="bug-037"></a>
 
-## [OPEN] BUG-037: Packaging removal has a zero-size pointer target on the product sales tab
+## [FIXED] BUG-037: Packaging removal has a zero-size pointer target on the product sales tab
 
 **Screen** Ventes / Produits / Vente / Conditionnements
 
@@ -757,6 +757,10 @@ Blocked Notes: A paced attempt opened the local list. The list did not yield a r
 **Actual** The enabled button has a zero-width and zero-height bounding rectangle. Chromium cannot click it, including after hovering the parent.
 
 **Network and console** Playwright locator.click timed out waiting for the visible target. getBoundingClientRect() = 0 × 0. No removal request was sent.
+
+Fix Summary:
+The packaging removal button has a 24 × 24 pixel pointer target and a 14-pixel close icon.
+The original target measured 0 × 0. On 1,440 px and 390 px viewports, an ordinary pointer click removed a saved six-piece packaging, and a reload confirmed removal with zero browser errors.
 
 <a id="bug-038"></a>
 
