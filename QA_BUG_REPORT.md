@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 23 open · 8 fixed · 13 blocked.
+Bug dispositions: 22 open · 8 fixed · 14 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -439,7 +439,7 @@ Blocked Notes: The optional Lot field was unavailable on the selected receipt. T
 
 <a id="bug-022"></a>
 
-## [OPEN] BUG-022: POST /v1/op/plan.status 429 on Ordres de mise au rebut
+## [BLOCKED] BUG-022: POST /v1/op/plan.status 429 on Ordres de mise au rebut
 
 **Screen** Inventaire / Ordres de mise au rebut (/a/inventaire/rebut)
 
@@ -454,6 +454,8 @@ Blocked Notes: The optional Lot field was unavailable on the selected receipt. T
 **Actual** The browser observed an error during the interaction. POST /v1/op/plan.status 429
 
 **Network and console** POST /v1/op/plan.status 429 | POST /v1/op/me.permissions 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: Opened the scrap form and checked its empty-input validation. The original 429 did not recur at normal interaction speed. No rate-limit change was justified.
 
 <a id="bug-023"></a>
 
