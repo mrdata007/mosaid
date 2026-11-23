@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 15 open · 10 fixed · 19 blocked.
+Bug dispositions: 14 open · 11 fixed · 19 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -599,7 +599,7 @@ Changing WOOD from piece to box previously returned 400. The repaired form expla
 
 <a id="bug-030"></a>
 
-## [OPEN] BUG-030: POST /v1/op/items.save 400 when saving Variantes de produit
+## [FIXED] BUG-030: POST /v1/op/items.save 400 when saving Variantes de produit
 
 **Screen** Ventes / Variantes de produit
 
@@ -614,6 +614,10 @@ Changing WOOD from piece to box previously returned 400. The repaired form expla
 **Actual** Une erreur est survenue. Réessayez.
 
 **Network and console** POST /v1/op/items.save 400 | Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+Fix Summary:
+The shared product form change in BUG-029 also applies to product variants. The original submission from this screen returned 400.
+On this entry point the used unit was read-only, a product name change saved successfully, and the reloaded record matched with zero browser errors.
 
 <a id="bug-031"></a>
 
