@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 28 open · 8 fixed · 8 blocked.
+Bug dispositions: 27 open · 8 fixed · 9 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -342,7 +342,7 @@ Blocked Notes: The local sender delivered a distinct replacement code. Submittin
 
 <a id="bug-017"></a>
 
-## [OPEN] BUG-017: Submitting first connection from a stale second tab returns an HTTP error
+## [BLOCKED] BUG-017: Submitting first connection from a stale second tab returns an HTTP error
 
 **Screen** Session / First connection
 
@@ -357,6 +357,8 @@ Blocked Notes: The local sender delivered a distinct replacement code. Submittin
 **Actual** The stale tab offered a working return to sign-in.
 
 **Network and console** POST /v1/web/setup 401 | Failed to load resource: the server responded with a status of 401 (Unauthorized)
+
+Blocked Notes: Two ordinary tabs shared a pending first connection. The first completed setup. The stale submit returned 401 and its restart button returned to sign-in. Setup is single-use, and the zero-HTTP-error acceptance condition conflicts with the expected refusal.
 
 <a id="bug-018"></a>
 
