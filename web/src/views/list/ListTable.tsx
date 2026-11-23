@@ -77,7 +77,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
         {columns.map((c) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-widget={c.widget} data-label={label(c.labelKey)} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             <Cell col={c} row={r} />
             {phone && !showStubs() && c.phoneDetail && <c.phoneDetail row={r} />}
           </td>
@@ -121,6 +121,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 key={c.id}
                 className="o-list__head"
                 data-col={c.id}
+                data-widget={c.widget}
                 data-num={isNum(c) || undefined}
                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
               >

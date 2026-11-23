@@ -5,7 +5,9 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 
 ---
 
-## [PENDING] SCREEN-001: Ventes > Factures [GOLD STANDARD LIST] (/a/ventes/factures)
+## [DONE] SCREEN-001: Ventes > Factures [GOLD STANDARD LIST] (/a/ventes/factures)
+- Summary: Framed control panel and data table in crisp white cards with sticky headers, centered badges, tabular `<bdi dir="ltr">` amounts/dates, and natural `table-layout: auto` at 1024px; transformed phone (`375px`) tables into stacked cards with 44px tap targets and polished `NewInvoiceDialog` with visible input borders and right-aligned primary CTA.
+- Verified: FR & AR at 1440x900, 1024x768, 375x812 + New Invoice modal; zero console/network errors, zero overflow, zero small tap targets, `tsc`/`lint`/`vitest` green.
 - Page & list def: `web/src/apps/ventes/factures.list.ts`, `web/src/apps/ventes/factures.css`
 - Modals / dialogs: `web/src/apps/ventes/factures.new.tsx`, `web/src/apps/ventes/factures.dialog.tsx`
 - Shared list engine: `web/src/views/list/ListView.tsx`, `web/src/views/list/ListTable.tsx`, `web/src/views/list/list.css`, `web/src/views/list/widgets.tsx`, `web/src/views/ControlPanel.tsx`, `web/src/views/search/SearchBar.tsx`, `web/src/views/search/SearchPanel.tsx`, `web/src/views/dialog/Dialog.tsx`, `web/src/views/dialog/dialog.css`, `web/src/styles/customer.css`

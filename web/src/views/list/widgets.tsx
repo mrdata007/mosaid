@@ -67,12 +67,12 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
     case 'money':
       return typeof v === 'number' ? <Money centimes={v} /> : null;
     case 'number':
-      return v === null ? null : <span dir="ltr">{formatQty(v)}</span>;
+      return v === null ? null : <bdi className="o-cell__num" dir="ltr">{formatQty(v)}</bdi>;
     case 'star':
       // the reference's favourite star (no favourites in the database: drawn inert, replica build only)
       return <StarIcon className="o-cell__star" />;
     case 'date':
-      return typeof v === 'string' ? <span className="o-cell__date" dir="ltr">{formatDateValue(v)}</span> : null;
+      return typeof v === 'string' ? <bdi className="o-cell__date" dir="ltr">{formatDateValue(v)}</bdi> : null;
     case 'badge': {
       const b = col.badge?.(row);
       return b ? (
