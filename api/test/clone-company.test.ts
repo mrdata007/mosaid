@@ -116,6 +116,27 @@ beforeAll(async () => {
   await postInvoice(t, source.as('office'), posted);
   draft = await createInvoice(t, source.as('office'), source.p.customer, [serviceLine(19100)]);
   await approveInvoiceText(t, source, draft);
+  for (const ref of ['approved', 'waiting', 'stale']) {
+    const [bill] = await t.asUser(source.as('achats'), (q) =>
+      q<{ id: string }>("SELECT app.propose_supplier_bill_once($1,NULL,'invoice',$2::jsonb,$3::jsonb) AS id", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: source.p.supplier,
+          supplier_ref: ref,
+          invoice_date: '2025-05-02',
+          due_date: '2025-06-01',
+          total_centimes: 120000,
+          vat_centimes: 20000,
+        }),
+        JSON.stringify([{ description: 'Fixture service', line_total_centimes: 120000, vat_centimes: 20000, vat_rate_bp: 2000 }]),
+      ]),
+    );
+    const [check] = await t.asUser(source.as('achats'), (q) =>
+      q<{ id: string }>('SELECT app.request_supplier_invoice_check($1) AS id', [bill!.id]),
+    );
+    if (ref !== 'waiting') await t.asUser(source.as('checker'), (q) => q('SELECT app.decide_text_check($1,true)', [check!.id]));
+    if (ref === 'stale') await query("UPDATE supplier_invoices SET supplier_ref='edited' WHERE id=$1", [bill!.id]);
+  }
   await ledgerOn(t, sourceId);
   await t.asUser(source.as('office'), (q) =>
     q("SELECT app.record_customer_payment($1,'cheque',6000,current_date,$2::jsonb,NULL,'[]',NULL,NULL)", [
@@ -400,6 +421,20 @@ it('copies the business graph and files, provisions an independent test seat, an
       expect(response.statusCode, response.body).toBe(200);
       return response.json().data;
     };
+    const bills = await query<{ id: string; ref: string; check_id: string; current: boolean }>(
+      `
+      SELECT b.id, b.supplier_ref AS ref, c.id AS check_id, c.snapshot->>'hash'=app._supplier_invoice_content_hash(b.id) AS current
+        FROM supplier_invoices b JOIN text_checks c ON c.company_id=b.company_id AND c.subject_id=b.id AND c.subject_type='supplier_invoice'
+       WHERE b.company_id=$1 ORDER BY b.supplier_ref`,
+      [id],
+    );
+    expect(bills.map((b) => [b.ref, b.current])).toEqual([
+      ['approved', true],
+      ['edited', false],
+      ['waiting', true],
+    ]);
+    await op('checks.decide', { checkId: bills[2]!.check_id, approve: true });
+    for (const bill of [bills[0]!, bills[2]!]) await op('bills.confirm', { clientEventId: randomUUID(), billId: bill.id });
     const list = await op('invoices.list', {});
     expect(list.rows).toHaveLength(2);
     const original = await one<{ number: string }>('SELECT display_number AS number FROM invoices WHERE id=$1', [posted]);

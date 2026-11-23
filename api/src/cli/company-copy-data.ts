@@ -209,6 +209,17 @@ export async function copyBusinessRows(db: Db, tables: Catalog, source: string, 
     source,
     target,
   ]);
+  // The check digest includes tenant-local UUIDs. Renew a digest only if it still matched the
+  // source bill. A previously stale check must never authorize the current copy.
+  await db.query(
+    `UPDATE public.text_checks dst
+        SET snapshot=jsonb_set(dst.snapshot,'{hash}',to_jsonb(app._supplier_invoice_content_hash(dst.subject_id)))
+       FROM public.text_checks src
+      WHERE src.company_id=$1 AND src.subject_type='supplier_invoice'
+        AND dst.company_id=$2 AND dst.id=pg_temp.copy_id(src.id)
+        AND src.snapshot->>'hash'=app._supplier_invoice_content_hash(src.subject_id)`,
+    [source, target],
+  );
   await db.query('INSERT INTO public.ai_budgets(company_id,monthly_limit_micro_usd) VALUES ($1,0)', [target]);
   await db.query(
     `INSERT INTO public.mail_settings(company_id,master_on,c1_on,c2_on,c3_on,i1_on,m1_on,m2_on)
