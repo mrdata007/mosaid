@@ -389,6 +389,7 @@ const PO_VIEWS: ViewType[] = ['list', 'kanban', 'pivot', 'graph', 'calendar', 'a
 
 export const ACHATS: AppDef = {
   id: 'achats',
+  recordActionMenu: true,
   nameKey: 'achats:app',
   icon: 'purchases',
   hue: 'violet',

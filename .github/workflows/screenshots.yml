@@ -54,7 +54,7 @@ jobs:
               codex/design-accueil) specs=(accueil.spec comptabilite.spec);;
               codex/design-sign-in) specs=(credentials.spec auth.spec shared-device.spec account.spec connecteurs.spec);;
               codex/design-ventes) specs=(ventes- form.spec list.spec views.spec shell.spec chatter.spec contacts.spec comptabilite.spec arabic.spec);;
-              codex/design-achats) specs=(achats.spec);;
+              codex/design-achats) specs=(achats.spec ventes-produits.spec contacts.spec);;
               codex/design-stock) specs=(inventaire.spec inventaire-retours.spec);;
               codex/design-marches) specs=(marches.spec marches-reco.spec marches-contrats.spec marches-analyse.spec);;
               codex/design-parametres) specs=(parametres.spec credentials.spec);;
