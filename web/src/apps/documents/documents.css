@@ -711,3 +711,27 @@
 .o-docs__after {
   margin-inline-start: 4px;
 }
+
+@media (width < 48em), (pointer: coarse) {
+  .o-docs__ws, .o-docs__check, .o-docs__caret {
+    min-block-size: 44px;
+  }
+  .o-docs__caret { min-inline-size: 44px; }
+  .o-docs__ws-name { white-space: normal; overflow-wrap: anywhere; }
+}
+
+html[data-customer]:not([data-theme="dark"]) .o-docs {
+  --o-docs-ink: var(--o-color-surface);
+  --o-docs-ink-text: var(--o-color-text);
+  --o-docs-ink-line: var(--o-color-border);
+  --o-docs-ink-muted: var(--o-color-muted);
+  --o-docs-ink-field: var(--o-color-surface);
+}
+html[data-customer]:not([data-theme="dark"]) .o-docs__inspector { border-inline-start: 1px solid var(--o-color-border); }
+html[data-customer]:not([data-theme="dark"]) .o-docs__inspector :is(a, .o-btn--link) { color: var(--o-color-link); }
+html[data-customer]:not([data-theme="dark"]) .o-docs__inspector .o-docs__refusal { color: var(--mo-danger); }
+@media (width < 48em) {
+  [data-customer] .o-docs__panel { max-block-size: 46dvh; overflow-y: auto; }
+}
+
+.o-docs__upload-help { margin: 0; padding: var(--mo-s-3); color: var(--o-color-text-muted); }

@@ -3,6 +3,7 @@
 // the bytes go to the Drive (POST /v1/files, 25 MB), then drive_documents.create links the document to this record.
 // Nothing is deleted or unlinked here: papers of a posted record are kept (the Drive screen decides). The panel is
 // loaded only when the paperclip is opened, so a form never asks for its documents before the person wants them.
+import { folderLabel } from './folder-label';
 import '../../i18n/ns/documents';
 import '../../i18n/ns/compta';
 import { driveDocumentsCreate, driveFoldersList, driveRecordDocuments, type OpOutput } from '@erp/contract';
@@ -97,7 +98,7 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
                   >
                     {writable.map((f) => (
                       <option key={f.id} value={f.id}>
-                        {folderPath(folders.data, f.id)}
+                        {folderPath(folders.data, f.id, folderLabel)}
                       </option>
                     ))}
                   </select>
