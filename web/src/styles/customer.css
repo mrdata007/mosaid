@@ -2433,6 +2433,109 @@ html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primar
   }
 }
 
+/* ============================================================================
+   Universal Content Inputs, Settings, Journal Cards & Reports (SCREEN-007..015)
+   ============================================================================ */
+
+/* Visible borders & focus rings on all editable inputs across custom pages */
+[data-customer] .o-content :is(.o-field__input, .o-m2o__input, .o-date__input) {
+  min-block-size: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--design-rule);
+  border-radius: 8px;
+  background: var(--design-sheet);
+  color: var(--design-ink);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+[data-customer] .o-content :is(.o-field__input, .o-m2o__input, .o-date__input):hover:not(:disabled) {
+  border-color: var(--design-edge);
+}
+[data-customer] .o-content :is(.o-field__input, .o-m2o__input, .o-date__input):focus {
+  border-color: var(--design-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--design-accent) 18%, transparent);
+  outline: none;
+}
+
+/* Settings pages: crisp rounded card frame and clean auto scrollbars */
+[data-customer] .o-settings__body {
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  overflow: hidden;
+  background: var(--design-sheet);
+  margin-block-end: var(--mo-s-5);
+}
+[data-customer] .o-settings__apps,
+[data-customer] .o-settings__main {
+  overflow-y: auto;
+}
+[data-customer] .o-settings__h2 {
+  background: var(--design-inset);
+  border-block-end: 1px solid var(--design-rule);
+}
+
+/* Comptabilité journal dashboard cards: rounded, aligned, flush with control panel */
+[data-customer] .o-jdash {
+  padding: 0 0 var(--mo-s-7);
+  gap: var(--mo-s-4);
+}
+[data-customer] .o-jcard {
+  border-radius: var(--design-card-radius);
+  overflow: hidden;
+  padding: var(--mo-s-5);
+  border: 1px solid var(--design-rule);
+  transition: border-color 120ms ease;
+}
+[data-customer] .o-jcard:hover {
+  border-color: var(--design-edge);
+}
+[data-customer] .o-jcard__title {
+  font-family: Outfit, var(--design-font);
+  font-weight: 700;
+}
+[data-customer] :lang(ar) .o-jcard__title {
+  font-family: var(--design-font);
+}
+[data-customer] .o-jcard__stat {
+  align-items: center;
+  gap: var(--mo-s-3);
+}
+[data-customer] .o-jcard__amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--design-ink);
+}
+
+/* Portfolio / Statement / Report filter bars & custom tables */
+[data-customer] :is(.o-pf-filters, .o-pf-bar, .o-report-bar) {
+  padding: var(--mo-s-4);
+  margin-block-end: var(--mo-s-4);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .o-content > .o-list__scroll,
+[data-customer] .o-wholesale-table {
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  overflow: auto;
+}
+
+@media (width < 48em) {
+  [data-customer] .o-content :is(.o-field__input, .o-m2o__input, .o-date__input, input:not([type='checkbox'], [type='radio'], [type='hidden']), select, textarea) {
+    min-block-size: var(--design-hit);
+  }
+  [data-customer] .o-settings__body {
+    flex-direction: column;
+  }
+  [data-customer] .o-settings__apps {
+    inline-size: 100%;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--design-rule);
+  }
+}
+
+
 
 
 

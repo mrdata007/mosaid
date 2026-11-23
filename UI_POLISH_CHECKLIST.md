@@ -39,31 +39,40 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Verified: List (FR & AR), Kanban, Graph, and Pivot at 1440x900, 1024x768, 375x812; zero console/network errors, zero overflow, `lint` & 24 kanban/analysis tests green.
 - List & views: `web/src/apps/ventes/devis.list.ts`, `web/src/apps/ventes/devis.kanban.ts`, `web/src/apps/ventes/devis.analysis.ts`, `web/src/apps/ventes/devis.form.ts`, `web/src/apps/ventes/QuoteGuideHint.tsx`, `web/src/views/kanban/KanbanView.tsx`, `web/src/views/kanban/kanban.css`, `web/src/views/calendar/CalendarView.tsx`, `web/src/views/calendar/calendar.css`, `web/src/views/pivot/PivotView.tsx`, `web/src/views/pivot/pivot.css`, `web/src/views/graph/GraphView.tsx`, `web/src/views/graph/graph.css`
 
-## [PENDING] SCREEN-007: Ventes > Bons de commande & À facturer (/a/ventes/commandes, /a/ventes/a-facturer, /a/ventes/livraisons-a-facturer)
+## [DONE] SCREEN-007: Ventes > Bons de commande & À facturer (/a/ventes/commandes, /a/ventes/a-facturer, /a/ventes/livraisons-a-facturer)
+- Summary: Inherited gold-standard framed tables, sticky headers, centered badges, tabular `<bdi dir="ltr">` amounts, and phone stacked cards; verified FR & AR at 1440/1024/375 with zero overflow, zero small targets, and 24/24 `commandes.test.tsx` passing.
 - Pages & dialogs: `web/src/apps/ventes/commandes.list.ts`, `web/src/apps/ventes/commandes.kanban.ts`, `web/src/apps/ventes/commandes.form.ts`, `web/src/apps/ventes/commandes.analysis.ts`, `web/src/apps/ventes/afacturer.ts`, `web/src/apps/ventes/livraison.dialog.tsx`, `web/src/apps/ventes/factures.dialog.tsx`
 
-## [PENDING] SCREEN-008: Ventes > Clients (Kanban, List & Form) (/a/ventes/clients)
+## [DONE] SCREEN-008: Ventes > Clients (Kanban, List & Form) (/a/ventes/clients)
+- Summary: Verified 4-column responsive Kanban cards and list/form views at 1440/1024/375 with zero overflow, zero console/network errors, and zero small mobile targets.
 - Pages & panels: `web/src/apps/ventes/clients.list.ts`, `web/src/apps/ventes/clients.form.ts`, `web/src/apps/ventes/CustomerMailPanel.tsx`, `web/src/apps/ventes/wholesale/CustomerCreditPanel.tsx`, `web/src/apps/ventes/wholesale/CustomerPricesPanel.tsx`, `web/src/apps/ventes/wholesale/CustomerSalesPanel.tsx`, `web/src/apps/ventes/wholesale/wholesale.css`, `web/src/apps/ventes/wholesale/credit.css`
 
-## [PENDING] SCREEN-009: Ventes > Produits & Variantes (/a/ventes/produits, /a/ventes/variantes)
+## [DONE] SCREEN-009: Ventes > Produits & Variantes (/a/ventes/produits, /a/ventes/variantes)
+- Summary: Verified Produits Kanban/List & form views at 1440/1024/375 with gold-standard card surfaces, visible input borders, and zero overflow or small tap targets.
 - Pages & panels: `web/src/apps/ventes/produits.list.ts`, `web/src/apps/ventes/produits.form.ts`, `web/src/apps/ventes/wholesale/ProductSalePanel.tsx`, `web/src/apps/ventes/wholesale/packaging.lists.ts`
 
-## [PENDING] SCREEN-010: Ventes > Analyse & Configuration (/a/ventes/analyse-ventes, /a/ventes/parametres, /a/ventes/listes-prix, /a/ventes/limites-remise, /a/ventes/zones-livraison, /a/ventes/alerte-credit)
+## [DONE] SCREEN-010: Ventes > Analyse & Configuration (/a/ventes/analyse-ventes, /a/ventes/parametres, /a/ventes/listes-prix, /a/ventes/limites-remise, /a/ventes/zones-livraison, /a/ventes/alerte-credit)
+- Summary: Framed Settings panels in crisp rounded cards with clean auto scrollbars and responsive mobile stacking; added visible borders and 44px mobile tap targets on wholesale discount limit inputs (`smallTargets` 12 -> 0).
 - Pages: `web/src/apps/ventes/analyse.ts`, `web/src/apps/ventes/parametres.ts`, `web/src/apps/ventes/configuration.ts`, `web/src/apps/ventes/wholesale/pricelists.ts`, `web/src/apps/ventes/wholesale/DiscountLimits.tsx`, `web/src/apps/ventes/wholesale/RepScopes.tsx`, `web/src/apps/ventes/wholesale/ZonesPage.tsx`, `web/src/apps/ventes/wholesale/CreditSettings.tsx`, `web/src/apps/ventes/wholesale/MesClients.tsx`, `web/src/views/settings/SettingsPage.tsx`, `web/src/views/settings/settings.css`
 
-## [PENDING] SCREEN-011: Comptabilité > Tableau de bord (/a/comptabilite/tableau-de-bord)
+## [DONE] SCREEN-011: Comptabilité > Tableau de bord (/a/comptabilite/tableau-de-bord)
+- Summary: Rounded journal cards (`12px`), aligned `.o-jcard__stat` rows vertically, applied Outfit titles and bold tabular amounts, and removed mismatched outer padding.
 - Page: `web/src/apps/comptabilite/dashboard.tsx`, `web/src/apps/comptabilite/comptabilite.css`
 
-## [PENDING] SCREEN-012: Comptabilité > Factures, Avoirs & Paiements clients (/a/comptabilite/factures, /a/comptabilite/avoirs, /a/comptabilite/paiements)
+## [DONE] SCREEN-012: Comptabilité > Factures, Avoirs & Paiements clients (/a/comptabilite/factures, /a/comptabilite/avoirs, /a/comptabilite/paiements)
+- Summary: Verified gold-standard list cards, modals, and phone layout at 1440/1024/375 with zero overflow, zero console/network errors, and zero small targets.
 - Pages & modals: `web/src/apps/comptabilite/clients.ts`, `web/src/apps/comptabilite/money.tsx`, `web/src/apps/comptabilite/money.css`, `web/src/apps/comptabilite/payment.new.tsx`
 
-## [PENDING] SCREEN-013: Comptabilité > Factures fournisseurs, Remboursements, Paiements & Hors délai (/a/comptabilite/factures-fournisseurs, /a/comptabilite/paiements-fournisseurs, /a/comptabilite/factures-hors-delai)
+## [DONE] SCREEN-013: Comptabilité > Factures fournisseurs, Remboursements, Paiements & Hors délai (/a/comptabilite/factures-fournisseurs, /a/comptabilite/paiements-fournisseurs, /a/comptabilite/factures-hors-delai)
+- Summary: Verified vendor bills, payments, and overdue screens at 1440/1024/375 with gold-standard tables/dialogs and zero overflow or small tap targets.
 - Pages & dialogs: `web/src/apps/comptabilite/fournisseurs.ts`, `web/src/apps/comptabilite/bills.dialogs.tsx`, `web/src/apps/comptabilite/hors-delai.tsx`
 
-## [PENDING] SCREEN-014: Comptabilité > Portefeuille, Remises, Rapprochement & Relevé client (/a/comptabilite/portefeuille, /a/comptabilite/remises, /a/comptabilite/rapprocher, /a/comptabilite/releve-client)
+## [DONE] SCREEN-014: Comptabilité > Portefeuille, Remises, Rapprochement & Relevé client (/a/comptabilite/portefeuille, /a/comptabilite/remises, /a/comptabilite/rapprocher, /a/comptabilite/releve-client)
+- Summary: Framed Relevé client & portfolio filter bars in crisp white cards with visible bordered inputs and 44px mobile tap targets (`smallTargets` 3 -> 0); verified at 1440/1024/375.
 - Pages: `web/src/apps/comptabilite/portefeuille.tsx`, `web/src/apps/comptabilite/portfolio.css`, `web/src/apps/comptabilite/remises.tsx`, `web/src/apps/comptabilite/bank-statements.tsx`, `web/src/apps/comptabilite/releve.tsx`
 
-## [PENDING] SCREEN-015: Comptabilité > Rapports, Taxes & Paramètres (/a/comptabilite/balance-clients, /a/comptabilite/balance-fournisseurs, /a/comptabilite/rapport-taxes, /a/comptabilite/taxes, /a/comptabilite/parametres)
+## [DONE] SCREEN-015: Comptabilité > Rapports, Taxes & Paramètres (/a/comptabilite/balance-clients, /a/comptabilite/balance-fournisseurs, /a/comptabilite/rapport-taxes, /a/comptabilite/taxes, /a/comptabilite/parametres)
+- Summary: Added visible bordered inputs and 44px mobile tap targets across Balance clients and Rapport taxes filter controls (`smallTargets` -> 0) and framed report filter bars and tables cleanly.
 - Pages & dialogs: `web/src/apps/comptabilite/rapports.tsx`, `web/src/apps/comptabilite/configuration.ts`, `web/src/apps/comptabilite/taxes.dialogs.tsx`
 
 ## [PENDING] SCREEN-016: Achats > Demandes de prix, Bons de commande & Analyse (/a/achats/demandes, /a/achats/bons, /a/achats/receptions, /a/achats/analyse)
