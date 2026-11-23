@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 12 open · 12 fixed · 20 blocked.
+Bug dispositions: 11 open · 12 fixed · 21 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -663,7 +663,7 @@ Blocked Notes: The baseline opt-in company completed its local authorization dec
 
 <a id="bug-033"></a>
 
-## [OPEN] BUG-033: A restricted connector request returns an HTTP error on the consent page
+## [BLOCKED] BUG-033: A restricted connector request returns an HTTP error on the consent page
 
 **Screen** Session / Connector consent
 
@@ -677,6 +677,8 @@ Blocked Notes: The baseline opt-in company completed its local authorization dec
 **Actual** Votre compte ne peut pas relier un assistant IA depuis ce navigateur. Il faut un navigateur personnel enregistré et le droit de relier un assistant, donné par le propriétaire.
 
 **Network and console** POST /v1/connectors/request 403 | Failed to load resource: the server responded with a status of 403 (Forbidden)
+
+Blocked Notes: The original restricted role saw an authorization refusal. The independent signed-in test company with connectors disabled returned 409, displayed the same restriction after reload and offered no approval action. The worker’s original session was unavailable. No evidence supported changing either access rule.
 
 <a id="bug-034"></a>
 
