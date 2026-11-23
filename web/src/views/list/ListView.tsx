@@ -261,6 +261,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     body = (
       <div className="o-list__scroll o-list--help">
         <ListTable
+          phoneCards={def.phoneCards === true}
           columns={columns}
           optional={optional}
           shownOptional={shownOptional}
@@ -310,6 +311,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     body = (
       <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
         <ListTable
+          phoneCards={def.phoneCards === true}
           columns={columns}
           optional={optional}
           shownOptional={shownOptional}

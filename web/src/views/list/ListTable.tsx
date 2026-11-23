@@ -20,6 +20,7 @@ export interface ListGroupData {
 }
 
 export interface ListTableProps<Row> {
+  phoneCards?: boolean;
   columns: ColumnDef<Row>[];
   optional: ColumnDef<Row>[];
   shownOptional: ReadonlySet<string>;
@@ -49,11 +50,14 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const phone = useMediaQuery('(width < 48em)');
+  const compact = useMediaQuery('(width <= 64em)');
   // Keep all selected columns, with the identity, state and total first on a narrow display.
   const columns = phone && !showStubs() && p.columns.length
     ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
        ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : p.columns;
+  const cards = phone && !showStubs() && p.phoneCards && !p.groups;
+  const partner = compact && !cards && !showStubs() && columns[0]?.id === 'number' ? columns.find((c) => c.id === 'customer' || c.id === 'partner') : undefined;
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
@@ -77,8 +81,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
         {columns.map((c) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards ? label(c.labelKey) : undefined} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             <Cell col={c} row={r} />
+            {partner && c === columns[0] && <small className="o-list__partner"><bdi>{String(partner.value(r) ?? '')}</bdi></small>}
             {phone && !showStubs() && c.phoneDetail && <c.phoneDetail row={r} />}
           </td>
         ))}
@@ -93,13 +98,14 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   };
 
   return (
-    <table className="o-list">
+    <table className="o-list" data-phone-cards={cards || undefined}>
       <colgroup>
         <col className="o-list__col-check" />
-        {columns.map((c) => (
-          // width measured on the reference, set through the CSSOM (allowed by the CSP, unlike style attributes in HTML)
-          <col key={c.id} style={c.width && !c.grow && c.id !== growId ? { width: `${c.width}px` } : undefined} />
-        ))}
+        {columns.map((c) => {
+          const fixed = c.grow || c.id === growId ? undefined : c.width;
+          const width = phone && !showStubs() ? c.phoneWidth ?? fixed : fixed;
+          return <col key={c.id} style={{ width }} />;
+        })}
         <col className="o-list__col-opt" />
       </colgroup>
       <thead>

@@ -254,13 +254,14 @@ export const creditNoteAction: FormAction<Invoice> = a('creditNote', { needs: MA
 
 /** Annuler (draft only): invoices.cancel_draft; its quantities are to invoice again on the order. */
 export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
+  destructive: true,
   needs: MANAGE,
   confirm: { titleKey: k('cancelConfirm.title'), bodyKey: k('cancelConfirm.body'), confirmKey: k('cancelConfirm.confirm'), backKey: k('back'), values: (r) => ({ customer: r.customerName }) },
   reloadOnDecided: true,
   run: (c, r) => c.callOp(invoicesCancelDraft, { invoiceId: r.id }),
 });
 
-const preview = a('preview', { pdf: 'invoice' });
+const preview = a('preview', { opens: 'preview' });
 
 /** Ribbon of a posted invoice from the server's payment state (none when not paid or not visible). */
 function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' } | null {
@@ -276,6 +277,24 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
     { labelKey: k('totals.vat'), centimes: r.vatCentimes },
     { labelKey: k('totals.ttc'), centimes: r.ttcCentimes, big: true },
   ];
+  // Group the posted line values themselves so rounding and exemptions stay the database's.
+  const rates = new Map<number, { base: number; tax: number }>();
+  for (const line of r.lines) {
+    const bucket = rates.get(line.vatRateBp) ?? { base: 0, tax: 0 };
+    bucket.base += line.htCentimes;
+    bucket.tax += line.vatCentimes;
+    rates.set(line.vatRateBp, bucket);
+  }
+  if (rates.size > 1) {
+    const detail = [...rates].sort(([a], [b]) => a - b).flatMap(([bp, bucket]) => {
+      const rate = new Intl.NumberFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { maximumFractionDigits: 2 }).format(bp / 100);
+      return [
+        { labelKey: k('totals.rateBase'), centimes: bucket.base, text: i18n.t('factureForm.totals.rateBase', { ns: 'ventes', rate }) },
+        { labelKey: k('totals.rateTax'), centimes: bucket.tax, text: i18n.t('factureForm.totals.rateTax', { ns: 'ventes', rate }) },
+      ];
+    });
+    rows.splice(2, 0, ...detail);
+  }
   for (const p of r.payments.filter((x) => !x.released)) {
     rows.push({ labelKey: k('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('factureForm.totals.paidOn', { ns: 'ventes', date: formatDateValue(p.paidOn) }) });
   }
@@ -430,6 +449,16 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 106, get: (l) => l.ht },
     ],
+  },
+  preview: {
+    pdf: 'invoice',
+    docKey: (r) => k(r.kind === 'credit_note' ? 'creditSubtitle' : 'subtitle'),
+    number: (r) => r.status === 'draft' ? null : r.displayNumber,
+    mark: (r) => r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null,
+    customer: (r) => r.customerName,
+    dates: (r) => [{ labelKey: k('invoiceDate'), date: r.invoiceDate }, { labelKey: k('dueDate'), date: r.dueDate }],
+    lines: (r) => r.lines.map((l) => ({ key: l.lineId, description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    awaitsAnswer: () => false,
   },
   totals: invoiceTotals,
 };

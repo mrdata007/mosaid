@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { applyDirection, directionFromSearch } from './direction';
-import { formatLongDate, formatMoney, formatNumber0 } from './format';
+import { formatLongDate, formatMoney, formatNumber0, formatPhone } from './format';
 import { i18n } from './index';
 import { Money } from './Money';
 
@@ -43,6 +43,16 @@ describe('formatMoney', () => {
   it('refuses non-integer centimes', () => {
     expect(() => formatMoney(1.5)).toThrow(RangeError);
   });
+});
+
+describe('formatPhone', () => {
+  it.each([
+    ['0612345678', '06 12 34 56 78'],
+    ['+212612345678', '+212 6 12 34 56 78'],
+    ['00212(6)12345678', '00212 6 12 34 56 78'],
+    ['+33 6 12 34 56 78', '+33 6 12 34 56 78'],
+    ['123 ext 42', '123 ext 42'],
+  ])('displays %s as %s', (raw, shown) => expect(formatPhone(raw)).toBe(shown));
 });
 
 describe('Money', () => {

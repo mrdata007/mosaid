@@ -2,6 +2,7 @@
 // as the customer would see it, inside the app (no public link); the draft carries "BROUILLON — sans valeur"
 // and no number; Imprimer opens the server PDF in a tab opened inside the click; no e-mail can be sent.
 // Gate 3 baselines of the preview page (draft quote, order).
+import { FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { expect, test, type Page } from './settled';
 import { DRAFT_MARK } from '@erp/contract';
 import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
@@ -67,4 +68,14 @@ test('gate 3: preview of a draft quote and of an order', async ({ page }) => {
   await settle(page);
   await expect(page.getByRole('article', { name: 'Document' })).toBeVisible();
   await expect(page).toHaveScreenshot('apercu-commande.png');
+});
+
+test('invoice preview shows the document in the current tab with download and print', async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/a/comptabilite/factures/${FORM_INVOICES.draft}`);
+  await page.getByRole('button', { name: 'Aperçu', exact: true }).click();
+  const document = page.getByRole('article', { name: 'Document' });
+  await expect(document.getByRole('heading', { level: 1 })).toHaveText('Facture client');
+  await expect(document.getByRole('note')).toHaveText(DRAFT_MARK);
+  await expect(page.getByRole('button', { name: 'Imprimer' })).toBeVisible();
 });

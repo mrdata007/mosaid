@@ -134,6 +134,14 @@ export function ArrowRightIcon({ className }: P) {
   );
 }
 
+export function MoreIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      {[3, 8, 13].map((cx) => <circle key={cx} cx={cx} cy="8" r="1.4" fill="currentColor" />)}
+    </svg>
+  );
+}
+
 export function GearIcon({ className }: P) {
   return (
     // solid cog with a round hole, as the reference's glyph (V-03 / V-04 control panel); our own drawing
