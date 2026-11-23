@@ -71,7 +71,7 @@ export const MONEY_ENTRIES = [
     sql: `SELECT art_193_warning FROM app.payment_write_warning($1)`,
     params: (i) => [i.clientEventId],
     guard: { anyOf: ['payments.record', 'supplier_payments.record'] },
-    map: (rows) => ({ art193Warning: rows[0]?.art_193_warning === true }),
+    map: (rows) => ({ art193Warning: typeof rows[0]?.art_193_warning === 'boolean' ? rows[0].art_193_warning : null }),
   }),
   registerOp(paymentsRecord, {
     sql: `SELECT app.record_customer_payment_noted($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb)::text AS id`,

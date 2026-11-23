@@ -97,7 +97,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     );
   }
 
-  if (art193.shown) return <Art193Dialog titleKey={k('new.title')} onClose={onClose} />;
+  if (art193.view !== 'form') return <Art193Dialog titleKey={k('new.title')} art193={art193} onClose={onClose} />;
 
   return (
     <Dialog

@@ -186,6 +186,33 @@ describe('vendor bills screens', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('Art. 193: when the warning cannot be read after the payment is written, the dialog stays open with Réessayer', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [failure(paymentsWriteWarning, 503, 'unavailable'), fixture(paymentsWriteWarning, { art193Warning: true })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Enregistrer un paiement' })).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/n'a pas pu être lue/);
+    expect(calls('supplier_payments.record')).toHaveLength(1);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Réessayer' }));
+    expect(await within(screen.getByRole('dialog')).findByText(/article 193 du CGI/)).toBeInTheDocument();
+    expect(calls('supplier_payments.record')).toHaveLength(1); // the payment is not sent again
+    expect(calls('payments.write_warning')).toHaveLength(2);
+    await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('Art. 193: a retried read that finds no warning closes the dialog', async () => {
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [failure(paymentsWriteWarning, 503, 'unavailable'), fixture(paymentsWriteWarning, { art193Warning: false })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Enregistrer un paiement' })).getByRole('button', { name: 'Créer un paiement' }));
+    await within(screen.getByRole('dialog')).findByTestId('art193-unread');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('Art. 193 in the fixture matches the database: an exception counts only when documented, RAW_AGRI not between traders', () => {
     const big = 2_400_000;
     expect(art193Warns('cash', big, undefined)).toBe(true);

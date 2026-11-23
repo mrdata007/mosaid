@@ -391,6 +391,7 @@
     "done": "Fait.",
     "recorded": "Paiement enregistré.",
     "art193Warning": "Enregistré, mais attention : article 193 du CGI. Ce document atteint 20 000 DH ; un règlement en espèces sans justificatif prévu par la loi n'est pas admis. Réglez plutôt par chèque, virement ou effet, ou joignez le justificatif.",
+    "art193Unread": "Paiement enregistré, mais la vérification de l'article 193 (espèces sur un document de 20 000 DH ou plus) n'a pas pu être lue. Réessayez avant de fermer.",
     "close": "Fermer",
     "allocated": "Paiement affecté.",
     "released": "Lettrage annulé : le document est de nouveau dû.",

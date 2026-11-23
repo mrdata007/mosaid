@@ -448,12 +448,13 @@ export const cashBankBalanceSet = defineOp({
  * more without a legal exception. Ledger on, the write is refused (seller_cash_art_193); ledger off, it
  * is recorded and this says so. The value is the one saved by the original write, stable on retry.
  * A separate read so the writes keep answering exactly { id } (browsers loaded before it still parse).
- * The caller's own events only; unknown -> false.
+ * The caller's own events only. null: unknown (a write made before the flag was saved, or not the
+ * caller's event).
  */
 export const paymentsWriteWarning = defineOp({
   name: 'payments.write_warning',
   input: z.strictObject({ clientEventId: Id }),
-  output: z.strictObject({ art193Warning: z.boolean() }),
+  output: z.strictObject({ art193Warning: z.boolean().nullable() }),
 });
 
 export const MONEY_OPS = [

@@ -536,7 +536,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
     { op: supplierPaymentsReleaseAllocation, answer: release('out') },
     { op: paymentsRecord, answer: record('in') },
     { op: supplierPaymentsRecord, answer: record('out') },
-    fixture(paymentsWriteWarning, (i) => ({ art193Warning: writeWarnings.get(i.clientEventId) ?? false })),
+    fixture(paymentsWriteWarning, (i) => ({ art193Warning: writeWarnings.get(i.clientEventId) ?? null })),
     fixture(billsList, (q) => {
       let rows = [...bills.values()];
       const status = q.filters.filter((f) => ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled'].includes(f));

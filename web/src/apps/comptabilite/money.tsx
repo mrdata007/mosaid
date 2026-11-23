@@ -160,30 +160,71 @@ export function useMoneyWrite(shared?: MoneyEvent) {
 /**
  * Art. 193 (ledger off): a cash settlement of a document of 20 000 DH or more is recorded, not refused.
  * After a successful money write, payments.write_warning reads the flag saved by that write (by its event
- * id); when set, the dialog stays open on the warning until closed. The writes themselves keep answering
- * { id }. A failed read shows no warning and never fails the write.
+ * id). The writes themselves keep answering { id } (browsers loaded earlier still parse them).
+ *   - set: the dialog stays open on the warning until Fermer;
+ *   - the read fails: the dialog stays open, says the payment is written but the check could not be
+ *     read, and offers Réessayer (the same read again) and Fermer. It never closes silently;
+ *   - clear or unknown (a write made before the flag existed): the dialog closes as before.
  */
+export type Art193View = 'form' | 'warned' | 'unread';
 export function useArt193Warning(onClose: () => void) {
   const client = useApiClient();
   const warned = useRef(false);
-  const [shown, setShown] = useState(false);
+  const unread = useRef<string | null>(null);
+  const [view, setView] = useState<Art193View>('form');
+  const [busy, setBusy] = useState(false);
+  async function read(clientEventId: string): Promise<'warned' | 'clear' | 'failed'> {
+    try {
+      return (await client.callOp(paymentsWriteWarning, { clientEventId })).art193Warning === true ? 'warned' : 'clear';
+    } catch {
+      return 'failed';
+    }
+  }
   return {
-    shown,
+    view,
+    busy,
     after: async <T,>(answer: T, clientEventId: string): Promise<T> => {
-      try {
-        if ((await client.callOp(paymentsWriteWarning, { clientEventId })).art193Warning) warned.current = true;
-      } catch {
-        // the payment is written; the warning is only advice
-      }
+      const r = await read(clientEventId);
+      if (r === 'warned') warned.current = true;
+      if (r === 'failed') unread.current = clientEventId;
       return answer;
     },
-    done: () => (warned.current ? setShown(true) : onClose()),
+    done: () => (warned.current ? setView('warned') : unread.current ? setView('unread') : onClose()),
+    retry: async () => {
+      if (!unread.current) return;
+      setBusy(true);
+      const r = await read(unread.current);
+      setBusy(false);
+      if (r === 'failed') return;
+      unread.current = null;
+      if (r === 'warned') setView('warned');
+      else onClose();
+    },
   };
 }
 
 /** The dialog a money write leaves open when Art. 193 warns. */
-export function Art193Dialog({ titleKey, onClose }: { titleKey: LabelKey; onClose: () => void }) {
+export function Art193Dialog({ titleKey, art193, onClose }: { titleKey: LabelKey; art193: ReturnType<typeof useArt193Warning>; onClose: () => void }) {
   const label = useLabel();
+  if (art193.view === 'unread') {
+    return (
+      <Dialog
+        title={label(titleKey)}
+        onClose={onClose}
+        buttons={[
+          { label: label(k('retry')), primary: true, disabled: art193.busy, onClick: () => void art193.retry() },
+          { label: label(k('close')), onClick: onClose },
+        ]}
+      >
+        <div className="o-money">
+          <p className="o-money__refusal" role="alert" data-testid="art193-unread">
+            {label(k('art193Unread'))}
+          </p>
+          {art193.busy && <p role="status">{label(k('working'))}</p>}
+        </div>
+      </Dialog>
+    );
+  }
   return (
     <Dialog title={label(titleKey)} onClose={onClose} buttons={[{ label: label(k('close')), primary: true, onClick: onClose }]}>
       <div className="o-money">
@@ -368,7 +409,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
     );
   }
 
-  if (art193.shown) return <Art193Dialog titleKey={k('register.title')} onClose={onClose} />;
+  if (art193.view !== 'form') return <Art193Dialog titleKey={k('register.title')} art193={art193} onClose={onClose} />;
 
   return (
     <Dialog
@@ -484,7 +525,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
       k('allocated'),
     );
   }
-  if (art193.shown) return <Art193Dialog titleKey={k('allocate.title')} onClose={onClose} />;
+  if (art193.view !== 'form') return <Art193Dialog titleKey={k('allocate.title')} art193={art193} onClose={onClose} />;
   return (
     <Dialog
       title={label(k('allocate.title'))}

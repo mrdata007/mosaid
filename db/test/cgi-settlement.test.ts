@@ -653,7 +653,7 @@ const allocateNoted = (c: InvoicingCo, direction: 'in' | 'out', payment: string,
     event, direction, payment, doc, amount, JSON.stringify(fiscal),
   ]);
 const warning = async (c: InvoicingCo, event: string) =>
-  (await owner<{ w: boolean }>(c, 'SELECT art_193_warning AS w FROM app.payment_write_warning($1)', [event]))[0]!.w;
+  (await owner<{ w: boolean | null }>(c, 'SELECT art_193_warning AS w FROM app.payment_write_warning($1)', [event]))[0]!.w;
 
 it('1c: ledger off, Art. 117 RAS is evidence only (net = paid); an unknown rate is stored as null, not 0', async () => {
   const { c } = await company(false);
@@ -681,56 +681,117 @@ it('1c: ledger on, Art. 117 RAS stays required on works and listed services', as
   await expectLedgerClean(db, c.as('owner'));
 });
 
-it('1b: listed-service history counts only earlier registrations; a backdated registration that lifts a later small one is refused', async () => {
+const vatOf = async (payment: string) =>
+  (await admin<{ v: number }>("SELECT (fiscal_evidence->>'vat')::int AS v FROM payment_allocations WHERE payment_id=$1", [payment]))[0]!.v;
+
+/** MAD 4,500 a day of unallocated cash to the supplier, Oct 1-9: MAD 45,000 counted toward the October limit. */
+async function fortyFiveThousand(c: InvoicingCo, box: string) {
+  for (let day = 1; day <= 9; day++) await advance(c, box, 500000, `2026-10-0${day}`);
+}
+const lost = async (payment: string) =>
+  (await admin<{ eligible: number; lost: number; recovered: number }>(
+    `SELECT (fiscal_evidence->>'eligible')::int AS eligible,(fiscal_evidence->>'lost')::int AS lost,
+            (fiscal_evidence->>'recovered')::int AS recovered FROM payment_allocations WHERE payment_id=$1`, [payment]))[0]!;
+
+it('R3-2: two backdated MAD 24,000 registrations before a frozen MAD 2,400 service: the one that lifts it over MAD 50,000 is refused', async () => {
   const { c } = await company();
   await owner(c, "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,NULL)", [c.p.supplier]);
-  // Sept 25: a MAD 48,000 service (not small itself, 100% RAS without ARF).
-  const big = await bill(c, 'LISTED_SERVICE', 4800000, 800000);
-  await record(c, 'out', big, 4000000, { gross_centimes: 4800000, certificate_ref: 'RAS-25' }, null, randomUUID(), '2026-09-25');
-  // Sept 10, entered after: MAD 2,400 alone that day, so small and no RAS (Sept 25 is not in its history).
-  const small = await bill(c, 'LISTED_SERVICE', 240000, 40000);
-  const s10 = await record(c, 'out', small, 240000, {}, null, randomUUID(), '2026-09-10');
-  expect(await fact(s10)).toMatchObject({ ras: 0, net: 240000 });
-  // October: a small one frozen at zero RAS on Oct 20, then a MAD 48,000 registration backdated to Oct 5.
-  const later = await bill(c, 'LISTED_SERVICE', 240000, 40000, '2026-10-01');
-  const o20 = await record(c, 'out', later, 240000, {}, null, randomUUID(), '2026-10-20');
-  expect(await fact(o20)).toMatchObject({ ras: 0 });
-  const across = await bill(c, 'LISTED_SERVICE', 4800000, 800000, '2026-10-01');
+  const small = await bill(c, 'LISTED_SERVICE', 240000, 40000, '2026-10-01');
+  const s20 = await record(c, 'out', small, 240000, {}, null, randomUUID(), '2026-10-20');
+  expect(await fact(s20)).toMatchObject({ ras: 0 }); // small: MAD 2,400 registered this month
+  const r1 = await bill(c, 'LISTED_SERVICE', 2400000, 400000, '2026-10-01');
+  await record(c, 'out', r1, 2000000, { gross_centimes: 2400000, certificate_ref: 'RAS-R1' }, null, randomUUID(), '2026-10-05');
+  const r2 = await bill(c, 'LISTED_SERVICE', 2400000, 400000, '2026-10-01');
+  // Chronologically Oct 20 would carry MAD 400 RAS (MAD 50,400 registered): its frozen zero must not stand.
   await expect(
-    record(c, 'out', across, 4000000, { gross_centimes: 4800000, certificate_ref: 'RAS-05' }, null, randomUUID(), '2026-10-05'),
+    record(c, 'out', r2, 2000000, { gross_centimes: 2400000, certificate_ref: 'RAS-R2' }, null, randomUUID(), '2026-10-06'),
   ).rejects.toThrow('backdated_settlement');
+  expect(await fact(s20)).toMatchObject({ ras: 0 });
   await expectLedgerClean(db, c.as('owner'));
 });
 
-it('1b: an earlier cash advance already counted may be allocated; RAW_AGRI on it, or a new earlier cash payment, is refused', async () => {
-  const { c, box } = await company();
-  const first = await advance(c, box, 1000, '2026-09-02');
-  const second = await advance(c, box, 1000, '2026-09-03');
-  const x = await bill(c, 'GOODS', 120000, 20000);
-  await record(c, 'out', x, 1000, {}, box, randomUUID(), '2026-09-05'); // frozen with both advances counted
-  const y = await bill(c, 'GOODS', 120000, 20000);
-  await expect(allocateNoted(c, 'out', first, y, 1000)).resolves.toHaveLength(1);
-  const z = await bill(c, 'GOODS', 120000, 20000);
-  await expect(
-    allocateNoted(c, 'out', second, z, 1000, { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7', between_traders: false }),
-  ).rejects.toThrow('backdated_settlement');
-  await expect(advance(c, box, 1000, '2026-09-04')).rejects.toThrow('backdated_settlement');
-  await expectLedgerClean(db, c.as('owner'));
-});
-
-it('1b: installments in date order within a month are fine; an earlier month entered after a later one is refused', async () => {
+it('R3-2: an installment that moves a registration earlier in the month counts the document once', async () => {
   const { c } = await company();
-  const goods = await bill(c);
-  await record(c, 'out', goods, 300000, {}, null, randomUUID(), '2026-09-05');
-  await expect(record(c, 'out', goods, 300000, {}, null, randomUUID(), '2026-09-02')).resolves.toBeTruthy();
-  // Two MAD 120.03 works installments: the first entered carries the rounding centime (20.01).
-  const works = await bill(c, 'EQUIPMENT_WORKS', 24006, 4001);
-  const oct = await record(c, 'out', works, 10002, { gross_centimes: 12003, certificate_ref: 'RAS-OCT' }, null, randomUUID(), '2026-10-02');
-  expect(await fact(oct)).toMatchObject({ ras: 2001 });
-  await expect(
-    record(c, 'out', works, 10003, { gross_centimes: 12003, certificate_ref: 'RAS-SEP' }, null, randomUUID(), '2026-09-20'),
-  ).rejects.toThrow('backdated_settlement');
+  await owner(c, "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,NULL)", [c.p.supplier]);
+  const big = await bill(c, 'LISTED_SERVICE', 2400000, 400000, '2026-10-01');
+  await record(c, 'out', big, 1000000, { gross_centimes: 1200000, certificate_ref: 'RAS-15' }, null, randomUUID(), '2026-10-15');
+  const small = await bill(c, 'LISTED_SERVICE', 240000, 40000, '2026-10-01');
+  const s20 = await record(c, 'out', small, 240000, {}, null, randomUUID(), '2026-10-20');
+  expect(await fact(s20)).toMatchObject({ ras: 0 }); // MAD 26,400 registered by Oct 20
+  // The second half dated Oct 5: the document now registers on Oct 5, still MAD 26,400 by Oct 20.
+  const p5 = await record(c, 'out', big, 1000000, { gross_centimes: 1200000, certificate_ref: 'RAS-05' }, null, randomUUID(), '2026-10-05');
+  expect(await fact(p5)).toMatchObject({ ras: 200000, net: 1000000 });
   await expectLedgerClean(db, c.as('owner'));
+});
+
+it('R3-3/4: cash backdating is refused only when a frozen later result would change', async () => {
+  const { c, box } = await company();
+  // Harmless: MAD 10 on Sep 5 frozen, then a MAD 10 advance dated Sep 4 (both limits have room).
+  const sep5 = await record(c, 'out', await bill(c, 'GOODS', 120000, 20000), 1000, {}, box, randomUUID(), '2026-09-05');
+  await expect(advance(c, box, 1000, '2026-09-04')).resolves.toBeTruthy();
+  expect(await lost(sep5)).toMatchObject({ eligible: 1000, lost: 0 });
+  // MAD 45,000 counted in October; a MAD 5,000 payment on Oct 15 keeps MAD 833.33 recoverable.
+  await fortyFiveThousand(c, box);
+  const vatBill = () => bill(c, 'GOODS', 500000, 83333, '2026-10-01');
+  const oct15 = await record(c, 'out', await vatBill(), 500000, {}, box, randomUUID(), '2026-10-15');
+  expect(await lost(oct15)).toMatchObject({ eligible: 500000, recovered: 83333, lost: 0 });
+  // A backdated MAD 5,000 advance would make that zero: refused.
+  await expect(advance(c, box, 500000, '2026-10-10')).rejects.toThrow('backdated_settlement');
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('R3-3/4: a counted advance may be allocated in any order; classifying it RAW_AGRI after a later payment used the room is refused', async () => {
+  const { c, box } = await company();
+  await fortyFiveThousand(c, box);
+  const oct10 = await advance(c, box, 500000, '2026-10-10');
+  const oct15 = await record(c, 'out', await bill(c, 'GOODS', 500000, 83333, '2026-10-01'), 500000, {}, box, randomUUID(), '2026-10-15');
+  expect(await lost(oct15)).toMatchObject({ eligible: 0, lost: 83333 });
+  // RAW_AGRI would take the Oct 10 cash out of the limit and make Oct 15 fully recoverable.
+  await expect(
+    allocateNoted(c, 'out', oct10, await bill(c, 'GOODS', 500000, 83333, '2026-10-01'), 500000,
+      { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7', between_traders: false }),
+  ).rejects.toThrow('backdated_settlement');
+  // An ordinary allocation counts the same cash: accepted, Oct 15 unchanged.
+  await expect(allocateNoted(c, 'out', oct10, await bill(c, 'GOODS', 500000, 83333, '2026-10-01'), 500000)).resolves.toHaveLength(1);
+  expect(await lost(oct15)).toMatchObject({ eligible: 0, lost: 83333 });
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('R3-5: installments are refused out of date order only when the rounding would move', async () => {
+  const { c } = await company();
+  // Exact: MAD 1,200 goods installments carry MAD 200 VAT whatever the order, across Sep/Oct.
+  const goods = await bill(c, 'GOODS', 240000, 40000);
+  const oct = await record(c, 'out', goods, 120000, {}, null, randomUUID(), '2026-10-02');
+  const sep = await record(c, 'out', goods, 120000, {}, null, randomUUID(), '2026-09-20');
+  expect(await vatOf(oct)).toBe(20000);
+  expect(await vatOf(sep)).toBe(20000);
+  // Two MAD 120.03 works installments in September, Sep 20 entered first: in date order Sep 10
+  // carries the 20.01 centime, so entering it second would move a centime between certificates.
+  const works = await bill(c, 'EQUIPMENT_WORKS', 24006, 4001);
+  const s20 = await record(c, 'out', works, 10002, { gross_centimes: 12003, certificate_ref: 'RAS-20' }, null, randomUUID(), '2026-09-20');
+  expect(await fact(s20)).toMatchObject({ ras: 2001 });
+  await expect(
+    record(c, 'out', works, 10002, { gross_centimes: 12003, certificate_ref: 'RAS-10' }, null, randomUUID(), '2026-09-10'),
+  ).rejects.toThrow('backdated_settlement');
+  // In date order it is accepted and the second carries 20.00.
+  const s25 = await record(c, 'out', works, 10003, { gross_centimes: 12003, certificate_ref: 'RAS-25' }, null, randomUUID(), '2026-09-25');
+  expect(await fact(s25)).toMatchObject({ ras: 2000 });
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('R3-6: a payment recorded before the warnings table answers unknown on retry, never a later allocation\'s flag', async () => {
+  const { c, box } = await company(false);
+  const event = randomUUID();
+  // The pre-upgrade write: the plain function, nothing saved for the event.
+  const [adv] = await owner<{ id: string }>(c, "SELECT app.record_supplier_payment_once($1,$2,'cash',100,$3::date,'{}',$4,'[]')::text AS id",
+    [event, c.p.supplier, date, box]);
+  const applied = randomUUID();
+  await allocateNoted(c, 'out', adv!.id, await bill(c, 'GOODS', 2400000, 400000), 100, {}, applied);
+  expect(await warning(c, applied)).toBe(true);
+  const [again] = await owner<{ id: string }>(c, "SELECT app.record_supplier_payment_noted($1,$2,'cash',100,$3::date,'{}',$4,'[]')::text AS id",
+    [event, c.p.supplier, date, box]);
+  expect(again!.id).toBe(adv!.id);
+  expect(await warning(c, event)).toBeNull();
 });
 
 it('1a: the Art. 193 flag of each write is saved once: customer receipt, supplier payment and advance allocation, stable on retry', async () => {
@@ -776,6 +837,6 @@ it('1a: the Art. 193 flag of each write is saved once: customer receipt, supplie
   ]);
   expect(await warning(c, plain)).toBe(false);
   expect(
-    (await db.asUser(c.as('finance'), (q) => q<{ w: boolean }>('SELECT art_193_warning AS w FROM app.payment_write_warning($1)', [receipt])))[0]!.w,
-  ).toBe(false);
+    (await db.asUser(c.as('finance'), (q) => q<{ w: boolean | null }>('SELECT art_193_warning AS w FROM app.payment_write_warning($1)', [receipt])))[0]!.w,
+  ).toBeNull();
 });

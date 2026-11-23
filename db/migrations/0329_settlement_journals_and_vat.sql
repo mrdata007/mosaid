@@ -1172,12 +1172,14 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
 -- Ledger off, a large cash settlement is not refused under Art. 193; the person who records it
 -- still has to see the warning. Each money write (customer or supplier payment, allocation)
 -- saves the flag once, keyed by its client event: a retry answers the value of the original
--- write, whatever was released or allocated since. The write ops keep answering { id } so a
--- browser built before this change still accepts the answer; the flag is read by its own op.
+-- write, whatever was released or allocated since. A write whose event already existed (a retry,
+-- or a payment recorded before this table) saves NULL: unknown, never derived from later rows.
+-- The write ops keep answering { id } so a browser built before this change still accepts the
+-- answer; the flag is read by its own op.
 CREATE TABLE IF NOT EXISTS public.cgi_write_warnings (
   company_id      uuid NOT NULL REFERENCES public.companies (id),
   client_event_id uuid NOT NULL,
-  art_193         boolean NOT NULL,
+  art_193         boolean,
   created_at      timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (company_id, client_event_id)
 );
@@ -1188,15 +1190,26 @@ DROP POLICY IF EXISTS cgi_write_warnings_company ON public.cgi_write_warnings;
 CREATE POLICY cgi_write_warnings_company ON public.cgi_write_warnings FOR ALL TO app_owner
   USING (company_id = (SELECT app.current_company_id())) WITH CHECK (company_id = (SELECT app.current_company_id()));
 REVOKE ALL ON public.cgi_write_warnings FROM PUBLIC;
+ALTER TABLE public.cgi_write_warnings ALTER COLUMN art_193 DROP NOT NULL;
+-- An earlier preview of this change answered the flag from the write itself.
+DROP FUNCTION IF EXISTS app.record_supplier_payment_warned(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb);
 
--- First write only (ON CONFLICT keeps the original). p_allocation: the one allocation the event
--- made; otherwise every allocation of the payment, all made by this event on its first write.
-CREATE OR REPLACE FUNCTION app._cgi_note_warning(p_event uuid, p_payment uuid, p_allocation uuid) RETURNS void
+CREATE OR REPLACE FUNCTION app._cgi_event_known(p_event uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.client_events e WHERE e.company_id = app.current_company_id() AND e.client_event_id = p_event)
+$$;
+
+-- p_first: the event did not exist before this call, so every allocation read here was made by it
+-- (p_allocation: the one it made; otherwise all of the payment's). Otherwise unknown (NULL): the
+-- aggregate row is still written, with NULL.
+-- ON CONFLICT keeps the value saved by the original write.
+CREATE OR REPLACE FUNCTION app._cgi_note_warning(p_event uuid, p_payment uuid, p_allocation uuid, p_first boolean) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   INSERT INTO public.cgi_write_warnings (company_id, client_event_id, art_193)
-  SELECT app.current_company_id(), p_event, coalesce(bool_or(coalesce((a.fiscal_evidence->>'art_193_warning')::boolean,false)),false)
+  SELECT app.current_company_id(), p_event,
+         CASE WHEN p_first THEN coalesce(bool_or(coalesce((a.fiscal_evidence->>'art_193_warning')::boolean,false)),false) END
     FROM public.payment_allocations a
-   WHERE a.company_id = app.current_company_id()
+   WHERE p_first AND a.company_id = app.current_company_id()
      AND (a.id = p_allocation OR (p_allocation IS NULL AND a.payment_id = p_payment AND a.released_at IS NULL))
   ON CONFLICT (company_id, client_event_id) DO NOTHING
 $$;
@@ -1204,44 +1217,47 @@ $$;
 CREATE OR REPLACE FUNCTION app.record_customer_payment_noted(p_event uuid, p_customer uuid, p_method app.payment_method, p_amount bigint,
   p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
-  DECLARE v uuid;
+  DECLARE v uuid; first boolean := NOT app._cgi_event_known(p_event);
   BEGIN
     v := app.record_customer_payment_once(p_event, p_customer, p_method, p_amount, p_paid_on, p_instrument, p_register, p_allocations);
-    PERFORM app._cgi_note_warning(p_event, v, NULL);
+    PERFORM app._cgi_note_warning(p_event, v, NULL, first);
     RETURN v;
   END $$;
 
 CREATE OR REPLACE FUNCTION app.record_supplier_payment_noted(p_event uuid, p_supplier uuid, p_method app.payment_method, p_amount bigint,
   p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
-  DECLARE v uuid;
+  DECLARE v uuid; first boolean := NOT app._cgi_event_known(p_event);
   BEGIN
     v := app.record_supplier_payment_once(p_event, p_supplier, p_method, p_amount, p_paid_on, p_instrument, p_register, p_allocations);
-    PERFORM app._cgi_note_warning(p_event, v, NULL);
+    PERFORM app._cgi_note_warning(p_event, v, NULL, first);
     RETURN v;
   END $$;
 
 CREATE OR REPLACE FUNCTION app.allocate_payment_noted(p_event uuid, p_direction text, p_payment uuid, p_document uuid, p_amount bigint, p_fiscal jsonb)
   RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
-  DECLARE v uuid;
+  DECLARE v uuid; first boolean := NOT app._cgi_event_known(p_event);
   BEGIN
     v := app.allocate_payment_once(p_event, p_direction, p_payment, p_document, p_amount, p_fiscal);
-    PERFORM app._cgi_note_warning(p_event, NULL, v);
+    PERFORM app._cgi_note_warning(p_event, NULL, v, first);
     RETURN v;
   END $$;
 
--- The saved flag of one of the caller's own money writes (false when none was saved).
+-- The saved flag of one of the caller's own money writes (NULL: unknown or none saved).
 CREATE OR REPLACE FUNCTION app.payment_write_warning(p_event uuid) RETURNS TABLE (art_193_warning boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   BEGIN
     PERFORM app.require_any_permission(ARRAY['payments.record', 'supplier_payments.record']);
-    RETURN QUERY SELECT coalesce((SELECT w.art_193 FROM public.cgi_write_warnings w
+    RETURN QUERY SELECT (SELECT w.art_193 FROM public.cgi_write_warnings w
       JOIN public.client_events e ON (e.company_id, e.client_event_id) = (w.company_id, w.client_event_id)
-     WHERE w.company_id = app.current_company_id() AND w.client_event_id = p_event AND e.user_id = app.current_user_id()), false);
+     WHERE w.company_id = app.current_company_id() AND w.client_event_id = p_event AND e.user_id = app.current_user_id());
   END $$;
 
-ALTER FUNCTION app._cgi_note_warning(uuid, uuid, uuid) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._cgi_note_warning(uuid, uuid, uuid) FROM PUBLIC;
+DROP FUNCTION IF EXISTS app._cgi_note_warning(uuid, uuid, uuid);
+ALTER FUNCTION app._cgi_note_warning(uuid, uuid, uuid, boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_note_warning(uuid, uuid, uuid, boolean) FROM PUBLIC;
+ALTER FUNCTION app._cgi_event_known(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_event_known(uuid) FROM PUBLIC;
 ALTER FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) TO app_user;
