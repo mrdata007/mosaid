@@ -2635,6 +2635,145 @@ html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primar
   }
 }
 
+/* ============================================================================
+   Marchés, Vérification, Inbox, Paramètres & Abonnement Polish (SCREEN-025..033)
+   ============================================================================ */
+
+/* Ensure every .o-field__input across the app (including Marchés, Vérification, Settings) has a visible border */
+[data-customer] :is(.o-field__input, .o-m2o__input, .o-date__input) {
+  min-block-size: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--design-rule);
+  border-radius: 8px;
+  background: var(--design-sheet);
+  color: var(--design-ink);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+[data-customer] :is(.o-field__input, .o-m2o__input, .o-date__input):hover:not(:disabled) {
+  border-color: var(--design-edge);
+}
+[data-customer] :is(.o-field__input, .o-m2o__input, .o-date__input):focus {
+  border-color: var(--design-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--design-accent) 18%, transparent);
+  outline: none;
+}
+
+/* Marchés overview banner aligned flush with control panel */
+[data-customer] .tender-overview {
+  margin: 0 0 var(--mo-s-4);
+}
+[data-customer] .tender-workboard .o-dragboard {
+  padding: 0 0 var(--mo-s-5);
+}
+
+/* Paramètres language toggle & activity edit buttons */
+[data-customer] .mo-lang__btn {
+  border-radius: 8px;
+  min-block-size: 36px;
+}
+
+/* Abonnement offers page: rounded cards, Outfit headings, crisp padding */
+[data-customer] .o-offers {
+  padding: var(--mo-s-4) 0 var(--mo-s-7);
+}
+[data-customer] .o-offers__title,
+[data-customer] .o-offer__name {
+  font-family: Outfit, var(--design-font);
+  font-weight: 800;
+}
+[data-customer] :lang(ar) :is(.o-offers__title, .o-offer__name) {
+  font-family: var(--design-font);
+  font-weight: 700;
+}
+[data-customer] .o-offer {
+  border: 1px solid var(--design-rule);
+  border-block-start-width: 4px;
+  border-radius: var(--design-card-radius);
+  overflow: hidden;
+  box-shadow: none;
+}
+[data-customer] .o-offers__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+@media (width < 48em) {
+  [data-customer] :is(.o-field__input, .o-m2o__input, .o-date__input) {
+    min-block-size: var(--design-hit);
+  }
+  [data-customer] .o-inbox__filter,
+  [data-customer] .mo-activity-types__edit,
+  [data-customer] .o-offers__back {
+    min-inline-size: var(--design-hit);
+    min-block-size: var(--design-hit);
+  }
+  [data-customer] .tender-overview {
+    margin: 0 0 var(--mo-s-3);
+  }
+}
+
+/* ============================================================================
+   Profile Page (/profil) Card Layout Fix (SCREEN-033)
+   ============================================================================ */
+[data-customer] .mo-profile__box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--mo-s-3);
+  padding: var(--mo-s-5);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .mo-profile__box .o-settings__title {
+  margin: 0;
+  font-family: Outfit, var(--design-font);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--design-ink);
+}
+[data-customer] :lang(ar) .mo-profile__box .o-settings__title {
+  font-family: var(--design-font);
+}
+[data-customer] .mo-profile__box :is(.o-settings__desc, .mo-profile__current) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--design-muted);
+}
+[data-customer] .mo-profile__box .mo-profile__current {
+  color: var(--design-ink);
+  font-weight: 500;
+}
+[data-customer] .mo-profile__box .mo-auth__form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--mo-s-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+[data-customer] .mo-profile__box .mo-auth__form label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--design-muted);
+}
+[data-customer] .mo-profile__box .mo-auth__input {
+  inline-size: 100%;
+}
+[data-customer] .mo-profile__box .o-btn--primary {
+  align-self: flex-start;
+}
+[data-customer] .o-settings__boxes:has(.mo-profile__box) {
+  gap: var(--mo-s-4);
+  padding: var(--mo-s-4) 0 var(--mo-s-7);
+}
+
+
+
 
 
 

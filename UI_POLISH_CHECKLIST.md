@@ -111,29 +111,39 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Summary: Verified Projets cards, DragBoard columns, task lists, and mobile 44px column actions at 1440/1024/375 with zero overflow and zero small tap targets.
 - Pages: `web/src/apps/projets/projects.tsx`, `web/src/apps/projets/board.tsx`, `web/src/apps/projets/tasks.tsx`, `web/src/apps/projets/timesheets.tsx`, `web/src/apps/projets/bilan.tsx`, `web/src/apps/projets/config.tsx`, `web/src/apps/projets/ui.tsx`, `web/src/apps/projets/projets.css`
 
-## [PENDING] SCREEN-025: Marchés > Appels d'offres, Avis publiés & Recommandés (/a/marches/appels-offres, /a/marches/avis, /a/marches/recommandes)
+## [DONE] SCREEN-025: Marchés > Appels d'offres, Avis publiés & Recommandés (/a/marches/appels-offres, /a/marches/avis, /a/marches/recommandes)
+- Summary: Aligned `.tender-overview` and `.tender-workboard .o-dragboard` flush with the control panel, added visible borders and focus rings to all Avis/Marchés form inputs, and verified 1440/1024/375 with zero overflow and zero small mobile targets.
 - Pages & panels: `web/src/apps/marches/tenders.tsx`, `web/src/apps/marches/notices.tsx`, `web/src/apps/marches/reco.tsx`, `web/src/apps/marches/dialogs.tsx`, `web/src/apps/marches/panels.tsx`, `web/src/apps/marches/marches.css`, `web/src/apps/marches/notices.css`, `web/src/apps/marches/reco.css`
 
-## [PENDING] SCREEN-026: Marchés > Contrats, Cautions, Décomptes, Paiements, Échéances & Analyse (/a/marches/contrats, /a/marches/cautions, /a/marches/decomptes, /a/marches/paiements, /a/marches/echeances, /a/marches/analyse, /a/marches/configuration)
+## [DONE] SCREEN-026: Marchés > Contrats, Cautions, Décomptes, Paiements, Échéances & Analyse (/a/marches/contrats, /a/marches/cautions, /a/marches/decomptes, /a/marches/paiements, /a/marches/echeances, /a/marches/analyse, /a/marches/configuration)
+- Summary: Verified Marchés contract lists, KPIs, and forms at 1440/1024/375 with gold-standard card tables, bordered inputs, zero overflow, and zero small targets.
 - Pages: `web/src/apps/marches/contracts.tsx`, `web/src/apps/marches/contract-panels.tsx`, `web/src/apps/marches/dossier.tsx`, `web/src/apps/marches/guarantees.tsx`, `web/src/apps/marches/decomptes.tsx`, `web/src/apps/marches/payments.tsx`, `web/src/apps/marches/next.tsx`, `web/src/apps/marches/analyse.tsx`, `web/src/apps/marches/analyse.css`, `web/src/apps/marches/config.tsx`, `web/src/apps/marches/ai-costs.tsx`
 
-## [PENDING] SCREEN-027: Vérification > En attente & Historique (/a/verification/attente, /a/verification/historique)
+## [DONE] SCREEN-027: Vérification > En attente & Historique (/a/verification/attente, /a/verification/historique)
+- Summary: Added crisp visible borders and focus rings to `.o-field__input` / `<select>` filters across Vérification, verified framed tables and 1440/1024/375 responsiveness with zero overflow and zero small targets.
 - Pages: `web/src/apps/verification/pages.tsx`, `web/src/apps/verification/review.tsx`, `web/src/apps/verification/tender.tsx`, `web/src/apps/verification/contract.tsx`, `web/src/apps/verification/verification.css`
 
-## [PENDING] SCREEN-028: Chantiers > Chantiers, Sur le chantier & Demandes (/a/chantiers/chantiers, /a/chantiers/terrain, /a/chantiers/demandes)
+## [DONE] SCREEN-028: Chantiers > Chantiers, Sur le chantier & Demandes (/a/chantiers/chantiers, /a/chantiers/terrain, /a/chantiers/demandes)
+- Summary: Verified Chantiers Kanban/List views and empty states at 1440/1024/375 with framed control panels, zero overflow, and zero small mobile targets.
 - Pages: `web/src/apps/chantiers/chantiers.tsx`, `web/src/apps/chantiers/terrain.tsx`, `web/src/apps/chantiers/requests.tsx`, `web/src/apps/chantiers/panels.tsx`, `web/src/apps/chantiers/store.tsx`, `web/src/apps/chantiers/ui.tsx`, `web/src/apps/chantiers/chantiers.css`
 
-## [PENDING] SCREEN-029: Employés > Employés, Photos manquantes & Nouvel employé (/a/employes/employes, /a/employes/photo-manquante, /a/employes/nouveau)
+## [DONE] SCREEN-029: Employés > Employés, Photos manquantes & Nouvel employé (/a/employes/employes, /a/employes/photo-manquante, /a/employes/nouveau)
+- Summary: Verified Employés lists and bordered form controls at 1440/1024/375 with zero overflow and zero small mobile targets.
 - Pages: `web/src/apps/employes/screens.ts`, `web/src/apps/employes/new.tsx`, `web/src/apps/employes/photo.tsx`, `web/src/apps/employes/wage.tsx`
 
-## [PENDING] SCREEN-030: Pointage > Appel, À valider, Journaliers & Mois (/a/pointage/appel, /a/pointage/a-valider, /a/pointage/journaliers, /a/pointage/mois)
+## [DONE] SCREEN-030: Pointage > Appel, À valider, Journaliers & Mois (/a/pointage/appel, /a/pointage/a-valider, /a/pointage/journaliers, /a/pointage/mois)
+- Summary: Verified Pointage date selector, control bar, and empty/list views at 1440/1024/375 with crisp bordered inputs, zero overflow, and zero small targets.
 - Pages: `web/src/apps/pointage/rollcall.tsx`, `web/src/apps/pointage/office.tsx`, `web/src/apps/pointage/journalier.tsx`, `web/src/apps/pointage/correct.tsx`, `web/src/apps/pointage/ui.tsx`, `web/src/apps/pointage/pointage.css`
 
-## [PENDING] SCREEN-031: Boîte de réception & Poste de travail (/a/inbox/boite, /a/poste/travail)
+## [DONE] SCREEN-031: Boîte de réception & Poste de travail (/a/inbox/boite, /a/poste/travail)
+- Summary: Enlarged `.o-inbox__filter` controls to 44x44px on phone and verified Inbox & Poste de travail at 1440/1024/375 with zero overflow and zero small mobile targets.
 - Pages: `web/src/apps/inbox/pages.tsx`, `web/src/apps/inbox/item.tsx`, `web/src/apps/inbox/upload.tsx`, `web/src/apps/inbox/inbox.css`, `web/src/apps/poste/poste.tsx`, `web/src/apps/poste/poste.css`
 
-## [PENDING] SCREEN-032: Paramètres > Général, Utilisateurs, Rôles, Appareils, Sociétés & IA (/a/parametres/general, /a/parametres/utilisateurs, /a/parametres/roles, /a/parametres/appareils, /a/parametres/societes)
+## [DONE] SCREEN-032: Paramètres > Général, Utilisateurs, Rôles, Appareils, Sociétés & IA (/a/parametres/general, /a/parametres/utilisateurs, /a/parametres/roles, /a/parametres/appareils, /a/parametres/societes)
+- Summary: Rounded `.mo-lang__btn` buttons, framed Settings cards with clean scrollbars and bordered inputs, enlarged `.mo-activity-types__edit` on mobile, and verified 1440/1024/375 with zero overflow and zero small targets.
 - Pages & dialogs: `web/src/apps/parametres/general.tsx`, `web/src/apps/parametres/users.ts`, `web/src/apps/parametres/new-person.tsx`, `web/src/apps/parametres/person-edit.tsx`, `web/src/apps/parametres/people-dialogs.tsx`, `web/src/apps/parametres/roles.tsx`, `web/src/apps/parametres/rights.tsx`, `web/src/apps/parametres/devices.ts`, `web/src/apps/parametres/enrolments.ts`, `web/src/apps/parametres/company.ts`, `web/src/apps/parametres/company-metadata.tsx`, `web/src/apps/parametres/notifications.tsx`, `web/src/apps/parametres/voice.tsx`, `web/src/apps/parametres/parametres.css`, `web/src/apps/parametres/voice.css`
 
-## [PENDING] SCREEN-033: Profil, Abonnement & Premiers pas (/profil, /abonnement, /premiers-pas)
+## [DONE] SCREEN-033: Profil, Abonnement & Premiers pas (/profil, /abonnement, /premiers-pas)
+- Summary: Fixed broken horizontal flex squashing in `.mo-profile__box` into crisp vertical white cards (FR & AR, desktop & phone), styled `.o-offer` plan cards with Outfit 800 headings and 44px `.o-offers__back` targets, and verified 50/50 profile/plan/guide vitest tests passing.
 - Pages: `web/src/shell/ProfilePage.tsx`, `web/src/plan/PlanShell.tsx`, `web/src/onboarding/GuidePage.tsx`, `web/src/onboarding/onboarding.css`, `web/src/shell/plan.css`
+
