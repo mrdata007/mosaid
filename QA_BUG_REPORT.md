@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 37 open · 3 fixed · 3 blocked.
+Bug dispositions: 36 open · 3 fixed · 4 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -136,7 +136,7 @@ Blocked Notes: The local owner reproduced the 409. The settings page identified 
 
 <a id="bug-007"></a>
 
-## [OPEN] BUG-007: An HTTP error was observed during invoice posting
+## [BLOCKED] BUG-007: An HTTP error was observed during invoice posting
 
 **Screen** ventes/factures
 
@@ -150,6 +150,8 @@ Blocked Notes: The local owner reproduced the 409. The settings page identified 
 **Actual** locator.waitFor: Timeout 8000ms exceeded.
 
 **Network and console** POST /v1/op/invoices.post 409 | Failed to load resource: the server responded with a status of 409 (Conflict)
+
+Blocked Notes: Reproduced on a saved MAD 120 draft for a second local customer. Posting returned 409 and offered Demander la vérification. The draft remained intact after reload. The positive, Checker-approved MAD 240 invoice is recorded in cross-module check 162.003. Removing the refusal would bypass required identity review.
 
 <a id="bug-008"></a>
 
