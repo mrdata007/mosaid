@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 36 open · 3 fixed · 4 blocked.
+Bug dispositions: 37 open · 3 fixed · 4 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -785,3 +785,20 @@ Blocked Notes: Reproduced on a saved MAD 120 draft for a second local customer. 
 **Actual** locator.waitFor: Timeout 3600ms exceeded.
 
 **Network and console** POST /v1/op/chantiers.get 403 | Failed to load resource: the server responded with a status of 403 (Forbidden)
+
+<a id="bug-044"></a>
+
+## [OPEN] BUG-044: Supplier smart buttons overlap the save button on a long record name
+
+**Screen** Comptabilité / Fournisseurs / fiche
+
+**Steps to reproduce**
+
+1. Open a saved supplier with a long name, such as QA comptabilite-fournisseurs Érable & Fils, in a 1,280 px wide viewport.
+2. Edit the Ville field and click the center of Enregistrer manuellement.
+
+**Expected** A pointer click saves the edited city and the new value is visible on reload.
+
+**Actual** The save button is enabled and measures 26 px wide, but the middle section of the control panel covers its center. The save click does not reach the button.
+
+**Network and console** Playwright timed out: an SVG with class o-smart__icon in .o-cp__middle intercepted pointer events. Browser hit testing confirmed the overlap at 1,280 px.

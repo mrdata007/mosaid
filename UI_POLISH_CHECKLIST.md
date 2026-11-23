@@ -4,7 +4,7 @@ Worktree base `c050b80a`, branch `fix/qa-automated-fixes`. The master checklist 
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug queue: 43 open · 0 fixed · 0 blocked. Next open bug: BUG-001.
+Bug queue: 37 open · 3 fixed · 4 blocked. Next open bug: BUG-008.
 
 All inventory items have a recorded result.
 
@@ -182,6 +182,6 @@ All inventory items have a recorded result.
 
 The master checklist records the baseline for each action. The [bug report](QA_BUG_REPORT.md) records the reproduction, fix or blocker for each finding.
 
-Next open bug: BUG-001.
+Next open bug: BUG-008.
 
 Last recorded item: 156.010.
