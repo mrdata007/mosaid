@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 40 open · 2 fixed · 1 blocked.
+Bug dispositions: 39 open · 2 fixed · 2 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -74,7 +74,7 @@ Both new regression cases failed before the change. All 100 relevant tests, type
 
 <a id="bug-004"></a>
 
-## [OPEN] BUG-004: Arabic phone welcome shows Skip in the reduced-motion test
+## [BLOCKED] BUG-004: Arabic phone welcome shows Skip in the reduced-motion test
 
 **Screen** First sign-in welcome / Arabic production role
 
@@ -89,6 +89,8 @@ Both new regression cases failed before the change. All 100 relevant tests, type
 **Actual** The local real-API browser test found the dialog مرحباً، أمين, with a تخطّي (Skip) button. Its assertion for a focused متابعة button timed out.
 
 **Network and console** POST /v1/web/pin, /v1/web/login and /v1/op/onboarding.welcome_once returned 200. The browser observer recorded zero console errors in this test. Assertion at web/e2e/real-api/onboarding.spec.ts:324.
+
+Blocked Notes: A fresh local production user enrolled in Arabic at 320 × 740 with reduced motion. Playwright observed the focused متابعة button, zero running animations and a dismissed welcome after reload. The earlier Skip label reproduced only in the instrumented suite.
 
 <a id="bug-005"></a>
 
