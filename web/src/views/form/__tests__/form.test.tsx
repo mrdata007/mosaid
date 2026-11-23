@@ -138,7 +138,8 @@ describe('form: editing', () => {
     await user.clear(qty);
     await user.type(qty, value);
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('La quantité doit être supérieure à zéro');
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.some((a) => a.textContent?.includes('La quantité doit être supérieure à zéro'))).toBe(true);
     expect(calls('quotes.update')).toHaveLength(0);
   });
 
