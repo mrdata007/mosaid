@@ -7,7 +7,7 @@
 // A partner's name opens his record only when the person may open it (apps/links.ts).
 import { payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n, LOCALE } from '../../i18n';
 import { Money } from '../../i18n/Money';
@@ -330,7 +330,16 @@ export function RapportTaxes() {
   const a = useAction();
   const label = useLabel();
   const ids = useId();
-  const [period, setPeriod] = useState(thisMonth);
+  const [params, setParams] = useSearchParams();
+  const saved = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get('period') ?? '');
+  const year = saved ? parseYear(saved[1]!) : null;
+  const period = saved && year !== null ? { year, month: Number(saved[2]) } : thisMonth();
+  const setPeriod = (change: (current: Period) => Period) => {
+    const next = change(period);
+    const query = new URLSearchParams(params);
+    query.set('period', `${next.year}-${String(next.month).padStart(2, '0')}`);
+    setParams(query, { replace: true });
+  };
   const q = useOp(vatSummary, period, { keepPrevious: true });
   let body;
   if (q.isPending) body = <Loading rows={4} />;
