@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 10 open · 12 fixed · 22 blocked.
+Bug dispositions: 9 open · 12 fixed · 23 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -702,7 +702,7 @@ Blocked Notes: Selected Prioritaires on Toutes les tâches and found the active 
 
 <a id="bug-035"></a>
 
-## [OPEN] BUG-035: POST /v1/op/items.get 429 on Produits
+## [BLOCKED] BUG-035: POST /v1/op/items.get 429 on Produits
 
 **Screen** Fabrication / Produits (/a/fabrication/produits)
 
@@ -717,6 +717,8 @@ Blocked Notes: Selected Prioritaires on Toutes les tâches and found the active 
 **Actual** The browser observed an error during the interaction. POST /v1/op/items.get 429
 
 **Network and console** POST /v1/op/items.get 429 | POST /v1/op/stock.items 429 | POST /v1/op/plan.status 429 | POST /v1/op/me.permissions 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: Scheduled a dated activity on the saved product and found it after reload. The original 429 did not recur. A rate-limit change was not justified.
 
 <a id="bug-036"></a>
 
