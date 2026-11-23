@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 3 open · 13 fixed · 28 blocked.
+Bug dispositions: 2 open · 14 fixed · 28 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -841,7 +841,7 @@ Blocked Notes: The employees upload returned 200 on the paced local retest. Its 
 
 <a id="bug-042"></a>
 
-## [OPEN] BUG-042: A neighboring table cell intercepts clicks on the demo request conversion button
+## [FIXED] BUG-042: A neighboring table cell intercepts clicks on the demo request conversion button
 
 **Screen** Staff console / Demandes de démo
 
@@ -856,6 +856,10 @@ Blocked Notes: The employees upload returned 200 on the paced local retest. Its 
 **Actual** Playwright scrolled the enabled button into view, then reported an overlapping table cell intercepting the pointer click at 805, 1,280 and 1,440 px. Focusing the same action and pressing Enter opened the expected dialog.
 
 **Network and console** Playwright repeatedly reported “<td>…</td> intercepts pointer events”. The button measured 135 px wide. The pointer action made no conversion request and Chromium reported no JavaScript error.
+
+Fix Summary:
+The demo-request table now sizes columns to their contents, including the staff actions.
+Pointer clicks opened the conversion form at 805, 1,280 and 1,440 px. A 1,280 px click converted a synthetic request, and its company and installer appeared after reload with zero browser errors.
 
 <a id="bug-043"></a>
 

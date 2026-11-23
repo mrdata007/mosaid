@@ -148,11 +148,11 @@ export function DemoPage() {
         <Empty title={status ? t('demo.noMatch') : t('demo.empty')} help={status ? undefined : t('demo.emptyHelp')} />
       ) : (
         <div className="o-list__scroll" aria-busy={q.loading || undefined}>
-          <table className="o-list">
+          <table className="o-list mo-adm-demo-list">
             <thead>
               <tr>
                 <th>{t('demo.receivedAt')}</th>
-                <th className="mo-adm-grow">{t('demo.name')}</th>
+                <th>{t('demo.name')}</th>
                 <th>{t('demo.email')}</th>
                 <th>{t('demo.company')}</th>
                 <th>{t('demo.ice')}</th>
