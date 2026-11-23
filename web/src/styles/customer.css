@@ -2535,6 +2535,107 @@ html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primar
   }
 }
 
+/* ============================================================================
+   Inventaire, CRM DragBoard, Documents Drive & Projets Polish (SCREEN-016..024)
+   ============================================================================ */
+
+/* Inventaire operation cards & recent movements flush with control panel */
+[data-customer] .o-opcards {
+  padding: 0 0 var(--mo-s-4);
+  gap: var(--mo-s-4);
+}
+[data-customer] .o-opcard {
+  padding: var(--mo-s-5);
+  transition: border-color 120ms ease;
+}
+[data-customer] .o-opcard:hover {
+  border-color: var(--design-edge);
+}
+[data-customer] .o-opcard__title {
+  font-family: Outfit, var(--design-font);
+  font-weight: 700;
+}
+[data-customer] :lang(ar) .o-opcard__title {
+  font-family: var(--design-font);
+}
+[data-customer] .o-stock-recent {
+  margin: 0 0 var(--mo-s-5);
+  padding: var(--mo-s-5);
+}
+
+/* CRM & Projets DragBoard columns */
+[data-customer] .o-dragboard {
+  padding: 0 0 var(--mo-s-5);
+  gap: var(--mo-s-3);
+}
+[data-customer] .o-dragboard__column {
+  padding: var(--mo-s-3);
+  background: var(--design-inset);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+
+/* Documents Drive: harmonize inspector surface with light/dark customer theme */
+[data-customer] .o-docs {
+  --o-docs-ink: var(--design-inset);
+  --o-docs-ink-text: var(--design-ink);
+  --o-docs-ink-line: var(--design-rule);
+  --o-docs-ink-muted: var(--design-muted);
+  --o-docs-ink-field: var(--design-sheet);
+}
+[data-customer] .o-docs__body {
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+  overflow: hidden;
+  background: var(--design-sheet);
+  margin-block-end: var(--mo-s-5);
+}
+[data-customer] .o-docs__panel {
+  padding: var(--mo-s-3);
+}
+[data-customer] .o-docs__panel-header {
+  padding: var(--mo-s-3) var(--mo-s-2) var(--mo-s-2);
+  font-size: 12px;
+  color: var(--design-muted);
+  letter-spacing: 0.03em;
+}
+[data-customer] .o-docs__ws {
+  inline-size: 100%;
+  min-block-size: 34px;
+  padding: var(--mo-s-1) var(--mo-s-3);
+  border-radius: 6px;
+}
+[data-customer] .o-docs__inspector {
+  border-inline-start: 1px solid var(--design-rule);
+}
+
+@media (width < 48em) {
+  [data-customer] .design-heading .o-navbar__brand {
+    min-inline-size: var(--design-hit);
+  }
+  [data-customer] .o-crm-col__btn,
+  [data-customer] .o-pj-col__btn {
+    min-inline-size: var(--design-hit);
+    min-block-size: var(--design-hit);
+  }
+  [data-customer] .o-docs__ws {
+    min-block-size: var(--design-hit);
+  }
+  [data-customer] .o-docs__body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+  [data-customer] .o-docs__panel {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--design-rule);
+  }
+  [data-customer] .o-docs__inspector {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--design-rule);
+  }
+}
+
+
 
 
 

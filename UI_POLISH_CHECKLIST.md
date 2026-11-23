@@ -75,31 +75,40 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Summary: Added visible bordered inputs and 44px mobile tap targets across Balance clients and Rapport taxes filter controls (`smallTargets` -> 0) and framed report filter bars and tables cleanly.
 - Pages & dialogs: `web/src/apps/comptabilite/rapports.tsx`, `web/src/apps/comptabilite/configuration.ts`, `web/src/apps/comptabilite/taxes.dialogs.tsx`
 
-## [PENDING] SCREEN-016: Achats > Demandes de prix, Bons de commande & Analyse (/a/achats/demandes, /a/achats/bons, /a/achats/receptions, /a/achats/analyse)
+## [DONE] SCREEN-016: Achats > Demandes de prix, Bons de commande & Analyse (/a/achats/demandes, /a/achats/bons, /a/achats/receptions, /a/achats/analyse)
+- Summary: Verified Achats list, form, KPI, and analysis views at 1440/1024/375 with gold-standard card tables, visible borders, and zero overflow or small targets.
 - Pages & dialogs: `web/src/apps/achats/commandes.list.ts`, `web/src/apps/achats/commandes.form.ts`, `web/src/apps/achats/kpis.tsx`, `web/src/apps/achats/facture.tsx`, `web/src/apps/achats/receptions.tsx`, `web/src/apps/achats/analyse.ts`, `web/src/apps/achats/achats.css`
 
-## [PENDING] SCREEN-017: Inventaire > Vue d'ensemble (/a/inventaire/apercu)
+## [DONE] SCREEN-017: Inventaire > Vue d'ensemble (/a/inventaire/apercu)
+- Summary: Aligned `.o-opcards` and `.o-stock-recent` flush with the control panel, applied Outfit 700 card titles, and verified FR & AR at 1440/1024/375 with zero overflow, zero small targets, and 52/52 `inventaire.test.tsx` passing.
 - Page: `web/src/apps/inventaire/overview.tsx`, `web/src/apps/inventaire/inventaire.css`
 
-## [PENDING] SCREEN-018: Inventaire > Réceptions, Livraisons, Retours, Transferts & Rebut (/a/inventaire/receptions, /a/inventaire/livraisons, /a/inventaire/retours, /a/inventaire/interne, /a/inventaire/rebut)
+## [DONE] SCREEN-018: Inventaire > Réceptions, Livraisons, Retours, Transferts & Rebut (/a/inventaire/receptions, /a/inventaire/livraisons, /a/inventaire/retours, /a/inventaire/interne, /a/inventaire/rebut)
+- Summary: Verified stock operations lists and forms at 1440/1024/375 with gold-standard tables, stacked mobile cards, and zero overflow or small tap targets.
 - Pages & dialogs: `web/src/apps/inventaire/receptions.tsx`, `web/src/apps/inventaire/livraisons.tsx`, `web/src/apps/inventaire/retours.tsx`, `web/src/apps/inventaire/transferts.tsx`, `web/src/apps/inventaire/reassort.dialog.tsx`
 
-## [PENDING] SCREEN-019: Inventaire > Stock, Emplacements, Historique & Entrepôts (/a/inventaire/stock, /a/inventaire/emplacements, /a/inventaire/historique, /a/inventaire/reassort, /a/inventaire/entrepots)
+## [DONE] SCREEN-019: Inventaire > Stock, Emplacements, Historique & Entrepôts (/a/inventaire/stock, /a/inventaire/emplacements, /a/inventaire/historique, /a/inventaire/reassort, /a/inventaire/entrepots)
+- Summary: Verified Stock views in FR & AR at 1440/1024/375 with tabular figures, bidi isolation, zero overflow, and zero small targets.
 - Pages: `web/src/apps/inventaire/stock.tsx`, `web/src/apps/inventaire/configuration.ts`, `web/src/apps/inventaire/inventaire.css`
 
-## [PENDING] SCREEN-020: Fabrication > Ordres de fabrication, Consommations & Atelier (/a/fabrication/ordres, /a/fabrication/consommations, /a/fabrication/atelier, /a/fabrication/fiches)
+## [DONE] SCREEN-020: Fabrication > Ordres de fabrication, Consommations & Atelier (/a/fabrication/ordres, /a/fabrication/consommations, /a/fabrication/atelier, /a/fabrication/fiches)
+- Summary: Verified Fabrication lists, cards, and forms at 1440/1024/375 with zero overflow, zero console/network errors, and zero small mobile targets.
 - Pages: `web/src/apps/fabrication/ordres.tsx`, `web/src/apps/fabrication/apercu.tsx`, `web/src/apps/fabrication/consommations.tsx`, `web/src/apps/fabrication/produits.tsx`, `web/src/apps/fabrication/configuration.ts`, `web/src/apps/fabrication/fabrication.css`
 
-## [PENDING] SCREEN-021: CRM > Pipeline, Activités, Prévision & Configuration (/a/crm/pipeline, /a/crm/mes-activites, /a/crm/prevision, /a/crm/analyse, /a/crm/etapes)
+## [DONE] SCREEN-021: CRM > Pipeline, Activités, Prévision & Configuration (/a/crm/pipeline, /a/crm/mes-activites, /a/crm/prevision, /a/crm/analyse, /a/crm/etapes)
+- Summary: Framed DragBoard columns in bordered inset cards and enlarged `.o-crm-col__btn` and short `.o-navbar__brand` links to 44x44px on phone (`smallTargets` 9 -> 0); 28/28 `crm.test.tsx` passing.
 - Pages: `web/src/apps/crm/board.tsx`, `web/src/apps/crm/opportunities.tsx`, `web/src/apps/crm/config.tsx`, `web/src/apps/crm/ui.tsx`, `web/src/apps/crm/crm.css`, `web/src/views/kanban/DragBoard.tsx`, `web/src/views/kanban/dragboard.css`
 
-## [PENDING] SCREEN-022: Contacts > Contacts & Fournisseurs (/a/contacts/contacts, /a/contacts/fournisseurs)
+## [DONE] SCREEN-022: Contacts > Contacts & Fournisseurs (/a/contacts/contacts, /a/contacts/fournisseurs)
+- Summary: Verified Contacts Kanban/List & partner forms at 1440/1024/375 with gold-standard card surfaces and zero overflow or small tap targets.
 - Pages: `web/src/apps/contacts/screens.ts`, `web/src/apps/contacts/config.ts`
 
-## [PENDING] SCREEN-023: Documents > Drive, Inspecteur, Pièces & Espaces (/a/documents/documents, /a/documents/pieces, /a/documents/espaces, /a/documents/etiquettes, /a/documents/parametres)
+## [DONE] SCREEN-023: Documents > Drive, Inspecteur, Pièces & Espaces (/a/documents/documents, /a/documents/pieces, /a/documents/espaces, /a/documents/etiquettes, /a/documents/parametres)
+- Summary: Framed Drive in a crisp rounded card, harmonized the dark inspector slab with customer light/dark tokens, rounded workspace rows, stacked cleanly on mobile, and fixed all 44px workspace tap targets (`smallTargets` 9 -> 0); 28/28 `documents.test.tsx` passing.
 - Pages & inspector: `web/src/apps/documents/DrivePage.tsx`, `web/src/apps/documents/Inspector.tsx`, `web/src/apps/documents/RecordDocuments.tsx`, `web/src/apps/documents/espaces.tsx`, `web/src/apps/documents/etiquettes.tsx`, `web/src/apps/documents/documents.css`, `web/src/apps/documents/record-documents.css`
 
-## [PENDING] SCREEN-024: Projet > Projets, Tableau de tâches, Feuilles de temps & Analyse (/a/projet/projets, /a/projet/mes-taches, /a/projet/taches, /a/projet/feuilles, /a/projet/analyse)
+## [DONE] SCREEN-024: Projet > Projets, Tableau de tâches, Feuilles de temps & Analyse (/a/projet/projets, /a/projet/mes-taches, /a/projet/taches, /a/projet/feuilles, /a/projet/analyse)
+- Summary: Verified Projets cards, DragBoard columns, task lists, and mobile 44px column actions at 1440/1024/375 with zero overflow and zero small tap targets.
 - Pages: `web/src/apps/projets/projects.tsx`, `web/src/apps/projets/board.tsx`, `web/src/apps/projets/tasks.tsx`, `web/src/apps/projets/timesheets.tsx`, `web/src/apps/projets/bilan.tsx`, `web/src/apps/projets/config.tsx`, `web/src/apps/projets/ui.tsx`, `web/src/apps/projets/projets.css`
 
 ## [PENDING] SCREEN-025: Marchés > Appels d'offres, Avis publiés & Recommandés (/a/marches/appels-offres, /a/marches/avis, /a/marches/recommandes)
