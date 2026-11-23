@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 21 open · 8 fixed · 15 blocked.
+Bug dispositions: 20 open · 8 fixed · 16 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -479,7 +479,7 @@ Blocked Notes: Navigated through the inventory menu to Deliveries and reopened t
 
 <a id="bug-024"></a>
 
-## [OPEN] BUG-024: POST /v1/op/plan.status 429 on Réassort
+## [BLOCKED] BUG-024: POST /v1/op/plan.status 429 on Réassort
 
 **Screen** Inventaire / Réassort (/a/inventaire/reassort)
 
@@ -494,6 +494,8 @@ Blocked Notes: Navigated through the inventory menu to Deliveries and reopened t
 **Actual** The browser observed an error during the interaction. POST /v1/op/plan.status 429
 
 **Network and console** POST /v1/op/plan.status 429 | POST /v1/op/me.permissions 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: The replenishment list contained no testable records. The original 429 did not recur at normal interaction speed. No rate-limit change was justified.
 
 <a id="bug-025"></a>
 
