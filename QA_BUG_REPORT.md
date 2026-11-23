@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 9 open · 12 fixed · 23 blocked.
+Bug dispositions: 8 open · 12 fixed · 24 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -722,7 +722,7 @@ Blocked Notes: Scheduled a dated activity on the saved product and found it afte
 
 <a id="bug-036"></a>
 
-## [OPEN] BUG-036: POST /v1/op/plan.status 429 on Mes tâches
+## [BLOCKED] BUG-036: POST /v1/op/plan.status 429 on Mes tâches
 
 **Screen** Projet / Mes tâches (/a/projet/mes-taches)
 
@@ -737,6 +737,8 @@ Blocked Notes: Scheduled a dated activity on the saved product and found it afte
 **Actual** The browser observed an error during the interaction. POST /v1/op/plan.status 429
 
 **Network and console** POST /v1/op/plan.status 429 | POST /v1/op/me.permissions 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: A paced attempt opened the local list. The list did not yield a record with the required chatter controls. The original 429 did not recur. A rate-limit change was not justified.
 
 <a id="bug-037"></a>
 
