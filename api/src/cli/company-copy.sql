@@ -15,24 +15,32 @@ CREATE OR REPLACE FUNCTION pg_temp.copy_id(original uuid) RETURNS uuid LANGUAGE 
          placing '8' from 13 for 1) placing '8' from 17 for 1)::uuid END
 $$;
 
-CREATE OR REPLACE FUNCTION pg_temp.copy_contact(value text, email boolean) RETURNS text LANGUAGE plpgsql VOLATILE STRICT AS $$
+CREATE OR REPLACE FUNCTION pg_temp.copy_contact(value text, email boolean, inline_limit integer DEFAULT NULL) RETURNS text LANGUAGE plpgsql VOLATILE AS $$
 DECLARE
   fingerprint bytea := sha256(convert_to(lower(btrim(value)), 'UTF8'));
   contact_number bigint;
+  alias text;
 BEGIN
+  IF value IS NULL THEN RETURN NULL; END IF;
   IF btrim(value)='' THEN RETURN ''; END IF;
   SELECT c.n INTO contact_number FROM copy_contacts c WHERE c.email=$2 AND c.digest=fingerprint;
   IF NOT FOUND THEN
     INSERT INTO copy_contacts(email,digest) VALUES ($2,fingerprint) RETURNING n INTO contact_number;
   END IF;
-  IF email THEN RETURN 'c-'||contact_number||'@example.invalid'; END IF;
-  RETURN '+000'||lpad(contact_number::text,9,'0');
+  IF email THEN alias := 'c-'||contact_number||'@example.invalid';
+  ELSE alias := '+000'||lpad(contact_number::text,greatest(9,length(contact_number::text)),'0'); END IF;
+  -- Short inline references keep bounded prose within its original length. Structured recipients
+  -- and JSON dictionary keys use the full alias. The private sequential number contains no source data.
+  IF length(alias)>inline_limit THEN
+    RETURN left('~'||trim(trailing '=' from ltrim(encode(int8send(contact_number),'base64'),'A')),inline_limit);
+  END IF;
+  RETURN alias;
 END $$;
 
-CREATE OR REPLACE FUNCTION pg_temp.copy_text(value text, contacts boolean) RETURNS text LANGUAGE plpgsql VOLATILE STRICT AS $$
+CREATE OR REPLACE FUNCTION pg_temp.copy_text(value text, contacts boolean, map_ids boolean DEFAULT true, compact boolean DEFAULT true) RETURNS text LANGUAGE plpgsql VOLATILE STRICT AS $$
 DECLARE m text; replacement uuid;
 BEGIN
-  IF strpos(value,'-')>0 THEN
+  IF map_ids AND strpos(value,'-')>0 THEN
     FOR m IN SELECT DISTINCT matches[1] FROM regexp_matches(value,
       '([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})','gi') matches LOOP
       IF EXISTS (SELECT FROM copy_notices WHERE id=m::uuid) THEN CONTINUE; END IF;
@@ -44,13 +52,13 @@ BEGIN
   IF strpos(value,'@')>0 THEN
     FOR m IN SELECT DISTINCT matches[1] FROM regexp_matches(value,
       '([[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,})','gi') matches LOOP
-      value:=replace(value,m,pg_temp.copy_contact(m,true));
+      value:=replace(value,m,pg_temp.copy_contact(m,true,CASE WHEN compact THEN length(m) END));
     END LOOP;
   END IF;
   IF contacts THEN
     FOR m IN SELECT DISTINCT matches[1] FROM regexp_matches(value,
       '(?<![[:alnum:]-])(\+[1-9]([- .()]{0,3}[0-9]){7,14}|(00212|212|0)[ .()-]{0,3}[567]([- .()]{0,3}[0-9]){8})(?![[:alnum:]-])','g') matches LOOP
-      value:=replace(value,m,pg_temp.copy_contact(m,false));
+      value:=replace(value,m,pg_temp.copy_contact(m,false,CASE WHEN compact THEN length(m) END));
     END LOOP;
   END IF;
   RETURN value;
@@ -61,7 +69,7 @@ DECLARE result jsonb;
 BEGIN
   IF lower(field) ~ '(password|secret|api_?key|access_?token|refresh_?token|credential|pin_?hash|face_?(embedding|template))|^(pin|token|authorization)$' THEN RETURN 'null'::jsonb;
   ELSIF jsonb_typeof(value)='object' THEN
-    SELECT coalesce(jsonb_object_agg(pg_temp.copy_text(k,true),pg_temp.copy_json(v,k)),'{}'::jsonb)
+    SELECT coalesce(jsonb_object_agg(pg_temp.copy_text(k,true,true,false),pg_temp.copy_json(v,k)),'{}'::jsonb)
       INTO result FROM jsonb_each(value) AS e(k,v);
     RETURN result;
   ELSIF jsonb_typeof(value)='array' THEN

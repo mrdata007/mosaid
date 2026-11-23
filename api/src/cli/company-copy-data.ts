@@ -126,7 +126,9 @@ function expression(table: string, c: Column): string {
       (SELECT 'status:'||new_seq FROM copy_sequences WHERE rel='public.payment_status_history' AND old_seq=substr(${value},8)::bigint)
       ELSE pg_temp.copy_text(${value},false) END`;
   }
-  if (['number', 'display_number', 'document_number', 'external_ref', 'supplier_ref', 'reference'].includes(name)) return value;
+  // An import key can be a third-party UUID or a contact address. Only the latter needs masking.
+  if (name === 'external_ref') return `pg_temp.copy_text(${value},true,false)`;
+  if (['number', 'display_number', 'document_number', 'supplier_ref', 'reference'].includes(name)) return value;
   if (c.identity) return `(SELECT new_seq FROM copy_sequences WHERE rel='public.${table}' AND old_seq=${value})`;
   if (table === 'fiscal_periods' && name === 'lock_seq')
     return `CASE WHEN ${value} IS NOT NULL THEN coalesce(

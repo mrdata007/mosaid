@@ -148,7 +148,7 @@ beforeAll(async () => {
   );
   await query(
     `INSERT INTO import_refs(company_id,source,entity,external_ref,target_id,data,imported_by)
-    VALUES ($1,'odoo','customer','S-42',$2,$3,$4)`,
+    VALUES ($1,'odoo','customer',$5,$2,$3,$4)`,
     [
       sourceId,
       source.p.customer,
@@ -157,7 +157,13 @@ beforeAll(async () => {
         [source.p.customer]: { amount: 19001 },
       }),
       owner,
+      email,
     ],
+  );
+  await query(
+    `INSERT INTO record_notes(company_id,record_type,record_id,kind,author_user_id,body)
+    VALUES ($1,'customer',$2,'note',$3,repeat('x',3993)||' a@b.co')`,
+    [sourceId, source.p.customer, owner],
   );
   await query(
     `INSERT INTO tender_notices(id,portal_ref,portal_org,parse_status,official_url) VALUES ($1,'123','fixture','illisible',
@@ -265,14 +271,21 @@ it('copies the business graph and files, provisions an independent test seat, an
   });
   expect(customer.id).not.toBe(source.p.customer);
   expect(await one('SELECT phone FROM suppliers WHERE company_id=$1', [id])).toEqual({ phone: customer.phone });
-  const { data } = await one<{ data: object }>('SELECT data FROM import_refs WHERE company_id=$1', [id]);
+  const { data, external_ref } = await one<{ data: object; external_ref: string }>(
+    'SELECT data,external_ref FROM import_refs WHERE company_id=$1',
+    [id],
+  );
+  expect(external_ref).toBe(customer.email);
+  const note = await one<{ body: string }>("SELECT body FROM record_notes WHERE company_id=$1 AND record_type='customer'", [id]);
+  expect(note.body).toMatch(/^x{3993} ~[A-Za-z0-9+/]+$/);
+  expect(note.body.length).toBeLessThanOrEqual(4000);
   expect(data).toEqual({
     nested: [{ email: customer.email, phone: customer.phone, account: { access_token: null } }],
     [customer.id]: { amount: 19001 },
   });
   const { id: newDraft } = await one<{ id: string }>("SELECT id FROM invoices WHERE company_id=$1 AND status='draft'", [id]);
   expect(newDraft).not.toBe(draft);
-  expect(await one('SELECT record_id,body FROM record_notes WHERE company_id=$1', [id])).toEqual({
+  expect(await one("SELECT record_id,body FROM record_notes WHERE company_id=$1 AND record_type='invoice'", [id])).toEqual({
     record_id: newDraft,
     body: customer.email + ' / ' + customer.phone,
   });
