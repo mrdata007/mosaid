@@ -206,7 +206,7 @@ describe('the polite fetcher', () => {
   const robotsOk = { status: 200, body: 'User-agent: *\nDisallow: /private' };
 
   it('pace: one request at a time, >= 10 s apart; the user agent on every call', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal({ '/robots.txt': robotsOk, '/a': { body: 'a' }, '/b': { body: 'b' }, '/c': { body: 'c' } }, clock);
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT);
     const rb = await f.robotsTxt();
@@ -219,7 +219,7 @@ describe('the polite fetcher', () => {
   });
 
   it('a path robots.txt disallows is not fetched', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal({ '/robots.txt': robotsOk, '/private/x': { body: 'secret' } }, clock);
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT);
     f.setRobots(parseRobots(robotsOk.body));
@@ -228,7 +228,7 @@ describe('the polite fetcher', () => {
   });
 
   it('host allow-list: another host, http, or a user-info URL is never fetched', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal({}, clock);
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT);
     f.setRobots(parseRobots(''));
@@ -239,7 +239,7 @@ describe('the polite fetcher', () => {
   });
 
   it('redirects: same host followed (robots checked again); another host never followed', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(
       {
         '/old': { status: 302, location: '/new' },
@@ -258,7 +258,7 @@ describe('the polite fetcher', () => {
   });
 
   it('403, 429 and a captcha page stop the night', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(
       {
         '/f': { status: 403 },
@@ -277,7 +277,7 @@ describe('the polite fetcher', () => {
   });
 
   it('QA: a real page that only mentions the word "captcha" is not a refusal', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal({ '/n': { body: "<html><p>Objet : fourniture d'un module captcha pour le site</p></html>" } }, clock);
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT);
     f.setRobots(parseRobots(''));
@@ -285,7 +285,7 @@ describe('the polite fetcher', () => {
   });
 
   it('night budget and window', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal({ '/x': { body: 'x' } }, clock);
     const f = new PoliteFetcher(p.fn, clock, { ...limits, maxRequests: 3 }, AGENT);
     f.setRobots(parseRobots(''));
@@ -293,7 +293,7 @@ describe('the polite fetcher', () => {
     expect(await f.get('/x')).toEqual({ kind: 'stop', reason: 'budget_reached' });
     expect(p.calls).toHaveLength(3);
 
-    const late = new FakeClock(new Date(casablancaAt(4, 59).getTime() + 55_000));
+    const late = new FakeClock(new Date(casablancaAt(11, 59).getTime() + 55_000));
     const q = fakePortal({ '/x': { body: 'x' } }, late);
     const g = new PoliteFetcher(q.fn, late, limits, AGENT);
     g.setRobots(parseRobots(''));
@@ -321,7 +321,7 @@ describe('a night of import (fake portal, PGlite, importer role)', () => {
   });
 
   async function night(routes: Record<string, Reply | (() => Reply)>, opts: { at?: Date; resume?: boolean; lim?: Partial<ImportLimits> } = {}) {
-    const clock = new FakeClock(opts.at ?? casablancaAt(1));
+    const clock = new FakeClock(opts.at ?? casablancaAt(8));
     const p = fakePortal(routes, clock);
     const lim = { ...limits, ...opts.lim };
     const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT);
@@ -355,7 +355,7 @@ describe('a night of import (fake portal, PGlite, importer role)', () => {
     [detail('900103', 'onee')]: { body: third },
   });
 
-  it('outside 01:00-05:00 Casablanca: no request, no run', async () => {
+  it('outside 08:00-12:00 Casablanca: no request, no run', async () => {
     const { s, calls } = await night(site(''), { at: casablancaAt(14) });
     expect(s.ran).toBe(false);
     expect(calls).toEqual([]);
