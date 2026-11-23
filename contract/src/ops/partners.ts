@@ -152,7 +152,7 @@ export const CheckSubjectType = z.enum([
 /** text.check. The Checker's to-do list, oldest first. */
 export const checksWaiting = defineOp({
   name: 'checks.waiting',
-  input: z.strictObject({}),
+  input: z.strictObject({ includePartnerName: z.literal(true).optional() }),
   output: z.array(
     z.strictObject({
       id: Id,
@@ -164,6 +164,8 @@ export const checksWaiting = defineOp({
       subjectType: CheckSubjectType,
       subjectId: Id,
       requestedAt: Timestamp,
+      /** Requested by the review list; null when the partner is outside the caller's read access. */
+      partnerName: z.string().nullable().optional(),
       /** Who asked (0075: shown so a self-approval is visible). */
       requestedBy: Id,
       requestedByName: z.string().nullable(),

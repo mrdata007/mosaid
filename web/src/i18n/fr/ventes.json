@@ -435,6 +435,7 @@
     "kanbanStock": "En stock : {{qty}} {{unit}}"
   },
   "produitForm": {
+    "unitLocked": "L’unité de mesure est fixe après un mouvement de stock.",
     "nameLabel": "Nom du produit",
     "name": "Nom du produit",
     "namePlaceholder": "par ex. Cheeseburger",
@@ -869,6 +870,8 @@
       "ht": "Hors taxes"
     },
     "totals": {
+      "rateBase": "Base HT à {{rate}} %",
+      "rateTax": "TVA à {{rate}} %",
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
       "ttc": "Total :",

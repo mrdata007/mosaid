@@ -1071,3 +1071,12 @@
   padding: 0;
   border: 0;
 }
+
+html[data-customer] :is(.tender-overview a, .tender-card .o-mp-card__title, .tender-card .o-mp-card__link) {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+}
+html[data-customer] .tender-card { padding: 16px; gap: 8px; }
+
+.o-mp-row-menu { min-inline-size: 44px; min-block-size: 44px; }

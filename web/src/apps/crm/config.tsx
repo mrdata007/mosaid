@@ -14,7 +14,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
-import { ck } from './logic';
+import { stageLabel, ck } from './logic';
 import { Refusal, Row } from './ui';
 
 /** Mes devis: the Ventes quotes, mine first (the Ventes filter "Mes devis"). */
@@ -146,15 +146,15 @@ export function StagesPage() {
             <tr key={s.id} className="o-list__row">
               {canWrite && (
                 <td className="o-crm-table__move">
-                  <button type="button" className="o-crm-iconbtn" aria-label={i18n.t('stages.up', { ns: 'crm', name: s.name })} disabled={busy || i === 0} onClick={() => void shift(i, -1)}>
+                  <button type="button" className="o-crm-iconbtn" aria-label={i18n.t('stages.up', { ns: 'crm', name: stageLabel(s.name) })} disabled={busy || i === 0} onClick={() => void shift(i, -1)}>
                     {label(ck('stages.upGlyph'))}
                   </button>
-                  <button type="button" className="o-crm-iconbtn" aria-label={i18n.t('stages.down', { ns: 'crm', name: s.name })} disabled={busy || i === q.data.length - 1} onClick={() => void shift(i, 1)}>
+                  <button type="button" className="o-crm-iconbtn" aria-label={i18n.t('stages.down', { ns: 'crm', name: stageLabel(s.name) })} disabled={busy || i === q.data.length - 1} onClick={() => void shift(i, 1)}>
                     {label(ck('stages.downGlyph'))}
                   </button>
                 </td>
               )}
-              <td onClick={canWrite ? () => setEditing(s) : undefined}>{s.name}</td>
+              <td onClick={canWrite ? () => setEditing(s) : undefined}>{stageLabel(s.name)}</td>
               <td>{s.folded ? label(ck('stages.yes')) : null}</td>
               <td>{s.isWon ? label(ck('stages.yes')) : null}</td>
             </tr>

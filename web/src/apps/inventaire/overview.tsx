@@ -12,6 +12,7 @@ import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { TruckIcon, InOutIcon, SwapIcon, LayersIcon } from '../../views/icons';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -64,14 +65,18 @@ const COUNT = { groupBy: null, search: null, offset: 0, limit: 1 } as const;
 /** The card ⋮ toggle (vertical ellipsis), a glyph not a word. */
 const MENU_GLYPH = '⋮';
 
-function Card({ card, depot }: { card: OpCard; depot: string }) {
+const operationIcons = { receipts: LayersIcon, internal: SwapIcon, deliveries: TruckIcon, returns: InOutIcon };
+
+function Card({ card, depot, primary }: { card: OpCard; depot: string; primary: boolean }) {
+  const Icon = operationIcons[card.id];
+  const queued = (card.todo?.count ?? 0) > 0 || showStubs();
   const label = useLabel();
   return (
-    <article className="o-opcard" aria-labelledby={`opcard-${card.id}`}>
+    <article className="o-opcard" data-operation={card.id} aria-labelledby={`opcard-${card.id}`}>
       <div className="o-opcard__head">
         <div className="o-opcard__titles">
           <Link id={`opcard-${card.id}`} className="o-opcard__title" to={card.to}>
-            {label(card.titleKey)}
+            {!showStubs() && <Icon />}{label(card.titleKey)}
           </Link>
           <div className="o-opcard__sub">{depot}</div>
         </div>
@@ -84,8 +89,8 @@ function Card({ card, depot }: { card: OpCard; depot: string }) {
       <div className="o-opcard__body">
         <div className="o-opcard__left">
           {card.todo && (
-            <Link className="o-btn o-btn--primary o-opcard__btn" to={card.todo.to}>
-              {i18n.t('overview.todo', { ns: 'inventaire', count: card.todo.count })}
+            <Link className={`o-btn ${primary || showStubs() ? 'o-btn--primary' : 'o-btn--secondary'} o-opcard__btn`} to={queued ? card.todo.to : card.to}>
+              {queued ? i18n.t('overview.todo', { ns: 'inventaire', count: card.todo.count }) : label(k(`open.${card.id}`))}
             </Link>
           )}
         </div>
@@ -160,11 +165,12 @@ export function InventaireOverview() {
       returnsDraft: seeDeliveries ? (returns.data?.total ?? 0) : null,
     });
     if (cards.length === 0) return <Empty help={label(k('empty'))} />;
+    const primary = cards.find((c) => c.todo && c.todo.count > 0) ?? cards[0];
     const depot = locations.data?.find((l) => l.isDefault && l.active)?.name ?? '';
     return (
       <div className="o-opcards">
         {cards.map((c) => (
-          <Card key={c.id} card={c} depot={depot} />
+          <Card key={c.id} card={c} depot={depot} primary={c === primary} />
         ))}
       </div>
     );
@@ -174,6 +180,7 @@ export function InventaireOverview() {
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-opcards-content">
         {body()}
+        {!showStubs() && !seeReceipts && <p className="o-settings__desc o-stock-access">{i18n.t('overview.receiptsAccess', { ns: 'inventaire' })}</p>}
         {!showStubs() && grants(granted, ['stock.view_movements']) && <RecentMovements />}
       </div>
     </div>

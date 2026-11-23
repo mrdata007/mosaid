@@ -1,4 +1,14 @@
 {
+  "systemFolders": {
+    "societe": "الشركة",
+    "ventes": "المبيعات",
+    "achats": "المشتريات",
+    "rh": "الموارد البشرية",
+    "projets": "المشاريع",
+    "marches": "الصفقات",
+    "inbox_classes": "الوثائق المصنفة",
+    "chantiers": "الأوراش"
+  },
   "app": {
     "name": "Mosaid"
   },

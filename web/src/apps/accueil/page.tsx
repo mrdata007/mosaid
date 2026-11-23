@@ -24,6 +24,7 @@ import { ProfilePanel } from './ProfilePanel';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
+import { formatNumber0 } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
@@ -221,7 +222,7 @@ function TileView({ tile }: { tile: Tile }) {
       </span>
       {tile.big && (
         <span className="o-accueil__big" data-danger={tile.danger || undefined}>
-          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : tile.big.n}
+          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : <bdi dir="ltr">{formatNumber0(tile.big.n)}</bdi>}
         </span>
       )}
       {tile.deadlines &&
@@ -232,7 +233,7 @@ function TileView({ tile }: { tile: Tile }) {
             {tile.deadlines.map((d) => (
               <li key={d.id} className="o-accueil__date">
                 <Chip d={d} />
-                <span className="o-accueil__ref">{d.reference}</span>
+                <span className="o-accueil__ref"><bdi dir="ltr">{d.reference}</bdi></span>
                 <span className="o-accueil__buyer">{d.buyerName}</span>
               </li>
             ))}
@@ -289,6 +290,15 @@ export function AccueilPage() {
   const granted = usePermissions();
   const { apps } = useShellConfig();
   const w = wanted(granted);
+  const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
+  // Give the headline balance a head start over secondary lists. A slow balance cannot hold those lists up.
+  const [startDetails, setStartDetails] = useState(false);
+  useEffect(() => {
+    if (!w.dashboard || !dash.isPending) return;
+    const timer = window.setTimeout(() => setStartDetails(true), 200);
+    return () => window.clearTimeout(timer);
+  }, [w.dashboard, dash.isPending]);
+  const details = showStubs() || !w.dashboard || !dash.isPending || startDetails;
   const company = useOp(meCompany, {}, { enabled: !showStubs() });
   useEffect(() => markAccueilSeen(), []);
 
@@ -297,22 +307,21 @@ export function AccueilPage() {
     <ErrorBoundary fallback={() => null}><AccueilGuideCard /></ErrorBoundary>
   );
 
-  const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
-  const checks = useOp(checksWaitingAny, {}, { enabled: w.checks });
+  const checks = useOp(checksWaitingAny, { includePartnerName: true }, { enabled: w.checks });
   const kpis = useOp(purchaseOrdersKpis, {}, { enabled: w.kpis });
-  const tenders = useOp(tendersList, TENDERS_INPUT, { enabled: w.tenders });
+  const tenders = useOp(tendersList, TENDERS_INPUT, { enabled: details && w.tenders });
   // Marchés recommandés: same right as the tender dates (tenders.view), one call (marches_reco.digest). A refusal
   // (e.g. 403 pack_off) only leaves its tile out: it never raises the "Réessayer" line nor the error state.
-  const reco = useOp(marchesRecoDigest, {}, { enabled: w.tenders });
-  const stock = useOp(stockReorder, {}, { enabled: w.stock });
-  const sites = useOp(projectsList, SITES_INPUT, { enabled: w.sites });
-  const photos = useOp(employeesMissingPhoto, {}, { enabled: w.photos });
-  const activities = useOp(activitiesMySummary, {}, { enabled: w.activities });
-  const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: w.attendance });
-  const requests = useOp(siteRequestsList, REQUESTS_INPUT, { enabled: w.requests });
-  const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: w.papers });
+  const reco = useOp(marchesRecoDigest, {}, { enabled: details && w.tenders });
+  const stock = useOp(stockReorder, {}, { enabled: details && w.stock });
+  const sites = useOp(projectsList, SITES_INPUT, { enabled: details && w.sites });
+  const photos = useOp(employeesMissingPhoto, {}, { enabled: details && w.photos });
+  const activities = useOp(activitiesMySummary, {}, { enabled: details && w.activities });
+  const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: details && w.attendance });
+  const requests = useOp(siteRequestsList, REQUESTS_INPUT, { enabled: details && w.requests });
+  const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: details && w.papers });
   // red only when one is already expired (its own total); "expiring" alone stays neutral
-  const expired = useOp(driveDocumentsList, EXPIRED_INPUT, { enabled: w.papers });
+  const expired = useOp(driveDocumentsList, EXPIRED_INPUT, { enabled: details && w.papers });
   const asked = [
     w.dashboard && dash,
     w.checks && checks,
@@ -329,7 +338,6 @@ export function AccueilPage() {
   ].filter((q) => q !== false);
 
   const body = () => {
-    if (asked.some((q) => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4} />;
     const failed = asked.filter((q) => q.isError);
     const s: Sources = {
       // a figure not asked stays undefined even if another screen cached it (no tile)
@@ -350,6 +358,8 @@ export function AccueilPage() {
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
+    const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
+    if (!tiles.length && pending) return <Loading rows={4} />;
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
     if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
     return (
@@ -363,14 +373,14 @@ export function AccueilPage() {
           </p>
         )}
         {showStubs() ? (
-          <ul className="o-accueil__grid" aria-label={t('tiles')}>
+          <ul className="o-accueil__grid" aria-busy={pending} aria-label={t('tiles')}>
             {tiles.map((tile) => (
               <TileView key={tile.id} tile={tile} />
             ))}
           </ul>
         ) : (
           <>
-            <ul className="o-accueil__grid design-metrics" aria-label={t('tiles')}>
+            <ul className="o-accueil__grid design-metrics" aria-busy={pending} aria-label={t('tiles')}>
               {headlineTiles.map((tile) => (
                 <TileView key={tile.id} tile={tile} />
               ))}
@@ -414,7 +424,8 @@ export function AccueilPage() {
                   );
                   return (
                     <div className="design-strip" data-urgent="">
-                      {to ? <Link to={to}>{text}</Link> : text}
+                      {text}
+                      {to && <Link className="o-btn o-btn--primary" to={to}>{t('reviewOverdue')}</Link>}
                     </div>
                   );
                 }
@@ -424,7 +435,7 @@ export function AccueilPage() {
             </div>
             <aside className="design-work-side" aria-label={shellText('profile')}>
               <ProfilePanel canSeeActivities={w.activities} />
-              <TalkToSaid card />
+              <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
               {w.dashboard && dash.data?.sales && (
                 <section className="design-panel design-summary">
                   <h2>{t('receivables')}</h2>

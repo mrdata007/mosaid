@@ -10,7 +10,7 @@ import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi, type WebSession } from './web-api';
 import { forgetNameClips } from '../voice/name';
 
-export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
+export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'setup_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
 
 /** Wrong PINs in a row before the database locks the person (0038: locks at 5). */
 export const MAX_TRIES = 5;
@@ -186,6 +186,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     setConfirmed((current) => current?.welcomeRole ? { ...current, welcomeRole: undefined } : current);
     try {
       await auth.logout();
+      setView('loading');
       bootstrapProof.current = undefined;
       setConfirmed(null);
       queryClient.clear();

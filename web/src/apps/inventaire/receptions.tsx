@@ -324,7 +324,7 @@ export const validateReceiptAction = ra('validate', {
   errorKeys: STOCK_ERRORS,
   run: (c, r) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id })),
 });
-const cancelAction = ra('cancel', { needs: ['purchases.post'], dialog: CancelReceiptDialog });
+const cancelAction = ra('cancel', { destructive: true, needs: ['purchases.post'], dialog: CancelReceiptDialog });
 const printAction = ra('print', { stub: true });
 const labelsAction = ra('printLabels', { stub: true });
 

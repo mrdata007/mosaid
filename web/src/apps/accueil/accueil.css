@@ -201,3 +201,20 @@ a.o-accueil__tile:focus-visible {
     min-block-size: 0;
   }
 }
+
+[data-customer] .design-workspace .design-ranges button {
+  min-block-size: var(--design-hit);
+  min-inline-size: var(--design-hit);
+}
+
+[data-customer] .design-workspace .design-ranges button[aria-pressed='true'] {
+  background: var(--design-selected);
+  color: var(--design-selected-ink);
+  box-shadow: inset 0 0 0 1px var(--design-accent);
+}
+
+[data-customer] .design-metrics [data-tile="cash"] [data-line="bankMissing"]:not(:first-child) {
+  display: flex;
+  align-items: center;
+  white-space: normal;
+}

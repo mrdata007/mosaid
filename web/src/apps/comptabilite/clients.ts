@@ -61,7 +61,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     // "Montant dû" (optional, hidden by default as the reference): null without payments.view -> empty cell
     { id: 'open', labelKey: f('columns.open'), widget: 'money', value: (r) => r.openCentimes, optional: 'hide', width: 122, needs: ['payments.view'] },
     { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 132, needs: ['payments.view'] },
-    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INVOICE_STATUS[r.status] ?? null, sort: 'status', optional: 'show', width: 100 },
+    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INVOICE_STATUS[r.status] ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 124 },
   ];
   return defineList({
     op: invoicesList,
@@ -137,13 +137,13 @@ function paymentsListDef(direction: Direction) {
     rowId: (r: PaymentRow) => r.id,
     columns: [
       { id: 'date', labelKey: p('columns.date'), widget: 'date', value: (r: PaymentRow) => r.paidOn, sort: 'date', width: 92 },
-      { id: 'number', labelKey: p('columns.number'), widget: 'text', value: (r: PaymentRow) => paymentNumber(r), width: 130 },
+      { id: 'number', labelKey: p('columns.number'), widget: 'text', value: (r: PaymentRow) => paymentNumber(r), phoneWidth: 98, width: 130 },
       { id: 'journal', labelKey: p('columns.journal'), widget: 'text', value: () => null, width: 67, stub: true },
       { id: 'method', labelKey: p('columns.method'), widget: 'text', value: (r: PaymentRow) => i18n.t(`money.method.${r.method}`, { ns: 'compta' }), width: 141 },
       { id: 'partner', labelKey: partnerKey, widget: 'text', value: (r: PaymentRow) => r.partnerName, sort: 'partner', grow: true },
       { id: 'instrument', labelKey: p('columns.instrument'), widget: 'text', value: (r: PaymentRow) => r.instrumentNumber, optional: 'hide', width: 130 },
-      { id: 'amount', labelKey: p('columns.amount'), widget: 'money', value: (r: PaymentRow) => r.amountCentimes, sort: 'amount', groupSum: 'ttcCentimes', width: 121 },
-      { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r: PaymentRow) => r.status, badge: (r: PaymentRow) => PAYMENT_STATUS[r.status] ?? null, sort: 'status', width: 100 },
+      { id: 'amount', labelKey: p('columns.amount'), widget: 'money', value: (r: PaymentRow) => r.amountCentimes, sort: 'amount', groupSum: 'ttcCentimes', emphasis: true, phoneWidth: 96, width: 130 },
+      { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r: PaymentRow) => r.status, badge: (r: PaymentRow) => PAYMENT_STATUS[r.status] ?? null, sort: 'status', phoneWidth: 109, width: 132 },
     ],
     search: {
       filters: [

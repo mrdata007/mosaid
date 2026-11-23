@@ -137,6 +137,19 @@
   color: inherit;
 }
 
+.o-wholesale-tag__remove {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+.o-wholesale-tag__remove svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
 .o-wholesale-form {
   display: grid;
   grid-template-columns: 160px 1fr;

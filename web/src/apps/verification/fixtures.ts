@@ -200,10 +200,14 @@ export function verificationServer(opts: VerificationOptions = {}) {
   const ok = (data: unknown): Answer => ({ status: 200, body: { data } });
   const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 
-  const waiting = (): WaitingRow[] =>
+  const waiting = (includeName = false): WaitingRow[] =>
     [...checks.values()]
       .filter((c) => c.detail.status === 'waiting')
-      .map(({ detail: d, asked }) => ({ id: d.id, subjectType: d.subjectType, subjectId: d.subjectId, requestedAt: d.requestedAt, requestedBy: d.requestedBy, requestedByName: d.requestedByName, bill: asked }))
+      .map(({ detail: d, asked }) => ({
+        id: d.id, subjectType: d.subjectType, subjectId: d.subjectId, requestedAt: d.requestedAt,
+        requestedBy: d.requestedBy, requestedByName: d.requestedByName, bill: asked,
+        ...(includeName ? { partnerName: d.subjectType === 'customer' ? partner.name : d.subjectType === 'supplier' ? 'Ciments Oriental' : null } : {}),
+      }))
       .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
 
   const decide = (raw: unknown): Answer => {
@@ -281,7 +285,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
   const entries: FixtureEntry[] = [
     ...mp.entries.filter((e) => MARCHES_READS.includes(e.op.name)),
     ...(ks ? ks.entries.filter((e) => e.op.name === contractsGet.name || e.op.name === decomptesGet.name) : []),
-    fixture(checksWaitingAny, () => waiting()),
+    fixture(checksWaitingAny, (input) => waiting(input.includePartnerName)),
     fixture(checksGetAny, (i) => checks.get(i.checkId)?.detail ?? null),
     { op: checksDecide, answer: decide },
     fixture(workersIdentityCheck, (i) => identity(i.checkId)),

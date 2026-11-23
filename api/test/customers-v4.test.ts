@@ -120,6 +120,17 @@ describe('§1 customers.get', () => {
     }
   });
 
+  it('keeps a visible check anonymous when the reviewer cannot read contacts', async () => {
+    const { id } = await data<{ id: string }>('customers.create', tok(B, 'ventes'), { name: 'Partenaire réservé', legal: { city: 'Rabat' } });
+    await t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = 'partners.view'`, [B.co.companyId, B.co.roleIds.checker]));
+    try {
+      const rows = await data<{ subjectId: string; partnerName: string | null }[]>('checks.waiting', tok(B, 'checker'), { includePartnerName: true });
+      expect(rows.find((row) => row.subjectId === id)?.partnerName).toBeNull();
+    } finally {
+      await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'partners.view')`, [B.co.companyId, B.co.roleIds.checker]));
+    }
+  });
+
   it('check states: none, waiting after create, approved, rejected; a legal change puts it back to waiting', async () => {
     const status = async (id: string) => (await data<Cust>('customers.get', tok(L, 'ventes'), { customerId: id })).checkStatus;
     // none: a row inserted without any check (as an old import could leave it).
@@ -137,6 +148,12 @@ describe('§1 customers.get', () => {
 
     const { id: a } = await data<{ id: string }>('customers.create', tok(L, 'ventes'), { name: 'Approuvé', legal: { legalName: 'Approuvé SARL' } });
     expect(await status(a)).toBe('waiting');
+    const labeled = await data<{ subjectId: string; partnerName: string | null }[]>('checks.waiting', tok(L, 'owner'), { includePartnerName: true });
+    expect(labeled.find((row) => row.subjectId === a)?.partnerName).toBe('Approuvé');
+    const elsewhere = await data<{ subjectId: string }[]>('checks.waiting', tok(B, 'owner'), { includePartnerName: true });
+    expect(elsewhere.some((row) => row.subjectId === a)).toBe(false);
+    const legacy = await data<{ subjectId: string }[]>('checks.waiting', tok(L, 'checker'));
+    expect(legacy.find((row) => row.subjectId === a)).not.toHaveProperty('partnerName');
     await data('checks.decide', tok(L, 'checker'), { checkId: await waitingCheck(a), approve: true });
     expect(await status(a)).toBe('approved');
 

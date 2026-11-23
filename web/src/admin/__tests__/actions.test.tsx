@@ -165,7 +165,7 @@ describe('writes', () => {
     await confirm(user);
     await waitFor(() => expect(calls.filter((c) => c.path.endsWith('/ai-budget')).map((c) => (c.body as { limitMicroUsd: number }).limitMicroUsd)).toEqual([12_500_000]));
     await user.click(within(await toolbar()).getByRole('button', { name: 'Budget IA' }));
-    await user.click(screen.getByLabelText('Revenir au budget par défaut (10 USD)'));
+    await user.click(screen.getByLabelText('Revenir au budget de la formule et des packs du mois'));
     await confirm(user);
     await waitFor(() => expect(calls.filter((c) => c.path.endsWith('/ai-budget')).map((c) => (c.body as { limitMicroUsd: number | null }).limitMicroUsd)).toEqual([12_500_000, null]));
     await user.click(within(await toolbar()).getByRole('button', { name: 'Quota de stockage' }));

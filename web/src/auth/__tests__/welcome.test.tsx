@@ -261,12 +261,13 @@ describe('first-session welcome', () => {
 
   it('keeps the explicit logout bootstrap when old app requests report no_session', async () => {
     const postLogout = pendingAnswer();
-    const { transport } = setup({ session: signedIn, postLogout: postLogout.promise });
-    const application = await screen.findByRole('button', { name: 'Application' });
+    const { transport, signOut } = setup({ session: signedIn, postLogout: postLogout.promise });
+    await screen.findByRole('button', { name: 'Application' });
     const count = vi.mocked(transport.get).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
     await waitFor(() => expect(transport.get).toHaveBeenCalledTimes(count + 1));
-    fireEvent.click(application);
+    expect(screen.queryByRole('button', { name: 'Application' })).not.toBeInTheDocument();
+    act(signOut);
     await act(() => postLogout.resolve({ status: 200, body: { state: 'signed_out' } }));
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeVisible();
   });

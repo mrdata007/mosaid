@@ -73,6 +73,51 @@ afterAll(async () => {
 });
 
 describe('Comptabilité reads', () => {
+  it('a 7,788 DH transfer settles its invoice, leaving the cash drawer and manual bank balance separate', async () => {
+    const c = await seedInvoicing(t, 'Virement fictif');
+    const owner = tok(c, 'owner');
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+    const { id } = await data<{ id: string }>('invoices.create', owner, {
+      clientEventId: randomUUID(), customerId: c.p.customer,
+      lines: [{ description: 'Prestation test', qty: 1, unitPriceCentimes: 649000, vatRateBp: 2000 }],
+    });
+    const { checkId } = await data<{ checkId: string }>('invoices.request_check', owner, { invoiceId: id });
+    await data('checks.decide', tok(c, 'checker'), { checkId, approve: true });
+    await data('invoices.post', owner, { invoiceId: id });
+    const dashboard = () => data('accounting.dashboard', owner);
+    expect(await dashboard()).toMatchObject({ sales: { unpaid: { centimes: 778800 } } });
+    await t.asUser(c.as('owner'), (q) => q(
+      "SELECT app.record_customer_payment($1, 'transfer', 778800, app.today(), '{}', NULL, $2::jsonb)",
+      [c.p.customer, JSON.stringify([{ document_id: id, amount_centimes: 778800 }])]));
+    expect(await dashboard()).toMatchObject({ sales: { unpaid: { centimes: 0 } }, cash: { cashCentimes: 0, bankCentimes: null } });
+    const key = randomUUID();
+    await t.asAdmin((q) => q('INSERT INTO public.company_file_keys(id, company_id, wrapped_key) VALUES ($1,$2,$3)',
+      [key, c.co.companyId, 'test:' + Buffer.alloc(60, 65).toString('base64')]));
+    await t.asUser(c.as('owner'), (q) => q("SELECT app.bank_account_add_once($1,$2,'Compte test','Banque test',$3,$4,'6789',$5)",
+      [randomUUID(), randomUUID(), key, Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56, 70)]), 'f'.repeat(64)]));
+    expect(await dashboard()).toMatchObject({ cash: { cashCentimes: 0, bankCentimes: null } });
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.set_bank_balance(app.today(), 123400)'));
+    expect(await dashboard()).toMatchObject({ cash: { cashCentimes: 0, bankCentimes: 123400 } });
+  });
+
+  it('a posted but unallocated transfer is a customer credit while the invoice is still a draft', async () => {
+    const c = await seedInvoicing(t, 'Virement non lettré');
+    const owner = tok(c, 'owner');
+    await data('invoices.create', owner, {
+      clientEventId: randomUUID(), customerId: c.p.customer,
+      lines: [{ description: 'Prestation', qty: 1, unitPriceCentimes: 649000, vatRateBp: 2000 }],
+    });
+    await t.asUser(c.as('owner'), (q) => q(
+      "SELECT app.record_customer_payment($1, 'transfer', 778800, app.today(), '{}', NULL, '[]'::jsonb)",
+      [c.p.customer]));
+    expect(await data('accounting.dashboard', owner)).toMatchObject({
+      sales: { unpaid: { centimes: 0 } }, cash: { cashCentimes: 0, bankCentimes: null },
+    });
+    expect(await data('receivables.aging', owner, {})).toEqual(expect.arrayContaining([
+      expect.objectContaining({ partnerId: c.p.customer, unallocatedCentimes: 778800 }),
+    ]));
+  });
+
   it('payments.list / payments.get: amount, allocation to the posted invoice, totals, groupKey; supplier_payments.get of it -> null', async () => {
     const owner = tok(L, 'owner');
     const list = await data<{ rows: { id: string; amountCentimes: number; allocatedCentimes: number }[]; totals: { count: number; ttcCentimes: number } }>(

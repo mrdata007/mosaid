@@ -194,7 +194,7 @@ test('the Mosaid IA card has a single mic, asks before starting, and follows the
     permissions: OWNER,
   });
   await page.goto('/a/accueil/accueil?lang=ar');
-  await expect(page.getByRole('heading', { name: 'مساعدك الذكي', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مساعد Mosaid الذكي', exact: true })).toBeVisible();
   const mic = page.getByRole('button', { name: 'تحدّث مع مساعدك الذكي' });
   await expect(mic).toHaveCount(1);
   await expect(mic).toBeVisible();
@@ -213,4 +213,20 @@ test('the Mosaid IA card has a single mic, asks before starting, and follows the
   await dialog.getByRole('button', { name: 'إلغاء' }).click();
   await expect(dialog).toHaveCount(0);
   expect(seen.some(request => request.path.endsWith('/voice-chat/start'))).toBe(false);
+});
+
+test('cash and invoices can be read while the stock request is still pending', async ({ page }) => {
+  await mockApi(page, { permissions: OWNER, first: accueilServer(OWNER) });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/v1/op/stock.reorder', async (route) => { await pending; await route.fallback(); });
+  try {
+    await page.goto('/a/accueil/accueil');
+    await expect(page.locator('[data-tile="cash"]')).toBeVisible();
+    await expect(page.locator('[data-tile="owed"]')).toBeVisible();
+    await expect(page.locator('[data-tile="stock"]')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.locator('[data-tile="stock"]')).toBeVisible();
 });

@@ -83,6 +83,7 @@ import {
   type RecoRow,
   type Sort,
 } from './reco-logic';
+import { RowActions } from './row-actions';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 
 const rk = (s: string) => mk(`reco.${s}`);
@@ -678,9 +679,7 @@ function Alerts({ active, onOpen }: { active: string | null; onOpen: (a: Alert) 
             <button type="button" className="o-btn o-btn--link" aria-label={mt('reco.alerts.edit', { name: a.label })} onClick={() => setEditing(a)}>
               {label(mk('edit'))}
             </button>
-            <button type="button" className="o-btn o-btn--link" aria-label={mt('reco.alerts.delete', { name: a.label })} onClick={() => setDeleting(a)}>
-              {label(mk('delete'))}
-            </button>
+            <RowActions name={a.label} actions={[{ label: mt('reco.alerts.delete', { name: a.label }), onSelect: () => setDeleting(a) }]} />
           </li>
         ))}
       </ul>

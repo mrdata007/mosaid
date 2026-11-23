@@ -38,6 +38,7 @@ export interface TileLine {
     | 'bills'
     | 'late'
     | 'cashRegisters'
+    | 'bankMissing'
     | 'bank'
     | 'checks'
     | 'orders'
@@ -263,8 +264,8 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
     tiles.push({
       id: 'cash',
       big: { kind: 'money', centimes: c.cashCentimes },
-      // the last bank balance typed; none typed = no line, never 0
-      lines: [{ key: 'cashRegisters' }, ...(c.bankCentimes !== null ? [{ key: 'bank' as const, centimes: c.bankCentimes, date: c.bankAsOf ?? '' }] : [])],
+      // A missing bank entry has its own label, distinct from a recorded zero.
+      lines: [{ key: 'cashRegisters' }, c.bankCentimes !== null ? { key: 'bank', centimes: c.bankCentimes, date: c.bankAsOf ?? '' } : { key: 'bankMissing' }],
       to: cashTo,
     });
   }

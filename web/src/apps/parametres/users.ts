@@ -7,7 +7,6 @@
 // 0193: generates an access sheet (identifier + one-time password, AccessSheetDialog) and shows its badge.
 // Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
 import { peopleList, peopleSetActive, peopleSetRole, peopleUnlockNow, peopleUnlockPassword, rolesAssignable } from '@erp/contract';
-import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
@@ -17,7 +16,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { photoUrl } from '../ventes/produits.values';
 import { AccessSheetDialog, sheetUntil } from '../../auth/AccessSheetDialog';
-import { accessState, canIssueCredentials, maskedPhone, peoplePage, personState, type Person } from './logic';
+import { accessState, canIssueCredentials, maskedPhone, roleLabel, peoplePage, personState, type Person } from './logic';
 import { EnrolDialog, PersonDevices, ResetPinDialog, UnlockDialog } from './people-dialogs';
 import { FaceDialog, RenameDialog } from './person-edit';
 import { PersonRights } from './rights';
@@ -49,7 +48,7 @@ export const USERS_LIST = defineLocalList({
   // P-11: Nom · Se connecter · Langue · Dernière authentification · Statut -> Mosaid: name, role, kind, phone, state
   columns: [
     { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (p: Person) => p.displayName, sort: 'name', width: 260 },
-    { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => p.roleName, sort: 'role', grow: true },
+    { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => roleLabel(p.roleName), sort: 'role', grow: true },
     { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: 180 },
     { id: 'phone', labelKey: k('columns.phone'), widget: 'text', value: (p: Person) => maskedPhone(p.phoneTail), optional: 'show', width: 150 },
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (p: Person) => personState(p), badge: (p: Person) => PERSON_STATE[personState(p)], width: 130 },
@@ -86,7 +85,7 @@ export const USERS_LIST = defineLocalList({
 export const USERS_KANBAN = defineKanban({
   list: USERS_LIST,
   title: (p: Person) => p.displayName,
-  subtitle: (p: Person) => p.roleName,
+  subtitle: (p: Person) => roleLabel(p.roleName),
   picture: () => 'person',
 });
 
@@ -108,10 +107,10 @@ function usePerson(id: string | null) {
  */
 function useRoleOptions(): Option[] {
   const q = useOp(rolesAssignable, {});
-  return useMemo(
-    () => (q.data ?? []).map((r) => ({ value: r.id, label: r.draftOnly ? i18n.t('users.shopRole', { ns: 'parametres', name: r.name }) : r.name })),
-    [q.data],
-  );
+  return (q.data ?? []).map((r) => ({
+    value: r.id,
+    label: r.draftOnly ? i18n.t('users.shopRole', { ns: 'parametres', name: roleLabel(r.name) }) : roleLabel(r.name),
+  }));
 }
 
 /** The role is changed only on a person the caller may manage (never an owner, never archived). */
@@ -202,7 +201,7 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
   left: [
     { id: 'role', labelKey: k('fields.role'), widget: 'selection', required: true, useOptions: useRoleOptions, get: (d) => d.roleId, set: (d, v) => ({ ...d, roleId: typeof v === 'string' ? v : '' }), hidden: roleLocked },
     // the role as the server names it, when the caller may not change it (it may be a role he cannot give)
-    { ...readOnly('roleName', (p) => p.roleName), labelKey: k('fields.role'), hidden: (p) => !roleLocked(p) },
+    { ...readOnly('roleName', (p) => roleLabel(p.roleName)), labelKey: k('fields.role'), hidden: (p) => !roleLocked(p) },
     readOnly('kind', kindText),
     readOnly('phone', (p) => maskedPhone(p.phoneTail) || null),
   ],

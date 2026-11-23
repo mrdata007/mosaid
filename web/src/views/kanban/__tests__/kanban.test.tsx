@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { planFixtures } from '../../../apps/fixtures';
 import { answerQuotes, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -16,7 +17,7 @@ import { KanbanView } from '../KanbanView';
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} />, kanban: (p) => <KanbanView {...p} /> };
 
 function renderKanban(path = '/a/ventes/devis?view=kanban', ops: FixtureEntry[] = [quotesFixture()]) {
-  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), ...ops], {
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), ...planFixtures(), ...ops], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -46,10 +47,10 @@ describe('kanban view (W13)', () => {
     expect(first.querySelector('.o-kanban__amount .mo-money')).toHaveTextContent(/DH$/);
     expect(first.querySelector('.o-kanban__sub')).toHaveTextContent(/^(DV-\d{4}-\d{4}|Brouillon) \d{2}\/\d{2}\/\d{4}/);
     expect(first.querySelector('.o-badge')).not.toBeNull();
-    expect(screen.getByText('Mes devis')).toBeInTheDocument();
-    expect(queries()[0]).toMatchObject({ filters: ['mine'], groupBy: null, offset: 0, limit: 80 });
+    expect(screen.queryByText('Mes devis')).toBeNull();
+    expect(queries()[0]).toMatchObject({ filters: [], groupBy: null, offset: 0, limit: 80 });
     // the activity clock of each card = the row's activityState from the server (pilot build, no stub)
-    const page = answerQuotes(demoQuotes(), { filters: ['mine'] }).rows;
+    const page = answerQuotes(demoQuotes(), { filters: [] }).rows;
     expect(cards().map((c) => c.querySelector('.o-kanban__activity')?.getAttribute('data-state'))).toEqual(page.map((q) => q.activityState));
     expect(first.querySelector('.o-kanban__activity')).toHaveAttribute('role', 'img');
   });

@@ -1,33 +1,34 @@
 // Ventes › Produits — record (catalogue V-11: label "Nom du produit", star, name, picture box, the "Peut être
 // vendu / acheté / note de frais" row, five tabs, smart buttons + Plus menu, Réapprovisionner / Imprimer les
 // étiquettes, chatter). Our product = a stock item.
-// Read: items.list (the item's own fields) + stock.items searched by its code (unit, quantity, stock value);
-// there is no items.get yet (STATUS: missing op), so the whole item list is read once and cached.
+// Read: items.list (catalog fields) + items.get (unit, quantity, stock value and movement counts).
 // Write: items.save (catalog.edit), only the changed keys: name, internal reference (code), unit, minimum,
 // batch tracking, invoice policy (0077, "Politique de facturation": Quantités commandées / livrées, where
-// V-11 draws it, with Odoo's italic help under it); Archiver / Désarchiver in the gear. "Nouveau" is a stub: items.save needs a photo on create
-// and the web has no upload yet.
+// V-11 draws it with contextual help). New items use the server's default photo and optional generated code.
 // Prices follow permissions: "Coût" only with costs.view (and a value only with stock_value.view, the
 // server's rule). Everything Odoo shows that the database lacks (type, purchase unit, sale
 // price, taxes, category, barcode, tags, the Attributs / Vente / Comptabilité tabs, the smart buttons) is a
 // stub: drawn inert in the replica build, absent in the pilot build (gaps file V-10-produits.gaps.md).
-import { itemsList, itemsSave, stockItems, type OpOutput } from '@erp/contract';
+import { itemsGet, itemsList, itemsSave, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { formatQty } from '../../views/list/widgets';
 import { useUnitOptions } from './devis.form';
+import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
 import { ProductSalePanel } from './wholesale/ProductSalePanel';
 
 type Item = OpOutput<typeof itemsList>[number];
 
 export interface Product extends Item {
-  /** From stock.items: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
+  /** From items.get: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
   unitCode: string;
   valueCentimes: number | null;
   /** Server unit cost (costs.view AND stock_value.view), else null. */
   unitCostCentimes: number | null;
+  movesIn: number | null;
+  movesOut: number | null;
 }
 
 export interface ProductDraft {
@@ -67,18 +68,22 @@ export function changedFields(d: ProductDraft, rec: Product) {
   return out;
 }
 
-/** The item (items.list) joined with its stock.items row (searched by its code, matched by id). */
+/** The catalog fields and the stock detail belong to the same item ID. */
 export function useProduct(id: string | null) {
   const all = useOp(itemsList, {}, { enabled: id !== null });
-  const item = id === null ? undefined : all.data?.find((x) => x.id === id);
-  const stock = useOp(
-    stockItems,
-    { filters: [], groupBy: null, search: { field: 'code', text: item?.code || '-' }, sort: { field: 'code', dir: 'asc' }, offset: 0, limit: 80, groupKey: null },
-    { enabled: item !== undefined && item.code !== '' },
-  );
-  const row = item ? stock.data?.rows.find((r) => r.id === item.id) : undefined;
+  const item = all.data?.find((x) => x.id === id);
+  const stock = useOp(itemsGet, { itemId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: item !== undefined });
+  const row = stock.data;
   const data: Product | null | undefined =
-    all.data === undefined ? undefined : !item ? null : stock.data === undefined ? undefined : { ...item, unitCode: row?.unitCode ?? '', valueCentimes: row?.valueCentimes ?? null, unitCostCentimes: row?.unitCostCentimes ?? null, qtyBase: row?.qtyBase ?? item.qtyBase };
+    all.data === undefined ? undefined : !item ? null : row === undefined ? undefined : {
+      ...item,
+      unitCode: row?.unitCode ?? '',
+      valueCentimes: row?.valueCentimes ?? null,
+      unitCostCentimes: row?.unitCostCentimes ?? null,
+      qtyBase: row?.qtyBase ?? item.qtyBase,
+      movesIn: row?.movesIn ?? null,
+      movesOut: row?.movesOut ?? null,
+    };
   return {
     data,
     isPending: all.isPending || (item !== undefined && stock.isPending),
@@ -90,13 +95,13 @@ export function useProduct(id: string | null) {
   };
 }
 
-const unitSource = {
+const unitSource = purchasePicker('unit', {
   useOptions(text: string) {
     const options = useUnitOptions();
     const t = text.trim().toLowerCase();
     return { options: t ? options.filter((o) => o.label.toLowerCase().includes(t)) : options, loading: false };
   },
-};
+});
 
 type F = FieldDef<ProductDraft, Product>;
 type Key = F['labelKey'];
@@ -112,6 +117,10 @@ const policyOptions = (): Option[] => [
   { value: 'delivery', label: i18n.t('produitForm.policy.delivery', { ns: 'ventes' }) },
 ];
 
+function hasStockMovements(rec: Product | null): boolean {
+  return !!rec && (Number(rec.qtyBase) !== 0 || (rec.movesIn ?? 0) > 0 || (rec.movesOut ?? 0) > 0);
+}
+
 const fields = {
   invoicePolicy: {
     id: 'invoicePolicy',
@@ -125,7 +134,7 @@ const fields = {
     useHint: (d) => i18n.t(`produitForm.policyHelp.${d.invoicePolicy}`, { ns: 'ventes' }),
     hintStyle: 'note',
   } satisfies F,
-  unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
+  unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, readOnly: hasStockMovements, useHint: (_d, r) => hasStockMovements(r) ? i18n.t('produitForm.unitLocked', { ns: 'ventes' }) : null, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
   // GW1 (I-93): the sale price "par Unité(s)", read-only (items.list sends it with sale_prices.view only)
   salePrice: {
     id: 'salePrice',
@@ -163,28 +172,33 @@ const action = (id: string): FormAction<Product> => ({ id, labelKey: `ventes:pro
 
 export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
   key: 'ventes.produits.form',
-  createStub: true,
   editNeeds: EDIT,
   useRecord: useProduct,
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'item', recordId: r.id }),
   title: (r) => r?.name ?? null,
   toDraft,
-  validate(d) {
+  validate(d, rec) {
     const e: Record<string, 'required' | 'invalidNumber'> = {};
     if (!d.name.trim()) e.name = 'required';
-    if (!d.code.trim()) e.code = 'required';
+    if (rec && !d.code.trim()) e.code = 'required';
     if (!d.unit) e.unit = 'required';
     if (d.minQty.trim() !== '' && !QTY.test(d.minQty.trim())) e.minQty = 'invalidNumber';
     return e;
   },
   async save(client, d, rec) {
-    if (!rec) throw new Error('no create: items.save needs a photo');
+    if (!rec) {
+      const created = await client.callOp(itemsSave, {
+        name: d.name.trim(), baseUnitId: d.unit!.value, ...(d.code.trim() ? { code: d.code.trim() } : {}),
+        minQtyBase: qtyOf(d.minQty), tracksBatches: d.tracksBatches, invoicePolicy: d.invoicePolicy,
+      });
+      return created.id;
+    }
     const input = changedFields(d, rec);
     if (Object.keys(input).length > 1) await client.callOp(itemsSave, input);
     return rec.id;
   },
-  canEdit: (r) => r !== null && r.active,
+  canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],
   extraSteps: [],

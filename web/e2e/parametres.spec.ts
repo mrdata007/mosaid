@@ -154,7 +154,8 @@ test.describe('Appareils', () => {
     await settle(page);
     await expect(page).toHaveScreenshot('parametres-devices.png');
     await page.getByText('Téléphone de Nadia').click();
-    await page.getByRole('button', { name: 'Révoquer' }).click();
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Révoquer' }).click();
     await page.getByRole('dialog', { name: "Révoquer l'appareil" }).getByRole('button', { name: 'Révoquer' }).click();
     await typePin(page);
     await expect.poll(() => bodies(seen, '/v1/op/devices.revoke').length).toBe(2);
@@ -220,7 +221,8 @@ test.describe("0106 Codes d'inscription", () => {
     const seen = await open(page, '/a/parametres/inscriptions');
     await expect(page.getByRole('row', { name: /Téléphone de Hind/ })).toBeVisible();
     await page.getByText('Téléphone de Hind').click();
-    await page.getByRole('button', { name: 'Annuler le lien' }).click();
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Annuler le lien' }).click();
     await page.getByRole('dialog', { name: "Annuler le lien d'inscription" }).getByRole('button', { name: 'Annuler le lien' }).click();
     await typePin(page);
     await expect.poll(() => bodies(seen, '/v1/op/enrolments.cancel').length).toBe(2);

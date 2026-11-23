@@ -120,7 +120,8 @@ function lazyEntries(): string[] {
 describe('lazy app catalogues', () => {
   it('finds the lazy namespaces and every app screens entry', () => {
     expect(LAZY).toContain('ventes');
-    expect(screensEntries().length).toBe(APPS.filter((a) => a.loadScreens).length);
+    const entryCount = APPS.reduce((n, app) => n + Number(Boolean(app.loadScreens)) + Object.keys(app.screenLoaders ?? {}).length, 0);
+    expect(screensEntries()).toHaveLength(entryCount);
   });
 
   it.each([...new Set([...lazyEntries(), ...ISOLATED])].map((f) => [rel(f), f]))('%s adds, first, every lazy catalogue it reads', (_name, entry) => {

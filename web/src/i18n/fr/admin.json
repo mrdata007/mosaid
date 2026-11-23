@@ -320,7 +320,7 @@
     "budget": "Budget IA",
     "budgetTitle": "Budget IA mensuel",
     "budgetUsd": "Budget par mois (USD)",
-    "budgetDefault": "Revenir au budget par défaut (10 USD)",
+    "budgetDefault": "Revenir au budget de la formule et des packs du mois",
     "quota": "Quota de stockage",
     "quotaTitle": "Quota de stockage",
     "quotaGo": "Quota (Go)",

@@ -2,6 +2,7 @@
 // category). drive_tags.list; a row opens a dialog (category name + workspace, its tags renamed / added) written
 // with drive_tags.save_category and drive_tags.save (drive.manage; the server checks it again). Not in the
 // database: deleting or archiving a tag or a category (later list of Verdict D1), the tag colour picker.
+import { folderLabel } from './folder-label';
 import { driveFoldersList, driveTagsList, driveTagsSave, driveTagsSaveCategory } from '@erp/contract';
 import { useId, useMemo, useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
@@ -33,7 +34,7 @@ interface TagRow {
 export function tagRows(cats: readonly TagCategory[], folders: readonly Folder[], everywhere: string, search: string): TagRow[] {
   const text = search.trim().toLocaleLowerCase('fr');
   return cats
-    .map((c) => ({ cat: c, workspace: c.folderId ? folderPath(folders, c.folderId) : everywhere, tags: c.tags.map((t) => t.name).join(', ') }))
+    .map((c) => ({ cat: c, workspace: c.folderId ? folderPath(folders, c.folderId, folderLabel) : everywhere, tags: c.tags.map((t) => t.name).join(', ') }))
     .filter((r) => !text || `${r.cat.name} ${r.tags}`.toLocaleLowerCase('fr').includes(text));
 }
 
@@ -159,7 +160,7 @@ function CategoryDialog({ cat, folders, onClose }: { cat: TagCategory | null; fo
               <option value="">{label(k('etiquettes.everywhere'))}</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {folderPath(folders, f.id)}
+                  {folderPath(folders, f.id, folderLabel)}
                 </option>
               ))}
             </select>

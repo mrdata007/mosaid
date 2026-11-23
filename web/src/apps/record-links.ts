@@ -27,6 +27,8 @@ export type RecordKind =
   | 'project'
   | 'employee'
   | 'project_task'
+  | 'opportunity'
+  | 'document'
   | 'tender'
   | 'guarantee';
 
@@ -55,12 +57,17 @@ export const RECORD_TARGETS: Readonly<Record<RecordKind, readonly Target[]>> = {
   project: [['projet', 'projets']],
   employee: [['employes', 'employes']],
   project_task: [['projet', 'taches']],
+  opportunity: [['crm', 'pipeline']],
+  document: [['documents', 'documents']],
   tender: [['marches', 'appels-offres']],
   guarantee: [['marches', 'cautions']],
 };
 
 const isKind = (type: string): type is RecordKind => Object.hasOwn(RECORD_TARGETS, type);
-const pathOf = ([app, action]: Target, id: string) => `/a/${app}/${action}/${encodeURIComponent(id)}`;
+function pathOf([app, action]: Target, id: string): string {
+  const path = `/a/${app}/${action}`;
+  return app === 'documents' ? path + '?doc=' + encodeURIComponent(id) : path + '/' + encodeURIComponent(id);
+}
 
 /** Where a record opens, without looking at rights (null: no screen for that type). */
 export function recordPath(type: string, id: string): string | null {

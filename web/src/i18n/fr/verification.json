@@ -9,6 +9,7 @@
     "label_other": "{{count}} vérifications en attente"
   },
   "waiting": {
+    "partnerHidden": "Nom du contact indisponible",
     "title": "À vérifier",
     "empty": "Rien à vérifier.",
     "emptyHelp": "Les demandes arrivent ici : fiches clients et fournisseurs, factures sans pièce, identités des ouvriers, offres et cautions des appels d'offres.",

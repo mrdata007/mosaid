@@ -3,6 +3,7 @@ import { Chart, BarController, BarElement, CategoryScale, LinearScale, LineContr
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
+import { Money } from '../../i18n/Money';
 import { formatNumber0 } from '../../i18n/format';
 import { ErrorState, Loading } from '../../views/states/states';
 
@@ -143,8 +144,8 @@ export function SalesPanel() {
               {rows.map((r) => (
                 <tr key={r.rowKey}>
                   <th>{r.rowLabel ?? r.rowKey}</th>
-                  <td>{r.htCentimes / 100 + ' DH'}</td>
-                  <td>{r.toInvoiceHtCentimes === undefined ? '—' : r.toInvoiceHtCentimes / 100 + ' DH'}</td>
+                  <td>{r.htCentimes === undefined ? '—' : <Money centimes={r.htCentimes} />}</td>
+                  <td>{r.toInvoiceHtCentimes === undefined ? '—' : <Money centimes={r.toInvoiceHtCentimes} />}</td>
                 </tr>
               ))}
             </tbody>
