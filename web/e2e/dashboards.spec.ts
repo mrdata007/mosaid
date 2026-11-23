@@ -29,6 +29,13 @@ async function mouseMove(page:Page,cell:Locator,target:Locator) {
 const cell=(page:Page,id:string)=>page.locator(`.board-edit-grid [data-sort-id="${id}"]`);
 const tileOrder=(page:Page)=>page.locator('.board-edit-grid > li').evaluateAll(els=>els.map(e=>(e as HTMLElement).dataset.sortId));
 
+async function captureEditor(page: Page, name: string) {
+  // Drag auto-scroll depends on the duration of the gesture. Frame the same controls after every drop.
+  await page.locator('.board-editor').evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await page.mouse.move(1, 1);
+  await expect(page).toHaveScreenshot(name);
+}
+
 test('drag a tile and tab, save, reload and switch in one tap',async({page,isMobile})=>{
   test.skip(isMobile,'Mouse gesture on desktop');
   await open(page);
@@ -58,7 +65,7 @@ test('keyboard lift, cancel and drop follow RTL visual order', async({page,isMob
   await handle.press('Space'); await handle.press('ArrowLeft'); await handle.press('Space');
   expect((await tileOrder(page)).slice(0,2)).toEqual(['owe','owed']);
   await expect(handle).toBeFocused();
-  if (process.platform==='win32') await expect(page).toHaveScreenshot('dashboards-rtl-edit.png');
+  await captureEditor(page, 'dashboards-rtl-edit.png');
 });
 test('phone long-press reorders the board',async({page,isMobile})=>{
   test.skip(!isMobile,'Touchscreen project');
@@ -74,7 +81,7 @@ test('phone long-press reorders the board',async({page,isMobile})=>{
   await expect(target).toHaveAttribute('data-placeholder','true');
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   expect((await tileOrder(page)).slice(0,2)).toEqual(['owe','owed']);
-  if(process.platform==='win32') await expect(page).toHaveScreenshot('dashboards-phone-edit.png');
+  await captureEditor(page, 'dashboards-phone-edit.png');
 });
 
 test('desktop move crosses grid rows and preserves order outside edit mode',async({page,isMobile})=>{
@@ -83,8 +90,9 @@ test('desktop move crosses grid rows and preserves order outside edit mode',asyn
   await page.goto('/a/accueil/accueil');
   await expect(page.getByRole('tab',{name:'Accueil'})).toBeVisible();
   await expect(page.locator('.design-metrics > li').first()).toBeVisible();
+  await expect(page.locator('.o-accueil__grid [data-tile]')).toHaveCount(9);
   await expect(page.locator('.board-handle')).toHaveCount(0);
-  if (process.platform==='win32') await expect(page).toHaveScreenshot('dashboards-pristine-desktop.png');
+  await expect(page).toHaveScreenshot('dashboards-pristine-desktop.png');
   await page.getByRole('button',{name:'Modifier',exact:true}).click();
   await expect(cell(page,'owed')).toBeVisible();
   const before=await tileOrder(page);
@@ -92,7 +100,7 @@ test('desktop move crosses grid rows and preserves order outside edit mode',asyn
   await nextRow.scrollIntoViewIfNeeded();
   await mouseMove(page,cell(page,'owed'),nextRow);
   await expect.poll(()=>tileOrder(page)).toEqual([...before.slice(1,5),'owed',...before.slice(5)]);
-  if (process.platform==='win32') await expect(page).toHaveScreenshot('dashboards-edited-desktop.png');
+  await captureEditor(page, 'dashboards-edited-desktop.png');
 });
 
 test('phone scroll before pickup and edge auto-scroll while dragging',async({page,isMobile})=>{
