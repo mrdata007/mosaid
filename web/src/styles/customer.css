@@ -2294,5 +2294,53 @@ html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primar
   }
 }
 
+/* ============================================================================
+   Accueil Dashboard Polish (SCREEN-005)
+   ============================================================================ */
+[data-customer] .o-accueil__big,
+[data-customer] .design-summary > strong {
+  font-family: Outfit, var(--design-font);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+[data-customer] :lang(ar) :is(.o-accueil__big, .design-summary > strong) {
+  letter-spacing: 0;
+}
+[data-customer] .o-accueil__tile {
+  border-radius: var(--design-card-radius);
+  transition: border-color 120ms ease;
+}
+[data-customer] a.o-accueil__tile:hover {
+  border-color: var(--design-accent);
+}
+[data-customer] .design-panel {
+  border-radius: var(--design-card-radius);
+}
+[data-customer] .design-plot {
+  background: var(--design-sheet);
+}
+[data-customer] .design-ranges {
+  background: var(--design-inset);
+  box-shadow: none;
+  gap: 2px;
+}
+[data-customer] .design-ranges button[aria-pressed='true'] {
+  background: var(--design-accent);
+  color: var(--design-on-accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+[data-customer] .design-profile-cover {
+  block-size: 68px;
+  background: linear-gradient(120deg, var(--design-accent), var(--design-indigo));
+}
+@media (width >= 48em) and (width < 76em) {
+  [data-customer] .design-work-main .design-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
 
 

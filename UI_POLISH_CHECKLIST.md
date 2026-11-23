@@ -29,7 +29,9 @@ Gold-standard reference screens (`SCREEN-001` list and `SCREEN-002` form) are po
 - Verified: FR & AR at 1440x900, 1024x768, 375x812 + Global Search dialog; zero console/network errors, zero overflow, zero small tap targets, `lint` & 42 shell/global-search tests green.
 - Shell & navigation: `web/src/shell/Shell.tsx`, `web/src/shell/CustomerNav.tsx`, `web/src/shell/Navbar.tsx`, `web/src/shell/HomeGrid.tsx`, `web/src/shell/GlobalSearch.tsx`, `web/src/shell/ActivityMenu.tsx`, `web/src/shell/NoticeMenu.tsx`, `web/src/shell/shell.css`, `web/src/shell/global-search.css`, `web/src/shell/activity-records.css`, `web/src/shell/plan.css`, `web/src/styles/customer.css`, `web/src/styles/customer-layout.css`
 
-## [PENDING] SCREEN-005: Accueil > Tableau de bord (/a/accueil/accueil)
+## [DONE] SCREEN-005: Accueil > Tableau de bord (/a/accueil/accueil)
+- Summary: Balanced the 1024px KPI metrics into a clean 2x2 grid (eliminating the orphan tile), applied Outfit 800 tabular numerals to KPI figures and summary totals, removed noisy radial haze from the sales chart card, and unified card radii and hover borders.
+- Verified: FR & AR at 1440x900, 1024x768, 375x812; zero console/network errors, zero overflow, zero small tap targets, `lint` & 29 Accueil tests green.
 - Page & panels: `web/src/apps/accueil/page.tsx`, `web/src/apps/accueil/ProfilePanel.tsx`, `web/src/apps/accueil/SalesPanel.tsx`, `web/src/apps/accueil/start.tsx`, `web/src/apps/accueil/accueil.css`, `web/src/voice-chat/TalkToSaid.tsx`, `web/src/voice-chat/voice-chat.css`, `web/src/onboarding/GuideEntry.tsx`, `web/src/onboarding/onboarding.css`
 
 ## [PENDING] SCREEN-006: Ventes > Devis (List, Kanban, Calendar, Pivot, Graph, Activity & Form) (/a/ventes/devis)
