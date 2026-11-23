@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 24 open · 8 fixed · 12 blocked.
+Bug dispositions: 23 open · 8 fixed · 13 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -420,7 +420,7 @@ Blocked Notes: Opened the delivery cancellation dialog and checked the reason fi
 
 <a id="bug-021"></a>
 
-## [OPEN] BUG-021: POST /v1/op/plan.status 429 on Réceptions
+## [BLOCKED] BUG-021: POST /v1/op/plan.status 429 on Réceptions
 
 **Screen** Inventaire / Réceptions
 
@@ -434,6 +434,8 @@ Blocked Notes: Opened the delivery cancellation dialog and checked the reason fi
 **Actual** locator.waitFor: Timeout 8500ms exceeded.
 
 **Network and console** POST /v1/op/plan.status 429 | POST /v1/op/me.permissions 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: The optional Lot field was unavailable on the selected receipt. The original 429 did not recur at normal interaction speed. No rate-limit change was justified.
 
 <a id="bug-022"></a>
 
