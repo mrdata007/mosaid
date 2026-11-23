@@ -78,8 +78,8 @@ it('resolves the supplier ARF by payment day across the ordinary partner and CGI
   const c = await company('Historique fournisseur test');
   const latestCertificate = '2026-10-01';
   await setCertificate(c, 'supplier', oldCertificate);
-  await owner(c, "SELECT app.update_supplier($1,jsonb_build_object('tax_certificate_date',$2::text))", [c.p.supplier, renewedCertificate]);
-  await setCertificate(c, 'supplier', latestCertificate);
+  await owner(c, "SELECT app.update_supplier($1,jsonb_build_object('tax_certificate_date',$2::text,'tax_certificate_change','renewal'))", [c.p.supplier, renewedCertificate]);
+  await setCertificate(c, 'supplier', latestCertificate, 'renewal');
   await expect(setCertificate(c, 'supplier', '9999-01-01')).rejects.toThrow('invalid_event');
   await expect(owner(c, "SELECT app.update_supplier($1,jsonb_build_object('tax_certificate_date','9999-01-01'))",
     [c.p.supplier])).rejects.toThrow('invalid_event');
@@ -98,7 +98,7 @@ it('resolves the seller company ARF for backdated receipts and honors an end-of-
   const marchCertificate = '2026-03-31';
   const octoberCertificate = '2026-10-01';
   await setCertificate(c, 'company', marchCertificate);
-  await setCertificate(c, 'company', octoberCertificate);
+  await setCertificate(c, 'company', octoberCertificate, 'renewal');
   await expect(setCertificate(c, 'company', '9999-01-01')).rejects.toThrow('invalid_event');
 
   await settle(c, 'in', await salesInvoice(c), '2026-03-30', null, false);
@@ -115,10 +115,10 @@ it('retracts a mistaken later seller date without changing frozen settlements', 
   const payment = await settle(c, 'in', await salesInvoice(c), '2026-09-15', '2026-09-01', true);
   const evidence = async () => db.db.query('SELECT fiscal_evidence FROM payment_allocations WHERE payment_id=$1', [payment]);
   const frozen = await evidence();
-  await setCertificate(c, 'company', '2026-01-31');
+  await setCertificate(c, 'company', '2026-01-31', 'correction');
   await settle(c, 'in', await salesInvoice(c), '2026-10-01', '2026-01-31', false);
   expect(await evidence()).toEqual(frozen);
-  await setCertificate(c, 'company', '2026-09-01');
+  await setCertificate(c, 'company', '2026-09-01', 'renewal');
   await settle(c, 'in', await salesInvoice(c), '2026-10-02', '2026-09-01', true);
   await expectLedgerClean(db, c.as('owner'));
 });
@@ -127,16 +127,16 @@ it('retracts a corrected or cleared supplier date while keeping genuine older re
   const { owner, company, setCertificate, bill, settle } = fixtures(db);
   const c = await company('Correction fournisseur test');
   await setCertificate(c, 'supplier', '2026-06-01');
-  await setCertificate(c, 'supplier', '2026-09-01');
+  await setCertificate(c, 'supplier', '2026-09-01', 'renewal');
   const partnerEdit = (fields: object) => owner(c, 'SELECT app.update_supplier($1,$2::jsonb)', [c.p.supplier, JSON.stringify(fields)]);
   await expect(partnerEdit({ tax_certificate_change: 'correction' })).rejects.toThrow('invalid_event');
   await partnerEdit({ tax_certificate_date: '2026-09-15', tax_certificate_change: 'correction' });
   await settle(c, 'out', await bill(c), '2026-09-10', '2026-06-01', true);
   await settle(c, 'out', await bill(c), '2026-09-15', '2026-09-15', true);
   await setCertificate(c, 'supplier', '2026-09-25', 'correction');
-  await partnerEdit({ tax_certificate_date: null });
+  await partnerEdit({ tax_certificate_date: null, tax_certificate_change: 'correction' });
   await settle(c, 'out', await bill(c), '2026-10-01', '2026-06-01', true);
-  await setCertificate(c, 'supplier', '2026-09-01');
+  await setCertificate(c, 'supplier', '2026-09-01', 'renewal');
   await settle(c, 'out', await bill(c), '2026-10-02', '2026-09-01', true);
   expect(await db.db.query(
     `SELECT old_row->>'retracted' AS before,new_row->>'retracted' AS after
@@ -146,15 +146,41 @@ it('retracts a corrected or cleared supplier date while keeping genuine older re
   await expectLedgerClean(db, c.as('owner'));
 });
 
+it('requires a reason on existing certificate changes and on re-entry after clearing', async () => {
+  const { owner, company, setCertificate } = fixtures(db);
+  const c = await company('Motifs ARF test');
+  const edit = (fields: object) => owner(c, 'SELECT app.update_supplier($1,$2::jsonb)', [c.p.supplier, JSON.stringify(fields)]);
+  await setCertificate(c, 'company', '2026-06-01');
+  await setCertificate(c, 'supplier', '2026-06-01');
+  await setCertificate(c, 'company', '2026-06-01');
+  await edit({ phone: '0522000000' });
+  await expect(setCertificate(c, 'company', '2026-07-01')).rejects.toThrow('arf_change_reason_required');
+  await expect(setCertificate(c, 'supplier', '2026-05-01')).rejects.toThrow('arf_change_reason_required');
+  await expect(edit({ tax_certificate_date: null })).rejects.toThrow('arf_change_reason_required');
+  await edit({ tax_certificate_date: null, tax_certificate_change: 'correction' });
+  await expect(edit({ tax_certificate_date: '2026-06-01' })).rejects.toThrow('arf_change_reason_required');
+  await edit({ tax_certificate_date: '2026-06-01', tax_certificate_change: 'correction' });
+  await edit({ tax_certificate_date: '2026-06-01', tax_certificate_change: 'correction' });
+  expect(await db.db.query(
+    `SELECT new_row->>'reason' AS reason,new_row->>'prior_issued_on' AS prior,new_row->>'new_issued_on' AS next
+       FROM audit_log WHERE company_id=$1 AND table_name='cgi_arf_changes' ORDER BY id`, [c.co.companyId],
+  )).toEqual([
+    { reason: 'correction', prior: '2026-06-01', next: null },
+    { reason: 'correction', prior: null, next: '2026-06-01' },
+  ]);
+  await expectLedgerClean(db, c.as('owner'));
+});
+
 it('preserves preview certificates and records subsequent renewals without crossing tenants', { timeout: 120_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cgi-arf-preview-'));
   const settlement = '0328_locked_payment_settlement.sql';
   const journals = '0329_settlement_journals_and_vat.sql';
+  const reasons = '0330_arf_change_reason.sql';
   let preview: TestDb | undefined;
   try {
     const copy = (name: string) => copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
     readdirSync(MIGRATIONS_DIR)
-      .filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== settlement && name !== journals)
+      .filter((name) => /^\d{4}_.*\.sql$/.test(name) && (name < settlement || name >= '0400'))
       .forEach(copy);
     preview = await createTestDb(dir);
     const { owner, company, setCertificate, bill, salesInvoice, settle } = fixtures(preview);
@@ -184,28 +210,39 @@ it('preserves preview certificates and records subsequent renewals without cross
     copy(settlement);
     copy(journals);
     expect(await migrate(preview.db, dir)).toEqual(['0328', '0329']);
+    // The first reviewed release still accepted implicit renewals. Even though
+    // it stored a history row, its evidence did not distinguish the reason.
+    const signed = await settle(a, 'out', await bill(a), '2026-07-04', '2026-07-03', true);
+    const frozen = () => preview!.db.query('SELECT fiscal_evidence FROM payment_allocations WHERE payment_id=$1', [signed]);
+    const before = await frozen();
+    await setCertificate(a, 'supplier', '2026-08-03');
+    copy(reasons);
+    expect(await migrate(preview.db, dir)).toEqual(['0330']);
     expect(await migrate(preview.db, dir)).toEqual([]);
+    expect(await frozen()).toEqual(before);
     const history = (c: InvoicingCo) => preview!.db.query<{ supplier: string | null; issued: string; retracted: boolean }>(
       'SELECT supplier_id AS supplier,issued_on::text AS issued,retracted FROM app.cgi_arf_history WHERE company_id=$1 ORDER BY supplier_id NULLS FIRST,issued_on',
       [c.co.companyId],
     );
-    expect(await history(a)).toEqual([]);
+    expect(await history(a)).toEqual([{ supplier: a.p.supplier, issued: '2026-07-03', retracted: false }]);
     expect(await history(b)).toEqual([]);
     await expect(owner(a, 'SELECT issued_on FROM app.cgi_arf_history')).rejects.toThrow('permission denied');
 
     // A date-only audit entry cannot establish that a displaced certificate was renewed.
     await settle(a, 'out', await bill(a), '2026-07-02', null, false);
     await settle(a, 'in', await salesInvoice(a), '2026-07-02', null, false);
-    await settle(a, 'out', await bill(a), '2026-07-04', '2026-07-03', true);
+    await settle(a, 'out', await bill(a), '2026-08-02', null, false);
     await settle(b, 'out', await bill(b), '2026-03-02', null, false);
     await settle(b, 'in', await salesInvoice(b), '2026-02-02', '2026-01-03', true);
 
     await setCertificate(a, 'supplier', '2026-09-03', 'renewal');
     await setCertificate(a, 'company', '2026-09-03', 'renewal');
-    await settle(a, 'out', await bill(a), '2026-08-03', '2026-07-03', true);
+    await settle(a, 'out', await bill(a), '2026-08-04', '2026-08-03', true);
     await settle(a, 'in', await salesInvoice(a), '2026-08-03', '2026-07-03', true);
     await settle(b, 'in', await salesInvoice(b), '2026-10-02', '2026-01-03', false);
     await expectLedgerClean(preview, a.as('owner'));
+    await expect(setCertificate(b, 'supplier', '2026-09-02')).rejects.toThrow('arf_change_reason_required');
+    await setCertificate(b, 'supplier', '2026-09-02', 'correction');
     await expectLedgerClean(preview, b.as('owner'));
   } finally {
     try { await preview?.db.close(); } finally { rmSync(dir, { recursive: true, force: true }); }

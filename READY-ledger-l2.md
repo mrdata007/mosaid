@@ -10,7 +10,11 @@ The release branch is `codex/procurement-intelligence-phase2`. PR #9 integrates 
 | ARF and classification | Company and supplier certificates are evaluated on the payment date. Renewals retain the previous issue date. A correction or a clear retracts the displaced date for future assessments. Changing a draft document's classification requires its usual permission and refreshes its approval. Company and partner settings retain their PIN. |
 | Migration | New classification columns use constant defaults and checked text. PostgreSQL 16 can add them to populated companies, customers, suppliers, sales and purchase invoices without replacing a heap. Published preview hashes have explicit upgrade paths, and the standard CI workflow matches main. |
 
-An older audit entry records the date before and after an edit, without recording its reason. Existing settlements keep their frozen evidence. The release preserves the preview’s current certificate and records subsequent renewals and corrections explicitly. Whether an undocumented historical increase may support withholding relief on a new backdated payment is pending the lead’s decision.
+### Follow-up migration 0330 — certificate change reasons
+
+Company and supplier certificate edits require an explicit renewal or correction when replacing, clearing or re-entering a previously recorded date. Initial entry and unchanged dates can omit the reason. Renewal retains the displaced certificate for assessments on dates it covers. Correction retracts the displaced date. The audit log records who made the choice and the old and new dates, including a re-entry where the old date is blank.
+
+The current certificate and explicitly documented renewals can support a new assessment on the payment date. Historical edits with no recorded reason cannot establish a renewal. Existing signed settlement evidence and filings retain their original values. The accountant's register records the remaining verification for rollout.
 
 ### Populated database upgrades
 

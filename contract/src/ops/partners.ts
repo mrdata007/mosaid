@@ -293,6 +293,7 @@ export const suppliersGet = defineOp({
     purchaseOrderCount: z.number().int().nullable(),
     billCount: z.number().int().nullable(),
     taxCertificateDate: IsoDate.nullable(),
+    taxCertificateWasRecorded: z.boolean().optional(),
     /** First expired day in Casablanca. */
     taxCertificateExpiresOn: IsoDate.nullable(),
     taxCertificateStatus: z.enum(['missing', 'valid', 'expired']),

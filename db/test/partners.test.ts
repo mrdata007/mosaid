@@ -367,7 +367,7 @@ describe('supplier tax certificate dates', () => {
     const { id } = await create('2025-02-28');
     expect(await checks('supplier', id)).toHaveLength(1);
     const update = (date: string | null) => one(c,
-      "SELECT app.update_supplier($1, jsonb_build_object('tax_certificate_date', $2::text))", [id, date]);
+      "SELECT app.update_supplier($1, jsonb_build_object('tax_certificate_date', $2::text, 'tax_certificate_change', 'correction'))", [id, date]);
     await update('2025-03-01');
     expect(await rev('suppliers', id)).toBe(1);
     expect((await checks('supplier', id))[0]!.snapshot).not.toHaveProperty('tax_certificate_date');

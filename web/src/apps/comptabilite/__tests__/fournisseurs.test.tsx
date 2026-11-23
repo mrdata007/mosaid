@@ -211,10 +211,24 @@ describe('suppliers (C-18)', () => {
     expect(calls('suppliers.create')[0]!.input).toMatchObject({ name: 'Atelier test', legal: { taxCertificateDate: '2024-08-31' } });
     await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.');
     await user.clear(screen.getByRole('textbox', { name: label }));
+    await user.tab();
+    const reason = () => screen.getByRole('combobox', { name: 'Motif du changement de date' });
+    await user.click(save());
+    expect(calls('suppliers.update')).toHaveLength(0);
+    await user.selectOptions(reason(), 'correction');
     await user.click(save());
     await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
-    expect(calls('suppliers.update')[0]!.input).toMatchObject({ fields: { taxCertificateDate: null } });
+    expect(calls('suppliers.update')[0]!.input).toMatchObject({ fields: { taxCertificateDate: null, taxCertificateChange: 'correction' } });
     expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: label }), '31/08/2024');
+    await user.tab();
+    expect(reason()).toHaveValue('');
+    await user.selectOptions(reason(), 'correction');
+    await user.click(save());
+    await waitFor(() => expect(calls('suppliers.update')).toHaveLength(2));
+    expect(calls('suppliers.update')[1]!.input).toMatchObject({
+      fields: { taxCertificateDate: '2024-08-31', taxCertificateChange: 'correction' },
+    });
   });
 
   it('requires a fresh renewal or correction choice each time a later date is entered', async () => {

@@ -220,6 +220,7 @@ export const PARTNERS_ENTRIES = [
                            'tradeRegisterCity', s.trade_register_city, 'professionalTax', s.professional_tax, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
                            'paymentTermsDays', s.payment_terms_days, 'active', s.active,
                            'taxCertificateDate', to_char(s.tax_certificate_date, 'YYYY-MM-DD'),
+                           'taxCertificateWasRecorded', s.tax_certificate_date IS NOT NULL OR app.supplier_arf_was_recorded(s.id),
                            'taxCertificateExpiresOn', to_char(cert.expires_on, 'YYYY-MM-DD'),
                            'taxCertificateStatus', cert.status,
                            'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),

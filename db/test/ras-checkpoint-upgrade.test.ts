@@ -20,7 +20,7 @@ it.each(['0325 only', '0326 without recovery', '0326 recovery and 0329 already i
   try {
     const files = readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name));
     const copyMigration = (name: string) => copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
-    for (const name of files.filter((name) => name < migration || name >= '0330')) copyMigration(name);
+    for (const name of files.filter((name) => name < migration || name >= '0400')) copyMigration(name);
     const settlement = files.filter((name) => name >= '0327' && name < '0330');
     const t = database = await createTestDb(dir);
     const c = await seedInvoicing(t, 'RAS preview');
