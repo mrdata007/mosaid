@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 34 open · 6 fixed · 4 blocked.
+Bug dispositions: 33 open · 7 fixed · 4 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -221,7 +221,7 @@ Reproduced HTTP 400 on an existing depot. After the fix, Playwright saw the fiel
 
 <a id="bug-011"></a>
 
-## [OPEN] BUG-011: POST /v1/op/locations.save 400 when saving Emplacements
+## [FIXED] BUG-011: POST /v1/op/locations.save 400 when saving Emplacements
 
 **Screen** Inventaire / Emplacements
 
@@ -236,6 +236,10 @@ Reproduced HTTP 400 on an existing depot. After the fix, Playwright saw the fiel
 **Actual** Une erreur est survenue. Réessayez.
 
 **Network and console** POST /v1/op/locations.save 400 | Failed to load resource: the server responded with a status of 400 (Bad Request)
+
+Fix Summary:
+The create screen uses the warehouse-only default validation introduced for BUG-010 in 6b83af0b. The original create attempt also returned HTTP 400.
+Independently repeated the invalid combination from Emplacements, corrected it, created a Meknès vehicle location, and matched its name and type after reload. The browser recorded zero errors.
 
 <a id="bug-012"></a>
 
