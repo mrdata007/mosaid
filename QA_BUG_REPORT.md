@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 17 open · 9 fixed · 18 blocked.
+Bug dispositions: 16 open · 9 fixed · 19 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -558,7 +558,7 @@ Blocked Notes: A stale PIN session returned the documented 401 challenge when ed
 
 <a id="bug-028"></a>
 
-## [OPEN] BUG-028: POST /v1/op/delivery_returns.post 409 during delivery return
+## [BLOCKED] BUG-028: POST /v1/op/delivery_returns.post 409 during delivery return
 
 **Screen** Inventaire / Livraisons / Retourner
 
@@ -572,6 +572,8 @@ Blocked Notes: A stale PIN session returned the documented 401 challenge when ed
 **Actual** locator.waitFor: Timeout 3000ms exceeded.
 
 **Network and console** POST /v1/op/delivery_returns.post 409 | Failed to load resource: the server responded with a status of 409 (Conflict)
+
+Blocked Notes: The saved return on the invoiced delivery was refused with 409 (return_invoiced) and remained a draft after reload. A separate pre-invoice delivery return increased WOOD stock from zero to one and produced a posted movement. No evidence justified changing stock or ledger posting rules.
 
 <a id="bug-029"></a>
 
