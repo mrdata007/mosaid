@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 7 open · 13 fixed · 24 blocked.
+Bug dispositions: 6 open · 13 fixed · 25 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -764,7 +764,7 @@ The original target measured 0 × 0. On 1,440 px and 390 px viewports, an ordina
 
 <a id="bug-038"></a>
 
-## [OPEN] BUG-038: GET /v1/web/session 502 on Accueil
+## [BLOCKED] BUG-038: GET /v1/web/session 502 on Accueil
 
 **Screen** accueil/accueil
 
@@ -778,6 +778,8 @@ The original target measured 0 × 0. On 1,440 px and 390 px viewports, an ordina
 **Actual** locator.waitFor: Timeout 3600ms exceeded.
 
 **Network and console** GET /v1/web/session 502 | Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+
+Blocked Notes: The user menu opened Mon profil, its account fields loaded after refresh, and Back returned to the signed-in app. The session endpoint returned 200 with no browser errors. The earlier 502 from the local fixture could not be reproduced.
 
 <a id="bug-039"></a>
 
