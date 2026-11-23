@@ -132,6 +132,8 @@ test.describe('Feuilles de temps and the close', () => {
   });
 
   test('log 1:30 on a task, validate all drafts, then close the project', async ({ page }) => {
+    // Three page loads plus logging, validation and closure share this budget on the Windows runner.
+    test.setTimeout(60_000);
     const seen = await projets(page);
     await page.goto(`/a/projet/taches/${taskId(3)}`);
     await page.getByRole('tab', { name: 'Feuilles de temps' }).click();
