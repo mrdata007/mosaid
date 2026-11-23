@@ -11,7 +11,7 @@ import type { ListQueryLike, SearchDef } from '../search/model';
 export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 'neutral';
 
 /** number = a quantity (decimal string from the server), right-aligned, 2 decimals as the reference. */
-export type Widget = 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
+export type Widget = 'phone' | 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
 
 /** One record a cell names (audit L5): drawn as a link only when the person may open its screen (apps/record-links.ts). */
 export interface CellLink {
@@ -45,6 +45,8 @@ export interface ColumnDef<Row> {
   grow?: boolean;
   /** Width in CSS px as measured on the reference (table-layout: fixed); none = shares the rest. */
   width?: number;
+  /** Width of a leading column on the phone layout. */
+  phoneWidth?: number;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */
@@ -87,6 +89,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   op: T;
   /** Prefs key (optional columns, favourites) — one per screen. */
   key: string;
+  /** Stack the customer, amount and status on narrow sales records. */
+  phoneCards?: boolean;
   rowId: (row: RowOf<T>) => string;
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;

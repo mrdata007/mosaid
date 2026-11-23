@@ -6,7 +6,7 @@
 import { STAFF_PASSWORD_MAX, STAFF_PASSWORD_MIN } from '@erp/contract';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AuthCard, AuthError } from '../auth/AuthCard';
+import { AuthCardFrame as AuthCard, AuthError } from '../auth/AuthCardFrame';
 import { adminErrorKey } from './api';
 import { useAdminSession } from './session';
 

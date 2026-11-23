@@ -422,7 +422,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       field('invoiceDate', b('fields.invoiceDate'), 'date'),
       field('dueDate', b('fields.dueDate'), 'date'),
       field('total', b('fields.total'), 'money'),
-      field('vat', b('fields.vat'), 'money'),
+      { ...field('vat', b('fields.vat'), 'money'), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',
@@ -481,7 +481,7 @@ export const FOURNISSEURS_LIST = defineList({
   rowId: (r: SupplierRow) => r.id,
   columns: [
     { id: 'name', labelKey: 'ventes:clients.columns.name', widget: 'text', value: (r: SupplierRow) => r.name, sort: 'name', grow: true },
-    { id: 'phone', labelKey: 'ventes:clients.columns.phone', widget: 'text', value: (r: SupplierRow) => r.phone, optional: 'show', width: 150 },
+    { id: 'phone', labelKey: 'ventes:clients.columns.phone', widget: 'phone', value: (r: SupplierRow) => r.phone, optional: 'show', width: 150 },
     { id: 'ice', labelKey: 'ventes:clientForm.ice', widget: 'text', value: (r: SupplierRow) => r.ice, optional: 'show', width: 160 },
     { id: 'city', labelKey: 'ventes:clients.columns.city', widget: 'text', value: (r: SupplierRow) => r.city, sort: 'city', optional: 'show', width: 150 },
   ],

@@ -64,6 +64,7 @@
     "failed": "لم ينجح البحث (مشكلة في الشبكة أو الصلاحيات). أعد المحاولة.",
     "close": "إغلاق"
   },
+  "sectionMenuShort": "القائمة",
   "sections": "قوائم التطبيق",
   "catalogueApps": {
     "discussion": "المناقشات",

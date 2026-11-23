@@ -220,7 +220,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     char('legalName', 'ventes:clientForm.legalName'),
   ],
   right: [
-    char('phone', 'ventes:clientForm.phone'),
+    { ...char('phone', 'ventes:clientForm.phone'), widget: 'phone' },
     // GW2c: terms over 120 days -> a note sending the person to the accountant (no rule of law in the code)
     { ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'), useHint: (d) => termsNote(d.paymentTermsDays), hintStyle: 'note' },
   ],

@@ -1,4 +1,18 @@
 {
+  "creation": {
+    "restricted": "Votre rôle permet de consulter cette liste.",
+    "ask": "Demandez à la personne qui gère les accès de créer la fiche ou de vous donner le droit de le faire.",
+    "back": "Retour à la liste",
+    "supplier": "Créer un fournisseur",
+    "item": "Créer un produit",
+    "unit": "Créer une unité",
+    "name": "Nom",
+    "unitCode": "Unité (ex. kg, m ou pièce)",
+    "selectUnit": "Choisir une unité",
+    "askSupplier": "Demandez au responsable d’ajouter ce fournisseur.",
+    "askItem": "Demandez au responsable d’ajouter ce produit.",
+    "askUnit": "Demandez au responsable d’ajouter cette unité."
+  },
   "new": "Nouveau",
   "actions": "Actions",
   "print": "Imprimer",
@@ -57,6 +71,8 @@
     "delete": "Supprimer"
   },
   "form": {
+    "nonnegativePrice": "Saisissez un prix de zéro ou plus.",
+    "positiveQuantity": "Saisissez une quantité supérieure à zéro.",
     "save": "Enregistrer manuellement",
     "discard": "Ignorer les changements",
     "saved": "Enregistré",
@@ -235,6 +251,7 @@
       "project_task": "Tâche",
       "tender": "Appel d'offres",
       "guarantee": "Caution",
+      "document": "Document",
       "opportunity": "Opportunité"
     }
   },

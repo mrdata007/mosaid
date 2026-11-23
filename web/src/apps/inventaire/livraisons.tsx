@@ -173,7 +173,7 @@ export const validateDeliveryAction = da('validate', {
   errorKeys: { insufficient_stock: 'inventaire:errors.insufficient_stock', over_delivered: 'inventaire:errors.over_delivered', empty_document: 'inventaire:errors.empty_document' },
   run: (c, r) => c.callOp(deliveriesPost, { deliveryNoteId: r.id }),
 });
-const cancelAction = da('cancel', { needs: ['sales.post'], dialog: CancelDeliveryDialog });
+const cancelAction = da('cancel', { destructive: true, needs: ['sales.post'], dialog: CancelDeliveryDialog });
 const printAction = da('print', { pdf: 'delivery_note' });
 /** GW5: the bon de retour dialog (a draft BR; Valider with the PIN is on the BR form). */
 export const returnDeliveryAction = da('return', { needs: ['sales.manage'], dialog: ReturnDialog });

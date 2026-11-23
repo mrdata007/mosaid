@@ -84,7 +84,7 @@ describe('Order form (V-03 order states)', () => {
     expect(screen.queryByRole('button', { name: 'Ajouter un produit' })).toBeNull();
     expect(screen.getByText('Total :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // pilot build: live buttons only (PRO FORMA and e-mail stay stubs): Créer une facture (V5), Aperçu, Annuler
-    expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Créer une facture', 'Aperçu', 'Annuler']);
+    expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Créer une facture', 'Aperçu']);
     // Livré / Facturé in the line unit (line 1 sold in packs of 12: base 24 delivered = 2 packs), never the base figure
     const cells = within(rows[0]!).getAllByRole('cell').map((c) => c.textContent);
     expect(cells.filter((c) => c === '2,00')).toHaveLength(2);
@@ -121,7 +121,8 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
   it('Annuler asks first naming the order and the customer, with the draft-delivery sentence; Retour sends nothing; confirm cancels and shows Annulé', async () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`);
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Annuler la commande BC-2026-0087 de Atelier Atlas ?')).toBeInTheDocument();
     expect(within(dialog).getByText('Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.')).toBeInTheDocument();
@@ -129,7 +130,8 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     expect(within(dialog).queryByLabelText(/PIN|code/i)).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Retour' }));
     expect(calls('orders.cancel')).toHaveLength(0);
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(calls('orders.cancel').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
@@ -140,7 +142,8 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
   it('document_linked: the plain sentence, no generic error', async () => {
     const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
     expect(await screen.findByText('Un bon de livraison ou une facture existe déjà pour cette commande.')).toBeInTheDocument();
     expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
@@ -159,7 +162,8 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
       ops: [{ op: ordersCancel, answer: (() => held.then(() => ({ status: 200, body: { data: { ok: true } } }))) as never }],
     });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Aperçu' })).toBeDisabled());
     release();
@@ -205,14 +209,14 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
     const { calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`);
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
     await waitFor(() => expect(calls('me.company').length).toBeGreaterThan(0));
-    expect(buttons()).toEqual([DELIVER, 'Aperçu', 'Annuler']);
+    expect(buttons()).toEqual([DELIVER, 'Aperçu']);
     expect(screen.queryByText('Verrouillé')).toBeNull();
   });
 
   it('setting on: Verrouiller after Annuler; one click locks, no dialog: badge, Déverrouiller, Annuler gone, still "Bon de commande"', async () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { lockSetting: true });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await waitFor(() => expect(buttons()).toEqual([DELIVER, 'Aperçu', 'Annuler', 'Verrouiller']));
+    await waitFor(() => expect(buttons()).toEqual([DELIVER, 'Aperçu', 'Verrouiller']));
     expect(screen.queryByText('Verrouillé')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Verrouiller' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -230,7 +234,7 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
     expect(screen.getByText('Verrouillé')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Déverrouiller' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(buttons()).toEqual([DELIVER, 'Aperçu', 'Annuler']));
+    await waitFor(() => expect(buttons()).toEqual([DELIVER, 'Aperçu']));
     expect(calls('orders.unlock').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.locked }]);
     expect(screen.queryByText('Verrouillé')).toBeNull();
   });
@@ -335,6 +339,6 @@ describe('Ventes › Configuration › Paramètres (V-20)', () => {
     await screen.findByText('Enregistré');
     await router.navigate(`/a/ventes/commandes/${FORM_ORDERS.open}`);
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await waitFor(() => expect(buttons()).toEqual([DELIVER, 'Aperçu', 'Annuler', 'Verrouiller']));
+    await waitFor(() => expect(buttons()).toEqual([DELIVER, 'Aperçu', 'Verrouiller']));
   });
 });

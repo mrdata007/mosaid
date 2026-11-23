@@ -290,6 +290,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     const preview = a('preview', { opens: 'preview' });
     const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
     const cancel = a('cancel', {
+      destructive: true,
       confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
       reloadOnDecided: true,
       needs: MANAGE,
@@ -401,7 +402,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         useEnterText: scanInto<LineDraft>((l, hit) => newItem(l, hit.item, hit.unitId)),
       },
       { id: 'description', labelKey: 'ventes:devisForm.line.description', widget: 'char', get: (l) => l.description, set: (l, v) => edited(l, { description: String(v) }) },
-      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
+      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', positive: true, width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
       {
         id: 'unit',
         labelKey: 'ventes:devisForm.line.unit',

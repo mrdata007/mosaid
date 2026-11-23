@@ -5,6 +5,7 @@ import type { FormAction, Step } from './types';
 
 export function Statusbar<R>({
   actions,
+  primaryId,
   steps,
   current,
   busy,
@@ -12,6 +13,7 @@ export function Statusbar<R>({
   onStep,
 }: {
   actions: FormAction<R>[];
+  primaryId?: string | null | undefined;
   steps: Step[];
   current: string;
   busy: boolean;
@@ -27,7 +29,7 @@ export function Statusbar<R>({
           <button
             key={a.id}
             type="button"
-            className={a.primary ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
+            className={(primaryId === undefined ? a.primary : primaryId === a.id) ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
             // a stub is inert, except one that opens a preview screen (V9 e-mail composer, replica build only)
             aria-disabled={(a.stub && !a.opens) || undefined}
             disabled={busy}

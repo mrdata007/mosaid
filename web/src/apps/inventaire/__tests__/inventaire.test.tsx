@@ -248,7 +248,7 @@ describe('deliveries', () => {
   it('N2: a posted note already on an invoice (toInvoice false) has no Créer une facture, even for sales.manage', async () => {
     const note = inventaireServer().deliveries.get(INV_DELIVERIES.posted)!;
     renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { permissions: [...STOREKEEPER, 'sales.manage'], first: [fixture(deliveriesGet, { ...note, toInvoice: false })] });
-    await screen.findByRole('button', { name: 'Annuler' });
+    await screen.findByRole('button', { name: 'Actions' });
     expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
   });
 
@@ -276,7 +276,7 @@ describe('deliveries', () => {
 
   it("L5 form: a note on no invoice shows no Facture field; a note without order no Document d'origine", async () => {
     renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`);
-    await screen.findByRole('button', { name: 'Annuler' });
+    await screen.findByRole('button', { name: 'Actions' });
     expect(screen.queryByText('Facture')).toBeNull();
     expect(screen.queryByText("Document d'origine")).toBeNull();
   });

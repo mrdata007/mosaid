@@ -117,6 +117,11 @@ export const PROJETS_KANBAN = defineKanban({
 /** Mounted with the list / kanban: the dialog when the URL says ?new=1 (the "Nouveau" button). */
 function NewProjectHost() {
   const [params, setParams] = useSearchParams();
+  const granted = usePermissions();
+  const label = useLabel();
+  if (!grants(granted, ['projects.manage'])) {
+    return <p className="o-form-banner" data-tone="info">{label(pk('create.readOnly'))}</p>;
+  }
   if (params.get('new') !== '1') return null;
   const close = () => {
     const next = new URLSearchParams(params);

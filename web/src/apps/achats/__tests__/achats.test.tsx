@@ -6,6 +6,10 @@
 // order), Référence fournisseur, the PDFs (purchase_order / rfq) and the receipts of one order.
 import {
   billsPropose,
+  itemsSave,
+  suppliersCreate,
+  unitsList,
+  unitsSave,
   mePermissions,
   purchaseOrdersAggregate,
   purchaseOrdersCreate,
@@ -54,11 +58,11 @@ const VIEWS: ViewRenderers = {
 
 const BUYER = ['partners.view', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; routes?: RouteFixtures; state?: unknown } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; overrides?: FixtureEntry[]; routes?: RouteFixtures; state?: unknown } = {}) {
   const achats = achatsServer();
   const sales = salesServer();
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...achats.entries, ...comptaServer().entries, ...sales.entries.filter((e) => e.op.name !== 'stock.items'), ...productsServer().entries.filter((e) => e.op.name !== 'items.list'), ...chatterServer().entries],
+    [...(opts.first ?? []), ...(opts.overrides ?? []), ...[fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...achats.entries, ...comptaServer().entries, ...sales.entries.filter((e) => e.op.name !== 'stock.items'), ...productsServer().entries.filter((e) => e.op.name !== 'items.list'), ...chatterServer().entries].filter((entry) => !opts.overrides?.some((o) => o.op.name === entry.op.name))],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } }, ...opts.routes },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [opts.state === undefined ? path : { pathname: path, state: opts.state }] });
@@ -322,6 +326,44 @@ describe('screens', () => {
       expect.objectContaining({ qty: 12, lineTotalCentimes: 288_000, vatCentimes: 48_000 }),
     ]);
     expect(sent.lines[0]).not.toHaveProperty('lineTotalCentimes');
+  });
+
+  it('explains the direct new-supplier route to a buyer with read-only contacts', async () => {
+    const { calls } = renderAt('/a/achats/fournisseurs/new');
+    expect(await screen.findByText(/Votre rôle permet de consulter/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Enregistrer/ })).toBeNull();
+    expect(calls(suppliersCreate.name)).toHaveLength(0);
+  });
+
+  it('creates the missing supplier, unit and item from a first PO with the granted rights', async () => {
+    const supplierId = po('draft').supplierId;
+    const itemId = DEMO_ITEMS[0]!.id;
+    const unitId = DEMO_UNITS[0]!.id;
+    const units: { id: string; code: string; icon: null }[] = [];
+    const { user, calls } = renderAt('/a/achats/demandes/new', {
+      permissions: [...BUYER, 'partners.edit', 'catalog.edit'],
+      overrides: [
+        fixture(suppliersCreate, { id: supplierId }), fixture(itemsSave, { id: itemId }),
+        fixture(unitsList, () => units), fixture(unitsSave, () => { units.push({ id: unitId, code: 'kg', icon: null }); return { id: unitId }; }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Créer un fournisseur' }));
+    let dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByRole('textbox', { name: 'Nom' }), 'Fournitures test');
+    await user.click(dialog.getByRole('button', { name: /^Enregistrer/ }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.click(screen.getByRole('button', { name: 'Créer un produit' }));
+    dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByRole('textbox', { name: 'Nom' }), 'Cuivre');
+    await user.type(await dialog.findByRole('textbox', { name: /Unité/ }), 'kg');
+    await user.click(dialog.getByRole('button', { name: /^Enregistrer/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.selectOptions(screen.getByRole('combobox', { name: 'UdM 1' }), unitId);
+    await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '10');
+    await user.click(screen.getByRole('button', { name: /^Enregistrer/ }));
+    await waitFor(() => expect(calls(purchaseOrdersCreate.name)[0]?.input).toMatchObject({
+      supplierId, lines: [expect.objectContaining({ itemId, unitId, unitPriceCentimes: 1000 })],
+    }));
   });
 
   it('a new request: a priced line (no amount sent)', async () => {

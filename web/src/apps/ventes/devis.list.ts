@@ -21,16 +21,17 @@ export const DEVIS_STATUS: Record<string, { tone: BadgeTone; s: Status; labelKey
 export const DEVIS_LIST = defineList({
   op: quotesList,
   key: 'ventes.devis.list',
+  phoneCards: true,
   rowId: (r) => r.id,
   columns: [
-    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)
+    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, phoneWidth: 103, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)
     { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136 },
     { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
     { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 63 },
     { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122 },
-    { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, info: (r) => r.status === 'accepted', width: 122 },
+    { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, phoneWidth: 90, info: (r) => r.status === 'accepted', width: 122 },
     {
       id: 'status',
       labelKey: 'ventes:devis.columns.status',
@@ -39,7 +40,7 @@ export const DEVIS_LIST = defineList({
       badge: (r) => DEVIS_STATUS[r.status] ?? { tone: 'neutral', s: 'draft', labelKey: 'ventes:devis.status.draft' },
       sort: 'status',
       optional: 'show',
-      width: 131,
+      width: 131, phoneWidth: 102,
     },
     { id: 'validUntil', labelKey: 'ventes:devis.columns.validUntil', widget: 'date', value: (r) => r.validUntil, optional: 'hide', width: 110 },
   ],

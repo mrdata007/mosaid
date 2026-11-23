@@ -147,7 +147,7 @@ function TenderRowDetail({ row }: { row: TenderRow }) {
 function chipText(daysLeft: number | null, chip: TenderRow['deadlineChip']): string {
   if (chip === null) return '';
   if (chip === 'grey') return mt('chip.closed');
-  return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { n: daysLeft ?? 0 });
+  return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { count: daysLeft ?? 0 });
 }
 
 // ---- M-MP-01 board -------------------------------------------------------------------------------------
@@ -163,7 +163,7 @@ function TenderCard({ t }: { t: TenderRow }) {
     <article className={showStubs() ? 'o-mp-card' : 'o-mp-card tender-card'} aria-label={t.reference}>
       <div className="o-mp-card__top">
         <Link className="o-mp-card__title" to={`${BASE}/${t.id}`}>
-          {t.reference}
+          <bdi dir="auto">{t.reference}</bdi>
         </Link>
         <DeadlineChip daysLeft={t.daysLeft} chip={t.deadlineChip} local={t.submissionDeadlineLocal} />
       </div>
@@ -281,7 +281,7 @@ export function TenderBoard() {
         <header className="o-mp-col__head" data-stage={s}>
           <span className="o-mp-col__title">{label(stageKey(s))}</span>
           <span className="o-mp-col__count" data-zero={(sum?.count ?? 0) === 0 || undefined}>
-            {sum?.count ?? 0}
+            <bdi dir="ltr">{sum ? sum.count : '…'}</bdi>
           </span>
           {sum && sum.estimateCentimes > 0 && (
             <span className="o-mp-col__sum">
@@ -300,7 +300,7 @@ export function TenderBoard() {
         <TenderOverview />
         {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
         <Refusal error={refusal} />
-        {pending ? <Loading rows={4} /> : empty && !failed ? <Empty title={label(mk('board.emptyTitle'))} help={label(mk('board.emptyHelp'))} /> : null}
+        {pending ? <Loading rows={4} /> : empty && !failed ? <Empty title={label(mk('board.emptyTitle'))} help={label(mk(a.state.search.length || a.state.filters?.length ? 'board.emptyFiltered' : canWrite ? 'board.emptyHelp' : 'board.emptyReadOnly'))} /> : null}
         {!pending && <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TenderCard t={t} />} columnLabel={(id) => label(stageKey(id as Stage))} canDrag={canWrite} onMove={move} />}
       </div>
     </>
@@ -561,7 +561,7 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
   const which = tenderButtons(r);
   const out: FormAction<Tender>[] = [];
   if (which.includes('go')) out.push(fa('go', { primary: r.stage !== 'preparation', confirm: { titleKey: mk('go.title'), bodyKey: mk('go.body') }, run: (c, rec) => c.callOp(tendersDecideGo, { tenderId: rec.id, go: true, note: null }), reloadOnDecided: true }));
-  if (which.includes('nogo')) out.push(fa('nogo', { dialog: NoGoDialog }));
+  if (which.includes('nogo')) out.push(fa('nogo', { destructive: true, dialog: NoGoDialog }));
   if (which.includes('requestCheck'))
     out.push(
       fa('requestCheck', {
@@ -573,7 +573,7 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
     );
   if (which.includes('file')) out.push(fa('file', { primary: true, dialog: FileDialog }));
   if (which.includes('won')) out.push(fa('won', { primary: true, dialog: WonDialog }));
-  if (which.includes('lost')) out.push(fa('lost', { dialog: LostDialog }));
+  if (which.includes('lost')) out.push(fa('lost', { destructive: true, dialog: LostDialog }));
   // MP3: a won tender becomes a contract (its won lines frozen, the project, the prepared definitive caution)
   if (r.stage === 'gagne' && r.canManage && r.contractId === null) out.push(fa('createContract', { primary: true, needs: ['contracts.manage'], dialog: NewContractDialog }));
   // C1b: the next steps of a won tender open the new project / quote form filled from it (nothing written before Enregistrer)
@@ -582,7 +582,7 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
   // MP1b: the server's bordereau des prix / détail estimatif (kind tender, tenders.view: every reader may print;
   // the draft / ANNULÉ marks, figures and amounts in words are the server's). Opens in a new tab to read or print.
   out.push(fa('printBordereau', { pdf: 'tender', needs: ['tenders.view'] }));
-  if (which.includes('cancel')) out.push(fa('cancel', { dialog: CancelDialog }));
+  if (which.includes('cancel')) out.push(fa('cancel', { destructive: true, dialog: CancelDialog }));
   return out;
 }
 

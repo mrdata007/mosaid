@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Breadcrumbs, useAction } from '../shell/ActionPage';
+import { grants } from '../apps/permissions';
 import { usePermissions } from '../shell/context';
 import { ControlPanel } from './ControlPanel';
 import { GearIcon } from './icons';
@@ -21,7 +22,7 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, ne
   const a = useAction();
   const granted = usePermissions();
   // Nouveau opens the form, as on the list (the form itself hides writes without the right)
-  const canCreate = showNew && a.action.form !== undefined;
+  const canCreate = showNew && a.action.form !== undefined && !a.action.list?.noCreate && grants(granted, a.action.list?.createNeeds ?? []);
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
   return (
     <ControlPanel

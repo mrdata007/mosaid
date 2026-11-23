@@ -83,6 +83,7 @@ export const ENROLMENT_FORM: FormDef<Enrolment, Record<string, never>> = {
       ? [
           {
             id: 'cancel',
+            destructive: true,
             labelKey: k('cancel'),
             needs: MANAGE,
             confirm: { titleKey: k('cancelTitle'), bodyKey: k('cancelBody'), values: (x) => ({ label: x.label, name: x.forName }), confirmKey: k('cancel'), backKey: k('cancelBack') },

@@ -36,3 +36,13 @@ export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string
   if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');
   return `${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`;
 }
+
+/** Display recognized Moroccan numbers in dialling groups. Preserve other numbers verbatim. */
+export function formatPhone(value: string): string {
+  const digits = value.replace(/[\s().-]/g, '');
+  const national = /^0([5-8])(\d{2})(\d{2})(\d{2})(\d{2})$/;
+  const international = /^(\+212|00212)([5-8])(\d{2})(\d{2})(\d{2})(\d{2})$/;
+  if (national.test(digits)) return digits.replace(national, '0$1 $2 $3 $4 $5');
+  if (international.test(digits)) return digits.replace(international, '$1 $2 $3 $4 $5 $6');
+  return value;
+}
