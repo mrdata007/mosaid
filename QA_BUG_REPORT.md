@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 27 open · 8 fixed · 9 blocked.
+Bug dispositions: 26 open · 8 fixed · 10 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -362,7 +362,7 @@ Blocked Notes: Two ordinary tabs shared a pending first connection. The first co
 
 <a id="bug-018"></a>
 
-## [OPEN] BUG-018: POST /v1/op/chatter.thread 429 on Réceptions
+## [BLOCKED] BUG-018: POST /v1/op/chatter.thread 429 on Réceptions
 
 **Screen** Inventaire / Réceptions
 
@@ -376,6 +376,8 @@ Blocked Notes: Two ordinary tabs shared a pending first connection. The first co
 **Actual** POST /v1/op/chatter.thread 429
 
 **Network and console** POST /v1/op/chatter.thread 429 | POST /v1/op/chatter.summary 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: The paced list, search and reload completed successfully. The specified record action remained unverified (locator.click: Timeout 3600ms exceeded.). The original 429 did not recur at normal interaction speed. No rate-limit change was justified.
 
 <a id="bug-019"></a>
 
