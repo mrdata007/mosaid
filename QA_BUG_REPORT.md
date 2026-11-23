@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 11 open · 12 fixed · 21 blocked.
+Bug dispositions: 10 open · 12 fixed · 22 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -682,7 +682,7 @@ Blocked Notes: The original restricted role saw an authorization refusal. The in
 
 <a id="bug-034"></a>
 
-## [OPEN] BUG-034: POST /v1/op/tasks.list 429 on Toutes les tâches
+## [BLOCKED] BUG-034: POST /v1/op/tasks.list 429 on Toutes les tâches
 
 **Screen** Projet / Toutes les tâches (/a/projet/taches)
 
@@ -697,6 +697,8 @@ Blocked Notes: The original restricted role saw an authorization refusal. The in
 **Actual** Toggled Prioritaires and restored it. The address and checked facet reflected both states. POST /v1/op/tasks.list 429
 
 **Network and console** POST /v1/op/tasks.list 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: Selected Prioritaires on Toutes les tâches and found the active facet after reload. The original 429 did not recur. A rate-limit change was not justified.
 
 <a id="bug-035"></a>
 
