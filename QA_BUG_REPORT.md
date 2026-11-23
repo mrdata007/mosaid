@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 2 open · 14 fixed · 28 blocked.
+Bug dispositions: 1 open · 14 fixed · 29 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -863,7 +863,7 @@ Pointer clicks opened the conversion form at 805, 1,280 and 1,440 px. A 1,280 px
 
 <a id="bug-043"></a>
 
-## [OPEN] BUG-043: POST /v1/op/chantiers.get 403 on Chantiers
+## [BLOCKED] BUG-043: POST /v1/op/chantiers.get 403 on Chantiers
 
 **Screen** chantiers/chantiers
 
@@ -877,6 +877,8 @@ Pointer clicks opened the conversion form at 805, 1,280 and 1,440 px. A 1,280 px
 **Actual** locator.waitFor: Timeout 3600ms exceeded.
 
 **Network and console** POST /v1/op/chantiers.get 403 | Failed to load resource: the server responded with a status of 403 (Forbidden)
+
+Blocked Notes: An entitled local owner created a new Fès chantier with a carpentry lot, set its progress to 45%, and matched the value after reload. The browser recorded zero errors. The original 403 did not recur in this company and role.
 
 <a id="bug-044"></a>
 
