@@ -2,6 +2,9 @@
 // after a refusal that wrote nothing; the status moves the database allows; inputs copied, nothing summed) and
 // the screens: Factures clients (Paiement pill, "il y a N jours", nothing without payments.view), payment form
 // (status with PIN, Allouer), invoice form (Enregistrer un paiement, Annuler le lettrage).
+import { demoInvoice } from '../../ventes/factures.fixtures';
+import { demoOrder } from '../../ventes/commandes.fixtures';
+import { invoiceTotals } from '../../ventes/factures.form';
 import { mePermissions, paymentsAllocate, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -339,4 +342,17 @@ describe('Nouveau paiement (N4): from the partner, over several invoices or kept
     await screen.findByText(/Paiements/);
     expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
   });
+});
+
+it('groups the stored bases and taxes of a mixed-rate customer invoice', () => {
+  const invoice = demoInvoice('draft', demoOrder('invoiced'));
+  const line = invoice.lines[0]!;
+  const lines = [
+    { ...line, vatRateBp: 2000, htCentimes: 60001, vatCentimes: 12000 },
+    { ...line, vatRateBp: 1400, htCentimes: 50000, vatCentimes: 7000 },
+    { ...line, vatRateBp: 2000, htCentimes: 2300, vatCentimes: 460 },
+  ];
+  const rows = invoiceTotals({ ...invoice, lines });
+  expect(rows.filter((row) => row.labelKey.endsWith('rateBase')).map((row) => row.centimes)).toEqual([50000, 62301]);
+  expect(rows.filter((row) => row.labelKey.endsWith('rateTax')).map((row) => row.centimes)).toEqual([7000, 12460]);
 });

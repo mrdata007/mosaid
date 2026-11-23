@@ -57,7 +57,10 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
        ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : p.columns;
   const cards = phone && !showStubs() && p.phoneCards && !p.groups;
-  const partner = compact && !cards && !showStubs() && columns[0]?.id === 'number' ? columns.find((c) => c.id === 'customer' || c.id === 'partner') : undefined;
+  const firstColumn = columns[0]?.id;
+  const partner = compact && !cards && !showStubs() && (firstColumn === 'number' || firstColumn === 'date')
+    ? columns.find((column) => column.id === 'customer' || column.id === 'partner')
+    : undefined;
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';

@@ -422,7 +422,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       field('invoiceDate', b('fields.invoiceDate'), 'date'),
       field('dueDate', b('fields.dueDate'), 'date'),
       field('total', b('fields.total'), 'money'),
-      field('vat', b('fields.vat'), 'money'),
+      { ...field('vat', b('fields.vat'), 'money'), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',

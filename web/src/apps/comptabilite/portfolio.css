@@ -126,3 +126,10 @@
 .o-rp-body[aria-busy='true'] {
   opacity: 0.6;
 }
+
+.o-pf-aging-region { container-type: inline-size; }
+.o-pf-aging-help { display: none; }
+.o-rp-aging td, .o-rp-aging th { white-space: nowrap; }
+@container (max-width: 80rem) {
+  .o-pf-aging-help { display: block; margin-block: var(--mo-s-2); color: var(--o-color-text); }
+}

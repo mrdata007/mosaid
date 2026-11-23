@@ -182,6 +182,11 @@ describe('S6 Balance âgée des fournisseurs', () => {
 });
 
 describe('S6 Rapport de taxes', () => {
+  it('restores the selected tax period from a direct link', async () => {
+    const { calls } = renderAt('/a/comptabilite/rapport-taxes?period=2025-04');
+    await screen.findByRole('region', { name: 'TVA du mois' });
+    expect(calls(vatSummary.name).at(-1)?.input).toEqual({ year: 2025, month: 4 });
+  });
   it('the month asked, each line in words, the server amounts, an unknown source as sent; no total', async () => {
     const { user, calls } = renderAt('/a/comptabilite/rapport-taxes');
     const lines = await screen.findByRole('region', { name: 'TVA du mois' });

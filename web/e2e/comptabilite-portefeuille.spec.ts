@@ -114,6 +114,9 @@ test.describe('M-C-82 Relevé client', () => {
     await expect(page.getByRole('row', { name: /FA-2026-0057/ })).toContainText('24 000,00');
     await settle(page);
     await expect(page).toHaveScreenshot('releve-client.png');
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: 'Client' })).toHaveValue('Atelier Atlas');
+    await expect(page.getByTestId('statement-closing')).toContainText('10 500,00');
   });
 });
 
