@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 13 open · 12 fixed · 19 blocked.
+Bug dispositions: 12 open · 12 fixed · 20 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -643,7 +643,7 @@ On this entry point the used unit was read-only, a product name change saved suc
 
 <a id="bug-032"></a>
 
-## [OPEN] BUG-032: Connector consent rejects an HTTP loopback callback accepted by the local OAuth server
+## [BLOCKED] BUG-032: Connector consent rejects an HTTP loopback callback accepted by the local OAuth server
 
 **Screen** Session / Connector consent
 
@@ -658,6 +658,8 @@ On this entry point the used unit was read-only, a product name change saved suc
 **Actual** The server completed the action and the browser kept the consent card open with its invalid-return-address message.
 
 **Network and console** POST /v1/connectors/deny 200 | ["L'adresse de retour vers l'assistant n'est pas sûre. Rien n'a été ouvert. Recommencez depuis Claude / ChatGPT."]
+
+Blocked Notes: The baseline opt-in company completed its local authorization decision, then the browser rejected the HTTP callback. A fresh registered local client reached the current company’s connectors-off response (409) before a decision. The owner opt-in control is disabled pending consent text, and the existing browser contract requires HTTPS. An end-to-end change to this authorization flow could not be verified.
 
 <a id="bug-033"></a>
 
