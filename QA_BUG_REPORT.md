@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 18 open · 9 fixed · 17 blocked.
+Bug dispositions: 17 open · 9 fixed · 18 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -539,7 +539,7 @@ The original picker returned 404 and rendered initials. On a fresh shared device
 
 <a id="bug-027"></a>
 
-## [OPEN] BUG-027: Opening the sensitive-action PIN dialog returns HTTP 401
+## [BLOCKED] BUG-027: Opening the sensitive-action PIN dialog returns HTTP 401
 
 **Screen** Session / Confirm a sensitive action
 
@@ -553,6 +553,8 @@ The original picker returned 404 and rendered initials. On a fresh shared device
 **Actual** The server requested the PIN with HTTP 401 and the dialog correctly appeared.
 
 **Network and console** POST /v1/web/account/email 401 | Failed to load resource: the server responded with a status of 401 (Unauthorized)
+
+Blocked Notes: A stale PIN session returned the documented 401 challenge when editing a synthetic profile email. After confirmation with the owner PIN the save succeeded and the address survived reload. The initial challenge is required by the sensitive-action contract.
 
 <a id="bug-028"></a>
 
