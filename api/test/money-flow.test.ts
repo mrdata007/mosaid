@@ -2,6 +2,7 @@
 // another kind is refused, step-up expiry, roles, another company's documents.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
@@ -245,7 +246,8 @@ it('settles Art. 117 through Fastify with the ledger off and replays a cleared p
     .toEqual([{ certificate_ref: 'PV-RAS-2026', ras: 20000 }]);
 });
 
-it('supplier_payments.record answers art193Warning: a large bill paid in cash with the ledger off', async () => {
+it('Art. 193 through Fastify: writes still answer exactly { id }; payments.write_warning gives the flag saved by each write', async () => {
+  const oldClientAnswer = z.strictObject({ id: z.uuid() }); // what a browser on 1d63d256 parses
   const owner = (sql: string, args: unknown[] = []) => t.asUser(B.as('owner'), (q) => q<{ id: string }>(sql, args));
   await t.asAdmin((q) => q("UPDATE suppliers SET tax_id='12233' WHERE id=$1", [B.p.supplier]));
   const paidOn = (await t.asAdmin(q => q<{ day: string }>('SELECT app.today()::text AS day')))[0]!.day;
@@ -260,8 +262,40 @@ it('supplier_payments.record answers art193Warning: a large bill paid in cash wi
   const [box] = await owner("SELECT app.create_cash_register('Caisse 193') AS id");
   await owner("SELECT app.post_cash_movement($1,'opening',1000000,$2)", [box!.id, paidOn]);
   const fin = tok(B, 'finance');
-  const cash = (doc: string) => op('supplier_payments.record', fin, { clientEventId: randomUUID(), supplierId: B.p.supplier, method: 'cash',
-    amountCentimes: 100, paidOn, cashRegisterId: box!.id, allocations: [{ documentId: doc, amountCentimes: 100 }] });
-  expect(await cash(await bill(2_400_000))).toMatchObject({ status: 200, body: { data: { art193Warning: true } } });
-  expect(await cash(await bill(600_000))).toMatchObject({ status: 200, body: { data: { art193Warning: false } } });
+  const warned = async (clientEventId: string) =>
+    (await app.inject({ method: 'POST', url: '/v1/op/payments.write_warning', headers: bearer(fin), payload: { clientEventId } })).json() as { data: { art193Warning: boolean } };
+  const write = async (name: string, payload: object) => {
+    const res = await op(name, fin, payload);
+    expect(res.status).toBe(200);
+    expect(oldClientAnswer.safeParse(res.body.data).success).toBe(true);
+    return res.body.data!.id;
+  };
+  // Supplier payment on a MAD 24,000 bill, then on a MAD 6,000 bill.
+  const large = randomUUID();
+  await write('supplier_payments.record', { clientEventId: large, supplierId: B.p.supplier, method: 'cash', amountCentimes: 100, paidOn,
+    cashRegisterId: box!.id, allocations: [{ documentId: await bill(2_400_000), amountCentimes: 100 }] });
+  expect((await warned(large)).data.art193Warning).toBe(true);
+  const small = randomUUID();
+  await write('supplier_payments.record', { clientEventId: small, supplierId: B.p.supplier, method: 'cash', amountCentimes: 100, paidOn,
+    cashRegisterId: box!.id, allocations: [{ documentId: await bill(600_000), amountCentimes: 100 }] });
+  expect((await warned(small)).data.art193Warning).toBe(false);
+  // An advance (no warning), applied later to a large bill (warning on the allocation).
+  const adv = randomUUID();
+  const advanceId = await write('supplier_payments.record', { clientEventId: adv, supplierId: B.p.supplier, method: 'cash', amountCentimes: 100, paidOn, cashRegisterId: box!.id });
+  expect((await warned(adv)).data.art193Warning).toBe(false);
+  const applied = randomUUID();
+  await write('supplier_payments.allocate', { clientEventId: applied, paymentId: advanceId, documentId: await bill(2_400_000), amountCentimes: 100 });
+  expect((await warned(applied)).data.art193Warning).toBe(true);
+  expect((await warned(adv)).data.art193Warning).toBe(false);
+  // MAD 1 cash receipt against a MAD 24,000 customer invoice.
+  const sales = tok(B, 'ventes');
+  const inv = (await op('invoices.create', sales, { clientEventId: randomUUID(), customerId: B.p.customer,
+    lines: [{ description: 'Lot', qty: 1, unitPriceCentimes: 2_000_000, vatRateBp: 2000 }] })).body.data!.id;
+  const check = (await op('invoices.request_check', sales, { invoiceId: inv })).body.data as unknown as { checkId: string };
+  await op('checks.decide', tok(B, 'checker'), { checkId: check.checkId, approve: true });
+  expect((await op('invoices.post', sales, { invoiceId: inv })).status).toBe(200);
+  const receipt = randomUUID();
+  await write('payments.record', { clientEventId: receipt, customerId: B.p.customer, method: 'cash', amountCentimes: 100, paidOn,
+    cashRegisterId: box!.id, allocations: [{ documentId: inv, amountCentimes: 100 }] });
+  expect((await warned(receipt)).data.art193Warning).toBe(true);
 });

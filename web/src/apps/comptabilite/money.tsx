@@ -9,6 +9,7 @@ import {
   cashRegisters,
   invoicesList,
   paymentsAllocate,
+  paymentsWriteWarning,
   paymentsRecord,
   paymentsReleaseAllocation,
   paymentsSetStatus,
@@ -157,20 +158,39 @@ export function useMoneyWrite(shared?: MoneyEvent) {
 }
 
 /**
- * Art. 193 (ledger off): a cash settlement of a bill of 20 000 DH or more is recorded, not refused, and
- * supplier_payments.record answers art193Warning. The dialog then stays open on the warning until closed.
+ * Art. 193 (ledger off): a cash settlement of a document of 20 000 DH or more is recorded, not refused.
+ * After a successful money write, payments.write_warning reads the flag saved by that write (by its event
+ * id); when set, the dialog stays open on the warning until closed. The writes themselves keep answering
+ * { id }. A failed read shows no warning and never fails the write.
  */
 export function useArt193Warning(onClose: () => void) {
+  const client = useApiClient();
   const warned = useRef(false);
   const [shown, setShown] = useState(false);
   return {
     shown,
-    note: <T,>(answer: T): T => {
-      if ((answer as { art193Warning?: boolean } | null)?.art193Warning) warned.current = true;
+    after: async <T,>(answer: T, clientEventId: string): Promise<T> => {
+      try {
+        if ((await client.callOp(paymentsWriteWarning, { clientEventId })).art193Warning) warned.current = true;
+      } catch {
+        // the payment is written; the warning is only advice
+      }
       return answer;
     },
     done: () => (warned.current ? setShown(true) : onClose()),
   };
+}
+
+/** The dialog a money write leaves open when Art. 193 warns. */
+export function Art193Dialog({ titleKey, onClose }: { titleKey: LabelKey; onClose: () => void }) {
+  const label = useLabel();
+  return (
+    <Dialog title={label(titleKey)} onClose={onClose} buttons={[{ label: label(k('close')), primary: true, onClick: onClose }]}>
+      <div className="o-money">
+        <Art193Notice />
+      </div>
+    </Dialog>
+  );
 }
 
 export function Art193Notice() {
@@ -338,24 +358,17 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
     void w.run(
       (eventId) => {
         const input = recordInput(target, fields, eventId, form);
-        return target.direction === 'in'
+        const written = target.direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
-          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]).then(art193.note);
+          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
+        return written.then((r) => art193.after(r, eventId));
       },
       art193.done,
       k('recorded'),
     );
   }
 
-  if (art193.shown) {
-    return (
-      <Dialog title={label(k('register.title'))} onClose={onClose} buttons={[{ label: label(k('close')), primary: true, onClick: onClose }]}>
-        <div className="o-money">
-          <Art193Notice />
-        </div>
-      </Dialog>
-    );
-  }
+  if (art193.shown) return <Art193Dialog titleKey={k('register.title')} onClose={onClose} />;
 
   return (
     <Dialog
@@ -458,11 +471,20 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
   const doc = open.docs.find((d) => d.id === chosen) ?? null;
   const shown = amount ?? (doc ? moneyInput(Math.min(doc.openCentimes, payment.freeCentimes)) : '');
   const op = direction === 'in' ? paymentsAllocate : supplierPaymentsAllocate;
+  const art193 = useArt193Warning(onClose);
   function submit() {
     const cents = parseMoney(shown);
     if (!doc || cents === null || cents < 1) return;
-    void w.run((clientEventId) => client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) }), onClose, k('allocated'));
+    void w.run(
+      (clientEventId) =>
+        client
+          .callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) })
+          .then((r) => art193.after(r, clientEventId)),
+      art193.done,
+      k('allocated'),
+    );
   }
+  if (art193.shown) return <Art193Dialog titleKey={k('allocate.title')} onClose={onClose} />;
   return (
     <Dialog
       title={label(k('allocate.title'))}

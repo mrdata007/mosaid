@@ -1170,17 +1170,86 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
   $$;
 
 -- Ledger off, a large cash settlement is not refused under Art. 193; the person who records it
--- still has to see the warning. Same write as record_supplier_payment_once, plus the flag.
-CREATE OR REPLACE FUNCTION app.record_supplier_payment_warned(p_event uuid,p_supplier uuid,p_method app.payment_method,
-  p_amount bigint,p_paid_on date,p_instrument jsonb,p_register uuid,p_allocations jsonb)
-RETURNS TABLE (payment_id uuid, art_193_warning boolean) LANGUAGE plpgsql VOLATILE
-SET search_path=app,public,pg_temp AS $$
-DECLARE v_id uuid;
-BEGIN
-  v_id:=app.record_supplier_payment_once(p_event,p_supplier,p_method,p_amount,p_paid_on,p_instrument,p_register,p_allocations);
-  RETURN QUERY SELECT v_id,coalesce((SELECT bool_or(coalesce((x.fiscal_evidence->>'art_193_warning')::boolean,false))
-    FROM public.payment_allocations x WHERE x.company_id=app.current_company_id() AND x.payment_id=v_id AND x.released_at IS NULL),false);
-END $$;
-ALTER FUNCTION app.record_supplier_payment_warned(uuid,uuid,app.payment_method,bigint,date,jsonb,uuid,jsonb) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app.record_supplier_payment_warned(uuid,uuid,app.payment_method,bigint,date,jsonb,uuid,jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.record_supplier_payment_warned(uuid,uuid,app.payment_method,bigint,date,jsonb,uuid,jsonb) TO app_user;
+-- still has to see the warning. Each money write (customer or supplier payment, allocation)
+-- saves the flag once, keyed by its client event: a retry answers the value of the original
+-- write, whatever was released or allocated since. The write ops keep answering { id } so a
+-- browser built before this change still accepts the answer; the flag is read by its own op.
+CREATE TABLE public.cgi_write_warnings (
+  company_id      uuid NOT NULL REFERENCES public.companies (id),
+  client_event_id uuid NOT NULL,
+  art_193         boolean NOT NULL,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (company_id, client_event_id)
+);
+ALTER TABLE public.cgi_write_warnings OWNER TO app_owner;
+ALTER TABLE public.cgi_write_warnings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cgi_write_warnings FORCE ROW LEVEL SECURITY;
+CREATE POLICY cgi_write_warnings_company ON public.cgi_write_warnings FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id())) WITH CHECK (company_id = (SELECT app.current_company_id()));
+REVOKE ALL ON public.cgi_write_warnings FROM PUBLIC;
+
+-- First write only (ON CONFLICT keeps the original). p_allocation: the one allocation the event
+-- made; otherwise every allocation of the payment, all made by this event on its first write.
+CREATE FUNCTION app._cgi_note_warning(p_event uuid, p_payment uuid, p_allocation uuid) RETURNS void
+  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  INSERT INTO public.cgi_write_warnings (company_id, client_event_id, art_193)
+  SELECT app.current_company_id(), p_event, coalesce(bool_or(coalesce((a.fiscal_evidence->>'art_193_warning')::boolean,false)),false)
+    FROM public.payment_allocations a
+   WHERE a.company_id = app.current_company_id()
+     AND (a.id = p_allocation OR (p_allocation IS NULL AND a.payment_id = p_payment AND a.released_at IS NULL))
+  ON CONFLICT (company_id, client_event_id) DO NOTHING
+$$;
+
+CREATE FUNCTION app.record_customer_payment_noted(p_event uuid, p_customer uuid, p_method app.payment_method, p_amount bigint,
+  p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE v uuid;
+  BEGIN
+    v := app.record_customer_payment_once(p_event, p_customer, p_method, p_amount, p_paid_on, p_instrument, p_register, p_allocations);
+    PERFORM app._cgi_note_warning(p_event, v, NULL);
+    RETURN v;
+  END $$;
+
+CREATE FUNCTION app.record_supplier_payment_noted(p_event uuid, p_supplier uuid, p_method app.payment_method, p_amount bigint,
+  p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE v uuid;
+  BEGIN
+    v := app.record_supplier_payment_once(p_event, p_supplier, p_method, p_amount, p_paid_on, p_instrument, p_register, p_allocations);
+    PERFORM app._cgi_note_warning(p_event, v, NULL);
+    RETURN v;
+  END $$;
+
+CREATE FUNCTION app.allocate_payment_noted(p_event uuid, p_direction text, p_payment uuid, p_document uuid, p_amount bigint, p_fiscal jsonb)
+  RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE v uuid;
+  BEGIN
+    v := app.allocate_payment_once(p_event, p_direction, p_payment, p_document, p_amount, p_fiscal);
+    PERFORM app._cgi_note_warning(p_event, NULL, v);
+    RETURN v;
+  END $$;
+
+-- The saved flag of one of the caller's own money writes (false when none was saved).
+CREATE FUNCTION app.payment_write_warning(p_event uuid) RETURNS TABLE (art_193_warning boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  BEGIN
+    PERFORM app.require_any_permission(ARRAY['payments.record', 'supplier_payments.record']);
+    RETURN QUERY SELECT coalesce((SELECT w.art_193 FROM public.cgi_write_warnings w
+      JOIN public.client_events e ON (e.company_id, e.client_event_id) = (w.company_id, w.client_event_id)
+     WHERE w.company_id = app.current_company_id() AND w.client_event_id = p_event AND e.user_id = app.current_user_id()), false);
+  END $$;
+
+ALTER FUNCTION app._cgi_note_warning(uuid, uuid, uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_note_warning(uuid, uuid, uuid) FROM PUBLIC;
+ALTER FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) TO app_user;
+ALTER FUNCTION app.record_supplier_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.record_supplier_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.record_supplier_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) TO app_user;
+ALTER FUNCTION app.allocate_payment_noted(uuid, text, uuid, uuid, bigint, jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.allocate_payment_noted(uuid, text, uuid, uuid, bigint, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.allocate_payment_noted(uuid, text, uuid, uuid, bigint, jsonb) TO app_user;
+ALTER FUNCTION app.payment_write_warning(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payment_write_warning(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payment_write_warning(uuid) TO app_user;

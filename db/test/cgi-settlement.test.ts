@@ -635,23 +635,37 @@ it('reconciles an excluded published-preview bill once, alongside a previously o
 });
 
 const evidence = async (payment: string) =>
-  (await admin<{ ras_due_bp: number; ras_required: boolean; art_193_warning: boolean }>(
+  (await admin<{ ras_due_bp: number | null; ras_required: boolean; art_193_warning: boolean; ras: number }>(
     `SELECT (fiscal_evidence->>'ras_due_bp')::int AS ras_due_bp,(fiscal_evidence->>'ras_required')::boolean AS ras_required,
-            (fiscal_evidence->>'art_193_warning')::boolean AS art_193_warning FROM payment_allocations WHERE payment_id=$1`,
+            (fiscal_evidence->>'art_193_warning')::boolean AS art_193_warning,(fiscal_evidence->>'ras')::int AS ras
+       FROM payment_allocations WHERE payment_id=$1`,
     [payment],
   ))[0]!;
+/** A supplier cash payment with no allocation (an advance). */
+async function advance(c: InvoicingCo, box: string, amount: number, day: string, event = randomUUID()) {
+  const [row] = await owner<{ id: string }>(c, "SELECT app.record_supplier_payment_once($1,$2,'cash',$3,$4::date,'{}',$5,'[]')::text AS id", [
+    event, c.p.supplier, amount, day, box,
+  ]);
+  return row!.id;
+}
+const allocateNoted = (c: InvoicingCo, direction: 'in' | 'out', payment: string, doc: string, amount: number, fiscal: object = {}, event = randomUUID()) =>
+  owner<{ id: string }>(c, 'SELECT app.allocate_payment_noted($1,$2,$3,$4,$5,$6::jsonb)::text AS id', [
+    event, direction, payment, doc, amount, JSON.stringify(fiscal),
+  ]);
+const warning = async (c: InvoicingCo, event: string) =>
+  (await owner<{ w: boolean }>(c, 'SELECT art_193_warning AS w FROM app.payment_write_warning($1)', [event]))[0]!.w;
 
-it('1c: ledger off, Art. 117 RAS is evidence only on works and listed services (net = paid, nothing required)', async () => {
+it('1c: ledger off, Art. 117 RAS is evidence only (net = paid); an unknown rate is stored as null, not 0', async () => {
   const { c } = await company(false);
   const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000);
   const w = await record(c, 'out', works, 120000);
   expect(await fact(w)).toMatchObject({ gross: 120000, net: 120000, ras: 0 });
   expect(await evidence(w)).toMatchObject({ ras_due_bp: 10000, ras_required: false });
-  // A private buyer with no closed turnover: the ledger would ask for it; off, it is not required.
+  // MAD 6,000 listed service, private buyer, no closed turnover: the rate is unknown.
   const service = await bill(c, 'LISTED_SERVICE');
   const s = await record(c, 'out', service, 600000);
   expect(await fact(s)).toMatchObject({ gross: 600000, net: 600000, ras: 0 });
-  expect(await evidence(s)).toMatchObject({ ras_required: false });
+  expect(await evidence(s)).toMatchObject({ ras_due_bp: null, ras_required: false });
   expect(await admin('SELECT id FROM ledger_entries WHERE company_id=$1', [c.co.companyId])).toEqual([]);
 });
 
@@ -667,31 +681,101 @@ it('1c: ledger on, Art. 117 RAS stays required on works and listed services', as
   await expectLedgerClean(db, c.as('owner'));
 });
 
-it('1b: ledger on, installments typed out of date order are not backdated; an earlier cash payment under the cap still is', async () => {
-  const { c, box } = await company();
-  const doc = await bill(c);
-  await record(c, 'out', doc, 300000, {}, null, randomUUID(), '2026-09-05');
-  await expect(record(c, 'out', doc, 300000, {}, null, randomUUID(), '2026-09-02')).resolves.toBeTruthy();
+it('1b: listed-service history counts only earlier registrations; a backdated registration that lifts a later small one is refused', async () => {
+  const { c } = await company();
+  await owner(c, "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,NULL)", [c.p.supplier]);
+  // Sept 25: a MAD 48,000 service (not small itself, 100% RAS without ARF).
+  const big = await bill(c, 'LISTED_SERVICE', 4800000, 800000);
+  await record(c, 'out', big, 4000000, { gross_centimes: 4800000, certificate_ref: 'RAS-25' }, null, randomUUID(), '2026-09-25');
+  // Sept 10, entered after: MAD 2,400 alone that day, so small and no RAS (Sept 25 is not in its history).
+  const small = await bill(c, 'LISTED_SERVICE', 240000, 40000);
+  const s10 = await record(c, 'out', small, 240000, {}, null, randomUUID(), '2026-09-10');
+  expect(await fact(s10)).toMatchObject({ ras: 0, net: 240000 });
+  // October: a small one frozen at zero RAS on Oct 20, then a MAD 48,000 registration backdated to Oct 5.
+  const later = await bill(c, 'LISTED_SERVICE', 240000, 40000, '2026-10-01');
+  const o20 = await record(c, 'out', later, 240000, {}, null, randomUUID(), '2026-10-20');
+  expect(await fact(o20)).toMatchObject({ ras: 0 });
+  const across = await bill(c, 'LISTED_SERVICE', 4800000, 800000, '2026-10-01');
+  await expect(
+    record(c, 'out', across, 4000000, { gross_centimes: 4800000, certificate_ref: 'RAS-05' }, null, randomUUID(), '2026-10-05'),
+  ).rejects.toThrow('backdated_settlement');
   await expectLedgerClean(db, c.as('owner'));
-  // The cash cap of 2026-09-05 was frozen without an earlier cash payment: that one is refused.
-  const other = await bill(c, 'GOODS', 120000, 20000);
-  const later = await bill(c, 'GOODS', 120000, 20000);
-  await record(c, 'out', later, 1000, {}, box, randomUUID(), '2026-09-05');
-  await expect(record(c, 'out', other, 1000, {}, box, randomUUID(), '2026-09-02')).rejects.toThrow('backdated_settlement');
 });
 
-it('1a: ledger off, a large cash settlement is recorded with art_193_warning (ledger on refuses it)', async () => {
+it('1b: an earlier cash advance already counted may be allocated; RAW_AGRI on it, or a new earlier cash payment, is refused', async () => {
+  const { c, box } = await company();
+  const first = await advance(c, box, 1000, '2026-09-02');
+  const second = await advance(c, box, 1000, '2026-09-03');
+  const x = await bill(c, 'GOODS', 120000, 20000);
+  await record(c, 'out', x, 1000, {}, box, randomUUID(), '2026-09-05'); // frozen with both advances counted
+  const y = await bill(c, 'GOODS', 120000, 20000);
+  await expect(allocateNoted(c, 'out', first, y, 1000)).resolves.toHaveLength(1);
+  const z = await bill(c, 'GOODS', 120000, 20000);
+  await expect(
+    allocateNoted(c, 'out', second, z, 1000, { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7', between_traders: false }),
+  ).rejects.toThrow('backdated_settlement');
+  await expect(advance(c, box, 1000, '2026-09-04')).rejects.toThrow('backdated_settlement');
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('1b: installments in date order within a month are fine; an earlier month entered after a later one is refused', async () => {
+  const { c } = await company();
+  const goods = await bill(c);
+  await record(c, 'out', goods, 300000, {}, null, randomUUID(), '2026-09-05');
+  await expect(record(c, 'out', goods, 300000, {}, null, randomUUID(), '2026-09-02')).resolves.toBeTruthy();
+  // Two MAD 120.03 works installments: the first entered carries the rounding centime (20.01).
+  const works = await bill(c, 'EQUIPMENT_WORKS', 24006, 4001);
+  const oct = await record(c, 'out', works, 10002, { gross_centimes: 12003, certificate_ref: 'RAS-OCT' }, null, randomUUID(), '2026-10-02');
+  expect(await fact(oct)).toMatchObject({ ras: 2001 });
+  await expect(
+    record(c, 'out', works, 10003, { gross_centimes: 12003, certificate_ref: 'RAS-SEP' }, null, randomUUID(), '2026-09-20'),
+  ).rejects.toThrow('backdated_settlement');
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('1a: the Art. 193 flag of each write is saved once: customer receipt, supplier payment and advance allocation, stable on retry', async () => {
   const { c, box } = await company(false);
+  // MAD 1 cash receipt against a MAD 24,000 customer invoice.
+  const sale = await createInvoice(db, c.as('owner'), c.p.customer, [serviceLine(2000000, 'Lot', { vat_rate_bp: 2000 })], date);
+  await approveInvoiceText(db, c, sale);
+  await postInvoice(db, c.as('owner'), sale);
+  const receipt = randomUUID();
+  const receive = () =>
+    owner<{ id: string }>(c, "SELECT app.record_customer_payment_noted($1,$2,'cash',100,$3::date,'{}',$4,$5::jsonb)::text AS id", [
+      receipt, c.p.customer, date, box, JSON.stringify([{ document_id: sale, amount_centimes: 100, fiscal: {} }]),
+    ]);
+  const [paid] = await receive();
+  expect(await evidence(paid!.id)).toMatchObject({ art_193_warning: true });
+  expect(await warning(c, receipt)).toBe(true);
+  // Released, then the same event again: still the original answer.
+  const [alloc] = await admin<{ id: string }>('SELECT id FROM payment_allocations WHERE payment_id=$1', [paid!.id]);
+  await owner(c, "SELECT app.release_allocation_once($1,'in',$2)", [randomUUID(), alloc!.id]);
+  expect((await receive())[0]!.id).toBe(paid!.id);
+  expect(await warning(c, receipt)).toBe(true);
+  // Supplier side: an advance (no warning) applied later to a MAD 20,000 bill (warning on the allocation).
   const large = await bill(c, 'GOODS', 2000000, 300000);
+  const recorded = randomUUID();
+  const recordNoted = () =>
+    owner<{ id: string }>(c, "SELECT app.record_supplier_payment_noted($1,$2,'cash',100,$3::date,'{}',$4,'[]')::text AS id", [
+      recorded, c.p.supplier, date, box,
+    ]);
+  const [adv] = await recordNoted();
+  expect(await warning(c, recorded)).toBe(false);
+  const applied = randomUUID();
+  await allocateNoted(c, 'out', adv!.id, large, 100, {}, applied);
+  expect(await warning(c, applied)).toBe(true);
+  await recordNoted();
+  expect(await warning(c, recorded)).toBe(false);
+  await allocateNoted(c, 'out', adv!.id, large, 100, {}, applied);
+  expect(await warning(c, applied)).toBe(true);
+  // Small bill: no warning; another user's event is not readable.
   const small = await bill(c, 'GOODS', 120000, 20000);
-  const call = (doc: string) =>
-    owner<{ payment_id: string; art_193_warning: boolean }>(
-      c,
-      `SELECT payment_id::text,art_193_warning FROM app.record_supplier_payment_warned($1,$2,'cash',100,$3::date,'{}',$4,$5::jsonb)`,
-      [randomUUID(), c.p.supplier, date, box, JSON.stringify([{ document_id: doc, amount_centimes: 100, fiscal: {} }])],
-    );
-  const [warned] = await call(large);
-  expect(warned!.art_193_warning).toBe(true);
-  expect(await evidence(warned!.payment_id)).toMatchObject({ art_193_warning: true });
-  expect((await call(small))[0]!.art_193_warning).toBe(false);
+  const plain = randomUUID();
+  await owner(c, "SELECT app.record_supplier_payment_noted($1,$2,'cash',100,$3::date,'{}',$4,$5::jsonb)", [
+    plain, c.p.supplier, date, box, JSON.stringify([{ document_id: small, amount_centimes: 100, fiscal: {} }]),
+  ]);
+  expect(await warning(c, plain)).toBe(false);
+  expect(
+    (await db.asUser(c.as('finance'), (q) => q<{ w: boolean }>('SELECT art_193_warning AS w FROM app.payment_write_warning($1)', [receipt])))[0]!.w,
+  ).toBe(false);
 });

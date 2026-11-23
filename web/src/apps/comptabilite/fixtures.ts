@@ -24,6 +24,7 @@ import {
   supplierPaymentsGet,
   supplierPaymentsList,
   supplierPaymentsRecord,
+  paymentsWriteWarning,
   supplierPaymentsReleaseAllocation,
   supplierPaymentsSetStatus,
   suppliersCreate,
@@ -306,6 +307,15 @@ export interface ComptaOptions {
 }
 
 /** The whole Comptabilité server over one in-memory state (invoices shared with the invoicing server). */
+export type Art193Evidence = { cashException?: string; exceptionReference?: string; betweenTraders?: boolean } | undefined;
+/** Art. 193 as app._cgi_settlement (0327) decides it; ledger off it warns, ledger on it refuses. */
+export function art193Warns(method: string, documentTotalCentimes: number, fiscal: Art193Evidence): boolean {
+  const documented = (fiscal?.exceptionReference ?? '').trim() !== '';
+  const exception = fiscal?.cashException;
+  const excused = documented && (exception === 'RETURNED_CHECK' || exception === 'DEPOT_BANCAIRE_JUSTIFIE' || (exception === 'RAW_AGRI' && !fiscal?.betweenTraders));
+  return method === 'cash' && documentTotalCentimes >= 2_000_000 && !excused;
+}
+
 export function comptaServer(opts: ComptaOptions = {}) {
   const today = opts.today ?? '2026-11-18';
   const invoices = opts.invoices ?? new Map<string, DemoInvoice>();
@@ -432,6 +442,15 @@ export function comptaServer(opts: ComptaOptions = {}) {
       return data({ id: p.id });
     });
   };
+  // Art. 193 as the database decides it (0327, ledger off in the demo): cash on a document of 20 000 DH or
+  // more warns unless an exception is DOCUMENTED (a reference) and is a returned cheque, a justified bank
+  // deposit, or raw agricultural produce not traded between traders. Saved per event, stable on retry.
+  const writeWarnings = new Map<string, boolean>();
+  const art193 = (method: string, documentId: string, fiscal: Art193Evidence) =>
+    art193Warns(method, invoices.get(documentId)?.ttcCentimes ?? bills.get(documentId)?.totalCentimes ?? 0, fiscal);
+  const noteWarning = (eventId: string, warned: boolean) => {
+    if (!writeWarnings.has(eventId)) writeWarnings.set(eventId, warned);
+  };
   const allocate = (direction: 'in' | 'out') => (raw: unknown): Answer => {
     const i = raw as OpInput<typeof paymentsAllocate>;
     return once(i.clientEventId, i, () => {
@@ -448,6 +467,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
       allocations.set(allocationId, { allocationId, paymentId: p.id, documentId: i.documentId, amountCentimes: i.amountCentimes, released: false });
       refreshPayment(p);
       refreshDoc(i.documentId);
+      noteWarning(i.clientEventId, art193(p.method, i.documentId, i.fiscal));
       return data({ id: allocationId });
     });
   };
@@ -479,10 +499,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
         refreshDoc(al.documentId);
       }
       refreshPayment(p);
-      if (direction === 'in') return data({ id: pid });
-      // ledger off (the demo): Art. 193 warns instead of refusing a cash settlement of a 20 000 DH bill
-      const art193Warning = i.method === 'cash' && i.allocations.some((al) => (bills.get(al.documentId)?.totalCentimes ?? 0) >= 2_000_000 && !al.fiscal?.cashException);
-      return data({ id: pid, art193Warning });
+      noteWarning(i.clientEventId, i.allocations.some((al) => art193(i.method, al.documentId, al.fiscal)));
+      return data({ id: pid });
     });
   };
 
@@ -518,6 +536,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
     { op: supplierPaymentsReleaseAllocation, answer: release('out') },
     { op: paymentsRecord, answer: record('in') },
     { op: supplierPaymentsRecord, answer: record('out') },
+    fixture(paymentsWriteWarning, (i) => ({ art193Warning: writeWarnings.get(i.clientEventId) ?? false })),
     fixture(billsList, (q) => {
       let rows = [...bills.values()];
       const status = q.filters.filter((f) => ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled'].includes(f));

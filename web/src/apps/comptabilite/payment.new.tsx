@@ -15,7 +15,7 @@ import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
-import { Art193Notice, PaymentFields, RefusalLine, useArt193Warning, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+import { Art193Dialog, PaymentFields, RefusalLine, useArt193Warning, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
 
@@ -87,24 +87,17 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     void w.run(
       (eventId) => {
         const input = newPaymentInput(direction, partner.id, fields, allocations, eventId);
-        return direction === 'in'
+        const written = direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
-          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]).then(art193.note);
+          : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
+        return written.then((r) => art193.after(r, eventId));
       },
       art193.done,
       k('recorded'),
     );
   }
 
-  if (art193.shown) {
-    return (
-      <Dialog title={label(k('new.title'))} onClose={onClose} buttons={[{ label: label(k('close')), primary: true, onClick: onClose }]}>
-        <div className="o-money">
-          <Art193Notice />
-        </div>
-      </Dialog>
-    );
-  }
+  if (art193.shown) return <Art193Dialog titleKey={k('new.title')} onClose={onClose} />;
 
   return (
     <Dialog

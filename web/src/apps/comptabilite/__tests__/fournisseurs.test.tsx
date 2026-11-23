@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, supplierPaymentsRecord } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -21,7 +21,7 @@ import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { billActions, billBanner, billLinesInput } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
-import { comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
+import { art193Warns, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -176,7 +176,7 @@ describe('vendor bills screens', () => {
 
   it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
     const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
-      first: [fixture(supplierPaymentsRecord, { id: '00000000-0000-4000-8000-000000000193', art193Warning: true })],
+      first: [fixture(paymentsWriteWarning, { art193Warning: true })],
     });
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
@@ -184,6 +184,19 @@ describe('vendor bills screens', () => {
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/article 193 du CGI/);
     await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('Art. 193 in the fixture matches the database: an exception counts only when documented, RAW_AGRI not between traders', () => {
+    const big = 2_400_000;
+    expect(art193Warns('cash', big, undefined)).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK' })).toBe(true); // no reference
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK', exceptionReference: ' ' })).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK', exceptionReference: 'Ch-12' })).toBe(false);
+    expect(art193Warns('cash', big, { cashException: 'DEPOT_BANCAIRE_JUSTIFIE', exceptionReference: 'Dép-3' })).toBe(false);
+    expect(art193Warns('cash', big, { cashException: 'RAW_AGRI', exceptionReference: 'P-76', betweenTraders: true })).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RAW_AGRI', exceptionReference: 'P-76', betweenTraders: false })).toBe(false);
+    expect(art193Warns('cash', 1_999_999, undefined)).toBe(false);
+    expect(art193Warns('transfer', big, undefined)).toBe(false);
   });
 
   it('a Checker (text.check, no purchases.view) has no Fournisseurs menu and cannot open a bill here', async () => {

@@ -55,14 +55,10 @@ export const paymentsRecord = defineOp({
   stepUp: true,
 });
 
-/**
- * art193Warning: a cash settlement of a bill of 20,000 MAD or more without a legal exception. Ledger
- * on, it is refused (seller_cash_art_193); ledger off, it is recorded and this flag tells the user.
- */
 export const supplierPaymentsRecord = defineOp({
   name: 'supplier_payments.record',
   input: z.strictObject({ ...Payment, supplierId: Id }),
-  output: z.strictObject({ id: z.uuid(), art193Warning: z.boolean() }),
+  output: IdAnswer,
   stepUp: true,
 });
 
@@ -446,7 +442,22 @@ export const cashBankBalanceSet = defineOp({
   stepUp: true,
 });
 
+/**
+ * Art. 193 of a money write already made (payments.record, supplier_payments.record, payments.allocate,
+ * supplier_payments.allocate), by its clientEventId: a cash settlement of a document of 20,000 MAD or
+ * more without a legal exception. Ledger on, the write is refused (seller_cash_art_193); ledger off, it
+ * is recorded and this says so. The value is the one saved by the original write, stable on retry.
+ * A separate read so the writes keep answering exactly { id } (browsers loaded before it still parse).
+ * The caller's own events only; unknown -> false.
+ */
+export const paymentsWriteWarning = defineOp({
+  name: 'payments.write_warning',
+  input: z.strictObject({ clientEventId: Id }),
+  output: z.strictObject({ art193Warning: z.boolean() }),
+});
+
 export const MONEY_OPS = [
+  paymentsWriteWarning,
   fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet,
   paymentsRecord,
   supplierPaymentsRecord,

@@ -25,6 +25,7 @@ import {
   paymentsRecord,
   paymentsSetStatus,
   supplierPaymentsRecord,
+  paymentsWriteWarning,
   supplierPaymentsSetStatus,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
@@ -66,17 +67,23 @@ export const MONEY_ENTRIES = [
     sql: "SELECT app.set_cgi_operation('out',$1,$2::app.cgi_operation)",
     params: i => [i.id, i.operation], guard: { permission: 'purchases.manage' }, map: ok,
   }),
+  registerOp(paymentsWriteWarning, {
+    sql: `SELECT art_193_warning FROM app.payment_write_warning($1)`,
+    params: (i) => [i.clientEventId],
+    guard: { anyOf: ['payments.record', 'supplier_payments.record'] },
+    map: (rows) => ({ art193Warning: rows[0]?.art_193_warning === true }),
+  }),
   registerOp(paymentsRecord, {
-    sql: `SELECT app.record_customer_payment_once($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb)::text AS id`,
+    sql: `SELECT app.record_customer_payment_noted($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb)::text AS id`,
     params: (i) => [i.clientEventId, i.customerId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations)],
     guard: { permission: 'payments.record' },
     map: idOf,
   }),
   registerOp(supplierPaymentsRecord, {
-    sql: `SELECT * FROM app.record_supplier_payment_warned($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb)`,
+    sql: `SELECT app.record_supplier_payment_noted($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb)::text AS id`,
     params: (i) => [i.clientEventId, i.supplierId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations)],
     guard: { permission: 'supplier_payments.record' },
-    map: (rows) => ({ id: String(rows[0]?.payment_id), art193Warning: rows[0]?.art_193_warning === true }),
+    map: idOf,
   }),
   registerOp(creditNotesCreate, {
     sql: `SELECT app.create_credit_note_once($1, $2, $3::jsonb, $4::date)::text AS id`,
@@ -117,13 +124,13 @@ export const MONEY_ENTRIES = [
   }),
   // 0074: allocate / release an existing payment (permission of the direction, then the event).
   registerOp(paymentsAllocate, {
-    sql: `SELECT app.allocate_payment_once($1, 'in', $2, $3, $4,$5::jsonb)::text AS id`,
+    sql: `SELECT app.allocate_payment_noted($1, 'in', $2, $3, $4,$5::jsonb)::text AS id`,
     params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes, JSON.stringify(snakeKeys(i.fiscal ?? {}))],
     guard: { permission: 'payments.record' },
     map: idOf,
   }),
   registerOp(supplierPaymentsAllocate, {
-    sql: `SELECT app.allocate_payment_once($1, 'out', $2, $3, $4,$5::jsonb)::text AS id`,
+    sql: `SELECT app.allocate_payment_noted($1, 'out', $2, $3, $4,$5::jsonb)::text AS id`,
     params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes, JSON.stringify(snakeKeys(i.fiscal ?? {}))],
     guard: { permission: 'supplier_payments.record' },
     map: idOf,

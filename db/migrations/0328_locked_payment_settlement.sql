@@ -273,19 +273,48 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
       AND (a.fiscal_evidence->>'service_registered')::boolean
     ORDER BY coalesce(a.invoice_id,a.supplier_invoice_id),x.paid_on,a.created_at,a.id
   ), services AS (
-    SELECT d.* FROM registrations d,bounds b WHERE d.paid_on>=b.lo AND d.paid_on<b.hi
+    -- Only registrations dated up to this payment count toward its monthly threshold.
+    SELECT d.* FROM registrations d,bounds b WHERE d.paid_on>=b.lo AND d.paid_on<b.hi AND d.paid_on<=p.paid_on
   ), basis AS (
     SELECT f->>'ras_bp' AS rate,sum((f->>'vat')::bigint) AS vat FROM own WHERE f IS NOT NULL GROUP BY 1
   )
   SELECT jsonb_build_object('cash_today',coalesce((SELECT sum(amount) FROM cash_events WHERE day=p.paid_on),0),
     'cash_month',coalesce((SELECT sum(amount) FROM cash_events WHERE day<=p.paid_on),0),
     'service_month',coalesce((SELECT sum(amount) FROM services),0),
-    'service_registered',EXISTS(SELECT 1 FROM own WHERE (f->>'service_registered')::boolean),
+    -- A registration dated after this payment moves to this payment's date: it registers again.
+    'service_registered',EXISTS(SELECT 1 FROM own WHERE (f->>'service_registered')::boolean AND own.paid_on<=p.paid_on),
     'previous',coalesce((SELECT sum(coalesce((f->>'gross')::bigint,amount_centimes)) FROM own),0),
     'ras_bases',coalesce((SELECT jsonb_object_agg(rate,vat) FROM basis),'{}'),
     'last_document_date',(SELECT max(paid_on) FROM own),
     'last_cash',(SELECT max(day) FROM cash_events WHERE amount>0),
     'last_service',(SELECT max(s.paid_on) FROM services s))
+$$;
+
+-- Supplier cash events later than p (date, then fiscal order) whose cap result is frozen.
+-- computed_before: frozen before p existed; computed_after: frozen while p already counted.
+CREATE OR REPLACE FUNCTION app._cgi_cash_frozen_later(p public.payments)
+RETURNS TABLE (computed_before boolean, computed_after boolean) LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
+  WITH bounds AS (SELECT date_trunc('month',p.paid_on)::date AS lo,(date_trunc('month',p.paid_on)+interval '1 month')::date AS hi),
+  ev AS (
+    SELECT a.created_at<p.created_at AS before_p
+      FROM public.payments x JOIN public.payment_allocations a ON (a.company_id,a.payment_id)=(x.company_id,x.id),bounds b
+     WHERE x.company_id=p.company_id AND x.direction='out' AND x.method='cash' AND x.supplier_id=p.supplier_id AND x.id<>p.id
+       AND x.status NOT IN ('bounced','cancelled') AND x.paid_on>=b.lo AND x.paid_on<b.hi
+       AND a.released_at IS NULL AND coalesce((a.fiscal_evidence->>'cash_counted')::boolean,false)
+       AND (x.paid_on>p.paid_on OR (x.paid_on=p.paid_on AND
+            CASE WHEN x.cash_fiscal_order IS NOT NULL AND p.cash_fiscal_order IS NOT NULL THEN x.cash_fiscal_order>p.cash_fiscal_order
+                 ELSE (x.created_at,x.id)>(p.created_at,p.id) END))
+    UNION ALL
+    SELECT CASE WHEN p.cash_fiscal_order IS NOT NULL THEN (e.cash_fiscal_evidence->>'order')::bigint<p.cash_fiscal_order
+                ELSE e.decided_at<p.created_at END
+      FROM public.expenses e,bounds b
+     WHERE e.company_id=p.company_id AND e.supplier_id=p.supplier_id AND e.paid_from='cash' AND e.status='confirmed'
+       AND e.cash_fiscal_evidence IS NOT NULL AND e.expense_date>=b.lo AND e.expense_date<b.hi
+       AND (e.expense_date>p.paid_on OR (e.expense_date=p.paid_on AND
+            CASE WHEN p.cash_fiscal_order IS NOT NULL THEN (e.cash_fiscal_evidence->>'order')::bigint>p.cash_fiscal_order
+                 ELSE (e.decided_at,e.id)>(p.created_at,p.id) END))
+  )
+  SELECT coalesce(bool_or(before_p),false),coalesce(bool_or(NOT before_p),false) FROM ev
 $$;
 
 -- A credit against an unpaid line changes the basis of a subsequent partial settlement.
@@ -345,6 +374,7 @@ DECLARE
   cust public.customers; supplier public.suppliers; terms jsonb; history jsonb; result jsonb; lines jsonb; remaining jsonb;
   evidence jsonb:=coalesce(NEW.fiscal_evidence,'{}'); gross bigint; total bigint; tax bigint; issued date; op text;
   doc uuid:=coalesce(NEW.invoice_id,NEW.supplier_invoice_id); is_invoice boolean; cited text; live boolean;
+  frozen record;
 BEGIN
   SELECT * INTO STRICT p FROM public.payments WHERE company_id=NEW.company_id AND id=NEW.payment_id;
   PERFORM app._json_keys(evidence,ARRAY['gross_centimes','certificate_ref','cash_exception','exception_reference','between_traders']);
@@ -404,15 +434,38 @@ BEGIN
   IF remaining IS NOT NULL THEN lines:=remaining; history:=history||jsonb_build_object('previous',0); END IF;
   result:=app._cgi_settlement(lines,terms,history,gross);
   IF result->>'status'='BLOCKED' THEN RAISE EXCEPTION '%',result->'errors'->>0; END IF;
-  -- Backdating is refused only where a later frozen result depends on this one: the daily and
-  -- monthly cash cap (when this allocation counts toward it) and the monthly listed-service
-  -- threshold (when this allocation registers the service). Installments on one document are
-  -- apportioned cumulatively, so their date order changes nothing already frozen.
-  IF coalesce(live,false) AND (
-     (coalesce((result->>'cash_counted')::boolean,false) AND p.paid_on < (history->>'last_cash')::date) OR
-     (op='LISTED_SERVICE' AND NOT coalesce((history->>'service_registered')::boolean,false)
-      AND p.paid_on < (history->>'last_service')::date)) THEN
-    RAISE EXCEPTION 'backdated_settlement';
+  -- Backdating is refused only where it would change a later frozen result:
+  --  * cash cap: a later cash event frozen before this payment existed, or frozen while it counted
+  --    and this allocation changes what it counts (cash_counted gross instead of the cash paid);
+  --  * listed services: this allocation registers the service before a later settlement of the month;
+  --  * one document: installments apportion and round cumulatively in entry order. An earlier-dated
+  --    one entered after a later one in another month would move a rounding centime between periods.
+  IF coalesce(live,false) THEN
+    IF p.direction='out' AND p.method='cash' THEN
+      SELECT * INTO frozen FROM app._cgi_cash_frozen_later(p);
+      IF frozen.computed_before OR (frozen.computed_after AND
+         CASE WHEN coalesce((result->>'cash_counted')::boolean,false) THEN gross ELSE 0 END<>NEW.amount_centimes) THEN
+        RAISE EXCEPTION 'backdated_settlement';
+      END IF;
+    END IF;
+    -- A registration adds this document's total to the month's listed-service basis of every later
+    -- settlement of the partner: refused when that would lift a later small one over 50,000 MAD.
+    IF (op='LISTED_SERVICE' AND NOT coalesce((history->>'service_registered')::boolean,false) AND EXISTS (
+         SELECT 1 FROM public.payments x JOIN public.payment_allocations a ON (a.company_id,a.payment_id)=(x.company_id,x.id)
+          WHERE x.company_id=p.company_id AND x.direction=p.direction AND a.released_at IS NULL
+            AND ((p.direction='out' AND x.supplier_id=p.supplier_id) OR (p.direction='in' AND x.customer_id=p.customer_id))
+            AND coalesce((a.fiscal_evidence->>'service_registered')::boolean,false)
+            AND x.paid_on>p.paid_on AND x.paid_on<(date_trunc('month',p.paid_on)+interval '1 month')::date
+            AND coalesce(a.invoice_id,a.supplier_invoice_id)<>doc
+            AND (a.fiscal_evidence->>'document_total')::bigint<=500000
+            AND (a.fiscal_evidence->>'service_basis' IS NULL OR ((a.fiscal_evidence->>'service_basis')::bigint<=5000000
+                 AND (a.fiscal_evidence->>'service_basis')::bigint+total>5000000))))
+       OR EXISTS (SELECT 1 FROM public.payment_allocations a JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+         WHERE a.company_id=p.company_id AND ((p.direction='out' AND a.supplier_invoice_id=doc) OR (p.direction='in' AND a.invoice_id=doc))
+           AND a.released_at IS NULL AND a.fiscal_evidence IS NOT NULL AND q.paid_on>p.paid_on
+           AND date_trunc('month',(a.fiscal_evidence->>'applied_on')::date)<>date_trunc('month',greatest(issued,p.paid_on))) THEN
+      RAISE EXCEPTION 'backdated_settlement';
+    END IF;
   END IF;
   IF (result->>'net')::bigint<>NEW.amount_centimes THEN RAISE EXCEPTION 'net_settlement_mismatch'; END IF;
   cited:=nullif(btrim(evidence->>'certificate_ref'),'');
@@ -858,6 +911,12 @@ BEGIN
       PERFORM app._cgi_partner_lock(NEW.company_id,NEW.supplier_id,NEW.paid_on);
       IF TG_OP='INSERT' THEN
         NEW.cash_fiscal_order:=nextval('app.cgi_cash_order');
+        -- A cash payment counts toward the supplier's cap from its date: entered after a later
+        -- frozen cash result of the month, it would change that result.
+        IF coalesce((SELECT s.live FROM public.ledger_settings s WHERE s.company_id=NEW.company_id),false)
+           AND (SELECT f.computed_before FROM app._cgi_cash_frozen_later(NEW) f) THEN
+          RAISE EXCEPTION 'backdated_settlement';
+        END IF;
       END IF;
     END IF;
   ELSIF NEW.paid_from='cash' AND NEW.supplier_id IS NOT NULL AND NEW.expense_date>=DATE '2026-01-01' THEN
@@ -912,4 +971,6 @@ REVOKE ALL ON FUNCTION app.tg_cgi_allocation() FROM PUBLIC;
 ALTER FUNCTION app._cgi_partner_lock(uuid,uuid,date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._cgi_partner_lock(uuid,uuid,date) FROM PUBLIC;
 ALTER FUNCTION app._cgi_allocation_history(public.payments,uuid) OWNER TO app_owner;
+ALTER FUNCTION app._cgi_cash_frozen_later(public.payments) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_cash_frozen_later(public.payments) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._cgi_allocation_history(public.payments,uuid) FROM PUBLIC;

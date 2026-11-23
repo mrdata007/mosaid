@@ -45,7 +45,7 @@ DECLARE
   shares jsonb := '[]'; errors text[] := '{}'; l jsonb;
   -- The ledger switch gates both rules. Off: Art. 193 is a warning and RAS is evidence only
   -- (nothing withheld unless the user declares a withholding, so net = paid).
-  ras_required boolean := coalesce((p_terms->>'enforce_ras')::boolean,true); art_193 boolean := false; ras_due_bp integer;
+  ras_required boolean := coalesce((p_terms->>'enforce_ras')::boolean,true); art_193 boolean := false; ras_due_bp integer; rate_unknown boolean := false;
 BEGIN
   SELECT array_agg((x->>'gross')::bigint ORDER BY n),array_agg((x->>'vat')::bigint ORDER BY n),sum((x->>'gross')::bigint)
   INTO weights,taxes,total FROM jsonb_array_elements(p_lines) WITH ORDINALITY AS a(x,n);
@@ -75,11 +75,12 @@ BEGIN
     IF buyer='PUBLIC_ENTITY' THEN rate:=7500;
     ELSIF seller='INDIVIDUAL_SUPPLIER' OR (threshold IS NOT NULL AND (buyer IN ('CREDIT_INSTITUTION','INSURER') OR turnover>=threshold)) THEN
       rate:=CASE WHEN arf THEN 7500 ELSE 10000 END;
-    ELSIF threshold IS NOT NULL AND buyer IN ('PRIVATE_ASSUJETTI','LARGE_CORP_ASSUJETTI') AND turnover IS NULL AND ras_required THEN
-      errors:=array_append(errors,'last_closed_turnover_ht_required');
+    ELSIF threshold IS NOT NULL AND buyer IN ('PRIVATE_ASSUJETTI','LARGE_CORP_ASSUJETTI') AND turnover IS NULL THEN
+      -- Without the last closed turnover the rate is unknown: refused when required, null as evidence.
+      IF ras_required THEN errors:=array_append(errors,'last_closed_turnover_ht_required'); ELSE rate_unknown:=true; END IF;
     END IF;
   END IF;
-  ras_due_bp := rate;
+  ras_due_bp := CASE WHEN rate_unknown THEN NULL ELSE rate END;
   IF NOT ras_required THEN rate := 0; END IF;
   IF cardinality(errors)>0 THEN RETURN jsonb_build_object('status','BLOCKED','errors',errors); END IF;
 
@@ -108,7 +109,7 @@ BEGIN
   RETURN jsonb_build_object('status','ACCEPTED','gross',p_gross,'net',p_gross-ras,'eligible',eligible,'vat',settled_vat,
     'recovered',recovered,'lost',cash_lost,'excluded',excluded,'reintegration_ht',non_deductible,'ras',ras,'ras_bp',rate,
     'arf_valid',arf,'cash_counted',cash_counted,'service_registered',op='LISTED_SERVICE','lines',shares,
-    'art_193_warning',art_193,'ras_required',ras_required,'ras_due_bp',ras_due_bp);
+    'art_193_warning',art_193,'ras_required',ras_required,'ras_due_bp',ras_due_bp,'service_basis',service);
 END $$;
 ALTER FUNCTION app._cgi_apportion(bigint,bigint[]) OWNER TO app_owner;
 ALTER FUNCTION app._cgi_settlement(jsonb,jsonb,jsonb,bigint) OWNER TO app_owner;
