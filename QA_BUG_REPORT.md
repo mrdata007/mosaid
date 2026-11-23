@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 20 open · 8 fixed · 16 blocked.
+Bug dispositions: 19 open · 8 fixed · 17 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -499,7 +499,7 @@ Blocked Notes: The replenishment list contained no testable records. The origina
 
 <a id="bug-025"></a>
 
-## [OPEN] BUG-025: A deliberately invalid shared-workstation PIN returns HTTP 401
+## [BLOCKED] BUG-025: A deliberately invalid shared-workstation PIN returns HTTP 401
 
 **Screen** Session / Shared workstation
 
@@ -513,6 +513,8 @@ Blocked Notes: The replenishment list contained no testable records. The origina
 **Actual** The shared-login endpoint rejected the invalid PIN. The interface displayed the lockout guidance.
 
 **Network and console** GET /v1/shared-faces/:id 404 | POST /v1/web/shared/login 401 | Failed to load resource: the server responded with a status of 404 (Not Found) | Failed to load resource: the server responded with a status of 401 (Unauthorized)
+
+Blocked Notes: A freshly enrolled local shared device returned 401 for a single wrong employee PIN, displayed Code PIN incorrect and kept the worker signed out. The initial run also displayed the lockout guidance. A successful HTTP response would conflict with the login contract.
 
 <a id="bug-026"></a>
 
