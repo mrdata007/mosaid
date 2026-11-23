@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 26 open · 8 fixed · 10 blocked.
+Bug dispositions: 25 open · 8 fixed · 11 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -381,7 +381,7 @@ Blocked Notes: The paced list, search and reload completed successfully. The spe
 
 <a id="bug-019"></a>
 
-## [OPEN] BUG-019: POST /v1/op/notices.mine 429 on Livraisons
+## [BLOCKED] BUG-019: POST /v1/op/notices.mine 429 on Livraisons
 
 **Screen** Inventaire / Livraisons (/a/inventaire/livraisons)
 
@@ -396,6 +396,8 @@ Blocked Notes: The paced list, search and reload completed successfully. The spe
 **Actual** The browser observed an error during the interaction. POST /v1/op/notices.mine 429
 
 **Network and console** POST /v1/op/notices.mine 429 | POST /v1/op/notices.owner_admins 429 | POST /v1/op/notices.owner_not_activated 429 | POST /v1/op/checks.waiting 429 | POST /v1/op/deliveries.list 429 | Failed to load resource: the server responded with a status of 429 (Too Many Requests)
+
+Blocked Notes: Saved a favourite, reapplied its search facet after reload, and removed the test favourite. The original 429 did not recur at normal interaction speed. No rate-limit change was justified.
 
 <a id="bug-020"></a>
 
