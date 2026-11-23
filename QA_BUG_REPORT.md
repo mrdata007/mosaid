@@ -4,7 +4,7 @@ Local PGlite and loopback web/API run on `fix/qa-automated-fixes`, base `c050b80
 
 3102 passed · 160 failed · 1792 blocked · 0 pending.
 
-Bug dispositions: 39 open · 2 fixed · 2 blocked.
+Bug dispositions: 38 open · 3 fixed · 2 blocked.
 
 Last recorded checklist item: 156.010.
 
@@ -94,7 +94,7 @@ Blocked Notes: A fresh local production user enrolled in Arabic at 320 × 740 wi
 
 <a id="bug-005"></a>
 
-## [OPEN] BUG-005: Staff AI usage regression expects a USD 10 budget for a company showing USD 24
+## [FIXED] BUG-005: Staff AI usage regression expects a USD 10 budget for a company showing USD 24
 
 **Screen** Staff console / IA / IA Gamma E2E
 
@@ -109,6 +109,10 @@ Blocked Notes: A fresh local production user enrolled in Arabic at 320 × 740 wi
 **Actual** The budget column showed 24,00 $US. The assertion in web/e2e/admin/4-ai.spec.ts expects 10,00 and the test stopped before editing the budget.
 
 **Network and console** The table rendered a budget cell containing 24,00 $US. The budget assertion timed out after 5 seconds.
+
+Fix Summary:
+Describe the default AI budget as the plan allowance plus monthly packs in French and Arabic. Update the staff regression to expect the seeded Marchés limit of USD 24 and select the monetary field by its full label.
+The real-API staff scenario, 23 unit tests, all typechecks, lint and the staff build passed. In the browser, USD 5 of usage moved from 20.8% to 20% under a USD 25 override and back to 20.8% after restoring the plan and reloading, with no HTTP or console errors.
 
 <a id="bug-006"></a>
 
