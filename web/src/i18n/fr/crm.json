@@ -1,4 +1,10 @@
 {
+  "standardStages": {
+    "new": "Nouveau",
+    "qualified": "Qualifié",
+    "proposal": "Proposition",
+    "won": "Gagné"
+  },
   "app": "CRM",
   "menu": {
     "ventes-menu": "Ventes",

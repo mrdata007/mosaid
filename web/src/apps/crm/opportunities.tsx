@@ -22,7 +22,7 @@ import type { SearchDef } from '../../views/search/model';
 import { useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import { withCrmEvent } from './events';
-import { BASE, bpText, ck, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
+import { stageLabel, BASE, bpText, ck, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
 import { customerSource, memberSource, Refusal, Row, useTagOptions } from './ui';
 
 export type Opportunity = NonNullable<OpOutput<typeof opportunitiesGet>>;
@@ -71,7 +71,7 @@ const COL = {
   phone: { id: 'phone', labelKey: ck('columns.phone'), widget: 'text', value: (r: OppRow) => r.phone || null, width: 130, optional: 'show' },
   city: { id: 'city', labelKey: ck('columns.city'), widget: 'text', value: (r: OppRow) => r.city || null, width: 120, optional: 'show' },
   salesperson: { id: 'salesperson', labelKey: ck('columns.salesperson'), widget: 'avatar', value: (r: OppRow) => r.salespersonName, width: 160 },
-  stage: { id: 'stage', labelKey: ck('columns.stage'), widget: 'text', value: (r: OppRow) => r.stageName, width: 130 },
+  stage: { id: 'stage', labelKey: ck('columns.stage'), widget: 'text', value: (r: OppRow) => stageLabel(r.stageName), width: 130 },
   revenue: { id: 'revenue', labelKey: ck('columns.revenue'), widget: 'money', value: (r: OppRow) => r.expectedRevenueCentimes, sort: 'expected_revenue', groupSum: 'htCentimes', width: 150, emphasis: true },
   close: { id: 'close', labelKey: ck('columns.close'), widget: 'date', value: (r: OppRow) => r.expectedClose, sort: 'expected_close', width: 120, optional: 'show' },
   activity: { id: 'activity', labelKey: ck('columns.activity'), widget: 'activity', value: (r: OppRow) => r.activityState, width: 90, optional: 'show' },
@@ -137,7 +137,7 @@ export const PREVISION_KANBAN = defineKanban({
   list: PREVISION_LIST,
   title: (r) => r.name,
   amount: (r) => r.expectedRevenueCentimes,
-  subtitle: (r) => [contactOf(r), r.stageName].filter(Boolean).join(' · '),
+  subtitle: (r) => [contactOf(r), stageLabel(r.stageName)].filter(Boolean).join(' · '),
   activity: (r) => r.activityState,
   openPath: (r) => `${BASE}/${r.id}`,
   groupLabelKey: (g, key) => (key !== null && g === 'state' ? stateKey(key as OppState) : key !== null && g === 'source' ? ck(`source.${key}`) : null),
@@ -225,7 +225,7 @@ function useSourceOptions(): Option[] {
 /** The company's stages as the statusbar's steps (the server's names). */
 function useStageSteps(): Step[] {
   const q = useOp(crmStagesList, {});
-  return (q.data ?? []).map((s) => ({ id: s.id, labelKey: ck('groupBy.stage'), text: s.name }));
+  return (q.data ?? []).map((s) => ({ id: s.id, labelKey: ck('groupBy.stage'), text: stageLabel(s.name) }));
 }
 
 type OF = FieldDef<OppDraft, Opportunity>;
@@ -245,7 +245,7 @@ export function oppActions(r: Opportunity | null): FormAction<Opportunity>[] {
       case 'newQuote':
         return fa('newQuote', { primary: true, dialog: NewQuoteDialog });
       case 'createCustomer':
-        return fa('createCustomer', { primary: true, dialog: CustomerDialog });
+        return fa('createCustomer', { dialog: CustomerDialog });
       case 'won':
         return fa('won', { primary: true, run: (c, rec) => c.callOp(opportunitiesMarkWon, { opportunityId: rec.id }), reloadOnDecided: true, errorKeys: ERROR_KEYS });
       case 'lost':
