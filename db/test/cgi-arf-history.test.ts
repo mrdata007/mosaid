@@ -154,7 +154,7 @@ it('preserves preview certificates and records subsequent renewals without cross
   try {
     const copy = (name: string) => copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
     readdirSync(MIGRATIONS_DIR)
-      .filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== settlement && name !== journals)
+      .filter((name) => /^\d{4}_.*\.sql$/.test(name) && (name < settlement || name >= '0400'))
       .forEach(copy);
     preview = await createTestDb(dir);
     const { owner, company, setCertificate, bill, salesInvoice, settle } = fixtures(preview);
