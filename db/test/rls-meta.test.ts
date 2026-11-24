@@ -36,6 +36,8 @@ ALLOWLIST.add('legal_parameters');
 ALLOWLIST.add('audit_read_rules');
 // plans: global pricing tiers catalog, RLS on, read-only for app_user.
 ALLOWLIST.add('plan_tiers');
+// Ledger L2 ACH-03/04: global account routing reference, no app_user privileges.
+ALLOWLIST.add('ledger_supplier_discount_accounts');
 
 let t: TestDb;
 
@@ -142,6 +144,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('bank_matches');
   // Onboarding phase B: company metadata is scoped to its definer functions under forced RLS.
   OWNER_POLICY.add('company_onboarding_metadata');
+  // 0329: the Art. 193 flag saved per money write, definer functions only.
+  OWNER_POLICY.add('cgi_write_warnings');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

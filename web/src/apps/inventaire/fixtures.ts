@@ -323,16 +323,20 @@ export function inventaireServer(opts: InventaireOptions = {}) {
     return a;
   }
 
-  function move(item: string, from: string, to: string, qty: number, reason: string | null): Answer {
-    if (!visible(from) || !visible(to) || !itemOf(item)) return fail(404, 'not_found');
+  function move(item: string, from: string, to: string | null, qty: number, reason: string | null, pv?: Transfer['pv']): Answer {
+    if (!visible(from) || (to !== null && !visible(to)) || !itemOf(item)) return fail(404, 'not_found');
     if (from === to) return fail(400, 'invalid_movement');
     if (qtyAt(item, from) < qty) return fail(409, 'insufficient_stock');
-    const tid = transferId(nextTransfer++);
-    const toDamaged = locKind(to) === 'damaged';
+    const tid = to === null ? moveId(nextMove) : transferId(nextTransfer++);
+    const toDamaged = to === null || locKind(to) === 'damaged';
     add(item, from, -qty);
-    add(item, to, qty);
-    ledger(toDamaged ? 'to_damaged' : 'transfer_out', item, from, -qty, { transferId: tid, reason });
-    ledger(toDamaged ? 'to_damaged' : 'transfer_in', item, to, qty, { transferId: tid, reason });
+    if (to === null) {
+      ledger('adjustment', item, from, -qty, { destructionId: tid, sourceType: 'stock_destruction', reason });
+    } else {
+      add(item, to, qty);
+      ledger(toDamaged ? 'to_damaged' : 'transfer_out', item, from, -qty, { transferId: tid, reason });
+      ledger(toDamaged ? 'to_damaged' : 'transfer_in', item, to, qty, { transferId: tid, reason });
+    }
     const it = itemOf(item)!;
     transfers.push({
       id: tid,
@@ -345,11 +349,12 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       fromLocationId: from,
       fromLocationName: locName(from),
       toLocationId: to,
-      toLocationName: locName(to),
+      toLocationName: to === null ? '' : locName(to),
       batchId: null,
       batchNumber: null,
       qtyBase: dec(qty),
       reason,
+      ...(pv ? { pv } : {}),
     });
     return data({ transferId: tid });
   }
@@ -548,14 +553,14 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       }),
     ),
     fixture(transfersList, (q) =>
-      pageOf(transfers.filter((t) => visible(t.fromLocationId) && visible(t.toLocationId)), q as ListIn, {
+      pageOf(transfers.filter((t) => visible(t.fromLocationId) && (t.toLocationId === null || visible(t.toLocationId))), q as ListIn, {
         keep: (r, f) => (f.length === 0 ? true : (f.includes('internal') && !r.toDamaged) || (f.includes('to_damaged') && r.toDamaged)),
         searchOf: (r, field) => (field === 'location' ? `${r.fromLocationName} ${r.toLocationName}` : `${r.itemCode} ${r.itemName}`),
         sortOf: (r, field) => (field === 'qty' ? Number(r.qtyBase) : field === 'item' ? r.itemName : r.occurredAt),
         groupOf: (r, by) => (by === 'from_location' ? { key: r.fromLocationId, label: r.fromLocationName } : by === 'to_location' ? { key: r.toLocationId, label: r.toLocationName } : { key: r.itemId, label: r.itemName }),
       }),
     ),
-    fixture(transfersGet, (q) => transfers.find((t) => t.id === q.transferId && visible(t.fromLocationId) && visible(t.toLocationId)) ?? null),
+    fixture(transfersGet, (q) => transfers.find((t) => t.id === q.transferId && visible(t.fromLocationId) && (t.toLocationId === null || visible(t.toLocationId))) ?? null),
     fixture(receiptsList, (q) =>
       pageOf([...receipts.values()].map(receiptRow), q as ListIn, {
         keep: (r, f) => {
@@ -822,6 +827,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       answer: (raw) => {
         const i = raw as OpInput<typeof stockScrap>;
         return once(i.clientEventId, { k: 'scrap', ...i, clientEventId: undefined }, () => {
+          if (i.kind === 'destruction') return move(i.itemId, i.fromLocationId, null, i.qtyBase, i.reason, i.pv);
           const damaged = locations.find((l) => l.kind === 'damaged');
           if (!damaged) return fail(404, 'not_found');
           return move(i.itemId, i.fromLocationId, damaged.id, i.qtyBase, i.reason);

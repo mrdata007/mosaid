@@ -191,6 +191,7 @@ export const invoicesGet = defineOp({
   name: 'invoices.get',
   input: z.strictObject({ invoiceId: Id }),
   output: InvoiceRow.extend({
+    fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     pricesIncludeVat: z.boolean(),
     /** 0074: what we owe the customer when credit notes exceed what was left (null as openCentimes). */
     creditCentimes: z.number().int().nullable(),
@@ -207,6 +208,9 @@ export const invoicesGet = defineOp({
         qty: Decimal,
         unitPriceCentimes: z.number().int(),
         vatRateBp: z.number().int(),
+        legacyVatKindForReview: z.enum(['art91_without_deduction', 'art92_with_deduction', 'art94_suspension', 'out_of_scope']).nullable().optional(),
+        vatExemptionNote: z.string().nullable().optional(),
+        vatOutOfScope: z.boolean().optional(),
         vatExemptionArticle: SalesVatExemptionArticle.nullable().optional(),
         vatExemptionReference: z.string().nullable().optional(),
         htCentimes: z.number().int(),

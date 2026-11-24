@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, locationsList, mePermissions } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -21,7 +21,7 @@ import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { billActions, billBanner, billDraft, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
-import { comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
+import { art193Warns, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -65,7 +65,7 @@ describe('bill rules', () => {
     expect(billBanner({ ...attached, fromPurchaseOrder: true })).toBeNull();
   });
 
-  it('buttons by state: the Checker request only while the bill has no file', () => {
+  it('keeps the Checker request on a manual bill when its PDF is attached later', () => {
     const ids = (n: keyof typeof FORM_BILLS) => billActions(bill(n)).map((x) => x.id);
     expect(ids('sansPiece')).toEqual(['confirm', 'requestCheck', 'attach', 'reject']);
     expect(ids('waiting')).toEqual(['confirm', 'attach', 'reject']);
@@ -73,7 +73,7 @@ describe('bill rules', () => {
     expect(ids('needsCheck')).toEqual(['reject']);
     expect(ids('partial')).toEqual(['pay']);
     expect(ids('overdue')).toEqual(['pay']);
-    // BUG-033: once a file is attached, Demander la vérification & Joindre la pièce disappear and Confirmer stays
+    // After attachment the manual bill still needs approval. A bill from a purchase order can be confirmed.
     const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
     expect(billActions(attached).map((x) => x.id)).toEqual(['confirm', 'requestCheck', 'reject']);
     expect(billActions({ ...attached, fromPurchaseOrder: true }).map((x) => x.id)).toEqual(['confirm', 'reject']);
@@ -207,6 +207,58 @@ describe('vendor bills screens', () => {
     expect(compta.bills.get(FORM_BILLS.overdue)!.paymentState).toBe('paid');
   });
 
+  it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [fixture(paymentsWriteWarning, { art193Warning: true })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/article 193 du CGI/);
+    await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('keeps a committed cash payment open after a 503 and retries just its Art. 193 warning', async () => {
+    let unavailable = true;
+    const { user, compta, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [{ op: paymentsWriteWarning, answer: () => unavailable
+        ? { status: 503, body: { code: 'unavailable' } }
+        : { status: 200, body: { data: { art193Warning: true } } } }],
+      permissions: [...BUYER, 'cash.view'],
+    });
+    compta.bills.get(FORM_BILLS.overdue)!.totalCentimes = 2_400_000;
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const form = screen.getByRole('dialog');
+    await user.selectOptions(within(form).getByLabelText('Mode de paiement'), 'cash');
+    const till = await within(form).findByRole<HTMLOptionElement>('option', { name: 'Caisse atelier' });
+    await user.click(within(form).getByText('Retenue de TVA ou justificatif espèces'));
+    await user.type(within(form).getByLabelText(/TTC éteint/), '2400');
+    await user.click(within(form).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Opération enregistrée. La vérification');
+    unavailable = false;
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByTestId('art193-warning')).toHaveTextContent(/article 193 du CGI/);
+    const input = calls('supplier_payments.record')[0]!.input;
+    expect(calls('supplier_payments.record')).toHaveLength(1);
+    expect(input).toMatchObject({ cashRegisterId: till.value, allocations: [{ documentId: FORM_BILLS.overdue, fiscal: { grossCentimes: 240_000 } }] });
+    const event = { clientEventId: (input as { clientEventId: string }).clientEventId };
+    expect(calls('payments.write_warning').map(call => call.input)).toEqual([event, event]);
+  });
+
+  it('Art. 193 in the fixture matches the database: an exception counts only when documented, RAW_AGRI not between traders', () => {
+    const big = 2_400_000;
+    expect(art193Warns('cash', big, undefined)).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK' })).toBe(true); // no reference
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK', exceptionReference: ' ' })).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK', exceptionReference: 'Ch-12' })).toBe(false);
+    expect(art193Warns('cash', big, { cashException: 'DEPOT_BANCAIRE_JUSTIFIE', exceptionReference: 'Dép-3' })).toBe(false);
+    expect(art193Warns('cash', big, { cashException: 'RAW_AGRI', exceptionReference: 'P-76', betweenTraders: true })).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RAW_AGRI', exceptionReference: 'P-76', betweenTraders: false })).toBe(false);
+    expect(art193Warns('cash', 1_999_999, undefined)).toBe(false);
+    expect(art193Warns('transfer', big, undefined)).toBe(false);
+  });
+
   it('BUG-009 / BUG-034: entering HT + VAT rate auto-computes line TVA, line TTC, live HT/TVA/TTC summary, and sends matching TTC lines on save', async () => {
     const { user, calls } = renderAt('/a/comptabilite/factures-fournisseurs/new');
     const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });
@@ -273,6 +325,58 @@ describe('suppliers (C-18)', () => {
     expect(screen.queryByRole('tab', { name: 'E-mails' })).not.toBeInTheDocument();
     expect(screen.queryByText('Tissage Azilal')).toBeNull();
   });
+
+  it('shows a missing certificate alongside the Checker warning, and shows an expired certificate to readers', async () => {
+    const { router } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(2)}`, { permissions: BUYER.filter((p) => p !== 'partners.edit') });
+    expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
+    expect(screen.getByText(/en attente du Contrôleur/i)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Date d.attestation/ })).not.toBeInTheDocument();
+    await router.navigate(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
+    expect(await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.')).toBeInTheDocument();
+    expect(screen.getByText('31/08/2024')).toBeInTheDocument();
+  });
+
+  it('saves the date on creation and explicitly clears it on edit', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/fournisseurs/new');
+    await user.type(await screen.findByRole('textbox', { name: 'Nom' }), 'Atelier test');
+    const label = /Date d.attestation de régularité fiscale/;
+    await user.type(screen.getByRole('textbox', { name: label }), '31/08/2024');
+    const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    await user.click(save());
+    await waitFor(() => expect(calls('suppliers.create')).toHaveLength(1));
+    expect(calls('suppliers.create')[0]!.input).toMatchObject({ name: 'Atelier test', legal: { taxCertificateDate: '2024-08-31' } });
+    await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.');
+    await user.clear(screen.getByRole('textbox', { name: label }));
+    await user.click(save());
+    await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
+    expect(calls('suppliers.update')[0]!.input).toMatchObject({ fields: { taxCertificateDate: null } });
+    expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
+  });
+
+  it('requires a fresh renewal or correction choice each time a later date is entered', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
+    const date = await screen.findByRole('textbox', { name: /Date d.attestation de régularité fiscale/ });
+    const choice = () => screen.getByRole('combobox', { name: 'Motif du changement de date' });
+    const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    expect(screen.queryByRole('combobox', { name: 'Motif du changement de date' })).not.toBeInTheDocument();
+    await user.clear(date);
+    await user.type(date, '01/09/2024');
+    await user.tab();
+    expect(within(choice()).getByRole('option', { name: /Renouvellement/ })).toBeInTheDocument();
+    await user.selectOptions(choice(), 'renewal');
+    await user.clear(date);
+    await user.type(date, '02/09/2024');
+    await user.tab();
+    expect(choice()).toHaveValue('');
+    await user.click(save());
+    expect(calls('suppliers.update')).toHaveLength(0);
+    await user.selectOptions(choice(), 'correction');
+    await user.click(save());
+    await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
+    expect(calls('suppliers.update')[0]!.input).toMatchObject({
+      fields: { taxCertificateDate: '2024-09-02', taxCertificateChange: 'correction' },
+    });
+  });
 });
 
 describe('Confirmer a bill that brings items: where the stock goes (N7)', () => {
@@ -323,6 +427,21 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
+  });
+});
+
+it('saves the commercial discount reason from the draft supplier credit form', async () => {
+  const credit = { ...bill('selfApproved'), kind: 'credit_note' as const, creditNoteReason: 'return' as const, correctsId: FORM_BILLS.withFile };
+  const { user, calls } = renderAt(`/a/comptabilite/remboursements/${credit.id}`, {
+    first: [fixture(billsGet, credit), fixture(ledgerDocumentOptionSet, { id: credit.id })],
+  });
+  await user.click(await screen.findByRole('button', { name: 'Motif de l’avoir' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Motif de l’avoir' });
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Motif de l’avoir' }), 'discount');
+  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+  await waitFor(() => expect(calls(ledgerDocumentOptionSet.name)).toHaveLength(1));
+  expect(calls(ledgerDocumentOptionSet.name)[0]!.input).toMatchObject({
+    targetType: 'supplier_invoice', targetId: credit.id, option: 'credit_note_reason', value: 'discount',
   });
 });
 

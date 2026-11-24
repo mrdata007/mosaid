@@ -30,8 +30,11 @@ export const STOCK_ENTRIES = [
     map: (rows) => ({ transferId: str(rows[0]?.id) }),
   }),
   registerOp(stockScrap, {
-    sql: `SELECT app.scrap_stock_once($1, $2, $3, $4, $5::numeric, $6)::text AS id`,
-    params: (i) => [i.clientEventId, i.itemId, i.fromLocationId, i.batchId, i.qtyBase, i.reason],
+    sql: `SELECT app.scrap_stock_once($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9::date, $10::uuid)::text AS id`,
+    params: (i) => [
+      i.clientEventId, i.itemId, i.fromLocationId, i.batchId, i.qtyBase, i.reason,
+      i.kind ?? 'quarantine', i.pv?.number ?? null, i.pv?.date ?? null, i.pv?.scanFileId ?? null,
+    ],
     guard: { permission: 'stock.post' },
     map: (rows) => ({ transferId: str(rows[0]?.id) }),
   }),

@@ -84,6 +84,10 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await expect(dialog.getByLabel('Montant')).toHaveValue('4800,00');
     await settle(page);
     await expect(page).toHaveScreenshot('enregistrer-paiement.png');
+    const evidence = dialog.getByText('Retenue de TVA ou justificatif espèces', { exact: true });
+    await evidence.click();
+    await expect(dialog.getByLabel('Référence de l’attestation RAS')).toBeEditable();
+    await evidence.click();
     await dialog.getByRole('button', { name: 'Créer un paiement' }).click();
     await expect(page.locator('.o-ribbon')).toContainText(/pay/i);
     await expect(page.getByRole('button', { name: 'Enregistrer un paiement' })).toHaveCount(0);

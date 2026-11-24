@@ -85,6 +85,9 @@ interface Header {
     discountBp?: number | null;
     vatRateBp?: number;
     htCentimes?: number;
+    vatExemptionArticle?: string | null;
+    vatOutOfScope?: boolean;
+    vatExemptionNote?: string | null;
   }[];
 }
 
@@ -286,6 +289,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
         discountBp: l.discountBp,
         vatRateBp: l.vatRateBp,
         htCentimes: l.htCentimes,
+        vatEvidence: l.vatExemptionArticle || l.vatOutOfScope ? l.vatExemptionNote : null,
       })),
       totals:
         kind === 'delivery_note' || kind === 'delivery_return' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },

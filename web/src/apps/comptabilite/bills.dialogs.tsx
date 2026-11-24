@@ -3,7 +3,7 @@
 // same bytes is the same file), then bills.attach_file. A bill's file is set ONCE: another file afterwards is
 // refused (already_decided); a file already used by another document is refused (file_in_use). The Checker
 // rule is unchanged by the file: a bill made without a file still needs its approval.
-import { billsAttachFile, billsConfirm, billsGet, billsUpdate, FILE_MAX_BYTES, FileUploadAnswer, locationsList } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsList, billsUpdate, FILE_MAX_BYTES, FileUploadAnswer, ledgerDocumentOptionSet, locationsList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { request } from '../../api/client';
@@ -242,6 +242,71 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
         );
       })}
       {error && <p role="alert">{label(linkKey('saveError'))}</p>}
+    </Dialog>
+  );
+}
+
+export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const id = useId();
+  const [reason, setReason] = useState<'return' | 'discount'>(rec.creditNoteReason ?? 'return');
+  const [reference, setReference] = useState('');
+  const [originalId, setOriginalId] = useState('');
+  const w = useMoneyWrite();
+  const needsOriginal = reason === 'discount' && !rec.correctsId;
+  const search = reference.trim();
+  const originals = useOp(billsList, {
+    filters: ['confirmed', 'invoices'], search: search ? { field: 'reference', text: search } : null,
+    groupBy: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 30, groupKey: null,
+  }, { enabled: needsOriginal && !!search });
+  const options = (originals.data?.rows ?? []).filter((bill) => bill.supplierId === rec.supplierId);
+  const canSave = !w.busy && !w.blocked && (!needsOriginal || options.some((bill) => bill.id === originalId));
+
+  function save() {
+    if (!canSave) return;
+    void w.run(async (clientEventId) => {
+      // Set the treatment first. If saving the link fails, confirmation still refuses an
+      // unlinked discount and cannot silently treat it as a return.
+      await client.callOp(ledgerDocumentOptionSet, {
+        clientEventId, targetType: 'supplier_invoice', targetId: rec.id, option: 'credit_note_reason', value: reason,
+      });
+      if (needsOriginal) await client.callOp(billsUpdate, { billId: rec.id, header: { correctsId: originalId }, lines: null });
+    }, onClose, linkKey('reasonSaved'));
+  }
+
+  return (
+    <Dialog
+      title={label(linkKey('reasonTitle'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(linkKey('save')), primary: true, disabled: !canSave, onClick: save },
+        { label: label('compta:money.cancel'), onClick: onClose },
+      ]}
+    >
+      <div className="o-field">
+        <label className="o-field__label" htmlFor={id}>{label(linkKey('reasonTitle'))}</label>
+        <select id={id} value={reason} disabled={w.busy || w.blocked}
+          onChange={(event) => setReason(event.target.value === 'discount' ? 'discount' : 'return')}>
+          <option value="return">{label(linkKey('reasonReturn'))}</option>
+          <option value="discount">{label(linkKey('reasonDiscount'))}</option>
+        </select>
+      </div>
+      {needsOriginal && (
+        <div className="o-field">
+          <label className="o-field__label" htmlFor={`${id}-ref`}>{label(linkKey('originalReference'))}</label>
+          <input id={`${id}-ref`} value={reference} disabled={w.busy}
+            onChange={(event) => { setReference(event.target.value); setOriginalId(''); }} />
+          <label className="o-field__label" htmlFor={`${id}-original`}>{label(linkKey('originalInvoice'))}</label>
+          <select id={`${id}-original`} value={originalId} disabled={w.busy || !options.length}
+            onChange={(event) => setOriginalId(event.target.value)}>
+            <option value="">{label(linkKey('chooseOriginal'))}</option>
+            {options.map((bill) => <option key={bill.id} value={bill.id}>{bill.supplierRef ?? bill.invoiceDate ?? bill.id}</option>)}
+          </select>
+          {originals.isError && <p role="alert">{label(linkKey('loadError'))}</p>}
+        </div>
+      )}
+      <RefusalLine refusal={w.refusal} />
     </Dialog>
   );
 }

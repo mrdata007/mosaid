@@ -8,9 +8,10 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
-import { addZeroRateEvidence, approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveAndPostWithExemptions, approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { ledgerOn } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo } from './fixtures/contracts.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -37,6 +38,7 @@ async function fresh(settings: object = {}, booksStart = '2025-01-01'): Promise<
   const category = (
     await rows<{ id: string }>(`INSERT INTO expense_categories (company_id, name, icon) VALUES ($1, 'Téléphone', 'icons/phone.svg') RETURNING id::text AS id`, [c.co.companyId])
   )[0]!.id;
+  await mapFixtureExpenseCategory(t, c.as('owner'), category);
   await ledgerOn(t, c.co.companyId, booksStart);
   await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 1000000000, $2::date)`, [register, booksStart]));
   if (Object.keys(settings).length) await saveSettings(c, settings);
@@ -76,9 +78,7 @@ async function month(w: World, r: () => number, m: number): Promise<void> {
       const lines: object[] = [serviceLine(ri(5, 90) * 1000, 'Pose', { vat_rate_bp: pick([2000, 2000, 1000, 0]) })];
       if (r() < 0.5) lines.push(serviceLine(ri(2, 40) * 1000, 'Deplacement', { vat_rate_bp: pick([2000, 1000, 0]) }));
       const inv = await createInvoice(t, C.as('office'), C.p.customer, lines, on);
-      await addZeroRateEvidence(t, C.as('office'), inv); // 0543: untagged 0 % lines follow the default kind (art. 92)
-      await approveInvoiceText(t, C, inv);
-      await postInvoice(t, C.as('office'), inv, C.cat.warehouse);
+      await approveAndPostWithExemptions(t, C, inv, C.cat.warehouse, '92');
       const ttc = Number((await rows<{ n: string }>('SELECT ttc_centimes::text AS n FROM invoices WHERE id = $1', [inv]))[0]!.n);
       w.invs.push({ id: inv, rem: ttc });
     } else if (k < 0.55) {
@@ -330,6 +330,7 @@ if (OPEN) await step('opening customer items', async () => {
   oldInv = await val(D.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-1', 60001, '2024-12-20'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
   oldInv2 = await val(D.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-2', 33333, '2024-12-21'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
 });
+await mapFixtureExpenseCategory(t, D.as('owner'), category);
 await ledgerOn(t, co, '2025-01-01');
 await t.asUser(D.as('admin'), (q: any) => q(`SELECT app.post_cash_movement($1, 'opening', 1000000000, '2025-01-01'::date)`, [register]));
 const save = (f: object) => t.asUser(D.as('owner'), (q: any) => q('SELECT app.save_ledger_settings($1::jsonb)', [JSON.stringify(f)]));
@@ -352,11 +353,9 @@ const supp = (sid: string, m: string, amt: number, on: string, allocs: object[] 
     [sid, m, amt, on, m === 'cheque' || m === 'lcn' ? instr() : '{}', box, JSON.stringify(allocs)]);
 const status = (who: string, pid: string, s: string, on: string) =>
   t.asUser(D.as(who), (q: any) => q(`SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)`, [pid, s, on]));
-const postInv = async (lines: object[], date: string) => {
+const postInv = async (lines: object[], date: string, article: '91' | '92' = '92') => {
   const inv = await createInvoice(t, D.as('office'), D.p.customer, lines, date);
-  await addZeroRateEvidence(t, D.as('office'), inv); // 0543 evidence on any 0 % line
-  await approveInvoiceText(t, D, inv);
-  await postInvoice(t, D.as('office'), inv, D.cat.warehouse);
+  await approveAndPostWithExemptions(t, D, inv, D.cat.warehouse, article);
   return inv;
 };
 const propose = (header: object, lines: object[], kind = 'invoice') =>
@@ -378,11 +377,7 @@ const expense = async (f: object) => {
 // ---------- January
 let inv1 = '', inv2 = '', alloc = '';
 await step('inv1 3 rates', async () => {
-  inv1 = await postInv([serviceLine(33337, 'A', { vat_rate_bp: 2000 }), serviceLine(21111, 'B', { vat_rate_bp: 1000 }), serviceLine(9999, 'C', { vat_rate_bp: 0 })], '2025-01-05');
-});
-await step('exemption option', async () => {
-  const l = (await rows(`SELECT id::text FROM invoice_lines WHERE invoice_id=$1 AND vat_rate_bp=0`, [inv1]))[0].id;
-  await t.asUser(D.as('office'), (q: any) => q(`SELECT app.set_ledger_document_option_once($1,'invoice_line',$2,'exemption_kind','art91_without_deduction')`, [randomUUID(), l]));
+  inv1 = await postInv([serviceLine(33337, 'A', { vat_rate_bp: 2000 }), serviceLine(21111, 'B', { vat_rate_bp: 1000 }), serviceLine(9999, 'C', { vat_rate_bp: 0 })], '2025-01-05', '91');
 });
 await step('inv2', async () => { inv2 = await postInv([serviceLine(77777, 'D', { vat_rate_bp: 1000 })], '2025-01-08'); });
 const ttc = async (id: string) => Number((await rows('SELECT ttc_centimes::text n FROM invoices WHERE id=$1', [id]))[0].n);

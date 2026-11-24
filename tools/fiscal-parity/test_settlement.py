@@ -1,0 +1,255 @@
+"""Compare the published reference profile with the actual PostgreSQL centime calculation."""
+
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from itertools import product
+import os
+from random import Random
+
+import psycopg
+from psycopg.types.json import Jsonb
+import pytest
+
+from fiscal.cgi_firewall import evaluate_transaction
+from fiscal.models import History, InvoiceLine, Party, Transaction
+
+D = Decimal
+DAY = date(2026, 9, 1)
+
+
+def amount(centimes):
+    return D(centimes) / 100
+
+
+def cents(value):
+    return int(value * 100)
+
+
+def cases():
+    for paid, issue in [
+        (DAY, date(2026, 3, 3)),
+        (DAY, date(2026, 3, 1)),
+        (DAY, DAY),
+        (DAY, DAY + timedelta(days=1)),
+        (date(2028, 2, 28), date(2027, 8, 31)),
+        (date(2028, 2, 29), date(2027, 8, 31)),
+        (DAY, None),
+    ]:
+        yield dict(paid=paid, arf=issue, operation="EQUIPMENT_WORKS")
+    for buyer, seller, operation, valid in product(
+        [
+            "PRIVATE_ASSUJETTI",
+            "PUBLIC_ENTITY",
+            "CREDIT_INSTITUTION",
+            "INSURER",
+            "OTHER",
+        ],
+        ["PRIVATE_ASSUJETTI", "INDIVIDUAL_SUPPLIER", "OTHER"],
+        ["EQUIPMENT_WORKS", "LISTED_SERVICE"],
+        [False, True],
+    ):
+        yield dict(
+            buyer=buyer,
+            seller=seller,
+            operation=operation,
+            arf=DAY if valid else None,
+            direction="SALE",
+        )
+    for paid, threshold in [
+        (date(2026, 6, 30), 50000000000),
+        (date(2026, 7, 1), 50000000000),
+        (date(2027, 1, 1), 35000000000),
+        (date(2028, 1, 1), 20000000000),
+    ]:
+        for turnover in [None, threshold - 1, threshold, threshold + 1]:
+            yield dict(paid=paid, turnover=turnover, operation="LISTED_SERVICE")
+    for total, prior in product(
+        [499999, 500000, 500001], [0, 4499999, 4500000, 4500001, 5000000]
+    ):
+        yield dict(
+            lines=[(400000, 20), (total - 480000, 0)],
+            operation="LISTED_SERVICE",
+            service=prior,
+            buyer="PUBLIC_ENTITY",
+        )
+    for total, reason, evidence, traders in product(
+        [1999999, 2000000],
+        [None, "RAW_AGRI", "RETURNED_CHECK", "DEPOT_BANCAIRE_JUSTIFIE"],
+        [None, "PV-14"],
+        [True, False],
+    ):
+        yield dict(
+            lines=[(500000, 20), (total - 600000, 0)],
+            method="ESPECES",
+            exception=reason,
+            evidence=evidence,
+            traders=traders,
+            gross=17,
+        )
+    rng = Random(117193)
+    for _ in range(160):
+        lines = [(rng.randint(1000, 90000), rate) for rate in [0, 10, 20, 10, 20]]
+        gross = rng.randint(1, 3000)
+        yield dict(
+            lines=lines,
+            previous=rng.randint(0, 1000),
+            gross=gross,
+            cash_day=rng.choice([0, 499999, 500000, 500001]),
+            cash_month=rng.choice([1250000, 4999999, 5000000]),
+            method="ESPECES",
+            expense=rng.choice(["OPERATING", "TOURISM_VEHICLE"]),
+            operation="EQUIPMENT_WORKS",
+            basis=rng.randint(0, 117),
+            public=False,
+        )
+
+
+@pytest.fixture(scope="module")
+def db():
+    with psycopg.connect(
+        os.environ["FISCAL_PARITY_DATABASE_URL"], autocommit=True
+    ) as conn:
+        yield conn
+
+
+@pytest.mark.parametrize("case", list(cases()))
+def test_settlement(db, case):
+    paid = case.get("paid", DAY)
+
+    def party(kind, ice, turnover=None):
+        return Party(
+            name="Atlas",
+            ice=ice,
+            fiscal_id="1234",
+            rc="4321",
+            tp="1234",
+            kind=kind,
+            subject_to_public_procurement=case.get("public", True),
+            last_closed_turnover_ht=amount(turnover) if turnover is not None else None,
+        )
+
+    turnover = case.get("turnover", 50000000000)
+    lines = tuple(
+        InvoiceLine(
+            description="Poste",
+            base_ht=amount(ht),
+            tva_rate=rate,
+            expense=case.get("expense", "OPERATING"),
+        )
+        for ht, rate in case.get("lines", [(500000, 20)])
+    )
+    total = sum(cents(line.gross) for line in lines)
+    previous = case.get("previous", 0)
+    gross = case.get("gross", total - previous)
+    tx = Transaction(
+        invoice_number="F-1",
+        sequence=1,
+        seller=party(case.get("seller", "PRIVATE_ASSUJETTI"), "001234567890123"),
+        buyer=party(
+            case.get("buyer", "PRIVATE_ASSUJETTI"), "009876543210987", turnover
+        ),
+        lines=lines,
+        issue_timestamp=datetime.combine(paid, time()),
+        payment_date=paid,
+        direction=case.get("direction", "PURCHASE"),
+        payment_method=case.get("method", "VIREMENT"),
+        operation=case.get("operation", "GOODS"),
+        arf_issue_date=case.get("arf"),
+        cash_exception=case.get("exception"),
+        exception_document=case.get("evidence"),
+        between_traders=case.get("traders", False),
+        settlement_ttc=amount(gross),
+        fiscal_mode="PUBLISHED",
+    )
+    basis = case.get("basis", 0)
+    h = History(
+        previously_settled=amount(previous),
+        cash_today=amount(case.get("cash_day", 0)),
+        cash_month=amount(case.get("cash_month", 0)),
+        service_month=amount(case.get("service", 0)),
+        ras_bases_by_rate={key: amount(basis) for key in ("0", "0.75", "1")},
+    )
+    expected = evaluate_transaction(tx, h)
+    terms = dict(
+        paid_on=paid.isoformat(),
+        direction="out" if tx.direction == "PURCHASE" else "in",
+        operation=tx.operation,
+        method="cash" if tx.payment_method == "ESPECES" else "transfer",
+        buyer_kind=tx.buyer.kind,
+        seller_kind=tx.seller.kind,
+        public_procurement=tx.buyer.subject_to_public_procurement,
+        turnover_centimes=turnover,
+        arf_issued_on=tx.arf_issue_date.isoformat() if tx.arf_issue_date else None,
+        cash_exception=tx.cash_exception,
+        exception_reference=tx.exception_document,
+        between_traders=tx.between_traders,
+    )
+    native_lines = [
+        dict(
+            gross=cents(l.gross),
+            vat=cents(l.tva),
+            excluded=l.expense != "OPERATING",
+            rate_bp=int(l.tva_rate * 100),
+        )
+        for l in lines
+    ]
+    history = dict(
+        previous=previous,
+        cash_today=cents(h.cash_today),
+        cash_month=cents(h.cash_month),
+        service_month=cents(h.service_month),
+        ras_bases={key: basis for key in ("0", "7500", "10000")},
+    )
+    actual = db.execute(
+        "SELECT app._cgi_settlement(%s,%s,%s,%s)",
+        (Jsonb(native_lines), Jsonb(terms), Jsonb(history), gross),
+    ).fetchone()[0]
+    assert actual["status"] == expected.status
+    if expected.status == "BLOCKED":
+        assert actual["errors"] == list(expected.errors)
+        return
+    assert actual["ras_bp"] == int(expected.ras_rate * 10000)
+    assert (
+        actual["ras"],
+        actual["net"],
+        actual["vat"],
+        actual["recovered"],
+        actual["lost"] + actual["excluded"],
+        actual["reintegration_ht"],
+    ) == tuple(
+        map(
+            cents,
+            (
+                expected.ras_tva_amount,
+                expected.net_cash_settlement,
+                expected.ras_basis_tva,
+                expected.recoverable_tva,
+                expected.lost_tva_art_106,
+                expected.non_deductible_charge_ht_art_11,
+            ),
+        )
+    )
+    for row, exp in zip(actual["lines"], expected.lines, strict=True):
+        assert [
+            row[key]
+            for key in (
+                "ht",
+                "vat",
+                "recovered",
+                "lost",
+                "excluded",
+                "reintegration_ht",
+            )
+        ] == list(
+            map(
+                cents,
+                (
+                    exp.settled_ht,
+                    exp.settled_tva,
+                    exp.recovered,
+                    exp.lost_cash_art_106_ii,
+                    exp.excluded_art_106_i,
+                    exp.reintegration_ht,
+                ),
+            )
+        )

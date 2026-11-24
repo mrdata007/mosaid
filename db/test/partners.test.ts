@@ -346,3 +346,36 @@ describe('seedPartners', () => {
     expect((await t.asUser(office, (q) => q<{ rate_bp: number }>('SELECT rate_bp FROM vat_rates ORDER BY rate_bp'))).map((r) => r.rate_bp)).toEqual([0, 700, 1000, 1400, 2000]);
   });
 });
+
+describe('supplier tax certificate dates', () => {
+  it('expires on the six-month anniversary, clipping to the end of the target month', async () => {
+    const values = await t.asAdmin((q) => q(`
+      SELECT (SELECT status FROM app.supplier_tax_certificate('2025-08-31', '2026-02-27')) AS before,
+             (SELECT status FROM app.supplier_tax_certificate('2025-08-31', '2026-02-28')) AS anniversary,
+             (SELECT status FROM app.supplier_tax_certificate('2025-08-31', '2026-03-01')) AS after,
+             (SELECT status FROM app.supplier_tax_certificate('2023-08-31', '2024-02-28')) AS leap_before,
+             (SELECT status FROM app.supplier_tax_certificate('2023-08-31', '2024-02-29')) AS leap_anniversary,
+             (SELECT status FROM app.supplier_tax_certificate(NULL, '2026-02-28')) AS missing
+    `));
+    expect(values).toEqual([{ before: 'valid', anniversary: 'expired', after: 'expired', leap_before: 'valid', leap_anniversary: 'expired', missing: 'missing' }]);
+  });
+
+  it('allows suppliers only, keeps certificate changes out of the Checker revision, and rejects invalid SQL dates', async () => {
+    const c = as(A, 'owner');
+    const create = (date: string) => one<{ id: string }>(c,
+      "SELECT app.create_supplier('Fournisseur test', 'test/photo', jsonb_build_object('tax_certificate_date', $1::text))::text AS id", [date]);
+    const { id } = await create('2025-02-28');
+    expect(await checks('supplier', id)).toHaveLength(1);
+    const update = (date: string | null) => one(c,
+      "SELECT app.update_supplier($1, jsonb_build_object('tax_certificate_date', $2::text))", [id, date]);
+    await update('2025-03-01');
+    expect(await rev('suppliers', id)).toBe(1);
+    expect((await checks('supplier', id))[0]!.snapshot).not.toHaveProperty('tax_certificate_date');
+    await expect(update('2025-02-29')).rejects.toThrow(/invalid_event/);
+    await expect(update('9999-01-01')).rejects.toThrow(/invalid_event/);
+    await expect(createCustomer(c, 'Client test', 'test/photo', { tax_certificate_date: '2025-03-01' })).rejects.toThrow(/invalid_event/);
+    expect(await one(c, "SELECT to_char(tax_certificate_date, 'YYYY-MM-DD') AS date FROM suppliers WHERE id = $1", [id])).toEqual({ date: '2025-03-01' });
+    await update(null);
+    expect(await one(c, 'SELECT tax_certificate_date AS date FROM suppliers WHERE id = $1', [id])).toEqual({ date: null });
+  });
+});

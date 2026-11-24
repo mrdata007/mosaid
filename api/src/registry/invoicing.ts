@@ -261,7 +261,7 @@ export const INVOICING_ENTRIES = [
                            'htCentimes', i.ht_centimes, 'vatCentimes', i.vat_centimes, 'ttcCentimes', i.ttc_centimes,
                            'createdAt', i.created_at, 'pricesIncludeVat', i.prices_include_vat,
                            'openCentimes', o.open_centimes, 'paymentState', o.state, 'overdueDays', o.overdue_days,
-                           'creditCentimes', o.credit_centimes,
+                           'fiscalOperation', i.cgi_operation, 'creditCentimes', o.credit_centimes,
                            'payments', coalesce((
                              SELECT json_agg(json_build_object(
                                       'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,
@@ -275,6 +275,8 @@ export const INVOICING_ENTRIES = [
                                       'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
+                                      'vatOutOfScope', l.vat_out_of_scope, 'vatExemptionNote', l.vat_exemption_note,
+                                      'legacyVatKindForReview', CASE WHEN l.vat_rate_bp=0 THEN app.ledger_sales_basis_review(l.id) END,
                                       'vatExemptionArticle', l.vat_exemption_article, 'vatExemptionReference', l.vat_exemption_reference,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id)
                                     ORDER BY l.position)

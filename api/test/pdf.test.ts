@@ -143,7 +143,11 @@ describe('PDFs', () => {
 
   it('posted invoice: printed number, seller mentions (ICE, IF, RC, Patente, CNSS), no watermark; made once', async () => {
     const ventes = tok(L, 'ventes');
-    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 150000)] });
+    const { id } = await op<{ id: string }>('invoices.create', ventes, {
+      clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 150000), { ...line(1, 10000), vatRateBp: 0 }],
+    });
+    const { lines } = await op<{ lines: { lineId: string }[] }>('invoices.get', ventes, { invoiceId: id });
+    await op('invoices.update', ventes, { invoiceId: id, vatExemptions: [{ lineId: lines[1]!.lineId, outOfScope: true, reference: 'REF-PDF-TEST' }] });
     const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
     await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
     await op('invoices.post', ventes, { invoiceId: id });
@@ -156,7 +160,8 @@ describe('PDFs', () => {
     for (const m of ['ICE : 000000000000001', 'IF : IF-TEST', 'RC : RC-TEST', 'Patente : TP-TEST', 'CNSS : CNSS-TEST', 'ICE : 000000000000002']) {
       expect(text, m).toContain(m);
     }
-    expect(text).toContain('1 800,00 DH');
+    expect(text).toContain('Hors champ de TVA — REF-PDF-TEST');
+    expect(text).toContain('1 900,00 DH');
     expect(text).not.toContain('BROUILLON');
     const r2 = await pdf(ventes, 'invoice', id);
     expect((r2.json() as { fileId: string }).fileId).toBe(a.fileId);

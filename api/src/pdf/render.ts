@@ -6,7 +6,7 @@
 // [Docs: pdfkit.org/docs (Getting started, Text, Vector graphics), pdfkit 0.20.2]
 import { CANCELLED_MARK, DRAFT_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
-import { text as arText } from './arabic.js';
+import { heightOf, text as arText } from './arabic.js';
 
 export interface PdfParty {
   name: string;
@@ -21,6 +21,7 @@ export interface PdfLine {
   discountBp?: number | null;
   vatRateBp?: number | null;
   htCentimes?: number;
+  vatEvidence?: string | null;
 }
 export interface PdfDoc {
   title: string;
@@ -155,10 +156,25 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
               money(l.htCentimes ?? 0),
             ]
         : [l.description, qtyFr(l.qty)];
+      const rowHeight = Math.max(16, heightOf(doc, l.description, { width: ws[0] }) + 3);
+      const proofWidth = W - 80;
+      const proofHeight = l.vatEvidence ? heightOf(doc, l.vatEvidence, { width: proofWidth }) + 4 : 0;
+      if (y + rowHeight + proofHeight > doc.page.height - doc.page.margins.bottom) {
+        doc.addPage();
+        y = doc.page.margins.top;
+      }
       cells.forEach((c, i) => arText(doc, c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
-      y += 16;
+      y += rowHeight;
+      if (l.vatEvidence) {
+        arText(doc, l.vatEvidence, 40, y, { width: proofWidth });
+        y += proofHeight;
+      }
     }
     if (d.totals) {
+      if (y + 55 > doc.page.height - doc.page.margins.bottom) {
+        doc.addPage();
+        y = doc.page.margins.top;
+      }
       y += 10;
       const rows: [string, number][] = [
         ['Total HT', d.totals.ht],

@@ -306,5 +306,7 @@ export const READ_OPS = new Set([
   'bank_statements.accounts', 'bank_statements.matches',
   // Onboarding
   'onboarding.status', 'company.onboarding_get',
+  // 0329: the saved Art. 193 flag of a money write
+  'payments.write_warning',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

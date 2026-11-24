@@ -15,7 +15,9 @@ import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
-import { PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+import { Art193Dialog, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+
+import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
 
 const SP = ' ';
 const k = (s: string) => `compta:money.${s}` as LabelKey;
@@ -64,8 +66,10 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const [partner, setPartner] = useState<Partner | null>(null);
   const f = usePaymentFields('', direction);
   const open = useOpenDocuments(direction, partner?.id ?? '', partner?.name ?? '', partner !== null);
+  const [proof, setProof] = useState<Record<string, ProofForm>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<'partner' | 'allocation' | 'allocTooMuch' | null>(null);
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
 
   function submit() {
     if (!partner) return setProblem('partner');
@@ -75,18 +79,24 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     const listed = new Set(open.docs.map((d) => d.id));
     const checked = checkAllocations(Object.fromEntries(Object.entries(typed).filter(([id]) => listed.has(id))), fields.amountCentimes);
     if ('error' in checked) return setProblem(checked.error);
+    const allocations = checked.allocations.map(a => {
+      const fiscal = settlementEvidence(proof[a.documentId] ?? {});
+      return fiscal ? { ...a, fiscal } : a;
+    });
     setProblem(null);
     void w.run(
       (eventId) => {
-        const input = newPaymentInput(direction, partner.id, fields, checked.allocations, eventId);
+        const input = newPaymentInput(direction, partner.id, fields, allocations, eventId);
         return direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
       },
-      onClose,
+      () => setRecordedEvent(w.eventId()),
       k('recorded'),
     );
   }
+
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('new.title')} onClose={onClose} />;
 
   return (
     <Dialog
@@ -111,6 +121,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
               onClick={() => {
                 setPartner(null);
                 setTyped({});
+                setProof({});
               }}
             >
               {label(k('new.change'))}
@@ -138,7 +149,8 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
               ) : open.docs.length === 0 ? (
                 <p className="o-dialog__text">{label(k(direction === 'in' ? 'allocate.noneIn' : 'allocate.noneOut'))}</p>
               ) : (
-                open.docs.map((d) => <DocRow key={d.id} doc={d} value={typed[d.id] ?? ''} disabled={w.busy} onChange={(v) => setTyped((t) => ({ ...t, [d.id]: v }))} amountLabel={label(k('allocate.amount'))} />)
+                open.docs.map((d) => <div key={d.id}><DocRow doc={d} value={typed[d.id] ?? ''} disabled={w.busy} onChange={(v) => setTyped((t) => ({ ...t, [d.id]: v }))} amountLabel={label(k('allocate.amount'))} />
+                  {typed[d.id]?.trim() && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={proof[d.id] ?? {}} change={v => setProof(prev => ({ ...prev, [d.id]: v }))} disabled={w.busy} />}</div>)
               )}
             </fieldset>
           </>

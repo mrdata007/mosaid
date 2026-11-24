@@ -25,6 +25,7 @@ import {
   supplierPaymentsGet,
   supplierPaymentsList,
   supplierPaymentsRecord,
+  paymentsWriteWarning,
   supplierPaymentsReleaseAllocation,
   supplierPaymentsSetStatus,
   suppliersCreate,
@@ -152,6 +153,20 @@ function payment(p: Partial<DemoPayment> & Pick<DemoPayment, 'id' | 'method' | '
 
 const SUPPLIERS = ['Bois du Moyen Atlas', 'Quincaillerie Derb Omar', 'Cuivrerie Fès', 'Transports Souss', 'Tissage Azilal'];
 
+function demoTaxCertificate(taxCertificateDate: string | null): Pick<DemoSupplier, 'taxCertificateDate' | 'taxCertificateExpiresOn' | 'taxCertificateStatus'> {
+  if (taxCertificateDate === null) {
+    return { taxCertificateDate, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' };
+  }
+  const issued = new Date(`${taxCertificateDate}T00:00:00Z`);
+  const expiry = new Date(issued);
+  expiry.setUTCDate(1);
+  expiry.setUTCMonth(issued.getUTCMonth() + 7);
+  expiry.setUTCDate(0);
+  expiry.setUTCDate(Math.min(issued.getUTCDate(), expiry.getUTCDate()));
+  const taxCertificateExpiresOn = expiry.toISOString().slice(0, 10);
+  return { taxCertificateDate, taxCertificateExpiresOn, taxCertificateStatus: taxCertificateExpiresOn <= '2026-11-20' ? 'expired' : 'valid' };
+}
+
 export function demoSuppliers(): DemoSupplier[] {
   return SUPPLIERS.map((name, i) => ({
     id: supplierId(i + 1),
@@ -171,6 +186,7 @@ export function demoSuppliers(): DemoSupplier[] {
     active: i !== 4,
     activityState: i === 1 ? 'today' : 'none',
     checkStatus: i === 0 ? 'approved' : i === 1 ? 'waiting' : 'none',
+    ...demoTaxCertificate(i === 0 ? '2024-08-31' : null),
     purchaseOrderCount: i === 0 ? 4 : 0,
     billCount: i === 0 ? 2 : i === 1 ? 1 : 0,
   }));
@@ -294,6 +310,15 @@ export interface ComptaOptions {
 }
 
 /** The whole Comptabilité server over one in-memory state (invoices shared with the invoicing server). */
+export type Art193Evidence = { cashException?: string; exceptionReference?: string; betweenTraders?: boolean } | undefined;
+/** Art. 193 as app._cgi_settlement (0327) decides it; ledger off it warns, ledger on it refuses. */
+export function art193Warns(method: string, documentTotalCentimes: number, fiscal: Art193Evidence): boolean {
+  const documented = (fiscal?.exceptionReference ?? '').trim() !== '';
+  const exception = fiscal?.cashException;
+  const excused = documented && (exception === 'RETURNED_CHECK' || exception === 'DEPOT_BANCAIRE_JUSTIFIE' || (exception === 'RAW_AGRI' && !fiscal?.betweenTraders));
+  return method === 'cash' && documentTotalCentimes >= 2_000_000 && !excused;
+}
+
 export function comptaServer(opts: ComptaOptions = {}) {
   const today = opts.today ?? '2026-11-18';
   const invoices = opts.invoices ?? new Map<string, DemoInvoice>();
@@ -423,6 +448,15 @@ export function comptaServer(opts: ComptaOptions = {}) {
       return data({ id: p.id });
     });
   };
+  // Art. 193 as the database decides it (0327, ledger off in the demo): cash on a document of 20 000 DH or
+  // more warns unless an exception is DOCUMENTED (a reference) and is a returned cheque, a justified bank
+  // deposit, or raw agricultural produce not traded between traders. Saved per event, stable on retry.
+  const writeWarnings = new Map<string, boolean>();
+  const art193 = (method: string, documentId: string, fiscal: Art193Evidence) =>
+    art193Warns(method, invoices.get(documentId)?.ttcCentimes ?? bills.get(documentId)?.totalCentimes ?? 0, fiscal);
+  const noteWarning = (eventId: string, warned: boolean) => {
+    if (!writeWarnings.has(eventId)) writeWarnings.set(eventId, warned);
+  };
   const allocate = (direction: 'in' | 'out') => (raw: unknown): Answer => {
     const i = raw as OpInput<typeof paymentsAllocate>;
     return once(i.clientEventId, i, () => {
@@ -439,6 +473,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
       allocations.set(allocationId, { allocationId, paymentId: p.id, documentId: i.documentId, amountCentimes: i.amountCentimes, released: false });
       refreshPayment(p);
       refreshDoc(i.documentId);
+      noteWarning(i.clientEventId, art193(p.method, i.documentId, i.fiscal));
       return data({ id: allocationId });
     });
   };
@@ -470,6 +505,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         refreshDoc(al.documentId);
       }
       refreshPayment(p);
+      noteWarning(i.clientEventId, i.allocations.some((al) => art193(i.method, al.documentId, al.fiscal)));
       return data({ id: pid });
     });
   };
@@ -511,6 +547,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
     { op: supplierPaymentsReleaseAllocation, answer: release('out') },
     { op: paymentsRecord, answer: record('in') },
     { op: supplierPaymentsRecord, answer: record('out') },
+    fixture(paymentsWriteWarning, (i) => ({ art193Warning: writeWarnings.get(i.clientEventId) ?? false })),
     fixture(billsList, (q) => {
       let rows = [...bills.values()];
       const status = q.filters.filter((f) => ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled'].includes(f));
@@ -666,7 +703,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof suppliersCreate>;
         const sid = supplierId(100 + ++seq);
         const l = i.legal ?? {};
-        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0 });
+        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0, ...demoTaxCertificate(l.taxCertificateDate ?? null) });
         return data({ id: sid });
       },
     },
@@ -676,7 +713,9 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof suppliersUpdate>;
         const s = suppliers.get(i.supplierId);
         if (!s) return fail(404, 'not_found');
-        Object.assign(s, i.fields);
+        const { taxCertificateChange: _taxCertificateChange, ...fields } = i.fields;
+        Object.assign(s, fields);
+        if (i.fields.taxCertificateDate !== undefined) Object.assign(s, demoTaxCertificate(i.fields.taxCertificateDate));
         if (['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city', 'isCompany'].some((k) => k in i.fields)) s.checkStatus = 'waiting';
         return data({ ok: true });
       },

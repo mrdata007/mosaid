@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine } from './fixtures/invoicing.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -494,6 +495,8 @@ describe('integrated report reconciliations on replayed dossier', () => {
         ),
       )
     )[0]!.id;
+
+    await mapFixtureExpenseCategory(t, own, category);
 
     // Seed real business documents in 2025 BEFORE activating the ledger (so activation replays them!)
     await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 500000, '2025-01-02'::date)`, [register]));

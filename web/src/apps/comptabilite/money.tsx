@@ -9,6 +9,7 @@ import {
   cashRegisters,
   invoicesList,
   paymentsAllocate,
+  paymentsWriteWarning,
   paymentsRecord,
   paymentsReleaseAllocation,
   paymentsSetStatus,
@@ -19,7 +20,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -33,6 +34,8 @@ import { formatDateValue } from '../../views/list/widgets';
 import { useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
+
+import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
 
 const k = (s: string) => `compta:money.${s}` as LabelKey;
 
@@ -61,7 +64,7 @@ export const REFUSALS = [
   'network',
   'pin',
   'forbidden',
-  'over_allocated',
+  'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch',
   'partner_mismatch',
   'invalid_transition',
   'invalid_date',
@@ -78,6 +81,9 @@ export const REFUSALS = [
   'supplier_return_link_invalid',
   'supplier_return_posting_unavailable',
   'other',
+  'supplier_discount_original_required',
+  'supplier_discount_account_unavailable',
+  'supplier_discount_stock_return',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -98,7 +104,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -153,6 +159,33 @@ export function useMoneyWrite(shared?: MoneyEvent) {
   return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
 }
 
+/** After the write commits, only its immutable warning is read or retried. */
+export function Art193Dialog({ eventId, titleKey, onClose }: { eventId: string; titleKey: LabelKey; onClose: () => void }) {
+  const label = useLabel();
+  const warning = useOp(paymentsWriteWarning, { clientEventId: eventId }, { retry: false });
+  useEffect(() => {
+    if (warning.isSuccess && warning.data.art193Warning === false) onClose();
+  }, [warning.isSuccess, warning.data, onClose]);
+
+  const close = { label: label(k('close')), onClick: onClose };
+  const buttons = warning.isError
+    ? [{ label: label(k('retry')), primary: true, disabled: warning.isFetching, onClick: () => void warning.refetch() }, close]
+    : [{ ...close, primary: true }];
+  return (
+    <Dialog title={label(titleKey)} onClose={onClose} buttons={buttons}>
+      <div className="o-money">
+        {warning.isError ? (
+          <p role="alert">{label(k('art193ReadFailed'))}</p>
+        ) : warning.data?.art193Warning ? (
+          <p className="o-money__refusal" role="alert" data-testid="art193-warning">{label(k('art193Warning'))}</p>
+        ) : (
+          <p role="status">{label(k('art193Checking'))}</p>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
   const label = useLabel();
   return refusal ? (
@@ -188,7 +221,7 @@ export interface PaymentTarget {
 }
 
 /** The record input: the typed payment, allocated to the document up to its open amount (the rest stays free). */
-export function recordInput(t: PaymentTarget, f: { method: Method; amountCentimes: number; paidOn: string; number: string; bank: string; dueDate: string | null; cashRegisterId: string | null }, clientEventId: string) {
+export function recordInput(t: PaymentTarget, f: { method: Method; amountCentimes: number; paidOn: string; number: string; bank: string; dueDate: string | null; cashRegisterId: string | null }, clientEventId: string, form: ProofForm = {}) {
   const instrument = f.method === 'cheque' || f.method === 'lcn';
   const base = {
     clientEventId,
@@ -197,7 +230,7 @@ export function recordInput(t: PaymentTarget, f: { method: Method; amountCentime
     paidOn: f.paidOn,
     instrument: instrument ? { instrumentNumber: f.number.trim(), ...(f.bank.trim() ? { bankName: f.bank.trim() } : {}), ...(f.dueDate ? { dueDate: f.dueDate } : {}) } : {},
     cashRegisterId: f.method === 'cash' ? f.cashRegisterId : null,
-    allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
+    allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}), amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
   };
   return t.direction === 'in' ? { ...base, customerId: t.partnerId } : { ...base, supplierId: t.partnerId };
 }
@@ -307,22 +340,26 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const client = useApiClient();
   const w = useMoneyWrite();
   const ids = useId();
+  const [form, setForm] = useState<ProofForm>({});
   const f = usePaymentFields(target.openCentimes === null ? '' : moneyInput(target.openCentimes), target.direction);
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
 
   function submit() {
     const fields = f.validate();
     if (!fields) return;
     void w.run(
       (eventId) => {
-        const input = recordInput(target, fields, eventId);
+        const input = recordInput(target, fields, eventId, form);
         return target.direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
       },
-      onClose,
+      () => setRecordedEvent(w.eventId()),
       k('recorded'),
     );
   }
+
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('register.title')} onClose={onClose} />;
 
   return (
     <Dialog
@@ -335,6 +372,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
     >
       <div className="o-money">
         <PaymentFields f={f} ids={ids} />
+        {target.openCentimes !== null && target.openCentimes > 0 && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </div>
@@ -443,16 +481,24 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
   const w = useMoneyWrite();
   const ids = useId();
   const open = useOpenDocuments(direction, payment.partnerId, payment.partnerName);
+  const [form, setForm] = useState<ProofForm>({});
   const [chosen, setChosen] = useState<string | null>(null);
   const [amount, setAmount] = useState<string | null>(null);
   const doc = open.docs.find((d) => d.id === chosen) ?? null;
   const shown = amount ?? (doc ? moneyInput(Math.min(doc.openCentimes, payment.freeCentimes)) : '');
   const op = direction === 'in' ? paymentsAllocate : supplierPaymentsAllocate;
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
   function submit() {
     const cents = parseMoney(shown);
     if (!doc || cents === null || cents < 1) return;
-    void w.run((clientEventId) => client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents }), onClose, k('allocated'));
+    void w.run(
+      (clientEventId) =>
+        client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) }),
+      () => setRecordedEvent(w.eventId()),
+      k('allocated'),
+    );
   }
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('allocate.title')} onClose={onClose} />;
   return (
     <Dialog
       title={label(k('allocate.title'))}
@@ -485,6 +531,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
                   onChange={() => {
                     setChosen(d.id);
                     setAmount(null);
+                    setForm({});
                   }}
                 />
                 <span className="o-money__doc-number">{d.number}</span>
@@ -499,6 +546,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
             <input id={`${ids}-a`} className="o-field__input" inputMode="decimal" value={shown} onChange={(e) => setAmount(e.target.value)} />
           </Row>
         )}
+        {doc && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </div>

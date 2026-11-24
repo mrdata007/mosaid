@@ -15,6 +15,7 @@
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
+import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { createElement } from 'react';
 import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, itemsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
@@ -27,7 +28,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { CreditNoteDialog } from './factures.avoir';
-import { InvoiceExemptionDialog } from './factures.exemption';
+import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
 
@@ -181,6 +182,7 @@ export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   needs: MANAGE,
   doneKey: k('checkRequested'),
   errorDialogs: { vat_exemption_required: { titleKey: 'ventes:factureExemption.title', bodyKey: 'ventes:factureExemption.body', follow: exemptionAction } },
+  errorKeys: { vat_exemption_out_of_scope: 'ventes:factureExemption.outOfScope' },
   run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
 });
 
@@ -201,6 +203,7 @@ export const postAction: FormAction<Invoice> = a('post', {
     },
   },
   errorKeys: {
+    vat_exemption_out_of_scope: 'ventes:factureExemption.outOfScope',
     missing_mentions: k('errors.missing_mentions'),
     delivery_required: k('errors.delivery_required'),
     insufficient_stock: k('errors.insufficient_stock'),
@@ -230,6 +233,7 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
   },
   errorKeys: {
     check_required: k('errors.check_required'),
+    vat_exemption_credit_source_required: 'ventes:factureExemption.creditSourceRequired',
     missing_mentions: k('errors.missing_mentions'),
     over_credit: k('errors.over_credit'),
     invalid_date: k('errors.invalid_date'),
@@ -345,6 +349,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   extraSteps: [{ id: 'cancelled', labelKey: k('steps.cancelled') }],
   // the invoicing_live lock, shown on a draft before anyone presses Confirmer
   banner: (r, ctx) => (r.status === 'draft' && ctx.company && !ctx.company.invoicingLive ? { tone: 'warning', labelKey: k('notLiveBanner') } : null),
+  notice: LegacyVatReviewNotice,
   ribbon: ribbonOf,
   actions(r) {
     if (!r) return [];
@@ -371,7 +376,10 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.kind === 'opening') return release;
     const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
+    if (r.status === 'posted' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
+      exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
+    }
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
   },
   smartButtons: invoiceSmartButtons,
   left: [
