@@ -15,7 +15,6 @@ import { i18n } from '../../i18n';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
-import { usePermissions } from '../../shell/context';
 import { DateInput } from '../form/DateInput';
 import { moneyInput, parseMoney } from '../form/parse';
 import { Pager } from '../Pager';
@@ -154,7 +153,7 @@ function ImportMessage({ text, backTo, children }: { text: string; backTo: strin
 function initialOptions(meta: TargetMeta, job: Job | null, recordId: string | undefined): Record<string, unknown> {
   const recordKey = recordOptionKey(meta.key);
   const base: Record<string, unknown> = meta.key === 'items'
-    ? { createMissingUnits: true, ...(meta.fields.some((f) => f.key === 'vatRate') ? { defaultVatRateBp: 2000 } : {}), ...job?.options }
+    ? { createMissingUnits: true, ...job?.options }
     : { ...job?.options };
   if (recordKey && recordId && base[recordKey] === undefined) base[recordKey] = recordId;
   return base;
@@ -193,7 +192,16 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
     const stored = Object.keys(job.mapping).length > 0 ? job.mapping : suggestMapping(meta, job.headers);
     return choicesFromMapping(meta, job.headers.length, stored);
   });
-  const [options, setOptions] = useState<Record<string, unknown>>(() => initialOptions(meta, job, recordId));
+  const [selectedOptions, setOptions] = useState<Record<string, unknown>>(() => initialOptions(meta, job, recordId));
+  const hasVat = meta.key === 'items' && meta.fields.some((field) => field.key === 'vatRate');
+  const rates = useOp(vatRates, {}, { enabled: hasVat && step === 'columns' });
+  const activeRates = (rates.data ?? []).filter((r) => r.active).map((r) => r.rateBp);
+  const selectedRate = selectedOptions.defaultVatRateBp;
+  const preferredRate = activeRates.includes(2000) ? 2000 : activeRates[0];
+  const options = meta.key === 'items' ? {
+    ...selectedOptions,
+    defaultVatRateBp: typeof selectedRate === 'number' && activeRates.includes(selectedRate) ? selectedRate : preferredRate,
+  } : selectedOptions;
   // one action at a time: a ref (a double click sends one request) and its visible twin
   const acting = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -364,6 +372,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
         sample={state.sample}
         choices={choices}
         onChoose={(col, field) => setChoices((c) => chooseField(c, col, field))}
+        activeRates={activeRates}
         options={options}
         onOption={(key, v) => setOptions((o) => ({ ...o, [key]: v }))}
         missing={missing.map(fieldLabel)}
@@ -398,7 +407,8 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
   else if (step === 'columns')
     buttons = (
       <>
-        <button type="button" className="o-btn o-btn--primary" disabled={busy || missing.length > 0 || optionsMissing.length > 0 || optionsInvalid.length > 0} onClick={(e) => once(e, () => void test())}>
+        {hasVat && rates.isError && <button type="button" className="o-btn o-btn--secondary" onClick={() => void rates.refetch()}>{tk('retryVatRates')}</button>}
+        <button type="button" className="o-btn o-btn--primary" disabled={busy || (hasVat && !rates.data) || missing.length > 0 || optionsMissing.length > 0 || optionsInvalid.length > 0} onClick={(e) => once(e, () => void test())}>
           {tk('test')}
         </button>
         <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void changeFile()}>
@@ -635,6 +645,7 @@ function ColumnsStep({
   onChoose,
   options,
   onOption,
+  activeRates,
   missing,
 }: {
   meta: TargetMeta;
@@ -647,6 +658,7 @@ function ColumnsStep({
   onChoose: (column: number, field: string) => void;
   options: Record<string, unknown>;
   onOption: (key: string, v: unknown) => void;
+  activeRates: number[];
   missing: string[];
 }) {
   const optionFields = (IMPORT_OPTIONS[meta.key] ?? []).filter((o) => o.kind !== 'record' && (o.kind !== 'vatRate' || meta.fields.some((f) => f.key === 'vatRate')));
@@ -658,7 +670,7 @@ function ColumnsStep({
         <fieldset className="o-import__options">
           <legend>{tk('options.title')}</legend>
           {optionFields.map((o) => (
-            <OptionInput key={o.key} target={meta.key} field={o} value={options[o.key]} options={options} onChange={(v) => onOption(o.key, v)} />
+            <OptionInput activeRates={activeRates} key={o.key} target={meta.key} field={o} value={options[o.key]} options={options} onChange={(v) => onOption(o.key, v)} />
           ))}
         </fieldset>
       )}
@@ -726,7 +738,7 @@ function ColumnsStep({
   );
 }
 
-function OptionInput({ target, field, value, options, onChange }: { target: string; field: OptionField; value: unknown; options: Record<string, unknown>; onChange: (v: unknown) => void }) {
+function OptionInput({ target, field, value, options, activeRates, onChange }: { activeRates: number[]; target: string; field: OptionField; value: unknown; options: Record<string, unknown>; onChange: (v: unknown) => void }) {
   const id = useId();
   const labelText = tk(`options.${target}.${field.key}`);
   const [text, setText] = useState(() => (typeof value === 'number' && field.kind === 'money' ? moneyInput(value) : ''));
@@ -752,7 +764,11 @@ function OptionInput({ target, field, value, options, onChange }: { target: stri
         }}
       />
     );
-  else if (field.kind === 'vatRate') input = <DefaultVatSelect id={id} value={Number(value ?? 2000)} onChange={onChange} />;
+  else if (field.kind === 'vatRate') input = (
+    <select id={id} className="o-import__select" disabled={!activeRates.length} value={typeof value === 'number' ? value : ''} onChange={(e) => onChange(Number(e.target.value))}>
+      {activeRates.map((bp) => <option key={bp} value={bp}>{tk('options.ratePercent', { rate: bp / 100 })}</option>)}
+    </select>
+  );
   else if (field.kind === 'workerKind')
     input = (
       <select id={id} className="o-import__select" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)}>
@@ -778,17 +794,6 @@ function OptionInput({ target, field, value, options, onChange }: { target: stri
         {bad && <span className="o-import__problem">{tk('options.badAmount')}</span>}
       </div>
     </div>
-  );
-}
-
-function DefaultVatSelect({ id, value, onChange }: { id: string; value: number; onChange: (v: number) => void }) {
-  const permissions = usePermissions();
-  const rates = useOp(vatRates, {}, { enabled: permissions.has('sales.view') });
-  const choices = new Set([2000, 0, ...(rates.data ?? []).filter((r) => r.active).map((r) => r.rateBp), value]);
-  return (
-    <select id={id} className="o-import__select" value={String(value)} onChange={(e) => onChange(Number(e.target.value))}>
-      {[...choices].map((bp) => <option key={bp} value={bp}>{tk('options.ratePercent', { rate: bp / 100 })}</option>)}
-    </select>
   );
 }
 

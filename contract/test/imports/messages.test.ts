@@ -94,3 +94,15 @@ it('translates every field of every target into Arabic', () => {
     }
   }
 });
+
+it('explains parser refusals in Arabic and gives both readings of an ambiguous sale price', () => {
+  const price = (reason: string) => importMessage('invalid_value', { field: 'Prix de vente', value: '1,234', reason }, 'ar');
+  expect(price('ambiguous_amount')).toContain('ثمن البيع');
+  for (const example of ['1,234', '1234', '1,23.']) expect(price('ambiguous_amount')).toContain(example);
+  expect(price('more_than_2_decimals')).toContain('منزلتين');
+  for (const reason of ['not_a_number', 'ambiguous_amount', 'more_than_2_decimals', 'too_large',
+    'not_a_date', 'ice_format', 'too_long', 'negative']) {
+    expect(price(reason)).not.toBe(price('unknown'));
+    expect(price(reason)).not.toContain(reason);
+  }
+});

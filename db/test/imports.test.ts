@@ -8,9 +8,13 @@
 // - purge: cells of ended / old jobs, expired, old jobs deleted
 // Test data only: invented companies and values.
 import { randomUUID } from 'node:crypto';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { migrate } from '../src/migrate.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -86,6 +90,31 @@ describe('data.import', () => {
     await saveItem('IT-9999');
     const { id: item } = await saveItem();
     expect((await one<{ code: string }>(owner, 'SELECT code FROM items WHERE id = $1', [item])).code).toBe('IT-10000');
+  });
+
+  it('upgrades a populated 0571 catalog and continues numbering beyond nine and nineteen digits', { timeout: 120_000 }, async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'catalog-0571-'));
+    try {
+      await cp(MIGRATIONS_DIR, dir, { recursive: true, filter: (path) => !path.endsWith('.sql') || basename(path).slice(0, 4) <= '0571' });
+      const old = await createTestDb(dir);
+      try {
+        const buyer = as(await seedCompany(old, 'Catalogue fictif'), 'owner');
+        const [unit] = await old.asUser(buyer, q => q<{ id: string }>('SELECT app.save_unit($1) AS id', [{ code: 'U' }]));
+        const save = async (code?: string) => {
+          const [item] = await old.asUser(buyer, q => q<{ id: string }>('SELECT app.save_item($1) AS id', [{ code, name: 'Test catalogue', base_unit_id: unit!.id }]));
+          const [created] = await old.asUser(buyer, q => q<{ code: string }>('SELECT code FROM items WHERE id = $1', [item!.id]));
+          return created!.code;
+        };
+        await save('IT-999999999');
+        await save('IT-999999999999999999999-A');
+        expect(await migrate(old.db, MIGRATIONS_DIR)).toEqual(['0572', '0573', '0574']);
+        expect(await save()).toBe('IT-1000000000');
+        expect(await save()).toBe('IT-1000000001');
+        await save('IT-99999999999999999999');
+        expect(await save()).toBe('IT-100000000000000000000');
+        expect(await migrate(old.db, MIGRATIONS_DIR)).toEqual([]);
+      } finally { await old.db.close(); }
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
 
   it('owner and admin hold it; others are refused on every function', async () => {

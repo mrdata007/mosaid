@@ -8,7 +8,7 @@
 //   - Prix de vente / TVA %: only offered with sale_prices.view (field `needs`; a forced column -> 403 for
 //     the request); the price in the company's mode (HT or TTC); TVA required with a price and a price
 //     with a TVA; the rate must be an ACTIVE rate of vat.rates (invalid_rate, the form's code) — read when
-//     the caller holds sales.view, else the database judges it (same code). A percent cell (0,2) = 20 %.
+//     the caller holds sale_prices.view, else the database judges it (same code). A percent cell (0,2) = 20 %.
 //   - Stock minimum (3 decimals; below 0 -> invalid_quantity, the database's code), Suivi par lot (oui /
 //     non; a lot-tracked article is created, but T3 refuses its opening stock), Poids (g) integer,
 //     Code-barres (one, base unit; used by another article -> code_taken, the database's code).
@@ -154,7 +154,7 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
       push(byName, fold(it.name), it.id);
     }
     let rates: Map<number, boolean> | null = null;
-    if (ctx.permissions.has('sales.view') && ctx.permissions.has('sale_prices.view')) {
+    if (ctx.permissions.has('sale_prices.view')) {
       rates = new Map((await ctx.read<{ rateBp: number; active: boolean }[]>('vat.rates', {})).map((r) => [r.rateBp, r.active]));
     }
     return { units, byCode, byFoldCode, byName, rates };

@@ -1,7 +1,7 @@
 // The import screen in the app (shell, router, session, step-up dialog) over the invented import server
 // (fixtures.ts): the gear, suggestions, the required-field block, the test with "erreurs seulement", the
 // import with the PIN asked mid-way, resume after a reload, the same job id on an upload retry and on a re-pick.
-import { IMPORT_TARGET_METAS, mePermissions } from '@erp/contract';
+import { IMPORT_TARGET_METAS, mePermissions, vatRates } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -363,7 +363,7 @@ describe('fix round A (QA 2026-11-20)', () => {
 describe('Wave 2 importer controls', () => {
   it('opens the product mapping with editable unit creation and a 20% default VAT including 0%', async () => {
     const meta = IMPORT_TARGET_METAS.items!;
-    const { user } = renderAt(`/a/ventes/produits?import=${DEMO_JOB}`, { meta, permissions: [...OWNER_CODES, 'catalog.edit', 'sale_prices.view', 'data.import'] });
+    const { user } = renderAt(`/a/ventes/produits?import=${DEMO_JOB}`, { meta, first: [fixture(vatRates, [{ rateBp: 0, label: null, active: true }, { rateBp: 2000, label: null, active: true }])], permissions: [...OWNER_CODES, 'catalog.edit', 'sale_prices.view', 'data.import'] });
     await uploadFile(user);
     const units = screen.getByRole('checkbox', { name: 'Créer les unités manquantes' });
     expect(units).toBeChecked();
@@ -373,6 +373,33 @@ describe('Wave 2 importer controls', () => {
     expect(vat).toHaveValue('2000');
     await user.selectOptions(vat, '0');
     expect(vat).toHaveValue('0');
+  });
+
+  it('submits the sole active VAT rate from Achats without sales.view', async () => {
+    const { user, transport, calls, server } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
+      meta: IMPORT_TARGET_METAS.items!, rows: 1,
+      permissions: ['purchases.view', 'catalog.edit', 'data.import', 'sale_prices.view'],
+      first: [fixture(vatRates, [0, 1000, 2000].map(rateBp => ({ rateBp, label: null, active: rateBp === 1000 })))],
+    });
+    let releaseRates!: () => void;
+    const waiting = new Promise<void>(resolve => { releaseRates = resolve; });
+    const post = transport.post.bind(transport);
+    vi.spyOn(transport, 'post').mockImplementation(async (path, body, headers) => {
+      if (path === '/v1/op/vat.rates') await waiting;
+      return post(path, body, headers);
+    });
+    await uploadFile(user);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Champ pour la colonne ICE' }), 'unit');
+    const test = screen.getByRole('button', { name: 'Tester' });
+    expect(test).toBeDisabled();
+    releaseRates();
+    const vat = screen.getByRole('combobox', { name: /TVA par défaut/ });
+    await waitFor(() => expect(vat).toHaveValue('1000'));
+    expect(within(vat).getAllByRole('option')).toHaveLength(1);
+    await user.click(test);
+    await waitFor(() => expect(calls('imports.set_mapping')[0]?.input).toMatchObject({ options: { defaultVatRateBp: 1000 } }));
+    await user.click(await screen.findByRole('button', { name: /Importer la ligne/ }));
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
   });
 
   it('allows the valid rows immediately even when the result table is still loading', async () => {

@@ -387,6 +387,7 @@
     "newImport": "Nouvel import",
     "notAllowed": "Vous ne pouvez pas importer ici (droit « Importer des données » ou droit de création manquant).",
     "test": "Tester",
+    "retryVatRates": "Réessayer de charger les taux de TVA",
     "changeFile": "Changer de fichier",
     "editColumns": "Modifier les colonnes",
     "resumeTest": "Reprendre le test",

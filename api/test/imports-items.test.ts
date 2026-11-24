@@ -26,7 +26,7 @@ let catA: SeededCatalog;
 let catB: SeededCatalog;
 
 /** A custom role with exactly these codes, given to the template user `as` of the company. */
-async function customRole(c: SeededCompany, as: 'magasin' | 'rh' | 'ventes', name: string, codes: string[]): Promise<void> {
+async function customRole(c: SeededCompany, as: 'magasin' | 'rh' | 'ventes' | 'achats', name: string, codes: string[]): Promise<void> {
   const owner = { userId: c.userIds.owner, companyId: c.companyId };
   const roleId = (await h.t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role($1)::text AS id`, [name])))[0]!.id;
   await h.t.asUser(owner, (q) => q(`SELECT app.set_role_permissions($1, $2::text[])`, [roleId, codes]));
@@ -384,6 +384,7 @@ describe('Wave 2 synthetic Odoo products', () => {
   it('checks and imports a generated 13,056-row workbook with a retry at cursor 3,600', async () => {
     const owner = h.tok(h.B, 'owner');
     const id = randomUUID();
+    expect((await h.op('items.save', owner, { code: 'IT-999999999', name: 'Borne catalogue', baseUnitId: catB.piece })).status).toBe(200);
     const rows = Array.from({ length: 13_056 }, (_, i) => [`Volume test ${i}`, 'piece']);
     rows[3600] = ['x'.repeat(240), 'piece'];
     rows[4968] = ['x'.repeat(2030), 'piece'];
@@ -405,6 +406,7 @@ describe('Wave 2 synthetic Odoo products', () => {
     const page = await h.op('imports.rows', owner, { jobId: id, offset: 13055, limit: 1 });
     expect(page.body.data).toMatchObject({ rows: [{ line: 13057, status: 'ok' }] });
     expect((await h.runAll(owner, id, hash)).counts).toEqual({ created: 13_053, error: 3 });
+    expect(await h.count("SELECT count(*)::int AS n FROM items WHERE company_id = $1 AND (name, code) IN (('Volume test 0', 'IT-1000000000'), ('Volume test 1', 'IT-1000000001'))", [h.B.companyId])).toBe(2);
     const refused = await h.op('imports.rows', owner, { jobId: id, onlyErrors: true });
     expect(refused.body.data).toMatchObject({ rows: [
       { line: 3602, code: 'invalid_input' }, { line: 4970, code: 'cell_too_long' },
@@ -458,4 +460,22 @@ describe('Wave 2 synthetic Odoo products', () => {
       { code: 'W2V-2', salePriceCentimes: 1200, saleVatRateBp: 2000 },
     ]);
   });
+  it('validates active company VAT for buyers without sales.view and writes the selected rate', async () => {
+    await customRole(h.A, 'achats', 'Achats catalogue', ['purchases.view', 'data.import', 'catalog.edit', 'sale_prices.view']);
+    const buyer = h.tok(h.A, 'achats');
+    await h.t.asAdmin(q => q('UPDATE vat_rates SET active = (rate_bp = 1000) WHERE company_id = $1', [h.A.companyId]));
+    const file = csvFile(['Code', 'Nom', 'Unité', 'Prix de vente', 'TVA'], [
+      ['ACH-1', 'Article dix', 'piece', '12', ''], ['ACH-2', 'Article vingt', 'piece', '12', '20'],
+      ['ACH-3', 'Article zéro', 'piece', '12', '0'],
+    ]);
+    const id = randomUUID();
+    const uploaded = await h.upload(buyer, id, file, 'items');
+    const hash = await h.mapJob(buyer, id, uploaded.body.suggested, { defaultVatRateBp: 1000 });
+    expect((await h.checkAll(buyer, id)).counts).toEqual({ ok: 1, error: 2 });
+    expect((await h.rowsOf(buyer, id)).rows.map(r => r.code)).toEqual([null, 'invalid_rate', 'invalid_rate']);
+    expect((await h.runAll(buyer, id, hash)).counts).toEqual({ created: 1, error: 2 });
+    const items = (await h.op('items.list', h.tok(h.A, 'owner'))).body.data as { code: string }[];
+    expect(items.find(row => row.code === 'ACH-1')).toMatchObject({ saleVatRateBp: 1000 });
+  });
+
 });

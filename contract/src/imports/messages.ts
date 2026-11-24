@@ -48,10 +48,10 @@ export type ImportEngineCode = (typeof IMPORT_ENGINE_CODES)[number];
  * Machine reasons a value parser answers (contract values.ts: parseMoney, parseDate…) -> French. A
  * target may pass them as {reason}; the user never sees the raw word ("not_a_number").
  */
-const REASONS: Readonly<Record<string, string>> = {
+const REASONS = {
   not_a_number: "ce n'est pas un nombre",
-  ambiguous_amount: 'montant ambigu (1,234 = 1,234 ou 1234 ?) : écrivez 1234 ou 1234,00',
-  more_than_2_decimals: 'plus de 2 décimales',
+  ambiguous_amount: 'montant ambigu (1,234) : écrivez 1234 pour mille deux cent trente-quatre, ou arrondissez à deux décimales, par exemple 1,23',
+  more_than_2_decimals: 'plus de 2 décimales : arrondissez le montant à deux décimales, par exemple 12,35',
   too_large: 'nombre trop grand',
   not_a_date: 'date illisible (JJ/MM/AAAA ou AAAA-MM-JJ)',
   ice_format: '15 chiffres',
@@ -59,11 +59,27 @@ const REASONS: Readonly<Record<string, string>> = {
   negative: 'ne peut pas être négatif',
 };
 
+const AR_REASONS: Record<keyof typeof REASONS, string> = {
+  not_a_number: 'أدخل رقماً.',
+  ambiguous_amount: 'الفاصل في 1,234 ملتبس. إذا كنت تقصد ألفاً ومئتين وأربعة وثلاثين فاكتب 1234. إذا كنت تقصد مبلغاً عشرياً فقرّبه إلى منزلتين واكتب مثلاً 1,23.',
+  more_than_2_decimals: 'قرّب المبلغ إلى منزلتين عشريتين على الأكثر، مثلاً 12,35.',
+  too_large: 'العدد أكبر من الحد المقبول. تحقّق من القيمة المدخلة.',
+  not_a_date: 'أدخل تاريخاً بصيغة يوم/شهر/سنة أو سنة-شهر-يوم.',
+  ice_format: 'يجب أن يتكوّن المعرّف الموحد للمقاولة من 15 رقماً.',
+  too_long: 'القيمة طويلة جداً. اختصرها.',
+  negative: 'أدخل صفراً أو عدداً موجباً.',
+};
+
+function arabicReason(p: ImportMessageParams): string {
+  const reason = String(p.reason ?? '');
+  return Object.hasOwn(AR_REASONS, reason) ? ` ${AR_REASONS[reason as keyof typeof AR_REASONS]}` : '';
+}
+
 /** A {reason} as shown: a known machine word translated; any other snake_case word never shown raw. */
 export function importReason(reason: string | number | null | undefined): string | null {
   if (reason === undefined || reason === null || reason === '') return null;
   const r = String(reason);
-  if (Object.prototype.hasOwnProperty.call(REASONS, r)) return REASONS[r]!;
+  if (Object.prototype.hasOwnProperty.call(REASONS, r)) return REASONS[r as keyof typeof REASONS];
   return /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(r) ? null : r;
 }
 
@@ -230,7 +246,10 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
 
 export function importMessage(code: string, params: ImportMessageParams = {}, language = 'fr'): string {
   const sentences: Readonly<Record<string, Sentence>> = language === 'ar' ? AR_SENTENCES : SENTENCES;
-  if (Object.hasOwn(sentences, code)) return sentences[code]!(params);
+  if (Object.hasOwn(sentences, code)) {
+    const message = sentences[code]!(params);
+    return language === 'ar' ? message + arabicReason(params) : message;
+  }
   return language === 'ar' ? 'رفض موساعد القيمة المدخلة.' : 'refusé par Mosaid (valeur non acceptée)';
 }
 
