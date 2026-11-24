@@ -492,3 +492,28 @@ describe('templates', () => {
     }
   });
 });
+
+describe('Wave 2 Odoo customer openings', () => {
+  it('checks the eligible total, reports a mismatch on the summary, and posts only accepted invoices', async () => {
+    const owner = tok(L, 'owner');
+    const before = await openings(L);
+    const file = csv('Numéro;Client;Date de facturation;Échéance;Montant dû', [
+      'W2-INV-1;Client 1, Adresse de facturation;2025-02-02;;72524.03999999999',
+      'W2-INV-2;Client 1;2025-02-02;2025-02-01;91,23',
+      'W2-INV-3;Client 1;2025-02-02;;10,01',
+      'W2-INV-3;Client 1;2025-02-02;;10,01',
+    ]);
+    const { id, upload } = await prepare(owner, 'customer_open_items', file, { cutoverDate: today, expectedTotalCentimes: 7_262_529 });
+    expect(upload.missing).toEqual([]);
+    const mismatch = await checkAll(owner, id);
+    expect(await codes(owner, id)).toEqual([[2, 'ok', null], [3, 'error', 'due_before_invoice'], [4, 'ok', null], [5, 'error', 'duplicate_in_file']]);
+    expect(mismatch.fileNotes).toContainEqual({ code: 'totals_mismatch', params: { fileTotal: '72 534,05', expected: '72 625,29' } });
+    expect(await openings(L)).toBe(before);
+    const { mappingHash } = await data<{ mappingHash: string }>('imports.set_mapping', owner, {
+      jobId: id, mapping: upload.suggested, options: { cutoverDate: today, expectedTotalCentimes: 7_253_405 },
+    });
+    expect((await checkAll(owner, id)).fileNotes).toEqual([]);
+    expect((await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash })).body).toMatchObject({ done: true, counts: { created: 2, error: 2 } });
+    expect(await openings(L)).toBe(before + 2);
+  });
+});

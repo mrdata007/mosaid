@@ -166,11 +166,17 @@ describe('read again: another sheet, another header line', () => {
 });
 
 describe('BUG-8 / BUG-7 / BUG-6 details', () => {
-  it('a too-long cell: 400 cell_too_long with the line and the column', async () => {
+  it('refuses only the oversized row, even in an unmapped column that is pruned after checking', async () => {
     const owner = h.tok(h.B, 'owner');
-    const r = await upload(owner, randomUUID(), csvFile(['Nom', 'Adresse'], [['Atlas', 'x'.repeat(2001)]]), 'customers');
-    expect(r.status).toBe(400);
-    expect(r.body).toEqual({ code: 'cell_too_long', params: { line: 2, column: 'Adresse', max: 2000 } });
+    const id = randomUUID();
+    const r = await h.upload(owner, id, csvFile(['Nom', 'Remarque'], [['W2-A', 'x'.repeat(2030)], ['W2-B', 'ok']]), 'customers');
+    expect(r.status).toBe(200);
+    const hash = await h.mapJob(owner, id, { name: 0 });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect((await h.checkAll(owner, id)).counts).toEqual({ error: 1, ok: 1 });
+      expect((await h.rowsOf(owner, id)).rows[0]).toMatchObject({ code: 'cell_too_long', params: { line: 2, column: 'Remarque', max: 2000 } });
+    }
+    expect((await h.runAll(owner, id, hash)).counts).toEqual({ error: 1, created: 1 });
   });
 
   it('an empty line in a CSV (middle) is silent; a line with only an unmapped cell is too', async () => {

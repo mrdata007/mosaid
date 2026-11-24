@@ -375,7 +375,7 @@ describe('screens', () => {
     await user.click(await screen.findByRole('option', { name: /Lampe/ }));
     await user.clear(screen.getByRole('textbox', { name: 'Quantité 1' }));
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '3');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'UdM 1' }), screen.getAllByRole('option', { name: 'Unité' })[0]!);
+    expect(screen.getByRole('combobox', { name: 'UdM 1' })).toHaveValue(DEMO_UNITS[0]!.id);
     await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '600');
     await user.click(screen.getAllByRole('button', { name: /^Enregistrer/ })[0]!);
     await waitFor(() => expect(calls(purchaseOrdersCreate.name)).toHaveLength(1));

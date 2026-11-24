@@ -343,3 +343,71 @@ describe('create missing units', () => {
     await h.op('imports.cancel', owner, { jobId: id2 });
   });
 });
+
+describe('Wave 2 synthetic Odoo products', () => {
+  it('a name exceeding the replay-key limit refuses one row and the next check resumes', async () => {
+    const owner = h.tok(h.B, 'owner');
+    const id = randomUUID();
+    const rows = Array.from({ length: 102 }, (_, i) => [i === 100 ? 'x'.repeat(240) : 'A'.repeat(121), 'piece']);
+    rows[101] = ['W2 tail', 'piece'];
+    expect((await h.upload(owner, id, csvFile(['Nom', 'Unité'], rows), 'items')).status).toBe(200);
+    await h.mapJob(owner, id, { name: 0, unit: 1 });
+    const check = (fromRow: number) => h.post(`/v1/imports/${id}/check`, owner, { fromRow });
+    expect((await check(0)).body.nextRow).toBe(100);
+    const resumed = await check(100);
+    expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+    expect(resumed.body).toMatchObject({ done: true, counts: { ok: 1, error: 101 } });
+    expect((await h.rowsOf(owner, id)).rows[100]).toMatchObject({ code: 'invalid_input', params: { field: 'Désignation', max: 120, length: 240 } });
+    await h.op('imports.cancel', owner, { jobId: id });
+  });
+
+  it('checks 13,056 generated product rows through the final saved cursor, including a retry at 3,600', async () => {
+    const owner = h.tok(h.B, 'owner');
+    const id = randomUUID();
+    // Most lines have no unit so the volume test exercises every cursor without creating 13,000 catalog entries.
+    const rows = Array.from({ length: 13_056 }, (_, i) => [`W2-${i}`, '']);
+    rows[3600] = ['x'.repeat(240), 'piece'];
+    rows[4968] = ['x'.repeat(2030), 'piece'];
+    rows[13_055] = ['W2 volume tail', 'piece'];
+    const upload = await h.upload(owner, id, csvFile(['Nom', 'Unité'], rows), 'items');
+    expect(upload.status, JSON.stringify(upload.body.code)).toBe(200);
+    await h.mapJob(owner, id, upload.body.suggested);
+    let fromRow = 0;
+    while (fromRow < rows.length) {
+      const url = `/v1/imports/${id}/check`;
+      const r = await h.post(url, owner, { fromRow });
+      expect(r.status, `cursor ${fromRow}: ${r.body.code ?? ''}`).toBe(200);
+      if (fromRow === 3600) expect((await h.post(url, owner, { fromRow })).body).toMatchObject({ replay: true, nextRow: r.body.nextRow });
+      expect(r.body.nextRow).toBeGreaterThan(fromRow);
+      fromRow = r.body.nextRow;
+      if (r.body.done) expect(r.body.counts).toEqual({ ok: 1, error: rows.length - 1 });
+    }
+    const page = await h.op('imports.rows', owner, { jobId: id, offset: 13055, limit: 1 });
+    expect(page.body.data).toMatchObject({ rows: [{ line: 13057, status: 'ok' }] });
+    await h.op('imports.cancel', owner, { jobId: id });
+  }, 180_000);
+
+  it('maps Odoo columns, stores catalog attributes, and reports duplicate names across codes', async () => {
+    const owner = h.tok(h.B, 'owner');
+    const id = randomUUID();
+    const rows = [
+      ['W2-A', 'W2 fiche 1', 'Unités', '12,50', '9,25', 'W2 / Essai', 'Produit stockable'],
+      ['W2-B', 'W2 fiche 2', 'Unités', '0', '0', 'W2', 'Service'],
+      ['W2-C', 'W2 fiche 3', 'Unités', '5', '', '', 'Consommable'],
+      ['W2-D', 'W2 FICHE 1', 'Unités', '1', '', '', 'Service'],
+    ];
+    const file = csvFile(['Référence interne', 'Nom', 'Unités', 'Prix de vente', 'Coût', 'Catégorie de produits', 'Type'], rows);
+    const uploaded = await h.upload(owner, id, file, 'items');
+    expect(uploaded.body.unused).toEqual([]);
+    const hash = await h.mapJob(owner, id, uploaded.body.suggested, { defaultVatRateBp: 2000 });
+    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 3, error: 1 });
+    expect((await h.rowsOf(owner, id)).rows[3]).toMatchObject({ code: 'duplicate_in_file', params: { firstLine: 2 } });
+    expect((await h.runAll(owner, id, hash)).counts).toEqual({ created: 3, error: 1 });
+    const items = (await h.op('items.list', owner)).body.data as { code: string }[];
+    expect(items.filter((r) => r.code.startsWith('W2-'))).toMatchObject([
+      { code: 'W2-A', costCentimes: 925, category: 'W2 / Essai', itemType: 'stockable', saleVatRateBp: 2000 },
+      { code: 'W2-B', costCentimes: 0, category: 'W2', itemType: 'service', saleVatRateBp: 2000 },
+      { code: 'W2-C', costCentimes: null, category: null, itemType: 'consumable', saleVatRateBp: 2000 },
+    ]);
+  });
+});

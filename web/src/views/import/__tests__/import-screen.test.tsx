@@ -48,7 +48,7 @@ function renderAt(path: string | string[], opts: ImportServerOptions & { permiss
     </SessionGate>,
   );
   const calls = (name: string) => transport.calls.filter((c) => c.name === name);
-  return { router, server, calls, user: userEvent.setup() };
+  return { router, server, calls, transport, user: userEvent.setup() };
 }
 
 const xlsx = () => new File([new Uint8Array(2048)], 'clients.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -357,5 +357,36 @@ describe('fix round A (QA 2026-11-20)', () => {
     const row = (await screen.findByText('clients.xlsx')).closest('tr')!;
     expect(within(row).getByText('Fournisseurs')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Données' })).toBeInTheDocument();
+  });
+});
+
+describe('Wave 2 importer controls', () => {
+  it('opens the product mapping with editable unit creation and a 20% default VAT including 0%', async () => {
+    const meta = IMPORT_TARGET_METAS.items!;
+    const { user } = renderAt(`/a/ventes/produits?import=${DEMO_JOB}`, { meta, permissions: [...OWNER_CODES, 'catalog.edit', 'sale_prices.view', 'data.import'] });
+    await uploadFile(user);
+    const units = screen.getByRole('checkbox', { name: 'Créer les unités manquantes' });
+    expect(units).toBeChecked();
+    await user.click(units);
+    expect(units).not.toBeChecked();
+    const vat = screen.getByRole('combobox', { name: /TVA par défaut/ });
+    expect(vat).toHaveValue('2000');
+    await user.selectOptions(vat, '0');
+    expect(vat).toHaveValue('0');
+  });
+
+  it('allows the valid rows immediately even when the result table is still loading', async () => {
+    const { user, server, transport } = renderAt(IMPORT_AT, { rows: 4, errorLines: [3] });
+    const post = transport.post.bind(transport);
+    vi.spyOn(transport, 'post').mockImplementation((path, body, headers) =>
+      path === '/v1/op/imports.rows' ? new Promise<never>(() => {}) : post(path, body, headers),
+    );
+    await uploadFile(user);
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    const run = await screen.findByRole('button', { name: 'Importer les 3 lignes valides' });
+    expect(run).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Télécharger les lignes refusées' })).toBeEnabled();
+    await user.click(run);
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
   });
 });

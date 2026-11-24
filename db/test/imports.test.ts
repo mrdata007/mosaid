@@ -75,6 +75,19 @@ afterAll(async () => {
 });
 
 describe('data.import', () => {
+  it('accepts the full product limit, and generates consecutive item codes above 9,999', async () => {
+    const owner = as(B, 'owner');
+    const id = randomUUID();
+    expect((await create(owner, id, 20_000, 'items')).v.created).toBe(true);
+    await cancel(owner, id);
+    expect(await err(owner, `SELECT app.import_job_create(gen_random_uuid(), 'items', 'synthetic.csv', $1, 'csv', NULL, NULL, '["Nom"]', 20001)`, [SHA])).toBe('invalid_event');
+    const { unit } = await one<{ unit: string }>(owner, 'SELECT app.save_unit($1::jsonb) AS unit', [{ code: 'W2' }]);
+    const saveItem = (code?: string) => one<{ id: string }>(owner, 'SELECT app.save_item($1::jsonb) AS id', [{ base_unit_id: unit, name: 'W2 test', code }]);
+    await saveItem('IT-9999');
+    const { id: item } = await saveItem();
+    expect((await one<{ code: string }>(owner, 'SELECT code FROM items WHERE id = $1', [item])).code).toBe('IT-10000');
+  });
+
   it('owner and admin hold it; others are refused on every function', async () => {
     const codes = await t.asAdmin((q) => q<{ c: string }>(`SELECT permission_code AS c FROM template_role_permissions WHERE permission_code = 'data.import'`));
     expect(codes.map((r) => r.c)).toEqual(['data.import']);
