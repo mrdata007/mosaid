@@ -407,13 +407,13 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
   else if (step === 'columns')
     buttons = (
       <>
-        {hasVat && rates.isError && <button type="button" className="o-btn o-btn--secondary" onClick={() => void rates.refetch()}>{tk('retryVatRates')}</button>}
         <button type="button" className="o-btn o-btn--primary" disabled={busy || (hasVat && !rates.data) || missing.length > 0 || optionsMissing.length > 0 || optionsInvalid.length > 0} onClick={(e) => once(e, () => void test())}>
           {tk('test')}
         </button>
         <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void changeFile()}>
           {tk('changeFile')}
         </button>
+        {hasVat && rates.isError && <button type="button" className="o-btn o-btn--secondary" onClick={() => void rates.refetch()}>{tk('retryVatRates')}</button>}
       </>
     );
   else if (step === 'test')
