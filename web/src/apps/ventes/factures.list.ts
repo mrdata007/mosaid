@@ -16,6 +16,7 @@ type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 export const INVOICE_STATE: Record<string, Badge> = {
   draft: { tone: 'neutral', s: 'draft', labelKey: f('status.draft') },
   posted: { tone: 'success', s: 'ok', labelKey: f('status.posted') },
+  opening: { tone: 'neutral', s: 'info', labelKey: f('status.opening') },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: f('status.cancelled') },
 };
 
@@ -33,14 +34,14 @@ export const FACTURES_LIST = defineList({
   phoneCards: true,
   rowId: (r) => r.id,
   columns: [
-    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? i18n.t('factureForm.draftTitle', { ns: 'ventes' }), sort: 'number', strong: true, width: 110 },
+    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'ventes' }) : i18n.t('factureForm.draftTitle', { ns: 'ventes' })), sort: 'number', strong: true, width: 110 },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', width: 150 },
     { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'date', value: (r) => r.dueDate, sort: 'due', optional: 'show', width: 150 },
     { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, width: 122 },
     { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_STATE[r.paymentState] ?? null)), optional: 'show', width: 150 },
-    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INVOICE_STATE[r.status] ?? null, sort: 'status', width: 131 },
+    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATE.opening : INVOICE_STATE[r.status]) ?? null, sort: 'status', width: 131 },
   ],
   search: {
     filters: [
@@ -57,6 +58,7 @@ export const FACTURES_LIST = defineList({
     searchFields: [
       { id: 'customer', labelKey: f('search.customer') },
       { id: 'number', labelKey: f('search.number') },
+      { id: 'customerId', labelKey: f('search.customerId') },
     ],
     defaultFilters: [],
     // invoices only (credit notes are the Comptabilité step)

@@ -27,6 +27,7 @@ const FACTURES_PATH = '/a/comptabilite/factures';
 export const INVOICE_STATUS: Record<string, Badge> = {
   draft: { tone: 'info', s: 'draft', labelKey: f('status.draft') },
   posted: { tone: 'success', s: 'ok', labelKey: f('status.posted') },
+  opening: { tone: 'neutral', s: 'info', labelKey: f('status.opening') },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: f('status.cancelled') },
 };
 
@@ -50,7 +51,7 @@ const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.
 function invoicesListDef(kind: 'invoices' | 'credit_notes') {
   const draftRow = (r: InvoiceRow) => r.status === 'draft';
   const columns: ColumnDef<InvoiceRow>[] = [
-    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? '/', sort: 'number', strong: true, width: 110, danger: late, info: draftRow },
+    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'compta' }) : '/'), sort: 'number', strong: true, width: 110, danger: late, info: draftRow },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
     { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 144, info: draftRow },
     { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 126, danger: late, info: draftRow },
@@ -61,7 +62,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     // "Montant dû" (optional, hidden by default as the reference): null without payments.view -> empty cell
     { id: 'open', labelKey: f('columns.open'), widget: 'money', value: (r) => r.openCentimes, optional: 'hide', width: 122, needs: ['payments.view'] },
     { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 132, needs: ['payments.view'] },
-    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INVOICE_STATUS[r.status] ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 124 },
+    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATUS.opening : INVOICE_STATUS[r.status]) ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 124 },
   ];
   return defineList({
     op: invoicesList,

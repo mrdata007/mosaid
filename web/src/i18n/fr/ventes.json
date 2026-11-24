@@ -804,13 +804,16 @@
       "status": "Statut"
     },
     "search": {
+      "customerId": "Identifiant du client",
       "customer": "Client",
       "number": "Numéro"
     },
+    "opening": "Solde d'ouverture",
     "status": {
       "draft": "Brouillon",
       "posted": "Comptabilisé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "opening": "Solde d'ouverture"
     },
     "paymentState": {
       "not_paid": "Non payées",
@@ -835,6 +838,8 @@
   "factureForm": {
     "subtitle": "Facture client",
     "creditSubtitle": "Note de crédit client",
+    "openingNoPdf": "Un solde d’ouverture est un montant repris. Aucune facture ne peut être émise pour ce solde.",
+    "openingSubtitle": "Solde d'ouverture",
     "draftTitle": "Brouillon",
     "customer": "Client",
     "deliveryAddress": "Adresse de livraison",

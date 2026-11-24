@@ -178,6 +178,7 @@ export interface PreviewLine {
  * figure is the record's (the database's); the official file stays the server's PDF.
  */
 export interface PreviewDef<R> {
+  unavailable?: (rec: R) => LabelKey | null;
   pdf: 'quote' | 'order' | 'purchase_order' | 'invoice';
   /** The document's name: "Devis", "Bon de commande". */
   docKey: LabelKey | ((rec: R) => LabelKey);

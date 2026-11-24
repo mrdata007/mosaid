@@ -61,8 +61,8 @@ export const Customer = z.strictObject({
 
 /**
  * A customers.list row: Customer plus its activity clock (0057, one call per page) and two counters.
- * salesCount = its sales orders that are not cancelled; invoiceCount = its posted invoices (kind
- * invoice: drafts, cancelled ones and credit notes not counted). Both null when the caller lacks
+ * salesCount = its sales orders that are not cancelled; invoiceCount = its posted invoices and opening balances
+ * (drafts, cancelled documents and credit notes excluded). Both null when the caller lacks
  * sales.view (the web hides the counter), never 0 for "not allowed".
  */
 export const CustomerListRow = Customer.extend({

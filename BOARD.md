@@ -17,6 +17,7 @@ Last update: 2026-11-22.
 
 - Test-company copies use **0550** for isolated historical authors and test-company delivery controls.
 - Procurement intelligence Phase 1 (PR #7, Astra allocation) uses **0540** for the procurement projection, **0542** for the UBL source reader and **0543** for sales-line exemption articles and references, issued evidence, credit-note inheritance and the Article 145 posting check for every company. **0541** is retired. Ledger L2 keeps **0324** for accounting postings against the sales evidence.
+- Swarm fixes Wave 1 (Groups A–E) reserves **0560–0569** (0560 Group A opening invoices statement ref; 0561 Group B default stock locations; 0563 Group C legal check & invoicing status; 0564 Group D supplier bills; 0565 Group E small dead ends).
 
 ## Next (in this order)
 

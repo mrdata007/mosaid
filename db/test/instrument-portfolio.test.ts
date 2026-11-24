@@ -279,6 +279,32 @@ describe('customer statement', () => {
     await expect(val(c.as('finance'), `SELECT app.customer_statement($1, '2025-01-01', '2025-03-01') AS v`, [randomUUID()])).rejects.toThrow('not_found');
     await expect(val(c.as('achats'), `SELECT app.customer_statement($1, '2025-01-01', '2025-03-01') AS v`, [c.p.customer])).rejects.toThrow('forbidden_role');
   });
+
+  it('shows the original invoice number (opening_ref) on imported opening invoices and null on lump opening balances', async () => {
+    const c1 = await fresh();
+    await val(c1.as('ventes'), `SELECT app.add_customer_open_item($1, 'F-2025-0042', 125000, '2025-03-04', '2025-04-04') AS v`, [c1.p.customer]);
+    const st1 = await val<{
+      openingCentimes: number;
+      closingCentimes: number;
+      lines: { date: string; kind: string; number: string | null; debitCentimes: number; balanceCentimes: number }[];
+    }>(c1.as('finance'), `SELECT app.customer_statement($1, '2025-03-01', '2025-03-31') AS v`, [c1.p.customer]);
+    expect(st1.openingCentimes).toBe(0);
+    expect(st1.lines.map((l) => [l.date, l.kind, l.number, l.debitCentimes, l.balanceCentimes])).toEqual([
+      ['2025-03-04', 'opening', 'F-2025-0042', 125000, 125000],
+    ]);
+    expect(st1.closingCentimes).toBe(125000);
+
+    const c2 = await fresh();
+    await val(c2.as('ventes'), `SELECT app.set_customer_opening_balance($1, 50000, '2025-03-01') AS v`, [c2.p.customer]);
+    const st2 = await val<{
+      openingCentimes: number;
+      closingCentimes: number;
+      lines: { date: string; kind: string; number: string | null; debitCentimes: number; balanceCentimes: number }[];
+    }>(c2.as('finance'), `SELECT app.customer_statement($1, '2025-03-01', '2025-03-31') AS v`, [c2.p.customer]);
+    expect(st2.lines.map((l) => [l.date, l.kind, l.number, l.debitCentimes, l.balanceCentimes])).toEqual([
+      ['2025-03-01', 'opening', null, 50000, 50000],
+    ]);
+  });
 });
 
 describe('late supplier bills', () => {

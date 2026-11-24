@@ -70,7 +70,7 @@ export const PARTNERS_ENTRIES = [
           ),
           inv AS MATERIALIZED (
             SELECT i.customer_id, count(*)::int AS n FROM public.invoices i
-             WHERE (SELECT ok FROM sv) AND i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.status = 'posted'
+             WHERE (SELECT ok FROM sv) AND i.company_id = app.current_company_id() AND i.kind IN ('invoice', 'opening') AND i.status = 'posted'
                AND i.customer_id IN (SELECT p.id FROM page p)
              GROUP BY i.customer_id
           )
@@ -120,7 +120,7 @@ export const PARTNERS_ENTRIES = [
                               WHERE o.company_id = c.company_id AND o.customer_id = c.id AND o.status <> 'cancelled') END,
                            'invoiceCount', CASE WHEN (SELECT ok FROM sv) THEN (
                              SELECT count(*)::int FROM public.invoices i
-                              WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind = 'invoice' AND i.status = 'posted') END,
+                              WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind IN ('invoice', 'opening') AND i.status = 'posted') END,
                            -- 0024 definer (partners.view): text_checks itself is readable with text.check only.
                            'checkStatus', app.text_check_status('customer', c.id),
                            -- 0166 (GW3): rep, zone, visit note
