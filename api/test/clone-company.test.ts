@@ -97,6 +97,10 @@ beforeAll(async () => {
   source = await seedInvoicing(t, 'Synthetic workshop');
   sourceId = source.co.companyId;
   const owner = source.co.userIds.owner;
+  await query(
+    `INSERT INTO app.cgi_arf_changes (company_id,supplier_id,prior_issued_on,new_issued_on,reason)
+     VALUES ($1,$2,'2025-01-01','2025-07-01','renewal')`, [sourceId, source.p.supplier],
+  );
   await mkdir(join(root, sourceId));
   await query('UPDATE customers SET email=$1, phone=$2 WHERE id=$3', [email, phone, source.p.customer]);
   await query('UPDATE suppliers SET phone=$1 WHERE id=$2', [phone, source.p.supplier]);
@@ -280,6 +284,15 @@ it('copies the business graph and files, provisions an independent test seat, an
     plan_tier: 'marches',
     ai_connectors_allowed: false,
     voice_chat: false,
+  });
+  expect(await one(
+    `SELECT c.id <> original.id AS remapped, c.supplier_id <> original.supplier_id AS supplier_remapped,
+        s.company_id = c.company_id AS local_supplier, c.prior_issued_on::text, c.new_issued_on::text, c.reason
+       FROM app.cgi_arf_changes c JOIN suppliers s ON s.id=c.supplier_id
+       CROSS JOIN app.cgi_arf_changes original WHERE c.company_id=$1 AND original.company_id=$2`, [id, sourceId],
+  )).toEqual({
+    remapped: true, supplier_remapped: true, local_supplier: true,
+    prior_issued_on: '2025-01-01', new_issued_on: '2025-07-01', reason: 'renewal',
   });
   const customer = await one<{ id: string; name: string; phone: string; email: string }>(
     'SELECT id,name,email,phone FROM customers WHERE company_id=$1',
