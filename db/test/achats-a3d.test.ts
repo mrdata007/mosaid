@@ -3,7 +3,7 @@
 // BCF / BRF printed numbers, the supplier reference, a bill made from an order (received - billed).
 // Test values only.
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -569,6 +569,24 @@ async function inTx<T>(db: Db, setup: [string, unknown[]][], fn: (q: Db['query']
   }
 }
 
+function forTest(db: Db): TestDb {
+  return {
+    db,
+    asAdmin: (fn) => inTx(db, [], fn),
+    asUser: (c, fn) =>
+      inTx(
+        db,
+        [
+          ['SET LOCAL ROLE app_user', []],
+          [`SELECT set_config('app.user_id', $1, true)`, [c.userId]],
+          [`SELECT set_config('app.company_id', $1, true)`, [c.companyId]],
+          [`SELECT set_config('app.device_id', $1, true)`, [c.deviceId ?? '']],
+        ],
+        fn,
+      ),
+  };
+}
+
 describe('0099 back-fill', () => {
   it('existing lines: exactly one rate gives the stored amounts back -> unit_price; else typed_total, amounts untouched; sent orders too', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'db-0099-'));
@@ -576,21 +594,7 @@ describe('0099 back-fill', () => {
     const db = await openPglite();
     try {
       await migrate(db, dir);
-      const tt: TestDb = {
-        db,
-        asAdmin: (fn) => inTx(db, [], fn),
-        asUser: (c, fn) =>
-          inTx(
-            db,
-            [
-              ['SET LOCAL ROLE app_user', []],
-              [`SELECT set_config('app.user_id', $1, true)`, [c.userId]],
-              [`SELECT set_config('app.company_id', $1, true)`, [c.companyId]],
-              [`SELECT set_config('app.device_id', $1, true)`, [c.deviceId ?? '']],
-            ],
-            fn,
-          ),
-      };
+      const tt = forTest(db);
       const mk = async (name: string, incl: boolean) => {
         const co = await seedCompany(tt, name);
         const cat = await seedCatalog(tt, co.companyId);
@@ -645,4 +649,48 @@ describe('0099 back-fill', () => {
       await db.close();
     }
   });
+});
+
+it('upgrades an edited PO bill with an original reference and date, and leaves a manual receipt-linked bill under review', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'db-0564-'));
+  const db = await openPglite();
+  try {
+    for (const file of readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith('.sql') && file < '0564')) {
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    }
+    await migrate(db, dir);
+    const legacy = forTest(db);
+    const company = await seedInvoicing(legacy, 'Historique achats', { live: false });
+    const buyer = company.as('owner');
+    const write = async (sql: string, args: unknown[] = []) =>
+      (await legacy.asUser(buyer, (q) => q<{ id: string }>(sql, args)))[0]!.id;
+    const po = await write('SELECT app.create_purchase_order_once($1,$2,$3::jsonb,NULL,NULL) AS id', [
+      randomUUID(), company.p.supplier, JSON.stringify([priced(company, 'wood', 'piece', 2, 10000)]),
+    ]);
+    await write('SELECT app.send_purchase_order($1) AS id', [po]);
+    const [ordered] = await db.query<{id:string}>('SELECT id FROM purchase_order_lines WHERE purchase_order_id=$1', [po]);
+    const item = { item_id: company.cat.wood, unit_id: company.cat.piece };
+    const receipt = await write('SELECT app.draft_receipt($1,$2,NULL,NULL,$3::jsonb,$4) AS id', [
+      randomUUID(), company.p.supplier, JSON.stringify([{ ...item, qty: 2, po_line_id: ordered!.id }]), po,
+    ]);
+    await write('SELECT app.post_receipt($1) AS id', [receipt]);
+    const [received] = await db.query<{id:string}>('SELECT id FROM receipt_lines WHERE receipt_id=$1', [receipt]);
+    const header = { supplier_id: company.p.supplier, supplier_ref: 'ORIGINAL', invoice_date: '2026-03-01',
+      due_date: '2026-03-31', total_centimes: null, vat_centimes: null, corrects_id: null };
+    const manual = await write("SELECT app.propose_supplier_bill_once($1,NULL,'invoice',$2,$3,NULL) AS id", [
+      randomUUID(), JSON.stringify(header), JSON.stringify([{ ...item, receipt_line_id: received!.id, qty: 1, line_total_centimes: 12000, vat_centimes: 2000 }]),
+    ]);
+    const generated = await write("SELECT app.propose_supplier_bill_once($1,NULL,'invoice',$2,'[]',$3) AS id", [
+      randomUUID(), JSON.stringify(header), po,
+    ]);
+    await write('SELECT app.update_supplier_invoice($1,$2,NULL) AS id', [generated, JSON.stringify({supplier_ref:'CORRIGÉ'})]);
+    const migration = '0564_supplier_bill_fixes.sql';
+    copyFileSync(join(MIGRATIONS_DIR, migration), join(dir, migration));
+    expect(await migrate(db, dir)).toEqual(['0564']);
+    expect(await db.query('SELECT id, from_purchase_order FROM supplier_invoices WHERE id IN ($1,$2) ORDER BY from_purchase_order', [manual,generated]))
+      .toEqual([{id:manual,from_purchase_order:false},{id:generated,from_purchase_order:true}]);
+  } finally {
+    await db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

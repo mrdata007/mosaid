@@ -119,23 +119,32 @@ CREATE OR REPLACE FUNCTION app._po_bill_lines(p_po_id uuid) RETURNS jsonb
 ALTER TABLE public.supplier_invoices ADD COLUMN from_purchase_order boolean NOT NULL DEFAULT false;
 GRANT SELECT (from_purchase_order) ON public.supplier_invoices TO app_user;
 
--- Pre-existing drafts created by the PO screen have an event fingerprint including
--- the original PO and an empty line array, even when the buyer edited the bill later.
+-- Match the original creation request. Manual bills may also reference receipt lines,
+-- so a receipt link alone must never lift the Checker gate. Audit retains pre-edit
+-- references and dates. A PO request can supply totals or let the server fill them.
 WITH candidates AS (
   SELECT DISTINCT b.id, b.company_id, b.client_event_id, po.id AS po_id, po.supplier_id
     FROM public.supplier_invoices b
-    JOIN public.supplier_invoice_lines l ON l.company_id=b.company_id AND l.supplier_invoice_id=b.id
-    JOIN public.receipt_lines rl ON rl.company_id=l.company_id AND rl.id=l.receipt_line_id
-    JOIN public.purchase_order_lines pl ON pl.company_id=rl.company_id AND pl.id=rl.po_line_id
-    JOIN public.purchase_orders po ON po.company_id=pl.company_id AND po.id=pl.purchase_order_id
-   WHERE b.made_without_file AND b.status IN ('proposed','needs_check')
+    JOIN public.supplier_invoice_lines l ON l.company_id = b.company_id AND l.supplier_invoice_id = b.id
+    JOIN public.receipt_lines rl ON rl.company_id = l.company_id AND rl.id = l.receipt_line_id
+    JOIN public.purchase_order_lines pl ON pl.company_id = rl.company_id AND pl.id = rl.po_line_id
+    JOIN public.purchase_orders po ON po.company_id = pl.company_id AND po.id = pl.purchase_order_id
+   WHERE b.made_without_file AND b.status IN ('proposed', 'needs_check')
+), headers AS (
+  SELECT c.*, jsonb_build_object(
+    'supplier_id', c.supplier_id, 'supplier_ref', a.new_row->'supplier_ref',
+    'invoice_date', a.new_row->'invoice_date', 'due_date', a.new_row->'due_date',
+    'total_centimes', a.new_row->'total_centimes', 'vat_centimes', a.new_row->'vat_centimes', 'corrects_id', NULL
+  ) AS original
+    FROM candidates c LEFT JOIN public.audit_log a ON a.company_id = c.company_id
+     AND a.table_name = 'supplier_invoices' AND a.row_id = c.id::text AND a.action = 'insert'
 )
-UPDATE public.supplier_invoices b SET from_purchase_order=true
-  FROM candidates c JOIN public.client_events e ON e.company_id=c.company_id AND e.client_event_id=c.client_event_id
- WHERE b.id=c.id AND e.kind='bill_propose' AND e.result_id=b.id AND e.request_hash IN (
-   md5(jsonb_build_array(NULL,'invoice',jsonb_build_object('supplier_id',c.supplier_id,'supplier_ref',NULL,
-     'invoice_date',NULL,'due_date',NULL,'total_centimes',NULL,'vat_centimes',NULL,'corrects_id',NULL),'[]'::jsonb,c.po_id)::text),
-   md5(jsonb_build_array(NULL,'invoice',jsonb_build_object('supplier_id',c.supplier_id),'[]'::jsonb,c.po_id)::text)
+UPDATE public.supplier_invoices b SET from_purchase_order = true
+  FROM headers h JOIN public.client_events e ON e.company_id = h.company_id AND e.client_event_id = h.client_event_id
+ WHERE b.id = h.id AND e.kind = 'bill_propose' AND e.result_id = b.id AND EXISTS (
+   SELECT FROM (VALUES (h.original), (h.original || '{"total_centimes":null,"vat_centimes":null}'::jsonb)) totals(header)
+   CROSS JOIN LATERAL (VALUES (totals.header), (jsonb_strip_nulls(totals.header))) request(header)
+   WHERE e.request_hash = md5(jsonb_build_array(NULL, 'invoice', request.header, '[]'::jsonb, h.po_id)::text)
  );
 
 ALTER FUNCTION app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid) RENAME TO _propose_supplier_bill_with_order;
