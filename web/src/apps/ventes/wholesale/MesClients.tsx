@@ -24,7 +24,7 @@ import { repHoldOf, RepHoldBadge, RepHoldStrip, useRepHolds } from './CreditHold
 import { wholesaleError } from './errors';
 import { useItemPackaging } from './lines';
 import { unitOptionsFor } from './packaging';
-import { percentInput, percentText, type Proposal } from './pricing';
+import { parsePercentBp, percentInput, percentText, type Proposal } from './pricing';
 import { contentKey, deviceNow, discountShown, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, sameRepBasis, stepQty, type RepCustomer, type RepLine } from './reps';
 import './credit.css';
 import './wholesale.css';
@@ -224,7 +224,8 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
   const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, quoteId !== null) : null;
-  const tooLow = lines.filter((l) => {
+  const invalidDiscount = lines.some((l) => l.manualListCentimes !== null && parsePercentBp(l.discount) === 'invalid');
+  const tooLow = lines.some((l) => {
     const p = proposals.get(l.key);
     const f = lineFigures(l, p);
     if (!f || !p) return false;
@@ -235,6 +236,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const change = (key: string, patch: Partial<RepLine>) => {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
     setDirty(true);
+    setError(null);
     setDone(null);
   };
 
@@ -259,6 +261,10 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
 
   async function run(submit: boolean) {
     if (busy) return;
+    if (invalidDiscount || tooLow) {
+      setError(invalidDiscount ? label(k('invalidDiscount')) : i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }));
+      return;
+    }
     setBusy(true);
     setError(null);
     setDone(null);
@@ -293,6 +299,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
         const p = proposals.get(l.key);
         const f = lineFigures(l, p);
         const shown = discountShown(l, p);
+        const discountList = l.manualListCentimes ?? f?.list;
         return (
           <div key={l.key} className="o-rep-line" data-testid="rep-line">
             <div className="o-rep-line__row">
@@ -316,13 +323,12 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
               <UnitPicker line={l} disabled={!editable || busy} onChange={(unitId) => change(l.key, { unitId })} />
             </div>
             <div className="o-rep-line__row">
-              <span data-testid="rep-price">{f ? formatMoney(f.net) : prices.isFetching ? '…' : label(k('noPrice'))}</span>
+              <span data-testid="rep-price">{f ? formatMoney(f.net) : discountList !== undefined ? '—' : prices.isFetching ? '…' : label(k('noPrice'))}</span>
               <label className="o-rep-qty">
                 <span className="o-wholesale-muted">{label('ventes:wholesale.line.discount')}</span>
-                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || !f} onChange={(e) => { if (f) change(l.key, { discount: e.target.value, manualListCentimes: f.list }); }} />
+                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || discountList === undefined} onChange={(e) => { if (discountList !== undefined) change(l.key, { discount: e.target.value, manualListCentimes: discountList }); }} />
               </label>
             </div>
-            {tooLow.includes(l) && <span className="o-rep-said">{i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) })}</span>}
           </div>
         );
       })}
@@ -334,15 +340,15 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       {totals && !dirty && <p>{i18n.t('reps.mine.totals', { ns: 'ventes', ht: formatMoney(totals.ht), ttc: formatMoney(totals.ttc) })}</p>}
       {editable && (
         <div className="o-rep-bar">
-          <button type="button" className="o-btn o-btn--secondary" disabled={busy || !input || tooLow.length > 0 || (!dirty && quoteId !== null)} onClick={() => void run(false)}>
+          <button type="button" className="o-btn o-btn--secondary" disabled={busy || (!input && !invalidDiscount) || (!dirty && quoteId !== null)} onClick={() => void run(false)}>
             {label(k('save'))}
           </button>
-          <button type="button" className="o-btn o-btn--primary" disabled={busy || !input || tooLow.length > 0 || lines.length === 0} onClick={() => void run(true)}>
+          <button type="button" className="o-btn o-btn--primary" disabled={busy || (!input && !invalidDiscount) || lines.length === 0} onClick={() => void run(true)}>
             {label(k('submit'))}
           </button>
         </div>
       )}
-      {editable && lines.length > 0 && fresh && !input && <p className="o-rep-said">{label(k('cannotSend'))}</p>}
+      {editable && lines.length > 0 && fresh && !input && !invalidDiscount && <p className="o-rep-said">{label(k('cannotSend'))}</p>}
       {error && (
         <p className="o-field__error" role="alert">
           {error}

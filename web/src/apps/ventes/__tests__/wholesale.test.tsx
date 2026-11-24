@@ -430,10 +430,11 @@ describe('screens', () => {
     expect(await screen.findByText(/plus de 5,00 %, votre limite/)).toBeInTheDocument();
     await waitFor(() => expect(rem()).toBeEnabled());
     await user.clear(rem());
-    await user.type(rem(), '4');
+    await user.type(rem(), '2,5');
+    expect(rem()).toHaveValue('2,5');
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(calls('quotes.create').length).toBe(2));
-    expect(calls('quotes.create').at(-1)!.input).toMatchObject({ lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 1, unitPriceCentimes: 96000, listPriceCentimes: 100000, discountBp: 400 }] });
+    expect(calls('quotes.create').at(-1)!.input).toMatchObject({ lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 1, unitPriceCentimes: 97500, listPriceCentimes: 100000, discountBp: 250 }] });
     expect(await screen.findByText('Enregistré')).toBeInTheDocument();
   });
 

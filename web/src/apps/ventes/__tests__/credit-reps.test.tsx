@@ -40,10 +40,10 @@ const OFFICE = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view
 const NO_MONEY = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view'];
 const REP = ['sales.own', 'sale_prices.view', 'chatter.post'];
 
-function renderAt(path: string, permissions: string[], opts: { owed?: number } = {}) {
+function renderAt(path: string, permissions: string[], opts: { owed?: number; ownLimitBp?: number } = {}) {
   const sales = salesServer([demoQuote('draft', QUOTE)]);
   const credit = creditRepsServer(opts);
-  const ws = wholesaleServer({ create: sales.entries.find((e) => e.op === quotesCreate)!, update: sales.entries.find((e) => e.op === quotesUpdate)! });
+  const ws = wholesaleServer({ create: sales.entries.find((e) => e.op === quotesCreate)!, update: sales.entries.find((e) => e.op === quotesUpdate)! }, { ownLimitBp: opts.ownLimitBp });
   const wrapped = sales.entries.filter((e) => e.op === customersGet || e.op === quotesGet).map((e) => withRepFields(e, credit));
   const first: FixtureEntry[] = [fixture(mePermissions, permissions), ...credit.entries, ...ws.entries, ...wrapped];
   const taken = new Set(first.map((e) => e.op.name));
@@ -298,6 +298,42 @@ describe('reps on screen (fixtures)', () => {
     const cell = await screen.findByRole('combobox', { name: 'Clients vus Vendeur terrain' });
     await user.selectOptions(cell, 'all');
     await waitFor(() => expect(calls('rep_scopes.set')[0]!.input).toEqual({ roleId: REP_ROLE, userId: null, scope: 'all' }));
+  });
+
+  it.each([',', '.'])('Mes clients: preserves typed %s decimals, refuses 7%% on Save and saves 2.5%% at 97.50 DH', async (separator) => {
+    const { user, calls } = renderAt('/a/ventes/mes-clients', REP, { ownLimitBp: 500 });
+    await user.click(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+    const discount = screen.getByRole('textbox', { name: `Rem.% ${TABLE.name}` });
+    const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
+    await user.type(discount, '-');
+    expect(discount).toHaveValue('-');
+    await user.click(save);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Saisissez une remise/);
+    expect(calls('rep.quote_create')).toHaveLength(0);
+    await user.clear(discount);
+    expect(discount).toHaveValue('');
+    await user.type(discount, '7');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(save);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/maximum 5,00 % sous le prix proposé/);
+    expect(calls('rep.quote_create')).toHaveLength(0);
+    await user.clear(discount);
+    await user.type(discount, '2' + separator);
+    expect(discount).toHaveValue('2' + separator);
+    expect(discount).toBeEnabled();
+    await user.type(discount, '5');
+    expect(discount).toHaveValue('2' + separator + '5');
+    expect(screen.getByTestId('rep-price')).toHaveTextContent('97,50');
+    await user.click(save);
+    await waitFor(() => expect(calls('rep.quote_create')).toHaveLength(1));
+    expect(calls('rep.quote_create')[0]!.input).toMatchObject({
+      lines: [{ itemId: TABLE.id, qty: 1, listPriceCentimes: 10000, discountBp: 250, unitPriceCentimes: 9750 }],
+    });
+    expect(await screen.findByText('Brouillon enregistré')).toBeInTheDocument();
   });
 
   it('Mes clients: own customers only; a new order with + and Envoyer au bureau (create then submit)', async () => {
