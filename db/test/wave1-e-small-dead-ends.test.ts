@@ -269,6 +269,61 @@ describe('first-use transactions and role scope', () => {
       .toEqual([{ employee_id: linked[0]!.id }]);
   });
 
+  it.skipIf(!process.env.TEST_DATABASE_URL).each([true, false])('reactivation and first Moi leave one active employee, HR first = %s', async (hrFirst) => {
+    const company = await seedCompany(t, 'Réactivation');
+    const owner = as(company, 'owner'), member = as(company, 'production');
+    const project = await val<string>(owner, "SELECT app.create_project('Projet','test/p.jpg') AS v");
+    const save = 'SELECT app.save_employee($1::jsonb) AS v';
+    const original = await val<string>(owner, save, [{
+      user_id: member.userId, display_name: 'Fiche RH', face_photo_path: 'placeholder:face',
+    }]);
+    await val(owner, save, [{ id: original, active: false }]);
+    const restore = { who: owner, sql: save, args: [{ id: original, active: true }] };
+    const self = { who: member, sql: logSelf, args: [project] };
+    if (hrFirst) {
+      await overlapping(restore, self);
+    } else {
+      await expect(overlapping(self, restore)).rejects.toThrow('employee_already_active');
+    }
+    await val(member, logSelf, [project]);
+    const active = await t.db.query<{ id: string; timesheet_provisional: boolean }>(
+      'SELECT id, timesheet_provisional FROM employees WHERE company_id=$1 AND user_id=$2 AND active',
+      [member.companyId, member.userId]);
+    expect(active).toHaveLength(1);
+    expect(active[0]!.timesheet_provisional).toBe(!hrFirst);
+    expect(active[0]!.id === original).toBe(hrFirst);
+    expect(await t.db.query('SELECT employee_id FROM timesheet_lines WHERE project_id=$1', [project]))
+      .toEqual([{ employee_id: active[0]!.id }, { employee_id: active[0]!.id }]);
+  });
+
+  it('tasks.manage sees only self and employees assigned to managed projects, with or without timesheets.log', async () => {
+    const company = await seedCompany(t, 'Visibilité des équipes');
+    const owner = as(company, 'owner'), member = as(company, 'checker');
+    const role = await val<string>(owner, "SELECT app.create_role('Gestion des tâches') AS v");
+    const permissions = (codes: string[]) => val(owner, 'SELECT app.set_role_permissions($1,$2::text[]) AS v', [role, codes]);
+    await permissions(['tasks.manage', 'timesheets.log']);
+    await val(owner, 'SELECT app.set_member_role($1,$2) AS v', [member.userId, role]);
+    const worker = (name: string, userId?: string) => val<string>(owner, 'SELECT app.save_employee($1::jsonb) AS v', [{
+      display_name: name, face_photo_path: 'placeholder:face', user_id: userId,
+    }]);
+    const self = await worker('Moi', member.userId);
+    const report = await worker('Équipe');
+    const unassigned = await worker('Sans projet');
+    const faces = async () => (await t.asUser(member, (q) => q<{ id: string }>('SELECT id FROM app.list_employee_faces()'))).map(e => e.id).sort();
+    expect(await faces()).toEqual([self]);
+    await permissions(['tasks.manage']);
+    expect(await faces()).toEqual([self]);
+    const project = await val<string>(owner, "SELECT app.create_project('Projet','test/p.jpg') AS v");
+    await t.db.query('UPDATE projects SET manager_user_id=$1 WHERE id=$2', [member.userId, project]);
+    const task = await val<string>(owner, "SELECT app.task_create_once(gen_random_uuid(),$1,'Tâche',NULL,'{}') AS v", [project]);
+    await t.db.query('INSERT INTO project_task_assignees(company_id,task_id,employee_id) VALUES ($1,$2,$3)', [member.companyId, task, report]);
+    expect(await faces()).toEqual([self, report].sort());
+    await permissions(['tasks.manage', 'timesheets.log']);
+    expect(await faces()).toEqual([self, report].sort());
+    await permissions(['tasks.manage', 'timesheets.log', 'employees.view']);
+    expect(await faces()).toEqual([self, report, unassigned].sort());
+  });
+
   it('limits faces to the self-logger and project assignments, preserves old lines when HR links a real worker, and posts no cost', async () => {
     const company = await seedCompany(t, 'Self logger');
     const owner = as(company, 'owner'), member = as(company, 'checker');

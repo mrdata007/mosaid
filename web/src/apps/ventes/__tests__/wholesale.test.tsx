@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport } from '../../../api/transport';
+import { fixture, fixtureTransport, type Transport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -19,7 +19,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { DEMO_CUSTOMERS, DEMO_UNITS, salesServer } from '../fixtures';
 import { productsServer } from '../produits.fixtures';
-import { CARTON, LIST_ID, TABLE, TABLE_CARTON_CODE, wholesaleServer } from '../wholesale/fixtures';
+import { CARTON, LIST_ID, RULE_ID, TABLE, TABLE_CARTON_CODE, TABLE_UNIT_CODE, wholesaleServer } from '../wholesale/fixtures';
 import { packagingCells, unitOptionsFor, factorText, type ItemPackaging } from '../wholesale/packaging';
 import { applyProposal, discountAllLines, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
 import { priceListInput, priceListsPage, validityText } from '../wholesale/pricelists';
@@ -51,10 +51,28 @@ function renderAt(path: string, permissions = SELLER, ownLimitBp?: number) {
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, user: userEvent.setup(), ws, sales, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, user: userEvent.setup(), ws, sales, transport, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
-const line = (patch: Partial<PricedLine> = {}): PricedLine => ({ item: { value: 'i1' }, qty: '3', unitId: 'u2', price: '', discount: '', priceRuleId: null, pricedKey: null, typed: false, proposal: null, ...patch });
+const line = (patch: Partial<PricedLine> = {}): PricedLine => ({ item: { value: 'i1' }, qty: '3', unitId: 'u2', price: '', discount: '', priceRuleId: null, pricedKey: null, priceEdited: false, discountEdited: false, proposal: null, ...patch });
+
+function delayPriceResponse(transport: Transport) {
+  let release!: () => void;
+  let requested!: (body: unknown) => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  const proposal = new Promise<unknown>((resolve) => { requested = resolve; });
+  const post = transport.post.bind(transport);
+  transport.post = async (...args) => {
+    const answer = await post(...args);
+    if (args[0].endsWith('/prices.for_line')) {
+      requested(answer.body);
+      await pending;
+    }
+    return answer;
+  };
+  return { proposal, release };
+}
+
 const proposal = (patch: Partial<Proposal> = {}): Proposal => ({
   itemId: 'i1',
   unitId: 'u2',
@@ -104,18 +122,25 @@ describe('pricing (pure)', () => {
   it('the proposal fills list price, Rem.% and rule; the net sent uses the server rounding', () => {
     const l = line();
     const out = applyProposal(l, pricingKey('c1', l)!, proposal());
-    expect(out).toMatchObject({ price: '1000,00', discount: '10', priceRuleId: 'r1', typed: false, proposal: { netCentimes: 90000 } });
+    expect(out).toMatchObject({ price: '1000,00', discount: '10', priceRuleId: 'r1', priceEdited: false, discountEdited: false, proposal: { netCentimes: 90000 } });
     expect(lineMoney(out)).toEqual({ net: 90000, listPriceCentimes: 100000, discountBp: 1000, priceRuleId: 'r1' });
   });
 
-  it('a typed price stays when only the customer changed; an item / unit / qty change replaces it', () => {
-    const l = line({ price: '850,00', typed: true, pricedKey: pricingKey('c1', line()) });
+  it('a typed price survives a new customer or quantity and stays independent of the rule', () => {
+    const l = line({ price: '850,00', priceEdited: true, pricedKey: pricingKey('c1', line()) });
     const sameLine = applyProposal(l, pricingKey('c2', l)!, proposal());
     expect(sameLine.price).toBe('850,00');
     expect(sameLine.proposal?.netCentimes).toBe(90000);
     expect(underProposal(sameLine)).toBe('under');
     const otherQty = { ...l, qty: '5' };
-    expect(applyProposal(otherQty, pricingKey('c2', otherQty)!, proposal()).price).toBe('1000,00');
+    expect(applyProposal(otherQty, pricingKey('c2', otherQty)!, proposal())).toMatchObject({ price: '850,00', discount: '', priceRuleId: null });
+  });
+
+  it('a discount entered first uses the proposed list price, while a manually cleared price stays empty', () => {
+    const l = line({ discount: '20', discountEdited: true });
+    const key = pricingKey('c1', l)!;
+    expect(applyProposal(l, key, proposal())).toMatchObject({ price: '1000,00', discount: '20', priceRuleId: null });
+    expect(applyProposal({ ...l, priceEdited: true }, key, proposal())).toMatchObject({ price: '', discount: '20', priceRuleId: null });
   });
 
   it('a line without unit takes the unit the server priced in, and is not asked again', () => {
@@ -196,6 +221,46 @@ describe('price lists (pure)', () => {
 });
 
 describe('screens', () => {
+  it('submits a typed 150 DH and 20% when the 100 DH rule arrives after both edits', async () => {
+    const { user, calls, ws, transport } = renderAt('/a/ventes/devis/new');
+    Object.assign(ws.rules.get(LIST_ID)![0]!, { minQty: '1', fixedPriceCentimes: 10000, discountBp: null });
+    const delayed = delayPriceResponse(transport);
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
+    await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
+    expect(await delayed.proposal).toMatchObject({ data: { lines: [{ priceCentimes: 10000, priceRuleId: RULE_ID }] } });
+    const price = screen.getByRole('textbox', { name: 'Prix unitaire 1' });
+    const discount = screen.getByRole('textbox', { name: 'Rem.% 1' });
+    await user.type(price, '150');
+    await user.type(discount, '20');
+    expect(screen.getByText('Calcul du prix…')).toBeInTheDocument();
+    delayed.release();
+    await waitFor(() => expect(screen.queryByText('Calcul du prix…')).toBeNull());
+    expect(price).toHaveValue('150');
+    expect(discount).toHaveValue('20');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('quotes.create')[0]?.input).toMatchObject({
+      lines: [{ itemId: TABLE.id, listPriceCentimes: 15000, discountBp: 2000, unitPriceCentimes: 12000, priceRuleId: null }],
+    }));
+  });
+
+  it('applies the pending proposal to its line when a preceding line is removed', async () => {
+    const { user, transport } = renderAt('/a/ventes/devis/new');
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('100,00'));
+    const delayed = delayPriceResponse(transport);
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 2' }), `${TABLE_CARTON_CODE}{Enter}`);
+    expect(await delayed.proposal).toMatchObject({ data: { lines: [{ unitId: CARTON.id }] } });
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 1' }));
+    delayed.release();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('1000,00'));
+    expect(screen.getByRole('textbox', { name: 'Rem.% 1' })).toHaveValue('10');
+    expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
+  });
+
   it('quote: a scanned code fills item + carton, the proposal fills Prix unitaire and Rem.% (3 cartons of 10, I-100)', async () => {
     const { user, calls } = renderAt('/a/ventes/devis/new');
     const customer = await screen.findByRole('combobox', { name: 'Client' });

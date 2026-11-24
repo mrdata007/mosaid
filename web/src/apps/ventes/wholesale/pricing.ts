@@ -28,8 +28,9 @@ export interface PricedLine {
   priceRuleId: string | null;
   /** The (customer, item, unit, quantity) the line was last priced for; null = never. */
   pricedKey: string | null;
-  /** The person typed the price or the Rem.% since the last proposal: a customer change keeps it. */
-  typed: boolean;
+  /** Track manual input even when the person clears a field before the first proposal returns. */
+  priceEdited: boolean;
+  discountEdited: boolean;
   proposal: LineProposal | null;
 }
 
@@ -74,8 +75,6 @@ export function pricingKey(customerId: string | null, l: Pick<PricedLine, 'item'
   return `${customerId ?? '-'}|${l.item.value}|${l.unitId ?? '-'}|${qty}`;
 }
 
-const sameLine = (a: string | null, b: string) => a !== null && a.slice(a.indexOf('|')) === b.slice(b.indexOf('|'));
-
 /** The lines the server must price (their index), for this customer. */
 export function linesToPrice(customerId: string | null, lines: readonly PricedLine[]): number[] {
   const out: number[] = [];
@@ -86,29 +85,23 @@ export function linesToPrice(customerId: string | null, lines: readonly PricedLi
   return out;
 }
 
-/**
- * The line after a proposal for `key` arrived. Item / unit / quantity changed (or never priced): the
- * proposal fills Prix unitaire (the list price), Rem.% and the rule. Only the customer changed and the
- * person typed the price: his price stays; the proposal is kept for the orange mark only. The unit the
- * server priced in (the base unit when the line had none) becomes the line's.
- */
+/** Keep the proposal for the limit indicator. Only fill defaults the person has left to the price list. */
 export function applyProposal<L extends PricedLine>(line: L, key: string, p: Proposal): L {
   const proposal: LineProposal = { netCentimes: p.priceCentimes, vatModeSkipped: p.vatModeSkipped };
-  const keepTyped = line.typed && sameLine(line.pricedKey, key);
+  const manual = line.priceEdited || line.discountEdited;
   const unitId = line.unitId ?? p.unitId;
   // the key is re-made with the unit the server answered, so filling the base unit does not ask again
   const pricedKey = line.unitId ? key : key.replace(/\|-\|/, `|${p.unitId}|`);
-  if (keepTyped || p.priceCentimes === null) return { ...line, unitId, pricedKey, proposal };
+  if (p.priceCentimes === null) return { ...line, unitId, pricedKey, proposal };
   const list = p.listPriceCentimes ?? p.priceCentimes;
   return {
     ...line,
     unitId,
     pricedKey,
     proposal,
-    typed: false,
-    price: moneyInput(list),
-    discount: percentInput(p.discountBp),
-    priceRuleId: p.priceRuleId,
+    price: line.priceEdited ? line.price : moneyInput(list),
+    discount: manual ? line.discount : percentInput(p.discountBp),
+    priceRuleId: manual ? null : p.priceRuleId,
   };
 }
 
@@ -130,7 +123,7 @@ export function underProposal(l: PricedLine): 'under' | 'vatSkipped' | null {
 
 /** The Remise button (V-49, "Sur toutes les lignes de commande" only): the % goes on every priced line. */
 export function discountAllLines<L extends PricedLine>(lines: readonly L[], bp: number): L[] {
-  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), typed: true, priceRuleId: null }));
+  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), discountEdited: true, priceRuleId: null }));
 }
 
 /** prices.for_line's limit: 10000 = no limit (the owner). */

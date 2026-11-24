@@ -1,6 +1,6 @@
 // GW2 under the quote lines (LinesDef.extra): when the customer, an item, a unit or a quantity changes, ONE
 // prices.for_line call for the changed lines fills Prix unitaire (the list price), Rem.% and the rule
-// (V-47); a price the person typed stays unless he changes the item, unit or quantity. The person's limit
+// (V-47). Manual prices and discounts stay on their line across proposals. The person's limit
 // is said under the lines; the Remise button (V-49) puts one % on every line ("Sur toutes les lignes de
 // commande" only: Remise globale and Montant fixe are gaps). Loading, error and empty states drawn.
 import { pricesForLine } from '@erp/contract';
@@ -25,7 +25,7 @@ export interface PricedDraft<L extends PricedLine> {
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error' };
 
-export function LinePricing<L extends PricedLine, D extends PricedDraft<L>>({ draft, editable, onChange }: { draft: D; editable: boolean; onChange: (d: D) => void }) {
+export function LinePricing<L extends PricedLine & { key: string }, D extends PricedDraft<L>>({ draft, editable, onChange }: { draft: D; editable: boolean; onChange: (d: D) => void }) {
   const label = useLabel();
   const { t } = useTranslation('ventes');
   const client = useApiClient();
@@ -38,7 +38,7 @@ export function LinePricing<L extends PricedLine, D extends PricedDraft<L>>({ dr
   latest.current = draft;
   const customerId = draft.customer?.value ?? null;
   const todo = editable && canSee ? linesToPrice(customerId, draft.lines) : [];
-  const wanted = todo.map((i) => pricingKey(customerId, draft.lines[i]!)).join(';');
+  const wanted = todo.map((i) => `${draft.lines[i]!.key}:${pricingKey(customerId, draft.lines[i]!)}`).join(';');
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function LinePricing<L extends PricedLine, D extends PricedDraft<L>>({ dr
     let gone = false;
     const asked = todo.map((i) => {
       const l = draft.lines[i]!;
-      return { index: i, key: pricingKey(customerId, l)!, input: { itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! } };
+      return { lineId: l.key, key: pricingKey(customerId, l)!, input: { itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! } };
     });
     setState({ kind: 'loading' });
     // a short pause: typing a quantity "12" asks once, not for "1" then "12"
@@ -58,11 +58,11 @@ export function LinePricing<L extends PricedLine, D extends PricedDraft<L>>({ dr
           setMaxBp(r.maxDiscountBp);
           setState({ kind: 'idle' });
           const now = latest.current;
-          const lines = now.lines.map((l, i) => {
-            const a = asked.find((x) => x.index === i);
-            const p = a ? r.lines[asked.indexOf(a)] : undefined;
-            // the line changed again meanwhile: its own call comes next
-            return a && p && pricingKey(now.customer?.value ?? null, l) === a.key ? applyProposal(l, a.key, p) : l;
+          const byLine = new Map(asked.map((a, i) => [a.lineId, { key: a.key, proposal: r.lines[i] }]));
+          const lines = now.lines.map((l) => {
+            const answer = byLine.get(l.key);
+            return answer?.proposal && pricingKey(now.customer?.value ?? null, l) === answer.key
+              ? applyProposal(l, answer.key, answer.proposal) : l;
           });
           onChange({ ...now, lines });
         })

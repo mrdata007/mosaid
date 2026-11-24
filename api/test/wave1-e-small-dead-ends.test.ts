@@ -99,6 +99,27 @@ describe('Wave 1 Group E API flows', () => {
     expect(list.body.data?.totals.minutes).toBe(210);
   });
 
+  it('HR receives a conflict when reactivating the original employee after the first Moi entry', async () => {
+    const owner = tok(L, 'owner'), member = tok(L, 'production');
+    const created = await op<{ id: string }>('workers.save', owner, {
+      displayName: 'Fiche RH', facePhotoPath: 'placeholder:face',
+    });
+    expect(created.status).toBe(200);
+    const id = created.body.data!.id;
+    expect((await op('employees.save', owner, { id, userId: L.co.userIds.production })).status).toBe(200);
+    expect((await op('workers.save', owner, { id, active: false })).status).toBe(200);
+    const project = await op<{ id: string }>('projects.create', owner, { clientEventId: randomUUID(), name: 'Réactivation RH' });
+    expect(project.status).toBe(200);
+    const log = () => op('timesheets.log', member, {
+      clientEventId: randomUUID(), employeeId: null, projectId: project.body.data!.id,
+      workDate: '2026-03-03', minutes: 30, note: 'Moi',
+    });
+    expect((await log()).status).toBe(200);
+    expect(await op('workers.save', owner, { id, active: true }))
+      .toMatchObject({ status: 409, body: { code: 'employee_already_active' } });
+    expect((await log()).status).toBe(200);
+  });
+
   it('BUG-020: customer cash payment works with 0 registers for Finance and Ventes and updates dashboard cashCentimes', async () => {
     const fin = tok(L, 'finance');
     const ventes = tok(L, 'ventes');

@@ -3,6 +3,10 @@ ALTER TABLE public.employees
   ADD COLUMN timesheet_provisional boolean NOT NULL DEFAULT false,
   ADD COLUMN hourly_cost_pending boolean NOT NULL DEFAULT false;
 
+-- Archived employee records keep their member link for historical timesheets.
+CREATE UNIQUE INDEX employees_one_active_per_member ON public.employees (company_id, user_id)
+  WHERE active AND user_id IS NOT NULL;
+
 -- Both callers take this lock before looking up the member's active employee.
 CREATE FUNCTION app._lock_employee_link(p_user uuid) RETURNS void
   LANGUAGE sql VOLATILE SET search_path = app, public, pg_temp AS $$
@@ -18,25 +22,38 @@ CREATE FUNCTION app.save_employee(p jsonb) RETURNS uuid
   DECLARE
     c uuid := app.current_company_id();
     member_id uuid;
-    provisional_id uuid;
     employee_id uuid;
+    previous_member uuid;
+    was_active boolean;
+    other_id uuid;
+    other_is_provisional boolean;
   BEGIN
     PERFORM app.require_permission('employees.edit');
-    member_id := app._j_uuid(p, 'user_id');
     employee_id := app._j_uuid(p, 'id');
-    IF member_id IS NOT NULL AND coalesce(app._j_bool(p, 'active'), true) THEN
+    IF employee_id IS NOT NULL AND (p ? 'user_id' OR p ? 'active') THEN
+      SELECT e.user_id, e.active INTO previous_member, was_active
+        FROM public.employees e WHERE e.company_id = c AND e.id = employee_id;
+      IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+    END IF;
+    member_id := CASE WHEN p ? 'user_id' THEN app._j_uuid(p, 'user_id') ELSE previous_member END;
+    IF member_id IS NOT NULL AND coalesce(app._j_bool(p, 'active'), was_active, true) THEN
       PERFORM app._lock_employee_link(member_id);
-      SELECT e.id INTO provisional_id FROM public.employees e
-       WHERE e.company_id = c AND e.user_id = member_id AND e.active AND e.timesheet_provisional;
-      IF provisional_id IS NOT NULL THEN
+      SELECT e.id, e.timesheet_provisional INTO other_id, other_is_provisional
+        FROM public.employees e WHERE e.company_id = c AND e.user_id = member_id AND e.active
+          AND e.id IS DISTINCT FROM employee_id;
+      IF FOUND THEN
+        -- Reactivation must never retire the employee that currently owns the member's timesheets.
+        IF was_active IS FALSE OR NOT other_is_provisional THEN
+          RAISE EXCEPTION 'employee_already_active';
+        END IF;
         IF employee_id IS NULL THEN
           -- HR is filling in the person already referenced by the original timesheet.
-          p := p || jsonb_build_object('id', provisional_id);
+          p := p || jsonb_build_object('id', other_id);
           IF p->>'face_photo_path' = 'placeholder:face' THEN p := p - 'face_photo_path'; END IF;
-        ELSIF employee_id <> provisional_id THEN
+        ELSE
           -- Keep historical lines and self-read access when HR links an existing HR record.
           UPDATE public.employees SET active = false, timesheet_provisional = false
-           WHERE company_id = c AND id = provisional_id;
+           WHERE company_id = c AND id = other_id;
         END IF;
       END IF;
     END IF;
@@ -141,8 +158,8 @@ CREATE OR REPLACE FUNCTION app.employee_cards() RETURNS TABLE (id uuid, display_
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
     SELECT e.id, e.display_name, e.face_photo_path FROM public.employees e
      WHERE e.company_id = app.current_company_id() AND (
-       NOT app.has_permission('timesheets.log')
-       OR (SELECT app.has_any_permission_or_worker(ARRAY['employees.view','production.manage','attendance.draft','tasks.manage']))
+       NOT (SELECT app.has_any_permission(ARRAY['timesheets.log','tasks.manage']))
+       OR (SELECT app.has_any_permission_or_worker(ARRAY['employees.view','production.manage','attendance.draft']))
        OR EXISTS (SELECT 1 FROM public.users u WHERE u.id = app.current_user_id() AND u.is_shop_account)
        OR e.user_id = app.current_user_id()
        OR EXISTS (SELECT 1 FROM public.project_task_assignees a
