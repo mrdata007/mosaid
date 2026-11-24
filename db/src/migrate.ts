@@ -86,17 +86,24 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
       '20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
       '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0',
     ] },
-    '0327': { name: 'cgi_settlement_math', current: 'f1c1ae6b3a1cc8fef19447c38af8daac5fca1b7a2a8783e34f252038ef9e95ca', previous: [
+    '0327': { name: 'cgi_settlement_math', current: '763c6540d76f1bb08f8601fc015b7f423f6bb4caf6fdeee3c045bb521640281e', previous: [
       'a1c69036e1ff2aca1a1047cd4c2e7209c92da43732edd6e6917f29551221ff2e',
       'aaf25821c8ff9d11f8161764604c43fcf5e38136ab1d012add212c12cd5eebd5',
+      '79c4a6bb477408f7998621a98b31ecf5946b18354bbf1d91bdfde68069e2d8e9',
+      'f1c1ae6b3a1cc8fef19447c38af8daac5fca1b7a2a8783e34f252038ef9e95ca',
     ] },
-    '0328': { name: 'locked_payment_settlement', current: '3bc481722d978a54618ed1404100c15c5156ebf425b94000afee61fd7dd5a6b1', previous: [
+    '0328': { name: 'locked_payment_settlement', current: 'dcb953b664180213c3c6c9875f00b2e9de6276fc98cd3781a04f2b0e56181716', previous: [
       '5b474e9cfd278b78342cfefed05b06ea664b8774b2feeffdf1bf87388dc4b931',
       '39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f',
+      '509f766d7fe3a9e534b2a478251fea94389ea332220080d29bb909cbe2a0ab96',
+      '3bc481722d978a54618ed1404100c15c5156ebf425b94000afee61fd7dd5a6b1',
     ] },
-    '0329': { name: 'settlement_journals_and_vat', current: 'b3f378ffaa68844adc6b2c672b641e867d3ea1189b408517cbfb03a471997989', previous: [
+    '0329': { name: 'settlement_journals_and_vat', current: '296dcdacff18f116bc3f3a90673ff0bb271c06ffd9c799026ce962bc3b0f16bd', previous: [
       '91c9442e24ec12f32775cc069d4c5c1dab6881cf25584fa9347256aa137d14a3',
       'b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8',
+      '637b0f8117a1272f83431e7df044d79c780e6c42193ba6c5fd78a6e003ebb410',
+      'f6f14122ea4ec5ec0ebfcb7af3a2dd82b5cb8ee7fd23091eb1699a9a74ee6b7d',
+      'b3f378ffaa68844adc6b2c672b641e867d3ea1189b408517cbfb03a471997989',
     ] },
   };
   const superseded = new Map<string, string>();

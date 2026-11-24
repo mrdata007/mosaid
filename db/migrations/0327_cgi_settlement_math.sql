@@ -23,6 +23,52 @@ BEGIN
   RETURN parts;
 END $$;
 
+-- Shared by settlement and the upgrade of original, immutable allocation evidence.
+CREATE OR REPLACE FUNCTION app._cgi_art193(p_method text,p_total bigint,p_proof jsonb) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+  SELECT p_method='cash' AND p_total>=2000000 AND NOT (
+    nullif(btrim(p_proof->>'exception_reference'),'') IS NOT NULL AND
+    (coalesce(p_proof->>'cash_exception' IN ('RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE'),false) OR
+     (coalesce(p_proof->>'cash_exception'='RAW_AGRI',false) AND NOT coalesce((p_proof->>'between_traders')::boolean,false))))
+$$;
+ALTER FUNCTION app._cgi_art193(text,bigint,jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_art193(text,bigint,jsonb) FROM PUBLIC;
+
+-- The rate recorded as evidence is independent of whether a withholding was declared.
+CREATE OR REPLACE FUNCTION app._cgi_ras_rate(p_terms jsonb,p_total bigint,p_service bigint,p_arf boolean) RETURNS integer
+LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
+DECLARE buyer text:=p_terms->>'buyer_kind'; seller text:=p_terms->>'seller_kind';
+  pay_day date:=(p_terms->>'paid_on')::date; turnover bigint:=(p_terms->>'turnover_centimes')::bigint;
+  small boolean; threshold bigint; rate integer:=0;
+BEGIN
+  small := p_total<=500000 AND p_service<=5000000;
+  threshold := CASE WHEN pay_day>=DATE '2028-01-01' THEN 20000000000 WHEN pay_day>=DATE '2027-01-01' THEN 35000000000
+                    WHEN pay_day>=DATE '2026-07-01' THEN 50000000000 END;
+  IF p_terms->>'operation'='EQUIPMENT_WORKS' AND NOT p_arf AND buyer<>'OTHER' AND seller<>'OTHER'
+     AND NOT (buyer='PUBLIC_ENTITY' AND coalesce((p_terms->>'public_procurement')::boolean,true)) THEN
+    rate := 10000;
+  ELSIF p_terms->>'operation'='LISTED_SERVICE' AND NOT small AND seller<>'OTHER' AND buyer<>'OTHER' THEN
+    IF buyer='PUBLIC_ENTITY' THEN rate:=7500;
+    ELSIF seller='INDIVIDUAL_SUPPLIER' OR (threshold IS NOT NULL AND (buyer IN ('CREDIT_INSTITUTION','INSURER') OR turnover>=threshold)) THEN
+      rate:=CASE WHEN p_arf THEN 7500 ELSE 10000 END;
+    ELSIF threshold IS NOT NULL AND buyer IN ('PRIVATE_ASSUJETTI','LARGE_CORP_ASSUJETTI') AND turnover IS NULL THEN
+      -- Without the last closed turnover the rate is unknown: refused when required, null as evidence.
+      RETURN NULL;
+    END IF;
+  END IF;
+  RETURN rate;
+END $$;
+ALTER FUNCTION app._cgi_ras_rate(jsonb,bigint,bigint,boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_ras_rate(jsonb,bigint,bigint,boolean) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION app._cgi_cash_eligible(p_gross bigint,p_history jsonb) RETURNS bigint
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+  SELECT least(p_gross,greatest(0,500000-coalesce((p_history->>'cash_today')::bigint,0)),
+                       greatest(0,5000000-coalesce((p_history->>'cash_month')::bigint,0)))
+$$;
+ALTER FUNCTION app._cgi_cash_eligible(bigint,jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_cash_eligible(bigint,jsonb) FROM PUBLIC;
+
 -- Only the allocation writer constructs these inputs. This pure function is also the
 -- entry point for the CI comparison with fiscal/cgi_firewall.py.
 CREATE OR REPLACE FUNCTION app._cgi_settlement(p_lines jsonb,p_terms jsonb,p_history jsonb,p_gross bigint)
@@ -35,9 +81,7 @@ DECLARE
   pay_day date := (p_terms->>'paid_on')::date;
   arf boolean; documented boolean := nullif(btrim(p_terms->>'exception_reference'),'') IS NOT NULL;
   exception text := p_terms->>'cash_exception'; op text := p_terms->>'operation';
-  buyer text := p_terms->>'buyer_kind'; seller text := p_terms->>'seller_kind';
-  turnover bigint := (p_terms->>'turnover_centimes')::bigint; threshold bigint;
-  small boolean; service bigint := coalesce((p_history->>'service_month')::bigint,0); cash_counted boolean;
+  service bigint := coalesce((p_history->>'service_month')::bigint,0); cash_counted boolean;
   before_gross bigint[]; after_gross bigint[]; allowed_gross bigint[]; i integer;
   old_vat bigint; new_vat bigint; allowed_vat bigint; portion bigint; vat bigint; denied bigint;
   settled_vat bigint := 0; recovered bigint := 0; cash_lost bigint := 0; excluded bigint := 0; non_deductible bigint := 0;
@@ -45,7 +89,7 @@ DECLARE
   shares jsonb := '[]'; errors text[] := '{}'; l jsonb;
   -- The ledger switch gates both rules. Off: Art. 193 is a warning and RAS is evidence only
   -- (nothing withheld unless the user declares a withholding, so net = paid).
-  ras_required boolean := coalesce((p_terms->>'enforce_ras')::boolean,true); art_193 boolean := false; ras_due_bp integer; rate_unknown boolean := false;
+  ras_required boolean := coalesce((p_terms->>'enforce_ras')::boolean,true); art_193 boolean := false; ras_due_bp integer;
 BEGIN
   SELECT array_agg((x->>'gross')::bigint ORDER BY n),array_agg((x->>'vat')::bigint ORDER BY n),sum((x->>'gross')::bigint)
   INTO weights,taxes,total FROM jsonb_array_elements(p_lines) WITH ORDINALITY AS a(x,n);
@@ -53,34 +97,18 @@ BEGIN
     RAISE EXCEPTION 'over_allocated';
   END IF;
   SELECT c.status='valid' INTO arf FROM app.supplier_tax_certificate((p_terms->>'arf_issued_on')::date,pay_day) c;
-  art_193 := cash AND coalesce((p_terms->>'document_total')::bigint,total)>=2000000 AND NOT (documented AND
-      (coalesce(exception IN ('RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE'),false) OR
-       (coalesce(exception='RAW_AGRI',false) AND NOT coalesce((p_terms->>'between_traders')::boolean,false))));
+  art_193 := app._cgi_art193(p_terms->>'method',coalesce((p_terms->>'document_total')::bigint,total),p_terms);
   IF coalesce((p_terms->>'enforce_art_193')::boolean,true) AND art_193 THEN
     errors := array_append(errors,'seller_cash_art_193');
   END IF;
   cash_counted := cash AND purchase AND NOT (documented AND coalesce(exception='RAW_AGRI',false));
   IF cash_counted THEN
-    eligible := least(p_gross,greatest(0,500000-coalesce((p_history->>'cash_today')::bigint,0)),
-                              greatest(0,5000000-coalesce((p_history->>'cash_month')::bigint,0)));
+    eligible := app._cgi_cash_eligible(p_gross,p_history);
   END IF;
   IF op='LISTED_SERVICE' AND NOT coalesce((p_history->>'service_registered')::boolean,false) THEN service:=service+coalesce((p_terms->>'document_total')::bigint,total); END IF;
-  small := coalesce((p_terms->>'document_total')::bigint,total)<=500000 AND service<=5000000;
-  threshold := CASE WHEN pay_day>=DATE '2028-01-01' THEN 20000000000 WHEN pay_day>=DATE '2027-01-01' THEN 35000000000
-                    WHEN pay_day>=DATE '2026-07-01' THEN 50000000000 END;
-  IF op='EQUIPMENT_WORKS' AND NOT arf AND buyer<>'OTHER' AND seller<>'OTHER'
-     AND NOT (buyer='PUBLIC_ENTITY' AND coalesce((p_terms->>'public_procurement')::boolean,true)) THEN
-    rate := 10000;
-  ELSIF op='LISTED_SERVICE' AND NOT small AND seller<>'OTHER' AND buyer<>'OTHER' THEN
-    IF buyer='PUBLIC_ENTITY' THEN rate:=7500;
-    ELSIF seller='INDIVIDUAL_SUPPLIER' OR (threshold IS NOT NULL AND (buyer IN ('CREDIT_INSTITUTION','INSURER') OR turnover>=threshold)) THEN
-      rate:=CASE WHEN arf THEN 7500 ELSE 10000 END;
-    ELSIF threshold IS NOT NULL AND buyer IN ('PRIVATE_ASSUJETTI','LARGE_CORP_ASSUJETTI') AND turnover IS NULL THEN
-      -- Without the last closed turnover the rate is unknown: refused when required, null as evidence.
-      IF ras_required THEN errors:=array_append(errors,'last_closed_turnover_ht_required'); ELSE rate_unknown:=true; END IF;
-    END IF;
-  END IF;
-  ras_due_bp := CASE WHEN rate_unknown THEN NULL ELSE rate END;
+  ras_due_bp:=app._cgi_ras_rate(p_terms,coalesce((p_terms->>'document_total')::bigint,total),service,arf);
+  IF ras_due_bp IS NULL AND ras_required THEN errors:=array_append(errors,'last_closed_turnover_ht_required'); END IF;
+  rate:=coalesce(ras_due_bp,0);
   IF NOT ras_required THEN rate := 0; END IF;
   IF cardinality(errors)>0 THEN RETURN jsonb_build_object('status','BLOCKED','errors',errors); END IF;
 
