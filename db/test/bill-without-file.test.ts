@@ -143,6 +143,19 @@ describe('the Checker gate', () => {
     expect((await bill(id)).status).toBe('confirmed');
   });
 
+  it('requires a fresh approval when the attachment arrives after the manual bill was approved', async () => {
+    const id = await propose(c.as('achats'), randomUUID(), null, header('G-attached'), lines());
+    const original = await requestCheck(id);
+    await decide(original, true);
+    await attach(id, await file(c));
+    await expect(confirm(id)).rejects.toThrow('check_required');
+    const attached = await requestCheck(id);
+    expect(attached).not.toBe(original);
+    await decide(attached, true);
+    await confirm(id);
+    expect((await bill(id)).status).toBe('confirmed');
+  });
+
   it('back to the approved content -> the old approval counts again (same hash)', async () => {
     const id = await propose(c.as('achats'), randomUUID(), null, header('G-3'), lines());
     await decide(await requestCheck(id), true);
