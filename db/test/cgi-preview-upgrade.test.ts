@@ -67,6 +67,16 @@ it.each([
     });
   });
 
+it('adds only posted VAT account history to the fully migrated #9 release', { timeout: 120_000 }, async () => {
+  await fromPreview('10fe1e1f2bfc8e64a7b4dcec932a20bef110e8da', async db => {
+    const existing = () => db.db.query("SELECT * FROM schema_migrations WHERE version <> '0331' ORDER BY version");
+    const before = await existing();
+    expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual(['0331']);
+    expect(await existing()).toEqual(before);
+    expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual([]);
+  });
+});
+
 it('preserves attached PO bills, legal reviews and credit reasons when upgrading Wave 1 main', { timeout: 120_000 }, async () => {
   await fromPreview('21c077eb29816261d074849f988901e02f06fbba', async db => {
     const c = await seedInvoicing(db, 'Vérification fournisseur');
