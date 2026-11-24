@@ -202,11 +202,12 @@ function bill(n: number, p: Partial<DemoBill> & Pick<DemoBill, 'status'>): DemoB
     creditCentimes: null,
     payments: [],
     madeWithoutFile: false,
+    fromPurchaseOrder: false,
     fileCheck: null,
     lines:
       total === null
         ? [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: null, vatCentimes: null, vatRateBp: 2000 }]
-        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total - (vat ?? 0), vatCentimes: vat, vatRateBp: 2000 }],
+        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total, vatCentimes: vat, vatRateBp: 2000 }],
     ...p,
   };
 }
@@ -473,7 +474,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
   };
 
   const billRow = (b: DemoBill): OpOutput<typeof billsList>['rows'][number] => {
-    const { checkReason: _c, photoPath: _p, creditCentimes: _r, payments: _y, madeWithoutFile: _m, fileCheck: _f, lines: _l, ...r } = b;
+    const { checkReason: _c, photoPath: _p, creditCentimes: _r, payments: _y, madeWithoutFile: _m, fromPurchaseOrder: _po, fileCheck: _f, lines: _l, ...r } = b;
     return r;
   };
   const billHash = (b: DemoBill) => JSON.stringify([b.supplierId, b.supplierRef, b.invoiceDate, b.dueDate, b.totalCentimes, b.vatCentimes, b.lines, b.photoPath]);
@@ -554,6 +555,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
             photoPath: i.fileId ? `file:${i.fileId}` : null,
             withoutFile: i.fileId === null,
             madeWithoutFile: i.fileId === null,
+            fromPurchaseOrder: i.purchaseOrderId != null,
             lines: i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null })),
           });
           bills.set(b.id, b);
@@ -595,6 +597,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
         attached.push(i.fileId);
         b.photoPath = `file:${i.fileId}`;
         b.withoutFile = false;
+        if (b.fromPurchaseOrder && b.fileCheck?.status === 'waiting') b.fileCheck = null;
+        else if (b.fileCheck) b.fileCheck = { ...b.fileCheck, matchesCurrent: false };
         return data({ id: b.id });
       },
     },
@@ -604,7 +608,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof billsRequestCheck>;
         const b = bills.get(i.billId);
         if (!b) return fail(404, 'not_found');
-        if (!b.madeWithoutFile) return fail(400, 'invalid_event');
+        if (!b.withoutFile && (!b.madeWithoutFile || b.fromPurchaseOrder)) return fail(400, 'invalid_event');
         if (b.status !== 'proposed' && b.status !== 'needs_check') return fail(409, 'already_decided');
         if (b.fileCheck?.status === 'waiting' && b.fileCheck.matchesCurrent) return data({ checkId: b.fileCheck.checkId });
         b.fileCheck = { ...check('waiting'), checkId: id('8017', 10 + ++seq) };
@@ -620,7 +624,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
           const b = bills.get(i.billId);
           if (!b) return fail(404, 'not_found');
           if (b.status !== 'proposed') return fail(409, 'already_decided');
-          if (b.madeWithoutFile && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
+          if ((b.withoutFile || (b.madeWithoutFile && !b.fromPurchaseOrder)) && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
           b.status = 'confirmed';
           b.number = 10 + seq;
           b.year = 2026;

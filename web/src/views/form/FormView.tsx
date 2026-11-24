@@ -487,7 +487,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 <>
                   {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />}
                   <dl className="o-totals">
-                    {(def.totals?.(rec) ?? []).map((x, i) => (
+                    {(def.totals?.(rec, current) ?? []).map((x, i) => (
                       <div key={`${x.labelKey}-${i}`} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
                         <dt>{x.text ?? label(x.labelKey)}</dt>
                         <dd>

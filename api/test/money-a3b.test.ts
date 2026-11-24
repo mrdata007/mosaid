@@ -212,6 +212,21 @@ describe('Checker: checks.get, and the self-approval guard', () => {
     ).id;
   const ask = async (bill: string, role: Role) => (await data<{ checkId: string }>('bills.request_check', tok(L, role), { billId: bill })).checkId;
 
+  it('confirms a hand-entered bill created with its registered PDF without requesting a Checker review', async () => {
+    const fileId = randomUUID();
+    const buyer = tok(L, 'achats');
+    await t.asUser(L.as('achats'), (q) => q("SELECT app.register_file($1, 'document', 'application/pdf', 1000, $2)", [fileId, 'a'.repeat(64)]));
+    const { id } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), fileId, kind: 'invoice',
+      header: { supplierId: L.p.supplier, supplierRef: 'MANUAL-PDF', invoiceDate: '2026-01-10', totalCentimes: 12000, vatCentimes: 2000 },
+      lines: [{ description: 'Pose', qty: 1, lineTotalCentimes: 12000, vatCentimes: 2000, vatRateBp: 2000 }],
+    });
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: id });
+    expect(await data('bills.get', buyer, { billId: id })).toMatchObject({
+      status: 'confirmed', photoPath: `file:${fileId}`, madeWithoutFile: false, fromPurchaseOrder: false, fileCheck: null,
+    });
+  });
+
   it('the Checker reads the bill only through checks.get: bills.get / bills.list / purchase_orders.list -> 403', async () => {
     const bill = await propose('achats', 'CK-1');
     const chk = await ask(bill, 'achats');
