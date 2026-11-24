@@ -107,7 +107,8 @@ describe('L7 customer buttons', () => {
     expect(bs.map((b) => b.id)).toEqual(['quotes', 'sales', 'invoices', 'projects']);
     for (const b of bs) {
       expect(b.inert).toBeUndefined();
-      expect(facet(b.to).search).toEqual([{ field: 'customer', text: 'Atlas' }]);
+      expect(facet(b.to).search).toEqual(b.id === 'invoices' ? [{ field: 'customerId', text: 'c' }] : [{ field: 'customer', text: 'Atlas' }]);
+      if (b.id === 'invoices') expect(facet(b.to).filters).toEqual(['posted']);
     }
     expect(bs.map((b) => b.to!.split('?')[0])).toEqual(['/a/ventes/devis', '/a/ventes/commandes', '/a/ventes/factures', '/a/projet/projets']);
     // the quotes list's default "Mes devis" is dropped (every quote of the customer)

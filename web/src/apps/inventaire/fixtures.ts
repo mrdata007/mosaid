@@ -630,7 +630,31 @@ export function inventaireServer(opts: InventaireOptions = {}) {
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
           if (i.header?.locationId !== undefined) r.locationId = i.header.locationId ?? INV_LOCATIONS.find((l) => l.isDefault)!.id;
-          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber ?? null, expiryDate: l.expiryDate ?? null }));
+          if (i.lines)
+            r.lines = i.lines.map((l, k) => ({
+              ...(r.lines[k] ?? {
+                position: k + 1,
+                itemId: l.itemId,
+                description: null,
+                unitId: l.unitId ?? invUnitId(itemOf(l.itemId)?.unit ?? 1),
+                qty: dec(l.qty),
+                batchNumber: null,
+                expiryDate: null,
+                lineTotalCentimes: null,
+                vatCentimes: null,
+                poLineId: null,
+                overQtyBase: null,
+                openDrafts: [],
+              }),
+              position: k + 1,
+              itemId: l.itemId,
+              unitId: l.unitId,
+              qty: dec(l.qty),
+              batchNumber: l.batchNumber ?? null,
+              expiryDate: l.expiryDate ?? null,
+              lineTotalCentimes: l.lineTotalCentimes ?? null,
+              vatCentimes: l.vatCentimes ?? null,
+            }));
           r.needsCheck = false;
           return data({ ok: true });
         });

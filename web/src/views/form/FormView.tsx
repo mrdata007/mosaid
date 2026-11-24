@@ -73,9 +73,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const navigate = useNavigate();
   const location = useLocation();
   const base = useMemo(() => def.toDraft(rec), [def, rec]);
+  const defaults = def.useDefaults?.(rec) ?? null;
+  const resolvedBase = useMemo(() => (defaults ? { ...(base as Record<string, unknown>), ...(defaults as Record<string, unknown>) } : base), [base, defaults]);
   // null = untouched; a new record may start from what the screen before handed over (def.prefill): then it is a draft not yet saved
   const [draft, setDraft] = useState<unknown>(() => (isNew && def.prefill ? def.prefill(location.state, def.toDraft(null)) : null));
-  const current = draft ?? base;
+  const current = draft ?? resolvedBase;
   const dirty = draft !== null;
   // the leave guard reads this at navigation time (state updates land a render later)
   const dirtyRef = useRef(draft !== null);

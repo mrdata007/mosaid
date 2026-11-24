@@ -33,7 +33,16 @@ export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
  * is answered here too, without the pack's codes while the pack is off (as the server does).
  */
 export function companyServer(
-  init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean; isOwner?: boolean; constructionPack?: boolean; permissions?: string[]; recoveryEmail?: string | null } = {},
+  init: {
+    lockConfirmedOrders?: boolean;
+    pricesIncludeVat?: boolean;
+    invoicingLive?: boolean;
+    invoicingStatus?: OpOutput<typeof meCompany>['invoicingStatus'];
+    isOwner?: boolean;
+    constructionPack?: boolean;
+    permissions?: string[];
+    recoveryEmail?: string | null;
+  } = {},
 ): FixtureEntry[] {
   const state = {
     lockConfirmedOrders: init.lockConfirmedOrders ?? false,
@@ -60,7 +69,17 @@ export function companyServer(
       },
     },
     fixture(noticesMine, []),
-    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: state.invoicingLive, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: state.format, isOwner, constructionPack: state.constructionPack })),
+    fixture(meCompany, () => ({
+      id: DEMO_COMPANY_ID,
+      name: 'Atelier Démo',
+      invoicingLive: state.invoicingLive,
+      pricesIncludeVat: init.pricesIncludeVat ?? false,
+      lockConfirmedOrders: state.lockConfirmedOrders,
+      invoiceNumberFormat: state.format,
+      isOwner,
+      constructionPack: state.constructionPack,
+      ...(init.invoicingStatus ? { invoicingStatus: init.invoicingStatus } : {}),
+    })),
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;
       return { ok: true as const };
