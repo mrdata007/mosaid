@@ -62,7 +62,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const ids = useId();
   const [text, setText] = useState('');
   const [partner, setPartner] = useState<Partner | null>(null);
-  const f = usePaymentFields('');
+  const f = usePaymentFields('', direction);
   const open = useOpenDocuments(direction, partner?.id ?? '', partner?.name ?? '', partner !== null);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<'partner' | 'allocation' | 'allocTooMuch' | null>(null);

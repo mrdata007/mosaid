@@ -245,7 +245,7 @@ export const PEOPLE_ENTRIES = [
   registerOp(employeesFaces, {
     sql: `SELECT id::text AS id, display_name, face_photo_path FROM app.list_employee_faces()`,
     params: () => [],
-    guard: { anyOf: ['employees.view', 'production.manage', 'attendance.draft', 'production.draft'], allowShop: true },
+    guard: { anyOf: ['employees.view', 'production.manage', 'attendance.draft', 'production.draft', 'tasks.manage', 'timesheets.log'], allowShop: true },
     map: (rows) => rows.map((r) => ({ id: str(r.id), displayName: str(r.display_name), facePhotoPath: str(r.face_photo_path) })),
   }),
   registerOp(employeesList, {

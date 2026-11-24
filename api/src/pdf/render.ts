@@ -17,6 +17,8 @@ export interface PdfLine {
   qty: string;
   /** null: a purchase order line typed as a total (no unit price / rate, A3d): printed as a dash. */
   unitPriceCentimes?: number | null;
+  listPriceCentimes?: number | null;
+  discountBp?: number | null;
   vatRateBp?: number | null;
   htCentimes?: number;
 }
@@ -119,23 +121,39 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     // Lines
     let y = 230;
     const prices = d.totals !== null;
-    const head = prices ? ['Désignation', 'Qté', 'Prix unitaire', 'TVA', 'Montant HT'] : ['Désignation', 'Qté'];
-    const xs = prices ? [40, 300, 350, 440, 490] : [40, 450];
-    const ws = prices ? [255, 45, 85, 45, W - 530] : [400, W - 490];
+    const hasDiscount = prices && d.lines.some((l) => (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined);
+    const head = prices
+      ? hasDiscount
+        ? ['Désignation', 'Qté', 'Prix unitaire', 'Rem. %', 'TVA', 'Montant HT']
+        : ['Désignation', 'Qté', 'Prix unitaire', 'TVA', 'Montant HT']
+      : ['Désignation', 'Qté'];
+    const xs = prices ? (hasDiscount ? [40, 260, 305, 385, 440, 490] : [40, 300, 350, 440, 490]) : [40, 450];
+    const ws = prices ? (hasDiscount ? [215, 40, 75, 50, 45, W - 530] : [255, 45, 85, 45, W - 530]) : [400, W - 490];
     doc.font('Helvetica-Bold').fontSize(9);
     head.forEach((h, i) => doc.text(h, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
     y += 16;
     doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
     doc.font('Helvetica').fontSize(9);
     for (const l of d.lines) {
+      const discounted = (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined;
+      const shownPrice = discounted ? l.listPriceCentimes : l.unitPriceCentimes;
       const cells = prices
-        ? [
-            l.description,
-            qtyFr(l.qty),
-            l.unitPriceCentimes === null ? NONE : money(l.unitPriceCentimes ?? 0),
-            l.vatRateBp === null ? NONE : pct(l.vatRateBp ?? 0),
-            money(l.htCentimes ?? 0),
-          ]
+        ? hasDiscount
+          ? [
+              l.description,
+              qtyFr(l.qty),
+              shownPrice === null ? NONE : money(shownPrice ?? 0),
+              discounted ? pct(l.discountBp!) : NONE,
+              l.vatRateBp === null ? NONE : pct(l.vatRateBp ?? 0),
+              money(l.htCentimes ?? 0),
+            ]
+          : [
+              l.description,
+              qtyFr(l.qty),
+              l.unitPriceCentimes === null ? NONE : money(l.unitPriceCentimes ?? 0),
+              l.vatRateBp === null ? NONE : pct(l.vatRateBp ?? 0),
+              money(l.htCentimes ?? 0),
+            ]
         : [l.description, qtyFr(l.qty)];
       cells.forEach((c, i) => arText(doc, c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
       y += 16;

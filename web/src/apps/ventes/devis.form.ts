@@ -435,7 +435,17 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { labelKey: 'ventes:devisForm.quoteDate', date: r.quoteDate },
       { labelKey: 'ventes:devisForm.validUntil', date: r.validUntil },
     ],
-    lines: (r) => r.lines.map((l) => ({ key: String(l.position), description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    lines: (r) =>
+      r.lines.map((l) => ({
+        key: String(l.position),
+        description: l.description,
+        qty: l.qty,
+        unitPriceCentimes: l.unitPriceCentimes,
+        listPriceCentimes: l.listPriceCentimes ?? null,
+        discountBp: l.discountBp ?? null,
+        vatRateBp: l.vatRateBp,
+        htCentimes: l.htCentimes,
+      })),
     awaitsAnswer: (r) => r.status === 'sent',
   },
   totals: (r) =>

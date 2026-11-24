@@ -345,10 +345,12 @@
     "customer": "الزبون",
     "draftWord": "مسودة",
     "vatRate": "الضريبة على القيمة المضافة {{rate}}%",
+    "discountRate": "{{rate}}%",
     "line": {
       "description": "البيان",
       "qty": "الكمية",
       "price": "ثمن الوحدة",
+      "discount": "خصم %",
       "vat": "الضرائب",
       "ht": "المبلغ دون ضريبة (HT)"
     }

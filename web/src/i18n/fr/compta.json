@@ -125,6 +125,17 @@
     "cashBalance": "Solde des caisses",
     "bankMissing": "Aucun solde bancaire saisi. Demandez au responsable de trésorerie de renseigner le solde du relevé.",
     "bankBalance": "Solde saisi au {{date}}",
+    "setBankBalance": "Saisir le solde bancaire",
+    "updateBankBalance": "Mettre à jour le solde",
+    "bankAccountsLink": "Comptes bancaires",
+    "reconcileLink": "Rapprocher",
+    "bankBalanceDialog": {
+      "title": "Solde bancaire",
+      "date": "Date du relevé",
+      "amount": "Solde (DH)",
+      "save": "Enregistrer",
+      "saved": "Solde bancaire enregistré."
+    },
     "empty": "Rien à montrer ici avec vos droits.",
     "buckets": {
       "due": "Dû",
@@ -398,6 +409,7 @@
       "confirm": "Créer un paiement",
       "method": "Mode de paiement",
       "register": "Caisse",
+      "cashAutoHint": "Encaissé dans la caisse principale (créée automatiquement si aucune caisse n'existe).",
       "amount": "Montant",
       "date": "Date de paiement",
       "number": "Numéro du chèque / LCN",
@@ -855,6 +867,36 @@
     "reopened": "Les montants suivants seront de nouveau dus sur ces factures :",
     "noReopen": "Aucune facture ne sera rouverte.",
     "unavailable": "Paiement indisponible.",
-    "splitSlip": "Un bordereau de plus de 50 instruments doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément."
+    "splitSlip": "Un bordereau de plus de 50 instruments doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
+    "noAccounts": "Aucun compte bancaire configuré. Ajoutez un compte bancaire pour importer un relevé.",
+    "addAccount": "Ajouter un compte bancaire"
+  },
+  "bankAccounts": {
+    "title": "Comptes bancaires",
+    "new": "Nouveau compte bancaire",
+    "empty": "Aucun compte bancaire configuré.",
+    "label": "Libellé",
+    "bankName": "Banque",
+    "rib": "RIB",
+    "ribHint": "Saisissez le RIB (au moins 4 chiffres).",
+    "ribKeepHint": "Laissez vide pour conserver le RIB actuel.",
+    "status": "Statut",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "defaultBadge": "Par défaut",
+    "actions": "Actions",
+    "edit": "Modifier",
+    "setDefault": "Par défaut",
+    "deactivate": "Désactiver",
+    "save": "Enregistrer",
+    "saved": "Compte bancaire enregistré.",
+    "defaultSaved": "Compte par défaut mis à jour.",
+    "deactivated": "Compte bancaire désactivé.",
+    "confirmDeactivate": "Désactiver ce compte bancaire ?",
+    "invalidLabel": "Saisissez un libellé pour le compte.",
+    "invalidBank": "Saisissez le nom de la banque.",
+    "invalidRib": "Saisissez un RIB valide (au moins 4 chiffres).",
+    "addTitle": "Ajouter un compte bancaire",
+    "editTitle": "Modifier le compte bancaire"
   }
 }

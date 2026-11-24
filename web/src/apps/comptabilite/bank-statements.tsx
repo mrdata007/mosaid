@@ -15,6 +15,8 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 
+import { BankAccountDialog } from './bank-accounts';
+
 const separator = ' · ';
 const dateRange = ' – ';
 
@@ -53,7 +55,7 @@ function useBankWrite() {
   return { run, busy, error };
 }
 
-function EntryGrid({ accounts, onSaved }: { accounts: { id: string; label: string }[]; onSaved: (id: string) => void }) {
+function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: string; label: string }[]; onSaved: (id: string) => void; canManageAccounts: boolean }) {
   const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
   const client = useApiClient();
   const write = useBankWrite();
@@ -63,6 +65,9 @@ function EntryGrid({ accounts, onSaved }: { accounts: { id: string; label: strin
   const [fingerprint, setFingerprint] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>();
+  const [selectedAccount, setSelectedAccount] = useState('');
+  const [addingAccount, setAddingAccount] = useState(false);
+  const accountValue = selectedAccount && accounts.some((a) => a.id === selectedAccount) ? selectedAccount : (accounts[0]?.id ?? '');
   async function preview(file: File) {
     setLoading(true);
     setUploadError(undefined);
@@ -116,20 +121,42 @@ function EntryGrid({ accounts, onSaved }: { accounts: { id: string; label: strin
       onSaved(saved.id);
     });
   }
-  return <details><summary>{t('enter')}</summary><form onSubmit={e => void submit(e)}>
-    <label>{t('account')} <select name="account" required>{accounts.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
-    <label>{t('start')} <input name="start" type="date" required /></label>
-    <label>{t('end')} <input name="end" type="date" required /></label>
-    <label>{t('opening')} <input name="opening" inputMode="decimal" required /></label>
-    <label>{t('closing')} <input name="closing" inputMode="decimal" required /></label>
-    <label>{t('file')} <input type="file" accept=".csv,.xlsx" disabled={loading || write.busy}
-      onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void preview(file); }} /></label>
-    {uploadError != null && <ErrorState error={uploadError} />}
-    <label>{t('grid')} <textarea name="rows" rows={5} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)} required /></label>
-    {bad && <p role="alert">{t('invalidGrid')}</p>}
-    {write.error != null && <ErrorState error={write.error} />}
-    <button className="o-btn o-btn--primary" disabled={write.busy || loading}>{t('check')}</button>
-  </form></details>;
+  return <>
+    <details><summary>{t('enter')}</summary>
+      {accounts.length === 0 && (
+        <div role="status" style={{ marginBottom: '0.75rem' }}>
+          <p>{t('noAccounts')}</p>
+          {canManageAccounts && (
+            <button type="button" className="o-btn o-btn--primary" onClick={() => setAddingAccount(true)}>
+              {t('addAccount')}
+            </button>
+          )}
+        </div>
+      )}
+      <form onSubmit={e => void submit(e)}>
+        <label>{t('account')} <select name="account" required value={accountValue} onChange={e => setSelectedAccount(e.target.value)}>
+          {accounts.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+        </select></label>
+        {canManageAccounts && accounts.length > 0 && (
+          <button type="button" className="o-btn o-btn--secondary" onClick={() => setAddingAccount(true)}>
+            {t('addAccount')}
+          </button>
+        )}
+        <label>{t('start')} <input name="start" type="date" required /></label>
+        <label>{t('end')} <input name="end" type="date" required /></label>
+        <label>{t('opening')} <input name="opening" inputMode="decimal" required /></label>
+        <label>{t('closing')} <input name="closing" inputMode="decimal" required /></label>
+        <label>{t('file')} <input type="file" accept=".csv,.xlsx" disabled={loading || write.busy}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void preview(file); }} /></label>
+        {uploadError != null && <ErrorState error={uploadError} />}
+        <label>{t('grid')} <textarea name="rows" rows={5} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)} required /></label>
+        {bad && <p role="alert">{t('invalidGrid')}</p>}
+        {write.error != null && <ErrorState error={write.error} />}
+        <button className="o-btn o-btn--primary" disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
+      </form>
+    </details>
+    {addingAccount && <BankAccountDialog onClose={() => setAddingAccount(false)} onSaved={(newId) => setSelectedAccount(newId)} />}
+  </>;
 }
 
 function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean }) {
@@ -261,7 +288,7 @@ export function BankStatements() {
   const select = (value: string) => { setId(value); setLineId(''); };
   return <div className="o-pf-view"><ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
     <div className="o-content o-pf-content">
-      {perms.has('bank.import') && <EntryGrid accounts={accounts.data ?? []} onSaved={select} />}
+      {perms.has('bank.import') && <EntryGrid accounts={accounts.data ?? []} onSaved={select} canManageAccounts={perms.has('cash.manage')} />}
       {accounts.isError && <ErrorState error={accounts.error} />}
       {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> :
         !statements.data.length ? <Empty help={t('empty')} /> :

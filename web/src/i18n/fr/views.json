@@ -346,10 +346,12 @@
     "customer": "Client",
     "draftWord": "brouillon",
     "vatRate": "TVA {{rate}} %",
+    "discountRate": "{{rate}} %",
     "line": {
       "description": "Description",
       "qty": "Quantité",
       "price": "Prix unitaire",
+      "discount": "Rem. %",
       "vat": "Taxes",
       "ht": "Montant HT"
     }
