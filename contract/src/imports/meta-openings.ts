@@ -40,6 +40,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
     {
       key: 'ice',
       labelFr: 'ICE',
+      labelAr: 'المعرّف الموحد للمقاولة',
       aliases: [...LEGAL_ID_HEADER_SYNONYMS.ice, customer ? 'ICE client' : 'ICE fournisseur'],
       kind: 'ice',
       example: '001234567000089',
@@ -81,6 +82,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
     fields.push({
       key: 'supplierRef',
       labelFr: 'N° facture fournisseur',
+      labelAr: 'رقم فاتورة المورد',
       aliases: ['Référence fournisseur', 'Réf fournisseur', 'Facture fournisseur', 'Vendor reference', 'Bill reference'],
       kind: 'code',
       example: 'F-2025-301',

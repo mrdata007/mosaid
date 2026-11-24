@@ -4,6 +4,8 @@
 // by the API (a personal value never reaches a message in full). Unknown code -> a generic sentence
 // naming the code, never an exception.
 
+import { IMPORT_TARGET_METAS } from './fields.js';
+
 export type ImportMessageParams = Readonly<Record<string, string | number | null>>;
 
 /** Codes made by the import engine itself (not by an op). */
@@ -71,7 +73,8 @@ const why = (p: ImportMessageParams): string => {
   return r ? ` — ${r}` : '';
 };
 
-const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = {
+type Sentence = (p: ImportMessageParams) => string;
+const SENTENCES = {
   required_missing: (p) => `${label(p.field)} est obligatoire`,
   invalid_value: (p) => `${label(p.field)} : valeur illisible${val(p)}${why(p)}`,
   duplicate_in_file: (p) => `${label(p.field)} déjà présent à la ligne ${p.firstLine ?? '?'} du fichier`,
@@ -145,7 +148,9 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   // T3: an opening already recorded for this article and depot with another quantity
   opening_qty_differs: (p) =>
     `un stock d'ouverture existe déjà pour cet article et ce dépôt${p.qty !== undefined && p.qty !== null ? ` (quantité ${p.qty})` : ''} : corrigez par un comptage`,
-};
+} satisfies Record<string, Sentence>;
+
+export const IMPORT_MESSAGE_CODES = Object.keys(SENTENCES);
 
 /** True when `code` has its own sentence (not the generic one). */
 export function hasImportMessage(code: string): boolean {
@@ -156,13 +161,60 @@ function label(field: string | number | null | undefined): string {
   return field === undefined || field === null || field === '' ? 'Valeur' : String(field);
 }
 
-const arabicFields: Readonly<Record<string, string>> = {
-  'Désignation': 'التسمية', 'Code': 'الرمز', 'Unité': 'الوحدة', 'Code-barres': 'الباركود',
-  'Coût': 'التكلفة', 'N° de facture': 'رقم الفاتورة', 'TVA %': 'نسبة الضريبة', 'Client': 'الزبون',
-};
-type Sentence = (p: ImportMessageParams) => string;
-const arField = (p: ImportMessageParams) => arabicFields[String(p.field)] ?? String(p.field ?? 'القيمة');
-const AR_SENTENCES: Readonly<Record<string, Sentence>> = {
+const arabicFields = new Map(Object.values(IMPORT_TARGET_METAS).flatMap(
+  (target) => target.fields.map((field) => [field.labelFr, field.labelAr] as const),
+));
+const arField = (p: ImportMessageParams) => arabicFields.get(String(p.field)) ?? String(p.field ?? 'القيمة');
+const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
+  forbidden_role: () => 'ليست لديك صلاحية إنشاء هذا السجل.',
+  not_found: () => 'لم يتم العثور على السجل.',
+  invalid_ice: () => 'المعرّف الموحد للمقاولة غير صالح. يجب أن يتكون من 15 رقماً.',
+  duplicate_partner: () => 'يوجد زبون أو مورد يحمل المعرّف الموحد نفسه.',
+  duplicate_document: () => 'رقم المستند مستخدم مسبقاً.',
+  duplicate_unit: () => 'هذه الوحدة موجودة مسبقاً.',
+  duplicate_rule: () => 'قاعدة التسعير هذه موجودة مسبقاً.',
+  duplicate_id_number: () => 'رقم البطاقة الوطنية مستخدم مسبقاً.',
+  code_taken: () => 'هذا الرمز مستخدم مسبقاً.',
+  already_decided: () => 'تم تسجيل الرصيد الافتتاحي الإجمالي مسبقاً.',
+  pin_required: () => 'أكّد الرقم السري.',
+  pack_off: () => 'وحدة الأوراش والصفقات غير مفعّلة.',
+  account_read_only: () => 'الحساب متاح للقراءة فقط.',
+  account_blocked: () => 'الحساب موقوف.',
+  project_closed: () => 'المشروع مغلق.',
+  batch_required: () => 'يُتتبّع هذا المنتج حسب الدفعة. يتعذّر استيراده في هذا الإصدار.',
+  phone_taken: () => 'رقم الهاتف مستخدم مسبقاً.',
+  price_required: () => 'السعر مطلوب.',
+  partner_mismatch: () => 'لا تتطابق القيمة مع الزبون أو المورد.',
+  insufficient_stock: () => 'المخزون غير كافٍ.',
+  no_stock_item: () => 'هذا المنتج غير خاضع لتتبّع المخزون.',
+  immutable_row: () => 'السجل مقفل ولا يمكن تعديله.',
+  import_column_pruned: () => 'لم يُحفظ هذا العمود بعد الاختبار. أعد إرسال الملف لاستخدامه.',
+  import_busy: () => 'يجري استيراد آخر من النوع نفسه. أعد المحاولة بعد قليل.',
+  stale: () => 'تغيّرت البيانات منذ الاختبار. أعد تشغيل الاختبار.',
+  invalid_transition: () => 'لم تعد هذه الخطوة متاحة. أعد تشغيل الاختبار.',
+  will_update: () => 'سيُحدّث السجل لأن القيمة تختلف عن القيمة المحفوظة.',
+  updated: () => 'تم التحديث.',
+  invalid_quantity: (p) => `${p.field ? `${arField(p)}: ` : ''}كمية غير صالحة${val(p)}.`,
+  ice_padded: (p) => `${arField(p)}: أُعيدت الأصفار في البداية${val(p)}. تحقّق من الرقم.`,
+  phone_padded: (p) => `${arField(p)}: أُعيد الصفر في بداية الرقم${val(p)}.`,
+  rc_city_split: (p) => `نُقلت المدينة «${p.city ?? ''}» إلى خانة مدينة السجل التجاري.`,
+  legal_id_unusual: (p) => `${arField(p)} غير معتاد. تم استيراده، فتحقّق منه.`,
+  rc_city_missing: (p) => `${arField(p)}: مدينة السجل التجاري مفقودة.`,
+  add_matricule: (p) => `يحمل شخصان الاسم نفسه. أضف رقم تسجيل في السطر ${p.firstLine ?? '?'}.`,
+  stock_value: (p) => `قيمة المخزون: ${p.total ?? '?'}${p.formula ? ` (${p.formula})` : ''}.`,
+  opening_qty_differs: (p) => `يوجد مخزون افتتاحي لهذا المنتج في هذا المستودع${p.qty == null ? '' : ` (الكمية ${p.qty})`}. صحّح الكمية بإجراء جرد.`,
+  masked_value: (p) => `القيمة في ${arField(p)} مخفية. أدخل القيمة الأصلية.`,
+  blocked_by_other_line: () => 'تعذّر استيراد الملف بسبب خطأ في سطر آخر.',
+  footer_skipped: () => 'تم تجاوز سطر المجموع أو نهاية الجدول.',
+  formula_no_value: (p) => `${arField(p)}: لا توجد نتيجة محفوظة للصيغة. افتح الملف في Excel واحفظه ثم أرسله مجدداً.`,
+  hidden_column_ignored: (p) => `تم تجاوز العمود المخفي${p.column ? ` «${p.column}»` : ''}. أظهره في Excel لاستيراده.`,
+  blank_line: () => 'تم تجاوز السطر الفارغ.',
+  open_amount_is_ttc: () => 'تم اختيار المبلغ الإجمالي مع وجود عمود للمبلغ المدفوع. اختر عمود الرصيد المستحق أو اطرح المبلغ المدفوع قبل الاستيراد.',
+  ambiguous_match: (p) => `${p.field ? `${arField(p)}: ` : ''}توجد عدة سجلات بهذا الاسم${p.count ? ` (${p.count})` : ''}.`,
+  invalid_amount: (p) => `${p.field ? `${arField(p)}: ` : ''}مبلغ غير صالح${val(p)}.`,
+  invalid_date: (p) => `${p.field ? `${arField(p)}: ` : ''}تاريخ غير صالح${val(p)}.`,
+  exists: (p) => p.name ? `السجل «${p.name}» موجود مسبقاً في موساعد وسيبقى كما هو.` : 'السجل موجود مسبقاً في موساعد وسيبقى كما هو.',
+  already_imported: () => 'سبق استيراد هذا السجل من ملف سابق.',
   due_before_invoice: () => 'تاريخ الاستحقاق يسبق تاريخ الفاتورة.',
   unknown_product_type: (p) => `نوع المنتج «${p.value ?? ''}» غير معروف. اختر منتجاً قابلاً للتخزين أو خدمة أو منتجاً استهلاكياً.`,
   invalid_input: (p) => p.max == null ? `قيمة غير مقبولة في ${arField(p)}` : `${arField(p)}: ${p.length} حرفاً، والحد الأقصى ${p.max}.`,
@@ -177,10 +229,9 @@ const AR_SENTENCES: Readonly<Record<string, Sentence>> = {
 };
 
 export function importMessage(code: string, params: ImportMessageParams = {}, language = 'fr'): string {
-  if (language === 'ar' && Object.hasOwn(AR_SENTENCES, code)) return AR_SENTENCES[code]!(params);
-  const f = Object.prototype.hasOwnProperty.call(SENTENCES, code) ? SENTENCES[code] : undefined;
-  // never the raw code: the user cannot act on it (the log has it)
-  return f ? f(params) : 'refusé par Mosaid (valeur non acceptée)';
+  const sentences: Readonly<Record<string, Sentence>> = language === 'ar' ? AR_SENTENCES : SENTENCES;
+  if (Object.hasOwn(sentences, code)) return sentences[code]!(params);
+  return language === 'ar' ? 'رفض موساعد القيمة المدخلة.' : 'refusé par Mosaid (valeur non acceptée)';
 }
 
 /** "ligne 14 : ICE invalide (15 chiffres)" */

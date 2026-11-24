@@ -370,10 +370,15 @@ export function blankLine(mapping: ImportJobHead['mapping'], cells: readonly Imp
  */
 function parseRows(target: AnyImportTarget, head: ImportJobHead, rows: readonly Row[], lookups: unknown, options: unknown): Parsed[] {
   const footers = footerLines(target.meta, head, rows);
+  const mapped = new Set(Object.values(head.mapping));
   return rows.map((row) => {
     const cells = fieldCells(head.mapping, row.cells);
-    if (row.oversizedColumn !== undefined) {
-      const column = head.headers[row.oversizedColumn] || columnLetter(row.oversizedColumn);
+    // Staging records only the first oversized cell. A later mapped cell can also exceed the limit.
+    const oversized = row.oversizedColumn === undefined ? -1 : row.cells.findIndex((cell, i) =>
+      mapped.has(i) && (i === row.oversizedColumn || (typeof cell === 'string'
+        && cell.length > IMPORT_MAX_CELL_CHARS && [...cell].length > IMPORT_MAX_CELL_CHARS)));
+    if (oversized >= 0) {
+      const column = head.headers[oversized] || columnLetter(oversized);
       const params = { line: fileLine(row.line, head.headerRow), column: maskHeader(column).slice(0, 60), max: IMPORT_MAX_CELL_CHARS };
       return { row, cells, parsed: { ok: false, issues: [{ code: 'cell_too_long', params }] } };
     }

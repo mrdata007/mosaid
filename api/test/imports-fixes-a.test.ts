@@ -166,20 +166,20 @@ describe('read again: another sheet, another header line', () => {
 });
 
 describe('BUG-8 / BUG-7 / BUG-6 details', () => {
-  it('refuses only the oversized row, even in an unmapped column that is pruned after checking', async () => {
+  it('ignores oversized unmapped cells and refuses later oversized mapped cells on both checks and run', async () => {
     const owner = h.tok(h.B, 'owner');
     const id = randomUUID();
-    const r = await h.upload(owner, id, csvFile(['Nom', 'Remarque'], [['W2-A', 'x'.repeat(2030)], ['W2-B', 'ok']]), 'customers');
+    const r = await h.upload(owner, id, csvFile(['Nom', 'Remarque', 'Ville'], [['W2-A', 'x'.repeat(2030), 'Fès'], ['W2-B', 'y'.repeat(2030), 'z'.repeat(2030)]]), 'customers');
     expect(r.status).toBe(200);
-    const hash = await h.mapJob(owner, id, { name: 0 });
+    const hash = await h.mapJob(owner, id, { name: 0, city: 2 });
     for (let attempt = 0; attempt < 2; attempt++) {
       expect((await h.checkAll(owner, id)).counts).toEqual({ error: 1, ok: 1 });
-      expect((await h.rowsOf(owner, id)).rows[0]).toMatchObject({ code: 'cell_too_long', params: { line: 2, column: 'Remarque', max: 2000 } });
+      expect((await h.rowsOf(owner, id)).rows[1]).toMatchObject({ code: 'cell_too_long', params: { line: 3, column: 'Ville', max: 2000 } });
     }
     expect((await h.runAll(owner, id, hash)).counts).toEqual({ error: 1, created: 1 });
   });
 
-  it('reports an oversized personal column by position without staging its value', async () => {
+  it('ignores an unmapped oversized personal column without staging its value', async () => {
     const owner = h.tok(h.B, 'owner');
     const id = randomUUID();
     const source = csvFile(['Nom', 'Unités', 'CIN gérant'], [['W2 private column', 'piece', 'w'.repeat(2030)]]);
@@ -187,9 +187,8 @@ describe('BUG-8 / BUG-7 / BUG-6 details', () => {
     expect(uploaded.status).toBe(200);
     const stored = await h.t.asAdmin((q) => q<{ cells: unknown[] }>('SELECT cells FROM import_job_rows WHERE job_id = $1', [id]));
     expect(stored[0]!.cells[2]).toBeNull();
-    await h.mapJob(owner, id, { name: 0, unit: 1 });
-    expect((await h.checkAll(owner, id)).counts).toEqual({ error: 1 });
-    expect((await h.rowsOf(owner, id)).rows[0]).toMatchObject({ code: 'cell_too_long', params: { line: 2, column: 'CIN gérant' } });
+    await h.mapJob(owner, id, { name: 0, unit: 1 }, { createMissingUnits: true });
+    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 1 });
     await h.op('imports.cancel', owner, { jobId: id });
   });
 

@@ -54,6 +54,7 @@ const PRICE_RULE_FIELDS: readonly ImportFieldDef[] = Object.freeze([
   {
     key: 'validFrom',
     labelFr: 'Valable du',
+    labelAr: 'تاريخ بدء الصلاحية',
     aliases: ['Date début', 'Date de début', 'Début', 'Du', 'Valid from', 'Start date'],
     kind: 'date',
     example: '',
@@ -62,6 +63,7 @@ const PRICE_RULE_FIELDS: readonly ImportFieldDef[] = Object.freeze([
   {
     key: 'validTo',
     labelFr: 'Valable au',
+    labelAr: 'تاريخ انتهاء الصلاحية',
     aliases: ['Date fin', 'Date de fin', 'Fin', 'Au', "Jusqu'au", 'Valid to', 'End date'],
     kind: 'date',
     example: '',

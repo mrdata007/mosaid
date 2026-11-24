@@ -1,7 +1,7 @@
 // The import line messages (BUG-8 and the codes the file reader needs): French, naming the field and the
 // value, never a raw machine word; invoice / article numbers never masked as if they were a CIN.
 import { describe, expect, it } from 'vitest';
-import { CUSTOMER_OPEN_ITEMS_IMPORT_META, EMPLOYEES_IMPORT_META, IMPORT_ENGINE_CODES, hasImportMessage, importMessage, importReason, maskCells, neverPersonalKeys } from '../../src/index.js';
+import { CUSTOMER_OPEN_ITEMS_IMPORT_META, EMPLOYEES_IMPORT_META, IMPORT_ENGINE_CODES, IMPORT_MESSAGE_CODES, IMPORT_TARGET_METAS, hasImportMessage, importMessage, importReason, maskCells, neverPersonalKeys } from '../../src/index.js';
 
 describe('import messages', () => {
   it('a parser reason is French, never the raw word ("not_a_number")', () => {
@@ -76,4 +76,21 @@ it('gives the early due date and product length reasons in French and Arabic', (
   expect(importMessage('due_before_invoice', {}, 'ar')).toBe('تاريخ الاستحقاق يسبق تاريخ الفاتورة.');
   expect(importMessage('invalid_input', { field: 'Désignation', max: 120, length: 121 }, 'ar')).toContain('120');
   expect(importMessage('duplicate_in_file', { field: 'Désignation', firstLine: 34 }, 'ar')).toContain('34');
+});
+
+it.each(IMPORT_MESSAGE_CODES)('renders the specific reason for %s in Arabic', (code) => {
+  const message = importMessage(code, { field: 'Date', column: 'A', line: 3, firstLine: 2, max: 120 }, 'ar');
+  expect(message).toMatch(/\p{Script=Arabic}/u);
+  expect(message).not.toBe(importMessage('unknown_test_code', {}, 'ar'));
+});
+
+it('translates every field of every target into Arabic', () => {
+  for (const target of Object.values(IMPORT_TARGET_METAS)) {
+    for (const { labelFr, labelAr } of target.fields) {
+      expect(labelAr).toMatch(/\p{Script=Arabic}/u);
+      const message = importMessage('required_missing', { field: labelFr }, 'ar');
+      expect(message).not.toContain(labelFr);
+      expect(message).toMatch(/^.+ مطلوب\.$/u);
+    }
+  }
 });

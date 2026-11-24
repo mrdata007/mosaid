@@ -14,7 +14,7 @@
 //     Code-barres (one, base unit; used by another article -> code_taken, the database's code).
 //   - Key code:<folded code>, else name:<folded name>. In the ERP: same code (exact, else the one folded
 //     match) -> "exists"; no code and exactly one article of that name -> "exists"; several -> refused
-//     (ambiguous_match). In the file: the same name, key or barcode twice -> the second refused.
+//     (ambiguous_match). In the file: the same key or barcode twice -> the second refused.
 // Dry run by rollback writes nothing: the IT-nnnn code is max(code) + 1 under an advisory lock (no
 // sequence), so a rolled-back line leaves no gap.
 //
@@ -176,7 +176,7 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     const unit = findUnit(lookups, unitText);
     if (unit && 'ambiguous' in unit) return { ok: false, issues: [{ code: 'ambiguous_match', params: { field: F.unit, count: unit.ambiguous } }] };
     if (unit) unitId = unit.id;
-    else if (options.createMissingUnits !== false) newUnit = unitText;
+    else if (options.createMissingUnits === true) newUnit = unitText;
     else return { ok: false, issues: [{ code: 'not_found_ref', params: { field: F.unit, value: unitText, hint: UNIT_HINT } }] };
 
     let salePriceCentimes: number | null = null;
@@ -244,7 +244,8 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
   fileChecks(lines) {
     const out: { line: number; issue: ImportIssue }[] = [];
     const keys = new Map<string, number>();
-    const names = new Map<string, number>();
+    const firstByName = new Map<string, number>();
+    const uncodedByName = new Map<string, number>();
     const barcodes = new Map<string, number>();
     for (const l of lines) {
       const seen = keys.get(l.key);
@@ -253,9 +254,9 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
         continue;
       }
       const name = fold(l.record.name);
-      const firstName = names.get(name);
-      if (firstName !== undefined) {
-        out.push({ line: l.line, issue: { code: 'duplicate_in_file', params: { field: F.name, firstLine: firstName } } });
+      const nameMatch = (l.record.code === null ? firstByName : uncodedByName).get(name);
+      if (nameMatch !== undefined) {
+        out.push({ line: l.line, issue: { code: 'duplicate_in_file', params: { field: F.name, firstLine: nameMatch } } });
         continue;
       }
       const b = l.record.barcode;
@@ -268,7 +269,8 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
         barcodes.set(b, l.line);
       }
       keys.set(l.key, l.line);
-      names.set(name, l.line);
+      if (!firstByName.has(name)) firstByName.set(name, l.line);
+      if (l.record.code === null) uncodedByName.set(name, l.line);
     }
     return out;
   },

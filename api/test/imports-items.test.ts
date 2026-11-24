@@ -104,6 +104,7 @@ describe('pure line rules', () => {
 
   it('unknown unit: introuvable, or one units.save per accepted missing code, reused across folded spellings', () => {
     // BUG-8: the unit is named and the option that creates it is pointed to
+    expect(parse({ name: 'Sable', unit: 'm3' })).toMatchObject({ ok: false, issues: [{ code: 'not_found_ref' }] });
     expect(parse({ name: 'Sable', unit: 'm3' }, { createMissingUnits: false })).toEqual({ ok: false, issues: [{ code: 'not_found_ref', params: { field: 'Unité', value: 'm3', hint: UNIT_HINT } }] });
     expect(importMessage('not_found_ref', { field: 'Unité', value: 'm3', hint: UNIT_HINT })).toBe(
       'Unité introuvable : « m3 » — cochez « Créer les unités manquantes » à l’étape Colonnes, ou créez-la dans Mosaid',
@@ -138,10 +139,14 @@ describe('pure line rules', () => {
       { line: 3, key: 'code:a1', record: { code: 'a1', name: 'b', barcode: null } },
       { line: 4, key: 'code:a2', record: { code: 'A2', name: 'c', barcode: '111' } },
       { line: 5, key: 'name:d', record: { code: null, name: 'd', barcode: null } },
+      { line: 6, key: 'code:d1', record: { code: 'D1', name: 'D', barcode: null } },
+      { line: 7, key: 'name:a', record: { code: null, name: 'A', barcode: null } },
     ] as never;
     expect(itemsTarget.fileChecks(lines, {})).toEqual([
       { line: 3, issue: { code: 'duplicate_in_file', params: { field: 'Code', firstLine: 2 } } },
       { line: 4, issue: { code: 'duplicate_in_file', params: { field: 'Code-barres', firstLine: 2 } } },
+      { line: 6, issue: { code: 'duplicate_in_file', params: { field: 'Désignation', firstLine: 5 } } },
+      { line: 7, issue: { code: 'duplicate_in_file', params: { field: 'Désignation', firstLine: 2 } } },
     ]);
     expect(itemsTarget.existing({ code: 'wood', name: 'x' } as never, NO_LOOKUPS())).toBe('00000000-0000-4000-8000-0000000000aa');
     expect(itemsTarget.existing({ code: null, name: 'Vis' } as never, NO_LOOKUPS())).toBeNull();
@@ -276,7 +281,7 @@ describe('rights', () => {
     const who = h.tok(h.A, 'rh');
     const id = randomUUID();
     expect((await h.upload(who, id, csvFile(['Code', 'Désignation', 'Unité'], [['R-1', 'Sans droit', 'piece'], ['R-2', 'Sans droit 2', 'W2 new unit']]), 'items')).status).toBe(200);
-    await h.mapJob(who, id, { code: 0, name: 1, unit: 2 });
+    await h.mapJob(who, id, { code: 0, name: 1, unit: 2 }, { createMissingUnits: true });
     const before = await counts();
     expect((await h.checkAll(who, id)).counts).toEqual({ error: 2 });
     expect((await h.rowsOf(who, id)).rows.map((r) => r.code)).toEqual(['forbidden_role', 'forbidden_role']);
@@ -295,7 +300,7 @@ describe('rights', () => {
     expect((await h.upload(who, id, csvFile(HEADER, [['MAG-1', 'Article magasin', 'piece', '12', '20', '', '', '', '']]), 'items')).status).toBe(200);
     await h.mapJob(who, id, MAPPING);
     expect(await h.post(`/v1/imports/${id}/check`, who, { fromRow: 0 })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
-    const hh = await h.mapJob(who, id, { code: 0, name: 1, unit: 2 });
+    const hh = await h.mapJob(who, id, { code: 0, name: 1, unit: 2 }, { createMissingUnits: true });
     expect((await h.checkAll(who, id)).counts).toEqual({ ok: 1 });
     expect((await h.runAll(who, id, hh)).counts).toEqual({ created: 1 });
   });
@@ -352,7 +357,7 @@ describe('Wave 2 synthetic Odoo products', () => {
       ['W2B-2', 'W2 barcode two', 'W2 barcode unit', '2'.repeat(65)],
     ]);
     const up = await h.upload(owner, id, file, 'items');
-    await h.mapJob(owner, id, up.body.suggested);
+    await h.mapJob(owner, id, up.body.suggested, { createMissingUnits: true });
     expect((await h.checkAll(owner, id)).counts).toEqual({ error: 2 });
     for (const row of (await h.rowsOf(owner, id)).rows) {
       expect(row).toMatchObject({ code: 'invalid_input', params: { field: 'Code-barres' } });
@@ -407,26 +412,28 @@ describe('Wave 2 synthetic Odoo products', () => {
     ] });
   }, 600_000);
 
-  it('maps Odoo columns, stores catalog attributes, and reports duplicate names across codes', async () => {
+  it('maps Odoo columns, stores catalog attributes, and imports the same name under distinct codes', async () => {
     const owner = h.tok(h.B, 'owner');
     const id = randomUUID();
     const rows = [
-      ['W2-A', 'W2 fiche 1', 'Unités', '12,50', '9,25', 'W2 / Essai', 'Produit stockable'],
+      ['A1', 'Ciment', 'Unités', '12,50', '9,25', 'W2 / Essai', 'Produit stockable'],
       ['W2-B', 'W2 fiche 2', 'Unités', '0', '0', 'W2', 'Service'],
       ['W2-C', 'W2 fiche 3', 'Unités', '', '', '', 'Consommable'],
-      ['W2-D', 'W2 FICHE 1', 'W2 refused unit', '1', '', '', 'Service'],
+      ['A2', 'Ciment', 'Unités', '1', '', '', 'Service'],
+      ['A1', 'Ciment', 'W2 refused unit', '1', '', '', 'Service'],
     ];
     const file = csvFile(['Référence interne', 'Nom', 'Unités', 'Prix de vente', 'Coût', 'Catégorie de produits', 'Type'], rows);
     const uploaded = await h.upload(owner, id, file, 'items');
     expect(uploaded.body.unused).toEqual([]);
-    const hash = await h.mapJob(owner, id, uploaded.body.suggested, { defaultVatRateBp: 2000 });
-    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 3, error: 1 });
-    expect((await h.rowsOf(owner, id)).rows[3]).toMatchObject({ code: 'duplicate_in_file', params: { firstLine: 2 } });
-    expect((await h.runAll(owner, id, hash)).counts).toEqual({ created: 3, error: 1 });
+    const hash = await h.mapJob(owner, id, uploaded.body.suggested, { createMissingUnits: true, defaultVatRateBp: 2000 });
+    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 4, error: 1 });
+    expect((await h.rowsOf(owner, id)).rows[4]).toMatchObject({ code: 'duplicate_in_file', params: { firstLine: 2 } });
+    expect((await h.runAll(owner, id, hash)).counts).toEqual({ created: 4, error: 1 });
     expect(await h.count("SELECT count(*)::int AS n FROM units WHERE company_id = $1 AND code = 'W2 refused unit'", [h.B.companyId])).toBe(0);
     const items = (await h.op('items.list', owner)).body.data as { code: string }[];
-    expect(items.filter((r) => r.code.startsWith('W2-'))).toMatchObject([
-      { code: 'W2-A', costCentimes: 925, category: 'W2 / Essai', itemType: 'stockable', saleVatRateBp: 2000 },
+    expect(items.find((r) => r.code === 'A2')).toMatchObject({ name: 'Ciment' });
+    expect(items.filter((r) => ['A1', 'W2-B', 'W2-C'].includes(r.code))).toMatchObject([
+      { code: 'A1', costCentimes: 925, category: 'W2 / Essai', itemType: 'stockable', saleVatRateBp: 2000 },
       { code: 'W2-B', costCentimes: 0, category: 'W2', itemType: 'service', saleVatRateBp: 2000 },
       { code: 'W2-C', costCentimes: null, category: null, itemType: 'consumable', saleVatRateBp: 2000 },
     ]);
