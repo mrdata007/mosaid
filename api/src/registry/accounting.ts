@@ -219,7 +219,7 @@ export const ACCOUNTING_ENTRIES = [
                            'allocations', coalesce((
                              SELECT json_agg(json_build_object(
                                       'documentId', coalesce(a.invoice_id, a.supplier_invoice_id),
-                                      'displayNumber', coalesce(i.display_number, si.supplier_ref),
+                                      'displayNumber', coalesce(i.display_number, i.opening_ref, si.supplier_ref, si.opening_ref),
                                       'amountCentimes', a.amount_centimes, 'released', a.released_at IS NOT NULL) ORDER BY a.id)
                                FROM public.payment_allocations a
                                LEFT JOIN public.invoices i ON i.company_id = a.company_id AND i.id = a.invoice_id
@@ -249,7 +249,7 @@ export const ACCOUNTING_ENTRIES = [
                            'allocations', coalesce((
                              SELECT json_agg(json_build_object(
                                       'documentId', coalesce(a.invoice_id, a.supplier_invoice_id),
-                                      'displayNumber', coalesce(i.display_number, si.supplier_ref),
+                                      'displayNumber', coalesce(i.display_number, i.opening_ref, si.supplier_ref, si.opening_ref),
                                       'amountCentimes', a.amount_centimes, 'released', a.released_at IS NOT NULL) ORDER BY a.id)
                                FROM public.payment_allocations a
                                LEFT JOIN public.invoices i ON i.company_id = a.company_id AND i.id = a.invoice_id
