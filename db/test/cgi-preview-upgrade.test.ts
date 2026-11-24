@@ -1,7 +1,7 @@
 // Install each published tree with its own migration runner before upgrading it.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -69,11 +69,16 @@ it.each([
 
 it('adds only posted VAT account history to the fully migrated #9 release', { timeout: 120_000 }, async () => {
   await fromPreview('10fe1e1f2bfc8e64a7b4dcec932a20bef110e8da', async db => {
-    const existing = () => db.db.query("SELECT * FROM schema_migrations WHERE version <> '0331' ORDER BY version");
-    const before = await existing();
-    expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual(['0331']);
-    expect(await existing()).toEqual(before);
-    expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual([]);
+    const delta = mkdtempSync(join(tmpdir(), 'vat-release-upgrade-'));
+    try {
+      const migration = '0331_vat_posted_account_history.sql';
+      copyFileSync(join(MIGRATIONS_DIR, migration), join(delta, migration));
+      const existing = () => db.db.query("SELECT * FROM schema_migrations WHERE version <> '0331' ORDER BY version");
+      const before = await existing();
+      expect(await migrate(db.db, delta)).toEqual(['0331']);
+      expect(await existing()).toEqual(before);
+      expect(await migrate(db.db, delta)).toEqual([]);
+    } finally { rmSync(delta, { recursive: true, force: true }); }
   });
 });
 
