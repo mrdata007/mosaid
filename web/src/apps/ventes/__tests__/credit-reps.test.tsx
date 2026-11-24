@@ -178,6 +178,26 @@ describe('reps (pure)', () => {
     expect(lineFigures(repLine(), undefined)).toBeNull();
   });
 
+  it('a fresh proposal only reprices the rep line whose quantity changed', () => {
+    const stored = { quoteLineId: 'stored1', position: 1, itemId: 'i1', description: 'Profilé', unitId: 'u1', qty: '1.000',
+      unitPriceCentimes: 10000, vatRateBp: 2000, ttcCentimes: 12000, listPriceCentimes: 10000, discountBp: null,
+      priceSource: 'rule' as const, priceRuleId: 'old' };
+    const untouched = repLine({ key: 'first', qty: '1', unitId: 'u1', saved: stored });
+    const changed = repLine({ key: 'second', qty: '10', unitId: 'u1', saved: { ...stored, quoteLineId: 'stored2' } });
+    const proposals = new Map([
+      ['first', prop({ source: 'item', priceRuleId: null, priceCentimes: 10500, listPriceCentimes: 10500, discountBp: null })],
+      ['second', prop({ priceCentimes: 9000, listPriceCentimes: 10000 })],
+    ]);
+    const input = repLinesInput([changed, untouched], proposals, true)!;
+    expect(input).toMatchObject([
+      { quoteLineId: 'stored2', unitPriceCentimes: 9000, discountBp: 1000, priceSource: 'rule', priceRuleId: 'r1' },
+      { quoteLineId: 'stored1', qty: 1 },
+    ]);
+    expect(input[1]).not.toHaveProperty('priceSource');
+    expect(input[1]).not.toHaveProperty('unitPriceCentimes');
+    expect(lineFigures(untouched, proposals.get('first'))).toMatchObject({ net: 10000, priceSource: 'rule', priceRuleId: 'old' });
+  });
+
   it('the limit: under the proposed net by more than the maximum (G2 rule); the owner has none', () => {
     expect(overLimit(90_000, 90_000, 0)).toBe(false);
     expect(overLimit(89_999, 90_000, 0)).toBe(true);

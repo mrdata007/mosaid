@@ -38,6 +38,7 @@ export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
  */
 export interface LineDraft extends PricedLine {
   key: string;
+  quoteLineId?: string | null;
   item: Option | null;
   description: string;
   qty: string;
@@ -49,6 +50,7 @@ export interface LineDraft extends PricedLine {
 }
 
 export interface QuoteDraft {
+  original?: Quote;
   pricesIncludeVat?: boolean;
   customer: Option | null;
   validUntil: string | null;
@@ -170,6 +172,7 @@ export function useItemName(id: string | null): string {
 function toDraft(rec: Quote | null): QuoteDraft {
   if (!rec) return { customer: null, validUntil: null, lines: [], project: null };
   return {
+    original: rec,
     pricesIncludeVat: rec.pricesIncludeVat,
     customer: { value: rec.customerId, label: rec.customerName },
     project: rec.projectId ? { value: rec.projectId, label: '' } : null,
@@ -178,7 +181,8 @@ function toDraft(rec: Quote | null): QuoteDraft {
       // V-47: a line kept with its list price and Rem.% shows them; else its net
       const withDiscount = l.listPriceCentimes !== null && l.listPriceCentimes !== undefined && l.discountBp !== null && l.discountBp !== undefined;
       const line: LineDraft = {
-        key: `${rec.id}-${l.position}`,
+        key: l.quoteLineId ?? `${rec.id}-${l.position}`,
+        quoteLineId: l.quoteLineId,
         item: l.itemId ? { value: l.itemId, label: '' } : null,
         description: l.description,
         qty: qtyInput(l.qty),
@@ -205,7 +209,15 @@ function needsProposal(customerId: string | null, line: LineDraft): boolean {
   return key !== null && key !== line.pricedKey;
 }
 
-async function linesInput(client: ApiClient, draft: QuoteDraft) {
+function samePrice(a: LineDraft, b: LineDraft): boolean {
+  return a.price === b.price && a.discount === b.discount && a.priceSource === b.priceSource && a.priceRuleId === b.priceRuleId;
+}
+
+function sameBasis(a: LineDraft, b: LineDraft): boolean {
+  return a.item?.value === b.item?.value && a.unitId === b.unitId && parseQty(a.qty) === parseQty(b.qty);
+}
+
+async function linesInput(client: ApiClient, draft: QuoteDraft, originals?: Map<string, LineDraft>) {
   const customerId = draft.customer!.value;
   const lines = [...draft.lines];
   const pending = lines.flatMap((line, i) => needsProposal(customerId, line) ? [i] : []);
@@ -218,15 +230,23 @@ async function linesInput(client: ApiClient, draft: QuoteDraft) {
     });
   }
   return lines.map((l) => {
-    const m = lineMoney(l);
-    if (!m) throw new ApiFailure(400, 'price_required');
-    return {
+    const fields = {
+      ...(originals && l.quoteLineId !== undefined ? { quoteLineId: l.quoteLineId } : {}),
       ...(l.item ? { itemId: l.item.value } : {}),
       ...(l.description.trim() ? { description: l.description.trim() } : {}),
       ...(l.unitId ? { unitId: l.unitId } : {}),
       qty: parseQty(l.qty) ?? 0,
-      unitPriceCentimes: m.net,
       vatRateBp: Number(l.vatRateBp ?? 0),
+    };
+    const original = originals?.get(l.key);
+    if (l.quoteLineId && original && samePrice(l, original) && (sameBasis(l, original) || l.priceSource === 'manual')) {
+      return fields;
+    }
+    const m = lineMoney(l);
+    if (!m) throw new ApiFailure(400, 'price_required');
+    return {
+      ...fields,
+      unitPriceCentimes: m.net,
       // display fields (0089): the server keeps them only when they give the net sent
       priceSource: l.priceSource,
       listPriceCentimes: l.priceSource === 'manual' ? parseMoney(l.price) : m.listPriceCentimes,
@@ -278,7 +298,16 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     return e;
   },
   async save(client, d, rec) {
-    const lines = await linesInput(client, d);
+    const original = toDraft(d.original ?? rec).lines;
+    if (rec && d.lines.length === original.length && d.lines.every((l, i) => {
+      const before = original[i]!;
+      return l.key === before.key && l.description === before.description && l.vatRateBp === before.vatRateBp
+        && sameBasis(l, before) && samePrice(l, before);
+    })) {
+      await client.callOp(quotesUpdate, { quoteId: rec.id, validUntil: d.validUntil });
+      return rec.id;
+    }
+    const lines = await linesInput(client, d, rec ? new Map(original.map(l => [l.key, l])) : undefined);
     try {
       if (!rec) {
         const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
@@ -407,7 +436,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, priceSource: 'catalog', needsListPrice: false, proposal: null }),
+    newLine: () => ({ key: newKey(), quoteLineId: null, item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, priceSource: 'catalog', needsListPrice: false, proposal: null }),
     // GW2: the proposal of changed lines, the person's limit, the Remise button (V-49)
     extra: LinePricing,
     stubLinks: ['views:form.addSection', 'views:form.addNote', 'views:form.catalog'],

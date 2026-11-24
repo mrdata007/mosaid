@@ -34,6 +34,9 @@ export const QuoteLineInput = SalesLineInput.extend({
   discountBp: z.number().int().min(0).max(10000).nullable().optional(),
   priceRuleId: Id.nullable().optional(),
 });
+/** On update an id identifies a saved line across moves. Null marks a new line. Omit untouched
+ * prices and their source. An unlabelled change to the stored amount or discount is a manual edit. */
+export const QuoteLineEdit = QuoteLineInput.extend({ quoteLineId: Id.nullable().optional() });
 const Lines = z.array(QuoteLineInput).min(1).max(200);
 
 export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
@@ -143,7 +146,7 @@ export const quotesGet = defineOp({
     /** That order's printed number (BC-YYYY-NNNN), else null. */
     orderDisplayNumber: z.string().nullable(),
     cancelledAt: Timestamp.nullable(),
-    lines: z.array(QuoteLine),
+    lines: z.array(QuoteLine.extend({ quoteLineId: Id.optional() })),
     ...Salesperson,
     /** 0166: who wrote it ('rep' = drafted on the rep's phone) and when the rep submitted it to the office. */
     source: z.enum(['office', 'rep']).optional(),
@@ -165,10 +168,10 @@ export const quotesCreate = defineOp({
   output: IdAnswer,
 });
 
-/** sales.manage. Replaces the lines of a draft. */
+/** sales.manage. Omit lines for a header-only edit. */
 export const quotesUpdate = defineOp({
   name: 'quotes.update',
-  input: z.strictObject({ quoteId: Id, lines: Lines, validUntil: IsoDate.nullable().default(null) }),
+  input: z.strictObject({ quoteId: Id, lines: z.array(QuoteLineEdit).min(1).max(200).optional(), validUntil: IsoDate.nullable().default(null) }),
   output: Ok,
 });
 

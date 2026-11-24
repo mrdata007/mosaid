@@ -128,6 +128,7 @@ export function wholesaleServer(delegate: { create: FixtureEntry; update: Fixtur
       op: quotesUpdate,
       answer: (input) => {
         const i = input as OpInput<typeof quotesUpdate>;
+        if (!i.lines) return delegate.update.answer(input);
         seen.quotes.push(i.lines);
         return overLimit(null, i.lines) ? refused : delegate.update.answer(input);
       },

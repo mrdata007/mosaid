@@ -4,10 +4,11 @@
 // limit is refused in French with the maximum, the price list rules tab, the customer's prices, the
 // discount limits screen (own row read-only).
 import { itemsList, mePermissions, quotesCreate, quotesUpdate } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type Transport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -324,6 +325,54 @@ describe('screens', () => {
     expect(calls('prices.for_line').map(c => c.input)).toEqual([
       expect.objectContaining({ pricesIncludeVat: inclusive, lines: [expect.objectContaining({ qty: 10 })] }),
     ]);
+  });
+
+  it('editing a price sends the override on that line and omits the other saved line’s pricing', async () => {
+    const quote = demoQuote('draft');
+    const [first, second] = ['00000000-0000-4000-8000-000000009001', '00000000-0000-4000-8000-000000009002'] as const;
+    const saved = { ...quote, lines: [first, second].map((quoteLineId, i) => ({
+      ...quote.lines[0]!, position: i + 1, quoteLineId, priceSource: 'rule' as const, priceRuleId: RULE_ID,
+    })) };
+    const draft = DEVIS_FORM.toDraft(saved);
+    const edit = DEVIS_FORM.lines!.columns.find(c => c.id === 'price')!.set!;
+    draft.lines[1] = edit(draft.lines[1]!, '150');
+    const transport = fixtureTransport([fixture(quotesUpdate, () => ({ ok: true as const }))]);
+    await DEVIS_FORM.save(createClient(transport), draft, saved);
+    const input = transport.calls[0]!.input as { lines: object[] };
+    expect(input.lines[0]).toMatchObject({ quoteLineId: first });
+    expect(input.lines[0]).not.toHaveProperty('unitPriceCentimes');
+    expect(input.lines[0]).not.toHaveProperty('priceSource');
+    expect(input.lines[1]).toMatchObject({ quoteLineId: second, unitPriceCentimes: 15000, priceSource: 'manual', priceRuleId: null });
+  });
+
+  it('saves only the expiry after a rule changes, then reopens the automatic HT line at the ten-unit price', async () => {
+    const quote = demoQuote('draft');
+    const oldId = '00000000-0000-4000-8000-000000009090';
+    const line = { ...quote.lines[0]!, qty: '1.000', unitPriceCentimes: 10000, listPriceCentimes: 10000,
+      priceSource: 'rule' as const, priceRuleId: oldId, discountBp: null, htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const saved = { ...quote, pricesIncludeVat: false, lines: [line], htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const path = '/a/ventes/devis/' + quote.id;
+    const { user, router, calls, sales, ws } = renderAt(path, SELLER, 10000, [saved], true);
+    const rules = ws.rules.get(LIST_ID)!;
+    rules.push({ ...rules[0]!, id: oldId, minQty: '1.000', fixedPriceCentimes: 10500, discountBp: null });
+
+    const expiry = await screen.findByRole('textbox', { name: 'Expiration' });
+    await user.clear(expiry);
+    await user.type(expiry, '20/12/2026');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({ validUntil: '2026-12-20', lines: [line] }));
+    expect(calls('quotes.update')[0]!.input).not.toHaveProperty('lines');
+
+    await act(async () => { await router.navigate('/a/ventes/devis'); });
+    await act(async () => { await router.navigate(path); });
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '10');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({
+      htCentimes: 90000, ttcCentimes: 108000, lines: [{ priceSource: 'rule', priceRuleId: RULE_ID, discountBp: 1000 }],
+    }));
   });
 
   it('applies the pending proposal to its line when a preceding line is removed', async () => {

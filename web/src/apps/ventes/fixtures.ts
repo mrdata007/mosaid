@@ -217,8 +217,8 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
       const q = quotes.get(i.quoteId);
       if (!q) return notFound;
       if (q.status !== 'draft') return conflict;
-      if (!i.lines.every(hasUnitPrice)) return { status: 400, body: { code: 'price_required' } };
-      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines.map((l, n) => lineOf(l, n, q.pricesIncludeVat)) }));
+      if (i.lines && !i.lines.every(hasUnitPrice)) return { status: 400, body: { code: 'price_required' } };
+      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines?.map((l, n) => lineOf(l, n, q.pricesIncludeVat)) ?? q.lines }));
       return { status: 200, body: { data: { ok: true } } };
     } },
     { op: quotesSend, answer: (input) => {

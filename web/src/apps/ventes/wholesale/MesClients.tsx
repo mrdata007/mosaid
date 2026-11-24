@@ -25,7 +25,7 @@ import { wholesaleError } from './errors';
 import { useItemPackaging } from './lines';
 import { unitOptionsFor } from './packaging';
 import { percentInput, percentText, type Proposal } from './pricing';
-import { contentKey, deviceNow, discountShown, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, stepQty, type RepCustomer, type RepLine } from './reps';
+import { contentKey, deviceNow, discountShown, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, sameRepBasis, stepQty, type RepCustomer, type RepLine } from './reps';
 import './credit.css';
 import './wholesale.css';
 
@@ -216,18 +216,20 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   // the clientEventId of the last write that got no answer: the same content resent keeps it (replay-safe)
   const pending = useRef<{ key: string; id: string } | null>(null);
 
-  const priced = lines.filter((l) => (parseQty(l.qty) ?? 0) > 0);
+  const priced = lines.filter((l): l is RepLine & { itemId: string } => l.itemId !== null && (parseQty(l.qty) ?? 0) > 0);
   const prices = useOp(pricesForLine, { customerId, date: null, pricesIncludeVat, lines: priced.map((l) => ({ itemId: l.itemId, unitId: l.unitId, qty: parseQty(l.qty)! })) }, { enabled: priced.length > 0, keepPrevious: true });
   const fresh = prices.data !== undefined && !prices.isPlaceholderData;
   // the server answers the lines in the order asked
   const proposals = new Map<string, Proposal>();
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
-  const input = fresh ? repLinesInput(lines, proposals) : null;
+  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, quoteId !== null) : null;
   const tooLow = lines.filter((l) => {
     const p = proposals.get(l.key);
     const f = lineFigures(l, p);
-    return f !== null && p !== undefined && overLimit(f.net, p.priceCentimes, maxBp);
+    if (!f || !p) return false;
+    if (sameRepBasis(l) && f.net === l.saved?.unitPriceCentimes) return false;
+    return overLimit(f.net, p.priceCentimes, maxBp);
   });
 
   const change = (key: string, patch: Partial<RepLine>) => {
@@ -368,12 +370,11 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
   if (!q.data) return <Empty title={label(k('notMine'))} />;
   const d = q.data;
   const initial: RepLine[] = d.lines
-    .filter((l) => l.itemId !== null)
-    .map((l) => ({ key: newKey(), itemId: l.itemId!, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty),
+    .map((l) => ({ key: l.quoteLineId ?? String(l.position), saved: l, itemId: l.itemId, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty),
       discount: percentInput(l.discountBp), manualListCentimes: l.priceSource === 'manual' ? l.listPriceCentimes ?? l.unitPriceCentimes : null }));
   return (
     <Draft
-      key={`${d.id}|${d.submittedAt ?? ''}|${d.ttcCentimes}`}
+      key={`${d.id}|${d.submittedAt ?? ''}|${JSON.stringify(d.lines)}`}
       pricesIncludeVat={d.pricesIncludeVat}
       customerId={d.customerId}
       customerName={d.customerName}

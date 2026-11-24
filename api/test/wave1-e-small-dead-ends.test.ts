@@ -272,3 +272,105 @@ it.each([false, true])('reprices a saved quote in its original VAT mode (TTC = %
   const { orderId } = await call<{ orderId: string }>(inclusive ? 'quotes.accept' : 'quotes.confirm', { quoteId });
   expect(await call('orders.get', { orderId })).toMatchObject({ ...totals, lines: [line] });
 });
+
+describe('saved quote price sources', () => {
+  type QuoteLine = { quoteLineId: string; priceSource: string; priceRuleId: string | null; unitPriceCentimes: number };
+  const call = async <T,>(name: string, payload: object) => {
+    const res = await op<T>(name, tok(L, 'owner'), payload);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return res.body.data!;
+  };
+
+  // The 100 DH rule changes after the quote is saved. Its separate ten-unit rule still gives 90 DH HT.
+  async function revisedQuote(name: string, withCatalog = true) {
+    const mode = (incl: boolean) => t.asUser(L.as('owner'), q => q('SELECT app.set_company_prices_include_vat($1)', [incl]));
+    await mode(false);
+    const customerId = L.p.customer;
+    const { id: itemId } = await call<{ id: string }>('items.save', {
+      name, baseUnitId: L.cat.piece, salePriceCentimes: 10000, saleVatRateBp: 2000,
+    });
+    const { id: priceListId } = await call<{ id: string }>('price_lists.save', { name, isDefault: true });
+    const { id: firstRule } = await call<{ id: string }>('price_list_rules.save', { priceListId, itemId, minQty: 1, fixedPriceCentimes: 10000 });
+    const { id: tenRule } = await call<{ id: string }>('price_list_rules.save', { priceListId, itemId, minQty: 10, discountBp: 1000 });
+
+    const item = { itemId, qty: 1, vatRateBp: 2000 };
+    const accepted = { ...item, unitPriceCentimes: 10000, priceSource: 'rule', priceRuleId: firstRule };
+    const { id: quoteId } = await call<{ id: string }>('quotes.create', { customerId, lines: withCatalog ? [accepted, item] : [accepted] });
+    const read = () => call<{ lines: QuoteLine[]; validUntil: string | null }>('quotes.get', { quoteId });
+    const { lines } = await read();
+    expect(lines.map(l => l.priceSource)).toEqual(withCatalog ? ['rule', 'catalog'] : ['rule']);
+    expect(lines[0]!.priceRuleId).toBe(firstRule);
+    await call('price_list_rules.save', { id: firstRule, fixedPriceCentimes: 10500 });
+    await mode(true);
+    return { quoteId, customerId, item, firstRule, tenRule, lines, read };
+  }
+
+  it('saving only the expiry preserves both automatic sources and all quoted amounts', async () => {
+    const q = await revisedQuote('Expiration');
+    await call('quotes.update', { quoteId: q.quoteId, validUntil: '2027-06-01' });
+    expect(await q.read()).toMatchObject({ validUntil: '2027-06-01', lines: q.lines });
+  });
+
+  it('posting a customer note in chatter leaves catalog and rule lines untouched', async () => {
+    const q = await revisedQuote('Note client');
+    for (const ref of [{ recordType: 'customer', recordId: q.customerId }, { recordType: 'quote', recordId: q.quoteId }]) {
+      const body = 'Livraison le matin';
+      await call('notes.post', { ...ref, body, clientEventId: randomUUID() });
+      expect(await call('chatter.thread', { ...ref, q: body })).toMatchObject({ items: [expect.objectContaining({ kind: 'note', body })] });
+      expect((await q.read()).lines).toEqual(q.lines);
+    }
+  });
+
+  it('editing payment terms on the customer card leaves catalog and rule lines untouched', async () => {
+    const q = await revisedQuote('Conditions de paiement');
+    await call('customers.update', { customerId: q.customerId, fields: { paymentTermsDays: 60 } });
+    expect(await call('customers.get', { customerId: q.customerId })).toMatchObject({ paymentTermsDays: 60 });
+    expect((await q.read()).lines).toEqual(q.lines);
+  });
+
+  it('after the rule revision, VAT switch and expiry save, reopening at ten units gives 900 HT and 1080 TTC', async () => {
+    const q = await revisedQuote('Tarif révisé', false);
+    // Older clients send all lines on a date edit, including the price and the formerly valid rule.
+    await call('quotes.update', { quoteId: q.quoteId, validUntil: '2027-06-01', lines: [
+      { ...q.item, unitPriceCentimes: 10000, priceRuleId: q.firstRule, priceSource: 'rule' },
+    ] });
+    const reopened = await q.read();
+    expect(reopened).toMatchObject({ validUntil: '2027-06-01', lines: q.lines });
+    await call('quotes.update', { quoteId: q.quoteId, validUntil: reopened.validUntil, lines: [
+      { ...q.item, quoteLineId: reopened.lines[0]!.quoteLineId, qty: 10 },
+    ] });
+    expect(await q.read()).toMatchObject({ pricesIncludeVat: false, htCentimes: 90000, vatCentimes: 18000, ttcCentimes: 108000,
+      lines: [{ unitPriceCentimes: 9000, priceSource: 'rule', priceRuleId: q.tenRule, discountBp: 1000 }] });
+  });
+
+  it('a proposal recomputed for a catalog line changes the amount and rule while retaining its stored source', async () => {
+    const q = await revisedQuote('Recalcul du catalogue');
+    const quoteLineId = q.lines[1]!.quoteLineId;
+    await call('quotes.update', { quoteId: q.quoteId, lines: [{ ...q.item, quoteLineId, qty: 10 }] });
+    expect((await q.read()).lines).toMatchObject([{ quoteLineId, priceSource: 'catalog', priceRuleId: q.tenRule, htCentimes: 90000 }]);
+
+    const unknown = await op('quotes.update', tok(L, 'owner'), { quoteId: q.quoteId, lines: [{ ...q.item, quoteLineId: q.lines[0]!.quoteLineId }] });
+    expect(unknown).toMatchObject({ status: 404, body: { code: 'not_found' } });
+    expect((await q.read()).lines).toMatchObject([{ quoteLineId, priceSource: 'catalog', htCentimes: 90000 }]);
+  });
+
+  it('reordering two lines of the same item and typing a discount on one preserves the other line', async () => {
+    const q = await revisedQuote('Remise sur une autre ligne');
+    const [rule, catalog] = q.lines as [QuoteLine, QuoteLine];
+    await call('quotes.update', { quoteId: q.quoteId, lines: [
+      { ...q.item, quoteLineId: catalog.quoteLineId, unitPriceCentimes: 12000, listPriceCentimes: 15000, discountBp: 2000 },
+      { ...q.item, quoteLineId: rule.quoteLineId, unitPriceCentimes: 10000, description: 'Même tarif' },
+    ] });
+    expect((await q.read()).lines).toMatchObject([
+      { quoteLineId: catalog.quoteLineId, priceSource: 'manual', priceRuleId: null, listPriceCentimes: 15000, discountBp: 2000 },
+      { quoteLineId: rule.quoteLineId, priceSource: 'rule', priceRuleId: q.firstRule, description: 'Même tarif' },
+    ]);
+    // A server-side recompute without an explicit source retains each origin.
+    await call('quotes.update', { quoteId: q.quoteId, lines: [
+      { ...q.item, quoteLineId: catalog.quoteLineId, qty: 10 }, { ...q.item, quoteLineId: rule.quoteLineId, qty: 10 },
+    ] });
+    expect((await q.read()).lines).toMatchObject([
+      { priceSource: 'manual', htCentimes: 120000 }, { priceSource: 'rule', htCentimes: 90000 },
+    ]);
+  });
+});
