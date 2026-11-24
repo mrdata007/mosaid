@@ -457,19 +457,23 @@ function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
 export function inputIssue(deps: Pick<EngineDeps, 'registry'>, target: AnyImportTarget, cells: FieldCells, steps: readonly ImportStep[]): ImportIssue | null {
   const fields = new Map(target.meta.fields.map((f) => [f.key, f]));
   for (const st of steps) {
-    if (typeof st.input === 'function') continue;
+    const input = typeof st.input === 'function' ? st.knownInput : st.input;
+    if (input === undefined) continue;
     const entry = deps.registry.get(st.op);
     if (!entry) continue;
-    const r = entry.op.input.safeParse(st.input);
+    const r = entry.op.input.safeParse(input);
     if (r.success) continue;
     const issue = r.error.issues[0] as ZodIssueLike | undefined;
     if (!issue) return null;
-    for (const seg of [...issue.path].reverse()) {
+    // A nested barcode's "code" belongs to the barcode column, even when the product also maps a code.
+    const root = issue.path[0];
+    const path = typeof root === 'string' && target.inputFields?.[root] ? issue.path : [...issue.path].reverse();
+    for (const seg of path) {
       if (typeof seg !== 'string') continue;
       const key = target.inputFields?.[seg] ?? (fields.has(seg) ? seg : null);
       const f = key ? fields.get(key) : undefined;
       if (!f || !(key! in cells)) continue;
-      const reason = schemaReason(issue, valueAt(st.input, issue.path));
+      const reason = schemaReason(issue, valueAt(input, issue.path));
       return { code: 'invalid_input', params: { field: f.labelFr, value: shownValue(cells[key!]), ...(reason ? { reason } : {}) } };
     }
     return null;

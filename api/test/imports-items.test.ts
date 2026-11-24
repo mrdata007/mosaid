@@ -343,6 +343,23 @@ describe('create missing units', () => {
 });
 
 describe('Wave 2 synthetic Odoo products', () => {
+  it('names the refused barcode column with an existing unit and with a new unit', async () => {
+    const owner = h.tok(h.B, 'owner');
+    const id = randomUUID();
+    const headers = ['Code', 'Nom', 'Unités', 'Code-barres'];
+    const file = csvFile(headers, [
+      ['W2B-1', 'W2 barcode one', 'piece', '1'.repeat(65)],
+      ['W2B-2', 'W2 barcode two', 'W2 barcode unit', '2'.repeat(65)],
+    ]);
+    const up = await h.upload(owner, id, file, 'items');
+    await h.mapJob(owner, id, up.body.suggested);
+    expect((await h.checkAll(owner, id)).counts).toEqual({ error: 2 });
+    for (const row of (await h.rowsOf(owner, id)).rows) {
+      expect(row).toMatchObject({ code: 'invalid_input', params: { field: 'Code-barres' } });
+    }
+    await h.op('imports.cancel', owner, { jobId: id });
+  });
+
   it('a name exceeding the replay-key limit refuses one row and the next check resumes', async () => {
     const owner = h.tok(h.B, 'owner');
     const id = randomUUID();

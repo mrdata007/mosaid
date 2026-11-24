@@ -293,7 +293,7 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     if (unitId || record.newUnit === null) return [{ op: 'items.save', input: { ...base, baseUnitId: unitId } }];
     return [
       { op: 'units.save', input: { code: record.newUnit } },
-      { op: 'items.save', input: (prev: readonly unknown[]) => ({ ...base, baseUnitId: (prev[0] as { id?: unknown } | undefined)?.id }) },
+      { op: 'items.save', knownInput: base, input: (prev: readonly unknown[]) => ({ ...base, baseUnitId: (prev[0] as { id?: unknown } | undefined)?.id }) },
     ];
   },
 

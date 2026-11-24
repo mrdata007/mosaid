@@ -44,6 +44,8 @@ export interface ImportLine<R> {
 export interface ImportStep {
   op: string;
   input: unknown | ((prev: readonly unknown[]) => unknown);
+  /** Schema-validatable input of a chained step before optional generated IDs are available. */
+  knownInput?: unknown;
 }
 
 /** READ ops run as the caller, inside the chunk's transaction (units.list, items.list, …). */
