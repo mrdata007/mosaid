@@ -15,6 +15,8 @@ Last update: 2026-11-22.
 
 ## Assigned migration ranges
 
+- Wave 2 Excel/CSV importer uses **0570–0579**.
+
 - Test-company copies use **0550** for isolated historical authors and test-company delivery controls.
 - Procurement intelligence Phase 1 (PR #7, Astra allocation) uses **0540** for the procurement projection, **0542** for the UBL source reader and **0543** for sales-line exemption articles and references, issued evidence, credit-note inheritance and the Article 145 posting check for every company. **0541** is retired. Ledger L2 keeps **0324** for accounting postings against the sales evidence.
 

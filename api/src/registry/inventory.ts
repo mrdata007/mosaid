@@ -152,8 +152,10 @@ export const INVENTORY_ENTRIES = [
                         THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
                                 FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_price,
                    CASE WHEN (SELECT app.has_permission('sale_prices.view'))
-                        THEN (SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
-                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_rate
+                        THEN coalesce((SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
+                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id),
+                             (SELECT v.rate_bp FROM public.item_default_sale_vat v
+                               WHERE v.company_id = i.company_id AND v.item_id = i.id)) END AS sale_rate
               FROM public.items i
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
              WHERE i.company_id = app.current_company_id()
@@ -244,8 +246,10 @@ export const INVENTORY_ENTRIES = [
                         THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
                                 FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END,
                     'saleVatRateBp', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
-                        THEN (SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
-                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END,
+                        THEN coalesce((SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
+                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id),
+                             (SELECT v.rate_bp FROM public.item_default_sale_vat v
+                               WHERE v.company_id = i.company_id AND v.item_id = i.id)) END,
                     'invoicePolicy', i.invoice_policy,
                     'movesIn', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_in FROM moves) END,
                     'movesOut', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_out FROM moves) END,

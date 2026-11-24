@@ -19,7 +19,6 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
 import { customerOpenItemsTarget, madText, uuidFromHash, type OpenItemRecord } from '../src/imports/targets/open-items.js';
-import type { LookupContext } from '../src/imports/targets/types.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -147,60 +146,16 @@ describe('pure helpers', () => {
   });
 });
 
-describe('afterRun: the stored sum, inside the run transaction', () => {
-  const target = customerOpenItemsTarget;
-  const ctx = {} as LookupContext;
-  const options = { cutoverDate: '2025-12-31', expectedTotalCentimes: 30_000 };
-  const rec = (amountCentimes: number, over: Partial<OpenItemRecord> = {}): OpenItemRecord => ({
-    partnerId: 'p',
-    partnerName: 'P',
-    number: 'N',
-    reference: 'N',
-    amountCentimes,
-    date: '2025-01-01',
-    dueDate: null,
-    supplierRef: null,
-    fileSumCentimes: 30_000,
-    fileLines: 2,
-    ...over,
-  });
-  const lines = (a: OpenItemRecord, b: OpenItemRecord) => [
-    { line: 2, record: a, key: 'k1' },
-    { line: 3, record: b, key: 'k2' },
-  ];
-  it('stored = file = typed -> no issue; a line imported earlier counts its own amount', async () => {
-    const a = rec(10_000);
-    const b = rec(20_000);
-    target.recordId!([{ id: 'x' }, { ttcCentimes: 10_000 }], a, options);
-    expect(await target.afterRun!(ctx, lines(a, b), options)).toBeNull();
-  });
-  it('a stored amount different from the file -> totals_mismatch (everything rolled back by the engine)', async () => {
-    const a = rec(10_000);
-    const b = rec(20_000);
-    target.recordId!([{ id: 'x' }, { ttcCentimes: 10_000 }], a, options);
-    target.recordId!([{ id: 'y' }, { ttcCentimes: 19_999 }], b, options);
-    expect(await target.afterRun!(ctx, lines(a, b), options)).toMatchObject({ code: 'totals_mismatch' });
-    const c = rec(10_000);
-    target.recordId!([{ id: 'z' }, null], c, options); // unreadable -> refused
-    expect(await target.afterRun!(ctx, lines(c, rec(20_000)), options)).toMatchObject({ code: 'totals_mismatch' });
-  });
-  it('fail closed: a line that was written (reached existing) with no stored amount read back -> totals_mismatch', async () => {
-    const a = rec(10_000);
-    const b = rec(20_000);
-    target.existing(a, {} as never);
-    target.recordId!([{ id: 'x' }, { ttcCentimes: 10_000 }], a, options);
-    target.existing(b, {} as never); // its steps ran, but nothing was recorded for it
-    expect(await target.afterRun!(ctx, lines(a, b), options)).toMatchObject({ code: 'totals_mismatch' });
-  });
-  it('the file sum different from the typed total -> totals_mismatch; lines missing from the whole file -> totals_mismatch', async () => {
-    expect(await target.afterRun!(ctx, lines(rec(10_000), rec(20_000)), { ...options, expectedTotalCentimes: 30_001 })).toMatchObject({
-      code: 'totals_mismatch',
-      params: { fileTotal: '300,00', expected: '300,01' },
-    });
-    // a test chunk holding part of the file: only its lines' stored amounts are compared
-    expect(await target.afterRun!(ctx, [{ line: 3, record: rec(20_000, { fileLines: 3 }), key: 'k' }], options)).toBeNull();
-    // the whole run with a line amount that does not add up to the file's sum
-    expect(await target.afterRun!(ctx, lines(rec(10_000), rec(10_000)), options)).toMatchObject({ code: 'totals_mismatch' });
+describe('eligible total read-back', () => {
+  it('counts exactly the stored centimes and fails closed on an absent or discrepant invoice', () => {
+    const target = customerOpenItemsTarget;
+    const record = { amountCentimes: 10_000 } as OpenItemRecord;
+    const options = { cutoverDate: '2025-12-31', expectedTotalCentimes: 10_000 };
+    expect(target.verifiedAmount!(record)).toBeNull();
+    for (const [stored, expected] of [[10_000, 10_000], [9_999, null], [null, null]] as const) {
+      target.recordId!([{ id: 'x' }, { ttcCentimes: stored }], record, options);
+      expect(target.verifiedAmount!(record)).toBe(expected);
+    }
   });
 });
 
@@ -249,7 +204,8 @@ describe('customer opening invoices', () => {
     expect((await checkAll(owner, again.id)).counts).toEqual({ warning: 3 });
     expect((await rowsOf(owner, again.id)).map((r) => r.code)).toEqual(['already_imported', 'already_imported', 'already_imported']);
     const run2 = await post(`/v1/imports/${again.id}/run`, owner, { fromRow: 0, mappingHash: again.hash });
-    expect(run2.body).toMatchObject({ done: true, counts: { already_imported: 3 } });
+    expect(run2).toMatchObject({ status: 409, body: { code: 'totals_mismatch' } });
+    await cancel(owner, again.id);
     expect(await openings(L)).toBe(before.n + 3);
     expect(await aging()).toBe(before.aging + options.expectedTotalCentimes);
   });
@@ -259,11 +215,14 @@ describe('customer opening invoices', () => {
     const before = await written(L);
     const file = csv(CUST_HEAD, [`TOT-1;Client 1;;${today};;100`, `TOT-2;Client 1;;${today};;200`]);
     const { id, hash } = await prepare(owner, 'customer_open_items', file, { cutoverDate: today, expectedTotalCentimes: 30_001 });
-    expect((await checkAll(owner, id)).counts).toEqual({ ok: 1, error: 1 });
-    const rows = await rowsOf(owner, id);
-    expect(rows[0]).toMatchObject({ line: 2, status: 'error', code: 'totals_mismatch', params: { fileTotal: '300,00', expected: '300,01' } });
+    const checked = await checkAll(owner, id);
+    const note = { code: 'totals_mismatch', params: { fileTotal: '300,00', expected: '300,01' } };
+    expect(checked.counts).toEqual({ ok: 2 });
+    expect(checked.fileNotes).toContainEqual(note);
+    expect(await data('imports.get', owner, { jobId: id })).toMatchObject({ fileNotes: [note] });
+    expect(await codes(owner, id)).toEqual([[2, 'ok', null], [3, 'ok', null]]);
     const run = await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: hash });
-    expect([run.status, run.body.code]).toEqual([409, 'invalid_transition']);
+    expect([run.status, run.body.code]).toEqual([409, 'totals_mismatch']);
     expect(await written(L)).toEqual(before);
     await cancel(owner, id);
   });
@@ -316,9 +275,9 @@ describe('customer opening invoices', () => {
     const lump = (await t.asUser(L.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_customer('Client Forfait Reprise', 'placeholder:t', '{}'::jsonb)::text AS id`)))[0]!.id;
     await t.asUser(L.as('owner'), (q) => q('SELECT app.set_customer_opening_balance($1, 5000, $2::date)', [lump, today]));
     const before = await written(L);
-    const cases: [string, string][] = [
+    const cases: [string, string | null][] = [
       [`TAB-1;Client 1;;${today};;0`, 'invalid_amount'],
-      [`TAB-2;Client 1;;${today};2020-01-01;100`, 'invalid_date'], // due before the date (database)
+      [`TAB-2;Client 1;;${today};2020-01-01;100`, 'due_before_invoice'], // due before the date (database)
       [`TAB-3;Client 1;;${tomorrow};;100`, 'invalid_date'], // after today (database; the cutover is tomorrow)
       [`MAIN-1;Client 1;;${today};;100`, 'duplicate_document'],
       [`TAB-5;Client Forfait Reprise;;${today};;100`, 'already_decided'],
@@ -326,7 +285,7 @@ describe('customer opening invoices', () => {
       [`TAB-7;Client Seulement B;000000000000099;${today};;100`, 'not_found_ref'], // B's ICE: introuvable
       [`TAB-8;Client 1;12345;${today};;100`, 'invalid_value'],
       [`TAB-9;Client 1;;${today};;1,234`, 'invalid_value'],
-      [`TAB-2;Client 1;;${today};;100`, 'duplicate_in_file'],
+      [`TAB-2;Client 1;;${today};;100`, null],
       [`;Client 1;;${today};;100`, 'required_missing'],
       [`TAB-12;Client 1;;31/02/2025;;100`, 'invalid_value'],
     ];
@@ -399,11 +358,11 @@ describe('supplier opening invoices', () => {
     await cancel(achats, dup.id);
   });
 
-  it('due date before the date -> the op\'s invalid_event (as 0042 for suppliers)', async () => {
+  it('names an early due date on the supplier invoice row', async () => {
     const achats = tok(L, 'achats');
     const job = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [`F-300;Fournisseur 1;;${today};2020-01-01;100;`]), { cutoverDate: today, expectedTotalCentimes: 10_000 });
     await checkAll(achats, job.id);
-    expect(await codes(achats, job.id)).toEqual([[2, 'error', 'invalid_event']]);
+    expect(await codes(achats, job.id)).toEqual([[2, 'error', 'due_before_invoice']]);
     await cancel(achats, job.id);
   });
 });
@@ -419,7 +378,7 @@ describe('QA (money): replay across files, large files, PIN', () => {
     await checkAll(achats, f1.id);
     expect((await post(`/v1/imports/${f1.id}/run`, achats, { fromRow: 0, mappingHash: f1.hash })).body).toMatchObject({ done: true, counts: { created: 1 } });
 
-    const f2 = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [line1, `Q-500;Fournisseur Deux;;${today};;50,00;`]), { cutoverDate: today, expectedTotalCentimes: 15_000 });
+    const f2 = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [line1, `Q-500;Fournisseur Deux;;${today};;50,00;`]), { cutoverDate: today, expectedTotalCentimes: 5_000 });
     await checkAll(achats, f2.id);
     expect(await codes(achats, f2.id)).toEqual([[2, 'warning', 'already_imported'], [3, 'ok', null]]);
     const r2 = await post(`/v1/imports/${f2.id}/run`, achats, { fromRow: 0, mappingHash: f2.hash });
@@ -437,7 +396,8 @@ describe('QA (money): replay across files, large files, PIN', () => {
 
     const f3 = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [line1]), { cutoverDate: today, expectedTotalCentimes: 10_000 });
     await checkAll(achats, f3.id);
-    expect((await post(`/v1/imports/${f3.id}/run`, achats, { fromRow: 0, mappingHash: f3.hash })).body).toMatchObject({ done: true, counts: { already_imported: 1 } });
+    expect((await post(`/v1/imports/${f3.id}/run`, achats, { fromRow: 0, mappingHash: f3.hash })).body.code).toBe('totals_mismatch');
+    await cancel(achats, f3.id);
     expect(await supCount(L.p.supplier)).toBe(1);
   });
 
@@ -462,7 +422,7 @@ describe('QA (money): replay across files, large files, PIN', () => {
     await checkAll(owner, j2.id);
     expect((await rowsOf(owner, j2.id)).find((x) => x.line === 151)).toMatchObject({ status: 'error', code: 'not_found_ref' });
     const r2 = await post(`/v1/imports/${j2.id}/run`, owner, { fromRow: 0, mappingHash: j2.hash });
-    expect([r2.status, r2.body.code]).toEqual([409, 'invalid_transition']);
+    expect([r2.status, r2.body.code]).toEqual([409, 'totals_mismatch']);
     expect(await written(L)).toEqual(mid);
     await cancel(owner, j2.id);
   });
@@ -516,4 +476,27 @@ describe('Wave 2 Odoo customer openings', () => {
     expect((await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash })).body).toMatchObject({ done: true, counts: { created: 2, error: 2 } });
     expect(await openings(L)).toBe(before + 2);
   });
+});
+
+it('rounds high-precision amounts consistently at the half-centime and preserves ambiguous grouping', async () => {
+  const owner = tok(B, 'owner');
+  const { id } = await prepare(owner, 'customer_open_items', csv(CUST_HEAD, [
+    `W2-T1;Client 1;;${today};;1.0050`,
+    `W2-T2;Client 1;;${today};;1.1250`,
+    `W2-T3;Client 1;;${today};;1,234`,
+  ]), { cutoverDate: today, expectedTotalCentimes: 214 });
+  expect(await checkAll(owner, id)).toMatchObject({ counts: { ok: 2, error: 1 }, fileNotes: [] });
+  await cancel(owner, id);
+});
+
+it('keeps a checked refusal when the customer is created between check and run', async () => {
+  const owner = tok(B, 'owner');
+  const { id, hash } = await prepare(owner, 'customer_open_items', csv(CUST_HEAD, [
+    `W2-F1;Client 1;;${today};;5`,
+    `W2-F2;W2-LATE-PARENT;;${today};;2`,
+  ]), { cutoverDate: today, expectedTotalCentimes: 500 });
+  expect(await checkAll(owner, id)).toMatchObject({ counts: { ok: 1, error: 1 }, fileNotes: [] });
+  expect((await op('customers.create', owner, { name: 'W2-LATE-PARENT', legal: {} })).status).toBe(200);
+  expect((await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: hash })).body).toMatchObject({ counts: { created: 1, error: 1 } });
+  expect(await codes(owner, id)).toEqual([[2, 'created', null], [3, 'error', 'not_found_ref']]);
 });

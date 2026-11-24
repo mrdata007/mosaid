@@ -70,3 +70,10 @@ describe('invoice numbers are not personal data (BUG-8)', () => {
     expect(maskCells(EMPLOYEES_IMPORT_META, { displayName: 0, matricule: 1, idNumber: 2 }, ['Ali', 'AB123456', 'CD654321'])).toEqual(['Ali', '••••••56', '••••••21']);
   });
 });
+
+it('gives the early due date and product length reasons in French and Arabic', () => {
+  expect(importMessage('due_before_invoice')).toBe("L’échéance est antérieure à la date de facturation.");
+  expect(importMessage('due_before_invoice', {}, 'ar')).toBe('تاريخ الاستحقاق يسبق تاريخ الفاتورة.');
+  expect(importMessage('invalid_input', { field: 'Désignation', max: 120, length: 121 }, 'ar')).toContain('120');
+  expect(importMessage('duplicate_in_file', { field: 'Désignation', firstLine: 34 }, 'ar')).toContain('34');
+});

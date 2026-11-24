@@ -29,6 +29,7 @@ export const CATALOG_ENTRIES = [
   }),
   registerOp(itemsList, {
     sql: `SELECT i.id::text AS id, i.code, i.name, i.photo_path, i.base_unit_id::text AS base_unit_id,
+                 i.category, i.item_type, c.cost_centimes,
                  i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active, i.invoice_policy,
                  CASE WHEN (SELECT app.has_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']))
                         THEN coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
@@ -38,9 +39,11 @@ export const CATALOG_ENTRIES = [
                         THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
                                 FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_price,
                  CASE WHEN (SELECT app.has_permission('sale_prices.view'))
-                        THEN (SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
-                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_rate
+                        THEN coalesce((SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
+                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id), v.rate_bp) END AS sale_rate
             FROM public.items i
+            LEFT JOIN public.item_catalog_costs c ON c.company_id = i.company_id AND c.item_id = i.id
+            LEFT JOIN public.item_default_sale_vat v ON v.company_id = i.company_id AND v.item_id = i.id
            WHERE i.company_id = app.current_company_id()
            ORDER BY i.code`,
     params: () => [],
@@ -52,6 +55,9 @@ export const CATALOG_ENTRIES = [
         name: str(r.name),
         photoPath: str(r.photo_path),
         baseUnitId: str(r.base_unit_id),
+        category: strOrNull(r.category),
+        itemType: strOrNull(r.item_type) as 'stockable' | 'service' | 'consumable' | null,
+        costCentimes: r.cost_centimes == null ? null : Number(r.cost_centimes),
         minQtyBase: strOrNull(r.min_qty_base),
         tracksBatches: bool(r.tracks_batches),
         active: bool(r.active),

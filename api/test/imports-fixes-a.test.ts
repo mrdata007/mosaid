@@ -179,6 +179,20 @@ describe('BUG-8 / BUG-7 / BUG-6 details', () => {
     expect((await h.runAll(owner, id, hash)).counts).toEqual({ error: 1, created: 1 });
   });
 
+  it('reports an oversized personal column by position without staging its value', async () => {
+    const owner = h.tok(h.B, 'owner');
+    const id = randomUUID();
+    const source = csvFile(['Nom', 'Unités', 'CIN gérant'], [['W2 private column', 'piece', 'w'.repeat(2030)]]);
+    const uploaded = await h.upload(owner, id, source, 'items');
+    expect(uploaded.status).toBe(200);
+    const stored = await h.t.asAdmin((q) => q<{ cells: unknown[] }>('SELECT cells FROM import_job_rows WHERE job_id = $1', [id]));
+    expect(stored[0]!.cells[2]).toBeNull();
+    await h.mapJob(owner, id, { name: 0, unit: 1 });
+    expect((await h.checkAll(owner, id)).counts).toEqual({ error: 1 });
+    expect((await h.rowsOf(owner, id)).rows[0]).toMatchObject({ code: 'cell_too_long', params: { line: 2, column: 'CIN gérant' } });
+    await h.op('imports.cancel', owner, { jobId: id });
+  });
+
   it('an empty line in a CSV (middle) is silent; a line with only an unmapped cell is too', async () => {
     const owner = h.tok(h.B, 'owner');
     const id = randomUUID();

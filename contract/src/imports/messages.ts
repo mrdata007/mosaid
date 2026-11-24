@@ -10,6 +10,8 @@ export type ImportMessageParams = Readonly<Record<string, string | number | null
 export const IMPORT_ENGINE_CODES = [
   // a required column is empty on this line ({field})
   'required_missing',
+  'due_before_invoice',
+  'unknown_product_type',
   // a value that cannot be read for its column ({field}, {value}?)
   'invalid_value',
   // the same key twice in the file ({field}, {firstLine})
@@ -79,6 +81,8 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   ambiguous_match: (p) => `${p.field ? `${label(p.field)} : ` : ''}plusieurs fiches portent ce nom${p.count ? ` (${p.count})` : ''}`,
   // {hint}: what to do (T2: the option that creates missing units)
   not_found_ref: (p) => `${label(p.field)} introuvable${p.value !== undefined && p.value !== null && p.value !== '' ? ` : « ${p.value} »` : ''}${p.hint ? ` — ${p.hint}` : ''}`,
+  due_before_invoice: () => 'L’échéance est antérieure à la date de facturation.',
+  unknown_product_type: (p) => `Type « ${p.value ?? ''} » inconnu. Choisissez stockable, service ou consommable.`,
   masked_value: (p) => `${label(p.field)} : valeur masquée (••), saisissez la vraie valeur`,
   blocked_by_other_line: () => "non importée : une autre ligne du fichier est refusée (import en bloc)",
   footer_skipped: (p) => `ligne ignorée : ligne de total ou de bas de tableau${p.value ? ` (« ${p.value} »)` : ''}, pas une fiche`,
@@ -95,7 +99,7 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   forbidden_role: () => "vous n'avez pas le droit de créer cet élément",
   not_found: () => 'élément introuvable',
   // {field} / {value} / {reason}: the column the op refused, when the engine could tell (its input schema)
-  invalid_input: (p) => (p.field ? `${label(p.field)} : valeur refusée${val(p)}${why(p)}` : 'valeur refusée'),
+  invalid_input: (p) => p.max !== undefined && p.length !== undefined ? `${label(p.field)} : valeur refusée — ${p.length} caractères, ${p.max} au plus` : (p.field ? `${label(p.field)} : valeur refusée${val(p)}${why(p)}` : 'valeur refusée'),
   invalid_ice: () => 'ICE invalide (15 chiffres)',
   duplicate_partner: () => 'un client ou fournisseur avec cet ICE existe déjà',
   duplicate_document: () => 'ce numéro de document existe déjà',
@@ -152,8 +156,28 @@ function label(field: string | number | null | undefined): string {
   return field === undefined || field === null || field === '' ? 'Valeur' : String(field);
 }
 
-/** French sentence of one line's result. */
-export function importMessage(code: string, params: ImportMessageParams = {}): string {
+const arabicFields: Readonly<Record<string, string>> = {
+  'Désignation': 'التسمية', 'Code': 'الرمز', 'Unité': 'الوحدة', 'Code-barres': 'الباركود',
+  'Coût': 'التكلفة', 'N° de facture': 'رقم الفاتورة', 'TVA %': 'نسبة الضريبة', 'Client': 'الزبون',
+};
+type Sentence = (p: ImportMessageParams) => string;
+const arField = (p: ImportMessageParams) => arabicFields[String(p.field)] ?? String(p.field ?? 'القيمة');
+const AR_SENTENCES: Readonly<Record<string, Sentence>> = {
+  due_before_invoice: () => 'تاريخ الاستحقاق يسبق تاريخ الفاتورة.',
+  unknown_product_type: (p) => `نوع المنتج «${p.value ?? ''}» غير معروف. اختر منتجاً قابلاً للتخزين أو خدمة أو منتجاً استهلاكياً.`,
+  invalid_input: (p) => p.max == null ? `قيمة غير مقبولة في ${arField(p)}` : `${arField(p)}: ${p.length} حرفاً، والحد الأقصى ${p.max}.`,
+  invalid_value: (p) => `قيمة غير صالحة في ${arField(p)}${p.value == null ? '' : ` («${p.value}»)`}.`,
+  invalid_rate: (p) => `نسبة الضريبة «${p.value ?? ''}» غير صالحة. اختر نسبة مفعّلة للشركة.`,
+  duplicate_in_file: (p) => `${arField(p)} مكرر في الملف. أول ظهور في السطر ${p.firstLine}.`,
+  cell_too_long: (p) => `الخلية طويلة جداً في السطر ${p.line}، العمود «${p.column}». الحد الأقصى ${p.max} حرفاً.`,
+  not_found_ref: (p) => `${arField(p)} غير موجود${p.value == null ? '' : ` («${p.value}»)`}.${p.hint ? ' فعّل خيار إنشاء الوحدات الناقصة أو أنشئ الوحدة في موساعد.' : ''}`,
+  required_missing: (p) => `${arField(p)} مطلوب.`,
+  totals_mismatch: (p) => p.fileTotal == null ? 'تعذّر التحقق من المجموع. أعد الاختبار قبل الاستيراد.'
+    : `مجموع الأسطر التي ستُستورد (${p.fileTotal}) يختلف عن المجموع المتوقع (${p.expected}).`,
+};
+
+export function importMessage(code: string, params: ImportMessageParams = {}, language = 'fr'): string {
+  if (language === 'ar' && Object.hasOwn(AR_SENTENCES, code)) return AR_SENTENCES[code]!(params);
   const f = Object.prototype.hasOwnProperty.call(SENTENCES, code) ? SENTENCES[code] : undefined;
   // never the raw code: the user cannot act on it (the log has it)
   return f ? f(params) : 'refusé par Mosaid (valeur non acceptée)';

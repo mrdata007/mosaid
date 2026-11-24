@@ -38,6 +38,7 @@ const FieldMeta = z.strictObject({
   pii: z.boolean().optional(),
   example: z.string(),
   help: z.string().optional(),
+  helpAr: z.string().optional(),
   needs: z.array(z.string()).optional(),
 });
 export const ImportTargetMetaSchema = z.strictObject({
@@ -49,6 +50,16 @@ export const ImportTargetMetaSchema = z.strictObject({
   needs: z.array(z.string()),
   fields: z.array(FieldMeta),
 });
+
+export const ImportFileNote = z.strictObject({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).nullable() });
+export type ImportFileNote = z.infer<typeof ImportFileNote>;
+
+export const ImportResultSummary = z.strictObject({
+  check: z.record(z.string(), z.number().int()),
+  runSkipped: z.number().int(),
+  eligibleTotalCentimes: z.number().int().nullable(),
+});
+export type ImportResultSummary = z.infer<typeof ImportResultSummary>;
 
 export const ImportJobSummary = z.strictObject({
   id: Id,
@@ -87,6 +98,8 @@ export const importsGet = defineOp({
     fileIssues: z.array(ImportFileIssue),
     sample: z.array(z.array(ImportCellValue)),
     cellsPurged: z.boolean(),
+    summary: ImportResultSummary.nullable().optional(),
+    fileNotes: z.array(ImportFileNote).optional(),
     /** The file's line of the header: a result's `line` is already the file's line. */
     headerRow: z.number().int(),
   }),
@@ -177,9 +190,13 @@ export const importsRestage = defineOp({
   output: z.strictObject({ id: Id, restaged: z.boolean() }),
 });
 
+const StagedCells = z.array(ImportCellValue).max(IMPORT_MAX_COLUMNS);
 export const importsStageRows = defineOp({
   name: 'imports.stage_rows',
-  input: z.strictObject({ jobId: Id, firstLine: z.number().int().min(2), rows: z.array(z.array(ImportCellValue).max(IMPORT_MAX_COLUMNS)).min(1).max(1000) }),
+  input: z.strictObject({
+    jobId: Id, firstLine: z.number().int().min(2),
+    rows: z.array(z.union([StagedCells, z.strictObject({ cells: StagedCells, oversizedColumn: z.number().int().min(0).lt(IMPORT_MAX_COLUMNS) })])).min(1).max(1000),
+  }),
   output: z.strictObject({ staged: z.number().int() }),
 });
 
@@ -194,6 +211,7 @@ export const ImportJobHead = z.strictObject({
   rowCount: z.number().int(),
   nextRow: z.number().int(),
   counts: ImportCounts,
+  summary: ImportResultSummary.nullable().optional(),
   fileIssues: z.array(ImportFileIssue),
   cellsPurged: z.boolean(),
   fileName: z.string(),
@@ -202,7 +220,8 @@ export const ImportJobHead = z.strictObject({
 export type ImportJobHead = z.infer<typeof ImportJobHead>;
 export const importsHead = defineOp({ name: 'imports.head', input: z.strictObject({ jobId: Id }), output: ImportJobHead });
 
-export const ImportLine = z.strictObject({ line: z.number().int(), cells: z.array(ImportCellValue) });
+export const ImportLine = z.strictObject({ line: z.number().int(), cells: z.array(ImportCellValue), oversizedColumn: z.number().int().nonnegative().optional(),
+  checkedRefusal: ImportWarning.optional() });
 export const importsCells = defineOp({ name: 'imports.cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
 
 /**
@@ -225,6 +244,7 @@ export const ImportChunkState = z.strictObject({
   nextRow: z.number().int(),
   rowCount: z.number().int(),
   counts: ImportCounts,
+  summary: ImportResultSummary.nullable().optional(),
 });
 export type ImportChunkState = z.infer<typeof ImportChunkState>;
 
@@ -234,7 +254,7 @@ export const importsChunkBegin = defineOp({
     jobId: Id,
     target: ImportTargetKeyText,
     phase: ImportPhase,
-    fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS),
+    fromRow: z.number().int().nonnegative(),
     size: z.number().int().min(1).max(IMPORT_MAX_ROWS),
     mappingHash: MappingHash,
   }),
@@ -250,6 +270,7 @@ export const ImportLineResult = z.strictObject({
   info: ImportWarning.nullable().optional(),
   key: z.string().max(200).nullable().optional(),
   targetId: Id.nullable().optional(),
+  amountCentimes: z.number().int().nullable().optional(),
 });
 export type ImportLineResult = z.infer<typeof ImportLineResult>;
 
@@ -258,7 +279,7 @@ export const importsChunkSave = defineOp({
   input: z.strictObject({
     jobId: Id,
     phase: ImportPhase,
-    fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS),
+    fromRow: z.number().int().nonnegative(),
     mappingHash: MappingHash,
     results: z.array(ImportLineResult).min(1).max(IMPORT_MAX_ROWS),
     fileIssues: z.array(ImportFileIssue).nullable().default(null),
@@ -272,6 +293,12 @@ export const importsRefClaim = defineOp({
   name: 'imports.ref_claim',
   input: z.strictObject({ jobId: Id, entity: ImportRefEntity, key: z.string().min(1).max(200), targetId: Id }),
   output: z.strictObject({ claimed: z.boolean() }),
+});
+
+export const importsItemMatches = defineOp({
+  name: 'imports.item_matches',
+  input: z.strictObject({ codes: z.array(z.string().max(40)).max(IMPORT_MAX_ROWS), names: z.array(z.string().max(120)).max(IMPORT_MAX_ROWS) }),
+  output: z.array(z.strictObject({ id: Id, code: z.string(), name: z.string() })),
 });
 
 export const importsRefsFind = defineOp({
@@ -293,9 +320,9 @@ export const ImportUploadQuery = z.strictObject({
 export const ImportJobParams = z.strictObject({ id: Id });
 export const ImportTemplateParams = z.strictObject({ target: ImportTargetKeyText });
 /** POST /v1/imports/:id/check */
-export const ImportCheckBody = z.strictObject({ fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS) });
+export const ImportCheckBody = z.strictObject({ fromRow: z.number().int().nonnegative() });
 /** POST /v1/imports/:id/run (fresh PIN): the hash of the mapping the check was made with. */
-export const ImportRunBody = z.strictObject({ fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS), mappingHash: MappingHash });
+export const ImportRunBody = z.strictObject({ fromRow: z.number().int().nonnegative(), mappingHash: MappingHash });
 
 export const ImportUploadAnswer = z.strictObject({
   id: Id,
@@ -315,8 +342,7 @@ export const ImportUploadAnswer = z.strictObject({
 export type ImportUploadAnswer = z.infer<typeof ImportUploadAnswer>;
 
 /** A warning about the whole file (not a line), as a message code + params (S2-2: open_amount_is_ttc). */
-export const ImportFileNote = z.strictObject({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).nullable() });
-export type ImportFileNote = z.infer<typeof ImportFileNote>;
+
 
 export const ImportChunkAnswer = ImportChunkState.extend({
   done: z.boolean(),

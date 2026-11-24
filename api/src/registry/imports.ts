@@ -15,6 +15,7 @@ import {
   importsFinish,
   importsGet,
   importsHead,
+  importsItemMatches,
   importsList,
   importsPrecheck,
   importsRefClaim,
@@ -28,10 +29,13 @@ import {
   importsTargets,
   fold,
   maskCells,
+  openAmountWarning,
   partnersIndex,
   visibleTargets,
   type ImportCell,
+  type ImportResultSummary,
 } from '@erp/contract';
+import { openingTotalNote } from '../imports/targets/open-items.js';
 import { ApiError } from '../errors.js';
 import { registerOp } from '../op-registry.js';
 import { ok } from '../rows.js';
@@ -84,6 +88,7 @@ export const IMPORTS_ENTRIES = [
                     'createdAtText', to_char(j.created_at AT TIME ZONE 'Africa/Casablanca', 'DD/MM/YYYY HH24:MI'),
                     'mine', j.created_by = app.current_user_id(),
                     'format', j.format, 'sheetName', j.sheet_name, 'encoding', j.encoding, 'headers', j.headers,
+                    'summary', CASE WHEN j.status IN ('checked','done') AND j.created_by = app.current_user_id() THEN app.import_result_summary(j.id) END,
                     'mapping', j.mapping, 'options', j.options, 'mappingHash', j.mapping_hash, 'fileIssues', j.file_issues,
                     'sample', coalesce((SELECT json_agg(r.cells ORDER BY r.line) FROM public.import_job_rows r
                                          WHERE r.job_id = j.id AND r.line <= 6 AND r.cells IS NOT NULL
@@ -98,7 +103,13 @@ export const IMPORTS_ENTRIES = [
     map: (rows) => {
       const job = rows[0]?.job as ({ target: string; mapping: Mapping; headers: string[]; sample: ImportCell[][] } & Record<string, unknown>) | null | undefined;
       if (!job) throw new ApiError(404, 'not_found');
-      return { ...job, sample: job.sample.map((c) => mask(job.target, job.mapping, c, job.headers)) } as never;
+      const options = job.options as { expectedTotalCentimes?: number };
+      const summary = job.summary as ImportResultSummary | null;
+      const fileNotes: { code: string; params: Record<string, string> | null }[] = job.status === 'checked' && job.mine && (job.target === 'customer_open_items' || job.target === 'supplier_open_items') && typeof options.expectedTotalCentimes === 'number'
+        ? openingTotalNote(summary?.eligibleTotalCentimes, options.expectedTotalCentimes) : [];
+      const warning = openAmountWarning(job.target, job.headers, job.mapping);
+      if (job.status === 'checked' && warning) fileNotes.push({ code: 'open_amount_is_ttc', params: warning });
+      return { ...job, fileNotes, sample: job.sample.map((c) => mask(job.target, job.mapping, c, job.headers)) } as never;
     },
   }),
   // The author's result lines, paged; onlyErrors = status error.
@@ -199,7 +210,9 @@ export const IMPORTS_INTERNAL_ENTRIES = [
     map: (rows) => ({ staged: Number(rows[0]?.v ?? 0) }),
   }),
   registerOp(importsHead, {
-    sql: `SELECT app.import_job_head($1::uuid) AS v`,
+    sql: `SELECT app.import_job_head($1::uuid) || coalesce(
+              (SELECT jsonb_build_object('summary', app.import_result_summary(j.id))
+                 FROM public.import_jobs j WHERE j.id = $1::uuid AND j.status IN ('checked','done')), '{}'::jsonb) AS v`,
     params: (i) => [i.jobId],
     guard: IMPORT,
     map: v,
@@ -249,6 +262,12 @@ export const IMPORTS_INTERNAL_ENTRIES = [
     params: (i) => [i.jobId, i.entity, i.key, i.targetId],
     guard: IMPORT,
     map: (rows) => ({ claimed: rows[0]?.v === true }),
+  }),
+  registerOp(importsItemMatches, {
+    sql: `SELECT app.import_item_matches($1::text[], $2::text[]) AS v`,
+    params: (i) => [i.codes, i.names],
+    guard: IMPORT,
+    map: v,
   }),
   registerOp(importsRefsFind, {
     sql: `SELECT app.import_refs_find($1::text, $2::text[]) AS v`,

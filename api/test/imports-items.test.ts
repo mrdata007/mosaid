@@ -18,6 +18,7 @@ import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
 import { itemsTarget, parseVatBp, UNIT_HINT, type ItemsLookups } from '../src/imports/targets/items.js';
 import { csvFile, startHarness, type Harness } from './fixtures/imports-harness.js';
+import { xlsxFile } from './fixtures-imports.js';
 import { bearer } from './helpers.js';
 
 let h: Harness;
@@ -101,9 +102,9 @@ describe('pure line rules', () => {
     expect(parse({ name: 'Vis', unit: 'piece' })).toEqual({ ok: false, issues: [{ code: 'ambiguous_match', params: { count: 2 } }] });
   });
 
-  it('unknown unit: introuvable, or (option) beforeLines asks one units.save per missing code (folded), nothing once it exists', () => {
+  it('unknown unit: introuvable, or one units.save per accepted missing code, reused across folded spellings', () => {
     // BUG-8: the unit is named and the option that creates it is pointed to
-    expect(parse({ name: 'Sable', unit: 'm3' })).toEqual({ ok: false, issues: [{ code: 'not_found_ref', params: { field: 'Unité', value: 'm3', hint: UNIT_HINT } }] });
+    expect(parse({ name: 'Sable', unit: 'm3' }, { createMissingUnits: false })).toEqual({ ok: false, issues: [{ code: 'not_found_ref', params: { field: 'Unité', value: 'm3', hint: UNIT_HINT } }] });
     expect(importMessage('not_found_ref', { field: 'Unité', value: 'm3', hint: UNIT_HINT })).toBe(
       'Unité introuvable : « m3 » — cochez « Créer les unités manquantes » à l’étape Colonnes, ou créez-la dans Mosaid',
     );
@@ -119,18 +120,15 @@ describe('pure line rules', () => {
       return p.ok ? [{ line: i + 2, record: p.record, key: p.key }] : [];
     });
     expect(lines.map((x) => x.record.newUnit)).toEqual(['m3', 'M3', null, 'carton']);
-    expect(itemsTarget.beforeLines!(lines, l, opt)).toEqual([
-      { op: 'units.save', input: { code: 'm3' } },
-      { op: 'units.save', input: { code: 'carton' } },
-    ]);
-    // lookups read again: the units exist -> plain items.save, beforeLines asks nothing
     const unitId = '00000000-0000-4000-8000-0000000000cc';
-    l.units.set('m3', [{ id: unitId, code: 'm3' }]);
+    expect(itemsTarget.steps(lines[0]!.record, l, opt)[0]).toEqual({ op: 'units.save', input: { code: 'm3' } });
+    expect(itemsTarget.steps(lines[3]!.record, l, opt)[0]).toEqual({ op: 'units.save', input: { code: 'carton' } });
+    itemsTarget.rememberWrites!(lines[0]!.record, l, [{ id: unitId }, { id: 'item' }]);
+    expect(itemsTarget.steps(lines[1]!.record, l, opt)).toEqual([{ op: 'items.save', input: { name: 'Gravier', baseUnitId: unitId } }]);
     l.units.set('carton', [{ id: '00000000-0000-4000-8000-0000000000ce', code: 'carton' }]);
     const again = lines.map((x) => parse({ name: x.record.name, unit: x.record.newUnit ?? 'piece' }, opt, l));
     expect(again[1]).toMatchObject({ ok: true, record: { unitId, newUnit: null } });
     const recs = again.flatMap((p, i) => (p.ok ? [{ line: i + 2, record: p.record, key: p.key }] : []));
-    expect(itemsTarget.beforeLines!(recs, l, opt)).toEqual([]);
     expect(itemsTarget.steps(recs[1]!.record, l, opt)).toEqual([{ op: 'items.save', input: { name: 'Gravier', baseUnitId: unitId } }]);
   });
 
@@ -186,7 +184,7 @@ describe('check and run', () => {
     const up = await h.upload(owner, jobId, csvFile(HEADER, LINES), 'items');
     expect(up.status, JSON.stringify(up.body)).toBe(200);
     expect(up.body.suggested).toEqual(MAPPING);
-    hash = await h.mapJob(owner, jobId, MAPPING);
+    hash = await h.mapJob(owner, jobId, MAPPING, { createMissingUnits: false });
     const before = await counts();
     const end = await h.checkAll(owner, jobId);
     expect(end).toMatchObject({ status: 'checked', done: true, counts: { ok: 4, warning: 1, error: 6 } });
@@ -252,7 +250,7 @@ describe('check and run', () => {
     const owner = h.tok(h.A, 'owner');
     const id = randomUUID();
     expect((await h.upload(owner, id, csvFile(HEADER, LINES), 'items')).status).toBe(200);
-    const hh = await h.mapJob(owner, id, MAPPING);
+    const hh = await h.mapJob(owner, id, MAPPING, { createMissingUnits: false });
     await h.checkAll(owner, id);
     const before = await counts();
     const end = await h.runAll(owner, id, hh);
@@ -277,7 +275,7 @@ describe('rights', () => {
   it('data.import without catalog.edit -> every line forbidden_role, nothing written', async () => {
     const who = h.tok(h.A, 'rh');
     const id = randomUUID();
-    expect((await h.upload(who, id, csvFile(['Code', 'Désignation', 'Unité'], [['R-1', 'Sans droit', 'piece'], ['R-2', 'Sans droit 2', 'piece']]), 'items')).status).toBe(200);
+    expect((await h.upload(who, id, csvFile(['Code', 'Désignation', 'Unité'], [['R-1', 'Sans droit', 'piece'], ['R-2', 'Sans droit 2', 'W2 new unit']]), 'items')).status).toBe(200);
     await h.mapJob(who, id, { code: 0, name: 1, unit: 2 });
     const before = await counts();
     expect((await h.checkAll(who, id)).counts).toEqual({ error: 2 });
@@ -290,7 +288,7 @@ describe('rights', () => {
     const who = h.tok(h.A, 'magasin');
     const targets = (await h.op('imports.targets', who)).body.data as { key: string; fields: { key: string }[] }[];
     const items = targets.find((x) => x.key === 'items')!;
-    expect(items.fields.map((f) => f.key)).toEqual(['code', 'name', 'unit', 'minQty', 'tracksBatches', 'weightGrams', 'barcode']);
+    expect(items.fields.map((f) => f.key)).toEqual(['code', 'name', 'unit', 'minQty', 'tracksBatches', 'weightGrams', 'barcode', 'category', 'itemType']);
     const tpl = await h.app.inject({ method: 'GET', url: '/v1/imports/templates/items', headers: bearer(who) });
     expect((await parseUpload(tpl.rawPayload, { maxRows: 10 })).headers).not.toContain('Prix de vente');
     const id = randomUUID();
@@ -318,7 +316,7 @@ describe('template', () => {
   });
 });
 
-// 'Créer les unités manquantes' through the API: beforeLines (engine round 3) makes each missing unit once.
+// 'Créer les unités manquantes' through the API: each accepted missing unit is made once.
 describe('create missing units', () => {
   it('two lines needing the same new unit (m3 / M3): one unit made, both created; dry run writes nothing; the next file needs none', async () => {
     const owner = h.tok(h.A, 'owner');
@@ -336,7 +334,7 @@ describe('create missing units', () => {
     // without the option, a still-unknown unit is introuvable and nothing is made
     const id2 = randomUUID();
     expect((await h.upload(owner, id2, csvFile(['Code', 'Désignation', 'Unité'], [['KG-1', 'Clous', 'kg']]), 'items')).status).toBe(200);
-    await h.mapJob(owner, id2, { code: 0, name: 1, unit: 2 });
+    await h.mapJob(owner, id2, { code: 0, name: 1, unit: 2 }, { createMissingUnits: false });
     const b2 = await counts();
     expect((await h.checkAll(owner, id2)).counts).toEqual({ error: 1 });
     expect(await counts()).toEqual(b2);
@@ -361,17 +359,17 @@ describe('Wave 2 synthetic Odoo products', () => {
     await h.op('imports.cancel', owner, { jobId: id });
   });
 
-  it('checks 13,056 generated product rows through the final saved cursor, including a retry at 3,600', async () => {
+  it('checks and imports a generated 13,056-row workbook with a retry at cursor 3,600', async () => {
     const owner = h.tok(h.B, 'owner');
     const id = randomUUID();
-    // Most lines have no unit so the volume test exercises every cursor without creating 13,000 catalog entries.
-    const rows = Array.from({ length: 13_056 }, (_, i) => [`W2-${i}`, '']);
+    const rows = Array.from({ length: 13_056 }, (_, i) => [`Volume test ${i}`, 'piece']);
     rows[3600] = ['x'.repeat(240), 'piece'];
     rows[4968] = ['x'.repeat(2030), 'piece'];
-    rows[13_055] = ['W2 volume tail', 'piece'];
-    const upload = await h.upload(owner, id, csvFile(['Nom', 'Unité'], rows), 'items');
+    rows[12_500] = [...rows[5]!];
+    const workbook = xlsxFile({ sheets: [{ name: 'Catalogue', rows: [['Nom', 'Unité de mesure'], ...rows] }] });
+    const upload = await h.upload(owner, id, workbook, 'items', 'generated-volume.xlsx');
     expect(upload.status, JSON.stringify(upload.body.code)).toBe(200);
-    await h.mapJob(owner, id, upload.body.suggested);
+    const hash = await h.mapJob(owner, id, upload.body.suggested);
     let fromRow = 0;
     while (fromRow < rows.length) {
       const url = `/v1/imports/${id}/check`;
@@ -380,12 +378,17 @@ describe('Wave 2 synthetic Odoo products', () => {
       if (fromRow === 3600) expect((await h.post(url, owner, { fromRow })).body).toMatchObject({ replay: true, nextRow: r.body.nextRow });
       expect(r.body.nextRow).toBeGreaterThan(fromRow);
       fromRow = r.body.nextRow;
-      if (r.body.done) expect(r.body.counts).toEqual({ ok: 1, error: rows.length - 1 });
+      if (r.body.done) expect(r.body.counts).toEqual({ ok: 13_053, error: 3 });
     }
     const page = await h.op('imports.rows', owner, { jobId: id, offset: 13055, limit: 1 });
     expect(page.body.data).toMatchObject({ rows: [{ line: 13057, status: 'ok' }] });
-    await h.op('imports.cancel', owner, { jobId: id });
-  }, 180_000);
+    expect((await h.runAll(owner, id, hash)).counts).toEqual({ created: 13_053, error: 3 });
+    const refused = await h.op('imports.rows', owner, { jobId: id, onlyErrors: true });
+    expect(refused.body.data).toMatchObject({ rows: [
+      { line: 3602, code: 'invalid_input' }, { line: 4970, code: 'cell_too_long' },
+      { line: 12502, code: 'duplicate_in_file', params: { firstLine: 7 } },
+    ] });
+  }, 600_000);
 
   it('maps Odoo columns, stores catalog attributes, and reports duplicate names across codes', async () => {
     const owner = h.tok(h.B, 'owner');
@@ -393,8 +396,8 @@ describe('Wave 2 synthetic Odoo products', () => {
     const rows = [
       ['W2-A', 'W2 fiche 1', 'Unités', '12,50', '9,25', 'W2 / Essai', 'Produit stockable'],
       ['W2-B', 'W2 fiche 2', 'Unités', '0', '0', 'W2', 'Service'],
-      ['W2-C', 'W2 fiche 3', 'Unités', '5', '', '', 'Consommable'],
-      ['W2-D', 'W2 FICHE 1', 'Unités', '1', '', '', 'Service'],
+      ['W2-C', 'W2 fiche 3', 'Unités', '', '', '', 'Consommable'],
+      ['W2-D', 'W2 FICHE 1', 'W2 refused unit', '1', '', '', 'Service'],
     ];
     const file = csvFile(['Référence interne', 'Nom', 'Unités', 'Prix de vente', 'Coût', 'Catégorie de produits', 'Type'], rows);
     const uploaded = await h.upload(owner, id, file, 'items');
@@ -403,11 +406,32 @@ describe('Wave 2 synthetic Odoo products', () => {
     expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 3, error: 1 });
     expect((await h.rowsOf(owner, id)).rows[3]).toMatchObject({ code: 'duplicate_in_file', params: { firstLine: 2 } });
     expect((await h.runAll(owner, id, hash)).counts).toEqual({ created: 3, error: 1 });
+    expect(await h.count("SELECT count(*)::int AS n FROM units WHERE company_id = $1 AND code = 'W2 refused unit'", [h.B.companyId])).toBe(0);
     const items = (await h.op('items.list', owner)).body.data as { code: string }[];
     expect(items.filter((r) => r.code.startsWith('W2-'))).toMatchObject([
       { code: 'W2-A', costCentimes: 925, category: 'W2 / Essai', itemType: 'stockable', saleVatRateBp: 2000 },
       { code: 'W2-B', costCentimes: 0, category: 'W2', itemType: 'service', saleVatRateBp: 2000 },
       { code: 'W2-C', costCentimes: null, category: null, itemType: 'consumable', saleVatRateBp: 2000 },
+    ]);
+  });
+
+  it('stores a chosen 0% on blanks and keeps an explicit rate on the next product', async () => {
+    const owner = h.tok(h.B, 'owner');
+    await h.t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 0, '0 %', true)
+      ON CONFLICT (company_id, rate_bp) DO UPDATE SET active = true`, [h.B.companyId]));
+    const id = randomUUID();
+    const file = csvFile(['Code', 'Nom', 'Unités', 'Prix de vente', 'TVA'], [
+      ['W2V-1', 'W2 zero without price', 'piece', '', ''],
+      ['W2V-2', 'W2 explicit rate', 'piece', '12', '20'],
+    ]);
+    const uploaded = await h.upload(owner, id, file, 'items');
+    const hash = await h.mapJob(owner, id, uploaded.body.suggested, { defaultVatRateBp: 0 });
+    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 2 });
+    expect((await h.runAll(owner, id, hash)).counts).toEqual({ created: 2 });
+    const items = (await h.op('items.list', owner)).body.data as { code: string }[];
+    expect(items.filter((r) => r.code.startsWith('W2V-'))).toMatchObject([
+      { code: 'W2V-1', salePriceCentimes: null, saleVatRateBp: 0 },
+      { code: 'W2V-2', salePriceCentimes: 1200, saleVatRateBp: 2000 },
     ]);
   });
 });

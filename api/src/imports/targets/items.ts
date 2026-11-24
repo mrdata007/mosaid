@@ -2,7 +2,7 @@
 // units.save first when the line's unit is unknown and the screen's option "Créer les unités manquantes"
 // (createMissingUnits) is ticked.
 //   - Code: 40 max (the op judges the length); blank -> the server's next IT-nnnn and the key is the name.
-//   - Désignation*: 120 max (the op judges it).
+//   - Désignation*: 120 max, checked before the replay lookup.
 //   - Unité*: a unit code of the company, accents / case folded (exact code first). Unknown -> "introuvable",
 //     or a new unit (option).
 //   - Prix de vente / TVA %: only offered with sale_prices.view (field `needs`; a forced column -> 403 for
@@ -14,14 +14,13 @@
 //     Code-barres (one, base unit; used by another article -> code_taken, the database's code).
 //   - Key code:<folded code>, else name:<folded name>. In the ERP: same code (exact, else the one folded
 //     match) -> "exists"; no code and exactly one article of that name -> "exists"; several -> refused
-//     (ambiguous_match). In the file: the same key, or the same barcode, twice -> the second refused.
+//     (ambiguous_match). In the file: the same name, key or barcode twice -> the second refused.
 // Dry run by rollback writes nothing: the IT-nnnn code is max(code) + 1 under an advisory lock (no
 // sequence), so a rolled-back line leaves no gap.
 //
-// Unit creation (option ticked): beforeLines() gives one units.save per missing unit code of the chunk's
-// lines (folded: 'm3' and 'M3' are one unit), before any line; the engine reads the lookups again, so
-// every line then finds its unit and runs a plain items.save. Idempotent: once the unit exists the line
-// parses with its id and beforeLines asks nothing. In the dry run the units are rolled back with the rest.
+// Create a missing unit in the first accepted product's savepoint. Later rows in the same chunk
+// reuse its id, including folded spellings. Refusing a product rolls back its new unit with it.
+import { createHash } from 'node:crypto';
 import { fold, ITEMS_IMPORT_META, parseBool, parseMoney, z, type ImportCell } from '@erp/contract';
 import { cellString, parseQty } from './stock-opening.js';
 import type { ImportIssue, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';
@@ -32,6 +31,9 @@ export interface ItemRecord {
   unitId: string | null;
   /** The unit code to create first (option ticked, unit unknown). */
   newUnit: string | null;
+  costCentimes: number | null;
+  category: string | null;
+  itemType: ItemType | null;
   salePriceCentimes: number | null;
   vatRateBp: number | null;
   minQty: number | null;
@@ -49,7 +51,13 @@ export interface ItemsLookups {
   rates: Map<number, boolean> | null;
 }
 
-const Options = z.strictObject({ createMissingUnits: z.boolean().optional() });
+type ItemType = 'stockable' | 'service' | 'consumable';
+const ODOO_TYPES = new Map<string, ItemType>([
+  ...['stockable', 'produit stockable', 'biens', 'bien', 'goods', 'product', 'storable product', 'قابل للتخزين'].map((v) => [v, 'stockable'] as const),
+  ...['service', 'services', 'خدمة'].map((v) => [v, 'service'] as const),
+  ...['consommable', 'consumable', 'consu', 'مستهلك'].map((v) => [v, 'consumable'] as const),
+]);
+const Options = z.strictObject({ createMissingUnits: z.boolean().optional(), defaultVatRateBp: z.number().int().min(0).max(10000).optional() });
 type Options = z.infer<typeof Options>;
 
 const F = { code: 'Code', name: 'Désignation', unit: 'Unité', price: 'Prix de vente', vat: 'TVA %', min: 'Stock minimum', lot: 'Suivi par lot', weight: 'Poids (g)', barcode: 'Code-barres' };
@@ -123,15 +131,24 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
   entity: 'product',
   options: Options,
   // items.save input keys -> the file's fields (a refusal of the op's schema names the column)
-  inputFields: { salePriceCentimes: 'salePrice', saleVatRateBp: 'vatRate', minQtyBase: 'minQty', baseUnitId: 'unit', barcodes: 'barcode' },
+  inputFields: { costCentimes: 'cost', salePriceCentimes: 'salePrice', saleVatRateBp: 'vatRate', minQtyBase: 'minQty', baseUnitId: 'unit', barcodes: 'barcode' },
 
-  async lookups(ctx: LookupContext) {
+  async lookups(ctx: LookupContext, _options, rows) {
     const units = new Map<string, { id: string; code: string }[]>();
     for (const u of await ctx.read<{ id: string; code: string }[]>('units.list', {})) push(units, fold(u.code), { id: u.id, code: u.code });
     const byCode = new Map<string, string>();
     const byFoldCode = new Map<string, string[]>();
     const byName = new Map<string, string[]>();
-    for (const it of await ctx.read<{ id: string; code: string; name: string }[]>('items.list', {})) {
+    const codes = new Set<string>();
+    const names = new Set<string>();
+    for (const row of rows ?? []) {
+      const code = cellString(row.code);
+      const name = cellString(row.name);
+      if (code && code.length <= 40) codes.add(code);
+      else if (!code && name && name.length <= 120) names.add(name);
+    }
+    const matched = await ctx.read<{ id: string; code: string; name: string }[]>('imports.item_matches', { codes: [...codes], names: [...names] });
+    for (const it of matched) {
       byCode.set(it.code, it.id);
       push(byFoldCode, fold(it.code), it.id);
       push(byName, fold(it.name), it.id);
@@ -147,6 +164,10 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     const name = cellString(cells.name);
     if (name === null) return missing(F.name);
     const code = cellString(cells.code);
+    // Reject the source field before its folded value is used by imports.refs_find (200-character keys).
+    for (const [field, value, max] of [[F.name, name, 120], [F.code, code, 40], [F.unit, cellString(cells.unit), 40]] as const) {
+      if (value && value.length > max) return { ok: false, issues: [{ code: 'invalid_input', params: { field, length: value.length, max } }] };
+    }
 
     const unitText = cellString(cells.unit);
     if (unitText === null) return missing(F.unit);
@@ -155,7 +176,7 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     const unit = findUnit(lookups, unitText);
     if (unit && 'ambiguous' in unit) return { ok: false, issues: [{ code: 'ambiguous_match', params: { field: F.unit, count: unit.ambiguous } }] };
     if (unit) unitId = unit.id;
-    else if (options.createMissingUnits) newUnit = unitText;
+    else if (options.createMissingUnits !== false) newUnit = unitText;
     else return { ok: false, issues: [{ code: 'not_found_ref', params: { field: F.unit, value: unitText, hint: UNIT_HINT } }] };
 
     let salePriceCentimes: number | null = null;
@@ -166,16 +187,29 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
       const m = parseMoney(cells.salePrice ?? null);
       if (!m.ok) return bad(F.price, priceText, m.reason);
       salePriceCentimes = m.centimes;
-      if (vatText === null) return missing(F.vat);
+      if (vatText === null && options.defaultVatRateBp === undefined) return missing(F.vat);
     }
     if (vatText !== null) {
       if (priceText === null) return missing(F.price);
       vatRateBp = parseVatBp(cells.vatRate);
       if (vatRateBp === null) return bad(F.vat, vatText, 'un taux en %, ex. 20');
-      if (lookups.rates && lookups.rates.get(vatRateBp) !== true) {
-        return { ok: false, issues: [{ code: 'invalid_rate', params: { field: F.vat, value: vatText, reason: activeRates(lookups.rates) } }] };
-      }
+    } else {
+      vatRateBp = options.defaultVatRateBp ?? null;
     }
+    if (vatRateBp !== null && lookups.rates && lookups.rates.get(vatRateBp) !== true) {
+      return { ok: false, issues: [{ code: 'invalid_rate', params: { field: F.vat, value: vatText ?? String(vatRateBp / 100), reason: activeRates(lookups.rates) } }] };
+    }
+
+    const costText = cellString(cells.cost);
+    let costCentimes: number | null = null;
+    if (costText !== null) {
+      const cost = parseMoney(cells.cost ?? null);
+      if (!cost.ok) return bad('Coût', costText, cost.reason);
+      costCentimes = cost.centimes;
+    }
+    const typeText = cellString(cells.itemType);
+    const itemType = typeText === null ? null : ODOO_TYPES.get(fold(typeText));
+    if (itemType === undefined) return { ok: false, issues: [{ code: 'unknown_product_type', params: { value: typeText } }] };
 
     let minQty: number | null = null;
     const minText = cellString(cells.minQty);
@@ -197,16 +231,20 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
       const named = lookups.byName.get(fold(name)) ?? [];
       if (named.length > 1) return { ok: false, issues: [{ code: 'ambiguous_match', params: { count: named.length } }] };
     }
+    const identity = code !== null ? `code:${fold(code)}` : `name:${fold(name)}`;
+    // Some scripts expand under Unicode decomposition even for a valid 120-character name.
+    const key = identity.length <= 200 ? identity : `sha256:${createHash('sha256').update(identity).digest('hex')}`;
     return {
       ok: true,
-      record: { code, name, unitId, newUnit, salePriceCentimes, vatRateBp, minQty, tracksBatches, weightGrams: weight, barcode: cellString(cells.barcode) },
-      key: code !== null ? `code:${fold(code)}` : `name:${fold(name)}`,
+      record: { code, name, unitId, newUnit, costCentimes, category: cellString(cells.category), itemType, salePriceCentimes, vatRateBp, minQty, tracksBatches, weightGrams: weight, barcode: cellString(cells.barcode) },
+      key,
     };
   },
 
   fileChecks(lines) {
     const out: { line: number; issue: ImportIssue }[] = [];
     const keys = new Map<string, number>();
+    const names = new Map<string, number>();
     const barcodes = new Map<string, number>();
     for (const l of lines) {
       const seen = keys.get(l.key);
@@ -214,27 +252,34 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
         out.push({ line: l.line, issue: { code: 'duplicate_in_file', params: { field: l.record.code !== null ? F.code : F.name, firstLine: seen } } });
         continue;
       }
-      keys.set(l.key, l.line);
+      const name = fold(l.record.name);
+      const firstName = names.get(name);
+      if (firstName !== undefined) {
+        out.push({ line: l.line, issue: { code: 'duplicate_in_file', params: { field: F.name, firstLine: firstName } } });
+        continue;
+      }
       const b = l.record.barcode;
       if (b !== null) {
         const first = barcodes.get(b);
-        if (first !== undefined) out.push({ line: l.line, issue: { code: 'duplicate_in_file', params: { field: F.barcode, firstLine: first } } });
-        else barcodes.set(b, l.line);
+        if (first !== undefined) {
+          out.push({ line: l.line, issue: { code: 'duplicate_in_file', params: { field: F.barcode, firstLine: first } } });
+          continue;
+        }
+        barcodes.set(b, l.line);
       }
+      keys.set(l.key, l.line);
+      names.set(name, l.line);
     }
     return out;
   },
 
   existing: (record, lookups) => existingId(lookups, record),
 
-  beforeLines(lines) {
-    const codes = new Map<string, string>();
-    for (const l of lines) if (l.record.newUnit !== null && !codes.has(fold(l.record.newUnit))) codes.set(fold(l.record.newUnit), l.record.newUnit);
-    return [...codes.values()].map((code) => ({ op: 'units.save', input: { code } }));
-  },
-
-  steps(record): readonly ImportStep[] {
+  steps(record, lookups): readonly ImportStep[] {
     const base: Record<string, unknown> = { name: record.name };
+    if (record.costCentimes !== null) base.costCentimes = record.costCentimes;
+    if (record.category !== null) base.category = record.category;
+    if (record.itemType !== null) base.itemType = record.itemType;
     if (record.code !== null) base.code = record.code;
     if (record.minQty !== null) base.minQtyBase = record.minQty;
     if (record.tracksBatches !== null) base.tracksBatches = record.tracksBatches;
@@ -242,14 +287,20 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     if (record.salePriceCentimes !== null) {
       base.salePriceCentimes = record.salePriceCentimes;
       base.saleVatRateBp = record.vatRateBp;
-    }
+    } else if (record.vatRateBp !== null) base.defaultSaleVatRateBp = record.vatRateBp;
     if (record.barcode !== null) base.barcodes = [{ code: record.barcode }];
-    if (record.unitId !== null || record.newUnit === null) return [{ op: 'items.save', input: { ...base, baseUnitId: record.unitId } }];
-    // not reached after beforeLines (the unit exists, lookups read again); kept as a chained fallback
+    const unitId = record.unitId ?? (record.newUnit && lookups.units.get(fold(record.newUnit))?.[0]?.id);
+    if (unitId || record.newUnit === null) return [{ op: 'items.save', input: { ...base, baseUnitId: unitId } }];
     return [
       { op: 'units.save', input: { code: record.newUnit } },
       { op: 'items.save', input: (prev: readonly unknown[]) => ({ ...base, baseUnitId: (prev[0] as { id?: unknown } | undefined)?.id }) },
     ];
+  },
+
+  rememberWrites(record, lookups, outputs) {
+    if (record.newUnit === null || outputs.length !== 2) return;
+    const unit = outputs[0] as { id: string };
+    lookups.units.set(fold(record.newUnit), [{ code: record.newUnit, id: unit.id }]);
   },
 
   recordId(outputs) {
