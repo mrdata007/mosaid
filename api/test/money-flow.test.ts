@@ -246,19 +246,22 @@ it('settles Art. 117 through Fastify with the ledger off and replays a cleared p
     .toEqual([{ certificate_ref: 'PV-RAS-2026', ras: 20000 }]);
 });
 
+async function confirmedSupplierBill(c: InvoicingCo, gross: number, paidOn: string) {
+  const owner = (sql: string, args: unknown[]) => t.asUser(c.as('owner'), q => q<{ id: string }>(sql, args));
+  const header = { supplier_id: c.p.supplier, supplier_ref: randomUUID(), invoice_date: paidOn, total_centimes: gross, vat_centimes: gross / 6 };
+  const lines = [{ description: 'Fourniture', line_total_centimes: gross, vat_centimes: gross / 6, vat_rate_bp: 2000 }];
+  const [row] = await owner("SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,'invoice') AS id",
+    [randomUUID(), JSON.stringify(header), JSON.stringify(lines)]);
+  await owner('SELECT app.confirm_supplier_invoice($1)', [row!.id]);
+  return row!.id;
+}
+
 it('Art. 193 through Fastify: writes still answer exactly { id }; payments.write_warning gives the flag saved by each write', async () => {
   const oldClientAnswer = z.strictObject({ id: z.uuid() }); // what a browser on 1d63d256 parses
   const owner = (sql: string, args: unknown[] = []) => t.asUser(B.as('owner'), (q) => q<{ id: string }>(sql, args));
   await t.asAdmin((q) => q("UPDATE suppliers SET tax_id='12233' WHERE id=$1", [B.p.supplier]));
   const paidOn = (await t.asAdmin(q => q<{ day: string }>('SELECT app.today()::text AS day')))[0]!.day;
-  const bill = async (gross: number) => {
-    const header = { supplier_id: B.p.supplier, supplier_ref: randomUUID(), invoice_date: paidOn, total_centimes: gross, vat_centimes: gross / 6 };
-    const lines = [{ description: 'Fourniture', line_total_centimes: gross, vat_centimes: gross / 6, vat_rate_bp: 2000 }];
-    const [row] = await owner("SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,'invoice') AS id",
-      [randomUUID(), JSON.stringify(header), JSON.stringify(lines)]);
-    await owner('SELECT app.confirm_supplier_invoice($1)', [row!.id]);
-    return row!.id;
-  };
+  const bill = (gross: number) => confirmedSupplierBill(B, gross, paidOn);
   const [box] = await owner("SELECT app.create_cash_register('Caisse 193') AS id");
   await owner("SELECT app.post_cash_movement($1,'opening',1000000,$2)", [box!.id, paidOn]);
   const fin = tok(B, 'finance');
@@ -298,4 +301,36 @@ it('Art. 193 through Fastify: writes still answer exactly { id }; payments.write
   await write('payments.record', { clientEventId: receipt, customerId: B.p.customer, method: 'cash', amountCentimes: 100, paidOn,
     cashRegisterId: box!.id, allocations: [{ documentId: inv, amountCentimes: 100 }] });
   expect((await warned(receipt)).data.art193Warning).toBe(true);
+});
+
+it('reads the original warning after a 503 on a committed MAD 24,000 bill without repeating the cash payment', async () => {
+  const c = await seedInvoicing(t, randomUUID());
+  await t.asAdmin(q => q("UPDATE suppliers SET tax_id='12233' WHERE id=$1", [c.p.supplier]));
+  const owner = (sql: string, args: unknown[] = []) => t.asUser(c.as('owner'), q => q<{ id: string }>(sql, args));
+  const [box] = await owner("SELECT app.create_cash_register('Caisse 193') AS id");
+  const day = '2026-09-01';
+  await owner("SELECT app.post_cash_movement($1,'opening',10000,$2)", [box!.id, day]);
+  const doc = await confirmedSupplierBill(c, 2400000, day);
+  const clientEventId = randomUUID();
+  let reads = 0;
+  const server = buildServer({ db: pool, config: testConfig(), sessions });
+  server.addHook('onRequest', async (req, reply) => {
+    if (req.url === '/v1/op/payments.write_warning' && ++reads === 1) return reply.code(503).send();
+  });
+  const post = (name: string, payload: object) =>
+    server.inject({ method: 'POST', url: '/v1/op/' + name, headers: bearer(tok(c, 'finance')), payload });
+  try {
+    const paid = await post('supplier_payments.record', { clientEventId, supplierId: c.p.supplier, method: 'cash',
+      amountCentimes: 100, paidOn: day, cashRegisterId: box!.id, allocations: [{ documentId: doc, amountCentimes: 100 }] });
+    expect(paid.statusCode).toBe(200);
+    expect(paid.json().data).toEqual({ id: expect.any(String) });
+    expect((await post('payments.write_warning', { clientEventId })).statusCode).toBe(503);
+    const retry = await post('payments.write_warning', { clientEventId });
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json().data).toEqual({ art193Warning: true });
+    expect(await t.asAdmin(q => q('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId]))).toEqual([paid.json().data]);
+    expect(await t.asAdmin(q => q('SELECT company_id FROM ledger_settings WHERE company_id=$1 AND live', [c.co.companyId]))).toEqual([]);
+  } finally {
+    await server.close();
+  }
 });

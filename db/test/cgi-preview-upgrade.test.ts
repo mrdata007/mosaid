@@ -1,0 +1,79 @@
+// These are the actual published trees. CI fetches the pinned commits before running the database suites.
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, it } from 'vitest';
+import { migrate } from '../src/migrate.js';
+import { createTestDb, MIGRATIONS_DIR, type TestDb } from '../src/testing.js';
+import { seedInvoicing } from './fixtures/invoicing.js';
+
+async function fromPreview(commit: string, run: (db: TestDb) => Promise<void>) {
+  const dir = mkdtempSync(join(tmpdir(), 'cgi-preview-'));
+  try {
+    const archive = join(dir, 'schema.tar');
+    execFileSync('git', ['archive', '-o', archive, commit, 'db/migrations'], { cwd: fileURLToPath(new URL('../../', import.meta.url)) });
+    execFileSync('tar', ['-xf', archive, '-C', dir]);
+    const db = await createTestDb(join(dir, 'db/migrations'));
+    try { await run(db); } finally { await db.db.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+it.each(['862c0a668fff76295264d3454adbb1b57d39b370', '9bc84e078639b985d53683c08a8cf0ca0096d3f4',
+  '794ccdadcae87f6bb6c790013df1ee64312d8131', '27548d92bb728f5c08fc51108524d4c2d47db030'])(
+  'upgrades the installed settlement migrations from %s and applies zero files on retry', { timeout: 120_000 }, async commit => {
+    await fromPreview(commit, async db => {
+      const installed = () => db.db.query("SELECT version,applied_at::text FROM schema_migrations WHERE version BETWEEN '0327' AND '0329' ORDER BY version");
+      const before = await installed();
+      const applied = await migrate(db.db, MIGRATIONS_DIR);
+      expect(applied.filter(v => v >= '0327' && v <= '0329')).toEqual(['0327', '0328', '0329']);
+      expect(await installed()).toEqual(before);
+      expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual([]);
+      expect(await db.db.query('SELECT company_id FROM ledger_settings WHERE live')).toEqual([]);
+    });
+  });
+
+it('keeps an unallocated preview advance warning false after upgrade, a warned allocation and a record retry', { timeout: 120_000 }, async () => {
+  await fromPreview('1d63d2566bdcd509c7ff204266b9f5deb05ef7b0', async db => {
+    const c = await seedInvoicing(db, randomUUID());
+    const owner = <T extends object>(sql: string, params: unknown[] = []) => db.asUser(c.as('owner'), q => q<T>(sql, params));
+    const box = (await owner<{ id: string }>("SELECT app.create_cash_register('Caisse') AS id"))[0]!.id;
+    await owner("SELECT app.post_cash_movement($1,'opening',100000,'2026-09-01')", [box]);
+    const args = [randomUUID(), c.p.supplier, box];
+    const payment = (await owner<{ id: string }>("SELECT app.record_supplier_payment_once($1,$2,'cash',100,'2026-09-01','{}',$3,'[]') AS id", args))[0]!.id;
+    const bill = (await owner<{ id: string }>("SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,'invoice') AS id",
+      [randomUUID(), JSON.stringify({ supplier_id: c.p.supplier, supplier_ref: 'PV-24', invoice_date: '2026-09-01', total_centimes: 2400000, vat_centimes: 400000 }),
+        JSON.stringify([{ description: 'Lot', line_total_centimes: 2400000, vat_centimes: 400000, vat_rate_bp: 2000 }])]))[0]!.id;
+    await owner('SELECT app.confirm_supplier_invoice($1)', [bill]);
+    const inline = randomUUID();
+    const legacyAllocation = randomUUID();
+    const legacyAdvance = randomUUID();
+    // Equal transaction timestamps: only the inline allocation belongs to its record.
+    const { oldPayment, inlineId } = await db.asUser(c.as('owner'), async q => {
+      const [paid] = await q<{ id: string }>("SELECT app.record_supplier_payment_once($1,$2,'cash',100,'2026-09-01','{}',$3,$4::jsonb) AS id",
+        [inline, c.p.supplier, box, JSON.stringify([{ document_id: bill, amount_centimes: 100 }])]);
+      const [advance] = await q<{ id: string }>("SELECT app.record_supplier_payment_once($1,$2,'cash',100,'2026-09-01','{}',$3,'[]') AS id",
+        [legacyAdvance, c.p.supplier, box]);
+      await q("SELECT app.allocate_payment_once($1,'out',$2,$3,100,'{}')", [legacyAllocation, advance!.id, bill]);
+      return { oldPayment: advance!.id, inlineId: paid!.id };
+    });
+    const [released] = await db.db.query<{ id: string }>('SELECT id FROM payment_allocations WHERE payment_id=$1', [inlineId]);
+    await owner("SELECT app.release_allocation_once($1,'out',$2)", [randomUUID(), released!.id]);
+    await migrate(db.db, MIGRATIONS_DIR);
+    const allocation = randomUUID();
+    await owner("SELECT app.allocate_payment_noted($1,'out',$2,$3,100,'{}')", [allocation, payment, bill]);
+    const warning = async (event: string) => (await owner<{ art_193_warning: boolean }>('SELECT * FROM app.payment_write_warning($1)', [event]))[0]!.art_193_warning;
+    expect(await warning(inline)).toBe(true);
+    expect(await warning(legacyAllocation)).toBe(true);
+    expect(await warning(legacyAdvance)).toBe(false);
+    expect(await owner("SELECT app.record_supplier_payment_noted($1,$2,'cash',100,'2026-09-01','{}',$3,'[]') AS id",
+      [legacyAdvance, c.p.supplier, box])).toEqual([{ id: oldPayment }]);
+    expect(await warning(legacyAdvance)).toBe(false);
+    expect(await warning(allocation)).toBe(true);
+    expect(await warning(args[0]!)).toBe(false);
+    expect(await owner("SELECT app.record_supplier_payment_noted($1,$2,'cash',100,'2026-09-01','{}',$3,'[]') AS id", args)).toEqual([{ id: payment }]);
+    expect(await warning(args[0]!)).toBe(false);
+  });
+});
