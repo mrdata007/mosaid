@@ -364,6 +364,9 @@
       "linesLocked": "Les lignes de cette facture viennent d'une commande ou d'une réception : elles ne peuvent pas être modifiées ici, sinon leur lien avec la réception serait perdu. Annulez vos changements de lignes (l'en-tête peut être enregistré), ou rejetez la facture et recréez-la depuis la commande."
     },
     "banner": {
+      "attachedApproved": "Saisie manuelle et pièce vérifiées par {{name}}.",
+      "attachedWaiting": "Pièce jointe. La saisie manuelle attend le Vérificateur.",
+      "manualReview": "Pièce jointe. Faites vérifier la saisie manuelle et sa pièce avant de confirmer.",
       "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
       "sansPieceDone": "Sans pièce : aucun scan joint à cette facture.",
       "waiting": "Sans pièce · en attente du Vérificateur (demandé par {{name}}).",

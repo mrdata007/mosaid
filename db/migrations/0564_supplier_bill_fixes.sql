@@ -4,7 +4,7 @@
 --    every line's Libellé instead of leaving it blank.
 -- 2. Restates app.tg_supplier_invoice_file_check, app.request_supplier_invoice_check, and
 --    app.attach_supplier_invoice_file (0075): attaching a PDF/file clears the without-file
---    confirmation gate, supersedes any waiting without-file check, and lets the bill confirm.
+--    confirmation gate for PO-generated bills. A manual bill retains its content-bound review.
 
 CREATE OR REPLACE FUNCTION app._po_bill_lines(p_po_id uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE
@@ -114,6 +114,47 @@ CREATE OR REPLACE FUNCTION app._po_bill_lines(p_po_id uuid) RETURNS jsonb
   END
   $$;
 
+-- Only the PO proposal path can establish this provenance. A manually linked receipt
+-- line is not proof that the bill was generated from an order.
+ALTER TABLE public.supplier_invoices ADD COLUMN from_purchase_order boolean NOT NULL DEFAULT false;
+GRANT SELECT (from_purchase_order) ON public.supplier_invoices TO app_user;
+
+-- Pre-existing drafts created by the PO screen have an event fingerprint including
+-- the original PO and an empty line array, even when the buyer edited the bill later.
+WITH candidates AS (
+  SELECT DISTINCT b.id, b.company_id, b.client_event_id, po.id AS po_id, po.supplier_id
+    FROM public.supplier_invoices b
+    JOIN public.supplier_invoice_lines l ON l.company_id=b.company_id AND l.supplier_invoice_id=b.id
+    JOIN public.receipt_lines rl ON rl.company_id=l.company_id AND rl.id=l.receipt_line_id
+    JOIN public.purchase_order_lines pl ON pl.company_id=rl.company_id AND pl.id=rl.po_line_id
+    JOIN public.purchase_orders po ON po.company_id=pl.company_id AND po.id=pl.purchase_order_id
+   WHERE b.made_without_file AND b.status IN ('proposed','needs_check')
+)
+UPDATE public.supplier_invoices b SET from_purchase_order=true
+  FROM candidates c JOIN public.client_events e ON e.company_id=c.company_id AND e.client_event_id=c.client_event_id
+ WHERE b.id=c.id AND e.kind='bill_propose' AND e.result_id=b.id AND e.request_hash IN (
+   md5(jsonb_build_array(NULL,'invoice',jsonb_build_object('supplier_id',c.supplier_id,'supplier_ref',NULL,
+     'invoice_date',NULL,'due_date',NULL,'total_centimes',NULL,'vat_centimes',NULL,'corrects_id',NULL),'[]'::jsonb,c.po_id)::text),
+   md5(jsonb_build_array(NULL,'invoice',jsonb_build_object('supplier_id',c.supplier_id),'[]'::jsonb,c.po_id)::text)
+ );
+
+ALTER FUNCTION app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid) RENAME TO _propose_supplier_bill_with_order;
+REVOKE EXECUTE ON FUNCTION app._propose_supplier_bill_with_order(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid) FROM PUBLIC, app_user;
+CREATE FUNCTION app.propose_supplier_bill_once(p_event uuid,p_file_id uuid,p_kind app.payable_kind,p_header jsonb,p_lines jsonb,p_po_id uuid)
+  RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE v uuid;
+  BEGIN
+    v := app._propose_supplier_bill_with_order(p_event,p_file_id,p_kind,p_header,p_lines,p_po_id);
+    IF p_po_id IS NOT NULL THEN
+      UPDATE public.supplier_invoices SET from_purchase_order=true
+       WHERE company_id=app.current_company_id() AND id=v AND NOT from_purchase_order AND status IN ('proposed','needs_check');
+    END IF;
+    RETURN v;
+  END $$;
+ALTER FUNCTION app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid) TO app_user;
+
 CREATE OR REPLACE FUNCTION app.attach_supplier_invoice_file(p_id uuid, p_file_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -147,13 +188,13 @@ CREATE OR REPLACE FUNCTION app.attach_supplier_invoice_file(p_id uuid, p_file_id
       RAISE EXCEPTION 'file_in_use';
     END IF;
     UPDATE public.supplier_invoices SET photo_path = v_path WHERE id = s.id;
-    -- Once a scan/PDF is attached, any waiting without-file check is no longer needed.
+    -- A PO supplies the verified source lines. A manual bill still needs its content checked.
     UPDATE public.text_checks
        SET status = 'superseded'
      WHERE company_id = v_company
        AND subject_type = 'supplier_invoice'
        AND subject_id = s.id
-       AND status = 'waiting';
+       AND s.from_purchase_order AND status = 'waiting';
     RETURN s.id;
   END
   $$;
@@ -179,7 +220,7 @@ CREATE OR REPLACE FUNCTION app.request_supplier_invoice_check(p_id uuid) RETURNS
     IF s.status NOT IN ('proposed', 'needs_check') THEN
       RAISE EXCEPTION 'already_decided';
     END IF;
-    IF s.kind = 'opening' OR s.photo_path IS NOT NULL THEN
+    IF s.kind = 'opening' OR (s.photo_path IS NOT NULL AND (s.from_purchase_order OR NOT s.made_without_file)) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     v_hash := app._supplier_invoice_content_hash(s.id);
@@ -222,7 +263,7 @@ CREATE OR REPLACE FUNCTION app.tg_supplier_invoice_file_check() RETURNS trigger
   AS $$
   BEGIN
     IF NEW.status = 'confirmed' AND OLD.status IS DISTINCT FROM 'confirmed' AND NEW.kind <> 'opening'
-       AND NEW.photo_path IS NULL
+       AND (NEW.photo_path IS NULL OR (NEW.made_without_file AND NOT NEW.from_purchase_order))
        AND NOT app._supplier_invoice_approved(NEW.company_id, NEW.id, app._supplier_invoice_content_hash(NEW.id)) THEN
       RAISE EXCEPTION 'check_required';
     END IF;

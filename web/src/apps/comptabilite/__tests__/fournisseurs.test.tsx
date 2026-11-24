@@ -19,7 +19,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { billActions, billBanner, billDraft, billHeaderInput, billLinesInput, billLinesUnchanged } from '../fournisseurs';
+import { billActions, billBanner, billDraft, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
 import { comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
@@ -61,7 +61,8 @@ describe('bill rules', () => {
     expect(billBanner(bill('needsCheck'))!.text).toBe('À compléter : Total illisible sur la photo');
     // BUG-033: attaching a file clears the Sans pièce banner even if madeWithoutFile is true
     const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
-    expect(billBanner(attached)).toBeNull();
+    expect(billBanner(attached)?.labelKey).toBe('compta:bills.banner.manualReview');
+    expect(billBanner({ ...attached, fromPurchaseOrder: true })).toBeNull();
   });
 
   it('buttons by state: the Checker request only while the bill has no file', () => {
@@ -74,7 +75,8 @@ describe('bill rules', () => {
     expect(ids('overdue')).toEqual(['pay']);
     // BUG-033: once a file is attached, Demander la vérification & Joindre la pièce disappear and Confirmer stays
     const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
-    expect(billActions(attached).map((x) => x.id)).toEqual(['confirm', 'reject']);
+    expect(billActions(attached).map((x) => x.id)).toEqual(['confirm', 'requestCheck', 'reject']);
+    expect(billActions({ ...attached, fromPurchaseOrder: true }).map((x) => x.id)).toEqual(['confirm', 'reject']);
   });
 
   it('BUG-009: Hors taxes input is HT; billLinesInput sends TTC (HT + VAT) and billDraft restores HT without breaking PO round-trip', () => {
@@ -240,7 +242,7 @@ describe('vendor bills screens', () => {
     });
   });
 
-  it('BUG-033: attaching a PDF to a Sans pièce bill clears the warning and lets Confirmer succeed directly', async () => {
+  it('BUG-033: attaching a PDF to a manually entered bill clears the warning and keeps the Checker action', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
     expect(await screen.findByText(/Sans pièce : saisie à la main/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Joindre la pièce' }));
@@ -249,10 +251,8 @@ describe('vendor bills screens', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Joindre' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(screen.queryByText(/Sans pièce : saisie à la main/)).toBeNull());
-    expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    await waitFor(() => expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Comptabilisé'));
-    expect(calls(billsConfirm.name)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Demander la vérification/ })).toBeInTheDocument();
+    expect(calls(billsConfirm.name)).toHaveLength(0);
   });
 
   it('a Checker (text.check, no purchases.view) has no Fournisseurs menu and cannot open a bill here', async () => {
@@ -324,4 +324,14 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
   });
+});
+
+it('preserves the original TTC and unknown VAT when only the legacy line description changes', () => {
+  const rec = { ...bill('sansPiece'), lines: [{ ...bill('sansPiece').lines[0]!, itemId: null, lineTotalCentimes: 12000, vatRateBp: 2000, vatCentimes: null }] };
+  const draft = billDraft(rec);
+  const line = { ...draft.lines[0]!, description: 'Nouvelle description' };
+  expect(lineTtcCentimes(line)).toBe(12000);
+  const saved = billUpdateLines([line], rec);
+  expect(saved?.[0]).toMatchObject({ description: line.description, lineTotalCentimes: 12000, vatRateBp: 2000 });
+  expect(saved?.[0]).not.toHaveProperty('vatCentimes');
 });

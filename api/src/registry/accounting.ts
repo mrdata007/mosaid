@@ -355,7 +355,7 @@ export const ACCOUNTING_ENTRIES = [
                            'supplierName', s.name, 'supplierRef', b.supplier_ref, 'invoiceDate', b.invoice_date, 'dueDate', b.due_date,
                            'totalCentimes', b.total_centimes, 'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
                            'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
-                           'madeWithoutFile', b.made_without_file, 'correctsId', b.corrects_id,
+                           'madeWithoutFile', b.made_without_file, 'fromPurchaseOrder', b.from_purchase_order, 'correctsId', b.corrects_id,
                            'fileCheck', (SELECT json_build_object(
                                            'checkId', k.check_id, 'status', k.status, 'requestedBy', k.requested_by,
                                            'requestedByName', k.requested_by_name, 'requestedAt', k.requested_at,

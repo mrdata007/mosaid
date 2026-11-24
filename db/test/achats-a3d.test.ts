@@ -297,6 +297,19 @@ describe('supplier reference', () => {
 });
 
 describe('bill from an order (received, not billed)', () => {
+  it('releases the PO-generated bill for confirmation once its PDF is attached', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 1, 1250)]);
+    await send(L, po);
+    await receive(L, po, (await poLineIds(po))[0]!, L.cat.wood, 1);
+    const id = await billFromPo(L, po, { supplier_ref: 'PO-ATTACH', invoice_date: '2026-01-15' });
+    const buyer = L.as('achats');
+    const check = await v<string>(buyer, 'SELECT app.request_supplier_invoice_check($1) AS v', [id]);
+    await v(buyer, 'SELECT app.attach_supplier_invoice_file($1,$2) AS v', [id, await docFile(L)]);
+    expect(await t.asAdmin((q) => q('SELECT status FROM text_checks WHERE id=$1', [check]))).toEqual([{ status: 'superseded' }]);
+    await t.asUser(buyer, (q) => q('SELECT app.confirm_supplier_invoice($1)', [id]));
+    expect((await billHead(id)).s).toBe('confirmed');
+  });
+
   it('two receipts of one priced line: one bill line each, shares adding up to the order line to the centime; header = the sums', async () => {
     const po = await createPo(L, [priced(L, 'wood', 'piece', 10, 1250), priced(L, 'screw', 'piece', 7, 333)]);
     await send(L, po);

@@ -127,6 +127,8 @@ export interface BillLine {
   vat: string;
   /** True when the user manually typed/overrode the line VAT amount (rounding adjustment). */
   vatManual?: boolean;
+  /** Original inclusive amount, kept until a monetary field is edited. */
+  historicalTtc?: number;
   /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
   itemId?: string | null;
   /** B1: every line of a bill that has item lines is read-only (a mixed bill is refused as a whole on save). */
@@ -153,32 +155,28 @@ export function computeLineVat(htCentimes: number, rateBp: number): number {
   return Math.round((htCentimes * rateBp) / 10_000);
 }
 
-/** Per-line TTC centimes from the draft's HT ("Hors taxes") and VAT inputs (null when HT is missing). */
-export function lineTtcCentimes(l: Pick<BillLine, 'total' | 'vat' | 'vatRateBp'>): number | null {
+type LineAmounts = Pick<BillLine, 'total' | 'vat' | 'vatRateBp' | 'historicalTtc'>;
+
+function lineAmounts(l: LineAmounts) {
+  if (l.historicalTtc !== undefined) return { ht: null, vat: null, ttc: l.historicalTtc };
   const ht = parseMoney(l.total);
-  if (ht === null) return null;
-  const parsedVat = parseMoney(l.vat);
-  const vat = parsedVat !== null ? parsedVat : l.vatRateBp !== null && l.vatRateBp !== '' ? computeLineVat(ht, Number(l.vatRateBp)) : 0;
-  return ht + vat;
+  const vat = parseMoney(l.vat) ?? (ht !== null && l.vatRateBp ? computeLineVat(ht, Number(l.vatRateBp)) : null);
+  return { ht, vat, ttc: ht === null ? null : ht + (vat ?? 0) };
 }
 
-/** Sum HT, VAT, and TTC across draft lines that carry an HT amount. */
-export function billLinesSummary(lines: readonly BillLine[]): { htCentimes: number; vatCentimes: number; ttcCentimes: number; hasVat: boolean } | null {
-  let any = false;
-  let hasVat = false;
-  let htSum = 0;
-  let vatSum = 0;
-  for (const l of lines) {
-    const ht = parseMoney(l.total);
-    if (ht === null) continue;
-    any = true;
-    const parsedVat = parseMoney(l.vat);
-    const vat = parsedVat !== null ? parsedVat : l.vatRateBp !== null && l.vatRateBp !== '' ? computeLineVat(ht, Number(l.vatRateBp)) : 0;
-    if (parsedVat !== null || (l.vatRateBp !== null && l.vatRateBp !== '')) hasVat = true;
-    htSum += ht;
-    vatSum += vat;
-  }
-  return any ? { htCentimes: htSum, vatCentimes: vatSum, ttcCentimes: htSum + vatSum, hasVat } : null;
+export function lineTtcCentimes(l: LineAmounts): number | null {
+  return lineAmounts(l).ttc;
+}
+
+export function billLinesSummary(lines: readonly BillLine[]) {
+  const amounts = lines.map(lineAmounts).filter((l) => l.ttc !== null);
+  if (!amounts.length) return null;
+  return {
+    htCentimes: amounts.every((l) => l.ht !== null) ? amounts.reduce((sum, l) => sum + l.ht!, 0) : null,
+    vatCentimes: amounts.reduce((sum, l) => sum + (l.vat ?? 0), 0),
+    hasVat: amounts.some((l) => l.vat !== null) && !lines.some((l) => l.historicalTtc !== undefined),
+    ttcCentimes: amounts.reduce((sum, l) => sum + l.ttc!, 0),
+  };
 }
 
 export function billDraft(rec: Bill | null, seed: () => string = () => crypto.randomUUID()): BillDraft {
@@ -192,12 +190,14 @@ export function billDraft(rec: Bill | null, seed: () => string = () => crypto.ra
     vat: money(rec?.vatCentimes ?? null),
     lines: (rec?.lines ?? []).map((l) => {
       // Server stores TTC in lineTotalCentimes; display HT (= TTC - VAT) in the "Hors taxes" column.
-      const ht = l.lineTotalCentimes === null ? null : l.lineTotalCentimes - (l.vatCentimes ?? 0);
+      const historicalTtc = l.vatCentimes === null ? l.lineTotalCentimes : null;
+      const ht = l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.lineTotalCentimes - l.vatCentimes;
       return {
         key: `${rec!.id}-${l.position}`,
         description: l.description ?? '',
         qty: l.qty === null ? '' : qtyInput(l.qty),
         total: money(ht),
+        ...(historicalTtc !== null ? { historicalTtc } : {}),
         vatRateBp: l.vatRateBp === null ? null : String(l.vatRateBp),
         vat: money(l.vatCentimes),
         itemId: l.itemId,
@@ -215,13 +215,10 @@ const opt = <T>(v: T | null | undefined) => (v === null || v === undefined ? {} 
  */
 export function billLinesInput(lines: BillLine[]) {
   return lines
-    .filter((l) => l.description.trim() || l.total.trim())
+    .filter((l) => l.description.trim() || l.total.trim() || l.historicalTtc !== undefined)
     .map((l) => {
       const qty = parseQty(l.qty);
-      const ht = parseMoney(l.total);
-      const parsedVat = parseMoney(l.vat);
-      const vat = parsedVat !== null ? parsedVat : ht !== null && l.vatRateBp !== null && l.vatRateBp !== '' ? computeLineVat(ht, Number(l.vatRateBp)) : null;
-      const ttc = ht !== null ? ht + (vat ?? 0) : null;
+      const { vat, ttc } = lineAmounts(l);
       return {
         ...(l.description.trim() ? { description: l.description.trim() } : {}),
         ...(qty !== null && qty > 0 ? { qty } : {}),
@@ -320,9 +317,15 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
  * The line above the sheet about the file and the Checker (Ali 2026-11-18). Texts with names are already
  * translated. null = nothing to say (a bill with its file, or confirmed).
  */
+const needsFileReview = (r: Bill) => r.withoutFile || (r.madeWithoutFile && !r.fromPurchaseOrder);
+
 export function billBanner(r: Bill): { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null {
   const c = r.fileCheck;
   const t = (key: string, v: Record<string, string> = {}) => i18n.t(`bills.banner.${key}` as 'bills.banner.sansPiece', { ns: 'compta', ...v });
+  if (!r.withoutFile && needsFileReview(r) && c?.matchesCurrent) {
+    if (c.status === 'approved') return { tone: c.selfApproved ? 'warning' : 'success', labelKey: b('banner.attachedApproved'), text: t('attachedApproved', { name: c.decidedByName ?? '' }) };
+    if (c.status === 'waiting') return { tone: 'info', labelKey: b('banner.attachedWaiting') };
+  }
   if (r.withoutFile && c?.status === 'approved' && c.matchesCurrent) {
     // Ali: the owner's own approval stays visible
     if (c.selfApproved) return { tone: 'warning', labelKey: b('banner.selfApproved'), text: t('selfApproved', { name: c.decidedByName ?? '' }) };
@@ -330,11 +333,11 @@ export function billBanner(r: Bill): { tone: 'info' | 'success' | 'warning' | 'd
   }
   if (r.status !== 'proposed' && r.status !== 'needs_check') return r.withoutFile ? { tone: 'warning', labelKey: b('banner.sansPieceDone') } : null;
   if (r.status === 'needs_check' && r.checkReason) return { tone: 'warning', labelKey: b('banner.needsCheck'), text: t('needsCheck', { reason: r.checkReason }) };
-  if (!r.withoutFile) return null;
+  if (!needsFileReview(r)) return null;
   if (c && !c.matchesCurrent) return { tone: 'warning', labelKey: b('banner.changed') };
   if (c?.status === 'waiting') return { tone: 'info', labelKey: b('banner.waiting'), text: t('waiting', { name: c.requestedByName ?? '' }) };
   if (c?.status === 'rejected') return { tone: 'danger', labelKey: b('banner.rejected') };
-  return { tone: 'warning', labelKey: b('banner.sansPiece') };
+  return { tone: 'warning', labelKey: r.withoutFile ? b('banner.sansPiece') : b('banner.manualReview') };
 }
 
 const a = (id: string, extra: Partial<FormAction<Bill>> = {}): FormAction<Bill> => ({ id, labelKey: b(`actions.${id}`), ...extra });
@@ -383,8 +386,8 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (!r) return [];
   const open = r.status === 'proposed' || r.status === 'needs_check';
   if (open) {
-    // Only bills currently without a file need the Checker; attaching a scan clears the gate (BUG-033).
-    const ask = r.withoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
+    // A manual bill entered without a file needs approval of its current content, including a later attachment.
+    const ask = needsFileReview(r) && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
     return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
   }
   if (r.status === 'confirmed') {
@@ -404,7 +407,14 @@ export const suppliers: Many2OneSource = {
   },
 };
 
-const editLine = (l: BillLine, patch: Partial<BillLine>): BillLine => ({ ...l, ...patch });
+function editLine(line: BillLine, patch: Partial<BillLine>): BillLine {
+  if (line.historicalTtc !== undefined && !Object.hasOwn(patch, 'total')) {
+    const vat = parseMoney(patch.vat ?? '');
+    if (vat === null) return { ...line, ...patch };
+    return { ...line, ...patch, total: money(line.historicalTtc - vat), historicalTtc: undefined };
+  }
+  return { ...line, ...patch, ...(Object.hasOwn(patch, 'total') ? { historicalTtc: undefined } : {}) };
+}
 const field = (id: keyof Omit<BillDraft, 'seed' | 'lines' | 'supplier'>, labelKey: LabelKey, widget: FieldDef<BillDraft, Bill>['widget']): FieldDef<BillDraft, Bill> => ({
   id,
   labelKey,
