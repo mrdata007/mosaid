@@ -52,7 +52,8 @@ it.each([
   { commit: '794ccdadcae87f6bb6c790013df1ee64312d8131', changed: allSettlementMigrations },
   { commit: '27548d92bb728f5c08fc51108524d4c2d47db030', changed: allSettlementMigrations },
   { commit: 'f85a957364a8d16b29600aa8323dd319aa96ce0f', changed: ['0328', '0329'] },
-  { commit: 'd1718f3d1827c3487ca099237c48a9d861a1ed32', changed: ['0328'] },
+  { commit: 'd1718f3d1827c3487ca099237c48a9d861a1ed32', changed: ['0328', '0329'] },
+  { commit: 'cd1721f26513878960ada7a31df24107a5a3c4f4', changed: ['0329'] },
 ])(
   'upgrades the installed settlement migrations from $commit and applies zero files on retry', { timeout: 120_000 }, async ({ commit, changed }) => {
     await fromPreview(commit, async db => {
@@ -65,6 +66,50 @@ it.each([
       expect(await db.db.query('SELECT company_id FROM ledger_settings WHERE live')).toEqual([]);
     });
   });
+
+it('preserves attached PO bills, legal reviews and credit reasons when upgrading Wave 1 main', { timeout: 120_000 }, async () => {
+  await fromPreview('21c077eb29816261d074849f988901e02f06fbba', async db => {
+    const c = await seedInvoicing(db, 'Vérification fournisseur');
+    const owner: Owner = (sql, args = []) => db.asUser(c.as('owner'), q => q(sql, args));
+    const checker: Owner = (sql, args = []) => db.asUser(c.as('checker'), q => q(sql, args));
+    const detail = (check: string) => checker('SELECT app.text_check_get($1) AS detail', [check]);
+    await owner('SELECT app.company_set_legal_details($1)', [JSON.stringify({ city: 'Meknès' })]);
+    const [legal] = await checker<{ id: string }>("SELECT id FROM app.waiting_checks() WHERE subject_type='company_legal' AND subject_id=$1", [c.co.companyId]);
+    const legalBefore = await detail(legal!.id);
+    expect(legalBefore).toMatchObject([{ detail: { companyLegal: { asked: { city: 'Meknès' }, current: { city: 'Meknès' } } } }]);
+    const id = async (sql: string, args: unknown[]) => (await owner<{ id: string }>(sql, args))[0]!.id;
+    const item = { item_id: c.cat.wood, unit_id: c.cat.piece, qty: 1 };
+    const po = await id('SELECT app.create_purchase_order_once($1,$2,$3,NULL,NULL) AS id',
+      [randomUUID(), c.p.supplier, JSON.stringify([{ ...item, unit_price_centimes: 10000, vat_rate_bp: 2000 }])]);
+    await owner('SELECT app.send_purchase_order($1)', [po]);
+    const [line] = await db.db.query<{ id: string }>('SELECT id FROM purchase_order_lines WHERE purchase_order_id=$1', [po]);
+    const receipt = await id('SELECT app.draft_receipt($1,$2,NULL,NULL,$3,$4) AS id',
+      [randomUUID(), c.p.supplier, JSON.stringify([{ ...item, po_line_id: line!.id }]), po]);
+    await owner('SELECT app.post_receipt($1)', [receipt]);
+    const header = { supplier_id: c.p.supplier, supplier_ref: 'BC-1', invoice_date: '2026-09-01' };
+    const bill = await id("SELECT app.propose_supplier_bill_once($1,NULL,'invoice',$2,'[]',$3) AS id",
+      [randomUUID(), JSON.stringify(header), po]);
+    const pdf = randomUUID();
+    await owner("SELECT app.register_file($1,'document','application/pdf',1000,repeat('a',64))", [pdf]);
+    await owner('SELECT app.attach_supplier_invoice_file($1,$2)', [bill, pdf]);
+    const request = (doc: string) => id('SELECT app.request_supplier_invoice_check($1) AS id', [doc]);
+    await expect(request(bill)).rejects.toThrow('invalid_event');
+
+    await migrate(db.db, MIGRATIONS_DIR);
+    expect(await detail(legal!.id)).toEqual(legalBefore);
+    await expect(request(bill)).rejects.toThrow('invalid_event');
+    await owner('SELECT app.confirm_supplier_invoice($1)', [bill]);
+    const credit = await id("SELECT app.propose_supplier_bill_once($1,NULL,'credit_note',$2,$3) AS id", [randomUUID(),
+      JSON.stringify({ ...header, supplier_ref: 'AV-1', corrects_id: bill, total_centimes: 12000, vat_centimes: 2000 }),
+      JSON.stringify([{ description: 'Avoir', line_total_centimes: 12000, vat_centimes: 2000, vat_rate_bp: 2000 }])]);
+    const check = await request(credit);
+    expect(await db.db.query("SELECT snapshot->>'credit_note_reason' AS reason FROM text_checks WHERE id=$1", [check]))
+      .toEqual([{ reason: 'return' }]);
+    expect(await detail(check))
+      .toMatchObject([{ detail: { bill: { creditNoteReason: 'return', requestedCreditNoteReason: 'return' } } }]);
+    expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual([]);
+  });
+});
 
 it('keeps an unallocated preview advance warning false after upgrade, a warned allocation and a record retry', { timeout: 120_000 }, async () => {
   await fromPreview('1d63d2566bdcd509c7ff204266b9f5deb05ef7b0', async db => {

@@ -1279,3 +1279,170 @@ GRANT EXECUTE ON FUNCTION app.allocate_payment_noted(uuid, text, uuid, uuid, big
 ALTER FUNCTION app.payment_write_warning(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.payment_write_warning(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.payment_write_warning(uuid) TO app_user;
+
+-- The Checker uses the PO attachment rules from 0564 and the company legal card
+-- from 0563. Supplier credit notes also keep the reason seen at the time of the request.
+CREATE OR REPLACE FUNCTION app.request_supplier_invoice_check(p_id uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    s public.supplier_invoices%ROWTYPE;
+    v_hash text;
+    v_id uuid;
+    v_status app.check_status;
+    v_rev integer;
+  BEGIN
+    PERFORM app.require_permission('purchases.manage');
+    v_company := app.current_company_id();
+    SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = p_id FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF s.status NOT IN ('proposed', 'needs_check') THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF s.kind = 'opening' OR (s.photo_path IS NOT NULL AND (s.from_purchase_order OR NOT s.made_without_file)) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_hash := app._supplier_invoice_content_hash(s.id);
+    SELECT c.id, c.status INTO v_id, v_status FROM public.text_checks c
+     WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = s.id
+       AND c.snapshot ->> 'hash' = v_hash
+     ORDER BY c.subject_rev DESC LIMIT 1;
+    IF v_id IS NOT NULL THEN
+      IF v_status IN ('waiting', 'approved') THEN
+        RETURN v_id;
+      END IF;
+      IF v_status = 'rejected' THEN
+        RAISE EXCEPTION 'already_decided';
+      END IF;
+    END IF;
+    SELECT coalesce(max(c.subject_rev), 0) + 1 INTO v_rev FROM public.text_checks c
+     WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = s.id;
+    RETURN app._open_text_check('supplier_invoice', s.id, v_rev,
+      jsonb_build_object(
+        'hash', v_hash, 'kind', s.kind, 'supplier_id', s.supplier_id,
+        'credit_note_reason', CASE WHEN s.kind = 'credit_note' THEN coalesce((
+          SELECT o.credit_note_reason FROM public.ledger_document_options o
+           WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return') END,
+        'supplier_name', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
+        'supplier_ref', s.supplier_ref, 'invoice_date', s.invoice_date, 'due_date', s.due_date,
+        'total_centimes', s.total_centimes, 'vat_centimes', s.vat_centimes, 'file_attached', s.photo_path IS NOT NULL,
+        'lines', coalesce((
+          SELECT jsonb_agg(jsonb_build_object(
+                   'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                   'unit_price_centimes', CASE WHEN l.qty > 0 AND l.line_total_centimes IS NOT NULL
+                                               THEN round(l.line_total_centimes / l.qty)::bigint END,
+                   'vat_centimes', l.vat_centimes, 'vat_rate_bp', l.vat_rate_bp, 'line_total_centimes', l.line_total_centimes)
+                 ORDER BY l.position)
+            FROM public.supplier_invoice_lines l
+            LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+           WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb)));
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION app.text_check_get(p_check_id uuid) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    c public.text_checks%ROWTYPE;
+    s public.supplier_invoices%ROWTYPE;
+    d public.company_legal_details%ROWTYPE;
+    v_bill jsonb;
+    v_company_legal jsonb;
+    v_proposed_by_name text;
+  BEGIN
+    PERFORM app.require_permission('text.check');
+    v_company := app.current_company_id();
+    SELECT * INTO c FROM public.text_checks x WHERE x.company_id = v_company AND x.id = p_check_id;
+    IF NOT FOUND THEN
+      RETURN NULL;
+    END IF;
+    IF c.subject_type = 'supplier_invoice' THEN
+      SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = c.subject_id;
+      IF FOUND THEN
+        SELECT u.display_name INTO v_proposed_by_name FROM public.users u WHERE u.id = s.proposed_by;
+        v_bill := jsonb_build_object(
+          'id', s.id, 'kind', s.kind, 'status', s.status,
+          'supplierName', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
+          'supplierRef', s.supplier_ref, 'invoiceDate', s.invoice_date, 'dueDate', s.due_date,
+          'totalCentimes', s.total_centimes, 'vatCentimes', s.vat_centimes, 'fileAttached', s.photo_path IS NOT NULL,
+          'proposedBy', s.proposed_by, 'proposedByName', v_proposed_by_name,
+          'contentChanged', (c.snapshot ->> 'hash') IS DISTINCT FROM app._supplier_invoice_content_hash(s.id),
+          'lines', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                     'position', l.position, 'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                     'unitPriceCentimes', CASE WHEN l.qty > 0 AND l.line_total_centimes IS NOT NULL
+                                               THEN round(l.line_total_centimes / l.qty)::bigint END,
+                     'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp, 'lineTotalCentimes', l.line_total_centimes)
+                   ORDER BY l.position)
+              FROM public.supplier_invoice_lines l
+              LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+             WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb));
+        IF s.kind = 'credit_note' THEN
+          v_bill := v_bill || jsonb_build_object('creditNoteReason', coalesce((
+            SELECT o.credit_note_reason FROM public.ledger_document_options o
+             WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return'));
+          IF c.snapshot ->> 'credit_note_reason' IS NOT NULL THEN
+            v_bill := v_bill || jsonb_build_object('requestedCreditNoteReason', c.snapshot ->> 'credit_note_reason');
+          END IF;
+        END IF;
+      END IF;
+    ELSIF c.subject_type = 'company_legal' THEN
+      SELECT * INTO d FROM public.company_legal_details x WHERE x.company_id = v_company;
+      v_company_legal := jsonb_build_object(
+        'legalRev', coalesce(d.legal_rev, 0),
+        'contentChanged', coalesce(d.legal_rev, 0) IS DISTINCT FROM c.subject_rev,
+        'asked', jsonb_build_object(
+          'legalName', c.snapshot ->> 'legal_name',
+          'legalForm', c.snapshot ->> 'legal_form',
+          'capitalText', c.snapshot ->> 'capital_text',
+          'ice', c.snapshot ->> 'ice',
+          'taxId', c.snapshot ->> 'tax_id',
+          'tradeRegister', c.snapshot ->> 'trade_register',
+          'tradeRegisterCity', c.snapshot ->> 'trade_register_city',
+          'professionalTax', c.snapshot ->> 'professional_tax',
+          'cnssNumber', c.snapshot ->> 'cnss_number',
+          'address', c.snapshot ->> 'address',
+          'city', c.snapshot ->> 'city',
+          'phone', c.snapshot ->> 'phone',
+          'email', c.snapshot ->> 'email',
+          'bankName', c.snapshot ->> 'bank_name',
+          'bankAccount', c.snapshot ->> 'bank_account'
+        ),
+        'current', jsonb_build_object(
+          'legalName', d.legal_name,
+          'legalForm', d.legal_form,
+          'capitalText', d.capital_text,
+          'ice', d.ice,
+          'taxId', d.tax_id,
+          'tradeRegister', d.trade_register,
+          'tradeRegisterCity', d.trade_register_city,
+          'professionalTax', d.professional_tax,
+          'cnssNumber', d.cnss_number,
+          'address', d.address,
+          'city', d.city,
+          'phone', d.phone,
+          'email', d.email,
+          'bankName', d.bank_name,
+          'bankAccount', d.bank_account
+        )
+      );
+    END IF;
+    RETURN jsonb_build_object(
+      'id', c.id, 'subjectType', c.subject_type, 'subjectId', c.subject_id, 'subjectRev', c.subject_rev,
+      'status', c.status, 'requestedBy', c.requested_by,
+      'requestedByName', (SELECT u.display_name FROM public.users u WHERE u.id = c.requested_by),
+      'requestedAt', c.requested_at, 'decidedBy', c.decided_by,
+      'decidedByName', (SELECT u.display_name FROM public.users u WHERE u.id = c.decided_by),
+      'decidedAt', c.decided_at,
+      'selfApproved', c.decided_by IS NOT NULL
+                      AND (c.decided_by = c.requested_by OR (c.subject_type = 'supplier_invoice' AND c.decided_by = s.proposed_by)),
+      'bill', v_bill,
+      'companyLegal', v_company_legal);
+  END
+  $$;

@@ -66,6 +66,17 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
     }
   }
 
+  // 0329 combines the supplier credit review with Wave 1's legal card and PO attachment rules.
+  const settlement = files.findIndex(f => f.version === '0329' && f.name === 'settlement_journals_and_vat');
+  const wave1Checks = Math.max(
+    files.findIndex(f => f.version === '0563' && f.name === 'company_legal_check_and_invoicing_status'),
+    files.findIndex(f => f.version === '0564' && f.name === 'supplier_bill_fixes'),
+  );
+  if (settlement !== -1 && wave1Checks > settlement) {
+    const [file] = files.splice(settlement, 1);
+    files.splice(wave1Checks, 0, file!);
+  }
+
   // Each published preview may advance only to the reviewed file for that version.
   // Validate the entire set before any SQL runs. Unknown changes remain fatal.
   const previews: Record<string, { name: string; current: string; previous: string[] }> = {
@@ -102,7 +113,8 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
       '509f766d7fe3a9e534b2a478251fea94389ea332220080d29bb909cbe2a0ab96',
       '3bc481722d978a54618ed1404100c15c5156ebf425b94000afee61fd7dd5a6b1',
     ] },
-    '0329': { name: 'settlement_journals_and_vat', current: '9b09200b62927dd38766939567dc5967cf9162a287d93cef3ee8adbefcf22e43', previous: [
+    '0329': { name: 'settlement_journals_and_vat', current: '04db027a43c28d7b88f6dc99e2e93024494517a05e191522ff533627adc33ed6', previous: [
+      '9b09200b62927dd38766939567dc5967cf9162a287d93cef3ee8adbefcf22e43',
       'd06e526f2b3e47ff027b5eb2a3fa950c4244248e1686a698cda9a76001331a78',
       'bff9be6f887735149ad8833799680eb4fe26d66a2b217d392e68f4afa380e581',
       '76030cacf0dfea23cb1321d5edc25204c19e4e9941d74bb47ea0e1f995d0ce40',

@@ -376,7 +376,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.kind === 'opening') return release;
     const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
     const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
-    if (r.status === 'posted' && r.kind !== 'opening' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
+    if (r.status === 'posted' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
       exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
     }
     return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
