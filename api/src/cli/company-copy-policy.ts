@@ -24,7 +24,7 @@ rep_scopes role_permissions run_step_totals sales_order_lines sales_orders servi
 step_events stock_levels stock_movements supplier_invoice_lines supplier_invoices suppliers tender_ai_proposals
 tender_history_entries tender_lots tender_notice_marks tender_price_lines tender_pv_revisions tender_reco_profiles
 tender_reco_terms tender_requirement_templates tender_requirements tenders text_checks timesheet_lines units vat_rates
-vat_returns worker_proposal_ids worker_proposals`
+app.vat_posted_dual_classes vat_returns worker_proposal_ids worker_proposals`
   .trim()
   .split(/\s+/);
 
