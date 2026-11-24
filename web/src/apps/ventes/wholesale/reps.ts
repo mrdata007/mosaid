@@ -22,7 +22,8 @@ export interface RepLine {
   qty: string;
   /** Rem.% as typed; '' = none. Filled from the proposal until the rep types one. */
   discount: string;
-  manualListCentimes: number | null;
+  /** The rep supplied the discount; its list price comes from the current unit and quantity. */
+  manualDiscount: boolean;
 }
 
 /** Customers matching the typed text (name, city, zone, any case); all when empty. */
@@ -43,15 +44,9 @@ export function sameRepBasis(line: RepLine): boolean {
   return !!line.saved && line.unitId === line.saved.unitId && parseQty(line.qty) === Number(line.saved.qty);
 }
 
-/** Only a change to this line's pricing inputs calls for a new proposal. */
-export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number; bp: number | null; net: number; vatRateBp: number; priceRuleId: string | null; priceSource: SalesPriceSource } | null {
+/** Keep the stored price for an unchanged line; request the current proposal for a new unit or quantity. */
+function priceBasis(l: RepLine, p: Proposal | undefined) {
   const saved = l.saved;
-  if (l.manualListCentimes !== null) {
-    const bp = parsePercentBp(l.discount);
-    if (bp === 'invalid' || (!p && !saved)) return null;
-    return { list: l.manualListCentimes, bp, net: netOf(l.manualListCentimes, bp), priceSource: 'manual', priceRuleId: null,
-      vatRateBp: saved && sameRepBasis(l) ? saved.vatRateBp : p?.vatRateBp ?? saved?.vatRateBp ?? 0 };
-  }
   if (saved && (l.itemId === null || sameRepBasis(l))) {
     return { list: saved.listPriceCentimes ?? saved.unitPriceCentimes, bp: saved.discountBp, net: saved.unitPriceCentimes,
       vatRateBp: saved.vatRateBp, priceRuleId: saved.priceRuleId ?? null, priceSource: saved.priceSource ?? 'catalog' };
@@ -61,8 +56,16 @@ export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number
     vatRateBp: p.vatRateBp ?? 0, priceRuleId: p.priceRuleId, priceSource: proposalPriceSource(p) };
 }
 
+export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number; bp: number | null; net: number; vatRateBp: number; priceRuleId: string | null; priceSource: SalesPriceSource } | null {
+  const basis = priceBasis(l, p);
+  if (!basis || !l.manualDiscount) return basis;
+  const bp = parsePercentBp(l.discount);
+  if (bp === 'invalid') return null;
+  return { ...basis, bp, net: netOf(basis.list, bp), priceSource: 'manual', priceRuleId: null };
+}
+
 /** The Rem.% shown on a line: the rep's, else the proposal's. */
-export const discountShown = (l: RepLine, p: Proposal | undefined): string => (l.manualListCentimes !== null ? l.discount : percentInput(lineFigures(l, p)?.bp));
+export const discountShown = (l: RepLine, p: Proposal | undefined): string => (l.manualDiscount ? l.discount : percentInput(lineFigures(l, p)?.bp));
 
 /**
  * The rep's limit (prices.for_line maxDiscountBp, the G2 rule): a net under the proposed net by more than the
@@ -81,7 +84,7 @@ export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<
   for (const l of lines) {
     const qty = parseQty(l.qty);
     if (qty === null || qty <= 0) return null;
-    if (l.manualListCentimes !== null && parsePercentBp(l.discount) === 'invalid') return null;
+    if (l.manualDiscount && parsePercentBp(l.discount) === 'invalid') return null;
     const f = lineFigures(l, proposals.get(l.key));
     if (!f) return null;
     const fields = {

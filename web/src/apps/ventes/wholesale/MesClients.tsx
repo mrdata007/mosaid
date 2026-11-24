@@ -224,7 +224,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
   const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, quoteId !== null) : null;
-  const invalidDiscount = lines.some((l) => l.manualListCentimes !== null && parsePercentBp(l.discount) === 'invalid');
+  const invalidDiscount = lines.some((l) => l.manualDiscount && parsePercentBp(l.discount) === 'invalid');
   const tooLow = lines.some((l) => {
     const p = proposals.get(l.key);
     const f = lineFigures(l, p);
@@ -299,7 +299,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
         const p = proposals.get(l.key);
         const f = lineFigures(l, p);
         const shown = discountShown(l, p);
-        const discountList = l.manualListCentimes ?? f?.list;
+        const canEditDiscount = l.manualDiscount || f !== null;
         return (
           <div key={l.key} className="o-rep-line" data-testid="rep-line">
             <div className="o-rep-line__row">
@@ -323,16 +323,16 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
               <UnitPicker line={l} disabled={!editable || busy} onChange={(unitId) => change(l.key, { unitId })} />
             </div>
             <div className="o-rep-line__row">
-              <span data-testid="rep-price">{f ? formatMoney(f.net) : discountList !== undefined ? '—' : prices.isFetching ? '…' : label(k('noPrice'))}</span>
+              <span data-testid="rep-price">{f ? formatMoney(f.net) : l.manualDiscount && parsePercentBp(l.discount) === 'invalid' ? '—' : prices.isFetching ? '…' : label(k('noPrice'))}</span>
               <label className="o-rep-qty">
                 <span className="o-wholesale-muted">{label('ventes:wholesale.line.discount')}</span>
-                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || discountList === undefined} onChange={(e) => { if (discountList !== undefined) change(l.key, { discount: e.target.value, manualListCentimes: discountList }); }} />
+                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || !canEditDiscount} onChange={(e) => change(l.key, { discount: e.target.value, manualDiscount: true })} />
               </label>
             </div>
           </div>
         );
       })}
-      {editable && (picking ? <ProductPicker onPick={(i) => (setLines((ls) => [...ls, { key: newKey(), itemId: i.id, name: i.name, unitId: null, qty: '1', discount: '', manualListCentimes: null }]), setDirty(true), setPicking(false))} /> : (
+      {editable && (picking ? <ProductPicker onPick={(i) => (setLines((ls) => [...ls, { key: newKey(), itemId: i.id, name: i.name, unitId: null, qty: '1', discount: '', manualDiscount: false }]), setDirty(true), setPicking(false))} /> : (
         <button type="button" className="o-btn o-btn--secondary" onClick={() => setPicking(true)}>
           {label(k('addProduct'))}
         </button>
@@ -377,7 +377,7 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
   const d = q.data;
   const initial: RepLine[] = d.lines
     .map((l) => ({ key: l.quoteLineId ?? String(l.position), saved: l, itemId: l.itemId, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty),
-      discount: percentInput(l.discountBp), manualListCentimes: l.priceSource === 'manual' ? l.listPriceCentimes ?? l.unitPriceCentimes : null }));
+      discount: percentInput(l.discountBp), manualDiscount: l.priceSource === 'manual' }));
   return (
     <Draft
       key={`${d.id}|${d.submittedAt ?? ''}|${JSON.stringify(d.lines)}`}
