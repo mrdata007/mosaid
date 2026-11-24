@@ -1228,7 +1228,11 @@ SELECT e.company_id,e.client_event_id,coalesce(bool_or(coalesce((o.proof->>'art_
   app._cgi_art193(o.proof->'terms'->>'method',(o.proof->>'document_total')::bigint,o.proof->'terms'))),false)
 FROM public.client_events e LEFT JOIN origin o USING(company_id,client_event_id)
 WHERE e.kind IN ('customer_payment','supplier_payment','payment_allocate')
-GROUP BY e.company_id,e.client_event_id ON CONFLICT (company_id,client_event_id) DO NOTHING;
+GROUP BY e.company_id,e.client_event_id
+-- A preview's first _noted retry could have cached a later allocation, or missed an inline
+-- allocation that was already released. Repair only flags contradicted by the original write.
+ON CONFLICT (company_id,client_event_id) DO UPDATE SET art_193=EXCLUDED.art_193
+WHERE cgi_write_warnings.art_193 IS DISTINCT FROM EXCLUDED.art_193;
 
 CREATE OR REPLACE FUNCTION app.record_customer_payment_noted(p_event uuid, p_customer uuid, p_method app.payment_method, p_amount bigint,
   p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid

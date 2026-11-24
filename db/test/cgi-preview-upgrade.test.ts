@@ -21,14 +21,29 @@ async function fromPreview(commit: string, run: (db: TestDb) => Promise<void>) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-it.each(['862c0a668fff76295264d3454adbb1b57d39b370', '9bc84e078639b985d53683c08a8cf0ca0096d3f4',
-  '794ccdadcae87f6bb6c790013df1ee64312d8131', '27548d92bb728f5c08fc51108524d4c2d47db030'])(
-  'upgrades the installed settlement migrations from %s and applies zero files on retry', { timeout: 120_000 }, async commit => {
+type Owner = <T extends object>(sql: string, args?: unknown[]) => Promise<T[]>;
+async function previewBill(owner: Owner, supplier: string) {
+  const bill = (await owner<{ id: string }>("SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,'invoice') AS id",
+    [randomUUID(), JSON.stringify({ supplier_id: supplier, supplier_ref: 'PV-24', invoice_date: '2026-09-01', total_centimes: 2400000, vat_centimes: 400000 }),
+      JSON.stringify([{ description: 'Lot', line_total_centimes: 2400000, vat_centimes: 400000, vat_rate_bp: 2000 }])]))[0]!.id;
+  await owner('SELECT app.confirm_supplier_invoice($1)', [bill]);
+  return bill;
+}
+
+const allSettlementMigrations = ['0327', '0328', '0329'];
+it.each([
+  { commit: '862c0a668fff76295264d3454adbb1b57d39b370', changed: allSettlementMigrations },
+  { commit: '9bc84e078639b985d53683c08a8cf0ca0096d3f4', changed: allSettlementMigrations },
+  { commit: '794ccdadcae87f6bb6c790013df1ee64312d8131', changed: allSettlementMigrations },
+  { commit: '27548d92bb728f5c08fc51108524d4c2d47db030', changed: allSettlementMigrations },
+  { commit: 'f85a957364a8d16b29600aa8323dd319aa96ce0f', changed: ['0329'] },
+])(
+  'upgrades the installed settlement migrations from $commit and applies zero files on retry', { timeout: 120_000 }, async ({ commit, changed }) => {
     await fromPreview(commit, async db => {
       const installed = () => db.db.query("SELECT version,applied_at::text FROM schema_migrations WHERE version BETWEEN '0327' AND '0329' ORDER BY version");
       const before = await installed();
       const applied = await migrate(db.db, MIGRATIONS_DIR);
-      expect(applied.filter(v => v >= '0327' && v <= '0329')).toEqual(['0327', '0328', '0329']);
+      expect(applied.filter(v => v >= '0327' && v <= '0329')).toEqual(changed);
       expect(await installed()).toEqual(before);
       expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual([]);
       expect(await db.db.query('SELECT company_id FROM ledger_settings WHERE live')).toEqual([]);
@@ -43,10 +58,7 @@ it('keeps an unallocated preview advance warning false after upgrade, a warned a
     await owner("SELECT app.post_cash_movement($1,'opening',100000,'2026-09-01')", [box]);
     const args = [randomUUID(), c.p.supplier, box];
     const payment = (await owner<{ id: string }>("SELECT app.record_supplier_payment_once($1,$2,'cash',100,'2026-09-01','{}',$3,'[]') AS id", args))[0]!.id;
-    const bill = (await owner<{ id: string }>("SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,'invoice') AS id",
-      [randomUUID(), JSON.stringify({ supplier_id: c.p.supplier, supplier_ref: 'PV-24', invoice_date: '2026-09-01', total_centimes: 2400000, vat_centimes: 400000 }),
-        JSON.stringify([{ description: 'Lot', line_total_centimes: 2400000, vat_centimes: 400000, vat_rate_bp: 2000 }])]))[0]!.id;
-    await owner('SELECT app.confirm_supplier_invoice($1)', [bill]);
+    const bill = await previewBill(owner, c.p.supplier);
     const inline = randomUUID();
     const legacyAllocation = randomUUID();
     const legacyAdvance = randomUUID();
@@ -75,5 +87,37 @@ it('keeps an unallocated preview advance warning false after upgrade, a warned a
     expect(await warning(args[0]!)).toBe(false);
     expect(await owner("SELECT app.record_supplier_payment_noted($1,$2,'cash',100,'2026-09-01','{}',$3,'[]') AS id", args)).toEqual([{ id: payment }]);
     expect(await warning(args[0]!)).toBe(false);
+  });
+});
+
+it('repairs warnings first cached on a preview retry after a later allocation or release', { timeout: 120_000 }, async () => {
+  await fromPreview('27548d92bb728f5c08fc51108524d4c2d47db030', async db => {
+    const c = await seedInvoicing(db, randomUUID());
+    const owner: Owner = (sql, args = []) => db.asUser(c.as('owner'), q => q(sql, args));
+    const box = (await owner<{ id: string }>("SELECT app.create_cash_register('Caisse') AS id"))[0]!.id;
+    await owner("SELECT app.post_cash_movement($1,'opening',100000,'2026-09-01')", [box]);
+    const doc = await previewBill(owner, c.p.supplier);
+    const advance = randomUUID();
+    const inline = randomUUID();
+    const applied = randomUUID();
+    const record = async (event: string, original: boolean, withBill: boolean) => {
+      const op = original ? 'record_supplier_payment_once' : 'record_supplier_payment_noted';
+      return (await owner<{ id: string }>(`SELECT app.${op}($1,$2,'cash',100,'2026-09-01','{}',$3,$4::jsonb) AS id`,
+        [event, c.p.supplier, box, JSON.stringify(withBill ? [{ document_id: doc, amount_centimes: 100 }] : [])]))[0]!.id;
+    };
+    const warning = async (event: string) => (await owner<{ art_193_warning: boolean }>('SELECT * FROM app.payment_write_warning($1)', [event]))[0]!.art_193_warning;
+    const paidAdvance = await record(advance, true, false);
+    const paidInline = await record(inline, true, true);
+    await owner("SELECT app.allocate_payment_noted($1,'out',$2,$3,100,'{}')", [applied, paidAdvance, doc]);
+    const [allocation] = await db.db.query<{ id: string }>('SELECT id FROM payment_allocations WHERE payment_id=$1', [paidInline]);
+    await owner("SELECT app.release_allocation_once($1,'out',$2)", [randomUUID(), allocation!.id]);
+    await record(advance, false, false);
+    await record(inline, false, true);
+    expect([await warning(advance), await warning(inline)]).toEqual([true, false]);
+    await migrate(db.db, MIGRATIONS_DIR);
+    expect([await warning(advance), await warning(inline), await warning(applied)]).toEqual([false, true, true]);
+    expect(await record(advance, false, false)).toBe(paidAdvance);
+    expect(await record(inline, false, true)).toBe(paidInline);
+    expect([await warning(advance), await warning(inline)]).toEqual([false, true]);
   });
 });

@@ -87,6 +87,7 @@ jobs:
           9bc84e078639b985d53683c08a8cf0ca0096d3f4
           794ccdadcae87f6bb6c790013df1ee64312d8131
           27548d92bb728f5c08fc51108524d4c2d47db030
+          f85a957364a8d16b29600aa8323dd319aa96ce0f
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -137,6 +138,7 @@ jobs:
           9bc84e078639b985d53683c08a8cf0ca0096d3f4
           794ccdadcae87f6bb6c790013df1ee64312d8131
           27548d92bb728f5c08fc51108524d4c2d47db030
+          f85a957364a8d16b29600aa8323dd319aa96ce0f
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
