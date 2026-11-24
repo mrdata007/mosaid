@@ -1,7 +1,7 @@
 // The import line messages (BUG-8 and the codes the file reader needs): French, naming the field and the
 // value, never a raw machine word; invoice / article numbers never masked as if they were a CIN.
 import { describe, expect, it } from 'vitest';
-import { CUSTOMER_OPEN_ITEMS_IMPORT_META, EMPLOYEES_IMPORT_META, IMPORT_ENGINE_CODES, IMPORT_MESSAGE_CODES, IMPORT_TARGET_METAS, hasImportMessage, importMessage, importReason, maskCells, neverPersonalKeys } from '../../src/index.js';
+import { CUSTOMER_OPEN_ITEMS_IMPORT_META, EMPLOYEES_IMPORT_META, IMPORT_ENGINE_CODES, IMPORT_MESSAGE_CODES, IMPORT_TARGET_METAS, hasImportMessage, importMessage, importReason, maskCells, neverPersonalKeys, parseMoney } from '../../src/index.js';
 
 describe('import messages', () => {
   it('a parser reason is French, never the raw word ("not_a_number")', () => {
@@ -97,9 +97,17 @@ it('translates every field of every target into Arabic', () => {
 
 it('explains parser refusals in Arabic and gives both readings of an ambiguous sale price', () => {
   const price = (reason: string) => importMessage('invalid_value', { field: 'Prix de vente', value: '1,234', reason }, 'ar');
-  expect(price('ambiguous_amount')).toContain('ثمن البيع');
-  for (const example of ['1,234', '1234', '1,23.']) expect(price('ambiguous_amount')).toContain(example);
-  expect(price('more_than_2_decimals')).toContain('منزلتين');
+  const salePriceMessage = (value: number | string) => {
+    const parsed = parseMoney(value);
+    if (parsed.ok) throw new Error('Expected the parser to refuse this sale price');
+    return importMessage('invalid_value', { field: 'Prix de vente', value, reason: parsed.reason }, 'ar');
+  };
+  const ambiguous = salePriceMessage('1,234');
+  expect(ambiguous).toContain('ثمن البيع');
+  expect(ambiguous).toContain('الفاصل في 1,234 ملتبس');
+  expect(ambiguous).toContain('إذا كنت تقصد ألفاً ومئتين وأربعة وثلاثين فاكتب 1234');
+  expect(ambiguous).toContain('إذا كنت تقصد مبلغاً عشرياً فقرّبه إلى منزلتين واكتب مثلاً 1,23');
+  expect(salePriceMessage(12.345)).toContain('قرّب المبلغ إلى منزلتين عشريتين على الأكثر، مثلاً 12,35');
   for (const reason of ['not_a_number', 'ambiguous_amount', 'more_than_2_decimals', 'too_large',
     'not_a_date', 'ice_format', 'too_long', 'negative']) {
     expect(price(reason)).not.toBe(price('unknown'));
