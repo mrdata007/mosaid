@@ -111,7 +111,7 @@ it.each(['charge only', 'shared VAT account', 'dual filed classes'] as const)(
       expect(await sql("SELECT vat_centimes::int AS vat FROM app.ledger_vat_return($1,10) WHERE side='total' AND line='deductible'", [year]))
         .toEqual([{ vat: -50000 }]);
     }
-    await migrate(db.db, MIGRATIONS_DIR);
+    expect(await migrate(db.db, MIGRATIONS_DIR)).toEqual(['0331']);
     expect(await signature()).toEqual(frozen);
     expect(await sql(`SELECT line FROM app.ledger_vat_return($1,10)
       WHERE (side IN ('deductible','lost') OR (side='total' AND line='deductible'))
