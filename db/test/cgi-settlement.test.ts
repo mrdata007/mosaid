@@ -973,13 +973,14 @@ it.each([false, true])('protects frozen VAT when an exempt advance is released (
   if (live) await expectLedgerClean(db, c.as('owner'));
 });
 
-async function augustService(c: InvoicingCo, method: 'transfer' | 'cheque') {
+async function augustService(c: InvoicingCo, method: 'transfer' | 'cheque' | 'lcn') {
+  const instrument = { transfer: {}, cheque: { number: 'CH-AOUT' }, lcn: { number: 'LCN-AOUT', due_date: '2026-09-22' } }[method];
   await individualSupplier(c);
   const big = await bill(c, 'LISTED_SERVICE', 4800000, 800000, '2026-08-30');
   const small = await bill(c, 'LISTED_SERVICE', 240000, 40000);
   const [august] = await owner<{ id: string }>(c,
     "SELECT app.record_supplier_payment_once($1,$2,$3,100000,'2026-08-30',$4,NULL,$5) AS id",
-    [randomUUID(), c.p.supplier, method, method === 'cheque' ? '{"number":"CH-AOUT"}' : '{}',
+    [randomUUID(), c.p.supplier, method, JSON.stringify(instrument),
       JSON.stringify([{ document_id: big, amount_centimes: 100000, fiscal: { gross_centimes: 120000, certificate_ref: 'RAS-AOUT' } }])]);
   await withCertificate(c, big, 120000, 100000, 5);
   return { august: august!.id, small };
@@ -1009,9 +1010,11 @@ it('protects frozen RAS when releasing August would register a MAD 48,000 servic
   await expectLedgerClean(db, c.as('owner'));
 });
 
-it.each([false, true])('flags only affected settlements after a real bounced cheque (ledger live %s)', async live => {
+it.each([
+  ['cheque', false], ['cheque', true], ['lcn', false], ['lcn', true],
+] as const)('flags only affected settlements after a bounced %s (ledger live %s)', async (method, live) => {
   const { c } = await company(live, '2026-08-01');
-  const { august, small } = await augustService(c, 'cheque');
+  const { august, small } = await augustService(c, method);
   const later = await record(c, 'out', small, 240000, {}, null, randomUUID(), september(20));
   const unaffected = await record(c, 'out', await bill(c), 120000, {}, null, randomUUID(), september(21));
   const allocation = (await fact(later)).id;
@@ -1023,23 +1026,24 @@ it.each([false, true])('flags only affected settlements after a real bounced che
   const posted = await journal();
   if (live) expect(posted.length).toBeGreaterThan(0);
   const status = (state: string, event = randomUUID()) =>
-    owner(c, "SELECT app.set_payment_status_once($1,$2,'out',$3,$4)", [event, august, state, september(23)]);
+    owner(c, "SELECT app.set_payment_status_once($1,$2,'out',$3,$4)", [event, august, state, september(22)]);
   await expect(release(c, (await fact(august)).id)).rejects.toThrow('backdated_settlement');
   await expect(status('cancelled')).rejects.toThrow('backdated_settlement');
   const event = randomUUID();
   await status('bounced', event);
   await status('bounced', event);
   expect(await admin('SELECT released_on::text FROM payment_allocations WHERE payment_id=$1', [august]))
-    .toEqual([{ released_on: september(23) }]);
+    .toEqual([{ released_on: september(22) }]);
   expect(await proof()).toEqual(frozen);
   expect(await journal()).toEqual(posted);
   const thread = (payment: string) => owner<{ body: string }>(c,
     "SELECT body FROM app.record_thread('payment',$1,NULL,NULL,50,'à recalculer')", [payment]);
-  expect(await thread(later)).toEqual([{ body: expect.stringContaining('à recalculer après le rejet du chèque CH-AOUT') }]);
+  const instrument = method === 'cheque' ? 'du chèque CH-AOUT' : "de l'effet LCN-AOUT";
+  expect(await thread(later)).toEqual([{ body: expect.stringContaining('à recalculer après le rejet ' + instrument) }]);
   expect(await thread(unaffected)).toEqual([]);
   const reviews = (day: string) => owner(c, "SELECT code,label,blocking FROM app.ledger_checks($1) WHERE code LIKE 'cgi_recheck_%'", [day]);
-  expect(await reviews(september(22))).toEqual([]);
-  expect(await reviews(september(23))).toEqual([{ code: 'cgi_recheck_' + allocation, label: expect.stringContaining(allocation), blocking: false }]);
+  expect(await reviews(september(21))).toEqual([]);
+  expect(await reviews(september(22))).toEqual([{ code: 'cgi_recheck_' + allocation, label: expect.stringContaining(allocation), blocking: false }]);
   if (live) await expectLedgerClean(db, c.as('owner'));
 });
 
@@ -1057,6 +1061,46 @@ it.each([false, true])('uses the ledger switch for backdated MAD 100.04 goods in
     expect(await admin('SELECT id FROM ledger_entries WHERE company_id=$1', [c.co.companyId])).toEqual([]);
   }
   expect(await fact(october)).toEqual(frozen);
+});
+
+it.each([
+  ['release', false], ['release', true], ['cancel', false], ['cancel', true],
+] as const)('handles one centime on transfer %s (ledger live %s)', async (action, live) => {
+  const { c } = await company(live);
+  const doc = await bill(c, 'GOODS', 240000, 40000);
+  const first = await record(c, 'out', doc, 10004, {}, null, randomUUID(), september(20));
+  const later = await record(c, 'out', doc, 10004, {}, null, randomUUID(), '2026-10-02');
+  const allocation = (await fact(first)).id;
+  const frozen = await fact(later);
+  expect(await fact(first)).toMatchObject({ recovered: 1667 });
+  expect(frozen).toMatchObject({ recovered: 1668 });
+  const undo = action === 'release' ? release(c, allocation) :
+    owner(c, "SELECT app.set_payment_status_once($1,$2,'out','cancelled','2026-10-03')", [randomUUID(), first]);
+  if (live) await expect(undo).rejects.toThrow('backdated_settlement');
+  else await undo;
+
+  expect(await admin(`SELECT a.released_at IS NOT NULL AS released,p.status FROM payment_allocations a
+    JOIN payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id) WHERE a.id=$1`, [allocation]))
+    .toEqual([{ released: !live, status: !live && action === 'cancel' ? 'cancelled' : 'cleared' }]);
+  expect(await fact(later)).toEqual(frozen);
+  expect(await owner(c, "SELECT code FROM app.ledger_checks() WHERE code LIKE 'cgi_recheck_%'")).toEqual([]);
+  if (live) await expectLedgerClean(db, c.as('owner'));
+});
+
+it.each(['cheque', 'lcn'] as const)('accepts and flags a bounced %s after one centime shifts with the ledger off', async method => {
+  const { c } = await company(false);
+  const doc = await bill(c, 'GOODS', 240000, 40000);
+  const [first] = await owner<{ id: string }>(c,
+    "SELECT app.record_supplier_payment_once($1,$2,$3,10004,$4,$5,NULL,$6) AS id",
+    [randomUUID(), c.p.supplier, method, september(20), JSON.stringify({ number: 'SEP-20', due_date: '2026-10-03' }),
+      JSON.stringify([{ document_id: doc, amount_centimes: 10004 }])]);
+  const later = await record(c, 'out', doc, 10004, {}, null, randomUUID(), '2026-10-02');
+  const frozen = await fact(later);
+  expect(frozen).toMatchObject({ recovered: 1668 });
+  await owner(c, "SELECT app.set_payment_status_once($1,$2,'out','bounced','2026-10-03')", [randomUUID(), first!.id]);
+  expect(await fact(later)).toEqual(frozen);
+  expect(await owner(c, "SELECT code FROM app.ledger_checks() WHERE code LIKE 'cgi_recheck_%'"))
+    .toEqual([{ code: 'cgi_recheck_' + frozen.id }]);
 });
 
 it.each(['manual', 'bounce'] as const)('locks all documents before the union of months on %s release', async kind => {
