@@ -38,17 +38,32 @@ it('keeps the reason requirement for legacy cleared certificates in a company co
       await set(source, party, '2025-01-01');
       await set(source, party, null);
     }
+    const untouched = await seedCompany(t, 'ARF société sans certificat');
+    const untouchedOwner = { companyId: untouched.companyId, userId: untouched.userIds.owner };
+    const [formerSupplier] = await t.db.query<{ id: string }>(
+      "INSERT INTO suppliers(company_id,name,photo_path,created_by) VALUES ($1,'Ancien','test/partner.jpg',$2) RETURNING id",
+      [untouchedOwner.companyId, untouchedOwner.userId],
+    );
+    await set(untouchedOwner, formerSupplier!.id, '2025-01-01');
+    await set(untouchedOwner, formerSupplier!.id, null);
     expect(await t.db.query("SELECT to_regclass('app.cgi_arf_history') AS history")).toEqual([{ history: null }]);
     expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual(expect.arrayContaining(['0328', '0329', '0330', '0332']));
     expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([]);
 
-    const clone = await cloneCompany(t.db, root, null, source.companyId, 'ARF historique (copie test)');
-    expect(await t.db.query('SELECT id FROM audit_log WHERE company_id=$1', [clone.id])).toEqual([]);
-    const [user] = await t.db.query<{ id: string }>("INSERT INTO users(display_name) VALUES ('Test ARF') RETURNING id");
-    const copy = { companyId: clone.id, userId: user!.id };
-    await t.db.query(`INSERT INTO memberships(company_id,user_id,role_id)
-      SELECT company_id,$2,id FROM company_roles WHERE company_id=$1 AND is_owner`, [copy.companyId, copy.userId]);
+    async function copyWithOwner(sourceCompanyId: string, name: string) {
+      const clone = await cloneCompany(t.db, root, null, sourceCompanyId, name);
+      expect(await t.db.query('SELECT id FROM audit_log WHERE company_id=$1', [clone.id])).toEqual([]);
+      const [user] = await t.db.query<{ id: string }>("INSERT INTO users(display_name) VALUES ('Test ARF') RETURNING id");
+      await t.db.query(`INSERT INTO memberships(company_id,user_id,role_id)
+        SELECT company_id,$2,id FROM company_roles WHERE company_id=$1 AND is_owner`, [clone.id, user!.id]);
+      return { companyId: clone.id, userId: user!.id };
+    }
+    const controlCopy = await copyWithOwner(untouched.companyId, 'ARF société sans certificat (copie test)');
+    const [controlSupplier] = await suppliers(controlCopy.companyId);
+    await expect(set(controlCopy, controlSupplier!.id, '2025-03-01')).rejects.toThrow('arf_change_reason_required');
+    await set(controlCopy, null, '2025-03-01');
 
+    const copy = await copyWithOwner(source.companyId, 'ARF historique (copie test)');
     for (const ctx of [source, copy]) {
       const [cleared, first] = await suppliers(ctx.companyId);
       expect(cleared!.name).toBe('Ancien');
