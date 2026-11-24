@@ -87,8 +87,12 @@ describe('migrate', () => {
         ['0326', ['20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
                   '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0']],
         ['0327', ['aaf25821c8ff9d11f8161764604c43fcf5e38136ab1d012add212c12cd5eebd5']],
-        ['0328', ['39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f']],
-        ['0329', ['b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8']],
+        ['0328', ['39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f',
+                  '90a008361eaac9a2dd024052c247acd8b9b059101a363d6b378f59ec061a8b05',
+                  'e059e5747986230474cf77271d0d3a7ad59aed1f7debfbdaae84ece63779a9ca']],
+        ['0329', ['b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8',
+                  'bff9be6f887735149ad8833799680eb4fe26d66a2b217d392e68f4afa380e581',
+                  'd06e526f2b3e47ff027b5eb2a3fa950c4244248e1686a698cda9a76001331a78']],
       ] as const) {
         const current = await installed(version);
         const setChecksum = (hash: string) => t.db.query('UPDATE schema_migrations SET checksum=$2 WHERE version=$1', [version, hash]);

@@ -184,12 +184,7 @@ DECLARE p public.payments; f jsonb:=NEW.fiscal_evidence; event text:=CASE WHEN T
 BEGIN
  IF f IS NULL THEN RETURN NEW; END IF;
  SELECT * INTO STRICT p FROM public.payments WHERE company_id=NEW.company_id AND id=NEW.payment_id;
- -- Release, bounce and cancellation serialize with new settlements on the same document and ceiling.
- IF TG_OP='UPDATE' THEN
-   IF NEW.direction='out' THEN PERFORM 1 FROM public.supplier_invoices WHERE company_id=NEW.company_id AND id=NEW.supplier_invoice_id FOR UPDATE;
-   ELSE PERFORM 1 FROM public.invoices WHERE company_id=NEW.company_id AND id=NEW.invoice_id FOR UPDATE; END IF;
-   PERFORM app._cgi_partner_lock(NEW.company_id,coalesce(p.supplier_id,p.customer_id),p.paid_on);
- END IF;
+ -- 0328 holds all document and month locks through this journal write.
  SELECT s.live INTO live FROM public.ledger_settings s WHERE s.company_id=NEW.company_id FOR SHARE;
  IF NEW.direction='in' AND (f->>'ras')::bigint>0 THEN
    IF TG_OP='INSERT' THEN
@@ -528,6 +523,16 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NUL
     v_missing bigint := 0;
   BEGIN
     PERFORM app.require_permission('ledger.view');
+    -- List each affected settlement for the accountant, including evidence-only companies.
+    RETURN QUERY SELECT DISTINCT ON (a.id) 'cgi_recheck_'||a.id,format('Règlement %s/%s · %s',q.year,q.number,n.body),
+        0::bigint,0::bigint,0::bigint,false
+      FROM public.record_notes n JOIN public.payment_allocations a ON (a.company_id,a.id)=(n.company_id,n.cgi_recheck_allocation_id)
+      JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+      JOIN public.payments cheque ON (cheque.company_id,cheque.id)=(n.company_id,n.cgi_bounced_payment_id)
+      WHERE n.company_id=v_company AND n.cgi_recheck_allocation_id IS NOT NULL
+        AND (p_as_of IS NULL OR greatest(cheque.status_changed_on,q.paid_on)<=p_as_of)
+        AND (a.released_at IS NULL OR a.released_on>p_as_of)
+      ORDER BY a.id,cheque.status_changed_on DESC,n.id;
     SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
     IF NOT FOUND OR NOT v_set.live THEN
       RETURN;

@@ -36,7 +36,7 @@ it.each([
   { commit: '9bc84e078639b985d53683c08a8cf0ca0096d3f4', changed: allSettlementMigrations },
   { commit: '794ccdadcae87f6bb6c790013df1ee64312d8131', changed: allSettlementMigrations },
   { commit: '27548d92bb728f5c08fc51108524d4c2d47db030', changed: allSettlementMigrations },
-  { commit: 'f85a957364a8d16b29600aa8323dd319aa96ce0f', changed: ['0329'] },
+  { commit: 'f85a957364a8d16b29600aa8323dd319aa96ce0f', changed: ['0328', '0329'] },
 ])(
   'upgrades the installed settlement migrations from $commit and applies zero files on retry', { timeout: 120_000 }, async ({ commit, changed }) => {
     await fromPreview(commit, async db => {
