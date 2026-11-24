@@ -156,7 +156,7 @@ describe('credit (pure)', () => {
 });
 
 const repRow = (patch: Partial<RepCustomer>): RepCustomer => ({ id: 'c', name: 'X', photoPath: 'p', city: null, phone: null, zoneId: null, zoneName: null, visitNote: null, salespersonUserId: null, colour: 'green', openBalanceCentimes: 0, ...patch });
-const repLine = (patch: Partial<RepLine> = {}): RepLine => ({ key: 'l1', itemId: 'i1', name: 'Table', unitId: null, qty: '3', discount: '', typed: false, ...patch });
+const repLine = (patch: Partial<RepLine> = {}): RepLine => ({ key: 'l1', itemId: 'i1', name: 'Table', unitId: null, qty: '3', discount: '', manualListCentimes: null, ...patch });
 const prop = (patch: Partial<Proposal> = {}): Proposal => ({ itemId: 'i1', unitId: 'u1', qty: '3.000', priceCentimes: 90_000, listPriceCentimes: 100_000, discountBp: 1000, source: 'rule', priceRuleId: 'r1', priceListId: 'l1', vatRateBp: 2000, vatModeSkipped: false, ...patch });
 
 describe('reps (pure)', () => {
@@ -172,8 +172,8 @@ describe('reps (pure)', () => {
 
   it('line figures: the proposal until the rep types a Rem.%; the server rounding; no price -> not sendable', () => {
     expect(lineFigures(repLine(), prop())).toMatchObject({ list: 100_000, bp: 1000, net: 90_000, vatRateBp: 2000, priceRuleId: 'r1' });
-    expect(lineFigures(repLine({ typed: true, discount: '12,5' }), prop())).toMatchObject({ bp: 1250, net: 87_500 });
-    expect(lineFigures(repLine({ typed: true, discount: '' }), prop())).toMatchObject({ bp: null, net: 100_000 });
+    expect(lineFigures(repLine({ manualListCentimes: 100_000, discount: '12,5' }), prop())).toMatchObject({ bp: 1250, net: 87_500 });
+    expect(lineFigures(repLine({ manualListCentimes: 100_000, discount: '' }), prop())).toMatchObject({ bp: null, net: 100_000 });
     expect(lineFigures(repLine(), prop({ priceCentimes: null }))).toBeNull();
     expect(lineFigures(repLine(), undefined)).toBeNull();
   });
@@ -189,10 +189,12 @@ describe('reps (pure)', () => {
 
   it('rep lines: the net, list price and Rem.% the server re-checks; refused when a line has no price or a bad quantity', () => {
     const proposals = new Map([['l1', prop()]]);
-    expect(repLinesInput([repLine()], proposals)).toEqual([{ itemId: 'i1', qty: 3, unitPriceCentimes: 90_000, vatRateBp: 2000, listPriceCentimes: 100_000, discountBp: 1000, priceRuleId: 'r1' }]);
+    expect(repLinesInput([repLine()], proposals)).toEqual([{ itemId: 'i1', qty: 3, unitPriceCentimes: 90_000, vatRateBp: 2000, listPriceCentimes: 100_000, discountBp: 1000, priceRuleId: 'r1', priceSource: 'rule' }]);
+    expect(repLinesInput([repLine({ qty: '10', manualListCentimes: 15000, discount: '20' })], proposals)![0])
+      .toMatchObject({ qty: 10, unitPriceCentimes: 12000, listPriceCentimes: 15000, discountBp: 2000, priceRuleId: null, priceSource: 'manual' });
     expect(repLinesInput([repLine({ unitId: 'u2' })], proposals)![0]).toMatchObject({ unitId: 'u2' });
     expect(repLinesInput([repLine({ qty: '0' })], proposals)).toBeNull();
-    expect(repLinesInput([repLine({ typed: true, discount: 'x' })], proposals)).toBeNull();
+    expect(repLinesInput([repLine({ manualListCentimes: 100_000, discount: 'x' })], proposals)).toBeNull();
     expect(repLinesInput([repLine({ key: 'l2' })], proposals)).toBeNull();
   });
 

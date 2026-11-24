@@ -316,14 +316,14 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
               <span data-testid="rep-price">{f ? formatMoney(f.net) : prices.isFetching ? '…' : label(k('noPrice'))}</span>
               <label className="o-rep-qty">
                 <span className="o-wholesale-muted">{label('ventes:wholesale.line.discount')}</span>
-                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || !f} onChange={(e) => change(l.key, { discount: e.target.value, typed: true })} />
+                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || !f} onChange={(e) => { if (f) change(l.key, { discount: e.target.value, manualListCentimes: f.list }); }} />
               </label>
             </div>
             {tooLow.includes(l) && <span className="o-rep-said">{i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) })}</span>}
           </div>
         );
       })}
-      {editable && (picking ? <ProductPicker onPick={(i) => (setLines((ls) => [...ls, { key: newKey(), itemId: i.id, name: i.name, unitId: null, qty: '1', discount: '', typed: false }]), setDirty(true), setPicking(false))} /> : (
+      {editable && (picking ? <ProductPicker onPick={(i) => (setLines((ls) => [...ls, { key: newKey(), itemId: i.id, name: i.name, unitId: null, qty: '1', discount: '', manualListCentimes: null }]), setDirty(true), setPicking(false))} /> : (
         <button type="button" className="o-btn o-btn--secondary" onClick={() => setPicking(true)}>
           {label(k('addProduct'))}
         </button>
@@ -368,8 +368,8 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
   const d = q.data;
   const initial: RepLine[] = d.lines
     .filter((l) => l.itemId !== null)
-    // a Rem.% kept on the line stays the rep's (a later proposal does not overwrite it)
-    .map((l) => ({ key: newKey(), itemId: l.itemId!, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty), discount: percentInput(l.discountBp), typed: l.discountBp !== null }));
+    .map((l) => ({ key: newKey(), itemId: l.itemId!, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty),
+      discount: percentInput(l.discountBp), manualListCentimes: l.priceSource === 'manual' ? l.listPriceCentimes ?? l.unitPriceCentimes : null }));
   return (
     <Draft
       key={`${d.id}|${d.submittedAt ?? ''}|${d.ttcCentimes}`}

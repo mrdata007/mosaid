@@ -203,20 +203,28 @@ it.each([false, true])('stores both typed discounts and prints their list prices
   await write('SELECT app.save_price_list_rule($1::jsonb) AS v', [{price_list_id:list, item_id:item, fixed_price_centimes:10000}]);
   const owner = tok(L, 'owner');
   const created = await op<{id:string}>('quotes.create', owner, {customerId: customer, lines: [
-    {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:12500, discountBp:2000, vatRateBp:2000},
-    {itemId:item, qty:1, unitPriceCentimes:12000, listPriceCentimes:15000, discountBp:2000, vatRateBp:2000},
+    {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:12500, discountBp:2000, priceSource:'manual', vatRateBp:2000},
+    {itemId:item, qty:1, unitPriceCentimes:12000, listPriceCentimes:15000, discountBp:2000, priceSource:'manual', vatRateBp:2000},
     {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:10000, vatRateBp:2000},
   ]});
   expect(created.status).toBe(200);
   const quoteId = created.body.data!.id;
   const fetched = await op<{pricesIncludeVat:boolean;lines:unknown[]}>('quotes.get',owner,{quoteId});
   expect(fetched.body.data).toMatchObject({pricesIncludeVat:inclusive,lines:[
-    {unitPriceCentimes:10000,listPriceCentimes:12500,discountBp:2000,priceRuleId:null,
+    {unitPriceCentimes:10000,listPriceCentimes:12500,discountBp:2000,priceRuleId:null,priceSource:'manual',
       htCentimes:inclusive?8333:10000,vatCentimes:inclusive?1667:2000,ttcCentimes:inclusive?10000:12000},
-    {unitPriceCentimes:12000,listPriceCentimes:15000,discountBp:2000,priceRuleId:null,
+    {unitPriceCentimes:12000,listPriceCentimes:15000,discountBp:2000,priceRuleId:null,priceSource:'manual',
       htCentimes:inclusive?10000:12000,vatCentimes:inclusive?2000:2400,ttcCentimes:inclusive?12000:14400},
-    {unitPriceCentimes:10000,listPriceCentimes:10000,discountBp:null,priceRuleId:null},
+    {unitPriceCentimes:10000,listPriceCentimes:10000,discountBp:null,priceRuleId:null,priceSource:'catalog'},
   ]});
+  const confirmed = await op<{ orderId: string }>('quotes.confirm', owner, { quoteId });
+  expect(confirmed.status).toBe(200);
+  const order = await op<{ lines: unknown[] }>('orders.get', owner, { orderId: confirmed.body.data!.orderId });
+  expect(order.body.data?.lines).toMatchObject([
+    { priceSource: 'manual', listPriceCentimes: 12500, discountBp: 2000, priceRuleId: null },
+    { priceSource: 'manual', listPriceCentimes: 15000, discountBp: 2000, priceRuleId: null },
+    { priceSource: 'catalog' },
+  ]);
   const pdf = await app.inject({method:'POST',url:'/v1/documents/quote/'+quoteId+'/pdf',headers:bearer(owner)});
   expect(pdf.statusCode).toBe(200);
   const file = await app.inject({method:'GET',url:'/v1/files/'+pdf.json().fileId,headers:bearer(owner)});

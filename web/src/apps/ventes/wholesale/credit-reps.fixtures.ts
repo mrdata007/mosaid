@@ -284,6 +284,7 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
           ttcCentimes: Math.round(l.unitPriceCentimes * l.qty * (1 + l.vatRateBp / 10000)),
           listPriceCentimes: l.listPriceCentimes ?? null,
           discountBp: l.discountBp ?? null,
+          priceSource: l.priceSource ?? 'catalog',
         })),
       };
     }),

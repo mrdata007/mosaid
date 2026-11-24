@@ -93,8 +93,8 @@ describe('G4 reps through the API', () => {
     expect(await data('rep.quote_create', tok('rep'), body)).toEqual({ id: q });
     expect(await call('rep.quote_create', tok('rep'), { ...body, lines: [line(1)] })).toEqual({ status: 400, body: { code: 'invalid_event' } });
     expect(await call('rep.quote_create', tok('rep'), { ...body, clientEventId: randomUUID(), customerId: CB })).toEqual({ status: 404, body: { code: 'not_found' } });
-    expect(await data('rep.quote_update', tok('rep'), { clientEventId: randomUUID(), quoteId: q, lines: [line(12000)] })).toEqual({ id: q });
-    expect(await data('rep.quote_get', tok('rep'), { quoteId: q })).toMatchObject({ id: q, status: 'draft', source: 'rep', ttcCentimes: 12000, submittedAt: null });
+    expect(await data('rep.quote_update', tok('rep'), { clientEventId: randomUUID(), quoteId: q, lines: [{ ...line(12000), priceSource: 'manual' }] })).toEqual({ id: q });
+    expect(await data('rep.quote_get', tok('rep'), { quoteId: q })).toMatchObject({ id: q, status: 'draft', source: 'rep', ttcCentimes: 12000, submittedAt: null, lines: [{ priceSource: 'manual', listPriceCentimes: 12000 }] });
     expect(await data('rep.quote_get', 'repB', { quoteId: q })).toBeNull();
     expect(await call('quotes.confirm', tok('rep'), { quoteId: q })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await call('quotes.send', tok('rep'), { quoteId: q })).toEqual({ status: 403, body: { code: 'forbidden_role' } });

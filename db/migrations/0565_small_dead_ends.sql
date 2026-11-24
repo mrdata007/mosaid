@@ -3,6 +3,21 @@ ALTER TABLE public.employees
   ADD COLUMN timesheet_provisional boolean NOT NULL DEFAULT false,
   ADD COLUMN hourly_cost_pending boolean NOT NULL DEFAULT false;
 
+-- Older HR saves allowed several active records for one member. Keep the oldest link.
+DO $$
+DECLARE
+  unlinked bigint;
+BEGIN
+  WITH ranked AS (
+    SELECT id, row_number() OVER (PARTITION BY company_id, user_id ORDER BY created_at, id) AS position
+      FROM public.employees WHERE active AND user_id IS NOT NULL
+  )
+  UPDATE public.employees e SET user_id = NULL
+    FROM ranked r WHERE e.id = r.id AND r.position > 1;
+  GET DIAGNOSTICS unlinked = ROW_COUNT;
+  RAISE NOTICE '0565: unlinked % duplicate active employee record(s)', unlinked;
+END $$;
+
 -- Archived employee records keep their member link for historical timesheets.
 CREATE UNIQUE INDEX employees_one_active_per_member ON public.employees (company_id, user_id)
   WHERE active AND user_id IS NOT NULL;

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok, Timestamp } from './common.js';
 import { CreditColour } from './credit.js';
-import { IsoDate, QuoteLineInput, QuoteStatus } from './sales.js';
+import { IsoDate, QuoteLineInput, QuoteStatus, SalesPriceSource } from './sales.js';
 
 const RepLines = z.array(QuoteLineInput).max(200);
 const DeviceAt = z.iso.datetime({ offset: true }).nullable().default(null);
@@ -159,6 +159,7 @@ export const repQuoteGet = defineOp({
           ttcCentimes: z.number().int(),
           listPriceCentimes: z.number().int().nullable(),
           discountBp: z.number().int().nullable(),
+          priceSource: SalesPriceSource.optional(),
         }),
       ),
     })

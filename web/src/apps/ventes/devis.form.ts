@@ -185,8 +185,8 @@ function toDraft(rec: Quote | null): QuoteDraft {
         vatRateBp: String(l.vatRateBp),
         saved: { ht: l.htCentimes },
         pricedKey: null,
-        priceEdited: l.priceRuleId == null,
-        discountEdited: l.priceRuleId == null && withDiscount,
+        priceSource: l.priceSource ?? 'catalog',
+        needsListPrice: false,
         proposal: null,
       };
       // a saved line is not priced again until its customer, item, unit or quantity changes
@@ -206,7 +206,8 @@ function linesInput(d: QuoteDraft) {
       unitPriceCentimes: m?.net ?? parseMoney(l.price) ?? 0,
       vatRateBp: Number(l.vatRateBp ?? 0),
       // display fields (0089): the server keeps them only when they give the net sent
-      listPriceCentimes: l.priceEdited || l.discountEdited ? parseMoney(l.price) : m?.listPriceCentimes ?? null,
+      priceSource: l.priceSource,
+      listPriceCentimes: l.priceSource === 'manual' ? parseMoney(l.price) : m?.listPriceCentimes ?? null,
       discountBp: m?.discountBp ?? null,
       priceRuleId: m?.priceRuleId ?? null,
     };
@@ -215,7 +216,10 @@ function linesInput(d: QuoteDraft) {
 
 const edited = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => ({ ...l, ...patch, saved: null });
 /** A new item (picked or scanned): its own unit and a fresh proposal. */
-const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null): LineDraft => edited(l, { item, unitId, pricedKey: null, proposal: null, priceRuleId: null });
+const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null): LineDraft => edited(l, {
+  item, unitId, pricedKey: null, proposal: null, priceRuleId: null,
+  ...(l.priceSource === 'manual' ? {} : { priceSource: 'catalog', price: '', discount: '' }),
+});
 
 /** L3: the sales order the quote became (quotes.get orderId), by its BC number. */
 export function quoteSmartButtons(r: Quote): SmartButton[] {
@@ -246,6 +250,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     if (!d.customer) e.customer = 'required';
     if (d.lines.length === 0) e.lines = 'noLines';
     else if (d.lines.some((l) => (parseQty(l.qty) ?? 0) <= 0)) e.lines = 'positiveQuantity';
+    else if (d.lines.some((l) => l.priceSource !== 'manual' && pricingKey(d.customer?.value ?? null, l) !== l.pricedKey)) e.lines = 'pricePending';
     else if (d.lines.some((l) => parseMoney(l.price) === null)) e.lines = 'invalidAmount';
     else if (d.lines.some((l) => parsePercentBp(l.discount) === 'invalid')) e.lines = 'invalidNumber';
     else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';
@@ -380,7 +385,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, priceEdited: false, discountEdited: false, proposal: null }),
+    newLine: () => ({ key: newKey(), item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, priceSource: 'catalog', needsListPrice: false, proposal: null }),
     // GW2: the proposal of changed lines, the person's limit, the Remise button (V-49)
     extra: LinePricing,
     stubLinks: ['views:form.addSection', 'views:form.addNote', 'views:form.catalog'],
@@ -416,9 +421,11 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       // I-103 / I-104: the line's unit when it is a packaging, and its quantity (optional, hidden)
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
-      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceEdited: true, priceRuleId: null }), useMark: useUnderMark },
+      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
       // V-47 / V-48: Rem.% (optional, shown), filled by the proposal
-      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'show', get: (l) => l.discount, set: (l, v) => edited(l, { discount: String(v), discountEdited: true, priceRuleId: null }), useMark: useUnderMark },
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'show', get: (l) => l.discount,
+        set: (l, v) => edited(l, { discount: String(v), priceSource: 'manual', priceRuleId: null,
+          needsListPrice: l.priceSource === 'manual' ? l.needsListPrice : l.price === '' }), useMark: useUnderMark },
       { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
       { id: 'ht', labelKey: 'ventes:devisForm.line.ht', widget: 'amount', width: 120, get: (l) => l.saved?.ht ?? null },
     ],

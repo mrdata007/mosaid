@@ -4,10 +4,11 @@
 // Rem.% the person typed, with the database's own rounding (0089 app._net_of: round(list x (10000 - d) /
 // 10000), half away from zero, in whole centimes), so the line sends what the server will re-check; the
 // server judges the net against its own proposal and the person's limit (discount_over_limit).
-import type { OpOutput, pricesForLine } from '@erp/contract';
+import type { OpOutput, pricesForLine, SalesPriceSource } from '@erp/contract';
 import { moneyInput, parseMoney, parseQty } from '../../../views/form/parse';
 
 export type Proposal = OpOutput<typeof pricesForLine>['lines'][number];
+export const proposalPriceSource = (p: Proposal): SalesPriceSource => p.source === 'rule' ? 'rule' : 'catalog';
 
 /** What a line remembers of the last proposal it was given (for the orange mark and the over-limit text). */
 export interface LineProposal {
@@ -28,9 +29,9 @@ export interface PricedLine {
   priceRuleId: string | null;
   /** The (customer, item, unit, quantity) the line was last priced for; null = never. */
   pricedKey: string | null;
-  /** Track manual input even when the person clears a field before the first proposal returns. */
-  priceEdited: boolean;
-  discountEdited: boolean;
+  priceSource: SalesPriceSource;
+  /** A discount was entered before the first proposal supplied a list price. */
+  needsListPrice: boolean;
   proposal: LineProposal | null;
 }
 
@@ -88,20 +89,22 @@ export function linesToPrice(customerId: string | null, lines: readonly PricedLi
 /** Keep the proposal for the limit indicator. Only fill defaults the person has left to the price list. */
 export function applyProposal<L extends PricedLine>(line: L, key: string, p: Proposal): L {
   const proposal: LineProposal = { netCentimes: p.priceCentimes, vatModeSkipped: p.vatModeSkipped };
-  const manual = line.priceEdited || line.discountEdited;
   const unitId = line.unitId ?? p.unitId;
   // the key is re-made with the unit the server answered, so filling the base unit does not ask again
   const pricedKey = line.unitId ? key : key.replace(/\|-\|/, `|${p.unitId}|`);
-  if (p.priceCentimes === null) return { ...line, unitId, pricedKey, proposal };
-  const list = p.listPriceCentimes ?? p.priceCentimes;
+  const priced = { ...line, unitId, pricedKey, proposal };
+  const list = p.priceCentimes === null ? null : p.listPriceCentimes ?? p.priceCentimes;
+  if (line.priceSource === 'manual') {
+    return line.needsListPrice && list !== null
+      ? { ...priced, price: moneyInput(list), needsListPrice: false }
+      : priced;
+  }
   return {
-    ...line,
-    unitId,
-    pricedKey,
-    proposal,
-    price: line.priceEdited ? line.price : moneyInput(list),
-    discount: manual ? line.discount : percentInput(p.discountBp),
-    priceRuleId: manual ? null : p.priceRuleId,
+    ...priced,
+    price: list === null ? '' : moneyInput(list),
+    discount: percentInput(p.discountBp),
+    priceSource: proposalPriceSource(p),
+    priceRuleId: p.priceRuleId,
   };
 }
 
@@ -123,7 +126,7 @@ export function underProposal(l: PricedLine): 'under' | 'vatSkipped' | null {
 
 /** The Remise button (V-49, "Sur toutes les lignes de commande" only): the % goes on every priced line. */
 export function discountAllLines<L extends PricedLine>(lines: readonly L[], bp: number): L[] {
-  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), discountEdited: true, priceRuleId: null }));
+  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), priceSource: 'manual', needsListPrice: false, priceRuleId: null }));
 }
 
 /** prices.for_line's limit: 10000 = no limit (the owner). */

@@ -7,6 +7,8 @@ import { defineOp } from '../op.js';
 import { Decimal, GroupKey, Id, IdAnswer, InvoicePolicy, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
 
 export const IsoDate = z.iso.date();
+export const SalesPriceSource = z.enum(['manual', 'catalog', 'rule']);
+export type SalesPriceSource = z.infer<typeof SalesPriceSource>;
 
 /** One line as the app types it. Prices are HT or TTC as the company's setting says (0036: HT). */
 export const SalesLineInput = z.strictObject({
@@ -25,6 +27,7 @@ export const SalesLineInput = z.strictObject({
  * (nothing saved; lines unchanged on a quote edit are not judged again). Free-text lines are never limited.
  */
 export const QuoteLineInput = SalesLineInput.extend({
+  priceSource: SalesPriceSource.optional(),
   listPriceCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable().optional(),
   discountBp: z.number().int().min(0).max(10000).nullable().optional(),
   priceRuleId: Id.nullable().optional(),
@@ -122,6 +125,8 @@ export const QuoteLine = z.strictObject({
   listPriceCentimes: z.number().int().nullable().optional(),
   discountBp: z.number().int().nullable().optional(),
   priceRuleId: Id.nullable().optional(),
+  /** 0566: older lines and servers without this field use the catalogue. */
+  priceSource: SalesPriceSource.optional(),
 });
 
 /** sales.view. One quote with its lines; null when it does not exist (or another company's). */

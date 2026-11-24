@@ -3,9 +3,9 @@
 // server (prices.for_line) and submits them to the office (rep.quote_submit: no number, the office sends and
 // confirms). Every price is the server's proposal; the only figure made here is the net of the list price and
 // a Rem.% the rep typed, with the database's rounding (netOf), so the line sends what the server re-checks.
-import type { OpInput, OpOutput, repCustomers, repQuoteCreate, repQuotes } from '@erp/contract';
+import type { OpInput, OpOutput, repCustomers, repQuoteCreate, repQuotes, SalesPriceSource } from '@erp/contract';
 import { parseQty } from '../../../views/form/parse';
-import { netOf, NO_LIMIT_BP, parsePercentBp, percentInput, type Proposal } from './pricing';
+import { netOf, NO_LIMIT_BP, parsePercentBp, percentInput, proposalPriceSource, type Proposal } from './pricing';
 
 export type RepCustomer = OpOutput<typeof repCustomers>[number];
 export type RepQuoteRow = OpOutput<typeof repQuotes>[number];
@@ -21,7 +21,7 @@ export interface RepLine {
   qty: string;
   /** Rem.% as typed; '' = none. Filled from the proposal until the rep types one. */
   discount: string;
-  typed: boolean;
+  manualListCentimes: number | null;
 }
 
 /** Customers matching the typed text (name, city, zone, any case); all when empty. */
@@ -39,16 +39,19 @@ export function stepQty(qty: string, by: 1 | -1): string {
 }
 
 /** The line's figures once the server's proposal is in: list price, Rem.%, net; null = no price (not sendable). */
-export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number; bp: number | null; net: number; vatRateBp: number; priceRuleId: string | null } | null {
-  if (!p || p.priceCentimes === null) return null;
-  const list = p.listPriceCentimes ?? p.priceCentimes;
+export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number; bp: number | null; net: number; vatRateBp: number; priceRuleId: string | null; priceSource: SalesPriceSource } | null {
+  if (!p) return null;
+  const list = l.manualListCentimes ?? (p.priceCentimes === null ? null : p.listPriceCentimes ?? p.priceCentimes);
+  if (list === null) return null;
+  const manual = l.manualListCentimes !== null;
   const typedBp = parsePercentBp(l.discount);
-  const bp = l.typed ? (typedBp === 'invalid' ? null : typedBp) : p.discountBp;
-  return { list, bp, net: netOf(list, bp), vatRateBp: p.vatRateBp ?? 0, priceRuleId: l.typed ? null : p.priceRuleId };
+  const bp = manual ? (typedBp === 'invalid' ? null : typedBp) : p.discountBp;
+  return { list, bp, net: netOf(list, bp), vatRateBp: p.vatRateBp ?? 0,
+    priceSource: manual ? 'manual' : proposalPriceSource(p), priceRuleId: manual ? null : p.priceRuleId };
 }
 
 /** The Rem.% shown on a line: the rep's, else the proposal's. */
-export const discountShown = (l: RepLine, p: Proposal | undefined): string => (l.typed ? l.discount : percentInput(p?.discountBp ?? null));
+export const discountShown = (l: RepLine, p: Proposal | undefined): string => (l.manualListCentimes !== null ? l.discount : percentInput(p?.discountBp ?? null));
 
 /**
  * The rep's limit (prices.for_line maxDiscountBp, the G2 rule): a net under the proposed net by more than the
@@ -67,7 +70,7 @@ export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<
   for (const l of lines) {
     const qty = parseQty(l.qty);
     if (qty === null || qty <= 0) return null;
-    if (l.typed && parsePercentBp(l.discount) === 'invalid') return null;
+    if (l.manualListCentimes !== null && parsePercentBp(l.discount) === 'invalid') return null;
     const f = lineFigures(l, proposals.get(l.key));
     if (!f) return null;
     out.push({
@@ -76,9 +79,10 @@ export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<
       qty,
       unitPriceCentimes: f.net,
       vatRateBp: f.vatRateBp,
-      listPriceCentimes: f.bp === null ? null : f.list,
+      listPriceCentimes: f.bp === null && f.priceSource !== 'manual' ? null : f.list,
       discountBp: f.bp,
       priceRuleId: f.priceRuleId,
+      priceSource: f.priceSource,
     });
   }
   return out;

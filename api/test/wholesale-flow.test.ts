@@ -195,20 +195,21 @@ describe('G2 price lists and the price of a line', () => {
   });
 
   it('quotes.create: the server fills listPrice / discount / rule; quotes.get and orders.get give them back; a typed price shows none', async () => {
-    const line = { itemId: item, unitId: L.cat.box, qty: 10, unitPriceCentimes: 10200, vatRateBp: 2000, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2 };
+    const line = { itemId: item, unitId: L.cat.box, qty: 10, unitPriceCentimes: 10200, vatRateBp: 2000, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2, priceSource: 'rule' };
     const { id } = await data<{ id: string }>('quotes.create', tok(L, 'ventes'), { customerId: customer, lines: [line] });
     const q = await data<{ htCentimes: number; lines: object[] }>('quotes.get', tok(L, 'ventes'), { quoteId: id });
     expect(q.htCentimes).toBe(102000);
-    expect(q.lines[0]).toMatchObject({ unitPriceCentimes: 10200, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2 });
+    expect(q.lines[0]).toMatchObject({ unitPriceCentimes: 10200, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2, priceSource: 'rule' });
     const { orderId } = await data<{ orderId: string }>('quotes.confirm', tok(L, 'ventes'), { quoteId: id });
     const o = await data<{ lines: object[] }>('orders.get', tok(L, 'ventes'), { orderId });
-    expect(o.lines[0]).toMatchObject({ unitPriceCentimes: 10200, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2 });
-    const { id: typed } = await data<{ id: string }>('quotes.create', tok(L, 'owner'), { customerId: customer, lines: [{ ...line, unitPriceCentimes: 10201 }] });
+    expect(o.lines[0]).toMatchObject({ unitPriceCentimes: 10200, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2, priceSource: 'rule' });
+    const { id: typed } = await data<{ id: string }>('quotes.create', tok(L, 'owner'), { customerId: customer, lines: [{ ...line, priceSource: 'manual', unitPriceCentimes: 10201 }] });
     expect((await data<{ lines: object[] }>('quotes.get', tok(L, 'owner'), { quoteId: typed })).lines[0]).toMatchObject({
       unitPriceCentimes: 10201,
       listPriceCentimes: null,
       discountBp: null,
       priceRuleId: null,
+      priceSource: 'manual',
     });
     // ventes (not a price-list editor, Verdict F2) is refused the write ops
     expect((await call('price_lists.save', tok(L, 'ventes'), { name: 'Non' })).status).toBe(403);
@@ -221,6 +222,7 @@ describe('G2 price lists and the price of a line', () => {
       listPriceCentimes: null,
       discountBp: null,
       priceRuleId: null,
+      priceSource: 'catalog',
     });
   });
 
