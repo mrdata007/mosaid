@@ -931,17 +931,20 @@ DROP TRIGGER IF EXISTS cgi_payment_cash_lock ON public.payments;
 CREATE TRIGGER cgi_payment_cash_lock BEFORE INSERT OR UPDATE OF status ON public.payments FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_cash_lock();
 DROP TRIGGER IF EXISTS cgi_expense_cash_lock ON public.expenses;
 CREATE TRIGGER cgi_expense_cash_lock BEFORE INSERT OR UPDATE OF status ON public.expenses FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_cash_lock();
--- Compare only the signed monetary and tax results, including per-line centimes.
--- A prior release can make today's active history differ from the original evidence.
-CREATE OR REPLACE FUNCTION app._cgi_result_changed(frozen jsonb,prior jsonb,replayed jsonb) RETURNS boolean
+-- Cash eligibility and statutory rates matter under either ledger setting. Live
+-- books also freeze monetary and line shares. A bank dishonour reports changes
+-- to those shares as well, even when they were originally recorded as evidence.
+DROP FUNCTION IF EXISTS app._cgi_result_changed(jsonb,jsonb,jsonb);
+CREATE OR REPLACE FUNCTION app._cgi_result_changed(frozen jsonb,prior jsonb,replayed jsonb,p_check_amounts boolean) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
   SELECT CASE WHEN replayed->>'status'='BLOCKED' THEN prior IS DISTINCT FROM replayed ELSE EXISTS (
-    SELECT FROM jsonb_each(replayed) v WHERE v.key IN
-      ('net','eligible','vat','recovered','lost','excluded','reintegration_ht','ras','ras_bp','ras_due_bp','lines')
+    SELECT FROM jsonb_each(replayed) v
+    WHERE (v.key IN ('eligible','ras_bp','ras_due_bp') OR
+           (p_check_amounts AND v.key IN ('net','vat','recovered','lost','excluded','reintegration_ht','ras','lines')))
       AND frozen ? v.key AND frozen->v.key IS DISTINCT FROM v.value AND prior->v.key IS DISTINCT FROM v.value) END
 $$;
-ALTER FUNCTION app._cgi_result_changed(jsonb,jsonb,jsonb) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._cgi_result_changed(jsonb,jsonb,jsonb) FROM PUBLIC;
+ALTER FUNCTION app._cgi_result_changed(jsonb,jsonb,jsonb,boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_result_changed(jsonb,jsonb,jsonb,boolean) FROM PUBLIC;
 
 -- A preview without frozen source lines still has its signed invoice. Replay both
 -- histories from the same document, credit curve, gross amount and dated policy.
@@ -984,15 +987,10 @@ BEGIN
     ORDER BY q.paid_on,q.number,slot,a.id
   LOOP
     frozen:=(later.allocation).fiscal_evidence;
-    IF NOT ledger_live THEN
-      -- Evidence-only instalments can move a rounding centime. The statutory rate,
-      -- cash allowance and the new payment's own net and certificate are still checked.
-      frozen:=frozen - ARRAY['lines','net','vat','recovered','lost','excluded','reintegration_ht','ras'];
-    END IF;
     calculated:=app._cgi_replay_frozen(later.payment,later.allocation);
-    IF app._cgi_result_changed(frozen,frozen,calculated) THEN
+    IF app._cgi_result_changed(frozen,frozen,calculated,ledger_live) THEN
       prior:=app._cgi_replay_frozen(later.payment,later.allocation,NEW.id);
-      IF app._cgi_result_changed(frozen,prior,calculated) THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
+      IF app._cgi_result_changed(frozen,prior,calculated,ledger_live) THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
     END IF;
   END LOOP;
 
@@ -1146,7 +1144,7 @@ CREATE OR REPLACE FUNCTION app._cgi_check_release(p public.payments,p_allocation
 LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog,app,public AS $$
 DECLARE
   docs uuid[]; void_payment uuid:=CASE WHEN p_allocation IS NULL THEN p.id END;
-  later record; frozen jsonb; prior jsonb; replayed jsonb; delta bigint;
+  later record; frozen jsonb; prior jsonb; replayed jsonb; delta bigint; check_amounts boolean;
 BEGIN
   SELECT array_agg(DISTINCT coalesce(a.invoice_id,a.supplier_invoice_id)) INTO docs
     FROM public.payment_allocations a WHERE (a.company_id,a.payment_id)=(p.company_id,p.id)
@@ -1164,6 +1162,9 @@ BEGIN
     PERFORM app._cgi_check_later_cash(p,delta,p_allocation,void_payment);
   END IF;
   IF docs IS NULL THEN RETURN; END IF;
+  check_amounts:=p_bounce_on IS NOT NULL OR coalesce((
+    SELECT s.live FROM public.ledger_settings s WHERE s.company_id=p.company_id FOR SHARE
+  ),false);
 
   FOR later IN
     WITH service_months AS (
@@ -1185,13 +1186,14 @@ BEGIN
   LOOP
     frozen:=(later.allocation).fiscal_evidence;
     replayed:=app._cgi_replay_frozen(later.payment,later.allocation,p_allocation,void_payment);
-    IF app._cgi_result_changed(frozen,frozen,replayed) THEN
+    IF app._cgi_result_changed(frozen,frozen,replayed,check_amounts) THEN
       prior:=app._cgi_replay_frozen(later.payment,later.allocation);
-      IF app._cgi_result_changed(frozen,prior,replayed) THEN
+      IF app._cgi_result_changed(frozen,prior,replayed,check_amounts) THEN
         IF p_bounce_on IS NULL THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
         INSERT INTO public.record_notes(company_id,record_type,record_id,kind,author_user_id,body,cgi_recheck_allocation_id,cgi_bounced_payment_id)
           VALUES (p.company_id,'payment',(later.payment).id,'note',app.current_user_id(),
-            format('Règlement à recalculer après le rejet du chèque %s le %s. Lettrage %s.',
+            format('Règlement à recalculer après le rejet %s %s le %s. Lettrage %s.',
+              CASE p.method WHEN 'lcn' THEN 'de l''effet' ELSE 'du chèque' END,
               left(p.instrument_number,200),p_bounce_on,(later.allocation).id),(later.allocation).id,p.id);
       END IF;
     END IF;
@@ -1202,7 +1204,7 @@ REVOKE ALL ON FUNCTION app._cgi_check_release(public.payments,uuid,date) FROM PU
 
 CREATE OR REPLACE FUNCTION app.tg_cgi_void_payment() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,app AS $$
 BEGIN
-  PERFORM app._cgi_check_release(OLD,NULL,CASE WHEN NEW.method='cheque' AND NEW.status='bounced' THEN NEW.status_changed_on END);
+  PERFORM app._cgi_check_release(OLD,NULL,CASE WHEN NEW.method IN ('cheque','lcn') AND NEW.status='bounced' THEN NEW.status_changed_on END);
   RETURN NEW;
 END $$;
 ALTER FUNCTION app.tg_cgi_void_payment() OWNER TO app_owner;

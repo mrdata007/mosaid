@@ -92,7 +92,8 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
       '79c4a6bb477408f7998621a98b31ecf5946b18354bbf1d91bdfde68069e2d8e9',
       'f1c1ae6b3a1cc8fef19447c38af8daac5fca1b7a2a8783e34f252038ef9e95ca',
     ] },
-    '0328': { name: 'locked_payment_settlement', current: '00524eda77df49207d635ffb6554c062e28ca9bd44feee09ffcf594b5d85ecb1', previous: [
+    '0328': { name: 'locked_payment_settlement', current: '5b6f3a48a2dd4b8d3f5c7a29fac3e4345ded80c121d78bc0dbf0fd12ff359d68', previous: [
+      '00524eda77df49207d635ffb6554c062e28ca9bd44feee09ffcf594b5d85ecb1',
       'e059e5747986230474cf77271d0d3a7ad59aed1f7debfbdaae84ece63779a9ca',
       '90a008361eaac9a2dd024052c247acd8b9b059101a363d6b378f59ec061a8b05',
       'dcb953b664180213c3c6c9875f00b2e9de6276fc98cd3781a04f2b0e56181716',

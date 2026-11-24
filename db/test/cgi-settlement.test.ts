@@ -940,6 +940,8 @@ it('allows a backdated service that leaves the rate unchanged after an independe
   expect(await evidence(frozen)).toMatchObject({ ras_due_bp: 10000, ras: 40000 });
 });
 
+const allocationProof = (allocation: string) =>
+  admin<{ proof: string }>('SELECT fiscal_evidence::text AS proof FROM payment_allocations WHERE id=$1', [allocation]);
 const release = (c: InvoicingCo, allocation: string) =>
   owner(c, "SELECT app.release_allocation_once($1,'out',$2)", [randomUUID(), allocation]);
 
@@ -1018,11 +1020,11 @@ it.each([
   const later = await record(c, 'out', small, 240000, {}, null, randomUUID(), september(20));
   const unaffected = await record(c, 'out', await bill(c), 120000, {}, null, randomUUID(), september(21));
   const allocation = (await fact(later)).id;
-  const proof = () => admin('SELECT fiscal_evidence::text AS proof FROM payment_allocations WHERE id=$1', [allocation]);
   const journal = () => admin(`SELECT to_jsonb(e)::text AS entry,to_jsonb(l)::text AS line FROM ledger_entries e
     JOIN ledger_lines l ON (l.company_id,l.entry_id)=(e.company_id,e.id) WHERE e.source_id=ANY($1::uuid[]) ORDER BY e.id,l.id`,
     [[allocation, later]]);
-  const frozen = await proof();
+  expect(await serviceResult(later)).toEqual([{ basis: 240000, rate: 0, ras: 0 }]);
+  const frozen = await allocationProof(allocation);
   const posted = await journal();
   if (live) expect(posted.length).toBeGreaterThan(0);
   const status = (state: string, event = randomUUID()) =>
@@ -1034,7 +1036,7 @@ it.each([
   await status('bounced', event);
   expect(await admin('SELECT released_on::text FROM payment_allocations WHERE payment_id=$1', [august]))
     .toEqual([{ released_on: september(22) }]);
-  expect(await proof()).toEqual(frozen);
+  expect(await allocationProof(allocation)).toEqual(frozen);
   expect(await journal()).toEqual(posted);
   const thread = (payment: string) => owner<{ body: string }>(c,
     "SELECT body FROM app.record_thread('payment',$1,NULL,NULL,50,'à recalculer')", [payment]);
@@ -1071,9 +1073,10 @@ it.each([
   const first = await record(c, 'out', doc, 10004, {}, null, randomUUID(), september(20));
   const later = await record(c, 'out', doc, 10004, {}, null, randomUUID(), '2026-10-02');
   const allocation = (await fact(first)).id;
-  const frozen = await fact(later);
+  const laterFact = await fact(later);
+  const frozen = await allocationProof(laterFact.id);
   expect(await fact(first)).toMatchObject({ recovered: 1667 });
-  expect(frozen).toMatchObject({ recovered: 1668 });
+  expect(laterFact.recovered).toBe(1668);
   const undo = action === 'release' ? release(c, allocation) :
     owner(c, "SELECT app.set_payment_status_once($1,$2,'out','cancelled','2026-10-03')", [randomUUID(), first]);
   if (live) await expect(undo).rejects.toThrow('backdated_settlement');
@@ -1082,7 +1085,7 @@ it.each([
   expect(await admin(`SELECT a.released_at IS NOT NULL AS released,p.status FROM payment_allocations a
     JOIN payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id) WHERE a.id=$1`, [allocation]))
     .toEqual([{ released: !live, status: !live && action === 'cancel' ? 'cancelled' : 'cleared' }]);
-  expect(await fact(later)).toEqual(frozen);
+  expect(await allocationProof(laterFact.id)).toEqual(frozen);
   expect(await owner(c, "SELECT code FROM app.ledger_checks() WHERE code LIKE 'cgi_recheck_%'")).toEqual([]);
   if (live) await expectLedgerClean(db, c.as('owner'));
 });
@@ -1095,12 +1098,13 @@ it.each(['cheque', 'lcn'] as const)('accepts and flags a bounced %s after one ce
     [randomUUID(), c.p.supplier, method, september(20), JSON.stringify({ number: 'SEP-20', due_date: '2026-10-03' }),
       JSON.stringify([{ document_id: doc, amount_centimes: 10004 }])]);
   const later = await record(c, 'out', doc, 10004, {}, null, randomUUID(), '2026-10-02');
-  const frozen = await fact(later);
-  expect(frozen).toMatchObject({ recovered: 1668 });
+  const laterFact = await fact(later);
+  const frozen = await allocationProof(laterFact.id);
+  expect(laterFact.recovered).toBe(1668);
   await owner(c, "SELECT app.set_payment_status_once($1,$2,'out','bounced','2026-10-03')", [randomUUID(), first!.id]);
-  expect(await fact(later)).toEqual(frozen);
+  expect(await allocationProof(laterFact.id)).toEqual(frozen);
   expect(await owner(c, "SELECT code FROM app.ledger_checks() WHERE code LIKE 'cgi_recheck_%'"))
-    .toEqual([{ code: 'cgi_recheck_' + frozen.id }]);
+    .toEqual([{ code: 'cgi_recheck_' + laterFact.id }]);
 });
 
 it.each(['manual', 'bounce'] as const)('locks all documents before the union of months on %s release', async kind => {
