@@ -338,7 +338,7 @@ export interface FormDef<R, D, L = unknown> {
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;
   /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
-  totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
+  totals?: (rec: R | null, draft?: D) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */
