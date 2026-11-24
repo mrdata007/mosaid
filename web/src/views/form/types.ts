@@ -293,7 +293,7 @@ export interface FormDef<R, D, L = unknown> {
   /** Optional help above a new form, based on what the previous screen passed in. */
   newIntro?: ComponentType<{ state: unknown }>;
   /** Field errors before saving: field id -> message key (views:form.*). */
-  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'positiveQuantity' | 'defaultWarehouse' | 'invalidAmount' | 'invalidDate' | 'noLines' | 'pricePending'>;
+  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'positiveQuantity' | 'defaultWarehouse' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
   saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;

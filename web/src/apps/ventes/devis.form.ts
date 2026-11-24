@@ -18,6 +18,8 @@ import {
 } from '@erp/contract';
 import { QuoteGuideHint } from './QuoteGuideHint';
 import { useOp } from '../../api/query';
+import type { ApiClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import { titleNumber } from './display-number';
@@ -25,7 +27,7 @@ import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '.
 import { NEEDS, ORDER_PATH, recordPath } from './links';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
-import { lineMoney, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
+import { applyProposal, fetchQuotePrices, lineMoney, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
 
 export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
 
@@ -195,21 +197,39 @@ function toDraft(rec: Quote | null): QuoteDraft {
   };
 }
 
-function linesInput(d: QuoteDraft) {
-  return d.lines.map((l) => {
+function needsProposal(customerId: string | null, line: LineDraft): boolean {
+  if (line.priceSource === 'manual' && !line.needsListPrice) return false;
+  const key = pricingKey(customerId, line);
+  return key !== null && key !== line.pricedKey;
+}
+
+async function linesInput(client: ApiClient, draft: QuoteDraft) {
+  const customerId = draft.customer!.value;
+  const lines = [...draft.lines];
+  const pending = lines.flatMap((line, i) => needsProposal(customerId, line) ? [i] : []);
+  if (pending.length) {
+    const answer = await fetchQuotePrices(client, customerId, pending.map(i => lines[i]!));
+    if (answer.lines.length !== pending.length) throw new ApiFailure(0, 'bad_answer');
+    pending.forEach((index, i) => {
+      const line = lines[index]!;
+      lines[index] = applyProposal(line, pricingKey(customerId, line)!, answer.lines[i]!);
+    });
+  }
+  return lines.map((l) => {
     const m = lineMoney(l);
+    if (!m) throw new ApiFailure(400, 'price_required');
     return {
       ...(l.item ? { itemId: l.item.value } : {}),
       ...(l.description.trim() ? { description: l.description.trim() } : {}),
       ...(l.unitId ? { unitId: l.unitId } : {}),
       qty: parseQty(l.qty) ?? 0,
-      unitPriceCentimes: m?.net ?? parseMoney(l.price) ?? 0,
+      unitPriceCentimes: m.net,
       vatRateBp: Number(l.vatRateBp ?? 0),
       // display fields (0089): the server keeps them only when they give the net sent
       priceSource: l.priceSource,
-      listPriceCentimes: l.priceSource === 'manual' ? parseMoney(l.price) : m?.listPriceCentimes ?? null,
-      discountBp: m?.discountBp ?? null,
-      priceRuleId: m?.priceRuleId ?? null,
+      listPriceCentimes: l.priceSource === 'manual' ? parseMoney(l.price) : m.listPriceCentimes,
+      discountBp: m.discountBp,
+      priceRuleId: m.priceRuleId,
     };
   });
 }
@@ -250,14 +270,13 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     if (!d.customer) e.customer = 'required';
     if (d.lines.length === 0) e.lines = 'noLines';
     else if (d.lines.some((l) => (parseQty(l.qty) ?? 0) <= 0)) e.lines = 'positiveQuantity';
-    else if (d.lines.some((l) => l.priceSource !== 'manual' && pricingKey(d.customer?.value ?? null, l) !== l.pricedKey)) e.lines = 'pricePending';
-    else if (d.lines.some((l) => parseMoney(l.price) === null)) e.lines = 'invalidAmount';
+    else if (d.lines.some((l) => parseMoney(l.price) === null && !needsProposal(d.customer?.value ?? null, l))) e.lines = 'invalidAmount';
     else if (d.lines.some((l) => parsePercentBp(l.discount) === 'invalid')) e.lines = 'invalidNumber';
     else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';
     return e;
   },
   async save(client, d, rec) {
-    const lines = linesInput(d);
+    const lines = await linesInput(client, d);
     try {
       if (!rec) {
         const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
@@ -271,6 +290,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     }
   },
   saveErrorText: overLimitText,
+  saveErrorKeys: { price_required: 'views:form.linePriceRequired' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [

@@ -272,11 +272,11 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
   return { entries, quotes, cancelled, customers };
 }
 
-/** A quote in the given state, two lines, totals as the database would give them. */
+/** These two demo items have no catalogue price. The seller entered both prices on the quote. */
 export function demoQuote(status: Quote['status'], id = uuid(950)): Quote {
   const lines: Line[] = [
-    { position: 1, itemId: DEMO_ITEMS[0]!.id, description: 'Table en noyer', unitId: DEMO_UNITS[0]!.id, qty: '2.000', unitPriceCentimes: 450000, vatRateBp: 2000, htCentimes: 900000, vatCentimes: 180000, ttcCentimes: 1080000 },
-    { position: 2, itemId: DEMO_ITEMS[1]!.id, description: 'Chaise paillée', unitId: DEMO_UNITS[0]!.id, qty: '8.000', unitPriceCentimes: 65000, vatRateBp: 2000, htCentimes: 520000, vatCentimes: 104000, ttcCentimes: 624000 },
+    { position: 1, itemId: DEMO_ITEMS[0]!.id, description: 'Table en noyer', unitId: DEMO_UNITS[0]!.id, qty: '2.000', priceSource: 'manual', unitPriceCentimes: 450000, listPriceCentimes: 450000, vatRateBp: 2000, htCentimes: 900000, vatCentimes: 180000, ttcCentimes: 1080000 },
+    { position: 2, itemId: DEMO_ITEMS[1]!.id, description: 'Chaise paillée', unitId: DEMO_UNITS[0]!.id, qty: '8.000', priceSource: 'manual', unitPriceCentimes: 65000, listPriceCentimes: 65000, vatRateBp: 2000, htCentimes: 520000, vatCentimes: 104000, ttcCentimes: 624000 },
   ];
   const numbered = status !== 'draft';
   return {

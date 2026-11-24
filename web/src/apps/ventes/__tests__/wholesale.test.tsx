@@ -17,7 +17,8 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
-import { DEMO_CUSTOMERS, DEMO_UNITS, salesServer } from '../fixtures';
+import { DEMO_CUSTOMERS, DEMO_UNITS, demoQuote, salesServer } from '../fixtures';
+import { DEVIS_FORM } from '../devis.form';
 import { productsServer } from '../produits.fixtures';
 import { CARTON, LIST_ID, RULE_ID, TABLE, TABLE_CARTON_CODE, TABLE_UNIT_CODE, wholesaleServer } from '../wholesale/fixtures';
 import { packagingCells, unitOptionsFor, factorText, type ItemPackaging } from '../wholesale/packaging';
@@ -134,6 +135,13 @@ describe('pricing (pure)', () => {
     expect(next).toMatchObject({ priceSource: 'catalog', price: '120,00', discount: '', priceRuleId: null });
   });
 
+  it('opens a legacy line with no price source as catalog, even if the old line has a rule id', () => {
+    const quote = demoQuote('draft');
+    const { priceSource: _source, ...legacy } = quote.lines[0]!;
+    const draft = DEVIS_FORM.toDraft({ ...quote, lines: [{ ...legacy, priceRuleId: RULE_ID }] });
+    expect(draft.lines[0]!.priceSource).toBe('catalog');
+  });
+
   it('a typed price survives a new customer or quantity and stays independent of the rule', () => {
     const l = line({ price: '850,00', priceSource: 'manual', pricedKey: pricingKey('c1', line()) });
     const sameLine = applyProposal(l, pricingKey('c2', l)!, proposal());
@@ -160,9 +168,12 @@ describe('pricing (pure)', () => {
 
   it('no proposal: the person types the price; the VAT-mode skip is a mark', () => {
     const l = line({ price: '12,00', priceSource: 'manual' });
-    const out = applyProposal(l, pricingKey('c1', l)!, proposal({ priceCentimes: null, listPriceCentimes: null, discountBp: null, source: null, priceRuleId: null, vatModeSkipped: true }));
+    const unavailable = proposal({ priceCentimes: null, listPriceCentimes: null, discountBp: null, source: null, priceRuleId: null, vatModeSkipped: true });
+    const key = pricingKey('c1', l)!;
+    const out = applyProposal(l, key, unavailable);
     expect(out.price).toBe('12,00');
     expect(underProposal(out)).toBe('vatSkipped');
+    expect(applyProposal({ ...l, priceSource: 'catalog' }, key, unavailable)).toMatchObject({ price: '', discount: '', priceRuleId: null });
   });
 
   it('Remise on all lines puts the % on every line with a price', () => {
@@ -279,18 +290,16 @@ describe('screens', () => {
     await user.clear(qty);
     await user.type(qty, '10');
     expect(await delayed.proposal).toMatchObject({ data: { lines: [{ qty: '10.000', priceCentimes: 9000, priceRuleId: RULE_ID }] } });
-    if (source === 'catalog') {
-      await save();
-      expect(calls('quotes.update')).toHaveLength(0);
-    }
-    delayed.release();
-    await waitFor(() => expect(screen.queryByText('Calcul du prix…')).toBeNull());
     await save();
+    if (source === 'catalog') expect(calls('quotes.update')).toHaveLength(0);
+    delayed.release();
     const expected = source === 'catalog'
       ? { unitPriceCentimes: 9000, listPriceCentimes: 10000, discountBp: 1000, priceRuleId: RULE_ID, priceSource: 'rule' }
       : { unitPriceCentimes: 12000, listPriceCentimes: 15000, discountBp: 2000, priceRuleId: null, priceSource: 'manual' };
     await waitFor(() => expect(calls('quotes.update')[0]?.input).toMatchObject({ lines: [{ qty: 10, ...expected }] }));
     expect(sales.quotes.get(id)).toMatchObject({ htCentimes: 10 * expected.unitPriceCentimes, lines: [expected] });
+    expect(calls('prices.for_line').filter(c =>
+      (c.input as { lines: { qty: number }[] }).lines[0]?.qty === 10)).toHaveLength(1);
   });
 
   it('applies the pending proposal to its line when a preceding line is removed', async () => {

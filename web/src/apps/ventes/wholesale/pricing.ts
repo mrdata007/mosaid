@@ -4,7 +4,8 @@
 // Rem.% the person typed, with the database's own rounding (0089 app._net_of: round(list x (10000 - d) /
 // 10000), half away from zero, in whole centimes), so the line sends what the server will re-check; the
 // server judges the net against its own proposal and the person's limit (discount_over_limit).
-import type { OpOutput, pricesForLine, SalesPriceSource } from '@erp/contract';
+import { pricesForLine, type OpOutput, type SalesPriceSource } from '@erp/contract';
+import type { ApiClient } from '../../../api/client';
 import { moneyInput, parseMoney, parseQty } from '../../../views/form/parse';
 
 export type Proposal = OpOutput<typeof pricesForLine>['lines'][number];
@@ -84,6 +85,22 @@ export function linesToPrice(customerId: string | null, lines: readonly PricedLi
     if (key !== null && key !== l.pricedKey) out.push(i);
   });
   return out;
+}
+
+// A save can arrive while the editor's batch is in flight. Both await the same answer.
+type Prices = OpOutput<typeof pricesForLine>;
+const inFlight = new WeakMap<ApiClient, Map<string, Promise<Prices>>>();
+
+export function fetchQuotePrices(client: ApiClient, customerId: string | null, changed: readonly PricedLine[]): Promise<Prices> {
+  const input = { customerId, date: null, lines: changed.map(l => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! })) };
+  const key = JSON.stringify(input);
+  const requests = inFlight.get(client) ?? new Map<string, Promise<Prices>>();
+  const existing = requests.get(key);
+  if (existing) return existing;
+  inFlight.set(client, requests);
+  const request = client.callOp(pricesForLine, input).finally(() => requests.delete(key));
+  requests.set(key, request);
+  return request;
 }
 
 /** Keep the proposal for the limit indicator. Only fill defaults the person has left to the price list. */

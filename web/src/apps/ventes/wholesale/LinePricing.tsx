@@ -3,17 +3,15 @@
 // (V-47). Manual prices and discounts stay on their line across proposals. The person's limit
 // is said under the lines; the Remise button (V-49) puts one % on every line ("Sur toutes les lignes de
 // commande" only: Remise globale and Montant fixe are gaps). Loading, error and empty states drawn.
-import { pricesForLine } from '@erp/contract';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../api/query';
 import { useLabel } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
-import { parseQty } from '../../../views/form/parse';
 import type { Option } from '../../../views/form/types';
 import type { LabelKey } from '../../registry';
 import { useCanSeePrices } from './lines';
-import { applyProposal, discountAllLines, linesToPrice, NO_LIMIT_BP, parsePercentBp, percentText, pricingKey, type PricedLine } from './pricing';
+import { applyProposal, discountAllLines, fetchQuotePrices, linesToPrice, NO_LIMIT_BP, parsePercentBp, percentText, pricingKey, type PricedLine } from './pricing';
 import './wholesale.css';
 
 const k = (s: string) => `ventes:wholesale.${s}` as LabelKey;
@@ -44,15 +42,12 @@ export function LinePricing<L extends PricedLine & { key: string }, D extends Pr
   useEffect(() => {
     if (wanted === '') return;
     let gone = false;
-    const asked = todo.map((i) => {
-      const l = draft.lines[i]!;
-      return { lineId: l.key, key: pricingKey(customerId, l)!, input: { itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! } };
-    });
+    const changed = todo.map(i => draft.lines[i]!);
+    const asked = changed.map(l => ({ lineId: l.key, key: pricingKey(customerId, l)! }));
     setState({ kind: 'loading' });
     // a short pause: typing a quantity "12" asks once, not for "1" then "12"
     const timer = setTimeout(() => {
-      client
-        .callOp(pricesForLine, { customerId, date: null, lines: asked.map((a) => a.input) })
+      fetchQuotePrices(client, customerId, changed)
         .then((r) => {
           if (gone) return;
           setMaxBp(r.maxDiscountBp);

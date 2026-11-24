@@ -83,7 +83,7 @@
     "positiveQuantity": "La quantité doit être supérieure à zéro.",
     "invalidDate": "Date invalide (jj/mm/aaaa)",
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
-    "pricePending": "Attendez le nouveau prix proposé ou saisissez le prix de la ligne.",
+    "linePriceRequired": "Saisissez un prix sur chaque ligne sans prix proposé.",
     "noLines": "Ajoutez au moins une ligne",
     "searchMore": "Rechercher plus...",
     "noResult": "Aucun résultat",
