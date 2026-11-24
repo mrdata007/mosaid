@@ -6,6 +6,12 @@ import { Id, IdAnswer, PositiveQty, Qty } from './common.js';
 
 const Reason = z.string().trim().min(1).max(500);
 
+export const StockDestructionPV = z.strictObject({
+  number: z.string().trim().min(1).max(200),
+  date: z.iso.date().refine((date) => !date.startsWith('0000')),
+  scanFileId: Id,
+});
+
 export const stockPost = defineOp({
   name: 'stock.post',
   input: z.strictObject({
@@ -43,14 +49,23 @@ export const stockTransfer = defineOp({
 });
 
 /**
- * stock.post. Scrap: transfer into the company's damaged location ("Rebut") with a required reason,
- * written on both ledger rows and part of the replay content. No damaged location -> not_found.
- * Batches as stock.transfer (batch_required when the item tracks them).
- * A mistaken scrap is undone with stock.transfer from the damaged location back.
+ * stock.post. Ordinary scrap moves stock into the company's damaged location and can be
+ * transferred back. Voluntary destruction withdraws stock at CMUP with a required PV and a
+ * separately uploaded stock_destruction scan. Both require a reason and, for tracked items,
+ * a batch. The returned id identifies either record in transfers.get.
  */
 export const stockScrap = defineOp({
   name: 'stock.scrap',
-  input: z.strictObject({ clientEventId: Id, itemId: Id, fromLocationId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty, reason: Reason }),
+  input: z.strictObject({
+    clientEventId: Id,
+    itemId: Id,
+    fromLocationId: Id,
+    batchId: Id.nullable().default(null),
+    qtyBase: PositiveQty,
+    reason: Reason,
+    kind: z.enum(['quarantine', 'destruction']).optional(),
+    pv: StockDestructionPV.optional(),
+  }).refine((i) => (i.kind === 'destruction') === (i.pv !== undefined), { path: ['pv'] }),
   output: z.strictObject({ transferId: Id }),
   stepUp: true,
 });

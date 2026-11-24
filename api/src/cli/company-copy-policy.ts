@@ -2,6 +2,8 @@
 // Shared dictionaries (CGNC, plan tiers, official Marchés notices, etc.) stay in place.
 export const copyTables = `
 app.onboarding_flags app.vat_deduction_checkpoints
+app.cgi_arf_history app.ledger_cash_count_explanations app.vat_cash_loss_receipts app.vat_sales_basis_carry app.vat_sales_basis_review
+stock_destruction_evidence
 activity_types ai_proposals attachement_lines attachements attendance_days attendance_sheets
 bank_accounts bank_balance_entries bank_deposit_lines bank_deposits bank_matches bank_statement_lines bank_statements
 batches cash_movements cash_registers chantiers company_drive_retention company_legal_details company_onboarding_metadata
@@ -42,6 +44,7 @@ export const skippedTables = {
   'Audit, security, usage and operational history': [
     'audit_log',
     'client_events',
+    'cgi_write_warnings',
     'company_plan_events',
     'company_plan_tier_events',
     'drive_events',

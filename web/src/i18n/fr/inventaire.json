@@ -479,5 +479,16 @@
       "date": "Date planifiée",
       "user": "Utilisateur"
     }
+  },
+  "stockDestruction": {
+    "kind": "Type de rebut",
+    "quarantine": "Mise en rebut sans destruction",
+    "destruction": "Destruction volontaire",
+    "pvNumber": "Numéro du PV d’huissier ou de l’autorité",
+    "pvDate": "Date du PV",
+    "pvScan": "Scan du PV",
+    "invalidFile": "Joignez le PV au format PDF, JPEG, PNG ou WebP.",
+    "fileTooLarge": "Le scan du PV doit faire 5 Mo au maximum.",
+    "quotaExceeded": "La limite quotidienne de téléversement est atteinte."
   }
 }

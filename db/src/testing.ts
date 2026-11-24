@@ -125,12 +125,12 @@ export function centimesAsNumbers<T extends Record<string, unknown>>(row: T): T 
  * Fresh migrated database. PGlite in memory by default; with TEST_DATABASE_URL (an admin URL to a
  * real Postgres) a new throw-away database on that server, dropped on close.
  */
-export async function createTestDb(): Promise<TestDb> {
+export async function createTestDb(migrationsDir = MIGRATIONS_DIR): Promise<TestDb> {
   const adminUrl = process.env.TEST_DATABASE_URL;
   const fresh = adminUrl ? await openFreshPg(adminUrl) : undefined;
   const db = fresh ? fresh.db : await openPglite();
   try {
-    await migrate(db, MIGRATIONS_DIR);
+    await migrate(db, migrationsDir);
   } catch (err) {
     await db.close();
     throw err;

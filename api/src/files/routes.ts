@@ -32,7 +32,7 @@ import { CheckPhotoParams, DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES, FILE_MAX_BY
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
-import { inTransaction, runOp, type SessionResolver } from '../executor.js';
+import { inTransaction, runBatch, runOp, type SessionResolver } from '../executor.js';
 import { bearerToken, sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
@@ -340,16 +340,30 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     const data = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
     const mime = sniffMime(data);
-    if (!mime || (mime === 'application/pdf' && q.data.kind !== 'document')) throw new ApiError(400, 'invalid_file');
+    const isDestructionScan = q.data.kind === 'stock_destruction';
+    if (!mime || (mime === 'application/pdf' && q.data.kind !== 'document' && !isDestructionScan)) {
+      throw new ApiError(400, 'invalid_file');
+    }
     const sha256 = createHash('sha256').update(data).digest('hex');
 
     const staged = await deps.files.stage(data);
     try {
-      const row = (await runOp(exec, registerEntry, token, { id: q.data.id, kind: q.data.kind, mime, bytes: data.length, sha256 })) as {
-        id: string;
-        companyId: string;
-      };
-      await staged.commit(row.companyId, row.id);
+      const input = { id: q.data.id, kind: q.data.kind, mime, bytes: data.length, sha256 };
+      if (isDestructionScan) {
+        // Publish the bytes before the scan row can become visible to stock.scrap.
+        await runBatch(exec, token, { ...registerEntry.op, shop: false }, input, async (tx) => {
+          const row = (await tx.run(registerEntry, input)) as { id: string; companyId: string };
+          await staged.commit(row.companyId, row.id);
+          const stream = await deps.files.get(row.companyId, row.id);
+          if (!stream) throw new Error('destruction_scan_missing');
+          const storedHash = createHash('sha256');
+          for await (const chunk of stream) storedHash.update(chunk as Buffer);
+          if (storedHash.digest('hex') !== sha256) throw new ApiError(400, 'invalid_event');
+        }, { commit: true, allowEntry: (entry) => entry === registerEntry });
+      } else {
+        const row = (await runOp(exec, registerEntry, token, input)) as { id: string; companyId: string };
+        await staged.commit(row.companyId, row.id);
+      }
     } catch (e) {
       await staged.discard();
       throw e;
@@ -482,7 +496,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       // A face (0106, personal data, readable by few) is never kept, on any device.
       .header(
         'cache-control',
-        row.kind === 'face' ? 'private, no-store' : viaCookie ? 'private, no-cache' : 'private, max-age=31536000, immutable',
+        row.kind === 'face' || row.kind === 'stock_destruction' ? 'private, no-store' : viaCookie ? 'private, no-cache' : 'private, max-age=31536000, immutable',
       )
       .header('vary', 'Cookie')
       .header('x-content-type-options', 'nosniff')

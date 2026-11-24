@@ -191,6 +191,28 @@ describe('suppliers.get / create / update', () => {
     expect((await data<Sup>('suppliers.get', tok(L, 'achats'), { supplierId: id })).phone).toBe('0539000000');
   });
 
+  it('records and clears supplier certificate dates with the usual partner rights', async () => {
+    const { today } = (await t.asAdmin((q) => q<{ today: string }>(
+      "SELECT to_char((now() AT TIME ZONE 'Africa/Casablanca')::date, 'YYYY-MM-DD') AS today",
+    )))[0]!;
+    const { id } = await data<{ id: string }>('suppliers.create', tok(L, 'ventes'), {
+      name: 'Atelier test attestation', legal: { taxCertificateDate: '2024-08-31' },
+    });
+    const get = () => data('suppliers.get', tok(L, 'achats'), { supplierId: id });
+    const update = (fields: object, co = L, role: Role = 'ventes') => op('suppliers.update', tok(co, role), { supplierId: id, fields });
+    expect(await get()).toMatchObject({ taxCertificateDate: '2024-08-31', taxCertificateExpiresOn: '2025-02-28', taxCertificateStatus: 'expired' });
+    expect((await update({ taxCertificateDate: '2025-02-30' })).status).toBe(400);
+    expect((await update({ taxCertificateDate: '9999-12-31' })).status).toBe(400);
+    expect((await update({ taxCertificateDate: today }, L, 'achats')).status).toBe(403);
+    expect((await update({ taxCertificateDate: today }, B)).status).toBe(404);
+    expect(await data('suppliers.get', tok(B, 'achats'), { supplierId: id })).toBeNull();
+    expect((await update({ taxCertificateDate: today })).status).toBe(200);
+    expect((await update({ phone: '0539000002' })).status).toBe(200);
+    expect(await get()).toMatchObject({ phone: '0539000002', taxCertificateDate: today, taxCertificateStatus: 'valid' });
+    expect((await update({ taxCertificateDate: null })).status).toBe(200);
+    expect(await get()).toMatchObject({ taxCertificateDate: null, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' });
+  });
+
   it('roles and walls: achats cannot create (partners.edit) -> 403; unknown / other company -> null; duplicate ICE -> 409', async () => {
     expect((await op('suppliers.create', tok(L, 'achats'), { name: 'X' })).status).toBe(403);
     expect(await data('suppliers.get', tok(B, 'achats'), { supplierId: L.p.supplier })).toBeNull();

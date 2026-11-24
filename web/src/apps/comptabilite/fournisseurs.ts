@@ -7,6 +7,7 @@
 // as printed on the supplier's bill (typed, never recomputed); open amounts are the server's and null without
 // supplier_payments.view (nothing drawn). Confirmer needs the PIN (bills.confirm, one event id per page and
 // bill). Supplier payments: "Enregistrer un paiement" (supplier_payments.record + allocation, PIN).
+import { PurchaseFiscalDialog } from './fiscal-operation';
 import {
   billsConfirm,
   billsGet,
@@ -34,8 +35,9 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
-import { AttachFileDialog, ConfirmBillDialog, SupplierReturnLinksDialog } from './bills.dialogs';
+import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
+import { SupplierCertificateNotice } from './supplier-certificate';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
 const b = (s: string) => `compta:bills.${s}` as LabelKey;
@@ -359,6 +361,9 @@ export const confirmBillAction = a('confirm', {
     supplier_return_link_required: b('returnLinks.required'),
     supplier_return_link_invalid: b('returnLinks.invalid'),
     supplier_return_posting_unavailable: b('returnLinks.unavailable'),
+    supplier_discount_original_required: 'compta:money.refusal.supplier_discount_original_required' as LabelKey,
+    supplier_discount_account_unavailable: 'compta:money.refusal.supplier_discount_account_unavailable' as LabelKey,
+    supplier_discount_stock_return: 'compta:money.refusal.supplier_discount_stock_return' as LabelKey,
   },
   run: (c, r) => c.callOp(billsConfirm, { clientEventId: confirmEvent(r.id), billId: r.id, receiveLocationId: null }),
 });
@@ -370,6 +375,7 @@ const rejectAction = a('reject', {
   run: (c, r) => c.callOp(billsReject, { billId: r.id }),
 });
 
+const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
 const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
@@ -388,7 +394,14 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (open) {
     // A manual bill entered without a file needs approval of its current content, including a later attachment.
     const ask = needsFileReview(r) && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
-    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
+    return [
+      ...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []),
+      ...(r.kind === 'credit_note' ? [creditReasonAction] : []),
+      ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []),
+      ...(ask ? [requestCheckAction] : []),
+      ...(r.photoPath === null ? [attachAction] : []),
+      rejectAction,
+    ];
   }
   if (r.status === 'confirmed') {
     const owed = r.kind !== 'credit_note' && r.openCentimes !== null && r.openCentimes > 0;
@@ -464,7 +477,10 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     smartButtons: (r) =>
       paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),
     actions: billActions,
-    gear: (r) => (r && r.payments.some((p) => !p.released) ? [releaseAction] : []),
+    gear: (r) => [
+      ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
+      ...(r?.payments.some(p => !p.released) ? [releaseAction] : []),
+    ],
     left: [
       { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
       field('supplierRef', b('fields.reference'), 'char'),
@@ -623,9 +639,19 @@ export const FOURNISSEURS_KANBAN = defineKanban({
   picture: () => 'company',
 });
 
-function supplierDraft(rec: Supplier | null): CustomerDraft {
+type SupplierDraft = CustomerDraft & {
+  taxCertificateDate: string | null;
+  taxCertificateChange: 'renewal' | 'correction' | null;
+};
+
+const laterCertificate = (d: SupplierDraft, rec: Supplier | null): boolean =>
+  Boolean(d.taxCertificateDate && rec?.taxCertificateDate && d.taxCertificateDate > rec.taxCertificateDate);
+
+function supplierDraft(rec: Supplier | null): SupplierDraft {
   return {
     kind: rec && !rec.isCompany ? 'individual' : 'company',
+    taxCertificateDate: rec?.taxCertificateDate ?? null,
+    taxCertificateChange: null,
     name: rec?.name ?? '',
     legalName: rec?.legalName ?? '',
     ice: rec?.ice ?? '',
@@ -643,9 +669,17 @@ function supplierDraft(rec: Supplier | null): CustomerDraft {
 const EDIT = ['partners.edit'] as const;
 
 /** The customer form's fields and Checker rules, on the supplier ops (suppliers.get / create / update). */
-export async function saveSupplier(client: ApiClient, d: CustomerDraft, rec: Supplier | null): Promise<string> {
-  if (!rec) return (await client.callOp(suppliersCreate, createInput(d))).id;
+export async function saveSupplier(client: ApiClient, d: SupplierDraft, rec: Supplier | null): Promise<string> {
+  if (!rec) {
+    const input = createInput(d);
+    if (d.taxCertificateDate !== null) input.legal.taxCertificateDate = d.taxCertificateDate;
+    return (await client.callOp(suppliersCreate, input)).id;
+  }
   const fields = changedFields(d, rec as never);
+  if (d.taxCertificateDate !== rec.taxCertificateDate) {
+    fields.taxCertificateDate = d.taxCertificateDate;
+    if (laterCertificate(d, rec) && d.taxCertificateChange) fields.taxCertificateChange = d.taxCertificateChange;
+  }
   if (Object.keys(fields).length > 0) await client.callOp(suppliersUpdate, { supplierId: rec.id, fields });
   return rec.id;
 }
@@ -662,18 +696,45 @@ export function supplierSmartButtons(r: Supplier): SmartButton[] {
   ];
 }
 
-export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Supplier, CustomerDraft> {
+export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Supplier, SupplierDraft> {
+  const shared = base as unknown as FormDef<Supplier, SupplierDraft>;
   return {
-    ...(base as unknown as FormDef<Supplier, CustomerDraft>),
+    ...shared,
     key: 'compta.fournisseurs.form',
-    // Credit holds, sales terms and email preferences all require a customer ID.
-    notice: undefined,
     tabs: [],
     useRecord(id) {
       const q = useOp(suppliersGet, { supplierId: id ?? NO_ID }, { enabled: id !== null });
       return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
     },
     banner: (r) => (r.checkStatus === 'waiting' ? { tone: 'warning', labelKey: 'ventes:clientForm.check.waiting' } : r.checkStatus === 'rejected' ? { tone: 'danger', labelKey: 'ventes:clientForm.check.rejected' } : null),
+    // The customer notice (credit holds, sales terms, email preferences) needs a customer ID: replaced.
+    notice: SupplierCertificateNotice,
+    right: [
+      ...shared.right,
+      {
+        id: 'taxCertificateDate',
+        labelKey: 'compta:supplierCertificate.date',
+        widget: 'date',
+        get: (d) => d.taxCertificateDate,
+        set: (d, value) => ({ ...d, taxCertificateDate: typeof value === 'string' ? value : null, taxCertificateChange: null }),
+      },
+      {
+        id: 'taxCertificateChange',
+        labelKey: 'compta:supplierCertificate.change',
+        widget: 'selection',
+        get: (d) => d.taxCertificateChange,
+        set: (d, value) => ({ ...d, taxCertificateChange: value === 'renewal' || value === 'correction' ? value : null }),
+        useHidden: (d, r) => !laterCertificate(d, r),
+        useOptions: () => (['renewal', 'correction'] as const).map((value) => ({
+          value, label: i18n.t(`supplierCertificate.${value}`, { ns: 'compta' }),
+        })),
+      },
+    ],
+    validate(d, rec) {
+      const errors = shared.validate(d, rec);
+      if (laterCertificate(d, rec) && !d.taxCertificateChange) errors.taxCertificateChange = 'required';
+      return errors;
+    },
     smartButtons: supplierSmartButtons,
     chatter: (r) => ({ recordType: 'supplier', recordId: r.id }),
     toDraft: supplierDraft,

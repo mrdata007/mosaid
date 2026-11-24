@@ -501,6 +501,7 @@ function InvoiceDialog({ rec, onClose }: { rec: Decompte; onClose: () => void })
         {p.penalty !== 0 && line('totals.penalty', p.penalty)}
         {line('totals.net', p.net)}
       </dl>
+      <p className="o-mp-hint" role="note">{label(mk('dInvoice.holdbackWarning'))}</p>
       <Row labelKey={mk('dInvoice.date')} hint={mk('dInvoice.dateHint')}>
         {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode="numeric" placeholder={label(mk('dates.placeholder'))} aria-invalid={bad || undefined} value={on} onChange={(e) => (setOn(e.target.value), setBad(false))} />}
       </Row>

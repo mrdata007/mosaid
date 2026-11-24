@@ -137,14 +137,15 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
   const { t } = useTranslation('verification');
   const show = (v: string | number | null) => (v === null || v === '' ? t('partner.empty') : render ? render(v) : v);
   const changed = asked !== undefined && asked !== now;
+  const askedLabel = `${t('review.askedLabel')} `;
   return (
     <Field label={label} changed={changed}>
       <span>{show(now)}</span>
       {changed && (
         <div className="o-field__hint o-verif__asked">
           <Shape s="warn" />
-          {t('review.askedLabel')}
-          {show(asked)}
+          {askedLabel}
+          <span>{show(asked)}</span>
         </div>
       )}
     </Field>
@@ -206,12 +207,15 @@ export const sameLines = (asked: AskedBill['lines'], now: Bill['lines']) => aske
 function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
   const { t } = useTranslation('verification');
   const a = asked ?? undefined;
+  const reason = (value: string | number) => t(value === 'discount' ? 'bill.discountReason' : 'bill.returnReason');
   return (
     <>
       <div className="o-sheet__groups">
         <div className="o-sheet__group">
           <Compared label={t('bill.supplier')} now={bill.supplierName} asked={a?.supplierName} />
           <Compared label={t('bill.ref')} now={bill.supplierRef} asked={a?.supplierRef} />
+          {bill.kind === 'credit_note' && <Compared label={t('bill.creditReason')}
+            now={bill.creditNoteReason ?? null} asked={a?.creditNoteReason ?? bill.requestedCreditNoteReason ?? undefined} render={reason} />}
           <Compared label={t('bill.invoiceDate')} now={bill.invoiceDate} asked={a?.invoiceDate} render={date} />
           <Compared label={t('bill.dueDate')} now={bill.dueDate} render={date} />
         </div>
@@ -372,6 +376,15 @@ function InvoiceBody({ id }: { id: string }) {
             caption={t('bill.lines')}
             lines={inv.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatCentimes: l.vatCentimes, vatRateBp: l.vatRateBp, lineTotalCentimes: l.ttcCentimes }))}
           />
+          {inv.lines.some((line) => line.vatExemptionArticle || line.vatOutOfScope) && (
+            <ul aria-label={t('invoice.exemptionTitle')}>
+              {inv.lines.filter((line) => line.vatExemptionArticle || line.vatOutOfScope).map((line) => (
+                <li key={line.lineId}>{t(line.vatOutOfScope ? 'invoice.outOfScopeProof' : 'invoice.exemptionProof', {
+                  position: line.position, article: line.vatExemptionArticle, reference: line.vatExemptionReference,
+                })}</li>
+              ))}
+            </ul>
+          )}
           <CustomerBody id={inv.customerId} />
         </>
       )}

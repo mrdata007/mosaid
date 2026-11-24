@@ -824,17 +824,25 @@
     }
   },
   "factureExemption": {
+    "reviewLine": "Ligne {{position}} · Classement D7 historique : {{treatment}} · Justification sur la pièce : {{evidence}}",
+    "reviewHistory": "Une déclaration antérieure regroupe plusieurs traitements de TVA. Le relevé conserve le classement historique de cette pièce. Demandez au comptable de vérifier la répartition.",
+    "horsChamp": "Hors champ de TVA",
+    "creditSourceRequired": "Justifiez la TVA à 0 % sur la facture d’origine avant de confirmer cet avoir.",
+    "historic": "Justifier la TVA en comptabilité",
+    "historicBody": "Reprenez le traitement fiscal et sa justification sur la pièce d’origine pour chaque ligne à 0 %.",
+    "historicSaved": "Justificatifs enregistrés en comptabilité.",
+    "outOfScope": "Une ligne à 0 % est classée hors champ de la TVA. Vérifiez son traitement fiscal avant de poursuivre.",
     "save": "Enregistrer les justificatifs",
     "saved": "Justificatifs enregistrés. Vous pouvez confirmer la facture.",
     "title": "Justifier la TVA à 0 %",
-    "body": "Choisissez l’article du CGI et saisissez la référence du justificatif pour chaque ligne à 0 %.",
+    "body": "Indiquez le traitement fiscal de chaque ligne à 0 % et le document ou le motif qui le justifie.",
     "open": "Renseigner les justificatifs",
-    "article": "Article du CGI",
-    "choose": "Choisir un article",
+    "article": "Traitement fiscal",
+    "choose": "Choisir un traitement fiscal",
     "article91": "Art. 91 — Exonération sans droit à déduction",
     "article92": "Art. 92 — Exonération avec droit à déduction",
     "article94": "Art. 94 — Suspension de TVA",
-    "reference": "Référence du justificatif"
+    "reference": "Motif ou référence du justificatif"
   },
   "factureForm": {
     "subtitle": "Facture client",

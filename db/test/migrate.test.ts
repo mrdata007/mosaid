@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openPglite, type Db } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
-import { createTestDb } from '../src/testing.js';
+import { createTestDb, MIGRATIONS_DIR } from '../src/testing.js';
 
 let dir: string;
 let db: Db;
@@ -60,6 +60,56 @@ describe('migrate', () => {
     writeFileSync(join(dir, '0001_a.sql'), 'CREATE TABLE a (id int, x int);\n');
 
     await expect(migrate(db, dir)).rejects.toThrow('migration_changed');
+  });
+
+  it('requires the Phase 1 UBL reader before applying the ledger sales override', async () => {
+    writeFileSync(join(dir, '0324_sales_vat_exemptions.sql'), 'CREATE TABLE sales_override (id int);');
+    writeFileSync(join(dir, '0543_sales_invoice_vat_evidence.sql'), 'CREATE TABLE issued_evidence (id int);');
+    await expect(migrate(db, dir)).rejects.toThrow('0324 requires 0542_invoice_ubl_source');
+    expect(await db.query('SELECT version FROM schema_migrations')).toEqual([]);
+  });
+
+  it('upgrades only known L2 previews, preserving installation dates and the later settlement filer', async () => {
+    const t = await createTestDb();
+    const installed = (version: string) => t.db.query<{ checksum: string; installed: string }>(
+      'SELECT checksum, applied_at::text AS installed FROM schema_migrations WHERE version = $1', [version],
+    );
+    const filer = () => t.db.query("SELECT pg_get_functiondef('app.declare_vat_return_once(uuid,integer,integer)'::regprocedure) AS definition");
+    try {
+      const finalFiler = await filer();
+      for (const [version, previews] of [
+        ['0324', ['52ec02d34533903b2b352ccf9b6487499f128f5d128fca1c9d3d0ccf17c6ac0f',
+                  'a600102e6d0125c2f50c00866e8d0b9bf80e7133171daf8a15f454612ddd1235',
+                  '16f81d287e0c9ae21aa28992da92f3ce363008c5c2ec8343d98d508acc58517d',
+                  '81435d0890a0e5f911bba20a67ee68e6b4d36b8aea1e14b7aae7fc256178e78d']],
+        ['0325', ['064d1ce8655e3d72c9b6688a93688e739b8bb6905ace22089e2018481bb91266',
+                  'eeb5449acba0ad9624c97aee7091bdb1bbbdc7c1c06afa3bcd48753edb3de280']],
+        ['0326', ['20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
+                  '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0']],
+        ['0327', ['aaf25821c8ff9d11f8161764604c43fcf5e38136ab1d012add212c12cd5eebd5']],
+        ['0328', ['39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f',
+                  '90a008361eaac9a2dd024052c247acd8b9b059101a363d6b378f59ec061a8b05',
+                  'e059e5747986230474cf77271d0d3a7ad59aed1f7debfbdaae84ece63779a9ca']],
+        ['0329', ['b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8',
+                  'bff9be6f887735149ad8833799680eb4fe26d66a2b217d392e68f4afa380e581',
+                  'd06e526f2b3e47ff027b5eb2a3fa950c4244248e1686a698cda9a76001331a78']],
+      ] as const) {
+        const current = await installed(version);
+        const setChecksum = (hash: string) => t.db.query('UPDATE schema_migrations SET checksum=$2 WHERE version=$1', [version, hash]);
+        for (const preview of previews) {
+          await setChecksum(preview);
+          expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([version]);
+          expect(await installed(version)).toEqual(current);
+          expect(await migrate(t.db, MIGRATIONS_DIR)).toEqual([]);
+        }
+        await setChecksum('0'.repeat(64));
+        await expect(migrate(t.db, MIGRATIONS_DIR)).rejects.toThrow('migration_changed');
+        await setChecksum(current[0]!.checksum);
+      }
+      expect(await filer()).toEqual(finalFiler);
+    } finally {
+      await t.db.close();
+    }
   });
 
   it('CRLF line endings are not treated as a change', async () => {

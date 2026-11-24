@@ -3,6 +3,9 @@
 // step-up, insufficient_stock, batches in FEFO order, scrap into the damaged location, another
 // company's ids refused, roles without the code -> 403.
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -21,6 +24,7 @@ let app: ReturnType<typeof buildServer>;
 let glue = '';
 let early = '';
 let late = '';
+let filesDir: string;
 
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
@@ -69,13 +73,15 @@ beforeAll(async () => {
     await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 4, 4000, 'test', NULL)`, [glue, L.cat.warehouse, early]);
   });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  filesDir = mkdtempSync(join(tmpdir(), 'erp-stock-pv-'));
+  app = buildServer({ db: pool, config: testConfig({ filesDir }), sessions });
   await app.ready();
 });
 afterAll(async () => {
   await app.close();
   await pool.end();
   await t.db.close();
+  rmSync(filesDir, { recursive: true, force: true });
 });
 
 describe('stock.transfer / stock.scrap', () => {
@@ -319,5 +325,115 @@ describe('0236: inactive locations refused on stock.post / transfer / scrap / co
     });
     expect(rev.status).toBe(200);
     expect(await level(L.cat.screw, archived)).toBe('0.000');
+  });
+});
+
+describe('L2 stock destruction evidence', () => {
+  const pdf = Buffer.from('%PDF-1.7\nFake PV scan');
+  function upload(token: string, id: string, payload = pdf, kind = 'stock_destruction') {
+    return app.inject({ method: 'POST', url: `/v1/files?id=${id}&kind=${kind}`,
+      headers: { ...bearer(token), 'content-type': 'application/octet-stream' }, payload });
+  }
+  const download = (token: string, id: string) => app.inject({ method: 'GET', url: `/v1/files/${id}`, headers: bearer(token) });
+
+  it('requires a registered scan and returns immutable PV details on replay', async () => {
+    const who = tok(L, 'owner');
+    const body = {
+      clientEventId: randomUUID(), itemId: L.cat.screw, fromLocationId: L.cat.warehouse,
+      qtyBase: 1, reason: 'Lot détruit', kind: 'destruction',
+    };
+    const scanFileId = randomUUID();
+    const pv = { number: 'PV-102', date: '2026-01-03', scanFileId };
+    const n = await moves();
+    expect(code(await op('stock.scrap', who, body))).toEqual([400, 'invalid_input']);
+    expect(code(await op('stock.scrap', who, { ...body, pv: { ...pv, date: '2026-02-29' } }))).toEqual([400, 'invalid_input']);
+    expect(code(await op('stock.scrap', who, { ...body, pv }))).toEqual([404, 'not_found']);
+    expect((await upload(tok(B, 'owner'), scanFileId)).statusCode).toBe(200);
+    expect(code(await op('stock.scrap', who, { ...body, pv }))).toEqual([404, 'not_found']);
+    expect((await download(who, scanFileId)).statusCode).toBe(404);
+    const ordinaryFileId = randomUUID();
+    expect((await upload(who, ordinaryFileId, pdf, 'document')).statusCode).toBe(200);
+    expect(code(await op('stock.scrap', who, { ...body, pv: { ...pv, scanFileId: ordinaryFileId } }))).toEqual([404, 'not_found']);
+
+    // A stale disk object cannot be used as proof or registered with a mismatched digest.
+    const staleId = randomUUID();
+    writeFileSync(join(filesDir, L.co.companyId, staleId), Buffer.from('wrong bytes'));
+    expect((await upload(who, staleId)).statusCode).toBe(400);
+    expect(code(await op('stock.scrap', who, { ...body, pv: { ...pv, scanFileId: staleId } }))).toEqual([404, 'not_found']);
+
+    const scan = { ...pv, scanFileId: randomUUID() };
+    const request = { ...body, pv: scan };
+    expect((await upload(tok(L, 'magasin'), scan.scanFileId)).statusCode).toBe(403);
+    expect((await upload(who, scan.scanFileId, Buffer.from('not a scan'))).statusCode).toBe(400);
+    expect((await upload(who, scan.scanFileId)).statusCode).toBe(200);
+    expect((await upload(who, scan.scanFileId)).statusCode).toBe(200);
+    expect((await upload(who, scan.scanFileId, Buffer.concat([pdf, Buffer.from('different')]))).statusCode).toBe(400);
+    expect((await download(tok(L, 'production'), scan.scanFileId)).statusCode).toBe(404);
+    expect(code(await op('stock.scrap', tok(L, 'production'), request))).toEqual([404, 'not_found']);
+    expect(code(await op('stock.scrap', tok(L, 'owner', false), request))).toEqual([401, 'pin_required']);
+    expect(await moves()).toBe(n);
+
+    await t.asUser(L.as('owner'), (q) =>
+      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 3, 300, 'test', NULL)`, [L.cat.screw, L.cat.warehouse]),
+    );
+    const saved = await op('stock.scrap', who, request);
+    expect(saved.status).toBe(200);
+    expect(await op('stock.scrap', who, request)).toEqual(saved);
+    expect(code(await op('stock.scrap', who, { ...request, pv: { ...scan, number: 'PV-103' } }))).toEqual([400, 'invalid_event']);
+    expect((await op('transfers.get', who, saved.body.data)).body.data).toMatchObject({ pv: scan, toLocationId: null, qtyBase: '1.000' });
+    expect((await op('transfers.get', tok(B, 'owner'), saved.body.data)).body.data).toBeNull();
+    expect(await moves()).toBe(n + 2);
+    expect(await level(L.cat.screw, L.cat.warehouse)).toBe('2.000');
+    const downloaded = await download(tok(L, 'production'), scan.scanFileId);
+    expect(downloaded.statusCode).toBe(200);
+    expect(downloaded.rawPayload).toEqual(pdf);
+    expect(downloaded.headers['cache-control']).toBe('private, no-store');
+    expect((await download(tok(L, 'worker'), scan.scanFileId)).statusCode).toBe(404);
+
+    const list = await op('transfers.list', who, { filters: ['to_damaged'] });
+    expect(list.body.data?.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: saved.body.data?.transferId, qtyBase: '1.000', reason: body.reason }),
+    ]));
+    const history = await op('stock.moves', who, {});
+    expect(history.body.data?.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ destructionId: saved.body.data?.transferId, qtyBase: '-1.000', valueCentimes: -100, reason: body.reason }),
+    ]));
+  });
+
+  it('shows the PV and its bytes only for sites visible to a scoped stock reader', async () => {
+    const owner = tok(L, 'owner');
+    const chef = tok(L, 'chef_chantier');
+    async function site(name: string, visible: boolean) {
+      const [record] = await t.asUser(L.as('owner'), (q) =>
+        q<{ id: string }>(`SELECT app.create_chantier_once($1, NULL, $2, NULL, '{}'::jsonb, 'suivi', NULL)::text AS id`, [randomUUID(), name]),
+      );
+      const project = record!.id;
+      const [chantier] = await sql<{ location: string }>(`SELECT site_location_id::text AS location FROM public.chantiers WHERE project_id = $1`, [project]);
+      if (visible) {
+        const members = JSON.stringify([{ user_id: L.co.userIds.chef_chantier, role: 'chef' }]);
+        await t.asUser(L.as('owner'), (q) => q('SELECT app.set_chantier_members($1, $2::jsonb)', [project, members]));
+      }
+      const fromLocationId = chantier!.location;
+      const itemId = L.cat.screw;
+      await t.asUser(L.as('owner'), async (q) => {
+        await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'test', NULL)`, [itemId, L.cat.warehouse]);
+        await q('SELECT app.transfer_stock($1, $2, $3, NULL, 1)', [itemId, L.cat.warehouse, fromLocationId]);
+      });
+      const scanFileId = randomUUID();
+      expect((await upload(owner, scanFileId)).statusCode).toBe(200);
+      const pv = { number: 'PV-Site ' + name, date: '2026-01-03', scanFileId };
+      const saved = await op('stock.scrap', owner, {
+        clientEventId: randomUUID(), itemId, fromLocationId, qtyBase: 1, reason: 'Détruit sur chantier',
+        kind: 'destruction', pv,
+      });
+      expect(saved.status).toBe(200);
+      return { request: saved.body.data, pv };
+    }
+    const own = await site('Chantier PV A', true);
+    const hidden = await site('Chantier PV B', false);
+    expect((await op('transfers.get', chef, own.request)).body.data).toMatchObject({ pv: own.pv });
+    expect((await op('transfers.get', chef, hidden.request)).body.data).toBeNull();
+    expect((await download(chef, own.pv.scanFileId)).rawPayload).toEqual(pdf);
+    expect((await download(chef, hidden.pv.scanFileId)).statusCode).toBe(404);
   });
 });
