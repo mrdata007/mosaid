@@ -623,6 +623,17 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     expect(inv.receipts.get(id)!.lines[0]!.lineTotalCentimes).toBe(120_000);
   });
 
+  it('keeps the new receipt draft and reports a refused price and destination update', async () => {
+    const { client, calls } = clientOn([failure(receiptsUpdate, 403, 'forbidden_role')]);
+    const d = receiptDraft(null);
+    d.location = '00000000-0000-4000-8000-000000000002';
+    d.lines = [{ ...d.lines[0]!, key: 'price', item: { value: invItemId(1), label: 'Carreau' }, qty: '1', unitId: null,
+      description: null, batchNumber: null, expiryDate: null, expiryText: '', poLineId: null, lineTotalCentimes: null, vatCentimes: null, lineTotalText: '120', vatText: '20' }];
+    await expect(saveReceipt(client, d, null)).rejects.toMatchObject({ status: 403 });
+    expect(d.lines[0]!.lineTotalText).toBe('120');
+    expect(calls('receipts.update')[0]!.input).toMatchObject({ header: { locationId: d.location }, lines: [{ lineTotalCentimes: 12000 }] });
+  });
+
   it('new standalone receipt renders editable destination store and Montant TTC column before saving (BUG-010, BUG-036)', async () => {
     renderAt('/a/inventaire/receptions/new');
     const loc = await screen.findByRole('combobox', { name: /Emplacement/ });

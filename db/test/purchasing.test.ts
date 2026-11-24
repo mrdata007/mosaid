@@ -378,10 +378,21 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
     await expect(postReceipt(c.as('admin'), r)).rejects.toThrow('no_default_location');
   });
 
-  it('granting purchases.manage to a custom stock keeper role includes purchases.draft so it can draft receipts (BUG-015)', async () => {
+  it('a custom purchase manager drafts standalone and PO receipts without acquiring manual bill or credit rights', async () => {
     const c = await fresh();
     const roleId = await val<string>(c.as('owner'), `SELECT app.create_role('Magasinier personnalisé')::text AS v`);
     const finalCodes = await val<string[]>(c.as('owner'), `SELECT app.set_role_permissions($1, ARRAY['purchases.manage', 'purchases.post']) AS v`, [roleId]);
-    expect(finalCodes).toContain('purchases.draft');
+    expect(finalCodes).not.toContain('purchases.draft');
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.set_member_role($1,$2)', [c.co.userIds.office, roleId]));
+    const who = c.as('office');
+    const po = await createPo(c.as('admin'), c.p.supplier, WOOD10(c));
+    await sendPo(c.as('admin'), po);
+    const line = { item_id: c.cat.wood, qty: 1 };
+    const receipt = await draft(who, crypto.randomUUID(), c.p.supplier, [line]);
+    await updateDraft(who, receipt, { supplier_ref: 'R-1' }, [line]);
+    await draft(who, crypto.randomUUID(), c.p.supplier, [line], po);
+    for (const kind of ['invoice', 'credit_note']) {
+      await expect(t.asUser(who, (q) => q("SELECT app.propose_supplier_bill_once($1,NULL,$2::app.payable_kind,'{}','[]')", [crypto.randomUUID(), kind]))).rejects.toThrow('forbidden_role');
+    }
   });
 });

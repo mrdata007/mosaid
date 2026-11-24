@@ -1,5 +1,5 @@
 -- 0561: Default stock locations (Entrepôt principal + Rebut), honest missing-location errors,
--- and purchases.manage -> purchases.draft requirement (Wave 1 Group B: BUG-011, BUG-013, BUG-014,
+-- and receipt-specific draft access (Wave 1 Group B: BUG-011, BUG-013, BUG-014,
 -- BUG-015, BUG-036).
 --
 -- 1. Every new company gets a default warehouse ("Entrepôt principal", is_default = true) and a
@@ -10,22 +10,34 @@
 --    resolve the active default warehouse; if none exists, raise 'no_default_location' instead of
 --    'invalid_event'; update_receipt_draft with location_id = null keeps/resolves the active default
 --    warehouse instead of clearing location_id to NULL.
--- 3. purchases.manage requires purchases.draft (in addition to purchases.view) so custom roles
---    granted purchases.manage / purchases.post (e.g. Stock Keeper) can draft PO and standalone
---    receipts. Backfills existing roles holding purchases.manage.
+-- 3. A receipt can be drafted with purchases.draft or purchases.manage.
 
 CREATE FUNCTION app._seed_default_locations(p_company uuid) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   BEGIN
-    INSERT INTO public.locations (company_id, kind, name, is_default)
-    VALUES (p_company, 'warehouse', 'Entrepôt principal', true)
-    ON CONFLICT (company_id) WHERE is_default DO NOTHING;
+    -- An archived warehouse cannot be used for new stock. Keep its stock history.
+    UPDATE public.locations SET is_default = false
+     WHERE company_id = p_company AND is_default AND NOT active;
+    IF NOT EXISTS (SELECT 1 FROM public.locations WHERE company_id = p_company AND is_default) THEN
+      UPDATE public.locations SET is_default = true
+       WHERE id = (SELECT l.id FROM public.locations l
+                    WHERE l.company_id = p_company AND l.kind = 'warehouse' AND l.active
+                    ORDER BY EXISTS (SELECT 1 FROM public.stock_levels s WHERE s.company_id = p_company
+                                       AND s.location_id = l.id AND s.qty_base > 0) DESC, l.created_at, l.id
+                    LIMIT 1);
+      IF NOT FOUND THEN
+        INSERT INTO public.locations (company_id, kind, name, is_default)
+        VALUES (p_company, 'warehouse', 'Entrepôt principal', true);
+      END IF;
+    END IF;
 
+    -- There is one scrap identity per company, including its historical movements.
     INSERT INTO public.locations (company_id, kind, name, is_default)
     VALUES (p_company, 'damaged', 'Rebut', false)
-    ON CONFLICT (company_id) WHERE kind = 'damaged' DO NOTHING;
+    ON CONFLICT (company_id) WHERE kind = 'damaged' DO UPDATE SET active = true
+      WHERE NOT locations.active;
   END
   $$;
 
@@ -123,7 +135,7 @@ CREATE OR REPLACE FUNCTION app.draft_receipt(
     v_reason text;
     v_line_reason text;
   BEGIN
-    PERFORM app.require_permission('purchases.draft');
+    PERFORM app.require_any_permission(ARRAY['purchases.draft', 'purchases.manage']);
     v_company := app.current_company_id();
     IF p_client_event_id IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
@@ -374,17 +386,6 @@ CREATE OR REPLACE FUNCTION app._post_receipt(p_receipt_id uuid) RETURNS integer
     RETURN v_number;
   END
   $$;
-
--- purchases.manage implies purchases.draft so roles granted purchases.manage / purchases.post can draft receipts.
-UPDATE public.permissions
-   SET requires = ARRAY['purchases.view', 'purchases.draft']
- WHERE code = 'purchases.manage';
-
-INSERT INTO public.role_permissions (company_id, role_id, permission_code)
-SELECT rp.company_id, rp.role_id, 'purchases.draft'
-  FROM public.role_permissions rp
- WHERE rp.permission_code = 'purchases.manage'
-ON CONFLICT DO NOTHING;
 
 ALTER FUNCTION app._seed_default_locations(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._seed_default_locations_on_company() OWNER TO app_owner;

@@ -16,7 +16,7 @@ import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, moneyInput, parseDateText, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
-import { ApiFailure } from '../../api/errors';
+import { RECEIPT_DRAFT_NEEDS } from '../permissions';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
@@ -97,7 +97,7 @@ export const RECEPTIONS_LIST = defineList({
   ],
   actionMenu: [],
   createStub: false,
-  createNeeds: ['purchases.draft'],
+  createNeeds: RECEIPT_DRAFT_NEEDS,
 });
 
 export const RECEPTIONS_KANBAN = defineKanban({
@@ -282,12 +282,7 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
     if (priced || customLocation) {
       const lines = updateReceiptLines(d.lines);
       const header = customLocation ? { locationId: d.location } : {};
-      try {
-        await withStockEvent(`receipt-init:${id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: id, header, lines }));
-      } catch (e) {
-        // A shop-safe role with purchases.draft only cannot call receipts.update; keep the saved draft.
-        if (!(e instanceof ApiFailure && e.status === 403)) throw e;
-      }
+      await withStockEvent(`receipt-init:${id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: id, header, lines }));
     }
     return id;
   }
@@ -401,7 +396,7 @@ const ro = () => true;
 
 export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = {
   key: 'inventaire.receipt.form',
-  editNeeds: (r) => (r ? ['purchases.manage'] : ['purchases.draft']),
+  editNeeds: (r) => (r ? ['purchases.manage'] : RECEIPT_DRAFT_NEEDS),
   useRecord(rid) {
     const q = useOp(receiptsGet, { receiptId: rid ?? NO_ID }, { enabled: rid !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };

@@ -208,3 +208,29 @@ describe('composite foreign keys and uniqueness', () => {
     ]);
   });
 });
+
+it('backfills the oldest stocked active warehouse, keeps its stock, and restores an active scrap location', async () => {
+  const co = await seedCompany(t, 'Existing depots');
+  const cat = await seedCatalog(t, co.companyId);
+  await t.asAdmin(async (q) => {
+    await q("UPDATE locations SET active = false WHERE company_id = $1 AND (is_default OR kind = 'damaged')", [co.companyId]);
+    const insert = async (name: string, year: number) => (await q<{ id: string }>(
+      "INSERT INTO locations(company_id, kind, name, created_at) VALUES ($1, 'warehouse', $2, make_date($3,1,1)) RETURNING id",
+      [co.companyId, name, year],
+    ))[0]!.id;
+    const empty = await insert('Empty depot', 2020);
+    const stocked = await insert('Stocked depot', 2021);
+    const newer = await insert('Newer stock', 2022);
+    for (const id of [stocked, newer]) await q('INSERT INTO stock_levels(company_id,item_id,location_id,qty_base) VALUES ($1,$2,$3,1)', [co.companyId,cat.wood,id]);
+    const seed = () => q('SELECT app._seed_default_locations($1)', [co.companyId]);
+    const active = () => q<{ id: string }>("SELECT id FROM locations WHERE company_id=$1 AND active AND is_default", [co.companyId]);
+    await seed();
+    expect(await active()).toEqual([{ id: stocked }]);
+    await q('UPDATE stock_levels SET qty_base=0 WHERE company_id=$1', [co.companyId]);
+    await q('UPDATE locations SET is_default=false WHERE id=$1', [stocked]);
+    await seed();
+    expect(await active()).toEqual([{ id: empty }]);
+    expect(await q("SELECT count(*)::int AS n FROM locations WHERE company_id=$1 AND kind='warehouse' AND active", [co.companyId])).toEqual([{ n: 3 }]);
+    expect(await q("SELECT count(*)::int AS n FROM locations WHERE company_id=$1 AND kind='damaged' AND active", [co.companyId])).toEqual([{ n: 1 }]);
+  });
+});

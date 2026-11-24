@@ -705,7 +705,7 @@ export const PURCHASING_ENTRIES = [
   registerOp(receiptsDraft, {
     sql: `SELECT app.draft_receipt($1, $2, $3, NULL, $4::jsonb, $5)::text AS id`,
     params: (i) => [i.clientEventId, i.supplierId, i.photoPath, linesJson(i.lines), i.purchaseOrderId],
-    guard: { permission: 'purchases.draft' },
+    guard: { anyOf: ['purchases.draft', 'purchases.manage'] },
     map: idOf,
   }),
   registerOp(receiptsUpdate, {

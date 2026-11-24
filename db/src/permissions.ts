@@ -54,7 +54,7 @@ export const PERMISSIONS: readonly Permission[] = [
   // Plan 3 (0025): buying. The draft code is shop-safe (photo + quantities, never a price).
   { code: 'purchases.draft', requires: [], shopSafe: true, connectorSafe: true },
   { code: 'purchases.view', requires: ['purchase_prices.view', 'partners.view'], shopSafe: false, connectorSafe: true },
-  { code: 'purchases.manage', requires: ['purchases.view', 'purchases.draft'], shopSafe: false, connectorSafe: true },
+  { code: 'purchases.manage', requires: ['purchases.view'], shopSafe: false, connectorSafe: true },
   { code: 'purchases.post', requires: ['purchases.manage', 'stock.post'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0028): quotes, sales orders, delivery notes (and invoices, 0029).
   { code: 'sales.view', requires: ['sale_prices.view', 'partners.view'], shopSafe: false, connectorSafe: true },
