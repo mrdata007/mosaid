@@ -58,6 +58,7 @@ export const FACTURES_LIST = defineList({
     searchFields: [
       { id: 'customer', labelKey: f('search.customer') },
       { id: 'number', labelKey: f('search.number') },
+      { id: 'customerId', labelKey: f('search.customerId') },
     ],
     defaultFilters: [],
     // invoices only (credit notes are the Comptabilité step)

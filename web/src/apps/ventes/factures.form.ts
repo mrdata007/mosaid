@@ -460,6 +460,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   },
   preview: {
     pdf: 'invoice',
+    unavailable: (r) => r.kind === 'opening' ? k('openingNoPdf') : null,
     docKey: (r) => k(r.kind === 'credit_note' ? 'creditSubtitle' : 'subtitle'),
     number: (r) => r.status === 'draft' ? null : r.displayNumber,
     mark: (r) => r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null,

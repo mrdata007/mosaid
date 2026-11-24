@@ -176,6 +176,7 @@ export const INVOICING_ENTRIES = [
                     OR ('credit_notes' = ANY ($1::text[]) AND i.kind = 'credit_note'))
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
+                    OR ($3::text = 'customerId' AND i.customer_id::text = $4::text)
                     OR ($3::text = 'number' AND (i.display_number = $4::text OR i.opening_ref = $4::text OR i.number::text = $4::text)))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN i.customer_id::text ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))

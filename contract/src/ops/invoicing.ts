@@ -180,7 +180,7 @@ export const InvoiceRow = z.strictObject({
 export const InvoicesQuery = listQuery({
   filters: ['mine', 'draft', 'posted', 'cancelled', 'invoices', 'credit_notes', 'unpaid', 'paid', 'overdue'],
   groupBys: ['customer', 'status'],
-  searchFields: ['customer', 'number'],
+  searchFields: ['customer', 'customerId', 'number'],
   sortFields: ['date', 'due', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
 }).extend(GroupKey);

@@ -410,9 +410,18 @@ describe('Opening invoices (BUG-003, BUG-019)', () => {
     const { user, calls, compta } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`);
     const existing = compta.invoices.get(ledgerInvoiceId(2))!;
     addOpening(compta, existing.customerId, existing.customerName);
+    const opening = compta.invoices.get(openingId)!;
+    for (let n = 0; n < 80; n++) {
+      const id = crypto.randomUUID();
+      compta.invoices.set(id, { ...opening, id, openingRef: 'PLUS-' + n, createdAt: '2026-12-01T00:00:00Z' });
+    }
     await user.click(await screen.findByRole('button', { name: 'Affecter' }));
     const dialog = screen.getByRole('dialog', { name: 'Affecter le paiement' });
     await user.click(await within(dialog).findByRole('radio', { name: /F-2025-0042 \(Solde d'ouverture\)/ }));
+    expect(calls('invoices.list').map((c) => c.input)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ search: { field: 'customerId', text: existing.customerId }, offset: 0 }),
+      expect.objectContaining({ search: { field: 'customerId', text: existing.customerId }, offset: 80 }),
+    ]));
     await user.click(within(dialog).getByRole('button', { name: 'Affecter' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('payments.allocate').map((c) => c.input)).toEqual([expect.objectContaining({ paymentId: paymentId(12), documentId: openingId, amountCentimes: 300_000 })]);

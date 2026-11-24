@@ -804,6 +804,7 @@
       "status": "الحالة"
     },
     "search": {
+      "customerId": "معرّف الزبون",
       "customer": "الزبون",
       "number": "الرقم"
     },
@@ -837,6 +838,7 @@
   "factureForm": {
     "subtitle": "فاتورة زبون",
     "creditSubtitle": "إشعار دائن للزبون",
+    "openingNoPdf": "الرصيد الافتتاحي مبلغ مرحّل ولا يمكن إصدار فاتورة له.",
     "openingSubtitle": "الرصيد الافتتاحي",
     "draftTitle": "مسودة",
     "customer": "الزبون",

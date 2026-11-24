@@ -118,7 +118,7 @@ export function customerSmartButtons(r: Customer): SmartButton[] {
   return [
     ...(sales ? [{ id: 'quotes', labelKey: 'ventes:clientForm.smart.quotes' as const, count: null, icon: 'document' as const, fit: true, to: listWith(QUOTE_PATH, 'customer', r.name, true), needs: NEEDS.sales }] : []),
     ...(sales ? [{ id: 'sales', labelKey: 'ventes:clientForm.smart.sales' as const, count: r.salesCount, icon: 'sales' as const, to: listWith(ORDER_PATH, 'customer', r.name), needs: NEEDS.sales }] : []),
-    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, to: listWith(INVOICE_PATH, 'customer', r.name), needs: NEEDS.sales }] : []),
+    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, to: listWith(INVOICE_PATH, 'customerId', r.id) + '&f=posted', needs: NEEDS.sales }] : []),
     { id: 'projects', labelKey: 'ventes:clientForm.smart.projects', count: null, icon: 'document', fit: true, to: listWith(PROJECT_LIST_PATH, 'customer', r.name), needs: NEEDS.projects },
   ];
 }

@@ -133,9 +133,9 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     expect(await salesAgg()).toEqual(before.sales);
     expect(await poAgg()).toEqual(before.po);
     expect(await poKpis()).toEqual(before.kpis);
-    // Customers' / suppliers' invoice counters stay on real invoices.
+    // The customer card opens the posted invoice list, including its two openings.
     const cust = await data<{ invoiceCount: number }>('customers.get', ventes, { customerId: L.p.customer });
-    expect(cust.invoiceCount).toBe(1);
+    expect(cust.invoiceCount).toBe(3);
     const sup = await data<{ billCount: number }>('suppliers.get', achats, { supplierId: L.p.supplier });
     expect(sup.billCount).toBe(0);
 
@@ -416,4 +416,25 @@ describe('list footers: openings are not revenue / purchases (QA fix)', () => {
     expect(bills2.groups.find((g) => g.key === s2)).toMatchObject({ count: 1, htCentimes: 0, ttcCentimes: 0, openCentimes: 8000 });
     expect(bills2.totals).toMatchObject({ count: 3, htCentimes: 1000, ttcCentimes: 1200, openCentimes: 59_200 });
   });
+});
+
+it('matches the customer card to both pages of 81 openings and refuses to issue a PDF', async () => {
+  const token = tok(B, 'owner');
+  const customerId = (await data<{ id: string }>('customers.create', token, { name: 'Atlas Nord' })).id;
+  const other = (await data<{ id: string }>('customers.create', token, { name: 'Atlas Nord Services' })).id;
+  await t.asUser(B.as('owner'), async (q) => {
+    await q("SELECT app.add_customer_open_item($1, 'REPRISE-' || n, 100, current_date - 1, current_date + n) FROM generate_series(1,81) n", [customerId]);
+    await q("SELECT app.add_customer_open_item($1, 'AUTRE', 100, current_date - 1, current_date)", [other]);
+  });
+  expect(await data('customers.get', token, { customerId })).toMatchObject({ invoiceCount: 81 });
+  const page = (offset: number) => data<{ total: number; rows: { id: string; openingRef: string }[] }>('invoices.list', token, {
+    filters: ['posted', 'invoices', 'unpaid'], search: { field: 'customerId', text: customerId }, sort: { field: 'due', dir: 'asc' }, offset, limit: 80,
+  });
+  const [first, second] = await Promise.all([page(0), page(80)]);
+  expect(first.total).toBe(81);
+  expect(first.rows).toHaveLength(80);
+  expect(second.rows).toEqual([expect.objectContaining({ openingRef: 'REPRISE-81' })]);
+  const pdf = await app.inject({ method: 'POST', url: '/v1/documents/invoice/' + second.rows[0]!.id + '/pdf', headers: bearer(token) });
+  expect(pdf.statusCode).toBe(409);
+  expect(pdf.json()).toMatchObject({ code: 'opening_not_issued', message: expect.stringContaining('solde d’ouverture') });
 });

@@ -504,6 +504,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
             (pay.includes('overdue') && (r.overdueDays ?? 0) > 0),
         );
       if (q.search?.field === 'customer') rows = rows.filter((r) => r.customerName.toLowerCase().includes(q.search!.text.toLowerCase()));
+      if (q.search?.field === 'customerId') rows = rows.filter((r) => r.customerId === q.search!.text);
       if (q.search?.field === 'number') rows = rows.filter((r) => r.displayNumber === q.search!.text || r.openingRef === q.search!.text);
       rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id.localeCompare(a.id)));
       const offset = q.offset ?? 0;

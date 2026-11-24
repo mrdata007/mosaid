@@ -737,3 +737,10 @@ describe('0224: hideMfgCosts', () => {
     });
   });
 });
+
+it('labels posted imported balances with their original reference in MCP search', async () => {
+  await t.asUser(C.as('owner'), (q) => q("SELECT app.add_customer_open_item($1, 'ARCHIVE-81', 100, current_date - 1, current_date)", [C.p.customer]));
+  const result = await callTool('owner', 'rechercher', { type: 'factures', champ: 'number', texte: 'ARCHIVE-81' });
+  expect(result.text).toContain("Solde d'ouverture ARCHIVE-81");
+  expect(result.text).not.toContain('brouillon');
+});

@@ -169,6 +169,7 @@ export const DB_CODES = [
   'last_owner',
   'mentions_unverified',
   'missing_mentions',
+  'opening_not_issued',
   // 0133: decomptes.create_invoice, a negative instalment at a VAT rate (credit note path = Left) (409)
   'negative_instalment',
   'no_conversion',
