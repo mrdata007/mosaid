@@ -60,12 +60,13 @@ export function planDelivery(order: Order, typed: Readonly<Record<string, string
   return { input: { customerId: order.customerId, salesOrderId: order.id, lines, projectId: order.projectId, locationId: null } };
 }
 
-export type DeliveryRefusal = 'network' | 'changed' | 'forbidden' | 'notfound' | 'other';
+export type DeliveryRefusal = 'network' | 'changed' | 'no_location' | 'forbidden' | 'notfound' | 'other';
 
 /** A failed call -> the plain reason shown in the dialog. Only a lost answer can be asked again (same event id). */
 export function refusalOf(e: unknown): { refusal: DeliveryRefusal; retry: boolean } {
   if (!(e instanceof ApiFailure)) return { refusal: 'other', retry: false };
   if (e.code === 'network' || e.status >= 500) return { refusal: 'network', retry: true };
+  if (e.code === 'no_default_location') return { refusal: 'no_location', retry: false };
   if (e.code === 'invalid_event') return { refusal: 'changed', retry: false };
   if (e.status === 403) return { refusal: 'forbidden', retry: false };
   if (e.status === 404) return { refusal: 'notfound', retry: false };

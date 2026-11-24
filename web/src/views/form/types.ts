@@ -278,6 +278,8 @@ export interface FormDef<R, D, L = unknown> {
   recordId: (rec: R) => string;
   title: (rec: R | null) => string | null;
   toDraft: (rec: R | null) => D;
+  /** Optional hook returning async default field values (e.g. default warehouse) merged into the untouched base draft. */
+  useDefaults?: (rec: R | null) => Partial<D> | null;
   /**
    * A NEW record may start from what the previous screen handed over in the navigation state (`navigate(path, { state })`,
    * never from the URL: nobody can craft a link that fills a form): e.g. a purchase order prepared from the reorder list. Returns

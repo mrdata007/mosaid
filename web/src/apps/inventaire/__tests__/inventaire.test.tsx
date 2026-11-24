@@ -591,3 +591,61 @@ describe('Transfert: the batch taken (N6)', () => {
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot' }) as HTMLSelectElement).value).toBe(''));
   });
 });
+
+describe('Group B: default locations, standalone receipt prices, honest errors (BUG-010, BUG-011, BUG-013, BUG-036)', () => {
+  it('standalone receipt: typing Montant TTC saves prices via receipts.update so Valider does not fail with price_required (BUG-010)', async () => {
+    const { client, calls, inv } = clientOn();
+    const d = receiptDraft(null, () => 'seed-standalone-price');
+    const line = {
+      key: 's1',
+      item: { value: invItemId(1), label: 'Carreau' },
+      qty: '3',
+      unitId: null,
+      description: null,
+      batchNumber: null,
+      expiryDate: null,
+      poLineId: null,
+      lineTotalCentimes: null,
+      vatCentimes: null,
+      expiryText: '',
+      lineTotalText: '1200,00',
+      vatText: '',
+    };
+    expect(validateReceipt({ ...d, lines: [{ ...line, lineTotalText: 'abc' }] })).toEqual({ lines: 'invalidAmount' });
+    expect(validateReceipt({ ...d, lines: [line] })).toEqual({});
+    const id = await saveReceipt(client, { ...d, lines: [line] }, null);
+    expect(calls(receiptsDraft.name)).toHaveLength(1);
+    expect(calls(receiptsUpdate.name)).toHaveLength(1);
+    expect(calls(receiptsUpdate.name)[0]!.input).toMatchObject({
+      receiptId: id,
+      lines: [expect.objectContaining({ itemId: invItemId(1), qty: 3, lineTotalCentimes: 120_000, vatCentimes: 0 })],
+    });
+    expect(inv.receipts.get(id)!.lines[0]!.lineTotalCentimes).toBe(120_000);
+  });
+
+  it('new standalone receipt renders editable destination store and Montant TTC column before saving (BUG-010, BUG-036)', async () => {
+    renderAt('/a/inventaire/receptions/new');
+    const loc = await screen.findByRole('combobox', { name: /Emplacement/ });
+    expect(loc).toBeEnabled();
+    expect(screen.getByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
+  });
+
+  it('Valider shows honest messages for no_default_location and price_required (BUG-010, BUG-036)', async () => {
+    const { user } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`, { first: [failure(receiptsPost, 409, 'no_default_location')] });
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText(/Aucun entrepôt par défaut actif/)).toBeInTheDocument();
+    cleanup();
+    const s2 = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`, { first: [failure(receiptsPost, 400, 'price_required')] });
+    await s2.user.click(await screen.findByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText(/Indiquez le montant TTC/)).toBeInTheDocument();
+  });
+
+  it('new transfer and scrap forms default Emplacement d\'origine to the active default warehouse (BUG-011, BUG-013)', async () => {
+    renderAt('/a/inventaire/interne/new');
+    await waitFor(() => expect((screen.getByRole('combobox', { name: "Emplacement d'origine" }) as HTMLSelectElement).value).toBe(locId(1)));
+    cleanup();
+    renderAt('/a/inventaire/rebut/new');
+    await waitFor(() => expect((screen.getByRole('combobox', { name: "Emplacement d'origine" }) as HTMLSelectElement).value).toBe(locId(1)));
+    expect(await screen.findByText('Rebut')).toBeInTheDocument();
+  });
+});

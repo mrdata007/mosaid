@@ -137,7 +137,9 @@
       "qty": "Quantité",
       "unit": "Unité",
       "batch": "Lot",
-      "expiry": "Péremption (jj/mm/aaaa)"
+      "expiry": "Péremption (jj/mm/aaaa)",
+      "total": "Montant TTC",
+      "vat": "TVA"
     }
   },
   "receipts": {
@@ -305,6 +307,8 @@
     "over_returned": "Plus que ce qui reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).",
     "return_invoiced": "Déjà facturé : faites un avoir.",
     "invalid_date": "Date impossible : ni dans le futur, ni avant la date du bon de livraison.",
+    "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
+    "price_required": "Indiquez le montant TTC sur chaque ligne sans commande d'achat, enregistrez, puis validez.",
     "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez."
   },
   "locationKind": {

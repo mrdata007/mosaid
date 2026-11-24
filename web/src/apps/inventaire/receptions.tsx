@@ -15,7 +15,8 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { dateText, parseDateText, parseQty, qtyInput } from '../../views/form/parse';
+import { dateText, moneyInput, parseDateText, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import { ApiFailure } from '../../api/errors';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
@@ -152,6 +153,10 @@ export interface ReceiptLineDraft {
   vatCentimes: number | null;
   /** The expiry as typed (jj/mm/aaaa); converted when the receipt is saved. */
   expiryText: string;
+  /** Standalone receipt line total TTC as typed (e.g. "1200,00"); null/empty on PO lines. */
+  lineTotalText?: string;
+  /** Standalone receipt line VAT as typed (optional; defaults to 0 when lineTotalText is set). */
+  vatText?: string;
 }
 export interface ReceiptDraft {
   /** A new receipt's form: keys its receipts.draft event (one receipt per new form). */
@@ -183,16 +188,29 @@ export function receiptDraft(r: Receipt | null, seed: () => string = () => crypt
       lineTotalCentimes: l.lineTotalCentimes,
       vatCentimes: l.vatCentimes,
       expiryText: dateText(l.expiryDate),
+      lineTotalText: l.lineTotalCentimes === null ? '' : moneyInput(l.lineTotalCentimes),
+      vatText: l.vatCentimes === null ? '' : moneyInput(l.vatCentimes),
     })),
   };
 }
 
-export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'invalidNumber' | 'invalidDate' | 'noLines'> {
-  const e: Record<string, 'required' | 'invalidNumber' | 'invalidDate' | 'noLines'> = {};
+function linePricesInvalid(l: ReceiptLineDraft): boolean {
+  if (l.poLineId !== null) return false;
+  const totalRaw = (l.lineTotalText ?? '').trim();
+  const vatRaw = (l.vatText ?? '').trim();
+  if (totalRaw === '' && vatRaw === '') return false;
+  const total = totalRaw === '' ? null : parseMoney(totalRaw);
+  const vat = vatRaw === '' ? 0 : parseMoney(vatRaw);
+  return total === null || total < 0 || vat === null || vat < 0 || vat > total;
+}
+
+export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> {
+  const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> = {};
   if (d.lines.length === 0) e.lines = 'noLines';
   else if (d.lines.some((l) => !l.item)) e.lines = 'required';
   else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
   else if (d.lines.some((l) => parseDateText(l.expiryText) === 'invalid')) e.lines = 'invalidDate';
+  else if (d.lines.some(linePricesInvalid)) e.lines = 'invalidAmount';
   return e;
 }
 
@@ -207,19 +225,38 @@ export function newReceiptLines(lines: ReceiptLineDraft[]) {
   return lines.map((l) => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)!, description: null, batchNumber: l.batchNumber?.trim() || null, expiryDate: expiryOf(l), poLineId: null }));
 }
 
-/** receipts.update lines: every line as typed, the database's prices kept as they are (both or none). */
+function resolvedPrices(l: ReceiptLineDraft): { lineTotalCentimes: number | null; vatCentimes: number | null } {
+  if (l.poLineId === null && l.lineTotalText !== undefined) {
+    const totalRaw = l.lineTotalText.trim();
+    if (totalRaw !== '') {
+      const total = parseMoney(totalRaw);
+      const vatRaw = (l.vatText ?? '').trim();
+      const vat = vatRaw === '' ? 0 : parseMoney(vatRaw);
+      if (total !== null && vat !== null) return { lineTotalCentimes: total, vatCentimes: vat };
+    }
+    return { lineTotalCentimes: null, vatCentimes: null };
+  }
+  return l.lineTotalCentimes === null || l.vatCentimes === null
+    ? { lineTotalCentimes: null, vatCentimes: null }
+    : { lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes };
+}
+
+/** receipts.update lines: every line as typed, with standalone prices converted (or PO prices kept as they are). */
 export function updateReceiptLines(lines: ReceiptLineDraft[]) {
-  return lines.map((l) => ({
-    itemId: l.item!.value,
-    unitId: l.unitId,
-    qty: parseQty(l.qty)!,
-    description: l.description,
-    batchNumber: l.batchNumber?.trim() || null,
-    expiryDate: expiryOf(l),
-    poLineId: l.poLineId,
-    lineTotalCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.lineTotalCentimes,
-    vatCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.vatCentimes,
-  }));
+  return lines.map((l) => {
+    const prices = resolvedPrices(l);
+    return {
+      itemId: l.item!.value,
+      unitId: l.unitId,
+      qty: parseQty(l.qty)!,
+      description: l.description,
+      batchNumber: l.batchNumber?.trim() || null,
+      expiryDate: expiryOf(l),
+      poLineId: l.poLineId,
+      lineTotalCentimes: prices.lineTotalCentimes,
+      vatCentimes: prices.vatCentimes,
+    };
+  });
 }
 
 const createEvents = new Map<string, StockEvent>();
@@ -233,17 +270,31 @@ export function receiptCreateEvent(seed: string): StockEvent {
 export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Receipt | null): Promise<string> {
   if (!rec) {
     const event = receiptCreateEvent(d.seed);
+    let id: string;
     try {
-      return (await client.callOp(receiptsDraft, { clientEventId: event.current, supplierId: d.supplier?.value ?? null, purchaseOrderId: null, photoPath: null, lines: newReceiptLines(d.lines) })).id;
+      id = (await client.callOp(receiptsDraft, { clientEventId: event.current, supplierId: d.supplier?.value ?? null, purchaseOrderId: null, photoPath: null, lines: newReceiptLines(d.lines) })).id;
     } catch (e) {
       event.afterFailure(stockRefusal(e));
       throw e;
     }
+    const priced = d.lines.some((l) => resolvedPrices(l).lineTotalCentimes !== null);
+    const customLocation = d.location !== DEFAULT_LOCATION;
+    if (priced || customLocation) {
+      const lines = updateReceiptLines(d.lines);
+      const header = customLocation ? { locationId: d.location } : {};
+      try {
+        await withStockEvent(`receipt-init:${id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: id, header, lines }));
+      } catch (e) {
+        // A shop-safe role with purchases.draft only cannot call receipts.update; keep the saved draft.
+        if (!(e instanceof ApiFailure && e.status === 403)) throw e;
+      }
+    }
+    return id;
   }
   const lines = updateReceiptLines(d.lines);
   const header = {
     ...((d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
-    // N6: the store the goods go to (the default depot = null, as the database reads it)
+    // N6: the store the goods go to (DEFAULT_LOCATION = active default warehouse on the server)
     ...(d.location !== (rec.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
   };
   await withStockEvent(`receipt-update:${rec.id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec.id, header, lines }));
@@ -314,6 +365,8 @@ const STOCK_ERRORS = {
   document_linked: 'inventaire:errors.document_linked',
   empty_document: 'inventaire:errors.empty_document',
   invalid_event: 'inventaire:errors.invalid_event',
+  no_default_location: 'inventaire:errors.no_default_location',
+  price_required: 'inventaire:errors.price_required',
 } as const satisfies FormAction<Receipt>['errorKeys'];
 
 export const validateReceiptAction = ra('validate', {
@@ -392,12 +445,12 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
       id: 'location',
       labelKey: k('fields.location'),
       widget: 'selection',
-      get: (d, r) => (r?.status === 'draft' ? d.location : (r?.locationId ?? DEFAULT_LOCATION)),
+      get: (d, r) => (r === null || r.status === 'draft' ? d.location : (r.locationId ?? DEFAULT_LOCATION)),
       set: (d, v) => ({ ...d, location: typeof v === 'string' && v ? v : DEFAULT_LOCATION }),
       // the default depot is listed once (under its own id) as soon as the receipt exists; DEFAULT_LOCATION only stands for a new one
       useOptions: (d) => useLocationOptions().filter((o) => o.value !== DEFAULT_LOCATION || d.location === DEFAULT_LOCATION),
-      // a draft receipt takes its store (receipts.update header); a new one goes to the default depot, a posted one is done
-      readOnly: (r) => r?.status !== 'draft',
+      // editable on new and draft receipts (defaults to the active default warehouse); posted/cancelled are read-only
+      readOnly: (r) => r !== null && r.status !== 'draft',
     } satisfies RF,
   ],
   right: [
@@ -415,7 +468,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '' }),
+    newLine: () => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '', lineTotalText: '', vatText: '' }),
     stubLinks: [],
     columns: [
       {
@@ -429,6 +482,9 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
         useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '',
       },
       { id: 'qty', labelKey: p('lines.qty'), widget: 'number', width: 120, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
+      // Standalone receipt lines (no PO line) carry a valuation amount so Valider can post stock without price_required.
+      { id: 'total', labelKey: p('lines.total'), widget: 'money', width: 130, get: (l) => l.lineTotalText ?? (l.lineTotalCentimes === null ? '' : moneyInput(l.lineTotalCentimes)), set: (l, v) => ({ ...l, lineTotalText: String(v) }), readOnlyFor: (l) => l.poLineId !== null },
+      { id: 'vat', labelKey: p('lines.vat'), widget: 'money', width: 110, optional: 'hide', get: (l) => l.vatText ?? (l.vatCentimes === null ? '' : moneyInput(l.vatCentimes)), set: (l, v) => ({ ...l, vatText: String(v) }), readOnlyFor: (l) => l.poLineId !== null },
       // N6: a batch-tracked item needs its batch (and, when it has one, its expiry): shown from the columns menu
       { id: 'batch', labelKey: p('lines.batch'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.batchNumber ?? '', set: (l, v) => ({ ...l, batchNumber: String(v) === '' ? null : String(v) }) },
       { id: 'expiry', labelKey: p('lines.expiry'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.expiryText, set: (l, v) => ({ ...l, expiryText: String(v) }) },

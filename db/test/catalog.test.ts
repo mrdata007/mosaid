@@ -181,4 +181,30 @@ describe('composite foreign keys and uniqueness', () => {
   it('nobody deletes catalog rows (no DELETE grant)', async () => {
     await expect(t.asUser(ctx(A, 'owner'), (q) => q('DELETE FROM items'))).rejects.toThrow(/permission denied/);
   });
+
+  it('a newly created company gets default warehouse "Entrepôt principal" and scrap location "Rebut", idempotently (BUG-011, BUG-013)', async () => {
+    const fresh = await seedCompany(t, 'Atelier Neuf');
+    const locs = await t.asAdmin((q) =>
+      q<{ kind: string; name: string; is_default: boolean; active: boolean }>(
+        'SELECT kind::text, name, is_default, active FROM locations WHERE company_id = $1 ORDER BY is_default DESC, kind::text',
+        [fresh.companyId],
+      ),
+    );
+    expect(locs).toEqual([
+      { kind: 'warehouse', name: 'Entrepôt principal', is_default: true, active: true },
+      { kind: 'damaged', name: 'Rebut', is_default: false, active: true },
+    ]);
+    // Idempotent: existing custom names in A ("Dépôt", "Abîmé") are untouched by re-running the seed
+    await t.asAdmin((q) => q('SELECT app._seed_default_locations($1)', [A.companyId]));
+    const aLocs = await t.asAdmin((q) =>
+      q<{ kind: string; name: string; is_default: boolean }>(
+        `SELECT kind::text, name, is_default FROM locations WHERE company_id = $1 AND (is_default OR kind = 'damaged') ORDER BY is_default DESC, kind::text`,
+        [A.companyId],
+      ),
+    );
+    expect(aLocs).toEqual([
+      { kind: 'warehouse', name: 'Dépôt', is_default: true },
+      { kind: 'damaged', name: 'Abîmé', is_default: false },
+    ]);
+  });
 });

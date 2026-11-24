@@ -362,4 +362,26 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
     await expect(t.asUser(bAdmin, (q) => q(`SELECT app.cancel_receipt($1, 'x')`, [r]))).rejects.toThrow('not_found');
     await expect(t.asUser(bAdmin, (q) => q('SELECT * FROM app.po_remaining($1)', [r]))).rejects.toThrow('not_found');
   });
+
+  it('update_receipt_draft with location_id null keeps active default warehouse; posting with no active default raises no_default_location (BUG-036)', async () => {
+    const c = await fresh();
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 2 }]);
+    await updateDraft(c.as('admin'), r, { location_id: null }, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 2, line_total_centimes: 2000, vat_centimes: 400 }]);
+    const loc = await t.asAdmin((q) => q<{ loc: string | null }>('SELECT location_id::text AS loc FROM receipts WHERE id = $1', [r]));
+    expect(loc[0]!.loc).toBe(c.cat.warehouse);
+
+    // Deactivate default warehouse and clear receipt location -> posting raises no_default_location (not invalid_event)
+    await t.asAdmin(async (q) => {
+      await q('UPDATE locations SET active = false WHERE company_id = $1 AND is_default', [c.co.companyId]);
+      await q('UPDATE receipts SET location_id = NULL WHERE id = $1', [r]);
+    });
+    await expect(postReceipt(c.as('admin'), r)).rejects.toThrow('no_default_location');
+  });
+
+  it('granting purchases.manage to a custom stock keeper role includes purchases.draft so it can draft receipts (BUG-015)', async () => {
+    const c = await fresh();
+    const roleId = await val<string>(c.as('owner'), `SELECT app.create_role('Magasinier personnalisé')::text AS v`);
+    const finalCodes = await val<string[]>(c.as('owner'), `SELECT app.set_role_permissions($1, ARRAY['purchases.manage', 'purchases.post']) AS v`, [roleId]);
+    expect(finalCodes).toContain('purchases.draft');
+  });
 });
