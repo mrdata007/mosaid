@@ -187,7 +187,7 @@ describe('BUG-046 / Top-10 #10: Quote line discount (Rem.%) preserved without fo
     const direct = await val<string>(owner, 'SELECT app.create_sales_order($1, $2::jsonb) AS v', [partners.customer,
       JSON.stringify([{ ...lines[0], price_source: 'manual' }, lines[1]])]);
     expect(await t.db.query('SELECT price_source, discount_bp FROM sales_order_lines WHERE sales_order_id = $1 ORDER BY position', [direct]))
-      .toEqual([{ price_source: 'manual', discount_bp: 1000 }, { price_source: 'catalog', discount_bp: 500 }]);
+      .toEqual([{ price_source: 'manual', discount_bp: 1000 }, { price_source: 'manual', discount_bp: 500 }]);
 
     const qId = await val<string>(owner, 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [partners.customer, JSON.stringify(lines)]);
 

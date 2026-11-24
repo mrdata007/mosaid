@@ -36,11 +36,11 @@ const VIEWS: ViewRenderers = {
 const SELLER = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view', 'catalog.edit'];
 const ADMIN = [...SELLER, 'pricelists.manage'];
 
-function renderAt(path: string, permissions = SELLER, ownLimitBp?: number) {
-  const sales = salesServer();
+function renderAt(path: string, permissions = SELLER, ownLimitBp?: number, seed: ReturnType<typeof demoQuote>[] = [], companyPricesIncludeVat = false) {
+  const sales = salesServer(seed);
   const create = sales.entries.find((e) => e.op === quotesCreate)!;
   const update = sales.entries.find((e) => e.op === quotesUpdate)!;
-  const ws = wholesaleServer({ create, update }, ownLimitBp === undefined ? {} : { ownLimitBp });
+  const ws = wholesaleServer({ create, update }, { ownLimitBp, companyPricesIncludeVat });
   const transport = fixtureTransport([fixture(mePermissions, permissions), ...ws.entries, ...sales.entries.filter((e) => e.op !== itemsList && !ws.entries.some((w) => w.op === e.op)), ...productsServer().entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
@@ -300,6 +300,30 @@ describe('screens', () => {
     expect(sales.quotes.get(id)).toMatchObject({ htCentimes: 10 * expected.unitPriceCentimes, lines: [expected] });
     expect(calls('prices.for_line').filter(c =>
       (c.input as { lines: { qty: number }[] }).lines[0]?.qty === 10)).toHaveLength(1);
+  });
+
+  it.each([false, true])('saves ten units in the reopened quote’s VAT mode while the company uses the opposite mode (TTC = %s)', async inclusive => {
+    const quote = demoQuote('draft');
+    const price = inclusive ? 12000 : 10000;
+    const first = { ...quote.lines[0]!, qty: '1.000', unitPriceCentimes: price, listPriceCentimes: price, priceSource: 'catalog' as const,
+      htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const saved = { ...quote, pricesIncludeVat: inclusive, lines: [first], htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const { user, transport, calls, sales } = renderAt('/a/ventes/devis/' + quote.id, SELLER, 10000, [saved], !inclusive);
+    const delayed = delayPriceResponse(transport);
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '10');
+    expect(await delayed.proposal).toMatchObject({ data: { lines: [{ priceCentimes: inclusive ? 10800 : 9000 }] } });
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(calls('quotes.update')).toHaveLength(0);
+    delayed.release();
+    await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({
+      pricesIncludeVat: inclusive, htCentimes: 90000, vatCentimes: 18000, ttcCentimes: 108000,
+      lines: [{ qty: '10.000', priceSource: 'rule', priceRuleId: RULE_ID, discountBp: 1000 }],
+    }));
+    expect(calls('prices.for_line').map(c => c.input)).toEqual([
+      expect.objectContaining({ pricesIncludeVat: inclusive, lines: [expect.objectContaining({ qty: 10 })] }),
+    ]);
   });
 
   it('applies the pending proposal to its line when a preceding line is removed', async () => {

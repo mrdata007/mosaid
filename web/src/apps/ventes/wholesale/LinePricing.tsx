@@ -17,6 +17,7 @@ import './wholesale.css';
 const k = (s: string) => `ventes:wholesale.${s}` as LabelKey;
 
 export interface PricedDraft<L extends PricedLine> {
+  pricesIncludeVat?: boolean;
   customer: Option | null;
   lines: L[];
 }
@@ -47,7 +48,7 @@ export function LinePricing<L extends PricedLine & { key: string }, D extends Pr
     setState({ kind: 'loading' });
     // a short pause: typing a quantity "12" asks once, not for "1" then "12"
     const timer = setTimeout(() => {
-      fetchQuotePrices(client, customerId, changed)
+      fetchQuotePrices(client, customerId, changed, draft.pricesIncludeVat)
         .then((r) => {
           if (gone) return;
           setMaxBp(r.maxDiscountBp);
@@ -69,7 +70,7 @@ export function LinePricing<L extends PricedLine & { key: string }, D extends Pr
     };
     // asked again only when the set of (customer, item, unit, qty) to price changes, or on Réessayer
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted, retry]);
+  }, [wanted, draft.pricesIncludeVat, retry]);
 
   if (!canSee) return null;
   const hasLines = draft.lines.some((l) => l.item);

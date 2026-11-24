@@ -49,6 +49,7 @@ export interface LineDraft extends PricedLine {
 }
 
 export interface QuoteDraft {
+  pricesIncludeVat?: boolean;
   customer: Option | null;
   validUntil: string | null;
   lines: LineDraft[];
@@ -169,6 +170,7 @@ export function useItemName(id: string | null): string {
 function toDraft(rec: Quote | null): QuoteDraft {
   if (!rec) return { customer: null, validUntil: null, lines: [], project: null };
   return {
+    pricesIncludeVat: rec.pricesIncludeVat,
     customer: { value: rec.customerId, label: rec.customerName },
     project: rec.projectId ? { value: rec.projectId, label: '' } : null,
     validUntil: rec.validUntil,
@@ -208,7 +210,7 @@ async function linesInput(client: ApiClient, draft: QuoteDraft) {
   const lines = [...draft.lines];
   const pending = lines.flatMap((line, i) => needsProposal(customerId, line) ? [i] : []);
   if (pending.length) {
-    const answer = await fetchQuotePrices(client, customerId, pending.map(i => lines[i]!));
+    const answer = await fetchQuotePrices(client, customerId, pending.map(i => lines[i]!), draft.pricesIncludeVat);
     if (answer.lines.length !== pending.length) throw new ApiFailure(0, 'bad_answer');
     pending.forEach((index, i) => {
       const line = lines[index]!;
@@ -286,7 +288,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       return rec.id;
     } catch (e) {
       // GW2: under the proposal by more than the person's limit -> said with his maximum
-      throw await overLimit(client, e, d.customer?.value ?? null, lines);
+      throw await overLimit(client, e, d.customer?.value ?? null, lines, d.pricesIncludeVat);
     }
   },
   saveErrorText: overLimitText,

@@ -27,6 +27,8 @@ export const SalesLineInput = z.strictObject({
  * (nothing saved; lines unchanged on a quote edit are not judged again). Free-text lines are never limited.
  */
 export const QuoteLineInput = SalesLineInput.extend({
+  /** An omitted item price uses the catalogue in the document's VAT mode. An unlabelled explicit price is manual. */
+  unitPriceCentimes: SalesLineInput.shape.unitPriceCentimes.optional(),
   priceSource: SalesPriceSource.optional(),
   listPriceCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable().optional(),
   discountBp: z.number().int().min(0).max(10000).nullable().optional(),

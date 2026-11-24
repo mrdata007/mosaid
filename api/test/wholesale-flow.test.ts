@@ -213,16 +213,16 @@ describe('G2 price lists and the price of a line', () => {
     });
     // ventes (not a price-list editor, Verdict F2) is refused the write ops
     expect((await call('price_lists.save', tok(L, 'ventes'), { name: 'Non' })).status).toBe(403);
-    // a line without the keys answers nulls
+    // An explicit price without a source is manual, including a free-text line.
     const { id: plain } = await data<{ id: string }>('quotes.create', tok(L, 'owner'), {
       customerId: customer,
       lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 500, vatRateBp: 2000 }],
     });
     expect((await data<{ lines: object[] }>('quotes.get', tok(L, 'owner'), { quoteId: plain })).lines[0]).toMatchObject({
-      listPriceCentimes: null,
+      listPriceCentimes: 500,
       discountBp: null,
       priceRuleId: null,
-      priceSource: 'catalog',
+      priceSource: 'manual',
     });
   });
 

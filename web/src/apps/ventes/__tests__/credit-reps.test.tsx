@@ -299,6 +299,8 @@ describe('reps on screen (fixtures)', () => {
     expect(calls('rep.quote_create')[0]!.input).toMatchObject({ customerId: REP_CUSTOMERS[0]!.id, lines: [{ itemId: TABLE.id, qty: 2, unitPriceCentimes: 10_000 }] });
     expect(calls('rep.quote_submit')).toHaveLength(1);
     expect(credit.quotes[0]!.submittedAt).not.toBeNull();
+    // The reopened rep quote prices its lines in the stored VAT mode.
+    await waitFor(() => expect(calls('prices.for_line').some(c => (c.input as { pricesIncludeVat?: boolean }).pricesIncludeVat === false)).toBe(true));
     // the office ops are never called by the rep's screen
     expect(calls('customers.list')).toHaveLength(0);
     expect(calls('customers.exposure')).toHaveLength(0);

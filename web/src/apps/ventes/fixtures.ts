@@ -128,6 +128,8 @@ export function quotesFixture(all = demoQuotes()): FixtureEntry {
 
 type Quote = NonNullable<OpOutput<typeof quotesGet>>;
 type Line = Quote['lines'][number];
+type QuoteInputLine = OpInput<typeof quotesCreate>['lines'][number];
+export const hasUnitPrice = (l: QuoteInputLine): l is QuoteInputLine & { unitPriceCentimes: number } => l.unitPriceCentimes !== undefined;
 
 export const DEMO_CUSTOMERS = CUSTOMERS.map((name, i) => ({ id: uuid(500 + i), name }));
 export const DEMO_ITEMS = [
@@ -146,9 +148,10 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
   let next = 900;
   let number = 1000;
   let orders = 200;
-  const lineOf = (l: z.output<typeof quotesCreate.input>['lines'][number], i: number): Line => {
-    const ht = Math.round(l.qty * l.unitPriceCentimes);
-    const vat = Math.round((ht * l.vatRateBp) / 10000);
+  const lineOf = (l: QuoteInputLine & { unitPriceCentimes: number }, i: number, inclusive: boolean): Line => {
+    const amount = Math.round(l.qty * l.unitPriceCentimes);
+    const ht = inclusive ? Math.round(amount * 10000 / (10000 + l.vatRateBp)) : amount;
+    const vat = inclusive ? amount - ht : Math.round((ht * l.vatRateBp) / 10000);
     const item = DEMO_ITEMS.find((x) => x.id === l.itemId);
     return {
       position: i + 1,
@@ -160,7 +163,7 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
       listPriceCentimes: l.listPriceCentimes ?? null,
       discountBp: l.discountBp ?? null,
       priceRuleId: l.priceRuleId ?? null,
-      priceSource: l.priceSource ?? 'catalog',
+      priceSource: l.priceSource ?? 'manual',
       vatRateBp: l.vatRateBp,
       htCentimes: ht,
       vatCentimes: vat,
@@ -178,7 +181,9 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
   const cancelled = new Set<string>();
   const entries: FixtureEntry[] = [
     fixture(quotesGet, (i) => quotes.get(i.quoteId) ?? null),
-    fixture(quotesCreate, (i) => {
+    { op: quotesCreate, answer: (input) => {
+      const i = input as OpInput<typeof quotesCreate>;
+      if (!i.lines.every(hasUnitPrice)) return { status: 400, body: { code: 'price_required' } };
       const c = DEMO_CUSTOMERS.find((x) => x.id === i.customerId)!;
       const id = uuid(next++);
       quotes.set(
@@ -202,17 +207,18 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
           orderId: null,
           orderDisplayNumber: null,
           cancelledAt: null,
-          lines: i.lines.map(lineOf),
+          lines: i.lines.map((l, n) => lineOf(l, n, false)),
         }),
       );
-      return { id };
-    }),
+      return { status: 200, body: { data: { id } } };
+    } },
     { op: quotesUpdate, answer: (input) => {
       const i = input as z.output<typeof quotesUpdate.input>;
       const q = quotes.get(i.quoteId);
       if (!q) return notFound;
       if (q.status !== 'draft') return conflict;
-      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines.map(lineOf) }));
+      if (!i.lines.every(hasUnitPrice)) return { status: 400, body: { code: 'price_required' } };
+      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines.map((l, n) => lineOf(l, n, q.pricesIncludeVat)) }));
       return { status: 200, body: { data: { ok: true } } };
     } },
     { op: quotesSend, answer: (input) => {

@@ -91,8 +91,8 @@ export function linesToPrice(customerId: string | null, lines: readonly PricedLi
 type Prices = OpOutput<typeof pricesForLine>;
 const inFlight = new WeakMap<ApiClient, Map<string, Promise<Prices>>>();
 
-export function fetchQuotePrices(client: ApiClient, customerId: string | null, changed: readonly PricedLine[]): Promise<Prices> {
-  const input = { customerId, date: null, lines: changed.map(l => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! })) };
+export function fetchQuotePrices(client: ApiClient, customerId: string | null, changed: readonly PricedLine[], pricesIncludeVat?: boolean): Promise<Prices> {
+  const input = { customerId, date: null, pricesIncludeVat, lines: changed.map(l => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! })) };
   const key = JSON.stringify(input);
   const requests = inFlight.get(client) ?? new Map<string, Promise<Prices>>();
   const existing = requests.get(key);

@@ -209,7 +209,7 @@ export const WHOLESALE_ENTRIES = [
     guard: { permission: 'sale_prices.view' },
     map: (rows) => col(rows, 'v') as never,
   }),
-  // $1 customer (null = none), $2 date (null = today), $3 lines json [{itemId, unitId, qty}].
+  // $1 customer (null = none), $2 date (null = today), $3 lines json [{itemId, unitId, qty}], $4 document VAT mode (null = current).
   registerOp(pricesForLine, {
     sql: `WITH g AS (SELECT app.require_permission('sale_prices.view') AS ok),
           l AS (
@@ -220,9 +220,7 @@ export const WHOLESALE_ENTRIES = [
             SELECT l.ord, l.item_id, l.qty,
                    coalesce(l.unit_id, (SELECT i.base_unit_id FROM public.items i
                                          WHERE i.company_id = app.current_company_id() AND i.id = l.item_id)) AS unit_id,
-                   -- 0424: Atelier has no price list module: the item's own sale price only
-                   CASE WHEN app.company_plan_tier() = 'atelier' THEN app.price_base_for(l.item_id, l.unit_id, l.qty)
-                        ELSE app.price_for($1::uuid, l.item_id, l.unit_id, l.qty, $2::date) END AS p
+                   app.sales_line_proposal($1::uuid, l.item_id, l.unit_id, l.qty, $2::date, $4::boolean) AS p
               FROM l, g
           )
           SELECT g.ok IS NULL AS checked, app.my_max_discount_bp() AS max_bp,
@@ -235,7 +233,7 @@ export const WHOLESALE_ENTRIES = [
                          ORDER BY a.ord)
                     FROM a) AS lines
             FROM g`,
-    params: (i) => [i.customerId, i.date, JSON.stringify(i.lines)],
+    params: (i) => [i.customerId, i.date, JSON.stringify(i.lines), i.pricesIncludeVat ?? null],
     guard: { permission: 'sale_prices.view' },
     map: (rows) => ({ maxDiscountBp: int(col(rows, 'max_bp') ?? 0), lines: (col(rows, 'lines') ?? []) as never }),
   }),

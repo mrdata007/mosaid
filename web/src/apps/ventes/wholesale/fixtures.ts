@@ -53,6 +53,7 @@ type QuoteIn = OpInput<typeof quotesCreate>['lines'][number];
 export interface WholesaleOptions {
   /** The caller's own limit (bp; 10000 = owner). Default: the ventes role's. */
   ownLimitBp?: number;
+  companyPricesIncludeVat?: boolean;
 }
 
 export function wholesaleServer(delegate: { create: FixtureEntry; update: FixtureEntry }, opts: WholesaleOptions = {}) {
@@ -106,7 +107,7 @@ export function wholesaleServer(delegate: { create: FixtureEntry; update: Fixtur
   const overLimit = (customerId: string | null, lines: QuoteIn[]) => {
     const limit = myLimit();
     return lines.some((l) => {
-      if (!l.itemId || limit >= 10000) return false;
+      if (!l.itemId || l.unitPriceCentimes === undefined || limit >= 10000) return false;
       const p = propose(customerId, l.itemId, l.unitId ?? null, l.qty).priceCentimes;
       return p !== null && l.unitPriceCentimes * 10000 < p * (10000 - limit);
     });
@@ -216,7 +217,15 @@ export function wholesaleServer(delegate: { create: FixtureEntry; update: Fixtur
       return { ok: true as const };
     }),
     fixture(customersSetPriceList, (i) => (customerList.set(i.customerId, i.priceListId), { ok: true as const })),
-    fixture(pricesForLine, (i) => ({ maxDiscountBp: myLimit(), lines: i.lines.map((l) => propose(i.customerId, l.itemId, l.unitId ?? null, l.qty)) })),
+    fixture(pricesForLine, (i) => ({
+      maxDiscountBp: myLimit(),
+      lines: i.lines.map(l => {
+        const p = propose(i.customerId, l.itemId, l.unitId ?? null, l.qty);
+        if (!(i.pricesIncludeVat ?? opts.companyPricesIncludeVat)) return p;
+        const inclusive = (v: number | null) => v === null ? null : Math.round(v * (10000 + p.vatRateBp) / 10000);
+        return { ...p, priceCentimes: inclusive(p.priceCentimes), listPriceCentimes: inclusive(p.listPriceCentimes) };
+      }),
+    })),
     fixture(discountLimitsList, () => ({ roles: roles.map((r) => ({ ...r })), people: people.map((p) => ({ ...p, effectiveBp: effective(p) })) })),
     {
       op: discountLimitsSet,

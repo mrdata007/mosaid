@@ -189,6 +189,7 @@ function ProductPicker({ onPick }: { onPick: (item: { id: string; name: string }
 }
 
 interface DraftProps {
+  pricesIncludeVat?: boolean;
   customerId: string;
   customerName: string;
   quoteId: string | null;
@@ -201,7 +202,7 @@ interface DraftProps {
   onDone: (text: string | null) => void;
 }
 
-function Draft({ customerId, customerName, quoteId, initial, editable, submitted, totals, onCreated, onDone: setDone }: DraftProps) {
+function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, editable, submitted, totals, onCreated, onDone: setDone }: DraftProps) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -216,7 +217,7 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
   const pending = useRef<{ key: string; id: string } | null>(null);
 
   const priced = lines.filter((l) => (parseQty(l.qty) ?? 0) > 0);
-  const prices = useOp(pricesForLine, { customerId, date: null, lines: priced.map((l) => ({ itemId: l.itemId, unitId: l.unitId, qty: parseQty(l.qty)! })) }, { enabled: priced.length > 0, keepPrevious: true });
+  const prices = useOp(pricesForLine, { customerId, date: null, pricesIncludeVat, lines: priced.map((l) => ({ itemId: l.itemId, unitId: l.unitId, qty: parseQty(l.qty)! })) }, { enabled: priced.length > 0, keepPrevious: true });
   const fresh = prices.data !== undefined && !prices.isPlaceholderData;
   // the server answers the lines in the order asked
   const proposals = new Map<string, Proposal>();
@@ -373,6 +374,7 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
   return (
     <Draft
       key={`${d.id}|${d.submittedAt ?? ''}|${d.ttcCentimes}`}
+      pricesIncludeVat={d.pricesIncludeVat}
       customerId={d.customerId}
       customerName={d.customerName}
       quoteId={d.id}

@@ -205,7 +205,7 @@ it.each([false, true])('stores both typed discounts and prints their list prices
   const created = await op<{id:string}>('quotes.create', owner, {customerId: customer, lines: [
     {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:12500, discountBp:2000, priceSource:'manual', vatRateBp:2000},
     {itemId:item, qty:1, unitPriceCentimes:12000, listPriceCentimes:15000, discountBp:2000, priceSource:'manual', vatRateBp:2000},
-    {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:10000, vatRateBp:2000},
+    {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:10000, priceSource:'catalog', vatRateBp:2000},
   ]});
   expect(created.status).toBe(200);
   const quoteId = created.body.data!.id;
@@ -233,4 +233,42 @@ it.each([false, true])('stores both typed discounts and prints their list prices
   expect(printed).toContain('125,00');
   expect(printed).toContain('150,00');
   expect(printed.match(/20 %/g)?.length).toBeGreaterThanOrEqual(2);
+});
+
+it.each([false, true])('reprices a saved quote in its original VAT mode (TTC = %s) after the company switches', async (inclusive) => {
+  const owner = tok(L, 'owner');
+  const customerId = L.p.customer;
+  const call = async <T,>(name: string, payload: object) => {
+    const res = await op<T>(name, owner, payload);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return res.body.data!;
+  };
+  const setVat = (mode: boolean) => t.asUser(L.as('owner'), q => q('SELECT app.set_company_prices_include_vat($1)', [mode]));
+  await setVat(false);
+  const { id: itemId } = await call<{ id: string }>('items.save', {
+    name: 'Catalogue ' + (inclusive ? 'TTC' : 'HT'), baseUnitId: L.cat.piece, salePriceCentimes: 10000, saleVatRateBp: 2000,
+  });
+  const { id: priceListId } = await call<{ id: string }>('price_lists.save', { name: 'Grossiste ' + inclusive, isDefault: true });
+  const { id: rule } = await call<{ id: string }>('price_list_rules.save', { priceListId, itemId, minQty: 10, discountBp: 1000 });
+  await setVat(inclusive);
+  const { id: quoteId } = await call<{ id: string }>('quotes.create', { customerId, lines: [{ itemId, qty: 1, vatRateBp: 2000 }] });
+  await setVat(!inclusive);
+  const saved = await call<{ pricesIncludeVat: boolean }>('quotes.get', { quoteId });
+  expect(saved).toMatchObject({ pricesIncludeVat: inclusive, htCentimes: 10000, ttcCentimes: 12000,
+    lines: [{ unitPriceCentimes: inclusive ? 12000 : 10000, priceSource: 'catalog' }] });
+  const request = { customerId, lines: [{ itemId, qty: 10 }] };
+  const current = await call('prices.for_line', request);
+  expect(current).toMatchObject({ lines: [{ priceCentimes: inclusive ? 9000 : 10800, priceRuleId: rule }] });
+  const answer = await call<{ lines: { priceCentimes: number; listPriceCentimes: number; priceRuleId: string; discountBp: number }[] }>(
+    'prices.for_line', { ...request, pricesIncludeVat: saved.pricesIncludeVat });
+  const p = answer.lines[0]!;
+  expect(p).toMatchObject({ priceCentimes: inclusive ? 10800 : 9000, priceRuleId: rule, discountBp: 1000 });
+  await call('quotes.update', { quoteId, lines: [{ itemId, qty: 10, vatRateBp: 2000, unitPriceCentimes: p.priceCentimes,
+    listPriceCentimes: p.listPriceCentimes, priceRuleId: p.priceRuleId, discountBp: p.discountBp, priceSource: 'rule' }] });
+  const totals = { htCentimes: 90000, vatCentimes: 18000, ttcCentimes: 108000 };
+  const line = { ...totals, priceSource: 'rule', priceRuleId: rule, discountBp: 1000, unitPriceCentimes: p.priceCentimes };
+  expect(await call('quotes.get', { quoteId })).toMatchObject({ ...totals, pricesIncludeVat: inclusive, lines: [line] });
+  if (inclusive) await call('quotes.send', { quoteId });
+  const { orderId } = await call<{ orderId: string }>(inclusive ? 'quotes.accept' : 'quotes.confirm', { quoteId });
+  expect(await call('orders.get', { orderId })).toMatchObject({ ...totals, lines: [line] });
 });
