@@ -309,9 +309,11 @@
       "qty": "Quantité",
       "total": "Hors taxes",
       "rate": "Taxes",
-      "vat": "TVA"
+      "vat": "TVA",
+      "ttc": "Total TTC"
     },
     "totals": {
+      "ht": "Montant hors taxes :",
       "vat": "TVA :",
       "total": "Total :",
       "paidOn": "Payé le {{date}}",

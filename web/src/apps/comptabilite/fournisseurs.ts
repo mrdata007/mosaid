@@ -121,9 +121,12 @@ export interface BillLine {
   key: string;
   description: string;
   qty: string;
+  /** Hors taxes (HT) as typed by the user; stored as TTC (HT + VAT) in bills.propose / bills.update. */
   total: string;
   vatRateBp: string | null;
   vat: string;
+  /** True when the user manually typed/overrode the line VAT amount (rounding adjustment). */
+  vatManual?: boolean;
   /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
   itemId?: string | null;
   /** B1: every line of a bill that has item lines is read-only (a mixed bill is refused as a whole on save). */
@@ -145,6 +148,39 @@ export interface BillDraft {
 let lineSeq = 0;
 const money = (c: number | null) => (c === null ? '' : moneyInput(c));
 
+/** Compute line VAT in centimes from HT centimes and basis-point rate (e.g. 2000 = 20 %). */
+export function computeLineVat(htCentimes: number, rateBp: number): number {
+  return Math.round((htCentimes * rateBp) / 10_000);
+}
+
+/** Per-line TTC centimes from the draft's HT ("Hors taxes") and VAT inputs (null when HT is missing). */
+export function lineTtcCentimes(l: Pick<BillLine, 'total' | 'vat' | 'vatRateBp'>): number | null {
+  const ht = parseMoney(l.total);
+  if (ht === null) return null;
+  const parsedVat = parseMoney(l.vat);
+  const vat = parsedVat !== null ? parsedVat : l.vatRateBp !== null && l.vatRateBp !== '' ? computeLineVat(ht, Number(l.vatRateBp)) : 0;
+  return ht + vat;
+}
+
+/** Sum HT, VAT, and TTC across draft lines that carry an HT amount. */
+export function billLinesSummary(lines: readonly BillLine[]): { htCentimes: number; vatCentimes: number; ttcCentimes: number; hasVat: boolean } | null {
+  let any = false;
+  let hasVat = false;
+  let htSum = 0;
+  let vatSum = 0;
+  for (const l of lines) {
+    const ht = parseMoney(l.total);
+    if (ht === null) continue;
+    any = true;
+    const parsedVat = parseMoney(l.vat);
+    const vat = parsedVat !== null ? parsedVat : l.vatRateBp !== null && l.vatRateBp !== '' ? computeLineVat(ht, Number(l.vatRateBp)) : 0;
+    if (parsedVat !== null || (l.vatRateBp !== null && l.vatRateBp !== '')) hasVat = true;
+    htSum += ht;
+    vatSum += vat;
+  }
+  return any ? { htCentimes: htSum, vatCentimes: vatSum, ttcCentimes: htSum + vatSum, hasVat } : null;
+}
+
 export function billDraft(rec: Bill | null, seed: () => string = () => crypto.randomUUID()): BillDraft {
   return {
     seed: rec ? rec.id : seed(),
@@ -154,33 +190,42 @@ export function billDraft(rec: Bill | null, seed: () => string = () => crypto.ra
     dueDate: rec?.dueDate ?? null,
     total: money(rec?.totalCentimes ?? null),
     vat: money(rec?.vatCentimes ?? null),
-    lines: (rec?.lines ?? []).map((l) => ({
-      key: `${rec!.id}-${l.position}`,
-      description: l.description ?? '',
-      qty: l.qty === null ? '' : qtyInput(l.qty),
-      total: money(l.lineTotalCentimes),
-      vatRateBp: l.vatRateBp === null ? null : String(l.vatRateBp),
-      vat: money(l.vatCentimes),
-      itemId: l.itemId,
-      locked: rec!.lines.some((x) => x.itemId !== null),
-    })),
+    lines: (rec?.lines ?? []).map((l) => {
+      // Server stores TTC in lineTotalCentimes; display HT (= TTC - VAT) in the "Hors taxes" column.
+      const ht = l.lineTotalCentimes === null ? null : l.lineTotalCentimes - (l.vatCentimes ?? 0);
+      return {
+        key: `${rec!.id}-${l.position}`,
+        description: l.description ?? '',
+        qty: l.qty === null ? '' : qtyInput(l.qty),
+        total: money(ht),
+        vatRateBp: l.vatRateBp === null ? null : String(l.vatRateBp),
+        vat: money(l.vatCentimes),
+        itemId: l.itemId,
+        locked: rec!.lines.some((x) => x.itemId !== null),
+      };
+    }),
   };
 }
 
 const opt = <T>(v: T | null | undefined) => (v === null || v === undefined ? {} : v);
 
-/** The lines as bills.propose / bills.update take them: only what was typed (a missing figure stays missing). */
+/**
+ * The lines as bills.propose / bills.update take them: the form's "Hors taxes" input holds HT,
+ * while the DB/API expects TTC in `lineTotalCentimes` (= HT + VAT).
+ */
 export function billLinesInput(lines: BillLine[]) {
   return lines
     .filter((l) => l.description.trim() || l.total.trim())
     .map((l) => {
       const qty = parseQty(l.qty);
-      const total = parseMoney(l.total);
-      const vat = parseMoney(l.vat);
+      const ht = parseMoney(l.total);
+      const parsedVat = parseMoney(l.vat);
+      const vat = parsedVat !== null ? parsedVat : ht !== null && l.vatRateBp !== null && l.vatRateBp !== '' ? computeLineVat(ht, Number(l.vatRateBp)) : null;
+      const ttc = ht !== null ? ht + (vat ?? 0) : null;
       return {
         ...(l.description.trim() ? { description: l.description.trim() } : {}),
         ...(qty !== null && qty > 0 ? { qty } : {}),
-        ...(total !== null ? { lineTotalCentimes: total } : {}),
+        ...(ttc !== null ? { lineTotalCentimes: ttc } : {}),
         ...(vat !== null ? { vatCentimes: vat } : {}),
         ...opt(l.vatRateBp ? { vatRateBp: Number(l.vatRateBp) } : null),
       };
@@ -188,13 +233,16 @@ export function billLinesInput(lines: BillLine[]) {
 }
 
 export function billHeaderInput(d: BillDraft) {
+  const sum = billLinesSummary(d.lines);
+  const typedTotal = parseMoney(d.total);
+  const typedVat = parseMoney(d.vat);
   return {
     supplierId: d.supplier!.value,
     supplierRef: d.supplierRef.trim() || null,
     invoiceDate: d.invoiceDate,
     dueDate: d.dueDate,
-    totalCentimes: parseMoney(d.total),
-    vatCentimes: parseMoney(d.vat),
+    totalCentimes: typedTotal !== null ? typedTotal : (sum?.ttcCentimes ?? null),
+    vatCentimes: typedVat !== null ? typedVat : sum?.hasVat ? sum.vatCentimes : null,
     correctsId: null,
   };
 }
@@ -275,14 +323,14 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
 export function billBanner(r: Bill): { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null {
   const c = r.fileCheck;
   const t = (key: string, v: Record<string, string> = {}) => i18n.t(`bills.banner.${key}` as 'bills.banner.sansPiece', { ns: 'compta', ...v });
-  if (r.madeWithoutFile && c?.status === 'approved' && c.matchesCurrent) {
+  if (r.withoutFile && c?.status === 'approved' && c.matchesCurrent) {
     // Ali: the owner's own approval stays visible
     if (c.selfApproved) return { tone: 'warning', labelKey: b('banner.selfApproved'), text: t('selfApproved', { name: c.decidedByName ?? '' }) };
     return { tone: 'success', labelKey: b('banner.approved'), text: t('approved', { name: c.decidedByName ?? '' }) };
   }
   if (r.status !== 'proposed' && r.status !== 'needs_check') return r.withoutFile ? { tone: 'warning', labelKey: b('banner.sansPieceDone') } : null;
   if (r.status === 'needs_check' && r.checkReason) return { tone: 'warning', labelKey: b('banner.needsCheck'), text: t('needsCheck', { reason: r.checkReason }) };
-  if (!r.madeWithoutFile) return null;
+  if (!r.withoutFile) return null;
   if (c && !c.matchesCurrent) return { tone: 'warning', labelKey: b('banner.changed') };
   if (c?.status === 'waiting') return { tone: 'info', labelKey: b('banner.waiting'), text: t('waiting', { name: c.requestedByName ?? '' }) };
   if (c?.status === 'rejected') return { tone: 'danger', labelKey: b('banner.rejected') };
@@ -335,8 +383,8 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (!r) return [];
   const open = r.status === 'proposed' || r.status === 'needs_check';
   if (open) {
-    // a bill made without a file needs the Checker for its current content (also after a file is attached)
-    const ask = r.madeWithoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
+    // Only bills currently without a file need the Checker; attaching a scan clears the gate (BUG-033).
+    const ask = r.withoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
     return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
   }
   if (r.status === 'confirmed') {
@@ -449,19 +497,70 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       columns: [
         { id: 'description', labelKey: b('line.description'), widget: 'char', get: (l) => l.description, set: (l, v) => editLine(l, { description: String(v ?? '') }) },
         { id: 'qty', labelKey: b('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => editLine(l, { qty: String(v ?? '') }) },
-        { id: 'total', labelKey: b('line.total'), widget: 'money', width: 120, get: (l) => l.total, set: (l, v) => editLine(l, { total: String(v ?? '') }) },
-        { id: 'rate', labelKey: b('line.rate'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => editLine(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
-        { id: 'vat', labelKey: b('line.vat'), widget: 'money', width: 106, get: (l) => l.vat, set: (l, v) => editLine(l, { vat: String(v ?? '') }) },
+        {
+          id: 'total',
+          labelKey: b('line.total'),
+          widget: 'money',
+          width: 120,
+          get: (l) => l.total,
+          set: (l, v) => {
+            const nextTotal = String(v ?? '');
+            if (l.vatManual) return editLine(l, { total: nextTotal });
+            const ht = parseMoney(nextTotal);
+            const nextVat =
+              ht !== null && l.vatRateBp !== null && l.vatRateBp !== ''
+                ? money(computeLineVat(ht, Number(l.vatRateBp)))
+                : nextTotal.trim() === ''
+                  ? ''
+                  : l.vat;
+            return editLine(l, { total: nextTotal, vat: nextVat });
+          },
+        },
+        {
+          id: 'rate',
+          labelKey: b('line.rate'),
+          widget: 'selection',
+          width: 126,
+          get: (l) => l.vatRateBp,
+          set: (l, v) => {
+            const nextRate = (v as string | null) ?? null;
+            const ht = parseMoney(l.total);
+            const nextVat = nextRate !== null && nextRate !== '' && ht !== null ? money(computeLineVat(ht, Number(nextRate))) : '';
+            return editLine(l, { vatRateBp: nextRate, vat: nextVat, vatManual: false });
+          },
+          useOptions: useVatOptions,
+        },
+        {
+          id: 'vat',
+          labelKey: b('line.vat'),
+          widget: 'money',
+          width: 106,
+          get: (l) => l.vat,
+          set: (l, v) => {
+            const nextVat = String(v ?? '');
+            return editLine(l, { vat: nextVat, vatManual: nextVat.trim() !== '' });
+          },
+        },
+        { id: 'ttc', labelKey: b('line.ttc'), widget: 'amount', width: 112, get: (l) => lineTtcCentimes(l) },
       ],
     },
-    // as printed on the bill (the server's, never recomputed), then the payments and what is still owed
-    totals(r) {
-      if (!r) return [];
+    // Live HT / TVA / TTC summary on new & open drafts (falling back to printed server totals), then payments and due
+    totals(r, d) {
       const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[] = [];
-      if (r.vatCentimes !== null) rows.push({ labelKey: b('totals.vat'), centimes: r.vatCentimes });
-      if (r.totalCentimes !== null) rows.push({ labelKey: b('totals.total'), centimes: r.totalCentimes, big: true });
-      for (const p of r.payments.filter((x) => !x.released)) rows.push({ labelKey: b('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('bills.totals.paidOn', { ns: 'compta', date: formatDateValue(p.paidOn) }) });
-      if (r.status === 'confirmed' && r.openCentimes !== null) rows.push({ labelKey: b('totals.due'), centimes: r.openCentimes, due: true });
+      const editable = r === null || r.status === 'proposed' || r.status === 'needs_check';
+      const lineSum = editable && d ? billLinesSummary(d.lines) : null;
+      const typedTotal = editable && d ? parseMoney(d.total) : null;
+      const typedVat = editable && d ? parseMoney(d.vat) : null;
+      const ttc = lineSum ? lineSum.ttcCentimes : typedTotal !== null ? typedTotal : (r?.totalCentimes ?? null);
+      const vat = lineSum && lineSum.hasVat ? lineSum.vatCentimes : typedVat !== null ? typedVat : (r?.vatCentimes ?? null);
+      const ht = lineSum ? lineSum.htCentimes : ttc !== null && vat !== null ? ttc - vat : null;
+      if (ht !== null) rows.push({ labelKey: b('totals.ht'), centimes: ht });
+      if (vat !== null) rows.push({ labelKey: b('totals.vat'), centimes: vat });
+      if (ttc !== null) rows.push({ labelKey: b('totals.total'), centimes: ttc, big: true });
+      if (r) {
+        for (const p of r.payments.filter((x) => !x.released)) rows.push({ labelKey: b('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('bills.totals.paidOn', { ns: 'compta', date: formatDateValue(p.paidOn) }) });
+        if (r.status === 'confirmed' && r.openCentimes !== null) rows.push({ labelKey: b('totals.due'), centimes: r.openCentimes, due: true });
+      }
       return rows;
     },
   };

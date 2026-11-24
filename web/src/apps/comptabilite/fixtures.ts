@@ -205,7 +205,7 @@ function bill(n: number, p: Partial<DemoBill> & Pick<DemoBill, 'status'>): DemoB
     lines:
       total === null
         ? [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: null, vatCentimes: null, vatRateBp: 2000 }]
-        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total - (vat ?? 0), vatCentimes: vat, vatRateBp: 2000 }],
+        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total, vatCentimes: vat, vatRateBp: 2000 }],
     ...p,
   };
 }
@@ -591,6 +591,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         attached.push(i.fileId);
         b.photoPath = `file:${i.fileId}`;
         b.withoutFile = false;
+        if (b.fileCheck?.status === 'waiting') b.fileCheck = null;
         return data({ id: b.id });
       },
     },
@@ -600,7 +601,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof billsRequestCheck>;
         const b = bills.get(i.billId);
         if (!b) return fail(404, 'not_found');
-        if (!b.madeWithoutFile) return fail(400, 'invalid_event');
+        if (!b.withoutFile) return fail(400, 'invalid_event');
         if (b.status !== 'proposed' && b.status !== 'needs_check') return fail(409, 'already_decided');
         if (b.fileCheck?.status === 'waiting' && b.fileCheck.matchesCurrent) return data({ checkId: b.fileCheck.checkId });
         b.fileCheck = { ...check('waiting'), checkId: id('8017', 10 + ++seq) };
@@ -616,7 +617,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
           const b = bills.get(i.billId);
           if (!b) return fail(404, 'not_found');
           if (b.status !== 'proposed') return fail(409, 'already_decided');
-          if (b.madeWithoutFile && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
+          if (b.withoutFile && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
           b.status = 'confirmed';
           b.number = 10 + seq;
           b.year = 2026;

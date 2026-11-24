@@ -174,17 +174,17 @@ describe('the Checker gate', () => {
     await expect(requestCheck(id)).rejects.toThrow('already_decided');
   });
 
-  it('a file attached before confirmation does NOT lift the gate (made without a file); the file is part of the approved content', async () => {
+  it('BUG-033: attaching a file before confirmation clears the without-file gate, supersedes waiting checks, and lets the bill confirm', async () => {
     const id = await propose(c.as('achats'), randomUUID(), null, header('G-7'), lines());
     const chk1 = await requestCheck(id);
-    await decide(chk1, true);
     await attach(id, await file(c));
     expect((await bill(id)).photo).not.toBeNull();
-    // Approved without the file -> the content changed -> a new approval is needed.
-    await expect(confirm(id)).rejects.toThrow('check_required');
-    const chk2 = await requestCheck(id);
-    expect(chk2).not.toBe(chk1);
-    await decide(chk2, true);
+    // Waiting check is superseded once a scan/PDF is attached
+    const st = await t.asAdmin((q) => q<{ s: string }>('SELECT status::text AS s FROM text_checks WHERE id = $1', [chk1]));
+    expect(st[0]!.s).toBe('superseded');
+    // Requesting a without-file check is now refused because the bill has a file
+    await expect(requestCheck(id)).rejects.toThrow('invalid_event');
+    // Confirming succeeds directly without check_required
     await confirm(id);
     expect((await bill(id)).status).toBe('confirmed');
   });
