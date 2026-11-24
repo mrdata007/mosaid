@@ -305,10 +305,10 @@ describe('first-use transactions and role scope', () => {
 
   it.skipIf(!process.env.TEST_DATABASE_URL).each([true, false])('a manager and first cash payment create the same till, manager first = %s', async (managerFirst) => {
     const company = await seedCompany(t, 'Cash race'), customer = (await seedPartners(t,company)).customer;
-    const manager = { who: as(company,'owner'), sql: "SELECT app.create_cash_register_once(gen_random_uuid(),'Caisse principale',NULL)", args: [] };
+    const manager = { who: as(company,'owner'), sql: "SELECT app.create_cash_register_once(gen_random_uuid(),'Caisse principale','test/till.jpg')", args: [] };
     const payment = { who: as(company,'ventes'), sql: cashReceipt, args:[customer] };
     await overlapping(managerFirst ? manager : payment, managerFirst ? payment : manager);
-    expect(await t.db.query('SELECT name FROM cash_registers WHERE company_id=$1 AND active',[company.companyId])).toEqual([{name:'Caisse principale'}]);
+    expect(await t.db.query('SELECT name,photo_path FROM cash_registers WHERE company_id=$1 AND active',[company.companyId])).toEqual([{name:'Caisse principale',photo_path:'test/till.jpg'}]);
     expect(await t.db.query('SELECT kind FROM cash_movements WHERE company_id=$1',[company.companyId])).toEqual([{kind:'payment_in'}]);
   });
 

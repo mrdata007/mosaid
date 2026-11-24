@@ -190,7 +190,13 @@ CREATE OR REPLACE FUNCTION app.create_cash_register(p_name text, p_photo_path te
       SELECT r.id INTO v_id FROM public.cash_registers r
        WHERE r.company_id = app.current_company_id() AND r.active AND lower(btrim(r.name)) = 'caisse principale'
        ORDER BY r.is_default DESC, r.created_at, r.id LIMIT 1;
-      IF FOUND THEN RETURN v_id; END IF;
+      IF FOUND THEN
+        IF nullif(btrim(p_photo_path), '') IS NOT NULL THEN
+          UPDATE public.cash_registers SET photo_path = btrim(p_photo_path)
+           WHERE company_id = app.current_company_id() AND id = v_id AND photo_path IS NULL;
+        END IF;
+        RETURN v_id;
+      END IF;
     END IF;
     INSERT INTO public.cash_registers (company_id, name, photo_path, created_by)
     VALUES (app.current_company_id(), btrim(p_name), nullif(btrim(p_photo_path), ''), app.current_user_id())

@@ -96,7 +96,6 @@ export const DB_CODES = [
   'code_taken',
   // 0145: "Nouveau devis" on a CRM card without a customer (409)
   'customer_required',
-  'cash_default_required',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
@@ -151,6 +150,7 @@ export const DB_CODES = [
   'basis_conflict',
   // 0239: a manual line on a control account - stock, cash, cheques, notes in hand (400)
   'control_account',
+  'cash_default_required',
   'insufficient_cash',
   'insufficient_stock',
   // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)
