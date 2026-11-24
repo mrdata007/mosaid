@@ -3,7 +3,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
-import type { PermissionCode } from '../../apps/permissions';
+import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
@@ -139,7 +139,7 @@ export interface FormAction<R> {
   /** A plain sentence for a known refusal (e.g. document_linked) instead of the generic error. */
   errorKeys?: Partial<Record<FailureCode, LabelKey>>;
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
-  needs?: readonly PermissionCode[];
+  needs?: PermissionNeeds;
   /** Opens this dialog instead of running (e.g. V5 "Créer une facture": the invoice type, then the op). */
   dialog?: ComponentType<{ rec: R; onClose: () => void }>;
   /**
@@ -240,7 +240,7 @@ export interface FormDef<R, D, L = unknown> {
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
-  editNeeds?: readonly PermissionCode[] | ((rec: R | null) => readonly PermissionCode[]);
+  editNeeds?: PermissionNeeds | ((rec: R | null) => PermissionNeeds);
   /** Where "Nouveau" leads (default: this action's new record), e.g. an order is born as a quote. */
   newPath?: string;
   /** The toast after a save (default "Enregistré"), e.g. a customer whose legal fields go to the Checker. */
@@ -279,6 +279,8 @@ export interface FormDef<R, D, L = unknown> {
   recordId: (rec: R) => string;
   title: (rec: R | null) => string | null;
   toDraft: (rec: R | null) => D;
+  /** Optional hook returning async default field values (e.g. default warehouse) merged into the untouched base draft. */
+  useDefaults?: (rec: R | null) => Partial<D> | null;
   /**
    * A NEW record may start from what the previous screen handed over in the navigation state (`navigate(path, { state })`,
    * never from the URL: nobody can craft a link that fills a form): e.g. a purchase order prepared from the reorder list. Returns

@@ -267,7 +267,9 @@
       "document_linked": "Une facture fournisseur confirmée utilise cette réception : elle ne peut pas être annulée.",
       "already_decided": "La réception a déjà été validée ou annulée. Rechargez la page.",
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
-      "empty_document": "La réception n'a aucune ligne."
+      "empty_document": "La réception n'a aucune ligne.",
+      "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire.",
+      "price_required": "Indiquez le montant sur chaque ligne sans commande d'achat avant de valider."
     },
     "receive": {
       "title": "Recevoir les produits",

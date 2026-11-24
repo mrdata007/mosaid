@@ -647,6 +647,7 @@
       "too_much": "Une quantité dépasse ce qui reste à livrer.",
       "network": "Pas de réponse du serveur : réessayez (aucun bon ne sera fait en double).",
       "changed": "La commande a changé entre-temps : fermez et recommencez.",
+      "no_location": "Aucun entrepôt par défaut actif : créez ou activez un entrepôt dans Inventaire › Configuration › Entrepôts.",
       "forbidden": "Vous n'avez pas le droit de créer des bons de livraison.",
       "notfound": "Cette commande n'est plus visible pour vous.",
       "other": "Refusé par le serveur : rechargez la page et vérifiez."

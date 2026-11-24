@@ -37,7 +37,7 @@ export const RECEIPT_STATE: Record<string, Badge> = {
 };
 
 /** Codes a receipt write says in plain words (beyond the money refusals). */
-const RECEIPT_CODES = ['insufficient_stock', 'document_linked', 'already_decided', 'invalid_event'] as const;
+const RECEIPT_CODES = ['insufficient_stock', 'document_linked', 'already_decided', 'invalid_event', 'no_default_location', 'price_required'] as const;
 function refusalText(e: unknown, r: Refusal): string {
   const code = e instanceof ApiFailure ? e.code : '';
   if ((RECEIPT_CODES as readonly string[]).includes(code)) return i18n.t(`receipts.errors.${code}` as 'receipts.errors.insufficient_stock', { ns: 'achats' });
@@ -378,7 +378,12 @@ export const postReceiptAction = ra('post', {
   needs: ['purchases.post'],
   reloadOnDecided: true,
   doneKey: k('receive.posted'),
-  errorKeys: { invalid_event: k('errors.invalid_event'), empty_document: k('errors.empty_document') },
+  errorKeys: {
+    invalid_event: k('errors.invalid_event'),
+    empty_document: k('errors.empty_document'),
+    no_default_location: k('errors.no_default_location'),
+    price_required: k('errors.price_required'),
+  },
   run: (c, r) => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id })),
 });
 const cancelReceiptAction = ra('cancel', { needs: ['purchases.post'], dialog: CancelReceiptDialog });

@@ -153,4 +153,14 @@ describe('Créer une livraison (dialog)', () => {
     const [a, b] = calls(deliveriesCreate.name) as { clientEventId: string }[];
     expect(b!.clientEventId).not.toBe(a!.clientEventId);
   });
+
+  it('no_default_location shows an honest missing-warehouse message instead of "La commande a changé" (BUG-014)', async () => {
+    expect(refusalOf(new ApiFailure(409, 'no_default_location'))).toEqual({ refusal: 'no_location', retry: false });
+    const { user } = renderOrder(FORM_ORDERS.open, ['sales.view', 'sales.manage'], [failure(deliveriesCreate, 409, 'no_default_location')]);
+    await user.click(await screen.findByRole('button', { name: 'Créer une livraison' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une livraison' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
+    expect(await within(dialog).findByText(/Aucun entrepôt par défaut actif/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/La commande a changé/)).toBeNull();
+  });
 });
