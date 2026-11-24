@@ -61,8 +61,8 @@ export const Customer = z.strictObject({
 
 /**
  * A customers.list row: Customer plus its activity clock (0057, one call per page) and two counters.
- * salesCount = its sales orders that are not cancelled; invoiceCount = its posted invoices (kind
- * invoice: drafts, cancelled ones and credit notes not counted). Both null when the caller lacks
+ * salesCount = its sales orders that are not cancelled; invoiceCount = its posted invoices and opening balances
+ * (drafts, cancelled documents and credit notes excluded). Both null when the caller lacks
  * sales.view (the web hides the counter), never 0 for "not allowed".
  */
 export const CustomerListRow = Customer.extend({
@@ -274,6 +274,48 @@ export const checksGet = defineOp({
           ),
         })
         .nullable(),
+      /** 0563, subjectType 'company_legal' only: asked snapshot vs current legal details for the Checker. */
+      companyLegal: z
+        .strictObject({
+          legalRev: z.number().int(),
+          contentChanged: z.boolean(),
+          asked: z.strictObject({
+            legalName: z.string().nullable(),
+            legalForm: z.string().nullable(),
+            capitalText: z.string().nullable(),
+            ice: z.string().nullable(),
+            taxId: z.string().nullable(),
+            tradeRegister: z.string().nullable(),
+            tradeRegisterCity: z.string().nullable(),
+            professionalTax: z.string().nullable(),
+            cnssNumber: z.string().nullable(),
+            address: z.string().nullable(),
+            city: z.string().nullable(),
+            phone: z.string().nullable(),
+            email: z.string().nullable(),
+            bankName: z.string().nullable(),
+            bankAccount: z.string().nullable(),
+          }),
+          current: z.strictObject({
+            legalName: z.string().nullable(),
+            legalForm: z.string().nullable(),
+            capitalText: z.string().nullable(),
+            ice: z.string().nullable(),
+            taxId: z.string().nullable(),
+            tradeRegister: z.string().nullable(),
+            tradeRegisterCity: z.string().nullable(),
+            professionalTax: z.string().nullable(),
+            cnssNumber: z.string().nullable(),
+            address: z.string().nullable(),
+            city: z.string().nullable(),
+            phone: z.string().nullable(),
+            email: z.string().nullable(),
+            bankName: z.string().nullable(),
+            bankAccount: z.string().nullable(),
+          }),
+        })
+        .nullable()
+        .optional(),
     })
     .nullable(),
 });

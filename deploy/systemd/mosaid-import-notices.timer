@@ -1,9 +1,9 @@
-# Every night at 01:05 server time (Africa/Casablanca). Not enabled by install.sh (see the service).
+# Every morning at 08:05 Casablanca time (the portal is open 07:30-24:00 only). Not enabled by install.sh (see the service).
 [Unit]
-Description=Mosaid nightly public tender notice import
+Description=Mosaid morning public tender notice import
 
 [Timer]
-OnCalendar=*-*-* 01:05:00
+OnCalendar=*-*-* 08:05:00 Africa/Casablanca
 RandomizedDelaySec=10min
 Persistent=false
 

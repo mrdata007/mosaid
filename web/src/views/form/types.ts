@@ -4,7 +4,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
 import type { Transport } from '../../api/transport';
-import type { PermissionCode } from '../../apps/permissions';
+import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
@@ -142,7 +142,7 @@ export interface FormAction<R> {
   /** A plain sentence for a known refusal (e.g. document_linked) instead of the generic error. */
   errorKeys?: Partial<Record<FailureCode, LabelKey>>;
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
-  needs?: readonly PermissionCode[];
+  needs?: PermissionNeeds;
   /** Opens this dialog instead of running (e.g. V5 "Créer une facture": the invoice type, then the op). */
   dialog?: ComponentType<{ rec: R; onClose: () => void }>;
   /**
@@ -181,6 +181,7 @@ export interface PreviewLine {
  * figure is the record's (the database's); the official file stays the server's PDF.
  */
 export interface PreviewDef<R> {
+  unavailable?: (rec: R) => LabelKey | null;
   pdf: 'quote' | 'order' | 'purchase_order' | 'invoice';
   /** The document's name: "Devis", "Bon de commande". */
   docKey: LabelKey | ((rec: R) => LabelKey);
@@ -242,7 +243,7 @@ export interface FormDef<R, D, L = unknown> {
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
-  editNeeds?: readonly PermissionCode[] | ((rec: R | null) => readonly PermissionCode[]);
+  editNeeds?: PermissionNeeds | ((rec: R | null) => PermissionNeeds);
   /** Where "Nouveau" leads (default: this action's new record), e.g. an order is born as a quote. */
   newPath?: string;
   /** The toast after a save (default "Enregistré"), e.g. a customer whose legal fields go to the Checker. */
@@ -281,6 +282,8 @@ export interface FormDef<R, D, L = unknown> {
   recordId: (rec: R) => string;
   title: (rec: R | null) => string | null;
   toDraft: (rec: R | null) => D;
+  /** Optional hook returning async default field values (e.g. default warehouse) merged into the untouched base draft. */
+  useDefaults?: (rec: R | null) => Partial<D> | null;
   /**
    * A NEW record may start from what the previous screen handed over in the navigation state (`navigate(path, { state })`,
    * never from the URL: nobody can craft a link that fills a form): e.g. a purchase order prepared from the reorder list. Returns
@@ -336,7 +339,7 @@ export interface FormDef<R, D, L = unknown> {
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;
   /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
-  totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
+  totals?: (rec: R | null, draft?: D) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */

@@ -152,7 +152,7 @@ describe('the fetcher sends the form only when allowed', () => {
 
   it('no override, or an override without the pager form: nothing sent', async () => {
     for (const ov of [null, { covers: noticePages(LIST), log: () => {} }]) {
-      const clock = new FakeClock(casablancaAt(1));
+      const clock = new FakeClock(casablancaAt(8));
       const p = fakePortal(clock, '');
       const f = new PoliteFetcher(p.fn, clock, limits, AGENT, ov);
       expect(await f.postPager(ACTION, nextPageBody(f0), isPagerClick)).toEqual({ kind: 'disallowed' });
@@ -161,7 +161,7 @@ describe('the fetcher sends the form only when allowed', () => {
   });
 
   it('allowed: a POST to the list page with the honest agent, the form type and the session cookie; other targets refused', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(clock, '');
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT, { covers: noticePages(LIST), log: () => {}, pagerForm: true });
     f.setRobots(parseRobots('User-agent: *\nDisallow: /\n'));
@@ -176,7 +176,7 @@ describe('the fetcher sends the form only when allowed', () => {
 
   it('the session cookie is kept and sent only when the pager form is allowed; the form never goes to a notice page', async () => {
     for (const pagerForm of [false, true]) {
-      const clock = new FakeClock(casablancaAt(1));
+      const clock = new FakeClock(casablancaAt(8));
       const p = fakePortal(clock, '');
       const f = new PoliteFetcher(p.fn, clock, limits, AGENT, { covers: noticePages(LIST), log: () => {}, pagerForm });
       f.setRobots(parseRobots('User-agent: *\nAllow: /\n'));
@@ -189,7 +189,7 @@ describe('the fetcher sends the form only when allowed', () => {
   });
 
   it('a refusal on the form stops', async () => {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(clock, '', { [`POST ${NEXT}`]: { status: 429 } });
     const f = new PoliteFetcher(p.fn, clock, limits, AGENT, { covers: noticePages(LIST), log: () => {}, pagerForm: true });
     expect(await f.postPager(ACTION, nextPageBody(f0), isPagerClick)).toEqual({ kind: 'stop', reason: 'blocked' });
@@ -198,7 +198,7 @@ describe('the fetcher sends the form only when allowed', () => {
 
 describe('probe and nightly import with the pager form', () => {
   async function probe(override: RobotsOverride, special: Record<string, { status?: number; body?: string }> = {}) {
-    const clock = new FakeClock(casablancaAt(1));
+    const clock = new FakeClock(casablancaAt(8));
     const p = fakePortal(clock, await DETAIL_OK(), special);
     const report = await runProbe({
       fetchFn: p.fn, clock, agent: AGENT, infoUrl: BOT_INFO_URL, listPath: LIST, outDir: await mkdtemp(join(tmpdir(), 'mi0p-')),
@@ -245,7 +245,7 @@ describe('probe and nightly import with the pager form', () => {
       },
     };
     const night = async (special: Record<string, { status?: number; body?: string }> = {}) => {
-      const clock = new FakeClock(casablancaAt(1));
+      const clock = new FakeClock(casablancaAt(8));
       const p = fakePortal(clock, await DETAIL_OK(), special);
       const lim: ImportLimits = { ...CEILINGS, maxListPages: 4 };
       const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST), log: () => {}, pagerForm: true });

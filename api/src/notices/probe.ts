@@ -8,7 +8,7 @@
 //
 // With the TGR permission override (Ali, 2026-11-20; permission.ts): rule 1 becomes "robots.txt asked and
 // logged; the notice pages only, whatever it says", the probe may read up to 3 list pages and 30 notices,
-// only inside the 01:00-05:00 Casablanca night window, and still stops at the first refusal. Notices only:
+// only inside the 08:00-12:00 Casablanca window, and still stops at the first refusal. Notices only:
 // no tender file (DCE) is ever asked for.
 //
 // The answers, the parsed notices and a label report are saved in outDir for the parser work; nothing is

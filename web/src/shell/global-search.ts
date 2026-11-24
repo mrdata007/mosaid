@@ -101,7 +101,7 @@ export const SOURCES: readonly SearchSource[] = [
     type: 'invoice',
     run: async (c, text) => {
       const page = await c.callOp(invoicesList, { ...common, search: { field: 'number', text }, sort: byDate });
-      return page.rows.map((r) => ({ id: r.id, title: r.displayNumber ?? '', detail: r.customerName }));
+      return page.rows.map((r) => ({ id: r.id, title: r.displayNumber ?? r.openingRef ?? '', detail: r.customerName }));
     },
   },
   {

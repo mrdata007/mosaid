@@ -35,6 +35,7 @@ export function DocumentPreview({ action, recordId }: ViewProps) {
 function PreviewScreen({ form, recordId }: { form: AnyForm; recordId: string }) {
   const { t } = useTranslation('views');
   const a = useAction();
+  const label = useLabel();
   const q = form.useRecord(recordId);
   const listPath = `/a/${a.app.id}/${a.actionId}`;
   const crumbs = [
@@ -42,10 +43,12 @@ function PreviewScreen({ form, recordId }: { form: AnyForm; recordId: string }) 
     { label: String((q.data ? form.title(q.data) : null) ?? recordId), to: `${listPath}/${encodeURIComponent(recordId)}` },
     { label: t('preview.crumb') },
   ];
+  const unavailable = q.data && form.preview?.unavailable?.(q.data);
   let body;
   if (q.isPending) body = <Loading rows={6} />;
   else if (q.error) body = <ErrorState error={q.error} onRetry={q.refetch} />;
   else if (!q.data) body = <Empty />;
+  else if (unavailable) body = <p className="o-form-banner" role="status">{label(unavailable)}</p>;
   else body = <PreviewBody form={form} rec={q.data} formPath={`${listPath}/${encodeURIComponent(recordId)}`} />;
   return (
     <div className="o-form-view o-preview-view">

@@ -43,6 +43,15 @@ export interface SettingSection {
   boxes: SettingBox[];
 }
 
+export interface SettingBlock {
+  /** Plain explanation shown under the setting while it cannot be turned on. */
+  message: string;
+  /** Optional in-app target path (already checked with useOpenable). */
+  linkTo?: string;
+  /** Label for linkTo. */
+  linkLabel?: string;
+}
+
 export interface SettingsDef {
   key: string;
   /** Left sidebar (one row per app); `selected` is the app of this page. Other rows: replica build only. */
@@ -56,6 +65,8 @@ export interface SettingsDef {
       texts?: Record<string, string> | undefined;
       /** Values of the `input` boxes. */
       strings?: Record<string, string> | undefined;
+      /** Boxes temporarily blocked from being switched on, with a plain explanation and optional link. */
+      blocked?: Record<string, SettingBlock | undefined>;
       /** The caller is the owner (ownerOnly boxes are writable). */
       isOwner?: boolean;
       isPending: boolean;

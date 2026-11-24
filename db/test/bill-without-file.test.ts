@@ -143,6 +143,19 @@ describe('the Checker gate', () => {
     expect((await bill(id)).status).toBe('confirmed');
   });
 
+  it('requires a fresh approval when the attachment arrives after the manual bill was approved', async () => {
+    const id = await propose(c.as('achats'), randomUUID(), null, header('G-attached'), lines());
+    const original = await requestCheck(id);
+    await decide(original, true);
+    await attach(id, await file(c));
+    await expect(confirm(id)).rejects.toThrow('check_required');
+    const attached = await requestCheck(id);
+    expect(attached).not.toBe(original);
+    await decide(attached, true);
+    await confirm(id);
+    expect((await bill(id)).status).toBe('confirmed');
+  });
+
   it('back to the approved content -> the old approval counts again (same hash)', async () => {
     const id = await propose(c.as('achats'), randomUUID(), null, header('G-3'), lines());
     await decide(await requestCheck(id), true);
@@ -174,20 +187,19 @@ describe('the Checker gate', () => {
     await expect(requestCheck(id)).rejects.toThrow('already_decided');
   });
 
-  it('a file attached before confirmation does NOT lift the gate (made without a file); the file is part of the approved content', async () => {
+  it('a manual bill retains Checker review after attachment, bound to the new content', async () => {
     const id = await propose(c.as('achats'), randomUUID(), null, header('G-7'), lines());
-    const chk1 = await requestCheck(id);
-    await decide(chk1, true);
+    const before = await requestCheck(id);
     await attach(id, await file(c));
-    expect((await bill(id)).photo).not.toBeNull();
-    // Approved without the file -> the content changed -> a new approval is needed.
+    expect(await t.asAdmin((q) => q('SELECT status FROM text_checks WHERE id=$1', [before]))).toEqual([{ status: 'waiting' }]);
     await expect(confirm(id)).rejects.toThrow('check_required');
-    const chk2 = await requestCheck(id);
-    expect(chk2).not.toBe(chk1);
-    await decide(chk2, true);
+    const after = await requestCheck(id);
+    expect(after).not.toBe(before);
+    await decide(after, true);
     await confirm(id);
     expect((await bill(id)).status).toBe('confirmed');
   });
+
 
   it('the snapshot carries what the Checker approves: supplier, totals, and per line description / qty / unit price / VAT / total', async () => {
     const id = await propose(c.as('achats'), randomUUID(), null, header('G-8'), [

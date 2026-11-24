@@ -181,4 +181,56 @@ describe('composite foreign keys and uniqueness', () => {
   it('nobody deletes catalog rows (no DELETE grant)', async () => {
     await expect(t.asUser(ctx(A, 'owner'), (q) => q('DELETE FROM items'))).rejects.toThrow(/permission denied/);
   });
+
+  it('a newly created company gets default warehouse "Entrepôt principal" and scrap location "Rebut", idempotently (BUG-011, BUG-013)', async () => {
+    const fresh = await seedCompany(t, 'Atelier Neuf');
+    const locs = await t.asAdmin((q) =>
+      q<{ kind: string; name: string; is_default: boolean; active: boolean }>(
+        'SELECT kind::text, name, is_default, active FROM locations WHERE company_id = $1 ORDER BY is_default DESC, kind::text',
+        [fresh.companyId],
+      ),
+    );
+    expect(locs).toEqual([
+      { kind: 'warehouse', name: 'Entrepôt principal', is_default: true, active: true },
+      { kind: 'damaged', name: 'Rebut', is_default: false, active: true },
+    ]);
+    // Idempotent: existing custom names in A ("Dépôt", "Abîmé") are untouched by re-running the seed
+    await t.asAdmin((q) => q('SELECT app._seed_default_locations($1)', [A.companyId]));
+    const aLocs = await t.asAdmin((q) =>
+      q<{ kind: string; name: string; is_default: boolean }>(
+        `SELECT kind::text, name, is_default FROM locations WHERE company_id = $1 AND (is_default OR kind = 'damaged') ORDER BY is_default DESC, kind::text`,
+        [A.companyId],
+      ),
+    );
+    expect(aLocs).toEqual([
+      { kind: 'warehouse', name: 'Dépôt', is_default: true },
+      { kind: 'damaged', name: 'Abîmé', is_default: false },
+    ]);
+  });
+});
+
+it('backfills the oldest stocked active warehouse, keeps its stock, and restores an active scrap location', async () => {
+  const co = await seedCompany(t, 'Existing depots');
+  const cat = await seedCatalog(t, co.companyId);
+  await t.asAdmin(async (q) => {
+    await q("UPDATE locations SET active = false WHERE company_id = $1 AND (is_default OR kind = 'damaged')", [co.companyId]);
+    const insert = async (name: string, year: number) => (await q<{ id: string }>(
+      "INSERT INTO locations(company_id, kind, name, created_at) VALUES ($1, 'warehouse', $2, make_date($3,1,1)) RETURNING id",
+      [co.companyId, name, year],
+    ))[0]!.id;
+    const empty = await insert('Empty depot', 2020);
+    const stocked = await insert('Stocked depot', 2021);
+    const newer = await insert('Newer stock', 2022);
+    for (const id of [stocked, newer]) await q('INSERT INTO stock_levels(company_id,item_id,location_id,qty_base) VALUES ($1,$2,$3,1)', [co.companyId,cat.wood,id]);
+    const seed = () => q('SELECT app._seed_default_locations($1)', [co.companyId]);
+    const active = () => q<{ id: string }>("SELECT id FROM locations WHERE company_id=$1 AND active AND is_default", [co.companyId]);
+    await seed();
+    expect(await active()).toEqual([{ id: stocked }]);
+    await q('UPDATE stock_levels SET qty_base=0 WHERE company_id=$1', [co.companyId]);
+    await q('UPDATE locations SET is_default=false WHERE id=$1', [stocked]);
+    await seed();
+    expect(await active()).toEqual([{ id: empty }]);
+    expect(await q("SELECT count(*)::int AS n FROM locations WHERE company_id=$1 AND kind='warehouse' AND active", [co.companyId])).toEqual([{ n: 3 }]);
+    expect(await q("SELECT count(*)::int AS n FROM locations WHERE company_id=$1 AND kind='damaged' AND active", [co.companyId])).toEqual([{ n: 1 }]);
+  });
 });
