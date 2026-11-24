@@ -271,6 +271,48 @@ export const checksGet = defineOp({
           ),
         })
         .nullable(),
+      /** 0563, subjectType 'company_legal' only: asked snapshot vs current legal details for the Checker. */
+      companyLegal: z
+        .strictObject({
+          legalRev: z.number().int(),
+          contentChanged: z.boolean(),
+          asked: z.strictObject({
+            legalName: z.string().nullable(),
+            legalForm: z.string().nullable(),
+            capitalText: z.string().nullable(),
+            ice: z.string().nullable(),
+            taxId: z.string().nullable(),
+            tradeRegister: z.string().nullable(),
+            tradeRegisterCity: z.string().nullable(),
+            professionalTax: z.string().nullable(),
+            cnssNumber: z.string().nullable(),
+            address: z.string().nullable(),
+            city: z.string().nullable(),
+            phone: z.string().nullable(),
+            email: z.string().nullable(),
+            bankName: z.string().nullable(),
+            bankAccount: z.string().nullable(),
+          }),
+          current: z.strictObject({
+            legalName: z.string().nullable(),
+            legalForm: z.string().nullable(),
+            capitalText: z.string().nullable(),
+            ice: z.string().nullable(),
+            taxId: z.string().nullable(),
+            tradeRegister: z.string().nullable(),
+            tradeRegisterCity: z.string().nullable(),
+            professionalTax: z.string().nullable(),
+            cnssNumber: z.string().nullable(),
+            address: z.string().nullable(),
+            city: z.string().nullable(),
+            phone: z.string().nullable(),
+            email: z.string().nullable(),
+            bankName: z.string().nullable(),
+            bankAccount: z.string().nullable(),
+          }),
+        })
+        .nullable()
+        .optional(),
     })
     .nullable(),
 });

@@ -73,10 +73,10 @@ export function subjectPath(type: string, id: string): string | null {
   return null;
 }
 
-/** Subjects whose content this screen can read, so the Checker may decide them (company_legal: no read op yet). */
+/** Subjects whose content this screen can read, so the Checker may decide them. */
 export function decidable(type: string): boolean {
   const s = subjectOf(type);
-  return s !== 'unknown' && s !== 'company_legal';
+  return s !== 'unknown';
 }
 
 /**

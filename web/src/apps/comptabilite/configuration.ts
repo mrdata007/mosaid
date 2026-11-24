@@ -7,10 +7,12 @@
 // adds / renames / (de)activates them (vat.save_rate, company.edit, PIN).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
 import { companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
+import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { defineLocalList, localPage } from '../../views/list/types';
-import type { SettingsDef } from '../../views/settings/types';
+import type { SettingBlock, SettingsDef } from '../../views/settings/types';
+import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { PARAMETRES as VENTES_PARAMETRES, vatRatesText } from '../ventes/parametres';
 import { EditTaxDialog, NewTaxDialog, pct } from './taxes.dialogs';
@@ -20,6 +22,36 @@ export const ONE_AT_A_TIME = 'one_at_a_time';
 
 const s = (k: string) => `compta:parametres.${k}` as LabelKey;
 const stub = (id: string, on = false) => ({ id, labelKey: s(`boxes.${id}`), ...(on ? { on: true } : {}) });
+
+type BlockedKey =
+  | 'parametres.blocked.legalWaiting'
+  | 'parametres.blocked.legalRejected'
+  | 'parametres.blocked.legalMissing'
+  | 'parametres.blocked.mentionsUnverified'
+  | 'parametres.blocked.openCheck'
+  | 'parametres.blocked.openCompany';
+
+function invoicingBlock(c: OpOutput<typeof meCompany> | undefined, open: (path: string | null) => string | null, t: (key: BlockedKey) => string): SettingBlock | undefined {
+  if (!c || c.invoicingLive || !c.invoicingStatus) return undefined;
+  const st = c.invoicingStatus;
+  const companyPath = open(`/a/parametres/societes/${encodeURIComponent(c.id)}`);
+  if (st.legalCheckStatus === 'waiting') {
+    const checkPath = st.waitingCheckId ? open(`/a/verification/attente?type=company_legal&c=${encodeURIComponent(st.waitingCheckId)}`) : null;
+    const linkTo = checkPath ?? companyPath ?? undefined;
+    const linkLabel = checkPath ? t('parametres.blocked.openCheck') : companyPath ? t('parametres.blocked.openCompany') : undefined;
+    return { message: t('parametres.blocked.legalWaiting'), ...(linkTo && linkLabel ? { linkTo, linkLabel } : {}) };
+  }
+  if (st.legalCheckStatus === 'rejected') {
+    return { message: t('parametres.blocked.legalRejected'), ...(companyPath ? { linkTo: companyPath, linkLabel: t('parametres.blocked.openCompany') } : {}) };
+  }
+  if (st.legalCheckStatus !== 'approved' || st.missingSellerFields.length > 0) {
+    return { message: t('parametres.blocked.legalMissing'), ...(companyPath ? { linkTo: companyPath, linkLabel: t('parametres.blocked.openCompany') } : {}) };
+  }
+  if (st.mentionsRulesUnverified) {
+    return { message: t('parametres.blocked.mentionsUnverified') };
+  }
+  return undefined;
+}
 
 export const PARAMETRES: SettingsDef = {
   key: 'compta.parametres',
@@ -47,12 +79,16 @@ export const PARAMETRES: SettingsDef = {
   live: {
     needs: [],
     useValues() {
+      const { t } = useTranslation('compta');
       const q = useOp(meCompany, {});
       const rates = useOp(vatRates, {});
+      const open = useOpenable();
+      const invBlock = invoicingBlock(q.data, open, t);
       return {
         data: q.data ? { invoicingLive: q.data.invoicingLive } : undefined,
         strings: q.data ? { numberFormat: q.data.invoiceNumberFormat } : undefined,
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
+        blocked: invBlock ? { invoicingLive: invBlock } : undefined,
         isOwner: q.data?.isOwner ?? false,
         isPending: q.isPending || rates.isPending,
         error: q.error ?? rates.error,
