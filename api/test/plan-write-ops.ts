@@ -45,6 +45,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'cash.bank_balance_set',
   'cash.count',
   'cash.create_register',
+  'cash.set_default_register',
   'cash.move',
   'chantiers.assign_lot',
   'chantiers.create',

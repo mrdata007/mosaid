@@ -14,6 +14,7 @@ import {
   billsRequestCheck,
   billsUpdate,
   cashRegisters,
+  cashSetDefaultRegister,
   paymentsAllocate,
   paymentsGet,
   paymentsList,
@@ -476,12 +477,17 @@ export function comptaServer(opts: ComptaOptions = {}) {
   const approvedHash = new Map<string, string>();
   for (const b of bills.values()) if (b.fileCheck?.status === 'approved') approvedHash.set(b.id, billHash(b));
 
+  const registers = [
+    { id: id('8024', 1), name: 'Caisse atelier', photoPath: null, active: true, isDefault: false, balanceCentimes: 1_250_075 },
+    { id: id('8024', 2), name: 'Ancienne caisse', photoPath: null, active: false, isDefault: false, balanceCentimes: 0 },
+  ];
   const entries: FixtureEntry[] = [
     fixture(accountingDashboard, opts.dashboard ?? demoDashboard()),
-    fixture(cashRegisters, [
-      { id: id('8024', 1), name: 'Caisse atelier', photoPath: null, active: true, balanceCentimes: 1_250_075 },
-      { id: id('8024', 2), name: 'Ancienne caisse', photoPath: null, active: false, balanceCentimes: 0 },
-    ]),
+    fixture(cashRegisters, () => registers.map((r) => ({ ...r }))),
+    fixture(cashSetDefaultRegister, ({ registerId }) => {
+      for (const r of registers) r.isDefault = r.id === registerId;
+      return { id: registerId };
+    }),
     fixture(paymentsList, listPayments('in')),
     fixture(supplierPaymentsList, listPayments('out')),
     fixture(paymentsGet, (i) => {

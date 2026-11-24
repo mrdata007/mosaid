@@ -7,7 +7,7 @@
 // the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
 import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
-import { accountingDashboard, cashBankBalanceSet, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
+import { accountingDashboard, cashBankBalanceSet, cashRegisters, cashSetDefaultRegister, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
@@ -47,7 +47,7 @@ export interface Card {
   titleKey: LabelKey;
   to?: string;
   accent?: boolean;
-  primary: { labelKey: LabelKey; to?: string; action?: 'bankBalance'; stub?: boolean } | null;
+  primary: { labelKey: LabelKey; to?: string; action?: 'bankBalance' | 'defaultRegister'; stub?: boolean } | null;
   links: { id: string; labelKey: LabelKey; to?: string; stub?: boolean }[];
   /** A muted line under the title (Odoo: the journal's e-mail alias; stub). */
   subStub?: boolean;
@@ -119,13 +119,19 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
         { id: 'import', labelKey: k('importFile'), stub: true },
       ],
       // the last bank balance typed or reconciled statement closing balance (none: no line, never 0)
-      stats: c.bankCentimes !== null ? [{ id: 'bank', text: i18n.t('dashboard.bankBalance', { ns: 'compta', date: c.bankAsOf ? formatDateValue(c.bankAsOf) : '' }), centimes: c.bankCentimes }] : [],
+      stats: [
+        ...(c.bankCentimes !== null ? [{ id: 'bank', text: i18n.t('dashboard.bankBalance', { ns: 'compta', date: c.bankAsOf ? formatDateValue(c.bankAsOf) : '' }), centimes: c.bankCentimes }] : []),
+        ...(c.bankAccounts ?? []).map((a) => ({
+          id: a.id, text: a.name + ' · ' + (a.asOf ? formatDateValue(a.asOf) : i18n.t('dashboard.noClosing', { ns: 'compta' })),
+          centimes: a.closingCentimes,
+        })),
+      ],
       chart: 'line',
     });
     cards.push({
       id: 'cash',
       titleKey: k('cash'),
-      primary: { labelKey: k('newTransaction'), stub: true },
+      primary: canManageCash ? { labelKey: k('defaultRegister'), action: 'defaultRegister' } : null,
       links: [],
       stats: [{ id: 'cash', text: i18n.t('dashboard.cashBalance', { ns: 'compta' }), centimes: c.cashCentimes }],
       chart: 'line',
@@ -201,7 +207,32 @@ function BankBalanceDialog({ initialCentimes, onClose }: { initialCentimes: numb
   );
 }
 
-function CardView({ card, onAction }: { card: Card; onAction: (action: 'bankBalance') => void }) {
+function DefaultRegisterDialog({ onClose }: { onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const q = useOp(cashRegisters, {});
+  const active = (q.data ?? []).filter((r) => r.active);
+  const [choice, setChoice] = useState<string | null>(null);
+  const selected = choice ?? active.find((r) => r.isDefault)?.id ?? '';
+  const w = useMoneyWrite();
+  return <Dialog title={label(k('defaultRegister'))} onClose={onClose} buttons={[
+    { label: label(k('bankBalanceDialog.save')), primary: true, disabled: !selected || w.busy || w.blocked,
+      onClick: () => void w.run((clientEventId) => client.callOp(cashSetDefaultRegister, { clientEventId, registerId: selected }), onClose) },
+    { label: label(mk('cancel')), onClick: onClose },
+  ]}>
+    {q.isPending ? <Loading rows={1} /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      : !active.length ? <p>{label(k('noRegisters'))}</p>
+      : <label>{label(mk('register.register'))}
+        <select className="o-field__input" value={selected} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">{label(mk('register.chooseRegister'))}</option>
+          {active.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+      </label>}
+    <RefusalLine refusal={w.refusal} />
+  </Dialog>;
+}
+
+function CardView({ card, onAction }: { card: Card; onAction: (action: 'bankBalance' | 'defaultRegister') => void }) {
   const label = useLabel();
   const stubs = showStubs();
   const shown = <T extends { stub?: boolean }>(x: T) => !x.stub || stubs;
@@ -295,7 +326,7 @@ export function ComptaDashboard() {
   const label = useLabel();
   const granted = usePermissions();
   const q = useOp(accountingDashboard, {});
-  const [bankDialogOpen, setBankDialogOpen] = useState(false);
+  const [dialog, setDialog] = useState<'bankBalance' | 'defaultRegister' | null>(null);
   const body = () => {
     if (q.isPending) return <Loading rows={4} />;
     if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -304,7 +335,7 @@ export function ComptaDashboard() {
     return (
       <div className="o-jdash">
         {cards.map((c) => (
-          <CardView key={c.id} card={c} onAction={(act) => { if (act === 'bankBalance') setBankDialogOpen(true); }} />
+          <CardView key={c.id} card={c} onAction={setDialog} />
         ))}
       </div>
     );
@@ -313,7 +344,8 @@ export function ComptaDashboard() {
     <div className="o-jdash-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-jdash-content">{body()}</div>
-      {bankDialogOpen && <BankBalanceDialog initialCentimes={q.data?.cash?.bankCentimes ?? null} onClose={() => setBankDialogOpen(false)} />}
+      {dialog === 'defaultRegister' && <DefaultRegisterDialog onClose={() => setDialog(null)} />}
+      {dialog === 'bankBalance' && <BankBalanceDialog initialCentimes={q.data?.cash?.bankCentimes ?? null} onClose={() => setDialog(null)} />}
     </div>
   );
 }

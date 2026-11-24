@@ -8,6 +8,7 @@ import {
   billsList,
   cashRegisters,
   cashRegistersCreate,
+  cashSetDefaultRegister,
   paymentsGet,
   paymentsList,
   supplierPaymentsGet,
@@ -83,8 +84,8 @@ export const ACCOUNTING_ENTRIES = [
                    'unpaid', CASE WHEN me.bill_pay THEN bo.unpaid END,
                    'overdue', CASE WHEN me.bill_pay THEN bo.overdue END) END AS bills,
                  CASE WHEN me.cash THEN (
-                   SELECT json_build_object('cashCentimes', c.cash_centimes, 'bankCentimes', c.bank_centimes, 'bankAsOf', c.bank_as_of)
-                     FROM app.cash_position() c) END AS cash
+                   SELECT json_build_object('cashCentimes', c.cash_centimes, 'bankCentimes', c.bank_centimes, 'bankAsOf', c.bank_as_of, 'bankAccounts', c.accounts)
+                     FROM app.cash_position_detail() c) END AS cash
             FROM g, me
             -- Bills: ONE document_open('out') for unpaid and overdue (A3c), run only with bill_pay
             -- (the WHERE is a one-time filter on me, so the function is not called otherwise).
@@ -427,7 +428,7 @@ export const ACCOUNTING_ENTRIES = [
   registerOp(cashRegisters, {
     sql: `WITH g AS (SELECT app.require_permission('cash.view') AS ok)
           SELECT g.ok IS NULL AS checked,
-                 (SELECT json_agg(json_build_object('id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'active', r.active,
+                 (SELECT json_agg(json_build_object('id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'active', r.active, 'isDefault', r.is_default,
                                                     'balanceCentimes', coalesce(b.balance_centimes, 0)) ORDER BY lower(r.name), r.id)
                     FROM public.cash_registers r
                     LEFT JOIN public.cash_register_balances b ON b.register_id = r.id
@@ -438,6 +439,12 @@ export const ACCOUNTING_ENTRIES = [
     map: (rows) => arr(col(rows, 'list')) as never,
   }),
 
+  registerOp(cashSetDefaultRegister, {
+    sql: 'SELECT app.set_default_cash_register_once($1::uuid, $2::uuid)::text AS id',
+    params: (i) => [i.clientEventId, i.registerId],
+    guard: { permission: 'cash.manage' },
+    map: idOf,
+  }),
   registerOp(cashRegistersCreate, {
     sql: 'SELECT app.create_cash_register_once($1::uuid, $2::text, $3::text)::text AS id',
     params: (i) => [i.clientEventId, i.name, i.photoPath],

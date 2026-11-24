@@ -340,7 +340,7 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
       { l: '12000', d: 1500, r: rules.R2 },
     ]);
     // a Rem.% typed by the person: 12 000 - 20 % = 9 600
-    expect(await fields('quote_lines', 'quote_id', await quote([line(9600, { discount_bp: 2000 })]))).toEqual([{ l: '12000', d: 2000, r: rules.R2 }]);
+    expect(await fields('quote_lines', 'quote_id', await quote([line(9600, { discount_bp: 2000 })]))).toEqual([{ l: '12000', d: 2000, r: null }]);
     // a typed price that is neither: nothing shown
     expect(await fields('quote_lines', 'quote_id', await quote([line(10201, { list_price_centimes: 12000, discount_bp: 1500 })]))).toEqual([
       { l: null, d: null, r: null },
@@ -358,7 +358,7 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
   it('the order made from the quote copies the three; a direct order gets them from the server too', async () => {
     const q = await quote([line(9600, { discount_bp: 2000 })]);
     const order = await val<string>(owner(), 'SELECT app.confirm_quote($1)::text AS v', [q]);
-    expect(await fields('sales_order_lines', 'sales_order_id', order)).toEqual([{ l: '12000', d: 2000, r: rules.R2 }]);
+    expect(await fields('sales_order_lines', 'sales_order_id', order)).toEqual([{ l: '12000', d: 2000, r: null }]);
     const direct = await val<string>(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
       A,
       json([line(10200, { list_price_centimes: 1 }), line(9000)]),

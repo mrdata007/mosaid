@@ -1,32 +1,74 @@
--- 0565: Wave 1 Group E — small dead ends (BUG-007, BUG-020, BUG-021, BUG-046 / Top-10 #10).
---
--- 1. BUG-007 (timesheets.log 404):
---    - app.timesheet_log_once: when p_employee_id IS NULL ("Moi") and the signed-in member has no
---      linked public.employees row yet (e.g. Owner or office staff created on web), validate the
---      target project/task/date/minutes first, then auto-create a linked active employee row
---      (hourly_cost_centimes = 0, face_photo_path = 'placeholder:web') under an advisory lock so
---      logging own time on a task never dead-ends with not_found (404).
---    - app.list_employee_faces: also allow holders of tasks.manage or timesheets.log so managers
---      can pick any active worker in the task timesheet picker.
--- 2. BUG-020 ("Espèces" as a customer payment mode):
---    - app.record_customer_payment_once: when p_method = 'cash' and p_cash_register_id IS NULL,
---      resolve the company's first active cash register — or, if the company has none yet, create
---      'Caisse principale' under a per-company advisory lock — so Finance and Sales (ventes) can
---      record customer cash receipts without hitting a dead end while keeping fresh companies
---      register-free until first cash use and keeping app.record_customer_payment strict.
--- 3. BUG-021 (Banque balance on Comptabilité > Tableau de bord):
---    - app.cash_position: when no manual bank_balance_entries row is at or after the latest
---      balanced/reconciled bank_statements period_end for active accounts, return the sum of the
---      latest balanced/reconciled statement closing balances and max(period_end).
--- 4. BUG-046 / Top-10 #10 (Quote line discount Rem.% preserved):
---    - app._line_price_fields (8-arg): keep server price-list resolution authoritative when a rule
---      matches, and otherwise preserve client list_price_centimes + discount_bp whenever
---      app._discounted(list_price_centimes, discount_bp) = unit_price_centimes (so typed Rem.% on
---      quotes and direct orders is not silently folded into Prix unitaire and blanked).
+-- 0565: first-use timesheets and cash receipts, complete bank balances, and quoted prices.
+ALTER TABLE public.employees
+  ADD COLUMN timesheet_provisional boolean NOT NULL DEFAULT false,
+  ADD COLUMN hourly_cost_pending boolean NOT NULL DEFAULT false;
 
--- ---------------------------------------------------------------------------------------------
--- 1. BUG-007: timesheet_log_once auto-links web members + list_employee_faces permission
--- ---------------------------------------------------------------------------------------------
+-- Both callers take this lock before looking up the member's active employee.
+CREATE FUNCTION app._lock_employee_link(p_user uuid) RETURNS void
+  LANGUAGE sql VOLATILE SET search_path = app, public, pg_temp AS $$
+    SELECT pg_advisory_xact_lock(hashtext('employee_link'), hashtext(app.current_company_id()::text || ':' || p_user::text))
+  $$;
+ALTER FUNCTION app._lock_employee_link(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._lock_employee_link(uuid) FROM PUBLIC;
+
+ALTER FUNCTION app.save_employee(jsonb) RENAME TO _save_employee_details;
+REVOKE ALL ON FUNCTION app._save_employee_details(jsonb) FROM PUBLIC, app_user;
+CREATE FUNCTION app.save_employee(p jsonb) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+    member_id uuid;
+    provisional_id uuid;
+    employee_id uuid;
+  BEGIN
+    PERFORM app.require_permission('employees.edit');
+    member_id := app._j_uuid(p, 'user_id');
+    employee_id := app._j_uuid(p, 'id');
+    IF member_id IS NOT NULL AND coalesce(app._j_bool(p, 'active'), true) THEN
+      PERFORM app._lock_employee_link(member_id);
+      SELECT e.id INTO provisional_id FROM public.employees e
+       WHERE e.company_id = c AND e.user_id = member_id AND e.active AND e.timesheet_provisional;
+      IF provisional_id IS NOT NULL THEN
+        IF employee_id IS NULL THEN
+          -- HR is filling in the person already referenced by the original timesheet.
+          p := p || jsonb_build_object('id', provisional_id);
+          IF p->>'face_photo_path' = 'placeholder:face' THEN p := p - 'face_photo_path'; END IF;
+        ELSIF employee_id <> provisional_id THEN
+          -- Keep historical lines and self-read access when HR links an existing HR record.
+          UPDATE public.employees SET active = false, timesheet_provisional = false
+           WHERE company_id = c AND id = provisional_id;
+        END IF;
+      END IF;
+    END IF;
+    employee_id := app._save_employee_details(p);
+    UPDATE public.employees SET timesheet_provisional = false
+     WHERE company_id = c AND id = employee_id AND timesheet_provisional;
+    RETURN employee_id;
+  END $$;
+ALTER FUNCTION app.save_employee(jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.save_employee(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.save_employee(jsonb) TO app_user;
+
+CREATE FUNCTION app._mark_hourly_cost_set() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = app, public, pg_temp AS $$
+  BEGIN
+    NEW.hourly_cost_pending := false;
+    RETURN NEW;
+  END $$;
+ALTER FUNCTION app._mark_hourly_cost_set() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._mark_hourly_cost_set() FROM PUBLIC;
+CREATE TRIGGER employee_hourly_cost_set BEFORE UPDATE OF hourly_cost_centimes ON public.employees
+  FOR EACH ROW EXECUTE FUNCTION app._mark_hourly_cost_set();
+
+CREATE FUNCTION app.timesheet_cost_pending(p_employee uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+    SELECT EXISTS (SELECT 1 FROM public.employees e
+      WHERE e.company_id = app.current_company_id() AND e.id = p_employee AND e.hourly_cost_pending
+        AND (e.user_id = app.current_user_id() OR app.has_permission('costs.view')))
+  $$;
+ALTER FUNCTION app.timesheet_cost_pending(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.timesheet_cost_pending(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.timesheet_cost_pending(uuid) TO app_user;
 
 CREATE OR REPLACE FUNCTION app.timesheet_log_once(
   p_event uuid,
@@ -63,32 +105,20 @@ CREATE OR REPLACE FUNCTION app.timesheet_log_once(
     -- so cross-company or invalid requests never leave a stray employees row behind.
     PERFORM app._timesheet_target_ok(p_project_id, p_task_id, p_work_date, p_minutes);
     IF v_emp IS NULL THEN
-      v_emps := app._my_employee_ids();
-      IF cardinality(v_emps) = 1 THEN
-        v_emp := v_emps[1];
-      ELSIF cardinality(v_emps) > 1 THEN
-        SELECT array_agg(e.id) INTO v_emps
-          FROM public.employees e
-         WHERE e.company_id = c AND e.id = ANY(v_emps) AND e.active;
-        IF cardinality(v_emps) <> 1 THEN
-          RAISE EXCEPTION 'not_found';
-        END IF;
+      PERFORM app._lock_employee_link(app.current_user_id());
+      SELECT array_agg(e.id) INTO v_emps FROM public.employees e
+       WHERE e.company_id = c AND e.user_id = app.current_user_id() AND e.active;
+      IF cardinality(v_emps) > 1 THEN
+        RAISE EXCEPTION 'not_found';
+      ELSIF v_emps IS NOT NULL THEN
         v_emp := v_emps[1];
       ELSE
-        PERFORM pg_advisory_xact_lock(hashtext('timesheet_self_emp'), hashtext(c::text || ':' || app.current_user_id()::text));
-        v_emps := app._my_employee_ids();
-        IF cardinality(v_emps) = 1 THEN
-          v_emp := v_emps[1];
-        ELSIF cardinality(v_emps) > 1 THEN
-          RAISE EXCEPTION 'not_found';
-        ELSE
-          SELECT coalesce(nullif(btrim(u.display_name), ''), 'Membre') INTO v_name
-            FROM public.users u
-           WHERE u.id = app.current_user_id();
-          INSERT INTO public.employees (company_id, display_name, face_photo_path, hourly_cost_centimes, user_id, active)
-          VALUES (c, coalesce(v_name, 'Membre'), 'placeholder:web', 0, app.current_user_id(), true)
-          RETURNING id INTO v_emp;
-        END IF;
+        SELECT coalesce(nullif(btrim(u.display_name), ''), 'Membre') INTO v_name
+          FROM public.users u WHERE u.id = app.current_user_id();
+        INSERT INTO public.employees (company_id, display_name, face_photo_path, hourly_cost_centimes, user_id,
+                                      timesheet_provisional, hourly_cost_pending)
+        VALUES (c, v_name, 'file:' || app._face_placeholder_file()::text, 0, app.current_user_id(), true, true)
+        RETURNING id INTO v_emp;
       END IF;
     END IF;
     PERFORM app._timesheet_employee_ok(v_emp);
@@ -105,30 +135,90 @@ ALTER FUNCTION app.timesheet_log_once(uuid, uuid, uuid, uuid, date, integer, tex
 REVOKE EXECUTE ON FUNCTION app.timesheet_log_once(uuid, uuid, uuid, uuid, date, integer, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.timesheet_log_once(uuid, uuid, uuid, uuid, date, integer, text) TO app_user;
 
+-- The project card reader also serves historical timesheet names. Both readers use the
+-- same directory scope. Project managers can see the people assigned to their projects.
+CREATE OR REPLACE FUNCTION app.employee_cards() RETURNS TABLE (id uuid, display_name text, face_photo_path text)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+    SELECT e.id, e.display_name, e.face_photo_path FROM public.employees e
+     WHERE e.company_id = app.current_company_id() AND (
+       NOT app.has_permission('timesheets.log')
+       OR (SELECT app.has_any_permission_or_worker(ARRAY['employees.view','production.manage','attendance.draft','tasks.manage']))
+       OR EXISTS (SELECT 1 FROM public.users u WHERE u.id = app.current_user_id() AND u.is_shop_account)
+       OR e.user_id = app.current_user_id()
+       OR EXISTS (SELECT 1 FROM public.project_task_assignees a
+         JOIN public.project_tasks t ON t.company_id = a.company_id AND t.id = a.task_id
+         JOIN public.projects p ON p.company_id = t.company_id AND p.id = t.project_id
+         WHERE a.company_id = e.company_id AND a.employee_id = e.id AND p.manager_user_id = app.current_user_id())
+     )
+  $$;
+
 CREATE OR REPLACE FUNCTION app.list_employee_faces() RETURNS TABLE (id uuid, display_name text, face_photo_path text)
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
   BEGIN
     PERFORM app.require_member();
     IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = app.current_user_id() AND u.is_shop_account)
-       AND NOT app.has_any_permission_or_worker(ARRAY['employees.view', 'production.manage', 'attendance.draft', 'tasks.manage', 'timesheets.log']) THEN
+       AND NOT app.has_any_permission_or_worker(ARRAY['employees.view','production.manage','attendance.draft','tasks.manage','timesheets.log']) THEN
       RAISE EXCEPTION 'forbidden_role';
     END IF;
-    RETURN QUERY
-      SELECT e.id, e.display_name, e.face_photo_path
-        FROM public.employees e
-       WHERE e.company_id = app.current_company_id() AND e.active
-       ORDER BY e.display_name, e.id;
-  END
-  $$;
-ALTER FUNCTION app.list_employee_faces() OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app.list_employee_faces() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.list_employee_faces() TO app_user;
+    RETURN QUERY SELECT f.id, f.display_name, f.face_photo_path
+      FROM app.employee_cards() f JOIN public.employees e ON e.id = f.id
+     WHERE e.company_id = app.current_company_id() AND e.active ORDER BY f.display_name, f.id;
+  END $$;
 
--- ---------------------------------------------------------------------------------------------
 -- 2. BUG-020: customer cash payment resolves or creates 'Caisse principale' when register is NULL
 -- ---------------------------------------------------------------------------------------------
+
+ALTER TABLE public.cash_registers ADD COLUMN is_default boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX cash_register_one_default ON public.cash_registers (company_id) WHERE active AND is_default;
+GRANT SELECT (is_default) ON public.cash_registers TO app_user;
+
+CREATE FUNCTION app._lock_cash_registers() RETURNS void
+  LANGUAGE sql VOLATILE SET search_path = app, public, pg_temp AS $$
+    SELECT pg_advisory_xact_lock(hashtext('default_cash_register'), hashtext(app.current_company_id()::text))
+  $$;
+ALTER FUNCTION app._lock_cash_registers() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._lock_cash_registers() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION app.create_cash_register(p_name text, p_photo_path text DEFAULT NULL) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE v_id uuid;
+  BEGIN
+    PERFORM app.require_permission('cash.manage');
+    IF nullif(btrim(p_name), '') IS NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    PERFORM app._lock_cash_registers();
+    IF lower(btrim(p_name)) = 'caisse principale' THEN
+      SELECT r.id INTO v_id FROM public.cash_registers r
+       WHERE r.company_id = app.current_company_id() AND r.active AND lower(btrim(r.name)) = 'caisse principale'
+       ORDER BY r.is_default DESC, r.created_at, r.id LIMIT 1;
+      IF FOUND THEN RETURN v_id; END IF;
+    END IF;
+    INSERT INTO public.cash_registers (company_id, name, photo_path, created_by)
+    VALUES (app.current_company_id(), btrim(p_name), nullif(btrim(p_photo_path), ''), app.current_user_id())
+    RETURNING id INTO v_id;
+    RETURN v_id;
+  END $$;
+
+CREATE FUNCTION app.set_default_cash_register_once(p_event uuid, p_register uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+    h text := md5(jsonb_build_array(p_register)::text);
+    v uuid;
+  BEGIN
+    PERFORM app.require_permission('cash.manage');
+    v := app._event_begin(p_event, 'cash_register_default', h);
+    IF v IS NOT NULL THEN RETURN v; END IF;
+    PERFORM app._lock_cash_registers();
+    IF NOT EXISTS (SELECT 1 FROM public.cash_registers WHERE company_id = c AND id = p_register AND active) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    UPDATE public.cash_registers SET is_default = false WHERE company_id = c AND is_default AND id <> p_register;
+    UPDATE public.cash_registers SET is_default = true WHERE company_id = c AND id = p_register AND NOT is_default;
+    RETURN app._event_end(p_event, 'cash_register_default', h, p_register);
+  END $$;
+ALTER FUNCTION app.set_default_cash_register_once(uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.set_default_cash_register_once(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.set_default_cash_register_once(uuid,uuid) TO app_user;
 
 CREATE OR REPLACE FUNCTION app.record_customer_payment_once(
   p_event uuid,
@@ -148,6 +238,7 @@ CREATE OR REPLACE FUNCTION app.record_customer_payment_once(
     v uuid;
     h text;
     v_reg uuid := p_cash_register_id;
+    active_count integer;
   BEGIN
     PERFORM app.require_permission('payments.record');
     v_company := app.current_company_id();
@@ -157,23 +248,16 @@ CREATE OR REPLACE FUNCTION app.record_customer_payment_once(
       RETURN v;
     END IF;
     IF p_method = 'cash' AND v_reg IS NULL THEN
-      SELECT r.id INTO v_reg
-        FROM public.cash_registers r
-       WHERE r.company_id = v_company AND r.active
-       ORDER BY r.created_at, r.id
-       LIMIT 1;
-      IF v_reg IS NULL THEN
-        PERFORM pg_advisory_xact_lock(hashtext('default_cash_register'), hashtext(v_company::text));
-        SELECT r.id INTO v_reg
-          FROM public.cash_registers r
-         WHERE r.company_id = v_company AND r.active
-         ORDER BY r.created_at, r.id
-         LIMIT 1;
-        IF v_reg IS NULL THEN
-          INSERT INTO public.cash_registers (company_id, name, active, created_by)
-          VALUES (v_company, 'Caisse principale', true, app.current_user_id())
-          RETURNING id INTO v_reg;
-        END IF;
+      PERFORM app._lock_cash_registers();
+      SELECT count(*), (array_agg(r.id ORDER BY r.is_default DESC, r.id))[1] INTO active_count, v_reg
+        FROM public.cash_registers r WHERE r.company_id = v_company AND r.active;
+      IF active_count = 0 THEN
+        INSERT INTO public.cash_registers (company_id, name, active, is_default, created_by)
+        VALUES (v_company, 'Caisse principale', true, true, app.current_user_id()) RETURNING id INTO v_reg;
+      ELSIF active_count > 1 AND NOT EXISTS (
+        SELECT 1 FROM public.cash_registers WHERE company_id = v_company AND id = v_reg AND is_default
+      ) THEN
+        RAISE EXCEPTION 'cash_default_required';
       END IF;
     END IF;
     v := app.record_customer_payment(p_customer_id, p_method, p_amount_centimes, p_paid_on, coalesce(p_instrument, '{}'::jsonb),
@@ -189,55 +273,51 @@ GRANT EXECUTE ON FUNCTION app.record_customer_payment_once(uuid, uuid, app.payme
 -- 3. BUG-021: cash_position() reflects balanced/reconciled bank statements when no newer manual entry exists
 -- ---------------------------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION app.cash_position() RETURNS TABLE (cash_centimes bigint, bank_centimes bigint, bank_as_of date)
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  DECLARE
-    v_company uuid;
+-- Only the definer can read these tables. The dashboard projection exposes labels, closing amounts and dates.
+CREATE POLICY cash_dashboard_accounts ON public.bank_accounts FOR SELECT TO app_owner
+  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('cash.view')));
+CREATE POLICY cash_dashboard_statements ON public.bank_statements FOR SELECT TO app_owner
+  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('cash.view')));
+
+CREATE FUNCTION app.cash_position_detail()
+  RETURNS TABLE (cash_centimes bigint, bank_centimes bigint, bank_as_of date, accounts jsonb)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  DECLARE c uuid := app.current_company_id();
   BEGIN
     PERFORM app.require_permission('cash.view');
-    v_company := app.current_company_id();
     RETURN QUERY
       WITH manual AS (
-        SELECT e.amount_centimes, e.as_of
-          FROM public.bank_balance_entries e
-         WHERE e.company_id = v_company
-         ORDER BY e.as_of DESC, e.entered_at DESC, e.id DESC
-         LIMIT 1
-      ),
-      stmt_latest AS (
-        SELECT DISTINCT ON (s.account_id) s.closing_centimes, s.period_end
-          FROM public.bank_statements s
-          JOIN public.bank_accounts a ON a.company_id = s.company_id AND a.id = s.account_id AND a.active
-         WHERE s.company_id = v_company
-           AND s.status IN ('balanced', 'reconciled')
-         ORDER BY s.account_id, s.period_end DESC, s.created_at DESC, s.id DESC
-      ),
-      stmt_sum AS (
-        SELECT sum(closing_centimes)::bigint AS amount_centimes, max(period_end) AS as_of
-          FROM stmt_latest
-         HAVING count(*) > 0
+        SELECT e.amount_centimes, e.as_of FROM public.bank_balance_entries e WHERE e.company_id = c
+         ORDER BY e.as_of DESC, e.entered_at DESC, e.id DESC LIMIT 1
+      ), closings AS (
+        SELECT a.id, a.label, s.period_end, s.closing_centimes
+          FROM public.bank_accounts a
+          LEFT JOIN LATERAL (
+            SELECT b.period_end, b.closing_centimes FROM public.bank_statements b
+             WHERE b.company_id = a.company_id AND b.account_id = a.id AND b.status IN ('balanced','reconciled')
+             ORDER BY b.period_end DESC, b.created_at DESC, b.id DESC LIMIT 1
+          ) s ON true
+         WHERE a.company_id = c AND a.active
+      ), coverage AS (
+        SELECT count(*) > 0 AND count(*) = count(closing_centimes) AS complete,
+               min(period_end) AS oldest, sum(closing_centimes)::bigint AS total,
+               coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', label, 'asOf', period_end, 'closingCentimes', closing_centimes)
+                 ORDER BY lower(label), id), '[]'::jsonb) AS lines FROM closings
       )
-      SELECT (SELECT coalesce(sum(m.amount_centimes), 0)::bigint FROM public.cash_movements m WHERE m.company_id = v_company),
-             CASE
-               WHEN m.as_of IS NOT NULL AND (s.as_of IS NULL OR m.as_of >= s.as_of) THEN m.amount_centimes
-               WHEN s.as_of IS NOT NULL THEN s.amount_centimes
-               ELSE NULL
-             END,
-             CASE
-               WHEN m.as_of IS NOT NULL AND (s.as_of IS NULL OR m.as_of >= s.as_of) THEN m.as_of
-               WHEN s.as_of IS NOT NULL THEN s.as_of
-               ELSE NULL
-             END
-        FROM (SELECT 1) one
-        LEFT JOIN manual m ON true
-        LEFT JOIN stmt_sum s ON true;
-  END
+      SELECT (SELECT coalesce(sum(m.amount_centimes), 0)::bigint FROM public.cash_movements m WHERE m.company_id = c),
+             CASE WHEN v.complete AND (m.as_of IS NULL OR v.oldest > m.as_of) THEN v.total ELSE m.amount_centimes END,
+             CASE WHEN v.complete AND (m.as_of IS NULL OR v.oldest > m.as_of) THEN v.oldest ELSE m.as_of END,
+             v.lines
+        FROM coverage v LEFT JOIN manual m ON true;
+  END $$;
+ALTER FUNCTION app.cash_position_detail() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.cash_position_detail() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.cash_position_detail() TO app_user;
+
+CREATE OR REPLACE FUNCTION app.cash_position() RETURNS TABLE (cash_centimes bigint, bank_centimes bigint, bank_as_of date)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+    SELECT c.cash_centimes, c.bank_centimes, c.bank_as_of FROM app.cash_position_detail() c
   $$;
-ALTER FUNCTION app.cash_position() OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app.cash_position() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.cash_position() TO app_user;
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. BUG-046 / Top-10 #10: preserve valid typed list_price_centimes + discount_bp on quotes & orders
@@ -252,6 +332,7 @@ CREATE FUNCTION app._line_price_fields(
   p_net bigint,
   p_discount integer,
   p_list_price bigint,
+  p_proposal_rule uuid,
   OUT list_price_centimes bigint,
   OUT discount_bp integer,
   OUT price_rule_id uuid
@@ -265,35 +346,36 @@ CREATE FUNCTION app._line_price_fields(
     IF p_discount IS NOT NULL AND (p_discount < 0 OR p_discount > 10000) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    -- 1. Server-authoritative price list resolution when an item and catalogue list price exist.
     IF p_item IS NOT NULL THEN
       a := app._price_resolve(p_customer, NULL, p_item, p_unit, p_qty, app.today(), p_incl);
-      IF a.list_price_centimes IS NOT NULL THEN
-        IF p_discount IS NOT NULL AND app._discounted(a.list_price_centimes, p_discount) = p_net THEN
-          list_price_centimes := a.list_price_centimes;
-          discount_bp := p_discount;
-          price_rule_id := a.rule_id;
-          RETURN;
-        ELSIF p_net = a.price_centimes THEN
-          list_price_centimes := a.list_price_centimes;
-          discount_bp := a.discount_bp;
-          price_rule_id := a.rule_id;
-          RETURN;
-        END IF;
-      END IF;
     END IF;
-    -- 2. Manual / unpriced line fallback: keep typed gross price + Rem.% when the math matches p_net exactly.
-    IF p_list_price IS NOT NULL AND p_list_price > 0 AND p_list_price <= 1000000000000
-       AND p_discount IS NOT NULL AND p_discount > 0
-       AND app._discounted(p_list_price, p_discount) = p_net THEN
-      list_price_centimes := p_list_price;
-      discount_bp := p_discount;
-      price_rule_id := NULL;
+    -- A returned proposal is only attributed to the independently resolved rule when all figures agree.
+    IF p_proposal_rule = a.rule_id AND p_net = a.price_centimes
+       AND (p_list_price IS NULL OR p_list_price = a.list_price_centimes)
+       AND p_discount IS NOT DISTINCT FROM a.discount_bp THEN
+      list_price_centimes := a.list_price_centimes;
+      discount_bp := a.discount_bp;
+      price_rule_id := a.rule_id;
+      RETURN;
+    END IF;
+    IF p_list_price IS NOT NULL OR p_discount IS NOT NULL THEN
+      list_price_centimes := coalesce(p_list_price, a.list_price_centimes);
+      IF list_price_centimes BETWEEN 0 AND 1000000000000
+         AND app._discounted(list_price_centimes, p_discount) = p_net THEN
+        discount_bp := p_discount;
+        RETURN;
+      END IF;
+      list_price_centimes := NULL;
+    END IF;
+    IF p_net = a.price_centimes THEN
+      list_price_centimes := a.list_price_centimes;
+      discount_bp := a.discount_bp;
+      price_rule_id := a.rule_id;
     END IF;
   END
   $$;
-ALTER FUNCTION app._line_price_fields(uuid, boolean, uuid, uuid, numeric, bigint, integer, bigint) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app._line_price_fields(uuid, boolean, uuid, uuid, numeric, bigint, integer, bigint) FROM PUBLIC;
+ALTER FUNCTION app._line_price_fields(uuid, boolean, uuid, uuid, numeric, bigint, integer, bigint, uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._line_price_fields(uuid, boolean, uuid, uuid, numeric, bigint, integer, bigint, uuid) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION app._write_quote_lines(p_quote_id uuid, p_include_vat boolean, p_lines jsonb) RETURNS void
   LANGUAGE plpgsql VOLATILE
@@ -330,7 +412,7 @@ CREATE OR REPLACE FUNCTION app._write_quote_lines(p_quote_id uuid, p_include_vat
       FROM unnest(v_lines) u
       CROSS JOIN LATERAL app._line_price_fields(v_customer, p_include_vat, u.item_id, u.unit_id, u.qty, u.unit_price_centimes,
                                                 app._j_int(u.extra, 'discount_bp'),
-                                                app._j_bigint(u.extra, 'list_price_centimes')) f;
+                                                app._j_bigint(u.extra, 'list_price_centimes'), app._j_uuid(u.extra, 'price_rule_id')) f;
     UPDATE public.quotes q
        SET ht_centimes = s.ht, vat_centimes = s.vat, ttc_centimes = s.ttc,
            limit_customer_id = v_customer, limit_prices_include_vat = p_include_vat
@@ -384,7 +466,8 @@ CREATE OR REPLACE FUNCTION app._insert_sales_order(
                                                 CASE WHEN p_quote_line_ids[u.position] IS NULL THEN u.item_id END,
                                                 u.unit_id, u.qty, u.unit_price_centimes,
                                                 CASE WHEN p_quote_line_ids[u.position] IS NULL THEN app._j_int(u.extra, 'discount_bp') END,
-                                                CASE WHEN p_quote_line_ids[u.position] IS NULL THEN app._j_bigint(u.extra, 'list_price_centimes') END) f;
+                                                CASE WHEN p_quote_line_ids[u.position] IS NULL THEN app._j_bigint(u.extra, 'list_price_centimes') END,
+                                                CASE WHEN p_quote_line_ids[u.position] IS NULL THEN app._j_uuid(u.extra, 'price_rule_id') END) f;
     RETURN v_id;
   END
   $$;

@@ -68,6 +68,7 @@ export const REFUSALS = [
   'already_decided',
   'not_found',
   'invalid_amount',
+  'cash_default_required',
   'invalid_input',
   'check_required',
   'empty_document',
@@ -96,7 +97,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -217,6 +218,7 @@ export function usePaymentFields(initialAmount: string, direction: Direction = '
   const mayCash = grants(granted, ['cash.view']);
   const registers = useOp(cashRegisters, {}, { enabled: mayCash });
   const active = (registers.data ?? []).filter((r) => r.active);
+  const defaultRegister = active.find((r) => r.isDefault)?.id ?? (active.length === 1 ? active[0]?.id : null);
   const allowCash = direction === 'in' || (mayCash && active.length > 0);
   const [method, setMethod] = useState<Method>('transfer');
   const [amount, setAmount] = useState(initialAmount);
@@ -231,14 +233,14 @@ export function usePaymentFields(initialAmount: string, direction: Direction = '
   /** The checked values, or null (the first missing one is said under the fields). */
   function validate(): PaymentFieldValues | null {
     const cents = parseMoney(amount);
-    const registerMissing = direction === 'out' && method === 'cash' && !(register ?? active[0]?.id);
+    const registerMissing = method === 'cash' && (direction === 'out' || (mayCash && active.length > 1)) && !(register ?? defaultRegister);
     const missing =
       cents === null || cents < 1 ? 'amount' : !paidOn ? 'paidOn' : instrument && !number.trim() ? 'number' : method === 'lcn' && !dueDate ? 'dueDate' : registerMissing ? 'register' : null;
     setInvalid(missing);
     if (missing || cents === null || !paidOn) return null;
-    return { method, amountCentimes: cents, paidOn, number, bank, dueDate, cashRegisterId: register ?? active[0]?.id ?? null };
+    return { method, amountCentimes: cents, paidOn, number, bank, dueDate, cashRegisterId: method === 'cash' ? register ?? defaultRegister ?? null : null };
   }
-  return { mayCash, active, allowCash, method, setMethod, amount, setAmount, paidOn, setPaidOn, number, setNumber, bank, setBank, dueDate, setDueDate, register, setRegister, invalid, instrument, validate };
+  return { mayCash, active, defaultRegister, allowCash, method, setMethod, amount, setAmount, paidOn, setPaidOn, number, setNumber, bank, setBank, dueDate, setDueDate, register, setRegister, invalid, instrument, validate };
 }
 export type PaymentFieldsState = ReturnType<typeof usePaymentFields>;
 
@@ -258,7 +260,8 @@ export function PaymentFields({ f, ids }: { f: PaymentFieldsState; ids: string }
       {f.method === 'cash' && (
         f.mayCash && f.active.length > 0 ? (
           <Row labelKey={k('register.register')} id={`${ids}-r`}>
-            <select id={`${ids}-r`} className="o-field__input" aria-invalid={f.invalid === 'register' || undefined} value={f.register ?? f.active[0]?.id ?? ''} onChange={(e) => f.setRegister(e.target.value)}>
+            <select id={`${ids}-r`} className="o-field__input" aria-invalid={f.invalid === 'register' || undefined} value={f.register ?? f.defaultRegister ?? ''} onChange={(e) => f.setRegister(e.target.value)}>
+              {!f.defaultRegister && <option value="">{label(k('register.chooseRegister'))}</option>}
               {f.active.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}

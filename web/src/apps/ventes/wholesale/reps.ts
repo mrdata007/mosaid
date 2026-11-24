@@ -44,7 +44,7 @@ export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number
   const list = p.listPriceCentimes ?? p.priceCentimes;
   const typedBp = parsePercentBp(l.discount);
   const bp = l.typed ? (typedBp === 'invalid' ? null : typedBp) : p.discountBp;
-  return { list, bp, net: netOf(list, bp), vatRateBp: p.vatRateBp ?? 0, priceRuleId: p.priceRuleId };
+  return { list, bp, net: netOf(list, bp), vatRateBp: p.vatRateBp ?? 0, priceRuleId: l.typed ? null : p.priceRuleId };
 }
 
 /** The Rem.% shown on a line: the rep's, else the proposal's. */

@@ -19,9 +19,8 @@ export const SalesLineInput = z.strictObject({
 });
 /**
  * A quote line (0089, wholesale G2). unitPriceCentimes is the net (the only number the totals use). The
- * SERVER fills the display fields from its own proposal: listPriceCentimes and priceRuleId sent here are
- * accepted and ignored; discountBp (Rem.%, 1000 = 10 %) is kept when round(list x (10000 - d) / 10000)
- * gives the net sent, else the proposal's when the net is the proposed price, else all three are null.
+ * price list supplies defaults. A typed list price and/or discount wins when it gives the submitted net.
+ * Rule attribution requires a matching, independently resolved proposal. Explicit edits clear the rule.
  * A net under the proposed price by more than the writer's discount limit -> discount_over_limit
  * (nothing saved; lines unchanged on a quote edit are not judged again). Free-text lines are never limited.
  */

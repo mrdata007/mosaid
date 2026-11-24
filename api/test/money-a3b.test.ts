@@ -355,7 +355,7 @@ describe('accounting.dashboard and the open sums of the lists', () => {
       overdue: late ? { count: 1, centimes: 120000 } : { count: 0, centimes: 0 },
     });
     expect(d.bills).toEqual({ toValidate: { count: 1, centimes: 36000 }, unpaid: { count: 0, centimes: 0 }, overdue: { count: 0, centimes: 0 } });
-    expect(d.cash).toEqual({ cashCentimes: 0, bankCentimes: null, bankAsOf: null });
+    expect(d.cash).toEqual({ cashCentimes: 0, bankCentimes: null, bankAsOf: null, bankAccounts: [] });
     const list = await data<{ totals: { openCentimes: number | null } }>('invoices.list', tok(D, 'owner'), { filters: ['unpaid'] });
     expect(list.totals.openCentimes).toBe(160000);
   });

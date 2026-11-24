@@ -205,7 +205,7 @@ function linesInput(d: QuoteDraft) {
       unitPriceCentimes: m?.net ?? parseMoney(l.price) ?? 0,
       vatRateBp: Number(l.vatRateBp ?? 0),
       // display fields (0089): the server keeps them only when they give the net sent
-      listPriceCentimes: m?.listPriceCentimes ?? null,
+      listPriceCentimes: l.typed && !l.priceRuleId ? parseMoney(l.price) : m?.listPriceCentimes ?? null,
       discountBp: m?.discountBp ?? null,
       priceRuleId: m?.priceRuleId ?? null,
     };
@@ -214,7 +214,7 @@ function linesInput(d: QuoteDraft) {
 
 const edited = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => ({ ...l, ...patch, saved: null });
 /** The person typed the price or the Rem.%: a later proposal for another customer does not overwrite it. */
-const typed = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => edited(l, { ...patch, typed: true });
+const typed = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => edited(l, { ...patch, typed: true, priceRuleId: null });
 /** A new item (picked or scanned): its own unit and a fresh proposal. */
 const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null): LineDraft => edited(l, { item, unitId, typed: false, pricedKey: null, proposal: null, priceRuleId: null });
 

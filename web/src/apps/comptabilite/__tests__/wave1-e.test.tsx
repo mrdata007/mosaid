@@ -12,6 +12,8 @@ import {
   bankStatementsList,
   cashBankBalanceSet,
   cashRegisters,
+  cashSetDefaultRegister,
+  paymentsRecord,
   mePermissions,
   quotesGet,
   statementAccounts,
@@ -22,7 +24,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -158,13 +160,65 @@ describe('BUG-020: Espèces available as a customer payment mode', () => {
 
     const method = within(dialog).getByLabelText('Mode de paiement');
     await user.selectOptions(method, 'cash');
-    expect(within(dialog).getByText(/caisse principale/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/caisse par défaut/i)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Montant'), '500');
     await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
 
     await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
     expect(calls('payments.record')[0]!.input).toMatchObject({ method: 'cash', cashRegisterId: null, amountCentimes: 50_000 });
   });
+});
+
+it('shows the manual company balance and each dated account closing, including missing coverage', async () => {
+  const accounts = [
+    { id: '00000000-0000-4000-8099-000000000041', name: 'Courant', asOf: '2026-03-10', closingCentimes: 11000 },
+    { id: '00000000-0000-4000-8099-000000000042', name: 'Réserve', asOf: null, closingCentimes: null },
+  ];
+  renderApp('/a/comptabilite/tableau-de-bord', [dashboardFixture({sales:null,bills:null,cash:{
+    cashCentimes:0,bankCentimes:101000,bankAsOf:'2026-03-09',bankAccounts:accounts,
+  }})], ['cash.view']);
+  const bank = await screen.findByRole('article',{name:'Banque'});
+  const total = within(bank).getByText(/Solde au 09\/03\/2026/i).closest('li')!;
+  expect(total.textContent?.replace(/\s/g,'')).toContain('1010,00');
+  const line = within(bank).getByText(/Courant/).closest('li')!;
+  expect(line.textContent?.replace(/\s/g,'')).toContain('110,00');
+  expect(line.textContent).toContain('10/03/2026');
+  expect(within(bank).getByText(/Réserve.*Aucun relevé équilibré/)).toBeInTheDocument();
+});
+
+it('lets the cash manager designate the second active till', async () => {
+  const id = '00000000-0000-4000-8099-000000000041';
+  const {user,calls} = renderApp('/a/comptabilite/tableau-de-bord', [
+    dashboardFixture(demoDashboard(['cash'])),
+    fixture(cashRegisters, [
+      {id:'00000000-0000-4000-8099-000000000040',name:'Ancienne',active:true,photoPath:null,balanceCentimes:0},
+      {id,name:'Seconde',active:true,photoPath:null,balanceCentimes:0},
+    ]),
+    fixture(cashSetDefaultRegister, ({registerId}) => ({id:registerId})),
+  ], ['cash.view','cash.manage']);
+  await user.click(await screen.findByRole('button',{name:'Caisse par défaut'}));
+  const dialog = await screen.findByRole('dialog',{name:'Caisse par défaut'});
+  await user.selectOptions(within(dialog).getByRole('combobox'),id);
+  await user.click(within(dialog).getByRole('button',{name:'Enregistrer'}));
+  await waitFor(() => expect(calls('cash.set_default_register')[0]?.input).toMatchObject({registerId:id}));
+});
+
+it('shows a salesperson the owner action for ambiguous cash and keeps their payment open', async () => {
+  const compta = comptaServer();
+  const {user,calls} = renderApp('/a/comptabilite/paiements', [
+    failure(paymentsRecord,409,'cash_default_required'), ...salesServer().entries, ...compta.entries,
+  ], ['sales.view','partners.view','payments.view','payments.record']);
+  const open = [...compta.invoices.values()].find((i) => i.status === 'posted' && (i.openCentimes ?? 0) > 0)!;
+  await user.click(await screen.findByRole('button',{name:'Nouveau'}));
+  const dialog = await screen.findByRole('dialog',{name:'Nouveau paiement'});
+  await user.type(within(dialog).getByRole('searchbox'),open.customerName.slice(0,4));
+  await user.click(await within(dialog).findByRole('button',{name:open.customerName}));
+  await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'),'cash');
+  await user.type(within(dialog).getByLabelText('Montant'),'500');
+  await user.click(within(dialog).getByRole('button',{name:'Créer un paiement'}));
+  expect(await within(dialog).findByText(/Demandez au propriétaire de définir la caisse par défaut/)).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Montant')).toHaveValue('500');
+  expect(calls('cash.registers')).toHaveLength(0);
 });
 
 describe('BUG-046: Quote Aperçu displays Rem. % and gross listPriceCentimes', () => {

@@ -130,7 +130,7 @@ export function underProposal(l: PricedLine): 'under' | 'vatSkipped' | null {
 
 /** The Remise button (V-49, "Sur toutes les lignes de commande" only): the % goes on every priced line. */
 export function discountAllLines<L extends PricedLine>(lines: readonly L[], bp: number): L[] {
-  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), typed: true }));
+  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), typed: true, priceRuleId: null }));
 }
 
 /** prices.for_line's limit: 10000 = no limit (the owner). */

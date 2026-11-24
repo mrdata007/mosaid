@@ -95,7 +95,7 @@ describe('Wave 1 Group E API flows', () => {
       taskId: task.body.data!.id,
     });
     expect(list.status).toBe(200);
-    expect(list.body.data?.rows).toEqual([expect.objectContaining({ id: logged.body.data!.id, minutes: 210 })]);
+    expect(list.body.data?.rows).toEqual([expect.objectContaining({ id: logged.body.data!.id, minutes: 210, costPending: true })]);
     expect(list.body.data?.totals.minutes).toBe(210);
   });
 
@@ -103,6 +103,11 @@ describe('Wave 1 Group E API flows', () => {
     const fin = tok(L, 'finance');
     const ventes = tok(L, 'ventes');
 
+    const stale = await op('payments.record', tok(L, 'finance', false), {
+      clientEventId: randomUUID(), customerId: L.p.customer, method: 'cash', amountCentimes: 100, paidOn: '2026-03-05',
+    });
+    expect(stale.body.code).toBe('pin_required');
+    expect(await t.db.query('SELECT id FROM cash_registers WHERE company_id=$1', [L.co.companyId])).toEqual([]);
     const p1 = await op<{ id: string }>('payments.record', fin, {
       clientEventId: randomUUID(),
       customerId: L.p.customer,
@@ -161,4 +166,42 @@ describe('Wave 1 Group E API flows', () => {
     expect(text).toContain('320,00');
     expect(text).toContain('5 %');
   });
+});
+
+it.each([false, true])('stores both typed discounts and prints their list prices in the quote VAT basis (TTC = %s)', async (inclusive) => {
+  const customer = L.p.customer;
+  const write = async <T,>(sql: string, args: unknown[] = []) =>
+    (await t.asUser(L.as('owner'), q => q<{v:T}>(sql, args)))[0]!.v;
+  await write('SELECT app.set_company_prices_include_vat($1) AS v', [inclusive]);
+  const item = await write<string>('SELECT app.save_item($1::jsonb) AS v', [{
+    name: 'Profil ' + (inclusive ? 'TTC' : 'HT'), base_unit_id: L.cat.piece, sale_price_centimes: 10000, sale_vat_rate_bp: 2000,
+  }]);
+  const list = await write<string>('SELECT app.save_price_list($1::jsonb) AS v', [{
+    name: inclusive ? 'Tarif TTC' : 'Tarif HT', is_default: true,
+  }]);
+  await write('SELECT app.save_price_list_rule($1::jsonb) AS v', [{price_list_id:list, item_id:item, fixed_price_centimes:10000}]);
+  const owner = tok(L, 'owner');
+  const created = await op<{id:string}>('quotes.create', owner, {customerId: customer, lines: [
+    {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:12500, discountBp:2000, vatRateBp:2000},
+    {itemId:item, qty:1, unitPriceCentimes:12000, listPriceCentimes:15000, discountBp:2000, vatRateBp:2000},
+    {itemId:item, qty:1, unitPriceCentimes:10000, listPriceCentimes:10000, vatRateBp:2000},
+  ]});
+  expect(created.status).toBe(200);
+  const quoteId = created.body.data!.id;
+  const fetched = await op<{pricesIncludeVat:boolean;lines:unknown[]}>('quotes.get',owner,{quoteId});
+  expect(fetched.body.data).toMatchObject({pricesIncludeVat:inclusive,lines:[
+    {unitPriceCentimes:10000,listPriceCentimes:12500,discountBp:2000,priceRuleId:null,
+      htCentimes:inclusive?8333:10000,vatCentimes:inclusive?1667:2000,ttcCentimes:inclusive?10000:12000},
+    {unitPriceCentimes:12000,listPriceCentimes:15000,discountBp:2000,priceRuleId:null,
+      htCentimes:inclusive?10000:12000,vatCentimes:inclusive?2000:2400,ttcCentimes:inclusive?12000:14400},
+    {unitPriceCentimes:10000,listPriceCentimes:10000,discountBp:null,priceRuleId:null},
+  ]});
+  const pdf = await app.inject({method:'POST',url:'/v1/documents/quote/'+quoteId+'/pdf',headers:bearer(owner)});
+  expect(pdf.statusCode).toBe(200);
+  const file = await app.inject({method:'GET',url:'/v1/files/'+pdf.json().fileId,headers:bearer(owner)});
+  const printed = pdfText(file.rawPayload);
+  expect(printed).toContain('Rem. %');
+  expect(printed).toContain('125,00');
+  expect(printed).toContain('150,00');
+  expect(printed.match(/20 %/g)?.length).toBeGreaterThanOrEqual(2);
 });
