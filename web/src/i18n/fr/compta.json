@@ -150,6 +150,7 @@
     }
   },
   "factures": {
+    "opening": "Solde d'ouverture",
     "overdueDays_one": "il y a {{count}} jour",
     "overdueDays_other": "il y a {{count}} jours",
     "columns": {
@@ -168,7 +169,8 @@
     "status": {
       "draft": "Brouillon",
       "posted": "Comptabilisé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "opening": "Solde d'ouverture"
     },
     "paymentState": {
       "not_paid": "Non payée",
@@ -550,6 +552,14 @@
       "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
       "pin_required": "Code PIN non saisi : rien n'a été changé.",
       "oneAtATime": "Rien n'a été changé : enregistrez un réglage à la fois (d'abord le format, puis la mise en service), chacun avec votre code PIN."
+    },
+    "blocked": {
+      "legalWaiting": "Bloqué : les informations légales de la société attendent encore l'approbation dans Vérification.",
+      "legalRejected": "Bloqué : les informations légales de la société ont été refusées. Corrigez-les puis faites-les approuver.",
+      "legalMissing": "Bloqué : complétez les informations légales de la société puis faites-les approuver dans Vérification.",
+      "mentionsUnverified": "Bloqué : les mentions obligatoires de facturation ne sont pas encore vérifiées sur ce compte.",
+      "openCheck": "Ouvrir la fiche dans Vérification",
+      "openCompany": "Ouvrir la fiche de la société"
     },
     "taxes": {
       "name": "Nom de la taxe",

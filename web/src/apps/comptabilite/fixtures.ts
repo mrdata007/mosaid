@@ -74,7 +74,7 @@ export function dashboardFixture(d: DemoDashboard = demoDashboard()): FixtureEnt
 
 const cust = (i: number) => DEMO_CUSTOMERS[i]!;
 
-function ledgerInvoice(n: number, c: number, p: { number: number; kind?: 'invoice' | 'credit_note'; ttc: number; date: string; due: string; open: number | null; state: DemoInvoice['paymentState']; overdue: number | null }): DemoInvoice {
+function ledgerInvoice(n: number, c: number, p: { number: number | null; kind?: 'invoice' | 'credit_note' | 'opening'; openingRef?: string | null; ttc: number; date: string; due: string; open: number | null; state: DemoInvoice['paymentState']; overdue: number | null }): DemoInvoice {
   const ht = Math.round(p.ttc / 1.2);
   const kind = p.kind ?? 'invoice';
   return {
@@ -82,15 +82,16 @@ function ledgerInvoice(n: number, c: number, p: { number: number; kind?: 'invoic
     kind,
     status: 'posted',
     number: p.number,
-    year: 2026,
-    displayNumber: `${kind === 'credit_note' ? 'AV' : 'FA'}-2026-${String(p.number).padStart(4, '0')}`,
+    year: p.number === null ? null : 2026,
+    displayNumber: p.number === null ? null : `${kind === 'credit_note' ? 'AV' : 'FA'}-2026-${String(p.number).padStart(4, '0')}`,
+    openingRef: p.openingRef ?? null,
     invoiceDate: p.date,
     dueDate: p.due,
     customerId: cust(c).id,
     customerName: cust(c).name,
     salesOrderId: null,
-    htCentimes: ht,
-    vatCentimes: p.ttc - ht,
+    htCentimes: kind === 'opening' ? p.ttc : ht,
+    vatCentimes: kind === 'opening' ? 0 : p.ttc - ht,
     ttcCentimes: p.ttc,
     createdAt: `${p.date}T10:00:00Z`,
     openCentimes: p.open,
@@ -371,7 +372,10 @@ export function comptaServer(opts: ComptaOptions = {}) {
   function refreshPayment(p: DemoPayment) {
     const mine = [...allocations.values()].filter((a) => a.paymentId === p.id);
     p.allocatedCentimes = mine.filter((a) => !a.released).reduce((s, a) => s + a.amountCentimes, 0);
-    p.allocations = mine.map((a) => ({ documentId: a.documentId, displayNumber: invoices.get(a.documentId)?.displayNumber ?? null, amountCentimes: a.amountCentimes, released: a.released }));
+    p.allocations = mine.map((a) => {
+      const inv = invoices.get(a.documentId);
+      return { documentId: a.documentId, displayNumber: inv?.displayNumber ?? inv?.openingRef ?? null, amountCentimes: a.amountCentimes, released: a.released };
+    });
   }
   const refreshDoc = (docId: string) => {
     const inv = invoices.get(docId);

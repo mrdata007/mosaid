@@ -253,7 +253,9 @@ export const KINDS: Record<string, Kind> = {
     numberField: 'number',
     idKey: 'id',
     path: (id) => `/a/comptabilite/factures/${id}`,
-    title: (r) => `${r.kind === 'credit_note' ? 'Avoir' : 'Facture'} ${printed(r, '(brouillon sans numéro)')} — ${s(r, 'customerName')}`,
+    title: (r) => r.kind === 'opening'
+      ? ["Solde d'ouverture", r.openingRef ? s(r, 'openingRef') : ''].filter(Boolean).join(' ') + ' — ' + s(r, 'customerName')
+      : `${r.kind === 'credit_note' ? 'Avoir' : 'Facture'} ${printed(r, '(brouillon sans numéro)')} — ${s(r, 'customerName')}`,
     facts: (r) =>
       facts(
         word(r.status),

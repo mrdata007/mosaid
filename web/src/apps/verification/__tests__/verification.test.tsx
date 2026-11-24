@@ -509,10 +509,18 @@ describe('review and decide', () => {
     expect(screen.queryByText('Type non pris en charge')).toBeNull();
   });
 
-  it('company legal details: no read op yet, nothing to decide', async () => {
-    renderAt(at(CK.company));
-    expect(await screen.findByText(/pas encore lisibles dans cet écran/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+  it('BUG-008: company legal details are readable in Vérification with Approuver / Refuser buttons', async () => {
+    const { user, calls } = renderAt(at(CK.company));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Atelier Démo SARL' })).toBeInTheDocument();
+    expect(screen.getByText('001234567000089')).toBeInTheDocument();
+    expect(screen.getByText('12345 · Casablanca')).toBeInTheDocument();
+    expect(screen.getByText('100 000 DH')).toBeInTheDocument();
+    expect(screen.getByText('Banque Populaire')).toBeInTheDocument();
+    expect(decidable('company_legal')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.company, approve: true, note: null, expectedRev: 1 });
   });
 
   it('an unknown id: not found', async () => {

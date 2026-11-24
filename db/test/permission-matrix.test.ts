@@ -141,7 +141,8 @@ export const MATRIX: readonly Probe[] = [
     code: 'purchases.draft',
     deny: 'forbidden_role',
     kind: 'call',
-    run: (q, f) => q(`SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, '[]'::jsonb)`, [crypto.randomUUID(), f.supplier]),
+    // Manual bills require purchases.draft even when the member can manage receipts.
+    run: (q, f) => q(`SELECT app.propose_supplier_bill_once($1, NULL, 'invoice', jsonb_build_object('supplier_id', $2::uuid), '[]'::jsonb)`, [crypto.randomUUID(), f.supplier]),
   },
   { code: 'purchases.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM purchase_orders') },
   {

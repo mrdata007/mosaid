@@ -599,4 +599,10 @@ describe('delivery notes: stock checks, FEFO, cancel, access', () => {
     );
     expect(rows.map((r) => r.tbl)).toEqual(['delivery_note_lines', 'delivery_notes', 'quote_lines', 'quotes', 'sales_order_lines', 'sales_orders']);
   });
+
+  it('creating a delivery note without an active default warehouse raises no_default_location, not invalid_event (BUG-014)', async () => {
+    const f = await fresh();
+    await t.asAdmin((q) => q('UPDATE locations SET active = false WHERE company_id = $1 AND is_default', [f.co.companyId]));
+    await expect(createDn(f.as('office'), f.p.customer, [{ item_id: f.cat.wood, qty: 1 }])).rejects.toThrow('no_default_location');
+  });
 });

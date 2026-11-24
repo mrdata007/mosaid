@@ -173,7 +173,7 @@ export const StatementLine = z.strictObject({
   /** payment_bounced / payment_cancelled: the earlier payment line given back (a debit) on that day. */
   kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled']),
   documentId: Id,
-  /** Printed number of an invoice / credit note; YYYY-NNNN for a payment; null for an opening balance. */
+  /** Printed number of an invoice / credit note; original opening_ref of an imported opening invoice; YYYY-NNNN for a payment; null for a lump opening balance. */
   number: z.string().nullable(),
   method: Method.nullable(),
   instrumentNumber: z.string().nullable(),
