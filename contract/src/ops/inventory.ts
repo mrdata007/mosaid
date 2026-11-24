@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Decimal, GroupKey, Id, InvoicePolicy, listPage, listQuery, PositiveQty, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
+import { StockDestructionPV } from './stock.js';
 
 const LocationKind = z.enum(['warehouse', 'vehicle', 'damaged', 'site']);
 export const MovementType = z.enum([
@@ -195,6 +196,8 @@ export const stockMoves = defineOp({
       sourceType: z.string(),
       sourceId: Id.nullable(),
       transferId: Id.nullable(),
+      /** This documented withdrawal opens the destruction record in transfers.get. */
+      destructionId: Id.optional(),
       projectId: Id.nullable(),
       reversesId: Id.nullable(),
       reason: z.string().nullable(),
@@ -234,17 +237,20 @@ export const TransferRow = z.strictObject({
   unitCode: z.string(),
   fromLocationId: Id,
   fromLocationName: z.string(),
-  toLocationId: Id,
+  /** Null on a terminal withdrawal for destruction. */
+  toLocationId: Id.nullable(),
   toLocationName: z.string(),
   batchId: Id.nullable(),
   batchNumber: z.string().nullable(),
   qtyBase: Decimal,
   /** Why (stock.scrap requires one); null for a plain transfer. */
   reason: z.string().nullable(),
+  /** Present on transfers.get for a documented destruction. */
+  pv: StockDestructionPV.optional(),
 });
 
 /**
- * Internal transfers (app.transfer_stock): one row per transfer_id (its two legs).
+ * Internal transfers and documented stock destruction: one row per transfer or withdrawal.
  * Filters OR-ed: internal (transfer_out / transfer_in), to_damaged. stock.view_movements.
  */
 export const transfersList = defineOp({

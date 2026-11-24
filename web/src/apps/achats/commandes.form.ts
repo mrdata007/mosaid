@@ -10,6 +10,7 @@
 // HT / VAT / TTC per line and the totals are the database's (app._line_amounts), shown once saved — never
 // multiplied or summed here. An older line typed as printed (priceSource 'typed_total': its TTC / VAT, no unit
 // price) is shown read only with a note and sent back as it is.
+import { RECEIPT_DRAFT_NEEDS } from '../permissions';
 import {
   itemsList,
   purchaseOrdersCancel,
@@ -236,7 +237,7 @@ export const closeAction = act('lock', {
   run: (c, r) => c.callOp(purchaseOrdersClose, { purchaseOrderId: r.id }),
 });
 
-export const receiveAction = (primary: boolean) => act('receive', { primary, needs: ['purchases.draft'], dialog: ReceiveDialog });
+export const receiveAction = (primary: boolean) => act('receive', { primary, needs: RECEIPT_DRAFT_NEEDS, dialog: ReceiveDialog });
 /** "Créer une facture" (A3d): bills.propose on the order's received, not yet billed quantities. */
 export const createBillAction = (primary: boolean) => act('createBill', { primary, needs: ['purchases.draft'], dialog: CreateBillDialog });
 /** "Imprimer des demandes de prix" = the server's rfq PDF (quantities and dates, no prices). */

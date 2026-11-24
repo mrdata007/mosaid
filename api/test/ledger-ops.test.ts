@@ -289,6 +289,31 @@ describe('writes: PIN, roles, replay', () => {
     expect(await op('ledger.reverse', f, { ...rev, reason: 'Autre' })).toEqual({ status: 400, body: { code: 'invalid_event' } });
   });
 
+  it('CAI-01 links a supporting manual entry to a cash observation and exposes the IS flag', async () => {
+    const c = await seedInvoicing(t, 'Atelier CAI-01 HTTP', { live: true });
+    await ledgerOn(t, c.co.companyId, '2025-01-01');
+    const owner = tok(c, 'owner');
+    const register = await t.asUser(c.as('owner'), async (q) =>
+      (await q<{ id: string }>("SELECT app.create_cash_register('Caisse CAI-01', NULL)::text AS id"))[0]!.id);
+    const observation = await data<{ id: string }>('cash.count', owner, {
+      clientEventId: randomUUID(), registerId: register, countedCentimes: 5000,
+    });
+    const date = await t.asAdmin(async (q) => (await q<{ day: string }>("SELECT app.today()::text AS day"))[0]!.day);
+    const body = {
+      clientEventId: randomUUID(), journal: 'OD', date, label: 'Justificatif',
+      cashCountId: observation.id, lines: [{ account: '4497', debit: 5000 }, { account: '4488', credit: 5000 }],
+    };
+    expect(await op('ledger.post_manual', tok(c, 'owner', false), body)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    const entry = await data<{ id: string }>('ledger.post_manual', owner, body);
+    expect(await data('ledger.post_manual', owner, body)).toEqual(entry);
+    expect(await data('ledger.entry_get', owner, { id: entry.id })).toMatchObject({ cashCountId: observation.id });
+    expect(await n('SELECT count(*)::int AS n FROM app.ledger_cash_count_explanations WHERE company_id = $1 AND count_id = $2 AND entry_id = $3',
+      [c.co.companyId, observation.id, entry.id])).toBe(1);
+    const accounts = await data<{ code: string; isNonDeductible: boolean }[]>('ledger.accounts', owner);
+    expect(accounts.find(({ code }) => code === '6589')?.isNonDeductible).toBe(true);
+    expect(accounts.find(({ code }) => code === '7589')?.isNonDeductible).toBe(false);
+  });
+
   it('item nature, withholding, holdback release, document option: past the guard unknown ids -> 404; the wrong role -> 403', async () => {
     const own = tok(L, 'owner');
     const b = writeBodies();

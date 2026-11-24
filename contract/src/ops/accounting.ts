@@ -112,15 +112,18 @@ export const billsGet = defineOp({
   name: 'bills.get',
   input: z.strictObject({ billId: Id }),
   output: BillRow.extend({
+    fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
     correctsId: Id.nullable().optional(),
+    creditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
     /** 0074: what the supplier owes us when credit notes exceed what was left (null as openCentimes). */
     creditCentimes: z.number().int().nullable(),
     /** Allocations on this bill, released ones included (empty without supplier_payments.view). */
     payments: z.array(DocumentPayment),
     /** 0075: the bill was entered without a file; it needs the Checker even after a file is attached. */
     madeWithoutFile: z.boolean(),
+    fromPurchaseOrder: z.boolean().default(false),
     /**
      * 0075: the latest Checker check of a bill made without a file (null: none asked). matchesCurrent:
      * it covers the bill as it is now (an edit or a file attached since needs a new check).

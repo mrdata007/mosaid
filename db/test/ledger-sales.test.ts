@@ -6,8 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
-import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
-import { addZeroRateEvidence, approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveTerms, createContract, M001_LINES, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
+import { addZeroRateEvidence, approveAndPostWithExemptions, approveInvoiceText, approveLegacyInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, chairLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let t: TestDb;
 let M: ContractsCo; // main: prices without VAT, ledger on
@@ -168,7 +168,7 @@ describe('invoice entry', () => {
     await expectClean(M);
   });
 
-  it('a line HT 30000 at 0 %: revenue line tagged rate 0, no VAT line; exemption kind: stored on the 0 % line, refused on a 20 % line, locked after posting', async () => {
+  it('historical sale: a line HT 30000 at 0 %: revenue line tagged rate 0, no VAT line; exemption kind: stored on the 0 % line, refused on a 20 % line, locked after posting', async () => {
     const inv = await createInvoice(t, M.as('office'), M.p.customer, [serviceLine(30000, 'Export', { vat_rate_bp: 0 }), serviceLine(10000, 'Pose')], '2025-02-05');
     const [zero, twenty] = await lineIds(inv);
     const opt = await setOption(M.as('office'), 'invoice_line', zero!, 'exemption_kind', 'art91_without_deduction');
@@ -176,15 +176,17 @@ describe('invoice entry', () => {
     const stored = await rows<{ exemption_kind: string }>('SELECT exemption_kind FROM ledger_document_options WHERE id = $1', [opt.v]);
     expect(stored).toEqual([{ exemption_kind: 'art91_without_deduction' }]);
     await expect(setOption(M.as('office'), 'invoice_line', twenty!, 'exemption_kind', 'art91_without_deduction')).rejects.toThrow('invalid_event');
-    await addZeroRateEvidence(t, M.as('office'), inv, '91'); // 0543 evidence matching the art. 91 kind
-    await approveInvoiceText(t, M, inv);
-    await postInvoice(t, M.as('office'), inv, M.cat.warehouse);
+    await approveLegacyInvoiceText(t, M, inv);
+    await postLegacyInvoice(t, M.as('office'), inv, M.cat.warehouse);
     const e = await entryOf(M.co.companyId, 'invoice', inv);
     expect(texts(e)).toEqual(['Cr 4455 2000', 'Cr 7124 10000', 'Cr 7124 30000', 'Dr 3421 42000'].sort());
     expect(e!.lines.find((x) => x.txt === 'Cr 7124 30000')!.rate).toBe(0); // 0 % line: revenue tagged rate 0, no VAT line for it
     expect(e!.lines.filter((x) => x.txt.startsWith('Cr 4455')).map((x) => [x.rate, x.base])).toEqual([[2000, '10000']]);
+    const snapshot = await rows('SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [inv]);
+    expect(snapshot[0]).toMatchObject({ vat_exemption_article: null, vat_exemption_reference: null });
     // Task 13 (0241): a posted line can still be re-tagged until a declared return counted it
     await setOption(M.as('office'), 'invoice_line', zero!, 'exemption_kind', 'out_of_scope');
+    expect(await rows('SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [inv])).toEqual(snapshot);
     await expectClean(M);
   });
 
@@ -244,6 +246,30 @@ describe('décompte invoice with holdbacks, and the release of the retenue', () 
   let inv = '';
   let hbRetenue = '';
   let hbPenalty = '';
+
+  it('L2 VTE-01: saved proof on a real 0% décompte keeps its frozen commercial figures', async () => {
+    // runDecompte posts a 2026 invoice. Keep it separate from the shared 2025 sales sequence.
+    const company = await seedContractsCo(t, 'Atelier TVA L2');
+    await prepare(company, { inclVat: false, on: true });
+    const contract = await createContract(t, company, {
+      lines: M001_LINES.map((line) => line.price_no ? { ...line, vat_rate_bp: 0 } : line),
+    });
+    await approveTerms(t, company, contract);
+    const prices = await priceLines(t, contract);
+    const { id: decompte, invoice } = await runDecompte(t, company, contract, { [prices.l1]: 40 });
+    const [zero] = await lineIds(invoice!);
+    const figures = () => rows('SELECT frozen_figures FROM decomptes WHERE id = $1', [decompte]);
+    const before = await figures();
+    await approveAndPostWithExemptions(t, company, invoice!, company.cat.warehouse, '94');
+    expect(await figures()).toEqual(before);
+    expect(await rows(
+      'SELECT vat_exemption_article, ht_centimes::text AS ht, vat_centimes::text AS vat FROM invoice_lines WHERE id = $1', [zero],
+    )).toEqual([{ vat_exemption_article: '94', ht: '200000', vat: '0' }]);
+    expect(await entryOf(company.co.companyId, 'invoice', invoice!)).toMatchObject({
+      journal: 'VT', total: '200000',
+    });
+    await expectClean(company);
+  });
 
   it('HT 1 000 000 + VAT 200 000 with retenue 70 000, penalty 10 000, advance refund 100 000, retenue à la source 150 000', async () => {
     const K = await createContract(t, M, { number: 'M-LEDGER' });

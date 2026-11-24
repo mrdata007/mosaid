@@ -7,6 +7,7 @@ import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { grants } from '../../apps/permissions';
@@ -40,7 +41,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   // an owner-only box is drawn for everyone, writable for the owner only (the database checks it again)
   const ownerLocked = (b: SettingBox) => b.ownerOnly === true && values.isOwner !== true;
   const sections = def.sections.map((s) => ({ ...s, boxes: s.boxes.filter(shown) })).filter((s) => s.boxes.length > 0);
-  const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => values.data?.[k] !== v));
+  const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => values.data?.[k] !== v && !values.blocked?.[k]));
   const changedText = Object.fromEntries(Object.entries(draftText).filter(([k, v]) => values.strings?.[k] !== v));
   // a known refusal of save in a plain sentence (SettingsDef.live.errorKeys)
   const failureText = (e: unknown): string | undefined => {
@@ -66,6 +67,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
       await queryClient.invalidateQueries();
       toast.success(t('form.saved'));
     } catch (e) {
+      // Never leave a refused toggle visually ticked while the server value is still off (BUG-018).
+      if (e instanceof ApiFailure) setDraft({});
       setFailure(e);
     } finally {
       setBusy(false);
@@ -84,8 +87,9 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
         <div className="o-settings__boxes">
           {s.boxes.map((b) => {
             const live = b.live !== undefined || b.text !== undefined || b.input !== undefined;
-            const writable = (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b);
-            const checked = b.live !== undefined ? (draft[b.live] ?? values.data?.[b.live] ?? false) : b.on === true;
+            const block = b.live !== undefined ? values.blocked?.[b.live] : undefined;
+            const writable = (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
+            const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
@@ -97,7 +101,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       id={`setting-${b.id}`}
                       checked={checked}
                       // a stub keeps its catalogued look (teal when on): inert, not greyed by "disabled"
-                      disabled={(writable && busy) || b.readOnly || ownerLocked(b)}
+                      disabled={(writable && busy) || b.readOnly || ownerLocked(b) || Boolean(block)}
                       aria-disabled={live ? undefined : true}
                       onChange={(e) => {
                         if (writable) setDraft({ ...draft, [b.live!]: e.target.checked });
@@ -126,6 +130,17 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                     ))}
                   {b.readOnly && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
                   {!b.readOnly && ownerLocked(b) && <div className="o-settings__desc o-settings__note">{t('settings.ownerOnly')}</div>}
+                  {!b.readOnly && block && (
+                    <>
+                      <div className="o-settings__desc o-settings__note">{block.message}</div>
+                      {block.linkTo && block.linkLabel && (
+                        <Link className="o-settings__link" to={block.linkTo}>
+                          <ArrowRightIcon className="o-settings__link-icon" />
+                          {block.linkLabel}
+                        </Link>
+                      )}
+                    </>
+                  )}
                   {b.linkKey && (
                     <span className="o-settings__link" aria-disabled="true">
                       <ArrowRightIcon className="o-settings__link-icon" />

@@ -47,6 +47,8 @@ export const LedgerAccountRow = z.strictObject({
   technical: z.boolean(),
   active: z.boolean(),
   partnerKind: PartnerKind.nullable(),
+  /** True when debits to this account are added back for IS. */
+  isNonDeductible: z.boolean(),
 });
 /** The company's chart (about 890 rows, in code order): the screen builds the tree from parentId. */
 export const ledgerAccounts = defineOp({ name: 'ledger.accounts', input: z.strictObject({}), output: z.array(LedgerAccountRow) });
@@ -117,6 +119,7 @@ export const ledgerEntryGet = defineOp({
     reversesId: Id.nullable(),
     crossedYear: z.boolean(),
     createdAt: z.string(),
+    cashCountId: Id.nullable(),
     lines: z.array(LedgerEntryLine),
   }),
 });
@@ -235,7 +238,7 @@ export const ledgerCloseChecklist = defineOp({
 export const LedgerRuleRow = z.strictObject({
   id: Id,
   key: z.string(),
-  scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item']).nullable(),
+  scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item', 'expense']).nullable(),
   scopeId: Id.nullable(),
   vatRateBp: z.number().int().nullable(),
   accountId: Id,
@@ -286,7 +289,7 @@ export const ledgerRuleSave = defineOp({
   name: 'ledger.rule_save',
   input: z.strictObject({
     key: z.string().regex(/^[a-z_]{3,40}$/),
-    scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item']).nullable().default(null),
+    scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item', 'expense']).nullable().default(null),
     scopeId: Id.nullable().default(null),
     vatRateBp: z.number().int().min(0).max(10000).nullable().default(null),
     accountId: Id,
@@ -350,6 +353,7 @@ export const ledgerDocumentOptionSet = defineOp({
     targetId: Id,
     option: z.enum(['credit_note_reason', 'exemption_kind', 'advance_vat_rate_bp']),
     value: z.string().trim().min(1).max(40),
+    reference: z.string().trim().min(1).max(300).optional(),
   }),
   output: IdAnswer,
   stepUp: true,
@@ -401,6 +405,8 @@ export const ledgerPostManual = defineOp({
     date: IsoDate,
     label: z.string().trim().min(1).max(200),
     ref: z.string().trim().max(100).nullable().default(null),
+    /** Cash count movement source from the journal, for a supporting OD entry. */
+    cashCountId: Id.nullable().default(null),
     lines: z.array(LedgerManualLine).min(2).max(200),
   }),
   output: IdAnswer,

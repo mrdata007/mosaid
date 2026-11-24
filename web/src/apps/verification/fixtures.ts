@@ -168,6 +168,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     decidedAt: null,
     selfApproved: false,
     bill: null,
+    companyLegal: null,
   });
   const checks = new Map<string, CheckState>();
   const put = (detail: CheckDetail, asked: WaitingRow['bill'] = null) => checks.set(detail.id, { detail, asked, note: null });
@@ -184,7 +185,27 @@ export function verificationServer(opts: VerificationOptions = {}) {
   put(base(CK.qualification, 'company_qualification', qualificationId(1), PEOPLE.karim, 1, 8));
   // a subject this version does not know (a later app)
   put(base(CK.unknown, 'future_subject', id(210), PEOPLE.hassan, 0, 5));
-  put(base(CK.company, 'company_legal', SUBJECT.company, PEOPLE.hassan, 10));
+  const companySnapshot = {
+    legalName: 'Atelier Démo SARL',
+    legalForm: 'SARL',
+    capitalText: '100 000 DH',
+    ice: '001234567000089',
+    taxId: '40211876',
+    tradeRegister: '12345',
+    tradeRegisterCity: 'Casablanca',
+    professionalTax: '50123456',
+    cnssNumber: '118374620',
+    address: '14 rue des Artisans',
+    city: 'Casablanca',
+    phone: '+212522000001',
+    email: 'contact@atelier-demo.example',
+    bankName: 'Banque Populaire',
+    bankAccount: '101010101010101010101010',
+  };
+  put({
+    ...base(CK.company, 'company_legal', SUBJECT.company, PEOPLE.hassan, 10),
+    companyLegal: { legalRev: 1, contentChanged: false, asked: companySnapshot, current: companySnapshot },
+  });
   // MP3 (0130 / 0132): contract M-001's terms and its décompte n° 1 as the buyer approved it
   const ks = opts.mp3 ? contractsServer(mp, { codes: CONTRACT_CODES.checker }) : null;
   if (ks) {
@@ -292,7 +313,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     fixture(customersGet, (i) => (i.customerId === SUBJECT.customer ? { ...partner, salesCount: 2, invoiceCount: 1, checkStatus: 'waiting' as const } : null)),
     fixture(suppliersGet, (i) =>
       i.supplierId === SUBJECT.supplier
-        ? { ...partner, id: SUBJECT.supplier, name: 'Ciments Oriental', legalName: 'Ciments Oriental SA', ice: '00987654300001', taxId: null, tradeRegister: null, tradeRegisterCity: null, professionalTax: null, address: null, city: 'Oujda', checkStatus: 'waiting' as const, purchaseOrderCount: null, billCount: null }
+        ? { ...partner, id: SUBJECT.supplier, name: 'Ciments Oriental', legalName: 'Ciments Oriental SA', ice: '00987654300001', taxId: null, tradeRegister: null, tradeRegisterCity: null, professionalTax: null, address: null, city: 'Oujda', checkStatus: 'waiting' as const, purchaseOrderCount: null, billCount: null, taxCertificateDate: null, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' as const }
         : null,
     ),
     fixture(invoicesGet, (i) =>
@@ -304,14 +325,15 @@ export function verificationServer(opts: VerificationOptions = {}) {
             number: null,
             year: null,
             displayNumber: null,
+            openingRef: null,
             invoiceDate: '2026-11-17',
             dueDate: '2026-12-17',
             customerId: SUBJECT.customer,
             customerName: 'Riad Essaouira',
             salesOrderId: null,
             htCentimes: 450_000,
-            vatCentimes: 90_000,
-            ttcCentimes: 540_000,
+            vatCentimes: 0,
+            ttcCentimes: 450_000,
             createdAt: at(1, 11),
             openCentimes: null,
             paymentState: null,
@@ -320,7 +342,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
             creditCentimes: null,
             payments: [],
             lines: [
-              { lineId: id(401), position: 1, itemId: null, description: 'Table basse en cèdre', qty: '3', unitId: null, unitPriceCentimes: 150_000, vatRateBp: 2000, htCentimes: 450_000, vatCentimes: 90_000, ttcCentimes: 540_000, deliveryNoteLineId: null, salesOrderLineId: null },
+              { lineId: id(401), position: 1, itemId: null, description: 'Table basse en cèdre', qty: '3', unitId: null, unitPriceCentimes: 150_000, vatRateBp: 0, vatExemptionArticle: '92' as const, vatExemptionReference: 'REF-EXPORT-TEST', htCentimes: 450_000, vatCentimes: 0, ttcCentimes: 450_000, deliveryNoteLineId: null, salesOrderLineId: null },
             ],
           }
         : null,

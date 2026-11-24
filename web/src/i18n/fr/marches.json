@@ -1009,6 +1009,7 @@
     "amountOf": "Montant cumulé ({{party}}) — {{label}}"
   },
   "dInvoice": {
+    "holdbackWarning": "La retenue de garantie (3423) est une créance commerciale liée au marché. La RAS de TVA sur attestation (art. 117 du CGI) est une retenue fiscale distincte.",
     "title": "Créer la facture du décompte",
     "body": "Une facture brouillon est créée avec ces montants de la période (une ligne par taux de TVA). La retenue est notée à part.",
     "figures": "Montants de la période",

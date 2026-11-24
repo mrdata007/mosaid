@@ -13,7 +13,7 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { PermissionsProvider, ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
@@ -24,6 +24,7 @@ import { CK, FACE_FILE, PEOPLE, VERIF_NOW, verificationServer, type Verification
 import {
   ageDays,
   clearHistory,
+  checksGetAny,
   checksWaitingAny,
   decidable,
   decideRefusalOf,
@@ -233,6 +234,46 @@ describe('À vérifier', () => {
 describe('review and decide', () => {
   const at = (id: string) => `/a/verification/attente?c=${id}`;
 
+  it.each([
+    { page: 'attente', language: 'fr', label: 'Motif de l’avoir', current: 'Remise hors facture', asked: 'Retour', caption: 'Demandé :' },
+    { page: 'historique', language: 'fr', label: 'Motif de l’avoir', current: 'Remise hors facture', asked: 'Retour', caption: 'Demandé :' },
+    { page: 'attente', language: 'ar', label: 'سبب إشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
+    { page: 'historique', language: 'ar', label: 'سبب إشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
+  ] as const)('shows the requested and current supplier credit treatment in $page ($language)', async ({ page, language, label, current, asked, caption }) => {
+    const { detail } = verificationServer().checks.get(CK.bill)!;
+    try {
+      if (language === 'ar') await setLanguage(language);
+      renderAt(`/a/verification/${page}?c=${CK.bill}`, { first: [fixture(checksGetAny, {
+        ...detail,
+        status: page === 'historique' ? 'approved' : 'waiting',
+        bill: { ...detail.bill!, kind: 'credit_note', creditNoteReason: 'discount', requestedCreditNoteReason: 'return', contentChanged: true },
+      })] });
+      const field = (await screen.findByText(label)).closest('.o-field') as HTMLElement;
+      expect(within(field).getByText(current)).toBeVisible();
+      const requested = within(field).getByText(asked);
+      expect(requested).toBeVisible();
+      expect(requested.parentElement).toHaveTextContent(`${caption} ${asked}`);
+    } finally {
+      if (language === 'ar') {
+        cleanup();
+        await setLanguage('fr');
+      }
+    }
+  });
+
+  it('history shows the current credit treatment without inventing a requested one', async () => {
+    const { detail } = verificationServer().checks.get(CK.bill)!;
+    renderAt(`/a/verification/historique?c=${CK.bill}`, { first: [fixture(checksGetAny, {
+      ...detail,
+      status: 'approved',
+      bill: { ...detail.bill!, kind: 'credit_note', creditNoteReason: 'discount' },
+    })] });
+    const field = (await screen.findByText('Motif de l’avoir')).closest('.o-field') as HTMLElement;
+    expect(within(field).getByText('Remise hors facture')).toBeVisible();
+    expect(within(field).queryByText('Demandé :')).toBeNull();
+    expect(within(field).queryByText('Retour')).toBeNull();
+  });
+
   it('bill without a file: lines, "Sans pièce", approve -> checks.decide, Approuvée, in the history', async () => {
     const { user, calls } = renderAt(at(CK.bill));
     expect(await screen.findByRole('heading', { name: 'Quincaillerie Atlas' })).toBeInTheDocument();
@@ -374,6 +415,7 @@ describe('review and decide', () => {
   it('first invoice of a customer: the invoice and its customer card', async () => {
     renderAt(at(CK.invoice));
     expect(await screen.findByText('Table basse en cèdre')).toBeInTheDocument();
+    expect(await screen.findByText('Ligne 1 — Art. 92 CGI, référence REF-EXPORT-TEST')).toBeInTheDocument();
     expect(await screen.findByText('Riad Essaouira SARL')).toBeInTheDocument();
     expect(screen.getByText('Brouillon')).toBeInTheDocument();
   });
@@ -509,10 +551,18 @@ describe('review and decide', () => {
     expect(screen.queryByText('Type non pris en charge')).toBeNull();
   });
 
-  it('company legal details: no read op yet, nothing to decide', async () => {
-    renderAt(at(CK.company));
-    expect(await screen.findByText(/pas encore lisibles dans cet écran/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+  it('BUG-008: company legal details are readable in Vérification with Approuver / Refuser buttons', async () => {
+    const { user, calls } = renderAt(at(CK.company));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Atelier Démo SARL' })).toBeInTheDocument();
+    expect(screen.getByText('001234567000089')).toBeInTheDocument();
+    expect(screen.getByText('12345 · Casablanca')).toBeInTheDocument();
+    expect(screen.getByText('100 000 DH')).toBeInTheDocument();
+    expect(screen.getByText('Banque Populaire')).toBeInTheDocument();
+    expect(decidable('company_legal')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.company, approve: true, note: null, expectedRev: 1 });
   });
 
   it('an unknown id: not found', async () => {

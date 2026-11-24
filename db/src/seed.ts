@@ -148,10 +148,22 @@ export async function seedCatalog(t: TestDb, companyId: string): Promise<SeededC
       box,
     ]);
 
-    const loc = `INSERT INTO locations (company_id, kind, name, is_default) VALUES ($1, $2::app.location_kind, $3, $4) RETURNING id::text AS id`;
-    const warehouse = await one(loc, [companyId, 'warehouse', 'Dépôt', true]);
-    const vehicle = await one(loc, [companyId, 'vehicle', 'Camion', false]);
-    const damaged = await one(loc, [companyId, 'damaged', 'Abîmé', false]);
+    const warehouse = await one(
+      `INSERT INTO locations (company_id, kind, name, is_default) VALUES ($1, 'warehouse', 'Dépôt', true)
+       ON CONFLICT (company_id) WHERE is_default DO UPDATE SET name = EXCLUDED.name, active = true
+       RETURNING id::text AS id`,
+      [companyId],
+    );
+    const vehicle = await one(
+      `INSERT INTO locations (company_id, kind, name, is_default) VALUES ($1, 'vehicle', 'Camion', false) RETURNING id::text AS id`,
+      [companyId],
+    );
+    const damaged = await one(
+      `INSERT INTO locations (company_id, kind, name, is_default) VALUES ($1, 'damaged', 'Abîmé', false)
+       ON CONFLICT (company_id) WHERE kind = 'damaged' DO UPDATE SET name = EXCLUDED.name, active = true
+       RETURNING id::text AS id`,
+      [companyId],
+    );
 
     return { wood, screw, piece, box, warehouse, vehicle, damaged };
   });

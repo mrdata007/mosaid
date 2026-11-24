@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, ledgerOn, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { DEMO_CUSTOMERS, DEMO_NAME, DEMO_QUOTES, seedDemo } from '../src/cli/seed-demo.js';
 import type { DbPool } from '../src/db.js';
@@ -245,7 +245,8 @@ describe('invoices: posting gates', () => {
     expect(r[0]).toEqual({ ttc: '360000', status: 'posted' });
   });
 
-  it('posts a mixed-rate sales invoice with the ledger off only when each exempt line has proof', async () => {
+  it.each([{ live: false, number: 2 }, { live: true, number: 3 }])('requires the issued proof on every mixed-rate invoice with ledger live = $live', async ({ live, number }) => {
+    if (live) await ledgerOn(t, L.co.companyId);
     const ventes = tok(L, 'ventes');
     const { id } = await data<{ id: string }>('invoices.create', ventes, {
       clientEventId: randomUUID(), customerId: L.p.customer,
@@ -255,10 +256,11 @@ describe('invoices: posting gates', () => {
     const snapshot = () => data<{ lines: { lineId: string }[] }>('invoices.get', ventes, { invoiceId: id });
     const [exempt, suspended, taxed] = (await snapshot()).lines;
     const first = { lineId: exempt!.lineId, article: '91', reference: '  REF-TEST-91  ' };
-    const second = { lineId: suspended!.lineId, article: '94', reference: 'REF-TEST-94' };
+    const second = { lineId: suspended!.lineId, ...(live ? { outOfScope: true } : { article: '94' }), reference: 'REF-TEST-94' };
     const post = (vatExemptions?: object[]) => op('invoices.post', ventes, { invoiceId: id, vatExemptions });
     expect(await post()).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
     const save = (vatExemptions: object[]) => op('invoices.update', ventes, { invoiceId: id, vatExemptions });
+    expect(await save([{ ...first, outOfScope: true }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await save([{ ...first, article: '93' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await save([{ ...first, reference: '  ' }])).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await save([first, first, second])).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
@@ -273,11 +275,11 @@ describe('invoices: posting gates', () => {
     expect(await post()).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
     expect(await save([second])).toMatchObject({ status: 200 });
     expect(await post([{ ...first, reference: 'unreviewed proof' }, second])).toMatchObject({ status: 400, body: { code: 'vat_exemption_required' } });
-    expect(await post([first, second])).toMatchObject({ status: 200, body: { data: { number: 2 } } });
+    expect(await post([first, second])).toMatchObject({ status: 200, body: { data: { number } } });
     const posted = await snapshot();
     expect(posted).toMatchObject({ status: 'posted', htCentimes: 6000, vatCentimes: 200, ttcCentimes: 6200, lines: [
       { vatExemptionArticle: '91', vatExemptionReference: 'REF-TEST-91' },
-      { vatExemptionArticle: '94', vatExemptionReference: 'REF-TEST-94' },
+      { vatExemptionArticle: live ? null : '94', vatOutOfScope: live, vatExemptionReference: 'REF-TEST-94' },
       { vatExemptionArticle: null, vatExemptionReference: null },
     ] });
     expect(await post([{ ...first, reference: 'changed' }, second])).toMatchObject({ status: 409, body: { code: 'already_decided' } });

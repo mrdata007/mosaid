@@ -128,7 +128,10 @@
     "qty": "Quantité",
     "unitPrice": "Prix unitaire",
     "vatRate": "TVA",
-    "lineTotal": "Total"
+    "lineTotal": "Total",
+    "creditReason": "Motif de l’avoir",
+    "discountReason": "Remise hors facture",
+    "returnReason": "Retour"
   },
   "worker": {
     "name": "Nom",
@@ -157,7 +160,18 @@
     "iceBad": "L'ICE doit avoir 15 chiffres.",
     "iceMissing": "ICE non renseigné."
   },
+  "company": {
+    "legalForm": "Forme juridique",
+    "capital": "Capital social",
+    "email": "E-mail",
+    "bankName": "Banque",
+    "bankAccount": "RIB",
+    "changed": "Les informations légales de la société ont changé depuis la demande de vérification."
+  },
   "invoice": {
+    "exemptionTitle": "Justificatifs des lignes à 0 %",
+    "outOfScopeProof": "Ligne {{position}} — Hors champ de TVA — {{reference}}",
+    "exemptionProof": "Ligne {{position}} — Art. {{article}} CGI, référence {{reference}}",
     "customer": "Client",
     "number": "Numéro",
     "draft": "Brouillon",

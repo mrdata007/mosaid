@@ -67,6 +67,8 @@ export interface EinvoiceLine {
   vatCentimes: number;
   /** Stored line TTC in integer centimes (copied, never recomputed). */
   ttcCentimes: number;
+  /** Explicit VAT treatment recorded on the issued line. */
+  vatOutOfScope?: boolean;
   /** Optional legal reference recorded on the issued line by ledger migration 0324. */
   vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
@@ -80,6 +82,8 @@ export interface EinvoiceVatTotal {
   htCentimes: number;
   /** VAT amount in integer centimes (copied, never recomputed). */
   vatCentimes: number;
+  /** Explicit treatment when subtotals are supplied by category. */
+  vatOutOfScope?: boolean;
   /** Optional exemption reason for 0% subtotals. */
   vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
@@ -95,7 +99,8 @@ export interface EinvoiceHoldback {
 export interface EinvoiceDocumentDiscount {
   amountCentimes: number;
   vatRateBp: number;
-  /** Identifies an exempt share among 0% lines, using the same convention as EinvoiceLine. */
+  /** Identifies the VAT treatment of this share, using the same convention as EinvoiceLine. */
+  vatOutOfScope?: boolean;
   vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
 }

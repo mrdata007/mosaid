@@ -2,16 +2,21 @@
 // Plan: docs/superpowers/plans/2026-11-20-plan-ledger-cgnc.md. Names are the official CGNC wording of
 // db/data/cgnc.csv (with "T.V.A." written "TVA"); where it differs from the plan's spot-check text, the file wins.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { extractBlock, parseCsv, renderCgncBlock } from '../scripts/cgnc-to-sql.js';
+import { migrate } from '../src/migrate.js';
 import { seedCompany, seedPartners, type Role, type SeededCompany, type SeededPartners } from '../src/seed.js';
 import { createTestDb, expectLedgerCoreClean, ledgerOn, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
 
 const CSV = readFileSync(fileURLToPath(new URL('../data/cgnc.csv', import.meta.url)), 'utf-8');
 const rows = parseCsv(CSV);
-const TECHNICAL = ['8900', '34581', '34582', '51419'];
+const ORIGINAL_TECHNICAL = ['8900', '34581', '34582', '51419'];
+const TECHNICAL = [...ORIGINAL_TECHNICAL, '6589', '7589', '34553', '44581'];
+const RAS_NAME = 'État – RAS de TVA subie (art. 117)';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -73,13 +78,13 @@ describe('the chart file and the migration', () => {
 
   it('the 4 technical codes are not in the official list; their parents are (3458, 5141) or the class root (8)', () => {
     const codes = new Set(rows.map((r) => r.code));
-    for (const c of TECHNICAL) expect([c, codes.has(c)]).toEqual([c, false]);
+    for (const c of ORIGINAL_TECHNICAL) expect([c, codes.has(c)]).toEqual([c, false]);
     expect(codes.has('3458') && codes.has('5141') && codes.has('8')).toBe(true);
   });
 });
 
 describe('a company\'s chart', () => {
-  it('has every account of cgnc_accounts plus the 4 technical ones; levels 1-3 are groups, 4-5 digits postable', async () => {
+  it('has every account of cgnc_accounts plus the technical accounts; levels 1-3 are groups, 4-5 digits postable', async () => {
     const co = (await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO companies (name) VALUES ('Neuve') RETURNING id::text AS id`)))[0]!.id;
     const n = await t.asAdmin((q) =>
       q<{ total: string; tech: string; groups: string; badgroups: string; tpl: string }>(
@@ -93,8 +98,8 @@ describe('a company\'s chart', () => {
       ),
     );
     expect(n[0]).toEqual({
-      total: String(rows.length + 4),
-      tech: '4',
+      total: String(rows.length + TECHNICAL.length),
+      tech: String(TECHNICAL.length),
       groups: String(rows.filter((r) => r.level <= 3).length),
       badgroups: '0',
       tpl: String(rows.length),
@@ -102,6 +107,99 @@ describe('a company\'s chart', () => {
     const tech = await t.asAdmin((q) => q<{ code: string; is_group: boolean; from_template: boolean }>(`SELECT code, is_group, from_template FROM ledger_accounts WHERE company_id = $1 AND technical ORDER BY code`, [co]));
     expect(tech).toEqual(TECHNICAL.slice().sort().map((code) => ({ code, is_group: false, from_template: false })));
   });
+
+  it('new RAS postings default to 34553 and accept an explicit legacy account', async () => {
+    const get = () => t.asAdmin((q) => q<{ code: string }>(`
+      SELECT a.code FROM ledger_account_rules r
+      JOIN ledger_accounts a ON a.company_id = r.company_id AND a.id = r.account_id
+      WHERE r.company_id = $1 AND r.key = 'vat_withheld' AND r.scope_type IS NULL
+    `, [B.companyId]));
+    const [seeded] = await t.asAdmin((q) => q<{ id: string; name: string; parent: string; is_group: boolean }>(`
+      SELECT a.id, a.name, p.code AS parent, a.is_group
+        FROM ledger_accounts a JOIN ledger_accounts p ON p.company_id = a.company_id AND p.id = a.parent_id
+       WHERE a.company_id = $1 AND a.code = '34553'
+    `, [B.companyId]));
+    expect(seeded).toMatchObject({ name: RAS_NAME + ' [Verify]', parent: '3455', is_group: false });
+    expect(await get()).toEqual([{ code: '34553' }]);
+    await t.asUser(as(B, 'owner'), (q) => q(
+      "SELECT app.save_ledger_rule('vat_withheld', NULL, NULL, NULL, (SELECT id FROM ledger_accounts WHERE company_id=app.current_company_id() AND code='34581'))",
+    ));
+    expect(await get()).toEqual([{ code: '34581' }]);
+  });
+
+  it('upgrades existing charts and leaves a preexisting 34553 and historical RAS lines intact', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cgnc-ras-'));
+    const file = '0319_ledger_cash_differences.sql';
+    const routing = '0325_ras_receivable_routing.sql';
+    let previous: TestDb | undefined;
+    try {
+      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && name !== routing && !/^032[6-9]_/.test(name))) {
+        copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
+      }
+      const upgrade = previous = await createTestDb(dir);
+      const existing = await seedCompany(upgrade, 'Caisse avant CAI');
+      const custom = await seedCompany(upgrade, 'Caisse avec compte personnalisé');
+      const chart = (id: string) => upgrade.db.query<{ id: string; code: string; name: string; parent_id: string | null; technical: boolean; active: boolean }>(
+        'SELECT id, code, name, parent_id, technical, active FROM ledger_accounts WHERE company_id = $1 ORDER BY code', [id],
+      );
+      await upgrade.asUser(as(custom, 'owner'), (q) => q(
+        `SELECT app.save_ledger_account(NULL, '{"code":"34553","name":"TVA personnalisée"}'::jsonb)`,
+      ));
+      const existingBefore = await chart(existing.companyId);
+      const customBefore = await chart(custom.companyId);
+      const oldRas = existingBefore.find(({ code }) => code === '34581')!;
+      const oldCounter = existingBefore.find(({ code }) => code === '4488')!;
+      await ledgerOn(upgrade, existing.companyId);
+      const [past] = await upgrade.db.query<{ id: string }>(
+        `SELECT app._ledger_post($1, 'OD', '2025-02-10', '2025-02-10', 'auto', 'test_withholding', $2, 'record',
+                                 'Attestation de test', $3::jsonb, 'refuse')::text AS id`,
+        [existing.companyId, randomUUID(), JSON.stringify([{ account_id: oldRas.id, debit: 725 }, { account_id: oldCounter.id, credit: 725 }])],
+      );
+      const historical = () => upgrade.db.query(
+        `SELECT id, account_id, debit_centimes::text AS debit, credit_centimes::text AS credit
+           FROM ledger_lines WHERE company_id = $1 AND entry_id = $2 ORDER BY line_no`, [existing.companyId, past!.id],
+      );
+      const historicalBefore = await historical();
+      expect(historicalBefore).toContainEqual(expect.objectContaining({ account_id: oldRas.id, debit: '725', credit: '0' }));
+
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+      expect(await migrate(upgrade.db, dir)).toEqual(['0319']);
+      const existingAfter = await chart(existing.companyId);
+      const customAfter = await chart(custom.companyId);
+      const withoutNew = (accounts: Awaited<ReturnType<typeof chart>>, added: string[]) =>
+        accounts.filter(({ code }) => !added.includes(code));
+      expect(withoutNew(existingAfter, ['34553', '6589', '7589'])).toEqual(existingBefore);
+      expect(withoutNew(customAfter, ['6589', '7589'])).toEqual(customBefore);
+      expect(existingAfter.find(({ code }) => code === '34553')).toMatchObject({
+        name: RAS_NAME, parent_id: existingBefore.find(({ code }) => code === '3455')!.id, technical: true, active: true,
+      });
+      expect(await historical()).toEqual(historicalBefore);
+      const [rule] = await upgrade.db.query<{ account_id: string }>(
+        "SELECT account_id FROM ledger_account_rules WHERE company_id = $1 AND key = 'vat_withheld'", [existing.companyId],
+      );
+      expect(rule?.account_id).toBe(oldRas.id);
+      expect(await migrate(upgrade.db, dir)).toEqual([]);
+      expect(await chart(existing.companyId)).toEqual(existingAfter);
+      copyFileSync(join(MIGRATIONS_DIR, routing), join(dir, routing));
+      expect(await migrate(upgrade.db, dir)).toEqual(['0325']);
+      const account = (id:string) => upgrade.db.query<{code:string}>(
+        "SELECT a.code FROM ledger_account_rules r JOIN ledger_accounts a ON (a.company_id,a.id)=(r.company_id,r.account_id) WHERE r.company_id=$1 AND r.key='vat_withheld'", [id]);
+      expect(await account(existing.companyId)).toEqual([{code:'34553'}]);
+      expect(await account(custom.companyId)).toEqual([{code:'34581'}]);
+      expect(await historical()).toEqual(historicalBefore);
+
+      for (const next of readdirSync(MIGRATIONS_DIR).filter(name => /^032[6-9]_/.test(name))) {
+        copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
+      }
+      expect(await migrate(upgrade.db, dir)).toEqual(['0326', '0327', '0328', '0329']);
+      expect((await chart(existing.companyId)).find(a => a.code === '34553')?.name).toBe(RAS_NAME + ' [Verify]');
+      expect((await chart(custom.companyId)).find(a => a.code === '34553')?.name).toBe('TVA personnalisée');
+      expect(await historical()).toEqual(historicalBefore);
+    } finally {
+      await previous?.db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
 
   it('exact names of the spot-check accounts', async () => {
     const want: Record<string, string> = {

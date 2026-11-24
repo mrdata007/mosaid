@@ -13,7 +13,8 @@ import { z } from 'zod';
 // member with catalogue rights only, never another company; served no-store.
 // 'inbox' (0115): a page sent to the Boîte de réception (jpeg / png / webp / pdf, 5 MB), encrypted at
 // rest like Drive; readable by its uploader and by who sees its inbox item (or the bill it became).
-export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face', 'inbox'] as const;
+// L2: 'stock_destruction' is a private PV scan uploaded by stock.post holders.
+export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face', 'inbox', 'stock_destruction'] as const;
 export const FileKind = z.enum(FILE_KINDS);
 export const FILE_MAX_BYTES = 5 * 1024 * 1024;
 

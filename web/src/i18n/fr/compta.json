@@ -11,7 +11,9 @@
     "ledger_not_live": "La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause.",
     "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
     "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré.",
-    "control_account": "Ce compte (stock, caisse, chèques ou effets en portefeuille) ne reçoit pas d'écriture manuelle : il suit les documents. Choisissez un autre compte."
+    "control_account": "Ce compte (stock, caisse, chèques ou effets en portefeuille) ne reçoit pas d'écriture manuelle : il suit les documents. Choisissez un autre compte.",
+    "expense_category_account_required": "Demandez à votre comptable d’associer la catégorie de cette dépense à un compte CGNC actif, puis confirmez la dépense.",
+    "supplier_discount_activation_blocked": "Un avoir fournisseur enregistré avant l’activation n’a pas de provenance comptable exploitable. Demandez au comptable de vérifier la facture et la ligne d’origine."
   },
   "menu": {
     "tableau-de-bord": "Tableau de bord",
@@ -136,6 +138,7 @@
     }
   },
   "factures": {
+    "opening": "Solde d'ouverture",
     "overdueDays_one": "il y a {{count}} jour",
     "overdueDays_other": "il y a {{count}} jours",
     "columns": {
@@ -154,7 +157,8 @@
     "status": {
       "draft": "Brouillon",
       "posted": "Comptabilisé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "opening": "Solde d'ouverture"
     },
     "paymentState": {
       "not_paid": "Non payée",
@@ -309,9 +313,11 @@
       "qty": "Quantité",
       "total": "Hors taxes",
       "rate": "Taxes",
-      "vat": "TVA"
+      "vat": "TVA",
+      "ttc": "Total TTC"
     },
     "totals": {
+      "ht": "Montant hors taxes :",
       "vat": "TVA :",
       "total": "Total :",
       "paidOn": "Payé le {{date}}",
@@ -334,7 +340,14 @@
       "saveError": "Impossible d’enregistrer les liens. Rechargez l’avoir et vérifiez les lignes sélectionnées.",
       "required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
       "invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même article et le même taux de TVA.",
-      "unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir."
+      "unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir.",
+      "reasonTitle": "Motif de l’avoir",
+      "reasonReturn": "Retour",
+      "reasonDiscount": "Remise hors facture",
+      "reasonSaved": "Motif de l’avoir enregistré.",
+      "originalReference": "Référence de la facture fournisseur",
+      "originalInvoice": "Facture d’origine",
+      "chooseOriginal": "Choisir une facture"
     },
     "confirmStore": {
       "title": "Confirmer la facture",
@@ -362,6 +375,9 @@
       "linesLocked": "Les lignes de cette facture viennent d'une commande ou d'une réception : elles ne peuvent pas être modifiées ici, sinon leur lien avec la réception serait perdu. Annulez vos changements de lignes (l'en-tête peut être enregistré), ou rejetez la facture et recréez-la depuis la commande."
     },
     "banner": {
+      "attachedApproved": "Saisie manuelle et pièce vérifiées par {{name}}.",
+      "attachedWaiting": "Pièce jointe. La saisie manuelle attend le Vérificateur.",
+      "manualReview": "Pièce jointe. Faites vérifier la saisie manuelle et sa pièce avant de confirmer.",
       "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
       "sansPieceDone": "Sans pièce : aucun scan joint à cette facture.",
       "waiting": "Sans pièce · en attente du Vérificateur (demandé par {{name}}).",
@@ -381,6 +397,10 @@
   "money": {
     "done": "Fait.",
     "recorded": "Paiement enregistré.",
+    "art193Checking": "Opération enregistrée. Vérification de l’avertissement de l’article 193 en cours.",
+    "art193ReadFailed": "Opération enregistrée. La vérification de l’article 193 a échoué. Réessayez pour consulter l’avertissement.",
+    "art193Warning": "Enregistré, mais attention : article 193 du CGI. Ce document atteint 20 000 DH ; un règlement en espèces sans justificatif prévu par la loi n'est pas admis. Réglez plutôt par chèque, virement ou effet, ou joignez le justificatif.",
+    "close": "Fermer",
     "allocated": "Paiement affecté.",
     "released": "Lettrage annulé : le document est de nouveau dû.",
     "retry": "Réessayer",
@@ -464,6 +484,23 @@
       "payment": "Paiement",
       "confirm": "Annuler le lettrage"
     },
+    "fiscal": {
+      "operation": "Traitement de la TVA à la source",
+      "save": "Enregistrer",
+      "GOODS": "Fournitures ordinaires",
+      "EQUIPMENT_WORKS": "Équipements et travaux",
+      "LISTED_SERVICE": "Prestations de services visées",
+      "title": "Retenue de TVA ou justificatif espèces",
+      "gross": "TTC éteint, retenue comprise (DH)",
+      "certificate": "Référence de l’attestation RAS",
+      "exception": "Exception au règlement en espèces",
+      "none": "Aucune",
+      "RAW_AGRI": "Produit agricole non transformé",
+      "RETURNED_CHECK": "Chèque retourné",
+      "DEPOT_BANCAIRE_JUSTIFIE": "Dépôt bancaire justifié",
+      "reference": "Référence de la pièce justificative",
+      "betweenTraders": "Transaction entre commerçants"
+    },
     "refusal": {
       "network": "Pas de réponse du serveur. Réessayez : rien ne sera enregistré deux fois.",
       "check_required": "Cette facture doit d'abord être vérifiée par le Vérificateur : demandez la vérification sur la facture.",
@@ -474,6 +511,11 @@
       "batch_required": "Un article de cette facture suit des lots : le lot doit être indiqué avant de recevoir le stock.",
       "pin": "Code PIN non saisi : rien n'a été enregistré.",
       "forbidden": "Vous n'avez pas le droit de faire cela.",
+      "seller_cash_art_193": "Article 193 : cette facture atteint 20 000 DH. Un règlement en espèces exige un justificatif prévu par la loi.",
+      "backdated_settlement": "Un règlement ultérieur a déjà utilisé le plafond de cette période.",
+      "last_closed_turnover_ht_required": "Renseignez le chiffre d’affaires HT du dernier exercice clos pour calculer la retenue.",
+      "ras_certificate_required": "Indiquez la référence de l’attestation de retenue à la source.",
+      "net_settlement_mismatch": "Le montant versé doit correspondre au TTC réglé diminué de la retenue calculée.",
       "over_allocated": "Montant trop élevé : il dépasse ce qui reste à payer ou ce qui reste du paiement.",
       "partner_mismatch": "Ce paiement et ce document ne sont pas du même partenaire.",
       "invalid_transition": "Ce paiement ne peut plus changer ainsi (il a déjà changé d'état).",
@@ -483,7 +525,10 @@
       "not_found": "Document introuvable.",
       "invalid_amount": "Montant refusé.",
       "other": "Réponse inattendue du serveur. Réessayez (rien ne sera enregistré deux fois) ou rechargez pour vérifier.",
-      "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs."
+      "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs.",
+      "supplier_discount_original_required": "Associez cet avoir à sa facture d’origine et indiquez la ligne concernée.",
+      "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
+      "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour »."
     }
   },
   "attach": {
@@ -533,6 +578,14 @@
       "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
       "pin_required": "Code PIN non saisi : rien n'a été changé.",
       "oneAtATime": "Rien n'a été changé : enregistrez un réglage à la fois (d'abord le format, puis la mise en service), chacun avec votre code PIN."
+    },
+    "blocked": {
+      "legalWaiting": "Bloqué : les informations légales de la société attendent encore l'approbation dans Vérification.",
+      "legalRejected": "Bloqué : les informations légales de la société ont été refusées. Corrigez-les puis faites-les approuver.",
+      "legalMissing": "Bloqué : complétez les informations légales de la société puis faites-les approuver dans Vérification.",
+      "mentionsUnverified": "Bloqué : les mentions obligatoires de facturation ne sont pas encore vérifiées sur ce compte.",
+      "openCheck": "Ouvrir la fiche dans Vérification",
+      "openCompany": "Ouvrir la fiche de la société"
     },
     "taxes": {
       "name": "Nom de la taxe",
@@ -856,5 +909,13 @@
     "noReopen": "Aucune facture ne sera rouverte.",
     "unavailable": "Paiement indisponible.",
     "splitSlip": "Un bordereau de plus de 50 instruments doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément."
+  },
+  "supplierCertificate": {
+    "date": "Date d’attestation de régularité fiscale",
+    "change": "Motif du changement de date",
+    "renewal": "Renouvellement · garder l’ancienne attestation",
+    "correction": "Correction · retirer la date erronée",
+    "missing": "Attestation de régularité fiscale manquante.",
+    "expired": "Attestation de régularité fiscale expirée depuis le {{date}}."
   }
 }

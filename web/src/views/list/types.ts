@@ -1,7 +1,7 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
 import { defineOp, listPage, z, type ImportTargetKey, type OpDef, type OpOutput } from '@erp/contract';
 import type { ComponentType } from 'react';
-import type { PermissionCode } from '../../apps/permissions';
+import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
@@ -105,7 +105,7 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** Where "Nouveau" leads when it is not this action's new record (e.g. an order starts as a quote). */
   newPath?: string;
   /** Permissions "Nouveau" needs (me.permissions); without them it is not drawn (e.g. units.save: catalog.edit). */
-  createNeeds?: readonly PermissionCode[];
+  createNeeds?: PermissionNeeds;
   /**
    * "Nouveau" opens this dialog on the list instead of a form (a record made by a short dialog, e.g. a payment: no
    * form screen). Needs `createNeeds` like the form's "Nouveau"; the list is reloaded when the dialog has written.

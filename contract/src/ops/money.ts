@@ -6,6 +6,29 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
+import { TaxCertificateChange } from './partners.js';
+
+const SettlementEvidence = z.strictObject({
+  grossCentimes: z.number().int().positive().max(1_000_000_000_000).optional(),
+  certificateRef: z.string().trim().min(1).max(180).optional(),
+  cashException: z.enum(['RAW_AGRI','RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE']).optional(),
+  exceptionReference: z.string().trim().min(1).max(250).optional(),
+  betweenTraders: z.boolean().optional(),
+});
+const FiscalKind = z.enum(['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'LARGE_CORP_ASSUJETTI', 'CREDIT_INSTITUTION', 'INSURER', 'INDIVIDUAL_SUPPLIER', 'OTHER']);
+const BuyerTerms = z.strictObject({
+  id: Id, kind: FiscalKind, publicProcurement: z.boolean(), turnoverCentimes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+});
+export const fiscalCompanySet = defineOp({
+  name: 'fiscal.set_company', input: BuyerTerms.extend({ arfIssuedOn: IsoDate.nullable(), arfChange: TaxCertificateChange.optional() }), output: Ok, stepUp: true,
+});
+export const fiscalCustomerSet = defineOp({ name: 'fiscal.set_customer', input: BuyerTerms, output: Ok, stepUp: true });
+export const fiscalSupplierSet = defineOp({
+  name: 'fiscal.set_supplier', input: z.strictObject({ id: Id, kind: FiscalKind, arfIssuedOn: IsoDate.nullable(), arfChange: TaxCertificateChange.optional() }), output: Ok, stepUp: true,
+});
+const Operation = z.strictObject({ id: Id, operation: z.enum(['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE']) });
+export const fiscalSaleSet = defineOp({ name: 'fiscal.set_sale_operation', input: Operation, output: Ok });
+export const fiscalPurchaseSet = defineOp({ name: 'fiscal.set_purchase_operation', input: Operation, output: Ok });
 
 const Payment = {
   clientEventId: Id,
@@ -22,7 +45,7 @@ const Payment = {
     })
     .default({}),
   cashRegisterId: Id.nullable().default(null),
-  allocations: z.array(z.strictObject({ documentId: Id, amountCentimes: z.number().int().min(1).max(1_000_000_000_000) })).max(100).default([]),
+  allocations: z.array(z.strictObject({ documentId: Id, fiscal: SettlementEvidence.optional(), amountCentimes: z.number().int().min(1).max(1_000_000_000_000) })).max(100).default([]),
 };
 
 export const paymentsRecord = defineOp({
@@ -130,6 +153,7 @@ export const billsReject = defineOp({
  * credit note), not_found (a payment / document of another company or of the other direction).
  */
 const Allocate = {
+  fiscal: SettlementEvidence.optional(),
   clientEventId: Id,
   paymentId: Id,
   documentId: Id,
@@ -338,7 +362,8 @@ export const expensesGet = defineOp({
  * read (only the keys sent): the database (app.confirm_expense, 0034) numbers it and, paid from a cash
  * box, takes the cash. Replay with the same clientEventId + content -> the same expense id, nothing
  * done twice; other content -> invalid_event. Errors: invalid_amount, invalid_rate, invalid_date,
- * not_found, already_decided (not proposed), project_closed.
+ * not_found, already_decided (not proposed), project_closed, expense_category_account_required if
+ * the ledger is live and the category has no active, postable ledger account.
  */
 export const expensesConfirm = defineOp({
   name: 'expenses.confirm',
@@ -417,7 +442,23 @@ export const cashBankBalanceSet = defineOp({
   stepUp: true,
 });
 
+/**
+ * Art. 193 of a money write already made (payments.record, supplier_payments.record, payments.allocate,
+ * supplier_payments.allocate), by its clientEventId: a cash settlement of a document of 20,000 MAD or
+ * more without a legal exception. Ledger on, the write is refused (seller_cash_art_193); ledger off, it
+ * is recorded and this says so. The value is the one saved by the original write, stable on retry.
+ * A separate read so the writes keep answering exactly { id } (browsers loaded before it still parse).
+ * The caller's own events only; unknown -> false.
+ */
+export const paymentsWriteWarning = defineOp({
+  name: 'payments.write_warning',
+  input: z.strictObject({ clientEventId: Id }),
+  output: z.strictObject({ art193Warning: z.boolean() }),
+});
+
 export const MONEY_OPS = [
+  paymentsWriteWarning,
+  fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet,
   paymentsRecord,
   supplierPaymentsRecord,
   creditNotesCreate,

@@ -6,9 +6,12 @@
 // same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
 // a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
-import { batchesSuggest, locationsList, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
+import { batchesSuggest, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
+import type { Transport } from '../../api/transport';
 import { useOp } from '../../api/query';
+import { useLabel } from '../../shell/context';
 import { dateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { defineList, type ListViewDef } from '../../views/list/types';
@@ -18,6 +21,7 @@ import { itemSource, PICKING_STATE } from './receptions';
 
 const k = (s: string) => `inventaire:transfers.${s}` as LabelKey;
 const sk = (s: string) => `inventaire:scrap.${s}` as LabelKey;
+const dk = (s: string) => `inventaire:stockDestruction.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
 export type Transfer = OpOutput<typeof transfersList>['rows'][number];
 
@@ -75,16 +79,20 @@ export interface MoveDraft {
   to: string | null;
   qty: string;
   reason: string;
+  scrapKind: 'quarantine' | 'destruction';
+  pvNumber: string;
+  pvDate: string | null;
+  pvScan: { id: string; file: File } | null;
   /** N6: the batch taken (a batch-tracked item only; null = none chosen: the database says batch_required). */
   batch: string | null;
 }
 
 export function moveDraft(seed: () => string = () => crypto.randomUUID()): MoveDraft {
-  return { seed: seed(), item: null, from: null, to: null, qty: '', reason: '', batch: null };
+  return { seed: seed(), item: null, from: null, to: null, qty: '', reason: '', batch: null, scrapKind: 'quarantine', pvNumber: '', pvDate: null, pvScan: null };
 }
 
-export function validateMove(d: MoveDraft, scrap: boolean): Record<string, 'required' | 'invalidNumber'> {
-  const e: Record<string, 'required' | 'invalidNumber'> = {};
+export function validateMove(d: MoveDraft, scrap: boolean): Record<string, 'required' | 'invalidNumber' | 'invalidDate'> {
+  const e: Record<string, 'required' | 'invalidNumber' | 'invalidDate'> = {};
   if (!d.item) e.item = 'required';
   if (!d.from) e.from = 'required';
   if (!scrap && !d.to) e.to = 'required';
@@ -92,6 +100,12 @@ export function validateMove(d: MoveDraft, scrap: boolean): Record<string, 'requ
   if (d.qty.trim() === '') e.qty = 'required';
   else if (q === null || q <= 0) e.qty = 'invalidNumber';
   if (scrap && !d.reason.trim()) e.reason = 'required';
+  if (scrap && d.scrapKind === 'destruction') {
+    if (!d.pvNumber.trim()) e.pvNumber = 'required';
+    if (!d.pvDate) e.pvDate = 'required';
+    else if (!StockDestructionPV.shape.date.safeParse(d.pvDate).success) e.pvDate = 'invalidDate';
+    if (!d.pvScan?.file.size) e.pvScan = 'required';
+  }
   return e;
 }
 
@@ -103,11 +117,26 @@ export function moveEvent(seed: string): StockEvent {
 }
 
 /** stock.transfer / stock.scrap with the screen's event (kept / renewed by the rule of events.ts). */
-export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean): Promise<string> {
+export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, transport?: Transport): Promise<string> {
   const event = moveEvent(d.seed);
   const base = { clientEventId: event.current, itemId: d.item!.value, fromLocationId: d.from!, batchId: d.batch, qtyBase: parseQty(d.qty)! };
+  const reason = d.reason.trim();
+  const destruction = scrap && d.scrapKind === 'destruction';
+  let pv;
+  if (destruction) {
+    const scan = d.pvScan;
+    const parsed = StockDestructionPV.safeParse({ number: d.pvNumber, date: d.pvDate, scanFileId: scan?.id });
+    if (!scan || !parsed.success) throw new ApiFailure(400, 'invalid_input');
+    if (scan.file.size > FILE_MAX_BYTES) throw new ApiFailure(413, 'too_large');
+    const upload = transport?.upload?.bind(transport);
+    if (!upload) throw new ApiFailure(400, 'invalid_file');
+    await client.route(() => upload(`/v1/files?id=${encodeURIComponent(scan.id)}&kind=stock_destruction`, scan.file), FileUploadAnswer);
+    pv = parsed.data;
+  }
   try {
-    const out = scrap ? await client.callOp(stockScrap, { ...base, reason: d.reason.trim() }) : await client.callOp(stockTransfer, { ...base, toLocationId: d.to! });
+    const out = scrap
+      ? await client.callOp(stockScrap, { ...base, reason, ...(pv ? { kind: 'destruction' as const, pv } : {}) })
+      : await client.callOp(stockTransfer, { ...base, toLocationId: d.to! });
     events.delete(d.seed);
     return out.transferId;
   } catch (e) {
@@ -117,13 +146,17 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean):
 }
 
 /** Active locations; a scrap starts anywhere but the scrap location. */
-function useLocations(kinds: 'any' | 'not_damaged'): Option[] {
+function useLocations(includeDamaged: boolean): Option[] {
   const q = useOp(locationsList, {});
-  return (q.data ?? []).filter((l) => l.active && (kinds === 'any' || l.kind !== 'damaged')).map((l) => ({ value: l.id, label: l.name }));
+  return (q.data ?? []).filter((l) => l.active && (includeDamaged || l.kind !== 'damaged')).map((l) => ({ value: l.id, label: l.name }));
 }
 function useDamagedName(): string {
   const q = useOp(locationsList, {});
   return q.data?.find((l) => l.kind === 'damaged' && l.active)?.name ?? '';
+}
+function useDefaultWarehouseId(): string | null {
+  const q = useOp(locationsList, {});
+  return q.data?.find((l) => l.isDefault && l.active)?.id ?? null;
 }
 
 /**
@@ -181,14 +214,17 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     required: true,
     get: (d, r) => (r ? r.fromLocationId : d.from),
     set: (d, v) => ({ ...d, from: (v as string | null) ?? null, batch: null }),
-    useOptions: () => {
-      const opts = useLocations(scrap ? 'not_damaged' : 'any');
-      return opts;
-    },
+    useOptions: (d) => useLocations(!scrap || d.scrapKind === 'destruction'),
     readOnly: isSaved,
   };
   const toField: MF = scrap
-    ? { id: 'to', labelKey: sk('fields.to'), widget: 'char', get: (_d, r) => r?.toLocationName ?? null, useHint: (_d, r) => (r ? null : useDamagedName() || null), readOnly: () => true }
+    ? {
+        id: 'to', labelKey: sk('fields.to'), widget: 'char',
+        get: (_d, r) => r?.toLocationName ?? null,
+        useHint: (_d, r) => (r ? null : useDamagedName() || null),
+        useHidden: (d, r) => (r ? r.pv != null : d.scrapKind === 'destruction'),
+        readOnly: () => true,
+      }
     : {
         id: 'to',
         labelKey: k('fields.to'),
@@ -196,7 +232,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
         required: true,
         get: (d, r) => (r ? r.toLocationId : d.to),
         set: (d, v) => ({ ...d, to: (v as string | null) ?? null }),
-        useOptions: () => useLocations('any'),
+        useOptions: () => useLocations(true),
         readOnly: isSaved,
       };
   // N6: only for an item that has batches here (the suggestion is empty otherwise); a saved move shows none
@@ -221,6 +257,38 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     set: (d, v) => ({ ...d, reason: String(v ?? '') }),
     readOnly: isSaved,
   };
+  const hidePV = (d: MoveDraft, r: Transfer | null) => r ? !r.pv : d.scrapKind !== 'destruction';
+  const scrapFields: MF[] = [
+    {
+      id: 'scrapKind', labelKey: dk('kind'), widget: 'selection', required: true,
+      get: (d, r) => r ? r.pv ? 'destruction' : 'quarantine' : d.scrapKind,
+      set: (d, v) => ({ ...d, scrapKind: v === 'destruction' ? 'destruction' : 'quarantine', from: null, batch: null }),
+      useOptions: () => {
+        const label = useLabel();
+        return ['quarantine', 'destruction'].map((value) => ({ value, label: label(dk(value)) }));
+      },
+      readOnly: isSaved,
+    },
+    {
+      id: 'pvNumber', labelKey: dk('pvNumber'), widget: 'char', required: true,
+      get: (d, r) => r ? r.pv?.number : d.pvNumber,
+      set: (d, v) => ({ ...d, pvNumber: String(v ?? '') }),
+      readOnly: isSaved, useHidden: hidePV,
+    },
+    {
+      id: 'pvDate', labelKey: dk('pvDate'), widget: 'date', required: true,
+      get: (d, r) => r ? r.pv?.date : d.pvDate,
+      set: (d, v) => ({ ...d, pvDate: typeof v === 'string' ? v : null }),
+      readOnly: isSaved, useHidden: hidePV,
+    },
+    {
+      id: 'pvScan', labelKey: dk('pvScan'), widget: 'file', required: true,
+      accept: 'application/pdf,image/jpeg,image/png,image/webp',
+      get: (d, r) => r ? r.pv?.scanFileId : d.pvScan?.file,
+      set: (d, v) => ({ ...d, pvScan: v instanceof File ? { id: crypto.randomUUID(), file: v } : null }),
+      readOnly: isSaved, useHidden: hidePV,
+    },
+  ];
   return {
     key: scrap ? 'inventaire.scrap.form' : 'inventaire.transfer.form',
     editNeeds: ['stock.post'],
@@ -229,8 +297,12 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     title: (r) => (r ? r.itemName : null),
     titleLabelKey: scrap ? sk('subtitle') : k('subtitle'),
     toDraft: () => moveDraft(),
+    useDefaults: (r) => {
+      const def = useDefaultWarehouseId();
+      return r || !def ? null : { from: def };
+    },
     validate: (d) => validateMove(d, scrap),
-    save: (client, d) => saveMove(client, d, scrap),
+    save: (client, d, _r, transport) => saveMove(client, d, scrap, transport),
     saveErrorKeys: {
       insufficient_stock: 'inventaire:errors.insufficient_stock',
       invalid_movement: 'inventaire:errors.invalid_movement',
@@ -238,6 +310,10 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
       expired_only: 'inventaire:errors.expired_only',
       not_found: 'inventaire:errors.not_found',
       invalid_event: 'inventaire:errors.invalid_event',
+      invalid_input: 'inventaire:errors.invalid_input',
+      invalid_file: dk('invalidFile'),
+      too_large: dk('fileTooLarge'),
+      quota_exceeded: dk('quotaExceeded'),
     },
     savedKey: () => (scrap ? sk('done') : k('done')),
     canEdit: (r) => r === null,
@@ -248,7 +324,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     ],
     extraSteps: [],
     actions: () => [],
-    left: scrap ? [itemField, qtyField] : [itemField, fromField, toField],
+    left: scrap ? [itemField, qtyField, ...scrapFields] : [itemField, fromField, toField],
     right: scrap ? [fromField, toField, batchField, reasonField, { id: 'origin', labelKey: p('columns.origin'), widget: 'char', get: () => null, stub: true }] : [qtyField, batchField, { id: 'date', labelKey: p('fields.effective'), widget: 'date', get: (_d, r) => r?.occurredAt.slice(0, 10) ?? null, readOnly: () => true, hidden: (r) => r === null }],
     tabs: [],
   };

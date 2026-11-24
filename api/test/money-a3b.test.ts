@@ -191,6 +191,28 @@ describe('suppliers.get / create / update', () => {
     expect((await data<Sup>('suppliers.get', tok(L, 'achats'), { supplierId: id })).phone).toBe('0539000000');
   });
 
+  it('records and clears supplier certificate dates with the usual partner rights', async () => {
+    const { today } = (await t.asAdmin((q) => q<{ today: string }>(
+      "SELECT to_char((now() AT TIME ZONE 'Africa/Casablanca')::date, 'YYYY-MM-DD') AS today",
+    )))[0]!;
+    const { id } = await data<{ id: string }>('suppliers.create', tok(L, 'ventes'), {
+      name: 'Atelier test attestation', legal: { taxCertificateDate: '2024-08-31' },
+    });
+    const get = () => data('suppliers.get', tok(L, 'achats'), { supplierId: id });
+    const update = (fields: object, co = L, role: Role = 'ventes') => op('suppliers.update', tok(co, role), { supplierId: id, fields });
+    expect(await get()).toMatchObject({ taxCertificateDate: '2024-08-31', taxCertificateExpiresOn: '2025-02-28', taxCertificateStatus: 'expired' });
+    expect((await update({ taxCertificateDate: '2025-02-30' })).status).toBe(400);
+    expect((await update({ taxCertificateDate: '9999-12-31' })).status).toBe(400);
+    expect((await update({ taxCertificateDate: today }, L, 'achats')).status).toBe(403);
+    expect((await update({ taxCertificateDate: today }, B)).status).toBe(404);
+    expect(await data('suppliers.get', tok(B, 'achats'), { supplierId: id })).toBeNull();
+    expect((await update({ taxCertificateDate: today })).status).toBe(200);
+    expect((await update({ phone: '0539000002' })).status).toBe(200);
+    expect(await get()).toMatchObject({ phone: '0539000002', taxCertificateDate: today, taxCertificateStatus: 'valid' });
+    expect((await update({ taxCertificateDate: null })).status).toBe(200);
+    expect(await get()).toMatchObject({ taxCertificateDate: null, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' });
+  });
+
   it('roles and walls: achats cannot create (partners.edit) -> 403; unknown / other company -> null; duplicate ICE -> 409', async () => {
     expect((await op('suppliers.create', tok(L, 'achats'), { name: 'X' })).status).toBe(403);
     expect(await data('suppliers.get', tok(B, 'achats'), { supplierId: L.p.supplier })).toBeNull();
@@ -211,6 +233,21 @@ describe('Checker: checks.get, and the self-approval guard', () => {
       })
     ).id;
   const ask = async (bill: string, role: Role) => (await data<{ checkId: string }>('bills.request_check', tok(L, role), { billId: bill })).checkId;
+
+  it('confirms a hand-entered bill created with its registered PDF without requesting a Checker review', async () => {
+    const fileId = randomUUID();
+    const buyer = tok(L, 'achats');
+    await t.asUser(L.as('achats'), (q) => q("SELECT app.register_file($1, 'document', 'application/pdf', 1000, $2)", [fileId, 'a'.repeat(64)]));
+    const { id } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), fileId, kind: 'invoice',
+      header: { supplierId: L.p.supplier, supplierRef: 'MANUAL-PDF', invoiceDate: '2026-01-10', totalCentimes: 12000, vatCentimes: 2000 },
+      lines: [{ description: 'Pose', qty: 1, lineTotalCentimes: 12000, vatCentimes: 2000, vatRateBp: 2000 }],
+    });
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: id });
+    expect(await data('bills.get', buyer, { billId: id })).toMatchObject({
+      status: 'confirmed', photoPath: `file:${fileId}`, madeWithoutFile: false, fromPurchaseOrder: false, fileCheck: null,
+    });
+  });
 
   it('the Checker reads the bill only through checks.get: bills.get / bills.list / purchase_orders.list -> 403', async () => {
     const bill = await propose('achats', 'CK-1');
@@ -277,8 +314,23 @@ describe('Checker: checks.get, and the self-approval guard', () => {
     // company_legal
     await data('company.set_legal_details', tok(L, 'admin'), { city: 'Meknès' });
     const legalChk = await waitingFor('company_legal', L.co.companyId);
+    // BUG-008: Checker reads companyLegal fields directly from checks.get
+    expect(await data('checks.get', tok(L, 'checker'), { checkId: legalChk })).toMatchObject({
+      subjectType: 'company_legal',
+      companyLegal: { contentChanged: false, asked: { city: 'Meknès' }, current: { city: 'Meknès' } },
+    });
+    // BUG-018: me.company surfaces invoicingStatus with waitingCheckId (only for text.check callers)
+    expect(await data('me.company', tok(L, 'owner'), {})).toMatchObject({
+      invoicingStatus: { legalCheckStatus: 'waiting', waitingCheckId: legalChk },
+    });
+    expect(await data('me.company', tok(L, 'achats'), {})).toMatchObject({
+      invoicingStatus: { legalCheckStatus: 'waiting', waitingCheckId: null },
+    });
     expect(await op('checks.decide', tok(L, 'admin'), { checkId: legalChk, approve: true })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await data('checks.decide', tok(L, 'checker'), { checkId: legalChk, approve: true })).toEqual({ ok: true });
+    expect(await data('me.company', tok(L, 'owner'), {})).toMatchObject({
+      invoicingStatus: { legalCheckStatus: 'approved', waitingCheckId: null },
+    });
 
     // owner may still self-approve (solo-owner rule)
     await data('company.set_legal_details', tok(L, 'owner'), { city: 'Casablanca' });

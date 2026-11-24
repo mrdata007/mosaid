@@ -137,14 +137,15 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
   const { t } = useTranslation('verification');
   const show = (v: string | number | null) => (v === null || v === '' ? t('partner.empty') : render ? render(v) : v);
   const changed = asked !== undefined && asked !== now;
+  const askedLabel = `${t('review.askedLabel')} `;
   return (
     <Field label={label} changed={changed}>
       <span>{show(now)}</span>
       {changed && (
         <div className="o-field__hint o-verif__asked">
           <Shape s="warn" />
-          {t('review.askedLabel')}
-          {show(asked)}
+          {askedLabel}
+          <span>{show(asked)}</span>
         </div>
       )}
     </Field>
@@ -206,12 +207,15 @@ export const sameLines = (asked: AskedBill['lines'], now: Bill['lines']) => aske
 function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
   const { t } = useTranslation('verification');
   const a = asked ?? undefined;
+  const reason = (value: string | number) => t(value === 'discount' ? 'bill.discountReason' : 'bill.returnReason');
   return (
     <>
       <div className="o-sheet__groups">
         <div className="o-sheet__group">
           <Compared label={t('bill.supplier')} now={bill.supplierName} asked={a?.supplierName} />
           <Compared label={t('bill.ref')} now={bill.supplierRef} asked={a?.supplierRef} />
+          {bill.kind === 'credit_note' && <Compared label={t('bill.creditReason')}
+            now={bill.creditNoteReason ?? null} asked={a?.creditNoteReason ?? bill.requestedCreditNoteReason ?? undefined} render={reason} />}
           <Compared label={t('bill.invoiceDate')} now={bill.invoiceDate} asked={a?.invoiceDate} render={date} />
           <Compared label={t('bill.dueDate')} now={bill.dueDate} render={date} />
         </div>
@@ -372,6 +376,15 @@ function InvoiceBody({ id }: { id: string }) {
             caption={t('bill.lines')}
             lines={inv.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatCentimes: l.vatCentimes, vatRateBp: l.vatRateBp, lineTotalCentimes: l.ttcCentimes }))}
           />
+          {inv.lines.some((line) => line.vatExemptionArticle || line.vatOutOfScope) && (
+            <ul aria-label={t('invoice.exemptionTitle')}>
+              {inv.lines.filter((line) => line.vatExemptionArticle || line.vatOutOfScope).map((line) => (
+                <li key={line.lineId}>{t(line.vatOutOfScope ? 'invoice.outOfScopeProof' : 'invoice.exemptionProof', {
+                  position: line.position, article: line.vatExemptionArticle, reference: line.vatExemptionReference,
+                })}</li>
+              ))}
+            </ul>
+          )}
           <CustomerBody id={inv.customerId} />
         </>
       )}
@@ -388,6 +401,54 @@ function Banner({ tone, children }: { tone: 'warning' | 'danger' | 'success'; ch
   );
 }
 
+type CompanyLegalDetail = NonNullable<NonNullable<CheckDetail['companyLegal']>>;
+
+function CompanyLegalBody({ legal }: { legal: CompanyLegalDetail }) {
+  const { t } = useTranslation('verification');
+  const a = legal.asked;
+  const c = legal.current;
+  const ice = iceState(c.ice ?? a.ice);
+  const rcNow = c.tradeRegister ? [c.tradeRegister, c.tradeRegisterCity].filter(Boolean).join(' · ') : null;
+  const rcAsked = a.tradeRegister ? [a.tradeRegister, a.tradeRegisterCity].filter(Boolean).join(' · ') : null;
+  return (
+    <div className="o-verif__body">
+      <div className="o-verif__grid">
+        <div className="o-verif__col">
+          <Compared label={t('partner.legalName')} now={c.legalName} asked={a.legalName} />
+          <Compared label={t('company.legalForm')} now={c.legalForm} asked={a.legalForm} />
+          <Compared label={t('company.capital')} now={c.capitalText} asked={a.capitalText} />
+          <Field label={t('partner.ice')} changed={c.ice !== a.ice}>
+            <span dir="ltr">{c.ice ?? t('partner.empty')}</span>
+            <span className="o-verif__ice" data-state={ice}>
+              <Shape s={ice === 'ok' ? 'ok' : ice === 'bad' ? 'danger' : 'warn'} />
+              {t(ice === 'ok' ? 'partner.iceOk' : ice === 'bad' ? 'partner.iceBad' : 'partner.iceMissing')}
+            </span>
+            {c.ice !== a.ice && (
+              <div className="o-field__hint o-verif__asked">
+                <Shape s="warn" />
+                {t('review.askedLabel')}
+                <span dir="ltr">{a.ice ?? t('partner.empty')}</span>
+              </div>
+            )}
+          </Field>
+          <Compared label={t('partner.taxId')} now={c.taxId} asked={a.taxId} render={(v) => <span dir="ltr">{v}</span>} />
+          <Compared label={t('partner.rc')} now={rcNow} asked={rcAsked} />
+          <Compared label={t('partner.professionalTax')} now={c.professionalTax} asked={a.professionalTax} render={(v) => <span dir="ltr">{v}</span>} />
+          <Compared label={t('worker.cnss')} now={c.cnssNumber} asked={a.cnssNumber} render={(v) => <span dir="ltr">{v}</span>} />
+        </div>
+        <div className="o-verif__col">
+          <Compared label={t('partner.address')} now={c.address} asked={a.address} />
+          <Compared label={t('partner.city')} now={c.city} asked={a.city} />
+          <Compared label={t('partner.phone')} now={c.phone} asked={a.phone} render={(v) => <span dir="ltr">{v}</span>} />
+          <Compared label={t('company.email')} now={c.email} asked={a.email} render={(v) => <span dir="ltr">{v}</span>} />
+          <Compared label={t('company.bankName')} now={c.bankName} asked={a.bankName} />
+          <Compared label={t('company.bankAccount')} now={c.bankAccount} asked={a.bankAccount} render={(v) => <span dir="ltr">{v}</span>} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The review sheet of one check; `asked` = its waiting row (what was asked, for a bill) when still waiting. */
 export function CheckReview({ checkId, asked }: { checkId: string; asked: WaitingRow | undefined }) {
   const { t } = useTranslation('verification');
@@ -395,8 +456,8 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   const subject = q.data ? subjectOf(q.data.subjectType) : null;
   const iq = useOp(workersIdentityCheck, { checkId }, { enabled: subject === 'worker_identity' });
   const mp = useMarchesSubject(q.data);
-  // Marchés subjects: the revision this page shows goes with the decision (0103 expectedRev -> stale)
-  const decide = useDecide(checkId, mp.active && q.data ? q.data.subjectRev : undefined);
+  // Marchés & company_legal subjects: the revision this page shows goes with the decision (expectedRev -> stale)
+  const decide = useDecide(checkId, (mp.active || subject === 'company_legal') && q.data ? q.data.subjectRev : undefined);
   const [rejecting, setRejecting] = useState(false);
   // L11: the record behind the check, only when this person may open it (the Checker holds no purchases.view)
   const open = useOpenable();
@@ -408,9 +469,18 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   const c = q.data;
   const s = subjectOf(c.subjectType);
   const waiting = c.status === 'waiting';
-  const changed = (c.bill?.contentChanged ?? false) || (s === 'worker_identity' && (iq.data?.contentChanged ?? false)) || mp.changed;
+  const changed =
+    (c.bill?.contentChanged ?? false) ||
+    (c.companyLegal?.contentChanged ?? false) ||
+    (s === 'worker_identity' && (iq.data?.contentChanged ?? false)) ||
+    mp.changed;
   // the worker's read must be there before deciding (the Checker approves what he saw)
-  const readable = decidable(c.subjectType) && (s !== 'worker_identity' || Boolean(iq.data)) && (s !== 'supplier_invoice' || c.bill !== null) && (!mp.active || mp.ready);
+  const readable =
+    decidable(c.subjectType) &&
+    (s !== 'worker_identity' || Boolean(iq.data)) &&
+    (s !== 'supplier_invoice' || c.bill !== null) &&
+    (s !== 'company_legal' || Boolean(c.companyLegal)) &&
+    (!mp.active || mp.ready);
   // stale = locked until the page is reloaded (as money.tsx's invalid_event); network = only "Réessayer"
   const canDecide = waiting && readable && decide.refusal !== 'network' && decide.refusal !== 'stale';
 
@@ -423,7 +493,8 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         <p className="o-state__help">{t('review.unknownBody', { type: c.subjectType })}</p>
       </div>
     );
-  else if (s === 'company_legal') body = <Banner tone="warning">{t('review.notReadable')}</Banner>;
+  else if (s === 'company_legal')
+    body = c.companyLegal ? <CompanyLegalBody legal={c.companyLegal} /> : <Banner tone="warning">{t('review.notReadable')}</Banner>;
   else if (s === 'supplier_invoice') body = c.bill ? <BillBody bill={c.bill} asked={waiting ? (asked?.bill ?? null) : null} /> : <Empty title={t('review.notFound')} />;
   else if (s === 'worker_identity') body = <Loaded q={iq}>{(d) => <WorkerBody identity={d} />}</Loaded>;
   else if (mp.active) body = mp.body;
@@ -463,13 +534,15 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
       {decide.refusal && <Banner tone="danger">{t(`refusal.${decide.refusal}`)}</Banner>}
       {waiting && changed && (
         <Banner tone="warning">
-          {t(s === 'worker_identity' ? 'worker.changed' : mp.active ? 'marches.changed' : 'bill.changed')} {t('review.changedApprove')}
+          {t(s === 'worker_identity' ? 'worker.changed' : s === 'company_legal' ? 'company.changed' : mp.active ? 'marches.changed' : 'bill.changed')} {t('review.changedApprove')}
         </Banner>
       )}
       {!waiting && c.selfApproved && <Banner tone="warning">{t(s === 'supplier_invoice' && !(c.bill?.fileAttached ?? false) ? 'review.selfApprovedBill' : 'review.selfApproved', { name: c.decidedByName ?? '' })}</Banner>}
       <div className="o-sheet o-verif__sheet" data-subject={s}>
         <div className="o-sheet__title-label">{t(`subject.${s}`)}</div>
-        <h1 className="o-sheet__title"><bdi>{asked?.partnerName ?? c.bill?.supplierName ?? iq.data?.current.displayName ?? mp.title ?? t(`subject.${s}`)}</bdi></h1>
+        <h1 className="o-sheet__title">
+          <bdi>{asked?.partnerName ?? c.bill?.supplierName ?? c.companyLegal?.current.legalName ?? c.companyLegal?.asked.legalName ?? iq.data?.current.displayName ?? mp.title ?? t(`subject.${s}`)}</bdi>
+        </h1>
         <p className="o-verif__meta">
           <span>{t('review.requested', { name: c.requestedByName ?? '', date: formatDateValue(c.requestedAt) })}</span>
           {c.decidedAt && <span>{t('review.decided', { name: c.decidedByName ?? '', date: formatDateValue(c.decidedAt) })}</span>}

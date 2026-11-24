@@ -102,9 +102,20 @@ function tag(indent: string, name: string, value: string, attrs?: Record<string,
   return `${indent}<${name}${attrStr}>${escapeXml(value)}</${name}>`;
 }
 
-function taxCategoryId(vatRateBp: number, exemptionNote?: string | null): string {
+type VatCategory = Pick<EinvoiceLine, 'vatRateBp' | 'vatOutOfScope' | 'vatExemptionCode' | 'vatExemptionNote'>;
+
+function taxCategoryId({ vatRateBp, vatOutOfScope, vatExemptionCode, vatExemptionNote }: VatCategory): string {
+  if (vatOutOfScope === true) {
+    if (vatRateBp !== 0) {
+      throw new EinvoiceError('einvoice_invalid_input', 'Out-of-scope VAT must have a zero rate');
+    }
+    if (nonEmpty(vatExemptionCode)) {
+      throw new EinvoiceError('einvoice_invalid_input', 'Out-of-scope VAT cannot claim an exemption code');
+    }
+    return DGI_PROFILE.taxCategories.outOfScope;
+  }
   if (vatRateBp > 0) return DGI_PROFILE.taxCategories.standard;
-  return nonEmpty(exemptionNote) ? DGI_PROFILE.taxCategories.exempt : DGI_PROFILE.taxCategories.zeroRated;
+  return nonEmpty(vatExemptionNote) ? DGI_PROFILE.taxCategories.exempt : DGI_PROFILE.taxCategories.zeroRated;
 }
 
 function renderAllowance(
@@ -124,7 +135,7 @@ function renderAllowance(
     const reason = tax.vatRateBp === 0 ? nonEmpty(tax.vatExemptionNote) : null;
     out.push(
       `${i1}<cac:TaxCategory>`,
-      tag(i2, 'cbc:ID', taxCategoryId(tax.vatRateBp, reason)),
+      tag(i2, 'cbc:ID', taxCategoryId(tax)),
       tag(i2, 'cbc:Percent', bpToPercent(tax.vatRateBp)),
     );
     if (reason && tax.vatExemptionCode) out.push(tag(i2, 'cbc:TaxExemptionReasonCode', tax.vatExemptionCode));
@@ -163,8 +174,14 @@ function validateLineDiscount(line: EinvoiceLine, qty: string): void {
   }
 }
 
-function taxableBaseKey(rate: number, exemptionNote?: string | null, exemptionCode?: string | null): string {
-  return JSON.stringify([rate, rate === 0 ? nonEmpty(exemptionCode) : null, rate === 0 ? nonEmpty(exemptionNote) : null]);
+function taxableBaseKey(tax: VatCategory): string {
+  const { vatRateBp, vatExemptionCode, vatExemptionNote } = tax;
+  return JSON.stringify([
+    vatRateBp,
+    taxCategoryId(tax),
+    vatRateBp === 0 ? nonEmpty(vatExemptionCode) : null,
+    vatRateBp === 0 ? nonEmpty(vatExemptionNote) : null,
+  ]);
 }
 
 function renderParty(party: EinvoicePartyLegal, indent: string): string[] {
@@ -282,7 +299,7 @@ function renderTaxSubtotals(
     out.push(`${i1}<cac:TaxCategory>`);
     out.push(tag(i2, 'cbc:ID', catId));
     out.push(tag(i2, 'cbc:Percent', bpToPercent(vatRateBp)));
-    if (vatRateBp === 0 && catId === DGI_PROFILE.taxCategories.exempt && exemptionReason) {
+    if (vatRateBp === 0 && exemptionReason) {
       if (exemptionCode) out.push(tag(i2, 'cbc:TaxExemptionReasonCode', exemptionCode));
       out.push(tag(i2, 'cbc:TaxExemptionReason', exemptionReason));
     }
@@ -304,10 +321,10 @@ function renderTaxSubtotals(
   if (zeroVatTotals.length > 1) {
     const reportedBases = new Map<string, number>();
     for (const vt of zeroVatTotals) {
-      const key = taxableBaseKey(0, vt.vatExemptionNote, vt.vatExemptionCode);
+      const key = taxableBaseKey(vt);
       reportedBases.set(key, (reportedBases.get(key) ?? 0) + vt.htCentimes);
     }
-    const expectedKeys = new Set(zeroLines.map((line) => taxableBaseKey(0, line.vatExemptionNote, line.vatExemptionCode)));
+    const expectedKeys = new Set(zeroLines.map((line) => taxableBaseKey(line)));
     if (
       reportedBases.size !== expectedKeys.size ||
       [...expectedKeys].some((key) => reportedBases.get(key) !== taxableBases.get(key))
@@ -317,27 +334,37 @@ function renderTaxSubtotals(
   }
 
   for (const vt of vatTotals) {
+    const catId = taxCategoryId(vt);
     if (vt.vatRateBp > 0) {
-      pushSubtotal(vt.htCentimes, vt.vatCentimes, vt.vatRateBp, DGI_PROFILE.taxCategories.standard, null);
+      pushSubtotal(vt.htCentimes, vt.vatCentimes, vt.vatRateBp, catId, null);
       continue;
     }
 
     if (zeroVatTotals.length === 1) {
       const groups = new Map(zeroLines.map(line => [
-        taxableBaseKey(0, line.vatExemptionNote, line.vatExemptionCode), line,
+        taxableBaseKey(line), line,
       ]));
-      if (nonEmpty(vt.vatExemptionNote) && !zeroLines.some(l => nonEmpty(l.vatExemptionNote) === nonEmpty(vt.vatExemptionNote))) {
+      const note = nonEmpty(vt.vatExemptionNote);
+      const code = nonEmpty(vt.vatExemptionCode);
+      if (vt.vatOutOfScope === true && !zeroLines.some(
+        (line) => line.vatOutOfScope === true && (!note || nonEmpty(line.vatExemptionNote) === note),
+      )) {
+        throw new EinvoiceError('einvoice_invalid_input', 'An out-of-scope VAT subtotal requires matching invoice lines');
+      }
+      if (vt.vatOutOfScope !== true && (note || code) && !zeroLines.some(
+        (line) => line.vatOutOfScope !== true && (!note || nonEmpty(line.vatExemptionNote) === note)
+          && (!code || nonEmpty(line.vatExemptionCode) === code),
+      )) {
         throw new EinvoiceError('einvoice_invalid_input', 'An exempt VAT subtotal requires exempt invoice lines');
       }
       for (const [key, line] of groups) {
         const reason = nonEmpty(line.vatExemptionNote);
-        pushSubtotal(taxableBases.get(key) ?? 0, 0, 0, taxCategoryId(0, reason), reason, line.vatExemptionCode);
+        pushSubtotal(taxableBases.get(key) ?? 0, 0, 0, taxCategoryId(line), reason, line.vatExemptionCode);
       }
       continue;
     }
 
     const reason = nonEmpty(vt.vatExemptionNote);
-    const catId = taxCategoryId(0, reason);
     pushSubtotal(vt.htCentimes, vt.vatCentimes, 0, catId, reason, vt.vatExemptionCode);
   }
 
@@ -368,7 +395,7 @@ function renderLine(
     throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} has empty description`);
   }
 
-  const catId = taxCategoryId(line.vatRateBp, line.vatExemptionNote);
+  const catId = taxCategoryId(line);
 
   out.push(`${indent}<${lineTag}>`);
   out.push(tag(i1, 'cbc:ID', String(line.position)));
@@ -477,6 +504,10 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     throw new EinvoiceError('einvoice_invalid_input', 'Posted document must have at least one VAT subtotal');
   }
 
+  if ([...input.lines, ...(input.documentDiscounts ?? [])].some(tax => tax.vatOutOfScope && !nonEmpty(tax.vatExemptionNote))) {
+    throw new EinvoiceError('einvoice_invalid_input', 'Out-of-scope VAT requires its factual basis');
+  }
+
   const isCreditNote = input.kind === 'credit_note';
   if (isCreditNote && !nonEmpty(input.correctedInvoiceDisplayNumber)) {
     throw new EinvoiceError(
@@ -520,15 +551,15 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     }
     lineHtSum += line.htCentimes;
     const rate = line.vatRateBp;
-    const key = taxableBaseKey(rate, line.vatExemptionNote, line.vatExemptionCode);
+    const key = taxableBaseKey(line);
     taxableBases.set(key, (taxableBases.get(key) ?? 0) + line.htCentimes);
     taxableByRate.set(rate, (taxableByRate.get(rate) ?? 0) + line.htCentimes);
   }
   const documentDiscounts = input.documentDiscounts ?? [];
   let documentDiscountTotal = 0;
   for (const discount of documentDiscounts) {
-    const { amountCentimes, vatRateBp, vatExemptionNote } = discount;
-    const key = taxableBaseKey(vatRateBp, vatExemptionNote, discount.vatExemptionCode);
+    const { amountCentimes, vatRateBp } = discount;
+    const key = taxableBaseKey(discount);
     const base = taxableBases.get(key) ?? 0;
     if (!Number.isSafeInteger(amountCentimes) || amountCentimes <= 0 || amountCentimes > base) {
       throw new EinvoiceError('einvoice_invalid_input', 'Document discount must be positive and within its VAT base');

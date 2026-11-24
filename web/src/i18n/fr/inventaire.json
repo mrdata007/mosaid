@@ -137,10 +137,13 @@
       "qty": "Quantité",
       "unit": "Unité",
       "batch": "Lot",
-      "expiry": "Péremption (jj/mm/aaaa)"
+      "expiry": "Péremption (jj/mm/aaaa)",
+      "total": "Montant TTC",
+      "vat": "TVA"
     }
   },
   "receipts": {
+    "draftRefused": "Enregistrement refusé. La modification du dépôt ou du prix nécessite le droit de gérer les achats. Votre saisie est conservée.",
     "columns": {
       "supplierRef": "Référence fournisseur"
     },
@@ -305,6 +308,8 @@
     "over_returned": "Plus que ce qui reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).",
     "return_invoiced": "Déjà facturé : faites un avoir.",
     "invalid_date": "Date impossible : ni dans le futur, ni avant la date du bon de livraison.",
+    "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
+    "price_required": "Indiquez le montant TTC sur chaque ligne sans commande d'achat, enregistrez, puis validez.",
     "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez."
   },
   "locationKind": {
@@ -474,5 +479,16 @@
       "date": "Date planifiée",
       "user": "Utilisateur"
     }
+  },
+  "stockDestruction": {
+    "kind": "Type de rebut",
+    "quarantine": "Mise en rebut sans destruction",
+    "destruction": "Destruction volontaire",
+    "pvNumber": "Numéro du PV d’huissier ou de l’autorité",
+    "pvDate": "Date du PV",
+    "pvScan": "Scan du PV",
+    "invalidFile": "Joignez le PV au format PDF, JPEG, PNG ou WebP.",
+    "fileTooLarge": "Le scan du PV doit faire 5 Mo au maximum.",
+    "quotaExceeded": "La limite quotidienne de téléversement est atteinte."
   }
 }

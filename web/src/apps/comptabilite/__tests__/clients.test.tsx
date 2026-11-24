@@ -356,3 +356,100 @@ it('groups the stored bases and taxes of a mixed-rate customer invoice', () => {
   expect(rows.filter((row) => row.labelKey.endsWith('rateBase')).map((row) => row.centimes)).toEqual([50000, 62301]);
   expect(rows.filter((row) => row.labelKey.endsWith('rateTax')).map((row) => row.centimes)).toEqual([7000, 12460]);
 });
+
+describe('Opening invoices (BUG-003, BUG-019)', () => {
+  const openingId = '00000000-0000-4000-8012-000000000091';
+
+  function addOpening(compta: ReturnType<typeof comptaServer>, customerId: string, customerName: string, openingRef: string | null = 'F-2025-0042') {
+    compta.invoices.set(openingId, {
+      id: openingId,
+      kind: 'opening',
+      status: 'posted',
+      number: null,
+      year: null,
+      displayNumber: null,
+      openingRef,
+      invoiceDate: '2025-11-15',
+      dueDate: '2025-12-15',
+      customerId,
+      customerName,
+      salesOrderId: null,
+      htCentimes: 500_000,
+      vatCentimes: 0,
+      ttcCentimes: 500_000,
+      createdAt: '2026-11-17T08:00:00Z',
+      openCentimes: 500_000,
+      paymentState: 'not_paid',
+      overdueDays: 338,
+      pricesIncludeVat: false,
+      creditCentimes: 0,
+      payments: [],
+      lines: [],
+    });
+  }
+
+  it('openInvoicesOf formats imported opening invoices with openingRef and opening marker', () => {
+    const openingWithRef = { id: 'o1', kind: 'opening', customerId: 'a', displayNumber: null, openingRef: 'F-2025-0042', invoiceDate: '2025-11-15', openCentimes: 500_000 } as never;
+    const openingLump = { id: 'o2', kind: 'opening', customerId: 'a', displayNumber: null, openingRef: null, invoiceDate: '2025-12-31', openCentimes: 100_000 } as never;
+    expect(openInvoicesOf([openingWithRef, openingLump], 'a')).toEqual([
+      { id: 'o1', number: "F-2025-0042 (Solde d'ouverture)", date: '2025-11-15', openCentimes: 500_000 },
+      { id: 'o2', number: "Solde d'ouverture", date: '2025-12-31', openCentimes: 100_000 },
+    ]);
+  });
+
+  it('shows imported opening invoices in Factures clients with original number and opening status badge', async () => {
+    const { compta } = renderAt('/a/comptabilite/factures');
+    const existing = compta.invoices.get(ledgerInvoiceId(2))!;
+    addOpening(compta, existing.customerId, existing.customerName);
+    const row = (await screen.findByText('F-2025-0042')).closest('tr')!;
+    expect(within(row).getByText("Solde d'ouverture")).toBeInTheDocument();
+    expect(within(row).getByText('Non payée')).toBeInTheDocument();
+  });
+
+  it('allows selecting an imported opening invoice in Affecter and recording a payment on it', async () => {
+    const { user, calls, compta } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`);
+    const existing = compta.invoices.get(ledgerInvoiceId(2))!;
+    addOpening(compta, existing.customerId, existing.customerName);
+    const opening = compta.invoices.get(openingId)!;
+    for (let n = 0; n < 80; n++) {
+      const id = crypto.randomUUID();
+      compta.invoices.set(id, { ...opening, id, openingRef: 'PLUS-' + n, createdAt: '2026-12-01T00:00:00Z' });
+    }
+    await user.click(await screen.findByRole('button', { name: 'Affecter' }));
+    const dialog = screen.getByRole('dialog', { name: 'Affecter le paiement' });
+    await user.click(await within(dialog).findByRole('radio', { name: /F-2025-0042 \(Solde d'ouverture\)/ }));
+    expect(calls('invoices.list').map((c) => c.input)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ search: { field: 'customerId', text: existing.customerId }, offset: 0 }),
+      expect.objectContaining({ search: { field: 'customerId', text: existing.customerId }, offset: 80 }),
+    ]));
+    await user.click(within(dialog).getByRole('button', { name: 'Affecter' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('payments.allocate').map((c) => c.input)).toEqual([expect.objectContaining({ paymentId: paymentId(12), documentId: openingId, amountCentimes: 300_000 })]);
+    expect(compta.invoices.get(openingId)!.openCentimes).toBe(200_000);
+    expect(compta.invoices.get(openingId)!.paymentState).toBe('partial');
+  });
+
+  it('opens an opening invoice in FACTURE_FORM with its original number and Enregistrer un paiement only', async () => {
+    const orders = ordersState();
+    const inv = invoicingServer(orders, { paymentsView: true });
+    const compta = comptaServer({ invoices: inv.invoices, paymentsView: true });
+    const existing = compta.invoices.get(ledgerInvoiceId(2))!;
+    addOpening(compta, existing.customerId, existing.customerName);
+    const transport = fixtureTransport(
+      [fixture(mePermissions, ACCOUNTANT), ...companyServer(), ...ordersServer(undefined, orders), ...inv.entries, ...compta.entries, ...salesServer().entries, ...chatterServer().entries],
+      { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+    );
+    const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/comptabilite/factures/${openingId}`] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'F-2025-0042' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enregistrer un paiement' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aperçu' })).toBeNull();
+  });
+});

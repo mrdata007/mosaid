@@ -70,7 +70,7 @@ export const PARTNERS_ENTRIES = [
           ),
           inv AS MATERIALIZED (
             SELECT i.customer_id, count(*)::int AS n FROM public.invoices i
-             WHERE (SELECT ok FROM sv) AND i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.status = 'posted'
+             WHERE (SELECT ok FROM sv) AND i.company_id = app.current_company_id() AND i.kind IN ('invoice', 'opening') AND i.status = 'posted'
                AND i.customer_id IN (SELECT p.id FROM page p)
              GROUP BY i.customer_id
           )
@@ -120,7 +120,7 @@ export const PARTNERS_ENTRIES = [
                               WHERE o.company_id = c.company_id AND o.customer_id = c.id AND o.status <> 'cancelled') END,
                            'invoiceCount', CASE WHEN (SELECT ok FROM sv) THEN (
                              SELECT count(*)::int FROM public.invoices i
-                              WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind = 'invoice' AND i.status = 'posted') END,
+                              WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind IN ('invoice', 'opening') AND i.status = 'posted') END,
                            -- 0024 definer (partners.view): text_checks itself is readable with text.check only.
                            'checkStatus', app.text_check_status('customer', c.id),
                            -- 0166 (GW3): rep, zone, visit note
@@ -163,7 +163,10 @@ export const PARTNERS_ENTRIES = [
                                         'unitPriceCentimes', (l ->> 'unit_price_centimes')::bigint, 'vatCentimes', (l ->> 'vat_centimes')::bigint,
                                         'vatRateBp', (l ->> 'vat_rate_bp')::int, 'lineTotalCentimes', (l ->> 'line_total_centimes')::bigint)
                                       ORDER BY n)
-                                        FROM jsonb_array_elements(c.snapshot -> 'lines') WITH ORDINALITY AS e (l, n)), '[]'::json)) END AS bill
+                                        FROM jsonb_array_elements(c.snapshot -> 'lines') WITH ORDINALITY AS e (l, n)), '[]'::json))::jsonb
+                   || CASE WHEN c.snapshot ->> 'kind' = 'credit_note' AND c.snapshot ->> 'credit_note_reason' IS NOT NULL
+                           THEN jsonb_build_object('creditNoteReason', c.snapshot ->> 'credit_note_reason')
+                           ELSE '{}'::jsonb END END AS bill
             FROM app.waiting_checks() w
             JOIN public.text_checks c ON c.id = w.id
             LEFT JOIN public.customers cust ON $1::boolean AND w.subject_type = 'customer'
@@ -222,6 +225,9 @@ export const PARTNERS_ENTRIES = [
                            'taxId', s.tax_id, 'tradeRegister', s.trade_register,
                            'tradeRegisterCity', s.trade_register_city, 'professionalTax', s.professional_tax, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
                            'paymentTermsDays', s.payment_terms_days, 'active', s.active,
+                           'taxCertificateDate', to_char(s.tax_certificate_date, 'YYYY-MM-DD'),
+                           'taxCertificateExpiresOn', to_char(cert.expires_on, 'YYYY-MM-DD'),
+                           'taxCertificateStatus', cert.status,
                            'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
                            'checkStatus', app.text_check_status('supplier', s.id),
                            'purchaseOrderCount', CASE WHEN (SELECT ok FROM pv) THEN (
@@ -230,7 +236,10 @@ export const PARTNERS_ENTRIES = [
                            'billCount', CASE WHEN (SELECT ok FROM pv) THEN (
                              SELECT count(*)::int FROM public.supplier_invoices b
                               WHERE b.company_id = s.company_id AND b.supplier_id = s.id AND b.kind = 'invoice' AND b.status = 'confirmed') END)
-                    FROM s) AS supplier
+                    FROM s
+                    CROSS JOIN LATERAL app.supplier_tax_certificate(
+                      s.tax_certificate_date, (now() AT TIME ZONE 'Africa/Casablanca')::date
+                    ) cert) AS supplier
             FROM g`,
     params: (i) => [i.supplierId],
     guard: { permission: 'partners.view' },

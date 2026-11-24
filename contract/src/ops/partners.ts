@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
-import { ActivityState } from './sales.js';
+import { ActivityState, IsoDate } from './sales.js';
 import { legalIdSchema, RC_CITY_MAX } from '../legal-ids.js';
 
 // The legal-id rules (ICE / IF / RC / patente) and the import's header synonyms, exported with the partners.
@@ -61,8 +61,8 @@ export const Customer = z.strictObject({
 
 /**
  * A customers.list row: Customer plus its activity clock (0057, one call per page) and two counters.
- * salesCount = its sales orders that are not cancelled; invoiceCount = its posted invoices (kind
- * invoice: drafts, cancelled ones and credit notes not counted). Both null when the caller lacks
+ * salesCount = its sales orders that are not cancelled; invoiceCount = its posted invoices and opening balances
+ * (drafts, cancelled documents and credit notes excluded). Both null when the caller lacks
  * sales.view (the web hides the counter), never 0 for "not allowed".
  */
 export const CustomerListRow = Customer.extend({
@@ -177,6 +177,7 @@ export const checksWaiting = defineOp({
         .strictObject({
           supplierName: z.string().nullable(),
           supplierRef: z.string().nullable(),
+          creditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
           invoiceDate: z.string().nullable(),
           totalCentimes: z.number().int().nullable(),
           vatCentimes: z.number().int().nullable(),
@@ -250,6 +251,8 @@ export const checksGet = defineOp({
           status: z.enum(['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']),
           supplierName: z.string().nullable(),
           supplierRef: z.string().nullable(),
+          creditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
+          requestedCreditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
           invoiceDate: z.string().nullable(),
           dueDate: z.string().nullable(),
           totalCentimes: z.number().int().nullable(),
@@ -271,6 +274,48 @@ export const checksGet = defineOp({
           ),
         })
         .nullable(),
+      /** 0563, subjectType 'company_legal' only: asked snapshot vs current legal details for the Checker. */
+      companyLegal: z
+        .strictObject({
+          legalRev: z.number().int(),
+          contentChanged: z.boolean(),
+          asked: z.strictObject({
+            legalName: z.string().nullable(),
+            legalForm: z.string().nullable(),
+            capitalText: z.string().nullable(),
+            ice: z.string().nullable(),
+            taxId: z.string().nullable(),
+            tradeRegister: z.string().nullable(),
+            tradeRegisterCity: z.string().nullable(),
+            professionalTax: z.string().nullable(),
+            cnssNumber: z.string().nullable(),
+            address: z.string().nullable(),
+            city: z.string().nullable(),
+            phone: z.string().nullable(),
+            email: z.string().nullable(),
+            bankName: z.string().nullable(),
+            bankAccount: z.string().nullable(),
+          }),
+          current: z.strictObject({
+            legalName: z.string().nullable(),
+            legalForm: z.string().nullable(),
+            capitalText: z.string().nullable(),
+            ice: z.string().nullable(),
+            taxId: z.string().nullable(),
+            tradeRegister: z.string().nullable(),
+            tradeRegisterCity: z.string().nullable(),
+            professionalTax: z.string().nullable(),
+            cnssNumber: z.string().nullable(),
+            address: z.string().nullable(),
+            city: z.string().nullable(),
+            phone: z.string().nullable(),
+            email: z.string().nullable(),
+            bankName: z.string().nullable(),
+            bankAccount: z.string().nullable(),
+          }),
+        })
+        .nullable()
+        .optional(),
     })
     .nullable(),
 });
@@ -280,7 +325,8 @@ export const checksGet = defineOp({
 /**
  * partners.view. One supplier: the customer fields, its activity clock, checkStatus (its legal text,
  * as customers.get) and two counters, purchaseOrderCount (not cancelled) and billCount (confirmed
- * invoices), both null without purchases.view. Null for an unknown id or another company's.
+ * invoices), both null without purchases.view. The certificate status uses the current Casablanca date.
+ * Null for an unknown id or another company's.
  */
 export const suppliersGet = defineOp({
   name: 'suppliers.get',
@@ -290,22 +336,34 @@ export const suppliersGet = defineOp({
     checkStatus: CheckStatus,
     purchaseOrderCount: z.number().int().nullable(),
     billCount: z.number().int().nullable(),
+    taxCertificateDate: IsoDate.nullable(),
+    /** First expired day in Casablanca. */
+    taxCertificateExpiresOn: IsoDate.nullable(),
+    taxCertificateStatus: z.enum(['missing', 'valid', 'expired']),
   }).nullable(),
 });
+
+const SupplierFields = PartnerLegal.extend({ taxCertificateDate: IsoDate.nullable().optional() });
+export const TaxCertificateChange = z.enum(['renewal', 'correction']);
 
 /** partners.edit. As customers.create (opens a Checker check; no photoPath -> PHOTO_PLACEHOLDER_WEB; duplicate ICE -> 409 duplicate_partner). */
 export const suppliersCreate = defineOp({
   name: 'suppliers.create',
-  input: customersCreate.input,
+  input: customersCreate.input.extend({ legal: SupplierFields.default({}) }),
   output: IdAnswer,
 });
 
-/** partners.edit. As customers.update. */
+/** partners.edit. An absent date is unchanged. Clear or correct to retract the displaced date. */
 export const suppliersUpdate = defineOp({
   name: 'suppliers.update',
   input: z.strictObject({
     supplierId: Id,
-    fields: PartnerLegal.extend({ name: Name.optional(), photoPath: PhotoPath.optional(), active: z.boolean().optional() }),
+    fields: SupplierFields.extend({
+      name: Name.optional(), photoPath: PhotoPath.optional(), active: z.boolean().optional(),
+      taxCertificateChange: TaxCertificateChange.optional(),
+    }).refine((fields) => fields.taxCertificateChange === undefined || fields.taxCertificateDate !== undefined, {
+      path: ['taxCertificateChange'],
+    }),
   }),
   output: Ok,
 });

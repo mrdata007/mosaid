@@ -66,7 +66,7 @@ export const LEDGER_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('ledger.view') AS ok)
           SELECT coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'code', a.code, 'name', a.name, 'parent_id', a.parent_id, 'is_group', a.is_group,
                                                        'from_template', a.from_template, 'technical', a.technical, 'active', a.active,
-                                                       'partner_kind', a.partner_kind) ORDER BY a.code), '[]'::jsonb) AS rows
+                                                       'partner_kind', a.partner_kind, 'is_non_deductible', a.is_non_deductible) ORDER BY a.code), '[]'::jsonb) AS rows
             FROM public.ledger_accounts a
            WHERE a.company_id = app.current_company_id() AND EXISTS (SELECT 1 FROM g)`,
     params: () => [],
@@ -277,8 +277,8 @@ export const LEDGER_ENTRIES = [
   // ledger.setup, or the document's own right, chosen by the target type: invoice / invoice_line -> sales.manage, supplier_invoice ->
   // purchases.post, payment -> payments.record. The guard names the first two (what the matrix test's invoice sample needs).
   registerOp(ledgerDocumentOptionSet, {
-    sql: `SELECT app.set_ledger_document_option_once($1, $2, $3, $4, $5)::text AS id`,
-    params: (i) => [i.clientEventId, i.targetType, i.targetId, i.option, i.value],
+    sql: `SELECT app.set_ledger_document_option_once($1, $2, $3, $4, $5, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.targetType, i.targetId, i.option, i.value, i.reference ?? null],
     guard: { anyOf: ['ledger.setup', 'sales.manage'] },
     map: idOf,
   }),
@@ -299,8 +299,8 @@ export const LEDGER_ENTRIES = [
 
   // ---- manual entries (ledger.post_manual) ---------------------------------------------------------
   registerOp(ledgerPostManual, {
-    sql: `SELECT app.post_ledger_entry_once($1, $2, $3::date, $4, $5, $6::jsonb)::text AS id`,
-    params: (i) => [i.clientEventId, i.journal, i.date, i.label, i.ref, JSON.stringify(i.lines.map((l) => snakeKeys(l)))],
+    sql: `SELECT app.post_ledger_entry_once($1, $2, $3::date, $4, $5, $6::jsonb, $7::uuid)::text AS id`,
+    params: (i) => [i.clientEventId, i.journal, i.date, i.label, i.ref, JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.cashCountId],
     guard: { permission: 'ledger.post_manual' },
     map: idOf,
   }),

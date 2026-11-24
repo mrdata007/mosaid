@@ -96,6 +96,7 @@ export const DB_CODES = [
   'code_taken',
   // 0145: "Nouveau devis" on a CRM card without a customer (409)
   'customer_required',
+  'no_default_location',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
@@ -169,6 +170,7 @@ export const DB_CODES = [
   'last_owner',
   'mentions_unverified',
   'missing_mentions',
+  'opening_not_issued',
   // 0133: decomptes.create_invoice, a negative instalment at a VAT rate (credit note path = Left) (409)
   'negative_instalment',
   'no_conversion',
@@ -181,6 +183,11 @@ export const DB_CODES = [
   'not_member',
   'other_company',
   'over_allocated',
+  'seller_cash_art_193',
+  'backdated_settlement',
+  'last_closed_turnover_ht_required',
+  'ras_certificate_required',
+  'net_settlement_mismatch',
   'over_credit',
   'over_delivered',
   'over_invoiced',
@@ -237,6 +244,18 @@ export const DB_CODES = [
   'supplier_return_link_required',
   'supplier_return_link_invalid',
   'supplier_return_posting_unavailable',
+  // Ledger L2 purchases and expenses
+  'supplier_discount_original_required',
+  'supplier_discount_account_unavailable',
+  'expense_category_account_required',
+  'supplier_discount_stock_return',
+  'supplier_discount_activation_blocked',
+  // L2 VTE-01
+  'vat_exemption_required',
+  'vat_exemption_credit_source_required',
+  'vat_exemption_out_of_scope',
+  'vat_exemption_activation_required',
+  'vat_exemption_activation_out_of_scope',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

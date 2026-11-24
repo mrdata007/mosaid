@@ -12,7 +12,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
@@ -256,6 +256,102 @@ describe('vendor bills without a file (sans pièce)', () => {
   const lines = [{ description: 'Transport', lineTotalCentimes: 12000, vatCentimes: 2000, vatRateBp: 2000 }];
   type Bill = { id: string; withoutFile: boolean; status: string; photoPath: string | null; openCentimes: number | null; paymentState: string | null; payments: unknown[] };
 
+  it('posts a supplier discount to its original asset and refuses it until the invoice has been linked', async () => {
+    const c = await seedInvoicing(t, 'Atelier remise sur immobilisation');
+    const owner = tok(c, 'owner');
+    const buyer = tok(c, 'achats');
+    await t.asUser(c.as('owner'), async (q) => {
+      await q('SELECT app.set_company_prices_include_vat(false)');
+      await q("SELECT app.set_company_cost_basis('ht')");
+    });
+    await ledgerOn(t, c.co.companyId);
+    const sourceFields = { ...header('IMM-ORIGINAL'), supplierId: c.p.supplier };
+    const sourceLine = { ...lines[0], description: 'Équipement' };
+    const { id: original } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), fileId: await registerFile(c), header: sourceFields, lines: [sourceLine],
+    });
+    const { lines: [assetLine] } = await data<{ lines: { id: string }[] }>('bills.get', buyer, { billId: original });
+    const accountId = (await t.asAdmin((q) => q<{ id: string }>(
+      "SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '2355'", [c.co.companyId],
+    )))[0]!.id;
+    await data('ledger.bill_line_account_set', owner, { clientEventId: randomUUID(), lineId: assetLine!.id, accountId });
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: original });
+
+    const { id: discount } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), fileId: await registerFile(c), kind: 'credit_note',
+      header: { ...sourceFields, supplierRef: 'IMM-REMISE', totalCentimes: 1200, vatCentimes: 200 },
+      lines: [{ ...sourceLine, lineTotalCentimes: 1200, vatCentimes: 200 }],
+    });
+    await data('ledger.document_option_set', owner, {
+      clientEventId: randomUUID(), targetType: 'supplier_invoice', targetId: discount, option: 'credit_note_reason', value: 'discount',
+    });
+    const confirm = { clientEventId: randomUUID(), billId: discount };
+    expect(await op('bills.confirm', buyer, confirm))
+      .toMatchObject({ status: 409, body: { code: 'supplier_discount_original_required' } });
+    await data('bills.update', buyer, { billId: discount, header: { correctsId: original } });
+    await data('bills.confirm', buyer, confirm);
+    const posting = await t.asAdmin((q) => q<{ code: string; net: string }>(
+      `SELECT a.code, sum(l.debit_centimes - l.credit_centimes)::text AS net
+         FROM ledger_entries e JOIN ledger_lines l ON (l.company_id, l.entry_id) = (e.company_id, e.id)
+         JOIN ledger_accounts a ON (a.company_id, a.id) = (l.company_id, l.account_id)
+        WHERE e.company_id = $1 AND e.source_type = 'supplier_invoice' AND e.source_id = $2
+        GROUP BY a.code ORDER BY a.code`, [c.co.companyId, discount],
+    ));
+    expect(posting).toEqual([{ code: '2355', net: '-1000' }, { code: '34551', net: '-200' }, { code: '4411', net: '1200' }]);
+    await expectLedgerClean(t, c.as('owner'));
+  });
+
+  it('requires a fresh Checker approval each time the credit reason changes', async () => {
+    const buyer = tok(L, 'achats');
+    const { id: original } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), fileId: await registerFile(L), header: header('REASON-ORIGINAL'), lines,
+    });
+    const { lines: [originalLine] } = await data<{ lines: { id: string }[] }>('bills.get', buyer, { billId: original });
+    const accountId = (await t.asAdmin((q) => q<{ id: string }>(
+      "SELECT id::text FROM ledger_accounts WHERE company_id = $1 AND code = '6142'", [L.co.companyId],
+    )))[0]!.id;
+    await data('ledger.bill_line_account_set', tok(L, 'owner'), { clientEventId: randomUUID(), lineId: originalLine!.id, accountId });
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: original });
+    const { id: credit } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(), kind: 'credit_note', header: { ...header('REASON-CREDIT'), correctsId: original }, lines,
+    });
+    const approve = async (reason: string) => {
+      const { checkId } = await data<{ checkId: string }>('bills.request_check', buyer, { billId: credit });
+      const checker = tok(L, 'checker');
+      expect(await data('checks.waiting', checker)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: checkId, bill: expect.objectContaining({ creditNoteReason: reason }) }),
+      ]));
+      expect(await data('checks.get', checker, { checkId })).toMatchObject({
+        bill: { creditNoteReason: reason, requestedCreditNoteReason: reason },
+      });
+      await data('checks.decide', checker, { checkId, approve: true });
+    };
+    const { checkId: legacyCheck } = await data<{ checkId: string }>('bills.request_check', buyer, { billId: credit });
+    // This is the shape of a stored snapshot created before reasons were captured.
+    await t.asAdmin((q) => q("UPDATE text_checks SET snapshot = snapshot - 'credit_note_reason' WHERE id = $1", [legacyCheck]));
+    const checker = tok(L, 'checker');
+    const waiting = await data<{ id: string; bill: unknown }[]>('checks.waiting', checker);
+    expect(waiting.find((item) => item.id === legacyCheck)?.bill).toMatchObject({ supplierRef: 'REASON-CREDIT' });
+    expect(waiting.find((item) => item.id === legacyCheck)?.bill).not.toHaveProperty('creditNoteReason');
+    const legacyDetail = await data<{ bill: unknown }>('checks.get', checker, { checkId: legacyCheck });
+    expect(legacyDetail.bill).toMatchObject({ creditNoteReason: 'return' });
+    expect(legacyDetail.bill).not.toHaveProperty('requestedCreditNoteReason');
+    await t.asAdmin((q) => q("UPDATE text_checks SET snapshot = snapshot || jsonb_build_object('credit_note_reason', 'return') WHERE id = $1", [legacyCheck]));
+    for (const reason of ['discount', 'return']) {
+      await approve(reason === 'discount' ? 'return' : 'discount');
+      await data('ledger.document_option_set', buyer, {
+        clientEventId: randomUUID(), targetType: 'supplier_invoice', targetId: credit, option: 'credit_note_reason', value: reason,
+      });
+      expect(await data('bills.get', buyer, { billId: credit })).toMatchObject({
+        creditNoteReason: reason, fileCheck: { matchesCurrent: false },
+      });
+      expect(await op('bills.confirm', buyer, { clientEventId: randomUUID(), billId: credit }))
+        .toMatchObject({ status: 409, body: { code: 'check_required' } });
+    }
+    await approve('return');
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: credit });
+  });
+
   it('links an ambiguous supplier return through bills.update and requires a fresh Checker approval', async () => {
     const buyer = tok(L, 'achats');
     const { id: original } = await data<{ id: string }>('bills.propose', buyer, {
@@ -323,6 +419,10 @@ describe('vendor bills without a file (sans pièce)', () => {
         },
       }),
     );
+    const ordinaryDetail = await data<{ bill: unknown }>('checks.get', tok(L, 'checker'), { checkId });
+    expect(ordinaryDetail.bill).toMatchObject({ kind: 'invoice' });
+    expect(ordinaryDetail.bill).not.toHaveProperty('creditNoteReason');
+    expect(ordinaryDetail.bill).not.toHaveProperty('requestedCreditNoteReason');
     expect(waiting.filter((w) => w.subjectType !== 'supplier_invoice').every((w) => (w as unknown as { bill: unknown }).bill === null)).toBe(true);
     await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
     expect((await data<{ fileCheck: unknown; madeWithoutFile: boolean }>('bills.get', tok(L, 'achats'), { billId: id }))).toMatchObject({

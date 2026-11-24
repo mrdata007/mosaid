@@ -128,7 +128,10 @@
     "qty": "الكمية",
     "unitPrice": "الثمن الوحدوي",
     "vatRate": "TVA",
-    "lineTotal": "المجموع"
+    "lineTotal": "المجموع",
+    "creditReason": "سبب إشعار الدائن",
+    "discountReason": "خصم خارج الفاتورة",
+    "returnReason": "إرجاع"
   },
   "worker": {
     "name": "الاسم",
@@ -157,7 +160,18 @@
     "iceBad": "يجب أن يتكوّن ICE من 15 رقماً.",
     "iceMissing": "رقم ICE غير محدّد."
   },
+  "company": {
+    "legalForm": "الشكل القانوني",
+    "capital": "رأس المال",
+    "email": "البريد الإلكتروني",
+    "bankName": "البنك",
+    "bankAccount": "رقم الحساب البنكي (RIB)",
+    "changed": "تغيّرت المعلومات القانونية للشركة منذ طلب التدقيق والمصادقة."
+  },
   "invoice": {
+    "exemptionTitle": "الوثائق المثبتة للسطور بنسبة 0٪",
+    "outOfScopeProof": "السطر {{position}} — خارج نطاق ضريبة القيمة المضافة — {{reference}}",
+    "exemptionProof": "السطر {{position}} — المادة {{article}} من المدونة العامة للضرائب، المرجع {{reference}}",
     "customer": "الزبون",
     "number": "الرقم",
     "draft": "مسودة",
