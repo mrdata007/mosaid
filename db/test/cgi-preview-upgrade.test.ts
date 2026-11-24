@@ -1,7 +1,8 @@
-// These are the actual published trees. CI fetches the pinned commits before running the database suites.
-import { execFileSync } from 'node:child_process';
+// Install each published tree with its own migration runner before upgrading it.
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +15,22 @@ async function fromPreview(commit: string, run: (db: TestDb) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'cgi-preview-'));
   try {
     const archive = join(dir, 'schema.tar');
-    execFileSync('git', ['archive', '-o', archive, commit, 'db/migrations'], { cwd: fileURLToPath(new URL('../../', import.meta.url)) });
+    const cwd = fileURLToPath(new URL('../../', import.meta.url));
+    // A shallow Actions checkout may only contain the previews fetched by the matrix setup.
+    if (process.env.GITHUB_ACTIONS === 'true' && spawnSync('git', ['cat-file', '-e', commit + '^{commit}'], { cwd }).status !== 0) {
+      execFileSync('git', ['fetch', '--no-tags', '--no-write-fetch-head', '--depth=1', 'origin', commit], { cwd });
+    }
+    execFileSync('git', ['archive', '-o', archive, commit, 'db/migrations', 'db/src/migrate.ts'], { cwd });
     execFileSync('tar', ['-xf', archive, '-C', dir]);
-    const db = await createTestDb(join(dir, 'db/migrations'));
-    try { await run(db); } finally { await db.db.close(); }
+    // The earliest previews predate the current runner's 0542 prerequisite for 0324.
+    const empty = join(dir, 'empty');
+    mkdirSync(empty);
+    const db = await createTestDb(empty);
+    try {
+      const preview = createRequire(import.meta.url)(join(dir, 'db/src/migrate.ts')) as { migrate: typeof migrate };
+      await preview.migrate(db.db, join(dir, 'db/migrations'));
+      await run(db);
+    } finally { await db.db.close(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -32,11 +45,14 @@ async function previewBill(owner: Owner, supplier: string) {
 
 const allSettlementMigrations = ['0327', '0328', '0329'];
 it.each([
+  { commit: '31d7c9e965424913396f2a210fab810e3d89f4c6', changed: allSettlementMigrations },
+  { commit: 'a28a2316d15c5a9927c3808d6884e804b257baae', changed: allSettlementMigrations },
   { commit: '862c0a668fff76295264d3454adbb1b57d39b370', changed: allSettlementMigrations },
   { commit: '9bc84e078639b985d53683c08a8cf0ca0096d3f4', changed: allSettlementMigrations },
   { commit: '794ccdadcae87f6bb6c790013df1ee64312d8131', changed: allSettlementMigrations },
   { commit: '27548d92bb728f5c08fc51108524d4c2d47db030', changed: allSettlementMigrations },
   { commit: 'f85a957364a8d16b29600aa8323dd319aa96ce0f', changed: ['0328', '0329'] },
+  { commit: 'd1718f3d1827c3487ca099237c48a9d861a1ed32', changed: ['0328'] },
 ])(
   'upgrades the installed settlement migrations from $commit and applies zero files on retry', { timeout: 120_000 }, async ({ commit, changed }) => {
     await fromPreview(commit, async db => {
