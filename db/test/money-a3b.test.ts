@@ -260,6 +260,116 @@ describe('app.text_check_get (the Checker reads the bill only here)', () => {
     await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check_at($1, true, NULL, 2)', [chk2]));
     expect(await checkGet(chk2)).toMatchObject({ status: 'approved' });
   });
+
+  it('BUG-008: text_check_get returns companyLegal (asked, current, legalRev, contentChanged) for a Checker without company.edit', async () => {
+    expect(await val<boolean>(c.as('checker'), `SELECT app.has_permission('company.edit') AS v`)).toBe(false);
+    await t.asUser(c.as('owner'), (q) =>
+      q(`SELECT app.company_set_legal_details($1::jsonb)`, [
+        JSON.stringify({
+          legal_name: 'Atelier Atlas SARL',
+          legal_form: 'SARL',
+          capital_centimes: 10000000,
+          ice: '001234567000089',
+          tax_id: '40211876',
+          trade_register: '12345',
+          trade_register_city: 'Casablanca',
+          professional_tax: '50123456',
+          cnss_number: '118374620',
+          address: '14 rue des Artisans',
+          city: 'Casablanca',
+          phone: '+212522000001',
+          email: 'contact@atlas.example',
+          bank_name: 'Banque Populaire',
+          bank_account: '101010101010101010101010',
+        }),
+      ]),
+    );
+    const chk = await val<string>(
+      c.as('checker'),
+      `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal' AND subject_id = $1`,
+      [c.co.companyId],
+    );
+    const got = await checkGet(chk, c.as('checker'));
+    expect(got).toMatchObject({
+      id: chk,
+      subjectType: 'company_legal',
+      status: 'waiting',
+      bill: null,
+      companyLegal: {
+        contentChanged: false,
+        asked: {
+          legalName: 'Atelier Atlas SARL',
+          legalForm: 'SARL',
+          capitalText: '100 000 DH',
+          ice: '001234567000089',
+          taxId: '40211876',
+          tradeRegister: '12345',
+          tradeRegisterCity: 'Casablanca',
+          professionalTax: '50123456',
+          cnssNumber: '118374620',
+          address: '14 rue des Artisans',
+          city: 'Casablanca',
+          phone: '+212522000001',
+          email: 'contact@atlas.example',
+          bankName: 'Banque Populaire',
+          bankAccount: '101010101010101010101010',
+        },
+        current: {
+          legalName: 'Atelier Atlas SARL',
+          ice: '001234567000089',
+          tradeRegisterCity: 'Casablanca',
+        },
+      },
+    });
+    // Non-company_legal checks keep companyLegal = null
+    const bill = await propose(c.as('achats'), 'TG-CL-NULL');
+    const billChk = await requestCheck(bill, c.as('achats'));
+    expect(await checkGet(billChk, c.as('checker'))).toMatchObject({ companyLegal: null });
+
+    // Owner saves a newer revision -> old check superseded and contentChanged = true
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.company_set_legal_details($1::jsonb)`, [JSON.stringify({ city: 'Rabat' })]));
+    const oldGot = await checkGet(chk, c.as('checker'));
+    expect(oldGot).toMatchObject({
+      status: 'superseded',
+      companyLegal: { contentChanged: true, asked: { city: 'Casablanca' }, current: { city: 'Rabat' } },
+    });
+    const chk2 = await val<string>(
+      c.as('checker'),
+      `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal' AND subject_id = $1`,
+      [c.co.companyId],
+    );
+    await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check_at($1, true, NULL, NULL)', [chk2]));
+    expect(await checkGet(chk2, c.as('checker'))).toMatchObject({ status: 'approved', companyLegal: { contentChanged: false } });
+  });
+
+  it('BUG-018: company_invoicing_status reports waiting legal check + waitingCheckId (gated by text.check) and mentionsRulesUnverified', async () => {
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.company_set_legal_details($1::jsonb)`, [JSON.stringify({ city: 'Fès' })]));
+    const waitingChk = await val<string>(
+      c.as('checker'),
+      `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal' AND subject_id = $1`,
+      [c.co.companyId],
+    );
+    const ownerStatus = await val<Record<string, unknown>>(c.as('owner'), 'SELECT app.company_invoicing_status() AS v');
+    expect(ownerStatus).toMatchObject({
+      mentionsRulesUnverified: true,
+      legalCheckStatus: 'waiting',
+      waitingCheckId: waitingChk,
+    });
+    // Non-checker member cannot see waitingCheckId
+    const achatsStatus = await val<Record<string, unknown>>(c.as('achats'), 'SELECT app.company_invoicing_status() AS v');
+    expect(achatsStatus).toMatchObject({
+      legalCheckStatus: 'waiting',
+      waitingCheckId: null,
+    });
+    // Approve legal details -> status becomes approved, waitingCheckId becomes null
+    await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check($1, true, NULL)', [waitingChk]));
+    const afterApprove = await val<Record<string, unknown>>(c.as('owner'), 'SELECT app.company_invoicing_status() AS v');
+    expect(afterApprove).toMatchObject({
+      legalCheckStatus: 'approved',
+      waitingCheckId: null,
+      missingSellerFields: [],
+    });
+  });
 });
 
 describe('app.update_invoice_draft: the order is the ceiling', () => {
@@ -461,4 +571,25 @@ describe('app.document_open at 10 000 documents (one pass)', () => {
     console.log(`document_open with 10k ids (${t.url ? 'PG16' : 'PGlite'}): ${times.map((x) => x.toFixed(0)).join(' / ')} ms`);
     expect([...times.slice(1)].sort((a, b) => a - b)[1]!).toBeLessThan(limitMs());
   }, 120_000);
+});
+
+it('rechecks the seller revision when the owner activates invoicing from a stale page', async () => {
+  const company = await seedInvoicing(t, 'Activation from two sessions', { live: false });
+  const owner = company.as('owner');
+  const activate = () => t.asUser(owner, (q) => q('SELECT app.set_invoicing_live(true)'));
+  await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = true WHERE required'));
+  try {
+    expect(await val(owner, 'SELECT app.company_invoicing_status() AS v')).toMatchObject({ legalCheckStatus: 'approved', missingSellerFields: [] });
+    await t.asUser(company.as('admin'), (q) => q('SELECT app.company_set_legal_details($1::jsonb)', [JSON.stringify({ city: 'Oujda' })]));
+    await expect(activate()).rejects.toThrow('check_required');
+    expect(await val(owner, 'SELECT invoicing_live AS v FROM companies WHERE id = app.current_company_id()')).toBe(false);
+    const check = await val<string>(owner, "SELECT id AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal'");
+    await decide(check, company.as('checker'));
+    await t.asAdmin((q) => q('UPDATE company_legal_details SET address = NULL WHERE company_id = $1', [owner.companyId]));
+    await expect(activate()).rejects.toThrow('missing_mentions');
+    await t.asAdmin((q) => q("UPDATE company_legal_details SET address = '1 rue Test' WHERE company_id = $1", [owner.companyId]));
+    await activate();
+  } finally {
+    await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = false WHERE required'));
+  }
 });
