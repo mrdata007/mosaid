@@ -162,3 +162,26 @@ GRANT EXECUTE ON FUNCTION app.text_check_get(uuid) TO app_user;
 ALTER FUNCTION app.company_invoicing_status() OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.company_invoicing_status() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.company_invoicing_status() TO app_user;
+
+-- Serialize activation with edits to the seller revision. Read readiness after taking
+-- the row lock so a settings page opened before a legal edit cannot activate invoicing.
+CREATE OR REPLACE FUNCTION app.set_invoicing_live(p_live boolean) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid := app.current_company_id();
+    readiness jsonb;
+  BEGIN
+    IF NOT app.is_owner() THEN RAISE EXCEPTION 'forbidden_role'; END IF;
+    IF p_live IS NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    IF p_live THEN
+      PERFORM 1 FROM public.company_legal_details WHERE company_id = v_company FOR SHARE;
+      readiness := app.company_invoicing_status();
+      IF (readiness->>'mentionsRulesUnverified')::boolean THEN RAISE EXCEPTION 'mentions_unverified'; END IF;
+      IF readiness->>'legalCheckStatus' <> 'approved' THEN RAISE EXCEPTION 'check_required'; END IF;
+      IF jsonb_array_length(readiness->'missingSellerFields') > 0 THEN RAISE EXCEPTION 'missing_mentions'; END IF;
+    END IF;
+    UPDATE public.companies SET invoicing_live = p_live WHERE id = v_company;
+  END
+  $$;

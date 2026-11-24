@@ -113,6 +113,8 @@ export const PARAMETRES: SettingsDef = {
       invalid_event: s('errors.invalid_event'),
       invalid_input: s('errors.invalid_event'),
       mentions_unverified: s('errors.mentions_unverified'),
+      check_required: s('blocked.legalWaiting'),
+      missing_mentions: s('blocked.legalMissing'),
       forbidden_role: s('errors.forbidden_role'),
       pin_required: s('errors.pin_required'),
       [ONE_AT_A_TIME]: s('errors.oneAtATime'),

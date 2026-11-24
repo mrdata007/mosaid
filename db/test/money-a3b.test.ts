@@ -572,3 +572,24 @@ describe('app.document_open at 10 000 documents (one pass)', () => {
     expect([...times.slice(1)].sort((a, b) => a - b)[1]!).toBeLessThan(limitMs());
   }, 120_000);
 });
+
+it('rechecks the seller revision when the owner activates invoicing from a stale page', async () => {
+  const company = await seedInvoicing(t, 'Activation from two sessions', { live: false });
+  const owner = company.as('owner');
+  const activate = () => t.asUser(owner, (q) => q('SELECT app.set_invoicing_live(true)'));
+  await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = true WHERE required'));
+  try {
+    expect(await val(owner, 'SELECT app.company_invoicing_status() AS v')).toMatchObject({ legalCheckStatus: 'approved', missingSellerFields: [] });
+    await t.asUser(company.as('admin'), (q) => q('SELECT app.company_set_legal_details($1::jsonb)', [JSON.stringify({ city: 'Oujda' })]));
+    await expect(activate()).rejects.toThrow('check_required');
+    expect(await val(owner, 'SELECT invoicing_live AS v FROM companies WHERE id = app.current_company_id()')).toBe(false);
+    const check = await val<string>(owner, "SELECT id AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal'");
+    await decide(check, company.as('checker'));
+    await t.asAdmin((q) => q('UPDATE company_legal_details SET address = NULL WHERE company_id = $1', [owner.companyId]));
+    await expect(activate()).rejects.toThrow('missing_mentions');
+    await t.asAdmin((q) => q("UPDATE company_legal_details SET address = '1 rue Test' WHERE company_id = $1", [owner.companyId]));
+    await activate();
+  } finally {
+    await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = false WHERE required'));
+  }
+});
