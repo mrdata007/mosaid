@@ -105,7 +105,16 @@ export function importServer(opts: ImportServerOptions = {}) {
     for (const r of rows) if (r.status) out[r.status] = (out[r.status] ?? 0) + 1;
     return out;
   };
-  const state = (replay: boolean, done: boolean) => ({ replay, status: job.status, nextRow: job.nextRow, rowCount, counts: counts(), done });
+  const resultSummary = () => {
+    const check: Record<string, number> = {};
+    let runSkipped = 0;
+    for (const r of rows) {
+      if ((r.status === 'ok' || r.status === 'warning') && r.code && ['exists', 'already_imported', 'blank_line', 'footer_skipped'].includes(r.code)) check[r.code] = (check[r.code] ?? 0) + 1;
+      if (r.status === 'error' && (r.code === 'blank_line' || r.code === 'footer_skipped')) runSkipped++;
+    }
+    return { check, runSkipped, eligibleTotalCentimes: null };
+  };
+  const state = (replay: boolean, done: boolean) => ({ replay, status: job.status, nextRow: job.nextRow, rowCount, counts: counts(), done, ...(done ? { summary: resultSummary() } : {}) });
   const ok = (body: unknown): Answer => ({ status: 200, body });
   const fail = (status: number, code: string): Answer => ({ status, body: { code } });
   const op = <T extends OpDef>(def: T, answer: (input: Record<string, unknown>) => Answer): FixtureEntry => ({ op: def, answer: (input) => answer(input as Record<string, unknown>) });
@@ -136,6 +145,7 @@ export function importServer(opts: ImportServerOptions = {}) {
         headers,
         mapping: job.mapping,
         options: job.options,
+        summary: resultSummary(),
         mappingHash: job.mappingHash,
         fileIssues: [],
         sample: Array.from({ length: Math.min(5, rowCount) }, (_, i) => cells(i)),
