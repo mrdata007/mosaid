@@ -257,7 +257,7 @@ describe('list: activityState, waiting / late = the KPI counts; calendar and rec
 });
 
 describe('bills.propose with purchaseOrderId', () => {
-  type Bill = { status: string; totalCentimes: number | null; vatCentimes: number | null; lines: { qty: string; lineTotalCentimes: number; vatCentimes: number }[] };
+  type Bill = { status: string; totalCentimes: number | null; vatCentimes: number | null; lines: { description: string | null; qty: string; lineTotalCentimes: number; vatCentimes: number }[] };
   it('lines from what was received and not billed, shares to the centime; replay -> same bill; second click -> empty_document', async () => {
     const po = await newPo(L, [priced(L, 10, 1250)], {}, true);
     const [line] = (await getPo(L, po)).lines;
@@ -268,9 +268,9 @@ describe('bills.propose with purchaseOrderId', () => {
     const { id } = await data<{ id: string }>('bills.propose', tok(L, 'achats'), body);
     expect((await data<{ id: string }>('bills.propose', tok(L, 'achats'), body)).id).toBe(id);
     const b = await data<Bill>('bills.get', tok(L, 'achats'), { billId: id });
-    expect(b.lines.map((l) => [l.qty, l.lineTotalCentimes, l.vatCentimes])).toEqual([
-      ['4.000', 6000, 1000],
-      ['6.000', 9000, 1500],
+    expect(b.lines.map((l) => [l.description, l.qty, l.lineTotalCentimes, l.vatCentimes])).toEqual([
+      ['Planche bois', '4.000', 6000, 1000],
+      ['Planche bois', '6.000', 9000, 1500],
     ]);
     expect([b.totalCentimes, b.vatCentimes]).toEqual([15000, 2500]);
     const again = await op('bills.propose', tok(L, 'achats'), { ...body, clientEventId: randomUUID() });

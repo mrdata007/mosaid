@@ -1,4 +1,10 @@
 {
+  "standardStages": {
+    "new": "جديد",
+    "qualified": "مؤهّل",
+    "proposal": "عرض مقترح",
+    "won": "تم الفوز"
+  },
   "app": "علاقات الزبناء",
   "menu": {
     "ventes-menu": "المبيعات",

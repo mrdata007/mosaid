@@ -154,6 +154,10 @@ function useDamagedName(): string {
   const q = useOp(locationsList, {});
   return q.data?.find((l) => l.kind === 'damaged' && l.active)?.name ?? '';
 }
+function useDefaultWarehouseId(): string | null {
+  const q = useOp(locationsList, {});
+  return q.data?.find((l) => l.isDefault && l.active)?.id ?? null;
+}
 
 /**
  * N6: the batches that can leave this place for this quantity, earliest expiry first (batches.suggest: expired batches are
@@ -293,6 +297,10 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     title: (r) => (r ? r.itemName : null),
     titleLabelKey: scrap ? sk('subtitle') : k('subtitle'),
     toDraft: () => moveDraft(),
+    useDefaults: (r) => {
+      const def = useDefaultWarehouseId();
+      return r || !def ? null : { from: def };
+    },
     validate: (d) => validateMove(d, scrap),
     save: (client, d, _r, transport) => saveMove(client, d, scrap, transport),
     saveErrorKeys: {

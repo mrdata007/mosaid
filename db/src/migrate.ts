@@ -66,6 +66,17 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
     }
   }
 
+  // 0329 combines the supplier credit review with Wave 1's legal card and PO attachment rules.
+  const settlement = files.findIndex(f => f.version === '0329' && f.name === 'settlement_journals_and_vat');
+  const wave1Checks = Math.max(
+    files.findIndex(f => f.version === '0563' && f.name === 'company_legal_check_and_invoicing_status'),
+    files.findIndex(f => f.version === '0564' && f.name === 'supplier_bill_fixes'),
+  );
+  if (settlement !== -1 && wave1Checks > settlement) {
+    const [file] = files.splice(settlement, 1);
+    files.splice(wave1Checks, 0, file!);
+  }
+
   // Each published preview may advance only to the reviewed file for that version.
   // Validate the entire set before any SQL runs. Unknown changes remain fatal.
   const previews: Record<string, { name: string; current: string; previous: string[] }> = {
@@ -86,14 +97,33 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
       '20377ff810419ab7b5ea9b9c2bb90139c23708b84810de118c7fc42d43959a61',
       '4a08362f20abb4759546369669982403269cc47262252a483914a9966a400db0',
     ] },
-    '0327': { name: 'cgi_settlement_math', current: 'a1c69036e1ff2aca1a1047cd4c2e7209c92da43732edd6e6917f29551221ff2e', previous: [
+    '0327': { name: 'cgi_settlement_math', current: '763c6540d76f1bb08f8601fc015b7f423f6bb4caf6fdeee3c045bb521640281e', previous: [
+      'a1c69036e1ff2aca1a1047cd4c2e7209c92da43732edd6e6917f29551221ff2e',
       'aaf25821c8ff9d11f8161764604c43fcf5e38136ab1d012add212c12cd5eebd5',
+      '79c4a6bb477408f7998621a98b31ecf5946b18354bbf1d91bdfde68069e2d8e9',
+      'f1c1ae6b3a1cc8fef19447c38af8daac5fca1b7a2a8783e34f252038ef9e95ca',
     ] },
-    '0328': { name: 'locked_payment_settlement', current: '5b474e9cfd278b78342cfefed05b06ea664b8774b2feeffdf1bf87388dc4b931', previous: [
+    '0328': { name: 'locked_payment_settlement', current: '5b6f3a48a2dd4b8d3f5c7a29fac3e4345ded80c121d78bc0dbf0fd12ff359d68', previous: [
+      '00524eda77df49207d635ffb6554c062e28ca9bd44feee09ffcf594b5d85ecb1',
+      'e059e5747986230474cf77271d0d3a7ad59aed1f7debfbdaae84ece63779a9ca',
+      '90a008361eaac9a2dd024052c247acd8b9b059101a363d6b378f59ec061a8b05',
+      'dcb953b664180213c3c6c9875f00b2e9de6276fc98cd3781a04f2b0e56181716',
+      '5b474e9cfd278b78342cfefed05b06ea664b8774b2feeffdf1bf87388dc4b931',
       '39bd817d200cbbf267f6d7228213ac09c136753e92015c6a2ed0affd86380d9f',
+      '509f766d7fe3a9e534b2a478251fea94389ea332220080d29bb909cbe2a0ab96',
+      '3bc481722d978a54618ed1404100c15c5156ebf425b94000afee61fd7dd5a6b1',
     ] },
-    '0329': { name: 'settlement_journals_and_vat', current: '91c9442e24ec12f32775cc069d4c5c1dab6881cf25584fa9347256aa137d14a3', previous: [
+    '0329': { name: 'settlement_journals_and_vat', current: '04db027a43c28d7b88f6dc99e2e93024494517a05e191522ff533627adc33ed6', previous: [
+      '9b09200b62927dd38766939567dc5967cf9162a287d93cef3ee8adbefcf22e43',
+      'd06e526f2b3e47ff027b5eb2a3fa950c4244248e1686a698cda9a76001331a78',
+      'bff9be6f887735149ad8833799680eb4fe26d66a2b217d392e68f4afa380e581',
+      '76030cacf0dfea23cb1321d5edc25204c19e4e9941d74bb47ea0e1f995d0ce40',
+      '91c9442e24ec12f32775cc069d4c5c1dab6881cf25584fa9347256aa137d14a3',
       'b15bc95bd2c9fba619c1cafaeeb6442dac701606934037947505988e0c58a2e8',
+      '637b0f8117a1272f83431e7df044d79c780e6c42193ba6c5fd78a6e003ebb410',
+      'f6f14122ea4ec5ec0ebfcb7af3a2dd82b5cb8ee7fd23091eb1699a9a74ee6b7d',
+      'b3f378ffaa68844adc6b2c672b641e867d3ea1189b408517cbfb03a471997989',
+      '296dcdacff18f116bc3f3a90673ff0bb271c06ffd9c799026ce962bc3b0f16bd',
     ] },
   };
   const superseded = new Map<string, string>();

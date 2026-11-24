@@ -78,6 +78,16 @@ jobs:
         pkg: [contract, knowledge, db, api, web]
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch historical schemas for the settlement upgrade tests
+        if: matrix.pkg == 'db'
+        run: >-
+          git fetch --no-tags --depth=1 origin
+          1d63d2566bdcd509c7ff204266b9f5deb05ef7b0
+          862c0a668fff76295264d3454adbb1b57d39b370
+          9bc84e078639b985d53683c08a8cf0ca0096d3f4
+          794ccdadcae87f6bb6c790013df1ee64312d8131
+          27548d92bb728f5c08fc51108524d4c2d47db030
+          f85a957364a8d16b29600aa8323dd319aa96ce0f
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -119,6 +129,16 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch historical schemas for the settlement upgrade tests
+        if: matrix.pkg == 'db'
+        run: >-
+          git fetch --no-tags --depth=1 origin
+          1d63d2566bdcd509c7ff204266b9f5deb05ef7b0
+          862c0a668fff76295264d3454adbb1b57d39b370
+          9bc84e078639b985d53683c08a8cf0ca0096d3f4
+          794ccdadcae87f6bb6c790013df1ee64312d8131
+          27548d92bb728f5c08fc51108524d4c2d47db030
+          f85a957364a8d16b29600aa8323dd319aa96ce0f
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}

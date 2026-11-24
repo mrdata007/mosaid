@@ -9,6 +9,7 @@ import {
   cashRegisters,
   invoicesList,
   paymentsAllocate,
+  paymentsWriteWarning,
   paymentsRecord,
   paymentsReleaseAllocation,
   paymentsSetStatus,
@@ -18,8 +19,9 @@ import {
   supplierPaymentsSetStatus,
   type OpOutput,
 } from '@erp/contract';
-import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -154,6 +156,33 @@ export function useMoneyWrite(shared?: MoneyEvent) {
   // the same id goes out again: say "Réessayer" (except invalid_event: reload and check first)
   const retryable = refusal !== null && !NOTHING_WRITTEN.includes(refusal) && refusal !== 'invalid_event' && refusal !== 'already_decided';
   return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
+}
+
+/** After the write commits, only its immutable warning is read or retried. */
+export function Art193Dialog({ eventId, titleKey, onClose }: { eventId: string; titleKey: LabelKey; onClose: () => void }) {
+  const label = useLabel();
+  const warning = useOp(paymentsWriteWarning, { clientEventId: eventId }, { retry: false });
+  useEffect(() => {
+    if (warning.isSuccess && warning.data.art193Warning === false) onClose();
+  }, [warning.isSuccess, warning.data, onClose]);
+
+  const close = { label: label(k('close')), onClick: onClose };
+  const buttons = warning.isError
+    ? [{ label: label(k('retry')), primary: true, disabled: warning.isFetching, onClick: () => void warning.refetch() }, close]
+    : [{ ...close, primary: true }];
+  return (
+    <Dialog title={label(titleKey)} onClose={onClose} buttons={buttons}>
+      <div className="o-money">
+        {warning.isError ? (
+          <p role="alert">{label(k('art193ReadFailed'))}</p>
+        ) : warning.data?.art193Warning ? (
+          <p className="o-money__refusal" role="alert" data-testid="art193-warning">{label(k('art193Warning'))}</p>
+        ) : (
+          <p role="status">{label(k('art193Checking'))}</p>
+        )}
+      </div>
+    </Dialog>
+  );
 }
 
 export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
@@ -304,6 +333,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const ids = useId();
   const [form, setForm] = useState<ProofForm>({});
   const f = usePaymentFields(target.openCentimes === null ? '' : moneyInput(target.openCentimes));
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
 
   function submit() {
     const fields = f.validate();
@@ -315,10 +345,12 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
       },
-      onClose,
+      () => setRecordedEvent(w.eventId()),
       k('recorded'),
     );
   }
+
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('register.title')} onClose={onClose} />;
 
   return (
     <Dialog
@@ -384,7 +416,13 @@ type BillRowT = OpOutput<typeof billsList>['rows'][number];
 
 /** Open documents of this partner, as the server lists them (search by name, then the partner's own id). */
 export function openInvoicesOf(rows: InvoiceRowT[], partnerId: string): OpenDocument[] {
-  return rows.filter((r) => r.customerId === partnerId && r.openCentimes !== null && r.openCentimes > 0).map((r) => ({ id: r.id, number: r.displayNumber ?? '', date: r.invoiceDate, openCentimes: r.openCentimes! }));
+  return rows
+    .filter((r) => r.customerId === partnerId && r.openCentimes !== null && r.openCentimes > 0)
+    .map((r) => {
+      const opening = i18n.t('factures.opening', { ns: 'compta' });
+      const number = r.displayNumber ?? (r.kind === 'opening' ? (r.openingRef ? `${r.openingRef} (${opening})` : opening) : '');
+      return { id: r.id, number, date: r.invoiceDate, openCentimes: r.openCentimes! };
+    });
 }
 export function openBillsOf(rows: BillRowT[], partnerId: string): OpenDocument[] {
   return rows.filter((r) => r.supplierId === partnerId && r.openCentimes !== null && r.openCentimes > 0).map((r) => ({ id: r.id, number: r.supplierRef ?? billNumber(r), date: r.invoiceDate, openCentimes: r.openCentimes! }));
@@ -395,17 +433,36 @@ export function billNumber(r: { number: number | null; year: number | null }): s
   return r.number === null ? i18n.t('bills.draft', { ns: 'compta' }) : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
 }
 
+export async function loadCustomerOpenInvoices(client: ApiClient, customerId: string): Promise<OpenDocument[]> {
+  const docs = new Map<string, OpenDocument>();
+  let offset = 0;
+  for (;;) {
+    const page = await client.callOp(invoicesList, {
+      filters: ['posted', 'invoices', 'unpaid'], search: { field: 'customerId', text: customerId },
+      sort: { field: 'due', dir: 'asc' }, groupBy: null, groupKey: null, offset, limit: 80,
+    });
+    for (const doc of openInvoicesOf(page.rows, customerId)) docs.set(doc.id, doc);
+    offset += page.rows.length;
+    if (page.rows.length === 0 || offset >= page.total) return [...docs.values()];
+  }
+}
+
 export function useOpenDocuments(direction: Direction, partnerId: string, partnerName: string, enabled = true) {
   const search = partnerName.trim() ? { field: 'customer' as const, text: partnerName.trim().slice(0, 100) } : null;
   const common = { groupBy: null, offset: 0, limit: 80, groupKey: null } as const;
-  const inv = useOp(invoicesList, { ...common, filters: ['posted', 'invoices', 'unpaid'], search, sort: { field: 'due', dir: 'asc' } }, { enabled: enabled && direction === 'in' });
+  const client = useApiClient();
+  const inv = useQuery({
+    queryKey: [invoicesList.name, 'allocation', partnerId],
+    queryFn: () => loadCustomerOpenInvoices(client, partnerId),
+    enabled: enabled && direction === 'in' && Boolean(partnerId),
+  });
   const bills = useOp(
     billsList,
     { ...common, filters: ['confirmed', 'invoices', 'unpaid'], search: search ? { field: 'supplier', text: search.text } : null, sort: { field: 'due', dir: 'asc' } },
     { enabled: enabled && direction === 'out' },
   );
   const q = direction === 'in' ? inv : bills;
-  const docs = direction === 'in' ? openInvoicesOf(inv.data?.rows ?? [], partnerId) : openBillsOf(bills.data?.rows ?? [], partnerId);
+  const docs = direction === 'in' ? (inv.data ?? []) : openBillsOf(bills.data?.rows ?? [], partnerId);
   return { docs, isPending: q.isPending, error: q.error };
 }
 
@@ -421,11 +478,18 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
   const doc = open.docs.find((d) => d.id === chosen) ?? null;
   const shown = amount ?? (doc ? moneyInput(Math.min(doc.openCentimes, payment.freeCentimes)) : '');
   const op = direction === 'in' ? paymentsAllocate : supplierPaymentsAllocate;
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
   function submit() {
     const cents = parseMoney(shown);
     if (!doc || cents === null || cents < 1) return;
-    void w.run((clientEventId) => client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) }), onClose, k('allocated'));
+    void w.run(
+      (clientEventId) =>
+        client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) }),
+      () => setRecordedEvent(w.eventId()),
+      k('allocated'),
+    );
   }
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('allocate.title')} onClose={onClose} />;
   return (
     <Dialog
       title={label(k('allocate.title'))}

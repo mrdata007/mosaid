@@ -24,6 +24,7 @@ import {
   supplierPaymentsGet,
   supplierPaymentsList,
   supplierPaymentsRecord,
+  paymentsWriteWarning,
   supplierPaymentsReleaseAllocation,
   supplierPaymentsSetStatus,
   suppliersCreate,
@@ -73,7 +74,7 @@ export function dashboardFixture(d: DemoDashboard = demoDashboard()): FixtureEnt
 
 const cust = (i: number) => DEMO_CUSTOMERS[i]!;
 
-function ledgerInvoice(n: number, c: number, p: { number: number; kind?: 'invoice' | 'credit_note'; ttc: number; date: string; due: string; open: number | null; state: DemoInvoice['paymentState']; overdue: number | null }): DemoInvoice {
+function ledgerInvoice(n: number, c: number, p: { number: number | null; kind?: 'invoice' | 'credit_note' | 'opening'; openingRef?: string | null; ttc: number; date: string; due: string; open: number | null; state: DemoInvoice['paymentState']; overdue: number | null }): DemoInvoice {
   const ht = Math.round(p.ttc / 1.2);
   const kind = p.kind ?? 'invoice';
   return {
@@ -81,15 +82,16 @@ function ledgerInvoice(n: number, c: number, p: { number: number; kind?: 'invoic
     kind,
     status: 'posted',
     number: p.number,
-    year: 2026,
-    displayNumber: `${kind === 'credit_note' ? 'AV' : 'FA'}-2026-${String(p.number).padStart(4, '0')}`,
+    year: p.number === null ? null : 2026,
+    displayNumber: p.number === null ? null : `${kind === 'credit_note' ? 'AV' : 'FA'}-2026-${String(p.number).padStart(4, '0')}`,
+    openingRef: p.openingRef ?? null,
     invoiceDate: p.date,
     dueDate: p.due,
     customerId: cust(c).id,
     customerName: cust(c).name,
     salesOrderId: null,
-    htCentimes: ht,
-    vatCentimes: p.ttc - ht,
+    htCentimes: kind === 'opening' ? p.ttc : ht,
+    vatCentimes: kind === 'opening' ? 0 : p.ttc - ht,
     ttcCentimes: p.ttc,
     createdAt: `${p.date}T10:00:00Z`,
     openCentimes: p.open,
@@ -216,11 +218,12 @@ function bill(n: number, p: Partial<DemoBill> & Pick<DemoBill, 'status'>): DemoB
     creditCentimes: null,
     payments: [],
     madeWithoutFile: false,
+    fromPurchaseOrder: false,
     fileCheck: null,
     lines:
       total === null
         ? [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: null, vatCentimes: null, vatRateBp: 2000 }]
-        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total - (vat ?? 0), vatCentimes: vat, vatRateBp: 2000 }],
+        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total, vatCentimes: vat, vatRateBp: 2000 }],
     ...p,
   };
 }
@@ -306,6 +309,15 @@ export interface ComptaOptions {
 }
 
 /** The whole Comptabilité server over one in-memory state (invoices shared with the invoicing server). */
+export type Art193Evidence = { cashException?: string; exceptionReference?: string; betweenTraders?: boolean } | undefined;
+/** Art. 193 as app._cgi_settlement (0327) decides it; ledger off it warns, ledger on it refuses. */
+export function art193Warns(method: string, documentTotalCentimes: number, fiscal: Art193Evidence): boolean {
+  const documented = (fiscal?.exceptionReference ?? '').trim() !== '';
+  const exception = fiscal?.cashException;
+  const excused = documented && (exception === 'RETURNED_CHECK' || exception === 'DEPOT_BANCAIRE_JUSTIFIE' || (exception === 'RAW_AGRI' && !fiscal?.betweenTraders));
+  return method === 'cash' && documentTotalCentimes >= 2_000_000 && !excused;
+}
+
 export function comptaServer(opts: ComptaOptions = {}) {
   const today = opts.today ?? '2026-11-18';
   const invoices = opts.invoices ?? new Map<string, DemoInvoice>();
@@ -385,7 +397,10 @@ export function comptaServer(opts: ComptaOptions = {}) {
   function refreshPayment(p: DemoPayment) {
     const mine = [...allocations.values()].filter((a) => a.paymentId === p.id);
     p.allocatedCentimes = mine.filter((a) => !a.released).reduce((s, a) => s + a.amountCentimes, 0);
-    p.allocations = mine.map((a) => ({ documentId: a.documentId, displayNumber: invoices.get(a.documentId)?.displayNumber ?? null, amountCentimes: a.amountCentimes, released: a.released }));
+    p.allocations = mine.map((a) => {
+      const inv = invoices.get(a.documentId);
+      return { documentId: a.documentId, displayNumber: inv?.displayNumber ?? inv?.openingRef ?? null, amountCentimes: a.amountCentimes, released: a.released };
+    });
   }
   const refreshDoc = (docId: string) => {
     const inv = invoices.get(docId);
@@ -432,6 +447,15 @@ export function comptaServer(opts: ComptaOptions = {}) {
       return data({ id: p.id });
     });
   };
+  // Art. 193 as the database decides it (0327, ledger off in the demo): cash on a document of 20 000 DH or
+  // more warns unless an exception is DOCUMENTED (a reference) and is a returned cheque, a justified bank
+  // deposit, or raw agricultural produce not traded between traders. Saved per event, stable on retry.
+  const writeWarnings = new Map<string, boolean>();
+  const art193 = (method: string, documentId: string, fiscal: Art193Evidence) =>
+    art193Warns(method, invoices.get(documentId)?.ttcCentimes ?? bills.get(documentId)?.totalCentimes ?? 0, fiscal);
+  const noteWarning = (eventId: string, warned: boolean) => {
+    if (!writeWarnings.has(eventId)) writeWarnings.set(eventId, warned);
+  };
   const allocate = (direction: 'in' | 'out') => (raw: unknown): Answer => {
     const i = raw as OpInput<typeof paymentsAllocate>;
     return once(i.clientEventId, i, () => {
@@ -448,6 +472,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
       allocations.set(allocationId, { allocationId, paymentId: p.id, documentId: i.documentId, amountCentimes: i.amountCentimes, released: false });
       refreshPayment(p);
       refreshDoc(i.documentId);
+      noteWarning(i.clientEventId, art193(p.method, i.documentId, i.fiscal));
       return data({ id: allocationId });
     });
   };
@@ -479,12 +504,13 @@ export function comptaServer(opts: ComptaOptions = {}) {
         refreshDoc(al.documentId);
       }
       refreshPayment(p);
+      noteWarning(i.clientEventId, i.allocations.some((al) => art193(i.method, al.documentId, al.fiscal)));
       return data({ id: pid });
     });
   };
 
   const billRow = (b: DemoBill): OpOutput<typeof billsList>['rows'][number] => {
-    const { checkReason: _c, photoPath: _p, creditCentimes: _r, payments: _y, madeWithoutFile: _m, fileCheck: _f, lines: _l, ...r } = b;
+    const { checkReason: _c, photoPath: _p, creditCentimes: _r, payments: _y, madeWithoutFile: _m, fromPurchaseOrder: _po, fileCheck: _f, lines: _l, ...r } = b;
     return r;
   };
   const billHash = (b: DemoBill) => JSON.stringify([b.supplierId, b.supplierRef, b.invoiceDate, b.dueDate, b.totalCentimes, b.vatCentimes, b.lines, b.photoPath]);
@@ -515,6 +541,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
     { op: supplierPaymentsReleaseAllocation, answer: release('out') },
     { op: paymentsRecord, answer: record('in') },
     { op: supplierPaymentsRecord, answer: record('out') },
+    fixture(paymentsWriteWarning, (i) => ({ art193Warning: writeWarnings.get(i.clientEventId) ?? false })),
     fixture(billsList, (q) => {
       let rows = [...bills.values()];
       const status = q.filters.filter((f) => ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled'].includes(f));
@@ -565,6 +592,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
             photoPath: i.fileId ? `file:${i.fileId}` : null,
             withoutFile: i.fileId === null,
             madeWithoutFile: i.fileId === null,
+            fromPurchaseOrder: i.purchaseOrderId != null,
             lines: i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null })),
           });
           bills.set(b.id, b);
@@ -606,6 +634,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
         attached.push(i.fileId);
         b.photoPath = `file:${i.fileId}`;
         b.withoutFile = false;
+        if (b.fromPurchaseOrder && b.fileCheck?.status === 'waiting') b.fileCheck = null;
+        else if (b.fileCheck) b.fileCheck = { ...b.fileCheck, matchesCurrent: false };
         return data({ id: b.id });
       },
     },
@@ -615,7 +645,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof billsRequestCheck>;
         const b = bills.get(i.billId);
         if (!b) return fail(404, 'not_found');
-        if (!b.madeWithoutFile) return fail(400, 'invalid_event');
+        if (!b.withoutFile && (!b.madeWithoutFile || b.fromPurchaseOrder)) return fail(400, 'invalid_event');
         if (b.status !== 'proposed' && b.status !== 'needs_check') return fail(409, 'already_decided');
         if (b.fileCheck?.status === 'waiting' && b.fileCheck.matchesCurrent) return data({ checkId: b.fileCheck.checkId });
         b.fileCheck = { ...check('waiting'), checkId: id('8017', 10 + ++seq) };
@@ -631,7 +661,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
           const b = bills.get(i.billId);
           if (!b) return fail(404, 'not_found');
           if (b.status !== 'proposed') return fail(409, 'already_decided');
-          if (b.madeWithoutFile && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
+          if ((b.withoutFile || (b.madeWithoutFile && !b.fromPurchaseOrder)) && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
           b.status = 'confirmed';
           b.number = 10 + seq;
           b.year = 2026;

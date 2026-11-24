@@ -224,7 +224,8 @@ describe('S2-3 Gagné per lot, S2-8 no result before the opening', () => {
     expect(await within(d).findByRole('alert')).toHaveTextContent("Les plis ne sont pas encore ouverts (ouverture le 07/01/2099 10:00). Corrigez la date d'ouverture si elle a changé.");
     expect(calls('tenders.mark_won')).toHaveLength(1);
     await user.click(within(d).getByRole('button', { name: 'Annuler' }));
-    await user.click(screen.getByRole('button', { name: 'Perdu' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Perdu' }));
     const lost = await screen.findByRole('dialog', { name: 'Marché perdu' });
     expect(within(lost).getByRole('status')).toHaveTextContent('07/01/2099 10:00');
     await user.type(within(lost).getByLabelText('Attributaire'), 'Société X');

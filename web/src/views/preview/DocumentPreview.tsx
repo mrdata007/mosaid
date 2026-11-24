@@ -35,6 +35,7 @@ export function DocumentPreview({ action, recordId }: ViewProps) {
 function PreviewScreen({ form, recordId }: { form: AnyForm; recordId: string }) {
   const { t } = useTranslation('views');
   const a = useAction();
+  const label = useLabel();
   const q = form.useRecord(recordId);
   const listPath = `/a/${a.app.id}/${a.actionId}`;
   const crumbs = [
@@ -42,10 +43,12 @@ function PreviewScreen({ form, recordId }: { form: AnyForm; recordId: string }) 
     { label: String((q.data ? form.title(q.data) : null) ?? recordId), to: `${listPath}/${encodeURIComponent(recordId)}` },
     { label: t('preview.crumb') },
   ];
+  const unavailable = q.data && form.preview?.unavailable?.(q.data);
   let body;
   if (q.isPending) body = <Loading rows={6} />;
   else if (q.error) body = <ErrorState error={q.error} onRetry={q.refetch} />;
   else if (!q.data) body = <Empty />;
+  else if (unavailable) body = <p className="o-form-banner" role="status">{label(unavailable)}</p>;
   else body = <PreviewBody form={form} rec={q.data} formPath={`${listPath}/${encodeURIComponent(recordId)}`} />;
   return (
     <div className="o-form-view o-preview-view">
@@ -64,7 +67,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const def = form.preview!;
-  const doc = label(def.docKey);
+  const doc = label(typeof def.docKey === 'function' ? def.docKey(rec) : def.docKey);
   const number = def.number(rec);
   const mark = def.mark(rec);
   const totals = form.totals?.(rec) ?? [];
@@ -184,9 +187,9 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
             </tbody>
           </table>
           <dl className="o-portal__totals" data-testid="preview-totals">
-            {totals.map((x) => (
-              <div key={x.labelKey} data-big={x.big || undefined}>
-                <dt>{label(x.labelKey)}</dt>
+            {totals.map((x, i) => (
+              <div key={`${x.labelKey}-${i}`} data-big={x.big || undefined}>
+                <dt>{x.text ?? label(x.labelKey)}</dt>
                 <dd>
                   <Money centimes={x.centimes} />
                 </dd>

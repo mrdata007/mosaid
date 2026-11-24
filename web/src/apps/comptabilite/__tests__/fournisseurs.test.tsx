@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -19,9 +19,9 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { billActions, billBanner, billLinesInput } from '../fournisseurs';
+import { billActions, billBanner, billDraft, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
-import { comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
+import { art193Warns, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -59,9 +59,13 @@ describe('bill rules', () => {
     expect(billBanner(changed)!.labelKey).toBe('compta:bills.banner.changed');
     expect(billBanner(bill('withFile'))).toBeNull();
     expect(billBanner(bill('needsCheck'))!.text).toBe('À compléter : Total illisible sur la photo');
+    // BUG-033: attaching a file clears the Sans pièce banner even if madeWithoutFile is true
+    const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
+    expect(billBanner(attached)?.labelKey).toBe('compta:bills.banner.manualReview');
+    expect(billBanner({ ...attached, fromPurchaseOrder: true })).toBeNull();
   });
 
-  it('buttons by state: the Checker request only for a bill made without a file and not covered', () => {
+  it('keeps the Checker request on a manual bill when its PDF is attached later', () => {
     const ids = (n: keyof typeof FORM_BILLS) => billActions(bill(n)).map((x) => x.id);
     expect(ids('sansPiece')).toEqual(['confirm', 'requestCheck', 'attach', 'reject']);
     expect(ids('waiting')).toEqual(['confirm', 'attach', 'reject']);
@@ -69,13 +73,42 @@ describe('bill rules', () => {
     expect(ids('needsCheck')).toEqual(['reject']);
     expect(ids('partial')).toEqual(['pay']);
     expect(ids('overdue')).toEqual(['pay']);
+    // After attachment the manual bill still needs approval. A bill from a purchase order can be confirmed.
+    const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
+    expect(billActions(attached).map((x) => x.id)).toEqual(['confirm', 'requestCheck', 'reject']);
+    expect(billActions({ ...attached, fromPurchaseOrder: true }).map((x) => x.id)).toEqual(['confirm', 'reject']);
   });
 
-  it('lines: only what was typed (a missing figure stays missing), as printed', () => {
+  it('BUG-009: Hors taxes input is HT; billLinesInput sends TTC (HT + VAT) and billDraft restores HT without breaking PO round-trip', () => {
     expect(billLinesInput([{ key: 'a', description: ' Clous ', qty: '2,5', total: '1 200,00', vatRateBp: '2000', vat: '240' }, { key: 'b', description: '', qty: '', total: '', vatRateBp: null, vat: '' }])).toEqual([
-      { description: 'Clous', qty: 2.5, lineTotalCentimes: 120_000, vatCentimes: 24_000, vatRateBp: 2000 },
+      { description: 'Clous', qty: 2.5, lineTotalCentimes: 144_000, vatCentimes: 24_000, vatRateBp: 2000 },
     ]);
     expect(billLinesInput([{ key: 'a', description: 'Planches', qty: '', total: '', vatRateBp: null, vat: '' }])).toEqual([{ description: 'Planches' }]);
+    // PO bill round-trip: server TTC 1506,00 with TVA 251,00 -> Hors taxes displays 1255,00 (HT) and stays unchanged
+    const poBill = {
+      ...bill('withFile'),
+      totalCentimes: 150_600,
+      vatCentimes: 25_100,
+      lines: [{ position: 1, itemId: '00000000-0000-4000-8000-000000009001', description: 'Colle à bois', qty: '10.000', lineTotalCentimes: 150_600, vatCentimes: 25_100, vatRateBp: 2000 }],
+    };
+    const d = billDraft(poBill);
+    expect(d.lines[0]).toMatchObject({ description: 'Colle à bois', total: '1255,00', vat: '251,00' });
+    expect(billLinesUnchanged(d.lines, poBill)).toBe(true);
+    // Blank header totals default to sum of lines (HT 1000@20% + HT 500@14% -> TTC 1770, VAT 270)
+    const h = billHeaderInput({
+      seed: 's',
+      supplier: { value: supplierId(1), label: 'F' },
+      supplierRef: 'F-2',
+      invoiceDate: '2026-11-15',
+      dueDate: null,
+      total: '',
+      vat: '',
+      lines: [
+        { key: '1', description: 'A', qty: '1', total: '1000', vatRateBp: '2000', vat: '200' },
+        { key: '2', description: 'B', qty: '1', total: '500', vatRateBp: '1400', vat: '70' },
+      ],
+    });
+    expect(h).toMatchObject({ totalCentimes: 177_000, vatCentimes: 27_000 });
   });
 });
 
@@ -174,6 +207,106 @@ describe('vendor bills screens', () => {
     expect(compta.bills.get(FORM_BILLS.overdue)!.paymentState).toBe('paid');
   });
 
+  it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [fixture(paymentsWriteWarning, { art193Warning: true })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/article 193 du CGI/);
+    await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('keeps a committed cash payment open after a 503 and retries just its Art. 193 warning', async () => {
+    let unavailable = true;
+    const { user, compta, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [{ op: paymentsWriteWarning, answer: () => unavailable
+        ? { status: 503, body: { code: 'unavailable' } }
+        : { status: 200, body: { data: { art193Warning: true } } } }],
+      permissions: [...BUYER, 'cash.view'],
+    });
+    compta.bills.get(FORM_BILLS.overdue)!.totalCentimes = 2_400_000;
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const form = screen.getByRole('dialog');
+    await user.selectOptions(within(form).getByLabelText('Mode de paiement'), 'cash');
+    const till = await within(form).findByRole<HTMLOptionElement>('option', { name: 'Caisse atelier' });
+    await user.click(within(form).getByText('Retenue de TVA ou justificatif espèces'));
+    await user.type(within(form).getByLabelText(/TTC éteint/), '2400');
+    await user.click(within(form).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Opération enregistrée. La vérification');
+    unavailable = false;
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByTestId('art193-warning')).toHaveTextContent(/article 193 du CGI/);
+    const input = calls('supplier_payments.record')[0]!.input;
+    expect(calls('supplier_payments.record')).toHaveLength(1);
+    expect(input).toMatchObject({ cashRegisterId: till.value, allocations: [{ documentId: FORM_BILLS.overdue, fiscal: { grossCentimes: 240_000 } }] });
+    const event = { clientEventId: (input as { clientEventId: string }).clientEventId };
+    expect(calls('payments.write_warning').map(call => call.input)).toEqual([event, event]);
+  });
+
+  it('Art. 193 in the fixture matches the database: an exception counts only when documented, RAW_AGRI not between traders', () => {
+    const big = 2_400_000;
+    expect(art193Warns('cash', big, undefined)).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK' })).toBe(true); // no reference
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK', exceptionReference: ' ' })).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RETURNED_CHECK', exceptionReference: 'Ch-12' })).toBe(false);
+    expect(art193Warns('cash', big, { cashException: 'DEPOT_BANCAIRE_JUSTIFIE', exceptionReference: 'Dép-3' })).toBe(false);
+    expect(art193Warns('cash', big, { cashException: 'RAW_AGRI', exceptionReference: 'P-76', betweenTraders: true })).toBe(true);
+    expect(art193Warns('cash', big, { cashException: 'RAW_AGRI', exceptionReference: 'P-76', betweenTraders: false })).toBe(false);
+    expect(art193Warns('cash', 1_999_999, undefined)).toBe(false);
+    expect(art193Warns('transfer', big, undefined)).toBe(false);
+  });
+
+  it('BUG-009 / BUG-034: entering HT + VAT rate auto-computes line TVA, line TTC, live HT/TVA/TTC summary, and sends matching TTC lines on save', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/factures-fournisseurs/new');
+    const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await user.type(supplier, 'Bois');
+    await user.click(await screen.findByRole('option', { name: 'Bois du Moyen Atlas' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByLabelText('Libellé 1'), 'Contreplaqué');
+    await user.type(screen.getByLabelText('Hors taxes 1'), '1000');
+    await user.selectOptions(screen.getByLabelText('Taxes 1'), '2000');
+    expect(screen.getByLabelText('TVA 1')).toHaveValue('200,00');
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByLabelText('Libellé 2'), 'Transport');
+    await user.type(screen.getByLabelText('Hors taxes 2'), '500');
+    await user.selectOptions(screen.getByLabelText('Taxes 2'), '1400');
+    expect(screen.getByLabelText('TVA 2')).toHaveValue('70,00');
+
+    // Live footer summary shows HT 1 500,00 DH, TVA 270,00 DH, Total 1 770,00 DH
+    const totals = document.querySelector('.o-totals')!;
+    expect(totals).toHaveTextContent('Montant hors taxes');
+    expect(totals).toHaveTextContent(/1\s*500,00/);
+    expect(totals).toHaveTextContent(/270,00/);
+    expect(totals).toHaveTextContent(/1\s*770,00/);
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
+    expect(calls(billsPropose.name)[0]!.input).toMatchObject({
+      header: { totalCentimes: 177_000, vatCentimes: 27_000 },
+      lines: [
+        { description: 'Contreplaqué', lineTotalCentimes: 120_000, vatCentimes: 20_000, vatRateBp: 2000 },
+        { description: 'Transport', lineTotalCentimes: 57_000, vatCentimes: 7_000, vatRateBp: 1400 },
+      ],
+    });
+  });
+
+  it('BUG-033: attaching a PDF to a manually entered bill clears the warning and keeps the Checker action', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
+    expect(await screen.findByText(/Sans pièce : saisie à la main/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Joindre la pièce' }));
+    const dialog = screen.getByRole('dialog', { name: 'Joindre la pièce' });
+    await user.upload(within(dialog).getByLabelText('Fichier'), new File(['%PDF-1.4'], 'facture.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Joindre' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Sans pièce : saisie à la main/)).toBeNull());
+    expect(screen.getByRole('button', { name: /Demander la vérification/ })).toBeInTheDocument();
+    expect(calls(billsConfirm.name)).toHaveLength(0);
+  });
+
   it('a Checker (text.check, no purchases.view) has no Fournisseurs menu and cannot open a bill here', async () => {
     const { router } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`, { permissions: ['sales.view', 'text.check'] });
     expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
@@ -187,6 +320,9 @@ describe('suppliers (C-18)', () => {
     await user.click(await screen.findByText('Quincaillerie Derb Omar'));
     expect(await screen.findByText(/en attente|vérif/i)).toBeInTheDocument();
     expect(calls('suppliers.get')).toHaveLength(1);
+    expect(calls('customers.credit_hold')).toHaveLength(0);
+    expect(screen.queryByRole('tab', { name: 'Ventes & achats' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'E-mails' })).not.toBeInTheDocument();
     expect(screen.queryByText('Tissage Azilal')).toBeNull();
   });
 
@@ -321,4 +457,14 @@ it('saves the commercial discount reason from the draft supplier credit form', a
   expect(calls(ledgerDocumentOptionSet.name)[0]!.input).toMatchObject({
     targetType: 'supplier_invoice', targetId: credit.id, option: 'credit_note_reason', value: 'discount',
   });
+});
+
+it('preserves the original TTC and unknown VAT when only the legacy line description changes', () => {
+  const rec = { ...bill('sansPiece'), lines: [{ ...bill('sansPiece').lines[0]!, itemId: null, lineTotalCentimes: 12000, vatRateBp: 2000, vatCentimes: null }] };
+  const draft = billDraft(rec);
+  const line = { ...draft.lines[0]!, description: 'Nouvelle description' };
+  expect(lineTtcCentimes(line)).toBe(12000);
+  const saved = billUpdateLines([line], rec);
+  expect(saved?.[0]).toMatchObject({ description: line.description, lineTotalCentimes: 12000, vatRateBp: 2000 });
+  expect(saved?.[0]).not.toHaveProperty('vatCentimes');
 });

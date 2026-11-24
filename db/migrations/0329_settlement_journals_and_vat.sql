@@ -184,12 +184,7 @@ DECLARE p public.payments; f jsonb:=NEW.fiscal_evidence; event text:=CASE WHEN T
 BEGIN
  IF f IS NULL THEN RETURN NEW; END IF;
  SELECT * INTO STRICT p FROM public.payments WHERE company_id=NEW.company_id AND id=NEW.payment_id;
- -- Release, bounce and cancellation serialize with new settlements on the same document and ceiling.
- IF TG_OP='UPDATE' THEN
-   IF NEW.direction='out' THEN PERFORM 1 FROM public.supplier_invoices WHERE company_id=NEW.company_id AND id=NEW.supplier_invoice_id FOR UPDATE;
-   ELSE PERFORM 1 FROM public.invoices WHERE company_id=NEW.company_id AND id=NEW.invoice_id FOR UPDATE; END IF;
-   PERFORM app._cgi_partner_lock(NEW.company_id,coalesce(p.supplier_id,p.customer_id),p.paid_on);
- END IF;
+ -- 0328 holds all document and month locks through this journal write.
  SELECT s.live INTO live FROM public.ledger_settings s WHERE s.company_id=NEW.company_id FOR SHARE;
  IF NEW.direction='in' AND (f->>'ras')::bigint>0 THEN
    IF TG_OP='INSERT' THEN
@@ -528,6 +523,16 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_purchases(p_as_of date DEFAULT NUL
     v_missing bigint := 0;
   BEGIN
     PERFORM app.require_permission('ledger.view');
+    -- List each affected settlement for the accountant, including evidence-only companies.
+    RETURN QUERY SELECT DISTINCT ON (a.id) 'cgi_recheck_'||a.id,format('Règlement %s/%s · %s',q.year,q.number,n.body),
+        0::bigint,0::bigint,0::bigint,false
+      FROM public.record_notes n JOIN public.payment_allocations a ON (a.company_id,a.id)=(n.company_id,n.cgi_recheck_allocation_id)
+      JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+      JOIN public.payments cheque ON (cheque.company_id,cheque.id)=(n.company_id,n.cgi_bounced_payment_id)
+      WHERE n.company_id=v_company AND n.cgi_recheck_allocation_id IS NOT NULL
+        AND (p_as_of IS NULL OR greatest(cheque.status_changed_on,q.paid_on)<=p_as_of)
+        AND (a.released_at IS NULL OR a.released_on>p_as_of)
+      ORDER BY a.id,cheque.status_changed_on DESC,n.id;
     SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
     IF NOT FOUND OR NOT v_set.live THEN
       RETURN;
@@ -1166,5 +1171,278 @@ CREATE OR REPLACE FUNCTION app.declare_vat_return_once(p_event uuid, p_year inte
       RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = v_code;
     END IF;
     RETURN app._event_end(p_event, 'ledger_vat_declare', h, v_id);
+  END
+  $$;
+
+-- Ledger off, a large cash settlement is not refused under Art. 193; the person who records it
+-- still has to see the warning. Each money write (customer or supplier payment, allocation)
+-- saves the flag once, keyed by its client event: a retry answers the value of the original
+-- write, whatever was released or allocated since. The write ops keep answering { id } so a
+-- browser built before this change still accepts the answer; the flag is read by its own op.
+CREATE TABLE IF NOT EXISTS public.cgi_write_warnings (
+  company_id      uuid NOT NULL REFERENCES public.companies (id),
+  client_event_id uuid NOT NULL,
+  art_193         boolean NOT NULL,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (company_id, client_event_id)
+);
+ALTER TABLE public.cgi_write_warnings OWNER TO app_owner;
+ALTER TABLE public.cgi_write_warnings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cgi_write_warnings FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS cgi_write_warnings_company ON public.cgi_write_warnings;
+CREATE POLICY cgi_write_warnings_company ON public.cgi_write_warnings FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id())) WITH CHECK (company_id = (SELECT app.current_company_id()));
+REVOKE ALL ON public.cgi_write_warnings FROM PUBLIC;
+
+-- _event_end inserts once, after all allocations of the write have been made. A replay
+-- returns via _event_begin and never fires this trigger, including for legacy clients.
+CREATE OR REPLACE FUNCTION app.tg_cgi_write_warning() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+BEGIN
+  INSERT INTO public.cgi_write_warnings(company_id,client_event_id,art_193)
+  SELECT NEW.company_id,NEW.client_event_id,coalesce(bool_or((a.fiscal_evidence->>'art_193_warning')::boolean),false)
+  FROM public.payment_allocations a
+  WHERE a.company_id=NEW.company_id AND
+    CASE WHEN NEW.kind='payment_allocate' THEN a.id=NEW.result_id ELSE a.payment_id=NEW.result_id END
+  ON CONFLICT (company_id,client_event_id) DO NOTHING;
+  RETURN NEW;
+END $$;
+ALTER FUNCTION app.tg_cgi_write_warning() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_cgi_write_warning() FROM PUBLIC;
+DROP TRIGGER IF EXISTS cgi_write_warning ON public.client_events;
+CREATE TRIGGER cgi_write_warning AFTER INSERT ON public.client_events FOR EACH ROW
+  WHEN (NEW.kind IN ('customer_payment','supplier_payment','payment_allocate')) EXECUTE FUNCTION app.tg_cgi_write_warning();
+
+-- On preview installations the payment, its inline allocations and its client event were
+-- created in one transaction. Separate allocation events identify later applications even
+-- in a batch sharing the transaction's now(). A release never erases the allocation evidence.
+WITH origin AS (
+  SELECT e.company_id,e.client_event_id,a.fiscal_evidence AS proof FROM public.client_events e
+  JOIN public.payment_allocations a ON (a.company_id,a.id)=(e.company_id,e.result_id)
+  WHERE e.kind='payment_allocate'
+  UNION ALL
+  SELECT e.company_id,e.client_event_id,a.fiscal_evidence FROM public.client_events e
+  JOIN public.payments p ON (p.company_id,p.id)=(e.company_id,e.result_id)
+  JOIN public.payment_allocations a ON (a.company_id,a.payment_id)=(p.company_id,p.id) AND a.created_at=p.created_at
+  WHERE e.kind IN ('customer_payment','supplier_payment') AND NOT EXISTS (
+    SELECT FROM public.client_events separate WHERE separate.company_id=a.company_id
+      AND separate.kind='payment_allocate' AND separate.result_id=a.id)
+)
+INSERT INTO public.cgi_write_warnings(company_id,client_event_id,art_193)
+SELECT e.company_id,e.client_event_id,coalesce(bool_or(coalesce((o.proof->>'art_193_warning')::boolean,
+  app._cgi_art193(o.proof->'terms'->>'method',(o.proof->>'document_total')::bigint,o.proof->'terms'))),false)
+FROM public.client_events e LEFT JOIN origin o USING(company_id,client_event_id)
+WHERE e.kind IN ('customer_payment','supplier_payment','payment_allocate')
+GROUP BY e.company_id,e.client_event_id
+-- A preview's first _noted retry could have cached a later allocation, or missed an inline
+-- allocation that was already released. Repair only flags contradicted by the original write.
+ON CONFLICT (company_id,client_event_id) DO UPDATE SET art_193=EXCLUDED.art_193
+WHERE cgi_write_warnings.art_193 IS DISTINCT FROM EXCLUDED.art_193;
+
+CREATE OR REPLACE FUNCTION app.record_customer_payment_noted(p_event uuid, p_customer uuid, p_method app.payment_method, p_amount bigint,
+  p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
+  LANGUAGE sql VOLATILE SET search_path = app, public, pg_temp AS $$
+    SELECT app.record_customer_payment_once(p_event, p_customer, p_method, p_amount, p_paid_on, p_instrument, p_register, p_allocations)
+  $$;
+
+CREATE OR REPLACE FUNCTION app.record_supplier_payment_noted(p_event uuid, p_supplier uuid, p_method app.payment_method, p_amount bigint,
+  p_paid_on date, p_instrument jsonb, p_register uuid, p_allocations jsonb) RETURNS uuid
+  LANGUAGE sql VOLATILE SET search_path = app, public, pg_temp AS $$
+    SELECT app.record_supplier_payment_once(p_event, p_supplier, p_method, p_amount, p_paid_on, p_instrument, p_register, p_allocations)
+  $$;
+
+CREATE OR REPLACE FUNCTION app.allocate_payment_noted(p_event uuid, p_direction text, p_payment uuid, p_document uuid, p_amount bigint, p_fiscal jsonb)
+  RETURNS uuid LANGUAGE sql VOLATILE SET search_path = app, public, pg_temp AS $$
+    SELECT app.allocate_payment_once(p_event, p_direction, p_payment, p_document, p_amount, p_fiscal)
+  $$;
+
+-- The saved flag of one of the caller's own money writes (false when none was saved).
+CREATE OR REPLACE FUNCTION app.payment_write_warning(p_event uuid) RETURNS TABLE (art_193_warning boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  BEGIN
+    PERFORM app.require_any_permission(ARRAY['payments.record', 'supplier_payments.record']);
+    RETURN QUERY SELECT coalesce((SELECT w.art_193 FROM public.cgi_write_warnings w
+      JOIN public.client_events e ON (e.company_id, e.client_event_id) = (w.company_id, w.client_event_id)
+     WHERE w.company_id = app.current_company_id() AND w.client_event_id = p_event AND e.user_id = app.current_user_id()), false);
+  END $$;
+
+DROP FUNCTION IF EXISTS app._cgi_note_warning(uuid,uuid,uuid);
+ALTER FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.record_customer_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) TO app_user;
+ALTER FUNCTION app.record_supplier_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.record_supplier_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.record_supplier_payment_noted(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) TO app_user;
+ALTER FUNCTION app.allocate_payment_noted(uuid, text, uuid, uuid, bigint, jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.allocate_payment_noted(uuid, text, uuid, uuid, bigint, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.allocate_payment_noted(uuid, text, uuid, uuid, bigint, jsonb) TO app_user;
+ALTER FUNCTION app.payment_write_warning(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payment_write_warning(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payment_write_warning(uuid) TO app_user;
+
+-- The Checker uses the PO attachment rules from 0564 and the company legal card
+-- from 0563. Supplier credit notes also keep the reason seen at the time of the request.
+CREATE OR REPLACE FUNCTION app.request_supplier_invoice_check(p_id uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    s public.supplier_invoices%ROWTYPE;
+    v_hash text;
+    v_id uuid;
+    v_status app.check_status;
+    v_rev integer;
+  BEGIN
+    PERFORM app.require_permission('purchases.manage');
+    v_company := app.current_company_id();
+    SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = p_id FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF s.status NOT IN ('proposed', 'needs_check') THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF s.kind = 'opening' OR (s.photo_path IS NOT NULL AND (s.from_purchase_order OR NOT s.made_without_file)) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_hash := app._supplier_invoice_content_hash(s.id);
+    SELECT c.id, c.status INTO v_id, v_status FROM public.text_checks c
+     WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = s.id
+       AND c.snapshot ->> 'hash' = v_hash
+     ORDER BY c.subject_rev DESC LIMIT 1;
+    IF v_id IS NOT NULL THEN
+      IF v_status IN ('waiting', 'approved') THEN
+        RETURN v_id;
+      END IF;
+      IF v_status = 'rejected' THEN
+        RAISE EXCEPTION 'already_decided';
+      END IF;
+    END IF;
+    SELECT coalesce(max(c.subject_rev), 0) + 1 INTO v_rev FROM public.text_checks c
+     WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = s.id;
+    RETURN app._open_text_check('supplier_invoice', s.id, v_rev,
+      jsonb_build_object(
+        'hash', v_hash, 'kind', s.kind, 'supplier_id', s.supplier_id,
+        'credit_note_reason', CASE WHEN s.kind = 'credit_note' THEN coalesce((
+          SELECT o.credit_note_reason FROM public.ledger_document_options o
+           WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return') END,
+        'supplier_name', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
+        'supplier_ref', s.supplier_ref, 'invoice_date', s.invoice_date, 'due_date', s.due_date,
+        'total_centimes', s.total_centimes, 'vat_centimes', s.vat_centimes, 'file_attached', s.photo_path IS NOT NULL,
+        'lines', coalesce((
+          SELECT jsonb_agg(jsonb_build_object(
+                   'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                   'unit_price_centimes', CASE WHEN l.qty > 0 AND l.line_total_centimes IS NOT NULL
+                                               THEN round(l.line_total_centimes / l.qty)::bigint END,
+                   'vat_centimes', l.vat_centimes, 'vat_rate_bp', l.vat_rate_bp, 'line_total_centimes', l.line_total_centimes)
+                 ORDER BY l.position)
+            FROM public.supplier_invoice_lines l
+            LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+           WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb)));
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION app.text_check_get(p_check_id uuid) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    c public.text_checks%ROWTYPE;
+    s public.supplier_invoices%ROWTYPE;
+    d public.company_legal_details%ROWTYPE;
+    v_bill jsonb;
+    v_company_legal jsonb;
+    v_proposed_by_name text;
+  BEGIN
+    PERFORM app.require_permission('text.check');
+    v_company := app.current_company_id();
+    SELECT * INTO c FROM public.text_checks x WHERE x.company_id = v_company AND x.id = p_check_id;
+    IF NOT FOUND THEN
+      RETURN NULL;
+    END IF;
+    IF c.subject_type = 'supplier_invoice' THEN
+      SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = c.subject_id;
+      IF FOUND THEN
+        SELECT u.display_name INTO v_proposed_by_name FROM public.users u WHERE u.id = s.proposed_by;
+        v_bill := jsonb_build_object(
+          'id', s.id, 'kind', s.kind, 'status', s.status,
+          'supplierName', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
+          'supplierRef', s.supplier_ref, 'invoiceDate', s.invoice_date, 'dueDate', s.due_date,
+          'totalCentimes', s.total_centimes, 'vatCentimes', s.vat_centimes, 'fileAttached', s.photo_path IS NOT NULL,
+          'proposedBy', s.proposed_by, 'proposedByName', v_proposed_by_name,
+          'contentChanged', (c.snapshot ->> 'hash') IS DISTINCT FROM app._supplier_invoice_content_hash(s.id),
+          'lines', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                     'position', l.position, 'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                     'unitPriceCentimes', CASE WHEN l.qty > 0 AND l.line_total_centimes IS NOT NULL
+                                               THEN round(l.line_total_centimes / l.qty)::bigint END,
+                     'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp, 'lineTotalCentimes', l.line_total_centimes)
+                   ORDER BY l.position)
+              FROM public.supplier_invoice_lines l
+              LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+             WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb));
+        IF s.kind = 'credit_note' THEN
+          v_bill := v_bill || jsonb_build_object('creditNoteReason', coalesce((
+            SELECT o.credit_note_reason FROM public.ledger_document_options o
+             WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return'));
+          IF c.snapshot ->> 'credit_note_reason' IS NOT NULL THEN
+            v_bill := v_bill || jsonb_build_object('requestedCreditNoteReason', c.snapshot ->> 'credit_note_reason');
+          END IF;
+        END IF;
+      END IF;
+    ELSIF c.subject_type = 'company_legal' THEN
+      SELECT * INTO d FROM public.company_legal_details x WHERE x.company_id = v_company;
+      v_company_legal := jsonb_build_object(
+        'legalRev', coalesce(d.legal_rev, 0),
+        'contentChanged', coalesce(d.legal_rev, 0) IS DISTINCT FROM c.subject_rev,
+        'asked', jsonb_build_object(
+          'legalName', c.snapshot ->> 'legal_name',
+          'legalForm', c.snapshot ->> 'legal_form',
+          'capitalText', c.snapshot ->> 'capital_text',
+          'ice', c.snapshot ->> 'ice',
+          'taxId', c.snapshot ->> 'tax_id',
+          'tradeRegister', c.snapshot ->> 'trade_register',
+          'tradeRegisterCity', c.snapshot ->> 'trade_register_city',
+          'professionalTax', c.snapshot ->> 'professional_tax',
+          'cnssNumber', c.snapshot ->> 'cnss_number',
+          'address', c.snapshot ->> 'address',
+          'city', c.snapshot ->> 'city',
+          'phone', c.snapshot ->> 'phone',
+          'email', c.snapshot ->> 'email',
+          'bankName', c.snapshot ->> 'bank_name',
+          'bankAccount', c.snapshot ->> 'bank_account'
+        ),
+        'current', jsonb_build_object(
+          'legalName', d.legal_name,
+          'legalForm', d.legal_form,
+          'capitalText', d.capital_text,
+          'ice', d.ice,
+          'taxId', d.tax_id,
+          'tradeRegister', d.trade_register,
+          'tradeRegisterCity', d.trade_register_city,
+          'professionalTax', d.professional_tax,
+          'cnssNumber', d.cnss_number,
+          'address', d.address,
+          'city', d.city,
+          'phone', d.phone,
+          'email', d.email,
+          'bankName', d.bank_name,
+          'bankAccount', d.bank_account
+        )
+      );
+    END IF;
+    RETURN jsonb_build_object(
+      'id', c.id, 'subjectType', c.subject_type, 'subjectId', c.subject_id, 'subjectRev', c.subject_rev,
+      'status', c.status, 'requestedBy', c.requested_by,
+      'requestedByName', (SELECT u.display_name FROM public.users u WHERE u.id = c.requested_by),
+      'requestedAt', c.requested_at, 'decidedBy', c.decided_by,
+      'decidedByName', (SELECT u.display_name FROM public.users u WHERE u.id = c.decided_by),
+      'decidedAt', c.decided_at,
+      'selfApproved', c.decided_by IS NOT NULL
+                      AND (c.decided_by = c.requested_by OR (c.subject_type = 'supplier_invoice' AND c.decided_by = s.proposed_by)),
+      'bill', v_bill,
+      'companyLegal', v_company_legal);
   END
   $$;

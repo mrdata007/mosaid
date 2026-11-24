@@ -144,6 +144,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('bank_matches');
   // Onboarding phase B: company metadata is scoped to its definer functions under forced RLS.
   OWNER_POLICY.add('company_onboarding_metadata');
+  // 0329: the Art. 193 flag saved per money write, definer functions only.
+  OWNER_POLICY.add('cgi_write_warnings');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

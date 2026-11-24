@@ -95,6 +95,8 @@ export interface ActionDef {
    * group-by facet "Client" on V-16). Applied once on entry; removing the facet afterwards keeps it removed.
    */
   initialQuery?: string;
+  /** Opening filters for the owner when the URL has no explicit filters. */
+  ownerFilters?: string[];
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */
@@ -113,6 +115,10 @@ export interface AppDef {
   actions: Record<string, ActionDef>;
   /** Loads the app's screens on first use: one lazy chunk per app (bundle budget, W10b-8). */
   loadScreens?: () => Promise<AppScreens>;
+  /** Small entry points for pages that can render without the rest of their app. */
+  screenLoaders?: Record<string, () => Promise<AppScreens>>;
+  /** Customer forms give the next task one primary button and move destructive actions into Actions. */
+  recordActionMenu?: boolean;
 }
 
 const sales = (titleKey: LabelKey, views: ViewType[] = []): ActionDef => ({ titleKey, needs: ['sales.view'], views });
@@ -122,6 +128,7 @@ const configList = (titleKey: LabelKey): ActionDef => ({ titleKey, needs: ['sale
 
 export const VENTES: AppDef = {
   id: 'ventes',
+  recordActionMenu: true,
   nameKey: 'ventes:app',
   icon: 'sales',
   hue: 'indigo',
@@ -226,7 +233,7 @@ export const VENTES: AppDef = {
   ],
   loadScreens: () => import('./ventes/screens').then((m) => m.SCREENS),
   actions: {
-    devis: sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
+    devis: { ...sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']), ownerFilters: [] },
     // V-05: same views as the Devis (calendar on orders.calendar since verdict V4 Brief B)
     commandes: sales('ventes:commandes.title', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
     equipes: sales('ventes:menu.equipes'),
@@ -334,6 +341,7 @@ export const COMPTABILITE: AppDef = {
       ch('h-analytique', [cs('modeles-distribution'), cs('comptes-analytiques'), cs('plans-analytiques')]),
     ]),
   ],
+  screenLoaders: { 'tableau-de-bord': () => import('./comptabilite/dashboard').then((m) => ({ 'tableau-de-bord': { page: m.ComptaDashboard } })) },
   loadScreens: () => import('./comptabilite/screens').then((m) => m.SCREENS),
   actions: {
     ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, { ...compta(`compta:menu.${id}` as LabelKey, []), replicaOnly: true }])) as Record<string, ActionDef>),
@@ -381,6 +389,7 @@ const PO_VIEWS: ViewType[] = ['list', 'kanban', 'pivot', 'graph', 'calendar', 'a
 
 export const ACHATS: AppDef = {
   id: 'achats',
+  recordActionMenu: true,
   nameKey: 'achats:app',
   icon: 'purchases',
   hue: 'violet',

@@ -22,6 +22,24 @@
   inline-size: auto;
 }
 
+.o-verif__filters select.o-field__input {
+  max-inline-size: 100%;
+  min-block-size: 44px;
+}
+
+.o-verif__waiting {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.o-verif__compact {
+  display: none;
+}
+
+.o-verif__waiting td:nth-child(2) {
+  white-space: normal;
+}
+
 .o-verif__count {
   color: var(--o-color-muted);
   white-space: nowrap;
@@ -228,6 +246,33 @@
 }
 
 @media (max-width: 767px) {
+  .o-verif__waiting .o-list {
+    inline-size: 100%;
+    min-inline-size: 0;
+    table-layout: fixed;
+  }
+
+  .o-verif__waiting :is(th, td):nth-child(n+3) {
+    display: none;
+  }
+
+  .o-verif__waiting td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .o-verif__waiting .o-verif__bill {
+    flex-wrap: wrap;
+  }
+
+  .o-verif__compact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--o-label-gap);
+    margin-block-start: var(--o-label-gap);
+    color: var(--o-color-muted);
+  }
+
   .o-verif__tender {
     grid-template-columns: 1fr;
   }

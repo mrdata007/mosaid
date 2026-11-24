@@ -34,6 +34,17 @@ const isDesktop = () => test.info().project.name === 'desktop';
 const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path === `/v1/op/${name}`);
 
 test.describe('PR-01 Projets', () => {
+  test('explains read access before a salesperson can start creating a project', async ({ page }) => {
+    const seen = await projets(page, { role: 'ventes' });
+    for (const query of ['', '?g=status', '?new=1']) {
+      await page.goto('/a/projet/projets' + query);
+      await expect(page.getByText(/Vous pouvez consulter les projets/)).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Nouveau', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(ops(seen, 'projects.create')).toHaveLength(0);
+  });
+
   test('the tile opens the project cards; a card opens its board', async ({ page }) => {
     await projets(page);
     await page.goto('/');
@@ -106,9 +117,8 @@ test.describe('PR-T05 board of one project', () => {
 });
 
 test.describe('Feuilles de temps and the close', () => {
-  test('log 1:30 on a task, validate in À valider, then the close passes; refused while drafts wait', async ({ page }) => {
-    const seen = await projets(page);
-    // the close first: refused, three drafts wait
+  test('refusing a close with draft hours links to À valider', async ({ page }) => {
+    await projets(page);
     await page.goto(`/a/projet/projets/${projId(1)}`);
     await page.getByRole('button', { name: 'Clôturer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Clôturer le projet' });
@@ -119,7 +129,12 @@ test.describe('Feuilles de temps and the close', () => {
     await expect(page.getByRole('row', { name: /Hamid Tazi/ }).getByText('Coût horaire non renseigné')).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('a-valider.png');
-    // a line logged on a task
+  });
+
+  test('log 1:30 on a task, validate all drafts, then close the project', async ({ page }) => {
+    // Three page loads plus logging, validation and closure share this budget on the Windows runner.
+    test.setTimeout(60_000);
+    const seen = await projets(page);
     await page.goto(`/a/projet/taches/${taskId(3)}`);
     await page.getByRole('tab', { name: 'Feuilles de temps' }).click();
     const form = page.getByRole('form', { name: 'Ajouter une ligne' });

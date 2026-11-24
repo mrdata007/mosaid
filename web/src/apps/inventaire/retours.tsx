@@ -386,7 +386,7 @@ export const validateReturnAction = ra('validate', {
   errorKeys: RETURN_ERRORS,
   run: (c, r) => withStockEvent(`return-post:${r.id}`, (clientEventId) => c.callOp(deliveryReturnsPost, { clientEventId, deliveryReturnId: r.id })),
 });
-export const cancelReturnAction = ra('cancel', {
+export const cancelReturnAction = ra('cancel', { destructive: true,
   needs: ['sales.manage'],
   doneKey: k('cancelled'),
   errorKeys: RETURN_ERRORS,

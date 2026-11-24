@@ -6,7 +6,7 @@ import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
 import { showStubs } from '../views/replica';
-import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions } from './context';
+import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions, useShellConfig } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
 import { usePlan } from '../plan/context';
@@ -17,6 +17,9 @@ import './plan.css';
 
 function RoutedContent() {
   const { pathname, search } = useLocation();
+  const { apps } = useShellConfig();
+  const route = useMatch('/a/:app/*');
+  const taskControls = apps.find((app) => app.id === route?.params.app)?.recordActionMenu;
   const params = new URLSearchParams(search);
   const view = params.get('view');
   const importJob = params.get('import');
@@ -41,6 +44,7 @@ function RoutedContent() {
     <div
       ref={outlet}
       className="mo-route-content"
+      data-record-controls={taskControls || undefined}
       onAnimationEnd={(event) => {
         if (event.animationName === 'mo-screen-enter' && event.target instanceof Element && event.target.parentElement === event.currentTarget) {
           event.currentTarget.removeAttribute('data-enter');

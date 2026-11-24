@@ -164,7 +164,7 @@ export const INVOICING_ENTRIES = [
   registerOp(invoicesList, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
           cand AS (
-            SELECT i.id, i.kind, i.status, i.number, i.year, i.display_number, i.invoice_date, i.due_date, i.customer_id,
+            SELECT i.id, i.kind, i.status, i.number, i.year, i.display_number, i.opening_ref, i.invoice_date, i.due_date, i.customer_id,
                    c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at
               FROM public.invoices i
               JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
@@ -172,11 +172,12 @@ export const INVOICING_ENTRIES = [
                AND (NOT ('mine' = ANY ($1::text[])) OR i.created_by = app.current_user_id())
                AND (NOT ($1::text[] && ARRAY['draft', 'posted', 'cancelled']) OR i.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
-                    OR ('invoices' = ANY ($1::text[]) AND i.kind = 'invoice')
+                    OR ('invoices' = ANY ($1::text[]) AND i.kind IN ('invoice', 'opening'))
                     OR ('credit_notes' = ANY ($1::text[]) AND i.kind = 'credit_note'))
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND (i.display_number = $4::text OR i.number::text = $4::text)))
+                    OR ($3::text = 'customerId' AND i.customer_id::text = $4::text)
+                    OR ($3::text = 'number' AND (i.display_number = $4::text OR i.opening_ref = $4::text OR i.number::text = $4::text)))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN i.customer_id::text ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -204,8 +205,10 @@ export const INVOICING_ENTRIES = [
                      CASE WHEN $5::text = 'due' AND $6::text = 'desc' THEN b.due_date END DESC,
                      CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.year END ASC,
                      CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.number END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN coalesce(b.display_number, b.opening_ref) END ASC,
                      CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.year END DESC,
                      CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.number END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN coalesce(b.display_number, b.opening_ref) END DESC,
                      CASE WHEN $5::text = 'customer' AND $6::text = 'asc' THEN lower(b.customer_name) END ASC,
                      CASE WHEN $5::text = 'customer' AND $6::text = 'desc' THEN lower(b.customer_name) END DESC,
                      CASE WHEN $5::text = 'total' AND $6::text = 'asc' THEN b.ttc_centimes END ASC,
@@ -226,7 +229,7 @@ export const INVOICING_ENTRIES = [
                     FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year,
-                           'displayNumber', r.display_number, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
+                           'displayNumber', r.display_number, 'openingRef', r.opening_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
                            'createdAt', r.created_at, 'openCentimes', r.open_c, 'paymentState', r.pay_state,
@@ -253,7 +256,7 @@ export const INVOICING_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
                            'id', i.id, 'kind', i.kind, 'status', i.status, 'number', i.number, 'year', i.year,
-                           'displayNumber', i.display_number, 'invoiceDate', i.invoice_date, 'dueDate', i.due_date,
+                           'displayNumber', i.display_number, 'openingRef', i.opening_ref, 'invoiceDate', i.invoice_date, 'dueDate', i.due_date,
                            'customerId', i.customer_id, 'customerName', c.name, 'salesOrderId', i.sales_order_id,
                            'htCentimes', i.ht_centimes, 'vatCentimes', i.vat_centimes, 'ttcCentimes', i.ttc_centimes,
                            'createdAt', i.created_at, 'pricesIncludeVat', i.prices_include_vat,

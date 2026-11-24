@@ -117,3 +117,18 @@ test.describe('CR-02 list', () => {
     expect((ops(seen, 'opportunities.list').at(-1)!.body as { filters: string[] }).filters).toEqual(expect.arrayContaining(['mine', 'lost']));
   });
 });
+
+for (const lang of ['fr', 'ar']) {
+  test(`Save stays clickable beside the quote counter in ${lang}`, async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: isMobile ? 375 : 1440, height: isMobile ? 812 : 900 });
+    const seen = await crm(page);
+    await page.goto(`/a/crm/pipeline/${oppId(1)}?lang=${lang}`);
+    await page.locator('.o-sheet__title-input').fill('Cuisine sur mesure Atlas');
+    const save = page.locator('.o-form-dirty__btn').first();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect.poll(() => ops(seen, 'opportunities.update').length).toBe(1);
+    await expect(page.locator('.o-form-dirty')).toBeHidden();
+    await expect(page.locator('.o-smart-buttons')).toBeVisible();
+  });
+}

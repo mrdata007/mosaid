@@ -1,7 +1,7 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
 import { defineOp, listPage, z, type ImportTargetKey, type OpDef, type OpOutput } from '@erp/contract';
 import type { ComponentType } from 'react';
-import type { PermissionCode } from '../../apps/permissions';
+import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
@@ -11,7 +11,7 @@ import type { ListQueryLike, SearchDef } from '../search/model';
 export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 'neutral';
 
 /** number = a quantity (decimal string from the server), right-aligned, 2 decimals as the reference. */
-export type Widget = 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
+export type Widget = 'phone' | 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
 
 /** One record a cell names (audit L5): drawn as a link only when the person may open its screen (apps/record-links.ts). */
 export interface CellLink {
@@ -45,6 +45,8 @@ export interface ColumnDef<Row> {
   grow?: boolean;
   /** Width in CSS px as measured on the reference (table-layout: fixed); none = shares the rest. */
   width?: number;
+  /** Width of a leading column on the phone layout. */
+  phoneWidth?: number;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */
@@ -87,6 +89,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   op: T;
   /** Prefs key (optional columns, favourites) — one per screen. */
   key: string;
+  /** Stack the customer, amount and status on narrow sales records. */
+  phoneCards?: boolean;
   rowId: (row: RowOf<T>) => string;
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;
@@ -101,7 +105,7 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** Where "Nouveau" leads when it is not this action's new record (e.g. an order starts as a quote). */
   newPath?: string;
   /** Permissions "Nouveau" needs (me.permissions); without them it is not drawn (e.g. units.save: catalog.edit). */
-  createNeeds?: readonly PermissionCode[];
+  createNeeds?: PermissionNeeds;
   /**
    * "Nouveau" opens this dialog on the list instead of a form (a record made by a short dialog, e.g. a payment: no
    * form screen). Needs `createNeeds` like the form's "Nouveau"; the list is reloaded when the dialog has written.

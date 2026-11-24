@@ -15,7 +15,7 @@ import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
-import { PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+import { Art193Dialog, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
 
@@ -69,6 +69,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const [proof, setProof] = useState<Record<string, ProofForm>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<'partner' | 'allocation' | 'allocTooMuch' | null>(null);
+  const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
 
   function submit() {
     if (!partner) return setProblem('partner');
@@ -90,10 +91,12 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
       },
-      onClose,
+      () => setRecordedEvent(w.eventId()),
       k('recorded'),
     );
   }
+
+  if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('new.title')} onClose={onClose} />;
 
   return (
     <Dialog

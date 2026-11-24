@@ -13,6 +13,8 @@ import { issueStaffSheet } from '../../../api/src/cli/onboarding.js';
 import { singleConnectionPool } from '../../../api/src/db.js';
 import { buildServer } from '../../../api/src/server.js';
 import { parseMasterKey } from '../../../api/src/files/crypto.js';
+import { ensureSilhouette, SILHOUETTE_MIME, SILHOUETTE_PNG, SILHOUETTE_SHA256 } from '../../../api/src/files/silhouette.js';
+import { diskStore } from '../../../api/src/files/store.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
@@ -109,8 +111,11 @@ createServer((req, res) => {
   res.end(String(shiftMs));
 }).listen(CONTROL_PORT, '127.0.0.1');
 
+const filesDir = mkdtempSync(join(tmpdir(), 'mosaid-e2e-files-'));
+const files = diskStore(filesDir);
 const app = buildServer({
   now,
+  files,
   db: singleConnectionPool(t.db),
   config: {
     databaseUrl: 'pglite://memory',
@@ -126,7 +131,7 @@ const app = buildServer({
     opIpMax: 1000,
     filesIpMax: 1000,
     healthIpMax: 1000,
-    filesDir: mkdtempSync(join(tmpdir(), 'mosaid-e2e-files-')),
+    filesDir,
     webOrigins: [ORIGIN],
     cookieSecure: false, // dev mode on loopback only (plain cookie names, still httpOnly + SameSite=Strict)
     // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
@@ -203,12 +208,13 @@ await t.asAdmin(async (q) => {
   await q("UPDATE companies SET plan_state = 'locked' WHERE id = $1", [lockedCompany.companyId]);
   await q("INSERT INTO users (id, display_name, is_shop_account) VALUES ($1, 'Tablette E2E', true)", [shopId]);
   await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [onboardingCompany.companyId, shopId, onboardingCompany.roleIds.worker]);
-  // Face selection needs a valid face reference and a PIN, with no earlier login. The tiles render initials.
+  // Face selection needs a valid face reference and a PIN, with no earlier login. Each synthetic tile uses the neutral silhouette.
   const sharedPeople = [[onboardingCompany.userIds.worker, 'Samira Exemple'], [onboardingCompany.userIds.magasin, 'Yanis Exemple']] as const;
   for (const [userId, name] of sharedPeople) {
     const faceId = randomUUID();
     await q(`INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by)
-             VALUES ($1, $2, 'face', 'image/png', 1, repeat('0', 64), $3)`, [faceId, onboardingCompany.companyId, userId]);
+             VALUES ($1, $2, 'face', $3, $4, $5, $6)`, [faceId, onboardingCompany.companyId, SILHOUETTE_MIME, SILHOUETTE_PNG.length, SILHOUETTE_SHA256, userId]);
+    await ensureSilhouette(files, onboardingCompany.companyId, faceId);
     await q('UPDATE users SET display_name = $2, face_photo_path = $3 WHERE id = $1', [userId, name, `file:${faceId}`]);
     await q('INSERT INTO auth.credentials (user_id, pin_hash, pin_salt, pin_set_at) VALUES ($1, $2, $3, now())', [userId, sharedPin.hash, sharedPin.salt]);
   }

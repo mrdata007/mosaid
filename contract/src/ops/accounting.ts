@@ -123,6 +123,7 @@ export const billsGet = defineOp({
     payments: z.array(DocumentPayment),
     /** 0075: the bill was entered without a file; it needs the Checker even after a file is attached. */
     madeWithoutFile: z.boolean(),
+    fromPurchaseOrder: z.boolean().default(false),
     /**
      * 0075: the latest Checker check of a bill made without a file (null: none asked). matchesCurrent:
      * it covers the bill as it is now (an edit or a file attached since needs a new check).

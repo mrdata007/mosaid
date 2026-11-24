@@ -212,6 +212,34 @@ describe('M-C-82 Relevé client', () => {
     expect(screen.getByRole('row', { name: /Paiement rejeté/ })).toBeInTheDocument();
     expect(calls(customersStatement.name).at(-1)!.input).toMatchObject({ from: expect.stringMatching(/-01-01$/) });
   });
+
+  it('shows the original invoice number on imported opening invoice lines (BUG-019)', async () => {
+    const openingStatement = fixture(customersStatement, (i) => ({
+      customerId: i.customerId,
+      customerName: 'Atelier Atlas',
+      from: i.from,
+      to: i.to,
+      openingCentimes: 0,
+      closingCentimes: 500_000,
+      lines: [
+        {
+          date: '2026-01-10',
+          kind: 'opening' as const,
+          documentId: '00000000-0000-4000-8012-000000000091',
+          number: 'F-2025-0042',
+          method: null,
+          instrumentNumber: null,
+          paymentStatus: null,
+          dueDate: '2026-02-10',
+          debitCentimes: 500_000,
+          creditCentimes: 0,
+          balanceCentimes: 500_000,
+        },
+      ],
+    }));
+    renderAt('/a/comptabilite/releve-client?customer=00000000-0000-4000-8000-000000000001&from=2026-01-01&to=2026-11-18', { first: [openingStatement] });
+    expect(await screen.findByText("Solde d'ouverture F-2025-0042")).toBeInTheDocument();
+  });
 });
 
 describe('M-C-83 Factures fournisseurs hors délai', () => {

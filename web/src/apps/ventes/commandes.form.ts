@@ -81,6 +81,7 @@ const named = (r: Order) => ({ number: r.displayNumber, customer: r.customerName
 
 /** Annuler (open orders only): orders.cancel; the order keeps its BC number. */
 export const cancelAction: FormAction<Order> = a('cancel', {
+  destructive: true,
   needs: MANAGE,
   confirm: {
     titleKey: 'ventes:commandeForm.cancelConfirm.title',

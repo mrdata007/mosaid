@@ -88,9 +88,12 @@ export const PERMISSION_CODES = [
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
-/** All of `needs` granted. */
-export function grants(granted: ReadonlySet<string>, needs: readonly PermissionCode[]): boolean {
-  return needs.every((n) => granted.has(n));
+export type PermissionNeeds = readonly (PermissionCode | readonly PermissionCode[])[];
+export const RECEIPT_DRAFT_NEEDS = [['purchases.draft', 'purchases.manage']] as const;
+
+/** Top-level needs are all required. A nested group accepts any of its alternatives. */
+export function grants(granted: ReadonlySet<string>, needs: PermissionNeeds): boolean {
+  return needs.every((n) => typeof n === 'string' ? granted.has(n) : n.some((code) => granted.has(code)));
 }
 
 /**

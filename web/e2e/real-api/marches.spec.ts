@@ -226,7 +226,8 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   const filed = await op(owner, 'tenders.mark_submitted', { clientEventId: crypto.randomUUID(), tenderId: id2 });
   expect(filed.code ?? 'ok').toBe('ok');
   await owner.goto(`/a/marches/appels-offres/${id2}`);
-  await owner.getByRole('button', { name: 'Perdu' }).click();
+  await owner.getByRole('button', { name: 'Actions', exact: true }).click();
+  await owner.getByRole('menuitem', { name: 'Perdu' }).click();
   const lost = owner.getByRole('dialog', { name: 'Marché perdu' });
   await lost.getByLabel('Attributaire').fill('Société Concurrente E2E');
   await lost.getByLabel('Montant retenu').fill('950,00');

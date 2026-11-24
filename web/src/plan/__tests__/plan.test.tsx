@@ -140,7 +140,8 @@ describe('account_* refusals, handled in one place', () => {
     });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
     expect(calls('plan.status')).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
     const sentence = 'Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.';
     await waitFor(() => expect(document.querySelector('.o-toast[data-tone="danger"]')).toHaveTextContent(sentence));
@@ -156,7 +157,8 @@ describe('account_* refusals, handled in one place', () => {
       ops: [failure(ordersCancel, 403, 'account_blocked')],
     });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeInTheDocument();
     expect(calls('plan.status')).toHaveLength(2);

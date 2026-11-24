@@ -21,6 +21,7 @@ const act = (id: string, needs: PermissionCode[], views: ViewType[] = [], refVie
 
 export const MARCHES: AppDef = {
   id: 'marches',
+  recordActionMenu: true,
   nameKey: 'marches:app',
   icon: 'documents',
   hue: 'teal',

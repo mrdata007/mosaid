@@ -178,3 +178,19 @@ test.describe('Configuration (C-60, C-67)', () => {
     await expect(page.getByRole('row').nth(1)).toContainText('%');
   });
 });
+
+test('a phone payment row keeps the partner, amount and status together', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone layout');
+  await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
+  await page.goto('/a/comptabilite/paiements');
+  const row = page.locator('.o-list__row').first();
+  const partner = row.locator('.o-list__partner');
+  await expect(partner).toBeVisible();
+  await expect(partner).toHaveText(/\S/);
+  for (const cell of [partner, row.locator('[data-col="amount"]'), row.locator('[data-col="status"]')]) {
+    const bounds = await cell.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+});

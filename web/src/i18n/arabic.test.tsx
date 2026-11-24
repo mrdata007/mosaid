@@ -11,7 +11,7 @@ import { createQueryClient } from '../api/query';
 import { fixtureTransport } from '../api/transport';
 import { SessionGate } from '../auth/SessionGate';
 import { ToastProvider } from '../views/states/states';
-import { storedLanguage } from './direction';
+import { initialLanguage, saveLanguage, storedLanguage } from './direction';
 import { i18n, setLanguage } from './index';
 import { LanguageButtons } from './LanguageSwitch';
 
@@ -77,6 +77,25 @@ describe('Arabic catalogue parity', () => {
 describe('Arabic language switch & RTL direction', () => {
   afterEach(async () => {
     await setLanguage('fr', document, '');
+  });
+
+  it('uses the browser language on first sign-in and honours an explicit choice', () => {
+    localStorage.clear();
+    expect(initialLanguage('', ['ar-MA', 'fr'])).toBe('ar');
+    expect(initialLanguage('', ['de', 'fr-MA', 'ar'])).toBe('fr');
+    saveLanguage('fr');
+    expect(initialLanguage('', ['ar-MA'])).toBe('fr');
+    expect(initialLanguage('?lang=ar', ['fr'])).toBe('ar');
+  });
+
+  it('starts a new Arabic phone in RTL and offers French before sign-in', async () => {
+    localStorage.clear();
+    expect(initialLanguage('', ['ar-MA', 'fr'])).toBe('ar');
+    await setLanguage('ar', document, '');
+    render(<SessionGate transport={fixtureTransport([], { 'GET /v1/web/session': { status: 200, body: { state: 'no_device' } } })} queryClient={createQueryClient()}><span /></SessionGate>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Français' }));
+    await waitFor(() => expect(document.documentElement.dir).toBe('ltr'));
+    expect(initialLanguage('', ['ar-MA'])).toBe('fr');
   });
 
   it('setLanguage("ar") sets dir="rtl", lang="ar", translates keys, and persists; setLanguage("fr") restores ltr', async () => {

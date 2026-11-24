@@ -6,6 +6,8 @@ import { purchaseOrdersKpis } from '@erp/contract';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
+import { formatNumber0 } from '../../i18n/format';
+import { showStubs } from '../../views/replica';
 import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { ErrorState } from '../../views/states/states';
@@ -26,20 +28,26 @@ export function PoKpis() {
       </section>
     );
   const d = q.data;
+  const selectedFilters = a.state.filters ?? [];
   const tiles = (c: Counts | undefined, mine: boolean) =>
-    (['toSend', 'waiting', 'late'] as const).map((id) => (
-      <button
-        key={id}
-        type="button"
-        className={mine ? 'o-po-kpis__tile o-po-kpis__tile--light' : 'o-po-kpis__tile'}
-        data-kpi={`${mine ? 'mine.' : ''}${id}`}
-        onClick={() => pick([...(mine ? ['mine'] : []), TILE_FILTER[id]])}
-        aria-label={`${mine ? t('kpis.mine') : t('kpis.all')} · ${t(`kpis.${id}`)} : ${c ? c[id] : '…'}`}
-      >
-        <span className="o-po-kpis__n">{c ? c[id] : '…'}</span>
-        {!mine && <span className="o-po-kpis__cap">{t(`kpis.${id}`)}</span>}
-      </button>
-    ));
+    (['toSend', 'waiting', 'late'] as const).map((id) => {
+      const filters = [...(mine ? ['mine'] : []), TILE_FILTER[id]];
+      const selected = selectedFilters.length === filters.length && filters.every((f) => selectedFilters.includes(f));
+      return (
+        <button
+          key={id}
+          type="button"
+          className={mine ? 'o-po-kpis__tile o-po-kpis__tile--light' : 'o-po-kpis__tile'}
+          data-kpi={`${mine ? 'mine.' : ''}${id}`}
+          aria-pressed={selected}
+          aria-label={`${mine ? t('kpis.mine') : t('kpis.all')} · ${t(`kpis.${id}`)} : ${c ? c[id] : '…'}`}
+          onClick={() => pick(selected ? [] : filters)}
+        >
+          <bdi dir="ltr" className="o-po-kpis__n">{c ? formatNumber0(c[id]) : '…'}</bdi>
+          {(!mine || !showStubs()) && <span className="o-po-kpis__cap">{t(`kpis.${id}`)}</span>}
+        </button>
+      );
+    });
   const stat = (id: string, value: ReactNode) => (
     <div className="o-po-kpis__stat" data-kpi={id}>
       <span className="o-po-kpis__label">{t(`kpis.${id}` as 'kpis.avg')}</span>
@@ -62,7 +70,7 @@ export function PoKpis() {
         {stat('avg', d?.avgOrderCentimes === null || d?.avgOrderCentimes === undefined ? '—' : <Money centimes={d.avgOrderCentimes} />)}
         {stat('bought7d', d ? <Money centimes={d.bought7dCentimes} /> : null)}
         {stat('lead', d?.leadDays === null || d?.leadDays === undefined ? '—' : t('kpis.days', { n: String(d.leadDays).replace('.', ',') }))}
-        {stat('sent7d', d?.sent7d ?? null)}
+        {stat('sent7d', d ? <bdi dir="ltr">{formatNumber0(d.sent7d)}</bdi> : null)}
       </div>
     </section>
   );

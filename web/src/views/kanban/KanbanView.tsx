@@ -13,7 +13,8 @@ import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
-import { useLabel, type ViewProps } from '../../shell/context';
+import { grants } from '../../apps/permissions';
+import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ActivityClock } from '../list/ActivityClock';
 import { BuildingIcon, InvoiceIcon, PersonIcon, PictureIcon, SalesIcon, StarIcon } from '../icons';
 import { Pager } from '../Pager';
@@ -150,6 +151,8 @@ function Photo({ src, alt }: { src: string; alt: string }) {
 function KanbanScreen({ def }: { def: AnyKanban }) {
   const a = useAction();
   const list = def.list;
+  const granted = usePermissions();
+  const canCreate = !list.noCreate && !list.createStub && grants(granted, list.createNeeds ?? []);
   const query = toListQuery(list.search, a.state, list);
   // a 'local' list (the op answers the whole small set, e.g. workers.list) is cut in the page, as ListView does
   const local = list.source?.kind === 'local' ? list.source : null;
@@ -165,7 +168,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>
         {page.groups.map((g) => (
-          <GroupColumn key={g.key ?? ''} def={def} query={query} group={g} />
+          <GroupColumn key={g.key ?? ''} def={def} query={query} group={g} canCreate={canCreate} />
         ))}
       </div>
     );
@@ -183,7 +186,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
       <ViewControlPanel
         search={list.search}
         prefsKey={list.key}
-        showNew={!list.createStub}
+        showNew={canCreate}
         newPath={list.newPath}
         newStub={list.createStub}
         pager={page && !query.groupBy ? <Pager page={a.state.page} pageSize={list.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} /> : null}
@@ -198,7 +201,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
  * One column of a grouped kanban: its cards come from the same query with the group's key, one page of the
  * list's size at a time; "Charger plus" asks for the next page of that column (its own offset).
  */
-function GroupColumn({ def, query, group }: { def: AnyKanban; query: object; group: Page['groups'][number] }) {
+function GroupColumn({ def, query, group, canCreate }: { def: AnyKanban; query: object; group: Page['groups'][number]; canCreate: boolean }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const a = useAction();
@@ -217,7 +220,7 @@ function GroupColumn({ def, query, group }: { def: AnyKanban; query: object; gro
       <header className="o-kanban__column-head">
         <span className="o-kanban__column-title">{name}</span>
         <span className="o-kanban__column-count">{group.count}</span>
-        {a.action.form && !list.createStub && (
+        {a.action.form && canCreate && (
           <Link className="o-kanban__quick" to={list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`} aria-label={t('new')} title={t('new')}>
             {t('kanban.add')}
           </Link>

@@ -219,6 +219,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const h = (await runOp(exec, ops[kind], token, input)) as Header | null;
     if (!h) return reply.code(404).send({ code: 'not_found' });
 
+    if (kind === 'invoice' && h.kind === 'opening') {
+      return reply.code(409).send({ code: 'opening_not_issued', message: 'Un solde d’ouverture est un montant repris. Aucune facture ne peut être émise pour ce solde.' });
+    }
     const posted = kind === 'invoice' && h.status === 'posted';
 
     const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as {

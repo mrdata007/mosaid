@@ -11,6 +11,10 @@
   inline-size: 40%;
 }
 
+.mo-adm-demo-list {
+  table-layout: auto;
+}
+
 .mo-adm-muted {
   color: var(--o-color-muted);
   font-weight: normal;

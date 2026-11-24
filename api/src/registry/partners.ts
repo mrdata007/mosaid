@@ -70,7 +70,7 @@ export const PARTNERS_ENTRIES = [
           ),
           inv AS MATERIALIZED (
             SELECT i.customer_id, count(*)::int AS n FROM public.invoices i
-             WHERE (SELECT ok FROM sv) AND i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.status = 'posted'
+             WHERE (SELECT ok FROM sv) AND i.company_id = app.current_company_id() AND i.kind IN ('invoice', 'opening') AND i.status = 'posted'
                AND i.customer_id IN (SELECT p.id FROM page p)
              GROUP BY i.customer_id
           )
@@ -120,7 +120,7 @@ export const PARTNERS_ENTRIES = [
                               WHERE o.company_id = c.company_id AND o.customer_id = c.id AND o.status <> 'cancelled') END,
                            'invoiceCount', CASE WHEN (SELECT ok FROM sv) THEN (
                              SELECT count(*)::int FROM public.invoices i
-                              WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind = 'invoice' AND i.status = 'posted') END,
+                              WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind IN ('invoice', 'opening') AND i.status = 'posted') END,
                            -- 0024 definer (partners.view): text_checks itself is readable with text.check only.
                            'checkStatus', app.text_check_status('customer', c.id),
                            -- 0166 (GW3): rep, zone, visit note
@@ -153,6 +153,7 @@ export const PARTNERS_ENTRIES = [
     // is readable with text.check, which waiting_checks has just required).
     sql: `SELECT w.id::text AS id, w.subject_type, w.subject_id::text AS subject_id, w.requested_at,
                  c.requested_by::text AS requested_by, u.display_name AS requested_by_name,
+                 $1::boolean AS names_requested, coalesce(cust.name, supp.name) AS partner_name,
                  CASE WHEN w.subject_type = 'supplier_invoice' THEN json_build_object(
                    'supplierName', c.snapshot ->> 'supplier_name', 'supplierRef', c.snapshot ->> 'supplier_ref',
                    'invoiceDate', c.snapshot ->> 'invoice_date', 'totalCentimes', (c.snapshot ->> 'total_centimes')::bigint,
@@ -168,12 +169,16 @@ export const PARTNERS_ENTRIES = [
                            ELSE '{}'::jsonb END END AS bill
             FROM app.waiting_checks() w
             JOIN public.text_checks c ON c.id = w.id
+            LEFT JOIN public.customers cust ON $1::boolean AND w.subject_type = 'customer'
+              AND cust.company_id = c.company_id AND cust.id = w.subject_id
+            LEFT JOIN public.suppliers supp ON $1::boolean AND w.subject_type = 'supplier'
+              AND supp.company_id = c.company_id AND supp.id = w.subject_id
             LEFT JOIN public.users u ON u.id = c.requested_by
            -- 0175: the construction pack's subjects (contract CONSTRUCTION_PACK_CHECK_SUBJECTS) only while it is on
            WHERE app.construction_pack_on()
               OR w.subject_type NOT IN ('tender_bid', 'guarantee', 'company_qualification', 'contract_terms', 'decompte_approved')
            ORDER BY w.requested_at, w.id`,
-    params: () => [],
+    params: (i) => [i.includePartnerName === true],
     guard: { permission: 'text.check' },
     map: (rows) =>
       rows.map((r) => ({
@@ -183,6 +188,7 @@ export const PARTNERS_ENTRIES = [
         requestedAt: iso(r.requested_at),
         requestedBy: str(r.requested_by),
         requestedByName: r.requested_by_name === null || r.requested_by_name === undefined ? null : str(r.requested_by_name),
+        ...(r.names_requested ? { partnerName: r.partner_name == null ? null : str(r.partner_name) } : {}),
         bill: (r.bill ?? null) as never,
       })),
   }),

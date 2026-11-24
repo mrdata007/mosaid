@@ -124,11 +124,12 @@ ALTER FUNCTION app._cgi_arf_as_of(uuid,uuid,date,date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._cgi_arf_as_of(uuid,uuid,date,date) FROM PUBLIC,app_user;
 
 -- Assign a common order under the cash-cap lock, including payments and expenses recorded
--- in the same transaction. Pre-upgrade payments fall back to their recorded timestamp.
+-- in the same transaction. Pre-upgrade rows without a slot use their immutable ID.
 CREATE SEQUENCE IF NOT EXISTS app.cgi_cash_order;
 ALTER SEQUENCE app.cgi_cash_order OWNER TO app_owner;
 REVOKE ALL ON SEQUENCE app.cgi_cash_order FROM PUBLIC,app_user;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS cash_fiscal_order bigint;
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS cash_fiscal_order bigint;
 ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS cash_fiscal_evidence jsonb;
 
 CREATE OR REPLACE FUNCTION app.set_cgi_party(p_target text,p_id uuid,p_kind app.cgi_party_kind,p_public boolean,p_turnover bigint,p_arf date,p_arf_change text)
@@ -223,74 +224,123 @@ LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
     (p_day-extract(day FROM p_day)::int+1)::text,117))
 $$;
 
-CREATE OR REPLACE FUNCTION app._cgi_allocation_history(p public.payments,p_doc uuid)
+-- Lock documents in ID order, then all possibly displaced months in date order.
+CREATE OR REPLACE FUNCTION app._cgi_lock_document_months(p_company uuid,p_partner uuid,p_direction text,p_day date,p_docs uuid[])
+RETURNS void LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog,app,public AS $$
+DECLARE month_start date;
+BEGIN
+  IF p_direction='out' THEN
+    PERFORM 1 FROM public.supplier_invoices WHERE company_id=p_company AND id=ANY(p_docs) ORDER BY id FOR UPDATE;
+  ELSE
+    PERFORM 1 FROM public.invoices WHERE company_id=p_company AND id=ANY(p_docs) ORDER BY id FOR UPDATE;
+  END IF;
+  FOR month_start IN
+    SELECT date_trunc('month',p_day)::date
+    UNION SELECT date_trunc('month',q.paid_on)::date FROM public.payment_allocations a
+      JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+      WHERE a.company_id=p_company AND a.released_at IS NULL AND q.paid_on>=p_day AND
+        ((p_direction='out' AND a.supplier_invoice_id=ANY(p_docs)) OR (p_direction='in' AND a.invoice_id=ANY(p_docs)))
+    ORDER BY 1
+  LOOP PERFORM app._cgi_partner_lock(p_company,p_partner,month_start); END LOOP;
+END $$;
+
+-- Replace the private preview signatures before installing their optional whole-payment argument.
+DROP FUNCTION IF EXISTS app._cgi_replay(public.payments,uuid,bigint,uuid,jsonb,jsonb,jsonb,bigint,uuid);
+DROP FUNCTION IF EXISTS app._cgi_unpaid_lines(public.payments,uuid,bigint,uuid,jsonb,jsonb,uuid);
+DROP FUNCTION IF EXISTS app._cgi_allocation_history(public.payments,uuid,bigint,uuid,uuid);
+DROP FUNCTION IF EXISTS app._cgi_service_basis(public.payments,uuid,bigint,uuid,bigint,uuid);
+DROP FUNCTION IF EXISTS app._cgi_cash_history(public.payments,bigint,uuid,uuid);
+
+-- Earlier cash advances reserve their unallocated balance. A payment's own allocations
+-- consume that reserve in slot order. A later reservation cannot consume an earlier one's cap.
+CREATE OR REPLACE FUNCTION app._cgi_cash_history(p public.payments,p_slot bigint,p_allocation uuid,p_omit uuid DEFAULT NULL,p_void_payment uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
-  WITH bounds AS (SELECT date_trunc('month',p.paid_on)::date AS lo,(date_trunc('month',p.paid_on)+interval '1 month')::date AS hi),
-  month_pay AS (
-    SELECT x.* FROM public.payments x,bounds b
-     WHERE x.company_id=p.company_id AND x.direction=p.direction AND x.paid_on>=b.lo AND x.paid_on<b.hi
-       AND ((p.direction='in' AND x.customer_id=p.customer_id) OR (p.direction='out' AND x.supplier_id=p.supplier_id))
-       AND x.status NOT IN ('bounced','cancelled')
-  ), cash_events AS (
-    -- A new payment does not consume its own free balance during allocation. Older unallocated
-    -- cash and historical expenses still count against the supplier's legal ceiling.
-    SELECT x.paid_on AS day,
-      CASE WHEN x.paid_on>p.paid_on OR (x.paid_on=p.paid_on
-                AND CASE WHEN x.cash_fiscal_order IS NOT NULL AND p.cash_fiscal_order IS NOT NULL
-                         THEN x.cash_fiscal_order>p.cash_fiscal_order
-                         ELSE (x.created_at,x.id)>(p.created_at,p.id) END) THEN coalesce(s.accepted,0)
-           WHEN x.id=p.id THEN coalesce(s.used,0)
-           ELSE greatest(0,x.amount_centimes-coalesce(s.net,0))+coalesce(s.used,0) END AS amount
-      FROM month_pay x LEFT JOIN LATERAL (
-        -- A later advance can be allocated first. Only its accepted portion consumes
-        -- room already reserved for this earlier advance.
-        SELECT sum(a.amount_centimes) AS net,
-          sum(CASE WHEN a.fiscal_evidence IS NULL THEN a.amount_centimes
-                WHEN (a.fiscal_evidence->>'cash_counted')::boolean THEN (a.fiscal_evidence->>'eligible')::bigint ELSE 0 END) AS accepted,
-          sum(CASE WHEN a.fiscal_evidence IS NULL THEN a.amount_centimes
-              WHEN (a.fiscal_evidence->>'cash_counted')::boolean THEN (a.fiscal_evidence->>'gross')::bigint ELSE 0 END) AS used
-        FROM public.payment_allocations a WHERE a.company_id=x.company_id AND a.payment_id=x.id AND a.released_at IS NULL
-      ) s ON true WHERE p.direction='out' AND x.method='cash'
+  WITH cash AS (
+    SELECT x.paid_on AS day, CASE WHEN x.id=p.id THEN coalesce(s.used,0)
+      ELSE x.amount_centimes-coalesce(s.net,0)+coalesce(s.used,0) END AS amount
+    FROM public.payments x LEFT JOIN LATERAL (
+      SELECT sum(a.amount_centimes) AS net,
+        sum(CASE WHEN a.fiscal_evidence IS NULL THEN a.amount_centimes
+                 WHEN (a.fiscal_evidence->>'cash_counted')::boolean THEN (a.fiscal_evidence->>'gross')::bigint ELSE 0 END) AS used
+      FROM public.payment_allocations a
+      WHERE (a.company_id,a.payment_id)=(x.company_id,x.id) AND a.released_at IS NULL AND a.id IS DISTINCT FROM p_omit
+        AND (x.id<>p.id OR (coalesce((a.fiscal_evidence->>'slot')::bigint,0),a.id)<(p_slot,p_allocation))
+    ) s ON true
+    WHERE x.company_id=p.company_id AND x.direction='out' AND x.supplier_id=p.supplier_id AND x.method='cash'
+      AND x.id IS DISTINCT FROM p_void_payment AND x.status NOT IN ('bounced','cancelled') AND x.paid_on>=date_trunc('month',p.paid_on)::date
+      AND (x.paid_on,coalesce(x.cash_fiscal_order,0),x.id)<=(p.paid_on,coalesce(p.cash_fiscal_order,0),p.id)
     UNION ALL
-    SELECT e.expense_date,
-      CASE WHEN e.cash_fiscal_evidence IS NOT NULL AND e.expense_date=p.paid_on
-           AND CASE WHEN p.cash_fiscal_order IS NOT NULL THEN (e.cash_fiscal_evidence->>'order')::bigint>p.cash_fiscal_order
-                    ELSE (e.decided_at,e.id)>(p.created_at,p.id) END
-           THEN (e.cash_fiscal_evidence->>'eligible')::bigint ELSE e.total_centimes END
-      FROM public.expenses e,bounds b WHERE p.direction='out' AND e.company_id=p.company_id
-      AND e.supplier_id=p.supplier_id AND e.paid_from='cash' AND e.status='confirmed' AND e.expense_date>=b.lo AND e.expense_date<b.hi
-  ), own AS (
-    SELECT a.amount_centimes,a.fiscal_evidence AS f,q.paid_on FROM public.payment_allocations a
-    JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
-    WHERE a.company_id=p.company_id AND ((p.direction='out' AND a.supplier_invoice_id=p_doc) OR (p.direction='in' AND a.invoice_id=p_doc))
-      AND a.released_at IS NULL
-  ), registrations AS (
-    SELECT DISTINCT ON (coalesce(a.invoice_id,a.supplier_invoice_id)) coalesce(a.invoice_id,a.supplier_invoice_id) AS doc,
-      x.paid_on,(a.fiscal_evidence->>'document_total')::bigint AS amount
+    SELECT e.expense_date,e.total_centimes FROM public.expenses e
+    WHERE e.company_id=p.company_id AND e.supplier_id=p.supplier_id AND e.paid_from='cash' AND e.status='confirmed'
+      AND e.expense_date>=date_trunc('month',p.paid_on)::date AND
+      (e.expense_date,coalesce(e.cash_fiscal_order,(e.cash_fiscal_evidence->>'order')::bigint,0),e.id)<(p.paid_on,coalesce(p.cash_fiscal_order,0),p.id)
+  )
+  SELECT jsonb_build_object('cash_today',coalesce(sum(amount) FILTER (WHERE day=p.paid_on),0),
+                            'cash_month',coalesce(sum(amount),0)) FROM cash
+$$;
+
+-- Each listed document registers its signed total on the date of its first active settlement.
+-- Including the candidate here gives calculation and replay exactly the same monthly basis.
+CREATE OR REPLACE FUNCTION app._cgi_service_basis(p public.payments,p_doc uuid,p_slot bigint,p_allocation uuid,p_total bigint,p_omit uuid DEFAULT NULL,p_void_payment uuid DEFAULT NULL)
+RETURNS bigint LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
+  WITH events AS (
+    SELECT coalesce(a.invoice_id,a.supplier_invoice_id) AS doc,x.paid_on,(a.fiscal_evidence->>'document_total')::bigint AS amount
     FROM public.payments x JOIN public.payment_allocations a ON (a.company_id,a.payment_id)=(x.company_id,x.id)
-    WHERE x.company_id=p.company_id AND x.direction=p.direction AND a.released_at IS NULL
+    WHERE x.company_id=p.company_id AND x.direction=p.direction AND a.released_at IS NULL AND a.id IS DISTINCT FROM p_omit AND a.payment_id IS DISTINCT FROM p_void_payment
       AND ((p.direction='out' AND x.supplier_id=p.supplier_id) OR (p.direction='in' AND x.customer_id=p.customer_id))
       AND (a.fiscal_evidence->>'service_registered')::boolean
-    ORDER BY coalesce(a.invoice_id,a.supplier_invoice_id),x.paid_on,a.created_at,a.id
-  ), services AS (
-    SELECT d.* FROM registrations d,bounds b WHERE d.paid_on>=b.lo AND d.paid_on<b.hi
+      AND (x.paid_on,x.number,coalesce((a.fiscal_evidence->>'slot')::bigint,0),a.id)<(p.paid_on,p.number,p_slot,p_allocation)
+    UNION ALL SELECT p_doc,p.paid_on,p_total
+  ), firsts AS (
+    SELECT DISTINCT ON (doc) paid_on,amount FROM events ORDER BY doc,paid_on
+  )
+  SELECT coalesce(sum(amount),0)::bigint FROM firsts WHERE paid_on>=date_trunc('month',p.paid_on)::date
+$$;
+
+-- Payment number breaks a same-day tie. The slot breaks ties between allocations of one
+-- payment. Previews without a slot use their immutable allocation ID as the final tie-breaker.
+CREATE OR REPLACE FUNCTION app._cgi_allocation_history(p public.payments,p_doc uuid,p_slot bigint,p_allocation uuid,p_omit uuid DEFAULT NULL,p_void_payment uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
+  WITH own AS (
+    SELECT a.amount_centimes,a.fiscal_evidence AS f FROM public.payment_allocations a
+    JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+    WHERE a.company_id=p.company_id AND ((p.direction='out' AND a.supplier_invoice_id=p_doc) OR (p.direction='in' AND a.invoice_id=p_doc))
+      AND a.released_at IS NULL AND a.id IS DISTINCT FROM p_omit AND a.payment_id IS DISTINCT FROM p_void_payment
+      AND (q.paid_on,q.number,coalesce((a.fiscal_evidence->>'slot')::bigint,0),a.id)<(p.paid_on,p.number,p_slot,p_allocation)
   ), basis AS (
     SELECT f->>'ras_bp' AS rate,sum((f->>'vat')::bigint) AS vat FROM own WHERE f IS NOT NULL GROUP BY 1
   )
-  SELECT jsonb_build_object('cash_today',coalesce((SELECT sum(amount) FROM cash_events WHERE day=p.paid_on),0),
-    'cash_month',coalesce((SELECT sum(amount) FROM cash_events WHERE day<=p.paid_on),0),
-    'service_month',coalesce((SELECT sum(amount) FROM services),0),
-    'service_registered',EXISTS(SELECT 1 FROM own WHERE (f->>'service_registered')::boolean),
+  SELECT jsonb_build_object(
     'previous',coalesce((SELECT sum(coalesce((f->>'gross')::bigint,amount_centimes)) FROM own),0),
-    'ras_bases',coalesce((SELECT jsonb_object_agg(rate,vat) FROM basis),'{}'),
-    'last_document_date',(SELECT max(paid_on) FROM own),
-    'last_cash',(SELECT max(day) FROM cash_events WHERE amount>0),
-    'last_service',(SELECT max(s.paid_on) FROM services s))
+    'ras_bases',coalesce((SELECT jsonb_object_agg(rate,vat) FROM basis),'{}'::jsonb))
+    || CASE WHEN p.direction='out' AND p.method='cash' THEN app._cgi_cash_history(p,p_slot,p_allocation,p_omit,p_void_payment) ELSE '{}'::jsonb END
 $$;
+
+-- Signed invoice lines also let upgraded previews replay an allocation without reissuing it.
+CREATE OR REPLACE FUNCTION app._cgi_document_lines(p_company uuid,p_direction text,p_doc uuid,p_total bigint,p_tax bigint)
+RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,app,public AS $$
+DECLARE lines jsonb;
+BEGIN
+  IF p_direction='out' THEN
+    SELECT jsonb_agg(jsonb_build_object('id',l.id,'gross',l.line_total_centimes,'vat',coalesce(l.vat_centimes,0),'rate_bp',l.vat_rate_bp,
+      'assets',coalesce(ac.code LIKE '2%',false),'excluded',NOT g.deductible) ORDER BY l.position)
+      INTO lines FROM public.supplier_invoice_lines l
+      LEFT JOIN LATERAL app._ledger_bill_line_rule(l.id) g ON true
+      LEFT JOIN public.ledger_accounts ac ON (ac.company_id,ac.id)=(l.company_id,g.acc_id)
+      WHERE l.company_id=p_company AND l.supplier_invoice_id=p_doc;
+  ELSE
+    SELECT jsonb_agg(jsonb_build_object('id',l.id,'gross',l.ttc_centimes,'vat',l.vat_centimes,'rate_bp',l.vat_rate_bp) ORDER BY l.position)
+      INTO lines FROM public.invoice_lines l WHERE l.company_id=p_company AND l.invoice_id=p_doc;
+  END IF;
+  IF NOT EXISTS (SELECT FROM jsonb_array_elements(lines) l WHERE l->>'gross' IS NOT NULL) THEN
+    RETURN jsonb_build_array(jsonb_build_object('id',p_doc,'gross',p_total,'vat',p_tax,'rate_bp',NULL));
+  END IF;
+  RETURN lines;
+END $$;
 
 -- A credit against an unpaid line changes the basis of a subsequent partial settlement.
 -- Keep the already settled VAT on its original line, even when the credited rates differ.
-CREATE OR REPLACE FUNCTION app._cgi_remaining_lines(p_company uuid,p_direction text,p_doc uuid,p_lines jsonb)
+CREATE OR REPLACE FUNCTION app._cgi_credit_lines(p_company uuid,p_direction text,p_doc uuid,p_lines jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,app,public AS $$
 DECLARE result jsonb;
 BEGIN
@@ -314,37 +364,67 @@ BEGIN
       AND o.item_id IS NOT DISTINCT FROM l.item_id HAVING count(*)=1
    ) matched ON l.original_line_id IS NULL
    WHERE p_direction='out' AND c.company_id=p_company AND c.corrects_id=p_doc AND c.kind='credit_note' AND c.status='confirmed'
- ), paid AS (
-   SELECT a.amount_centimes,a.fiscal_evidence FROM public.payment_allocations a
-   WHERE a.company_id=p_company AND a.released_at IS NULL AND ((p_direction='in' AND a.invoice_id=p_doc) OR (p_direction='out' AND a.supplier_invoice_id=p_doc))
- ), legacy AS (
-   SELECT app._cgi_apportion(coalesce((SELECT sum(amount_centimes) FROM paid WHERE fiscal_evidence IS NULL),0)::bigint,
-     array_agg((body->>'gross')::bigint ORDER BY n)) parts FROM original
- ), changes AS (
-   SELECT id,gross,vat FROM credits UNION ALL
-   SELECT x.id,x.ht+x.vat,x.vat FROM paid a CROSS JOIN LATERAL jsonb_to_recordset(a.fiscal_evidence->'lines') x(id uuid,ht bigint,vat bigint)
-   UNION ALL
-   SELECT o.id,legacy.parts[o.n],coalesce(round((o.body->>'vat')::numeric*legacy.parts[o.n]/nullif((o.body->>'gross')::bigint,0)),0)::bigint
-     FROM original o,legacy
  ), revised AS (
    SELECT o.n,o.body,(o.body->>'gross')::bigint-coalesce(sum(c.gross),0) AS gross,(o.body->>'vat')::bigint-coalesce(sum(c.vat),0) AS vat
-   FROM original o LEFT JOIN changes c ON c.id=o.id GROUP BY o.n,o.body
+   FROM original o LEFT JOIN credits c ON c.id=o.id GROUP BY o.n,o.body
  )
- SELECT CASE WHEN EXISTS(SELECT 1 FROM changes WHERE id IS NULL) THEN NULL ELSE
-   jsonb_agg(body||jsonb_build_object('vat',greatest(0,vat),'gross',greatest(0,gross-vat)+greatest(0,vat)) ORDER BY n) END INTO result FROM revised;
+ SELECT CASE WHEN EXISTS(SELECT FROM credits WHERE id IS NULL) THEN NULL ELSE
+   jsonb_agg(body||jsonb_build_object('vat',vat,'gross',gross) ORDER BY n) END INTO result FROM revised;
  IF result IS NULL THEN RAISE EXCEPTION 'supplier_return_link_required'; END IF;
  RETURN result;
 END $$;
-ALTER FUNCTION app._cgi_remaining_lines(uuid,text,uuid,jsonb) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._cgi_remaining_lines(uuid,text,uuid,jsonb) FROM PUBLIC,app_user;
+
+-- After a credit or release, deduct the actual earlier line shares from the credit-adjusted
+-- curve. Keep the curve itself on the new allocation so replay uses the original signed inputs.
+CREATE OR REPLACE FUNCTION app._cgi_unpaid_lines(p public.payments,p_doc uuid,p_slot bigint,p_allocation uuid,p_lines jsonb,p_credit jsonb,p_omit uuid,p_void_payment uuid)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
+ WITH original AS (
+   SELECT l AS body,(l->>'id')::uuid AS id,n::int FROM jsonb_array_elements(p_lines) WITH ORDINALITY x(l,n)
+ ), paid AS (
+   SELECT a.amount_centimes,a.fiscal_evidence FROM public.payment_allocations a
+   JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+   WHERE a.company_id=p.company_id AND a.released_at IS NULL AND a.id IS DISTINCT FROM p_omit AND a.payment_id IS DISTINCT FROM p_void_payment AND
+     ((p.direction='in' AND a.invoice_id=p_doc) OR (p.direction='out' AND a.supplier_invoice_id=p_doc))
+     AND (q.paid_on,q.number,coalesce((a.fiscal_evidence->>'slot')::bigint,0),a.id)<(p.paid_on,p.number,p_slot,p_allocation)
+ ), legacy AS (
+   SELECT app._cgi_apportion(coalesce((SELECT sum(amount_centimes) FROM paid WHERE fiscal_evidence IS NULL),0)::bigint,
+     array_agg((body->>'gross')::bigint ORDER BY n)) parts FROM original
+ ), shares AS (
+   SELECT x.id,x.ht+x.vat AS gross,x.vat FROM paid a CROSS JOIN LATERAL jsonb_to_recordset(a.fiscal_evidence->'lines') x(id uuid,ht bigint,vat bigint)
+   UNION ALL
+   SELECT o.id,legacy.parts[o.n],coalesce(round((o.body->>'vat')::numeric*legacy.parts[o.n]/nullif((o.body->>'gross')::bigint,0)),0)::bigint
+     FROM original o,legacy
+ ), remaining AS (
+   SELECT n,l,(l->>'gross')::bigint-coalesce(sum(s.gross),0) AS gross,(l->>'vat')::bigint-coalesce(sum(s.vat),0) AS vat
+     FROM jsonb_array_elements(p_credit) WITH ORDINALITY x(l,n) LEFT JOIN shares s ON s.id=(l->>'id')::uuid GROUP BY n,l
+ )
+ SELECT jsonb_agg(l||jsonb_build_object('vat',greatest(0,vat),'gross',greatest(0,gross-vat)+greatest(0,vat)) ORDER BY n) FROM remaining
+$$;
+
+CREATE OR REPLACE FUNCTION app._cgi_replay(p public.payments,p_doc uuid,p_slot bigint,p_allocation uuid,
+  p_terms jsonb,p_lines jsonb,p_credit jsonb,p_gross bigint,p_omit uuid DEFAULT NULL,p_void_payment uuid DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,app,public AS $$
+DECLARE history jsonb:=app._cgi_allocation_history(p,p_doc,p_slot,p_allocation,p_omit,p_void_payment);
+BEGIN
+  IF p_terms->>'operation'='LISTED_SERVICE' THEN
+    history:=history||jsonb_build_object('service_month',app._cgi_service_basis(p,p_doc,p_slot,p_allocation,(p_terms->>'document_total')::bigint,p_omit,p_void_payment),
+                                         'service_registered',true);
+  END IF;
+  IF p_credit IS NOT NULL THEN
+    p_lines:=app._cgi_unpaid_lines(p,p_doc,p_slot,p_allocation,p_lines,p_credit,p_omit,p_void_payment);
+    history:=history||jsonb_build_object('previous',0);
+  END IF;
+  RETURN app._cgi_settlement(p_lines,p_terms,history,p_gross);
+END $$;
 
 CREATE OR REPLACE FUNCTION app.tg_cgi_allocation() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,app,public AS $$
 DECLARE
   p public.payments; co public.companies; inv public.invoices; bill public.supplier_invoices;
-  cust public.customers; supplier public.suppliers; terms jsonb; history jsonb; result jsonb; lines jsonb; remaining jsonb;
+  cust public.customers; supplier public.suppliers; terms jsonb; result jsonb; lines jsonb; credit jsonb;
   evidence jsonb:=coalesce(NEW.fiscal_evidence,'{}'); gross bigint; total bigint; tax bigint; issued date; op text;
   doc uuid:=coalesce(NEW.invoice_id,NEW.supplier_invoice_id); is_invoice boolean; cited text; live boolean;
+  slot bigint;
 BEGIN
   SELECT * INTO STRICT p FROM public.payments WHERE company_id=NEW.company_id AND id=NEW.payment_id;
   PERFORM app._json_keys(evidence,ARRAY['gross_centimes','certificate_ref','cash_exception','exception_reference','between_traders']);
@@ -361,7 +441,7 @@ BEGIN
   END IF;
   -- Mosaid can apply a dated advance to a later invoice. The cash cap and ARF use the
   -- original value date; fiscal journal lines on the invoice start at its issue date.
-  PERFORM app._cgi_partner_lock(p.company_id,coalesce(p.supplier_id,p.customer_id),p.paid_on);
+  PERFORM app._cgi_lock_document_months(p.company_id,coalesce(p.supplier_id,p.customer_id),p.direction,p.paid_on,ARRAY[doc]);
   SELECT coalesce(s.live,false) INTO live FROM public.ledger_settings s WHERE s.company_id=p.company_id FOR SHARE;
   SELECT * INTO STRICT co FROM public.companies WHERE id=p.company_id FOR SHARE;
   IF p.direction='out' THEN
@@ -369,46 +449,32 @@ BEGIN
     terms:=jsonb_build_object('seller_kind',supplier.cgi_kind,'buyer_kind',co.cgi_kind,'public_procurement',co.cgi_public_procurement,
       'turnover_centimes',co.cgi_turnover_centimes,
       'arf_issued_on',app._cgi_arf_as_of(p.company_id,supplier.id,supplier.tax_certificate_date,p.paid_on));
-    SELECT jsonb_agg(jsonb_build_object('id',l.id,'gross',l.line_total_centimes,'vat',coalesce(l.vat_centimes,0),'rate_bp',l.vat_rate_bp,
-      'assets',coalesce(ac.code LIKE '2%',false),'excluded',NOT g.deductible) ORDER BY l.position)
-      INTO lines FROM public.supplier_invoice_lines l
-      LEFT JOIN LATERAL app._ledger_bill_line_rule(l.id) g ON true
-      LEFT JOIN public.ledger_accounts ac ON (ac.company_id,ac.id)=(l.company_id,g.acc_id)
-      WHERE l.company_id=p.company_id AND l.supplier_invoice_id=doc;
   ELSE
     SELECT * INTO STRICT cust FROM public.customers WHERE company_id=p.company_id AND id=p.customer_id FOR SHARE;
     terms:=jsonb_build_object('seller_kind',co.cgi_kind,'buyer_kind',cust.cgi_kind,'public_procurement',cust.cgi_public_procurement,
       'turnover_centimes',cust.cgi_turnover_centimes,
       'arf_issued_on',app._cgi_arf_as_of(p.company_id,NULL,co.tax_certificate_date,p.paid_on));
-    SELECT jsonb_agg(jsonb_build_object('id',l.id,'gross',l.ttc_centimes,'vat',l.vat_centimes,'rate_bp',l.vat_rate_bp) ORDER BY l.position)
-      INTO lines FROM public.invoice_lines l WHERE l.company_id=p.company_id AND l.invoice_id=doc;
   END IF;
-  -- Some historical/imported bills only carry signed header amounts.
-  IF lines IS NULL OR (SELECT count(*) FROM jsonb_array_elements(lines) l WHERE l->>'gross' IS NOT NULL)=0 THEN
-    lines:=jsonb_build_array(jsonb_build_object('id',doc,'gross',total,'vat',tax,'rate_bp',NULL));
-  END IF;
+  lines:=app._cgi_document_lines(p.company_id,p.direction,doc,total,tax);
   IF (SELECT sum((l->>'gross')::bigint) FROM jsonb_array_elements(lines) l)<>total OR
      (SELECT sum((l->>'vat')::bigint) FROM jsonb_array_elements(lines) l)<>tax THEN RAISE EXCEPTION 'invalid_amount'; END IF;
   IF evidence->>'cash_exception' IS NOT NULL AND evidence->>'cash_exception' NOT IN ('RAW_AGRI','RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE') THEN
     RAISE EXCEPTION 'invalid_event';
   END IF;
+  gross:=coalesce((evidence->>'gross_centimes')::bigint,NEW.amount_centimes);
+  -- Ledger off: RAS is evidence only. Nothing is required and net = paid, unless the user
+  -- declares a withholding (gross above the cash paid), which is then checked as usual.
   terms:=terms||jsonb_build_object('document_total',total,'operation',op,'direction',p.direction,'method',p.method,'paid_on',p.paid_on,
     'cash_exception',evidence->'cash_exception','exception_reference',evidence->'exception_reference','between_traders',evidence->'between_traders',
-    'enforce_art_193',coalesce(live,false));
-  history:=app._cgi_allocation_history(p,doc);
-  IF coalesce(live,false) AND (p.paid_on < (history->>'last_document_date')::date OR
-     (p.direction='out' AND p.method='cash' AND p.paid_on < (history->>'last_cash')::date) OR
-     (op='LISTED_SERVICE' AND p.paid_on < (history->>'last_service')::date)) THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
-  gross:=coalesce((evidence->>'gross_centimes')::bigint,NEW.amount_centimes);
+    'enforce_art_193',coalesce(live,false),'enforce_ras',coalesce(live,false) OR gross<>NEW.amount_centimes);
   IF gross>app._document_open(p.direction,doc) THEN RAISE EXCEPTION 'over_allocated'; END IF;
-  remaining:=app._cgi_remaining_lines(p.company_id,p.direction,doc,lines);
-  IF remaining IS NOT NULL THEN lines:=remaining; history:=history||jsonb_build_object('previous',0); END IF;
-  result:=app._cgi_settlement(lines,terms,history,gross);
+  slot:=nextval('app.cgi_cash_order');
+  credit:=app._cgi_credit_lines(p.company_id,p.direction,doc,lines);
+  result:=app._cgi_replay(p,doc,slot,NEW.id,terms,lines,credit,gross);
   IF result->>'status'='BLOCKED' THEN RAISE EXCEPTION '%',result->'errors'->>0; END IF;
-  IF (result->>'net')::bigint<>NEW.amount_centimes THEN RAISE EXCEPTION 'net_settlement_mismatch'; END IF;
   cited:=nullif(btrim(evidence->>'certificate_ref'),'');
-  IF (result->>'ras')::bigint>0 AND cited IS NULL THEN RAISE EXCEPTION 'ras_certificate_required'; END IF;
   NEW.fiscal_evidence:=result||jsonb_build_object('terms',terms,'document_total',total,'certificate_ref',cited,
+    'source_lines',lines,'credit_lines',credit,'slot',slot,
     'applied_on',greatest(issued,p.paid_on),
     -- 0318 owns the rounded per-rate shares of a previously filed payment stream.
     -- An ordinary transfer against it has no statutory adjustment to substitute.
@@ -576,12 +642,9 @@ CREATE OR REPLACE FUNCTION app._record_payment(
       v_docs := v_docs || app._j_uuid(e, 'document_id');
       v_amounts := v_amounts || app._j_bigint(e, 'amount_centimes');
     END LOOP;
-    IF p_direction = 'in' THEN
-      PERFORM 1 FROM public.invoices i WHERE i.company_id = v_company AND i.id = ANY (v_docs) ORDER BY i.id FOR UPDATE;
-    ELSE
-      PERFORM 1 FROM public.supplier_invoices s WHERE s.company_id = v_company AND s.id = ANY (v_docs) ORDER BY s.id FOR UPDATE;
+    IF cardinality(v_docs)>0 OR (p_method='cash' AND p_direction='out' AND p_paid_on>=DATE '2026-01-01') THEN
+      PERFORM app._cgi_lock_document_months(v_company,p_partner_id,p_direction,p_paid_on,v_docs);
     END IF;
-
     v_status := CASE WHEN p_method IN ('cash', 'transfer') THEN 'cleared' ELSE 'recorded' END;
     v_seq := app.next_document_number(v_company, CASE p_direction WHEN 'in' THEN 'payment_in' ELSE 'payment_out' END,
                                       extract(year FROM p_paid_on)::integer);
@@ -821,19 +884,6 @@ CREATE OR REPLACE FUNCTION app._aging(p_direction text, p_as_of date)
     HAVING sum(l.total) <> 0 OR sum(l.pending) <> 0 OR sum(l.unalloc) <> 0 OR sum(l.credit) <> 0
      ORDER BY l.partner
   $$;
--- A manual release uses the accounting day of release; a dishonour already supplies
--- the bank's effective day. Keep the date in the immutable allocation's release.
-CREATE OR REPLACE FUNCTION app.tg_cgi_release_day() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,app AS $$
-BEGIN
-  IF NEW.released_at IS NOT NULL AND OLD.fiscal_evidence IS NOT NULL AND NEW.released_on IS NULL THEN
-    NEW.released_on:=app._casablanca_day(NEW.released_at);
-  END IF;
-  RETURN NEW;
-END $$;
-ALTER FUNCTION app.tg_cgi_release_day() OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app.tg_cgi_release_day() FROM PUBLIC;
-DROP TRIGGER IF EXISTS cgi_release_day ON public.payment_allocations;
-CREATE TRIGGER cgi_release_day BEFORE UPDATE OF released_at ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_release_day();
 -- Share the cap lock with unallocated cash and expenses, including cancellations. The existing
 -- confirmed-row guard keeps expense evidence immutable. Historical expenses retain their old treatment.
 CREATE OR REPLACE FUNCTION app.tg_cgi_cash_lock() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
@@ -854,6 +904,7 @@ BEGIN
   ELSIF NEW.paid_from='cash' AND NEW.supplier_id IS NOT NULL AND NEW.expense_date>=DATE '2026-01-01' THEN
     PERFORM app._cgi_partner_lock(NEW.company_id,NEW.supplier_id,NEW.expense_date);
     IF NEW.status='confirmed' AND (TG_OP='INSERT' OR OLD.status<>'confirmed') THEN
+      NEW.cash_fiscal_order:=nextval('app.cgi_cash_order');
       SELECT * INTO settings FROM public.ledger_settings WHERE company_id=NEW.company_id FOR SHARE;
       IF coalesce(settings.live,false) AND NEW.expense_date>=settings.books_start
          AND NEW.total_centimes>0 AND NEW.vat_centimes IS NOT NULL THEN
@@ -862,16 +913,11 @@ BEGIN
         basis.supplier_id:=NEW.supplier_id;
         basis.id:=NEW.id;
         basis.paid_on:=NEW.expense_date;
-        basis.created_at:='infinity';
-        basis.cash_fiscal_order:=nextval('app.cgi_cash_order');
+        basis.cash_fiscal_order:=NEW.cash_fiscal_order;
         basis.direction:='out';
         basis.method:='cash';
-        history:=app._cgi_allocation_history(basis, NULL);
-        IF NEW.expense_date < (history->>'last_cash')::date THEN
-          RAISE EXCEPTION 'backdated_settlement';
-        END IF;
-        eligible:=least(NEW.total_centimes,greatest(0,500000-(history->>'cash_today')::bigint),
-                                           greatest(0,5000000-(history->>'cash_month')::bigint));
+        history:=app._cgi_cash_history(basis,0,basis.id);
+        eligible:=app._cgi_cash_eligible(NEW.total_centimes,history);
         recovered:=round(NEW.vat_centimes::numeric*eligible/NEW.total_centimes)::bigint;
         NEW.cash_fiscal_evidence:=jsonb_build_object('order',basis.cash_fiscal_order,'gross',NEW.total_centimes,'eligible',eligible,
           'recovered',recovered,'lost',NEW.vat_centimes-recovered,
@@ -885,6 +931,331 @@ DROP TRIGGER IF EXISTS cgi_payment_cash_lock ON public.payments;
 CREATE TRIGGER cgi_payment_cash_lock BEFORE INSERT OR UPDATE OF status ON public.payments FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_cash_lock();
 DROP TRIGGER IF EXISTS cgi_expense_cash_lock ON public.expenses;
 CREATE TRIGGER cgi_expense_cash_lock BEFORE INSERT OR UPDATE OF status ON public.expenses FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_cash_lock();
+-- Cash eligibility and statutory rates matter under either ledger setting. Live
+-- books also freeze monetary and line shares. A bank dishonour reports changes
+-- to those shares as well, even when they were originally recorded as evidence.
+DROP FUNCTION IF EXISTS app._cgi_result_changed(jsonb,jsonb,jsonb);
+CREATE OR REPLACE FUNCTION app._cgi_result_changed(frozen jsonb,prior jsonb,replayed jsonb,p_check_amounts boolean) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+  SELECT CASE WHEN replayed->>'status'='BLOCKED' THEN prior IS DISTINCT FROM replayed ELSE EXISTS (
+    SELECT FROM jsonb_each(replayed) v
+    WHERE (v.key IN ('eligible','ras_bp','ras_due_bp') OR
+           (p_check_amounts AND v.key IN ('net','vat','recovered','lost','excluded','reintegration_ht','ras','lines')))
+      AND frozen ? v.key AND frozen->v.key IS DISTINCT FROM v.value AND prior->v.key IS DISTINCT FROM v.value) END
+$$;
+ALTER FUNCTION app._cgi_result_changed(jsonb,jsonb,jsonb,boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_result_changed(jsonb,jsonb,jsonb,boolean) FROM PUBLIC;
+
+-- A preview without frozen source lines still has its signed invoice. Replay both
+-- histories from the same document, credit curve, gross amount and dated policy.
+CREATE OR REPLACE FUNCTION app._cgi_replay_frozen(p public.payments,a public.payment_allocations,
+  p_omit uuid DEFAULT NULL,p_void_payment uuid DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,app,public AS $$
+DECLARE
+  f jsonb:=a.fiscal_evidence; doc uuid:=coalesce(a.invoice_id,a.supplier_invoice_id);
+  lines jsonb:=f->'source_lines'; credit jsonb:=nullif(f->'credit_lines','null'::jsonb); tax bigint;
+BEGIN
+  IF lines IS NULL THEN
+    IF p.direction='out' THEN SELECT vat_centimes INTO tax FROM public.supplier_invoices WHERE (company_id,id)=(p.company_id,doc);
+    ELSE SELECT vat_centimes INTO tax FROM public.invoices WHERE (company_id,id)=(p.company_id,doc); END IF;
+    lines:=app._cgi_document_lines(p.company_id,p.direction,doc,(f->>'document_total')::bigint,coalesce(tax,0));
+    credit:=app._cgi_credit_lines(p.company_id,p.direction,doc,lines);
+  END IF;
+  RETURN app._cgi_replay(p,doc,coalesce((f->>'slot')::bigint,0),a.id,f->'terms',lines,credit,
+    (f->>'gross')::bigint,p_omit,p_void_payment);
+END $$;
+ALTER FUNCTION app._cgi_replay_frozen(public.payments,public.payment_allocations,uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_replay_frozen(public.payments,public.payment_allocations,uuid,uuid) FROM PUBLIC;
+
+-- The new row is now visible. Replay later installments against their original invoice
+-- and policy inputs. Signed results, line allocations, certificates and journals stay frozen.
+CREATE OR REPLACE FUNCTION app.tg_cgi_check_allocation() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE p public.payments; doc uuid:=coalesce(NEW.invoice_id,NEW.supplier_invoice_id);
+  f jsonb:=NEW.fiscal_evidence; new_slot bigint:=(f->>'slot')::bigint;
+  ledger_live boolean:=EXISTS (SELECT FROM public.ledger_settings s WHERE s.company_id=NEW.company_id AND s.live);
+  later record; frozen jsonb; calculated jsonb; prior jsonb;
+  old_day date; old_month date; new_month date; old_rate integer; due integer;
+BEGIN
+  SELECT * INTO STRICT p FROM public.payments WHERE (company_id,id)=(NEW.company_id,NEW.payment_id);
+  FOR later IN
+    SELECT q AS payment,a AS allocation,coalesce((a.fiscal_evidence->>'slot')::bigint,0) AS slot
+    FROM public.payment_allocations a JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+    WHERE a.company_id=p.company_id AND a.released_at IS NULL AND a.fiscal_evidence IS NOT NULL
+      AND ((p.direction='out' AND a.supplier_invoice_id=doc) OR (p.direction='in' AND a.invoice_id=doc))
+      AND (q.paid_on,q.number,coalesce((a.fiscal_evidence->>'slot')::bigint,0),a.id)>(p.paid_on,p.number,new_slot,NEW.id)
+    ORDER BY q.paid_on,q.number,slot,a.id
+  LOOP
+    frozen:=(later.allocation).fiscal_evidence;
+    calculated:=app._cgi_replay_frozen(later.payment,later.allocation);
+    IF app._cgi_result_changed(frozen,frozen,calculated,ledger_live) THEN
+      prior:=app._cgi_replay_frozen(later.payment,later.allocation,NEW.id);
+      IF app._cgi_result_changed(frozen,prior,calculated,ledger_live) THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
+    END IF;
+  END LOOP;
+
+  IF (f->>'service_registered')::boolean THEN
+    -- Moving a document's first registration may affect both its old and its new month.
+    SELECT min(q.paid_on) INTO old_day FROM public.payment_allocations a
+    JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+    WHERE a.company_id=p.company_id AND ((p.direction='out' AND a.supplier_invoice_id=doc) OR (p.direction='in' AND a.invoice_id=doc))
+      AND a.id<>NEW.id AND a.released_at IS NULL AND (a.fiscal_evidence->>'service_registered')::boolean;
+    IF old_day IS NULL OR p.paid_on<=old_day THEN
+      new_month:=date_trunc('month',p.paid_on)::date;
+      old_month:=date_trunc('month',old_day)::date;
+      FOR later IN
+        SELECT q AS payment,a.id,coalesce(a.invoice_id,a.supplier_invoice_id) AS doc,a.fiscal_evidence AS proof,
+          coalesce((a.fiscal_evidence->>'slot')::bigint,0) AS slot
+        FROM public.payments q JOIN public.payment_allocations a ON (a.company_id,a.payment_id)=(q.company_id,q.id)
+        WHERE q.company_id=p.company_id AND q.direction=p.direction AND
+          ((p.direction='out' AND q.supplier_id=p.supplier_id) OR (p.direction='in' AND q.customer_id=p.customer_id))
+          AND ((q.paid_on>=p.paid_on AND q.paid_on<new_month+interval '1 month')
+            OR (q.paid_on>=old_month AND q.paid_on<old_month+interval '1 month'))
+          AND (q.paid_on,q.number,coalesce((a.fiscal_evidence->>'slot')::bigint,0),a.id)>(p.paid_on,p.number,new_slot,NEW.id)
+          AND a.released_at IS NULL AND (a.fiscal_evidence->>'service_registered')::boolean
+          AND coalesce(a.invoice_id,a.supplier_invoice_id)<>doc AND (a.fiscal_evidence->>'document_total')::bigint<=500000
+        ORDER BY q.paid_on,q.number,slot,a.id
+      LOOP
+        due:=app._cgi_ras_rate(later.proof->'terms',(later.proof->>'document_total')::bigint,
+          app._cgi_service_basis(later.payment,later.doc,later.slot,later.id,(later.proof->>'document_total')::bigint),
+          (later.proof->>'arf_valid')::boolean);
+        old_rate:=CASE WHEN later.proof ? 'ras_due_bp' THEN (later.proof->>'ras_due_bp')::integer
+                       ELSE (later.proof->>'ras_bp')::integer END;
+        IF due IS DISTINCT FROM old_rate AND due IS DISTINCT FROM app._cgi_ras_rate(later.proof->'terms',
+          (later.proof->>'document_total')::bigint,app._cgi_service_basis(later.payment,later.doc,later.slot,later.id,
+          (later.proof->>'document_total')::bigint,NEW.id),(later.proof->>'arf_valid')::boolean) THEN
+          RAISE EXCEPTION 'backdated_settlement';
+        END IF;
+      END LOOP;
+    END IF;
+  END IF;
+  IF (f->>'net')::bigint<>NEW.amount_centimes THEN RAISE EXCEPTION 'net_settlement_mismatch'; END IF;
+  IF (f->>'ras')::bigint>0 AND f->>'certificate_ref' IS NULL THEN RAISE EXCEPTION 'ras_certificate_required'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS cgi_check_allocation ON public.payment_allocations;
+CREATE TRIGGER cgi_check_allocation AFTER INSERT ON public.payment_allocations FOR EACH ROW
+  WHEN (NEW.fiscal_evidence IS NOT NULL) EXECUTE FUNCTION app.tg_cgi_check_allocation();
+
+-- The old prefix is the current prefix less this operation's change in cash reserved.
+CREATE OR REPLACE FUNCTION app._cgi_cash_changed(gross bigint,frozen bigint,history jsonb,delta bigint,same_day boolean)
+RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,app AS $$
+  SELECT eligible<>frozen AND eligible<>app._cgi_cash_eligible(gross,jsonb_build_object(
+    'cash_today',(history->>'cash_today')::bigint-CASE WHEN same_day THEN delta ELSE 0 END,
+    'cash_month',(history->>'cash_month')::bigint-delta))
+  FROM (SELECT app._cgi_cash_eligible(gross,history) AS eligible) current_amount
+$$;
+ALTER FUNCTION app._cgi_cash_changed(bigint,bigint,jsonb,bigint,boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_cash_changed(bigint,bigint,jsonb,bigint,boolean) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION app._cgi_check_later_cash(p public.payments,delta bigint,
+  p_omit uuid DEFAULT NULL,p_void_payment uuid DEFAULT NULL) RETURNS void
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,app,public AS $$
+DECLARE candidate public.payments; later record; cash jsonb;
+BEGIN
+  IF delta=0 THEN RETURN; END IF;
+  FOR later IN
+    SELECT q AS payment,a.id,coalesce((a.fiscal_evidence->>'slot')::bigint,0) AS slot,
+           (a.fiscal_evidence->>'gross')::bigint AS gross,(a.fiscal_evidence->>'eligible')::bigint AS eligible
+    FROM public.payments q JOIN public.payment_allocations a ON (a.company_id,a.payment_id)=(q.company_id,q.id)
+    WHERE q.company_id=p.company_id AND q.direction='out' AND q.supplier_id=p.supplier_id AND q.method='cash'
+      AND q.paid_on>=p.paid_on AND q.paid_on<date_trunc('month',p.paid_on)+interval '1 month'
+      AND (q.paid_on,coalesce(q.cash_fiscal_order,0),q.id)>(p.paid_on,coalesce(p.cash_fiscal_order,0),p.id)
+      AND q.status NOT IN ('bounced','cancelled') AND a.released_at IS NULL AND (a.fiscal_evidence->>'cash_counted')::boolean
+    ORDER BY q.paid_on,q.cash_fiscal_order,slot,a.id
+  LOOP
+    cash:=app._cgi_cash_history(later.payment,later.slot,later.id,p_omit,p_void_payment);
+    IF app._cgi_cash_changed(later.gross,later.eligible,cash,delta,(later.payment).paid_on=p.paid_on) THEN
+      RAISE EXCEPTION 'backdated_settlement';
+    END IF;
+  END LOOP;
+  FOR later IN
+    SELECT e.* FROM public.expenses e WHERE e.company_id=p.company_id AND e.supplier_id=p.supplier_id
+      AND e.paid_from='cash' AND e.status='confirmed' AND e.cash_fiscal_evidence IS NOT NULL
+      AND e.expense_date>=p.paid_on AND e.expense_date<date_trunc('month',p.paid_on)+interval '1 month'
+      AND (e.expense_date,coalesce(e.cash_fiscal_order,(e.cash_fiscal_evidence->>'order')::bigint,0),e.id)>
+          (p.paid_on,coalesce(p.cash_fiscal_order,0),p.id)
+    ORDER BY e.expense_date,e.cash_fiscal_order,e.id
+  LOOP
+    candidate.company_id:=p.company_id; candidate.supplier_id:=p.supplier_id; candidate.id:=later.id;
+    candidate.paid_on:=later.expense_date;
+    candidate.cash_fiscal_order:=coalesce(later.cash_fiscal_order,(later.cash_fiscal_evidence->>'order')::bigint);
+    cash:=app._cgi_cash_history(candidate,0,candidate.id,p_omit,p_void_payment);
+    IF app._cgi_cash_changed(later.total_centimes,(later.cash_fiscal_evidence->>'eligible')::bigint,cash,delta,later.expense_date=p.paid_on) THEN
+      RAISE EXCEPTION 'backdated_settlement';
+    END IF;
+  END LOOP;
+END $$;
+ALTER FUNCTION app._cgi_check_later_cash(public.payments,bigint,uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_check_later_cash(public.payments,bigint,uuid,uuid) FROM PUBLIC;
+
+-- Validate cash at the end of the transaction: an inline documented exception may replace
+-- an advance's provisional reservation before the record operation returns.
+CREATE OR REPLACE FUNCTION app.tg_cgi_check_cash() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE p public.payments; delta bigint;
+BEGIN
+  IF TG_TABLE_NAME='expenses' THEN
+    IF TG_OP='UPDATE' AND OLD.status='confirmed' THEN RETURN NULL; END IF;
+    p.company_id:=NEW.company_id; p.supplier_id:=NEW.supplier_id; p.id:=NEW.id;
+    p.paid_on:=NEW.expense_date; p.cash_fiscal_order:=NEW.cash_fiscal_order; delta:=NEW.total_centimes;
+  ELSIF TG_TABLE_NAME='payment_allocations' THEN
+    SELECT * INTO STRICT p FROM public.payments WHERE (company_id,id)=(NEW.company_id,NEW.payment_id);
+    delta:=(CASE WHEN (NEW.fiscal_evidence->>'cash_counted')::boolean THEN (NEW.fiscal_evidence->>'gross')::bigint ELSE 0 END)-NEW.amount_centimes;
+  ELSE
+    p:=NEW;
+    SELECT p.amount_centimes+coalesce(sum(CASE WHEN (a.fiscal_evidence->>'cash_counted')::boolean
+        THEN (a.fiscal_evidence->>'gross')::bigint ELSE 0 END-a.amount_centimes),0)
+      INTO delta FROM public.payment_allocations a WHERE (a.company_id,a.payment_id)=(p.company_id,p.id)
+        AND a.released_at IS NULL AND a.fiscal_evidence IS NOT NULL;
+  END IF;
+  PERFORM app._cgi_check_later_cash(p,delta);
+  RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS cgi_cash_payment_result ON public.payments;
+CREATE CONSTRAINT TRIGGER cgi_cash_payment_result AFTER INSERT ON public.payments DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW.direction='out' AND NEW.method='cash' AND NEW.paid_on>=DATE '2026-01-01') EXECUTE FUNCTION app.tg_cgi_check_cash();
+DROP TRIGGER IF EXISTS cgi_cash_allocation_result ON public.payment_allocations;
+CREATE CONSTRAINT TRIGGER cgi_cash_allocation_result AFTER INSERT ON public.payment_allocations DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW.direction='out' AND NEW.fiscal_evidence->'terms'->>'method'='cash') EXECUTE FUNCTION app.tg_cgi_check_cash();
+DROP TRIGGER IF EXISTS cgi_cash_expense_result ON public.expenses;
+CREATE CONSTRAINT TRIGGER cgi_cash_expense_result AFTER INSERT OR UPDATE OF status ON public.expenses DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW.paid_from='cash' AND NEW.supplier_id IS NOT NULL AND NEW.status='confirmed' AND NEW.expense_date>=DATE '2026-01-01')
+  EXECUTE FUNCTION app.tg_cgi_check_cash();
+
+-- An accountant can read the warning on the affected payment even with the ledger off.
+-- Its links identify the exact allocation and bank event independently of the note text.
+DO $install$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.record_notes'::regclass
+                 AND attname='cgi_recheck_allocation_id' AND NOT attisdropped) THEN
+    ALTER TABLE public.record_notes ADD COLUMN cgi_recheck_allocation_id uuid, ADD COLUMN cgi_bounced_payment_id uuid,
+      ADD FOREIGN KEY (company_id,cgi_recheck_allocation_id) REFERENCES public.payment_allocations(company_id,id) NOT VALID,
+      ADD FOREIGN KEY (company_id,cgi_bounced_payment_id) REFERENCES public.payments(company_id,id) NOT VALID;
+  END IF;
+END
+$install$;
+CREATE UNIQUE INDEX IF NOT EXISTS record_notes_cgi_bounce ON public.record_notes(company_id,cgi_recheck_allocation_id,cgi_bounced_payment_id)
+  WHERE cgi_recheck_allocation_id IS NOT NULL;
+
+-- Compare the history before and after omitting one allocation (manual release) or
+-- the entire instrument (bounce/cancellation). Sibling allocations disappear together.
+CREATE OR REPLACE FUNCTION app._cgi_check_release(p public.payments,p_allocation uuid,p_bounce_on date) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog,app,public AS $$
+DECLARE
+  docs uuid[]; void_payment uuid:=CASE WHEN p_allocation IS NULL THEN p.id END;
+  later record; frozen jsonb; prior jsonb; replayed jsonb; delta bigint; check_amounts boolean;
+BEGIN
+  SELECT array_agg(DISTINCT coalesce(a.invoice_id,a.supplier_invoice_id)) INTO docs
+    FROM public.payment_allocations a WHERE (a.company_id,a.payment_id)=(p.company_id,p.id)
+      AND a.released_at IS NULL AND (p_allocation IS NULL OR a.id=p_allocation);
+  PERFORM app._cgi_lock_document_months(p.company_id,coalesce(p.supplier_id,p.customer_id),p.direction,p.paid_on,docs);
+
+  IF p.direction='out' AND p.method='cash' THEN
+    -- A manual release restores net cash to the advance. Cancelling also removes its reservation.
+    SELECT coalesce(sum(CASE WHEN a.fiscal_evidence IS NULL THEN 0
+        WHEN (a.fiscal_evidence->>'cash_counted')::boolean THEN (a.fiscal_evidence->>'gross')::bigint-a.amount_centimes
+        ELSE -a.amount_centimes END),0) INTO delta
+      FROM public.payment_allocations a WHERE (a.company_id,a.payment_id)=(p.company_id,p.id) AND a.released_at IS NULL
+        AND (p_allocation IS NULL OR a.id=p_allocation);
+    delta:=-delta-CASE WHEN void_payment IS NOT NULL THEN p.amount_centimes ELSE 0 END;
+    PERFORM app._cgi_check_later_cash(p,delta,p_allocation,void_payment);
+  END IF;
+  IF docs IS NULL THEN RETURN; END IF;
+  check_amounts:=p_bounce_on IS NOT NULL OR coalesce((
+    SELECT s.live FROM public.ledger_settings s WHERE s.company_id=p.company_id FOR SHARE
+  ),false);
+
+  FOR later IN
+    WITH service_months AS (
+      SELECT DISTINCT date_trunc('month',q.paid_on)::date AS month FROM public.payment_allocations a
+        JOIN public.payments q ON (q.company_id,q.id)=(a.company_id,a.payment_id)
+       WHERE a.company_id=p.company_id AND q.paid_on>=p.paid_on AND a.released_at IS NULL
+         AND coalesce(a.invoice_id,a.supplier_invoice_id)=ANY(docs) AND (a.fiscal_evidence->>'service_registered')::boolean
+    )
+    SELECT q AS payment,a AS allocation FROM public.payments q
+      JOIN public.payment_allocations a ON (a.company_id,a.payment_id)=(q.company_id,q.id)
+      WHERE q.company_id=p.company_id AND q.direction=p.direction AND q.paid_on>=p.paid_on
+        AND ((p.direction='out' AND q.supplier_id=p.supplier_id) OR (p.direction='in' AND q.customer_id=p.customer_id))
+        AND q.id IS DISTINCT FROM void_payment AND a.id IS DISTINCT FROM p_allocation
+        AND a.released_at IS NULL AND a.fiscal_evidence IS NOT NULL AND (
+          coalesce(a.invoice_id,a.supplier_invoice_id)=ANY(docs)
+          OR (q.id=p.id AND p.method='cash')
+          OR ((a.fiscal_evidence->>'service_registered')::boolean AND (a.fiscal_evidence->>'document_total')::bigint<=500000
+              AND date_trunc('month',q.paid_on)::date IN (SELECT month FROM service_months)))
+  LOOP
+    frozen:=(later.allocation).fiscal_evidence;
+    replayed:=app._cgi_replay_frozen(later.payment,later.allocation,p_allocation,void_payment);
+    IF app._cgi_result_changed(frozen,frozen,replayed,check_amounts) THEN
+      prior:=app._cgi_replay_frozen(later.payment,later.allocation);
+      IF app._cgi_result_changed(frozen,prior,replayed,check_amounts) THEN
+        IF p_bounce_on IS NULL THEN RAISE EXCEPTION 'backdated_settlement'; END IF;
+        INSERT INTO public.record_notes(company_id,record_type,record_id,kind,author_user_id,body,cgi_recheck_allocation_id,cgi_bounced_payment_id)
+          VALUES (p.company_id,'payment',(later.payment).id,'note',app.current_user_id(),
+            format('Règlement à recalculer après le rejet %s %s le %s. Lettrage %s.',
+              CASE p.method WHEN 'lcn' THEN 'de l''effet' ELSE 'du chèque' END,
+              left(p.instrument_number,200),p_bounce_on,(later.allocation).id),(later.allocation).id,p.id);
+      END IF;
+    END IF;
+  END LOOP;
+END $$;
+ALTER FUNCTION app._cgi_check_release(public.payments,uuid,date) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_check_release(public.payments,uuid,date) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION app.tg_cgi_void_payment() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,app AS $$
+BEGIN
+  PERFORM app._cgi_check_release(OLD,NULL,CASE WHEN NEW.method IN ('cheque','lcn') AND NEW.status='bounced' THEN NEW.status_changed_on END);
+  RETURN NEW;
+END $$;
+ALTER FUNCTION app.tg_cgi_void_payment() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_cgi_void_payment() FROM PUBLIC;
+-- This runs before cgi_payment_cash_lock takes the original payment month's lock.
+DROP TRIGGER IF EXISTS cgi_check_payment_release ON public.payments;
+CREATE TRIGGER cgi_check_payment_release BEFORE UPDATE OF status ON public.payments FOR EACH ROW
+  WHEN (NEW.status IN ('bounced','cancelled') AND OLD.status IS DISTINCT FROM NEW.status) EXECUTE FUNCTION app.tg_cgi_void_payment();
+
+-- Take the document and months before locking the allocation row. A concurrent
+-- dishonour may need a foreign-key reference to this allocation for its review note.
+CREATE OR REPLACE FUNCTION app.release_allocation(p_allocation_id uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE a public.payment_allocations; p public.payments;
+BEGIN
+  SELECT * INTO a FROM public.payment_allocations WHERE company_id=app.current_company_id() AND id=p_allocation_id;
+  IF NOT FOUND THEN
+    IF NOT (app.has_permission('payments.record') OR app.has_permission('supplier_payments.record')) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  p:=app._payment_for(a.payment_id);
+  PERFORM app._cgi_lock_document_months(p.company_id,coalesce(p.supplier_id,p.customer_id),p.direction,p.paid_on,
+    ARRAY[coalesce(a.invoice_id,a.supplier_invoice_id)]);
+  UPDATE public.payment_allocations SET released_at=now(),released_by=app.current_user_id()
+    WHERE company_id=p.company_id AND id=a.id AND released_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'already_decided'; END IF;
+END $$;
+
+-- A manual release uses the accounting day of release; a dishonour already supplies
+-- the bank's effective day. Keep the date in the immutable allocation's release.
+CREATE OR REPLACE FUNCTION app.tg_cgi_release_day() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,app AS $$
+DECLARE p public.payments;
+BEGIN
+  IF OLD.released_at IS NULL AND NEW.released_at IS NOT NULL THEN
+    SELECT * INTO STRICT p FROM public.payments WHERE (company_id,id)=(OLD.company_id,OLD.payment_id);
+    IF p.status NOT IN ('bounced','cancelled') THEN
+      PERFORM app._cgi_check_release(p,OLD.id,NULL);
+    END IF;
+    IF OLD.fiscal_evidence IS NOT NULL THEN
+      NEW.released_on:=coalesce(NEW.released_on,app._casablanca_day(NEW.released_at));
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+ALTER FUNCTION app.tg_cgi_release_day() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_cgi_release_day() FROM PUBLIC;
+DROP TRIGGER IF EXISTS cgi_release_day ON public.payment_allocations;
+CREATE TRIGGER cgi_release_day BEFORE UPDATE OF released_at ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION app.tg_cgi_release_day();
+
 ALTER FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.set_cgi_party(text,uuid,app.cgi_party_kind,boolean,bigint,date) TO app_user;
@@ -902,5 +1273,26 @@ ALTER FUNCTION app.tg_cgi_allocation() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.tg_cgi_allocation() FROM PUBLIC;
 ALTER FUNCTION app._cgi_partner_lock(uuid,uuid,date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._cgi_partner_lock(uuid,uuid,date) FROM PUBLIC;
-ALTER FUNCTION app._cgi_allocation_history(public.payments,uuid) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._cgi_allocation_history(public.payments,uuid) FROM PUBLIC;
+DROP FUNCTION IF EXISTS app._cgi_cash_frozen_later(public.payments);
+DROP FUNCTION IF EXISTS app._cgi_allocation_history(public.payments,uuid);
+DROP FUNCTION IF EXISTS app._cgi_remaining_lines(uuid,text,uuid,jsonb);
+ALTER FUNCTION app._cgi_lock_document_months(uuid,uuid,text,date,uuid[]) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_lock_document_months(uuid,uuid,text,date,uuid[]) FROM PUBLIC;
+ALTER FUNCTION app._cgi_cash_history(public.payments,bigint,uuid,uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_cash_history(public.payments,bigint,uuid,uuid,uuid) FROM PUBLIC;
+ALTER FUNCTION app._cgi_service_basis(public.payments,uuid,bigint,uuid,bigint,uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_service_basis(public.payments,uuid,bigint,uuid,bigint,uuid,uuid) FROM PUBLIC;
+ALTER FUNCTION app._cgi_allocation_history(public.payments,uuid,bigint,uuid,uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_allocation_history(public.payments,uuid,bigint,uuid,uuid,uuid) FROM PUBLIC;
+ALTER FUNCTION app._cgi_document_lines(uuid,text,uuid,bigint,bigint) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_document_lines(uuid,text,uuid,bigint,bigint) FROM PUBLIC;
+ALTER FUNCTION app._cgi_credit_lines(uuid,text,uuid,jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_credit_lines(uuid,text,uuid,jsonb) FROM PUBLIC;
+ALTER FUNCTION app._cgi_unpaid_lines(public.payments,uuid,bigint,uuid,jsonb,jsonb,uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_unpaid_lines(public.payments,uuid,bigint,uuid,jsonb,jsonb,uuid,uuid) FROM PUBLIC;
+ALTER FUNCTION app._cgi_replay(public.payments,uuid,bigint,uuid,jsonb,jsonb,jsonb,bigint,uuid,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_replay(public.payments,uuid,bigint,uuid,jsonb,jsonb,jsonb,bigint,uuid,uuid) FROM PUBLIC;
+ALTER FUNCTION app.tg_cgi_check_allocation() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_cgi_check_allocation() FROM PUBLIC;
+ALTER FUNCTION app.tg_cgi_check_cash() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_cgi_check_cash() FROM PUBLIC;

@@ -42,12 +42,13 @@ export interface ImportLimits {
   requestTimeoutMs: number;
 }
 
-/** The plan's numbers (Ali, 2026-11-18). Never exceeded. */
+/** The plan's numbers (Ali, 2026-11-18; window moved to the morning 2026-11-23). Never exceeded. */
 export const CEILINGS: Readonly<ImportLimits> = Object.freeze({
   minIntervalMs: 10_000,
   maxRequests: 300,
-  windowStartHour: 1,
-  windowEndHour: 5,
+  // The portal is open 07:30-24:00 only (portal notice, Ali 2026-11-23): mornings, 08:00-12:00 Casablanca.
+  windowStartHour: 8,
+  windowEndHour: 12,
   maxListPages: 20,
   unreadableRatio: 0.2,
   rawKeepDays: 30,

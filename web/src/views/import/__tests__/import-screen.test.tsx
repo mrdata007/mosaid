@@ -63,13 +63,14 @@ beforeEach(() => localStorage.clear());
 
 describe('the gear of an importable list', () => {
   it('data.import + partners.edit: Importer and Imports récents; Importer opens the screen with a new job id', async () => {
-    const { user, router } = renderAt('/a/contacts/contacts?view=list');
+    const { user, router, calls } = renderAt('/a/contacts/contacts?view=list');
     await user.click(await screen.findByRole('button', { name: 'Importer et imports récents' }));
     expect(screen.getByRole('menuitem', { name: 'Imports récents' })).toBeInTheDocument();
     await user.click(screen.getByRole('menuitem', { name: 'Importer des enregistrements' }));
     await waitFor(() => expect(router.state.location.search).toMatch(/^\?view=list&import=[0-9a-f-]{36}$/), { timeout: 8000 });
     expect(await screen.findByRole('heading', { name: 'Importer : Clients' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Télécharger le modèle' })).toBeInTheDocument();
+    expect(calls('imports.get')).toHaveLength(0);
     expect(screen.getByText(/5 Mo au plus, 5 000 lignes au plus/)).toBeInTheDocument();
     // the breadcrumb goes back to the list with its view
     await user.click(within(document.querySelector('.o-breadcrumbs') as HTMLElement).getAllByRole('link')[0]!);

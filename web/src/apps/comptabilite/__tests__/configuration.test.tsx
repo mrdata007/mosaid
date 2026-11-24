@@ -1,7 +1,7 @@
 // W3 Configuration: the owner switches (Facturation en service, the invoice number format: owner only, PIN ops,
 // format first, its refusals in plain words), everybody else sees them disabled; VAT rates read only; Taxes list
 // (company.edit: Nouveau / Modifier with vat.save_rate behind the PIN; read only without it).
-import { companySetInvoiceNumberFormat, mePermissions, vatRates, vatSaveRate } from '@erp/contract';
+import { companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, mePermissions, vatRates, vatSaveRate, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -14,7 +14,7 @@ import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { ListView } from '../../../views/list/ListView';
 import { SettingsPage } from '../../../views/settings/SettingsPage';
-import { companyServer } from '../../fixtures';
+import { companyServer, DEMO_COMPANY_ID } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { taxesServer, type DemoVatRate } from '../fixtures';
 import { parseRatePercent } from '../taxes.dialogs';
@@ -24,13 +24,23 @@ const VIEWS: ViewRenderers = {
   settings: (p) => (p.action.settings ? <SettingsPage def={p.action.settings} /> : null),
 };
 
-function renderAt(path: string, opts: { isOwner?: boolean; live?: boolean; first?: FixtureEntry[]; permissions?: string[]; rates?: DemoVatRate[] } = {}) {
+function renderAt(
+  path: string,
+  opts: {
+    isOwner?: boolean;
+    live?: boolean;
+    invoicingStatus?: OpOutput<typeof meCompany>['invoicingStatus'];
+    first?: FixtureEntry[];
+    permissions?: string[];
+    rates?: DemoVatRate[];
+  } = {},
+) {
   const taxes = taxesServer({ rates: opts.rates });
   const transport = fixtureTransport(
     [
       ...(opts.first ?? []),
       fixture(mePermissions, opts.permissions ?? ['sales.view', 'company.edit']),
-      ...companyServer({ isOwner: opts.isOwner ?? true, invoicingLive: opts.live ?? false }),
+      ...companyServer({ isOwner: opts.isOwner ?? true, invoicingLive: opts.live ?? false, invoicingStatus: opts.invoicingStatus }),
       ...salesServer().entries.filter((e) => e.op.name !== vatRates.name),
       ...taxes.entries,
     ],
@@ -101,6 +111,54 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     expect(screen.queryByRole('textbox', { name: 'Format du numéro de facture' })).toBeNull();
     expect(screen.getByText('{kind_prefix}-{year}-{number:0000}')).toBeInTheDocument();
     expect(screen.getAllByText('Seul le propriétaire peut changer ce réglage.')).toHaveLength(2);
+  });
+
+  it('BUG-018: blocked while company_legal check is waiting — checkbox stays off & disabled, explains why and links to the Vérification card', async () => {
+    const checkId = '00000000-0000-4000-8000-00000000c009';
+    renderAt('/a/comptabilite/parametres', {
+      permissions: ['sales.view', 'company.edit', 'text.check'],
+      invoicingStatus: {
+        mentionsRulesUnverified: true,
+        missingSellerFields: [],
+        legalCheckStatus: 'waiting',
+        waitingCheckId: checkId,
+      },
+    });
+    const box = await screen.findByRole('checkbox', { name: 'Facturation en service' });
+    expect(box).toBeDisabled();
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/attendent encore l'approbation dans Vérification/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Ouvrir la fiche dans Vérification' });
+    expect(link).toHaveAttribute('href', `/a/verification/attente?type=company_legal&c=${checkId}`);
+  });
+
+  it('BUG-018: blocked when company legal details are missing — links to the company legal sheet', async () => {
+    renderAt('/a/comptabilite/parametres', {
+      permissions: ['sales.view', 'company.edit'],
+      invoicingStatus: {
+        mentionsRulesUnverified: false,
+        missingSellerFields: ['ice'],
+        legalCheckStatus: 'none',
+        waitingCheckId: null,
+      },
+    });
+    const box = await screen.findByRole('checkbox', { name: 'Facturation en service' });
+    expect(box).toBeDisabled();
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/complétez les informations légales/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche de la société' })).toHaveAttribute('href', `/a/parametres/societes/${DEMO_COMPANY_ID}`);
+  });
+
+  it('BUG-018: if set_invoicing_live is refused by the server (409 mentions_unverified), the checkbox snaps back to unchecked', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres', {
+      first: [failure(companySetInvoicingLive, 409, 'mentions_unverified')],
+    });
+    const box = await screen.findByRole('checkbox', { name: 'Facturation en service' });
+    await user.click(box);
+    expect(box).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/une mention obligatoire de la société n'est pas encore vérifiée/)).toBeInTheDocument();
+    expect(box).not.toBeChecked();
   });
 });
 

@@ -96,6 +96,7 @@ export const DB_CODES = [
   'code_taken',
   // 0145: "Nouveau devis" on a CRM card without a customer (409)
   'customer_required',
+  'no_default_location',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
@@ -170,6 +171,7 @@ export const DB_CODES = [
   'last_owner',
   'mentions_unverified',
   'missing_mentions',
+  'opening_not_issued',
   // 0133: decomptes.create_invoice, a negative instalment at a VAT rate (credit note path = Left) (409)
   'negative_instalment',
   'no_conversion',

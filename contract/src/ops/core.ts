@@ -1,7 +1,7 @@
 // Who am I: the permission codes (the app picks its mode from them) and the company flags.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Ok } from './common.js';
+import { Id, Ok } from './common.js';
 import { legalIdSchema } from '../legal-ids.js';
 
 export const mePermissions = defineOp({
@@ -9,6 +9,13 @@ export const mePermissions = defineOp({
   input: z.strictObject({}),
   output: z.array(z.string()),
   shop: true,
+});
+
+export const CompanyInvoicingStatus = z.strictObject({
+  mentionsRulesUnverified: z.boolean(),
+  missingSellerFields: z.array(z.string()),
+  legalCheckStatus: z.enum(['none', 'waiting', 'approved', 'rejected', 'superseded']),
+  waitingCheckId: Id.nullable(),
 });
 
 export const meCompany = defineOp({
@@ -27,6 +34,8 @@ export const meCompany = defineOp({
     isOwner: z.boolean(),
     /** 0175: the construction pack (Chantiers, Pointage, site stores, Marchés) is on. */
     constructionPack: z.boolean(),
+    /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
+    invoicingStatus: CompanyInvoicingStatus.optional(),
   }),
   shop: true,
 });

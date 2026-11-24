@@ -7,6 +7,7 @@ import { fileKey, resetPending, uploadPhoto, withEvent } from '../events';
 import { photoUploadRoute } from '../fixtures';
 import {
   countMarks,
+  dayLabel,
   daysInput,
   faces,
   formatMinutes,
@@ -175,6 +176,11 @@ describe('photos and identity', () => {
 });
 
 describe('months and minutes', () => {
+  it('shows the Arabic weekday and month and keeps the numeric date in reading order', () => {
+    expect(dayLabel('2026-11-18', 'ar')).toBe('الأربعاء \u206618/11\u2069');
+    expect(monthLabel({ year: 2026, month: 11 }, 'ar')).toBe('نونبر 2026');
+  });
+
   it('parse, shift, label', () => {
     expect(parseMonth('2026-02', NOW)).toEqual({ year: 2026, month: 2 });
     expect(parseMonth('2026-13', NOW)).toEqual({ year: 2026, month: 11 });

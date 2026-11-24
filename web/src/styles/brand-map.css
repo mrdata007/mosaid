@@ -99,7 +99,7 @@
   --o-color-lock-badge-text: #374151; /* provisional */
 
   /* ---- plan strips and offers (Mosaid-only, plan 4b): read from the J01 screenshots, never measured ---- */
-  --o-color-plan-trial-bg: #a06c3a; /* provisional: J01-06 trial box (gold, sampled from the JPEG) */
+  --o-color-plan-trial-bg: #895928; /* White text on the trial banner passes WCAG AA. */
   --o-color-plan-trial-text: #ffffff; /* provisional */
   --o-color-plan-read-only-bg: #8d2122; /* provisional: J01b-38 red box (sampled from the JPEG) */
   --o-color-plan-read-only-text: #ffffff; /* provisional */
