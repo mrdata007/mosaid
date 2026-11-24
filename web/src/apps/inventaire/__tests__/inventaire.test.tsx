@@ -60,7 +60,7 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
 /** A client on the fixture server alone (the pure write helpers). */
 function clientOn(first: FixtureEntry[] = [], opts?: InventaireOptions) {
   const inv = inventaireServer(opts);
-  const transport = fixtureTransport([...first, ...inv.entries]);
+  const transport = fixtureTransport([...first, fixture(mePermissions, STOREKEEPER), ...inv.entries]);
   return { client: createClient(transport), inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
@@ -630,8 +630,31 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     d.lines = [{ ...d.lines[0]!, key: 'price', item: { value: invItemId(1), label: 'Carreau' }, qty: '1', unitId: null,
       description: null, batchNumber: null, expiryDate: null, expiryText: '', poLineId: null, lineTotalCentimes: null, vatCentimes: null, lineTotalText: '120', vatText: '20' }];
     await expect(saveReceipt(client, d, null)).rejects.toMatchObject({ status: 403 });
+    const drafter = clientOn([fixture(mePermissions, ['purchases.draft'])]);
+    await expect(saveReceipt(drafter.client, d, null)).rejects.toMatchObject({ status: 403 });
+    expect(drafter.calls(receiptsDraft.name)).toHaveLength(0);
     expect(d.lines[0]!.lineTotalText).toBe('120');
     expect(calls('receipts.update')[0]!.input).toMatchObject({ header: { locationId: d.location }, lines: [{ lineTotalCentimes: 12000 }] });
+  });
+
+  it('shows the refusal and keeps a drafter’s depot and price in the open form', async () => {
+    const { user, calls, router } = renderAt('/a/inventaire/receptions/new', {
+      permissions: STOREKEEPER.filter((p) => p !== 'purchases.manage'),
+    });
+    const depot = await screen.findByRole('combobox', { name: /Emplacement/ });
+    await user.selectOptions(depot, await within(depot).findByRole('option', { name: /Ain Sebaâ/ }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '1');
+    const price = screen.getByRole('textbox', { name: 'Montant TTC 1' });
+    await user.type(price, '120');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByText(/La modification du dépôt ou du prix/)).toBeInTheDocument();
+    expect(depot).toHaveValue(locId(2));
+    expect(price).toHaveValue('120');
+    expect(router.state.location.pathname).toBe('/a/inventaire/receptions/new');
+    expect(calls(receiptsDraft.name)).toHaveLength(0);
   });
 
   it('new standalone receipt renders editable destination store and Montant TTC column before saving (BUG-010, BUG-036)', async () => {

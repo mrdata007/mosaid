@@ -7,10 +7,11 @@
 // receipts.update (purchases.manage); Valider = receipts.post and Annuler = receipts.cancel (purchases.post, PIN:
 // stock moves). Event ids by the rule of events.ts (renewed only after a refusal that wrote nothing; never on
 // invalid_event). Columns without data in receipts.list (De, Vers, Document d'origine) are replica stubs (gaps).
-import { itemsList, locationsList, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, unitsList, type OpOutput } from '@erp/contract';
+import { itemsList, locationsList, mePermissions, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, unitsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { ApiClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
@@ -269,6 +270,12 @@ export function receiptCreateEvent(seed: string): StockEvent {
 
 export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Receipt | null): Promise<string> {
   if (!rec) {
+    const priced = d.lines.some((l) => resolvedPrices(l).lineTotalCentimes !== null);
+    const customLocation = d.location !== DEFAULT_LOCATION;
+    // The basic draft cannot carry either field. Check before creating a partial receipt.
+    if ((priced || customLocation) && !(await client.callOp(mePermissions, {})).includes('purchases.manage')) {
+      throw new ApiFailure(403, 'forbidden_role');
+    }
     const event = receiptCreateEvent(d.seed);
     let id: string;
     try {
@@ -277,8 +284,6 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
       event.afterFailure(stockRefusal(e));
       throw e;
     }
-    const priced = d.lines.some((l) => resolvedPrices(l).lineTotalCentimes !== null);
-    const customLocation = d.location !== DEFAULT_LOCATION;
     if (priced || customLocation) {
       const lines = updateReceiptLines(d.lines);
       const header = customLocation ? { locationId: d.location } : {};
@@ -408,7 +413,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   toDraft: (r) => receiptDraft(r),
   validate: (d) => validateReceipt(d),
   save: saveReceipt,
-  saveErrorKeys: { already_decided: 'inventaire:errors.already_decided', invalid_event: 'inventaire:errors.invalid_event' },
+  saveErrorKeys: { forbidden_role: k('draftRefused'), already_decided: 'inventaire:errors.already_decided', invalid_event: 'inventaire:errors.invalid_event' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [

@@ -143,6 +143,7 @@
     }
   },
   "receipts": {
+    "draftRefused": "Enregistrement refusé. La modification du dépôt ou du prix nécessite le droit de gérer les achats. Votre saisie est conservée.",
     "columns": {
       "supplierRef": "Référence fournisseur"
     },

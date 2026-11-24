@@ -4,8 +4,8 @@
 --
 -- 1. Every new company gets a default warehouse ("Entrepôt principal", is_default = true) and a
 --    scrap location ("Rebut", kind = 'damaged') via an AFTER INSERT trigger on public.companies
---    (same pattern as 0217_vat_rates_seed.sql). Backfills existing companies that have none,
---    idempotently (ON CONFLICT DO NOTHING; companies that already have them are untouched).
+--    (same pattern as 0217_vat_rates_seed.sql). Existing warehouses are promoted in place,
+--    preferring one holding stock. An archived scrap location is reactivated.
 -- 2. app._create_delivery_note, app.draft_receipt, app.update_receipt_draft, and app._post_receipt:
 --    resolve the active default warehouse; if none exists, raise 'no_default_location' instead of
 --    'invalid_event'; update_receipt_draft with location_id = null keeps/resolves the active default
