@@ -925,3 +925,72 @@ it('allows a backdated service that leaves the rate unchanged after an independe
   await record(c, 'out', extra, 120000, {}, null, randomUUID(), september(10));
   expect(await evidence(frozen)).toMatchObject({ ras_due_bp: 10000, ras: 40000 });
 });
+
+const release = (c: InvoicingCo, allocation: string) =>
+  owner(c, "SELECT app.release_allocation_once($1,'out',$2)", [randomUUID(), allocation]);
+
+it.each([false, true])('protects frozen VAT when an exempt advance is released (ledger live %s)', async live => {
+  const day = september(3);
+  const { c, box } = await company(live);
+  const a = await bill(c, 'GOODS', 600000, 100000, day);
+  const b = await bill(c, 'GOODS', 600000, 100000, day);
+  const d = await bill(c, 'GOODS', 600000, 100000, day);
+  const p1 = await advance(c, box, 500000, day);
+  const [exempt] = await allocateNoted(c, 'out', p1, a, 500000,
+    { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7', between_traders: false });
+  const p2 = await record(c, 'out', b, 500000, {}, box, randomUUID(), day);
+  expect(await fact(p2)).toMatchObject({ recovered: 83333, lost: 0 });
+
+  // In date order the unexempted advance consumes the allowance before P2.
+  const control = await company(live);
+  const first = await bill(control.c);
+  const second = await bill(control.c);
+  await record(control.c, 'out', first, 500000, {}, control.box, randomUUID(), day);
+  const after = await record(control.c, 'out', second, 500000, {}, control.box, randomUUID(), day);
+  expect(await fact(after)).toMatchObject({ recovered: 0, lost: 83333 });
+
+  await expect(release(c, exempt!.id).then(async () => {
+    const [replacement] = await allocateNoted(c, 'out', p1, d, 500000);
+    return admin(`SELECT (fiscal_evidence->>'recovered')::int AS recovered,
+      (fiscal_evidence->>'lost')::int AS lost FROM payment_allocations WHERE id=$1 OR payment_id=$2`, [replacement!.id, p2]);
+  })).rejects.toThrow('backdated_settlement');
+  expect(await admin('SELECT released_at FROM payment_allocations WHERE id=$1', [exempt!.id])).toEqual([{ released_at: null }]);
+  expect(await fact(p2)).toMatchObject({ recovered: 83333, lost: 0 });
+  if (live) await expectLedgerClean(db, c.as('owner'));
+});
+
+async function augustService(c: InvoicingCo, method: 'transfer' | 'cheque') {
+  await individualSupplier(c);
+  const big = await bill(c, 'LISTED_SERVICE', 4800000, 800000, '2026-08-30');
+  const small = await bill(c, 'LISTED_SERVICE', 240000, 40000);
+  const [august] = await owner<{ id: string }>(c,
+    "SELECT app.record_supplier_payment_once($1,$2,$3,100000,'2026-08-30',$4,NULL,$5) AS id",
+    [randomUUID(), c.p.supplier, method, method === 'cheque' ? '{"number":"CH-AOUT"}' : '{}',
+      JSON.stringify([{ document_id: big, amount_centimes: 100000, fiscal: { gross_centimes: 120000, certificate_ref: 'RAS-AOUT' } }])]);
+  await withCertificate(c, big, 120000, 100000, 5);
+  return { august: august!.id, small };
+}
+
+const serviceResult = (payment: string) => admin(`SELECT (fiscal_evidence->>'service_basis')::int AS basis,
+  (fiscal_evidence->>'ras_due_bp')::int AS rate, (fiscal_evidence->>'ras')::int AS ras
+  FROM payment_allocations WHERE payment_id=$1`, [payment]);
+
+it('protects frozen RAS when releasing August would register a MAD 48,000 service in September', async () => {
+  const { c } = await company(true, '2026-08-01');
+  const { august, small } = await augustService(c, 'transfer');
+  const later = await record(c, 'out', small, 240000, {}, null, randomUUID(), september(20));
+  const frozen = [{ basis: 240000, rate: 0, ras: 0 }];
+  expect(await serviceResult(later)).toEqual(frozen);
+
+  const control = await company(true, '2026-08-01');
+  const other = await augustService(control.c, 'transfer');
+  await release(control.c, (await fact(other.august)).id);
+  const taxed = await withCertificate(control.c, other.small, 240000, 200000, 20);
+  expect(await serviceResult(taxed)).toEqual([{ basis: 5040000, rate: 10000, ras: 40000 }]);
+
+  const allocation = (await fact(august)).id;
+  await expect(release(c, allocation).then(() => serviceResult(later))).rejects.toThrow('backdated_settlement');
+  expect(await serviceResult(later)).toEqual(frozen);
+  expect(await admin('SELECT released_at FROM payment_allocations WHERE id=$1', [allocation])).toEqual([{ released_at: null }]);
+  await expectLedgerClean(db, c.as('owner'));
+});
