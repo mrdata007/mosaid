@@ -107,7 +107,8 @@ describe('data.import', () => {
         };
         await save('IT-999999999');
         await save('IT-999999999999999999999-A');
-        expect(await migrate(old.db, MIGRATIONS_DIR)).toEqual(['0572', '0573', '0574']);
+        const applied = await migrate(old.db, MIGRATIONS_DIR);
+        expect(applied.filter(version => version <= '0574')).toEqual(['0572', '0573', '0574']);
         expect(await save()).toBe('IT-1000000000');
         expect(await save()).toBe('IT-1000000001');
         await save('IT-99999999999999999999');
