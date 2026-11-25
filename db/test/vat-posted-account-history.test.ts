@@ -15,7 +15,7 @@ it.each(['charge only', 'shared VAT account', 'dual filed classes'] as const)(
   const dir = mkdtempSync(join(tmpdir(), 'posted-vat-account-'));
   let database: TestDb | undefined;
   try {
-    for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && (name < '0331' || name >= '0400'))) {
+    for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== '0331_vat_posted_account_history.sql')) {
       copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
     }
     const db = database = await createTestDb(dir);
