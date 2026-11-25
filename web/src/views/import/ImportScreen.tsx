@@ -195,13 +195,12 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
   const [selectedOptions, setOptions] = useState<Record<string, unknown>>(() => initialOptions(meta, job, recordId));
   const hasVat = meta.key === 'items' && meta.fields.some((field) => field.key === 'vatRate');
   const rates = useOp(vatRates, {}, { enabled: hasVat && step === 'columns' });
-  const activeRates = (rates.data ?? []).filter((r) => r.active).map((r) => r.rateBp);
-  const selectedRate = selectedOptions.defaultVatRateBp;
+  const activeRates = hasVat ? (rates.data ?? []).filter((r) => r.active).map((r) => r.rateBp) : [];
+  // Saved options can predate a permission change. Only a visible field contributes its rate.
+  const { defaultVatRateBp: savedRate, ...optionsWithoutVat } = selectedOptions;
   const preferredRate = activeRates.includes(2000) ? 2000 : activeRates[0];
-  const options = meta.key === 'items' ? {
-    ...selectedOptions,
-    defaultVatRateBp: typeof selectedRate === 'number' && activeRates.includes(selectedRate) ? selectedRate : preferredRate,
-  } : selectedOptions;
+  const rate = typeof savedRate === 'number' && activeRates.includes(savedRate) ? savedRate : preferredRate;
+  const options = rate === undefined ? optionsWithoutVat : { ...optionsWithoutVat, defaultVatRateBp: rate };
   // one action at a time: a ref (a double click sends one request) and its visible twin
   const acting = useRef(false);
   const [busy, setBusy] = useState(false);

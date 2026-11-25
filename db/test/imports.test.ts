@@ -12,6 +12,7 @@ import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { migrate } from '../src/migrate.js';
+import { openPg } from '../src/db.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
@@ -92,10 +93,10 @@ describe('data.import', () => {
     expect((await one<{ code: string }>(owner, 'SELECT code FROM items WHERE id = $1', [item])).code).toBe('IT-10000');
   });
 
-  it('upgrades a populated 0571 catalog and continues numbering beyond nine and nineteen digits', { timeout: 120_000 }, async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'catalog-0571-'));
+  it.each(['0571', '0574'])('upgrades a populated %s catalog and continues numbering within the code limit', { timeout: 120_000 }, async version => {
+    const dir = await mkdtemp(join(tmpdir(), 'catalog-preview-'));
     try {
-      await cp(MIGRATIONS_DIR, dir, { recursive: true, filter: (path) => !path.endsWith('.sql') || basename(path).slice(0, 4) <= '0571' });
+      await cp(MIGRATIONS_DIR, dir, { recursive: true, filter: (path) => !path.endsWith('.sql') || basename(path).slice(0, 4) <= version });
       const old = await createTestDb(dir);
       try {
         const buyer = as(await seedCompany(old, 'Catalogue fictif'), 'owner');
@@ -105,17 +106,64 @@ describe('data.import', () => {
           const [created] = await old.asUser(buyer, q => q<{ code: string }>('SELECT code FROM items WHERE id = $1', [item!.id]));
           return created!.code;
         };
-        await save('IT-999999999');
-        await save('IT-999999999999999999999-A');
+        const catalog = () => old.asUser(buyer, q => q<{ id: string; code: string }>('SELECT id, code FROM items ORDER BY id'));
+        if (version === '0574') {
+          await save('IT-0001');
+          await save('IT-' + '9'.repeat(37));
+          expect(await save()).toBe('IT-1' + '0'.repeat(37));
+        } else {
+          await save('IT-999999999');
+          await save('IT-999999999999999999999-A');
+        }
+        const historical = await catalog();
         const applied = await migrate(old.db, MIGRATIONS_DIR);
-        expect(applied.filter(version => version <= '0574')).toEqual(['0572', '0573', '0574']);
-        expect(await save()).toBe('IT-1000000000');
-        expect(await save()).toBe('IT-1000000001');
-        await save('IT-99999999999999999999');
-        expect(await save()).toBe('IT-100000000000000000000');
+        expect(await catalog()).toEqual(historical);
+        expect(applied.filter(v => v <= '0575')).toEqual(['0572', '0573', '0574', '0575'].filter(v => v > version));
+        if (version === '0574') {
+          expect(await save()).toBe('IT-0002');
+          expect(await save()).toBe('IT-0003');
+        } else {
+          expect(await save()).toBe('IT-1000000000');
+          expect(await save()).toBe('IT-1000000001');
+          await save('IT-99999999999999999999');
+          expect(await save()).toBe('IT-100000000000000000000');
+        }
         expect(await migrate(old.db, MIGRATIONS_DIR)).toEqual([]);
       } finally { await old.db.close(); }
     } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('serializes concurrent allocations at the 40-character boundary on two PG connections', async () => {
+    const owner = as(await seedCompany(t, 'Catalogue concurrent'), 'owner');
+    const { unit } = await one<{ unit: string }>(owner, 'SELECT app.save_unit($1) AS unit', [{ code: 'U' }]);
+    for (const code of ['IT-0001', 'IT-' + '9'.repeat(37)]) {
+      await one(owner, 'SELECT app.save_item($1)', [{ code, name: code, base_unit_id: unit }]);
+    }
+    const [first, second] = await Promise.all([openPg(t.url!), openPg(t.url!)]);
+    try {
+      for (const conn of [first, second]) {
+        await conn.exec('BEGIN; SET LOCAL ROLE app_user');
+        await conn.query("SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [owner.userId, owner.companyId]);
+      }
+      const save = (conn: typeof first, name: string) => conn.query('SELECT app.save_item($1)', [{ name, base_unit_id: unit }]);
+      await save(first, 'Concurrent A');
+      const [backend] = await second.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const pending = save(second, 'Concurrent B');
+      try {
+        await expect.poll(async () => {
+          const [row] = await t.db.query<{ waiting: boolean }>("SELECT cardinality(pg_blocking_pids($1)) > 0 AS waiting", [backend!.pid]);
+          return row!.waiting;
+        }).toBe(true);
+      } finally {
+        await first.exec('COMMIT');
+        await pending;
+      }
+      await second.exec('COMMIT');
+      const generated = await t.asUser(owner, q => q<{ code: string }>("SELECT code FROM items WHERE name LIKE 'Concurrent %' ORDER BY name"));
+      expect(generated.map(r => r.code)).toEqual(['IT-0002', 'IT-0003']);
+    } finally {
+      await Promise.all([first.close(), second.close()]);
+    }
   });
 
   it('owner and admin hold it; others are refused on every function', async () => {

@@ -31,7 +31,10 @@ export interface ImportServerOptions {
   /** File lines (2 = first data line) the check refuses. */
   errorLines?: readonly number[];
   /** The job as the server holds it when the screen opens (null: not uploaded yet). */
-  start?: { status: ImportJobStatus; nextRow: number; sheetName?: string; headerRow?: number } | null;
+  start?: {
+    status: ImportJobStatus; nextRow: number; sheetName?: string; headerRow?: number;
+    headers?: string[]; mapping?: Record<string, number | null>; options?: Record<string, unknown>;
+  } | null;
   /** run fromRow values that answer 401 pin_required once (the PIN window passed mid-import). */
   pinAt?: readonly number[];
   /** Upload answers in turn before the real one (e.g. a network failure). */
@@ -58,14 +61,15 @@ export function importServer(opts: ImportServerOptions = {}) {
   const uploads = [...(opts.uploadFirst ?? [])];
   const checkFirst = [...(opts.checkFirst ?? [])];
   const runFirst = [...(opts.runFirst ?? [])];
-  const headers = ['Raison sociale', 'ICE', 'Ville', 'Remarque'];
+  const headers = opts.start?.headers ?? ['Raison sociale', 'ICE', 'Ville', 'Remarque'];
   const cells = (i: number) => [`Client ${i + 1}`, String(1_000_000_000_000_00 + i).padStart(15, '0'), i % 2 ? 'Fès' : 'Rabat', null];
+  const savedMapping: Record<string, number | null> = opts.start?.mapping ?? (opts.start ? { name: 0, ice: 1, city: 2 } : {});
   const job = {
     uploaded: opts.start !== null && opts.start !== undefined,
     status: (opts.start?.status ?? 'uploaded') as ImportJobStatus,
     nextRow: opts.start?.nextRow ?? 0,
-    mapping: opts.start ? ({ name: 0, ice: 1, city: 2 } as Record<string, number | null>) : ({} as Record<string, number | null>),
-    options: {} as Record<string, unknown>,
+    mapping: savedMapping,
+    options: opts.start?.options ?? {},
     mappingHash: opts.start && opts.start.status !== 'uploaded' ? HASH : (null as string | null),
     /** The reading stored on the job (a re-pick on the same job changes it, 0222). */
     sheetName: opts.start?.sheetName ?? 'Feuil1',

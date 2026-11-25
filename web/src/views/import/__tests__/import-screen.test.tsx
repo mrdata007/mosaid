@@ -6,7 +6,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../../../api/query';
+import { createQueryClient, opKey } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { companyServer, planFixtures } from '../../../apps/fixtures';
 import { customersServer } from '../../../apps/ventes/clients.fixtures';
@@ -29,7 +29,7 @@ vi.mock('@erp/contract', async (importOriginal) => {
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} />, kanban: (p) => <KanbanView {...p} /> };
 const IMPORTER = ['partners.view', 'partners.edit', 'data.import'];
 
-function renderAt(path: string | string[], opts: ImportServerOptions & { permissions?: string[]; first?: FixtureEntry[]; extra?: FixtureEntry[] } = {}) {
+function renderAt(path: string | string[], opts: ImportServerOptions & { queryClient?: ReturnType<typeof createQueryClient>; permissions?: string[]; first?: FixtureEntry[]; extra?: FixtureEntry[] } = {}) {
   const server = importServer(opts);
   const transport = fixtureTransport(
     [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? IMPORTER), ...server.entries, ...(opts.extra ?? []), ...customersServer().entries, ...companyServer(), ...planFixtures()],
@@ -41,7 +41,7 @@ function renderAt(path: string | string[], opts: ImportServerOptions & { permiss
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: Array.isArray(path) ? path : [path], initialIndex: Array.isArray(path) ? path.length - 1 : 0 });
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={opts.queryClient ?? createQueryClient()}>
       <ShellConfigProvider views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
@@ -373,6 +373,27 @@ describe('Wave 2 importer controls', () => {
     expect(vat).toHaveValue('2000');
     await user.selectOptions(vat, '0');
     expect(vat).toHaveValue('0');
+  });
+
+  it('omits a saved default VAT when the buyer cannot import prices, even with cached active rates', async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(opKey(vatRates, {}), [{ rateBp: 2000, label: '20 %', active: true }]);
+    const meta = IMPORT_TARGET_METAS.items!;
+    const mapping = { code: 0, name: 1, unit: 2 };
+    const { user, calls } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
+      queryClient, permissions: ['purchases.view', 'catalog.edit', 'data.import'],
+      meta: { ...meta, fields: meta.fields.filter(f => !f.needs?.length) },
+      rows: 1, start: { status: 'uploaded', nextRow: 0, headers: ['Code', 'Nom', 'Unité'], mapping,
+        options: { createMissingUnits: true, defaultVatRateBp: 2000 } },
+    });
+    const test = await screen.findByRole('button', { name: 'Tester' });
+    expect(screen.queryByRole('combobox', { name: /TVA par défaut/ })).toBeNull();
+    await user.click(test);
+    await waitFor(() => expect(calls('imports.set_mapping').map(c => c.input)).toEqual([
+      { jobId: DEMO_JOB, mapping, options: { createMissingUnits: true } },
+    ]));
+    expect(queryClient.getQueryData(opKey(vatRates, {}))).toEqual([{ rateBp: 2000, label: '20 %', active: true }]);
+    expect(calls('vat.rates')).toHaveLength(0);
   });
 
   it('submits the sole active VAT rate from Achats without sales.view', async () => {
