@@ -64,7 +64,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const ids = useId();
   const [text, setText] = useState('');
   const [partner, setPartner] = useState<Partner | null>(null);
-  const f = usePaymentFields('');
+  const f = usePaymentFields('', direction);
   const open = useOpenDocuments(direction, partner?.id ?? '', partner?.name ?? '', partner !== null);
   const [proof, setProof] = useState<Record<string, ProofForm>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});

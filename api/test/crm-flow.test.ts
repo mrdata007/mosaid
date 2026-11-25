@@ -241,7 +241,9 @@ describe('Nouveau devis', () => {
     });
     expect(g.customerName).toBe('Client 1');
     expect(g.quotes).toEqual([expect.objectContaining({ id: q, status: 'draft', displayNumber: null, ordered: false, ttcCentimes: 0 })]);
-    expect(await data('quotes.get', ventes, { quoteId: q })).toMatchObject({ id: q, customerId: partners.customer });
+    expect(await data('quotes.get', ventes, { quoteId: q })).toMatchObject({ id: q, customerId: partners.customer, lines: [] });
+    await data('quotes.update', ventes, { quoteId: q, lines: [{ description: 'Pose sur mesure', qty: 1, unitPriceCentimes: 15000, vatRateBp: 2000 }] });
+    expect(await data('quotes.get', ventes, { quoteId: q })).toMatchObject({ lines: [{ priceSource: 'manual', unitPriceCentimes: 15000 }] });
     // office (legacy) holds sales.manage but no crm code: refused by the guard.
     expect(await op('opportunities.create_quote', tok(A, 'office'), { clientEventId: randomUUID(), opportunityId: id })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });

@@ -177,6 +177,8 @@ const BUSINESS_CODES = new Set(['invalid_amount', 'invalid_rate', 'invalid_quant
 /** The French sentence of a draft tool's refusal (the read sentences where they fit). */
 export function draftErrorSentence(code: string): string {
   switch (code) {
+    case 'price_required':
+      return 'Indiquez un prix unitaire pour chaque ligne sans tarif dans le catalogue.';
     case 'forbidden_role':
     case 'not_member':
       return 'Votre rôle dans Mosaid ne permet pas de préparer ce brouillon.';

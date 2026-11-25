@@ -20,10 +20,12 @@ import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
 import { ReleveClient } from './releve';
 import { REMISE_FORM, REMISES_LIST } from './remises';
 
+import { BankAccounts } from './bank-accounts';
 import { BankStatements } from './bank-statements';
 
 export const SCREENS: AppScreens = {
-  rapprocher: {page: BankStatements},
+  rapprocher: { page: BankStatements },
+  'comptes-bancaires': { page: BankAccounts },
   'tableau-de-bord': { page: ComptaDashboard },
   factures: { list: FACTURES_LIST, form: FACTURE_FORM },
   avoirs: { list: AVOIRS_LIST, form: FACTURE_FORM },

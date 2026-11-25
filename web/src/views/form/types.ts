@@ -173,6 +173,8 @@ export interface PreviewLine {
   qty: string;
   /** null = the database has none (an older PO line typed as printed, A3d): the cell stays empty. */
   unitPriceCentimes: number | null;
+  listPriceCentimes?: number | null;
+  discountBp?: number | null;
   vatRateBp: number | null;
   htCentimes: number;
 }

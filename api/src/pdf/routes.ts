@@ -77,7 +77,18 @@ interface Header {
   createdAt?: string;
   displayNumber?: string | null;
   kind?: string;
-  lines: { description: string; qty: string; unitPriceCentimes?: number; vatRateBp?: number; htCentimes?: number; vatExemptionArticle?: string | null; vatOutOfScope?: boolean; vatExemptionNote?: string | null }[];
+  lines: {
+    description: string;
+    qty: string;
+    unitPriceCentimes?: number;
+    listPriceCentimes?: number | null;
+    discountBp?: number | null;
+    vatRateBp?: number;
+    htCentimes?: number;
+    vatExemptionArticle?: string | null;
+    vatOutOfScope?: boolean;
+    vatExemptionNote?: string | null;
+  }[];
 }
 
 const frDate = (iso: string | null | undefined): string | null => (iso ? iso.split('-').reverse().join('/') : null);
@@ -271,7 +282,13 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       buyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }) },
       // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
       lines: h.lines.map((l) => ({
-        description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes,
+        description: l.description,
+        qty: l.qty,
+        unitPriceCentimes: l.unitPriceCentimes,
+        listPriceCentimes: l.listPriceCentimes,
+        discountBp: l.discountBp,
+        vatRateBp: l.vatRateBp,
+        htCentimes: l.htCentimes,
         vatEvidence: l.vatExemptionArticle || l.vatOutOfScope ? l.vatExemptionNote : null,
       })),
       totals:

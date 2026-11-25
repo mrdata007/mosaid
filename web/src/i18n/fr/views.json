@@ -83,6 +83,7 @@
     "positiveQuantity": "La quantité doit être supérieure à zéro.",
     "invalidDate": "Date invalide (jj/mm/aaaa)",
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
+    "linePriceRequired": "Saisissez un prix sur chaque ligne sans prix proposé.",
     "noLines": "Ajoutez au moins une ligne",
     "searchMore": "Rechercher plus...",
     "noResult": "Aucun résultat",
@@ -346,10 +347,12 @@
     "customer": "Client",
     "draftWord": "brouillon",
     "vatRate": "TVA {{rate}} %",
+    "discountRate": "{{rate}} %",
     "line": {
       "description": "Description",
       "qty": "Quantité",
       "price": "Prix unitaire",
+      "discount": "Rem. %",
       "vat": "Taxes",
       "ht": "Montant HT"
     }

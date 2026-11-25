@@ -82,7 +82,7 @@ describe('G4 reps through the API', () => {
       const body = op.endsWith('.list') ? {} : { customerId: CA };
       expect([op, (await call(op, tok('rep'), body)).status]).toEqual([op, op.endsWith('.list') ? 403 : 403]);
     }
-    expect(await call('prices.for_line', tok('rep'), { customerId: CB, lines: [{ itemId: L.chair, qty: 1 }] })).toEqual({ status: 404, body: { code: 'not_found' } });
+    expect(await call('prices.for_line', tok('rep'), { customerId: CB, pricesIncludeVat: false, lines: [{ itemId: L.chair, qty: 1 }] })).toEqual({ status: 404, body: { code: 'not_found' } });
     expect((await call('prices.for_line', tok('rep'), { customerId: CA, lines: [{ itemId: L.chair, qty: 1 }] })).status).toBe(200);
   });
 
@@ -91,10 +91,16 @@ describe('G4 reps through the API', () => {
     const body = { clientEventId: ev, customerId: CA, lines: [line(10000)], deviceAt: '2026-11-19T09:00:00+01:00' };
     const { id: q } = await data<{ id: string }>('rep.quote_create', tok('rep'), body);
     expect(await data('rep.quote_create', tok('rep'), body)).toEqual({ id: q });
+    expect(await data('rep.quote_get', tok('rep'), { quoteId: q })).toMatchObject({ lines: [{ unitPriceCentimes: 10000, priceSource: 'manual' }] });
     expect(await call('rep.quote_create', tok('rep'), { ...body, lines: [line(1)] })).toEqual({ status: 400, body: { code: 'invalid_event' } });
     expect(await call('rep.quote_create', tok('rep'), { ...body, clientEventId: randomUUID(), customerId: CB })).toEqual({ status: 404, body: { code: 'not_found' } });
-    expect(await data('rep.quote_update', tok('rep'), { clientEventId: randomUUID(), quoteId: q, lines: [line(12000)] })).toEqual({ id: q });
-    expect(await data('rep.quote_get', tok('rep'), { quoteId: q })).toMatchObject({ id: q, status: 'draft', source: 'rep', ttcCentimes: 12000, submittedAt: null });
+    const { id: itemId } = await data<{ id: string }>('items.save', tok('owner'), {
+      name: 'Panneau rep', baseUnitId: L.cat.piece, salePriceCentimes: 8000, saleVatRateBp: 2000,
+    });
+    await data('rep.quote_update', tok('rep'), { clientEventId: randomUUID(), quoteId: q, lines: [{ itemId, qty: 2, vatRateBp: 2000 }] });
+    expect(await data('rep.quote_get', tok('rep'), { quoteId: q })).toMatchObject({ lines: [{ unitPriceCentimes: 8000, priceSource: 'catalog' }] });
+    expect(await data('rep.quote_update', tok('rep'), { clientEventId: randomUUID(), quoteId: q, lines: [{ ...line(12000), priceSource: 'manual' }] })).toEqual({ id: q });
+    expect(await data('rep.quote_get', tok('rep'), { quoteId: q })).toMatchObject({ id: q, status: 'draft', source: 'rep', ttcCentimes: 12000, submittedAt: null, lines: [{ priceSource: 'manual', listPriceCentimes: 12000 }] });
     expect(await data('rep.quote_get', 'repB', { quoteId: q })).toBeNull();
     expect(await call('quotes.confirm', tok('rep'), { quoteId: q })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await call('quotes.send', tok('rep'), { quoteId: q })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
@@ -109,6 +115,29 @@ describe('G4 reps through the API', () => {
     const { orderId } = await data<{ orderId: string }>('quotes.confirm', tok('ventes'), { quoteId: q });
     expect((await data<{ id: string }[]>('rep.orders', tok('rep'))).map((r) => r.id)).toEqual([orderId]);
     expect(await data('rep.orders', 'repB')).toEqual([]);
+  });
+
+  it('rep.quote_get keeps the saved 120 DH manual piece price after updating its quantity by line id', async () => {
+    const customerId = CB;
+    await data('customers.set_salesperson', tok('ventes'), { customerId, userId: repB });
+    const { id: itemId } = await data<{ id: string }>('items.save', tok('owner'), {
+      name: 'Pièce au tarif convenu', baseUnitId: L.cat.piece, salePriceCentimes: 10000, saleVatRateBp: 0,
+    });
+    const rep = 'repB';
+    const fields = { itemId, unitId: L.cat.piece, description: 'Pièce au tarif convenu', vatRateBp: 0 };
+    const { id: quoteId } = await data<{ id: string }>('rep.quote_create', rep, {
+      clientEventId: randomUUID(), customerId, lines: [{ ...fields, qty: 1, priceSource: 'manual', unitPriceCentimes: 12000, listPriceCentimes: 12000, discountBp: null }],
+    });
+    const read = () => data<{ lines: { quoteLineId: string; qty: string; unitPriceCentimes: number }[] }>('rep.quote_get', rep, { quoteId });
+    const original = (await read()).lines[0]!;
+    expect(original).toMatchObject({ quoteLineId: expect.any(String), qty: '1.000', unitPriceCentimes: 12000, priceSource: 'manual', discountBp: null });
+    expect(await data('prices.for_line', rep, { customerId, pricesIncludeVat: false, lines: [{ itemId, unitId: L.cat.piece, qty: 2 }] }))
+      .toMatchObject({ lines: [{ priceCentimes: 10000 }] });
+    await data('rep.quote_update', rep, {
+      clientEventId: randomUUID(), quoteId, lines: [{ ...fields, quoteLineId: original.quoteLineId, qty: 2 }],
+    });
+    expect((await read()).lines).toMatchObject([{ quoteLineId: original.quoteLineId, itemId, unitId: L.cat.piece, qty: '2.000',
+      unitPriceCentimes: 12000, listPriceCentimes: 12000, discountBp: null, priceSource: 'manual' }]);
   });
 
   it('orders.aggregate by salesperson (V-14)', async () => {

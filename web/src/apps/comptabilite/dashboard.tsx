@@ -7,23 +7,29 @@
 // the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
 import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
-import { accountingDashboard, type OpOutput } from '@erp/contract';
+import { accountingDashboard, cashBankBalanceSet, cashRegisters, cashSetDefaultRegister, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { useOp } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
 import { grants } from '../permissions';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
+import { moneyInput } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
+import { RefusalLine, todayIso, useMoneyWrite } from './money';
 import './comptabilite.css';
 
 type Dashboard = OpOutput<typeof accountingDashboard>;
 const k = (s: string) => `compta:dashboard.${s}` as LabelKey;
+const mk = (s: string) => `compta:money.${s}` as LabelKey;
 const BASE = '/a/comptabilite';
 
 export interface StatLine {
@@ -41,7 +47,7 @@ export interface Card {
   titleKey: LabelKey;
   to?: string;
   accent?: boolean;
-  primary: { labelKey: LabelKey; to?: string; stub?: boolean } | null;
+  primary: { labelKey: LabelKey; to?: string; action?: 'bankBalance' | 'defaultRegister'; stub?: boolean } | null;
   links: { id: string; labelKey: LabelKey; to?: string; stub?: boolean }[];
   /** A muted line under the title (Odoo: the journal's e-mail alias; stub). */
   subStub?: boolean;
@@ -97,22 +103,35 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
   cards.push({ id: 'misc', titleKey: k('misc'), primary: { labelKey: k('newEntry'), stub: true }, links: [], stats: [], chart: null, stub: true });
   if (d.cash) {
     const c = d.cash;
+    const canManageCash = grants(granted, ['cash.manage']);
+    const canViewBank = grants(granted, ['bank.view']);
     cards.push({
       id: 'bank',
       titleKey: k('bank'),
-      primary: { labelKey: k('connectBank'), stub: true },
+      to: canViewBank ? `${BASE}/rapprocher` : canManageCash ? `${BASE}/comptes-bancaires` : undefined,
+      primary: canManageCash
+        ? { labelKey: k(c.bankCentimes !== null ? 'updateBankBalance' : 'setBankBalance'), action: 'bankBalance' }
+        : { labelKey: k('connectBank'), stub: true },
       links: [
+        ...(canViewBank ? [{ id: 'reconcile', labelKey: k('reconcileLink'), to: `${BASE}/rapprocher` }] : []),
+        ...(canManageCash ? [{ id: 'accounts', labelKey: k('bankAccountsLink'), to: `${BASE}/comptes-bancaires` }] : []),
         { id: 'newTx', labelKey: k('newTransaction'), stub: true },
         { id: 'import', labelKey: k('importFile'), stub: true },
       ],
-      // the last bank balance typed (none typed: no line, never 0)
-      stats: c.bankCentimes !== null ? [{ id: 'bank', text: i18n.t('dashboard.bankBalance', { ns: 'compta', date: c.bankAsOf ? formatDateValue(c.bankAsOf) : '' }), centimes: c.bankCentimes }] : [],
+      // the last bank balance typed or reconciled statement closing balance (none: no line, never 0)
+      stats: [
+        ...(c.bankCentimes !== null ? [{ id: 'bank', text: i18n.t('dashboard.bankBalance', { ns: 'compta', date: c.bankAsOf ? formatDateValue(c.bankAsOf) : '' }), centimes: c.bankCentimes }] : []),
+        ...(c.bankAccounts ?? []).map((a) => ({
+          id: a.id, text: a.name + ' · ' + (a.asOf ? formatDateValue(a.asOf) : i18n.t('dashboard.noClosing', { ns: 'compta' })),
+          centimes: a.closingCentimes,
+        })),
+      ],
       chart: 'line',
     });
     cards.push({
       id: 'cash',
       titleKey: k('cash'),
-      primary: { labelKey: k('newTransaction'), stub: true },
+      primary: canManageCash ? { labelKey: k('defaultRegister'), action: 'defaultRegister' } : null,
       links: [],
       stats: [{ id: 'cash', text: i18n.t('dashboard.cashBalance', { ns: 'compta' }), centimes: c.cashCentimes }],
       chart: 'line',
@@ -127,7 +146,93 @@ const MENU_GLYPH = '⋮';
 
 const BUCKETS = ['due', 'lastWeek', 'thisWeek', 'nextWeek', 'week2', 'notDue'] as const;
 
-function CardView({ card }: { card: Card }) {
+function BankBalanceDialog({ initialCentimes, onClose }: { initialCentimes: number | null; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useMoneyWrite();
+  const ids = useId();
+  const [asOf, setAsOf] = useState<string | null>(todayIso());
+  const [amount, setAmount] = useState(initialCentimes !== null ? moneyInput(initialCentimes) : '');
+  const [invalid, setInvalid] = useState<'amount' | 'paidOn' | null>(null);
+
+  function submit() {
+    const parsed = parseSignedMoney(amount);
+    if (!parsed.ok) return setInvalid('amount');
+    if (!asOf) return setInvalid('paidOn');
+    setInvalid(null);
+    void w.run(
+      (clientEventId) => client.callOp(cashBankBalanceSet, { clientEventId, asOf, amountCentimes: parsed.centimes }),
+      onClose,
+      k('bankBalanceDialog.saved'),
+    );
+  }
+
+  return (
+    <Dialog
+      title={label(k('bankBalanceDialog.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(w.retryable ? mk('retry') : k('bankBalanceDialog.save')), primary: true, disabled: w.busy || w.blocked, onClick: submit },
+        { label: label(mk('cancel')), onClick: onClose },
+      ]}
+    >
+      <div className="o-money">
+        <div className="o-field o-money__row">
+          <label className="o-field__label" htmlFor={`${ids}-d`}>
+            {label(k('bankBalanceDialog.date'))}
+          </label>
+          <DateInput id={`${ids}-d`} value={asOf} onChange={setAsOf} invalid={invalid === 'paidOn'} required />
+        </div>
+        <div className="o-field o-money__row">
+          <label className="o-field__label" htmlFor={`${ids}-a`}>
+            {label(k('bankBalanceDialog.amount'))}
+          </label>
+          <input
+            id={`${ids}-a`}
+            className="o-field__input"
+            inputMode="decimal"
+            aria-invalid={invalid === 'amount' || undefined}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </div>
+        {invalid && (
+          <p className="o-money__refusal" role="alert">
+            {label(mk(`invalid.${invalid}`))}
+          </p>
+        )}
+        <RefusalLine refusal={w.refusal} />
+      </div>
+    </Dialog>
+  );
+}
+
+function DefaultRegisterDialog({ onClose }: { onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const q = useOp(cashRegisters, {});
+  const active = (q.data ?? []).filter((r) => r.active);
+  const [choice, setChoice] = useState<string | null>(null);
+  const selected = choice ?? active.find((r) => r.isDefault)?.id ?? '';
+  const w = useMoneyWrite();
+  return <Dialog title={label(k('defaultRegister'))} onClose={onClose} buttons={[
+    { label: label(k('bankBalanceDialog.save')), primary: true, disabled: !selected || w.busy || w.blocked,
+      onClick: () => void w.run((clientEventId) => client.callOp(cashSetDefaultRegister, { clientEventId, registerId: selected }), onClose) },
+    { label: label(mk('cancel')), onClick: onClose },
+  ]}>
+    {q.isPending ? <Loading rows={1} /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      : !active.length ? <p>{label(k('noRegisters'))}</p>
+      : <label>{label(mk('register.register'))}
+        <select className="o-field__input" value={selected} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">{label(mk('register.chooseRegister'))}</option>
+          {active.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+      </label>}
+    <RefusalLine refusal={w.refusal} />
+  </Dialog>;
+}
+
+function CardView({ card, onAction }: { card: Card; onAction: (action: 'bankBalance' | 'defaultRegister') => void }) {
   const label = useLabel();
   const stubs = showStubs();
   const shown = <T extends { stub?: boolean }>(x: T) => !x.stub || stubs;
@@ -157,6 +262,10 @@ function CardView({ card }: { card: Card }) {
               <Link className="o-btn o-btn--primary o-jcard__btn" to={card.primary.to}>
                 {label(card.primary.labelKey)}
               </Link>
+            ) : card.primary.action ? (
+              <button type="button" className="o-btn o-btn--primary o-jcard__btn" onClick={() => onAction(card.primary!.action!)}>
+                {label(card.primary.labelKey)}
+              </button>
             ) : (
               <button type="button" className="o-btn o-btn--primary o-jcard__btn" aria-disabled={card.primary.stub || undefined}>
                 {label(card.primary.labelKey)}
@@ -217,6 +326,7 @@ export function ComptaDashboard() {
   const label = useLabel();
   const granted = usePermissions();
   const q = useOp(accountingDashboard, {});
+  const [dialog, setDialog] = useState<'bankBalance' | 'defaultRegister' | null>(null);
   const body = () => {
     if (q.isPending) return <Loading rows={4} />;
     if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -225,7 +335,7 @@ export function ComptaDashboard() {
     return (
       <div className="o-jdash">
         {cards.map((c) => (
-          <CardView key={c.id} card={c} />
+          <CardView key={c.id} card={c} onAction={setDialog} />
         ))}
       </div>
     );
@@ -234,6 +344,8 @@ export function ComptaDashboard() {
     <div className="o-jdash-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-jdash-content">{body()}</div>
+      {dialog === 'defaultRegister' && <DefaultRegisterDialog onClose={() => setDialog(null)} />}
+      {dialog === 'bankBalance' && <BankBalanceDialog initialCentimes={q.data?.cash?.bankCentimes ?? null} onClose={() => setDialog(null)} />}
     </div>
   );
 }

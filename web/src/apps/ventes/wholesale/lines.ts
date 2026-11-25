@@ -86,12 +86,12 @@ export class OverLimitFailure extends ApiFailure {
 }
 
 /** On discount_over_limit: ask the person's maximum once (one prices.for_line on the first item line). */
-export async function overLimit(client: ApiClient, e: unknown, customerId: string | null, lines: readonly { itemId?: string; unitId?: string; qty: number }[]): Promise<unknown> {
+export async function overLimit(client: ApiClient, e: unknown, customerId: string | null, lines: readonly { itemId?: string; unitId?: string; qty: number }[], pricesIncludeVat?: boolean): Promise<unknown> {
   if (!(e instanceof ApiFailure) || e.code !== 'discount_over_limit') return e;
   const first = lines.find((l) => l.itemId && l.qty > 0);
   if (!first?.itemId) return new OverLimitFailure(null);
   try {
-    const r = await client.callOp(pricesForLine, { customerId, date: null, lines: [{ itemId: first.itemId, unitId: first.unitId ?? null, qty: first.qty }] });
+    const r = await client.callOp(pricesForLine, { customerId, date: null, pricesIncludeVat, lines: [{ itemId: first.itemId, unitId: first.unitId ?? null, qty: first.qty }] });
     return new OverLimitFailure(r.maxDiscountBp);
   } catch {
     return new OverLimitFailure(null);

@@ -4,10 +4,12 @@
 // Rem.% the person typed, with the database's own rounding (0089 app._net_of: round(list x (10000 - d) /
 // 10000), half away from zero, in whole centimes), so the line sends what the server will re-check; the
 // server judges the net against its own proposal and the person's limit (discount_over_limit).
-import type { OpOutput, pricesForLine } from '@erp/contract';
+import { pricesForLine, type OpOutput, type SalesPriceSource } from '@erp/contract';
+import type { ApiClient } from '../../../api/client';
 import { moneyInput, parseMoney, parseQty } from '../../../views/form/parse';
 
 export type Proposal = OpOutput<typeof pricesForLine>['lines'][number];
+export const proposalPriceSource = (p: Proposal): SalesPriceSource => p.source === 'rule' ? 'rule' : 'catalog';
 
 /** What a line remembers of the last proposal it was given (for the orange mark and the over-limit text). */
 export interface LineProposal {
@@ -28,8 +30,9 @@ export interface PricedLine {
   priceRuleId: string | null;
   /** The (customer, item, unit, quantity) the line was last priced for; null = never. */
   pricedKey: string | null;
-  /** The person typed the price or the Rem.% since the last proposal: a customer change keeps it. */
-  typed: boolean;
+  priceSource: SalesPriceSource;
+  /** A discount was entered before the first proposal supplied a list price. */
+  needsListPrice: boolean;
   proposal: LineProposal | null;
 }
 
@@ -74,8 +77,6 @@ export function pricingKey(customerId: string | null, l: Pick<PricedLine, 'item'
   return `${customerId ?? '-'}|${l.item.value}|${l.unitId ?? '-'}|${qty}`;
 }
 
-const sameLine = (a: string | null, b: string) => a !== null && a.slice(a.indexOf('|')) === b.slice(b.indexOf('|'));
-
 /** The lines the server must price (their index), for this customer. */
 export function linesToPrice(customerId: string | null, lines: readonly PricedLine[]): number[] {
   const out: number[] = [];
@@ -86,28 +87,40 @@ export function linesToPrice(customerId: string | null, lines: readonly PricedLi
   return out;
 }
 
-/**
- * The line after a proposal for `key` arrived. Item / unit / quantity changed (or never priced): the
- * proposal fills Prix unitaire (the list price), Rem.% and the rule. Only the customer changed and the
- * person typed the price: his price stays; the proposal is kept for the orange mark only. The unit the
- * server priced in (the base unit when the line had none) becomes the line's.
- */
+// A save can arrive while the editor's batch is in flight. Both await the same answer.
+type Prices = OpOutput<typeof pricesForLine>;
+const inFlight = new WeakMap<ApiClient, Map<string, Promise<Prices>>>();
+
+export function fetchQuotePrices(client: ApiClient, customerId: string | null, changed: readonly PricedLine[], pricesIncludeVat?: boolean): Promise<Prices> {
+  const input = { customerId, date: null, pricesIncludeVat, lines: changed.map(l => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! })) };
+  const key = JSON.stringify(input);
+  const requests = inFlight.get(client) ?? new Map<string, Promise<Prices>>();
+  const existing = requests.get(key);
+  if (existing) return existing;
+  inFlight.set(client, requests);
+  const request = client.callOp(pricesForLine, input).finally(() => requests.delete(key));
+  requests.set(key, request);
+  return request;
+}
+
+/** Keep the proposal for the limit indicator. Only fill defaults the person has left to the price list. */
 export function applyProposal<L extends PricedLine>(line: L, key: string, p: Proposal): L {
   const proposal: LineProposal = { netCentimes: p.priceCentimes, vatModeSkipped: p.vatModeSkipped };
-  const keepTyped = line.typed && sameLine(line.pricedKey, key);
   const unitId = line.unitId ?? p.unitId;
   // the key is re-made with the unit the server answered, so filling the base unit does not ask again
   const pricedKey = line.unitId ? key : key.replace(/\|-\|/, `|${p.unitId}|`);
-  if (keepTyped || p.priceCentimes === null) return { ...line, unitId, pricedKey, proposal };
-  const list = p.listPriceCentimes ?? p.priceCentimes;
+  const priced = { ...line, unitId, pricedKey, proposal };
+  const list = p.priceCentimes === null ? null : p.listPriceCentimes ?? p.priceCentimes;
+  if (line.priceSource === 'manual') {
+    return line.needsListPrice && list !== null
+      ? { ...priced, price: moneyInput(list), needsListPrice: false }
+      : priced;
+  }
   return {
-    ...line,
-    unitId,
-    pricedKey,
-    proposal,
-    typed: false,
-    price: moneyInput(list),
+    ...priced,
+    price: list === null ? '' : moneyInput(list),
     discount: percentInput(p.discountBp),
+    priceSource: proposalPriceSource(p),
     priceRuleId: p.priceRuleId,
   };
 }
@@ -130,7 +143,7 @@ export function underProposal(l: PricedLine): 'under' | 'vatSkipped' | null {
 
 /** The Remise button (V-49, "Sur toutes les lignes de commande" only): the % goes on every priced line. */
 export function discountAllLines<L extends PricedLine>(lines: readonly L[], bp: number): L[] {
-  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), typed: true }));
+  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), priceSource: 'manual', needsListPrice: false, priceRuleId: null }));
 }
 
 /** prices.for_line's limit: 10000 = no limit (the owner). */

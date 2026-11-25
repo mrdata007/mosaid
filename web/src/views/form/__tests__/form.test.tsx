@@ -130,6 +130,7 @@ describe('form: editing', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
     expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-12-20' });
+    expect(calls('quotes.update')[0]!.input).not.toHaveProperty('lines');
   });
 
   it.each(['-1', '0'])('rejects quote quantity %s before sending the lines', async (value) => {

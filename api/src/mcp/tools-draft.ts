@@ -74,7 +74,7 @@ export function registerDraftTools(server: McpServer, deps: ToolDeps): void {
               description: z.string().trim().min(1).max(300).optional().describe('Libellé de la ligne'),
               uniteId: id().optional().describe("Identifiant de l'unité"),
               quantite: qty().describe('Quantité'),
-              prixUnitaireCentimes: centimes().describe('Prix unitaire en centimes (1250 = 12,50 DH)'),
+              prixUnitaireCentimes: centimes().optional().describe('Prix unitaire convenu en centimes (1250 = 12,50 DH). Omis pour appliquer le tarif de l’article.'),
               tauxTvaBp: rate().describe('Taux de TVA en points de base (2000 = 20 %)'),
             }),
           )
@@ -97,7 +97,8 @@ export function registerDraftTools(server: McpServer, deps: ToolDeps): void {
               ...(l.description ? { description: l.description } : {}),
               ...(l.uniteId ? { unitId: l.uniteId } : {}),
               qty: l.quantite,
-              unitPriceCentimes: l.prixUnitaireCentimes,
+              // Preserve the payload of explicit prices for retries across an upgrade. The writer records them as manual.
+              ...(l.prixUnitaireCentimes === undefined ? { priceSource: 'catalog' } : { unitPriceCentimes: l.prixUnitaireCentimes }),
               vatRateBp: l.tauxTvaBp,
             })),
             projectId: args.projetId ?? null,
