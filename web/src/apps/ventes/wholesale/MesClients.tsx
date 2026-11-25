@@ -24,8 +24,8 @@ import { repHoldOf, RepHoldBadge, RepHoldStrip, useRepHolds } from './CreditHold
 import { wholesaleError } from './errors';
 import { useItemPackaging } from './lines';
 import { unitOptionsFor } from './packaging';
-import { percentInput, percentText, type Proposal } from './pricing';
-import { contentKey, deviceNow, discountShown, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, stepQty, type RepCustomer, type RepLine } from './reps';
+import { parsePercentBp, percentInput, percentText, type Proposal } from './pricing';
+import { contentKey, deviceNow, discountShown, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, sameRepBasis, stepQty, type RepCustomer, type RepLine } from './reps';
 import './credit.css';
 import './wholesale.css';
 
@@ -189,6 +189,7 @@ function ProductPicker({ onPick }: { onPick: (item: { id: string; name: string }
 }
 
 interface DraftProps {
+  pricesIncludeVat?: boolean;
   customerId: string;
   customerName: string;
   quoteId: string | null;
@@ -201,7 +202,7 @@ interface DraftProps {
   onDone: (text: string | null) => void;
 }
 
-function Draft({ customerId, customerName, quoteId, initial, editable, submitted, totals, onCreated, onDone: setDone }: DraftProps) {
+function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, editable, submitted, totals, onCreated, onDone: setDone }: DraftProps) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -215,23 +216,27 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
   // the clientEventId of the last write that got no answer: the same content resent keeps it (replay-safe)
   const pending = useRef<{ key: string; id: string } | null>(null);
 
-  const priced = lines.filter((l) => (parseQty(l.qty) ?? 0) > 0);
-  const prices = useOp(pricesForLine, { customerId, date: null, lines: priced.map((l) => ({ itemId: l.itemId, unitId: l.unitId, qty: parseQty(l.qty)! })) }, { enabled: priced.length > 0, keepPrevious: true });
+  const priced = lines.filter((l): l is RepLine & { itemId: string } => l.itemId !== null && (parseQty(l.qty) ?? 0) > 0);
+  const prices = useOp(pricesForLine, { customerId, date: null, pricesIncludeVat, lines: priced.map((l) => ({ itemId: l.itemId, unitId: l.unitId, qty: parseQty(l.qty)! })) }, { enabled: priced.length > 0, keepPrevious: true });
   const fresh = prices.data !== undefined && !prices.isPlaceholderData;
   // the server answers the lines in the order asked
   const proposals = new Map<string, Proposal>();
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
-  const input = fresh ? repLinesInput(lines, proposals) : null;
-  const tooLow = lines.filter((l) => {
+  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, quoteId !== null) : null;
+  const invalidDiscount = lines.some((l) => l.manualDiscount && parsePercentBp(l.discount) === 'invalid');
+  const tooLow = lines.some((l) => {
     const p = proposals.get(l.key);
     const f = lineFigures(l, p);
-    return f !== null && p !== undefined && overLimit(f.net, p.priceCentimes, maxBp);
+    if (!f || !p) return false;
+    if (sameRepBasis(l) && f.net === l.saved?.unitPriceCentimes) return false;
+    return overLimit(f.net, p.priceCentimes, maxBp);
   });
 
   const change = (key: string, patch: Partial<RepLine>) => {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
     setDirty(true);
+    setError(null);
     setDone(null);
   };
 
@@ -256,6 +261,10 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
 
   async function run(submit: boolean) {
     if (busy) return;
+    if (invalidDiscount || tooLow) {
+      setError(invalidDiscount ? label(k('invalidDiscount')) : i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }));
+      return;
+    }
     setBusy(true);
     setError(null);
     setDone(null);
@@ -290,6 +299,7 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
         const p = proposals.get(l.key);
         const f = lineFigures(l, p);
         const shown = discountShown(l, p);
+        const canEditDiscount = l.manualDiscount || f !== null;
         return (
           <div key={l.key} className="o-rep-line" data-testid="rep-line">
             <div className="o-rep-line__row">
@@ -313,17 +323,16 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
               <UnitPicker line={l} disabled={!editable || busy} onChange={(unitId) => change(l.key, { unitId })} />
             </div>
             <div className="o-rep-line__row">
-              <span data-testid="rep-price">{f ? formatMoney(f.net) : prices.isFetching ? '…' : label(k('noPrice'))}</span>
+              <span data-testid="rep-price">{f ? formatMoney(f.net) : l.manualDiscount && parsePercentBp(l.discount) === 'invalid' ? '—' : prices.isFetching ? '…' : label(k('noPrice'))}</span>
               <label className="o-rep-qty">
                 <span className="o-wholesale-muted">{label('ventes:wholesale.line.discount')}</span>
-                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || !f} onChange={(e) => change(l.key, { discount: e.target.value, typed: true })} />
+                <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || !canEditDiscount} onChange={(e) => change(l.key, { discount: e.target.value, manualDiscount: true })} />
               </label>
             </div>
-            {tooLow.includes(l) && <span className="o-rep-said">{i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) })}</span>}
           </div>
         );
       })}
-      {editable && (picking ? <ProductPicker onPick={(i) => (setLines((ls) => [...ls, { key: newKey(), itemId: i.id, name: i.name, unitId: null, qty: '1', discount: '', typed: false }]), setDirty(true), setPicking(false))} /> : (
+      {editable && (picking ? <ProductPicker onPick={(i) => (setLines((ls) => [...ls, { key: newKey(), itemId: i.id, name: i.name, unitId: null, qty: '1', discount: '', manualDiscount: false }]), setDirty(true), setPicking(false))} /> : (
         <button type="button" className="o-btn o-btn--secondary" onClick={() => setPicking(true)}>
           {label(k('addProduct'))}
         </button>
@@ -331,15 +340,15 @@ function Draft({ customerId, customerName, quoteId, initial, editable, submitted
       {totals && !dirty && <p>{i18n.t('reps.mine.totals', { ns: 'ventes', ht: formatMoney(totals.ht), ttc: formatMoney(totals.ttc) })}</p>}
       {editable && (
         <div className="o-rep-bar">
-          <button type="button" className="o-btn o-btn--secondary" disabled={busy || !input || tooLow.length > 0 || (!dirty && quoteId !== null)} onClick={() => void run(false)}>
+          <button type="button" className="o-btn o-btn--secondary" disabled={busy || (!input && !invalidDiscount) || (!dirty && quoteId !== null)} onClick={() => void run(false)}>
             {label(k('save'))}
           </button>
-          <button type="button" className="o-btn o-btn--primary" disabled={busy || !input || tooLow.length > 0 || lines.length === 0} onClick={() => void run(true)}>
+          <button type="button" className="o-btn o-btn--primary" disabled={busy || (!input && !invalidDiscount) || lines.length === 0} onClick={() => void run(true)}>
             {label(k('submit'))}
           </button>
         </div>
       )}
-      {editable && lines.length > 0 && fresh && !input && <p className="o-rep-said">{label(k('cannotSend'))}</p>}
+      {editable && lines.length > 0 && fresh && !input && !invalidDiscount && <p className="o-rep-said">{label(k('cannotSend'))}</p>}
       {error && (
         <p className="o-field__error" role="alert">
           {error}
@@ -367,12 +376,12 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
   if (!q.data) return <Empty title={label(k('notMine'))} />;
   const d = q.data;
   const initial: RepLine[] = d.lines
-    .filter((l) => l.itemId !== null)
-    // a Rem.% kept on the line stays the rep's (a later proposal does not overwrite it)
-    .map((l) => ({ key: newKey(), itemId: l.itemId!, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty), discount: percentInput(l.discountBp), typed: l.discountBp !== null }));
+    .map((l) => ({ key: l.quoteLineId ?? String(l.position), saved: l, itemId: l.itemId, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty),
+      discount: percentInput(l.discountBp), manualDiscount: l.priceSource === 'manual' }));
   return (
     <Draft
-      key={`${d.id}|${d.submittedAt ?? ''}|${d.ttcCentimes}`}
+      key={`${d.id}|${d.submittedAt ?? ''}|${JSON.stringify(d.lines)}`}
+      pricesIncludeVat={d.pricesIncludeVat}
       customerId={d.customerId}
       customerName={d.customerName}
       quoteId={d.id}

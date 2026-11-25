@@ -4,12 +4,16 @@
 // by the API (a personal value never reaches a message in full). Unknown code -> a generic sentence
 // naming the code, never an exception.
 
+import { IMPORT_TARGET_METAS } from './fields.js';
+
 export type ImportMessageParams = Readonly<Record<string, string | number | null>>;
 
 /** Codes made by the import engine itself (not by an op). */
 export const IMPORT_ENGINE_CODES = [
   // a required column is empty on this line ({field})
   'required_missing',
+  'due_before_invoice',
+  'unknown_product_type',
   // a value that cannot be read for its column ({field}, {value}?)
   'invalid_value',
   // the same key twice in the file ({field}, {firstLine})
@@ -44,10 +48,10 @@ export type ImportEngineCode = (typeof IMPORT_ENGINE_CODES)[number];
  * Machine reasons a value parser answers (contract values.ts: parseMoney, parseDate…) -> French. A
  * target may pass them as {reason}; the user never sees the raw word ("not_a_number").
  */
-const REASONS: Readonly<Record<string, string>> = {
+const REASONS = {
   not_a_number: "ce n'est pas un nombre",
-  ambiguous_amount: 'montant ambigu (1,234 = 1,234 ou 1234 ?) : écrivez 1234 ou 1234,00',
-  more_than_2_decimals: 'plus de 2 décimales',
+  ambiguous_amount: 'montant ambigu (1,234) : écrivez 1234 pour mille deux cent trente-quatre, ou arrondissez à deux décimales, par exemple 1,23',
+  more_than_2_decimals: 'plus de 2 décimales : arrondissez le montant à deux décimales, par exemple 12,35',
   too_large: 'nombre trop grand',
   not_a_date: 'date illisible (JJ/MM/AAAA ou AAAA-MM-JJ)',
   ice_format: '15 chiffres',
@@ -55,11 +59,27 @@ const REASONS: Readonly<Record<string, string>> = {
   negative: 'ne peut pas être négatif',
 };
 
+const AR_REASONS: Record<keyof typeof REASONS, string> = {
+  not_a_number: 'أدخل رقماً.',
+  ambiguous_amount: 'الفاصل في 1,234 ملتبس. إذا كنت تقصد ألفاً ومئتين وأربعة وثلاثين فاكتب 1234. إذا كنت تقصد مبلغاً عشرياً فقرّبه إلى منزلتين واكتب مثلاً 1,23.',
+  more_than_2_decimals: 'قرّب المبلغ إلى منزلتين عشريتين على الأكثر، مثلاً 12,35.',
+  too_large: 'العدد أكبر من الحد المقبول. تحقّق من القيمة المدخلة.',
+  not_a_date: 'أدخل تاريخاً بصيغة يوم/شهر/سنة أو سنة-شهر-يوم.',
+  ice_format: 'يجب أن يتكوّن المعرّف الموحد للمقاولة من 15 رقماً.',
+  too_long: 'القيمة طويلة جداً. اختصرها.',
+  negative: 'أدخل صفراً أو عدداً موجباً.',
+};
+
+function arabicReason(p: ImportMessageParams): string {
+  const reason = String(p.reason ?? '');
+  return Object.hasOwn(AR_REASONS, reason) ? ` ${AR_REASONS[reason as keyof typeof AR_REASONS]}` : '';
+}
+
 /** A {reason} as shown: a known machine word translated; any other snake_case word never shown raw. */
 export function importReason(reason: string | number | null | undefined): string | null {
   if (reason === undefined || reason === null || reason === '') return null;
   const r = String(reason);
-  if (Object.prototype.hasOwnProperty.call(REASONS, r)) return REASONS[r]!;
+  if (Object.prototype.hasOwnProperty.call(REASONS, r)) return REASONS[r as keyof typeof REASONS];
   return /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(r) ? null : r;
 }
 
@@ -69,7 +89,8 @@ const why = (p: ImportMessageParams): string => {
   return r ? ` — ${r}` : '';
 };
 
-const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = {
+type Sentence = (p: ImportMessageParams) => string;
+const SENTENCES = {
   required_missing: (p) => `${label(p.field)} est obligatoire`,
   invalid_value: (p) => `${label(p.field)} : valeur illisible${val(p)}${why(p)}`,
   duplicate_in_file: (p) => `${label(p.field)} déjà présent à la ligne ${p.firstLine ?? '?'} du fichier`,
@@ -79,6 +100,8 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   ambiguous_match: (p) => `${p.field ? `${label(p.field)} : ` : ''}plusieurs fiches portent ce nom${p.count ? ` (${p.count})` : ''}`,
   // {hint}: what to do (T2: the option that creates missing units)
   not_found_ref: (p) => `${label(p.field)} introuvable${p.value !== undefined && p.value !== null && p.value !== '' ? ` : « ${p.value} »` : ''}${p.hint ? ` — ${p.hint}` : ''}`,
+  due_before_invoice: () => 'L’échéance est antérieure à la date de facturation.',
+  unknown_product_type: (p) => `Type « ${p.value ?? ''} » inconnu. Choisissez stockable, service ou consommable.`,
   masked_value: (p) => `${label(p.field)} : valeur masquée (••), saisissez la vraie valeur`,
   blocked_by_other_line: () => "non importée : une autre ligne du fichier est refusée (import en bloc)",
   footer_skipped: (p) => `ligne ignorée : ligne de total ou de bas de tableau${p.value ? ` (« ${p.value} »)` : ''}, pas une fiche`,
@@ -95,7 +118,7 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   forbidden_role: () => "vous n'avez pas le droit de créer cet élément",
   not_found: () => 'élément introuvable',
   // {field} / {value} / {reason}: the column the op refused, when the engine could tell (its input schema)
-  invalid_input: (p) => (p.field ? `${label(p.field)} : valeur refusée${val(p)}${why(p)}` : 'valeur refusée'),
+  invalid_input: (p) => p.max !== undefined && p.length !== undefined ? `${label(p.field)} : valeur refusée — ${p.length} caractères, ${p.max} au plus` : (p.field ? `${label(p.field)} : valeur refusée${val(p)}${why(p)}` : 'valeur refusée'),
   invalid_ice: () => 'ICE invalide (15 chiffres)',
   duplicate_partner: () => 'un client ou fournisseur avec cet ICE existe déjà',
   duplicate_document: () => 'ce numéro de document existe déjà',
@@ -141,7 +164,9 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   // T3: an opening already recorded for this article and depot with another quantity
   opening_qty_differs: (p) =>
     `un stock d'ouverture existe déjà pour cet article et ce dépôt${p.qty !== undefined && p.qty !== null ? ` (quantité ${p.qty})` : ''} : corrigez par un comptage`,
-};
+} satisfies Record<string, Sentence>;
+
+export const IMPORT_MESSAGE_CODES = Object.keys(SENTENCES);
 
 /** True when `code` has its own sentence (not the generic one). */
 export function hasImportMessage(code: string): boolean {
@@ -152,11 +177,80 @@ function label(field: string | number | null | undefined): string {
   return field === undefined || field === null || field === '' ? 'Valeur' : String(field);
 }
 
-/** French sentence of one line's result. */
-export function importMessage(code: string, params: ImportMessageParams = {}): string {
-  const f = Object.prototype.hasOwnProperty.call(SENTENCES, code) ? SENTENCES[code] : undefined;
-  // never the raw code: the user cannot act on it (the log has it)
-  return f ? f(params) : 'refusé par Mosaid (valeur non acceptée)';
+const arabicFields = new Map(Object.values(IMPORT_TARGET_METAS).flatMap(
+  (target) => target.fields.map((field) => [field.labelFr, field.labelAr] as const),
+));
+const arField = (p: ImportMessageParams) => arabicFields.get(String(p.field)) ?? String(p.field ?? 'القيمة');
+const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
+  forbidden_role: () => 'ليست لديك صلاحية إنشاء هذا السجل.',
+  not_found: () => 'لم يتم العثور على السجل.',
+  invalid_ice: () => 'المعرّف الموحد للمقاولة غير صالح. يجب أن يتكون من 15 رقماً.',
+  duplicate_partner: () => 'يوجد زبون أو مورد يحمل المعرّف الموحد نفسه.',
+  duplicate_document: () => 'رقم المستند مستخدم مسبقاً.',
+  duplicate_unit: () => 'هذه الوحدة موجودة مسبقاً.',
+  duplicate_rule: () => 'قاعدة التسعير هذه موجودة مسبقاً.',
+  duplicate_id_number: () => 'رقم البطاقة الوطنية مستخدم مسبقاً.',
+  code_taken: () => 'هذا الرمز مستخدم مسبقاً.',
+  already_decided: () => 'تم تسجيل الرصيد الافتتاحي الإجمالي مسبقاً.',
+  pin_required: () => 'أكّد الرقم السري.',
+  pack_off: () => 'وحدة الأوراش والصفقات غير مفعّلة.',
+  account_read_only: () => 'الحساب متاح للقراءة فقط.',
+  account_blocked: () => 'الحساب موقوف.',
+  project_closed: () => 'المشروع مغلق.',
+  batch_required: () => 'يُتتبّع هذا المنتج حسب الدفعة. يتعذّر استيراده في هذا الإصدار.',
+  phone_taken: () => 'رقم الهاتف مستخدم مسبقاً.',
+  price_required: () => 'السعر مطلوب.',
+  partner_mismatch: () => 'لا تتطابق القيمة مع الزبون أو المورد.',
+  insufficient_stock: () => 'المخزون غير كافٍ.',
+  no_stock_item: () => 'هذا المنتج غير خاضع لتتبّع المخزون.',
+  immutable_row: () => 'السجل مقفل ولا يمكن تعديله.',
+  import_column_pruned: () => 'لم يُحفظ هذا العمود بعد الاختبار. أعد إرسال الملف لاستخدامه.',
+  import_busy: () => 'يجري استيراد آخر من النوع نفسه. أعد المحاولة بعد قليل.',
+  stale: () => 'تغيّرت البيانات منذ الاختبار. أعد تشغيل الاختبار.',
+  invalid_transition: () => 'لم تعد هذه الخطوة متاحة. أعد تشغيل الاختبار.',
+  will_update: () => 'سيُحدّث السجل لأن القيمة تختلف عن القيمة المحفوظة.',
+  updated: () => 'تم التحديث.',
+  invalid_quantity: (p) => `${p.field ? `${arField(p)}: ` : ''}كمية غير صالحة${val(p)}.`,
+  ice_padded: (p) => `${arField(p)}: أُعيدت الأصفار في البداية${val(p)}. تحقّق من الرقم.`,
+  phone_padded: (p) => `${arField(p)}: أُعيد الصفر في بداية الرقم${val(p)}.`,
+  rc_city_split: (p) => `نُقلت المدينة «${p.city ?? ''}» إلى خانة مدينة السجل التجاري.`,
+  legal_id_unusual: (p) => `${arField(p)} غير معتاد. تم استيراده، فتحقّق منه.`,
+  rc_city_missing: (p) => `${arField(p)}: مدينة السجل التجاري مفقودة.`,
+  add_matricule: (p) => `يحمل شخصان الاسم نفسه. أضف رقم تسجيل في السطر ${p.firstLine ?? '?'}.`,
+  stock_value: (p) => `قيمة المخزون: ${p.total ?? '?'}${p.formula ? ` (${p.formula})` : ''}.`,
+  opening_qty_differs: (p) => `يوجد مخزون افتتاحي لهذا المنتج في هذا المستودع${p.qty == null ? '' : ` (الكمية ${p.qty})`}. صحّح الكمية بإجراء جرد.`,
+  masked_value: (p) => `القيمة في ${arField(p)} مخفية. أدخل القيمة الأصلية.`,
+  blocked_by_other_line: () => 'تعذّر استيراد الملف بسبب خطأ في سطر آخر.',
+  footer_skipped: () => 'تم تجاوز سطر المجموع أو نهاية الجدول.',
+  formula_no_value: (p) => `${arField(p)}: لا توجد نتيجة محفوظة للصيغة. افتح الملف في Excel واحفظه ثم أرسله مجدداً.`,
+  hidden_column_ignored: (p) => `تم تجاوز العمود المخفي${p.column ? ` «${p.column}»` : ''}. أظهره في Excel لاستيراده.`,
+  blank_line: () => 'تم تجاوز السطر الفارغ.',
+  open_amount_is_ttc: () => 'تم اختيار المبلغ الإجمالي مع وجود عمود للمبلغ المدفوع. اختر عمود الرصيد المستحق أو اطرح المبلغ المدفوع قبل الاستيراد.',
+  ambiguous_match: (p) => `${p.field ? `${arField(p)}: ` : ''}توجد عدة سجلات بهذا الاسم${p.count ? ` (${p.count})` : ''}.`,
+  invalid_amount: (p) => `${p.field ? `${arField(p)}: ` : ''}مبلغ غير صالح${val(p)}.`,
+  invalid_date: (p) => `${p.field ? `${arField(p)}: ` : ''}تاريخ غير صالح${val(p)}.`,
+  exists: (p) => p.name ? `السجل «${p.name}» موجود مسبقاً في موساعد وسيبقى كما هو.` : 'السجل موجود مسبقاً في موساعد وسيبقى كما هو.',
+  already_imported: () => 'سبق استيراد هذا السجل من ملف سابق.',
+  due_before_invoice: () => 'تاريخ الاستحقاق يسبق تاريخ الفاتورة.',
+  unknown_product_type: (p) => `نوع المنتج «${p.value ?? ''}» غير معروف. اختر منتجاً قابلاً للتخزين أو خدمة أو منتجاً استهلاكياً.`,
+  invalid_input: (p) => p.max == null ? `قيمة غير مقبولة في ${arField(p)}` : `${arField(p)}: ${p.length} حرفاً، والحد الأقصى ${p.max}.`,
+  invalid_value: (p) => `قيمة غير صالحة في ${arField(p)}${p.value == null ? '' : ` («${p.value}»)`}.`,
+  invalid_rate: (p) => `نسبة الضريبة «${p.value ?? ''}» غير صالحة. اختر نسبة مفعّلة للشركة.`,
+  duplicate_in_file: (p) => `${arField(p)} مكرر في الملف. أول ظهور في السطر ${p.firstLine}.`,
+  cell_too_long: (p) => `الخلية طويلة جداً في السطر ${p.line}، العمود «${p.column}». الحد الأقصى ${p.max} حرفاً.`,
+  not_found_ref: (p) => `${arField(p)} غير موجود${p.value == null ? '' : ` («${p.value}»)`}.${p.hint ? ' فعّل خيار إنشاء الوحدات الناقصة أو أنشئ الوحدة في موساعد.' : ''}`,
+  required_missing: (p) => `${arField(p)} مطلوب.`,
+  totals_mismatch: (p) => p.fileTotal == null ? 'تعذّر التحقق من المجموع. أعد الاختبار قبل الاستيراد.'
+    : `مجموع الأسطر التي ستُستورد (${p.fileTotal}) يختلف عن المجموع المتوقع (${p.expected}).`,
+};
+
+export function importMessage(code: string, params: ImportMessageParams = {}, language = 'fr'): string {
+  const sentences: Readonly<Record<string, Sentence>> = language === 'ar' ? AR_SENTENCES : SENTENCES;
+  if (Object.hasOwn(sentences, code)) {
+    const message = sentences[code]!(params);
+    return language === 'ar' ? message + arabicReason(params) : message;
+  }
+  return language === 'ar' ? 'رفض موساعد القيمة المدخلة.' : 'refusé par Mosaid (valeur non acceptée)';
 }
 
 /** "ligne 14 : ICE invalide (15 chiffres)" */

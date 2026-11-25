@@ -1,7 +1,7 @@
 // The import line messages (BUG-8 and the codes the file reader needs): French, naming the field and the
 // value, never a raw machine word; invoice / article numbers never masked as if they were a CIN.
 import { describe, expect, it } from 'vitest';
-import { CUSTOMER_OPEN_ITEMS_IMPORT_META, EMPLOYEES_IMPORT_META, IMPORT_ENGINE_CODES, hasImportMessage, importMessage, importReason, maskCells, neverPersonalKeys } from '../../src/index.js';
+import { CUSTOMER_OPEN_ITEMS_IMPORT_META, EMPLOYEES_IMPORT_META, IMPORT_ENGINE_CODES, IMPORT_MESSAGE_CODES, IMPORT_TARGET_METAS, hasImportMessage, importMessage, importReason, maskCells, neverPersonalKeys, parseMoney } from '../../src/index.js';
 
 describe('import messages', () => {
   it('a parser reason is French, never the raw word ("not_a_number")', () => {
@@ -69,4 +69,48 @@ describe('invoice numbers are not personal data (BUG-8)', () => {
     expect(neverPersonalKeys(EMPLOYEES_IMPORT_META).size).toBe(0);
     expect(maskCells(EMPLOYEES_IMPORT_META, { displayName: 0, matricule: 1, idNumber: 2 }, ['Ali', 'AB123456', 'CD654321'])).toEqual(['Ali', '••••••56', '••••••21']);
   });
+});
+
+it('gives the early due date and product length reasons in French and Arabic', () => {
+  expect(importMessage('due_before_invoice')).toBe("L’échéance est antérieure à la date de facturation.");
+  expect(importMessage('due_before_invoice', {}, 'ar')).toBe('تاريخ الاستحقاق يسبق تاريخ الفاتورة.');
+  expect(importMessage('invalid_input', { field: 'Désignation', max: 120, length: 121 }, 'ar')).toContain('120');
+  expect(importMessage('duplicate_in_file', { field: 'Désignation', firstLine: 34 }, 'ar')).toContain('34');
+});
+
+it.each(IMPORT_MESSAGE_CODES)('renders the specific reason for %s in Arabic', (code) => {
+  const message = importMessage(code, { field: 'Date', column: 'A', line: 3, firstLine: 2, max: 120 }, 'ar');
+  expect(message).toMatch(/\p{Script=Arabic}/u);
+  expect(message).not.toBe(importMessage('unknown_test_code', {}, 'ar'));
+});
+
+it('translates every field of every target into Arabic', () => {
+  for (const target of Object.values(IMPORT_TARGET_METAS)) {
+    for (const { labelFr, labelAr } of target.fields) {
+      expect(labelAr).toMatch(/\p{Script=Arabic}/u);
+      const message = importMessage('required_missing', { field: labelFr }, 'ar');
+      expect(message).not.toContain(labelFr);
+      expect(message).toMatch(/^.+ مطلوب\.$/u);
+    }
+  }
+});
+
+it('explains parser refusals in Arabic and gives both readings of an ambiguous sale price', () => {
+  const price = (reason: string) => importMessage('invalid_value', { field: 'Prix de vente', value: '1,234', reason }, 'ar');
+  const salePriceMessage = (value: number | string) => {
+    const parsed = parseMoney(value);
+    if (parsed.ok) throw new Error('Expected the parser to refuse this sale price');
+    return importMessage('invalid_value', { field: 'Prix de vente', value, reason: parsed.reason }, 'ar');
+  };
+  const ambiguous = salePriceMessage('1,234');
+  expect(ambiguous).toContain('ثمن البيع');
+  expect(ambiguous).toContain('الفاصل في 1,234 ملتبس');
+  expect(ambiguous).toContain('إذا كنت تقصد ألفاً ومئتين وأربعة وثلاثين فاكتب 1234');
+  expect(ambiguous).toContain('إذا كنت تقصد مبلغاً عشرياً فقرّبه إلى منزلتين واكتب مثلاً 1,23');
+  expect(salePriceMessage(12.345)).toContain('قرّب المبلغ إلى منزلتين عشريتين على الأكثر، مثلاً 12,35');
+  for (const reason of ['not_a_number', 'ambiguous_amount', 'more_than_2_decimals', 'too_large',
+    'not_a_date', 'ice_format', 'too_long', 'negative']) {
+    expect(price(reason)).not.toBe(price('unknown'));
+    expect(price(reason)).not.toContain(reason);
+  }
 });

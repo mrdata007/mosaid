@@ -66,8 +66,8 @@ const lineColumns = (): ColumnDef<Line>[] => [
   { id: 'labour', labelKey: pk('columns.labour'), widget: 'money', value: (r) => r.labourCentimes, width: 120, optional: 'hide', needs: ['costs.view'] },
   // rule 4: a step tap the same day (possible double count): a warning, the line stays valid
   { id: 'overlap', labelKey: pk('columns.overlap'), widget: 'badge', value: (r) => (r.overlapsSteps ? 'overlap' : null), badge: (r) => (r.overlapsSteps ? { tone: 'warning', s: 'warn', labelKey: pk('flags.overlap') } : null), width: 150 },
-  // rule 3: cost viewers only (labourCentimes null otherwise)
-  { id: 'cost', labelKey: pk('columns.costFlag'), widget: 'badge', value: (r) => (missingCost(r.labourCentimes) ? 'nocost' : null), badge: (r) => (missingCost(r.labourCentimes) ? { tone: 'warning', s: 'warn', labelKey: pk('flags.noCost') } : null), width: 200, needs: ['costs.view'] },
+  // The member can also see that HR still needs to set their own hourly cost.
+  { id: 'cost', labelKey: pk('columns.costFlag'), widget: 'badge', value: (r) => ((r.costPending || missingCost(r.labourCentimes)) ? 'nocost' : null), badge: (r) => ((r.costPending || missingCost(r.labourCentimes)) ? { tone: 'warning', s: 'warn', labelKey: pk(r.costPending ? 'flags.costPending' : 'flags.noCost') } : null), width: 200 },
   { id: 'status', labelKey: pk('columns.lineStatus'), widget: 'badge', value: (r) => r.status, badge: (r) => STATUS_BADGE[r.status], width: 110 },
 ];
 
@@ -259,7 +259,7 @@ export const LINE_FORM: FormDef<Line, LineDraft> = {
     { id: 'validated', labelKey: pk('lineStatus.validated') },
   ],
   extraSteps: [],
-  banner: (r) => (r.overlapsSteps ? { tone: 'warning', labelKey: pk('flags.overlapLong') } : missingCost(r.labourCentimes) ? { tone: 'warning', labelKey: pk('flags.noCostLong') } : null),
+  banner: (r) => (r.overlapsSteps ? { tone: 'warning', labelKey: pk('flags.overlapLong') } : (r.costPending || missingCost(r.labourCentimes)) ? { tone: 'warning', labelKey: pk(r.costPending ? 'flags.costPending' : 'flags.noCostLong') } : null),
   actions: (r) =>
     r && r.status === 'draft'
       ? [
@@ -329,7 +329,7 @@ function LinesTable({ answer, onDelete }: { answer: OpOutput<typeof timesheetsLi
             <td>
               {l.note}
               {l.overlapsSteps && <span className="o-pj-flag" data-tone="warning">{label(pk('flags.overlap'))}</span>}
-              {costs && missingCost(l.labourCentimes) && <span className="o-pj-flag" data-tone="warning">{label(pk('flags.noCost'))}</span>}
+              {(l.costPending || (costs && missingCost(l.labourCentimes))) && <span className="o-pj-flag" data-tone="warning">{label(pk(l.costPending ? 'flags.costPending' : 'flags.noCost'))}</span>}
             </td>
             <td className="o-pj-num" dir="ltr">
               {formatMinutes(l.minutes)}

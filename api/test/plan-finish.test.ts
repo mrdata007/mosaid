@@ -302,14 +302,22 @@ describe("Atelier's quote form", () => {
       ]),
     );
     const list = await data<{ id: string }>('price_lists.save', k, { name: 'Liste par défaut', isDefault: true });
-    await data('price_list_rules.save', k, { priceListId: list.id, itemId: cat.wood, minQty: 1, fixedPriceCentimes: 90 });
+    await data('price_list_rules.save', k, { priceListId: list.id, itemId: cat.wood, minQty: 1, fixedPriceCentimes: 1500 });
     const line = { customerId: null, lines: [{ itemId: cat.wood, qty: 1 }] };
     const pro = await data<{ lines: { priceCentimes: number; source: string }[] }>('prices.for_line', k, line);
-    expect(pro.lines[0]).toMatchObject({ priceCentimes: 90, source: 'rule' });
+    expect(pro.lines[0]).toMatchObject({ priceCentimes: 1500, source: 'rule' });
 
     await setTier('atelier');
     const atelier = await data<{ lines: { priceCentimes: number; source: string; priceListId: string | null }[] }>('prices.for_line', k, line);
     expect(atelier.lines[0]).toMatchObject({ priceCentimes: 1000, source: 'item', priceListId: null });
+    expect(await data('prices.for_line', k, { ...line, pricesIncludeVat: false }))
+      .toMatchObject({ lines: [{ priceCentimes: 833, source: 'item', priceListId: null }] });
+    const { id: customerId } = await data<{ id: string }>('customers.create', k, { name: 'Client atelier' });
+    const seller = tok(A, 'ventes');
+    const baseLine = { itemId: cat.wood, qty: 1, vatRateBp: 2000 };
+    const { id: quoteId } = await data<{ id: string }>('quotes.create', seller, { customerId, lines: [baseLine] });
+    expect(await data('quotes.get', seller, { quoteId })).toMatchObject({ lines: [{ priceSource: 'catalog', unitPriceCentimes: 1000, priceRuleId: null }] });
+    expect((await op('quotes.update', seller, { quoteId, lines: [{ ...baseLine, unitPriceCentimes: 900 }] })).body.code).toBe('discount_over_limit');
     expect((await op('items.packaging', k, { itemId: cat.wood })).status).toBe(200);
     await t.asAdmin((q) => q(`INSERT INTO item_barcodes (company_id, item_id, code, created_by) VALUES ($1, $2, 'BOIS-0424', $3)`, [A.companyId, cat.wood, A.userIds.owner]));
     const found = await op('items.find_by_code', k, { code: 'BOIS-0424' });

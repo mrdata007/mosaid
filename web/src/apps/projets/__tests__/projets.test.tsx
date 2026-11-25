@@ -263,6 +263,14 @@ describe('project form by role', () => {
 });
 
 describe('timesheets', () => {
+  it('shows the missing hourly cost to a self-logger without showing a wage amount', async () => {
+    const codes = ['timesheets.log', 'projects.view'];
+    const server = projetsServer({ codes });
+    for (const l of server.lines) l.costPending = true;
+    renderAt('/a/projet/feuilles', { codes, first: server.entries });
+    expect((await screen.findAllByText('Coût horaire à définir')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('columnheader', { name: 'Coût de main-d’œuvre' })).toBeNull();
+  });
   it('À valider: drafts only; the no-cost flag for the owner (not for admin); tick and Valider -> timesheets.validate', async () => {
     const { user, calls } = renderAt('/a/projet/a-valider');
     const row = await screen.findByRole('row', { name: /Hamid Tazi/ });

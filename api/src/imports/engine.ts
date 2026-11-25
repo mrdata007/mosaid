@@ -32,7 +32,8 @@ import { runBatch, runOp, UndoLine, type BatchTx, type ExecDeps, type GateOp } f
 import type { RegistryEntry } from '../op-registry.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { checkMapping, chunkSize, cleanFileName, fieldCells, fileLine, maskedPersonalFields, maskParams, suggestMapping } from './jobs.js';
-import type { ParsedSheet } from './parse.js';
+import { openingTotalNote } from './targets/open-items.js';
+import { columnLetter, IMPORT_MAX_CELL_CHARS, type ParsedSheet } from './parse.js';
 import type { AnyImportTarget, FieldCells, ImportIssue, ImportLine, ImportStep, LookupContext, ParsedLine } from './targets/types.js';
 
 export interface EngineDeps {
@@ -71,6 +72,7 @@ const OPS = {
   finish: internal('imports.finish'),
   claim: internal('imports.ref_claim'),
   refs: internal('imports.refs_find'),
+  itemMatches: internal('imports.item_matches'),
   rows: internal('imports.rows'),
   targets: internal('imports.targets'),
   permissions: internal('me.permissions'),
@@ -186,9 +188,14 @@ export async function stageUpload(
         : ((await tx.run(OPS.stage, { ...reading, fileName: cleanFileName(q.name, sheet.format) })) as { created: boolean; staged: number });
       if (r.created) {
         const drop = droppedColumns(target, sheet.headers);
-        const kept = drop.size === 0 ? sheet.rows : sheet.rows.map((r) => r.map((c, i) => (drop.has(i) ? null : c)));
-        for (let i = 0; i < kept.length; i += STAGE_SLICE) {
-          await tx.run(OPS.stageRows, { jobId: q.id, firstLine: i + 2, rows: kept.slice(i, i + STAGE_SLICE) });
+        for (let i = 0; i < sheet.rows.length; i += STAGE_SLICE) {
+          const batch = sheet.rows.slice(i, i + STAGE_SLICE);
+          const rows = drop.size === 0 ? batch : batch.map((row) => {
+            const oversizedColumn = row.findIndex((cell, col) => drop.has(col) && typeof cell === 'string' && [...cell].length > IMPORT_MAX_CELL_CHARS);
+            const cells = row.map((cell, col) => drop.has(col) ? null : cell);
+            return oversizedColumn < 0 ? cells : { cells, oversizedColumn };
+          });
+          await tx.run(OPS.stageRows, { jobId: q.id, firstLine: i + 2, rows });
         }
       }
       return { created: r.created, permissions: await permissionsOf(tx) };
@@ -213,7 +220,7 @@ export async function stageUpload(
 }
 
 type Cell = string | number | boolean | null;
-type Row = { line: number; cells: Cell[] };
+type Row = { line: number; cells: Cell[]; oversizedColumn?: number; checkedRefusal?: { code: string; params?: ImportLineResult['params'] } };
 /** One staged line, parsed (and prepared) with the current lookups. */
 type Parsed = { row: Row; cells: FieldCells; parsed: ParsedLine<unknown> };
 
@@ -248,8 +255,9 @@ function lookupContext(tx: BatchTx, deps: EngineDeps, permissions: ReadonlySet<s
     permissions,
     companyId: tx.session.companyId,
     async read<T>(op: string, input: unknown = {}): Promise<T> {
-      // a target reads through the caller's public ops only, never the import bookkeeping
-      const e = op.startsWith('imports.') ? undefined : deps.registry.get(op);
+      // In addition to public reads, allow the bounded catalog lookup. Job bookkeeping stays private.
+      const e = op === OPS.itemMatches.op.name ? OPS.itemMatches : deps.registry.get(op);
+      if (op.startsWith('imports.') && e !== OPS.itemMatches) throw new Error(`import lookup op unknown: ${op}`);
       if (!e) throw new Error(`import lookup op unknown: ${op}`);
       return (await tx.run(e, input)) as T;
     },
@@ -362,8 +370,18 @@ export function blankLine(mapping: ImportJobHead['mapping'], cells: readonly Imp
  */
 function parseRows(target: AnyImportTarget, head: ImportJobHead, rows: readonly Row[], lookups: unknown, options: unknown): Parsed[] {
   const footers = footerLines(target.meta, head, rows);
+  const mapped = new Set(Object.values(head.mapping));
   return rows.map((row) => {
     const cells = fieldCells(head.mapping, row.cells);
+    // Staging records only the first oversized cell. A later mapped cell can also exceed the limit.
+    const oversized = row.oversizedColumn === undefined ? -1 : row.cells.findIndex((cell, i) =>
+      mapped.has(i) && (i === row.oversizedColumn || (typeof cell === 'string'
+        && cell.length > IMPORT_MAX_CELL_CHARS && [...cell].length > IMPORT_MAX_CELL_CHARS)));
+    if (oversized >= 0) {
+      const column = head.headers[oversized] || columnLetter(oversized);
+      const params = { line: fileLine(row.line, head.headerRow), column: maskHeader(column).slice(0, 60), max: IMPORT_MAX_CELL_CHARS };
+      return { row, cells, parsed: { ok: false, issues: [{ code: 'cell_too_long', params }] } };
+    }
     if (blankLine(head.mapping, row.cells)) return { row, cells, parsed: { ok: false, issues: [{ code: BLANK }] } };
     const foot = footers.get(row.line);
     if (foot !== undefined) return { row, cells, parsed: { ok: false, issues: [{ code: FOOTER, params: foot ? { value: foot } : {} }] } };
@@ -444,19 +462,23 @@ function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
 export function inputIssue(deps: Pick<EngineDeps, 'registry'>, target: AnyImportTarget, cells: FieldCells, steps: readonly ImportStep[]): ImportIssue | null {
   const fields = new Map(target.meta.fields.map((f) => [f.key, f]));
   for (const st of steps) {
-    if (typeof st.input === 'function') continue;
+    const input = typeof st.input === 'function' ? st.knownInput : st.input;
+    if (input === undefined) continue;
     const entry = deps.registry.get(st.op);
     if (!entry) continue;
-    const r = entry.op.input.safeParse(st.input);
+    const r = entry.op.input.safeParse(input);
     if (r.success) continue;
     const issue = r.error.issues[0] as ZodIssueLike | undefined;
     if (!issue) return null;
-    for (const seg of [...issue.path].reverse()) {
+    // A nested barcode's "code" belongs to the barcode column, even when the product also maps a code.
+    const root = issue.path[0];
+    const path = typeof root === 'string' && target.inputFields?.[root] ? issue.path : [...issue.path].reverse();
+    for (const seg of path) {
       if (typeof seg !== 'string') continue;
       const key = target.inputFields?.[seg] ?? (fields.has(seg) ? seg : null);
       const f = key ? fields.get(key) : undefined;
       if (!f || !(key! in cells)) continue;
-      const reason = schemaReason(issue, valueAt(st.input, issue.path));
+      const reason = schemaReason(issue, valueAt(input, issue.path));
       return { code: 'invalid_input', params: { field: f.labelFr, value: shownValue(cells[key!]), ...(reason ? { reason } : {}) } };
     }
     return null;
@@ -469,6 +491,7 @@ async function processLine(c: ChunkCtx, p: Parsed): Promise<ImportLineResult> {
   const { tx, target, phase } = c;
   const meta = target.meta;
   const { row, cells, parsed } = p;
+  if (phase === 'run' && row.checkedRefusal) return { line: row.line, status: 'error', code: row.checkedRefusal.code, params: row.checkedRefusal.params ?? null };
   const refused = (issue: ImportIssue): ImportLineResult => ({ line: row.line, status: 'error', code: issue.code, params: maskParams(meta, cells, issue.params) });
   if (!parsed.ok && skipped(parsed.issues[0]?.code)) return skipResult(meta, p, phase, parsed.issues[0]!);
   if (!parsed.ok) return refused(parsed.issues[0] ?? { code: 'invalid_value' });
@@ -511,18 +534,21 @@ async function processLine(c: ChunkCtx, p: Parsed): Promise<ImportLineResult> {
     const id = target.recordId ? target.recordId(outputs, parsed.record, c.options) : firstId(outputs);
     if (!id) throw new Error(`import target ${meta.key}: no record id`);
     await claim(id);
-    return id;
+    return { id, outputs };
   });
   if (!a.ok) {
     if (a.sqlstate) c.deps.log({ jobId: c.head.id, line: row.line, sqlstate: a.sqlstate }, 'import_line_data_error');
     return a.code === 'already_imported' ? notice('already_imported', null) : refused({ code: a.code });
   }
+  target.rememberWrites?.(parsed.record, c.lookups, a.value.outputs);
   const info = parsed.info ? { code: parsed.info.code, params: maskParams(meta, cells, parsed.info.params) } : null;
-  const base = { line: row.line, key, warnings, code: first?.code ?? null, params: first?.params ?? null };
+  const base = { line: row.line, key, warnings, code: first?.code ?? null, params: first?.params ?? null,
+    ...(target.verifiedAmount ? { amountCentimes: target.verifiedAmount(parsed.record) } : {}),
+  };
   if (phase === 'check') {
     return { ...base, status: warnings.length ? 'warning' : 'ok', info: outcome === 'updated' ? { code: 'will_update', params: null } : info };
   }
-  return { ...base, status: outcome, targetId: a.value, info };
+  return { ...base, status: outcome, targetId: a.value.id, info };
 }
 
 /** Whole-file mode (fileSteps): line checks, then the file's steps once and its key claimed once. */
@@ -596,20 +622,25 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
   const hash = mappingHash ?? head.mappingHash!;
   const wholeFile = Boolean(target.fileSteps) && !target.meta.partial;
   if (phase === 'run' && !target.meta.partial && (head.counts.error ?? 0) > 0) throw new ApiError(409, 'invalid_transition');
-  const size = wholeFile ? head.rowCount : chunkSize(target.meta, head.rowCount, phase);
+  const expectedTotal = target.expectedTotal?.(options);
+  if (phase === 'run' && head.status === 'checked' && expectedTotal !== undefined && head.summary?.eligibleTotalCentimes !== expectedTotal) {
+    throw new ApiError(409, 'totals_mismatch');
+  }
+  const size = wholeFile || (phase === 'run' && expectedTotal !== undefined) ? head.rowCount : chunkSize(target.meta, head.rowCount, phase);
   const gate = phase === 'check' ? IMPORT_GATES.check : IMPORT_GATES.run;
 
   const work = async (tx: BatchTx): Promise<WorkOut> => {
     const permissions = await permissionsOf(tx);
     checkMapping(target.meta, head.mapping, head.headers.length, permissions);
     const begin = (await tx.run(OPS.begin, { jobId, target: head.target, phase, fromRow, size, mappingHash: hash })) as ImportChunkState & { rows: Row[] };
-    if (begin.replay) return { replay: begin, results: [], fileIssues: null };
+    if (begin.replay) return { replay: { ...begin, ...(head.summary ? { summary: head.summary } : {}) }, results: [], fileIssues: null };
     const ctxL = lookupContext(tx, deps, permissions);
     const firstCheck = phase === 'check' && fromRow === 0;
     // the whole file when a hook needs it (prepare), or for the whole-file checks of a test's first chunk
-    const all = target.prepare || firstCheck ? ((await tx.run(OPS.cells, { jobId })) as Row[]) : null;
+    const all = begin.rows.length < head.rowCount && (target.prepare || firstCheck) ? ((await tx.run(OPS.cells, { jobId })) as Row[]) : null;
     const inChunk = new Set(begin.rows.map((r) => r.line));
-    let lookups = await target.lookups(ctxL, options);
+    const lookupRows = target.meta.key === 'items' ? (all ?? begin.rows).map((r) => fieldCells(head.mapping, r.cells)) : undefined;
+    let lookups = await target.lookups(ctxL, options, lookupRows);
     const parseAll = (l: unknown): Parsed[] => prepared(target, head, parseRows(target, head, all ?? begin.rows, l, options), l, options);
     let parsedAll = parseAll(lookups);
     let slice = parsedAll.filter((p) => inChunk.has(p.row.line));
@@ -619,16 +650,16 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
       if (pre.length > 0) {
         const a = await tx.attempt(() => runSteps(tx, deps, pre));
         if (!a.ok) throw new ApiError(a.status, a.code as never);
-        lookups = await target.lookups(ctxL, options);
+        lookups = await target.lookups(ctxL, options, lookupRows);
         parsedAll = parseAll(lookups);
         slice = parsedAll.filter((p) => inChunk.has(p.row.line));
       }
     }
     let fileIssues: FileIssue[] | null = null;
     if (firstCheck) {
+      const cellsByLine = new Map(parsedAll.map((p) => [fileLine(p.row.line, head.headerRow), p.cells]));
       fileIssues = target.fileChecks(okLines(head, parsedAll), options).map((x) => {
-        const p = parsedAll.find((q) => fileLine(q.row.line, head.headerRow) === x.line);
-        const params = maskParams(target.meta, p?.cells ?? {}, x.issue.params);
+        const params = maskParams(target.meta, cellsByLine.get(x.line) ?? {}, x.issue.params);
         return { line: x.line - head.headerRow + 1, code: x.issue.code, ...(params ? { params } : {}) };
       });
     }
@@ -658,7 +689,8 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
     if (phase === 'run') {
       if (!target.meta.partial && results.some(blocking)) throw new FileRefused(results);
       let state = (await tx.run(OPS.save, { jobId, phase, fromRow, mappingHash: hash, results })) as ImportChunkState;
-      if (state.nextRow === state.rowCount) state = (await tx.run(OPS.finish, { jobId })) as ImportChunkState;
+      if (expectedTotal !== undefined && state.summary?.eligibleTotalCentimes !== expectedTotal) throw new ApiError(409, 'totals_mismatch');
+      if (state.nextRow === state.rowCount) state = { ...((await tx.run(OPS.finish, { jobId })) as ImportChunkState), ...(state.summary ? { summary: state.summary } : {}) };
       return { replay: null, results, fileIssues: null, state };
     }
     return { replay: null, results, fileIssues };
@@ -688,7 +720,10 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
   }
   const done = phase === 'check' ? state.status === 'checked' : state.status === 'done';
   deps.log({ jobId, target: head.target, phase, fromRow, nextRow: state.nextRow, rowCount: state.rowCount, counts: state.counts, replay: state.replay }, 'import_chunk');
-  return phase === 'check' ? { ...state, done, fileNotes: fileNotes(head) } : { ...state, done };
+  if (phase === 'run') return { ...state, done };
+  const notes = fileNotes(head);
+  if (done && expectedTotal !== undefined) notes.push(...openingTotalNote(state.summary?.eligibleTotalCentimes, expectedTotal));
+  return { ...state, done, fileNotes: notes };
 }
 
 /** Warnings about the whole file and its mapping, from the job head (S2-2: TTC read as the open amount). */

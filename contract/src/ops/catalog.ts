@@ -18,6 +18,8 @@ export const unitsSave = defineOp({
   output: IdAnswer,
 });
 
+const ItemType = z.enum(['stockable', 'service', 'consumable']);
+
 export const itemsList = defineOp({
   name: 'items.list',
   input: z.strictObject({}),
@@ -28,6 +30,9 @@ export const itemsList = defineOp({
       name: z.string(),
       photoPath: z.string(),
       baseUnitId: Id,
+      costCentimes: z.number().int().nullable().optional(),
+      category: z.string().nullable().optional(),
+      itemType: ItemType.nullable().optional(),
       minQtyBase: Decimal.nullable(),
       tracksBatches: z.boolean(),
       active: z.boolean(),
@@ -68,6 +73,10 @@ export const itemsSave = defineOp({
     name: Name.optional(),
     photoPath: PhotoPath.optional(),
     baseUnitId: Id.optional(),
+    costCentimes: z.number().int().min(0).max(SALE_PRICE_MAX_CENTIMES).optional(),
+    category: z.string().trim().min(1).max(2000).optional(),
+    itemType: ItemType.optional(),
+    defaultSaleVatRateBp: z.number().int().min(0).max(10000).optional(),
     minQtyBase: Qty.nullable().optional(),
     tracksBatches: z.boolean().optional(),
     active: z.boolean().optional(),

@@ -310,11 +310,11 @@ describe('quote from the estimate, accept, order, delivery notes', () => {
   it('create_quote_from_estimate(C1, P, 10, 2000, 2000) -> unit price 57000, 475000 / 95000 / 570000; quote_margin 380000, 2000', async () => {
     quote = await fromEstimate(c.as('owner'), 2000, undefined, prj);
     expect(await totals('quotes', quote)).toEqual([475000, 95000, 570000]);
-    const l = await adminRows<{ item: string; qty: string; price: string; rate: number }>(
-      'SELECT item_id::text AS item, qty::text, unit_price_centimes::text AS price, vat_rate_bp AS rate FROM quote_lines WHERE quote_id = $1',
+    const l = await adminRows<{ item: string; qty: string; price: string; rate: number; price_source: string }>(
+      'SELECT item_id::text AS item, qty::text, unit_price_centimes::text AS price, vat_rate_bp AS rate, price_source FROM quote_lines WHERE quote_id = $1',
       [quote],
     );
-    expect(l).toEqual([{ item: c.chair, qty: '10.000', price: '57000', rate: 2000 }]);
+    expect(l).toEqual([{ item: c.chair, qty: '10.000', price: '57000', rate: 2000, price_source: 'manual' }]);
     const m = await t.asUser(c.as('owner'), (q) =>
       q<{ cost: string; margin: number }>('SELECT estimate_cost_centimes::text AS cost, margin_bp AS margin FROM app.quote_margin($1)', [quote]),
     );

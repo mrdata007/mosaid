@@ -1,15 +1,15 @@
 // W12 Employés (Ali's RH rules): employees.view reads, employees.edit changes; wages only with wages.view (changed
 // with wages.edit, the pay keys never sent without it); a CIN / CNSS change goes to the Checker; the ID photo is
 // never shown; kanban / list / form on workers.list / workers.save; a new employee needs a name and a face.
-import { mePermissions, workersList } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { mePermissions, workersList, workersSave } from '@erp/contract';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -30,9 +30,9 @@ const VIEWS: ViewRenderers = {
 };
 const RH = ['employees.view', 'employees.edit', 'wages.view', 'wages.edit'];
 
-function renderAt(path: string, permissions: string[] = RH) {
+function renderAt(path: string, permissions: string[] = RH, overrides: FixtureEntry[] = []) {
   const w = workersServer({ permissions });
-  const own = [fixture(mePermissions, permissions), ...companyServer(), ...w.entries];
+  const own = [...overrides, fixture(mePermissions, permissions), ...companyServer(), ...w.entries];
   // S3: the chatter under the employee form (ops this server does not answer itself)
   const chatter = chatterServer().entries.filter((e) => !own.some((o) => o.op === e.op));
   const transport = fixtureTransport([...own, ...chatter], {
@@ -145,6 +145,24 @@ describe('Employés screens', () => {
     expect(await screen.findByRole('heading', { name: 'Brahim Démo' })).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Discussion' })).toBeInTheDocument();
     await waitFor(() => expect(calls('chatter.summary').map((c) => c.input)).toContainEqual({ recordType: 'employee', recordId: workerId(1) }));
+  });
+
+  it.each([
+    ['fr', 'Actions', 'Réactiver', /Cette personne a déjà une fiche employé active/],
+    ['ar', 'إجراءات', 'إعادة تفعيل', /لهذا الشخص بطاقة موظف نشطة بالفعل/],
+  ] as const)('explains a refused reactivation in %s on the archived employee form', async (language, actions, restore, message) => {
+    const id = workerId(10);
+    await setLanguage(language);
+    try {
+      const { user, calls } = renderAt(`/a/employes/employes/${id}`, RH, [failure(workersSave, 409, 'employee_already_active')]);
+      await user.click(await screen.findByRole('button', { name: actions }));
+      await user.click(screen.getByRole('menuitem', { name: restore }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(calls('workers.save').map(call => call.input)).toEqual([{ id, active: true }]);
+    } finally {
+      cleanup();
+      await setLanguage('fr');
+    }
   });
 
   it('employees.view only: no Salaire tab, nothing editable, the server sent no wage', async () => {

@@ -352,6 +352,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'imports.cells',
   'imports.get',
   'imports.head',
+  'imports.item_matches',
   'imports.list',
   'imports.precheck',
   'imports.refs_find',

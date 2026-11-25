@@ -161,17 +161,16 @@ describe('BUG-7 formula with no saved value', () => {
   });
 });
 
-describe('BUG-8 a too-long cell says where', () => {
-  it('xlsx: line and column header', async () => {
-    const xml = sheetWith([['Titre'], ['Client', 'Adresse'], ['Atlas', 'Fès'], ['Sud', 'x'.repeat(2001)]]);
-    const e = await refusal(parseUpload(xlsxFile({ sheets: [{ name: 'S', xml }] }), LIMITS));
-    expect(e.code).toBe('cell_too_long');
-    expect(e.params).toEqual({ line: 4, column: 'Adresse', max: 2000 });
-    expect(importMessage('cell_too_long', e.params)).toBe('cellule trop longue ligne 4, colonne « Adresse » (2000 caractères au plus)');
+describe('oversized cells', () => {
+  it('keeps an oversized xlsx data cell for the row report', async () => {
+    const long = 'x'.repeat(2030);
+    const xml = sheetWith([['Titre'], ['Client', 'Adresse'], ['W2-1', 'Rue'], ['W2-2', long]]);
+    const sheet = await parseUpload(xlsxFile({ sheets: [{ name: 'S', xml }] }), LIMITS);
+    expect(sheet.rows[1]).toEqual(['W2-2', long]);
   });
 
-  it('CSV: a column with no header is named by its letter', async () => {
-    const e = await refusal(parseUpload(Buffer.from(`Nom;\nAtlas;${'y'.repeat(2001)}\n`), LIMITS));
-    expect(e.params).toEqual({ line: 2, column: 'B', max: 2000 });
+  it('still refuses an oversized header with its column letter', async () => {
+    const e = await refusal(parseUpload(Buffer.from(`Nom;${'y'.repeat(2001)}\nW2;ok\n`), LIMITS));
+    expect(e.params).toEqual({ line: 1, column: 'B', max: 2000 });
   });
 });

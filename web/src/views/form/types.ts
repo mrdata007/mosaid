@@ -12,6 +12,7 @@ import type { ChatterRecord } from '../chatter/Chatter';
 export type FieldWidget = 'phone' | 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags' | 'file';
 
 export interface Option {
+  baseUnitId?: string;
   value: string;
   label: string;
 }
@@ -172,6 +173,8 @@ export interface PreviewLine {
   qty: string;
   /** null = the database has none (an older PO line typed as printed, A3d): the cell stays empty. */
   unitPriceCentimes: number | null;
+  listPriceCentimes?: number | null;
+  discountBp?: number | null;
   vatRateBp: number | null;
   htCentimes: number;
 }

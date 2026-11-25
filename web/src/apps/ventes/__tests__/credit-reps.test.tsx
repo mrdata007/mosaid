@@ -18,12 +18,12 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { firstAction, VENTES, visibleApps, visibleMenu } from '../../registry';
-import { DEMO_CUSTOMERS, demoQuote, salesServer } from '../fixtures';
+import { DEMO_CUSTOMERS, DEMO_UNITS, demoQuote, salesServer } from '../fixtures';
 import { productsServer } from '../produits.fixtures';
 import { alertApplies, alertLines, colourOnlyLines, exposureBar, parseDays, parseLimit, parseWarnPct, termsNote, type CreditCheck, type Exposure } from '../wholesale/credit';
 import { creditRepsServer, OTHER_CUSTOMER, REP_CUSTOMERS, REP_ID, REP_ROLE, withRepFields } from '../wholesale/credit-reps.fixtures';
 import { visitInput } from '../wholesale/CustomerSalesPanel';
-import { TABLE, wholesaleServer } from '../wholesale/fixtures';
+import { CARTON, TABLE, wholesaleServer } from '../wholesale/fixtures';
 import { contentKey, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, stepQty, type RepCustomer, type RepLine } from '../wholesale/reps';
 import { scopeValue } from '../wholesale/RepScopes';
 import { nextPosition } from '../wholesale/ZonesPage';
@@ -40,10 +40,10 @@ const OFFICE = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view
 const NO_MONEY = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view'];
 const REP = ['sales.own', 'sale_prices.view', 'chatter.post'];
 
-function renderAt(path: string, permissions: string[], opts: { owed?: number } = {}) {
+function renderAt(path: string, permissions: string[], opts: { owed?: number; ownLimitBp?: number } = {}) {
   const sales = salesServer([demoQuote('draft', QUOTE)]);
   const credit = creditRepsServer(opts);
-  const ws = wholesaleServer({ create: sales.entries.find((e) => e.op === quotesCreate)!, update: sales.entries.find((e) => e.op === quotesUpdate)! });
+  const ws = wholesaleServer({ create: sales.entries.find((e) => e.op === quotesCreate)!, update: sales.entries.find((e) => e.op === quotesUpdate)! }, { ownLimitBp: opts.ownLimitBp });
   const wrapped = sales.entries.filter((e) => e.op === customersGet || e.op === quotesGet).map((e) => withRepFields(e, credit));
   const first: FixtureEntry[] = [fixture(mePermissions, permissions), ...credit.entries, ...ws.entries, ...wrapped];
   const taken = new Set(first.map((e) => e.op.name));
@@ -59,7 +59,7 @@ function renderAt(path: string, permissions: string[], opts: { owed?: number } =
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, user: userEvent.setup(), credit, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, user: userEvent.setup(), credit, ws, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 /** formatMoney's no-break spaces as plain spaces (the sentences are compared as read). */
@@ -156,7 +156,7 @@ describe('credit (pure)', () => {
 });
 
 const repRow = (patch: Partial<RepCustomer>): RepCustomer => ({ id: 'c', name: 'X', photoPath: 'p', city: null, phone: null, zoneId: null, zoneName: null, visitNote: null, salespersonUserId: null, colour: 'green', openBalanceCentimes: 0, ...patch });
-const repLine = (patch: Partial<RepLine> = {}): RepLine => ({ key: 'l1', itemId: 'i1', name: 'Table', unitId: null, qty: '3', discount: '', typed: false, ...patch });
+const repLine = (patch: Partial<RepLine> = {}): RepLine => ({ key: 'l1', itemId: 'i1', name: 'Table', unitId: null, qty: '3', discount: '', manualDiscount: false, ...patch });
 const prop = (patch: Partial<Proposal> = {}): Proposal => ({ itemId: 'i1', unitId: 'u1', qty: '3.000', priceCentimes: 90_000, listPriceCentimes: 100_000, discountBp: 1000, source: 'rule', priceRuleId: 'r1', priceListId: 'l1', vatRateBp: 2000, vatModeSkipped: false, ...patch });
 
 describe('reps (pure)', () => {
@@ -172,10 +172,44 @@ describe('reps (pure)', () => {
 
   it('line figures: the proposal until the rep types a Rem.%; the server rounding; no price -> not sendable', () => {
     expect(lineFigures(repLine(), prop())).toMatchObject({ list: 100_000, bp: 1000, net: 90_000, vatRateBp: 2000, priceRuleId: 'r1' });
-    expect(lineFigures(repLine({ typed: true, discount: '12,5' }), prop())).toMatchObject({ bp: 1250, net: 87_500 });
-    expect(lineFigures(repLine({ typed: true, discount: '' }), prop())).toMatchObject({ bp: null, net: 100_000 });
+    expect(lineFigures(repLine({ manualDiscount: true, discount: '12,5' }), prop())).toMatchObject({ bp: 1250, net: 87_500 });
+    expect(lineFigures(repLine({ manualDiscount: true, discount: '' }), prop())).toMatchObject({ bp: null, net: 100_000 });
     expect(lineFigures(repLine(), prop({ priceCentimes: null }))).toBeNull();
     expect(lineFigures(repLine(), undefined)).toBeNull();
+  });
+
+  it('a fresh proposal only reprices the rep line whose quantity changed', () => {
+    const stored = { quoteLineId: 'stored1', position: 1, itemId: 'i1', description: 'Profilé', unitId: 'u1', qty: '1.000',
+      unitPriceCentimes: 10000, vatRateBp: 2000, ttcCentimes: 12000, listPriceCentimes: 10000, discountBp: null,
+      priceSource: 'rule' as const, priceRuleId: 'old' };
+    const untouched = repLine({ key: 'first', qty: '1', unitId: 'u1', saved: stored });
+    const changed = repLine({ key: 'second', qty: '10', unitId: 'u1', saved: { ...stored, quoteLineId: 'stored2' } });
+    const proposals = new Map([
+      ['first', prop({ source: 'item', priceRuleId: null, priceCentimes: 10500, listPriceCentimes: 10500, discountBp: null })],
+      ['second', prop({ priceCentimes: 9000, listPriceCentimes: 10000 })],
+    ]);
+    const input = repLinesInput([changed, untouched], proposals, true)!;
+    expect(input).toMatchObject([
+      { quoteLineId: 'stored2', unitPriceCentimes: 9000, discountBp: 1000, priceSource: 'rule', priceRuleId: 'r1' },
+      { quoteLineId: 'stored1', qty: 1 },
+    ]);
+    expect(input[1]).not.toHaveProperty('priceSource');
+    expect(input[1]).not.toHaveProperty('unitPriceCentimes');
+    expect(lineFigures(untouched, proposals.get('first'))).toMatchObject({ net: 10000, priceSource: 'rule', priceRuleId: 'old' });
+  });
+
+  it('keeps the saved manual list on its original basis and waits for a price on a new basis', () => {
+    const saved = { quoteLineId: 'saved', position: 1, itemId: 'i1', description: 'Profilé', unitId: 'piece', qty: '1.000',
+      unitPriceCentimes: 14625, listPriceCentimes: 15000, discountBp: 250, vatRateBp: 2000, ttcCentimes: 17550,
+      priceSource: 'manual' as const, priceRuleId: null };
+    const line = repLine({ saved, unitId: 'piece', qty: '1', manualDiscount: true, discount: '2,5' });
+    expect(lineFigures(line, prop())).toMatchObject({ list: 15000, net: 14625, bp: 250 });
+    expect(lineFigures({ ...line, qty: '2' }, prop())).toMatchObject({ list: 15000, net: 14625, bp: 250 });
+    expect(lineFigures({ ...line, qty: '2', discount: '5' }, prop())).toMatchObject({ list: 15000, net: 14250, bp: 500 });
+    const carton = { ...line, unitId: 'carton' };
+    expect(lineFigures(carton, undefined)).toBeNull();
+    expect(lineFigures(carton, prop({ unitId: 'carton', priceCentimes: null }))).toBeNull();
+    expect(repLinesInput([carton], new Map(), true)).toBeNull();
   });
 
   it('the limit: under the proposed net by more than the maximum (G2 rule); the owner has none', () => {
@@ -189,10 +223,13 @@ describe('reps (pure)', () => {
 
   it('rep lines: the net, list price and Rem.% the server re-checks; refused when a line has no price or a bad quantity', () => {
     const proposals = new Map([['l1', prop()]]);
-    expect(repLinesInput([repLine()], proposals)).toEqual([{ itemId: 'i1', qty: 3, unitPriceCentimes: 90_000, vatRateBp: 2000, listPriceCentimes: 100_000, discountBp: 1000, priceRuleId: 'r1' }]);
+    expect(repLinesInput([repLine()], proposals)).toEqual([{ itemId: 'i1', qty: 3, unitPriceCentimes: 90_000, vatRateBp: 2000, listPriceCentimes: 100_000, discountBp: 1000, priceRuleId: 'r1', priceSource: 'rule' }]);
+    const quantityPrice = new Map([['l1', prop({ qty: '10.000', priceCentimes: 15000, listPriceCentimes: 15000 })]]);
+    expect(repLinesInput([repLine({ qty: '10', manualDiscount: true, discount: '20' })], quantityPrice)![0])
+      .toMatchObject({ qty: 10, unitPriceCentimes: 12000, listPriceCentimes: 15000, discountBp: 2000, priceRuleId: null, priceSource: 'manual' });
     expect(repLinesInput([repLine({ unitId: 'u2' })], proposals)![0]).toMatchObject({ unitId: 'u2' });
     expect(repLinesInput([repLine({ qty: '0' })], proposals)).toBeNull();
-    expect(repLinesInput([repLine({ typed: true, discount: 'x' })], proposals)).toBeNull();
+    expect(repLinesInput([repLine({ manualDiscount: true, discount: 'x' })], proposals)).toBeNull();
     expect(repLinesInput([repLine({ key: 'l2' })], proposals)).toBeNull();
   });
 
@@ -278,6 +315,107 @@ describe('reps on screen (fixtures)', () => {
     await waitFor(() => expect(calls('rep_scopes.set')[0]!.input).toEqual({ roleId: REP_ROLE, userId: null, scope: 'all' }));
   });
 
+  it('Mes clients: a quantity-only edit keeps the saved manual price on reopening', async () => {
+    const { user, credit, calls } = renderAt('/a/ventes/mes-clients', REP);
+    const quoteLineId = crypto.randomUUID();
+    const unitId = DEMO_UNITS[0]!.id;
+    const customerId = REP_CUSTOMERS[0]!.id;
+    credit.quotes.push({
+      id: QUOTE, customerId, status: 'draft', source: 'rep', submittedAt: null, createdAt: '2026-11-19T09:00:00Z',
+      lines: [{ quoteLineId, itemId: TABLE.id, unitId, qty: 1, vatRateBp: 2000, unitPriceCentimes: 12000,
+        listPriceCentimes: 12000, discountBp: null, priceSource: 'manual' }],
+    });
+    await user.click(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    const openDraft = async () => user.click(await screen.findByRole('button', { name: /Brouillon/ }));
+    await openDraft();
+    expect(await screen.findByTestId('rep-price')).toHaveTextContent('120,00');
+    await user.click(screen.getByRole('button', { name: `Plus ${TABLE.name}` }));
+    const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    expect(await screen.findByText('Brouillon enregistré')).toBeInTheDocument();
+    const updated = calls('rep.quote_update')[0]!.input as { quoteId: string; lines: object[] };
+    expect(updated.quoteId).toBe(QUOTE);
+    expect(updated.lines).toEqual([{ quoteLineId, itemId: TABLE.id, description: TABLE.name, unitId, qty: 2, vatRateBp: 2000 }]);
+    await user.click(screen.getByRole('button', { name: 'Retour au client' }));
+    await openDraft();
+    expect(await screen.findByTestId('rep-price')).toHaveTextContent('120,00');
+    expect(screen.getByRole('textbox', { name: `Quantité ${TABLE.name}` })).toHaveValue('2');
+    expect(credit.quotes[0]!.lines[0]).toMatchObject({ quoteLineId, qty: 2, discountBp: null, priceSource: 'manual', unitPriceCentimes: 12000 });
+  });
+
+  it.each([',', '.'])('Mes clients: preserves typed %s decimals, refuses 7%% on Save and saves 2.5%% at 97.50 DH', async (separator) => {
+    const { user, calls } = renderAt('/a/ventes/mes-clients', REP, { ownLimitBp: 500 });
+    await user.click(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+    const discount = screen.getByRole('textbox', { name: `Rem.% ${TABLE.name}` });
+    const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
+    await user.type(discount, '-');
+    expect(discount).toHaveValue('-');
+    await user.click(save);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Saisissez une remise/);
+    expect(calls('rep.quote_create')).toHaveLength(0);
+    await user.clear(discount);
+    expect(discount).toHaveValue('');
+    await user.type(discount, '7');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(save);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/maximum 5,00 % sous le prix proposé/);
+    expect(calls('rep.quote_create')).toHaveLength(0);
+    await user.clear(discount);
+    await user.type(discount, '2' + separator);
+    expect(discount).toHaveValue('2' + separator);
+    expect(discount).toBeEnabled();
+    await user.type(discount, '5');
+    expect(discount).toHaveValue('2' + separator + '5');
+    expect(screen.getByTestId('rep-price')).toHaveTextContent('97,50');
+    await user.click(save);
+    await waitFor(() => expect(calls('rep.quote_create')).toHaveLength(1));
+    expect(calls('rep.quote_create')[0]!.input).toMatchObject({
+      lines: [{ itemId: TABLE.id, qty: 1, listPriceCentimes: 10000, discountBp: 250, unitPriceCentimes: 9750 }],
+    });
+    expect(await screen.findByText('Brouillon enregistré')).toBeInTheDocument();
+  });
+
+  it.each([
+    { limit: 500, percentage: '2,5', submit: false },
+    { limit: 10000, percentage: '2.5', submit: true },
+  ])('Mes clients: keeps $percentage% when switching to a carton with allowance $limit bp', async ({ limit, percentage, submit }) => {
+    const { user, calls, ws } = renderAt('/a/ventes/mes-clients', REP, { ownLimitBp: limit });
+    // At catalogue prices this item is 100 DH per piece, 1000 DH per carton.
+    ws.rules.clear();
+    await user.click(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+    const discount = screen.getByRole('textbox', { name: `Rem.% ${TABLE.name}` });
+    await user.type(discount, percentage);
+    expect(screen.getByTestId('rep-price')).toHaveTextContent('97,50');
+    await user.selectOptions(screen.getByRole('combobox', { name: `Unité ${TABLE.name}` }), CARTON.id);
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('975,00'));
+    expect(discount).toHaveValue(percentage);
+    const save = screen.getByRole('button', { name: submit ? 'Envoyer au bureau' : 'Enregistrer le brouillon' });
+    if (limit === 500) {
+      await user.clear(discount);
+      await user.type(discount, '7');
+      await user.click(save);
+      expect(await screen.findByRole('alert')).toHaveTextContent(/maximum 5,00 % sous le prix proposé/);
+      expect(calls('rep.quote_create')).toHaveLength(0);
+      await user.clear(discount);
+      await user.type(discount, percentage);
+    }
+    await user.click(save);
+    expect(await screen.findByText(submit ? /Envoyé au bureau/ : 'Brouillon enregistré')).toBeInTheDocument();
+    expect(calls('rep.quote_create')[0]!.input).toMatchObject({
+      lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 1, listPriceCentimes: 100000, discountBp: 250, unitPriceCentimes: 97500, priceSource: 'manual' }],
+    });
+    expect(calls('rep.quote_submit')).toHaveLength(submit ? 1 : 0);
+  });
+
   it('Mes clients: own customers only; a new order with + and Envoyer au bureau (create then submit)', async () => {
     const { user, calls, credit } = renderAt('/a/ventes/mes-clients', REP);
     expect(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name })).toBeInTheDocument();
@@ -297,6 +435,8 @@ describe('reps on screen (fixtures)', () => {
     expect(calls('rep.quote_create')[0]!.input).toMatchObject({ customerId: REP_CUSTOMERS[0]!.id, lines: [{ itemId: TABLE.id, qty: 2, unitPriceCentimes: 10_000 }] });
     expect(calls('rep.quote_submit')).toHaveLength(1);
     expect(credit.quotes[0]!.submittedAt).not.toBeNull();
+    // The reopened rep quote prices its lines in the stored VAT mode.
+    await waitFor(() => expect(calls('prices.for_line').some(c => (c.input as { pricesIncludeVat?: boolean }).pricesIncludeVat === false)).toBe(true));
     // the office ops are never called by the rep's screen
     expect(calls('customers.list')).toHaveLength(0);
     expect(calls('customers.exposure')).toHaveLength(0);

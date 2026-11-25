@@ -4,12 +4,13 @@
 // limit is refused in French with the maximum, the price list rules tab, the customer's prices, the
 // discount limits screen (own row read-only).
 import { itemsList, mePermissions, quotesCreate, quotesUpdate } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport } from '../../../api/transport';
+import { fixture, fixtureTransport, type Transport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -17,9 +18,10 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
-import { DEMO_CUSTOMERS, DEMO_UNITS, salesServer } from '../fixtures';
+import { DEMO_CUSTOMERS, DEMO_UNITS, demoQuote, salesServer } from '../fixtures';
+import { DEVIS_FORM } from '../devis.form';
 import { productsServer } from '../produits.fixtures';
-import { CARTON, LIST_ID, TABLE, TABLE_CARTON_CODE, wholesaleServer } from '../wholesale/fixtures';
+import { CARTON, LIST_ID, RULE_ID, TABLE, TABLE_CARTON_CODE, TABLE_UNIT_CODE, wholesaleServer } from '../wholesale/fixtures';
 import { packagingCells, unitOptionsFor, factorText, type ItemPackaging } from '../wholesale/packaging';
 import { applyProposal, discountAllLines, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
 import { priceListInput, priceListsPage, validityText } from '../wholesale/pricelists';
@@ -35,11 +37,11 @@ const VIEWS: ViewRenderers = {
 const SELLER = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view', 'catalog.edit'];
 const ADMIN = [...SELLER, 'pricelists.manage'];
 
-function renderAt(path: string, permissions = SELLER, ownLimitBp?: number) {
-  const sales = salesServer();
+function renderAt(path: string, permissions = SELLER, ownLimitBp?: number, seed: ReturnType<typeof demoQuote>[] = [], companyPricesIncludeVat = false) {
+  const sales = salesServer(seed);
   const create = sales.entries.find((e) => e.op === quotesCreate)!;
   const update = sales.entries.find((e) => e.op === quotesUpdate)!;
-  const ws = wholesaleServer({ create, update }, ownLimitBp === undefined ? {} : { ownLimitBp });
+  const ws = wholesaleServer({ create, update }, { ownLimitBp, companyPricesIncludeVat });
   const transport = fixtureTransport([fixture(mePermissions, permissions), ...ws.entries, ...sales.entries.filter((e) => e.op !== itemsList && !ws.entries.some((w) => w.op === e.op)), ...productsServer().entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
@@ -51,10 +53,28 @@ function renderAt(path: string, permissions = SELLER, ownLimitBp?: number) {
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, user: userEvent.setup(), ws, sales, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, user: userEvent.setup(), ws, sales, transport, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
-const line = (patch: Partial<PricedLine> = {}): PricedLine => ({ item: { value: 'i1' }, qty: '3', unitId: 'u2', price: '', discount: '', priceRuleId: null, pricedKey: null, typed: false, proposal: null, ...patch });
+const line = (patch: Partial<PricedLine> = {}): PricedLine => ({ item: { value: 'i1' }, qty: '3', unitId: 'u2', price: '', discount: '', priceRuleId: null, pricedKey: null, priceSource: 'catalog', needsListPrice: false, proposal: null, ...patch });
+
+function delayPriceResponse(transport: Transport) {
+  let release!: () => void;
+  let requested!: (body: unknown) => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  const proposal = new Promise<unknown>((resolve) => { requested = resolve; });
+  const post = transport.post.bind(transport);
+  transport.post = async (...args) => {
+    const answer = await post(...args);
+    if (args[0].endsWith('/prices.for_line')) {
+      requested(answer.body);
+      await pending;
+    }
+    return answer;
+  };
+  return { proposal, release };
+}
+
 const proposal = (patch: Partial<Proposal> = {}): Proposal => ({
   itemId: 'i1',
   unitId: 'u2',
@@ -104,18 +124,40 @@ describe('pricing (pure)', () => {
   it('the proposal fills list price, Rem.% and rule; the net sent uses the server rounding', () => {
     const l = line();
     const out = applyProposal(l, pricingKey('c1', l)!, proposal());
-    expect(out).toMatchObject({ price: '1000,00', discount: '10', priceRuleId: 'r1', typed: false, proposal: { netCentimes: 90000 } });
+    expect(out).toMatchObject({ price: '1000,00', discount: '10', priceRuleId: 'r1', priceSource: 'rule', proposal: { netCentimes: 90000 } });
     expect(lineMoney(out)).toEqual({ net: 90000, listPriceCentimes: 100000, discountBp: 1000, priceRuleId: 'r1' });
   });
 
-  it('a typed price stays when only the customer changed; an item / unit / qty change replaces it', () => {
-    const l = line({ price: '850,00', typed: true, pricedKey: pricingKey('c1', line()) });
+  it('an automatic rule follows the next customer proposal, even when the old line had a discount', () => {
+    const previous = applyProposal(line(), pricingKey('c1', line())!, proposal());
+    const next = applyProposal(previous, pricingKey('c2', previous)!, proposal({
+      priceCentimes: 12000, listPriceCentimes: 12000, discountBp: null, source: 'customer', priceRuleId: null,
+    }));
+    expect(next).toMatchObject({ priceSource: 'catalog', price: '120,00', discount: '', priceRuleId: null });
+  });
+
+  it('opens a legacy line with no price source as catalog, even if the old line has a rule id', () => {
+    const quote = demoQuote('draft');
+    const { priceSource: _source, ...legacy } = quote.lines[0]!;
+    const draft = DEVIS_FORM.toDraft({ ...quote, lines: [{ ...legacy, priceRuleId: RULE_ID }] });
+    expect(draft.lines[0]!.priceSource).toBe('catalog');
+  });
+
+  it('a typed price survives a new customer or quantity and stays independent of the rule', () => {
+    const l = line({ price: '850,00', priceSource: 'manual', pricedKey: pricingKey('c1', line()) });
     const sameLine = applyProposal(l, pricingKey('c2', l)!, proposal());
     expect(sameLine.price).toBe('850,00');
     expect(sameLine.proposal?.netCentimes).toBe(90000);
     expect(underProposal(sameLine)).toBe('under');
     const otherQty = { ...l, qty: '5' };
-    expect(applyProposal(otherQty, pricingKey('c2', otherQty)!, proposal()).price).toBe('1000,00');
+    expect(applyProposal(otherQty, pricingKey('c2', otherQty)!, proposal())).toMatchObject({ price: '850,00', discount: '', priceRuleId: null });
+  });
+
+  it('a discount entered first uses the proposed list price, while a manually cleared price stays empty', () => {
+    const l = line({ discount: '20', priceSource: 'manual', needsListPrice: true });
+    const key = pricingKey('c1', l)!;
+    expect(applyProposal(l, key, proposal())).toMatchObject({ price: '1000,00', discount: '20', priceRuleId: null });
+    expect(applyProposal({ ...l, needsListPrice: false }, key, proposal())).toMatchObject({ price: '', discount: '20', priceRuleId: null });
   });
 
   it('a line without unit takes the unit the server priced in, and is not asked again', () => {
@@ -126,10 +168,13 @@ describe('pricing (pure)', () => {
   });
 
   it('no proposal: the person types the price; the VAT-mode skip is a mark', () => {
-    const l = line({ price: '12,00' });
-    const out = applyProposal(l, pricingKey('c1', l)!, proposal({ priceCentimes: null, listPriceCentimes: null, discountBp: null, source: null, priceRuleId: null, vatModeSkipped: true }));
+    const l = line({ price: '12,00', priceSource: 'manual' });
+    const unavailable = proposal({ priceCentimes: null, listPriceCentimes: null, discountBp: null, source: null, priceRuleId: null, vatModeSkipped: true });
+    const key = pricingKey('c1', l)!;
+    const out = applyProposal(l, key, unavailable);
     expect(out.price).toBe('12,00');
     expect(underProposal(out)).toBe('vatSkipped');
+    expect(applyProposal({ ...l, priceSource: 'catalog' }, key, unavailable)).toMatchObject({ price: '', discount: '', priceRuleId: null });
   });
 
   it('Remise on all lines puts the % on every line with a price', () => {
@@ -196,6 +241,156 @@ describe('price lists (pure)', () => {
 });
 
 describe('screens', () => {
+  it('submits a typed 150 DH and 20% when the 100 DH rule arrives after both edits', async () => {
+    const { user, calls, ws, transport } = renderAt('/a/ventes/devis/new');
+    Object.assign(ws.rules.get(LIST_ID)![0]!, { minQty: '1', fixedPriceCentimes: 10000, discountBp: null });
+    const delayed = delayPriceResponse(transport);
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
+    await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
+    expect(await delayed.proposal).toMatchObject({ data: { lines: [{ priceCentimes: 10000, priceRuleId: RULE_ID }] } });
+    const price = screen.getByRole('textbox', { name: 'Prix unitaire 1' });
+    const discount = screen.getByRole('textbox', { name: 'Rem.% 1' });
+    await user.type(price, '150');
+    await user.type(discount, '20');
+    expect(screen.getByText('Calcul du prix…')).toBeInTheDocument();
+    delayed.release();
+    await waitFor(() => expect(screen.queryByText('Calcul du prix…')).toBeNull());
+    expect(price).toHaveValue('150');
+    expect(discount).toHaveValue('20');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('quotes.create')[0]?.input).toMatchObject({
+      lines: [{ itemId: TABLE.id, listPriceCentimes: 15000, discountBp: 2000, unitPriceCentimes: 12000, priceRuleId: null }],
+    }));
+  });
+
+  it.each(['catalog', 'manual'] as const)('reopens a saved %s line and submits the correct price for ten units', async (source) => {
+    const { user, calls, sales, router, transport } = renderAt('/a/ventes/devis/new');
+    const price = () => screen.getByRole('textbox', { name: 'Prix unitaire 1' });
+    const discount = () => screen.getByRole('textbox', { name: 'Rem.% 1' });
+    const save = () => user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
+    await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), TABLE_UNIT_CODE + '{Enter}');
+    await waitFor(() => expect(price()).toHaveValue('100,00'));
+    if (source === 'manual') {
+      await user.clear(price());
+      await user.type(price(), '150');
+      await user.type(discount(), '20');
+    }
+    await save();
+    await waitFor(() => expect(router.state.location.pathname).not.toContain('/new'));
+    await waitFor(() => expect(calls('quotes.get')).not.toHaveLength(0));
+    const id = router.state.location.pathname.split('/').at(-1)!;
+    expect(sales.quotes.get(id)!.lines[0]).toMatchObject({ priceSource: source, priceRuleId: null });
+
+    const delayed = delayPriceResponse(transport);
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '10');
+    expect(await delayed.proposal).toMatchObject({ data: { lines: [{ qty: '10.000', priceCentimes: 9000, priceRuleId: RULE_ID }] } });
+    await save();
+    if (source === 'catalog') expect(calls('quotes.update')).toHaveLength(0);
+    delayed.release();
+    const expected = source === 'catalog'
+      ? { unitPriceCentimes: 9000, listPriceCentimes: 10000, discountBp: 1000, priceRuleId: RULE_ID, priceSource: 'rule' }
+      : { unitPriceCentimes: 12000, listPriceCentimes: 15000, discountBp: 2000, priceRuleId: null, priceSource: 'manual' };
+    await waitFor(() => expect(calls('quotes.update')[0]?.input).toMatchObject({ lines: [{ qty: 10, ...expected }] }));
+    expect(sales.quotes.get(id)).toMatchObject({ htCentimes: 10 * expected.unitPriceCentimes, lines: [expected] });
+    expect(calls('prices.for_line').filter(c =>
+      (c.input as { lines: { qty: number }[] }).lines[0]?.qty === 10)).toHaveLength(1);
+  });
+
+  it.each([false, true])('saves ten units in the reopened quote’s VAT mode while the company uses the opposite mode (TTC = %s)', async inclusive => {
+    const quote = demoQuote('draft');
+    const price = inclusive ? 12000 : 10000;
+    const first = { ...quote.lines[0]!, qty: '1.000', unitPriceCentimes: price, listPriceCentimes: price, priceSource: 'catalog' as const,
+      htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const saved = { ...quote, pricesIncludeVat: inclusive, lines: [first], htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const { user, transport, calls, sales } = renderAt('/a/ventes/devis/' + quote.id, SELLER, 10000, [saved], !inclusive);
+    const delayed = delayPriceResponse(transport);
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '10');
+    expect(await delayed.proposal).toMatchObject({ data: { lines: [{ priceCentimes: inclusive ? 10800 : 9000 }] } });
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(calls('quotes.update')).toHaveLength(0);
+    delayed.release();
+    await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({
+      pricesIncludeVat: inclusive, htCentimes: 90000, vatCentimes: 18000, ttcCentimes: 108000,
+      lines: [{ qty: '10.000', priceSource: 'rule', priceRuleId: RULE_ID, discountBp: 1000 }],
+    }));
+    expect(calls('prices.for_line').map(c => c.input)).toEqual([
+      expect.objectContaining({ pricesIncludeVat: inclusive, lines: [expect.objectContaining({ qty: 10 })] }),
+    ]);
+  });
+
+  it('editing a price sends the override on that line and omits the other saved line’s pricing', async () => {
+    const quote = demoQuote('draft');
+    const [first, second] = ['00000000-0000-4000-8000-000000009001', '00000000-0000-4000-8000-000000009002'] as const;
+    const saved = { ...quote, lines: [first, second].map((quoteLineId, i) => ({
+      ...quote.lines[0]!, position: i + 1, quoteLineId, priceSource: 'rule' as const, priceRuleId: RULE_ID,
+    })) };
+    const draft = DEVIS_FORM.toDraft(saved);
+    const edit = DEVIS_FORM.lines!.columns.find(c => c.id === 'price')!.set!;
+    draft.lines[1] = edit(draft.lines[1]!, '150');
+    const transport = fixtureTransport([fixture(quotesUpdate, () => ({ ok: true as const }))]);
+    await DEVIS_FORM.save(createClient(transport), draft, saved);
+    const input = transport.calls[0]!.input as { lines: object[] };
+    expect(input.lines[0]).toMatchObject({ quoteLineId: first });
+    expect(input.lines[0]).not.toHaveProperty('unitPriceCentimes');
+    expect(input.lines[0]).not.toHaveProperty('priceSource');
+    expect(input.lines[1]).toMatchObject({ quoteLineId: second, unitPriceCentimes: 15000, priceSource: 'manual', priceRuleId: null });
+  });
+
+  it('saves only the expiry after a rule changes, then reopens the automatic HT line at the ten-unit price', async () => {
+    const quote = demoQuote('draft');
+    const oldId = '00000000-0000-4000-8000-000000009090';
+    const line = { ...quote.lines[0]!, qty: '1.000', unitPriceCentimes: 10000, listPriceCentimes: 10000,
+      priceSource: 'rule' as const, priceRuleId: oldId, discountBp: null, htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const saved = { ...quote, pricesIncludeVat: false, lines: [line], htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 };
+    const path = '/a/ventes/devis/' + quote.id;
+    const { user, router, calls, sales, ws } = renderAt(path, SELLER, 10000, [saved], true);
+    const rules = ws.rules.get(LIST_ID)!;
+    rules.push({ ...rules[0]!, id: oldId, minQty: '1.000', fixedPriceCentimes: 10500, discountBp: null });
+
+    const expiry = await screen.findByRole('textbox', { name: 'Expiration' });
+    await user.clear(expiry);
+    await user.type(expiry, '20/12/2026');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({ validUntil: '2026-12-20', lines: [line] }));
+    expect(calls('quotes.update')[0]!.input).not.toHaveProperty('lines');
+
+    await act(async () => { await router.navigate('/a/ventes/devis'); });
+    await act(async () => { await router.navigate(path); });
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '10');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({
+      htCentimes: 90000, ttcCentimes: 108000, lines: [{ priceSource: 'rule', priceRuleId: RULE_ID, discountBp: 1000 }],
+    }));
+  });
+
+  it('applies the pending proposal to its line when a preceding line is removed', async () => {
+    const { user, transport } = renderAt('/a/ventes/devis/new');
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('100,00'));
+    const delayed = delayPriceResponse(transport);
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 2' }), `${TABLE_CARTON_CODE}{Enter}`);
+    expect(await delayed.proposal).toMatchObject({ data: { lines: [{ unitId: CARTON.id }] } });
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 1' }));
+    delayed.release();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('1000,00'));
+    expect(screen.getByRole('textbox', { name: 'Rem.% 1' })).toHaveValue('10');
+    expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
+  });
+
   it('quote: a scanned code fills item + carton, the proposal fills Prix unitaire and Rem.% (3 cartons of 10, I-100)', async () => {
     const { user, calls } = renderAt('/a/ventes/devis/new');
     const customer = await screen.findByRole('combobox', { name: 'Client' });
@@ -235,10 +430,11 @@ describe('screens', () => {
     expect(await screen.findByText(/plus de 5,00 %, votre limite/)).toBeInTheDocument();
     await waitFor(() => expect(rem()).toBeEnabled());
     await user.clear(rem());
-    await user.type(rem(), '4');
+    await user.type(rem(), '2,5');
+    expect(rem()).toHaveValue('2,5');
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(calls('quotes.create').length).toBe(2));
-    expect(calls('quotes.create').at(-1)!.input).toMatchObject({ lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 1, unitPriceCentimes: 96000, listPriceCentimes: 100000, discountBp: 400 }] });
+    expect(calls('quotes.create').at(-1)!.input).toMatchObject({ lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 1, unitPriceCentimes: 97500, listPriceCentimes: 100000, discountBp: 250 }] });
     expect(await screen.findByText('Enregistré')).toBeInTheDocument();
   });
 

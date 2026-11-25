@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok, Timestamp } from './common.js';
 import { CreditColour } from './credit.js';
-import { IsoDate, QuoteLineInput, QuoteStatus } from './sales.js';
+import { IsoDate, QuoteLineEdit, QuoteLineInput, QuoteStatus, SalesPriceSource } from './sales.js';
 
 const RepLines = z.array(QuoteLineInput).max(200);
 const DeviceAt = z.iso.datetime({ offset: true }).nullable().default(null);
@@ -159,6 +159,9 @@ export const repQuoteGet = defineOp({
           ttcCentimes: z.number().int(),
           listPriceCentimes: z.number().int().nullable(),
           discountBp: z.number().int().nullable(),
+          quoteLineId: Id.optional(),
+          priceRuleId: Id.nullable().optional(),
+          priceSource: SalesPriceSource.optional(),
         }),
       ),
     })
@@ -178,7 +181,7 @@ export const repQuoteCreate = defineOp({
 /** sales.own. Replaces the lines of the rep's own draft, not yet submitted (else 409 already_decided). Replay-safe. */
 export const repQuoteUpdate = defineOp({
   name: 'rep.quote_update',
-  input: z.strictObject({ clientEventId: Id, quoteId: Id, lines: RepLines, deviceAt: DeviceAt }),
+  input: z.strictObject({ clientEventId: Id, quoteId: Id, lines: z.array(QuoteLineEdit).max(200), deviceAt: DeviceAt }),
   output: IdAnswer,
 });
 

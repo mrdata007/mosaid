@@ -87,7 +87,7 @@ describe('cash.create_register', () => {
     expect(listA).toEqual({
       status: 200,
       body: {
-        data: [{ id, name: 'Caisse principale', photoPath, active: true, balanceCentimes: 0 }],
+        data: [{ id, name: 'Caisse principale', photoPath, active: true, isDefault: false, balanceCentimes: 0 }],
       },
     });
 
@@ -132,7 +132,7 @@ describe('cash.create_register', () => {
     expect(await op('cash.registers', 'adminB')).toEqual({
       status: 200,
       body: {
-        data: [{ id: idB, name: 'Caisse B', photoPath: null, active: true, balanceCentimes: 0 }],
+        data: [{ id: idB, name: 'Caisse B', photoPath: null, active: true, isDefault: false, balanceCentimes: 0 }],
       },
     });
   });

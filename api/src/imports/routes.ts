@@ -99,12 +99,12 @@ function sendXlsx(reply: FastifyReply, name: string, bytes: Buffer) {
 }
 
 /** Every message of a line, the error (or first warning) first, then the other warnings: "a ; b". */
-export function lineMessages(l: { code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }): string {
+export function lineMessages(l: { code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }, language = 'fr'): string {
   const out: string[] = [];
-  if (l.code) out.push(importMessage(l.code, l.params ?? {}));
+  if (l.code) out.push(importMessage(l.code, l.params ?? {}, language));
   l.warnings.forEach((w, i) => {
     if (i === 0 && w.code === l.code) return;
-    out.push(importMessage(w.code, w.params ?? {}));
+    out.push(importMessage(w.code, w.params ?? {}, language));
   });
   return out.join(' ; ');
 }
@@ -122,10 +122,10 @@ export function templateFileName(labelFr: string): string {
 export const REASON_HEADER = 'Motif du refus (Mosaid)';
 
 /** One line of the refused-lines file: its cells as typed, then "ligne N : why". */
-export function reportRow(l: { line: number; cells: (string | number | boolean | null)[] | null; code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }, width: number): WriteCell[] {
+export function reportRow(l: { line: number; cells: (string | number | boolean | null)[] | null; code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }, width: number, language = 'fr'): WriteCell[] {
   // a formula with no saved value went in empty (BUG-7): it goes back empty
   const cell = (c: string | number | boolean | null | undefined) => (c === undefined || isFormulaNoValue(c) ? null : c);
-  return [...Array.from({ length: width }, (_, i) => cell(l.cells?.[i])), `ligne ${l.line} : ${lineMessages(l)}`];
+  return [...Array.from({ length: width }, (_, i) => cell(l.cells?.[i])), `${language === 'ar' ? 'السطر' : 'ligne'} ${l.line} : ${lineMessages(l, language)}`];
 }
 
 /** The headers every answer of the import scopes carries (downloads included). */
@@ -226,7 +226,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       return runChunk(engine, token, p.data.id, b.data.fromRow, b.data.mappingHash);
     });
 
-    scope.get<{ Params: { id: string } }>('/v1/imports/:id/report', limit, async (req, reply) => {
+    scope.get<{ Params: { id: string }; Querystring: { lang?: string } }>('/v1/imports/:id/report', limit, async (req, reply) => {
       const token = sessionToken(req, deps.cookies);
       if (!token) return reply.code(401).send({ code: 'no_session' });
       const p = ImportJobParams.safeParse(req.params);
@@ -234,7 +234,8 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       const r = await reportLines(engine, token, p.data.id);
       const width = r.headers.length;
       // the refused lines only, the file's own (mapped) columns in its order, then why: fix and send again
-      const rows: WriteCell[][] = [[...r.headers, REASON_HEADER], ...r.lines.map((l) => reportRow(l, width))];
+      const ar = req.query.lang === 'ar';
+      const rows: WriteCell[][] = [[...r.headers, ar ? 'سبب الرفض (موساعد)' : REASON_HEADER], ...r.lines.map((l) => reportRow(l, width, ar ? 'ar' : 'fr'))];
       const base = r.fileName.replace(/\.[A-Za-z0-9]{1,5}$/, '');
       return sendXlsx(reply, `lignes-refusees-${base}.xlsx`, writeXlsx([{ name: 'Lignes refusées', rows, textColumns: Array.from({ length: width }, (_, i) => i) }]));
     });

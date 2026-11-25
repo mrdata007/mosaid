@@ -302,7 +302,7 @@ export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'n
 const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] = [], refViews?: ViewType[]): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
 /** Replica-only menu entries and their "not built" actions (hidden when stubs=false; gaps C-00). */
 const COMPTA_STUBS = [
-  'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'comptes-bancaires', 'produits-fournisseurs',
+  'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'produits-fournisseurs',
   'pieces', 'ecritures', 'transferts', 'analytiques', 'immobilisations', 'verrouillage',
   'bilan', 'compte-resultat', 'flux-tresorerie', 'resume-general', 'grand-livre', 'balance-generale', 'rapport-journal',
   'livre-tiers', 'analyse-factures', 'amortissement', 'charges-avance', 'produits-avance', 'rapports-analytiques',
@@ -323,7 +323,7 @@ export const COMPTABILITE: AppDef = {
   menu: [
     cl('tableau-de-bord'),
     ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('portefeuille'), cl('remises'), cl('releve-client'), cs('relances'), cs('produits'), cl('clients')]),
-    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cs('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
+    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
       ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cl('rapport-taxes')]),
@@ -334,7 +334,7 @@ export const COMPTABILITE: AppDef = {
     ch('configuration-menu', [
       cl('parametres'),
       ch('h-facturation', [cs('conditions-paiement'), cs('niveaux-relance'), cs('incoterms')]),
-      ch('h-banques', [cs('ajouter-banque'), cs('modeles-reconciliation'), cs('synchronisation')]),
+      ch('h-banques', [cl('comptes-bancaires'), cs('ajouter-banque'), cs('modeles-reconciliation'), cs('synchronisation')]),
       ch('h-comptabilite', [cs('plan-comptable'), cl('taxes'), cs('journaux'), cs('devises'), cs('positions-fiscales'), cs('groupes-journaux'), cs('unites-fiscales')]),
       ch('h-paiements', [cs('fournisseurs-paiement')]),
       ch('h-config-gestion', [cs('modeles-actif'), cs('categories-produits')]),
@@ -362,6 +362,7 @@ export const COMPTABILITE: AppDef = {
     // Mosaid (wholesale GW4): M-C-80 Portefeuille (cheques / LCN by agreed cashing day; list + kanban by state),
     // M-C-81 Remises en banque (deposit slips), M-C-82 Relevé client (on screen), M-C-83 Factures hors délai
     rapprocher: compta('compta:menu.rapprocher', ['bank.view']),
+    'comptes-bancaires': compta('compta:menu.comptes-bancaires', ['cash.manage']),
     // their ops (instruments.*, bank_deposits.*) need the Pro plan: hidden on Atelier
     portefeuille: { ...compta('compta:menu.portefeuille', ['payments.view'], ['list', 'kanban'], ['list', 'kanban']), plan: 'pro' },
     remises: { ...compta('compta:menu.remises', ['payments.view'], ['list'], ['list']), plan: 'pro' },
