@@ -138,6 +138,9 @@ const DETAIL_CODES: readonly string[] = [
 ];
 const DETAIL_MAX = 500;
 
+/** L4 exports (2026-11-25): the HTTP status of the two API-only export codes (thrown as `new ApiError(status, code)` by api/src/export/**). */
+export const EXPORT_ERROR_STATUS = { export_too_large: 413, export_unavailable: 503 } as const satisfies Partial<Record<ApiErrorCode, number>>;
+
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
 export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; detail?: string } | null {
   if (err instanceof ApiError) return { status: err.status, code: err.code };

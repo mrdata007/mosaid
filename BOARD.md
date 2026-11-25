@@ -20,6 +20,23 @@ Last update: 2026-11-22.
 - Test-company copies use **0550** for isolated historical authors and test-company delivery controls.
 - Procurement intelligence Phase 1 (PR #7, Astra allocation) uses **0540** for the procurement projection, **0542** for the UBL source reader and **0543** for sales-line exemption articles and references, issued evidence, credit-note inheritance and the Article 145 posting check for every company. **0541** is retired. Ledger L2 keeps **0324** for accounting postings against the sales evidence.
 - Swarm fixes Wave 1 (Groups A–E) reserves **0560–0569** (0560 Group A opening invoices statement ref; 0561 Group B default stock locations; 0563 Group C legal check & invoicing status; 0564 Group D supplier bills; 0565 Group E small dead ends).
+- Concurrent lanes 2026-11-25 (specs in `docs/specs/2026-11-25/`): **L2 Vérification 0580–0589 · L3 Stock 0590–0599 · L4 Exports 0600–0609 · L6 Accounting screens 0610–0619 · #45 follow-up 0620–0624 · spare 0625+**. A lane never uses a number outside its range.
+
+### Lane ownership (one lane = one owner = one folder set; nobody edits another lane's folders)
+
+| Lane | Owner | Folders it owns |
+|---|---|---|
+| L0 Finish line | Claude | review only + shared files (listed in `docs/specs/2026-11-25/DECISIONS-2026-11-25.md` item 7) |
+| L1 Real data | Claude + Gemini | server ops only |
+| L2 Vérification | Sonnet agent / Codex-1 | `web/src/apps/verification/`, `contract/src/ops/checks.ts`, `api/src/registry/checks.ts`, check SQL (0580–0589) |
+| L3 Stock | Claude | `web/src/apps/inventaire/`, `contract/src/ops/{stock-count,supplier-returns}.ts`, `api/src/registry/{stock-count,stock-returns}.ts`, stock SQL (0590–0599) |
+| L4 Exports | Sonnet agent / Codex-2 | `api/src/export/`, `web/src/views/list/` (Exporter parts), `web/src/views/export/`, export buttons in `comptabilite/{rapports,releve}.tsx` (0600) |
+| L5 Display + speed | Sonnet + Haiku / Codex-3 | styles and screens of L2–L4, only after L2–L4 merge |
+| L6 Accounting screens | Fable designs, Claude builds | `web/src/apps/comptabilite/ledger/` (new), `contract/src/ops/ledger.ts`, `api/src/registry/ledger.ts`, ledger read SQL (0610–0619) |
+| L7 Trade test companies | Haiku + Gemini / Codex-4 | seed scripts; server ops by Claude |
+| L8 CI runner | Ali + Claude | `.github/workflows/ci.yml` (Claude) |
+
+Shared files are lead-only (changed in the pre-wiring PR or by the lead): `db/src/migrate.ts`, `db/src/permissions.ts`, `api/test/health.test.ts`, `.github/workflows/*`, `BOARD.md`, `contract/src/index.ts`, `api/src/registry/index.ts`, `api/test/read-ops.ts`, `contract/src/ops/plan.ts`, `web/e2e/mock-api.ts`, `contract/src/errors.ts`, `api/src/errors.ts`, `api/src/server.ts`, `web/src/apps/registry.ts`, `web/src/apps/record-links.ts`, `web/src/shell/*`, common i18n files.
 
 ## Next (in this order)
 

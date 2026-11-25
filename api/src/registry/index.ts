@@ -45,6 +45,10 @@ import { MAIL_ENTRIES } from './mail.js';
 // sage-task-1
 import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
 import { LEDGER_ENTRIES } from './ledger.js';
+// Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
+import { CHECKS_ENTRIES } from './checks.js';
+import { STOCK_COUNT_ENTRIES } from './stock-count.js';
+import { SUPPLIER_RETURNS_ENTRIES } from './stock-returns.js';
 // sage-task-3
 import { BANK_STATEMENT_ENTRIES } from './bank-statements.js';
 
@@ -90,6 +94,10 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...VOICE_CHAT_ENTRIES,
   ...MAIL_ENTRIES,
   ...LEDGER_ENTRIES,
+  // Pre-wiring 2026-11-25 (L2, L3)
+  ...CHECKS_ENTRIES,
+  ...STOCK_COUNT_ENTRIES,
+  ...SUPPLIER_RETURNS_ENTRIES,
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
   ...AI_ENTRIES,
