@@ -451,7 +451,7 @@ CREATE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uuid) RETURNS
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 5. Reads (INVOKER: RLS of the tables; value columns with stock_value.view only)
+-- 5. Reads (the list INVOKER under the tables' RLS; the sheet DEFINER for its values, stock_value.view only)
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION app._sc_display_number(p_year integer, p_number integer) RETURNS text
@@ -526,8 +526,9 @@ CREATE FUNCTION app.stock_counts_list(p_filters text[], p_group_by text, p_searc
   $$;
 
 -- One sheet with its lines (null: not found / not visible). Values of posted lines with stock_value.view only.
+-- DEFINER (app_user may not read movement values): the company, the right and the location are checked here.
 CREATE FUNCTION app.stock_count_get(p_count_id uuid) RETURNS jsonb
-  LANGUAGE plpgsql STABLE
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -563,7 +564,7 @@ CREATE FUNCTION app.stock_count_get(p_count_id uuid) RETURNS jsonb
                   WHERE l.company_id = s.company_id AND l.count_id = s.id), '[]'::jsonb))
         FROM public.stock_counts s
         JOIN public.locations lo ON lo.company_id = s.company_id AND lo.id = s.location_id
-       WHERE s.company_id = app.current_company_id() AND s.id = p_count_id
+       WHERE s.company_id = app.current_company_id() AND s.id = p_count_id AND app.can_see_stock_location(s.location_id)
     );
   END
   $$;
