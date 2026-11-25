@@ -1,4 +1,6 @@
 // Task 1: health check, uniform error bodies, config validation.
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { loadConfig } from '../src/config.js';
@@ -29,7 +31,9 @@ describe('health', () => {
     const res = await app.inject({ method: 'GET', url: '/healthz' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true, migrations: lastMigrationName() });
-    expect(lastMigrationName()).toBe('0575_item_number_rollover');
+    // Highest migration file by name (no pinned name: lanes add migrations without touching this line)
+    const files = readdirSync(resolve(import.meta.dirname, '../../db/migrations')).filter((f) => /^\d{4}_[A-Za-z0-9_-]+\.sql$/.test(f)).map((f) => f.slice(0, -4)).sort();
+    expect(lastMigrationName()).toBe(files[files.length - 1]);
   });
 
   it('unknown route -> 404 { code: not_found }', async () => {

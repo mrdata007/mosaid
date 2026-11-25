@@ -74,6 +74,9 @@ export const API_ONLY_CODES = [
   'bank_write_online_only',
   // plans
   'plan_module_locked',
+  // L4 exports (docs/specs/2026-11-25/L4-exports.md): over 50,000 rows (413); the export cannot run now (503)
+  'export_too_large',
+  'export_unavailable',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

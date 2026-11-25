@@ -35,6 +35,8 @@
     "notFound": "Cet enregistrement n'existe pas ou n'est plus disponible.",
     "busy": "Le serveur est occupé ou trop sollicité en ce moment. Réessayez dans un instant.",
     "generic": "Une erreur est survenue. Réessayez.",
+    "export_too_large": "Export trop volumineux (plus de 50 000 lignes) : filtrez davantage.",
+    "export_unavailable": "L'export n'est pas disponible pour le moment. Réessayez dans un instant.",
     "requestId": "Référence : {{id}}",
     "sage-task-1": {
       "parameter_missing": "Aucun paramètre légal ne couvre cette date.",
