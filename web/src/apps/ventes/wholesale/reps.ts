@@ -44,10 +44,10 @@ export function sameRepBasis(line: RepLine): boolean {
   return !!line.saved && line.unitId === line.saved.unitId && parseQty(line.qty) === Number(line.saved.qty);
 }
 
-/** Keep the stored price for an unchanged line; request the current proposal for a new unit or quantity. */
+/** A saved manual price is per unit; only automatic pricing follows quantity breaks. */
 function priceBasis(l: RepLine, p: Proposal | undefined) {
   const saved = l.saved;
-  if (saved && (l.itemId === null || sameRepBasis(l))) {
+  if (saved && (l.itemId === null || sameRepBasis(l) || (saved.priceSource === 'manual' && saved.unitId === l.unitId))) {
     return { list: saved.listPriceCentimes ?? saved.unitPriceCentimes, bp: saved.discountBp, net: saved.unitPriceCentimes,
       vatRateBp: saved.vatRateBp, priceRuleId: saved.priceRuleId ?? null, priceSource: saved.priceSource ?? 'catalog' };
   }

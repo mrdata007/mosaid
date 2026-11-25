@@ -18,7 +18,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { firstAction, VENTES, visibleApps, visibleMenu } from '../../registry';
-import { DEMO_CUSTOMERS, demoQuote, salesServer } from '../fixtures';
+import { DEMO_CUSTOMERS, DEMO_UNITS, demoQuote, salesServer } from '../fixtures';
 import { productsServer } from '../produits.fixtures';
 import { alertApplies, alertLines, colourOnlyLines, exposureBar, parseDays, parseLimit, parseWarnPct, termsNote, type CreditCheck, type Exposure } from '../wholesale/credit';
 import { creditRepsServer, OTHER_CUSTOMER, REP_CUSTOMERS, REP_ID, REP_ROLE, withRepFields } from '../wholesale/credit-reps.fixtures';
@@ -204,6 +204,8 @@ describe('reps (pure)', () => {
       priceSource: 'manual' as const, priceRuleId: null };
     const line = repLine({ saved, unitId: 'piece', qty: '1', manualDiscount: true, discount: '2,5' });
     expect(lineFigures(line, prop())).toMatchObject({ list: 15000, net: 14625, bp: 250 });
+    expect(lineFigures({ ...line, qty: '2' }, prop())).toMatchObject({ list: 15000, net: 14625, bp: 250 });
+    expect(lineFigures({ ...line, qty: '2', discount: '5' }, prop())).toMatchObject({ list: 15000, net: 14250, bp: 500 });
     const carton = { ...line, unitId: 'carton' };
     expect(lineFigures(carton, undefined)).toBeNull();
     expect(lineFigures(carton, prop({ unitId: 'carton', priceCentimes: null }))).toBeNull();
@@ -311,6 +313,35 @@ describe('reps on screen (fixtures)', () => {
     const cell = await screen.findByRole('combobox', { name: 'Clients vus Vendeur terrain' });
     await user.selectOptions(cell, 'all');
     await waitFor(() => expect(calls('rep_scopes.set')[0]!.input).toEqual({ roleId: REP_ROLE, userId: null, scope: 'all' }));
+  });
+
+  it('Mes clients: a quantity-only edit keeps the saved manual price on reopening', async () => {
+    const { user, credit, calls } = renderAt('/a/ventes/mes-clients', REP);
+    const quoteLineId = crypto.randomUUID();
+    const unitId = DEMO_UNITS[0]!.id;
+    const customerId = REP_CUSTOMERS[0]!.id;
+    credit.quotes.push({
+      id: QUOTE, customerId, status: 'draft', source: 'rep', submittedAt: null, createdAt: '2026-11-19T09:00:00Z',
+      lines: [{ quoteLineId, itemId: TABLE.id, unitId, qty: 1, vatRateBp: 2000, unitPriceCentimes: 12000,
+        listPriceCentimes: 12000, discountBp: null, priceSource: 'manual' }],
+    });
+    await user.click(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    const openDraft = async () => user.click(await screen.findByRole('button', { name: /Brouillon/ }));
+    await openDraft();
+    expect(await screen.findByTestId('rep-price')).toHaveTextContent('120,00');
+    await user.click(screen.getByRole('button', { name: `Plus ${TABLE.name}` }));
+    const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    expect(await screen.findByText('Brouillon enregistré')).toBeInTheDocument();
+    const updated = calls('rep.quote_update')[0]!.input as { quoteId: string; lines: object[] };
+    expect(updated.quoteId).toBe(QUOTE);
+    expect(updated.lines).toEqual([{ quoteLineId, itemId: TABLE.id, description: TABLE.name, unitId, qty: 2, vatRateBp: 2000 }]);
+    await user.click(screen.getByRole('button', { name: 'Retour au client' }));
+    await openDraft();
+    expect(await screen.findByTestId('rep-price')).toHaveTextContent('120,00');
+    expect(screen.getByRole('textbox', { name: `Quantité ${TABLE.name}` })).toHaveValue('2');
+    expect(credit.quotes[0]!.lines[0]).toMatchObject({ quoteLineId, qty: 2, discountBp: null, priceSource: 'manual', unitPriceCentimes: 12000 });
   });
 
   it.each([',', '.'])('Mes clients: preserves typed %s decimals, refuses 7%% on Save and saves 2.5%% at 97.50 DH', async (separator) => {

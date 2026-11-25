@@ -117,6 +117,29 @@ describe('G4 reps through the API', () => {
     expect(await data('rep.orders', 'repB')).toEqual([]);
   });
 
+  it('rep.quote_get keeps the saved 120 DH manual piece price after updating its quantity by line id', async () => {
+    const customerId = CB;
+    await data('customers.set_salesperson', tok('ventes'), { customerId, userId: repB });
+    const { id: itemId } = await data<{ id: string }>('items.save', tok('owner'), {
+      name: 'Pièce au tarif convenu', baseUnitId: L.cat.piece, salePriceCentimes: 10000, saleVatRateBp: 0,
+    });
+    const rep = 'repB';
+    const fields = { itemId, unitId: L.cat.piece, description: 'Pièce au tarif convenu', vatRateBp: 0 };
+    const { id: quoteId } = await data<{ id: string }>('rep.quote_create', rep, {
+      clientEventId: randomUUID(), customerId, lines: [{ ...fields, qty: 1, priceSource: 'manual', unitPriceCentimes: 12000, listPriceCentimes: 12000, discountBp: null }],
+    });
+    const read = () => data<{ lines: { quoteLineId: string; qty: string; unitPriceCentimes: number }[] }>('rep.quote_get', rep, { quoteId });
+    const original = (await read()).lines[0]!;
+    expect(original).toMatchObject({ quoteLineId: expect.any(String), qty: '1.000', unitPriceCentimes: 12000, priceSource: 'manual', discountBp: null });
+    expect(await data('prices.for_line', rep, { customerId, pricesIncludeVat: false, lines: [{ itemId, unitId: L.cat.piece, qty: 2 }] }))
+      .toMatchObject({ lines: [{ priceCentimes: 10000 }] });
+    await data('rep.quote_update', rep, {
+      clientEventId: randomUUID(), quoteId, lines: [{ ...fields, quoteLineId: original.quoteLineId, qty: 2 }],
+    });
+    expect((await read()).lines).toMatchObject([{ quoteLineId: original.quoteLineId, itemId, unitId: L.cat.piece, qty: '2.000',
+      unitPriceCentimes: 12000, listPriceCentimes: 12000, discountBp: null, priceSource: 'manual' }]);
+  });
+
   it('orders.aggregate by salesperson (V-14)', async () => {
     const agg = await data<{ cells: { rowKey: string; rowLabel: string; count: number; ttcCentimes: number }[] }>('orders.aggregate', tok('ventes'), {
       rows: 'salesperson',
