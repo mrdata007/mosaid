@@ -217,13 +217,14 @@ describe('S2-2: "Montant TTC" taken for the open amount beside a paid column', (
     // mapped by hand on the TTC column: warned
     await h.mapJob(owner, id, { reference: 0, partner: 1, date: 2, amount: 3 }, options);
     const checked = await h.checkAll(owner, id);
-    expect(checked.fileNotes).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Montant TTC', paid: 'Réglé' } }]);
+    const totalNote = { code: 'totals_mismatch', params: { fileTotal: '0,00', expected: '1 000,00' } }; // unresolved customer
+    expect(checked.fileNotes).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Montant TTC', paid: 'Réglé' } }, totalNote]);
     expect(importMessage('open_amount_is_ttc', checked.fileNotes![0]!.params!)).toMatch(/^attention : « Reste à payer » est lu dans la colonne « Montant TTC »/);
     // the same file mapped on the remaining column (a new upload: unmapped cells are dropped at the first test): no note
     const id2 = randomUUID();
     expect((await h.upload(owner, id2, file, 'customer_open_items', 'ouverture-2.csv')).status).toBe(200);
     await h.mapJob(owner, id2, { reference: 0, partner: 1, date: 2, amount: 5 }, options);
-    expect((await h.checkAll(owner, id2)).fileNotes).toEqual([]);
+    expect((await h.checkAll(owner, id2)).fileNotes).toEqual([totalNote]);
   });
 
   it('fileNotes: only for the opening-invoice targets', () => {

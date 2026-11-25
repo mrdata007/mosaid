@@ -31,7 +31,10 @@ export interface ImportServerOptions {
   /** File lines (2 = first data line) the check refuses. */
   errorLines?: readonly number[];
   /** The job as the server holds it when the screen opens (null: not uploaded yet). */
-  start?: { status: ImportJobStatus; nextRow: number; sheetName?: string; headerRow?: number } | null;
+  start?: {
+    status: ImportJobStatus; nextRow: number; sheetName?: string; headerRow?: number;
+    headers?: string[]; mapping?: Record<string, number | null>; options?: Record<string, unknown>;
+  } | null;
   /** run fromRow values that answer 401 pin_required once (the PIN window passed mid-import). */
   pinAt?: readonly number[];
   /** Upload answers in turn before the real one (e.g. a network failure). */
@@ -58,14 +61,15 @@ export function importServer(opts: ImportServerOptions = {}) {
   const uploads = [...(opts.uploadFirst ?? [])];
   const checkFirst = [...(opts.checkFirst ?? [])];
   const runFirst = [...(opts.runFirst ?? [])];
-  const headers = ['Raison sociale', 'ICE', 'Ville', 'Remarque'];
+  const headers = opts.start?.headers ?? ['Raison sociale', 'ICE', 'Ville', 'Remarque'];
   const cells = (i: number) => [`Client ${i + 1}`, String(1_000_000_000_000_00 + i).padStart(15, '0'), i % 2 ? 'Fès' : 'Rabat', null];
+  const savedMapping: Record<string, number | null> = opts.start?.mapping ?? (opts.start ? { name: 0, ice: 1, city: 2 } : {});
   const job = {
     uploaded: opts.start !== null && opts.start !== undefined,
     status: (opts.start?.status ?? 'uploaded') as ImportJobStatus,
     nextRow: opts.start?.nextRow ?? 0,
-    mapping: opts.start ? ({ name: 0, ice: 1, city: 2 } as Record<string, number | null>) : ({} as Record<string, number | null>),
-    options: {} as Record<string, unknown>,
+    mapping: savedMapping,
+    options: opts.start?.options ?? {},
     mappingHash: opts.start && opts.start.status !== 'uploaded' ? HASH : (null as string | null),
     /** The reading stored on the job (a re-pick on the same job changes it, 0222). */
     sheetName: opts.start?.sheetName ?? 'Feuil1',
@@ -105,7 +109,16 @@ export function importServer(opts: ImportServerOptions = {}) {
     for (const r of rows) if (r.status) out[r.status] = (out[r.status] ?? 0) + 1;
     return out;
   };
-  const state = (replay: boolean, done: boolean) => ({ replay, status: job.status, nextRow: job.nextRow, rowCount, counts: counts(), done });
+  const resultSummary = () => {
+    const check: Record<string, number> = {};
+    let runSkipped = 0;
+    for (const r of rows) {
+      if ((r.status === 'ok' || r.status === 'warning') && r.code && ['exists', 'already_imported', 'blank_line', 'footer_skipped'].includes(r.code)) check[r.code] = (check[r.code] ?? 0) + 1;
+      if (r.status === 'error' && (r.code === 'blank_line' || r.code === 'footer_skipped')) runSkipped++;
+    }
+    return { check, runSkipped, eligibleTotalCentimes: null };
+  };
+  const state = (replay: boolean, done: boolean) => ({ replay, status: job.status, nextRow: job.nextRow, rowCount, counts: counts(), done, ...(done ? { summary: resultSummary() } : {}) });
   const ok = (body: unknown): Answer => ({ status: 200, body });
   const fail = (status: number, code: string): Answer => ({ status, body: { code } });
   const op = <T extends OpDef>(def: T, answer: (input: Record<string, unknown>) => Answer): FixtureEntry => ({ op: def, answer: (input) => answer(input as Record<string, unknown>) });
@@ -136,6 +149,7 @@ export function importServer(opts: ImportServerOptions = {}) {
         headers,
         mapping: job.mapping,
         options: job.options,
+        summary: resultSummary(),
         mappingHash: job.mappingHash,
         fileIssues: [],
         sample: Array.from({ length: Math.min(5, rowCount) }, (_, i) => cells(i)),

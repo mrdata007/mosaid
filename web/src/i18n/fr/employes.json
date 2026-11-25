@@ -107,6 +107,7 @@
     "archiveTitle": "Archiver l'employé",
     "archiveBody": "{{name}} n'apparaîtra plus sur les feuilles de présence. Vous pourrez le réactiver.",
     "unarchive": "Réactiver",
+    "alreadyActive": "Cette personne a déjà une fiche employé active. Ouvrez sa fiche active ou archivez-la avant de réactiver celle-ci.",
     "duplicate": "Dupliquer"
   },
   "new": {

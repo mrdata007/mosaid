@@ -115,6 +115,21 @@ beforeAll(async () => {
   await t.asUser(source.as('owner'), (q) =>
     q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',10,50000,'test',NULL)", [source.cat.wood, source.cat.warehouse]),
   );
+  await t.asUser(source.as('owner'), async q => {
+    const [item] = await q<{ id: string }>('SELECT app.save_item($1::jsonb) AS id', [{
+      name: 'Article tarifé', base_unit_id: source.cat.piece, sale_price_centimes: 12000, sale_vat_rate_bp: 2000,
+    }]);
+    const [list] = await q<{ id: string }>('SELECT app.save_price_list($1::jsonb) AS id', [{ name: 'Volume', is_default: true }]);
+    const [rule] = await q<{ id: string }>('SELECT app.save_price_list_rule($1::jsonb) AS id', [{
+      price_list_id: list!.id, item_id: item!.id, min_qty: 10, discount_bp: 1000,
+    }]);
+    const lines = [serviceLine(15000), { item_id: item!.id, qty: 1, vat_rate_bp: 2000 }, {
+      item_id: item!.id, qty: 10, vat_rate_bp: 2000, unit_price_centimes: 10800, list_price_centimes: 12000,
+      discount_bp: 1000, price_rule_id: rule!.id, price_source: 'rule',
+    }];
+    const [quote] = await q<{ id: string }>('SELECT app.create_quote($1,$2::jsonb) AS id', [source.p.customer, JSON.stringify(lines)]);
+    await q('SELECT app.confirm_quote($1)', [quote!.id]);
+  });
   posted = await createInvoice(t, source.as('office'), source.p.customer, [serviceLine(18000)]);
   await approveInvoiceText(t, source, posted);
   await postInvoice(t, source.as('office'), posted);
@@ -317,6 +332,14 @@ it('copies the business graph and files, provisions an independent test seat, an
     nested: [{ email: customer.email, phone: customer.phone, account: { access_token: null } }],
     [customer.id]: { amount: 19001 },
   });
+  const copiedRule = await one<{ id: string }>('SELECT id FROM price_list_rules WHERE company_id=$1', [id]);
+  for (const table of ['quote_lines', 'sales_order_lines']) {
+    const lines = await query(`SELECT price_source, unit_price_centimes::int AS price, price_rule_id FROM ${table} WHERE company_id=$1 ORDER BY position`, [id]);
+    expect(lines).toEqual([
+      { price_source: 'manual', price: 15000, price_rule_id: null }, { price_source: 'catalog', price: 12000, price_rule_id: null },
+      { price_source: 'rule', price: 10800, price_rule_id: copiedRule.id },
+    ]);
+  }
   const { id: newDraft } = await one<{ id: string }>("SELECT id FROM invoices WHERE company_id=$1 AND status='draft'", [id]);
   expect(newDraft).not.toBe(draft);
   expect(await one("SELECT record_id,body FROM record_notes WHERE company_id=$1 AND record_type='invoice'", [id])).toEqual({

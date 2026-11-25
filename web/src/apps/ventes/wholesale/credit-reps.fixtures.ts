@@ -33,7 +33,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../../api/transport';
-import { DEMO_CUSTOMERS, DEMO_ITEMS } from '../fixtures';
+import { DEMO_CUSTOMERS, DEMO_ITEMS, hasUnitPrice } from '../fixtures';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -47,7 +47,7 @@ export const REP_CUSTOMERS = [DEMO_CUSTOMERS[0]!, DEMO_CUSTOMERS[1]!];
 export const OTHER_CUSTOMER = DEMO_CUSTOMERS[2]!;
 
 type Exposure = OpOutput<typeof customersExposure>;
-type QuoteLine = OpInput<typeof repQuoteCreate>['lines'][number];
+type QuoteLine = OpInput<typeof repQuoteCreate>['lines'][number] & { unitPriceCentimes: number; quoteLineId: string };
 interface RepQuote {
   id: string;
   customerId: string;
@@ -274,6 +274,7 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
         submittedAt: q.submittedAt,
         submittedDeviceAt: null,
         lines: q.lines.map((l, n) => ({
+          quoteLineId: l.quoteLineId,
           position: n + 1,
           itemId: l.itemId ?? null,
           description: itemName(l.itemId),
@@ -284,6 +285,7 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
           ttcCentimes: Math.round(l.unitPriceCentimes * l.qty * (1 + l.vatRateBp / 10000)),
           listPriceCentimes: l.listPriceCentimes ?? null,
           discountBp: l.discountBp ?? null,
+          priceSource: l.priceSource ?? 'manual',
         })),
       };
     }),
@@ -294,7 +296,8 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
         const { deviceAt: _d, ...content } = i;
         return once(i.clientEventId, content, () => {
           if (!mine(i.customerId)) return { status: 404, code: 'not_found' };
-          const q: RepQuote = { id: uuid(next++), customerId: i.customerId, lines: i.lines, submittedAt: null, status: 'draft', source: 'rep', createdAt: '2026-11-19T09:00:00Z' };
+          if (!i.lines.every(hasUnitPrice)) return { status: 400, code: 'price_required' };
+          const q: RepQuote = { id: uuid(next++), customerId: i.customerId, lines: i.lines.map((l) => ({ ...l, quoteLineId: uuid(next++) })), submittedAt: null, status: 'draft', source: 'rep', createdAt: '2026-11-19T09:00:00Z' };
           quotes.push(q);
           return { id: q.id };
         });
@@ -309,7 +312,15 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
           const q = quotes.find((x) => x.id === i.quoteId && mine(x.customerId));
           if (!q) return { status: 404, code: 'not_found' };
           if (q.submittedAt) return { status: 409, code: 'already_decided' };
-          q.lines = i.lines;
+          const updated: QuoteLine[] = [];
+          for (const l of i.lines) {
+            const saved = q.lines.find((old) => old.quoteLineId === l.quoteLineId);
+            if (l.quoteLineId && !saved) return { status: 404, code: 'not_found' };
+            const unitPriceCentimes = l.unitPriceCentimes ?? saved?.unitPriceCentimes;
+            if (unitPriceCentimes === undefined) return { status: 400, code: 'price_required' };
+            updated.push({ ...saved, ...l, quoteLineId: saved?.quoteLineId ?? uuid(next++), unitPriceCentimes });
+          }
+          q.lines = updated;
           return { id: q.id };
         });
       },

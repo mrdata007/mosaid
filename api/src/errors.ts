@@ -32,6 +32,8 @@ const CONFLICT: readonly DbCode[] = [
   'credit_hold',
   'code_taken',
   'customer_required',
+  'cash_default_required',
+  'employee_already_active',
   'deadline_passed',
   'connectors_off',
   'cumulative_decrease',

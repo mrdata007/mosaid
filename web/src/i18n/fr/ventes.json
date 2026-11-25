@@ -1349,6 +1349,7 @@
       "remove": "Retirer",
       "noPrice": "Pas de prix : voir le bureau",
       "overLimit": "Remise au-delà de votre limite (maximum {{max}} % sous le prix proposé).",
+      "invalidDiscount": "Saisissez une remise entre 0 et 100 %, avec deux décimales au maximum.",
       "cannotSend": "Une ligne n’a pas de prix ou une quantité invalide.",
       "totals": "Total HT {{ht}} · TTC {{ttc}}",
       "save": "Enregistrer le brouillon",

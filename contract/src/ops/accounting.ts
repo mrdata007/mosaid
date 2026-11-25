@@ -197,7 +197,7 @@ export const cashRegisters = defineOp({
   name: 'cash.registers',
   input: z.strictObject({}),
   output: z.array(
-    z.strictObject({ id: Id, name: z.string(), photoPath: z.string().nullable(), active: z.boolean(), balanceCentimes: z.number().int() }),
+    z.strictObject({ id: Id, name: z.string(), photoPath: z.string().nullable(), active: z.boolean(), isDefault: z.boolean().optional(), balanceCentimes: z.number().int() }),
   ),
 });
 
@@ -210,6 +210,13 @@ export const cashRegistersCreate = defineOp({
     name: z.string().trim().min(1).max(120),
     photoPath: PhotoPath.nullable().default(null),
   }),
+  output: IdAnswer,
+});
+
+export const cashSetDefaultRegister = defineOp({
+  name: 'cash.set_default_register',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, registerId: Id }),
   output: IdAnswer,
 });
 
@@ -231,7 +238,9 @@ export const accountingDashboard = defineOp({
   output: z.strictObject({
     sales: z.strictObject({ draft: CountSum, unpaid: CountSum, overdue: CountSum }).nullable(),
     bills: z.strictObject({ toValidate: CountSum, unpaid: CountSum.nullable(), overdue: CountSum.nullable() }).nullable(),
-    cash: z.strictObject({ cashCentimes: z.number().int(), bankCentimes: z.number().int().nullable(), bankAsOf: IsoDate.nullable() }).nullable(),
+    cash: z.strictObject({ cashCentimes: z.number().int(), bankCentimes: z.number().int().nullable(), bankAsOf: IsoDate.nullable(),
+      bankAccounts: z.array(z.strictObject({ id: Id, name: z.string(), closingCentimes: z.number().int().nullable(), asOf: IsoDate.nullable() })).optional(),
+    }).nullable(),
   }),
 });
 
@@ -248,4 +257,5 @@ export const ACCOUNTING_OPS = [
   vatSummary,
   cashRegisters,
   cashRegistersCreate,
+  cashSetDefaultRegister,
 ] as const;

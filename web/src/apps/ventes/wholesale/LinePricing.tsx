@@ -1,31 +1,30 @@
 // GW2 under the quote lines (LinesDef.extra): when the customer, an item, a unit or a quantity changes, ONE
 // prices.for_line call for the changed lines fills Prix unitaire (the list price), Rem.% and the rule
-// (V-47); a price the person typed stays unless he changes the item, unit or quantity. The person's limit
+// (V-47). Manual prices and discounts stay on their line across proposals. The person's limit
 // is said under the lines; the Remise button (V-49) puts one % on every line ("Sur toutes les lignes de
 // commande" only: Remise globale and Montant fixe are gaps). Loading, error and empty states drawn.
-import { pricesForLine } from '@erp/contract';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../api/query';
 import { useLabel } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
-import { parseQty } from '../../../views/form/parse';
 import type { Option } from '../../../views/form/types';
 import type { LabelKey } from '../../registry';
 import { useCanSeePrices } from './lines';
-import { applyProposal, discountAllLines, linesToPrice, NO_LIMIT_BP, parsePercentBp, percentText, pricingKey, type PricedLine } from './pricing';
+import { applyProposal, discountAllLines, fetchQuotePrices, linesToPrice, NO_LIMIT_BP, parsePercentBp, percentText, pricingKey, type PricedLine } from './pricing';
 import './wholesale.css';
 
 const k = (s: string) => `ventes:wholesale.${s}` as LabelKey;
 
 export interface PricedDraft<L extends PricedLine> {
+  pricesIncludeVat?: boolean;
   customer: Option | null;
   lines: L[];
 }
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error' };
 
-export function LinePricing<L extends PricedLine, D extends PricedDraft<L>>({ draft, editable, onChange }: { draft: D; editable: boolean; onChange: (d: D) => void }) {
+export function LinePricing<L extends PricedLine & { key: string }, D extends PricedDraft<L>>({ draft, editable, onChange }: { draft: D; editable: boolean; onChange: (d: D) => void }) {
   const label = useLabel();
   const { t } = useTranslation('ventes');
   const client = useApiClient();
@@ -38,31 +37,28 @@ export function LinePricing<L extends PricedLine, D extends PricedDraft<L>>({ dr
   latest.current = draft;
   const customerId = draft.customer?.value ?? null;
   const todo = editable && canSee ? linesToPrice(customerId, draft.lines) : [];
-  const wanted = todo.map((i) => pricingKey(customerId, draft.lines[i]!)).join(';');
+  const wanted = todo.map((i) => `${draft.lines[i]!.key}:${pricingKey(customerId, draft.lines[i]!)}`).join(';');
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (wanted === '') return;
     let gone = false;
-    const asked = todo.map((i) => {
-      const l = draft.lines[i]!;
-      return { index: i, key: pricingKey(customerId, l)!, input: { itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)! } };
-    });
+    const changed = todo.map(i => draft.lines[i]!);
+    const asked = changed.map(l => ({ lineId: l.key, key: pricingKey(customerId, l)! }));
     setState({ kind: 'loading' });
     // a short pause: typing a quantity "12" asks once, not for "1" then "12"
     const timer = setTimeout(() => {
-      client
-        .callOp(pricesForLine, { customerId, date: null, lines: asked.map((a) => a.input) })
+      fetchQuotePrices(client, customerId, changed, draft.pricesIncludeVat)
         .then((r) => {
           if (gone) return;
           setMaxBp(r.maxDiscountBp);
           setState({ kind: 'idle' });
           const now = latest.current;
-          const lines = now.lines.map((l, i) => {
-            const a = asked.find((x) => x.index === i);
-            const p = a ? r.lines[asked.indexOf(a)] : undefined;
-            // the line changed again meanwhile: its own call comes next
-            return a && p && pricingKey(now.customer?.value ?? null, l) === a.key ? applyProposal(l, a.key, p) : l;
+          const byLine = new Map(asked.map((a, i) => [a.lineId, { key: a.key, proposal: r.lines[i] }]));
+          const lines = now.lines.map((l) => {
+            const answer = byLine.get(l.key);
+            return answer?.proposal && pricingKey(now.customer?.value ?? null, l) === answer.key
+              ? applyProposal(l, answer.key, answer.proposal) : l;
           });
           onChange({ ...now, lines });
         })
@@ -74,7 +70,7 @@ export function LinePricing<L extends PricedLine, D extends PricedDraft<L>>({ dr
     };
     // asked again only when the set of (customer, item, unit, qty) to price changes, or on Réessayer
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted, retry]);
+  }, [wanted, draft.pricesIncludeVat, retry]);
 
   if (!canSee) return null;
   const hasLines = draft.lines.some((l) => l.item);

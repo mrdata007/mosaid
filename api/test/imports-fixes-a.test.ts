@@ -166,11 +166,30 @@ describe('read again: another sheet, another header line', () => {
 });
 
 describe('BUG-8 / BUG-7 / BUG-6 details', () => {
-  it('a too-long cell: 400 cell_too_long with the line and the column', async () => {
+  it('ignores oversized unmapped cells and refuses later oversized mapped cells on both checks and run', async () => {
     const owner = h.tok(h.B, 'owner');
-    const r = await upload(owner, randomUUID(), csvFile(['Nom', 'Adresse'], [['Atlas', 'x'.repeat(2001)]]), 'customers');
-    expect(r.status).toBe(400);
-    expect(r.body).toEqual({ code: 'cell_too_long', params: { line: 2, column: 'Adresse', max: 2000 } });
+    const id = randomUUID();
+    const r = await h.upload(owner, id, csvFile(['Nom', 'Remarque', 'Ville'], [['W2-A', 'x'.repeat(2030), 'Fès'], ['W2-B', 'y'.repeat(2030), 'z'.repeat(2030)]]), 'customers');
+    expect(r.status).toBe(200);
+    const hash = await h.mapJob(owner, id, { name: 0, city: 2 });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect((await h.checkAll(owner, id)).counts).toEqual({ error: 1, ok: 1 });
+      expect((await h.rowsOf(owner, id)).rows[1]).toMatchObject({ code: 'cell_too_long', params: { line: 3, column: 'Ville', max: 2000 } });
+    }
+    expect((await h.runAll(owner, id, hash)).counts).toEqual({ error: 1, created: 1 });
+  });
+
+  it('ignores an unmapped oversized personal column without staging its value', async () => {
+    const owner = h.tok(h.B, 'owner');
+    const id = randomUUID();
+    const source = csvFile(['Nom', 'Unités', 'CIN gérant'], [['W2 private column', 'piece', 'w'.repeat(2030)]]);
+    const uploaded = await h.upload(owner, id, source, 'items');
+    expect(uploaded.status).toBe(200);
+    const stored = await h.t.asAdmin((q) => q<{ cells: unknown[] }>('SELECT cells FROM import_job_rows WHERE job_id = $1', [id]));
+    expect(stored[0]!.cells[2]).toBeNull();
+    await h.mapJob(owner, id, { name: 0, unit: 1 }, { createMissingUnits: true });
+    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 1 });
+    await h.op('imports.cancel', owner, { jobId: id });
   });
 
   it('an empty line in a CSV (middle) is silent; a line with only an unmapped cell is too', async () => {

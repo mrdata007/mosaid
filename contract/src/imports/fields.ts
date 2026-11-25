@@ -46,6 +46,7 @@ export interface ImportFieldDef extends HeaderSpec {
   /** Example value for the template's example row. */
   example: string;
   help?: string;
+  helpAr?: string;
   /** Offered only to a caller holding all these codes (wage columns: wages.edit). */
   needs?: readonly string[];
 }
@@ -65,7 +66,7 @@ export interface ImportTargetMeta {
 }
 
 /** Hard caps whatever the target says. */
-export const IMPORT_MAX_ROWS = 5000;
+export const IMPORT_MAX_ROWS = 20_000;
 export const IMPORT_MAX_COLUMNS = 60;
 /** Lines per check / run request (plan D5). */
 export const IMPORT_CHUNK_ROWS = 100;

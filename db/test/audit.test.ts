@@ -76,6 +76,8 @@ export const AUDITED_TABLES = [
   'expenses',
   // V6 (0061)
   'item_sale_prices',
+  'item_catalog_costs',
+  'item_default_sale_vat',
   // 0077: items, on a change of invoice_policy only (no insert, no other item edit is logged)
   'items',
   // 0079: the site (who, where), its lots (planned amounts) and its members (who may see the site)
@@ -164,6 +166,7 @@ export const AUDITED_TABLES = [
 
 // Tables with money columns that are deliberately NOT audited, and why.
 const NOT_AUDITED: Record<string, string> = {
+  import_job_rows: 'temporary staging, expires with the source cells; posted customer invoices and supplier bills have their own audit records',
   ledger_entries: 'append-only; the source document is audited',
   ledger_lines: 'append-only; the source document is audited',
   ledger_source_events: 'append-only; the source document is audited',

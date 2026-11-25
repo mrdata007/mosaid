@@ -195,7 +195,7 @@ const items: Many2OneSource = purchasePicker('item', {
     const t = text.trim().toLowerCase();
     const all = (q.data ?? []).filter((i) => i.active);
     const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
+    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name, baseUnitId: i.baseUnitId })), loading: q.isPending };
   },
 });
 
@@ -397,7 +397,10 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     // an older line typed as printed has no unit price to edit: shown as stored (it can be removed)
     lineReadOnly: (l) => l.typed !== null,
     columns: [
-      { id: 'product', labelKey: k('line.product'), widget: 'many2one', width: 180, get: (l) => l.item, set: (l, v) => edited(l, { item: (v as Option | null) ?? null }), source: items, useDisplay: (l) => l.item?.label ?? '' },
+      { id: 'product', labelKey: k('line.product'), widget: 'many2one', width: 180, get: (l) => l.item, set: (l, v) => {
+        const item = v as Option | null;
+        return edited(l, { item, unitId: item?.baseUnitId ?? null });
+      }, source: items, useDisplay: (l) => l.item?.label ?? '' },
       { id: 'description', labelKey: k('line.description'), widget: 'char', get: lineDescription },
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', positive: true, width: 90, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
       { id: 'received', labelKey: k('line.received'), widget: 'number', width: 70, get: (l) => (l.received === null ? '' : qtyInput(l.received)) },

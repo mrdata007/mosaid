@@ -155,6 +155,57 @@ describe('each draft tool makes its draft', () => {
     expect(audit).toEqual({ result: 'ok', created_id: id, ops: ['quotes.create', 'quotes.get'] });
   });
 
+  it('records explicit MCP prices as manual and looks up an omitted price on the catalogue', async () => {
+    const setVat = (mode: boolean) => t.asAdmin(q => q('UPDATE companies SET prices_include_vat=$2 WHERE id=$1', [A.companyId, mode]));
+    await setVat(false);
+    try {
+      const item = await ownerOp('items.save', { name: 'Article MCP', baseUnitId: C.piece, salePriceCentimes: 10000, saleVatRateBp: 2000 });
+      expect(item.status).toBe(200);
+      const itemId = (item.body.data as { id: string }).id;
+      const list = await ownerOp('price_lists.save', { name: 'Tarif MCP', isDefault: true });
+      expect(list.status).toBe(200);
+      expect((await ownerOp('price_list_rules.save', {
+        priceListId: (list.body.data as { id: string }).id, itemId, minQty: 10, discountBp: 1000,
+      })).status).toBe(200);
+      const line = { articleId: itemId, quantite: 1, tauxTvaBp: 2000 };
+      const result = await call(app, draftToken, 'creer_devis_brouillon', { clientId: P.customer, reference: 'origines',
+        lignes: [{ ...line, prixUnitaireCentimes: 15000 }, line, { ...line, prixUnitaireCentimes: 10000 }, { ...line, articleId: C.wood, prixUnitaireCentimes: 0 }] });
+      expect((await auditOf('creer_devis_brouillon')).at(-1)).toMatchObject({ result: 'ok' });
+      expect(toolText(result).isError, toolText(result).text).toBe(false);
+      const quoteId = idOf(result);
+      const saved = (await ownerOp('quotes.get', { quoteId })).body.data as {
+        lines: { itemId: string; unitPriceCentimes: number; priceSource: 'manual' | 'catalog' | 'rule' }[];
+      };
+      expect(saved.lines).toMatchObject([
+        { priceSource: 'manual', unitPriceCentimes: 15000 }, { priceSource: 'catalog', unitPriceCentimes: 10000 },
+        { priceSource: 'manual', unitPriceCentimes: 10000 }, { priceSource: 'manual', unitPriceCentimes: 0 },
+      ]);
+      const lines = saved.lines.map(l => ({ itemId: l.itemId, qty: 10, vatRateBp: 2000, priceSource: l.priceSource,
+        ...(l.priceSource === 'manual' ? { unitPriceCentimes: l.unitPriceCentimes } : {}) }));
+      expect((await ownerOp('quotes.update', { quoteId, lines })).status).toBe(200);
+      expect((await ownerOp('quotes.get', { quoteId })).body.data).toMatchObject({ lines: [
+        { priceSource: 'manual', htCentimes: 150000 }, { priceSource: 'catalog', htCentimes: 90000, discountBp: 1000 },
+        { priceSource: 'manual', htCentimes: 100000 }, { priceSource: 'manual', htCentimes: 0 },
+      ] });
+      const before = await count('quotes');
+      for (const unpriced of [{ description: 'Sans article' }, { articleId: C.wood }]) {
+        const refused = toolText(await call(app, draftToken, 'creer_devis_brouillon', {
+          clientId: P.customer, lignes: [{ ...unpriced, quantite: 1, tauxTvaBp: 2000 }],
+        }));
+        expect(refused.isError).toBe(true);
+        expect(refused.text).toContain('Indiquez un prix unitaire');
+      }
+      const belowLimit = toolText(await call(app, draftToken, 'creer_devis_brouillon', {
+        clientId: P.customer, lignes: [{ ...line, prixUnitaireCentimes: 0 }],
+      }));
+      expect(belowLimit.isError).toBe(true);
+      expect((await auditOf('creer_devis_brouillon')).at(-1)?.result).toBe('discount_over_limit');
+      expect(await count('quotes')).toBe(before);
+    } finally {
+      await setVat(true);
+    }
+  });
+
   it('creer_demande_de_prix_brouillon: a draft purchase order, no number', async () => {
     const r = await call(app, draftToken, 'creer_demande_de_prix_brouillon', poArgs('make-1'));
     const out = toolText(r);
@@ -257,7 +308,10 @@ describe('no duplicate on retry', () => {
   });
 
   it('0223: the API dies after the quote is saved (claim left pending); a retry after 2 minutes gets the same quote, not a second one', async () => {
-    const args = quoteArgs('crash-after-commit');
+    const item = await ownerOp('items.save', { name: 'Tarif au premier appel', baseUnitId: C.piece, salePriceCentimes: 12000, saleVatRateBp: 2000 });
+    expect(item.status).toBe(200);
+    const itemId = (item.body.data as { id: string }).id;
+    const args = { ...quoteArgs('crash-after-commit'), lignes: [{ articleId: itemId, quantite: 1, tauxTvaBp: 2000 }] };
     const before = await counts();
     const first = toolText(await call(app, draftToken, 'creer_devis_brouillon', args));
     expect(first.isError).toBe(false);
@@ -275,9 +329,11 @@ describe('no duplicate on retry', () => {
     } finally {
       await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`));
     }
+    expect((await ownerOp('items.save', { id: itemId, salePriceCentimes: 24000, saleVatRateBp: 2000 })).status).toBe(200);
     const retry = toolText(await call(app, draftToken, 'creer_devis_brouillon', args));
     expect(retry.isError).toBe(false);
     expect((retry.structured as { id: string }).id).toBe(quoteId);
+    expect((await ownerOp('quotes.get', { quoteId })).body.data).toMatchObject({ lines: [{ unitPriceCentimes: 12000, priceSource: 'catalog' }] });
     expect((await counts()).quotes - before.quotes).toBe(1);
     expect((await auditOf('creer_devis_brouillon')).at(-1)).toMatchObject({ result: 'ok', created_id: quoteId });
   });

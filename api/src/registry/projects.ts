@@ -617,7 +617,7 @@ export const PROJECTS_ENTRIES = [
                            'projectName', r.project_name, 'taskId', r.task_id, 'taskTitle', r.task_title, 'workDate', r.work_date,
                            'minutes', r.minutes, 'note', r.note, 'status', r.status, 'source', r.source, 'validatedBy', r.validated_by,
                            'validatedByName', r.validated_by_name, 'validatedAt', r.validated_at, 'overlapsSteps', r.overlaps,
-                           'labourCentimes', app.timesheet_line_cost(r.id),
+                           'costPending', app.timesheet_cost_pending(r.employee_id), 'labourCentimes', app.timesheet_line_cost(r.id),
                            'canEdit', r.status = 'draft'
                                       AND (r.employee_id IN (SELECT unnest(app._my_employee_ids())) OR app.has_permission('tasks.manage')))
                            ORDER BY r.rn)

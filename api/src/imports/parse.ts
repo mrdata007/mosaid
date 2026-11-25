@@ -240,20 +240,16 @@ function shape(input: ShapeInput, matrix: readonly (readonly ImportCell[])[], li
   let width = 0;
   for (let i = headerIdx; i < rows.length; i++) width = Math.max(width, rows[i]!.length);
   if (width > IMPORT_MAX_COLUMNS) throw new ImportFileError('too_many_columns');
-  const filled = data.filter((r) => r.length > 0).length;
-  if (filled > maxRows || data.length > maxRows + XLSX_LIMITS.rowSlack) throw new ImportFileError('too_many_rows');
+  if (data.length > maxRows) throw new ImportFileError('too_many_rows');
   const header = rows[headerIdx]!;
   const headers = Array.from({ length: width }, (_, j) => {
     const c = header[j] ?? null;
     return c === null || isFormulaNoValue(c) ? '' : String(c);
   });
-  // BUG-8: a cell too long, said with its line (the file's) and its column (header, else letter)
-  for (let i = headerIdx; i < rows.length; i++) {
-    const j = rows[i]!.findIndex((c) => typeof c === 'string' && c.length > IMPORT_MAX_CELL_CHARS);
-    if (j < 0) continue;
-    const column = maskHeader((i > headerIdx ? headers[j] : '') || columnLetter(sheetCol[j] ?? j));
-    throw new ImportFileError('cell_too_long', { line: i + 1, column: column.length > 60 ? `${column.slice(0, 59)}…` : column, max: IMPORT_MAX_CELL_CHARS });
-  }
+  const longHeader = headers.findIndex((h) => h.length > IMPORT_MAX_CELL_CHARS);
+  if (longHeader >= 0) throw new ImportFileError('cell_too_long', {
+    line: headerIdx + 1, column: columnLetter(sheetCol[longHeader] ?? longHeader), max: IMPORT_MAX_CELL_CHARS,
+  });
   // the hidden columns left out that hold something under the header (named by their header, else letter)
   const hiddenColumns = [...hidden]
     .filter((j) => all.slice(headerIdx).some((r) => r[j] !== null && r[j] !== undefined))

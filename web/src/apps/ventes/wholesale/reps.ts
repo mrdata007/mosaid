@@ -3,9 +3,9 @@
 // server (prices.for_line) and submits them to the office (rep.quote_submit: no number, the office sends and
 // confirms). Every price is the server's proposal; the only figure made here is the net of the list price and
 // a Rem.% the rep typed, with the database's rounding (netOf), so the line sends what the server re-checks.
-import type { OpInput, OpOutput, repCustomers, repQuoteCreate, repQuotes } from '@erp/contract';
+import type { OpInput, OpOutput, repCustomers, repQuoteGet, repQuoteUpdate, repQuotes, SalesPriceSource } from '@erp/contract';
 import { parseQty } from '../../../views/form/parse';
-import { netOf, NO_LIMIT_BP, parsePercentBp, percentInput, type Proposal } from './pricing';
+import { netOf, NO_LIMIT_BP, parsePercentBp, percentInput, proposalPriceSource, type Proposal } from './pricing';
 
 export type RepCustomer = OpOutput<typeof repCustomers>[number];
 export type RepQuoteRow = OpOutput<typeof repQuotes>[number];
@@ -13,7 +13,8 @@ export type RepQuoteRow = OpOutput<typeof repQuotes>[number];
 /** One line of the rep's draft. */
 export interface RepLine {
   key: string;
-  itemId: string;
+  itemId: string | null;
+  saved?: NonNullable<OpOutput<typeof repQuoteGet>>['lines'][number];
   name: string;
   /** null = the item's base unit (the server answers it). */
   unitId: string | null;
@@ -21,7 +22,8 @@ export interface RepLine {
   qty: string;
   /** Rem.% as typed; '' = none. Filled from the proposal until the rep types one. */
   discount: string;
-  typed: boolean;
+  /** The rep supplied the discount; its list price comes from the current unit and quantity. */
+  manualDiscount: boolean;
 }
 
 /** Customers matching the typed text (name, city, zone, any case); all when empty. */
@@ -38,17 +40,32 @@ export function stepQty(qty: string, by: 1 | -1): string {
   return String(next);
 }
 
-/** The line's figures once the server's proposal is in: list price, Rem.%, net; null = no price (not sendable). */
-export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number; bp: number | null; net: number; vatRateBp: number; priceRuleId: string | null } | null {
+export function sameRepBasis(line: RepLine): boolean {
+  return !!line.saved && line.unitId === line.saved.unitId && parseQty(line.qty) === Number(line.saved.qty);
+}
+
+/** A saved manual price is per unit; only automatic pricing follows quantity breaks. */
+function priceBasis(l: RepLine, p: Proposal | undefined) {
+  const saved = l.saved;
+  if (saved && (l.itemId === null || sameRepBasis(l) || (saved.priceSource === 'manual' && saved.unitId === l.unitId))) {
+    return { list: saved.listPriceCentimes ?? saved.unitPriceCentimes, bp: saved.discountBp, net: saved.unitPriceCentimes,
+      vatRateBp: saved.vatRateBp, priceRuleId: saved.priceRuleId ?? null, priceSource: saved.priceSource ?? 'catalog' };
+  }
   if (!p || p.priceCentimes === null) return null;
-  const list = p.listPriceCentimes ?? p.priceCentimes;
-  const typedBp = parsePercentBp(l.discount);
-  const bp = l.typed ? (typedBp === 'invalid' ? null : typedBp) : p.discountBp;
-  return { list, bp, net: netOf(list, bp), vatRateBp: p.vatRateBp ?? 0, priceRuleId: p.priceRuleId };
+  return { list: p.listPriceCentimes ?? p.priceCentimes, bp: p.discountBp, net: p.priceCentimes,
+    vatRateBp: p.vatRateBp ?? 0, priceRuleId: p.priceRuleId, priceSource: proposalPriceSource(p) };
+}
+
+export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number; bp: number | null; net: number; vatRateBp: number; priceRuleId: string | null; priceSource: SalesPriceSource } | null {
+  const basis = priceBasis(l, p);
+  if (!basis || !l.manualDiscount) return basis;
+  const bp = parsePercentBp(l.discount);
+  if (bp === 'invalid') return null;
+  return { ...basis, bp, net: netOf(basis.list, bp), priceSource: 'manual', priceRuleId: null };
 }
 
 /** The Rem.% shown on a line: the rep's, else the proposal's. */
-export const discountShown = (l: RepLine, p: Proposal | undefined): string => (l.typed ? l.discount : percentInput(p?.discountBp ?? null));
+export const discountShown = (l: RepLine, p: Proposal | undefined): string => (l.manualDiscount ? l.discount : percentInput(lineFigures(l, p)?.bp));
 
 /**
  * The rep's limit (prices.for_line maxDiscountBp, the G2 rule): a net under the proposed net by more than the
@@ -59,26 +76,38 @@ export function overLimit(net: number, proposedNet: number | null, maxBp: number
   return net * 10000 < proposedNet * (10000 - maxBp);
 }
 
-type LineInput = OpInput<typeof repQuoteCreate>['lines'][number];
+type LineInput = OpInput<typeof repQuoteUpdate>['lines'][number];
 
 /** rep.quote_create / update lines; null when a line has no price or a bad quantity / Rem.%. */
-export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<string, Proposal>): LineInput[] | null {
+export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<string, Proposal>, editing = false): LineInput[] | null {
   const out: LineInput[] = [];
   for (const l of lines) {
     const qty = parseQty(l.qty);
     if (qty === null || qty <= 0) return null;
-    if (l.typed && parsePercentBp(l.discount) === 'invalid') return null;
+    if (l.manualDiscount && parsePercentBp(l.discount) === 'invalid') return null;
     const f = lineFigures(l, proposals.get(l.key));
     if (!f) return null;
-    out.push({
-      itemId: l.itemId,
+    const fields = {
+      ...(editing && (!l.saved || l.saved.quoteLineId) ? { quoteLineId: l.saved?.quoteLineId ?? null } : {}),
+      ...(l.itemId ? { itemId: l.itemId } : {}),
+      ...(l.saved ? { description: l.name } : {}),
       ...(l.unitId ? { unitId: l.unitId } : {}),
       qty,
-      unitPriceCentimes: f.net,
       vatRateBp: f.vatRateBp,
-      listPriceCentimes: f.bp === null ? null : f.list,
+    };
+    const saved = l.saved;
+    if (editing && saved?.quoteLineId && f.priceSource === (saved.priceSource ?? 'catalog') && f.net === saved.unitPriceCentimes
+      && f.bp === saved.discountBp && (sameRepBasis(l) || f.priceSource === 'manual') && f.list === (saved.listPriceCentimes ?? saved.unitPriceCentimes)) {
+      out.push(fields);
+      continue;
+    }
+    out.push({
+      ...fields,
+      unitPriceCentimes: f.net,
+      listPriceCentimes: f.bp === null && f.priceSource !== 'manual' ? null : f.list,
       discountBp: f.bp,
       priceRuleId: f.priceRuleId,
+      priceSource: f.priceSource,
     });
   }
   return out;

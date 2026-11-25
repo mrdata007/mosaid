@@ -95,6 +95,8 @@ it('gates purchase-price, sale-price, and bank audit tables behind their respect
     { table: 'receipt_lines', perm: 'purchase_prices.view' },
     { table: 'supplier_invoice_lines', perm: 'purchase_prices.view' },
     { table: 'item_sale_prices', perm: 'sale_prices.view' },
+    { table: 'item_catalog_costs', perm: 'costs.view' },
+    { table: 'item_default_sale_vat', perm: 'sale_prices.view' },
     { table: 'price_list_rules', perm: 'sale_prices.view' },
     { table: 'customer_item_prices', perm: 'sale_prices.view' },
     { table: 'quote_lines', perm: 'sale_prices.view' },
@@ -147,7 +149,7 @@ it('gates purchase-price, sale-price, and bank audit tables behind their respect
   await expect(t.asUser(fixture.employeeViewer, (q) => q<Row>(auditPrivacySql, [tables]))).resolves.toEqual([]);
 
   // Granting each respective permission alongside audit.view unlocks only that permission's tables.
-  for (const perm of ['purchase_prices.view', 'sale_prices.view', 'cash.manage'] as const) {
+  for (const perm of ['purchase_prices.view', 'sale_prices.view', 'costs.view', 'cash.manage'] as const) {
     await setExactRolePerms(['audit.view', perm]);
     const visible = await t.asUser(fixture.employeeViewer, (q) => q<Row>(auditPrivacySql, [tables]));
     const expectedTables = gated.filter((g) => g.perm === perm).map((g) => g.table).sort();

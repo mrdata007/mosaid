@@ -6,11 +6,12 @@
 // first click (the money-dialog rule, apps/comptabilite/money.tsx). Nothing here computes an amount or
 // converts a date: counts, lines and messages are the server's.
 import '../../i18n/ns/views';
-import { importsCancel, importsGet, importsRows, importsSetMapping, importsTargets, locationsList, tendersGet, type OpOutput } from '@erp/contract';
+import { importsCancel, importsGet, importsRows, importsSetMapping, importsTargets, locationsList, tendersGet, vatRates, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { i18n } from '../../i18n';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -43,14 +44,11 @@ import {
   refusalSentence,
   rememberUpload,
   reportUrl,
-  resultCodes,
-  runSkippedCount,
   sendChunk,
   shownCells,
   shownCounts,
   stepOfStatus,
   suggestMapping,
-  tallyLines,
   templateUrl,
   unimportedReason,
   uploadFile,
@@ -74,6 +72,7 @@ import { tk } from './text';
 
 
 type Job = OpOutput<typeof importsGet>;
+const fieldLabel = (f: TargetMeta['fields'][number]) => i18n.language === 'ar' && f.labelAr ? f.labelAr : f.labelFr;
 
 /**
  * The second click of a double click (detail 2) is dropped: a fast test can put "Importer" under the mouse in
@@ -97,9 +96,10 @@ interface JobState {
   /** The sheet read (xlsx) and the file's header line, as the server stored them. */
   sheetName: string | null;
   headerRow: number;
+  fileNotes: NonNullable<Job['fileNotes']>;
 }
 
-const EMPTY_JOB: JobState = { status: null, fileName: '', headers: [], sample: [], rowCount: 0, nextRow: 0, counts: {}, mappingHash: null, cellsPurged: false, sheetName: null, headerRow: 1 };
+const EMPTY_JOB: JobState = { status: null, fileName: '', headers: [], sample: [], rowCount: 0, nextRow: 0, counts: {}, mappingHash: null, cellsPurged: false, sheetName: null, headerRow: 1, fileNotes: [] };
 
 /** What the result lines say beyond the counts (BUG-10): lines that write nothing, read once a phase ends. */
 interface Tallies {
@@ -152,7 +152,9 @@ function ImportMessage({ text, backTo, children }: { text: string; backTo: strin
 
 function initialOptions(meta: TargetMeta, job: Job | null, recordId: string | undefined): Record<string, unknown> {
   const recordKey = recordOptionKey(meta.key);
-  const base: Record<string, unknown> = { ...job?.options };
+  const base: Record<string, unknown> = meta.key === 'items'
+    ? { createMissingUnits: true, ...job?.options }
+    : { ...job?.options };
   if (recordKey && recordId && base[recordKey] === undefined) base[recordKey] = recordId;
   return base;
 }
@@ -176,20 +178,29 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
           cellsPurged: job.cellsPurged,
           sheetName: job.sheetName,
           headerRow: job.headerRow,
+          fileNotes: job.fileNotes ?? [],
         }
       : EMPTY_JOB,
   );
   // the file and what the server found in it, while this tab still has it (another sheet / header line)
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(() => recallUpload(jobId)?.info ?? null);
   const [problemText, setProblemText] = useState<string | null>(null);
-  const [tallies, setTallies] = useState<Tallies | null>(null);
+  const [tallies, setTallies] = useState<Tallies | null>(job?.summary ?? null);
   const [step, setStep] = useState<Step | 'closed'>(() => (job?.cellsPurged && job.status !== 'done' ? 'closed' : stepOfStatus(job?.status ?? null)));
   const [choices, setChoices] = useState<ColumnChoice>(() => {
     if (!job) return [];
     const stored = Object.keys(job.mapping).length > 0 ? job.mapping : suggestMapping(meta, job.headers);
     return choicesFromMapping(meta, job.headers.length, stored);
   });
-  const [options, setOptions] = useState<Record<string, unknown>>(() => initialOptions(meta, job, recordId));
+  const [selectedOptions, setOptions] = useState<Record<string, unknown>>(() => initialOptions(meta, job, recordId));
+  const hasVat = meta.key === 'items' && meta.fields.some((field) => field.key === 'vatRate');
+  const rates = useOp(vatRates, {}, { enabled: hasVat && step === 'columns' });
+  const activeRates = hasVat ? (rates.data ?? []).filter((r) => r.active).map((r) => r.rateBp) : [];
+  // Saved options can predate a permission change. Only a visible field contributes its rate.
+  const { defaultVatRateBp: savedRate, ...optionsWithoutVat } = selectedOptions;
+  const preferredRate = activeRates.includes(2000) ? 2000 : activeRates[0];
+  const rate = typeof savedRate === 'number' && activeRates.includes(savedRate) ? savedRate : preferredRate;
+  const options = rate === undefined ? optionsWithoutVat : { ...optionsWithoutVat, defaultVatRateBp: rate };
   // one action at a time: a ref (a double click sends one request) and its visible twin
   const acting = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -216,7 +227,10 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
     }
   }
 
-  const onChunk = (a: ChunkAnswer) => setState((s) => ({ ...s, status: a.status, nextRow: a.nextRow, rowCount: a.rowCount, counts: a.counts }));
+  const onChunk = (a: ChunkAnswer) => {
+    if (a.summary) setTallies(a.summary);
+    setState((s) => ({ ...s, status: a.status, nextRow: a.nextRow, rowCount: a.rowCount, counts: a.counts, fileNotes: a.fileNotes ?? [] }));
+  };
 
   async function loop(phase: Phase, fromRow: number, hash: string | null): Promise<LoopEnd> {
     stop.current = false;
@@ -289,26 +303,10 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
     });
   }
 
-  // BUG-10: once a test (or the import) is over, the lines that write nothing are counted from the result lines
-  const phaseOver = !running && (state.status === 'checked' || state.status === 'done');
-  useEffect(() => {
-    if (!phaseOver) return;
-    let live = true;
-    resultCodes(client, jobId).then(
-      (rows) => live && setTallies({ check: state.status === 'checked' ? tallyLines(rows) : (tallies?.check ?? {}), runSkipped: runSkippedCount(rows) }),
-      () => live && setTallies({ check: {}, runSkipped: 0 }),
-    );
-    return () => {
-      live = false;
-    };
-    // on the end of each phase only (counts change with it)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [phaseOver, state.status, jobId]);
-
   async function test() {
     await lock(async () => {
       const out = await client.callOp(importsSetMapping, { jobId, mapping: mappingFromChoices(meta, choices), options: optionsToSend(meta.key, options) });
-      setState((s) => ({ ...s, mappingHash: out.mappingHash, status: 'mapped', nextRow: 0, counts: {} }));
+      setState((s) => ({ ...s, mappingHash: out.mappingHash, status: 'mapped', nextRow: 0, counts: {}, fileNotes: [] }));
       setTallies(null);
       setRefused(false);
       setStep('test');
@@ -373,9 +371,10 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
         sample={state.sample}
         choices={choices}
         onChoose={(col, field) => setChoices((c) => chooseField(c, col, field))}
+        activeRates={activeRates}
         options={options}
         onOption={(key, v) => setOptions((o) => ({ ...o, [key]: v }))}
-        missing={missing.map((f) => f.labelFr)}
+        missing={missing.map(fieldLabel)}
       />
     );
   else
@@ -394,8 +393,8 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
   const errorCount = countOf(state.counts, 'error');
   const reportable = errorCount + countOf(state.counts, 'warning') > 0;
   const importable = importableCount(state.counts, state.rowCount, meta.partial, tallies?.check);
-  // the count on the button is the server's lines minus those that write nothing: wait for it
-  const counting = state.status === 'checked' && tallies === null;
+  const totalMismatch = state.fileNotes.find((n) => n.code === 'totals_mismatch');
+  const noValidRows = state.status === 'checked' && importable === 0;
 
   let buttons: ReactNode = null;
   if (running)
@@ -407,12 +406,13 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
   else if (step === 'columns')
     buttons = (
       <>
-        <button type="button" className="o-btn o-btn--primary" disabled={busy || missing.length > 0 || optionsMissing.length > 0 || optionsInvalid.length > 0} onClick={(e) => once(e, () => void test())}>
+        <button type="button" className="o-btn o-btn--primary" disabled={busy || (hasVat && !rates.data) || missing.length > 0 || optionsMissing.length > 0 || optionsInvalid.length > 0} onClick={(e) => once(e, () => void test())}>
           {tk('test')}
         </button>
         <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void changeFile()}>
           {tk('changeFile')}
         </button>
+        {hasVat && rates.isError && <button type="button" className="o-btn o-btn--secondary" onClick={() => void rates.refetch()}>{tk('retryVatRates')}</button>}
       </>
     );
   else if (step === 'test')
@@ -423,7 +423,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
             {tk('resumeTest')}
           </button>
         ) : (
-          <button type="button" className="o-btn o-btn--primary" disabled={busy || counting || state.status !== 'checked' || importable === 0} onClick={(e) => once(e, () => void runImport(0))}>
+          <button type="button" className="o-btn o-btn--primary" disabled={busy || Boolean(totalMismatch) || state.status !== 'checked' || importable === 0} onClick={(e) => once(e, () => void runImport(0))}>
             {meta.partial ? tk('importValid', { count: importable }) : tk('importAll', { count: importableCount({}, state.rowCount, true, tallies?.check) })}
           </button>
         )}
@@ -479,6 +479,11 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
           {problemText ?? tk(`errors.${problem}`)}
         </p>
       )}
+      {step === 'columns' && optionsMissing.length > 0 && (
+        <p className="o-import__missing">{tk('requiredOptions', { fields: optionsMissing.map((o) => tk(`options.${meta.key}.${o.key}`)).join(', ') })}</p>
+      )}
+      {step === 'test' && totalMismatch && <p className="o-import__problem" role="alert">{totalMismatch.params ? tk('eligibleTotalMismatch', totalMismatch.params) : tk('unverifiedTotal')}</p>}
+      {step === 'test' && noValidRows && (meta.partial || errorCount === 0) && <p className="o-import__note">{tk('noValidRows')}</p>}
       {paused === 'pin_cancelled' && (
         <p className="o-import__note" role="status">
           {tk('pausedPin')}
@@ -505,7 +510,7 @@ function FileStep({ meta, busy, onFile }: { meta: TargetMeta; busy: boolean; onF
     setChosen(f);
     onFile(f);
   };
-  const required = meta.fields.filter((f) => f.required).map((f) => f.labelFr);
+  const required = meta.fields.filter((f) => f.required).map(fieldLabel);
   return (
     <div className="o-import__file-step">
       <div
@@ -639,6 +644,7 @@ function ColumnsStep({
   onChoose,
   options,
   onOption,
+  activeRates,
   missing,
 }: {
   meta: TargetMeta;
@@ -651,13 +657,22 @@ function ColumnsStep({
   onChoose: (column: number, field: string) => void;
   options: Record<string, unknown>;
   onOption: (key: string, v: unknown) => void;
+  activeRates: number[];
   missing: string[];
 }) {
-  const optionFields = (IMPORT_OPTIONS[meta.key] ?? []).filter((o) => o.kind !== 'record');
+  const optionFields = (IMPORT_OPTIONS[meta.key] ?? []).filter((o) => o.kind !== 'record' && (o.kind !== 'vatRate' || meta.fields.some((f) => f.key === 'vatRate')));
   const warning = mappingWarning(meta, headers, choices);
   return (
     <div className="o-import__columns">
       <SourceBlock source={source} busy={busy} onReparse={onReparse} />
+      {optionFields.length > 0 && (
+        <fieldset className="o-import__options">
+          <legend>{tk('options.title')}</legend>
+          {optionFields.map((o) => (
+            <OptionInput activeRates={activeRates} key={o.key} target={meta.key} field={o} value={options[o.key]} options={options} onChange={(v) => onOption(o.key, v)} />
+          ))}
+        </fieldset>
+      )}
       {missing.length > 0 && (
         <p className="o-import__missing" role="alert">
           {tk('columns.missing', { fields: missing.join(', ') })}
@@ -693,7 +708,7 @@ function ColumnsStep({
                       <option value="">{tk('columns.skip')}</option>
                       {meta.fields.map((f) => (
                         <option key={f.key} value={f.key}>
-                          {f.required ? `${f.labelFr} *` : f.labelFr}
+                          {f.required ? `${fieldLabel(f)} *` : fieldLabel(f)}
                         </option>
                       ))}
                     </select>
@@ -710,26 +725,19 @@ function ColumnsStep({
           const mapped = choices.includes(f.key);
           return (
             <li key={f.key} className="o-import__field" data-missing={f.required && !mapped ? true : undefined} data-mapped={mapped || undefined}>
-              {f.labelFr}
+              {fieldLabel(f)}
               {f.required ? ' *' : ''}
-              {f.help && <span className="o-import__muted o-import__dash">{f.help}</span>}
+              {f.help && <span className="o-import__muted o-import__dash">{i18n.language === 'ar' ? f.helpAr ?? f.help : f.help}</span>}
             </li>
           );
         })}
       </ul>
-      {optionFields.length > 0 && (
-        <fieldset className="o-import__options">
-          <legend>{tk('options.title')}</legend>
-          {optionFields.map((o) => (
-            <OptionInput key={o.key} target={meta.key} field={o} value={options[o.key]} options={options} onChange={(v) => onOption(o.key, v)} />
-          ))}
-        </fieldset>
-      )}
+
     </div>
   );
 }
 
-function OptionInput({ target, field, value, options, onChange }: { target: string; field: OptionField; value: unknown; options: Record<string, unknown>; onChange: (v: unknown) => void }) {
+function OptionInput({ target, field, value, options, activeRates, onChange }: { activeRates: number[]; target: string; field: OptionField; value: unknown; options: Record<string, unknown>; onChange: (v: unknown) => void }) {
   const id = useId();
   const labelText = tk(`options.${target}.${field.key}`);
   const [text, setText] = useState(() => (typeof value === 'number' && field.kind === 'money' ? moneyInput(value) : ''));
@@ -755,6 +763,11 @@ function OptionInput({ target, field, value, options, onChange }: { target: stri
         }}
       />
     );
+  else if (field.kind === 'vatRate') input = (
+    <select id={id} className="o-import__select" disabled={!activeRates.length} value={typeof value === 'number' ? value : ''} onChange={(e) => onChange(Number(e.target.value))}>
+      {activeRates.map((bp) => <option key={bp} value={bp}>{tk('options.ratePercent', { rate: bp / 100 })}</option>)}
+    </select>
+  );
   else if (field.kind === 'workerKind')
     input = (
       <select id={id} className="o-import__select" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)}>

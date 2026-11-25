@@ -498,6 +498,7 @@ export const TimesheetRow = z.strictObject({
   overlapsSteps: z.boolean(),
   /** round(minutes x hourly cost copied on the line / 60); null without costs.view. */
   labourCentimes: z.number().int().nullable(),
+  costPending: z.boolean().optional(),
   /** A draft the caller may change (own line, or tasks.manage). */
   canEdit: z.boolean(),
 });
@@ -552,7 +553,7 @@ export const timesheetsAggregate = defineOp({
 });
 
 /**
- * timesheets.log. employeeId null = my own employee (404 when I have none / several). Another
+ * timesheets.log. employeeId null = my active employee (created at zero cost on first use; multiple active links need HR). Another
  * employee needs tasks.manage (else 403). The hourly cost is copied now (never returned). Same
  * clientEventId + same content -> the same id.
  */

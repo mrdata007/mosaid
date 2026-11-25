@@ -29,8 +29,9 @@ function useCreateRecord(kind: Kind, onCreated: (option: Option) => void) {
     setError(null);
     try {
       let result: { id: string };
+      let baseUnitId: string | undefined;
       if (kind === 'item') {
-        let baseUnitId = unitId;
+        baseUnitId = unitId;
         if (firstUnit) {
           baseUnitId = (await client.callOp(unitsSave, { code: unitCode.trim() })).id;
           setUnit(baseUnitId);
@@ -44,7 +45,7 @@ function useCreateRecord(kind: Kind, onCreated: (option: Option) => void) {
       }
       const keys = kind === 'item' ? ['items.list', 'stock.items'] : kind === 'supplier' ? ['suppliers.list'] : [unitsList.name];
       await Promise.all(keys.map((key) => cache.invalidateQueries({ queryKey: [key] })));
-      onCreated({ value: result.id, label: name.trim() });
+      onCreated({ value: result.id, label: name.trim(), ...(baseUnitId ? { baseUnitId } : {}) });
       setName(null);
     } catch (failure) {
       setError(failure);

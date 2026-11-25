@@ -44,6 +44,8 @@ export interface ImportLine<R> {
 export interface ImportStep {
   op: string;
   input: unknown | ((prev: readonly unknown[]) => unknown);
+  /** Schema-validatable input of a chained step before optional generated IDs are available. */
+  knownInput?: unknown;
 }
 
 /** READ ops run as the caller, inside the chunk's transaction (units.list, items.list, …). */
@@ -63,7 +65,7 @@ export interface ImportTarget<R = unknown, L = unknown, O = unknown> {
   /** The options the screen sends with the mapping (default depot, price list, control total…). */
   readonly options: z.ZodType<O>;
   /** Everything parseRow / existing / steps need from the database, read once per chunk (again after beforeLines wrote). */
-  lookups(ctx: LookupContext, options: O): Promise<L>;
+  lookups(ctx: LookupContext, options: O, rows?: readonly FieldCells[]): Promise<L>;
   /** One line -> its record and key, or its issues. Pure. */
   parseRow(cells: FieldCells, lookups: L, options: O): ParsedLine<R>;
   /** Whole-file rules over the lines that parsed (same ICE twice, same code twice…). Pure. */
@@ -77,6 +79,8 @@ export interface ImportTarget<R = unknown, L = unknown, O = unknown> {
   existingNote?(record: R, lookups: L, existingId: string): ImportIssue | null;
   /** The writes of one new record, in order. */
   steps(record: R, lookups: L, options: O): readonly ImportStep[];
+  /** Reuse related records written by a successful line for later lines of the same transaction. */
+  rememberWrites?(record: R, lookups: L, outputs: readonly unknown[]): void;
   /**
    * The file field behind a step input key, when the names differ (items: salePriceCentimes ->
    * salePrice). The engine checks each step input against its op's schema first, so a refusal names
@@ -91,6 +95,10 @@ export interface ImportTarget<R = unknown, L = unknown, O = unknown> {
   outcome?(record: R, lookups: L, options: O): 'created' | 'updated';
   /** The new record's id from the steps' outputs (default: the first output's `id`); record / options given too. */
   recordId?(outputs: readonly unknown[], record?: R, options?: O): string | null;
+
+  /** For opening invoices: compare the amount read back in the savepoint with the file. A null amount blocks posting. */
+  verifiedAmount?(record: R): number | null;
+  expectedTotal?(options: O): number;
 
   // ---- optional whole-file hooks (round 3) -------------------------------------------------------
   /**

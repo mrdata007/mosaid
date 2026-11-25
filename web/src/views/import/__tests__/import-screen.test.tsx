@@ -1,12 +1,12 @@
 // The import screen in the app (shell, router, session, step-up dialog) over the invented import server
 // (fixtures.ts): the gear, suggestions, the required-field block, the test with "erreurs seulement", the
 // import with the PIN asked mid-way, resume after a reload, the same job id on an upload retry and on a re-pick.
-import { IMPORT_TARGET_METAS, mePermissions } from '@erp/contract';
+import { IMPORT_TARGET_METAS, mePermissions, vatRates } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../../../api/query';
+import { createQueryClient, opKey } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { companyServer, planFixtures } from '../../../apps/fixtures';
 import { customersServer } from '../../../apps/ventes/clients.fixtures';
@@ -29,7 +29,7 @@ vi.mock('@erp/contract', async (importOriginal) => {
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} />, kanban: (p) => <KanbanView {...p} /> };
 const IMPORTER = ['partners.view', 'partners.edit', 'data.import'];
 
-function renderAt(path: string | string[], opts: ImportServerOptions & { permissions?: string[]; first?: FixtureEntry[]; extra?: FixtureEntry[] } = {}) {
+function renderAt(path: string | string[], opts: ImportServerOptions & { queryClient?: ReturnType<typeof createQueryClient>; permissions?: string[]; first?: FixtureEntry[]; extra?: FixtureEntry[] } = {}) {
   const server = importServer(opts);
   const transport = fixtureTransport(
     [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? IMPORTER), ...server.entries, ...(opts.extra ?? []), ...customersServer().entries, ...companyServer(), ...planFixtures()],
@@ -41,14 +41,14 @@ function renderAt(path: string | string[], opts: ImportServerOptions & { permiss
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: Array.isArray(path) ? path : [path], initialIndex: Array.isArray(path) ? path.length - 1 : 0 });
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={opts.queryClient ?? createQueryClient()}>
       <ShellConfigProvider views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
   );
   const calls = (name: string) => transport.calls.filter((c) => c.name === name);
-  return { router, server, calls, user: userEvent.setup() };
+  return { router, server, calls, transport, user: userEvent.setup() };
 }
 
 const xlsx = () => new File([new Uint8Array(2048)], 'clients.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -357,5 +357,95 @@ describe('fix round A (QA 2026-11-20)', () => {
     const row = (await screen.findByText('clients.xlsx')).closest('tr')!;
     expect(within(row).getByText('Fournisseurs')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Données' })).toBeInTheDocument();
+  });
+});
+
+describe('Wave 2 importer controls', () => {
+  it.each([2000, 0])('submits the authorized buyer’s active %i bp VAT choice in Achats', async (rate) => {
+    const meta = IMPORT_TARGET_METAS.items!;
+    const mapping = { code: 0, name: 1, unit: 2 };
+    const { user, calls, server } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
+      meta, rows: 1, start: { status: 'uploaded', nextRow: 0, headers: ['Code', 'Nom', 'Unité'], mapping },
+      permissions: ['purchases.view', 'catalog.edit', 'sale_prices.view', 'data.import'],
+      first: [fixture(vatRates, [{ rateBp: 0, label: null, active: true }, { rateBp: 2000, label: null, active: true }])],
+    });
+    const units = await screen.findByRole('checkbox', { name: 'Créer les unités manquantes' });
+    expect(units).toBeChecked();
+    await user.click(units);
+    expect(units).not.toBeChecked();
+    const vat = screen.getByRole('combobox', { name: /TVA par défaut/ });
+    await waitFor(() => expect(vat).toHaveValue('2000'));
+    if (rate === 0) await user.selectOptions(vat, '0');
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    await waitFor(() => expect(calls('imports.set_mapping').map(c => c.input)).toEqual([
+      { jobId: DEMO_JOB, mapping, options: { createMissingUnits: false, defaultVatRateBp: rate } },
+    ]));
+    await user.click(await screen.findByRole('button', { name: /Importer la ligne/ }));
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
+  });
+
+  it('omits a saved default VAT when the buyer cannot import prices, even with cached active rates', async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(opKey(vatRates, {}), [{ rateBp: 2000, label: '20 %', active: true }]);
+    const meta = IMPORT_TARGET_METAS.items!;
+    const mapping = { code: 0, name: 1, unit: 2 };
+    const { user, calls, server } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
+      queryClient, permissions: ['purchases.view', 'catalog.edit', 'data.import'],
+      meta: { ...meta, fields: meta.fields.filter(f => !f.needs?.length) },
+      rows: 1, start: { status: 'uploaded', nextRow: 0, headers: ['Code', 'Nom', 'Unité'], mapping,
+        options: { createMissingUnits: true, defaultVatRateBp: 2000 } },
+    });
+    const test = await screen.findByRole('button', { name: 'Tester' });
+    expect(screen.queryByRole('combobox', { name: /TVA par défaut/ })).toBeNull();
+    await user.click(test);
+    await waitFor(() => expect(calls('imports.set_mapping').map(c => c.input)).toEqual([
+      { jobId: DEMO_JOB, mapping, options: { createMissingUnits: true } },
+    ]));
+    expect(queryClient.getQueryData(opKey(vatRates, {}))).toEqual([{ rateBp: 2000, label: '20 %', active: true }]);
+    expect(calls('vat.rates')).toHaveLength(0);
+    await user.click(await screen.findByRole('button', { name: /Importer la ligne/ }));
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
+  });
+
+  it('submits the sole active VAT rate from Achats without sales.view', async () => {
+    const { user, transport, calls, server } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
+      meta: IMPORT_TARGET_METAS.items!, rows: 1,
+      permissions: ['purchases.view', 'catalog.edit', 'data.import', 'sale_prices.view'],
+      first: [fixture(vatRates, [0, 1000, 2000].map(rateBp => ({ rateBp, label: null, active: rateBp === 1000 })))],
+    });
+    let releaseRates!: () => void;
+    const waiting = new Promise<void>(resolve => { releaseRates = resolve; });
+    const post = transport.post.bind(transport);
+    vi.spyOn(transport, 'post').mockImplementation(async (path, body, headers) => {
+      if (path === '/v1/op/vat.rates') await waiting;
+      return post(path, body, headers);
+    });
+    await uploadFile(user);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Champ pour la colonne ICE' }), 'unit');
+    const test = screen.getByRole('button', { name: 'Tester' });
+    expect(test).toBeDisabled();
+    releaseRates();
+    const vat = screen.getByRole('combobox', { name: /TVA par défaut/ });
+    await waitFor(() => expect(vat).toHaveValue('1000'));
+    expect(within(vat).getAllByRole('option')).toHaveLength(1);
+    await user.click(test);
+    await waitFor(() => expect(calls('imports.set_mapping')[0]?.input).toMatchObject({ options: { defaultVatRateBp: 1000 } }));
+    await user.click(await screen.findByRole('button', { name: /Importer la ligne/ }));
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
+  });
+
+  it('allows the valid rows immediately even when the result table is still loading', async () => {
+    const { user, server, transport } = renderAt(IMPORT_AT, { rows: 4, errorLines: [3] });
+    const post = transport.post.bind(transport);
+    vi.spyOn(transport, 'post').mockImplementation((path, body, headers) =>
+      path === '/v1/op/imports.rows' ? new Promise<never>(() => {}) : post(path, body, headers),
+    );
+    await uploadFile(user);
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    const run = await screen.findByRole('button', { name: 'Importer les 3 lignes valides' });
+    expect(run).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Télécharger les lignes refusées' })).toBeEnabled();
+    await user.click(run);
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
   });
 });

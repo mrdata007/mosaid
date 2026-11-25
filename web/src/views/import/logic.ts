@@ -9,7 +9,6 @@ import {
   ImportUploadAnswer,
   ImportUploadFileInfo,
   importMessage,
-  importsRows,
   isFormulaNoValue,
   isNotImportedHeader,
   isPersonalHeader,
@@ -21,6 +20,7 @@ import {
   type ImportMapping,
   type z,
 } from '@erp/contract';
+import { i18n } from '../../i18n';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import type { Transport } from '../../api/transport';
@@ -45,6 +45,7 @@ export interface FieldMeta {
   pii?: boolean | undefined;
   example: string;
   help?: string | undefined;
+  helpAr?: string | undefined;
   needs?: readonly string[] | undefined;
 }
 
@@ -138,7 +139,7 @@ export function unimportedReason(meta: TargetMeta, header: string, choice: strin
  * describe them yet, so the screen knows them by target key; a target with none shows no option block.
  * 'record': filled from the page the import was opened on (the price list, the tender), never typed.
  */
-export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record' | 'tenderLot';
+export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record' | 'tenderLot' | 'vatRate';
 export interface OptionField {
   key: string;
   kind: OptionKind;
@@ -146,7 +147,7 @@ export interface OptionField {
 }
 
 export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = {
-  items: [{ key: 'createMissingUnits', kind: 'boolean' }],
+  items: [{ key: 'createMissingUnits', kind: 'boolean' }, { key: 'defaultVatRateBp', kind: 'vatRate' }],
   stock_opening: [{ key: 'defaultLocationId', kind: 'location' }],
   customer_open_items: [
     { key: 'cutoverDate', kind: 'date', required: true },
@@ -235,7 +236,7 @@ export function progressPercent(done: number, total: number): number {
 
 /** The French sentence of one result line (the catalogue the report file uses too). */
 export function lineMessage(code: string | null, params: Readonly<Record<string, string | number | null>> | null): string {
-  return code ? importMessage(code, params ?? {}) : '';
+  return code ? importMessage(code, params ?? {}, i18n.language) : '';
 }
 
 /** Count of one status ('ok', 'error', 'created'...), 0 when absent. */
@@ -287,17 +288,6 @@ export function shownCounts(counts: Readonly<Record<string, number>>, phase: Pha
   return out;
 }
 
-/** Every result line's status and code (imports.rows, 200 a page, at most 25 pages = the 5 000-line cap). */
-export async function resultCodes(client: Pick<ApiClient, 'callOp'>, jobId: string): Promise<ResultCode[]> {
-  const out: ResultCode[] = [];
-  for (let page = 0; page < 25; page++) {
-    const r = await client.callOp(importsRows, { jobId, onlyErrors: false, offset: page * 200, limit: 200 });
-    for (const x of r.rows) out.push({ status: x.status, code: x.code });
-    if ((page + 1) * 200 >= r.total) break;
-  }
-  return out;
-}
-
 // ---- routes ----------------------------------------------------------------------------------------------
 
 /** A file refused before any line was read (contract IMPORT_FILE_ERRORS): too large, macros, old .xls... */
@@ -315,7 +305,7 @@ export class FileRefusal extends Error {
 /** The sentence of a refusal that says where (BUG-8: "Cellule trop longue ligne 14, colonne « Adresse »…"), else null (the screen's own key). */
 export function refusalSentence(e: unknown): string | null {
   if (!(e instanceof FileRefusal) || !e.params || e.code !== 'cell_too_long') return null;
-  const s = importMessage(e.code, e.params);
+  const s = importMessage(e.code, e.params, i18n.language);
   return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
 }
 
@@ -382,7 +372,7 @@ export function sendChunk(client: ApiClient, transport: Transport, jobId: string
 }
 
 export const templateUrl = (target: string) => `/v1/imports/templates/${encodeURIComponent(target)}`;
-export const reportUrl = (jobId: string) => `/v1/imports/${encodeURIComponent(jobId)}/report`;
+export const reportUrl = (jobId: string) => `/v1/imports/${encodeURIComponent(jobId)}/report${i18n.language === 'ar' ? '?lang=ar' : ''}`;
 
 /** Saves a server file (template, refused lines) through a link: GET with the session cookie, no tab. */
 export function downloadUrl(url: string): void {
