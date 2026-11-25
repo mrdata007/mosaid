@@ -16,7 +16,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('keeps all five populated heaps in pla
   try {
     const copy = (file: string) => copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
     readdirSync(MIGRATIONS_DIR)
-      .filter((file) => /^\d{4}_.*\.sql$/.test(file) && (file < migration || file >= '0330')).forEach(copy);
+      .filter((file) => /^\d{4}_.*\.sql$/.test(file) && (file < migration || file >= '0400')).forEach(copy);
     const t = database = await createTestDb(dir);
     const c = await seedInvoicing(t, 'Ancien dossier CGI test');
     const oldDate = '2025-05-12';

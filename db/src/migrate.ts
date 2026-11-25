@@ -77,6 +77,17 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
     files.splice(wave1Checks, 0, file!);
   }
 
+  // 0331 replaces the historical VAT helper installed by the deferred 0329.
+  const postedVat = files.findIndex(f => f.version === '0331' && f.name === 'vat_posted_account_history');
+  if (postedVat !== -1) {
+    const prerequisite = files.findIndex(f => f.version === '0329' && f.name === 'settlement_journals_and_vat');
+    if (prerequisite === -1 && !applied.has('0329')) throw new Error('0331 requires 0329_settlement_journals_and_vat');
+    if (prerequisite > postedVat) {
+      const [file] = files.splice(postedVat, 1);
+      files.splice(prerequisite, 0, file!);
+    }
+  }
+
   // Each published preview may advance only to the reviewed file for that version.
   // Validate the entire set before any SQL runs. Unknown changes remain fatal.
   const previews: Record<string, { name: string; current: string; previous: string[] }> = {

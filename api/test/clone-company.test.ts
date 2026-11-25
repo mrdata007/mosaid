@@ -153,6 +153,12 @@ beforeAll(async () => {
     if (ref === 'stale') await query("UPDATE supplier_invoices SET supplier_ref='edited' WHERE id=$1", [bill!.id]);
   }
   await ledgerOn(t, sourceId);
+  await query(
+    `INSERT INTO app.vat_posted_dual_classes(company_id,bill_id,rate,account_id,period_end,assets)
+     SELECT b.company_id,b.id,1000,a.id,'2025-09-30',true FROM supplier_invoices b
+     JOIN ledger_accounts a ON a.company_id=b.company_id AND a.code='34551'
+     WHERE b.company_id=$1 AND b.supplier_ref='approved'`, [sourceId],
+  );
   await t.asUser(source.as('office'), (q) =>
     q("SELECT app.record_customer_payment($1,'cheque',6000,current_date,$2::jsonb,NULL,'[]',NULL,NULL)", [
       source.p.customer,
@@ -341,6 +347,17 @@ it('copies the business graph and files, provisions an independent test seat, an
     [id],
   );
   expect(file.linked_id).toBe(newDraft);
+  expect(await one(
+    `SELECT c.bill_id<>original.bill_id AS bill_remapped, c.account_id<>original.account_id AS account_remapped,
+        b.supplier_ref, a.code, c.rate, c.period_end::text, c.assets
+       FROM app.vat_posted_dual_classes c
+       JOIN supplier_invoices b ON (b.company_id,b.id)=(c.company_id,c.bill_id)
+       JOIN ledger_accounts a ON (a.company_id,a.id)=(c.company_id,c.account_id)
+       CROSS JOIN app.vat_posted_dual_classes original WHERE c.company_id=$1 AND original.company_id=$2`, [id, sourceId],
+  )).toEqual({
+    bill_remapped: true, account_remapped: true, supplier_ref: 'approved', code: '34551',
+    rate: 1000, period_end: '2025-09-30', assets: true,
+  });
   expect(
     await one(
       `SELECT e.source_event='status:'||h.seq AS linked FROM ledger_source_events e
