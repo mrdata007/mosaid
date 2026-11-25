@@ -361,18 +361,27 @@ describe('fix round A (QA 2026-11-20)', () => {
 });
 
 describe('Wave 2 importer controls', () => {
-  it('opens the product mapping with editable unit creation and a 20% default VAT including 0%', async () => {
+  it.each([2000, 0])('submits the authorized buyer’s active %i bp VAT choice in Achats', async (rate) => {
     const meta = IMPORT_TARGET_METAS.items!;
-    const { user } = renderAt(`/a/ventes/produits?import=${DEMO_JOB}`, { meta, first: [fixture(vatRates, [{ rateBp: 0, label: null, active: true }, { rateBp: 2000, label: null, active: true }])], permissions: [...OWNER_CODES, 'catalog.edit', 'sale_prices.view', 'data.import'] });
-    await uploadFile(user);
-    const units = screen.getByRole('checkbox', { name: 'Créer les unités manquantes' });
+    const mapping = { code: 0, name: 1, unit: 2 };
+    const { user, calls, server } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
+      meta, rows: 1, start: { status: 'uploaded', nextRow: 0, headers: ['Code', 'Nom', 'Unité'], mapping },
+      permissions: ['purchases.view', 'catalog.edit', 'sale_prices.view', 'data.import'],
+      first: [fixture(vatRates, [{ rateBp: 0, label: null, active: true }, { rateBp: 2000, label: null, active: true }])],
+    });
+    const units = await screen.findByRole('checkbox', { name: 'Créer les unités manquantes' });
     expect(units).toBeChecked();
     await user.click(units);
     expect(units).not.toBeChecked();
     const vat = screen.getByRole('combobox', { name: /TVA par défaut/ });
-    expect(vat).toHaveValue('2000');
-    await user.selectOptions(vat, '0');
-    expect(vat).toHaveValue('0');
+    await waitFor(() => expect(vat).toHaveValue('2000'));
+    if (rate === 0) await user.selectOptions(vat, '0');
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    await waitFor(() => expect(calls('imports.set_mapping').map(c => c.input)).toEqual([
+      { jobId: DEMO_JOB, mapping, options: { createMissingUnits: false, defaultVatRateBp: rate } },
+    ]));
+    await user.click(await screen.findByRole('button', { name: /Importer la ligne/ }));
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
   });
 
   it('omits a saved default VAT when the buyer cannot import prices, even with cached active rates', async () => {
@@ -380,7 +389,7 @@ describe('Wave 2 importer controls', () => {
     queryClient.setQueryData(opKey(vatRates, {}), [{ rateBp: 2000, label: '20 %', active: true }]);
     const meta = IMPORT_TARGET_METAS.items!;
     const mapping = { code: 0, name: 1, unit: 2 };
-    const { user, calls } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
+    const { user, calls, server } = renderAt(`/a/achats/produits?import=${DEMO_JOB}`, {
       queryClient, permissions: ['purchases.view', 'catalog.edit', 'data.import'],
       meta: { ...meta, fields: meta.fields.filter(f => !f.needs?.length) },
       rows: 1, start: { status: 'uploaded', nextRow: 0, headers: ['Code', 'Nom', 'Unité'], mapping,
@@ -394,6 +403,8 @@ describe('Wave 2 importer controls', () => {
     ]));
     expect(queryClient.getQueryData(opKey(vatRates, {}))).toEqual([{ rateBp: 2000, label: '20 %', active: true }]);
     expect(calls('vat.rates')).toHaveLength(0);
+    await user.click(await screen.findByRole('button', { name: /Importer la ligne/ }));
+    await waitFor(() => expect(server.calls.run).toEqual([0]));
   });
 
   it('submits the sole active VAT rate from Achats without sales.view', async () => {
