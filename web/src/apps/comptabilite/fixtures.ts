@@ -715,7 +715,9 @@ export function comptaServer(opts: ComptaOptions = {}) {
         if (!s) return fail(404, 'not_found');
         const { taxCertificateChange: _taxCertificateChange, ...fields } = i.fields;
         Object.assign(s, fields);
-        if (i.fields.taxCertificateDate !== undefined) Object.assign(s, demoTaxCertificate(i.fields.taxCertificateDate));
+        if (i.fields.taxCertificateDate !== undefined) Object.assign(s, demoTaxCertificate(i.fields.taxCertificateDate), {
+          taxCertificateWasRecorded: s.taxCertificateWasRecorded === true || i.fields.taxCertificateDate !== null || i.fields.taxCertificateChange !== undefined,
+        });
         if (['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city', 'isCompany'].some((k) => k in i.fields)) s.checkStatus = 'waiting';
         return data({ ok: true });
       },

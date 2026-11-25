@@ -213,8 +213,12 @@ it('passes explicit certificate corrections through the partner and fiscal opera
   expect((await op('fiscal.set_supplier', owner, { ...supplier, arfIssuedOn: '2026-06-01' })).status).toBe(200);
   expect((await op('suppliers.update', owner, { supplierId: c.p.supplier,
     fields: { taxCertificateDate: '2026-06-02', taxCertificateChange: 'correction' } })).status).toBe(200);
+  expect(await op('fiscal.set_supplier', owner, { ...supplier, arfIssuedOn: null }))
+    .toMatchObject({ status: 400, body: { code: 'arf_change_reason_required' } });
   expect((await op('fiscal.set_supplier', owner, { ...supplier, arfIssuedOn: '2026-06-03', arfChange: 'correction' })).status).toBe(200);
   expect((await op('fiscal.set_company', owner, { ...company, arfIssuedOn: '2026-06-01' })).status).toBe(200);
+  expect(await op('fiscal.set_company', owner, { ...company, arfIssuedOn: '2026-06-02' }))
+    .toMatchObject({ status: 400, body: { code: 'arf_change_reason_required' } });
   expect((await op('fiscal.set_company', owner, { ...company, arfIssuedOn: '2026-06-02', arfChange: 'correction' })).status).toBe(200);
   expect(await t.asAdmin((q) => q(
     `SELECT supplier_id AS supplier,issued_on::text AS issued,retracted FROM app.cgi_arf_history

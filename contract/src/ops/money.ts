@@ -20,10 +20,12 @@ const BuyerTerms = z.strictObject({
   id: Id, kind: FiscalKind, publicProcurement: z.boolean(), turnoverCentimes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
 });
 export const fiscalCompanySet = defineOp({
+  // The server requires arfChange when replacing, clearing or re-entering an existing ARF.
   name: 'fiscal.set_company', input: BuyerTerms.extend({ arfIssuedOn: IsoDate.nullable(), arfChange: TaxCertificateChange.optional() }), output: Ok, stepUp: true,
 });
 export const fiscalCustomerSet = defineOp({ name: 'fiscal.set_customer', input: BuyerTerms, output: Ok, stepUp: true });
 export const fiscalSupplierSet = defineOp({
+  // The first certificate and an unchanged date can omit arfChange.
   name: 'fiscal.set_supplier', input: z.strictObject({ id: Id, kind: FiscalKind, arfIssuedOn: IsoDate.nullable(), arfChange: TaxCertificateChange.optional() }), output: Ok, stepUp: true,
 });
 const Operation = z.strictObject({ id: Id, operation: z.enum(['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE']) });

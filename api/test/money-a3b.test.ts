@@ -206,11 +206,12 @@ describe('suppliers.get / create / update', () => {
     expect((await update({ taxCertificateDate: today }, L, 'achats')).status).toBe(403);
     expect((await update({ taxCertificateDate: today }, B)).status).toBe(404);
     expect(await data('suppliers.get', tok(B, 'achats'), { supplierId: id })).toBeNull();
-    expect((await update({ taxCertificateDate: today })).status).toBe(200);
+    expect(await update({ taxCertificateDate: today })).toMatchObject({ status: 400, body: { code: 'arf_change_reason_required' } });
+    expect((await update({ taxCertificateDate: today, taxCertificateChange: 'renewal' })).status).toBe(200);
     expect((await update({ phone: '0539000002' })).status).toBe(200);
     expect(await get()).toMatchObject({ phone: '0539000002', taxCertificateDate: today, taxCertificateStatus: 'valid' });
-    expect((await update({ taxCertificateDate: null })).status).toBe(200);
-    expect(await get()).toMatchObject({ taxCertificateDate: null, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' });
+    expect((await update({ taxCertificateDate: null, taxCertificateChange: 'correction' })).status).toBe(200);
+    expect(await get()).toMatchObject({ taxCertificateDate: null, taxCertificateWasRecorded: true, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' });
   });
 
   it('roles and walls: achats cannot create (partners.edit) -> 403; unknown / other company -> null; duplicate ICE -> 409', async () => {

@@ -102,6 +102,10 @@ function expression(table: string, c: Column): string {
   const value = 's.' + identifier(name);
   if (name === 'company_id' || (table === 'companies' && name === 'id')) return '$2::uuid';
   if (table === 'companies' && name === 'name') return '$3::text';
+  if (name === 'arf_prior_entry' && (table === 'companies' || table === 'suppliers')) {
+    const party = table === 'companies' ? 'NULL::uuid' : 's.id';
+    return `s.tax_certificate_date IS NULL AND app._cgi_arf_was_recorded($1,${party})`;
+  }
   if (nullFields[table]?.includes(name)) return 'NULL';
   if ((table === 'companies' && disabledCompany.includes(name)) || (table === 'ledger_settings' && name === 'live'))
     return 'false';

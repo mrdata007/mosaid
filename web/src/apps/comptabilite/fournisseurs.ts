@@ -642,15 +642,21 @@ export const FOURNISSEURS_KANBAN = defineKanban({
 type SupplierDraft = CustomerDraft & {
   taxCertificateDate: string | null;
   taxCertificateChange: 'renewal' | 'correction' | null;
+  originalCertificateDate: string | null;
 };
 
-const laterCertificate = (d: SupplierDraft, rec: Supplier | null): boolean =>
-  Boolean(d.taxCertificateDate && rec?.taxCertificateDate && d.taxCertificateDate > rec.taxCertificateDate);
+const renewalAvailable = (d: SupplierDraft): boolean =>
+  d.taxCertificateDate !== null && (d.originalCertificateDate === null || d.taxCertificateDate > d.originalCertificateDate);
+
+const certificateReasonRequired = (d: SupplierDraft, rec: Supplier | null): boolean =>
+  rec !== null && d.taxCertificateDate !== rec.taxCertificateDate
+  && (rec.taxCertificateDate !== null || rec.taxCertificateWasRecorded === true);
 
 function supplierDraft(rec: Supplier | null): SupplierDraft {
   return {
     kind: rec && !rec.isCompany ? 'individual' : 'company',
     taxCertificateDate: rec?.taxCertificateDate ?? null,
+    originalCertificateDate: rec?.taxCertificateDate ?? null,
     taxCertificateChange: null,
     name: rec?.name ?? '',
     legalName: rec?.legalName ?? '',
@@ -678,7 +684,7 @@ export async function saveSupplier(client: ApiClient, d: SupplierDraft, rec: Sup
   const fields = changedFields(d, rec as never);
   if (d.taxCertificateDate !== rec.taxCertificateDate) {
     fields.taxCertificateDate = d.taxCertificateDate;
-    if (laterCertificate(d, rec) && d.taxCertificateChange) fields.taxCertificateChange = d.taxCertificateChange;
+    if (d.taxCertificateChange) fields.taxCertificateChange = d.taxCertificateChange;
   }
   if (Object.keys(fields).length > 0) await client.callOp(suppliersUpdate, { supplierId: rec.id, fields });
   return rec.id;
@@ -724,21 +730,25 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
         widget: 'selection',
         get: (d) => d.taxCertificateChange,
         set: (d, value) => ({ ...d, taxCertificateChange: value === 'renewal' || value === 'correction' ? value : null }),
-        useHidden: (d, r) => !laterCertificate(d, r),
-        useOptions: () => (['renewal', 'correction'] as const).map((value) => ({
+        useHidden: (d, r) => !certificateReasonRequired(d, r),
+        useOptions: (d) => (renewalAvailable(d) ? ['renewal', 'correction'] as const : ['correction'] as const).map((value) => ({
           value, label: i18n.t(`supplierCertificate.${value}`, { ns: 'compta' }),
         })),
       },
     ],
     validate(d, rec) {
       const errors = shared.validate(d, rec);
-      if (laterCertificate(d, rec) && !d.taxCertificateChange) errors.taxCertificateChange = 'required';
+      if (certificateReasonRequired(d, rec) && !d.taxCertificateChange) errors.taxCertificateChange = 'required';
+      if (d.taxCertificateChange === 'renewal' && !renewalAvailable(d)) {
+        errors.taxCertificateChange = 'required';
+      }
       return errors;
     },
     smartButtons: supplierSmartButtons,
     chatter: (r) => ({ recordType: 'supplier', recordId: r.id }),
     toDraft: supplierDraft,
     save: saveSupplier,
+    saveErrorKeys: { ...shared.saveErrorKeys, arf_change_reason_required: 'compta:supplierCertificate.reasonRequired' },
     savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec as never)) ? 'ventes:clientForm.savedToChecker' : null),
     gear(r) {
       if (!r) return [];

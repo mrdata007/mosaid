@@ -960,6 +960,7 @@
   "supplierCertificate": {
     "date": "Date d’attestation de régularité fiscale",
     "change": "Motif du changement de date",
+    "reasonRequired": "Choisissez un renouvellement ou une correction avant d’enregistrer la date.",
     "renewal": "Renouvellement · garder l’ancienne attestation",
     "correction": "Correction · retirer la date erronée",
     "missing": "Attestation de régularité fiscale manquante.",
