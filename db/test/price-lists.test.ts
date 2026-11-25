@@ -333,14 +333,17 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     expect(await fields('quote_lines', 'quote_id', q1)).toEqual([{ l: '12000', d: 1500, r: rules.R2 }]);
     const ht = await t.asAdmin((x) => x<{ ht: string }>('SELECT ht_centimes::text AS ht FROM quotes WHERE id = $1', [q1]));
     expect(ht[0]!.ht).toBe('102000');
-    // no keys at all: same fields (net = the proposal)
-    expect(await fields('quote_lines', 'quote_id', await quote([line(10200)]))).toEqual([{ l: '12000', d: 1500, r: rules.R2 }]);
+    // An explicitly supplied amount is manual even when it equals the proposal.
+    expect(await fields('quote_lines', 'quote_id', await quote([line(10200)]))).toEqual([{ l: '10200', d: null, r: null }]);
     // a lying list price and an unknown rule id are ignored
     expect(await fields('quote_lines', 'quote_id', await quote([line(10200, { list_price_centimes: 99, price_rule_id: randomUUID() })]))).toEqual([
       { l: '12000', d: 1500, r: rules.R2 },
     ]);
+    const staleRule = await quote([line(11300, { price_rule_id: rules.R2 })]);
+    const stale = await t.asAdmin(x => x('SELECT price_source, price_rule_id FROM quote_lines WHERE quote_id=$1', [staleRule]));
+    expect(stale).toEqual([{ price_source: 'manual', price_rule_id: null }]);
     // a Rem.% typed by the person: 12 000 - 20 % = 9 600
-    expect(await fields('quote_lines', 'quote_id', await quote([line(9600, { discount_bp: 2000 })]))).toEqual([{ l: '12000', d: 2000, r: rules.R2 }]);
+    expect(await fields('quote_lines', 'quote_id', await quote([line(9600, { discount_bp: 2000 })]))).toEqual([{ l: '12000', d: 2000, r: null }]);
     // a typed price that is neither: nothing shown
     expect(await fields('quote_lines', 'quote_id', await quote([line(10201, { list_price_centimes: 12000, discount_bp: 1500 })]))).toEqual([
       { l: null, d: null, r: null },
@@ -358,15 +361,20 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
   it('the order made from the quote copies the three; a direct order gets them from the server too', async () => {
     const q = await quote([line(9600, { discount_bp: 2000 })]);
     const order = await val<string>(owner(), 'SELECT app.confirm_quote($1)::text AS v', [q]);
-    expect(await fields('sales_order_lines', 'sales_order_id', order)).toEqual([{ l: '12000', d: 2000, r: rules.R2 }]);
+    expect(await fields('sales_order_lines', 'sales_order_id', order)).toEqual([{ l: '12000', d: 2000, r: null }]);
     const direct = await val<string>(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
       A,
-      json([line(10200, { list_price_centimes: 1 }), line(9000)]),
+      json([line(10200, { price_source: 'rule', list_price_centimes: 1 }), line(9000),
+        { item_id: item, unit_id: box(), qty: 10, vat_rate_bp: 2000 }]),
     ]);
     expect(await fields('sales_order_lines', 'sales_order_id', direct)).toEqual([
       { l: '12000', d: 1500, r: rules.R2 },
-      { l: null, d: null, r: null },
+      { l: '9000', d: null, r: null },
+      { l: '12000', d: 1500, r: rules.R2 },
     ]);
+    const sources = await t.asAdmin(x => x<{ price_source: string }>(
+      'SELECT price_source FROM sales_order_lines WHERE sales_order_id=$1 ORDER BY position', [direct]));
+    expect(sources.map(l => l.price_source)).toEqual(['rule', 'manual', 'catalog']);
   });
 
   it('F4: a quote edit does not judge again a line nobody touched; a touched line is judged', async () => {

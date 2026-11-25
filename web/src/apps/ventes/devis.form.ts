@@ -18,6 +18,8 @@ import {
 } from '@erp/contract';
 import { QuoteGuideHint } from './QuoteGuideHint';
 import { useOp } from '../../api/query';
+import type { ApiClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import { titleNumber } from './display-number';
@@ -25,7 +27,7 @@ import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '.
 import { NEEDS, ORDER_PATH, recordPath } from './links';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
-import { lineMoney, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
+import { applyProposal, fetchQuotePrices, lineMoney, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
 
 export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
 
@@ -36,6 +38,7 @@ export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
  */
 export interface LineDraft extends PricedLine {
   key: string;
+  quoteLineId?: string | null;
   item: Option | null;
   description: string;
   qty: string;
@@ -47,6 +50,8 @@ export interface LineDraft extends PricedLine {
 }
 
 export interface QuoteDraft {
+  original?: Quote;
+  pricesIncludeVat?: boolean;
   customer: Option | null;
   validUntil: string | null;
   lines: LineDraft[];
@@ -167,6 +172,8 @@ export function useItemName(id: string | null): string {
 function toDraft(rec: Quote | null): QuoteDraft {
   if (!rec) return { customer: null, validUntil: null, lines: [], project: null };
   return {
+    original: rec,
+    pricesIncludeVat: rec.pricesIncludeVat,
     customer: { value: rec.customerId, label: rec.customerName },
     project: rec.projectId ? { value: rec.projectId, label: '' } : null,
     validUntil: rec.validUntil,
@@ -174,7 +181,8 @@ function toDraft(rec: Quote | null): QuoteDraft {
       // V-47: a line kept with its list price and Rem.% shows them; else its net
       const withDiscount = l.listPriceCentimes !== null && l.listPriceCentimes !== undefined && l.discountBp !== null && l.discountBp !== undefined;
       const line: LineDraft = {
-        key: `${rec.id}-${l.position}`,
+        key: l.quoteLineId ?? `${rec.id}-${l.position}`,
+        quoteLineId: l.quoteLineId,
         item: l.itemId ? { value: l.itemId, label: '' } : null,
         description: l.description,
         qty: qtyInput(l.qty),
@@ -185,7 +193,8 @@ function toDraft(rec: Quote | null): QuoteDraft {
         vatRateBp: String(l.vatRateBp),
         saved: { ht: l.htCentimes },
         pricedKey: null,
-        typed: true,
+        priceSource: l.priceSource ?? 'catalog',
+        needsListPrice: false,
         proposal: null,
       };
       // a saved line is not priced again until its customer, item, unit or quantity changes
@@ -194,29 +203,65 @@ function toDraft(rec: Quote | null): QuoteDraft {
   };
 }
 
-function linesInput(d: QuoteDraft) {
-  return d.lines.map((l) => {
-    const m = lineMoney(l);
-    return {
+function needsProposal(customerId: string | null, line: LineDraft): boolean {
+  if (line.priceSource === 'manual' && !line.needsListPrice) return false;
+  const key = pricingKey(customerId, line);
+  return key !== null && key !== line.pricedKey;
+}
+
+function samePrice(a: LineDraft, b: LineDraft): boolean {
+  return a.price === b.price && a.discount === b.discount && a.priceSource === b.priceSource && a.priceRuleId === b.priceRuleId;
+}
+
+function sameBasis(a: LineDraft, b: LineDraft): boolean {
+  return a.item?.value === b.item?.value && a.unitId === b.unitId && parseQty(a.qty) === parseQty(b.qty);
+}
+
+async function linesInput(client: ApiClient, draft: QuoteDraft, originals?: Map<string, LineDraft>) {
+  const customerId = draft.customer!.value;
+  const lines = [...draft.lines];
+  const pending = lines.flatMap((line, i) => needsProposal(customerId, line) ? [i] : []);
+  if (pending.length) {
+    const answer = await fetchQuotePrices(client, customerId, pending.map(i => lines[i]!), draft.pricesIncludeVat);
+    if (answer.lines.length !== pending.length) throw new ApiFailure(0, 'bad_answer');
+    pending.forEach((index, i) => {
+      const line = lines[index]!;
+      lines[index] = applyProposal(line, pricingKey(customerId, line)!, answer.lines[i]!);
+    });
+  }
+  return lines.map((l) => {
+    const fields = {
+      ...(originals && l.quoteLineId !== undefined ? { quoteLineId: l.quoteLineId } : {}),
       ...(l.item ? { itemId: l.item.value } : {}),
       ...(l.description.trim() ? { description: l.description.trim() } : {}),
       ...(l.unitId ? { unitId: l.unitId } : {}),
       qty: parseQty(l.qty) ?? 0,
-      unitPriceCentimes: m?.net ?? parseMoney(l.price) ?? 0,
       vatRateBp: Number(l.vatRateBp ?? 0),
+    };
+    const original = originals?.get(l.key);
+    if (l.quoteLineId && original && samePrice(l, original) && (sameBasis(l, original) || l.priceSource === 'manual')) {
+      return fields;
+    }
+    const m = lineMoney(l);
+    if (!m) throw new ApiFailure(400, 'price_required');
+    return {
+      ...fields,
+      unitPriceCentimes: m.net,
       // display fields (0089): the server keeps them only when they give the net sent
-      listPriceCentimes: m?.listPriceCentimes ?? null,
-      discountBp: m?.discountBp ?? null,
-      priceRuleId: m?.priceRuleId ?? null,
+      priceSource: l.priceSource,
+      listPriceCentimes: l.priceSource === 'manual' ? parseMoney(l.price) : m.listPriceCentimes,
+      discountBp: m.discountBp,
+      priceRuleId: m.priceRuleId,
     };
   });
 }
 
 const edited = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => ({ ...l, ...patch, saved: null });
-/** The person typed the price or the Rem.%: a later proposal for another customer does not overwrite it. */
-const typed = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => edited(l, { ...patch, typed: true });
 /** A new item (picked or scanned): its own unit and a fresh proposal. */
-const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null): LineDraft => edited(l, { item, unitId, typed: false, pricedKey: null, proposal: null, priceRuleId: null });
+const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null): LineDraft => edited(l, {
+  item, unitId, pricedKey: null, proposal: null, priceRuleId: null,
+  ...(l.priceSource === 'manual' ? {} : { priceSource: 'catalog', price: '', discount: '' }),
+});
 
 /** L3: the sales order the quote became (quotes.get orderId), by its BC number. */
 export function quoteSmartButtons(r: Quote): SmartButton[] {
@@ -247,13 +292,22 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     if (!d.customer) e.customer = 'required';
     if (d.lines.length === 0) e.lines = 'noLines';
     else if (d.lines.some((l) => (parseQty(l.qty) ?? 0) <= 0)) e.lines = 'positiveQuantity';
-    else if (d.lines.some((l) => parseMoney(l.price) === null)) e.lines = 'invalidAmount';
+    else if (d.lines.some((l) => parseMoney(l.price) === null && !needsProposal(d.customer?.value ?? null, l))) e.lines = 'invalidAmount';
     else if (d.lines.some((l) => parsePercentBp(l.discount) === 'invalid')) e.lines = 'invalidNumber';
     else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';
     return e;
   },
   async save(client, d, rec) {
-    const lines = linesInput(d);
+    const original = toDraft(d.original ?? rec).lines;
+    if (rec && d.lines.length === original.length && d.lines.every((l, i) => {
+      const before = original[i]!;
+      return l.key === before.key && l.description === before.description && l.vatRateBp === before.vatRateBp
+        && sameBasis(l, before) && samePrice(l, before);
+    })) {
+      await client.callOp(quotesUpdate, { quoteId: rec.id, validUntil: d.validUntil });
+      return rec.id;
+    }
+    const lines = await linesInput(client, d, rec ? new Map(original.map(l => [l.key, l])) : undefined);
     try {
       if (!rec) {
         const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
@@ -263,10 +317,11 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       return rec.id;
     } catch (e) {
       // GW2: under the proposal by more than the person's limit -> said with his maximum
-      throw await overLimit(client, e, d.customer?.value ?? null, lines);
+      throw await overLimit(client, e, d.customer?.value ?? null, lines, d.pricesIncludeVat);
     }
   },
   saveErrorText: overLimitText,
+  saveErrorKeys: { price_required: 'views:form.linePriceRequired' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [
@@ -381,7 +436,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, typed: false, proposal: null }),
+    newLine: () => ({ key: newKey(), quoteLineId: null, item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, priceSource: 'catalog', needsListPrice: false, proposal: null }),
     // GW2: the proposal of changed lines, the person's limit, the Remise button (V-49)
     extra: LinePricing,
     stubLinks: ['views:form.addSection', 'views:form.addNote', 'views:form.catalog'],
@@ -409,7 +464,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         widget: 'selection',
         width: 80,
         get: (l) => l.unitId,
-        set: (l, v) => edited(l, { unitId: (v as string | null) ?? null, typed: false }),
+        set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }),
         useOptions: useUnitOptions,
         // I-99: with an item, only its units marked for sale
         useLineOptions: lineUnitsFor('sale'),
@@ -417,9 +472,11 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       // I-103 / I-104: the line's unit when it is a packaging, and its quantity (optional, hidden)
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
-      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => typed(l, { price: String(v) }), useMark: useUnderMark },
+      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
       // V-47 / V-48: Rem.% (optional, shown), filled by the proposal
-      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'show', get: (l) => l.discount, set: (l, v) => typed(l, { discount: String(v) }), useMark: useUnderMark },
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'show', get: (l) => l.discount,
+        set: (l, v) => edited(l, { discount: String(v), priceSource: 'manual', priceRuleId: null,
+          needsListPrice: l.priceSource === 'manual' ? l.needsListPrice : l.price === '' }), useMark: useUnderMark },
       { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
       { id: 'ht', labelKey: 'ventes:devisForm.line.ht', widget: 'amount', width: 120, get: (l) => l.saved?.ht ?? null },
     ],
@@ -435,7 +492,17 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { labelKey: 'ventes:devisForm.quoteDate', date: r.quoteDate },
       { labelKey: 'ventes:devisForm.validUntil', date: r.validUntil },
     ],
-    lines: (r) => r.lines.map((l) => ({ key: String(l.position), description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    lines: (r) =>
+      r.lines.map((l) => ({
+        key: String(l.position),
+        description: l.description,
+        qty: l.qty,
+        unitPriceCentimes: l.unitPriceCentimes,
+        listPriceCentimes: l.listPriceCentimes ?? null,
+        discountBp: l.discountBp ?? null,
+        vatRateBp: l.vatRateBp,
+        htCentimes: l.htCentimes,
+      })),
     awaitsAnswer: (r) => r.status === 'sent',
   },
   totals: (r) =>

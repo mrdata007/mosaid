@@ -7,6 +7,8 @@ import { defineOp } from '../op.js';
 import { Decimal, GroupKey, Id, IdAnswer, InvoicePolicy, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
 
 export const IsoDate = z.iso.date();
+export const SalesPriceSource = z.enum(['manual', 'catalog', 'rule']);
+export type SalesPriceSource = z.infer<typeof SalesPriceSource>;
 
 /** One line as the app types it. Prices are HT or TTC as the company's setting says (0036: HT). */
 export const SalesLineInput = z.strictObject({
@@ -19,17 +21,22 @@ export const SalesLineInput = z.strictObject({
 });
 /**
  * A quote line (0089, wholesale G2). unitPriceCentimes is the net (the only number the totals use). The
- * SERVER fills the display fields from its own proposal: listPriceCentimes and priceRuleId sent here are
- * accepted and ignored; discountBp (Rem.%, 1000 = 10 %) is kept when round(list x (10000 - d) / 10000)
- * gives the net sent, else the proposal's when the net is the proposed price, else all three are null.
+ * price list supplies defaults. A typed list price and/or discount wins when it gives the submitted net.
+ * Rule attribution requires a matching, independently resolved proposal. Explicit edits clear the rule.
  * A net under the proposed price by more than the writer's discount limit -> discount_over_limit
  * (nothing saved; lines unchanged on a quote edit are not judged again). Free-text lines are never limited.
  */
 export const QuoteLineInput = SalesLineInput.extend({
+  /** An omitted item price uses the catalogue in the document's VAT mode. An unlabelled explicit price is manual. */
+  unitPriceCentimes: SalesLineInput.shape.unitPriceCentimes.optional(),
+  priceSource: SalesPriceSource.optional(),
   listPriceCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable().optional(),
   discountBp: z.number().int().min(0).max(10000).nullable().optional(),
   priceRuleId: Id.nullable().optional(),
 });
+/** On update an id identifies a saved line across moves. Null marks a new line. Omit untouched
+ * prices and their source. An unlabelled change to the stored amount or discount is a manual edit. */
+export const QuoteLineEdit = QuoteLineInput.extend({ quoteLineId: Id.nullable().optional() });
 const Lines = z.array(QuoteLineInput).min(1).max(200);
 
 export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
@@ -123,6 +130,8 @@ export const QuoteLine = z.strictObject({
   listPriceCentimes: z.number().int().nullable().optional(),
   discountBp: z.number().int().nullable().optional(),
   priceRuleId: Id.nullable().optional(),
+  /** 0566: older lines and servers without this field use the catalogue. */
+  priceSource: SalesPriceSource.optional(),
 });
 
 /** sales.view. One quote with its lines; null when it does not exist (or another company's). */
@@ -137,7 +146,7 @@ export const quotesGet = defineOp({
     /** That order's printed number (BC-YYYY-NNNN), else null. */
     orderDisplayNumber: z.string().nullable(),
     cancelledAt: Timestamp.nullable(),
-    lines: z.array(QuoteLine),
+    lines: z.array(QuoteLine.extend({ quoteLineId: Id.optional() })),
     ...Salesperson,
     /** 0166: who wrote it ('rep' = drafted on the rep's phone) and when the rep submitted it to the office. */
     source: z.enum(['office', 'rep']).optional(),
@@ -159,10 +168,10 @@ export const quotesCreate = defineOp({
   output: IdAnswer,
 });
 
-/** sales.manage. Replaces the lines of a draft. */
+/** sales.manage. Omit lines for a header-only edit. */
 export const quotesUpdate = defineOp({
   name: 'quotes.update',
-  input: z.strictObject({ quoteId: Id, lines: Lines, validUntil: IsoDate.nullable().default(null) }),
+  input: z.strictObject({ quoteId: Id, lines: z.array(QuoteLineEdit).min(1).max(200).optional(), validUntil: IsoDate.nullable().default(null) }),
   output: Ok,
 });
 

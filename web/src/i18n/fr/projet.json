@@ -247,6 +247,7 @@
     "overlap": "Étapes le même jour",
     "overlapLong": "Cet employé a aussi pointé des étapes ce jour-là : vérifiez qu'il n'y a pas de double compte.",
     "noCost": "Coût horaire non renseigné",
+    "costPending": "Coût horaire à définir",
     "noCostLong": "Coût horaire non renseigné : cette ligne compte pour 0 dans le coût du projet."
   },
   "lines": {

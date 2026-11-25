@@ -244,7 +244,17 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     mark: (r) => (r.status === 'cancelled' ? 'cancelled' : null),
     customer: (r) => r.customerName,
     dates: (r) => [{ labelKey: 'ventes:commandeForm.orderDate', date: r.orderDate }],
-    lines: (r) => r.lines.map((l) => ({ key: String(l.position), description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    lines: (r) =>
+      r.lines.map((l) => ({
+        key: String(l.position),
+        description: l.description,
+        qty: l.qty,
+        unitPriceCentimes: l.unitPriceCentimes,
+        listPriceCentimes: l.listPriceCentimes ?? null,
+        discountBp: l.discountBp ?? null,
+        vatRateBp: l.vatRateBp,
+        htCentimes: l.htCentimes,
+      })),
     awaitsAnswer: () => false,
   },
   totals: (r) =>

@@ -253,16 +253,17 @@ export const customersSetPriceList = defineOp({
 });
 
 /**
- * sale_prices.view. The proposed price of each line (one call for a whole document), in the company's
- * current mode, from ONE database function: the customer's own price, else the customer's list (else the
- * default list) — first matching rule —, else the item's sale price, else null (no proposal: the person
- * types it). listPriceCentimes / discountBp / priceRuleId are what quotes.create / update take back.
+ * sale_prices.view. A saved quote supplies its pricesIncludeVat. New documents use the company's current VAT mode.
+ * The proposal uses the customer's own price, the first matching rule on their list or the default list,
+ * then the item's sale price. A null result leaves the price to the seller.
+ * listPriceCentimes / discountBp / priceRuleId are what quotes.create / update take back.
  * maxDiscountBp: the caller's discount limit (extra, under priceCentimes; 10000 = none).
  */
 export const pricesForLine = defineOp({
   name: 'prices.for_line',
   input: z.strictObject({
     customerId: Id.nullable(),
+    pricesIncludeVat: z.boolean().optional(),
     date: IsoDate.nullable().default(null),
     lines: z.array(z.strictObject({ itemId: Id, unitId: Id.nullable().default(null), qty: PositiveQty })).min(1).max(200),
   }),

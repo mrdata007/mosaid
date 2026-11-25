@@ -964,7 +964,13 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
       const lines: string[] = ['Tableau de bord comptable :'];
       if (d.sales) lines.push('Ventes', ...facts(cs(d.sales.draft, 'Factures brouillon'), cs(d.sales.unpaid, 'Factures impayées'), cs(d.sales.overdue, 'Factures en retard')));
       if (d.bills) lines.push('Achats', ...facts(cs(d.bills.toValidate, 'Factures fournisseur à valider'), cs(d.bills.unpaid, 'Factures fournisseur impayées'), cs(d.bills.overdue, 'Factures fournisseur en retard')));
-      if (d.cash) lines.push('Trésorerie', ...facts(money(d.cash, 'cashCentimes', '- Caisses : '), money(d.cash, 'bankCentimes', '- Banque : '), when(d.cash, 'bankAsOf', '- Solde banque saisi le ')));
+      if (d.cash) {
+        lines.push('Trésorerie', ...facts(money(d.cash, 'cashCentimes', '- Caisses : '), money(d.cash, 'bankCentimes', '- Banque : '), when(d.cash, 'bankAsOf', '- Solde banque au ')));
+        for (const a of (d.cash.bankAccounts ?? []) as Row[]) {
+          const closing = money(a, 'closingCentimes', '') ?? 'Aucun relevé équilibré';
+          lines.push('- ' + String(a.name) + ' · ' + closing + (when(a, 'asOf', ' au ') ?? ''));
+        }
+      }
       if (lines.length === 1) lines.push('Rien de visible pour votre rôle.');
       return { text: lines.join('\n'), structured: clean(d) as Row, rows: null };
     },

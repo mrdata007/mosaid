@@ -138,10 +138,11 @@ export const SALES_ENTRIES = [
                            'source', q.source, 'submittedAt', q.submitted_at,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
-                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'quoteLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
-                                      'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp, 'priceRuleId', l.price_rule_id)
+                                      'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp, 'priceRuleId', l.price_rule_id,
+                                      'priceSource', l.price_source)
                                     ORDER BY l.position)
                                FROM public.quote_lines l WHERE l.company_id = q.company_id AND l.quote_id = q.id), '[]'::json))
                     FROM public.quotes q
@@ -162,7 +163,7 @@ export const SALES_ENTRIES = [
   }),
   registerOp(quotesUpdate, {
     sql: `SELECT app.update_quote($1, $2::jsonb, $3::date) AS done`,
-    params: (i) => [i.quoteId, linesJson(i.lines), i.validUntil],
+    params: (i) => [i.quoteId, i.lines ? linesJson(i.lines) : null, i.validUntil],
     guard: { permission: 'sales.manage' },
     map: ok,
   }),
@@ -357,6 +358,7 @@ export const SALES_ENTRIES = [
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
                                       'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp, 'priceRuleId', l.price_rule_id,
+                                      'priceSource', l.price_source,
                                       'orderedQty', l.ordered::numeric(14,3)::text, 'invoicePolicy', l.invoice_policy,
                                       'deliveredQty', l.delivered::numeric(14,3)::text,
                                       'invoicedQty', l.invoiced::numeric(14,3)::text,

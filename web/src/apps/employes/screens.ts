@@ -177,7 +177,9 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
     if (!w) return [];
     const archive: FormAction<Employee> = w.active
       ? { id: 'archive', labelKey: k('actions.archive'), needs: EDIT, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(workersSave, { id: x.id, active: false }) }
-      : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: EDIT, run: (c, x) => c.callOp(workersSave, { id: x.id, active: true }) };
+      : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: EDIT,
+          errorKeys: { employee_already_active: k('actions.alreadyActive') },
+          run: (c, x) => c.callOp(workersSave, { id: x.id, active: true }) };
     return [{ id: 'print', labelKey: k('actions.print'), stub: true }, archive, { id: 'duplicate', labelKey: k('actions.duplicate'), stub: true }];
   },
   left: [
