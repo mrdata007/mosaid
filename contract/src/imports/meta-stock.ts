@@ -27,7 +27,7 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     key: 'unit',
     labelFr: 'Unité',
     labelAr: 'الوحدة',
-    aliases: ['Unité de mesure', 'Unité de base', 'UdM', 'UoM', 'Unit', 'وحدة القياس'],
+    aliases: ['Unités', 'Unité de mesure', 'Unité de base', 'UdM', 'UoM', 'Unit', 'وحدة القياس'],
     required: true,
     kind: 'text',
     example: 'sac',
@@ -40,7 +40,8 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     aliases: ['Prix', 'Prix unitaire', 'PV', 'Prix de vente unitaire', 'Sale price', 'السعر'],
     kind: 'money',
     example: '78,50',
-    help: "En dirhams, HT ou TTC selon le réglage de la société (indiqué à l'écran). Avec un prix, la TVA est obligatoire.",
+    help: "En dirhams, HT ou TTC selon le réglage de la société (indiqué à l'écran). Un prix sans TVA utilise le taux choisi pour le fichier.",
+    helpAr: "بالدرهم، دون الضريبة أو مع الضريبة حسب إعداد الشركة. تُطبّق النسبة المختارة للملف على السعر الذي لا تصاحبه نسبة ضريبية.",
     needs: ['sale_prices.view'],
   },
   {
@@ -89,6 +90,9 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     example: '6111234567890',
     help: "Un code, pour l'unité de base.",
   },
+  { key: 'cost', labelFr: 'Coût', labelAr: 'التكلفة', aliases: ['Coût unitaire', 'Cost', 'standard_price'], kind: 'money', example: '8,25', needs: ['costs.edit'] },
+  { key: 'category', labelFr: 'Catégorie de produits', labelAr: 'فئة المنتجات', aliases: ['Catégorie de produit', 'Catégorie', 'Product Category', 'categ_id'], kind: 'text', example: 'Test / Série' },
+  { key: 'itemType', labelFr: 'Type', labelAr: 'النوع', aliases: ['Type de produit', 'Product Type', 'detailed_type'], kind: 'text', example: 'Consommable' },
 ];
 
 /** The columns shared by both opening-stock targets, after the place column. */
@@ -137,7 +141,7 @@ export const ITEMS_IMPORT_META: ImportTargetMeta = {
   key: 'items',
   labelFr: 'Articles',
   pack: false,
-  maxRows: 5000,
+  maxRows: 20_000,
   partial: true,
   needs: ['catalog.edit'],
   fields: ITEM_FIELDS,

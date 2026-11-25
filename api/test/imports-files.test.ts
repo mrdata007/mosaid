@@ -205,14 +205,14 @@ describe('huge sheet', () => {
     expect(await refusal(parse(xlsxFile({ sheets: [{ name: 'S', xml }] })))).toBe('too_many_columns');
   });
 
-  it('over the cap after parsing -> too_many_rows; 61 columns -> too_many_columns; 2 001 characters -> cell_too_long', async () => {
+  it('over the cap after parsing -> too_many_rows; 61 columns -> too_many_columns; long data cells remain available for row refusals', async () => {
     const many = xlsxFile({ sheets: [{ name: 'S', rows: [['Nom'], ...Array.from({ length: 11 }, (_, i) => [`n${i}`])] }] });
     expect(await refusal(parse(many, { maxRows: 10 }))).toBe('too_many_rows');
     expect((await parse(many, { maxRows: 11 })).rows).toHaveLength(11);
     const wide = xlsxFile({ sheets: [{ name: 'S', rows: [Array.from({ length: 61 }, (_, i) => `c${i}`)] }] });
     expect(await refusal(parse(wide))).toBe('too_many_columns');
     const long = xlsxFile({ sheets: [{ name: 'S', rows: [['Nom'], ['x'.repeat(2001)]] }] });
-    expect(await refusal(parse(long))).toBe('cell_too_long');
+    expect((await parse(long)).rows[0]?.[0]).toHaveLength(2001);
     expect((await parse(xlsxFile({ sheets: [{ name: 'S', rows: [['Nom'], ['x'.repeat(2000)]] }] }))).rows[0]?.[0]).toHaveLength(2000);
   });
 });
@@ -384,7 +384,7 @@ describe('CSV', () => {
     expect(await refusal(parse(Buffer.from('Nom\n' + 'a\n'.repeat(11)), { maxRows: 10 }))).toBe('too_many_rows');
     expect(await refusal(parse(Buffer.from(Array.from({ length: 61 }, (_, i) => `c${i}`).join(';'))))).toBe('too_many_columns');
     expect(await refusal(parse(Buffer.from(';'.repeat(1_000_000))))).toBe('too_many_columns');
-    expect(await refusal(parse(Buffer.from(`Nom\n${'x'.repeat(2001)}\n`)))).toBe('cell_too_long');
+    expect((await parse(Buffer.from(`Nom\n${'x'.repeat(2001)}\n`))).rows[0]?.[0]).toHaveLength(2001);
   });
 });
 

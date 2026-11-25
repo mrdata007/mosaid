@@ -17,7 +17,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       key: 'reference',
       labelFr: 'N° de facture',
       labelAr: 'رقم الفاتورة',
-      aliases: ['N° facture', 'No facture', 'Numéro de facture', 'Numéro facture', 'Facture', 'Référence', 'Reference', 'Réf', 'Invoice', 'Invoice number', 'Number', 'الفاتورة'],
+      aliases: ['Numéro', 'N° facture', 'No facture', 'Numéro de facture', 'Numéro facture', 'Facture', 'Référence', 'Reference', 'Réf', 'Invoice', 'Invoice number', 'Number', 'الفاتورة'],
       required: true,
       kind: 'code',
       example: customer ? 'FA-2025-0142' : 'FF-2025-0077',
@@ -40,6 +40,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
     {
       key: 'ice',
       labelFr: 'ICE',
+      labelAr: 'المعرّف الموحد للمقاولة',
       aliases: [...LEGAL_ID_HEADER_SYNONYMS.ice, customer ? 'ICE client' : 'ICE fournisseur'],
       kind: 'ice',
       example: '001234567000089',
@@ -49,7 +50,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       key: 'date',
       labelFr: 'Date',
       labelAr: 'التاريخ',
-      aliases: ['Date facture', 'Date de facture', 'Date de la facture', 'Invoice date', 'تاريخ الفاتورة'],
+      aliases: ['Date de facturation', 'Date facture', 'Date de facture', 'Date de la facture', 'Invoice date', 'تاريخ الفاتورة'],
       required: true,
       kind: 'date',
       example: '2025-11-30',
@@ -81,6 +82,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
     fields.push({
       key: 'supplierRef',
       labelFr: 'N° facture fournisseur',
+      labelAr: 'رقم فاتورة المورد',
       aliases: ['Référence fournisseur', 'Réf fournisseur', 'Facture fournisseur', 'Vendor reference', 'Bill reference'],
       kind: 'code',
       example: 'F-2025-301',
@@ -95,7 +97,7 @@ export const CUSTOMER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
   labelFr: "Factures clients impayées d'ouverture",
   pack: false,
   maxRows: OPEN_ITEMS_MAX_ROWS,
-  partial: false,
+  partial: true,
   needs: ['sales.post'],
   fields: Object.freeze(openItemFields('customer')),
 });

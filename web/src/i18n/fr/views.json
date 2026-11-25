@@ -390,6 +390,7 @@
     "newImport": "Nouvel import",
     "notAllowed": "Vous ne pouvez pas importer ici (droit « Importer des données » ou droit de création manquant).",
     "test": "Tester",
+    "retryVatRates": "Réessayer de charger les taux de TVA",
     "changeFile": "Changer de fichier",
     "editColumns": "Modifier les colonnes",
     "resumeTest": "Reprendre le test",
@@ -401,6 +402,10 @@
     "importAll_zero": "Rien à importer",
     "importAll_one": "Importer la ligne",
     "importAll_other": "Importer les {{count}} lignes",
+    "eligibleTotalMismatch": "Les lignes à importer totalisent {{fileTotal}} DH. Le total attendu est de {{expected}} DH. Vérifiez le montant à l’étape Colonnes, puis relancez le test.",
+    "unverifiedTotal": "Le montant enregistré doit être vérifié. Relancez le test avant d’importer.",
+    "requiredOptions": "Renseignez les options requises pour tester le fichier : {{fields}}.",
+    "noValidRows": "Aucune ligne à importer. Consultez les résultats du test.",
     "downloadRefused": "Télécharger les lignes refusées",
     "pausedPin": "Import en pause : le code PIN n'a pas été confirmé. Rien n'est perdu, reprenez quand vous voulez.",
     "pausedStop": "En pause. Rien n'est perdu : reprenez quand vous voulez.",
@@ -456,7 +461,9 @@
         "journalier": "Journalier",
         "tacheron": "Tâcheron"
       },
+      "ratePercent": "{{rate}} %",
       "items": {
+        "defaultVatRateBp": "TVA par défaut pour les lignes sans taux",
         "createMissingUnits": "Créer les unités manquantes"
       },
       "stock_opening": {

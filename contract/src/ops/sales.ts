@@ -77,7 +77,7 @@ export const ActivityState = z.enum(['none', 'overdue', 'today', 'planned']);
 /** A quotes.list row: QuoteRow plus its activity clock (always sent; api test list-filters-shared). */
 export const QuoteListRow = QuoteRow.extend({ activityState: ActivityState });
 
-/** sales.view. vat_rates of the company (pick list for lines). */
+/** Company VAT pick list for non-shop members, including purchase and sale lines. */
 export const vatRates = defineOp({
   name: 'vat.rates',
   input: z.strictObject({}),
