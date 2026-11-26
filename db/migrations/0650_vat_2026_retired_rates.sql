@@ -163,3 +163,11 @@ CREATE TRIGGER vat_2026 BEFORE UPDATE OF status ON public.quotes
   FOR EACH ROW EXECUTE FUNCTION app.tg_quote_send_vat_2026();
 CREATE TRIGGER vat_2026 BEFORE UPDATE OF status ON public.invoices
   FOR EACH ROW EXECUTE FUNCTION app.tg_invoice_post_vat_2026();
+
+-- Definer functions: nobody calls them directly (triggers only).
+REVOKE ALL ON FUNCTION app._vat_rate_history_allowed(uuid, app.receivable_kind, uuid, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.tg_quote_line_vat_2026() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.tg_sales_order_line_vat_2026() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.tg_invoice_line_vat_2026() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.tg_quote_send_vat_2026() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.tg_invoice_post_vat_2026() FROM PUBLIC;

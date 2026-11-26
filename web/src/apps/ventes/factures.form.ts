@@ -26,7 +26,8 @@ import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '.
 import { NEEDS, ORDER_PATH, PAYMENT_PATH, paymentsButton, recordPath } from './links';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
-import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
+import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
+import { salesVatNotice, withVatNotice } from './vat2026';
 import { CreditNoteDialog } from './factures.avoir';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
@@ -349,7 +350,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   extraSteps: [{ id: 'cancelled', labelKey: k('steps.cancelled') }],
   // the invoicing_live lock, shown on a draft before anyone presses Confirmer
   banner: (r, ctx) => (r.status === 'draft' && ctx.company && !ctx.company.invoicingLive ? { tone: 'warning', labelKey: k('notLiveBanner') } : null),
-  notice: LegacyVatReviewNotice,
+  // + VAT 2026: a draft dated from 2026 still carrying 7 % / 14 % (refused when posted)
+  notice: withVatNotice<Invoice>(LegacyVatReviewNotice, salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines }))),
   ribbon: ribbonOf,
   actions(r) {
     if (!r) return [];
@@ -462,7 +464,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 96, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
-      { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
+      { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 106, get: (l) => l.ht },
     ],
   },

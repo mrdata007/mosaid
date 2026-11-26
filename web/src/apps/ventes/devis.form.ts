@@ -17,6 +17,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { QuoteGuideHint } from './QuoteGuideHint';
+import { salesVatNotice, vatOptionsFor, withVatNotice } from './vat2026';
 import { useOp } from '../../api/query';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
@@ -138,6 +139,16 @@ export function useVatOptions(): Option[] {
   return (q.data ?? [])
     .filter((r) => r.active)
     .map((r) => ({ value: String(r.rateBp), label: r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') }) }));
+}
+
+/** VAT 2026: the rates a NEW sales line may take (7 % / 14 % hidden from 2026; the document is dated today). */
+export function useSalesVatOptions(): Option[] {
+  return vatOptionsFor(useVatOptions(), null);
+}
+
+/** VAT 2026: a line's choices, its own saved rate kept so it still reads (the banner asks to change it). */
+export function useSalesVatLineOptions(line: { vatRateBp: string | null }): Option[] {
+  return vatOptionsFor(useVatOptions(), null, { keep: line.vatRateBp });
 }
 
 /** The customer's address block under the name (catalogue V-03: address lines, city, " – ICE"). */
@@ -272,7 +283,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
-  notice: QuoteCreditAlert,
+  // + VAT 2026: a draft still carrying 7 % / 14 % (refused when sent)
+  notice: withVatNotice<Quote>(QuoteCreditAlert, salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
   smartButtons: quoteSmartButtons,
   useRecord(id) {
     const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
@@ -477,7 +489,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'show', get: (l) => l.discount,
         set: (l, v) => edited(l, { discount: String(v), priceSource: 'manual', priceRuleId: null,
           needsListPrice: l.priceSource === 'manual' ? l.needsListPrice : l.price === '' }), useMark: useUnderMark },
-      { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
+      { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: 'ventes:devisForm.line.ht', widget: 'amount', width: 120, get: (l) => l.saved?.ht ?? null },
     ],
   },
