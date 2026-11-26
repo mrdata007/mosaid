@@ -139,6 +139,7 @@ export const CREATE_REFUSALS = [
   'invalid_quantity',
   'invalid_amount',
   'invalid_rate',
+  'vat_rate_retired',
   'price_required',
   'invalid_input',
   'invalid_event',
@@ -160,7 +161,7 @@ export function createRefusalOf(e: unknown): CreateRefusal {
  * before the invoice date, a quantity, price or rate refused) and rolled back the whole transaction, event row
  * included. Only these make a new event id. Kept: network, 'other' (bad_answer, unknown codes) and invalid_event.
  */
-export const CREATE_NOTHING_WRITTEN: readonly CreateRefusal[] = ['forbidden', 'not_found', 'partner_mismatch', 'invalid_date', 'invalid_quantity', 'invalid_amount', 'invalid_rate', 'price_required', 'invalid_input'];
+export const CREATE_NOTHING_WRITTEN: readonly CreateRefusal[] = ['forbidden', 'not_found', 'partner_mismatch', 'invalid_date', 'invalid_quantity', 'invalid_amount', 'invalid_rate', 'vat_rate_retired', 'price_required', 'invalid_input'];
 
 /** Asking again with the same id and body can help (and can never make a second draft). */
 export const createRetryable = (r: CreateRefusal): boolean => !CREATE_NOTHING_WRITTEN.includes(r) && r !== 'invalid_event';

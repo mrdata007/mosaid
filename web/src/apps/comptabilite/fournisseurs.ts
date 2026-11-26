@@ -36,6 +36,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
+import { SupplierBillRetiredNotice } from '../ventes/vat2026';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
@@ -480,6 +481,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       { id: 'cancelled', labelKey: b('steps.cancelled') },
     ],
     banner: billBanner,
+    // VAT 2026: a bill dated from 2026 with a 7 % / 14 % line, warning only (confirmation is not refused here)
+    notice: SupplierBillRetiredNotice,
     // L6: the supplier payments that pay this bill
     smartButtons: (r) =>
       paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),

@@ -166,7 +166,10 @@
     "smart": {
       "order": "Bon de commande"
     },
-    "project": "Projet"
+    "project": "Projet",
+    "errors": {
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
+    }
   },
   "commandes": {
     "title": "Bons de commande",
@@ -720,7 +723,8 @@
       "price_required": "Il manque un prix sur une ligne. Rien n'a été créé.",
       "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
       "invalid_event": "Le serveur a refusé cette demande et une facture a peut-être déjà été créée : fermez, vérifiez la liste des factures, puis recommencez si besoin.",
-      "other": "Réponse inattendue du serveur : réessayez (aucune facture ne sera faite en double), ou fermez et vérifiez la liste des factures."
+      "other": "Réponse inattendue du serveur : réessayez (aucune facture ne sera faite en double), ou fermez et vérifiez la liste des factures.",
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
     },
     "closeToList": "Fermer et revoir la liste",
     "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le."
@@ -949,7 +953,8 @@
       "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture.",
       "credit_batch_required": "Un article repris en stock suit des lots : cette note de crédit ne peut pas le remettre en stock d'ici. Annulez ce brouillon et refaites l'avoir sans retour en stock pour cet article.",
       "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les articles abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
-      "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez."
+      "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez.",
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
     },
     "addLine": "Ajouter une ligne",
     "saveErrors": {
@@ -963,7 +968,8 @@
       "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié.",
       "invalid_event": "Une ligne ne va pas avec sa commande (article changé) ou n'a pas de libellé. Rien n'a été modifié.",
       "not_found": "La facture, un article ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
-      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé."
+      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
     },
     "priceDot": "Prix ambigu (« 12.500 ») : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
     "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
@@ -1380,5 +1386,9 @@
     "saved": "Enregistré.",
     "bad": "Cette adresse e-mail n'est pas acceptée.",
     "error": "L'enregistrement n'a pas abouti. Réessayez."
+  },
+  "vat2026": {
+    "salesBanner": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Une ligne porte encore 7 % ou 14 % : choisissez 10 % ou 20 % avant de confirmer.",
+    "supplierWarning": "Taux supprimé depuis 2026 : vérifiez la facture du fournisseur."
   }
 }

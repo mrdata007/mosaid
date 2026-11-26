@@ -30,7 +30,7 @@ import { MoneyEvent, refusalOf } from '../comptabilite/money';
 import { purchasePicker } from '../PurchaseQuickCreate';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
-import { useUnitOptions, useVatOptions } from '../ventes/devis.form';
+import { useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from '../ventes/devis.form';
 import { BILL_PATH, listWith, NEEDS, recordPath } from '../ventes/links';
 import type { LabelKey } from '../registry';
 import { BILLING_STATUS, poNumber, RECEIPT_STATUS } from './commandes.list';
@@ -407,7 +407,9 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       { id: 'billed', labelKey: k('line.billed'), widget: 'number', width: 70, get: (l) => (l.billed === null ? '' : qtyInput(l.billed)) },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
-      { id: 'vat', labelKey: k('line.taxes'), widget: 'selection', width: 110, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
+      { id: 'vat', labelKey: k('line.taxes'), widget: 'selection', width: 110, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }),
+        // VAT 2026: a purchase order / price request is dated today: 7 % / 14 % hidden (a saved line keeps its rate)
+        useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: k('line.subtotal'), widget: 'amount', width: 120, get: (l) => l.savedHt },
     ],
   },
