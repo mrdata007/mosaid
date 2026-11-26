@@ -13,12 +13,13 @@ interface Run {
 }
 interface Props {
   selected: Map<string, Selected>;
+  selecting: boolean;
   onClear: () => void;
   onProcessed: (ids: string[]) => void;
   onBusy: (busy: boolean) => void;
 }
 
-export function BulkActions({ selected, onClear, onProcessed, onBusy }: Props) {
+export function BulkActions({ selected, selecting, onClear, onProcessed, onBusy }: Props) {
   const { t } = useTranslation('verification');
   const api = useApiClient();
   const [approve, setApprove] = useState<boolean | null>(null);
@@ -86,18 +87,18 @@ export function BulkActions({ selected, onClear, onProcessed, onBusy }: Props) {
           if (r.outcome === 'approved' || r.outcome === 'rejected') return null;
           const card = cards.get(r.checkId)!;
           const label = <bdi>{card.label || t('bulk.card', { type: t(`subject.${card.type}`), n: card.number })}</bdi>;
-          return <li key={r.checkId}>{r.outcome === 'not_found' ? label : <Link to={'/a/verification/attente?c=' + r.checkId}>{label}</Link>}<span className="o-verif__hint">{t(`bulk.outcomes.${r.outcome}`)}</span></li>;
+          return <li key={r.checkId}>{r.outcome === 'not_found' ? label : <Link to={'/a/verification/attente?c=' + r.checkId} onClick={close}>{label}</Link>}<span className="o-verif__hint">{t(`bulk.outcomes.${r.outcome}`)}</span></li>;
         })}</ul>}
       </div>
     </Dialog>;
   }
   if (!selected.size) return null;
   return <>
-    <div className="o-verif__bulk" role="region" aria-label={t('bulk.selection')}>
+    <div className="o-verif__bulk" role="region" aria-busy={selecting} aria-label={t('bulk.selection')}>
       <strong>{t('bulk.selected', { count: selected.size })}</strong>
-      <button type="button" className="o-btn" onClick={onClear}>{t('bulk.clear')}</button>
-      <button type="button" className="o-btn o-btn--primary" onClick={() => { setNote(''); setApprove(true); }}>{t('bulk.approve')}</button>
-      <button type="button" className="o-btn o-btn--secondary" onClick={() => { setNote(''); setApprove(false); }}>{t('bulk.reject')}</button>
+      <button type="button" className="o-btn" disabled={selecting} onClick={onClear}>{t('bulk.clear')}</button>
+      <button type="button" className="o-btn o-btn--primary" disabled={selecting} onClick={() => { setNote(''); setApprove(true); }}>{t('bulk.approve')}</button>
+      <button type="button" className="o-btn o-btn--secondary" disabled={selecting} onClick={() => { setNote(''); setApprove(false); }}>{t('bulk.reject')}</button>
     </div>
     {approve !== null && <Dialog title={t(approve ? 'bulk.approve' : 'bulk.reject')} onClose={() => setApprove(null)}
       buttons={[{ label: t('bulk.confirm'), primary: true, disabled: !approve && !note.trim(), onClick: confirm },

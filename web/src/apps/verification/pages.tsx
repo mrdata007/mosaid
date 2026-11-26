@@ -1,3 +1,6 @@
+import '../../i18n/ns/verification';
+import '../../i18n/ns/marches';
+import '../../i18n/ns/views';
 import { checksBulkIds, checksCount, checksPage, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useRef, useState } from 'react';
@@ -180,7 +183,7 @@ function QueuePage({ history }: { history: boolean }) {
           locked={busy || selecting} open={id => change('c', id)} /> :
         p > 1 ? <button className="o-btn" onClick={() => change('page','1')}>{t('filters.first')}</button> :
         <Empty title={t(hasFilters ? 'waiting.noMatch' : history ? 'history.empty' : 'waiting.empty')} help={hasFilters || history ? undefined : t('waiting.emptyHelp')} />}
-      {!history && <BulkActions selected={selected} onClear={() => setSelected(new Map())} onProcessed={processed} onBusy={setBusy} />}
+      {!history && <BulkActions selected={selected} selecting={selecting} onClear={() => setSelected(new Map())} onProcessed={processed} onBusy={setBusy} />}
     </div>
   </div>;
 }

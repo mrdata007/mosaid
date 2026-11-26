@@ -6,7 +6,6 @@
 // Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
 // MP1b: those three send expectedRev = the check's subjectRev; a 409 stale locks the buttons (reload).
 // Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
-import '../../i18n/ns/marches';
 import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';

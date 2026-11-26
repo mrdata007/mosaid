@@ -14,7 +14,10 @@ export const VERIFICATION: AppDef = {
     { id: 'attente', labelKey: m('attente'), action: 'attente' },
     { id: 'historique', labelKey: m('historique'), action: 'historique' },
   ],
-  loadScreens: () => import('./screens').then((x) => x.SCREENS),
+  screenLoaders: {
+    attente: () => import('./pages').then(m => ({ attente: { page: m.WaitingPage } })),
+    historique: () => import('./screens').then(m => m.SCREENS),
+  },
   actions: {
     attente: { titleKey: 'verification:waiting.title', needs: ['text.check'], views: [] },
     historique: { titleKey: 'verification:history.title', needs: ['text.check'], views: [] },

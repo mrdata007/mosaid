@@ -3,8 +3,8 @@
 // customer / supplier ICE, first invoice, company legal, unknown type), Approuver / Refuser with a reason, the
 // server's self-approval refusal said in French, the owner's own approval flagged, network retry = same decision,
 // already_decided, the session history and the systray counter.
-import { checksDecide, checksPage, checksWaiting, mePermissions } from '@erp/contract';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { checksDecide, checksDecideMany, checksPage, checksWaiting, mePermissions } from '@erp/contract';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,6 +76,12 @@ describe('Vérification app by right', () => {
     expect(visibleMenu(VERIFICATION, new Set(['text.check'])).map((n) => n.id)).toEqual(['attente', 'historique']);
     // the Checker never needs purchases.view to read a bill (verdict A3b)
     expect(JSON.stringify(VERIFICATION)).not.toContain('purchases.view');
+  });
+
+  it('starts the queue and history screen download during session startup on direct links', () => {
+    const loaders = VERIFICATION.screenLoaders;
+    expect(loaders?.attente).toBeTypeOf('function');
+    expect(loaders?.historique).toBeTypeOf('function');
   });
 
   it('is in the built apps', () => {
@@ -600,6 +606,24 @@ describe('L2 selection', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByText('103 refusées')).toBeVisible();
     expect(calls('checks.decide_many')).toHaveLength(2);
+  });
+
+  it('lets the checker select a skipped card again after inspecting it from the batch result', async () => {
+    const skipped = fixture(checksDecideMany, {
+      batchId: crypto.randomUUID(), counts: { approved: 0, rejected: 0, skipped: 1 },
+      results: [{ checkId: CK.customer, outcome: 'stale' }],
+    });
+    const { user, router } = renderAt('/a/verification/attente', { first: [skipped], server: { only: [CK.customer] } });
+    await waitingRows();
+    await user.click(screen.getByRole('checkbox', { name: 'Sélectionner cette page' }));
+    await user.click(screen.getByRole('button', { name: 'Approuver la sélection' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    const link = await within(screen.getByRole('dialog')).findByRole('link', { name: 'Riad Essaouira' });
+    await user.click(link);
+    await screen.findByRole('heading', { level: 1, name: 'Riad Essaouira' });
+    await act(async () => { await router.navigate(-1); });
+    await waitingRows();
+    expect(screen.getByRole('checkbox', { name: 'Sélectionner cette page' })).toBeEnabled();
   });
 
   it('isolates the requester’s name in the review for Arabic and replaces identifier-shaped names', async () => {
