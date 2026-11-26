@@ -153,6 +153,7 @@ export async function saveInvoice(client: Parameters<FormDef<Invoice, InvoiceDra
 
 /** invoices.update refusals in plain French (the rest: the generic error). */
 const SAVE_ERRORS = {
+  vat_rate_retired: k('saveErrors.vat_rate_retired'),
   already_decided: k('saveErrors.already_decided'),
   document_linked: k('saveErrors.document_linked'),
   over_invoiced: k('saveErrors.over_invoiced'),
@@ -204,6 +205,7 @@ export const postAction: FormAction<Invoice> = a('post', {
     },
   },
   errorKeys: {
+    vat_rate_retired: k('errors.vat_rate_retired'),
     vat_exemption_out_of_scope: 'ventes:factureExemption.outOfScope',
     missing_mentions: k('errors.missing_mentions'),
     delivery_required: k('errors.delivery_required'),
@@ -233,6 +235,7 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
   },
   errorKeys: {
+    vat_rate_retired: k('errors.vat_rate_retired'),
     check_required: k('errors.check_required'),
     vat_exemption_credit_source_required: 'ventes:factureExemption.creditSourceRequired',
     missing_mentions: k('errors.missing_mentions'),

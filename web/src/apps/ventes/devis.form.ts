@@ -333,7 +333,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     }
   },
   saveErrorText: overLimitText,
-  saveErrorKeys: { price_required: 'views:form.linePriceRequired' },
+  saveErrorKeys: { price_required: 'views:form.linePriceRequired', vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [
@@ -355,7 +355,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     // email" stays a stub (no e-mail before Ali's OK and a mail service): in the replica build it opens the
     // composer as a preview (its Envoyer inert); the pilot build does not draw it.
     const preview = a('preview', { opens: 'preview' });
-    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
+    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
     const cancel = a('cancel', {
       destructive: true,
       confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
@@ -398,7 +398,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'print', labelKey: 'ventes:devisForm.gear.print', pdf: 'quote' } as FormAction<Quote>,
       stub('duplicate'),
       stub('delete'),
-      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
       ...(r.status === 'sent'
         ? [{ id: 'markRefused', labelKey: 'ventes:devisForm.gear.markRefused', needs: MANAGE, reloadOnDecided: true, run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }) } as FormAction<Quote>]
         : []),
