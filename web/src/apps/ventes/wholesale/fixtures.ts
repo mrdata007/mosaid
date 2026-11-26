@@ -75,6 +75,8 @@ export function wholesaleServer(delegate: { create: FixtureEntry; update: Fixtur
   const roles = [
     { roleId: ADMIN_ROLE, roleName: 'Admin', maxDiscountBp: 10000 as number | null },
     { roleId: VENTES_ROLE, roleName: 'Ventes', maxDiscountBp: null as number | null },
+    // built-in roles are stored under their English key (BUG-008): the screen must say their name
+    { roleId: uuid(3300), roleName: 'checker', maxDiscountBp: null as number | null },
   ];
   const people = [
     { userId: uuid(3500), name: 'Samir Démo', roleId: ADMIN_ROLE, maxDiscountBp: null as number | null },

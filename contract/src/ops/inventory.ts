@@ -124,6 +124,8 @@ export const stockItems = defineOp({
  *   movesIn / movesOut  stock movements of the item with qty > 0 / < 0 (revaluations have no quantity
  *                       and are not counted); a transfer counts once on each side. stock.view_movements,
  *                       else null.
+ *   costCentimes        the catalogue cost (item_catalog_costs; its policy shows it with costs.view only), category,
+ *                       itemType: as items.list sends them (BUG-002, retest 2026-11-26).
  *   qtySold             sum of qty_base of the item's sales order lines, orders not cancelled (open and
  *                       closed), in the base unit. sales.view, else null.
  */
@@ -131,6 +133,10 @@ export const itemsGet = defineOp({
   name: 'items.get',
   input: z.strictObject({ itemId: Id }),
   output: StockItemRow.extend({
+    /** The company's catalogue cost of the item (what an import or items.save stores), costs.view only, else null (as items.list). */
+    costCentimes: z.number().int().nullable().optional(),
+    category: z.string().nullable().optional(),
+    itemType: z.enum(['stockable', 'service', 'consumable']).nullable().optional(),
     movesIn: z.number().int().nullable(),
     movesOut: z.number().int().nullable(),
     qtySold: Decimal.nullable(),

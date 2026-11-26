@@ -480,6 +480,24 @@ describe('credential reuse and expiry (T3, T4)', () => {
     expect(await new Browser().post('/v1/web/password/login', { login: email, password: pw })).toMatchObject({ status: 401, body: { code: 'invalid_login' } });
   });
 
+  it('BUG-001: a re-issued sheet for a person who already has a PIN asks for a NEW PIN at first sign-in (PIN and its counters reset together)', async () => {
+    const a = await activate();
+    await sql(`UPDATE auth.credentials SET failed_count = 2, lock_count = 1, locked_at = now(), locked_until = now() + interval '1 hour' WHERE user_id = $1`, [a.p.id]);
+    const before = await sql<{ pin_hash: string | null; pin_salt: string | null }>(`SELECT pin_hash, pin_salt FROM auth.credentials WHERE user_id = $1`, [a.p.id]);
+    expect(before[0]!.pin_hash).not.toBeNull();
+    const sheet = await issue(a.p.id);
+    const row = (await sql<{ pin_hash: string | null; pin_salt: string | null; pin_set_at: string | null; failed_count: number; lock_count: number; locked_at: string | null; locked_until: string | null }>(
+      `SELECT pin_hash, pin_salt, pin_set_at, failed_count, lock_count, locked_at, locked_until FROM auth.credentials WHERE user_id = $1`, [a.p.id]))[0]!;
+    expect(row).toMatchObject({ pin_hash: null, pin_salt: null, pin_set_at: null, failed_count: 0, lock_count: 0, locked_at: null, locked_until: null });
+    const b = new Browser();
+    expect((await b.post('/v1/web/password/login', { login: a.p.phone, password: sheet.temporaryPassword })).body).toEqual({ next: 'setup' });
+    const s = await b.post('/v1/web/setup', { email: `n${a.p.phone.slice(-8)}@exemple.ma`, password: ownPassword() });
+    expect(s).toMatchObject({ status: 200, body: { needsPin: true } });
+    const pin = newPin();
+    expect((await b.post('/v1/web/pin', { pin })).status).toBe(200);
+    expect((await b.post('/v1/web/login', { pin })).status).toBe(200);
+  });
+
   it('day 8: invalid_login (counted); a new sheet works', async () => {
     const p = await person();
     const s = await issue(p.id);

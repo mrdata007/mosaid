@@ -539,6 +539,8 @@ describe('fix 6: invoicing_live (pilot safety switch)', () => {
   });
 
   it('owner switches on while a required mention rule is unverified -> mentions_unverified; admin -> forbidden_role', async () => {
+    // 0630 verified every required rule; make one unverified again to test the gate.
+    await t.asAdmin((q) => q("UPDATE invoice_mention_rules SET verified = false WHERE key = 'seller.ice'"));
     await expect(setLive(c.as('owner'), true)).rejects.toThrow('mentions_unverified');
     await expect(setLive(c.as('admin'), true)).rejects.toThrow('forbidden_role');
     await expect(setLive(c.as('owner'), null)).rejects.toThrow('invalid_event');

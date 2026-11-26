@@ -4,6 +4,7 @@
 // All or nothing (one transaction, ≤ 1 000 lines); the options "date de reprise" and "total attendu"
 // are typed on the screen (OpenItemsImportOptions in the API target).
 import { LEGAL_ID_HEADER_SYNONYMS } from '../legal-ids.js';
+import { withArabic } from './ar-texts.js';
 import type { ImportFieldDef, ImportTargetMeta } from './fields.js';
 import { normHeader } from './headers.js';
 
@@ -92,7 +93,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
   return fields;
 }
 
-export const CUSTOMER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
+export const CUSTOMER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze(withArabic({
   key: 'customer_open_items',
   labelFr: "Factures clients impayées d'ouverture",
   pack: false,
@@ -100,9 +101,9 @@ export const CUSTOMER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
   partial: true,
   needs: ['sales.post'],
   fields: Object.freeze(openItemFields('customer')),
-});
+}));
 
-export const SUPPLIER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
+export const SUPPLIER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze(withArabic({
   key: 'supplier_open_items',
   labelFr: "Factures fournisseurs impayées d'ouverture",
   pack: false,
@@ -110,7 +111,7 @@ export const SUPPLIER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
   partial: false,
   needs: ['purchases.post'],
   fields: Object.freeze(openItemFields('supplier')),
-});
+}));
 
 /** S2-2: headers of a full invoice amount (TTC), not of what is still owed. Never suggested as "Reste à payer". */
 export const OPEN_AMOUNT_TTC_HEADERS: readonly string[] = Object.freeze(['Montant TTC', 'Total TTC', 'Net à payer', 'Montant facture TTC', 'Total facture TTC']);

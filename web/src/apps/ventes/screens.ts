@@ -6,6 +6,8 @@ import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
 // the delivery note form of "Bons de livraison à facturer" is Inventaire's (its texts)
 import '../../i18n/ns/inventaire';
+// the built-in role names (roleNames) of Limites de remise / Portées des commerciaux are Paramètres'
+import '../../i18n/ns/parametres';
 import type { AppScreens } from '../registry';
 import { DEVIS_ACTIVITY, DEVIS_CALENDAR, DEVIS_GRAPH, DEVIS_PIVOT } from './devis.analysis';
 import { DEVIS_FORM } from './devis.form';

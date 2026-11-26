@@ -237,7 +237,12 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       const ar = req.query.lang === 'ar';
       const rows: WriteCell[][] = [[...r.headers, ar ? 'سبب الرفض (موساعد)' : REASON_HEADER], ...r.lines.map((l) => reportRow(l, width, ar ? 'ar' : 'fr'))];
       const base = r.fileName.replace(/\.[A-Za-z0-9]{1,5}$/, '');
-      return sendXlsx(reply, `lignes-refusees-${base}.xlsx`, writeXlsx([{ name: 'Lignes refusées', rows, textColumns: Array.from({ length: width }, (_, i) => i) }]));
+      // BUG-006: an Arabic screen gets an Arabic file name and sheet name (the browser reads filename*)
+      return sendXlsx(
+        reply,
+        `${ar ? 'الأسطر-المرفوضة' : 'lignes-refusees'}-${base}.xlsx`,
+        writeXlsx([{ name: ar ? 'الأسطر المرفوضة' : 'Lignes refusées', rows, textColumns: Array.from({ length: width }, (_, i) => i) }]),
+      );
     });
 
     scope.get<{ Params: { target: string } }>('/v1/imports/templates/:target', limit, async (req, reply) => {

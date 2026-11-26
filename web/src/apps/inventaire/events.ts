@@ -28,6 +28,9 @@ export const STOCK_NOTHING_WRITTEN: readonly string[] = [
   'return_invoiced',
   'no_default_location',
   'price_required',
+  // L3 counts / supplier returns (0591 / 0592 raise before the write; 'stale' rolls the whole post back)
+  'stale',
+  'supplier_return_link_invalid',
 ];
 
 /** One word for a failure: network (or a 5xx), pin (cancelled / wrong PIN), forbidden (403), else the API code. */
@@ -90,6 +93,9 @@ export const STOCK_CODES = [
   'invalid_date',
   'no_default_location',
   'price_required',
+  'stale',
+  'supplier_return_link_invalid',
+  'supplier_return_link_required',
 ] as const;
 export type StockCode = (typeof STOCK_CODES)[number] | 'other';
 

@@ -147,6 +147,25 @@ describe('Product form (V-11)', () => {
     expect(document.querySelector('.o-sheet__photo svg')).not.toBeNull();
   });
 
+  it('BUG-002 / BUG-005: the detail loads only items.get (never items.list); a product with no stock shows its catalogue Coût, Catégorie and Type', async () => {
+    const stockless = all[3]!;
+    expect(stockless.unitCostCentimes).toBeNull();
+    const { calls } = renderAt(`/a/ventes/produits/${stockless.id}`);
+    expect(await screen.findByRole('textbox', { name: 'Nom du produit' })).toHaveValue(stockless.name);
+    expect(await screen.findByText(/347,59/)).toBeInTheDocument();
+    expect(screen.getByText('Ameublement')).toBeInTheDocument();
+    expect(screen.getByText('Consommable')).toBeInTheDocument();
+    expect(calls('items.get')).toHaveLength(1);
+    expect(calls('items.list')).toHaveLength(0);
+  });
+
+  it('BUG-002: without costs.view the catalogue cost stays hidden; Catégorie and Type remain', async () => {
+    renderAt(`/a/ventes/produits/${all[3]!.id}`, SALES);
+    expect(await screen.findByText('Ameublement')).toBeInTheDocument();
+    expect(screen.queryByText(/347,59/)).toBeNull();
+    expect(screen.queryByText('Coût')).toBeNull();
+  });
+
   it('keeps the base unit editable for an unused stock item', async () => {
     renderAt(`/a/ventes/produits/${all[3]!.id}`);
     expect(await screen.findByRole('combobox', { name: 'Unité de mesure' })).toBeEnabled();

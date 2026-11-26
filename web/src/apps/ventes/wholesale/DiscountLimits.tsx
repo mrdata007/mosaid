@@ -14,6 +14,7 @@ import { useLabel } from '../../../shell/context';
 import { ControlPanel } from '../../../views/ControlPanel';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
+import { roleLabel } from '../../parametres/logic';
 import { wholesaleError } from './errors';
 import { parsePercentBp, percentInput, percentText } from './pricing';
 import './wholesale.css';
@@ -76,7 +77,7 @@ export function DiscountLimitsPage() {
     const { roles, people } = q.data;
     // own row: the signed-in name (the list has no "me" flag); the server refuses it anyway (403)
     const mine = people.find((p) => me !== null && p.name === me);
-    const roleName = (id: string) => roles.find((r) => r.roleId === id)?.roleName ?? '';
+    const roleName = (id: string) => roleLabel(roles.find((r) => r.roleId === id)?.roleName ?? '');
     return (
       <div className="o-wholesale-page">
         <p className="o-wholesale-muted">{label(k('help'))}</p>
@@ -98,9 +99,9 @@ export function DiscountLimitsPage() {
             )}
             {roles.map((r) => (
               <tr key={r.roleId}>
-                <td>{r.roleName}</td>
+                <td>{roleLabel(r.roleName)}</td>
                 <td>
-                  <LimitCell id={`${label(k('columns.max'))} ${r.roleName}`} current={r.maxDiscountBp} readOnly={mine?.roleId === r.roleId} busy={busy} onSave={(bp) => set({ roleId: r.roleId, userId: null, maxDiscountBp: bp })} />
+                  <LimitCell id={`${label(k('columns.max'))} ${roleLabel(r.roleName)}`} current={r.maxDiscountBp} readOnly={mine?.roleId === r.roleId} busy={busy} onSave={(bp) => set({ roleId: r.roleId, userId: null, maxDiscountBp: bp })} />
                 </td>
               </tr>
             ))}

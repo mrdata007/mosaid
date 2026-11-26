@@ -44,6 +44,7 @@ const FieldMeta = z.strictObject({
 export const ImportTargetMetaSchema = z.strictObject({
   key: z.string(),
   labelFr: z.string(),
+  labelAr: z.string().optional(),
   pack: z.boolean(),
   maxRows: z.number().int(),
   partial: z.boolean(),

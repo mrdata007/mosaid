@@ -349,7 +349,9 @@ describe('app.text_check_get (the Checker reads the bill only here)', () => {
       `SELECT id::text AS v FROM app.waiting_checks() WHERE subject_type = 'company_legal' AND subject_id = $1`,
       [c.co.companyId],
     );
+    await t.asAdmin((q) => q("UPDATE invoice_mention_rules SET verified = false WHERE key = 'seller.ice'"));
     const ownerStatus = await val<Record<string, unknown>>(c.as('owner'), 'SELECT app.company_invoicing_status() AS v');
+    await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = true WHERE required'));
     expect(ownerStatus).toMatchObject({
       mentionsRulesUnverified: true,
       legalCheckStatus: 'waiting',
@@ -590,6 +592,6 @@ it('rechecks the seller revision when the owner activates invoicing from a stale
     await t.asAdmin((q) => q("UPDATE company_legal_details SET address = '1 rue Test' WHERE company_id = $1", [owner.companyId]));
     await activate();
   } finally {
-    await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = false WHERE required'));
+    await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = true WHERE required'));
   }
 });

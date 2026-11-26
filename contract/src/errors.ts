@@ -172,6 +172,7 @@ export const DB_CODES = [
   'invalid_movement',
   'invalid_quantity',
   'invalid_rate',
+  'vat_rate_retired',
   'invalid_transition',
   'last_owner',
   'mentions_unverified',

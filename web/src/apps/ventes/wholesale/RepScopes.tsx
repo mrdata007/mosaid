@@ -15,6 +15,7 @@ import { useLabel } from '../../../shell/context';
 import { ControlPanel } from '../../../views/ControlPanel';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
+import { roleLabel } from '../../parametres/logic';
 import { wholesaleError } from './errors';
 import './wholesale.css';
 
@@ -69,7 +70,7 @@ export function RepScopesPage() {
     const { roles, people } = q.data;
     // own row: the signed-in name (the list has no "me" flag); the server refuses it anyway (403)
     const mine = people.find((p) => me !== null && p.name === me);
-    const roleName = (id: string) => roles.find((r) => r.roleId === id)?.roleName ?? '';
+    const roleName = (id: string) => roleLabel(roles.find((r) => r.roleId === id)?.roleName ?? '');
     return (
       <div className="o-wholesale-page">
         <p className="o-wholesale-muted">{label(k('help'))}</p>
@@ -92,9 +93,9 @@ export function RepScopesPage() {
             )}
             {roles.map((r) => (
               <tr key={r.roleId}>
-                <td>{r.roleName}</td>
+                <td>{roleLabel(r.roleName)}</td>
                 <td>
-                  <ScopeCell id={`${label(k('columns.scope'))} ${r.roleName}`} current={r.scope} inheritKey={k('notSet')} readOnly={mine?.roleId === r.roleId} busy={busy} onSave={(scope) => set({ roleId: r.roleId, userId: null, scope })} />
+                  <ScopeCell id={`${label(k('columns.scope'))} ${roleLabel(r.roleName)}`} current={r.scope} inheritKey={k('notSet')} readOnly={mine?.roleId === r.roleId} busy={busy} onSave={(scope) => set({ roleId: r.roleId, userId: null, scope })} />
                 </td>
                 <td>{label(k(`scope.${r.effective}`))}</td>
               </tr>
