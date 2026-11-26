@@ -28,7 +28,9 @@ describe.skipIf(!url)('count sheets and returns under parallel sessions (real Po
       await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [item, L.cat.warehouse]));
     }
     // The documents list their lines in the reverse of the count's (item id) order.
-    [first, second] = [L.cat.wood, L.cat.screw].sort();
+    const sorted = [L.cat.wood, L.cat.screw].sort();
+    first = sorted[0]!;
+    second = sorted[1]!;
   }, 180_000);
   afterAll(async () => {
     await Promise.all(conns.map((c) => c.close()));
