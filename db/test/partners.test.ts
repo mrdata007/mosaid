@@ -231,9 +231,10 @@ describe('company legal details', () => {
 describe('VAT rates', () => {
   const MOROCCO = [
     { rate_bp: 0, label: 'Exonéré (0 %)', active: true },
-    { rate_bp: 700, label: 'TVA 7 %', active: true },
+    // 0653: 7 % and 14 % kept for 2025 history but inactive (only 0 / 10 / 20 % from 2026)
+    { rate_bp: 700, label: 'TVA 7 %', active: false },
     { rate_bp: 1000, label: 'TVA 10 %', active: true },
-    { rate_bp: 1400, label: 'TVA 14 %', active: true },
+    { rate_bp: 1400, label: 'TVA 14 %', active: false },
     { rate_bp: 2000, label: 'TVA 20 %', active: true },
   ];
   const ratesOf = (u: ReturnType<typeof as>) =>
@@ -251,19 +252,21 @@ describe('VAT rates', () => {
     const C = await seedCompany(t, 'Atelier C2');
     const owner = as(C, 'owner');
     await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(2000, 'test', false)`));
-    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(550, ' TVA 5,5 % ')`));
+    // 0653: from 2026 a rate outside 0 / 10 / 20 % is saved inactive only (5,5 % active -> vat_rate_retired)
+    await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(550, ' TVA 5,5 % ')`))).rejects.toThrow('vat_rate_retired');
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(550, ' TVA 5,5 % ', false)`));
     const rows = await ratesOf(as(C, 'worker'));
     expect(rows.length).toBe(6);
     expect(rows.find((r) => r.rate_bp === 2000)).toEqual({ rate_bp: 2000, label: 'test', active: false });
-    expect(rows.find((r) => r.rate_bp === 550)).toEqual({ rate_bp: 550, label: 'TVA 5,5 %', active: true });
+    expect(rows.find((r) => r.rate_bp === 550)).toEqual({ rate_bp: 550, label: 'TVA 5,5 %', active: false });
     // Blank label = none.
-    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(550, '   ')`));
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(550, '   ', false)`));
     expect((await ratesOf(owner)).find((r) => r.rate_bp === 550)?.label).toBeNull();
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(10001, 'x')`))).rejects.toThrow('invalid_amount');
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(-1, 'x')`))).rejects.toThrow('invalid_amount');
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(900, $1)`, ['x'.repeat(61)]))).rejects.toThrow('invalid_event');
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(900, $1)`, ['a\nb']))).rejects.toThrow('invalid_event');
-    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(900, $1)`, ['x'.repeat(60)]));
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(900, $1, false)`, ['x'.repeat(60)]));
     await expect(t.asUser(as(C, 'office'), (q) => q(`SELECT app.set_vat_rate(1000, 'x')`))).rejects.toThrow('forbidden_role');
     // Nobody can delete a rate (no DELETE grant; no function).
     await expect(t.asUser(owner, (q) => q(`DELETE FROM vat_rates WHERE rate_bp = 2000`))).rejects.toThrow();
@@ -287,12 +290,14 @@ describe('VAT rates', () => {
       q<{ name: string; owner: string; users: boolean }>(
         `SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('app_user', p.oid, 'EXECUTE') AS users
            FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace
-            AND p.proname IN ('_seed_vat_rates', '_seed_vat_rates_on_company', 'set_vat_rate') ORDER BY 1`,
+            AND p.proname IN ('_seed_vat_rates', '_seed_vat_rates_on_company', 'set_vat_rate', 'create_vat_rate', '_vat_2026_test_company_rates') ORDER BY 1`,
       ),
     );
     expect(rows).toEqual([
       { name: '_seed_vat_rates', owner: 'app_owner', users: false },
       { name: '_seed_vat_rates_on_company', owner: 'app_owner', users: false },
+      { name: '_vat_2026_test_company_rates', owner: 'app_owner', users: false },
+      { name: 'create_vat_rate', owner: 'app_owner', users: true },
       { name: 'set_vat_rate', owner: 'app_owner', users: true },
     ]);
   });
