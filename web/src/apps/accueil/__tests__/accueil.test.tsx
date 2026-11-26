@@ -66,9 +66,9 @@ describe('Accueil app', () => {
 describe('logic', () => {
   it('asks only the ops this person may call', () => {
     const none = { attendance: false, requests: false, papers: false };
-    expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, sites: true, photos: false, activities: true, ...none, requests: true });
-    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, sites: true, photos: false, activities: true, ...none });
-    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, sites: true, photos: false, activities: true, ...none });
+    expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, expiry: true, sites: true, photos: false, activities: true, ...none, requests: true });
+    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, expiry: false, sites: true, photos: false, activities: true, ...none });
+    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, expiry: false, sites: true, photos: false, activities: true, ...none });
     // S7: sheets to validate need both the list's code and the validating screen's; papers need drive.view
     expect(wanted(new Set(['attendance.approve']))).toMatchObject({ attendance: false });
     expect(wanted(new Set(['attendance.approve', 'attendance.draft']))).toMatchObject({ attendance: true });
@@ -85,7 +85,7 @@ describe('logic', () => {
     const shop = new Set(['stock.view_movements', 'production.draft', 'attendance.draft']);
     expect(isOfficeMember(shop)).toBe(false);
     expect(isOfficeMember(new Set())).toBe(false);
-    expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, sites: false, photos: false, activities: false, attendance: false, requests: false, papers: false });
+    expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, expiry: false, sites: false, photos: false, activities: false, attendance: false, requests: false, papers: false });
     expect(wanted(new Set(['stock.view_movements', 'sales.view']))).toMatchObject({ stock: true, sites: true });
   });
 
@@ -107,6 +107,11 @@ describe('logic', () => {
     // low stock: the reorder list's length, red when something is below its minimum
     expect(homeTiles({ lowStock: 2 }, none)).toEqual([{ id: 'stock', big: { kind: 'count', n: 2 }, danger: true, lines: [{ key: 'lowStock', count: 2 }], to: null }]);
     expect(homeTiles({ lowStock: 0 }, none)[0]).toMatchObject({ big: { kind: 'count', n: 0 }, danger: false });
+    // EPI-005: near-expiry lots only while there are some; red once a lot is already expired in a sellable place
+    expect(homeTiles({ lotsExpiring: 0, lotsExpired: 0 }, none)).toEqual([]);
+    expect(homeTiles({ lotsExpiring: 3 }, none)).toEqual([]);
+    expect(homeTiles({ lotsExpiring: 3, lotsExpired: 0 }, none)).toEqual([{ id: 'expiry', big: { kind: 'count', n: 3 }, danger: false, lines: [{ key: 'lotsExpiring', count: 3 }], to: null }]);
+    expect(homeTiles({ lotsExpiring: 2, lotsExpired: 1 }, none)[0]).toMatchObject({ big: { kind: 'count', n: 3 }, danger: true, lines: [{ key: 'lotsExpiring', count: 2 }, { key: 'lotsExpired', count: 1, danger: true }] });
     // 0198 photos to take: a reminder, only while there is one
     expect(homeTiles({ photos: 2 }, none)).toEqual([{ id: 'photos', big: { kind: 'count', n: 2 }, lines: [{ key: 'photos', count: 2 }], to: null }]);
     expect(homeTiles({ photos: 0 }, none)).toEqual([]);
@@ -242,6 +247,18 @@ describe('Accueil page', () => {
     expect((reco.querySelector('[data-line="cautions"]')?.textContent ?? '').replace(/\s/g, ' ')).toContain('120 000,00 DH / 200 000,00 DH');
     expect(reco.querySelector('a')?.getAttribute('href')).toBe('/a/marches/recommandes');
     expect(asked()).toHaveLength(7);
+  });
+
+  it('EPI-005 owner: "Lots à surveiller" counts the near-expiry and expired lots (stock_lots.list totals), opens Lots on Expirent sous 30 jours', async () => {
+    const { inputs } = renderAt('/a/accueil/accueil', OWNER, [], { lotsExpiring: 2, lotsExpired: 1 });
+    await waitFor(() => expect(tile('expiry')).toBeInTheDocument());
+    const t = tile('expiry');
+    expect(within(t).getByText('Lots à surveiller')).toBeInTheDocument();
+    expect(t.querySelector('.o-accueil__big')?.textContent).toBe('3');
+    expect(t.textContent).toContain('2 lots expirent sous 30 jours');
+    expect(t.textContent).toContain('1 lot périmé encore en stock');
+    expect(t.querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/lots?f=expiring');
+    expect(inputs('stock_lots.list').map((i) => i.filters).sort()).toEqual([['expired'], ['expiring']]);
   });
 
   it('reco tile without a profile: one line "Réglez votre profil de recherche", no figure', async () => {

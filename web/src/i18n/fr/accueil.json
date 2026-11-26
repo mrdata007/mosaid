@@ -43,6 +43,7 @@
     "reco": "Marchés recommandés",
     "purchases": "Achats en attente",
     "stock": "Stock bas",
+    "expiry": "Lots à surveiller",
     "sites": "Chantiers en cours",
     "photos": "Photos à prendre"
   },
@@ -61,6 +62,10 @@
     "orders_other": "commandes à recevoir",
     "lowStock_one": "article sous le minimum",
     "lowStock_other": "articles sous le minimum",
+    "lotsExpiring_one": "{{count}} lot expire sous 30 jours",
+    "lotsExpiring_other": "{{count}} lots expirent sous 30 jours",
+    "lotsExpired_one": "{{count}} lot périmé encore en stock",
+    "lotsExpired_other": "{{count}} lots périmés encore en stock",
     "sites_one": "chantier accepté",
     "sites_other": "chantiers acceptés",
     "photos_one": "employé sans photo",

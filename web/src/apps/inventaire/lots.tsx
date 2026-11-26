@@ -13,7 +13,8 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction } from '../../views/form/types';
-import { defineList } from '../../views/list/types';
+import { defineList, type BadgeTone } from '../../views/list/types';
+import type { Status } from '../../mosaid/Shape';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { refusalText } from './receptions';
@@ -21,6 +22,26 @@ import { refusalText } from './receptions';
 const k = (s: string) => `inventaire:lots.${s}` as LabelKey;
 const s = (x: string) => `inventaire:stockSettings.${x}` as LabelKey;
 type LotRow = OpOutput<typeof stockLotsList>['rows'][number];
+type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string };
+
+/** EPI-005: within this many days a lot is "bientôt périmé" (orange), within EXPIRY_RED_DAYS red. */
+export const EXPIRY_WARN_DAYS = 30;
+export const EXPIRY_RED_DAYS = 7;
+
+/**
+ * The lot's state from the server's day count (0665 daysLeft; an older answer falls back on `expired`):
+ * expired = red "Expiré"; 0..7 days = red "Expire dans N j"; 8..30 = orange; later = green "Valide"; no date = none.
+ */
+export function lotBadge(r: { expired: boolean | null; daysLeft?: number | null | undefined }): Badge | null {
+  if (r.expired === null) return null;
+  const days = r.daysLeft ?? null;
+  if (r.expired || (days !== null && days < 0)) return { tone: 'danger', s: 'danger', labelKey: k('expired') };
+  if (days !== null && days <= EXPIRY_WARN_DAYS) {
+    const text = days === 0 ? i18n.t('lots.expiresToday', { ns: 'inventaire' }) : i18n.t('lots.expiresIn', { ns: 'inventaire', count: days });
+    return days <= EXPIRY_RED_DAYS ? { tone: 'danger', s: 'danger', labelKey: k('expiresIn'), text } : { tone: 'warning', s: 'warn', labelKey: k('expiresIn'), text };
+  }
+  return { tone: 'success', s: 'ok', labelKey: k('valid') };
+}
 
 export const LOTS_LIST = defineList({
   op: stockLotsList,
@@ -30,7 +51,7 @@ export const LOTS_LIST = defineList({
     { id: 'item', labelKey: k('columns.item'), widget: 'text', value: (r) => `${r.itemCode} ${r.itemName}`, sort: 'item', grow: true, strong: true },
     { id: 'lot', labelKey: k('columns.lot'), widget: 'text', value: (r) => r.batchNumber, sort: 'batch', width: 130 },
     { id: 'expiry', labelKey: k('columns.expiry'), widget: 'date', value: (r) => r.expiryDate, sort: 'expiry', width: 120 },
-    { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (r) => (r.expired ? 'expired' : 'valid'), badge: (r) => (r.expired === null ? null : r.expired ? { tone: 'danger', s: 'danger', labelKey: k('expired') } : { tone: 'success', s: 'ok', labelKey: k('valid') }), width: 90 },
+    { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (r) => (r.expired ? 'expired' : 'valid'), badge: lotBadge, width: 130 },
     { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 170 },
     { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110 },
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80 },

@@ -667,7 +667,11 @@
       "location": "الموقع"
     },
     "expired": "منتهية",
-    "valid": "صالحة"
+    "valid": "صالحة",
+    "expiresIn": "تنتهي قريبًا",
+    "expiresIn_one": "تنتهي خلال {{count}} يوم",
+    "expiresIn_other": "تنتهي خلال {{count}} يوم",
+    "expiresToday": "تنتهي اليوم"
   },
   "stockSettings": {
     "action": "إعدادات المخزون",

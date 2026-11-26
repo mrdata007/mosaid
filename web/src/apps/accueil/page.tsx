@@ -13,6 +13,7 @@ import {
   projectsList,
   purchaseOrdersKpis,
   siteRequestsList,
+  stockLotsList,
   stockReorder,
   tendersList,
 } from '@erp/contract';
@@ -103,6 +104,9 @@ const REQUESTS_INPUT = { filters: ['demande'] as 'demande'[], groupBy: null, sea
 const PAPERS_INPUT = { filters: ['expiring', 'expired'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expires' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false };
 /** The same papers, already expired only: the tile's red. */
 const EXPIRED_INPUT = { ...PAPERS_INPUT, filters: ['expired'] as ('expiring' | 'expired')[] };
+/** EPI-005: lots about to expire (30 days) and already expired, sellable places only (0665); only the totals are read. */
+const LOTS_EXPIRING_INPUT = { filters: ['expiring'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expiry' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null };
+const LOTS_EXPIRED_INPUT = { ...LOTS_EXPIRING_INPUT, filters: ['expired'] as ('expiring' | 'expired')[] };
 
 function Line({ line }: { line: TileLine }) {
   const { t } = useTranslation('accueil');
@@ -322,6 +326,8 @@ export function AccueilPage() {
   const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: details && w.papers });
   // red only when one is already expired (its own total); "expiring" alone stays neutral
   const expired = useOp(driveDocumentsList, EXPIRED_INPUT, { enabled: details && w.papers });
+  const lotsExpiring = useOp(stockLotsList, LOTS_EXPIRING_INPUT, { enabled: details && w.expiry });
+  const lotsExpired = useOp(stockLotsList, LOTS_EXPIRED_INPUT, { enabled: details && w.expiry });
   const asked = [
     w.dashboard && dash,
     w.checks && checks,
@@ -335,6 +341,8 @@ export function AccueilPage() {
     w.requests && requests,
     w.papers && papers,
     w.papers && expired,
+    w.expiry && lotsExpiring,
+    w.expiry && lotsExpired,
   ].filter((q) => q !== false);
 
   const body = () => {
@@ -354,6 +362,8 @@ export function AccueilPage() {
       requests: w.requests ? requests.data?.total : undefined,
       papers: w.papers ? papers.data?.total : undefined,
       papersExpired: w.papers ? expired.data?.total : undefined,
+      lotsExpiring: w.expiry ? lotsExpiring.data?.total : undefined,
+      lotsExpired: w.expiry ? lotsExpired.data?.total : undefined,
     };
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);

@@ -667,7 +667,11 @@
       "location": "Emplacement"
     },
     "expired": "Expiré",
-    "valid": "Valide"
+    "valid": "Valide",
+    "expiresIn": "Expire bientôt",
+    "expiresIn_one": "Expire dans {{count}} j",
+    "expiresIn_other": "Expire dans {{count}} j",
+    "expiresToday": "Expire aujourd’hui"
   },
   "stockSettings": {
     "action": "Réglages de stock",
