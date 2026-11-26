@@ -509,6 +509,7 @@
     "invalid_amount_caution": "Le montant n'est pas celui demandé par l'avis : écrivez la raison.",
     "guarantee_decided": "Cette caution ne peut plus être modifiée.",
     "terms_incomplete": "Les conditions du marché ne sont pas toutes remplies (onglet Conditions).",
+    "revision_rate_missing": "Ce marché n'a pas de « TVA de la révision » : renseignez-la dans l'onglet Conditions avant de saisir une révision des prix. Rien n'a été enregistré.",
     "cumulative_decrease": "Une quantité cumulée est plus petite que celle du décompte précédent.",
     "totals_mismatch": "Le net saisi ne correspond pas aux chiffres du maître d'ouvrage saisis : rien n'a été enregistré. Vérifiez le papier et les quantités.",
     "negative_instalment": "Le montant de la période est négatif à un taux de TVA : la facture ne peut pas être créée (il faut un avoir).",
@@ -1037,6 +1038,7 @@
     "add": "Ajouter une caution",
     "all": "Toutes les cautions",
     "none": "Aucune caution pour ce marché.",
+    "notAllowed": "Le détail des cautions demande le droit de voir les appels d'offres : vous n'y avez pas accès.",
     "count_one": "{{count}} caution pour ce marché.",
     "count_other": "{{count}} cautions pour ce marché."
   },

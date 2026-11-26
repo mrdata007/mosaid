@@ -24,13 +24,14 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseDateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CONTRACT_GUARANTEE_KINDS, DECOMPTE_KINDS, decompteNoKey, hasPaymentClock, parseDays, qtyText, SERVICE_ORDER_KINDS, type ClientKind, type Contract } from './contract-logic';
 import { withTenderEvent } from './events';
 import { HoldbacksTable, PaymentsTable } from './payments';
+import { grants } from '../permissions';
 import { rateText } from './logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -657,8 +658,10 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
 
 export function ContractGuaranteesPanel({ rec }: { rec: Contract }) {
   const label = useLabel();
-  // BTP-014: the contract's own guarantees (contract_id; their tender_id is NULL), so the list and the count agree
-  const q = useOp(guaranteesList, { tenderId: null, contractId: rec.id, filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
+  // BTP-014: the contract's own guarantees (contract_id; their tender_id is NULL), so the list and the count agree.
+  // guarantees.list needs tenders.view: without it nothing is asked (no 403 panel), a plain line says so.
+  const mayRead = grants(usePermissions(), ['tenders.view']);
+  const q = useOp(guaranteesList, { tenderId: null, contractId: rec.id, filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }, { enabled: mayRead });
   const [adding, setAdding] = useState(false);
   return (
     <div className="o-mp-tab">
@@ -669,10 +672,17 @@ export function ContractGuaranteesPanel({ rec }: { rec: Contract }) {
           </button>
         )}
       </Head>
-      <p className="o-mp-muted">
-        {mt('cg.count', { count: rec.guaranteeCount })} <Link to="/a/marches/cautions">{label(mk('cg.all'))}</Link>
-      </p>
-      {q.isPending ? (
+      {/* without tenders.view the count is 0 by row security: not said (the line below says why) */}
+      {mayRead && (
+        <p className="o-mp-muted">
+          {mt('cg.count', { count: rec.guaranteeCount })} <Link to="/a/marches/cautions">{label(mk('cg.all'))}</Link>
+        </p>
+      )}
+      {!mayRead ? (
+        <p className="o-mp-muted" role="note">
+          {label(mk('cg.notAllowed'))}
+        </p>
+      ) : q.isPending ? (
         <Loading rows={2} />
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />

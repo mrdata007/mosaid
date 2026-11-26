@@ -69,6 +69,8 @@ export const CONTRACT_CODES = {
   checker: ['tenders.view', 'text.check', 'sales.view', 'partners.view', 'chatter.post', 'drive.view', 'contracts.view'],
   /** Marchés without the MP3 codes (an existing company before its owner gives them). */
   noContracts: OWNER_CODES,
+  /** W2-B review: reads contracts, not tenders (no tenders.view: guarantees.list is refused). */
+  contractsOnly: ['contracts.view'],
 } as const;
 
 type ContractRec = NonNullable<OpOutput<typeof contractsGet>>;
@@ -828,6 +830,8 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
         }
         if (q.adjustments) {
           if (q.adjustments.some((a) => a.code === 'retenue_garantie' || a.code === 'penalite')) return fail(400, 'invalid_event');
+          // as 0663: a non-zero revision with no revision VAT on the contract
+          if (q.adjustments.some((a) => a.code === 'revision_prix' && a.amountCumOursCentimes !== 0) && contractOf(d.contractId).terms.revisionVatRateBp === null) return fail(409, 'revision_rate_missing');
           d.adjustments = q.adjustments.map((a) => ({ code: a.code, label: a.label, sign: a.sign, ours: a.amountCumOursCentimes, buyer: null }));
         }
         if (q.fields) Object.assign(d, Object.fromEntries(Object.entries(q.fields).filter(([, v]) => v !== undefined)));

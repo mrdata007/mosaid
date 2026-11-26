@@ -17,7 +17,7 @@ import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import { fileKey, forgetFile, uploadPhoto, withEvent } from './events';
-import { FACE_MAX_BYTES, ID_MAX_BYTES, normalizeSiteCin, PHOTO_TYPES, photoProblem, refusalOf, type PhotoProblem, type Refusal } from './logic';
+import { FACE_MAX_BYTES, ID_MAX_BYTES, normalizeSiteCin, PHOTO_TYPES, photoProblem, proposalInputOk, refusalOf, type PhotoProblem, type Refusal } from './logic';
 
 type FieldError = 'name' | 'cin' | 'face' | 'id' | null;
 
@@ -97,6 +97,8 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
     setRefusal(null);
     const idKey = fileKey('id', card);
     const faceKey = fileKey('face', face);
+    // what the server would refuse as invalid_event for another reason than a used photo, checked here first
+    const inputOk = proposalInputOk({ displayName: name, trade, note: note.trim() }, card);
     try {
       // the ID card first (encrypted Drive file), then the face; both ids stay the same on "Réessayer"
       const idFileId = await uploadPhoto(session.transport, idKey, 'drive', card);
@@ -115,13 +117,15 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
       onDone();
     } catch (e) {
       const r = refusalOf(e);
-      // invalid_event on the proposal = a photo file already used (a Drive document of an earlier worker, or a
-      // proposal that did go through): nothing of THIS proposal was written; the next send uploads both again
-      if (e instanceof ApiFailure && e.code === 'invalid_event') {
+      // invalid_event with a valid name / trade / note / card type = a photo file already used (a Drive document of
+      // an earlier worker): nothing of THIS proposal was written; the next send uploads both again. Otherwise the
+      // generic invalid_event words.
+      const photoUsed = e instanceof ApiFailure && e.code === 'invalid_event' && inputOk;
+      if (photoUsed) {
         forgetFile(idKey);
         forgetFile(faceKey);
       }
-      setRefusal(e instanceof ApiFailure && e.code === 'invalid_event' ? 'photo_used' : r);
+      setRefusal(photoUsed ? 'photo_used' : r);
     } finally {
       sending.current = false;
       setBusy(false);

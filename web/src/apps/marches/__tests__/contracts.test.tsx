@@ -25,6 +25,8 @@ import { MARCHES } from '../app';
 import { CONTRACT_CODES, contractId, contractsServer, decompteId, WON_TENDER_ID, type ContractsOptions, type ContractsServer } from '../contract-fixtures';
 import { attachementButtons, contractButtons, decompteButtons, decompteNoKey, interestCell, parseBp, parseLineQty, parsePerMille, partyKey, paymentState, qtyCum, qtyText, termsChanges, termsDraft } from '../contract-logic';
 import { CCAG_T } from '../contract-fixtures';
+import { ContractGuaranteesPanel } from '../contract-panels';
+import type { Contract } from '../contract-logic';
 import { marchesServer, type MarchesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -122,6 +124,45 @@ describe('rules (pure)', () => {
     expect(d.penaltyPerDay).toBe('1');
     expect(termsChanges(d, CCAG_T)).toEqual({});
     expect(termsChanges({ ...d, retenueCapBp: '6', penaltyPerDay: '' }, CCAG_T)).toEqual({ retenueCapBp: 600, penaltyPerDayMillionths: null });
+  });
+});
+
+describe("BTP-014 the contract's Cautions tab", () => {
+  const definitive = (mp: MarchesServer) =>
+    mp.guarantees.push({ id: '00000000-0000-4000-8000-0000000b7014', tenderId: null, contractId: contractId(1), contractNumber: 'M-001', contractTenderId: null, lotId: null, kind: 'definitive', form: 'caution_bancaire', bank: 'Banque Contrat', reference: 'CD-001', amountCentimes: 1_044_000, amountReason: null, issuedOn: null, expectedReleaseOn: null, releaseAskedOn: null, releasedOn: null, calledOn: null, status: 'a_constituer', createdAt: '2026-11-19T09:00:00.000Z', documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false });
+
+  it("lists the contract's own guarantees (by contractId), count and rows agree", async () => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    definitive(mp);
+    const { user, calls } = renderAt(`/a/marches/contrats/${contractId(1)}`, { mp });
+    await user.click(await screen.findByRole('tab', { name: 'Cautions' }, { timeout: 15_000 }));
+    const table = await screen.findByRole('table', { name: 'Cautions' });
+    expect(within(table).getByText('Banque Contrat')).toBeInTheDocument();
+    expect(screen.getByText('1 caution pour ce marché.')).toBeInTheDocument();
+    expect(calls('guarantees.list').at(-1)!.input).toMatchObject({ contractId: contractId(1), tenderId: null });
+  });
+
+  it('without tenders.view: nothing asked, a plain line instead of a 403 panel', async () => {
+    // the Marchés app shell itself needs tenders.view today, so the tab is drawn on its own with contracts.view only
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp, { codes: CONTRACT_CODES.owner });
+    const get = cs.entries.find((e) => e.op.name === 'contracts.get')!;
+    const rec = (get.answer({ contractId: contractId(1) }).body as { data: Contract }).data;
+    const transport = fixtureTransport([fixture(mePermissions, [...CONTRACT_CODES.contractsOnly]), ...companyServer(), ...mp.entries, ...cs.entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter([{ path: '/', element: <ContractGuaranteesPanel rec={rec} /> }], { initialEntries: ['/'] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider apps={APPS} views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    expect(await screen.findByText(/Le détail des cautions demande le droit de voir les appels d'offres/)).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'guarantees.list')).toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/caution pour ce marché/)).toBeNull();
   });
 });
 

@@ -756,6 +756,10 @@ export function marchesServer(opts: MarchesOptions = {}) {
           if (q.fields.estimatedCostCentimes !== undefined && q.fields.estimatedUnitCostCentimes !== undefined) return fail(400, 'invalid_event');
           const f = { ...q.fields, ...(q.fields.quantity !== undefined ? { quantity: q.fields.quantity === null ? null : q.fields.quantity.toFixed(3) } : {}), ...(q.fields.estimatedCostCentimes !== undefined ? { estimatedUnitCostCentimes: null } : {}) };
           const l = q.lineId ? lines.find((x) => x.id === q.lineId) : undefined;
+          // as 0660: a line total without a unit cost follows a quantity change in proportion
+          if (l && l.estimatedUnitCostCentimes === null && l.estimatedCostCentimes !== null && f.estimatedCostCentimes === undefined && f.estimatedUnitCostCentimes === undefined
+              && l.quantity !== null && Number(l.quantity) > 0 && typeof f.quantity === 'string' && f.quantity !== l.quantity)
+            f.estimatedCostCentimes = roundHalfAway((l.estimatedCostCentimes * Number(f.quantity)) / Number(l.quantity));
           if (l) Object.assign(l, f);
           else addLine(t.id, f.lotId ?? null, { ...(f as Partial<Line>), kind: f.kind ?? 'prix' });
           if (Object.keys(q.fields).some((k) => k !== 'estimatedCostCentimes' && k !== 'estimatedUnitCostCentimes')) bump(t);
