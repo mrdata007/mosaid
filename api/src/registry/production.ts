@@ -180,11 +180,11 @@ export const PRODUCTION_ENTRIES = [
       rows.map((r) => ({ batchId: str(r.batch_id), batchNumber: str(r.batch_number), expiryDate: strOrNull(r.expiry_date), outQtyBase: str(r.out_qty) })),
   }),
   registerOp(usagesAdd, {
-    sql: `SELECT usage_id::text AS id, usage_status::text AS status
-            FROM app.add_material_usage($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::numeric, $6::app.usage_direction, $7::uuid, $8::uuid, $9::uuid)`,
+    // one app.* call (registry rule): SELECT * gives usage_id / usage_status
+    sql: `SELECT * FROM app.add_material_usage($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::numeric, $6::app.usage_direction, $7::uuid, $8::uuid, $9::uuid)`,
     params: (i) => [i.clientEventId, i.runId, i.itemId, i.unitId, i.qty, i.direction, i.employeeId, i.locationId ?? null, i.batchId ?? null],
     guard: { permission: 'production.confirm' },
-    map: (rows) => ({ id: str(rows[0]?.id), status: str(rows[0]?.status) as 'confirmed' | 'needs_check' | 'proposed' | 'rejected' }),
+    map: (rows) => ({ id: str(rows[0]?.usage_id), status: str(rows[0]?.usage_status) as 'confirmed' | 'needs_check' | 'proposed' | 'rejected' }),
   }),
   registerOp(usagesReject, {
     sql: `SELECT app.reject_material_usage($1::uuid)`,
