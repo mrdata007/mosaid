@@ -20,15 +20,22 @@
 --                           date (none yet: today); the marché's own lines its approval_notified_on (a marché
 --                           notified in 2025 and typed in later keeps its 14 %), none: today.
 --   * contract_amendments   BEFORE INSERT / UPDATE OF vat_rate_bp, amount_change_ht_centimes: the rate its VAT
---                           is worked out at (its own, else the marché's revision rate) against approved_on,
---                           none yet: today. An avenant of days only (no amount) is not checked.
+--                           is worked out at (its own, else the marché's revision rate) against today in
+--                           practice: app.amendment_save writes an avenant before its approval (approved_on is
+--                           NULL at every save; coalesce(approved_on, today) only matters for a row written
+--                           otherwise). An avenant of days only (no amount) is not checked.
 --   * contracts             BEFORE INSERT / UPDATE OF revision_vat_rate_bp: approval_notified_on, none: today.
---   * decomptes             BEFORE INSERT, and BEFORE UPDATE OF status to 'propose': the décompte's period_to;
+--   * decomptes             BEFORE INSERT, and BEFORE UPDATE OF status to 'propose': greatest(period_to, today);
 --                           refused when a prix line of the marché, or (revisable marché) the revision VAT
---                           rate, is outside the allow list on that date. Its invoice would be refused anyway
---                           (0650 invoice_lines): this says it at the décompte, before the buyer sees figures.
+--                           rate, is outside the allow list on that date. A décompte is invoiced the day it is
+--                           made, not on its period end, and the 0650 invoice_lines trigger refuses a retired
+--                           rate on an invoice dated from 2026: checking period_to alone let a décompte of a
+--                           2025 period be made now and then die at its invoice (review of PR #61). The web says
+--                           what to do (the revision rate is changed in Conditions; a bordereau line of a
+--                           marché has no edit path: support).
 -- Triggers, not restated functions: one rule for every path, and no overlap with the lanes that restate the
 -- purchase / décompte functions (W2-B 0660+). Rows dated before 2026 are never touched or re-checked.
+-- (Review fixes of PR #61 edited this file in place before merge: décompte date, avenant wording.)
 
 -- purchase_order_lines: the order's date (a draft: today).
 CREATE FUNCTION app.tg_po_line_vat_2026() RETURNS trigger
@@ -154,7 +161,8 @@ CREATE FUNCTION app.tg_contract_revision_vat_2026() RETURNS trigger
   $$;
 ALTER FUNCTION app.tg_contract_revision_vat_2026() OWNER TO app_owner;
 
--- decomptes: created, or proposed to the buyer: the marché's rates against the décompte's period end.
+-- decomptes: created, or proposed to the buyer: the marché's rates against the day its invoice will carry at the
+-- earliest (greatest of the period end and today).
 CREATE FUNCTION app.tg_decompte_vat_2026() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -166,11 +174,11 @@ CREATE FUNCTION app.tg_decompte_vat_2026() RETURNS trigger
     IF EXISTS (
          SELECT 1 FROM public.contract_price_lines l
           WHERE l.company_id = NEW.company_id AND l.contract_id = NEW.contract_id AND l.kind = 'prix'
-            AND app.vat_rate_retired(l.vat_rate_bp, NEW.period_to))
+            AND app.vat_rate_retired(l.vat_rate_bp, greatest(NEW.period_to, app.today())))
        OR EXISTS (
          SELECT 1 FROM public.contracts c
           WHERE c.company_id = NEW.company_id AND c.id = NEW.contract_id AND c.revisable IS TRUE
-            AND app.vat_rate_retired(c.revision_vat_rate_bp, NEW.period_to)) THEN
+            AND app.vat_rate_retired(c.revision_vat_rate_bp, greatest(NEW.period_to, app.today()))) THEN
       RAISE EXCEPTION 'vat_rate_retired';
     END IF;
     RETURN NEW;

@@ -251,22 +251,40 @@ describe('Marchés: bordereau, marché, avenant, décompte', () => {
     ).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('décompte: a 2025 marché at 14 % cannot make a 2026 décompte; its 2025 décompte works; a re-dated one is refused at Proposer', async () => {
+  // Review of PR #61 (S1): a décompte is invoiced the day it is made, so its rates are judged on
+  // greatest(period_to, today): a 2025 period typed now would otherwise die at its invoice (0650).
+  const createDecompte = (K: string, periodTo: string) =>
+    A.val<string>(A.as('ventes'), 'SELECT app.decompte_create_once($1, $2, $3::jsonb)::text AS v', [
+      randomUUID(),
+      K,
+      JSON.stringify({ period_to: periodTo, penalty_days_ours: 0 }),
+    ]);
+
+  it('décompte: a 2025 marché at 14 % cannot make a décompte now, for a 2026 period nor for a 2025 one', async () => {
     const K = await createContract(t, A, { lines: lines14, approval_notified_on: '2025-06-01' });
     await approveTerms(t, A, K);
-    const create = (periodTo: string) =>
-      A.val<string>(A.as('ventes'), 'SELECT app.decompte_create_once($1, $2, $3::jsonb)::text AS v', [
-        randomUUID(),
-        K,
-        JSON.stringify({ period_to: periodTo, penalty_days_ours: 0 }),
-      ]);
-    await expect(create('2026-01-31')).rejects.toThrow('vat_rate_retired');
-    const D = await create('2025-12-31');
-    await rawAdmin("UPDATE decomptes SET period_to = '2026-01-31' WHERE id = $1", [D]);
+    await expect(createDecompte(K, '2026-01-31')).rejects.toThrow('vat_rate_retired');
+    await expect(createDecompte(K, '2025-12-31')).rejects.toThrow('vat_rate_retired');
+    expect(await t.asAdmin((q) => q('SELECT id FROM decomptes WHERE contract_id = $1', [K]))).toEqual([]);
+  });
+
+  it('décompte: one saved before the rule (a 14 % line under it) is refused at Proposer, even for a 2025 period, and stays a draft', async () => {
+    const K = await createContract(t, A, { approval_notified_on: '2025-06-01' });
+    await approveTerms(t, A, K);
+    const D = await createDecompte(K, '2025-12-31');
+    await rawAdmin("UPDATE contract_price_lines SET vat_rate_bp = 1400 WHERE contract_id = $1 AND kind = 'prix'", [K]);
     await expect(A.call(A.as('ventes'), 'SELECT app.decompte_propose($1)', [D])).rejects.toThrow('vat_rate_retired');
     const s = await t.asAdmin((q) => q<{ status: string }>('SELECT status FROM decomptes WHERE id = $1', [D]));
     expect(s[0]!.status).toBe('brouillon');
-    await rawAdmin("UPDATE decomptes SET period_to = '2025-12-31' WHERE id = $1", [D]);
+  });
+
+  it('décompte: a revisable marché with a 14 % revision rate is refused until the rate is changed (Conditions), then works', async () => {
+    const K = await createContract(t, A, { approval_notified_on: '2025-06-01' });
+    await approveTerms(t, A, K);
+    await rawAdmin('UPDATE contracts SET revisable = true, revision_vat_rate_bp = 1400 WHERE id = $1', [K]);
+    await expect(createDecompte(K, '2025-12-31')).rejects.toThrow('vat_rate_retired');
+    await t.asAdmin((q) => q('UPDATE contracts SET revision_vat_rate_bp = 2000 WHERE id = $1', [K]));
+    const D = await createDecompte(K, '2025-12-31');
     await A.call(A.as('ventes'), 'SELECT app.decompte_propose($1)', [D]);
   });
 
@@ -279,6 +297,42 @@ describe('Marchés: bordereau, marché, avenant, décompte', () => {
       JSON.stringify({ period_to: '2026-02-28', penalty_days_ours: 0 }),
     ]);
     await A.call(A.as('ventes'), 'SELECT app.decompte_propose($1)', [D]);
+  });
+});
+
+describe('advance VAT (TVA sur avance)', () => {
+  const pay = (c: InvoicingCo, date: string) =>
+    val<string>(c.as('office'), `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, 100000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`, [c.p.customer, date]);
+  const setRate = (c: InvoicingCo, payment: string, bp: number) =>
+    val<string>(c.as('office'), `SELECT app.set_ledger_document_option_once($1, 'payment', $2, 'advance_vat_rate_bp', $3)::text AS v`, [randomUUID(), payment, String(bp)]);
+
+  it('a 2026 payment refuses 7 %, 14 % and 13 % as its advance rate; 0, 10 and 20 % pass', async () => {
+    const c = await fresh();
+    const p = await pay(c, '2026-02-02');
+    for (const bp of [700, 1400, 1300]) await expect(setRate(c, p, bp)).rejects.toThrow('vat_rate_retired');
+    for (const bp of ALLOWED) await setRate(c, p, bp);
+    const rows = await t.asAdmin((q) => q<{ r: number }>("SELECT advance_vat_rate_bp AS r FROM ledger_document_options WHERE target_type = 'payment' AND target_id = $1", [p]));
+    expect(rows).toEqual([{ r: 2000 }]);
+  });
+
+  it('a 2025 payment keeps 14 % (history)', async () => {
+    const c = await fresh();
+    const p = await pay(c, '2025-06-02');
+    await setRate(c, p, 1400);
+    const rows = await t.asAdmin((q) => q<{ r: number }>("SELECT advance_vat_rate_bp AS r FROM ledger_document_options WHERE target_type = 'payment' AND target_id = $1", [p]));
+    expect(rows).toEqual([{ r: 1400 }]);
+  });
+
+  it('the company default advance rate: 14 % refused, 10 % saved, an unchanged rate is never judged again', async () => {
+    const c = await fresh();
+    const id = c.co.companyId;
+    await expect(t.asAdmin((q) => q('UPDATE ledger_settings SET advance_vat_rate_bp = 1400 WHERE company_id = $1', [id]))).rejects.toThrow('vat_rate_retired');
+    await t.asAdmin((q) => q('UPDATE ledger_settings SET advance_vat_rate_bp = 1000 WHERE company_id = $1', [id]));
+    // a row saved before the rule with 14 %: another settings save that leaves it as it is still works
+    await rawAdmin('UPDATE ledger_settings SET advance_vat_rate_bp = 1400 WHERE company_id = $1', [id]);
+    await t.asAdmin((q) => q('UPDATE ledger_settings SET advance_vat_rate_bp = advance_vat_rate_bp, updated_at = now() WHERE company_id = $1', [id]));
+    const rows = await t.asAdmin((q) => q<{ r: number }>('SELECT advance_vat_rate_bp AS r FROM ledger_settings WHERE company_id = $1', [id]));
+    expect(rows).toEqual([{ r: 1400 }]);
   });
 });
 

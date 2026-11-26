@@ -1,10 +1,12 @@
 -- 0651: VAT 2026 — an allow list {0 %, 10 %, 20 %} instead of the 7 % / 14 % deny list of 0650.
 --
 -- Trade swarm 2026-11-26 (EPI-007): a company could create "TVA 13 %" in Taxes and a 2026 sales quote at
--- 13 % saved without a word, because 0650 refused only 700 and 1400 bp. From 2026-01-01 the Moroccan VAT
--- rates are 20 % (2000 bp) and 10 % (1000 bp), plus exempt / 0 % operations (finance law 2024, DGI note
--- circulaire 737); any other rate on an operation dated from 2026 is refused, with the same code
--- 'vat_rate_retired' (its FR / AR words already say "only 20 %, 10 % and 0 % from 2026-01-01").
+-- 13 % saved without a word, because 0650 refused only 700 and 1400 bp. The finance law 2024 (DGI note
+-- circulaire 735) ended the 7 % and 14 % rates in 2024 and moved the reduced rates up in steps over 2024-2025;
+-- from 2026-01-01 (finance law 2026, note circulaire 737) the only Moroccan VAT rates are 20 % (2000 bp) and
+-- 10 % (1000 bp), plus exempt / 0 % operations. Any other rate on an operation dated from 2026 is refused, with
+-- the same code 'vat_rate_retired' (its FR / AR words already say "only 20 %, 10 % and 0 % from 2026-01-01").
+-- The rates of 2024-2025 documents are not judged here (history keeps what was typed).
 --
 -- 1. app.vat_2026_rate_ok(rate): NULL (no rate on the line, e.g. a section line) or 0 / 1000 / 2000.
 -- 2. app.vat_rate_retired(rate, date) restated from 0650: true when the rate is NOT in the allow list and the
@@ -14,7 +16,13 @@
 --    "not 700 / 1400 -> nothing to check" becomes "in the allow list -> nothing to check". Everything else
 --    unchanged: the document's own date (a draft without one: app.today()), opening rows never checked, a
 --    credit note follows its original invoice (app._vat_rate_history_allowed, any rate that invoice carries).
+-- 4. Advance VAT (TVA sur avance, ledger): the per-payment rate (ledger_document_options, target 'payment',
+--    advance_vat_rate_bp) is checked against the payment's date (payments.paid_on; a payment not found: today),
+--    and the company default (ledger_settings.advance_vat_rate_bp) against today. Same code. A payment dated
+--    2025 keeps its rate (history); an UPDATE that leaves the rate as it was is not judged again (the settings
+--    save rewrites every column).
 -- Documents dated before 2026 are untouched; no row, rate list or VAT figure changes here.
+-- (Review fixes of PR #61 edited this file in place before merge: advance VAT, citations, REVOKE.)
 
 CREATE FUNCTION app.vat_2026_rate_ok(p_rate_bp integer) RETURNS boolean
   LANGUAGE sql IMMUTABLE
@@ -23,6 +31,7 @@ CREATE FUNCTION app.vat_2026_rate_ok(p_rate_bp integer) RETURNS boolean
     SELECT p_rate_bp IS NULL OR p_rate_bp IN (0, 1000, 2000)
   $$;
 ALTER FUNCTION app.vat_2026_rate_ok(integer) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.vat_2026_rate_ok(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.vat_2026_rate_ok(integer) TO app_user;
 
 CREATE OR REPLACE FUNCTION app.vat_rate_retired(p_rate_bp integer, p_date date) RETURNS boolean
@@ -95,3 +104,49 @@ CREATE OR REPLACE FUNCTION app.tg_invoice_line_vat_2026() RETURNS trigger
     RETURN NEW;
   END
   $$;
+
+-- 4. Advance VAT: the per-payment rate against the payment's date.
+CREATE FUNCTION app.tg_payment_advance_vat_2026() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_date date;
+  BEGIN
+    IF NEW.target_type <> 'payment' OR app.vat_2026_rate_ok(NEW.advance_vat_rate_bp)
+       OR (TG_OP = 'UPDATE' AND NEW.advance_vat_rate_bp IS NOT DISTINCT FROM OLD.advance_vat_rate_bp) THEN
+      RETURN NEW;
+    END IF;
+    SELECT p.paid_on INTO v_date FROM public.payments p WHERE p.company_id = NEW.company_id AND p.id = NEW.target_id;
+    IF app.vat_rate_retired(NEW.advance_vat_rate_bp, coalesce(v_date, app.today())) THEN
+      RAISE EXCEPTION 'vat_rate_retired';
+    END IF;
+    RETURN NEW;
+  END
+  $$;
+ALTER FUNCTION app.tg_payment_advance_vat_2026() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_payment_advance_vat_2026() FROM PUBLIC;
+
+-- 4. Advance VAT: the company default, used for payments from now on, against today.
+CREATE FUNCTION app.tg_ledger_settings_advance_vat_2026() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    -- the settings save writes every column: an unchanged rate is not judged again
+    IF TG_OP = 'UPDATE' AND NEW.advance_vat_rate_bp IS NOT DISTINCT FROM OLD.advance_vat_rate_bp THEN
+      RETURN NEW;
+    END IF;
+    IF app.vat_rate_retired(NEW.advance_vat_rate_bp, app.today()) THEN
+      RAISE EXCEPTION 'vat_rate_retired';
+    END IF;
+    RETURN NEW;
+  END
+  $$;
+ALTER FUNCTION app.tg_ledger_settings_advance_vat_2026() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_ledger_settings_advance_vat_2026() FROM PUBLIC;
+
+CREATE TRIGGER vat_2026 BEFORE INSERT OR UPDATE OF advance_vat_rate_bp ON public.ledger_document_options
+  FOR EACH ROW EXECUTE FUNCTION app.tg_payment_advance_vat_2026();
+CREATE TRIGGER vat_2026 BEFORE INSERT OR UPDATE OF advance_vat_rate_bp ON public.ledger_settings
+  FOR EACH ROW EXECUTE FUNCTION app.tg_ledger_settings_advance_vat_2026();
