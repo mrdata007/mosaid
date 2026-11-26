@@ -367,6 +367,32 @@ export class UndoLine extends Error {
   }
 }
 
+/**
+ * L4 exports (docs/specs/2026-11-25/L4-exports.md, lead change 3): the export route reads a list in
+ * pages of EXPORT_PAGE_LIMIT rows instead of the public LIST_MAX (80), so 20,000 rows are 20 reads,
+ * not 250. Only inside the batch named EXPORT_BATCH and only for these paged ListQuery ops (the ones
+ * api/src/export/lists defines columns for; a test keeps the two lists equal). The public input is
+ * validated as sent (limit <= 80) and every gate runs on it; the trusted limit replaces it just before
+ * the op's own SQL, in the same transaction. Never reachable from /v1/op.
+ */
+export const EXPORT_BATCH = 'export.read';
+export const EXPORT_PAGE_LIMIT = 1000;
+export const EXPORT_PAGED_OPS: ReadonlySet<string> = new Set([
+  'customers.list', 'quotes.list', 'orders.list', 'deliveries.list', 'invoices.list', 'delivery_returns.list',
+  'opportunities.list', 'suppliers.list', 'purchase_orders.list', 'receipts.list', 'payments.list', 'bills.list',
+  'supplier_payments.list', 'stock.on_hand', 'stock.items', 'stock.moves', 'transfers.list', 'batches.list',
+  'runs.list', 'projects.list', 'tasks.list', 'timesheets.list', 'chantiers.list', 'site_requests.list',
+  'tenders.list', 'guarantees.list', 'contracts.list', 'decomptes.list', 'tender_notices.list',
+  'marches_reco.history_list', 'drive_documents.list', 'activities.mine',
+  'stock_counts.list', 'stock_lots.list', 'supplier_returns.list',
+]);
+
+/** tx.run options. */
+export interface BatchRunOptions {
+  /** Read one page of EXPORT_PAGE_LIMIT rows (EXPORT_BATCH + EXPORT_PAGED_OPS only; anything else is a bug: 500). */
+  exportPage?: boolean;
+}
+
 /** The batch's transaction, as the caller. */
 export interface BatchTx {
   readonly session: Session;
@@ -374,9 +400,9 @@ export interface BatchTx {
    * Runs one registry entry (public or internal) in this transaction exactly as runOp would: the input
    * validated by THAT op's own schema (400 invalid_input), the same caller checks (shop, PIN), the plan
    * gate (when the plan is not full) and the pack gate for THAT op name, its own fixed SQL, its own
-   * output check.
+   * output check. `exportPage`: see EXPORT_PAGE_LIMIT.
    */
-  run(entry: RegistryEntry, input: unknown): Promise<unknown>;
+  run(entry: RegistryEntry, input: unknown, options?: BatchRunOptions): Promise<unknown>;
   /**
    * Runs `work` inside a SAVEPOINT: on an error the savepoint is rolled back (this line's writes are
    * undone, its neighbours' kept) and the error mapped by mapDbError to the same { status, code } the
@@ -419,10 +445,13 @@ export async function runBatch<T>(
       let savepoints = 0;
       const tx: BatchTx = {
         session,
-        async run(entry, input) {
+        async run(entry, input, runOptions = {}) {
           if (planOnboardingWriteAllowed(entry.op.name)) throw new ApiError(403, 'forbidden_role');
           if (!opts.allowEntry(entry)) throw new Error(`batch_entry_refused:${entry.op.name}`);
           if (ONLINE_ONLY_BANK_WRITES.has(entry.op.name)) throw new ApiError(409, 'bank_write_online_only');
+          if (runOptions.exportPage && (batch.name !== EXPORT_BATCH || !EXPORT_PAGED_OPS.has(entry.op.name))) {
+            throw new Error(`export_page_refused:${entry.op.name}`);
+          }
           const parsed = entry.op.input.safeParse(input);
           if (!parsed.success) throw new ApiError(400, 'invalid_input');
           checkCaller(session, entry.op, deps.now());
@@ -431,7 +460,9 @@ export async function runBatch<T>(
           if (access !== 'full') await applyPlanGate(conn, entry.op.name, planOptions, parsed.data);
           await applyPackGate(conn, entry.op.name, parsed.data);
           const stepLockedRead = (await applyPlanModuleGate(conn, entry.op.name, parsed.data)) === 'read';
-          const work = () => opStatement(deps, conn, session, entry, parsed.data);
+          // The trusted export page size, set after every check on the public input, right before the SQL.
+          const data = runOptions.exportPage ? { ...(parsed.data as Record<string, unknown>), limit: EXPORT_PAGE_LIMIT } : parsed.data;
+          const work = () => opStatement(deps, conn, session, entry, data);
           if (!stepLockedRead || lockedRead || access !== 'full') {
             return outputOf(entry, await runStatement(work, access, lockedRead || stepLockedRead));
           }

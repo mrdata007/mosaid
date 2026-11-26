@@ -36,3 +36,10 @@ export const pageOf = (rows: Record<string, unknown>[]): never => {
     totals: r.totals ?? null,
   } as never;
 };
+
+/** First and last ISO day of a calendar month (pure calendar arithmetic, no time zone): vat.summary { year, month }. */
+export function monthDays(year: number, month: number): [string, string] {
+  const prefix = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-';
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return [prefix + '01', prefix + String(last).padStart(2, '0')];
+}

@@ -1,0 +1,203 @@
+import type { BatchTx } from '../executor.js';
+import { REGISTRY } from '../registry/index.js';
+import { column as c, localDate, type Column, type ExportRow, type Lang, type Sheet } from './columns.js';
+import { lists } from './lists/index.js';
+import { choice } from './lists/labels.js';
+import type { Stamp } from './pdf.js';
+import { counted, pages, read, unavailable } from './read.js';
+import { pick, reportData, titles, vatRows } from './reports.js';
+import type { OpOutput, vatSummary } from '@erp/contract';
+
+export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments.view'] as const;
+
+/**
+ * The booked documents of the period, one sheet each (lead ruling 2026-11-26, review of PR #54): only what the
+ * books hold, so every sheet reconciles with the tax report sheet (app.vat_summary counts posted customer
+ * invoices / credit notes and confirmed supplier invoices / credit notes, by document date):
+ * - customer invoices and credit notes: posted (drafts and cancelled left out); openings go to their own sheet;
+ * - supplier bills and supplier credit notes: confirmed (proposed, needs_check, rejected, cancelled left out);
+ * - payments: recorded, deposited or cleared (bounced and cancelled left out).
+ * `keep` takes the kind the list's filter cannot isolate: invoices.list 'invoices' also matches openings.
+ */
+const members: readonly {
+  op: string;
+  fr: string;
+  ar: string;
+  date: string;
+  filters: readonly string[];
+  keep?: (r: ExportRow) => boolean;
+}[] = [
+  { op: 'invoices.list', fr: 'Factures clients', ar: 'فواتير الزبناء', date: 'invoiceDate', filters: ['posted', 'invoices'], keep: (r) => r.kind === 'invoice' },
+  { op: 'invoices.list', fr: 'Avoirs clients', ar: 'إشعارات دائنة للزبناء', date: 'invoiceDate', filters: ['posted', 'credit_notes'] },
+  { op: 'payments.list', fr: 'Paiements clients', ar: 'أداءات الزبناء', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
+  { op: 'bills.list', fr: 'Factures fournisseurs', ar: 'فواتير الموردين', date: 'invoiceDate', filters: ['confirmed', 'invoices'] },
+  { op: 'bills.list', fr: 'Avoirs fournisseurs', ar: 'إشعارات دائنة من الموردين', date: 'invoiceDate', filters: ['confirmed', 'credit_notes'] },
+  { op: 'supplier_payments.list', fr: 'Paiements fournisseurs', ar: 'أداءات الموردين', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
+];
+
+/**
+ * The rows of one list dated in [from, to], newest first. The list is read with its 'date' sort, descending:
+ * for these four ops that sort key is the row's date (or, for a row without one, its creation day), so the first
+ * dated row before `from` ends the read: older history is never paged.
+ */
+async function* inPeriod(tx: BatchTx, op: string, filters: readonly string[], date: string, from: string, to: string) {
+  for await (const r of pages(tx, op, { filters: [...filters], sort: { field: 'date', dir: 'desc' } }, false)) {
+    const day = r[date] == null ? null : String(r[date]);
+    if (day !== null && day < from) return;
+    if (day !== null && day <= to) yield r;
+  }
+}
+
+/** Confirmed expenses dated in the period (expenses.list from / to, offset pages; proposed, rejected, cancelled left out). */
+async function* expenses(tx: BatchTx, from: string, to: string) {
+  for (let offset = 0; ; offset += 200) {
+    const rows = await read<ExportRow[]>(tx, 'expenses.list', { status: 'confirmed', from, to, offset, limit: 200 });
+    yield* rows;
+    if (rows.length < 200) return;
+  }
+}
+
+/** Opening customer invoices and opening supplier bills (kind 'opening'), whatever their date: the starting balances. */
+async function* openings(tx: BatchTx) {
+  for await (const r of pages(tx, 'invoices.list', { filters: ['posted', 'invoices'], sort: { field: 'date', dir: 'asc' } }, false)) {
+    if (r.kind !== 'opening') continue;
+    yield { side: 'customer', partner: r.customerName, reference: r.openingRef, date: r.invoiceDate, due: r.dueDate, total: r.ttcCentimes, open: r.openCentimes, id: r.id };
+  }
+  for await (const r of pages(tx, 'bills.list', { filters: ['confirmed'], sort: { field: 'date', dir: 'asc' } }, false)) {
+    if (r.kind !== 'opening') continue;
+    yield { side: 'supplier', partner: r.supplierName, reference: r.supplierRef, date: r.invoiceDate, due: r.dueDate, total: r.totalCentimes, open: r.openCentimes, id: r.id };
+  }
+}
+
+async function* periodVat(tx: BatchTx, from: string, to: string, lang: Lang) {
+  const cursor = new Date(from + 'T00:00:00Z');
+  cursor.setUTCDate(1);
+  while (cursor.toISOString().slice(0, 10) <= to) {
+    const start = cursor.toISOString().slice(0, 10);
+    const year = cursor.getUTCFullYear(),
+      month = cursor.getUTCMonth() + 1;
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    const end = new Date(cursor.getTime() - 86_400_000).toISOString().slice(0, 10);
+    const partial = from > start || to < end;
+    const params = partial ? { from: from > start ? from : start, to: to < end ? to : end } : { year, month };
+    if (!REGISTRY.get('vat.summary')!.op.input.safeParse(params).success) unavailable();
+    const v = await read<OpOutput<typeof vatSummary>>(tx, 'vat.summary', params);
+    for (const r of vatRows(v, lang)) yield { ...r, period: start.slice(0, 7) };
+  }
+}
+
+export async function accountantSheets(
+  tx: BatchTx,
+  from: string,
+  to: string,
+  lang: Lang,
+  stamp: Stamp,
+  rights: Set<string>,
+  count: { rows: number },
+): Promise<Sheet[]> {
+  const sheets: Sheet[] = [],
+    counts = new Map<string, number>();
+  function add(name: string, columns: Column[], rows: Iterable<ExportRow> | AsyncIterable<ExportRow>) {
+    const tracked = async function* () {
+      let n = 0;
+      for await (const r of counted(rows, count)) {
+        n++;
+        yield r;
+      }
+      counts.set(name, n);
+    };
+    sheets.push({
+      name,
+      columns: columns.filter((col) => col.needs?.every((right) => rights.has(right)) ?? true),
+      rows: tracked(),
+    });
+  }
+  for (const { op, fr, ar, date, filters, keep } of members) {
+    async function* periodRows() {
+      for await (const r of inPeriod(tx, op, filters, date, from, to)) if (!keep || keep(r)) yield r;
+    }
+    add(pick(lang, [fr, ar]), lists.get(op)!, periodRows());
+  }
+  add(
+    pick(lang, ["Soldes d'ouverture", 'الأرصدة الافتتاحية']),
+    [
+      choice('side', 'Type', 'النوع', 'partnerSide'),
+      c('partner', 'Partenaire', 'الشريك'),
+      c('reference', 'Référence', 'المرجع', 'code'),
+      c('date', 'Date', 'التاريخ', 'date'),
+      c('due', 'Échéance', 'تاريخ الاستحقاق', 'date'),
+      c('total', 'Montant', 'المبلغ', 'money'),
+      c('open', 'Montant dû', 'المبلغ المستحق', 'money'),
+      c('id', 'Identifiant', 'المعرف', 'code'),
+    ],
+    openings(tx),
+  );
+  add(
+    pick(lang, ['Dépenses', 'المصاريف']),
+    [
+      c('expenseDate', 'Date', 'التاريخ', 'date'),
+      c('number', 'Numéro', 'الرقم', 'code'),
+      c('categoryName', 'Catégorie', 'الفئة'),
+      c('supplierName', 'Fournisseur', 'المورد'),
+      c('totalCentimes', 'Total TTC', 'المجموع مع الضريبة', 'money'),
+      c('vatCentimes', 'TVA', 'الضريبة', 'money'),
+      choice('status', 'Statut', 'الحالة', 'bill'),
+    ],
+    expenses(tx, from, to),
+  );
+  add(
+    pick(lang, titles.tax_report),
+    [
+      c('period', 'Mois', 'الشهر', 'code'),
+      c('label', 'Rubrique', 'البند'),
+      choice('side', 'Sens', 'الاتجاه', 'side'),
+      choice('source', 'Source', 'المصدر', 'vatSource'),
+      c('rate', 'Taux (%)', 'النسبة (%)', 'qty', (r) => (r.vatRateBp == null ? null : Number(r.vatRateBp) / 100)),
+      c('baseHtCentimes', 'Base HT', 'الأساس دون الضريبة', 'money'),
+      c('vatCentimes', 'TVA', 'الضريبة', 'money'),
+    ],
+    periodVat(tx, from, to, lang),
+  );
+  for (const report of ['aged_customers', 'aged_suppliers'] as const) {
+    const data = await reportData(tx, report, { asOf: to }, lang, stamp.today);
+    add(data.title, data.columns, data.rows);
+  }
+  for (const [op, fr, ar] of [
+    ['customers.list', 'Clients', 'الزبناء'],
+    ['suppliers.list', 'Fournisseurs', 'الموردون'],
+  ] as const) {
+    async function* partners() {
+      for await (const r of pages(tx, op, {}, false)) {
+        if (op === 'customers.list') yield r;
+        else {
+          const card = await read<ExportRow | null>(tx, 'suppliers.get', { supplierId: r.id });
+          if (!card) unavailable();
+          yield card;
+        }
+      }
+    }
+    add(
+      pick(lang, [fr, ar]),
+      [
+        c('name', 'Nom', 'الاسم'),
+        c('ice', 'ICE', 'المعرف الموحد للمقاولة', 'code'),
+        c('taxId', 'IF', 'المعرف الضريبي', 'code'),
+      ],
+      partners(),
+    );
+  }
+  function* readme() {
+    yield { key: pick(lang, ['Entreprise', 'المقاولة']), value: stamp.company };
+    yield { key: pick(lang, ['Période', 'الفترة']), value: from + ' – ' + to };
+    yield { key: pick(lang, ['Généré par', 'أنشأه']), value: stamp.who };
+    // Africa/Casablanca, as every date the app shows (dd/mm/yyyy hh:mm:ss)
+    yield { key: pick(lang, ['Généré le', 'تاريخ الإنشاء']), value: localDate(stamp.when.toISOString(), true) };
+    for (const [key, n] of counts) yield { key, n };
+  }
+  sheets.push({
+    name: pick(lang, ['Lisez-moi', 'اقرأني']),
+    columns: [c('key', 'Rubrique', 'البند'), c('value', 'Valeur', 'القيمة'), c('n', 'Lignes', 'عدد السطور', 'int')],
+    rows: readme(),
+  });
+  return sheets;
+}
