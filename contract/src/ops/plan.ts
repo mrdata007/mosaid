@@ -465,6 +465,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'stock_counts.list',
   'stock_counts.get',
   'stock_lots.list',
+  // W2-C (0666): the Avoir dialog's lots
+  'credit_notes.return_lots',
   'supplier_returns.list',
   'supplier_returns.get',
   'supplier_returns.remaining',
