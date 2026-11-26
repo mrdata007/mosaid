@@ -4,10 +4,16 @@
 -- app.confirm_supplier_invoice restated from its LATEST body, 0099_achats_a3d.sql (checked 2026-11-25 on main
 -- after #48 / 0331: no later migration redefines it; 0316 / 0320 / 0328 / 0331 add triggers and ledger helpers
 -- around it, they are unchanged). Every existing rule is kept word for word; the only changes:
+--   0. Before the line checks (review fix, lead decisions a + c): an unlinked credit-note return line is AUTO-LINKED
+--      when exactly one posted return line (same supplier and item, on the original invoice line's receipt line
+--      when known) still has uncredited quantity; several -> supplier_return_link_required; none -> it moves stock
+--      as before. Per return line, confirmed notes + this note's linked lines <= the return line's quantity
+--      (partial credits; else supplier_return_link_invalid). Never a silent double exit.
 --   1. Line checks: a line with supplier_return_line_id (0590) is checked again under the return line's lock
---      (posted return, same supplier and item, quantity <= the return line's, not already linked by another
---      CONFIRMED credit note -> else supplier_return_link_invalid; a line without item may not carry the link)
---      and then skips the stock checks (no batch_required for a lot-tracked item: the return chose the lot).
+--      (posted return, same supplier and item, quantity <= the return line's -> else supplier_return_link_invalid;
+--      a line without item may not carry the link) and then skips the stock checks (no batch_required for a
+--      lot-tracked item: the return chose the lot).
+--   4. Links survive draft edits (decision b): see the two carry triggers at the end of this file.
 --   2. Effects: such a line posts no 'supplier_return' movement (stock_movement_id stays NULL).
 --   3. An UNLINKED credit-note return attributed to a receipt line (through its original invoice line: explicit
 --      0316 link, else the 0316 rule; ambiguous -> no check) may not take the receipt line over what was
@@ -58,6 +64,8 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
     v_rline_received numeric;
     v_orig uuid;
     v_orig_rl uuid;
+    v_cands uuid[];
+    v_link record;
   BEGIN
     PERFORM app.require_permission('purchases.post');
     v_company := app.current_company_id();
@@ -118,6 +126,56 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
       END IF;
     END IF;
 
+    -- 0593 (review fix): no double exit. A credit-note return line not linked to a supplier return is linked
+    -- here when exactly ONE posted return line of the same supplier and item (on the original invoice line's
+    -- receipt line when there is one) still has quantity no confirmed credit note covers; several -> refused with
+    -- supplier_return_link_required (the user picks); none -> the line moves stock as before. Then per return line:
+    -- what confirmed notes and this note's linked lines credit <= what the return took (partial credits allowed;
+    -- else supplier_return_link_invalid). Locks: the receipt lines of the original bill, then the candidate return
+    -- lines, each set in id order (as app.supplier_return_post_once and app.supplier_return_cancel_once).
+    IF s.kind = 'credit_note' THEN
+      PERFORM 1 FROM public.receipt_lines x
+       WHERE x.company_id = v_company AND x.id IN (SELECT o.receipt_line_id FROM public.supplier_invoice_lines o
+                                                    WHERE o.company_id = v_company AND o.supplier_invoice_id = s.corrects_id)
+       ORDER BY x.id FOR UPDATE;
+      PERFORM 1 FROM public.supplier_return_lines x
+        JOIN public.supplier_returns r ON r.company_id = x.company_id AND r.id = x.supplier_return_id
+       WHERE x.company_id = v_company AND r.status = 'posted' AND r.supplier_id = s.supplier_id
+         AND x.item_id IN (SELECT o.item_id FROM public.supplier_invoice_lines o
+                            WHERE o.company_id = v_company AND o.supplier_invoice_id = s.id AND o.return_qty IS NOT NULL)
+       ORDER BY x.id FOR UPDATE OF x;
+      FOR l IN SELECT * FROM public.supplier_invoice_lines x
+                WHERE x.company_id = v_company AND x.supplier_invoice_id = s.id AND x.item_id IS NOT NULL
+                  AND x.return_qty IS NOT NULL AND x.supplier_return_line_id IS NULL
+                ORDER BY x.position LOOP
+        v_orig_rl := NULL;
+        IF s.corrects_id IS NOT NULL THEN
+          SELECT o.receipt_line_id INTO v_orig_rl FROM public.supplier_invoice_lines o
+           WHERE o.company_id = v_company AND o.supplier_invoice_id = s.corrects_id
+             AND o.id = coalesce(l.original_line_id, app._sr_original_line(s.corrects_id, l.id));
+        END IF;
+        SELECT coalesce(array_agg(x.id ORDER BY x.id), '{}') INTO v_cands
+          FROM public.supplier_return_lines x
+          JOIN public.supplier_returns r ON r.company_id = x.company_id AND r.id = x.supplier_return_id
+         WHERE x.company_id = v_company AND r.status = 'posted' AND r.supplier_id = s.supplier_id AND x.item_id = l.item_id
+           AND (v_orig_rl IS NULL OR x.receipt_line_id = v_orig_rl)
+           AND x.qty_base > app._sr_line_credited(x.id, s.id);
+        IF cardinality(v_cands) > 1 THEN
+          RAISE EXCEPTION 'supplier_return_link_required' USING DETAIL = format('Line %s', l.position);
+        ELSIF cardinality(v_cands) = 1 THEN
+          UPDATE public.supplier_invoice_lines x SET supplier_return_line_id = v_cands[1] WHERE x.id = l.id;
+        END IF;
+      END LOOP;
+      v_orig_rl := NULL;
+      FOR v_link IN SELECT DISTINCT o.supplier_return_line_id AS id FROM public.supplier_invoice_lines o
+                     WHERE o.company_id = v_company AND o.supplier_invoice_id = s.id AND o.supplier_return_line_id IS NOT NULL LOOP
+        IF app._sr_line_credited(v_link.id, s.id) >
+           (SELECT x.qty_base FROM public.supplier_return_lines x WHERE x.company_id = v_company AND x.id = v_link.id) THEN
+          RAISE EXCEPTION 'supplier_return_link_invalid';
+        END IF;
+      END LOOP;
+    END IF;
+
     -- Line checks (no write yet).
     FOR l IN SELECT * FROM public.supplier_invoice_lines x WHERE x.company_id = v_company AND x.supplier_invoice_id = s.id ORDER BY x.position LOOP
       PERFORM app._require_open_project(l.project_id);
@@ -135,12 +193,6 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
       IF l.supplier_return_line_id IS NOT NULL THEN
         PERFORM 1 FROM public.supplier_return_lines x WHERE x.company_id = v_company AND x.id = l.supplier_return_line_id FOR UPDATE;
         PERFORM app._sr_link_check(s, l, l.supplier_return_line_id);
-        IF EXISTS (SELECT 1 FROM public.supplier_invoice_lines o
-                     JOIN public.supplier_invoices d ON d.company_id = o.company_id AND d.id = o.supplier_invoice_id
-                    WHERE o.company_id = v_company AND o.supplier_return_line_id = l.supplier_return_line_id
-                      AND d.status = 'confirmed' AND o.id <> l.id) THEN
-          RAISE EXCEPTION 'supplier_return_link_invalid';
-        END IF;
         CONTINUE;
       END IF;
       SELECT i.tracks_batches INTO v_tracks FROM public.items i WHERE i.company_id = v_company AND i.id = l.item_id;
@@ -310,3 +362,52 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
     RETURN v_number;
   END
   $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- Links survive draft edits (lead decision b): app.update_supplier_invoice (0026) deletes and re-inserts the
+-- lines of a draft. The link of a deleted line is carried in a transaction-local setting and given back to the
+-- new line at the same position with the same item (it is checked again at confirmation anyway).
+-- ---------------------------------------------------------------------------------------------
+
+CREATE FUNCTION app.tg_sr_link_carry_out() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM set_config('app.sr_link_carry',
+      (coalesce(nullif(current_setting('app.sr_link_carry', true), ''), '[]')::jsonb
+        || jsonb_build_array(jsonb_build_object('b', OLD.supplier_invoice_id, 'p', OLD.position, 'i', OLD.item_id,
+                                                'r', OLD.supplier_return_line_id)))::text,
+      true);
+    RETURN OLD;
+  END
+  $$;
+
+CREATE FUNCTION app.tg_sr_link_carry_in() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_carry text := nullif(current_setting('app.sr_link_carry', true), '');
+  BEGIN
+    IF v_carry IS NOT NULL THEN
+      SELECT (e ->> 'r')::uuid INTO NEW.supplier_return_line_id
+        FROM jsonb_array_elements(v_carry::jsonb) e
+       WHERE e ->> 'b' = NEW.supplier_invoice_id::text AND (e ->> 'p')::integer = NEW.position
+         AND e ->> 'i' = NEW.item_id::text
+       LIMIT 1;
+    END IF;
+    RETURN NEW;
+  END
+  $$;
+
+ALTER FUNCTION app.tg_sr_link_carry_out() OWNER TO app_owner;
+ALTER FUNCTION app.tg_sr_link_carry_in() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.tg_sr_link_carry_out() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.tg_sr_link_carry_in() FROM PUBLIC;
+
+CREATE TRIGGER supplier_invoice_lines_sr_link_carry_out BEFORE DELETE ON public.supplier_invoice_lines
+  FOR EACH ROW WHEN (OLD.supplier_return_line_id IS NOT NULL) EXECUTE FUNCTION app.tg_sr_link_carry_out();
+CREATE TRIGGER supplier_invoice_lines_sr_link_carry_in BEFORE INSERT ON public.supplier_invoice_lines
+  FOR EACH ROW WHEN (NEW.supplier_return_line_id IS NULL AND NEW.return_qty IS NOT NULL AND NEW.item_id IS NOT NULL)
+  EXECUTE FUNCTION app.tg_sr_link_carry_in();

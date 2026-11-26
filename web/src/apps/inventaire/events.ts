@@ -95,6 +95,7 @@ export const STOCK_CODES = [
   'price_required',
   'stale',
   'supplier_return_link_invalid',
+  'supplier_return_link_required',
 ] as const;
 export type StockCode = (typeof STOCK_CODES)[number] | 'other';
 

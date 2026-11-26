@@ -116,6 +116,10 @@ describe('supplier_returns', () => {
     await data('supplier_returns.post', tok(L, 'achats'), { clientEventId: randomUUID(), returnId: draftReturn });
     expect(await data('supplier_returns.link_credit_note', tok(L, 'achats'), links)).toEqual({ ok: true });
     expect((await data<{ creditNoteLinked: boolean }>('supplier_returns.get', tok(L, 'achats'), { returnId: draftReturn })).creditNoteLinked).toBe(true);
+    const picker = await data<{ lineId: string; supplierReturnLineId: string | null; candidates: { returnLineId: string }[] }[]>('supplier_returns.credit_links', tok(L, 'achats'), { billId: bill });
+    expect(picker).toEqual([expect.objectContaining({ lineId: line, supplierReturnLineId: rl, returnQtyBase: '1.000' })]);
+    expect(picker[0]!.candidates.map((c) => c.returnLineId)).toContain(rl);
+    expect(await data('supplier_returns.credit_links', tok(B, 'owner'), { billId: bill })).toBeNull();
     expect(code(await op('supplier_returns.link_credit_note', tok(L, 'magasin'), links))).toEqual([403, 'forbidden_role']);
   });
 });

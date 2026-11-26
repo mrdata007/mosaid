@@ -260,10 +260,103 @@ describe('credit notes (13, 10)', () => {
     await expect(create(L.as('achats'), r.id, [{ receipt_line_id: r.lines[0], qty_base: 2 }])).rejects.toThrow('over_returned');
     const ret = await create(L.as('achats'), r.id, [{ receipt_line_id: r.lines[0], qty_base: 1 }]);
     await postR(L.as('achats'), ret);
-    // And the other way: a credit note over what is left -> over_returned.
+    // A later credit note for that one returned piece is linked to the return by itself: no second exit.
     const cn2 = await creditNote(L, inv.bill, L.cat.wood, 1, 'AV-UNL2');
-    await expect(confirm(L, cn2)).rejects.toThrow('over_returned');
+    const before = await levelOf(t, L.cat.wood, L.cat.warehouse);
+    await confirm(L, cn2);
+    expect(await levelOf(t, L.cat.wood, L.cat.warehouse)).toBe(before);
+    // Nothing left to credit on the return and nothing left on the receipt line: a further credit-note return is over.
+    const cn3 = await creditNote(L, inv.bill, L.cat.wood, 1, 'AV-UNL3');
+    await expect(confirm(L, cn3)).rejects.toThrow(/over_returned|over_credit/);
     await expectStockInvariants(t, L.co.companyId);
+  });
+});
+
+describe('no double exit (review fix: lead decisions a, b, c)', () => {
+  const lineOf = async (bill: string) => (await admin<{ id: string }>('SELECT id::text FROM supplier_invoice_lines WHERE supplier_invoice_id = $1 ORDER BY position', [bill])).map((x) => x.id);
+  const linkTo = (c: InvoicingCo, bill: string, links: { line: string; rl: string | null }[]) =>
+    t.asUser(c.as('achats'), (q) => q('SELECT app.supplier_return_link_credit_note($1, $2::jsonb)', [bill, JSON.stringify(links.map((x) => ({ line_id: x.line, supplier_return_line_id: x.rl })))]));
+  const returnLineOf = async (ret: string) => (await admin<{ id: string }>('SELECT id::text FROM supplier_return_lines WHERE supplier_return_id = $1', [ret]))[0]!.id;
+  /** Receipt of 10 into a fresh company, invoiced 10. */
+  async function setup(name: string) {
+    const C = await seedInvoicing(t, name);
+    const r = await postedReceipt(C, [{ item: C.cat.wood, qty: 10, total: 12000, vat: 2000 }]);
+    const inv = await invoiceFor(C, r.lines[0]!, C.cat.wood, 10, `F-${name}`);
+    const ret = async (q: number) => {
+      const id = await create(C.as('admin'), r.id, [{ receipt_line_id: r.lines[0], qty_base: q }]);
+      await postR(C.as('admin'), id);
+      return id;
+    };
+    return { C, r, inv, ret };
+  }
+
+  it('repro 1: return 4, then an UNLINKED credit note of 4 -> auto-linked, the stock leaves once (10 -> 6)', async () => {
+    const { C, inv, ret } = await setup('Double 1');
+    const rt = await ret(4);
+    expect(await levelOf(t, C.cat.wood, C.cat.warehouse)).toBe('6.000');
+    const cn = await creditNote(C, inv.bill, C.cat.wood, 4, 'AV-D1');
+    await confirm(C, cn);
+    expect(await levelOf(t, C.cat.wood, C.cat.warehouse)).toBe('6.000');
+    expect((await admin<{ rl: string | null; m: string | null }>('SELECT supplier_return_line_id::text AS rl, stock_movement_id::text AS m FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [cn]))[0])
+      .toEqual({ rl: await returnLineOf(rt), m: null });
+    await expectStockInvariants(t, C.co.companyId);
+  });
+
+  it('repro 2: return 4, link the note, then edit its lines -> the link survives, the stock leaves once (10 -> 6)', async () => {
+    const { C, inv, ret } = await setup('Double 2');
+    const rt = await ret(4);
+    const cn = await creditNote(C, inv.bill, C.cat.wood, 4, 'AV-D2');
+    const rl = await returnLineOf(rt);
+    await linkTo(C, cn, [{ line: (await lineOf(cn))[0]!, rl }]);
+    await t.asUser(C.as('admin'), (q) => q('SELECT app.update_supplier_invoice($1, $2::jsonb, $3::jsonb)', [cn, '{}',
+      JSON.stringify([{ item_id: C.cat.wood, unit_id: C.cat.piece, line_total_centimes: 4800, vat_centimes: 800, vat_rate_bp: 2000, return_qty: 4 }])]));
+    expect((await admin<{ rl: string | null }>('SELECT supplier_return_line_id::text AS rl FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [cn]))[0]!.rl).toBe(rl);
+    await confirm(C, cn);
+    expect(await levelOf(t, C.cat.wood, C.cat.warehouse)).toBe('6.000');
+    await expectStockInvariants(t, C.co.companyId);
+  });
+
+  it('repro 3: return 2, one note with two lines of 2 linked to the same return line -> supplier_return_link_invalid', async () => {
+    const { C, inv, ret } = await setup('Double 3');
+    const rt = await ret(2);
+    const cn = await propose(C, { supplier_id: C.p.supplier, supplier_ref: 'AV-D3', invoice_date: DATE, total_centimes: 4800, vat_centimes: 800, corrects_id: inv.bill },
+      [1, 2].map(() => ({ item_id: C.cat.wood, unit_id: C.cat.piece, line_total_centimes: 2400, vat_centimes: 400, vat_rate_bp: 2000, return_qty: 2 })), 'credit_note');
+    const rl = await returnLineOf(rt);
+    const ls = await lineOf(cn);
+    await t.asUser(C.as('achats'), (q) => q('SELECT app.supplier_return_link_credit_note($1, $2::jsonb)', [cn, JSON.stringify(ls.map((x) => ({ line_id: x, supplier_return_line_id: rl })))]));
+    await expect(confirm(C, cn)).rejects.toThrow('supplier_return_link_invalid');
+    expect(await levelOf(t, C.cat.wood, C.cat.warehouse)).toBe('8.000');
+  });
+
+  it('partial credits: return 10, a note of 6 then a note of 4 (both auto-linked), a third of 1 is over', async () => {
+    const { C, inv, ret } = await setup('Partiel');
+    await ret(10);
+    const a = await creditNote(C, inv.bill, C.cat.wood, 6, 'AV-P1');
+    await confirm(C, a);
+    const b = await creditNote(C, inv.bill, C.cat.wood, 4, 'AV-P2');
+    await confirm(C, b);
+    expect(await levelOf(t, C.cat.wood, C.cat.warehouse)).toBe('0.000');
+    const c = await creditNote(C, inv.bill, C.cat.wood, 1, 'AV-P3');
+    await expect(confirm(C, c)).rejects.toThrow(/over_returned|over_credit/);
+    await expectStockInvariants(t, C.co.companyId);
+  });
+
+  it('two posted returns with open quantity: an unlinked note is refused until the user picks (supplier_return_link_required)', async () => {
+    const { C, inv, ret } = await setup('Ambigu');
+    const first = await ret(2);
+    await ret(3);
+    const cn = await creditNote(C, inv.bill, C.cat.wood, 2, 'AV-A1');
+    await expect(confirm(C, cn)).rejects.toThrow('supplier_return_link_required');
+    // The picker's read (0595): both returns open, no link yet.
+    const picker = await val<{ lineId: string; returnQtyBase: string; supplierReturnLineId: string | null; candidates: { returnLineId: string; openQtyBase: string }[] }[]>(
+      C.as('achats'), 'SELECT app.supplier_return_credit_links($1) AS v', [cn]);
+    expect(picker).toHaveLength(1);
+    expect(picker[0]).toMatchObject({ returnQtyBase: '2.000', supplierReturnLineId: null });
+    expect(picker[0]!.candidates.map((x) => x.openQtyBase)).toEqual(['2.000', '3.000']);
+    expect(await val(B.as('owner'), 'SELECT app.supplier_return_credit_links($1) AS v', [cn])).toBeNull();
+    await linkTo(C, cn, [{ line: (await lineOf(cn))[0]!, rl: await returnLineOf(first) }]);
+    await confirm(C, cn);
+    expect(await levelOf(t, C.cat.wood, C.cat.warehouse)).toBe('5.000');
   });
 });
 

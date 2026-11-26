@@ -319,7 +319,8 @@
     "price_required": "Indiquez le montant TTC sur chaque ligne sans commande d'achat, enregistrez, puis validez.",
     "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez.",
     "stale": "Le stock a bougé pendant la validation : validez à nouveau.",
-    "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité)."
+    "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
+    "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer."
   },
   "locationKind": {
     "warehouse": "Dépôt",

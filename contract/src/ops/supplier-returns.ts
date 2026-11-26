@@ -168,6 +168,42 @@ export const supplierReturnsLinkCreditNote = defineOp({
   output: Ok,
 });
 
+/**
+ * purchases.view (0595). The return-link picker of a supplier credit note: per line that sends goods back, its base
+ * quantity, its current link and the posted return lines of the same supplier and item still open (what confirmed
+ * credit notes do not cover yet). null = not found or not a credit note. At confirmation an unlinked line is linked
+ * by itself when exactly one candidate is open; several -> supplier_return_link_required (pick one here).
+ */
+export const supplierReturnsCreditLinks = defineOp({
+  name: 'supplier_returns.credit_links',
+  input: z.strictObject({ billId: Id }),
+  output: z
+    .array(
+      z.strictObject({
+        lineId: Id,
+        position: z.number().int(),
+        itemId: Id,
+        itemCode: z.string(),
+        itemName: z.string(),
+        unitCode: z.string(),
+        returnQtyBase: Decimal.nullable(),
+        supplierReturnLineId: Id.nullable(),
+        candidates: z.array(
+          z.strictObject({
+            returnLineId: Id,
+            returnId: Id,
+            displayNumber: z.string().nullable(),
+            returnDate: IsoDate,
+            receiptDisplayNumber: z.string().nullable(),
+            qtyBase: Decimal,
+            openQtyBase: Decimal,
+          }),
+        ),
+      }),
+    )
+    .nullable(),
+});
+
 export const SUPPLIER_RETURNS_OPS = [
   supplierReturnsList,
   supplierReturnsGet,
@@ -177,4 +213,5 @@ export const SUPPLIER_RETURNS_OPS = [
   supplierReturnsPost,
   supplierReturnsCancel,
   supplierReturnsLinkCreditNote,
+  supplierReturnsCreditLinks,
 ] as const;

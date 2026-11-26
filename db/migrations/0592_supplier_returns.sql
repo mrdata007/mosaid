@@ -53,6 +53,20 @@ CREATE FUNCTION app._sr_original_line(p_bill uuid, p_line uuid) RETURNS uuid
   END
   $$;
 
+-- Base quantity of a return line credited by linked credit-note lines: confirmed notes other than p_bill, plus
+-- every linked line of p_bill itself (the note being confirmed).
+CREATE FUNCTION app._sr_line_credited(p_return_line uuid, p_bill uuid) RETURNS numeric
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT coalesce(sum(app.to_base_qty(o.item_id, o.unit_id, o.return_qty)), 0)::numeric(14,3)
+      FROM public.supplier_invoice_lines o
+      JOIN public.supplier_invoices d ON d.company_id = o.company_id AND d.id = o.supplier_invoice_id
+     WHERE o.company_id = app.current_company_id() AND o.supplier_return_line_id = p_return_line
+       AND o.return_qty IS NOT NULL AND o.unit_id IS NOT NULL
+       AND ((d.status = 'confirmed' AND d.id IS DISTINCT FROM p_bill) OR d.id = p_bill)
+  $$;
+
 -- Base quantity of a receipt line already sent back: posted supplier returns (but p_except) + confirmed
 -- credit-note lines that moved stock out themselves (not linked to a return), attributed to the receipt line
 -- through their original invoice line (explicit link, else the 0316 rule; ambiguous -> not attributed).
@@ -624,6 +638,7 @@ DECLARE
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app._sr_original_line(uuid,uuid)',
+    'app._sr_line_credited(uuid,uuid)',
     'app._receipt_line_returned(uuid,uuid)',
     'app._receipt_line_received(uuid)',
     'app._sr_receipt(uuid)',

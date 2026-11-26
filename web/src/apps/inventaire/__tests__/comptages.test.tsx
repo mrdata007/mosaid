@@ -2,7 +2,7 @@
 // missing reasons, search by barcode), the sheet screen (each line saved at once, Valider with stale lines then
 // posted, one clientEventId kept until a definite answer), supplier returns (from a posted receipt, the cap, the
 // event), lots list, the stock list's Nouveau by right, the stock settings minimum.
-import { mePermissions, stockCountsPost, supplierReturnsCreate } from '@erp/contract';
+import { mePermissions, stockCountsPost, supplierReturnsCreate, supplierReturnsCreditLinks, supplierReturnsLinkCreditNote } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -22,6 +22,7 @@ import { APPS } from '../../registry';
 import { INVENTAIRE } from '../app';
 import { bumpCount, countSummary, differenceOf, differenceText, linesMissingReason, matchLines, parseCount, type CountLine } from '../comptages';
 import { INV_RECEIPTS, inventaireServer } from '../fixtures';
+import { CreditReturnLinksDialog, linkChanges } from '../credit-links.dialog';
 import { l3Server, type L3Options } from '../l3.fixtures';
 import { parseMinimum } from '../lots';
 import { srLines, srLinesInput } from '../retours-fournisseurs';
@@ -222,5 +223,46 @@ describe('lots and Nouveau on the stock list', () => {
     cleanup();
     renderAt('/a/inventaire/stock', { permissions: [...KEEPER, 'catalog.edit'] });
     expect(await screen.findByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/inventaire/produits/new');
+  });
+});
+
+describe('credit-note return links (lead decision d)', () => {
+  it('sends only the changed choices; an empty choice unlinks', () => {
+    expect(linkChanges({ a: null, b: 'r1' }, { a: 'r2', b: 'r1' })).toEqual([{ lineId: 'a', supplierReturnLineId: 'r2' }]);
+    expect(linkChanges({ a: 'r1' }, { a: '' })).toEqual([{ lineId: 'a', supplierReturnLineId: null }]);
+    expect(linkChanges({ a: 'r1' }, {})).toEqual([]);
+  });
+
+  it('the picker lists the open returns of the line and links the chosen one', async () => {
+    const bill = '00000000-0000-4000-8096-000000000001';
+    const line = '00000000-0000-4000-8096-000000000002';
+    const rl1 = '00000000-0000-4000-8096-000000000003';
+    const rl2 = '00000000-0000-4000-8096-000000000004';
+    const cand = (id: string, n: number, open: string) => ({ returnLineId: id, returnId: id, displayNumber: `RTF-2026-000${n}`, returnDate: '2026-11-20', receiptDisplayNumber: 'BRF-2026-0041', qtyBase: open, openQtyBase: open });
+    const transport = fixtureTransport([
+      fixture(mePermissions, KEEPER),
+      ...companyServer(),
+      fixture(supplierReturnsCreditLinks, [{ lineId: line, position: 1, itemId: rl1, itemCode: 'IT-0102', itemName: 'Ciment CPJ 45', unitCode: 'kg', returnQtyBase: '2.000', supplierReturnLineId: null, candidates: [cand(rl1, 1, '2.000'), cand(rl2, 2, '3.000')] }]),
+      fixture(supplierReturnsLinkCreditNote, { ok: true }),
+    ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } });
+    let closed = false;
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider apps={apps} views={VIEWS}>
+          <CreditReturnLinksDialog rec={{ id: bill }} onClose={() => { closed = true; }} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    const user = userEvent.setup();
+    const select = await screen.findByRole('combobox', { name: /Ciment CPJ 45 · 2 kg retournés/ });
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Pas de retour (la marchandise sort à la confirmation)',
+      'RTF-2026-0001 · 20/11/2026 · BRF-2026-0041 · 2 kg à créditer',
+      'RTF-2026-0002 · 20/11/2026 · BRF-2026-0041 · 3 kg à créditer',
+    ]);
+    await user.selectOptions(select, rl2);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(closed).toBe(true));
+    expect(transport.calls.find((c) => c.name === 'supplier_returns.link_credit_note')!.input).toEqual({ billId: bill, links: [{ lineId: line, supplierReturnLineId: rl2 }] });
   });
 });

@@ -2,6 +2,7 @@
 // Lane L3 owns this file. Every entry is one app.* call; the functions check the right, the company and the store.
 import {
   supplierReturnsCancel,
+  supplierReturnsCreditLinks,
   supplierReturnsCreate,
   supplierReturnsGet,
   supplierReturnsLinkCreditNote,
@@ -68,6 +69,12 @@ export const SUPPLIER_RETURNS_ENTRIES: readonly RegistryEntry[] = [
     params: (i) => [i.clientEventId, i.returnId, i.reason],
     guard: { permission: 'purchases.post' },
     map: ok,
+  }),
+  registerOp(supplierReturnsCreditLinks, {
+    sql: `SELECT app.supplier_return_credit_links($1) AS v`,
+    params: (i) => [i.billId],
+    guard: { permission: 'purchases.view' },
+    map: (rows) => (rows[0]?.v ?? null) as never,
   }),
   registerOp(supplierReturnsLinkCreditNote, {
     sql: `SELECT app.supplier_return_link_credit_note($1, $2::jsonb)`,
