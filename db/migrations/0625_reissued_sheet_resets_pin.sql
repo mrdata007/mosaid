@@ -39,11 +39,11 @@ CREATE OR REPLACE FUNCTION app._issue_credentials(p_company uuid, p_user_id uuid
            pin_hash = NULL, pin_salt = NULL, pin_set_at = NULL,
            failed_count = 0, locked_at = NULL, locked_until = NULL, lock_count = 0
      WHERE c.user_id = p_user_id;
-    -- Browsers of an earlier sheet or password, not confirmed by a PIN yet, end here.
-    UPDATE auth.sessions s SET revoked_at = now()
-      FROM auth.device_secrets ds, public.enrolled_devices d
-     WHERE ds.device_id = s.device_id AND d.id = ds.device_id AND d.user_id = p_user_id
-       AND ds.confirm_until IS NOT NULL AND s.revoked_at IS NULL;
+    -- A new sheet means a possible new holder (Ali 2026-11-26): every session of this person ends now,
+    -- PIN-confirmed phones included (as _forget_pin does, 0041). Their enrolled devices stay and unlock
+    -- again once the new PIN is chosen.
+    UPDATE auth.sessions s SET revoked_at = now() WHERE s.user_id = p_user_id AND s.revoked_at IS NULL;
+    -- Browsers of an earlier sheet or password, not confirmed by a PIN yet, are revoked too.
     UPDATE public.enrolled_devices d SET revoked_at = now()
       FROM auth.device_secrets ds
      WHERE ds.device_id = d.id AND d.user_id = p_user_id AND d.revoked_at IS NULL AND ds.confirm_until IS NOT NULL;

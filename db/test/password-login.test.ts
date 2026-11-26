@@ -503,6 +503,25 @@ describe('the access sheet: once, 7 days, must_setup, the set-up (T3, T4, T5)', 
     expect((await device(r.secret))?.may_set_pin).toBe(true);
   });
 
+  it('a new sheet signs the person out everywhere, PIN-confirmed phones included (Ali 2026-11-26)', async () => {
+    const p = await person(A, 'worker', { pin: true });
+    // An enrolled phone with a PIN-confirmed session (as email-and-reset.test.ts signedIn()).
+    const enrol = rnd();
+    await sql(
+      `INSERT INTO auth.enrolments (company_id, code_hash, for_user_id, is_shop, device_label, created_by, expires_at)
+       VALUES ($1, $2, $3, false, 'tel', $3, now() + interval '10 minutes')`,
+      [A.companyId, sha(enrol), p.id],
+    );
+    const dev = await auth<{ device_id: string }>('SELECT device_id::text AS device_id FROM auth.redeem_enrolment($1, $2)', [sha(enrol), sha(rnd())]);
+    await sql(
+      `INSERT INTO auth.sessions (token_hash, user_id, company_id, device_id, expires_at, pin_verified_at) VALUES ($1, $2, $3, $4, now() + interval '1 hour', now())`,
+      [sha(rnd()), p.id, A.companyId, dev[0]!.device_id],
+    );
+    expect(await sql('SELECT 1 FROM auth.sessions WHERE user_id = $1 AND revoked_at IS NULL', [p.id])).toHaveLength(1);
+    await sheet(p);
+    expect(await sql('SELECT 1 FROM auth.sessions WHERE user_id = $1 AND revoked_at IS NULL', [p.id])).toEqual([]);
+  });
+
   it('day 8: refused and counted; a new sheet works; a new sheet kills the old one and the old set-up browser', async () => {
     const p = await person(A);
     await sheet(p);
