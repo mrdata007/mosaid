@@ -59,7 +59,7 @@ describe('values', () => {
   });
 
   it('changedFields: only the keys that changed, the id always', () => {
-    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', movesIn: 1, movesOut: 0, unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
+    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', usableQtyBase: '2.000', movesIn: 1, movesOut: 0, unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
     const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false, invoicePolicy: 'order' as const, salePrice: '', saleVat: '', cost: '', itemType: '' as const, category: '' };
     expect(changedFields(same, rec)).toEqual({ id: FIRST.id });
     expect(changedFields({ ...same, name: ' Table basse ', minQty: '', tracksBatches: true }, rec)).toEqual({ id: FIRST.id, name: 'Table basse', minQtyBase: null, tracksBatches: true });

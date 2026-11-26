@@ -49,6 +49,8 @@ interface Item {
 export interface Product extends Item {
   /** From items.get: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
   unitCode: string;
+  /** BTP-006: the stock outside the scrap place (Rebut), what "En stock" shows; qtyBase keeps every location. */
+  usableQtyBase: string | null;
   valueCentimes: number | null;
   /** Server unit cost (costs.view AND stock_value.view), else null. */
   unitCostCentimes: number | null;
@@ -158,6 +160,7 @@ const fromGet = (row: Got): Product => ({
   saleVatRateBp: row.saleVatRateBp,
   invoicePolicy: row.invoicePolicy,
   unitCode: row.unitCode,
+  usableQtyBase: row.usableQtyBase,
   valueCentimes: row.valueCentimes,
   unitCostCentimes: row.unitCostCentimes,
   movesIn: row.movesIn,
@@ -279,7 +282,8 @@ const fields = {
   } satisfies F,
   category: { id: 'category', labelKey: f('category'), widget: 'char', get: (d) => d.category, set: (d, v) => ({ ...d, category: String(v) }) } satisfies F,
   code: { id: 'code', labelKey: f('code'), widget: 'char', get: (d) => d.code, set: (d, v) => ({ ...d, code: String(v) }) } satisfies F,
-  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => (r && r.qtyBase != null ? `${formatQty(r.qtyBase)} ${r.unitCode}` : '') } satisfies F,
+  // BTP-006: "En stock" leaves out the scrap place (Rebut): scrapped goods are not sellable
+  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${r.unitCode}` : ''; } } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
   tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };

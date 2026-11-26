@@ -168,15 +168,16 @@ export const INVENTORY_ENTRIES = [
                     OR ($3::text = 'code' AND strpos(lower(i.code), lower($4::text)) > 0))
                AND (NOT $9::boolean OR ($2::text = 'unit' AND i.base_unit_id::text IS NOT DISTINCT FROM $10::text))
           ),
-          kept AS (SELECT * FROM base b WHERE NOT ('in_stock' = ANY ($1::text[])) OR b.qty > 0),
+          -- BTP-006: "en stock" and the quantity sort read the usable stock (the scrap place, Rebut, left out)
+          kept AS (SELECT * FROM base b WHERE NOT ('in_stock' = ANY ($1::text[])) OR b.usable > 0),
           ranked AS (
             SELECT k.*, row_number() OVER (ORDER BY
                      CASE WHEN $5::text = 'code' AND $6::text = 'asc' THEN lower(k.code) END ASC,
                      CASE WHEN $5::text = 'code' AND $6::text = 'desc' THEN lower(k.code) END DESC,
                      CASE WHEN $5::text = 'name' AND $6::text = 'asc' THEN lower(k.name) END ASC,
                      CASE WHEN $5::text = 'name' AND $6::text = 'desc' THEN lower(k.name) END DESC,
-                     CASE WHEN $5::text = 'qty' AND $6::text = 'asc' THEN k.qty END ASC,
-                     CASE WHEN $5::text = 'qty' AND $6::text = 'desc' THEN k.qty END DESC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'asc' THEN k.usable END ASC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'desc' THEN k.usable END DESC,
                      CASE WHEN $5::text = 'value' AND $6::text = 'asc' THEN k.value END ASC,
                      CASE WHEN $5::text = 'value' AND $6::text = 'desc' THEN k.value END DESC,
                      lower(k.code), k.id) AS rn
