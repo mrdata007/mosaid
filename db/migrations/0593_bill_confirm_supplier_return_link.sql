@@ -189,7 +189,7 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
         -- takes more than received minus what returns and other credit notes already took (over_returned),
         -- under the receipt line's lock (app.supplier_return_post_once takes the same lock).
         IF s.kind = 'credit_note' AND s.corrects_id IS NOT NULL THEN
-          v_orig := coalesce(l.original_line_id, app._ledger_vat_credit_original(s.corrects_id, l.id));
+          v_orig := coalesce(l.original_line_id, app._sr_original_line(s.corrects_id, l.id));
           SELECT o.receipt_line_id INTO v_orig_rl FROM public.supplier_invoice_lines o
            WHERE o.company_id = v_company AND o.id = v_orig AND o.supplier_invoice_id = s.corrects_id;
           IF v_orig_rl IS NOT NULL THEN
@@ -203,7 +203,7 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
                AND o.item_id IS NOT NULL AND o.unit_id IS NOT NULL
                AND (SELECT p.receipt_line_id FROM public.supplier_invoice_lines p
                      WHERE p.company_id = v_company AND p.supplier_invoice_id = s.corrects_id
-                       AND p.id = coalesce(o.original_line_id, app._ledger_vat_credit_original(s.corrects_id, o.id))) = v_orig_rl;
+                       AND p.id = coalesce(o.original_line_id, app._sr_original_line(s.corrects_id, o.id))) = v_orig_rl;
             IF v_rline_received IS NOT NULL AND v_rline_returned + v_this > v_rline_received THEN
               RAISE EXCEPTION 'over_returned';
             END IF;

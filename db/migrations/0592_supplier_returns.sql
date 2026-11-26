@@ -34,6 +34,25 @@
 -- 1. Returned so far, received
 -- ---------------------------------------------------------------------------------------------
 
+-- The original invoice line of a credit-note line by the 0316 rule; ambiguous or invalid -> NULL (never raises).
+-- Own copy of 0331's reader so this file needs nothing after 0316.
+CREATE FUNCTION app._sr_original_line(p_bill uuid, p_line uuid) RETURNS uuid
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF p_bill IS NULL THEN
+      RETURN NULL;
+    END IF;
+    RETURN app._supplier_return_original_line(p_bill, p_line);
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM IN ('supplier_return_link_invalid', 'supplier_return_link_required') THEN
+      RETURN NULL;
+    END IF;
+    RAISE;
+  END
+  $$;
+
 -- Base quantity of a receipt line already sent back: posted supplier returns (but p_except) + confirmed
 -- credit-note lines that moved stock out themselves (not linked to a return), attributed to the receipt line
 -- through their original invoice line (explicit link, else the 0316 rule; ambiguous -> not attributed).
@@ -53,7 +72,7 @@ CREATE FUNCTION app._receipt_line_returned(p_receipt_line_id uuid, p_except uuid
                     JOIN public.stock_movements m ON m.id = cl.stock_movement_id AND m.movement_type = 'supplier_return'
                     JOIN public.supplier_invoice_lines ol
                       ON ol.company_id = cl.company_id
-                     AND ol.id = coalesce(cl.original_line_id, app._ledger_vat_credit_original(cn.corrects_id, cl.id))
+                     AND ol.id = coalesce(cl.original_line_id, app._sr_original_line(cn.corrects_id, cl.id))
                    WHERE cl.company_id = app.current_company_id() AND cn.kind = 'credit_note' AND cn.status = 'confirmed'
                      AND cl.return_qty IS NOT NULL AND cl.supplier_return_line_id IS NULL
                      AND ol.receipt_line_id = p_receipt_line_id
@@ -604,6 +623,7 @@ DECLARE
   f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
+    'app._sr_original_line(uuid,uuid)',
     'app._receipt_line_returned(uuid,uuid)',
     'app._receipt_line_received(uuid)',
     'app._sr_receipt(uuid)',
