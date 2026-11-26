@@ -236,6 +236,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
       {lines.length === 0 ? (
         <p className="o-dialog__text">{label(k('receive.allReceived'))}</p>
       ) : (
+        <div className="o-po-receive__scroll">
         <table className="o-po-receive">
           <thead>
             <tr>
@@ -295,6 +296,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {message && (
         <p className="o-money__refusal" role="alert">

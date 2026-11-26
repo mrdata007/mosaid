@@ -3,6 +3,7 @@
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
 import '../../i18n/ns/achats';
 import '../../i18n/ns/compta';
+import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
