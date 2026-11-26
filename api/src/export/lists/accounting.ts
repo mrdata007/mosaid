@@ -15,6 +15,8 @@ export const accounting: Record<string, Column[]> = {
   ],
   'bills.list': [
     column('number', 'Numéro', 'الرقم', 'code', value.number),
+    // Facture / Avoir / Solde d'ouverture: the list mixes the three kinds unless a kind filter is set
+    choice('kind', 'Type', 'النوع', 'docKind'),
     column('supplier', 'Fournisseur', 'المورد', 'text', 'supplierName'),
     column('invoiceDate', 'Date de facture', 'تاريخ الفاتورة', 'date'),
     column('dueDate', 'Échéance', 'تاريخ الاستحقاق', 'date'),

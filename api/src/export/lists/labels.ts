@@ -118,6 +118,15 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
     to_bill: ['À facturer', 'للفوترة'],
     fully_billed: ['Entièrement facturé', 'مفوتر بالكامل'],
   },
+  docKind: {
+    invoice: ['Facture', 'فاتورة'],
+    credit_note: ['Avoir', 'إشعار دائن'],
+    opening: ["Solde d'ouverture", 'رصيد افتتاحي'],
+  },
+  partnerSide: {
+    customer: ['Client', 'زبون'],
+    supplier: ['Fournisseur', 'مورد'],
+  },
   bill: {
     proposed: ['Brouillon', 'مسودة'],
     needs_check: ['À compléter', 'يحتاج استكمالاً'],

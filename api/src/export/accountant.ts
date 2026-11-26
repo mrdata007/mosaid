@@ -1,6 +1,6 @@
 import type { BatchTx } from '../executor.js';
 import { REGISTRY } from '../registry/index.js';
-import { column as c, type Column, type ExportRow, type Lang, type Sheet } from './columns.js';
+import { column as c, localDate, type Column, type ExportRow, type Lang, type Sheet } from './columns.js';
 import { lists } from './lists/index.js';
 import { choice } from './lists/labels.js';
 import type { Stamp } from './pdf.js';
@@ -9,28 +9,64 @@ import { pick, reportData, titles, vatRows } from './reports.js';
 import type { OpOutput, vatSummary } from '@erp/contract';
 
 export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments.view'] as const;
-const members = [
-  ['invoices.list', 'Factures clients', 'فواتير الزبناء', 'invoiceDate', 'invoices'],
-  ['invoices.list', 'Avoirs clients', 'إشعارات دائنة للزبناء', 'invoiceDate', 'credit_notes'],
-  ['payments.list', 'Paiements clients', 'أداءات الزبناء', 'paidOn'],
-  ['bills.list', 'Factures fournisseurs', 'فواتير الموردين', 'invoiceDate'],
-  ['supplier_payments.list', 'Paiements fournisseurs', 'أداءات الموردين', 'paidOn'],
-] as const;
 
-async function* expenses(tx: BatchTx, from: string, to: string) {
-  const entry = REGISTRY.get('expenses.list')!;
-  // A period-aware version can page past the original 200-row contract. With the
-  // original version refuse an ambiguous tail rather than issue incomplete books.
-  if (entry.op.input.safeParse({ from, to, offset: 0, limit: 200 }).success) {
-    for (let offset = 0; ; offset += 200) {
-      const rows = await read<ExportRow[]>(tx, 'expenses.list', { from, to, offset, limit: 200 });
-      yield* rows;
-      if (rows.length < 200) return;
-    }
+/**
+ * The booked documents of the period, one sheet each (lead ruling 2026-11-26, review of PR #54): only what the
+ * books hold, so every sheet reconciles with the tax report sheet (app.vat_summary counts posted customer
+ * invoices / credit notes and confirmed supplier invoices / credit notes, by document date):
+ * - customer invoices and credit notes: posted (drafts and cancelled left out); openings go to their own sheet;
+ * - supplier bills and supplier credit notes: confirmed (proposed, needs_check, rejected, cancelled left out);
+ * - payments: recorded, deposited or cleared (bounced and cancelled left out).
+ * `keep` takes the kind the list's filter cannot isolate: invoices.list 'invoices' also matches openings.
+ */
+const members: readonly {
+  op: string;
+  fr: string;
+  ar: string;
+  date: string;
+  filters: readonly string[];
+  keep?: (r: ExportRow) => boolean;
+}[] = [
+  { op: 'invoices.list', fr: 'Factures clients', ar: 'فواتير الزبناء', date: 'invoiceDate', filters: ['posted', 'invoices'], keep: (r) => r.kind === 'invoice' },
+  { op: 'invoices.list', fr: 'Avoirs clients', ar: 'إشعارات دائنة للزبناء', date: 'invoiceDate', filters: ['posted', 'credit_notes'] },
+  { op: 'payments.list', fr: 'Paiements clients', ar: 'أداءات الزبناء', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
+  { op: 'bills.list', fr: 'Factures fournisseurs', ar: 'فواتير الموردين', date: 'invoiceDate', filters: ['confirmed', 'invoices'] },
+  { op: 'bills.list', fr: 'Avoirs fournisseurs', ar: 'إشعارات دائنة من الموردين', date: 'invoiceDate', filters: ['confirmed', 'credit_notes'] },
+  { op: 'supplier_payments.list', fr: 'Paiements fournisseurs', ar: 'أداءات الموردين', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
+];
+
+/**
+ * The rows of one list dated in [from, to], newest first. The list is read with its 'date' sort, descending:
+ * for these four ops that sort key is the row's date (or, for a row without one, its creation day), so the first
+ * dated row before `from` ends the read: older history is never paged.
+ */
+async function* inPeriod(tx: BatchTx, op: string, filters: readonly string[], date: string, from: string, to: string) {
+  for await (const r of pages(tx, op, { filters: [...filters], sort: { field: 'date', dir: 'desc' } }, false)) {
+    const day = r[date] == null ? null : String(r[date]);
+    if (day !== null && day < from) return;
+    if (day !== null && day <= to) yield r;
   }
-  const rows = await read<ExportRow[]>(tx, 'expenses.list', { limit: 200 });
-  if (rows.length === 200 && (!rows.at(-1)?.expenseDate || String(rows.at(-1)!.expenseDate) >= from)) unavailable();
-  yield* rows.filter((r) => r.expenseDate && String(r.expenseDate) >= from && String(r.expenseDate) <= to);
+}
+
+/** Confirmed expenses dated in the period (expenses.list from / to, offset pages; proposed, rejected, cancelled left out). */
+async function* expenses(tx: BatchTx, from: string, to: string) {
+  for (let offset = 0; ; offset += 200) {
+    const rows = await read<ExportRow[]>(tx, 'expenses.list', { status: 'confirmed', from, to, offset, limit: 200 });
+    yield* rows;
+    if (rows.length < 200) return;
+  }
+}
+
+/** Opening customer invoices and opening supplier bills (kind 'opening'), whatever their date: the starting balances. */
+async function* openings(tx: BatchTx) {
+  for await (const r of pages(tx, 'invoices.list', { filters: ['posted', 'invoices'], sort: { field: 'date', dir: 'asc' } }, false)) {
+    if (r.kind !== 'opening') continue;
+    yield { side: 'customer', partner: r.customerName, reference: r.openingRef, date: r.invoiceDate, due: r.dueDate, total: r.ttcCentimes, open: r.openCentimes, id: r.id };
+  }
+  for await (const r of pages(tx, 'bills.list', { filters: ['confirmed'], sort: { field: 'date', dir: 'asc' } }, false)) {
+    if (r.kind !== 'opening') continue;
+    yield { side: 'supplier', partner: r.supplierName, reference: r.supplierRef, date: r.invoiceDate, due: r.dueDate, total: r.totalCentimes, open: r.openCentimes, id: r.id };
+  }
 }
 
 async function* periodVat(tx: BatchTx, from: string, to: string, lang: Lang) {
@@ -76,14 +112,26 @@ export async function accountantSheets(
       rows: tracked(),
     });
   }
-  for (const [op, fr, ar, date, filter] of members) {
+  for (const { op, fr, ar, date, filters, keep } of members) {
     async function* periodRows() {
-      for await (const r of pages(tx, op, { filters: filter ? [filter] : [] }, false)) {
-        if (r[date] != null && String(r[date]) >= from && String(r[date]) <= to) yield r;
-      }
+      for await (const r of inPeriod(tx, op, filters, date, from, to)) if (!keep || keep(r)) yield r;
     }
     add(pick(lang, [fr, ar]), lists.get(op)!, periodRows());
   }
+  add(
+    pick(lang, ["Soldes d'ouverture", 'الأرصدة الافتتاحية']),
+    [
+      choice('side', 'Type', 'النوع', 'partnerSide'),
+      c('partner', 'Partenaire', 'الشريك'),
+      c('reference', 'Référence', 'المرجع', 'code'),
+      c('date', 'Date', 'التاريخ', 'date'),
+      c('due', 'Échéance', 'تاريخ الاستحقاق', 'date'),
+      c('total', 'Montant', 'المبلغ', 'money'),
+      c('open', 'Montant dû', 'المبلغ المستحق', 'money'),
+      c('id', 'Identifiant', 'المعرف', 'code'),
+    ],
+    openings(tx),
+  );
   add(
     pick(lang, ['Dépenses', 'المصاريف']),
     [
@@ -142,7 +190,8 @@ export async function accountantSheets(
     yield { key: pick(lang, ['Entreprise', 'المقاولة']), value: stamp.company };
     yield { key: pick(lang, ['Période', 'الفترة']), value: from + ' – ' + to };
     yield { key: pick(lang, ['Généré par', 'أنشأه']), value: stamp.who };
-    yield { key: pick(lang, ['Généré le', 'تاريخ الإنشاء']), value: stamp.when.toISOString() };
+    // Africa/Casablanca, as every date the app shows (dd/mm/yyyy hh:mm:ss)
+    yield { key: pick(lang, ['Généré le', 'تاريخ الإنشاء']), value: localDate(stamp.when.toISOString(), true) };
     for (const [key, n] of counts) yield { key, n };
   }
   sheets.push({
