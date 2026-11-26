@@ -1,6 +1,7 @@
 // Production: open runs (any member), step taps and tap-count lines (production.draft, shop phone),
 // runs (production.manage), decisions on steps and lines (production.confirm).
 import {
+  runsCancel,
   runsClose,
   runsCreate,
   runsOpen,
@@ -9,7 +10,9 @@ import {
   stepsDecide,
   stepsDone,
   stepsRecord,
+  usagesAdd,
   usagesConfirm,
+  usagesLots,
   usagesPropose,
   usagesReject,
   usagesReverse,
@@ -42,15 +45,22 @@ export const PRODUCTION_ENTRIES = [
       })),
   }),
   registerOp(runsCreate, {
-    // 0102: replay-safe on clientEventId (none = the plain function, as before).
-    sql: `SELECT app.create_production_run_once($1::uuid, $2::uuid, $3::numeric, $4::uuid)::text AS id`,
-    params: (i) => [i.clientEventId ?? null, i.productId, i.quantity, i.projectId ?? null],
+    // 0102: replay-safe on clientEventId (none = the plain function, as before). W2-E 0680: + the run's store.
+    sql: `SELECT app.create_production_run_once($1::uuid, $2::uuid, $3::numeric, $4::uuid, $5::uuid)::text AS id`,
+    params: (i) => [i.clientEventId ?? null, i.productId, i.quantity, i.projectId ?? null, i.locationId ?? null],
     guard: { permission: 'production.manage' },
     map: idOf,
   }),
   registerOp(runsClose, {
-    sql: `SELECT app.close_production_run($1::uuid, $2::numeric, $3::uuid, $4::uuid)`,
-    params: (i) => [i.runId, i.outputQty ?? null, i.outputLocationId ?? null, i.outputBatchId ?? null],
+    // W2-E 0682: a lot number (+ expiry) makes the finished item's lot; the run's store by default.
+    sql: `SELECT app.close_production_run_lot($1::uuid, $2::numeric, $3::uuid, $4::uuid, $5::text, $6::date)`,
+    params: (i) => [i.runId, i.outputQty ?? null, i.outputLocationId ?? null, i.outputBatchId ?? null, i.outputBatchNumber ?? null, i.outputExpiryDate ?? null],
+    guard: { permission: 'production.manage' },
+    map: ok,
+  }),
+  registerOp(runsCancel, {
+    sql: `SELECT app.cancel_production_run($1::uuid, $2::text)`,
+    params: (i) => [i.runId, i.reason],
     guard: { permission: 'production.manage' },
     map: ok,
   }),
@@ -75,9 +85,12 @@ export const PRODUCTION_ENTRIES = [
   }),
   // 0150: the worker's screen in one read (no cost, no stock figure, no price).
   registerOp(shopfloorBoard, {
-    sql: `SELECT run_id::text AS run_id, number, year, quantity::text AS quantity, created_at, product_id::text AS product_id,
-                 product_name, product_photo_path, steps
-            FROM app.shopfloor_board()`,
+    // W2-E 0680: + the run's store (production_runs is readable by every member under RLS).
+    sql: `SELECT b.run_id::text AS run_id, b.number, b.year, b.quantity::text AS quantity, b.created_at, b.product_id::text AS product_id,
+                 b.product_name, b.product_photo_path, b.steps, r.location_id::text AS location_id
+            FROM app.shopfloor_board() WITH ORDINALITY AS b
+            LEFT JOIN public.production_runs r ON r.company_id = app.current_company_id() AND r.id = b.run_id
+           ORDER BY b.ordinality`,
     params: () => [],
     guard: { permission: 'production.draft' },
     map: (rows) =>
@@ -87,6 +100,7 @@ export const PRODUCTION_ENTRIES = [
         year: int(r.year),
         quantity: str(r.quantity),
         createdAt: iso(r.created_at),
+        locationId: strOrNull(r.location_id),
         productId: str(r.product_id),
         productName: str(r.product_name),
         productPhotoPath: str(r.product_photo_path),
@@ -150,11 +164,27 @@ export const PRODUCTION_ENTRIES = [
     guard: { permission: 'production.draft' },
     map: idOf,
   }),
+  // W2-E 0681: + the lot (a return goes back into the run's lot when it is clear, else batch_required).
   registerOp(usagesConfirm, {
-    sql: `SELECT app.confirm_material_usage($1::uuid, $2::numeric)::text AS status`,
-    params: (i) => [i.usageId, i.qtyBase ?? null],
+    sql: `SELECT app.confirm_material_usage_lot($1::uuid, $2::numeric, $3::uuid)::text AS status`,
+    params: (i) => [i.usageId, i.qtyBase ?? null, i.batchId ?? null],
     guard: { permission: 'production.confirm' },
     map: (rows) => ({ status: str(rows[0]?.status) }),
+  }),
+  registerOp(usagesLots, {
+    sql: `SELECT batch_id::text AS batch_id, batch_number, expiry_date::text AS expiry_date, out_qty::text AS out_qty
+            FROM app.run_usage_lots($1::uuid, $2::uuid)`,
+    params: (i) => [i.runId, i.itemId],
+    guard: { permission: 'production.confirm' },
+    map: (rows) =>
+      rows.map((r) => ({ batchId: str(r.batch_id), batchNumber: str(r.batch_number), expiryDate: strOrNull(r.expiry_date), outQtyBase: str(r.out_qty) })),
+  }),
+  registerOp(usagesAdd, {
+    sql: `SELECT usage_id::text AS id, usage_status::text AS status
+            FROM app.add_material_usage($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::numeric, $6::app.usage_direction, $7::uuid, $8::uuid, $9::uuid)`,
+    params: (i) => [i.clientEventId, i.runId, i.itemId, i.unitId, i.qty, i.direction, i.employeeId, i.locationId ?? null, i.batchId ?? null],
+    guard: { permission: 'production.confirm' },
+    map: (rows) => ({ id: str(rows[0]?.id), status: str(rows[0]?.status) as 'confirmed' | 'needs_check' | 'proposed' | 'rejected' }),
   }),
   registerOp(usagesReject, {
     sql: `SELECT app.reject_material_usage($1::uuid)`,

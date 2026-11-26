@@ -353,7 +353,7 @@ export const runsList = defineOp({
 });
 
 /**
- * One run: its product steps, the usage lines, minutes per step / employee for every member
+ * One run: its product steps (inactive steps only when the run has minutes on them, W2-E), the usage lines, minutes per step / employee for every member
  * (app.run_step_times: frozen at close, live while open) and labour only with costs.view (else null).
  * Usage values come from stock_movement_values (null when the caller may not see them); the output
  * value (materials + labour) needs costs.view AND stock_value.view.
@@ -363,6 +363,11 @@ export const runsGet = defineOp({
   input: z.strictObject({ runId: Id }),
   output: RunRow.extend({
     abnormalReason: z.string().nullable(),
+    /** W2-E (0680): the run's store (null = the default warehouse) and its name. */
+    locationId: Id.nullable(),
+    locationName: z.string().nullable(),
+    /** W2-E (0680): why the run was cancelled (null unless cancelled). */
+    cancelReason: z.string().nullable(),
     outputValueCentimes: z.number().int().nullable(),
     minutes: z.number(),
     labourCentimes: z.number().int().nullable(),
@@ -413,7 +418,8 @@ export const productsGet = defineOp({
       name: z.string(),
       photoPath: z.string(),
       active: z.boolean(),
-      stockItem: z.strictObject({ id: Id, code: z.string(), name: z.string() }).nullable(),
+      /** tracksBatches (W2-E): closing a run then needs a lot (number + expiry in the close dialog). */
+      stockItem: z.strictObject({ id: Id, code: z.string(), name: z.string(), tracksBatches: z.boolean() }).nullable(),
       runs: z.strictObject({ open: z.number().int(), closed: z.number().int(), cancelled: z.number().int() }),
       steps: z.array(
         z.strictObject({ id: Id, position: z.number().int(), name: z.string(), photoPath: z.string(), active: z.boolean() }),

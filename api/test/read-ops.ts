@@ -57,6 +57,8 @@ export const READ_OPS = new Set([
   // 0150 (shop floor)
   'shopfloor.board',
   'usages.to_confirm',
+  // W2-E (0681): the lots of an item for the office's picker
+  'usages.lots',
   // 0102 (SP1)
   'transfers.get',
   'files.get',

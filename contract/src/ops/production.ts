@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Decimal, Id, IdAnswer, Ok, PhotoPath, Qty, Timestamp } from './common.js';
+import { IsoDate } from './sales.js';
 
 export const runsOpen = defineOp({
   name: 'runs.open',
@@ -30,18 +31,52 @@ export const runsOpen = defineOp({
  */
 export const runsCreate = defineOp({
   name: 'runs.create',
-  input: z.strictObject({ clientEventId: Id.optional(), productId: Id, quantity: Qty, projectId: Id.nullable().optional() }),
+  input: z.strictObject({
+    clientEventId: Id.optional(),
+    productId: Id,
+    quantity: Qty,
+    projectId: Id.nullable().optional(),
+    /**
+     * W2-E (0680): the run's store, where its materials come from (the shop phone sends it with each
+     * line) and where the close puts the output by default. null / absent = the default warehouse.
+     * A damaged, inactive or unknown store -> invalid_movement.
+     */
+    locationId: Id.nullable().optional(),
+  }),
   output: IdAnswer,
 });
 
+/**
+ * production.manage. outputBatchId = an existing lot of the finished item; or (W2-E, 0682)
+ * outputBatchNumber (+ outputExpiryDate): the lot with that number, made now when it does not exist
+ * (an existing lot with another expiry -> batch_expiry_conflict). Not both. A lot-tracked finished
+ * item closed without either -> batch_required. outputLocationId null -> the run's store, else the
+ * default warehouse.
+ */
 export const runsClose = defineOp({
   name: 'runs.close',
-  input: z.strictObject({
-    runId: Id,
-    outputQty: Qty.nullable().optional(),
-    outputLocationId: Id.nullable().optional(),
-    outputBatchId: Id.nullable().optional(),
-  }),
+  input: z
+    .strictObject({
+      runId: Id,
+      outputQty: Qty.nullable().optional(),
+      outputLocationId: Id.nullable().optional(),
+      outputBatchId: Id.nullable().optional(),
+      outputBatchNumber: z.string().trim().min(1).max(60).nullable().optional(),
+      outputExpiryDate: IsoDate.nullable().optional(),
+    })
+    .refine((i) => !(i.outputBatchId && i.outputBatchNumber), { path: ['outputBatchNumber'] })
+    .refine((i) => !i.outputExpiryDate || !!i.outputBatchNumber, { path: ['outputExpiryDate'] }),
+  output: Ok,
+});
+
+/**
+ * W2-E (0680). production.manage. Cancel an open run made by mistake, with a reason (kept on the run).
+ * A confirmed material line -> run_has_usage (reverse it first); someone on a step now ->
+ * run_not_closable; not open -> invalid_transition. Lines still waiting are rejected with it.
+ */
+export const runsCancel = defineOp({
+  name: 'runs.cancel',
+  input: z.strictObject({ runId: Id, reason: z.string().trim().min(1).max(500) }),
   output: Ok,
 });
 
@@ -119,10 +154,49 @@ export const usagesPropose = defineOp({
   shop: true,
 });
 
+/**
+ * production.confirm. batchId (W2-E, 0681): the lot the material comes out of / goes back into (any
+ * lot of the line's item; none for an item without lots -> invalid_event). Without it a 'used' line
+ * is split FEFO and a 'returned' line goes back into the one lot the run still has out; when that is
+ * not clear the answer is needs_check / batch_required and the office picks the lot.
+ */
 export const usagesConfirm = defineOp({
   name: 'usages.confirm',
-  input: z.strictObject({ usageId: Id, qtyBase: Qty.nullable().optional() }),
+  input: z.strictObject({ usageId: Id, qtyBase: Qty.nullable().optional(), batchId: Id.nullable().optional() }),
   output: z.strictObject({ status: z.string() }),
+});
+
+/**
+ * W2-E (0681). production.confirm. The lots of one item for the office's picker: the lots this run
+ * still has out first (outQtyBase = net taken by the run, '0.000' for the others), then FEFO. At most 100.
+ */
+export const usagesLots = defineOp({
+  name: 'usages.lots',
+  input: z.strictObject({ runId: Id, itemId: Id }),
+  output: z.array(z.strictObject({ batchId: Id, batchNumber: z.string(), expiryDate: IsoDate.nullable(), outQtyBase: Decimal })),
+});
+
+/**
+ * W2-E (0681). production.confirm. The office enters a material line on the run (who used it, the
+ * item, the quantity in a unit, used / returned) and it is confirmed at once: status 'confirmed', or
+ * 'needs_check' (short stock, expired lots only, a lot to pick: the line then waits on Consommations
+ * à valider). locationId null -> the run's store, else the default warehouse. Replay-safe on
+ * clientEventId (the same id -> the same line). Run not open -> run_closed.
+ */
+export const usagesAdd = defineOp({
+  name: 'usages.add',
+  input: z.strictObject({
+    clientEventId: Id,
+    runId: Id,
+    itemId: Id,
+    unitId: Id,
+    qty: Qty,
+    direction: z.enum(['used', 'returned']),
+    employeeId: Id,
+    locationId: Id.nullable().optional(),
+    batchId: Id.nullable().optional(),
+  }),
+  output: z.strictObject({ id: Id, status: z.enum(['confirmed', 'needs_check', 'proposed', 'rejected']) }),
 });
 
 export const usagesReject = defineOp({
@@ -170,6 +244,8 @@ export const shopfloorBoard = defineOp({
       year: z.number().int(),
       quantity: Decimal,
       createdAt: Timestamp,
+      /** W2-E (0680): the run's store (null = the default warehouse); the phone sends it with each material line. */
+      locationId: Id.nullable(),
       productId: Id,
       productName: z.string(),
       productPhotoPath: z.string(),
@@ -192,6 +268,7 @@ export const PRODUCTION_OPS = [
   runsOpen,
   runsCreate,
   runsClose,
+  runsCancel,
   runsSetAbnormal,
   stepsRecord,
   stepsDone,
@@ -200,6 +277,8 @@ export const PRODUCTION_OPS = [
   usagesToConfirm,
   usagesPropose,
   usagesConfirm,
+  usagesLots,
+  usagesAdd,
   usagesReject,
   usagesReverse,
 ] as const;
