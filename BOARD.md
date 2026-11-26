@@ -50,6 +50,7 @@ Shared files are lead-only (changed in the pre-wiring PR or by the lead): `db/sr
 6. Codex **Phase B2**: bank accounts in the ledger.
 7. **Break-and-fix round 3** (Codex) on the new main.
 8. Bulk verification: Vérification should let the owner select many documents and approve them in one go (with one PIN), not one at a time. Ali 2026-11-23.
+9. **Accueil nudge for official invoicing:** while a company can't invoice officially (`app.company_invoicing_status()`: missing seller fields or legal check not approved), the owner sees a card on Accueil, "Complétez les infos de votre société pour émettre des factures officielles", linking to Paramètres › Société, then to the check and the "Facturation en service" switch. Today they only find out in Comptabilité › Paramètres. Already there: solo owner may approve their own legal check, ICE must be 15 digits. Ali 2026-11-26.
 
 ## Waiting on Ali (outside the code)
 
