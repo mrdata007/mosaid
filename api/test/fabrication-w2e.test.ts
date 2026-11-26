@@ -98,7 +98,8 @@ describe('W2-E fabrication ops', () => {
     });
     expect(used.status).toBe('confirmed');
     const lots = await data<{ batchId: string; batchNumber: string; outQtyBase: string }[]>('usages.lots', tok('owner'), { runId: run, itemId: varnish });
-    expect(lots).toEqual([expect.objectContaining({ batchId: lot1, batchNumber: 'L1', outQtyBase: '2.000' })]);
+    // 5 received in the van, 2 out on the run: 3 left in stock
+    expect(lots).toEqual([expect.objectContaining({ batchId: lot1, batchNumber: 'L1', outQtyBase: '2.000', stockQtyBase: '3.000' })]);
     // the shop phone returns 1 into the run's store; the office confirms without naming the lot
     const back = (
       await data<{ id: string }>('usages.propose', shop(), {
@@ -128,6 +129,24 @@ describe('W2-E fabrication ops', () => {
     ] as const) {
       expect((await call(name, shop(), body)).status).toBe(403);
     }
+  });
+
+  it('usages.confirm: batchId absent keeps the lot on the line, null = automatic; usages.to_confirm gives the stored lot', async () => {
+    const run = await newRun(C.cat.vehicle);
+    const u = (
+      await data<{ id: string }>('usages.propose', shop(), {
+        clientEventId: randomUUID(), runId: run, itemId: varnish, unitId: C.cat.piece, qty: 9, direction: 'used', employeeId: C.prod.e1, locationId: C.cat.vehicle,
+      })
+    ).id;
+    await t.asAdmin((q) => q('UPDATE material_usages SET batch_id = $1 WHERE id = $2', [lot1, u]));
+    const waiting = await data<{ id: string; batchId: string | null }[]>('usages.to_confirm', tok('owner'));
+    expect(waiting.find((w) => w.id === u)?.batchId).toBe(lot1);
+    // 9 > what L1 holds: short with the stored lot, and still short (only one lot) automatically, the lot cleared
+    expect(await data<{ status: string }>('usages.confirm', tok('owner'), { usageId: u })).toEqual({ status: 'needs_check' });
+    expect((await t.asAdmin((q) => q<{ b: string | null }>('SELECT batch_id::text AS b FROM material_usages WHERE id = $1', [u])))[0]!.b).toBe(lot1);
+    expect(await data<{ status: string }>('usages.confirm', tok('owner'), { usageId: u, batchId: null })).toEqual({ status: 'needs_check' });
+    expect((await t.asAdmin((q) => q<{ b: string | null }>('SELECT batch_id::text AS b FROM material_usages WHERE id = $1', [u])))[0]!.b).toBeNull();
+    await data('usages.reject', tok('owner'), { usageId: u });
   });
 
   it('runs.cancel: a confirmed line -> 409 run_has_usage; a clean run -> cancelled with its reason; again -> invalid_transition', async () => {
@@ -171,8 +190,11 @@ describe('W2-E fabrication ops', () => {
   it('runs.list: search by project name (the Fabrication button of the project form)', async () => {
     const prj = (await t.asUser(C.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_project('Cuisine Cèdre', 'test/c.jpg')::text AS id`)))[0]!.id;
     const run = (await data<{ id: string }>('runs.create', tok('owner'), { clientEventId: randomUUID(), productId: C.prod.product, quantity: 1, projectId: prj })).id;
-    const page = await data<{ rows: { id: string }[] }>('runs.list', tok('owner'), { filters: [], search: { field: 'project', text: 'cèdre' } });
+    // by the project's id (exact), not its name
+    const page = await data<{ rows: { id: string }[] }>('runs.list', tok('owner'), { filters: [], search: { field: 'project', text: prj } });
     expect(page.rows.map((r) => r.id)).toEqual([run]);
+    const byName = await data<{ rows: { id: string }[] }>('runs.list', tok('owner'), { filters: [], search: { field: 'project', text: 'cèdre' } });
+    expect(byName.rows).toEqual([]);
     // the project form counts them (production.manage / production.confirm), null for the others
     expect((await data<{ runCount: number | null }>('projects.get', tok('owner'), { projectId: prj })).runCount).toBe(1);
     expect((await data<{ runCount: number | null }>('projects.get', tok('ventes'), { projectId: prj })).runCount).toBeNull();

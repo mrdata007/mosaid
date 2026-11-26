@@ -43,8 +43,8 @@ const photo = (n: number) => `file:${id('8076', n)}`;
 /** W2-E: the lots usages.lots answers for any item (one the run took, one it did not). */
 export const lotId = (n: number) => id('8078', n);
 export const FAB_LOTS = [
-  { batchId: lotId(1), batchNumber: 'LOT-A', expiryDate: '2027-01-31', outQtyBase: '2.000' },
-  { batchId: lotId(2), batchNumber: 'LOT-B', expiryDate: null, outQtyBase: '0.000' },
+  { batchId: lotId(1), batchNumber: 'LOT-A', expiryDate: '2027-01-31', outQtyBase: '2.000', stockQtyBase: '0.000' },
+  { batchId: lotId(2), batchNumber: 'LOT-B', expiryDate: null, outQtyBase: '0.000', stockQtyBase: '4.000' },
 ];
 
 type RunDetail = NonNullable<OpOutput<typeof runsGet>>;
@@ -444,6 +444,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
             itemName: products.get(d.run.productId)?.name ?? 'Article',
             unitCode: 'Unité',
             locationName: 'Stock',
+            batchId: u.batchId,
           })),
       ),
     ),
@@ -456,6 +457,8 @@ export function fabricationServer(opts: FabricationOptions = {}) {
         if (f.u.status === 'confirmed' || f.u.status === 'rejected') return fail(409, 'already_decided');
         if (i.qtyBase != null && i.qtyBase <= 0) return fail(400, 'invalid_quantity');
         if (i.batchId && !FAB_LOTS.some((l) => l.batchId === i.batchId)) return fail(404, 'not_found');
+        // absent = the lot on the line; null = automatic (cleared)
+        if (i.batchId === null) f.u.batchId = null;
         if (f.u.checkReason === 'batch_required' && !i.batchId) return data({ status: 'needs_check' });
         if (f.d.run.status !== 'open') {
           f.u.status = 'needs_check';

@@ -125,7 +125,8 @@ export const PRODUCTION_ENTRIES = [
                  x.proposed_qty_base::text AS proposed_qty_base, x.source, x.status, x.check_reason, x.photo_path,
                  x.employee_id::text AS employee_id, x.created_at,
                  r.number AS run_number, r.year AS run_year, i.code AS item_code, i.name AS item_name, u.code AS unit_code,
-                 l.name AS location_name
+                 l.name AS location_name,
+                 (SELECT mu.batch_id::text FROM public.material_usages mu WHERE mu.company_id = r.company_id AND mu.id = x.id) AS batch_id
             FROM app.usages_to_confirm() WITH ORDINALITY AS x
             JOIN public.production_runs r ON r.company_id = app.current_company_id() AND r.id = x.run_id
             JOIN public.items i ON i.company_id = r.company_id AND i.id = x.item_id
@@ -154,6 +155,7 @@ export const PRODUCTION_ENTRIES = [
         itemName: str(r.item_name),
         unitCode: str(r.unit_code),
         locationName: str(r.location_name),
+        batchId: strOrNull(r.batch_id),
       })),
   }),
   // The source is fixed: a phone sends tap-and-count; AI lines are written on the server (Task 13).
@@ -165,19 +167,27 @@ export const PRODUCTION_ENTRIES = [
     map: idOf,
   }),
   // W2-E 0681: + the lot (a return goes back into the run's lot when it is clear, else batch_required).
+  // batchId absent = the lot already on the line; null = automatic (the stored lot is cleared).
   registerOp(usagesConfirm, {
-    sql: `SELECT app.confirm_material_usage_lot($1::uuid, $2::numeric, $3::uuid)::text AS status`,
-    params: (i) => [i.usageId, i.qtyBase ?? null, i.batchId ?? null],
+    sql: `SELECT app.confirm_material_usage_lot($1::uuid, $2::numeric, $3::uuid, $4::boolean)::text AS status`,
+    params: (i) => [i.usageId, i.qtyBase ?? null, i.batchId ?? null, i.batchId === undefined],
     guard: { permission: 'production.confirm' },
     map: (rows) => ({ status: str(rows[0]?.status) }),
   }),
   registerOp(usagesLots, {
-    sql: `SELECT batch_id::text AS batch_id, batch_number, expiry_date::text AS expiry_date, out_qty::text AS out_qty
+    sql: `SELECT batch_id::text AS batch_id, batch_number, expiry_date::text AS expiry_date, out_qty::text AS out_qty,
+                 stock_qty::text AS stock_qty
             FROM app.run_usage_lots($1::uuid, $2::uuid)`,
     params: (i) => [i.runId, i.itemId],
     guard: { permission: 'production.confirm' },
     map: (rows) =>
-      rows.map((r) => ({ batchId: str(r.batch_id), batchNumber: str(r.batch_number), expiryDate: strOrNull(r.expiry_date), outQtyBase: str(r.out_qty) })),
+      rows.map((r) => ({
+        batchId: str(r.batch_id),
+        batchNumber: str(r.batch_number),
+        expiryDate: strOrNull(r.expiry_date),
+        outQtyBase: str(r.out_qty),
+        stockQtyBase: str(r.stock_qty),
+      })),
   }),
   registerOp(usagesAdd, {
     // one app.* call (registry rule): SELECT * gives usage_id / usage_status

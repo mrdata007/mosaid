@@ -341,7 +341,7 @@ export const RunRow = z.strictObject({
 
 /**
  * Filters: status values OR-ed; AND abnormal, needs_check. Search: product (contains), number (exact), project
- * (W2-E: the project's name contains the text; the project form's "Fabrication" button).
+ * (W2-E: the project's id, exact; the project form's "Fabrication" button).
  */
 export const runsList = defineOp({
   name: 'runs.list',

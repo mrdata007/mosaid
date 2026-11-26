@@ -38,6 +38,7 @@ import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { formatMoney } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
@@ -258,7 +259,12 @@ export function useRun(id: string | null) {
 
 /** The line above the sheet: an abnormal run first, else a run with something to check. */
 export function runBanner(r: Run): { tone: 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null {
-  if (r.status === 'cancelled') return { tone: 'warning', labelKey: k('banner.cancelled'), text: r.cancelReason ? tf('runs.banner.cancelledWhy', { reason: r.cancelReason }) : tf('runs.banner.cancelled') };
+  if (r.status === 'cancelled') {
+    const why = r.cancelReason ? tf('runs.banner.cancelledWhy', { reason: r.cancelReason }) : tf('runs.banner.cancelled');
+    // the time really worked stays in the project's labour (lead decision): said when the server sends the figure
+    const kept = r.labourCentimes ? ` ${tf('runs.banner.labourKept', { amount: formatMoney(r.labourCentimes) })}` : '';
+    return { tone: 'warning', labelKey: k('banner.cancelled'), text: why + kept };
+  }
   if (r.isAbnormal) return { tone: 'danger', labelKey: k('banner.abnormal'), text: r.abnormalReason ? tf('runs.banner.abnormalWhy', { reason: r.abnormalReason }) : tf('runs.banner.abnormal') };
   if (r.needsCheck && r.status === 'open') return { tone: 'warning', labelKey: k('banner.needsCheck') };
   return null;
@@ -457,6 +463,12 @@ export function closeInput(runId: string, goesToStock: boolean, qty: string, loc
   return out;
 }
 
+/** A finished-goods lot whose expiry is already past (Casablanca day): warned, not refused. */
+export function expiryPast(expiry: string, today: string = casablancaToday()): boolean {
+  return expiry !== '' && expiry < today;
+}
+const casablancaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
+
 export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
@@ -540,6 +552,11 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
                 {label(k('close.expiry'))}
               </label>
               <input id={expiryId} className="o-field__input" type="date" dir="ltr" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+              {expiryPast(expiry) && (
+                <p className="o-fab-dialog__hint" data-tone="warning" role="status">
+                  {label(k('close.expiryPast'))}
+                </p>
+              )}
               <p className="o-fab-dialog__hint">{label(k('close.lotHint'))}</p>
             </>
           )}
@@ -666,21 +683,43 @@ export function CancelRunDialog({ rec, onClose }: { rec: Run; onClose: () => voi
 
 // ---- the lot of a material line (W2-E) --------------------------------------------------------------------------
 
-/** One lot as the picker shows it: the quantity this run still has out first, else its expiry. */
-export function lotLabel(l: { batchNumber: string; expiryDate: string | null; outQtyBase: string }): string {
-  if (Number(l.outQtyBase) > 0) return tf('usages.lotOut', { lot: l.batchNumber, qty: qtyInput(l.outQtyBase) });
-  if (l.expiryDate) return tf('usages.lotExpiry', { lot: l.batchNumber, date: l.expiryDate.split('-').reverse().join('/') });
-  return l.batchNumber;
+/** One lot as the picker shows it: the quantity this run still has out, else the stock on hand; then its expiry. */
+export function lotLabel(l: { batchNumber: string; expiryDate: string | null; outQtyBase: string; stockQtyBase: string }): string {
+  const parts = [l.batchNumber];
+  if (Number(l.outQtyBase) > 0) parts.push(tf('usages.lotOutShort', { qty: qtyInput(l.outQtyBase) }));
+  else if (Number(l.stockQtyBase) > 0) parts.push(tf('usages.lotStock', { qty: qtyInput(l.stockQtyBase) }));
+  if (l.expiryDate) parts.push(tf('usages.lotExpiryShort', { date: l.expiryDate.split('-').reverse().join('/') }));
+  return parts.join(' · ');
 }
 
 /**
  * The lot picker of a lot-tracked material line (usages.lots: the run's lots first). value '' = automatic (a used line:
  * FEFO; a returned line: the lot the run took it from); `required` leaves the automatic choice out.
  */
-export function LotSelect({ id, runId, itemId, direction, value, required, onChange }: { id: string; runId: string; itemId: string; direction: 'used' | 'returned'; value: string; required: boolean; onChange: (v: string) => void }) {
+export function LotSelect({
+  id,
+  runId,
+  itemId,
+  direction,
+  value,
+  required,
+  stored = null,
+  onChange,
+}: {
+  id: string;
+  runId: string;
+  itemId: string;
+  direction: 'used' | 'returned';
+  value: string;
+  required: boolean;
+  /** The lot already on the line (preselected by the caller); said under the picker. */
+  stored?: string | null;
+  onChange: (v: string) => void;
+}) {
   const label = useLabel();
   const lots = useOp(usagesLots, { runId, itemId });
   const rows = lots.data ?? [];
+  const storedLot = stored ? rows.find((l) => l.batchId === stored) : undefined;
   return (
     <>
       <label className="o-fab-dialog__label" htmlFor={id}>
@@ -695,6 +734,7 @@ export function LotSelect({ id, runId, itemId, direction, value, required, onCha
         ))}
       </select>
       {!lots.isPending && rows.length === 0 && <p className="o-fab-dialog__hint">{label('fabrication:usages.lotEmpty')}</p>}
+      {storedLot && <p className="o-fab-dialog__hint">{tf('usages.lotStored', { lot: storedLot.batchNumber })}</p>}
     </>
   );
 }
@@ -713,13 +753,25 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
   const items = useOp(itemsList, {});
   const units = useOp(unitsList, {});
   const faces = useOp(employeesFaces, {});
-  // made when the dialog opens: a lost answer sent again is the same line (usages.add replay)
-  const [eventId] = useState(() => crypto.randomUUID());
-  const [item, setItem] = useState('');
-  const [qty, setQty] = useState('');
-  const [direction, setDirection] = useState<'used' | 'returned'>('used');
-  const [employee, setEmployee] = useState('');
-  const [lot, setLot] = useState('');
+  // a lost answer sent again is the same line (usages.add replay); any change of a field makes a new id (the
+  // server refuses the same id with other content)
+  const [eventId, setEventId] = useState(() => crypto.randomUUID());
+  const [item, setItemRaw] = useState('');
+  const [qty, setQtyRaw] = useState('');
+  const [direction, setDirectionRaw] = useState<'used' | 'returned'>('used');
+  const [employee, setEmployeeRaw] = useState('');
+  const [lot, setLotRaw] = useState('');
+  const changed =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      set(v);
+      setEventId(crypto.randomUUID());
+    };
+  const setItem = changed(setItemRaw);
+  const setQty = changed(setQtyRaw);
+  const setDirection = changed(setDirectionRaw);
+  const setEmployee = changed(setEmployeeRaw);
+  const setLot = changed(setLotRaw);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const active = (items.data ?? []).filter((i) => i.active).sort((a, b) => a.code.localeCompare(b.code, 'fr'));

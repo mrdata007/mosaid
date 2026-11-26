@@ -121,7 +121,8 @@
       "abnormalWhy": "Ordre marqué anormal : {{reason}}",
       "needsCheck": "Des temps ou des consommations de cet ordre attendent une vérification avant la clôture.",
       "cancelled": "Ordre annulé.",
-      "cancelledWhy": "Ordre annulé : {{reason}}"
+      "cancelledWhy": "Ordre annulé : {{reason}}",
+      "labourKept": "Le temps passé reste compté sur le projet : {{amount}}."
     },
     "close": {
       "title": "Clôturer l'ordre de fabrication",
@@ -136,7 +137,8 @@
       "lot": "Numéro de lot",
       "lotHint": "Article suivi par lot : les produits finis entrent dans ce lot (créé s'il n'existe pas encore).",
       "expiry": "Date de péremption (facultatif)",
-      "lotRequired": "Indiquez le numéro de lot des produits finis."
+      "lotRequired": "Indiquez le numéro de lot des produits finis.",
+      "expiryPast": "Cette date de péremption est déjà passée : vérifiez-la (la clôture reste possible)."
     },
     "abnormal": {
       "markTitle": "Marquer l'ordre anormal",
@@ -279,10 +281,12 @@
     "lotAuto": "Automatique (le lot qui périme le premier)",
     "lotAutoReturn": "Le lot sorti pour cet ordre",
     "lotPick": "Choisissez le lot",
-    "lotOut": "{{lot}} · sorti pour cet ordre : {{qty}}",
-    "lotExpiry": "{{lot}} · péremption {{date}}",
     "lotRequired": "Choisissez le lot.",
-    "lotEmpty": "Cet article n'a encore aucun lot."
+    "lotEmpty": "Cet article n'a encore aucun lot.",
+    "lotOutShort": "sorti pour cet ordre : {{qty}}",
+    "lotStock": "en stock : {{qty}}",
+    "lotExpiryShort": "péremption {{date}}",
+    "lotStored": "Lot indiqué sur la ligne : {{lot}}"
   },
   "products": {
     "nameLabel": "Nom du produit",

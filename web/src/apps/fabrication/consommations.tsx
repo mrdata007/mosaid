@@ -36,11 +36,15 @@ export function reasonText(reason: string | null): string {
   return KNOWN_REASONS.includes(reason) ? tf(`usages.reasons.${reason}`) : reason;
 }
 
-/** usages.confirm input: the quantity only when the office changed it (null = the proposed one); the lot when picked. */
-export function confirmInput(u: Pick<Usage, 'id' | 'proposedQtyBase'>, typed: string, batchId: string | null = null) {
+/**
+ * usages.confirm input: the quantity only when the office changed it (null = the proposed one). The lot of a
+ * lot-tracked item is always said: the one picked, or null = "Automatique" (the lot stored on the line is cleared);
+ * nothing for an item without lots (undefined).
+ */
+export function confirmInput(u: Pick<Usage, 'id' | 'proposedQtyBase'>, typed: string, lot?: string) {
   const q = parseQty(typed);
   const changed = q !== null && q !== Number(u.proposedQtyBase);
-  return { usageId: u.id, qtyBase: changed ? q : null, ...(batchId ? { batchId } : {}) };
+  return { usageId: u.id, qtyBase: changed ? q : null, ...(lot === undefined ? {} : { batchId: lot || null }) };
 }
 
 function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usage; item: string; unit: string; tracksLots: boolean; onClose: () => void }) {
@@ -51,7 +55,8 @@ function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usag
   const fid = useId();
   const lotId = useId();
   const [qty, setQty] = useState(() => qtyInput(usage.proposedQtyBase));
-  const [lot, setLot] = useState('');
+  // the lot already on the line is preselected (PR #65 review)
+  const [lot, setLot] = useState(() => usage.batchId ?? '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const lotRequired = tracksLots && usage.checkReason === 'batch_required';
@@ -64,7 +69,7 @@ function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usag
     setBusy(true);
     setMessage(null);
     try {
-      const out = await client.callOp(usagesConfirm, confirmInput(usage, qty, tracksLots && lot ? lot : null));
+      const out = await client.callOp(usagesConfirm, confirmInput(usage, qty, tracksLots ? lot : undefined));
       await queryClient.invalidateQueries();
       toast.success(label(out.status === 'confirmed' ? k('confirmed') : k('sentToCheck')));
       onClose();
@@ -90,7 +95,7 @@ function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usag
           {tf('usages.qtyIn', { unit })}
         </label>
         <input id={fid} className="o-field__input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
-        {tracksLots && <LotSelect id={lotId} runId={usage.runId} itemId={usage.itemId} direction={usage.direction} value={lot} required={lotRequired} onChange={setLot} />}
+        {tracksLots && <LotSelect id={lotId} runId={usage.runId} itemId={usage.itemId} direction={usage.direction} value={lot} required={lotRequired} stored={usage.batchId} onChange={setLot} />}
       </div>
       {message && (
         <p className="o-fab-dialog__error" role="alert">

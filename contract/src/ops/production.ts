@@ -132,6 +132,8 @@ export const usagesToConfirm = defineOp({
       /** The item's base unit (proposedQtyBase is in it). */
       unitCode: z.string(),
       locationName: z.string(),
+      /** W2-E: the lot already on the line (set on the draft or by an earlier choice); null = none. */
+      batchId: Id.nullable(),
     }),
   ),
 });
@@ -156,9 +158,10 @@ export const usagesPropose = defineOp({
 
 /**
  * production.confirm. batchId (W2-E, 0681): the lot the material comes out of / goes back into (any
- * lot of the line's item; none for an item without lots -> invalid_event). Without it a 'used' line
- * is split FEFO and a 'returned' line goes back into the one lot the run still has out; when that is
- * not clear the answer is needs_check / batch_required and the office picks the lot.
+ * lot of the line's item; a lot for an item without lots -> invalid_event). Absent = the lot already
+ * on the line, if any; null = automatic (the stored lot is cleared): a 'used' line is split FEFO and a
+ * 'returned' line goes back into the one lot the run still has out; when that is not clear the answer
+ * is needs_check / batch_required and the office picks the lot.
  */
 export const usagesConfirm = defineOp({
   name: 'usages.confirm',
@@ -167,13 +170,14 @@ export const usagesConfirm = defineOp({
 });
 
 /**
- * W2-E (0681). production.confirm. The lots of one item for the office's picker: the lots this run
- * still has out first (outQtyBase = net taken by the run, '0.000' for the others), then FEFO. At most 100.
+ * W2-E (0681). production.confirm. The lots of one item for the office's picker: the current lots first, every
+ * one of them (still out on this run: outQtyBase = net taken by the run; or with stock anywhere: stockQtyBase),
+ * the run's own first, then FEFO; then the other lots, FEFO, at most 100.
  */
 export const usagesLots = defineOp({
   name: 'usages.lots',
   input: z.strictObject({ runId: Id, itemId: Id }),
-  output: z.array(z.strictObject({ batchId: Id, batchNumber: z.string(), expiryDate: IsoDate.nullable(), outQtyBase: Decimal })),
+  output: z.array(z.strictObject({ batchId: Id, batchNumber: z.string(), expiryDate: IsoDate.nullable(), outQtyBase: Decimal, stockQtyBase: Decimal })),
 });
 
 /**
@@ -181,7 +185,8 @@ export const usagesLots = defineOp({
  * item, the quantity in a unit, used / returned) and it is confirmed at once: status 'confirmed', or
  * 'needs_check' (short stock, expired lots only, a lot to pick: the line then waits on Consommations
  * à valider). locationId null -> the run's store, else the default warehouse. Replay-safe on
- * clientEventId (the same id -> the same line). Run not open -> run_closed.
+ * clientEventId: the same id and content -> the same line; other content -> invalid_event (send a new
+ * id when a field changes). Run not open -> run_closed.
  */
 export const usagesAdd = defineOp({
   name: 'usages.add',

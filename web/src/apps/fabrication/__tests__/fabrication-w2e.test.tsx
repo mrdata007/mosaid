@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { createQueryClient } from '../../../api/query';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -27,7 +27,7 @@ import { usedQtyText } from '../apercu';
 import { FABRICATION } from '../app';
 import { confirmInput, reasonText } from '../consommations';
 import { FAB_LOTS, FAB_RUNS, fabricationServer, lotId, usageId, workerId, type FabricationOptions } from '../fixtures';
-import { closeInput, lotLabel, minutesText, runBanner, runCode, runCreateInput, runDraft, runPlaces, usageRefusalText, type Run } from '../ordres';
+import { closeInput, expiryPast, lotLabel, minutesText, runBanner, runCode, runCreateInput, runDraft, runPlaces, usageRefusalText, type Run } from '../ordres';
 import { newProductInput } from '../produits';
 import { projectRunsPath, projectSmartButtons } from '../../projets/projects';
 
@@ -98,6 +98,11 @@ describe('W2-E pure rules', () => {
 
   it('a cancelled run says why; refusals of the new codes in plain words', () => {
     expect(runBanner(run('cancelled'))).toMatchObject({ tone: 'warning', text: 'Ordre annulé : Créé deux fois' });
+    // the labour kept on the project is said when the server sends it (costs.view)
+    expect(runBanner({ ...run('cancelled'), labourCentimes: 6000 })?.text).toMatch(/^Ordre annulé : Créé deux fois Le temps passé reste compté sur le projet : 60,00\s?DH\.$/);
+    expect(expiryPast('2026-01-01', '2026-11-26')).toBe(true);
+    expect(expiryPast('2026-11-26', '2026-11-26')).toBe(false);
+    expect(expiryPast('', '2026-11-26')).toBe(false);
     expect(runCode(new ApiFailure(409, 'run_has_usage'))).toBe('run_has_usage');
     expect(runCode(new ApiFailure(409, 'batch_expiry_conflict'))).toBe('batch_expiry_conflict');
     expect(runCode(new ApiFailure(409, 'run_closed'))).toBe('run_closed');
@@ -106,11 +111,12 @@ describe('W2-E pure rules', () => {
     expect(usageRefusalText(new ApiFailure(400, 'invalid_movement'))).not.toContain('production');
   });
 
-  it('lots: the run’s quantity out first, else the expiry; confirm sends the lot only when picked', () => {
-    expect(lotLabel(FAB_LOTS[0]!)).toBe('LOT-A · sorti pour cet ordre : 2');
-    expect(lotLabel({ batchNumber: 'L9', expiryDate: '2027-01-31', outQtyBase: '0.000' })).toBe('L9 · péremption 31/01/2027');
-    expect(lotLabel(FAB_LOTS[1]!)).toBe('LOT-B');
+  it('lots: the run’s quantity out, else the stock, then the expiry; a lot item always says its lot (Automatique = null)', () => {
+    expect(lotLabel(FAB_LOTS[0]!)).toBe('LOT-A · sorti pour cet ordre : 2 · péremption 31/01/2027');
+    expect(lotLabel({ batchNumber: 'L9', expiryDate: '2027-01-31', outQtyBase: '0.000', stockQtyBase: '0.000' })).toBe('L9 · péremption 31/01/2027');
+    expect(lotLabel(FAB_LOTS[1]!)).toBe('LOT-B · en stock : 4');
     expect(confirmInput({ id: 'u', proposedQtyBase: '1.000' }, '1', lotId(1))).toEqual({ usageId: 'u', qtyBase: null, batchId: lotId(1) });
+    expect(confirmInput({ id: 'u', proposedQtyBase: '1.000' }, '1', '')).toEqual({ usageId: 'u', qtyBase: null, batchId: null });
     expect(confirmInput({ id: 'u', proposedQtyBase: '1.000' }, '1')).toEqual({ usageId: 'u', qtyBase: null });
     expect(reasonText('batch_required')).toBe('Choisissez le lot dans lequel la matière revient.');
   });
@@ -130,11 +136,13 @@ describe('W2-E pure rules', () => {
   });
 
   it('FAB-07.4: the project form opens its runs in Fabrication (every state, search by project)', () => {
-    expect(projectRunsPath('Cuisine Cèdre')).toBe('/a/fabrication/ordres?f=&q=project%3ACuisine+C%C3%A8dre');
+    expect(projectRunsPath('00000000-0000-4000-8075-000000000001')).toBe('/a/fabrication/ordres?f=&q=project%3A00000000-0000-4000-8075-000000000001');
     const rec = { id: 'p', name: 'Cuisine Cèdre', sitePath: null, taskCount: 0, quoteCount: null, orderCount: null, invoiceCount: null, documentCount: 0 };
     const ids = (runCount: number | null) => projectSmartButtons({ ...rec, runCount } as never).map((b) => b.id);
     expect(ids(2)).toContain('runs');
-    expect(projectSmartButtons({ ...rec, runCount: 2 } as never).find((b) => b.id === 'runs')).toMatchObject({ count: 2, to: projectRunsPath('Cuisine Cèdre') });
+    const btn = projectSmartButtons({ ...rec, runCount: 2 } as never).find((b) => b.id === 'runs');
+    expect(btn).toMatchObject({ count: 2, to: projectRunsPath('p') });
+    expect(btn?.needs).toBeUndefined();
     expect(ids(0)).not.toContain('runs');
     expect(ids(null)).not.toContain('runs');
   });
@@ -243,7 +251,7 @@ describe('W2-E screens', () => {
     expect(calls(usagesConfirm.name)[0]!.input).toEqual({ usageId: usageId(1), qtyBase: null, batchId: lotId(1) });
   });
 
-  it('Consommations: a lot-tracked used line offers "Automatique"; no lot picked = no batchId', async () => {
+  it('Consommations: a lot-tracked used line offers "Automatique"; Automatique = batchId null', async () => {
     const { user, calls } = renderAt('/a/fabrication/consommations', { first: [lotItems] });
     const row = await screen.findByRole('row', { name: /IT-0104/ });
     await user.click(within(row).getByRole('button', { name: 'Valider' }));
@@ -252,7 +260,59 @@ describe('W2-E screens', () => {
     expect(within(lot).getByRole('option', { name: /Automatique/ })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
     await waitFor(() => expect(calls(usagesConfirm.name)).toHaveLength(1));
-    expect(calls(usagesConfirm.name)[0]!.input).toEqual({ usageId: usageId(1), qtyBase: null });
+    expect(calls(usagesConfirm.name)[0]!.input).toEqual({ usageId: usageId(1), qtyBase: null, batchId: null });
+  });
+
+  it('Consommations: the lot stored on the line is preselected and said; switching to Automatique clears it', async () => {
+    const { user, calls, fab } = renderAt('/a/fabrication/consommations', { first: [lotItems] });
+    fab.runs.get(FAB_RUNS.open)!.run.usages.find((x) => x.id === usageId(1))!.batchId = lotId(2);
+    const row = await screen.findByRole('row', { name: /IT-0104/ });
+    await user.click(within(row).getByRole('button', { name: 'Valider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Valider la consommation' });
+    const lot = await within(dialog).findByLabelText('Lot');
+    await waitFor(() => expect(lot).toHaveValue(lotId(2)));
+    expect(within(dialog).getByText('Lot indiqué sur la ligne : LOT-B')).toBeInTheDocument();
+    await user.selectOptions(lot, '');
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+    await waitFor(() => expect(calls(usagesConfirm.name)).toHaveLength(1));
+    expect(calls(usagesConfirm.name)[0]!.input).toEqual({ usageId: usageId(1), qtyBase: null, batchId: null });
+  });
+
+  async function openAddUsage(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Saisir une consommation' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Saisir une consommation' });
+    await waitFor(() => expect(within(dialog).getAllByRole('option', { name: /IT-0101/ }).length).toBeGreaterThan(0));
+    await user.selectOptions(within(dialog).getByLabelText('Composant'), invItemId(1));
+    const qty = within(dialog).getByLabelText(/^Quantité/);
+    await user.type(qty, '3');
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Hamid' })).toBeInTheDocument());
+    await user.selectOptions(within(dialog).getByLabelText('Employé'), workerId(2));
+    return { qty, save: within(dialog).getByRole('button', { name: 'Enregistrer' }) };
+  }
+  const eventIds = (calls: (n: string) => { input: unknown }[]) => calls(usagesAdd.name).map((c) => (c.input as OpInput<typeof usagesAdd>).clientEventId);
+
+  it('Saisir une consommation: a retry without change keeps the event id', async () => {
+    const { user, calls } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { first: [failure(usagesAdd, 400, 'invalid_quantity')] });
+    const { save } = await openAddUsage(user);
+    await user.click(save);
+    await waitFor(() => expect(calls(usagesAdd.name)).toHaveLength(1));
+    await user.click(save);
+    await waitFor(() => expect(calls(usagesAdd.name)).toHaveLength(2));
+    const ids = eventIds(calls);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  it('Saisir une consommation: a changed field makes a new event id', async () => {
+    const { user, calls } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { first: [failure(usagesAdd, 400, 'invalid_quantity')] });
+    const { qty, save } = await openAddUsage(user);
+    await user.click(save);
+    await waitFor(() => expect(calls(usagesAdd.name)).toHaveLength(1));
+    await user.type(qty, '5');
+    await user.click(save);
+    await waitFor(() => expect(calls(usagesAdd.name)).toHaveLength(2));
+    const ids = eventIds(calls);
+    expect(ids[1]).not.toBe(ids[0]);
+    expect((calls(usagesAdd.name)[1]!.input as OpInput<typeof usagesAdd>).qty).toBe(35);
   });
 
   it('Vue d’ensemble of a closed run: no "Annuler la consommation"', async () => {

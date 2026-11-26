@@ -566,7 +566,7 @@ export const INVENTORY_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'product' AND strpos(lower(p.name), lower($4::text)) > 0)
                     OR ($3::text = 'number' AND r.number::text = $4::text)
-                    OR ($3::text = 'project' AND strpos(lower(coalesce(pj.name, '')), lower($4::text)) > 0))
+                    OR ($3::text = 'project' AND r.project_id::text = $4::text))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'product' THEN r.product_id::text
                     ELSE r.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
