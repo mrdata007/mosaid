@@ -292,6 +292,10 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'chatter.thread',
   'checks.get',
   'checks.waiting',
+  // L2 verification (2026-11-26)
+  'checks.page',
+  'checks.count',
+  'checks.bulk_ids',
   'company.legal_get',
   'company_qualifications.list',
   'connectors.produced_items',
