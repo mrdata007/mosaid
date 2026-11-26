@@ -43,6 +43,7 @@ export const skippedTables = {
   ],
   'Audit, security, usage and operational history': [
     'audit_log',
+    'export_log',
     'client_events',
     'cgi_write_warnings',
     'company_plan_events',
