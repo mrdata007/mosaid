@@ -22,10 +22,10 @@ import { CANCELLED_MARK, PdfDocumentParams } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
-import { runOp, type SessionResolver } from '../executor.js';
+import { inTransaction, runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
-import type { FileStore } from '../files/store.js';
+import { publishThenRegister, type FileStore } from '../files/store.js';
 import { BORDEREAU_DRAFT_MARK, renderBordereau, type BordereauFigures, type BordereauGroup } from './bordereau.js';
 import { legalLines, renderPdf, type PdfDoc } from './render.js';
 
@@ -332,16 +332,18 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       // `fixed` above); quotes, delivery notes and draft invoices get a NEW row per render (random
       // id; their PDF carries the render time), bounded only by the daily file cap (quota_exceeded).
       // Pinned by api/test/plan-trial.test.ts.
-      const row = (await runOp(
-        exec,
-        ops.fileRegister,
-        token,
-        { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 },
-        { allowWriteWhenReadOnly: true },
-      )) as {
-        companyId: string;
-      };
-      await staged.commit(row.companyId, fileId);
+      const session = await inTransaction(deps.pool, (conn) => deps.sessions(conn, token));
+      if (!session) throw new ApiError(401, 'no_session');
+      await publishThenRegister(deps.files, staged, session.companyId, fileId, async () =>
+        (await runOp(
+          exec,
+          ops.fileRegister,
+          token,
+          { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 },
+          { allowWriteWhenReadOnly: true },
+        )) as { companyId: string },
+      // invalid_event = the other request registered this same fixed PDF first: the blob is theirs now.
+      (e) => mapDbError(e)?.code === 'invalid_event');
     } catch (e) {
       await staged.discard();
       // Two people asking at once: the other one registered the same PDF first (0048: another

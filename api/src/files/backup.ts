@@ -41,12 +41,20 @@ export interface Manifest {
   files: ManifestFile[];
   /** File rows whose bytes were not on the disk (reported, never invented). */
   missing: string[];
+  /**
+   * File rows of registered TEST companies (app.test_companies) whose bytes were not on the disk:
+   * a warning only, they do not fail the backup. Absent in manifests made before this field.
+   */
+  missingTest?: string[];
 }
 export interface ExportResult {
   files: number;
   written: number;
   unchanged: number;
+  /** Missing on disk, real companies: the backup must fail (drive-backup exits 2). */
   missing: number;
+  /** Missing on disk, registered test companies: a warning. */
+  missingTest: number;
 }
 
 const sizeOf = async (p: string): Promise<number | null> => {
@@ -75,6 +83,9 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
   const keys = await db.query<{ id: string; company_id: string; wrapped_key: string; retired_at: string | null }>(
     'SELECT id::text AS id, company_id::text AS company_id, wrapped_key, retired_at::text AS retired_at FROM public.company_file_keys ORDER BY created_at, id',
   );
+  const testCompanies = new Set(
+    (await db.query<{ company_id: string }>('SELECT company_id::text AS company_id FROM app.test_companies')).map((r) => r.company_id),
+  );
   const rows = await db.query<{ id: string; company_id: string; kind: string; mime: string; bytes: number; sha256: string; enc: string; key_id: string | null }>(
     `SELECT id::text AS id, company_id::text AS company_id, kind, mime, bytes, sha256, enc, key_id::text AS key_id
        FROM public.files ORDER BY created_at, id`,
@@ -89,6 +100,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     keys: keys.map((k) => ({ id: k.id, companyId: k.company_id, wrappedKey: k.wrapped_key, retiredAt: k.retired_at })),
     files: [],
     missing: [],
+    missingTest: [],
   };
   let written = 0;
   let unchanged = 0;
@@ -97,7 +109,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     const from = join(src, r.company_id, r.id);
     const size = await sizeOf(from);
     if (size === null) {
-      manifest.missing.push(r.id);
+      (testCompanies.has(r.company_id) ? manifest.missingTest! : manifest.missing).push(r.id);
       continue;
     }
     await mkdir(join(out, 'files', r.company_id), { recursive: true, mode: 0o700 });
@@ -130,7 +142,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
   }
   await writeFile(join(out, 'manifest.json.partial'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
   await rename(join(out, 'manifest.json.partial'), join(out, 'manifest.json'));
-  return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length };
+  return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length, missingTest: manifest.missingTest!.length };
 }
 
 /** One file's plain bytes from a backup folder; Error('restore_mismatch') when its sha256 differs. */

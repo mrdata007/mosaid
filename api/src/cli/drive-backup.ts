@@ -36,6 +36,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     try {
       const r = await exportBackup(db, process.env.FILES_DIR ?? './data/files', arg('--out')!, master);
       console.log(`drive backup: ${r.files} files (${r.written} written, ${r.unchanged} unchanged), ${r.missing} missing on disk`);
+      if (r.missingTest > 0) console.log(`WARNING: ${r.missingTest} file row(s) of test companies have no blob on disk (listed as missingTest in the manifest); not a failure`);
       if (r.missing > 0) process.exitCode = 2;
     } finally {
       await db.close();

@@ -4,7 +4,8 @@
 #   1. Database: pg_dump (custom format) as erp_migrator, encrypted on the fly with age to the PUBLIC
 #      key AGE_RECIPIENT. The plain dump never touches a disk. Only Ali's private key opens it.
 #   2. Drive: `drive-backup export` (api/src/cli/drive-backup.ts) into /backup/drive. Files stay
-#      encrypted (master key); exit code 2 = files missing on disk -> counted as a failure.
+#      encrypted (master key); exit code 2 = files of REAL companies missing on disk -> counted as a failure
+#      (missing blobs of registered test companies are a warning only).
 #   3. Off the box: rclone copies both to BACKUP_REMOTE (any rclone remote: sftp, S3, WebDAV, ...;
 #      settings from RCLONE_CONFIG_* in the env file). No remote = failure (never silently local only).
 #   4. Retention: local dumps older than BACKUP_KEEP_LOCAL_DAYS, remote dumps older than
@@ -49,6 +50,8 @@ fi
 out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-backup.ts export --out "$DRIVE_DIR" 2>&1)"
 code=$?
 log "$out"
+# Missing blobs of TEST companies are only a warning (listed as missingTest in the manifest).
+if grep -q '^WARNING:' <<<"$out"; then log "warning: drive export found file rows of test companies without a blob on disk (not a failure)"; fi
 if [[ $code -eq 2 ]]; then fail "drive export: files missing on disk"
 elif [[ $code -ne 0 ]]; then fail "drive export (exit $code)"
 fi
