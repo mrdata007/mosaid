@@ -12,6 +12,10 @@
 --    the line total becomes round(quantity x unit cost) (half away from zero, numeric); it follows every
 --    later quantity change (NULL while the quantity is empty). 'estimated_cost_centimes' (a line total,
 --    e.g. price_from_estimate) clears the unit cost. Both keys at once -> invalid_event.
+--    A line total without a unit cost (an older row, a price from the estimate, a total typed as such) is
+--    the cost of the quantity it was set for: a later quantity change scales it in proportion
+--    (round(total x new quantity / old quantity), half away from zero, exact numeric), so 100,00 for 3
+--    becomes 200,00 for 6 (not 33,33 x 6 = 199,98). Emptying the quantity keeps the total as it is.
 -- 3. app._tender_line_write (0068 body + the column): only a cost change is still not a new bid revision.
 -- 4. app.tender_line_save: either cost key needs costs.view (forbidden_role, nothing written).
 -- 5. app.tender_lines_import (0068 body): the unit-cost key is refused (invalid_event): pasted lines and
@@ -36,6 +40,7 @@ CREATE OR REPLACE FUNCTION app._tender_line_apply(r public.tender_price_lines, p
     c uuid := app.current_company_id();
     v_qty numeric;
     v_total numeric;
+    v_old_qty numeric := r.quantity;
     a record;
   BEGIN
     PERFORM app._json_keys(p_fields, ARRAY['lot_id', 'kind', 'price_no', 'designation', 'unit', 'quantity', 'unit_price_centimes',
@@ -95,6 +100,17 @@ CREATE OR REPLACE FUNCTION app._tender_line_apply(r public.tender_price_lines, p
       IF r.estimated_unit_cost_centimes IS NULL THEN
         r.estimated_cost_centimes := NULL;
       END IF;
+    END IF;
+    -- A line total with no unit cost behind it follows a quantity change in proportion (the cost of the
+    -- quantity it was set for), unless this very call sets the cost.
+    IF r.estimated_unit_cost_centimes IS NULL AND r.estimated_cost_centimes IS NOT NULL
+       AND NOT (p_fields ? 'estimated_cost_centimes') AND NOT (p_fields ? 'estimated_unit_cost_centimes')
+       AND v_old_qty IS NOT NULL AND v_old_qty > 0 AND r.quantity IS NOT NULL AND r.quantity <> v_old_qty THEN
+      v_total := round(r.estimated_cost_centimes::numeric * r.quantity / v_old_qty);
+      IF v_total > 100000000000000 THEN
+        RAISE EXCEPTION 'invalid_amount';
+      END IF;
+      r.estimated_cost_centimes := v_total::bigint;
     END IF;
     -- BTP-009: a typed unit cost makes the line total, now and after every quantity change
     IF r.estimated_unit_cost_centimes IS NOT NULL THEN

@@ -9,7 +9,7 @@
 --                          (contracts.view) — snapshot bank
 --   company_qualification  snapshot qualification label — certificate number
 --   contract_terms         snapshot number — object
---   decompte_approved      contract number (contracts.view) — n° (snapshot number)
+--   decompte_approved      contract number — n° (snapshot number); NULL without contracts.view
 --   invoice                the snapshot customer's name (partners.view, as partnerName)
 -- 160 characters at most; NULL when nothing is known. The function is SECURITY DEFINER (0581), so every
 -- live read above is gated on the caller's own permission code. checks.waiting (api registry) computes
@@ -29,10 +29,10 @@ LANGUAGE sql STABLE SET search_path = app, public, pg_temp AS $$
       k.snapshot ->> 'bank')
     WHEN 'company_qualification' THEN concat_ws(' — ', k.snapshot ->> 'qualification_label', k.snapshot ->> 'certificate_no')
     WHEN 'contract_terms' THEN concat_ws(' — ', k.snapshot ->> 'number', k.snapshot ->> 'object')
-    WHEN 'decompte_approved' THEN concat_ws(' — ',
-      (SELECT c.number FROM public.decomptes d JOIN public.contracts c ON c.company_id = d.company_id AND c.id = d.contract_id
-        WHERE d.company_id = k.company_id AND d.id = k.subject_id AND app.has_permission('contracts.view')),
-      'n° ' || (k.snapshot ->> 'number'))
+    WHEN 'decompte_approved' THEN
+      (SELECT c.number || ' — n° ' || (k.snapshot ->> 'number')
+         FROM public.decomptes d JOIN public.contracts c ON c.company_id = d.company_id AND c.id = d.contract_id
+        WHERE d.company_id = k.company_id AND d.id = k.subject_id AND app.has_permission('contracts.view'))
     WHEN 'invoice' THEN
       (SELECT cu.name FROM public.customers cu
         WHERE cu.company_id = k.company_id AND cu.id::text = k.snapshot ->> 'customer_id' AND app.has_permission('partners.view'))

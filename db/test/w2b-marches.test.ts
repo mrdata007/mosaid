@@ -90,6 +90,23 @@ describe('0660 BTP-009: the bordereau cost is per unit', () => {
     expect(await costOf(T, L[1]!)).toEqual({ total: null, unit: null });
   });
 
+  it('S1 (review): a line total with no unit cost is the cost of its quantity: 100,00 for 3 -> 200,00 for 6; a call that sets the cost too is not scaled', async () => {
+    const L4 = await line(as(A, 'owner'), T, { designation: 'Ancienne', unit: 'U', quantity: 3, unit_price_centimes: 5000, vat_rate_bp: 2000, estimated_cost_centimes: 10000 });
+    await line(as(A, 'ventes'), T, { quantity: 6 }, L4);
+    expect(await costOf(T, L4)).toEqual({ total: '20000', unit: '3333' });
+    // 20 000 x 7 / 6 = 23 333,33 -> 23 333
+    await line(as(A, 'ventes'), T, { quantity: 7 }, L4);
+    expect(await costOf(T, L4)).toEqual({ total: '23333', unit: '3333' });
+    await line(as(A, 'owner'), T, { quantity: 3, estimated_cost_centimes: 10000 }, L4);
+    expect(await costOf(T, L4)).toEqual({ total: '10000', unit: '3333' });
+    // emptying the quantity keeps the total; it is not scaled back from nothing
+    await line(as(A, 'ventes'), T, { quantity: null }, L4);
+    expect(await costOf(T, L4)).toEqual({ total: '10000', unit: null });
+    await line(as(A, 'ventes'), T, { quantity: 4 }, L4);
+    expect(await costOf(T, L4)).toEqual({ total: '10000', unit: '2500' });
+    await val(as(A, 'owner'), 'SELECT app.tender_line_delete($1) IS NULL AS v', [L4]);
+  });
+
   it('refusals: both keys -> invalid_event; ventes -> forbidden_role; a section with a unit cost -> invalid_event; import with a unit cost -> invalid_event; too big -> invalid_amount', async () => {
     await expect(line(as(A, 'owner'), T, { estimated_unit_cost_centimes: 1, estimated_cost_centimes: 1 }, L[2]!)).rejects.toThrow('invalid_event');
     await expect(line(as(A, 'ventes'), T, { estimated_unit_cost_centimes: 1 }, L[2]!)).rejects.toThrow('forbidden_role');
