@@ -25,6 +25,7 @@ export const inventory: Record<string, Column[]> = {
     column('value', 'Valeur du stock', 'قيمة المخزون', 'money', 'valueCentimes', ['stock_value.view']),
     column('qty', 'En stock', 'في المخزون', 'qty', 'qtyBase'),
     column('usable', 'Disponible', 'متاح', 'qty', 'usableQtyBase'),
+    column('damaged', 'Au rebut', 'في الإتلاف', 'qty', value.damaged),
     column('unit', 'Unité', 'الوحدة', 'code', 'unitCode'),
     column('min', 'Quantité minimale', 'الكمية الدنيا', 'qty', 'minQtyBase'),
     column('price', 'Prix de vente', 'سعر البيع', 'money', 'salePriceCentimes', ['sale_prices.view']),

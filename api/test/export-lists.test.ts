@@ -23,3 +23,12 @@ it('the executor’s internal export page covers exactly the lists with column d
   const { EXPORT_PAGED_OPS } = await import('../src/executor.js');
   expect([...EXPORT_PAGED_OPS].sort()).toEqual([...lists.keys()].sort());
 });
+
+it('stock.items damaged = all minus usable, exact to the thousandth', async () => {
+  const { damaged } = await import('../src/export/lists/values.js');
+  expect(damaged({ qtyBase: '12.500', usableQtyBase: '10.125' })).toBe('2.375');
+  expect(damaged({ qtyBase: '0.001', usableQtyBase: '0' })).toBe('0.001');
+  expect(damaged({ qtyBase: '99999999999.999', usableQtyBase: '0.001' })).toBe('99999999999.998');
+  expect(damaged({ qtyBase: '-1.5', usableQtyBase: '-2' })).toBe('0.500');
+  expect(damaged({ qtyBase: '3', usableQtyBase: '3' })).toBe('0.000');
+});
