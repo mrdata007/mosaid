@@ -172,11 +172,11 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
           </label>
           <label className="o-bank-entry__field">
             <span className="o-bank-entry__label">{t('opening')}</span>
-            <input className="o-field__input" name="opening" inputMode="decimal" required placeholder="123 500,00" aria-invalid={headerIssues.includes('opening') || undefined} />
+            <input className="o-field__input" name="opening" inputMode="decimal" required aria-invalid={headerIssues.includes('opening') || undefined} />
           </label>
           <label className="o-bank-entry__field">
             <span className="o-bank-entry__label">{t('closing')}</span>
-            <input className="o-field__input" name="closing" inputMode="decimal" required placeholder="125 000,00" aria-invalid={headerIssues.includes('closing') || undefined} />
+            <input className="o-field__input" name="closing" inputMode="decimal" required aria-invalid={headerIssues.includes('closing') || undefined} />
           </label>
         </div>
         <label className="o-bank-entry__picker">
