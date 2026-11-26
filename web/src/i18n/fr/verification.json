@@ -6,7 +6,8 @@
   },
   "systray": {
     "label_one": "{{count}} vérification en attente",
-    "label_other": "{{count}} vérifications en attente"
+    "label_other": "{{count}} vérifications en attente",
+    "short": "À vérifier"
   },
   "waiting": {
     "partnerHidden": "Nom du contact indisponible",
@@ -30,7 +31,16 @@
       "over3": "Plus de 3 jours",
       "over7": "Plus de 7 jours"
     },
-    "clear": "Effacer les filtres"
+    "clear": "Effacer les filtres",
+    "search": "Rechercher un contact ou une référence fournisseur",
+    "allDecisions": "Toutes les décisions",
+    "from": "Du",
+    "to": "Au",
+    "asc": "Plus anciennes",
+    "desc": "Plus récentes",
+    "show": "Afficher les résultats",
+    "first": "Revenir à la première page",
+    "selectedPerson": "Personne sélectionnée"
   },
   "col": {
     "type": "Type",
@@ -68,8 +78,8 @@
     "superseded": "Remplacée"
   },
   "review": {
-    "requested": "Demandé par {{name}} le {{date}}",
-    "decided": "Décidé par {{name}} le {{date}}",
+    "requested": "Demandé par <person>{{name}}</person> le <when>{{date}}</when>",
+    "decided": "Décidé par <person>{{name}}</person> le <when>{{date}}</when>",
     "approve": "Approuver",
     "reject": "Refuser",
     "approved": "Vérification approuvée.",
@@ -78,8 +88,8 @@
     "retry": "Réessayer",
     "back": "Retour à la liste",
     "notFound": "Cette demande n'existe pas ou n'est plus visible.",
-    "selfApproved": "Auto-approuvé : la personne qui a demandé la vérification l'a validée elle-même ({{name}}).",
-    "selfApprovedBill": "Auto-approuvé · sans pièce scannée ({{name}}).",
+    "selfApproved": "Auto-approuvé : la personne qui a demandé la vérification l'a validée elle-même (<person>{{name}}</person>).",
+    "selfApprovedBill": "Auto-approuvé · sans pièce scannée (<person>{{name}}</person>).",
     "unknownTitle": "Type non pris en charge",
     "unknownBody": "Ce type de vérification ({{type}}) n'est pas encore pris en charge par cette version de l'application. Rien ne peut être décidé ici pour l'instant.",
     "notReadable": "Ces informations ne sont pas encore lisibles dans cet écran : rien ne peut être décidé ici pour l'instant.",
@@ -181,9 +191,9 @@
   },
   "history": {
     "title": "Historique",
-    "help": "Les décisions prises depuis cet onglet. L'historique complet n'est pas encore disponible.",
     "self": "Auto-approuvé",
-    "empty": "Aucune décision pour l'instant."
+    "empty": "Aucune décision pour l'instant.",
+    "batch": "Décidé dans un lot de {{n}}"
   },
   "marches": {
     "tenderHelp": "Relisez le dossier à gauche et le bordereau à droite (prix hors taxes ; TVA calculée par le serveur sur le total de chaque lot). Aucun coût n'est montré.",
@@ -234,5 +244,39 @@
     "cumPenalty": "Pénalités (cumul)",
     "cumNet": "Net cumulé",
     "periodNet": "Net de la période"
+  },
+  "deletedUser": "Utilisateur supprimé",
+  "bulk": {
+    "byType": "{{type}} · {{n}}",
+    "completed": "{{n}} / {{total}}",
+    "selection": "Sélection",
+    "thisPage": "Sélectionner cette page",
+    "individual": "À vérifier individuellement",
+    "pick": "Sélectionner {{name}}",
+    "matching": "Sélectionner les {{n}} fiches correspondantes",
+    "selected_one": "{{count}} fiche sélectionnée",
+    "selected_other": "{{count}} fiches sélectionnées",
+    "clear": "Désélectionner",
+    "approve": "Approuver la sélection",
+    "reject": "Refuser la sélection",
+    "confirm": "Confirmer",
+    "stop": "Arrêter",
+    "result": "Résultat de la sélection",
+    "progress": "Traitement des fiches",
+    "approved": "{{n}} approuvées",
+    "rejected": "{{n}} refusées",
+    "skipped": "{{n}} ignorées",
+    "remaining": "{{n}} fiches restent à traiter.",
+    "interrupted": "Le traitement a été interrompu. Réessayez pour retrouver le résultat du lot.",
+    "selectionError": "La sélection a échoué. Réessayez.",
+    "back": "Retour à la liste",
+    "card": "{{type}} · n° {{n}}",
+    "outcomes": {
+      "stale": "Modifiée depuis son affichage",
+      "already_decided": "Déjà décidée",
+      "forbidden_role": "Vous avez demandé cette vérification",
+      "not_found": "Fiche introuvable",
+      "not_bulk": "À vérifier individuellement"
+    }
   }
 }
