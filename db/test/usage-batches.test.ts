@@ -276,12 +276,15 @@ describe('FEFO split on confirm, then reversal (one scenario, in order)', () => 
 });
 
 describe('FEFO details', () => {
-  it('a returned line of a batch-tracked item without a batch is still refused (invalid_movement): FEFO is for use only', async () => {
+  // W2-E (0681, FAB-01): no longer refused with invalid_movement. FEFO is still for use only; a return goes back into
+  // the lot the run took it from, and when the run took none the line waits for the office to pick the lot.
+  it('a returned line of a batch-tracked item without a batch, the run having taken none: needs_check / batch_required, nothing posted', async () => {
     const s = await fresh();
     const v = await seedVarnish(s);
     const run = await newRun(s);
     const u = await propose(s, run, v.item, '1', 'returned');
-    await expect(confirm(s.as('office'), u)).rejects.toThrow('invalid_movement');
+    expect(await confirm(s.as('office'), u)).toBe('needs_check');
+    expect((await usageRow(u)).reason).toBe('batch_required');
     expect(await moves(u)).toEqual([]);
   });
 

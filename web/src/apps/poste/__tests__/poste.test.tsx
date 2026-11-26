@@ -151,6 +151,16 @@ describe('the worker day', () => {
     expect(ops().filter((n) => !SHELL.includes(n) && !SHOP_SAFE.includes(n))).toEqual([]);
   });
 
+  it('W2-E (FAB-07.1): a run made for a store sends that store with the material line', async () => {
+    const store = '00000000-0000-4000-8060-000000000003';
+    const { user, calls } = renderAt(`${BASE}?w=${ME.id}&run=${PS_RUNS.tente6}&m=1`, { server: { store } });
+    await user.click(within(await screen.findByRole('list', { name: 'Matières' })).getByRole('button', { name: 'Vis autoperceuse 4,8 × 19' }));
+    await user.click(screen.getByRole('button', { name: '2' }));
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(calls('usages.propose')).toHaveLength(1));
+    expect(calls('usages.propose')[0]!.input).toMatchObject({ runId: PS_RUNS.tente6, qty: 2, direction: 'used', locationId: store });
+  });
+
   it('the run screen: who is on a step (faces), Commencer joins; Changer goes back to the faces', async () => {
     const { user, router } = renderAt(`${BASE}?w=${ME.id}&run=${PS_RUNS.tente3}`);
     expect(await screen.findByRole('heading', { name: 'Tente pliante 3 m × 3 m' })).toBeInTheDocument();
