@@ -1,11 +1,14 @@
 // The signed-in frame: the plan strip and the navbar on top, the routed page below, toasts, and a crash
 // guard per page. A blocked company (plan.status access = blocked) gets the lock page instead of the frame;
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
-import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
+import { mePermissions } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
 import { showStubs } from '../views/replica';
+import { opKey, useApiClient } from '../api/query';
 import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions, useShellConfig } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
@@ -101,9 +104,21 @@ function PlanGate() {
   );
 }
 
+/** L2: me.permissions starts with plan.status (same cache entry as PermissionsProvider), not after it. A blocked
+ * company may read it too (PLAN_BLOCKED_ALLOW), so nothing is refused. */
+function WarmPermissions() {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  useEffect(() => {
+    void queries.prefetchQuery({ queryKey: opKey(mePermissions, {}), queryFn: () => client.callOp(mePermissions, {}) });
+  }, [client, queries]);
+  return null;
+}
+
 export function Shell() {
   return (
     <ToastProvider>
+      <WarmPermissions />
       <PlanProvider>
         <PlanGate />
       </PlanProvider>

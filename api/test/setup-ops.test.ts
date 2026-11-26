@@ -497,6 +497,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customers.create': async () => ({ name: `Client ${uniq()}`, photoPath: fileRef(), legal: { city: 'Casablanca' } }),
   'customers.update': async () => ({ customerId: await newCustomer(), fields: { phone: '0522000000' } }),
   'checks.waiting': async () => ({}),
+  // L2 verification (2026-11-26)
+  'checks.page': async () => ({}),
+  'checks.count': async () => ({}),
+  'checks.bulk_ids': async () => ({}),
+  'checks.decide_many': async () => {
+    const c = await newCustomer();
+    const r = await t.asAdmin((q) => q<{ id: string; rev: number }>(`SELECT id::text AS id, subject_rev AS rev FROM text_checks WHERE subject_id = $1 AND status = 'waiting'`, [c]));
+    return { clientEventId: randomUUID(), approve: true, items: [{ checkId: r[0]!.id, expectedRev: r[0]!.rev }] };
+  },
   'checks.decide': async () => {
     const c = await newCustomer();
     const r = await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM text_checks WHERE subject_id = $1 AND status = 'waiting'`, [c]));
@@ -1418,6 +1427,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'price_lists.save': 'price_lists',
     'bank_deposits.save': 'bank_deposits',
     'delivery_returns.create': 'delivery_returns',
+    'checks.decide_many': 'text_check_batches',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

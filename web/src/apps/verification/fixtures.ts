@@ -5,12 +5,12 @@
 // (or proposed the bill) -> 403 forbidden_role unless the owner (then flagged selfApproved; 0076, 0080, 0100 F3). A
 // Marchés decision is passed to the Marchés server (the bid / caution approved there too). Times are fixed around
 // VERIF_NOW so the ages and baselines do not move.
-import { checksDecide, companyQualificationsList, contractsGet, customersGet, decomptesGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
+import { checksBulkIds, checksCount, checksDecideMany, checksPage, checksDecide, companyQualificationsList, contractsGet, customersGet, decomptesGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
 import { CONTRACT_CODES, contractsServer } from '../marches/contract-fixtures';
 import { lotId, marchesServer, qualificationId, ROLE_CODES, tenderId, type MarchesServer } from '../marches/fixtures';
-import { checksGetAny, checksWaitingAny, type CheckDetail, type WaitingRow } from './logic';
+import { ageDays, checksGetAny, checksWaitingAny, subjectOf, type CheckDetail, type WaitingRow } from './logic';
 
 /** "Now" of every fixture and e2e clock: 18/11/2026 10:00 (Casablanca = UTC+1). */
 export const VERIF_NOW = '2026-11-18T09:00:00Z';
@@ -135,6 +135,8 @@ const BILL_C: BillSpec = {
 };
 
 export interface VerificationOptions {
+  /** A queue of synthetic contact cards for paging and bulk decisions. */
+  contactCount?: number;
   /** The signed-in person is the company owner (may approve his own bill / worker, flagged selfApproved). */
   isOwner?: boolean;
   /** Only these checks are waiting (default: all of them but CK.decided). */
@@ -149,6 +151,8 @@ interface CheckState {
   detail: CheckDetail;
   asked: WaitingRow['bill'];
   note: string | null;
+  partnerName?: string;
+  batchSize?: number;
 }
 
 export function verificationServer(opts: VerificationOptions = {}) {
@@ -217,6 +221,16 @@ export function verificationServer(opts: VerificationOptions = {}) {
   put({ ...base(CK.decided, 'customer', SUBJECT.customer, PEOPLE.karim, 12), status: 'approved', decidedBy: PEOPLE.me.id, decidedByName: PEOPLE.me.name, decidedAt: at(11) });
   if (opts.only) for (const [k, c] of checks) if (c.detail.status === 'waiting' && !opts.only.includes(k)) checks.delete(k);
 
+  if (opts.contactCount !== undefined) {
+    checks.clear();
+    for (let n = 1; n <= opts.contactCount; n++) {
+      const checkId = '00000000-0000-4000-8000-' + String(n + 20000).padStart(12, '0');
+      const subjectId = '00000000-0000-4000-8000-' + String(n + 30000).padStart(12, '0');
+      const detail = base(checkId, n % 2 ? 'customer' : 'supplier', subjectId, PEOPLE.hassan, n % 10);
+      checks.set(checkId, { detail, asked: null, note: null, partnerName: 'Contact L2-' + String(n).padStart(4, '0') });
+    }
+  }
+
   const caller = PEOPLE.me;
   const ok = (data: unknown): Answer => ({ status: 200, body: { data } });
   const fail = (status: number, code: string): Answer => ({ status, body: { code } });
@@ -237,8 +251,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     if (!c) return fail(404, 'not_found');
     if (c.detail.status !== 'waiting') return fail(409, 'already_decided');
     const own = c.detail.requestedBy === caller.id || c.detail.bill?.proposedBy === caller.id;
-    const guarded = ['supplier_invoice', 'worker_identity', 'tender_bid', 'guarantee', 'company_qualification'].includes(c.detail.subjectType);
-    if (guarded && own && !opts.isOwner) return fail(403, 'forbidden_role');
+    if (own && !opts.isOwner) return fail(403, 'forbidden_role');
     // 0103: expectedRev given and the subject's live revision differs -> 409 stale, nothing written
     if (i.expectedRev !== undefined && i.expectedRev !== null) {
       const s = c.detail.subjectId;
@@ -302,10 +315,70 @@ export function verificationServer(opts: VerificationOptions = {}) {
     activityState: 'none' as const,
   };
 
+  type PageRow = OpOutput<typeof checksPage>['rows'][number];
+  const filtered = (i: OpInput<typeof checksBulkIds>): PageRow[] => {
+    const rows: PageRow[] = [];
+    for (const c of checks.values()) {
+      const d = c.detail;
+      if (d.status === 'superseded' || (d.status === 'waiting') !== (i.status !== 'decided')) continue;
+      const partnerName = c.partnerName ?? (d.subjectType === 'customer' ? partner.name : d.subjectType === 'supplier' ? 'Ciments Oriental' : null);
+      if (i.types && !i.types.some(type => type === d.subjectType || (type === 'unknown' && subjectOf(d.subjectType) === 'unknown'))) continue;
+      if ((i.requestedBy && i.requestedBy !== d.requestedBy) || (i.decidedBy && i.decidedBy !== d.decidedBy) || (i.decision && i.decision !== d.status)) continue;
+      if ((i.from && (d.decidedAt ?? '').slice(0,10) < i.from) || (i.to && (d.decidedAt ?? '').slice(0,10) > i.to)) continue;
+      const days = ageDays(d.requestedAt, new Date(VERIF_NOW));
+      if ((i.age === 'today' && days >= 1) || (i.age === 'over3' && days < 3) || (i.age === 'over7' && days < 7)) continue;
+      if (i.search && ![partnerName, c.asked?.supplierRef].some(x => x?.toLowerCase().includes(i.search!.toLowerCase()))) continue;
+      rows.push({ id: d.id, subjectId: d.subjectId, subjectRev: d.subjectRev, subjectType: d.subjectType, status: d.status,
+        requestedBy: d.requestedBy, requestedByName: d.requestedByName, requestedAt: d.requestedAt, decidedBy: d.decidedBy,
+        decidedByName: d.decidedByName, decidedAt: d.decidedAt, note: c.note, batchSize: c.batchSize ?? null, selfApproved: d.selfApproved, partnerName, bill: c.asked });
+    }
+    return rows.sort((a, b) => {
+      const order = (a.decidedAt ?? a.requestedAt).localeCompare(b.decidedAt ?? b.requestedAt);
+      return ((i.sort ?? (i.status === 'decided' ? 'desc' : 'asc')) === 'desc' ? -order : order) || a.id.localeCompare(b.id);
+    });
+  };
+  const page = (i: OpInput<typeof checksPage>): OpOutput<typeof checksPage> => {
+    const all = filtered(i);
+    const types = new Map<string, number>();
+    const people = (who: 'requestedBy' | 'decidedBy') => {
+      const facet = new Map<string, { id: string; name: string | null; count: number }>();
+      for (const row of all) {
+        const id = row[who];
+        if (id) facet.set(id, { id, name: row[who === 'requestedBy' ? 'requestedByName' : 'decidedByName'], count: 1 + (facet.get(id)?.count ?? 0) });
+      }
+      return [...facet.values()];
+    };
+    for (const r of all) types.set(r.subjectType, 1 + (types.get(r.subjectType) ?? 0));
+    return { total: all.length, rows: all.slice(i.offset ?? 0, (i.offset ?? 0) + (i.limit ?? 50)), facets: {
+      types: [...types].map(([type, count]) => ({ type, count })), requesters: people('requestedBy'), deciders: people('decidedBy'),
+    } };
+  };
+  const batches = new Map<string, OpOutput<typeof checksDecideMany>>();
+  const many = (i: OpInput<typeof checksDecideMany>): OpOutput<typeof checksDecideMany> => {
+    const prior = batches.get(i.clientEventId);
+    if (prior) return prior;
+    const out: OpOutput<typeof checksDecideMany> = { batchId: i.clientEventId, counts: { approved: 0, rejected: 0, skipped: 0 }, results: [] };
+    for (const item of i.items) {
+      const c = checks.get(item.checkId);
+      const reply = !c ? fail(404,'not_found') : !['customer','supplier'].includes(c.detail.subjectType) ? fail(400,'not_bulk') :
+        decide({ ...item, approve: i.approve, note: i.note });
+      const outcome = reply.status === 200 ? (i.approve ? 'approved' : 'rejected') : (reply.body as { code: 'stale' | 'not_found' | 'already_decided' | 'not_bulk' | 'forbidden_role' }).code;
+      if (reply.status === 200) c!.batchSize = i.items.length;
+      out.counts[outcome === 'approved' || outcome === 'rejected' ? outcome : 'skipped']++;
+      out.results.push({ checkId: item.checkId, outcome });
+    }
+    batches.set(i.clientEventId, out);
+    return out;
+  };
   const MARCHES_READS = [tendersGet.name, tenderLinesList.name, tenderRequirementsList.name, guaranteesGet.name, companyQualificationsList.name];
   const entries: FixtureEntry[] = [
     ...mp.entries.filter((e) => MARCHES_READS.includes(e.op.name)),
     ...(ks ? ks.entries.filter((e) => e.op.name === contractsGet.name || e.op.name === decomptesGet.name) : []),
+    fixture(checksPage, page),
+    fixture(checksCount, () => ({ waiting: [...checks.values()].filter(c => c.detail.status === 'waiting').length })),
+    fixture(checksBulkIds, i => filtered(i).filter(r => r.status === 'waiting' && ['customer','supplier'].includes(r.subjectType))
+      .slice(0,2000).map(r => ({ checkId: r.id, expectedRev: r.subjectRev }))),
+    fixture(checksDecideMany, many),
     fixture(checksWaitingAny, (input) => waiting(input.includePartnerName)),
     fixture(checksGetAny, (i) => checks.get(i.checkId)?.detail ?? null),
     { op: checksDecide, answer: decide },

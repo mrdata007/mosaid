@@ -4,11 +4,11 @@
 // server's self-approval refusal in French, an unknown subject type, the session history. W10b (M-MP-12): the tender
 // bid (file left, lines right, server foot, no cost) approved / rejected, the caution (own request refused; the owner).
 import { expect, test, type Page } from './settled';
-import { mePermissions } from '@erp/contract';
-import { fixture } from '../src/api/transport';
+import { checksDecideMany, mePermissions } from '@erp/contract';
+import { failure, fixture } from '../src/api/transport';
 import { demoFixtures } from '../src/apps/fixtures';
 import { CK, FACE_FILE, VERIF_NOW, verificationServer, type VerificationOptions } from '../src/apps/verification/fixtures';
-import { mockApi, type SeenRequest } from './mock-api';
+import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 const CHECKER = ['text.check', 'partners.view', 'sales.view', 'employees.view'];
 /** A 2 x 2 grey PNG (invented): the worker's face as the file route would send it. */
@@ -49,7 +49,7 @@ test('identifies the customer in the queue and the open review in both languages
 });
 
 test.describe('M-CH-01 À vérifier', () => {
-  test('the tile opens the waiting list, oldest first; the systray counts them', async ({ page }) => {
+  test('the tile opens the waiting list, oldest first; the systray counts them', async ({ page, isMobile }) => {
     await open(page, '/');
     await expect(page.getByRole('link', { name: '12 vérifications en attente' })).toBeVisible();
     await page.getByRole('link', { name: 'Vérification', exact: true }).click();
@@ -57,10 +57,12 @@ test.describe('M-CH-01 À vérifier', () => {
     const rows = page.locator('.o-verif__list tbody tr');
     await expect(rows).toHaveCount(12);
     await expect(rows.first()).toContainText('Informations légales de la société');
-    await expect(page.getByText('12 demandes')).toBeVisible();
+    await expect(page.getByText('1-12 / 12')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('verification-list.png');
+    if (isMobile) await page.getByRole('button', { name: 'Filtres', exact: true }).click();
     await page.getByRole('combobox', { name: 'Type' }).selectOption('supplier_invoice');
+    if (isMobile) await page.getByRole('button', { name: 'Afficher les résultats' }).click();
     await expect(rows).toHaveCount(3);
     await expect(page).toHaveURL(/type=supplier_invoice/);
   });
@@ -79,13 +81,14 @@ test.describe('M-CH-02 bill without a file', () => {
     await page.getByRole('button', { name: 'Approuver' }).click();
     await expect(page.locator('.o-verif__state')).toContainText('Approuvée');
     expect(decides(seen)).toEqual([{ checkId: CK.bill, approve: true, note: null }]);
-    // the history lives in this tab's memory: go there through the menu (no reload)
+    // Both the earlier decision and this one survive a reload.
     if (isMobile) {
       await page.getByRole('button', { name: "Menus de l'application" }).click();
       await page.getByRole('menuitem', { name: 'Historique' }).click();
     } else await page.getByRole('link', { name: 'Historique', exact: true }).click();
-    await expect(page.locator('.o-verif__list tbody tr')).toHaveCount(1);
-    await expect(page.locator('.o-verif__list tbody tr')).toContainText('Approuvée');
+    await page.reload();
+    await expect(page.locator('.o-verif__list tbody tr')).toHaveCount(2);
+    await expect(page.locator('[data-check="' + CK.bill + '"]')).toContainText('Approuvée');
   });
 
   test('reject with a reason: required, then sent as the note', async ({ page }) => {
@@ -190,4 +193,66 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
     await page.getByRole('button', { name: 'Approuver' }).click();
     await expect(page.getByText(/Auto-approuvé : la personne qui a demandé la vérification/)).toBeVisible();
   });
+});
+
+for (const lang of ['fr', 'ar'] as const) {
+  test('L2 · 503 contacts, one PIN, persisted history · ' + lang, async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: isMobile ? 375 : 1440, height: isMobile ? 812 : 900 });
+    const server = verificationServer({ contactCount: 503 });
+    const seen = await mockApi(page, { first: [failure(checksDecideMany, 401, 'pin_required'), ...server.entries],
+      permissions: CHECKER, routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } } });
+    await page.goto('/a/verification/attente?lang=' + lang);
+    const rows = page.locator('[data-check]');
+    await expect(rows).toHaveCount(50);
+    await expect(page.locator('.o-pager__value')).toContainText('503');
+    const search = page.getByRole('searchbox');
+    await search.fill('L2-0503');
+    await expect(rows).toHaveCount(1);
+    if (isMobile) {
+      const clipped = await rows.first().locator('td:not(.o-verif__check)').evaluateAll(cells =>
+        cells.filter(cell => cell.textContent?.trim() && cell.scrollHeight > cell.clientHeight + 1).map(cell => cell.textContent));
+      expect(clipped).toEqual([]);
+    }
+    await search.fill('');
+    await expect(rows).toHaveCount(50);
+    await page.getByRole('checkbox', { name: lang === 'fr' ? 'Sélectionner cette page' : 'تحديد هذه الصفحة' }).check();
+    const approve = page.getByRole('button', { name: lang === 'fr' ? 'Approuver la sélection' : 'الموافقة على المحدد' });
+    let releaseSelection!: () => void;
+    const selection = new Promise<void>(resolve => { releaseSelection = resolve; });
+    await page.route('**/v1/op/checks.bulk_ids', async route => { await selection; await route.fallback(); });
+    try {
+      await page.getByRole('button', { name: /503/ }).click();
+      await expect(approve).toBeDisabled();
+    } finally { releaseSelection(); }
+    await approve.click();
+    await page.getByRole('dialog').getByRole('button', { name: lang === 'fr' ? 'Confirmer' : 'تأكيد' }).click();
+    await page.locator('input[type=password]').fill('482913');
+    await page.locator('button[type=submit]').click();
+    await expect(page.getByText(lang === 'fr' ? '503 approuvées' : '503 تمت الموافقة عليها')).toBeVisible();
+    const attempts = seen.filter(x => x.path.endsWith('/checks.decide_many')).map(x => x.body as { clientEventId: string; items: unknown[] });
+    expect(attempts.map(x => x.items.length)).toEqual([100, 100, 100, 100, 100, 100, 3]);
+    expect(new Set(attempts.map(x => x.clientEventId)).size).toBe(6);
+    expect(seen.filter(x => x.path === '/v1/auth/step-up')).toHaveLength(1);
+    await page.goto('/a/verification/historique?lang=' + lang);
+    await page.reload();
+    await expect(rows).toHaveCount(50);
+    await expect(page.locator('.o-pager__value')).toContainText('503');
+    await expect(rows.first()).toContainText(/100|3/);
+    expect(await page.locator('body').innerText()).not.toMatch(/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/i);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
+
+test('L2 · all app links remain reachable with 503 waiting at 1440', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop app rail');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, '/a/verification/attente', { contactCount: 503 });
+  const counter = page.locator('.design-review a');
+  await expect(counter).toContainText('503');
+  const apps = page.locator('.design-destinations');
+  const last = apps.getByRole('link').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await expect(counter.getByText('503', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  expect((await counter.boundingBox())!.height).toBeLessThanOrEqual(44);
 });

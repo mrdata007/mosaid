@@ -1,7 +1,7 @@
 // Answers /v1/* inside Playwright from the same fixtures the unit tests use (each parsed by the op's
 // output schema, so they cannot drift from the contract). No API, no database, invented data only.
 import type { Page } from '@playwright/test';
-import { itemsList, mePermissions } from '@erp/contract';
+import { checksBulkIds, checksCount, checksDecideMany, checksPage, itemsList, mePermissions } from '@erp/contract';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
@@ -13,6 +13,7 @@ import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
 import { ordersServer, ordersState, type DemoOrder } from '../src/apps/ventes/commandes.fixtures';
 import { invoicingServer, type InvoicingOptions } from '../src/apps/ventes/factures.fixtures';
 import { productsServer } from '../src/apps/ventes/produits.fixtures';
+import { verificationServer } from '../src/apps/verification/fixtures';
 import { aggregateFixture, calendarFixture, demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
 
 /** Quotes the form screens open in e2e: one per state (invented). */
@@ -70,6 +71,8 @@ export interface MockOptions {
   sales?: ReturnType<typeof salesServer>;
 }
 
+const L2_CHECK_OPS = [checksPage.name, checksCount.name, checksBulkIds.name, checksDecideMany.name];
+
 export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.drive)): FixtureEntry[] {
   const demo = demoFixtures({ plan: opts.plan, lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }).filter((f) => !(opts.permissions && f.op === mePermissions));
   // one in-memory set of orders for the orders and the invoicing servers (a draft moves the order's Facturé)
@@ -96,6 +99,9 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     ...drive.entries,
     // GW4: cheques / LCN portfolio, deposit slips, customer statement, late supplier bills
     ...portfolioServer(opts.portfolio).entries,
+    // L2 Vérification: paged queue, waiting count, bulk ids and bulk decisions (a fresh server per call, nothing waiting).
+    // A caller's own Vérification server in `first` keeps answering them (a second entry would take over after one call).
+    ...verificationServer({ contactCount: 0 }).entries.filter((e) => L2_CHECK_OPS.includes(e.op.name) && !opts.first?.some((f) => f.op.name === e.op.name)),
   ];
 }
 
