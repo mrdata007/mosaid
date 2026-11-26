@@ -1,6 +1,6 @@
 import {
   bankAccountant, bankConfirm, bankMarkPersonal, bankMatches, bankStatementGrid, bankStatementLines,
-  bankStatementProposals, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, parseCsv, parseMoney,
+  bankStatementProposals, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, parseMoney,
   statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,6 +16,8 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 
 import { BankAccountDialog } from './bank-accounts';
+import { parseStatementGrid, statementAmount, statementHeaderIssues, type GridIssue, type HeaderIssue } from './statement-grid';
+import './bank-statements.css';
 
 const separator = ' · ';
 const dateRange = ' – ';
@@ -55,11 +57,22 @@ function useBankWrite() {
   return { run, busy, error };
 }
 
+/** BTP-005: a refusal of bank_statements.grid in words (null = the generic error state). */
+export function statementSaveErrorKey(e: unknown): 'saveInvalid' | 'saveDuplicate' | 'saveAccount' | null {
+  if (!(e instanceof ApiFailure)) return null;
+  if (e.code === 'invalid_input' || e.code === 'bad_request' || e.code === 'invalid_event') return 'saveInvalid';
+  if (e.code === 'duplicate_document') return 'saveDuplicate';
+  if (e.code === 'not_found') return 'saveAccount';
+  return null;
+}
+
 function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: string; label: string }[]; onSaved: (id: string) => void; canManageAccounts: boolean }) {
   const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
   const client = useApiClient();
   const write = useBankWrite();
-  const [bad, setBad] = useState(false);
+  const [lineIssues, setLineIssues] = useState<GridIssue[]>([]);
+  const [headerIssues, setHeaderIssues] = useState<HeaderIssue[]>([]);
+  const [fileName, setFileName] = useState('');
   const { transport } = useSession();
   const [grid, setGrid] = useState('');
   const [fingerprint, setFingerprint] = useState<string>();
@@ -86,7 +99,8 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
       setGrid('sep=;\n' + result.rows.map(([date, label, amount, balance]) =>
         [date, '"' + label.replaceAll('"', '""') + '"', decimal(amount), decimal(balance)].join(';')).join('\n'));
       setFingerprint(result.fileSha256);
-      setBad(false);
+      setLineIssues([]);
+      setHeaderIssues([]);
     } catch (err) {
       setUploadError(err);
     } finally {
@@ -97,23 +111,22 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const get = (key: string) => String(form.get(key) ?? '');
-    const money = (value: string) => {
-      const parsed = parseMoney(value);
-      if (!parsed.ok) throw new Error('invalid_amount');
-      return String(parsed.centimes);
-    };
-    let input: Omit<OpInput<typeof bankStatementGrid>, 'clientEventId'>;
+    // BTP-005 / EPI-011: every line read here, each fault named with its line (nothing sent while one remains)
+    let grid: ReturnType<typeof parseStatementGrid>;
     try {
-      const rows = parseCsv(get('rows')).filter(row => row.some(Boolean)).map(row => {
-        if (row.length < 3 || row.length > 4) throw new Error('invalid_input');
-        return [row[0]!, row[1]!, money(row[2]!), row[3] ? money(row[3]) : null] as [string, string, string, string | null];
-      });
-      input = { fileSha256: fingerprint, accountId: get('account'), start: get('start'), end: get('end'), opening: money(get('opening')), closing: money(get('closing')), rows };
-      setBad(false);
+      grid = parseStatementGrid(get('rows'));
     } catch {
-      setBad(true);
-      return;
+      grid = { rows: [], issues: [{ line: 1, kind: 'columns', value: '' }] }; // an unclosed quote
     }
+    const header = { start: get('start'), end: get('end'), opening: get('opening'), closing: get('closing') };
+    const hIssues = statementHeaderIssues(header, grid.rows.length + grid.issues.length);
+    setLineIssues(grid.issues);
+    setHeaderIssues(hIssues);
+    if (grid.issues.length || hIssues.length) return;
+    const input: Omit<OpInput<typeof bankStatementGrid>, 'clientEventId'> = {
+      fileSha256: fingerprint, accountId: get('account'), start: header.start, end: header.end,
+      opening: String(statementAmount(header.opening)), closing: String(statementAmount(header.closing)), rows: grid.rows,
+    };
     await write.run(JSON.stringify(input), async clientEventId => {
       const saved = await client.callOp(bankStatementGrid, { ...input, clientEventId });
       setGrid('');
@@ -133,30 +146,77 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
           )}
         </div>
       )}
-      <form onSubmit={e => void submit(e)}>
-        <label>{t('account')} <select name="account" required value={accountValue} onChange={e => setSelectedAccount(e.target.value)}>
-          {accounts.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
-        </select></label>
-        {canManageAccounts && accounts.length > 0 && (
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => setAddingAccount(true)}>
-            {t('addAccount')}
-          </button>
-        )}
-        <label>{t('start')} <input name="start" type="date" required /></label>
-        <label>{t('end')} <input name="end" type="date" required /></label>
-        <label>{t('opening')} <input name="opening" inputMode="decimal" required /></label>
-        <label>{t('closing')} <input name="closing" inputMode="decimal" required /></label>
-        <label>{t('file')} <input type="file" accept=".csv,.xlsx" disabled={loading || write.busy}
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void preview(file); }} /></label>
+      {/* EPI-011: one field per block (label above its input), the file picker in French, the help above the box */}
+      <form className="o-bank-entry" noValidate onSubmit={e => void submit(e)}>
+        <div className="o-bank-entry__account">
+          <label className="o-bank-entry__field">
+            <span className="o-bank-entry__label">{t('account')}</span>
+            <select className="o-field__input" name="account" required value={accountValue} onChange={e => setSelectedAccount(e.target.value)}>
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+            </select>
+          </label>
+          {canManageAccounts && accounts.length > 0 && (
+            <button type="button" className="o-btn o-btn--secondary" onClick={() => setAddingAccount(true)}>
+              {t('addAccount')}
+            </button>
+          )}
+        </div>
+        <div className="o-bank-entry__row">
+          <label className="o-bank-entry__field">
+            <span className="o-bank-entry__label">{t('start')}</span>
+            <input className="o-field__input" name="start" type="date" required aria-invalid={headerIssues.includes('start') || headerIssues.includes('period') || undefined} />
+          </label>
+          <label className="o-bank-entry__field">
+            <span className="o-bank-entry__label">{t('end')}</span>
+            <input className="o-field__input" name="end" type="date" required aria-invalid={headerIssues.includes('end') || headerIssues.includes('period') || undefined} />
+          </label>
+          <label className="o-bank-entry__field">
+            <span className="o-bank-entry__label">{t('opening')}</span>
+            <input className="o-field__input" name="opening" inputMode="decimal" required placeholder="123 500,00" aria-invalid={headerIssues.includes('opening') || undefined} />
+          </label>
+          <label className="o-bank-entry__field">
+            <span className="o-bank-entry__label">{t('closing')}</span>
+            <input className="o-field__input" name="closing" inputMode="decimal" required placeholder="125 000,00" aria-invalid={headerIssues.includes('closing') || undefined} />
+          </label>
+        </div>
+        <label className="o-bank-entry__picker">
+          <span className="o-bank-entry__label">{t('file')}</span>
+          <input className="o-bank-entry__file-input" type="file" accept=".csv,.xlsx" disabled={loading || write.busy}
+            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
+          <span className="o-btn o-btn--secondary o-bank-entry__choose" aria-hidden="true">{t('chooseFile')}</span>
+          <span className="o-bank-entry__file-name">{loading ? t('reading') : fileName || t('noFile')}</span>
+        </label>
         {uploadError != null && <ErrorState error={uploadError} />}
-        <label>{t('grid')} <textarea name="rows" rows={5} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)} required /></label>
-        {bad && <p role="alert">{t('invalidGrid')}</p>}
-        {write.error != null && <ErrorState error={write.error} />}
-        <button className="o-btn o-btn--primary" disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
+        <label className="o-bank-entry__field o-bank-entry__grid">
+          <span className="o-bank-entry__label">{t('grid')}</span>
+          <span className="o-bank-entry__hint">{t('gridExample')}</span>
+          <textarea className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
+            aria-invalid={lineIssues.length > 0 || headerIssues.includes('empty') || undefined} />
+        </label>
+        {(headerIssues.length > 0 || lineIssues.length > 0) && (
+          <div role="alert" className="o-bank-entry__issues">
+            <p>{t('invalidGrid')}</p>
+            <ul>
+              {headerIssues.map(h => <li key={h}>{t(`header.${h}`)}</li>)}
+              {lineIssues.slice(0, 20).map((l, k) => <li key={k}>{t(`line.${l.kind}`, { line: l.line, value: l.value })}</li>)}
+              {lineIssues.length > 20 && <li>{t('moreIssues', { count: lineIssues.length - 20 })}</li>}
+            </ul>
+          </div>
+        )}
+        {write.error != null && <SaveError error={write.error} />}
+        <div className="o-bank-entry__actions">
+          <button className="o-btn o-btn--primary" disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
+        </div>
       </form>
     </details>
     {addingAccount && <BankAccountDialog onClose={() => setAddingAccount(false)} onSaved={(newId) => setSelectedAccount(newId)} />}
   </>;
+}
+
+function SaveError({ error }: { error: unknown }) {
+  const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
+  const key = statementSaveErrorKey(error);
+  return key ? <ErrorState error={error} message={t(key)} /> : <ErrorState error={error} />;
 }
 
 function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean }) {
