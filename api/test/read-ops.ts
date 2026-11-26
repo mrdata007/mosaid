@@ -118,6 +118,7 @@ export const READ_OPS = new Set([
   'supplier_returns.list',
   'supplier_returns.get',
   'supplier_returns.remaining',
+  'supplier_returns.credit_links',
   'receipts.get',
   'purchase_orders.remaining',
   // Inventaire + Fabrication reads

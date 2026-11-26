@@ -464,6 +464,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'supplier_returns.list',
   'supplier_returns.get',
   'supplier_returns.remaining',
+  'supplier_returns.credit_links',
   'receivables.aging',
   'receptions.list',
   'recovery.get',

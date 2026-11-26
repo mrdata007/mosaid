@@ -693,6 +693,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'supplier_returns.list': async () => ({}),
   'supplier_returns.get': async () => ({ returnId: randomUUID() }),
   'supplier_returns.remaining': async () => ({ receiptId: randomUUID() }),
+  'supplier_returns.credit_links': async () => ({ billId: randomUUID() }),
   'supplier_returns.create': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID(), lines: [{ receiptLineId: randomUUID(), qtyBase: 1 }] }),
   'supplier_returns.update': async () => ({ returnId: randomUUID(), lines: [{ receiptLineId: randomUUID(), qtyBase: 1 }] }),
   'supplier_returns.post': async () => ({ clientEventId: randomUUID(), returnId: randomUUID() }),
