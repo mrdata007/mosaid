@@ -132,12 +132,23 @@ export function useUnitCode(id: string | null): string {
 }
 /** A new document goes to the company's default depot (the database's choice): shown under this value. */
 export const DEFAULT_LOCATION = 'default';
-/** Every location the person may see (locations.list), plus the default depot under DEFAULT_LOCATION. */
+/** Every location the person may see (locations.list), each once. */
 export function useLocationOptions(): Option[] {
   const q = useOp(locationsList, {});
-  const all = q.data ?? [];
-  const def = all.find((l) => l.isDefault);
-  return [...all.map((l) => ({ value: l.id, label: l.name })), ...(def ? [{ value: DEFAULT_LOCATION, label: def.name }] : [])];
+  return (q.data ?? []).map((l) => ({ value: l.id, label: l.name }));
+}
+
+/**
+ * BUG-007 (retest 2026-11-26): the receipt's store, each place ONCE. While the draft still says DEFAULT_LOCATION
+ * (the database's default depot) that depot is offered under DEFAULT_LOCATION instead of its id; once a place is
+ * chosen, the depot is offered by its id like the others.
+ */
+export function receiptLocationOptions(all: readonly { id: string; name: string; isDefault: boolean }[], current: string): Option[] {
+  return all.map((l) => ({ value: l.isDefault && current === DEFAULT_LOCATION ? DEFAULT_LOCATION : l.id, label: l.name }));
+}
+function useReceiptLocationOptions(current: string): Option[] {
+  const q = useOp(locationsList, {});
+  return receiptLocationOptions(q.data ?? [], current);
 }
 
 // ---- form ------------------------------------------------------------------------------------------
@@ -456,7 +467,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
       get: (d, r) => (r === null || r.status === 'draft' ? d.location : (r.locationId ?? DEFAULT_LOCATION)),
       set: (d, v) => ({ ...d, location: typeof v === 'string' && v ? v : DEFAULT_LOCATION }),
       // the default depot is listed once (under its own id) as soon as the receipt exists; DEFAULT_LOCATION only stands for a new one
-      useOptions: (d) => useLocationOptions().filter((o) => o.value !== DEFAULT_LOCATION || d.location === DEFAULT_LOCATION),
+      useOptions: (d) => useReceiptLocationOptions(d.location),
       // editable on new and draft receipts (defaults to the active default warehouse); posted/cancelled are read-only
       readOnly: (r) => r !== null && r.status !== 'draft',
     } satisfies RF,

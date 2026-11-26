@@ -2,13 +2,15 @@
 // missing reasons, search by barcode), the sheet screen (each line saved at once, Valider with stale lines then
 // posted, one clientEventId kept until a definite answer), supplier returns (from a posted receipt, the cap, the
 // event), lots list, the stock list's Nouveau by right, the stock settings minimum.
-import { mePermissions, stockCountsPost, supplierReturnsCreate, supplierReturnsCreditLinks, supplierReturnsLinkCreditNote } from '@erp/contract';
+import { locationsList, mePermissions, stockTransfer, stockCountsPost, supplierReturnsCreate, supplierReturnsCreditLinks, supplierReturnsLinkCreditNote } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { createClient } from '../../../api/client';
+import { ApiFailure } from '../../../api/errors';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -26,6 +28,9 @@ import { CreditReturnLinksDialog, linkChanges } from '../credit-links.dialog';
 import { l3Server, type L3Options } from '../l3.fixtures';
 import { parseMinimum } from '../lots';
 import { srLines, srLinesInput } from '../retours-fournisseurs';
+import { DEFAULT_LOCATION, receiptLocationOptions } from '../receptions';
+import { availableValue, damagedQty } from '../stock';
+import { moveDraft, moveLocationOptions, saveMove, siteStoresAllowed } from '../transferts';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -264,5 +269,50 @@ describe('credit-note return links (lead decision d)', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(closed).toBe(true));
     expect(transport.calls.find((c) => c.name === 'supplier_returns.link_credit_note')!.input).toEqual({ billId: bill, links: [{ lineId: line, supplierReturnLineId: rl2 }] });
+  });
+});
+
+describe('retest 2026-11-26 bugs', () => {
+  const locs = [
+    { id: 'w', name: 'Entrepôt principal', kind: 'warehouse', active: true, isDefault: true },
+    { id: 's', name: 'Chantier 2026-0001', kind: 'site', active: true, isDefault: false },
+    { id: 'd', name: 'Rebut', kind: 'damaged', active: true, isDefault: false },
+  ];
+
+  it('BUG-003: Disponible and its value leave the scrap place out (10 received, 2 scrapped -> 8 / 3 200,00)', () => {
+    const row = { qtyBase: '10.000', usableQtyBase: '8.000', valueCentimes: 400000 };
+    expect(availableValue(row)).toBe(320000);
+    expect(damagedQty(row)).toBe('2.000');
+    expect(availableValue({ ...row, usableQtyBase: '10.000' })).toBe(400000);
+    expect(availableValue({ ...row, valueCentimes: null })).toBeNull();
+    expect(availableValue({ qtyBase: '0.000', usableQtyBase: '0.000', valueCentimes: 0 })).toBe(0);
+  });
+
+  it('BUG-007: the receipt store picker lists each place once', () => {
+    const fresh = receiptLocationOptions(locs, DEFAULT_LOCATION);
+    expect(fresh.map((o) => o.label)).toEqual(['Entrepôt principal', 'Chantier 2026-0001', 'Rebut']);
+    expect(fresh[0]!.value).toBe(DEFAULT_LOCATION);
+    const chosen = receiptLocationOptions(locs, 's');
+    expect(chosen.map((o) => o.value)).toEqual(['w', 's', 'd']);
+  });
+
+  it('BUG-004: site stores are offered only to who may move stock into them', () => {
+    expect(siteStoresAllowed(new Set(['stock.post', 'stock.view_movements']))).toBe(false);
+    expect(siteStoresAllowed(new Set(['stock.post', 'sites.view_all']))).toBe(true);
+    expect(siteStoresAllowed(new Set(['stock.post', 'sites.view']))).toBe(true);
+    expect(moveLocationOptions(locs, { includeDamaged: true, includeSites: false }).map((o) => o.value)).toEqual(['w', 'd']);
+    expect(moveLocationOptions(locs, { includeDamaged: false, includeSites: true }).map((o) => o.value)).toEqual(['w', 's']);
+  });
+
+  it('BUG-004: the site wall refusal is said as a refused right, never "not found"', async () => {
+    const transport = fixtureTransport([
+      failure(stockTransfer, 404, 'not_found'),
+      fixture(locationsList, locs.map((l) => ({ id: `00000000-0000-4000-8097-00000000000${l.id === 'w' ? 1 : l.id === 's' ? 2 : 3}`, kind: l.kind as 'warehouse', name: l.name, photoPath: null, isDefault: l.isDefault, active: true }))),
+    ]);
+    const client = createClient(transport);
+    const d = { ...moveDraft(), item: { value: '00000000-0000-4000-8097-000000000009', label: 'x' }, from: '00000000-0000-4000-8097-000000000001', to: '00000000-0000-4000-8097-000000000002', qty: '1' };
+    await expect(saveMove(client, d, false)).rejects.toMatchObject({ status: 403, code: 'forbidden_role' });
+    const toWarehouse = { ...d, to: '00000000-0000-4000-8097-000000000003' };
+    await expect(saveMove(client, toWarehouse, false)).rejects.toBeInstanceOf(ApiFailure);
   });
 });

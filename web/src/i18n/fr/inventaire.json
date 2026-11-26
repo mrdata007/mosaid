@@ -277,7 +277,8 @@
       "from": "Emplacement d'origine",
       "to": "Emplacement de destination",
       "batch": "Lot"
-    }
+    },
+    "siteNotAllowed": "Vous ne pouvez pas déplacer du stock vers ce chantier : il faut en être membre ou avoir le droit « voir tous les chantiers »."
   },
   "scrap": {
     "title": "Ordres de mise au rebut",
@@ -344,7 +345,8 @@
       "unit": "Unité",
       "min": "Quantité min",
       "max": "Quantité max",
-      "forecast": "Prévision"
+      "forecast": "Prévision",
+      "damaged": "Au rebut"
     },
     "filters": {
       "inStock": "Produits disponibles",
