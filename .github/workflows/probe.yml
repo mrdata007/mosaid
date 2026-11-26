@@ -1,0 +1,9 @@
+name: probe
+on:
+  push:
+    branches: [ci/selfhosted-probe]
+jobs:
+  hello:
+    runs-on: [self-hosted, mosaid-ci]
+    steps:
+      - run: echo "self-hosted works"; uname -a
