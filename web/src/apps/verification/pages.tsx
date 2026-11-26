@@ -187,5 +187,7 @@ function QueuePage({ history }: { history: boolean }) {
     </div>
   </div>;
 }
+/** The list's first read, for the shell's direct-link warm-up (shell/context.tsx). */
+export { pageInput };
 export function WaitingPage() { return <QueuePage key="waiting" history={false} />; }
 export function HistoryPage() { return <QueuePage key="decided" history />; }

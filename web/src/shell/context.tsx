@@ -1,10 +1,12 @@
 // What the shell needs from outside: the apps (registry), who may see what (me.permissions) and the
 // renderers of each view type (list in W7, kanban / calendar / … later). Tests inject their own.
-import { mePermissions, planLegacy, type OpOutput } from '@erp/contract';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { checksPage, mePermissions, planLegacy, type OpOutput } from '@erp/contract';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
-import { useOp } from '../api/query';
+import type { ApiFailure } from '../api/errors';
+import { opKey, useApiClient, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
 import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
@@ -57,9 +59,16 @@ export function codeCount(granted: ReadonlySet<string>): number {
 
 /** Loads me.permissions once; the shell renders only when it is known. Adds the plan tokens (plan.status tier). */
 export function PermissionsProvider({ children }: { children: ReactNode }) {
-  const q = useOp(mePermissions, {});
+  const client = useApiClient();
+  // The shell starts this read beside plan.status (Shell.tsx). A refusal it already got is shown, not asked again.
+  const q = useQuery<OpOutput<typeof mePermissions>, ApiFailure>({
+    queryKey: opKey(mePermissions, {}),
+    queryFn: () => client.callOp(mePermissions, {}),
+    retryOnMount: false,
+  });
   const tier = usePlan()?.tier;
   const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier)]), [q.data, tier]);
+  useWarmVerification(set.has('text.check'));
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   return (
@@ -68,6 +77,32 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       {children}
     </PermissionsContext.Provider>
   );
+}
+
+/** L2: a direct link to Vérification (queue or history) starts its first checks.page read as soon as the plan and
+ * text.check are known, in the cache entry the list itself reads (same input from the same URL); the screen's
+ * own chunk loads with it. */
+function useWarmVerification(allowed: boolean) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  // Only the address the session opened on (no router needed): later navigations load through the list itself.
+  const [first] = useState(() => {
+    const { pathname, search } = window.location;
+    return { screen: /^\/a\/verification\/(attente|historique)\/?$/.exec(pathname)?.[1], search };
+  });
+  useEffect(() => {
+    const { screen } = first;
+    if (!allowed || !screen) return;
+    let live = true;
+    void import('../apps/verification/pages').then(({ pageInput }) => {
+      if (!live) return;
+      const input = pageInput(new URLSearchParams(first.search), screen === 'historique');
+      void queries.prefetchQuery({ queryKey: opKey(checksPage, input), queryFn: () => client.callOp(checksPage, input) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [allowed, first, client, queries]);
 }
 
 // ---- Données de votre ancienne formule (0424, plan.legacy) ----------------------------------------
