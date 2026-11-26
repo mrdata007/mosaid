@@ -118,6 +118,7 @@ function project(n: number, name: string, status: Project['status']): Project {
     orderCount: null,
     invoiceCount: null,
     documentCount: 0,
+    runCount: null,
     canManage: true,
     canClose: true,
     canManageTasks: true,
@@ -585,7 +586,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
       const q = raw as ListIn;
       let rows = [...projects.values()].filter((p) => !q.filters.includes('open') || p.status === 'draft' || p.status === 'accepted');
       if (q.search) rows = rows.filter((p) => p.name.toLowerCase().includes(q.search!.text.toLowerCase()));
-      const strip = ({ description: _d, taskLabel: _t, cancelReason: _c, salePriceCentimes: _s, saleVatCentimes: _v, taskCount: _tc, quoteCount: _q, orderCount: _o, invoiceCount: _i, documentCount: _dc, canManage: _m, canClose: _cl, canManageTasks: _mt, canSeeCosts: _sc, ...r }: Project) => r;
+      const strip = ({ description: _d, taskLabel: _t, cancelReason: _c, salePriceCentimes: _s, saleVatCentimes: _v, taskCount: _tc, quoteCount: _q, orderCount: _o, invoiceCount: _i, documentCount: _dc, runCount: _rc, canManage: _m, canClose: _cl, canManageTasks: _mt, canSeeCosts: _sc, ...r }: Project) => r;
       return { rows: rows.slice(q.offset, q.offset + q.limit).map(strip), total: rows.length, groups: [], totals: null };
     }),
     fixture(projectsGet, (q) => structuredClone(projects.get(q.projectId) ?? null)),

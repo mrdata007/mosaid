@@ -376,8 +376,9 @@ export function projectSmartButtons(r: Project): SmartButton[] {
   const out: SmartButton[] = [{ id: 'tasks', labelKey: pk('smart.tasks'), count: r.taskCount, icon: 'inout', to: boardPath(r.id) }];
   // L8: the chantier of this project (the chantier form already links back to the project)
   if (r.sitePath) out.push({ id: 'site', labelKey: pk('smart.site'), count: null, icon: 'document', to: r.sitePath, fit: true });
-  // W2-E (FAB-07.4): the production runs made for this project (every state), back from the run's "Projet" button
-  out.push({ id: 'runs', labelKey: pk('smart.runs'), count: null, icon: 'flask', fit: true, to: projectRunsPath(r.name), needs: ['production.manage'] });
+  // W2-E (FAB-07.4): the production runs made for this project (every state), back from the run's "Projet" button;
+  // only when there are some (null = the caller may not see runs)
+  if (r.runCount) out.push({ id: 'runs', labelKey: pk('smart.runs'), count: r.runCount, icon: 'flask', to: projectRunsPath(r.name), needs: ['production.manage'] });
   // L8 / C2 (server needed): quotes.list, orders.list and invoices.list take no project filter, so these stay inert
   if (r.quoteCount !== null) out.push({ id: 'quotes', labelKey: pk('smart.quotes'), count: r.quoteCount, icon: 'sales', inert: true });
   if (r.orderCount !== null) out.push({ id: 'orders', labelKey: pk('smart.orders'), count: r.orderCount, icon: 'sales', inert: true });

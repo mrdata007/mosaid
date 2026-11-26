@@ -58,7 +58,8 @@ test.describe('F-00 / F-01 Ordres de fabrication', () => {
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('En cours');
     const creates = opCalls(seen, runsCreate.name);
     expect(creates).toHaveLength(1);
-    expect(creates[0]!.body).toEqual({ productId: FAB_PRODUCTS.table, quantity: 3, projectId: null });
+    // W2-E: the run's store goes with it (none chosen = the default warehouse)
+    expect(creates[0]!.body).toEqual({ productId: FAB_PRODUCTS.table, quantity: 3, projectId: null, locationId: null });
   });
 
   test('Clôturer: refused while a line waits; after Valider on Consommations, the run closes into stock', async ({ page }) => {
@@ -135,16 +136,17 @@ test.describe('F-03 Vue d’ensemble and the shop floor', () => {
 });
 
 test.describe('Produits fabriqués', () => {
-  test('a product and its steps; a new step line without a picture is refused before any call', async ({ page }) => {
+  test('a product and its steps; no inline step row (a new step needs its picture: "Ajouter une étape")', async ({ page }) => {
     const seen = await fabrication(page);
     await page.goto('/a/fabrication/fiches');
     await page.getByRole('row', { name: /Table chêne 180/ }).getByText('Table chêne 180').click();
     await expect(page.getByLabel('Étape 1')).toHaveValue('Découpe');
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('produit-fabrique.png');
-    await page.getByRole('button', { name: 'Ajouter un produit' }).click();
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
-    await expect(page.getByText('Ce champ est obligatoire')).toBeVisible();
+    // W2-E (FAB-05): the steps table adds no row in place; the hint points to the header button
+    await expect(page.getByRole('button', { name: 'Ajouter un produit' })).toHaveCount(0);
+    await expect(page.getByText(/utilisez « Ajouter une étape » en haut/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ajouter une étape' })).toBeVisible();
     expect(seen.filter((r) => r.path.startsWith('/v1/op/products.save'))).toHaveLength(0);
   });
 });

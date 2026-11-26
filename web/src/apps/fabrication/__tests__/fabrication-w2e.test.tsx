@@ -29,7 +29,7 @@ import { confirmInput, reasonText } from '../consommations';
 import { FAB_LOTS, FAB_RUNS, fabricationServer, lotId, usageId, workerId, type FabricationOptions } from '../fixtures';
 import { closeInput, lotLabel, minutesText, runBanner, runCode, runCreateInput, runDraft, runPlaces, usageRefusalText, type Run } from '../ordres';
 import { newProductInput } from '../produits';
-import { projectRunsPath } from '../../projets/projects';
+import { projectRunsPath, projectSmartButtons } from '../../projets/projects';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -131,6 +131,12 @@ describe('W2-E pure rules', () => {
 
   it('FAB-07.4: the project form opens its runs in Fabrication (every state, search by project)', () => {
     expect(projectRunsPath('Cuisine Cèdre')).toBe('/a/fabrication/ordres?f=&q=project%3ACuisine+C%C3%A8dre');
+    const rec = { id: 'p', name: 'Cuisine Cèdre', sitePath: null, taskCount: 0, quoteCount: null, orderCount: null, invoiceCount: null, documentCount: 0 };
+    const ids = (runCount: number | null) => projectSmartButtons({ ...rec, runCount } as never).map((b) => b.id);
+    expect(ids(2)).toContain('runs');
+    expect(projectSmartButtons({ ...rec, runCount: 2 } as never).find((b) => b.id === 'runs')).toMatchObject({ count: 2, to: projectRunsPath('Cuisine Cèdre') });
+    expect(ids(0)).not.toContain('runs');
+    expect(ids(null)).not.toContain('runs');
   });
 
   it('a new manufactured product: the name trimmed and the uploaded picture', () => {

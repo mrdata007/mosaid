@@ -173,6 +173,9 @@ describe('W2-E fabrication ops', () => {
     const run = (await data<{ id: string }>('runs.create', tok('owner'), { clientEventId: randomUUID(), productId: C.prod.product, quantity: 1, projectId: prj })).id;
     const page = await data<{ rows: { id: string }[] }>('runs.list', tok('owner'), { filters: [], search: { field: 'project', text: 'cèdre' } });
     expect(page.rows.map((r) => r.id)).toEqual([run]);
+    // the project form counts them (production.manage / production.confirm), null for the others
+    expect((await data<{ runCount: number | null }>('projects.get', tok('owner'), { projectId: prj })).runCount).toBe(1);
+    expect((await data<{ runCount: number | null }>('projects.get', tok('ventes'), { projectId: prj })).runCount).toBeNull();
   });
 
   it('runs.get: an inactive step without minutes is left out; work rows come in step order', async () => {
