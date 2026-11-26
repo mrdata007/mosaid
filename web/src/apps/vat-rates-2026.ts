@@ -1,5 +1,6 @@
-// VAT 2026 (finance law 2024, DGI note circulaire 737): from 2026-01-01 the Moroccan VAT rates are 20 % and 10 %,
-// plus exempt / 0 %. The pure rate rules, with no catalogue (any app's rate picker may import them: Achats,
+// VAT 2026: the finance law 2024 (DGI note circulaire 735) ended 7 % and 14 % in 2024 and moved the reduced rates up
+// in steps over 2024-2025; from 2026-01-01 (finance law 2026, note circulaire 737) the Moroccan VAT rates are 20 % and
+// 10 %, plus exempt / 0 %. The pure rate rules, with no catalogue (any app's rate picker may import them: Achats,
 // Chantiers, Marchés, Comptabilité › Taxes) — the same allow list as the server (0651 app.vat_2026_rate_ok). The
 // sales banners and their words are in apps/ventes/vat2026.tsx.
 

@@ -16,7 +16,7 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { SelectionDialogProps } from '../../views/list/types';
 import type { LabelKey } from '../registry';
-import { isRetiredRate } from '../vat-rates-2026';
+import { ALLOWED_RATES_2026, isRetiredRate, todayMorocco, VAT_2026_START } from '../vat-rates-2026';
 
 type Rate = OpOutput<typeof vatRates>[number];
 const k = (s: string) => `compta:parametres.taxes.${s}` as LabelKey;
@@ -62,7 +62,7 @@ function useSaveRate(onClose: () => void) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<TaxRefusal | null>(null);
-  const save = async (input: { rateBp: number; label: string | null; active: boolean; create?: boolean }) => {
+  const save = async (input: { rateBp: number; label: string | null; active: boolean; create: boolean }) => {
     if (busy) return;
     setBusy(true);
     setRefusal(null);
@@ -111,6 +111,9 @@ export function NewTaxDialog({ onClose }: { onClose: () => void }) {
   const [labelText, setLabelText] = useState('');
   const typed = parseRatePercent(rateText);
   const existing = typed === null ? undefined : (rates.data ?? []).find((r) => r.rateBp === typed);
+  // review of PR #61 (N3): from 2026 only 0 / 10 / 20 % can be created; when all three are in the list, Nouveau can only
+  // answer "exists" or "retired": say so and offer nothing to save
+  const nothingToCreate = todayMorocco() >= VAT_2026_START && rates.data !== undefined && ALLOWED_RATES_2026.every((bp) => rates.data!.some((r) => r.rateBp === bp));
 
   function submit() {
     const rateBp = parseRatePercent(rateText);
@@ -128,10 +131,15 @@ export function NewTaxDialog({ onClose }: { onClose: () => void }) {
       title={label(k('dialog.newTitle'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('dialog.save')), primary: true, disabled: w.busy, onClick: submit },
+        { label: label(k('dialog.save')), primary: true, disabled: w.busy || nothingToCreate, onClick: submit },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
+      {nothingToCreate && (
+        <p className="o-dialog__text" role="status">
+          {label(k('dialog.allPresent'))}
+        </p>
+      )}
       <Field labelKey={k('dialog.rate')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} />}</Field>
       <p className="o-dialog__text">{label(k('dialog.rateHelp'))}</p>
       <Field labelKey={k('dialog.label')}>{(id) => <input id={id} className="o-field__input" maxLength={LABEL_MAX} value={labelText} onChange={(e) => setLabelText(e.target.value)} />}</Field>
@@ -171,7 +179,7 @@ function EditTaxForm({ rate, onClose }: { rate: Rate; onClose: () => void }) {
       w.setRefusal('label');
       return null;
     }
-    return { rateBp: rate.rateBp, label: name, active };
+    return { rateBp: rate.rateBp, label: name, active, create: false };
   }
   function submit() {
     const i = input();
@@ -196,6 +204,8 @@ function EditTaxForm({ rate, onClose }: { rate: Rate; onClose: () => void }) {
         ]}
       >
         <p className="o-dialog__text">{i18n.t('parametres.taxes.dialog.confirmText', { ns: 'compta', rate: pct(rate.rateBp) })}</p>
+        {/* review of PR #61 (N4): a rate outside 2026 cannot come back once off */}
+        {isRetiredRate(rate.rateBp, null) && <p className="o-dialog__text">{label(k('dialog.confirmNoReturn'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </Dialog>
     );

@@ -105,7 +105,7 @@ describe('the supplier bill warning (never a refusal)', () => {
     const rec = { invoiceDate: '2026-03-01', lines: [{ vatRateBp: 700 }] };
     expect(supplierBillRetiredRate(rec)).toBe(true);
     render(<SupplierBillRetiredNotice rec={rec} />);
-    expect(screen.getByRole('status').textContent).toBe('Taux supprimé depuis 2026 : vérifiez la facture du fournisseur.');
+    expect(screen.getByRole('status').textContent).toBe("Ce taux n'est plus en vigueur en 2026 : vérifiez la facture du fournisseur.");
   });
 
   it('a 2025 bill, a bill without a date, or 20 % only: nothing', () => {

@@ -85,7 +85,7 @@ export const vatRates = defineOp({
 });
 
 /**
- * company.edit, fresh PIN. `create: true` ("Nouveau", 0653 app.create_vat_rate): adds the rate active; a rate
+ * company.edit, fresh PIN. `create` is required. `create: true` ("Nouveau", 0653 app.create_vat_rate): adds the rate active; a rate
  * already in the list -> vat_rate_exists (nothing renamed). Otherwise ("Modifier", 0217 / 0653 app.set_vat_rate):
  * changes the label / active flag of the company's rate with this value (the rate is the key: a rate's value
  * never changes). From 2026 a rate outside 0 / 10 / 20 % cannot be created nor saved active -> vat_rate_retired.
@@ -99,7 +99,8 @@ export const vatSaveRate = defineOp({
     rateBp: z.number().int().min(0).max(10000),
     label: z.string().trim().max(60).regex(/^[^\p{Cc}]*$/u).nullable(),
     active: z.boolean(),
-    create: z.boolean().optional(),
+    // required (review of PR #61): only the Taxes screen calls this op; no caller may rename by accident
+    create: z.boolean(),
   }),
   output: IdAnswer,
   stepUp: true,
@@ -349,7 +350,7 @@ export const invoicesRequestCheck = defineOp({
 export const invoicesMissingMentions = defineOp({
   name: 'invoices.missing_mentions',
   input: z.strictObject({ invoiceId: Id }),
-  output: z.strictObject({ missing: z.array(z.string().regex(/^(seller|buyer|document)\.[a-z_]+$/)) }),
+  output: z.strictObject({ missing: z.array(z.string().regex(/^(seller|buyer|document)\.[a-z0-9_.]+$/)) }),
 });
 
 /** sales.post, step-up. Posts (numbers) the invoice; refused with not_live until the company's switch; 0077: 400 over_invoiced when an order line went above its basis since the draft (e.g. a delivery note cancelled). */

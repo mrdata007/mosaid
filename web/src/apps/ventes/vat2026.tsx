@@ -1,6 +1,7 @@
-// VAT 2026 (finance law 2024, DGI note circulaire 737): from 2026-01-01 the Moroccan VAT rates are
-// 20 % and 10 %, plus exempt / 0 %. Any other rate (7 %, 14 %, or a hand-made 13 %) stays only on documents
-// dated before 2026 (history), and on a credit note of such an invoice. The server refuses them
+// VAT 2026 (finance law 2026, DGI note circulaire 737; the 2024 law, note 735, had already ended 7 % and 14 %
+// with stepped rates over 2024-2025): from 2026-01-01 the Moroccan VAT rates are 20 % and 10 %, plus exempt / 0 %.
+// Any other rate (7 %, 14 %, a stepped rate or a hand-made 13 %) stays only on documents dated before 2026
+// (history), and on a credit note of such an invoice. The server refuses them
 // ('vat_rate_retired', migrations 0650-0652: sales, purchase orders, Marchés); these helpers hide them in
 // the rate pickers and warn on documents that still carry them. An allow list, as the server (0651).
 import type { ComponentType } from 'react';

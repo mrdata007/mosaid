@@ -52,7 +52,7 @@ export const SALES_ENTRIES = [
   registerOp(vatSaveRate, {
     sql: `SELECT (CASE WHEN $4::boolean THEN app.create_vat_rate($1::integer, $2::text)
                        ELSE app.set_vat_rate($1::integer, $2::text, $3::boolean) END)::text AS id`,
-    params: (i) => [i.rateBp, i.label, i.active, i.create === true],
+    params: (i) => [i.rateBp, i.label, i.active, i.create],
     guard: { permission: 'company.edit' },
     map: idOf,
   }),

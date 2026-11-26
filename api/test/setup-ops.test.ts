@@ -512,7 +512,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { checkId: r[0]!.id, approve: true };
   },
   'vat.rates': async () => ({}),
-  'vat.save_rate': async () => ({ rateBp: 1000, label: 'TVA 10 %', active: true }), // 0653: 14 % can no longer be saved active in 2026
+  'vat.save_rate': async () => ({ rateBp: 1000, label: 'TVA 10 %', active: true, create: false }), // 0653: 14 % can no longer be saved active in 2026
   'quotes.list': async () => ({}),
   'quotes.get': async () => ({ quoteId: await draftQuote() }),
   'quotes.create': async () => ({ customerId: customer, lines: [LINE] }),

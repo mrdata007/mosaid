@@ -346,7 +346,7 @@
       "uom": "Unités de mesure"
     },
     "noVatRate": "Aucun taux actif",
-    "retiredRate": "{{rate}} (retiré depuis 2026)"
+    "retiredRate": "{{rate}} (plus en vigueur en 2026)"
   },
   "clients": {
     "columns": {
@@ -1390,7 +1390,7 @@
   },
   "vat2026": {
     "salesBanner": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Une ligne porte encore un autre taux (7 %, 14 %…) : choisissez 10 % ou 20 % avant de confirmer.",
-    "supplierWarning": "Taux supprimé depuis 2026 : vérifiez la facture du fournisseur."
+    "supplierWarning": "Ce taux n'est plus en vigueur en 2026 : vérifiez la facture du fournisseur."
   },
   "mentions": {
     "title": "Mentions légales manquantes",
