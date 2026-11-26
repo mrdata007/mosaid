@@ -273,7 +273,16 @@
 }
 
 .o-verif__search input {
+  inline-size: 100%;
   min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+}
+
+.o-verif__list thead .o-verif__check {
+  inline-size: 56px;
 }
 
 .o-verif__open {
@@ -344,10 +353,13 @@
   .o-verif__tools .o-dialog { inline-size: 100%; }
   .o-verif__waiting { overflow-x: visible; }
   .o-verif__list, .o-verif__list thead, .o-verif__list tbody, .o-verif__list thead tr { display: block; min-inline-size: 0; inline-size: 100%; }
+  .o-verif__list thead .o-verif__check { inline-size: auto; }
   .o-verif__list thead th:not(.o-verif__check) { display: none; }
   .o-verif__list tbody tr {
     display: grid;
     position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    block-size: auto;
     gap: 3px;
     margin-block-end: 8px;
     padding: 10px;
@@ -355,7 +367,7 @@
     border-radius: var(--o-sheet-radius);
   }
   .o-verif__list tbody tr:has(.o-verif__check) { padding-inline-start: 54px; }
-  .o-verif__list .o-list__cell { display: block; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .o-verif__list .o-list__cell { display: block; min-inline-size: 0; padding: 0; border: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   .o-verif__list tbody .o-verif__check { position: absolute; inset-inline-start: 4px; inset-block-start: 4px; }
   .o-verif__list td:empty { display: none; }
   .o-verif__mobile-label { display: inline; }

@@ -208,6 +208,11 @@ for (const lang of ['fr', 'ar'] as const) {
     const search = page.getByRole('searchbox');
     await search.fill('L2-0503');
     await expect(rows).toHaveCount(1);
+    if (isMobile) {
+      const clipped = await rows.first().locator('td:not(.o-verif__check)').evaluateAll(cells =>
+        cells.filter(cell => cell.textContent?.trim() && cell.scrollHeight > cell.clientHeight + 1).map(cell => cell.textContent));
+      expect(clipped).toEqual([]);
+    }
     await search.fill('');
     await expect(rows).toHaveCount(50);
     await page.getByRole('checkbox', { name: lang === 'fr' ? 'Sélectionner cette page' : 'تحديد هذه الصفحة' }).check();
@@ -248,6 +253,6 @@ test('L2 · all app links remain reachable with 503 waiting at 1440', async ({ p
   const last = apps.getByRole('link').last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
+  await expect(counter.getByText('503', { exact: true }).filter({ visible: true })).toHaveCount(1);
   expect((await counter.boundingBox())!.height).toBeLessThanOrEqual(44);
-  await expect(counter.locator('.o-systray-counter')).toBeVisible();
 });
