@@ -20,10 +20,17 @@ for (const lang of ['fr', 'ar'] as const) {
       });
     });
     await page.goto('/a/comptabilite/factures?f=overdue&lang=' + lang);
-    await page
-      .getByRole('button', { name: lang === 'ar' ? 'إجراءات' : 'Actions', exact: true })
-      .first()
-      .click();
+    const actions = page.getByRole('button', { name: lang === 'ar' ? 'إجراءات' : 'Actions', exact: true }).first();
+    await expect(actions).toBeVisible();
+    if (info.project.name === 'phone') {
+      // A read-only list has a compact title. Its full-size overflow target fits on the pager row.
+      const button = (await actions.boundingBox())!;
+      const pager = (await page.locator('.o-pager').boundingBox())!;
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(button.y + button.height / 2 - pager.y - pager.height / 2)).toBeLessThan(2);
+    }
+    await actions.click();
     await page.getByRole('menuitem', { name: lang === 'ar' ? 'تصدير' : 'Exporter', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('CSV').check();
