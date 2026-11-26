@@ -496,6 +496,7 @@ describe('me.company and the owner switches', () => {
     expect(await op('company.set_invoicing_live', tok(L, 'admin'), { on: false })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('company.set_invoicing_live', tok(L, 'owner', false), { on: false })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     const n = await fresh();
+    await t.asAdmin((q) => q("UPDATE invoice_mention_rules SET verified = false WHERE key = 'seller.ice'"));
     expect(await op('company.set_invoicing_live', tok(n, 'owner'), { on: true })).toMatchObject({ status: 409, body: { code: 'mentions_unverified' } });
     expect((await data<{ invoicingLive: boolean }>('me.company', tok(n, 'owner'))).invoicingLive).toBe(false);
     await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = true'));
@@ -504,7 +505,7 @@ describe('me.company and the owner switches', () => {
       expect((await data<{ invoicingLive: boolean }>('me.company', tok(n, 'owner'))).invoicingLive).toBe(true);
       await data('company.set_invoicing_live', tok(n, 'owner'), { on: false });
     } finally {
-      await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = false'));
+      await t.asAdmin((q) => q('UPDATE invoice_mention_rules SET verified = required'));
     }
     expect((await data<{ invoicingLive: boolean }>('me.company', tok(n, 'owner'))).invoicingLive).toBe(false);
   });
