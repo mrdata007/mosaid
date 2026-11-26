@@ -178,7 +178,8 @@
       "not_paid": "Non payée",
       "partial": "Partiellement réglée",
       "in_payment": "En paiement",
-      "paid": "Payée"
+      "paid": "Payée",
+      "credited": "Soldée par avoir"
     },
     "filters": {
       "mine": "Mes factures",
@@ -453,7 +454,10 @@
       "date": "Date de paiement",
       "number": "Numéro du chèque / LCN",
       "bank": "Banque",
-      "dueDate": "Échéance"
+      "dueDate": "Échéance",
+      "excess": "Le montant ({{amount}}) dépasse le reste dû de {{open}} : {{excess}} ne seront affectés à aucune facture et resteront au crédit du client (avance). Corrigez le montant ou confirmez le trop-perçu.",
+      "excessSupplier": "Le montant ({{amount}}) dépasse le reste dû de {{open}} : {{excess}} ne seront affectés à aucune facture et resteront en avance chez le fournisseur. Corrigez le montant ou confirmez.",
+      "excessConfirm": "Confirmer le trop-perçu"
     },
     "invalid": {
       "amount": "Saisissez un montant (par exemple 1 250,00).",

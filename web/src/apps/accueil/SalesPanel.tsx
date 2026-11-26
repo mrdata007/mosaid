@@ -167,8 +167,9 @@ export function SalesPanel() {
               {rows.map((r) => (
                 <tr key={r.month}>
                   <th>{r.month}</th>
-                  <td><Money centimes={r.salesHt} /></td>
-                  <td><Money centimes={r.unbilledHt} /></td>
+                  {/* a month with only one of the two series: the other cell is a dash, not "0,00" */}
+                  <td>{r.salesHt === 0 ? '—' : <Money centimes={r.salesHt} />}</td>
+                  <td>{r.unbilledHt === 0 ? '—' : <Money centimes={r.unbilledHt} />}</td>
                 </tr>
               ))}
             </tbody>
