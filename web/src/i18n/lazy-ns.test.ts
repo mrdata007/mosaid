@@ -22,7 +22,8 @@ const rel = (f: string) => relative(SRC, f).replace(/\\/g, '/');
 const EAGER_USERS: Record<string, string[]> = { 'shell/ActivityMenu.tsx': ['views'] };
 /** Shared lazy views reading a lazy catalogue behind i18n.exists (a fallback when not loaded). */
 // apps/documents/RecordDocuments.tsx (the chatter paperclip) loads documents and compta (money.tsx, via events.ts) with its first imports.
-const VIEW_USERS: Record<string, string[]> = { 'views/chatter/Thread.tsx': ['ventes'], 'apps/documents/RecordDocuments.tsx': ['documents'], 'apps/comptabilite/money.tsx': ['compta'] };
+// STK-08.3: the chatter reads a purchase order's status words (achats) behind i18n.exists, as the quote's (ventes)
+const VIEW_USERS: Record<string, string[]> = { 'views/chatter/Thread.tsx': ['ventes', 'achats'], 'apps/documents/RecordDocuments.tsx': ['documents'], 'apps/comptabilite/money.tsx': ['compta'] };
 
 const code = new Map<string, string>();
 function read(f: string): string {
