@@ -9,7 +9,29 @@
 // the form; gaps F-00: runs.create + clientEventId). The components tab shows the run's material lines as the
 // database has them; they are decided on Consommations à valider. The "Vue d'ensemble" button opens the step
 // minutes per step and per employee (F-03).
-import { locationsList, productsGet, productsList, projectsGet, projectsList, runsClose, runsGet, runsList, runsSetAbnormal, runsCreate, type OpOutput } from '@erp/contract';
+// W2-E: a run has a store (runs.create locationId: the shop phone takes its materials there, the close puts the
+// output there by default); Annuler l'ordre = runs.cancel (with a reason; refused while a line is confirmed);
+// Saisir une consommation = usages.add (production.confirm: the office enters a line, confirmed at once); the close
+// of a lot-tracked finished item asks the lot number (+ expiry): runs.close outputBatchNumber / outputExpiryDate.
+import {
+  employeesFaces,
+  itemsList,
+  locationsList,
+  productsGet,
+  productsList,
+  projectsGet,
+  projectsList,
+  runsCancel,
+  runsClose,
+  runsCreate,
+  runsGet,
+  runsList,
+  runsSetAbnormal,
+  unitsList,
+  usagesAdd,
+  usagesLots,
+  type OpOutput,
+} from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { ApiClient } from '../../api/client';
@@ -33,6 +55,7 @@ export type RunDetail = NonNullable<OpOutput<typeof runsGet>>;
 export type Run = RunDetail & { projectName: string | null };
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 const MANAGE = ['production.manage'] as const;
+const CONFIRM = ['production.confirm'] as const;
 
 interface Badge {
   tone: BadgeTone;
@@ -50,6 +73,8 @@ export const runRef = (r: { number: number; year: number }) => `${r.year}/${Stri
 
 /** Minutes as people read them: "45 min", "3 h 05", "0 min" (rounded to the minute; the server's figure, never summed here). */
 export function minutesText(minutes: number): string {
+  // W2-E (FAB-08): a few seconds of work show "< 1 min", not "0 min" next to a labour cost
+  if (minutes > 0 && minutes < 0.5) return i18n.t('time.underMinute', { ns: 'fabrication' });
   const m = Math.max(0, Math.round(minutes));
   if (m < 60) return i18n.t('time.minutes', { ns: 'fabrication', count: m });
   return i18n.t('time.hours', { ns: 'fabrication', h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') });
@@ -64,7 +89,7 @@ export const ORDRES_LIST = defineList({
   columns: [
     { id: 'priority', labelKey: k('columns.priority'), widget: 'star', value: () => null, width: 28, stub: true },
     { id: 'reference', labelKey: k('columns.reference'), widget: 'text', value: runRef, sort: 'number', strong: true, width: 114 },
-    { id: 'start', labelKey: k('columns.start'), widget: 'date', value: (r) => r.createdAt, sort: 'date', width: 100 },
+    { id: 'start', labelKey: k('columns.start'), widget: 'date', value: (r) => r.createdAt, sort: 'date', width: 128 },
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => r.productName, sort: 'product', grow: true },
     { id: 'activity', labelKey: k('columns.activity'), widget: 'text', value: () => null, width: 121, stub: true },
     // the run's project (runs.list projectName; null = none, or a project the caller may not read)
@@ -74,7 +99,7 @@ export const ORDRES_LIST = defineList({
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: () => null, width: 56, stub: true },
     { id: 'abnormal', labelKey: k('columns.abnormal'), widget: 'text', value: (r) => (r.isAbnormal ? i18n.t('runs.abnormalFlag', { ns: 'fabrication' }) : null), optional: 'hide', width: 90 },
     { id: 'end', labelKey: k('columns.end'), widget: 'date', value: (r) => r.closedAt, optional: 'hide', width: 100 },
-    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => RUN_STATE[r.status], sort: 'status', width: 72 },
+    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => RUN_STATE[r.status], sort: 'status', width: 96 },
   ],
   search: {
     filters: [
@@ -157,6 +182,8 @@ export interface RunDraft {
   product: Option | null;
   qty: string;
   project: Option | null;
+  /** W2-E: the run's store (location id); null = the default warehouse. */
+  location: string | null;
   /** The run's material lines, read only (decided on Consommations à valider). */
   lines: UsageLine[];
 }
@@ -183,7 +210,13 @@ const usageLines = (r: Run | null): UsageLine[] =>
   }));
 
 export function runDraft(r: Run | null): RunDraft {
-  return { product: r ? { value: r.productId, label: r.productName } : null, qty: r ? qtyInput(r.quantity) : '1', project: r?.projectId ? { value: r.projectId, label: r.projectName ?? '' } : null, lines: usageLines(r) };
+  return {
+    product: r ? { value: r.productId, label: r.productName } : null,
+    qty: r ? qtyInput(r.quantity) : '1',
+    project: r?.projectId ? { value: r.projectId, label: r.projectName ?? '' } : null,
+    location: r?.locationId ?? null,
+    lines: usageLines(r),
+  };
 }
 
 export function validateRun(d: RunDraft): Record<string, 'required' | 'invalidNumber'> {
@@ -195,9 +228,17 @@ export function validateRun(d: RunDraft): Record<string, 'required' | 'invalidNu
   return e;
 }
 
-/** runs.create: the product, the quantity, the project or null. */
+/** runs.create: the product, the quantity, the project or null, the store (W2-E; null = the default warehouse). */
 export function runCreateInput(d: RunDraft) {
-  return { productId: d.product!.value, quantity: parseQty(d.qty)!, projectId: d.project?.value ?? null };
+  return { productId: d.product!.value, quantity: parseQty(d.qty)!, projectId: d.project?.value ?? null, locationId: d.location ?? null };
+}
+
+/** The stores a run may take its materials from / put its output into: active, not the damaged store, not a site store. */
+export const runPlaces = <L extends { active: boolean; kind: string }>(all: readonly L[]) => all.filter((l) => l.active && l.kind !== 'damaged' && l.kind !== 'site');
+
+function useStoreOptions(): Option[] {
+  const q = useOp(locationsList, {});
+  return runPlaces(q.data ?? []).map((l) => ({ value: l.id, label: l.name }));
 }
 
 export async function createRun(client: ApiClient, d: RunDraft): Promise<string> {
@@ -215,6 +256,7 @@ export function useRun(id: string | null) {
 
 /** The line above the sheet: an abnormal run first, else a run with something to check. */
 export function runBanner(r: Run): { tone: 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null {
+  if (r.status === 'cancelled') return { tone: 'warning', labelKey: k('banner.cancelled'), text: r.cancelReason ? tf('runs.banner.cancelledWhy', { reason: r.cancelReason }) : tf('runs.banner.cancelled') };
   if (r.isAbnormal) return { tone: 'danger', labelKey: k('banner.abnormal'), text: r.abnormalReason ? tf('runs.banner.abnormalWhy', { reason: r.abnormalReason }) : tf('runs.banner.abnormal') };
   if (r.needsCheck && r.status === 'open') return { tone: 'warning', labelKey: k('banner.needsCheck') };
   return null;
@@ -222,15 +264,20 @@ export function runBanner(r: Run): { tone: 'warning' | 'danger'; labelKey: Label
 
 const ra = (id: string, extra: Partial<FormAction<Run>> = {}): FormAction<Run> => ({ id, labelKey: k(`actions.${id}`), ...extra });
 
-/** Header buttons by state: En cours = Clôturer · Anormal / Lever l'anomalie (production.manage); Fait / Annulé = none. */
+/**
+ * Header buttons by state: En cours = Clôturer · Saisir une consommation (production.confirm) · Anormal / Lever
+ * l'anomalie · Annuler l'ordre (production.manage); Fait / Annulé = none.
+ */
 export function runActions(r: Run | null): FormAction<Run>[] {
   // a new run: the reference's Confirmer is our save (a run is born open); both buttons drawn inert in the replica build only
   if (!r) return [ra('confirm', { primary: true, stub: true }), ra('printLabels', { stub: true })];
   if (r.status !== 'open') return [ra('printLabels', { stub: true })];
   return [
     ra('close', { primary: true, needs: MANAGE, dialog: CloseRunDialog }),
+    ra('addUsage', { needs: CONFIRM, dialog: AddUsageDialog }),
     ra('printLabels', { stub: true }),
     r.isAbnormal ? ra('clearAbnormal', { needs: MANAGE, dialog: AbnormalDialog }) : ra('markAbnormal', { needs: MANAGE, dialog: AbnormalDialog }),
+    ra('cancelRun', { needs: MANAGE, dialog: CancelRunDialog }),
   ];
 }
 
@@ -317,6 +364,19 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
       readOnly: isSaved,
       hidden: (r) => r !== null && r.projectId === null,
     } satisfies RF,
+    // W2-E: the run's store (new run: chosen; saved run: its name, or the default warehouse)
+    {
+      id: 'store',
+      labelKey: k('fields.store'),
+      widget: 'selection',
+      get: (d) => d.location,
+      set: (d, v) => ({ ...d, location: typeof v === 'string' && v ? v : null }),
+      useOptions: () => useStoreOptions(),
+      hintStyle: 'note',
+      useHint: () => tf('runs.fields.storeHint'),
+      hidden: (r) => r !== null,
+    } satisfies RF,
+    { id: 'storeName', labelKey: k('fields.store'), widget: 'char', get: (_d, r) => (r ? (r.locationName ?? tf('runs.fields.storeDefault')) : null), readOnly: ro, hidden: (r) => r === null } satisfies RF,
     { id: 'start', labelKey: k('fields.start'), widget: 'date', get: (_d, r) => r?.createdAt.slice(0, 10) ?? null, readOnly: ro, hidden: (r) => r === null } satisfies RF,
     { id: 'end', labelKey: k('fields.end'), widget: 'date', get: (_d, r) => r?.closedAt?.slice(0, 10) ?? null, readOnly: ro, hidden: (r) => !r?.closedAt } satisfies RF,
     { id: 'minutes', labelKey: k('fields.minutes'), widget: 'char', get: (_d, r) => (r ? minutesText(r.minutes) : null), readOnly: ro, hidden: (r) => r === null } satisfies RF,
@@ -350,7 +410,25 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
 // ---- Clôturer / Anormal (dialogs) -----------------------------------------------------------------------------
 
 /** Refusals of the run writes said in plain words (fabrication:errors.*); anything else: the generic sentence. */
-export const RUN_CODES = ['network', 'forbidden', 'not_found', 'run_not_closable', 'invalid_quantity', 'batch_required', 'invalid_movement', 'project_closed', 'already_decided', 'invalid_event', 'expired_only', 'insufficient_stock'] as const;
+export const RUN_CODES = [
+  'network',
+  'forbidden',
+  'not_found',
+  'run_not_closable',
+  'invalid_quantity',
+  'batch_required',
+  'invalid_movement',
+  'project_closed',
+  'already_decided',
+  'invalid_event',
+  'expired_only',
+  'insufficient_stock',
+  // W2-E: a run closed meanwhile (reversal, office entry), cancel refusals, a lot number with another expiry
+  'run_closed',
+  'invalid_transition',
+  'run_has_usage',
+  'batch_expiry_conflict',
+] as const;
 export type RunCode = (typeof RUN_CODES)[number] | 'other';
 
 export function runCode(e: unknown): RunCode {
@@ -360,11 +438,21 @@ export function runCode(e: unknown): RunCode {
   return (RUN_CODES as readonly string[]).includes(e.code) ? (e.code as RunCode) : 'other';
 }
 export const runRefusalText = (e: unknown) => tf(`errors.${runCode(e)}`);
+/** A material line's decision refused: a stock move that cannot happen says so (not the run-close sentence). */
+export const usageRefusalText = (e: unknown) => (runCode(e) === 'invalid_movement' ? tf('usages.errors.invalid_movement') : runRefusalText(e));
 
-/** runs.close input: the quantity made and the depot only when the product goes into stock (else nothing moves). */
-export function closeInput(runId: string, goesToStock: boolean, qty: string, locationId: string | null) {
+/**
+ * runs.close input: the quantity made and the depot only when the product goes into stock (else nothing moves);
+ * a lot-tracked finished item also gets its lot number (+ expiry, W2-E).
+ */
+export function closeInput(runId: string, goesToStock: boolean, qty: string, locationId: string | null, lot: { number: string; expiry: string } | null = null) {
   if (!goesToStock) return { runId };
-  return { runId, outputQty: parseQty(qty), outputLocationId: locationId };
+  const out: { runId: string; outputQty: number | null; outputLocationId: string | null; outputBatchNumber?: string; outputExpiryDate?: string | null } = { runId, outputQty: parseQty(qty), outputLocationId: locationId };
+  if (lot) {
+    out.outputBatchNumber = lot.number.trim();
+    out.outputExpiryDate = lot.expiry || null;
+  }
+  return out;
 }
 
 export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
@@ -374,15 +462,21 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
   const toast = useToast();
   const qtyId = useId();
   const locId = useId();
+  const lotId = useId();
+  const expiryId = useId();
   const product = useOp(productsGet, { productId: rec.productId });
   const locations = useOp(locationsList, {});
-  const places = (locations.data ?? []).filter((l) => l.active && l.kind !== 'damaged' && l.kind !== 'site');
+  const places = runPlaces(locations.data ?? []);
   const [qty, setQty] = useState(() => qtyInput(rec.quantity));
   const [place, setPlace] = useState<string | null>(null);
+  const [lot, setLot] = useState(() => `OF-${rec.year}-${String(rec.number).padStart(4, '0')}`);
+  const [expiry, setExpiry] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const stockItem = product.data?.stockItem ?? null;
-  const chosen = place ?? places.find((l) => l.isDefault)?.id ?? places[0]?.id ?? null;
+  const tracksLots = stockItem?.tracksBatches === true;
+  // the run's store first (W2-E), else the default warehouse
+  const chosen = place ?? places.find((l) => l.id === rec.locationId)?.id ?? places.find((l) => l.isDefault)?.id ?? places[0]?.id ?? null;
   const loading = product.isPending || locations.isPending;
 
   async function submit() {
@@ -390,11 +484,12 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
     if (stockItem) {
       const q = parseQty(qty);
       if (q === null || q <= 0) return setMessage(label(k('close.qtyInvalid')));
+      if (tracksLots && !lot.trim()) return setMessage(label(k('close.lotRequired')));
     }
     setBusy(true);
     setMessage(null);
     try {
-      await client.callOp(runsClose, closeInput(rec.id, stockItem !== null, qty, chosen));
+      await client.callOp(runsClose, closeInput(rec.id, stockItem !== null, qty, chosen, tracksLots ? { number: lot, expiry } : null));
       await queryClient.invalidateQueries();
       toast.success(label(k('close.done')));
       onClose();
@@ -433,6 +528,19 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
               </option>
             ))}
           </select>
+          {tracksLots && (
+            <>
+              <label className="o-fab-dialog__label" htmlFor={lotId}>
+                {label(k('close.lot'))}
+              </label>
+              <input id={lotId} className="o-field__input" maxLength={60} dir="ltr" value={lot} onChange={(e) => setLot(e.target.value)} />
+              <label className="o-fab-dialog__label" htmlFor={expiryId}>
+                {label(k('close.expiry'))}
+              </label>
+              <input id={expiryId} className="o-field__input" type="date" dir="ltr" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+              <p className="o-fab-dialog__hint">{label(k('close.lotHint'))}</p>
+            </>
+          )}
           <p className="o-fab-dialog__hint">{tf('runs.close.item', { item: `${stockItem.code} ${stockItem.name}` })}</p>
         </div>
       )}
@@ -490,6 +598,226 @@ export function AbnormalDialog({ rec, onClose }: { rec: Run; onClose: () => void
           <textarea id={fid} className="o-field__input o-field__textarea" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         </div>
       )}
+      {message && (
+        <p className="o-fab-dialog__error" role="alert">
+          {message}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+// ---- Annuler l'ordre (W2-E) -------------------------------------------------------------------------------------
+
+export function CancelRunDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const fid = useId();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function submit() {
+    if (!reason.trim()) return setMessage(label(k('cancel.reasonRequired')));
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await client.callOp(runsCancel, { runId: rec.id, reason: reason.trim() });
+      await queryClient.invalidateQueries();
+      toast.success(label(k('cancel.done')));
+      onClose();
+    } catch (e) {
+      setMessage(runRefusalText(e));
+      if (runCode(e) === 'invalid_transition') await queryClient.invalidateQueries();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={label(k('cancel.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(k('cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('dialog.back')), onClick: onClose },
+      ]}
+    >
+      <p className="o-fab-dialog__text">{label(k('cancel.body'))}</p>
+      <div className="o-fab-dialog__fields">
+        <label className="o-fab-dialog__label" htmlFor={fid}>
+          {label(k('cancel.reason'))}
+        </label>
+        <textarea id={fid} className="o-field__input o-field__textarea" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </div>
+      {message && (
+        <p className="o-fab-dialog__error" role="alert">
+          {message}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+// ---- the lot of a material line (W2-E) --------------------------------------------------------------------------
+
+/** One lot as the picker shows it: the quantity this run still has out first, else its expiry. */
+export function lotLabel(l: { batchNumber: string; expiryDate: string | null; outQtyBase: string }): string {
+  if (Number(l.outQtyBase) > 0) return tf('usages.lotOut', { lot: l.batchNumber, qty: qtyInput(l.outQtyBase) });
+  if (l.expiryDate) return tf('usages.lotExpiry', { lot: l.batchNumber, date: l.expiryDate.split('-').reverse().join('/') });
+  return l.batchNumber;
+}
+
+/**
+ * The lot picker of a lot-tracked material line (usages.lots: the run's lots first). value '' = automatic (a used line:
+ * FEFO; a returned line: the lot the run took it from); `required` leaves the automatic choice out.
+ */
+export function LotSelect({ id, runId, itemId, direction, value, required, onChange }: { id: string; runId: string; itemId: string; direction: 'used' | 'returned'; value: string; required: boolean; onChange: (v: string) => void }) {
+  const label = useLabel();
+  const lots = useOp(usagesLots, { runId, itemId });
+  const rows = lots.data ?? [];
+  return (
+    <>
+      <label className="o-fab-dialog__label" htmlFor={id}>
+        {label('fabrication:usages.lot')}
+      </label>
+      <select id={id} className="o-field__input" value={value} disabled={lots.isPending} aria-required={required || undefined} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{required ? label('fabrication:usages.lotPick') : label(direction === 'used' ? 'fabrication:usages.lotAuto' : 'fabrication:usages.lotAutoReturn')}</option>
+        {rows.map((l) => (
+          <option key={l.batchId} value={l.batchId}>
+            {lotLabel(l)}
+          </option>
+        ))}
+      </select>
+      {!lots.isPending && rows.length === 0 && <p className="o-fab-dialog__hint">{label('fabrication:usages.lotEmpty')}</p>}
+    </>
+  );
+}
+
+// ---- Saisir une consommation (W2-E, usages.add) -----------------------------------------------------------------
+
+export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const itemId = useId();
+  const qtyId = useId();
+  const empId = useId();
+  const lotId = useId();
+  const items = useOp(itemsList, {});
+  const units = useOp(unitsList, {});
+  const faces = useOp(employeesFaces, {});
+  // made when the dialog opens: a lost answer sent again is the same line (usages.add replay)
+  const [eventId] = useState(() => crypto.randomUUID());
+  const [item, setItem] = useState('');
+  const [qty, setQty] = useState('');
+  const [direction, setDirection] = useState<'used' | 'returned'>('used');
+  const [employee, setEmployee] = useState('');
+  const [lot, setLot] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const active = (items.data ?? []).filter((i) => i.active).sort((a, b) => a.code.localeCompare(b.code, 'fr'));
+  const chosen = active.find((i) => i.id === item) ?? null;
+  const unit = chosen ? (units.data?.find((u) => u.id === chosen.baseUnitId)?.code ?? '') : '';
+
+  async function submit() {
+    const q = parseQty(qty);
+    if (!chosen || !employee || q === null || q <= 0) return setMessage(label(k('addUsage.required')));
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const out = await client.callOp(usagesAdd, {
+        clientEventId: eventId,
+        runId: rec.id,
+        itemId: chosen.id,
+        unitId: chosen.baseUnitId,
+        qty: q,
+        direction,
+        employeeId: employee,
+        batchId: chosen.tracksBatches && lot ? lot : null,
+      });
+      await queryClient.invalidateQueries();
+      if (out.status === 'confirmed') toast.success(label(k('addUsage.done')));
+      else toast.warning(label(k('addUsage.sentToCheck')));
+      onClose();
+    } catch (e) {
+      setMessage(usageRefusalText(e));
+      if (runCode(e) === 'run_closed') await queryClient.invalidateQueries();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={label(k('addUsage.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(k('addUsage.confirm')), primary: true, disabled: busy || items.isPending, onClick: () => void submit() },
+        { label: label(k('dialog.back')), onClick: onClose },
+      ]}
+    >
+      <p className="o-fab-dialog__text">{label(k('addUsage.body'))}</p>
+      <div className="o-fab-dialog__fields">
+        <label className="o-fab-dialog__label" htmlFor={itemId}>
+          {label(k('addUsage.item'))}
+        </label>
+        <select
+          id={itemId}
+          className="o-field__input"
+          value={item}
+          onChange={(e) => {
+            setItem(e.target.value);
+            setLot('');
+          }}
+        >
+          <option value="">{label(k('addUsage.itemPick'))}</option>
+          {active.map((i) => (
+            <option key={i.id} value={i.id}>
+              {`${i.code} ${i.name}`}
+            </option>
+          ))}
+        </select>
+        <label className="o-fab-dialog__label" htmlFor={qtyId}>
+          {unit ? `${label(k('addUsage.qty'))} (${unit})` : label(k('addUsage.qty'))}
+        </label>
+        <input id={qtyId} className="o-field__input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+        <fieldset className="o-fab-dialog__choice">
+          <legend className="o-fab-dialog__label">{label(k('addUsage.direction'))}</legend>
+          {(['used', 'returned'] as const).map((d) => (
+            <label key={d} className="o-radio">
+              <input
+                type="radio"
+                name={`${qtyId}-direction`}
+                value={d}
+                checked={direction === d}
+                onChange={() => {
+                  setDirection(d);
+                  setLot('');
+                }}
+              />
+              {tf(`usage.direction.${d}`)}
+            </label>
+          ))}
+        </fieldset>
+        <label className="o-fab-dialog__label" htmlFor={empId}>
+          {label(k('addUsage.employee'))}
+        </label>
+        <select id={empId} className="o-field__input" value={employee} onChange={(e) => setEmployee(e.target.value)}>
+          <option value="">{label(k('addUsage.employeePick'))}</option>
+          {(faces.data ?? []).map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.displayName}
+            </option>
+          ))}
+        </select>
+        {chosen?.tracksBatches && <LotSelect id={lotId} runId={rec.id} itemId={chosen.id} direction={direction} value={lot} required={false} onChange={setLot} />}
+      </div>
       {message && (
         <p className="o-fab-dialog__error" role="alert">
           {message}

@@ -13,13 +13,16 @@ import {
   productsSaveSteps,
   projectsGet,
   projectsList,
+  runsCancel,
   runsClose,
   runsCreate,
   runsGet,
   runsList,
   runsOpen,
   runsSetAbnormal,
+  usagesAdd,
   usagesConfirm,
+  usagesLots,
   usagesReject,
   usagesReverse,
   usagesToConfirm,
@@ -27,7 +30,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
-import { INV_ITEMS, INV_UNITS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../inventaire/fixtures';
+import { INV_ITEMS, INV_LOCATIONS, INV_UNITS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../inventaire/fixtures';
 
 const id = (block: string, n: number) => `00000000-0000-4000-${block}-${String(n).padStart(12, '0')}`;
 export const runId = (n: number) => id('8070', n);
@@ -37,6 +40,12 @@ export const usageId = (n: number) => id('8073', n);
 export const workerId = (n: number) => id('8074', n);
 export const projId = (n: number) => id('8075', n);
 const photo = (n: number) => `file:${id('8076', n)}`;
+/** W2-E: the lots usages.lots answers for any item (one the run took, one it did not). */
+export const lotId = (n: number) => id('8078', n);
+export const FAB_LOTS = [
+  { batchId: lotId(1), batchNumber: 'LOT-A', expiryDate: '2027-01-31', outQtyBase: '2.000' },
+  { batchId: lotId(2), batchNumber: 'LOT-B', expiryDate: null, outQtyBase: '0.000' },
+];
 
 type RunDetail = NonNullable<OpOutput<typeof runsGet>>;
 type Product = NonNullable<OpOutput<typeof productsGet>>;
@@ -54,7 +63,7 @@ export const FAB_WORKERS = [
   { id: workerId(3), displayName: 'Rachid', facePhotoPath: photo(93) },
 ];
 
-function demoProducts(): Product[] {
+function demoProducts(lotOutput = false): Product[] {
   const step = (n: number, position: number, name: string, active = true) => ({ id: stepId(n), position, name, photoPath: photo(n), active });
   return [
     {
@@ -62,7 +71,7 @@ function demoProducts(): Product[] {
       name: 'Table chêne 180',
       photoPath: photo(1),
       active: true,
-      stockItem: { id: invItemId(4), code: 'IT-0104', name: 'Plinthe chêne' },
+      stockItem: { id: invItemId(4), code: 'IT-0104', name: 'Plinthe chêne', tracksBatches: lotOutput },
       runs: { open: 2, closed: 1, cancelled: 0 },
       steps: [step(1, 1, 'Découpe'), step(2, 2, 'Assemblage'), step(3, 3, 'Ponçage'), step(4, 4, 'Vernis'), step(5, 5, 'Ancien collage', false)],
     },
@@ -155,6 +164,8 @@ export interface FabricationOptions {
   empty?: boolean;
   /** Inventaire server options (items, units, locations). */
   inventaire?: InventaireOptions;
+  /** W2-E: the table's finished stock item tracks lots (the close asks the lot number). */
+  lotOutput?: boolean;
 }
 
 type ListIn = { filters: string[]; groupBy: string | null; search: { field: string; text: string } | null; sort: { field: string; dir: 'asc' | 'desc' }; offset: number; limit: number; groupKey?: { value: string | null } | null };
@@ -162,7 +173,7 @@ const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
 const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 
 export function fabricationServer(opts: FabricationOptions = {}) {
-  const products = new Map(demoProducts().map((p) => [p.id, p]));
+  const products = new Map(demoProducts(opts.lotOutput).map((p) => [p.id, p]));
   const projects = new Map([project(1, 'Cuisine Villa Anfa', 'accepted'), project(2, 'Bureau Maarif', 'closed')].map((p) => [p.id, p]));
   const labour = (c: number) => (opts.costs ? c : null);
   const value = (c: number) => (opts.values ? c : null);
@@ -193,6 +204,9 @@ export function fabricationServer(opts: FabricationOptions = {}) {
     steps: steps(pid, []),
     work: [],
     usages: [],
+    locationId: null,
+    locationName: null,
+    cancelReason: null,
     ...extra,
   });
   const runs = new Map<string, DemoRun>(
@@ -250,7 +264,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
             }),
             running: {},
           },
-          { run: base(4, FAB_PRODUCTS.vasque, 'cancelled', { quantity: '1.000' }), running: {} },
+          { run: base(4, FAB_PRODUCTS.vasque, 'cancelled', { quantity: '1.000', cancelReason: 'Créé deux fois' }), running: {} },
         ].map((r) => [r.run.id, r]),
   );
   let nextRun = 5;
@@ -343,8 +357,17 @@ export function fabricationServer(opts: FabricationOptions = {}) {
           if (!pr) return fail(404, 'not_found');
           if (pr.status === 'closed' || pr.status === 'cancelled') return fail(409, 'project_closed');
         }
+        const store = i.locationId ? INV_LOCATIONS.find((l) => l.id === i.locationId) : null;
+        if (i.locationId && (!store || store.kind === 'damaged' || !store.active)) return fail(400, 'invalid_movement');
         const n = nextRun++;
-        const r = base(n, p.id, 'open', { quantity: i.quantity.toFixed(3), projectId: i.projectId ?? null, projectName: i.projectId ? (projects.get(i.projectId)?.name ?? null) : null, createdAt: '2026-11-18T09:00:00Z' });
+        const r = base(n, p.id, 'open', {
+          quantity: i.quantity.toFixed(3),
+          projectId: i.projectId ?? null,
+          projectName: i.projectId ? (projects.get(i.projectId)?.name ?? null) : null,
+          createdAt: '2026-11-18T09:00:00Z',
+          locationId: store?.id ?? null,
+          locationName: store?.name ?? null,
+        });
         runs.set(r.id, { run: r, running: {} });
         return data({ id: r.id });
       },
@@ -359,11 +382,30 @@ export function fabricationServer(opts: FabricationOptions = {}) {
         const busy = Object.values(d.running).some((x) => x.length > 0);
         if (d.run.status !== 'open' || pending || busy) return fail(409, 'run_not_closable');
         if (i.outputQty != null && i.outputQty <= 0) return fail(400, 'invalid_quantity');
-        const goes = products.get(d.run.productId)!.stockItem !== null;
+        const item = products.get(d.run.productId)!.stockItem;
+        if (item?.tracksBatches && !i.outputBatchId && !i.outputBatchNumber) return fail(400, 'batch_required');
+        if (i.outputBatchNumber === 'LOT-A' && i.outputExpiryDate && i.outputExpiryDate !== '2027-01-31') return fail(409, 'batch_expiry_conflict');
+        const goes = item !== null;
         d.run.status = 'closed';
         d.run.closedAt = '2026-11-18T17:00:00Z';
         d.run.outputQty = goes ? (i.outputQty ?? Number(d.run.quantity)).toFixed(3) : null;
         d.run.outputValueCentimes = goes ? value(15000) : null;
+        return data({ ok: true });
+      },
+    },
+    {
+      op: runsCancel,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof runsCancel>;
+        const d = runs.get(i.runId);
+        if (!d) return fail(404, 'not_found');
+        if (d.run.status !== 'open') return fail(409, 'invalid_transition');
+        if (d.run.usages.some((u) => u.status === 'confirmed')) return fail(409, 'run_has_usage');
+        if (Object.values(d.running).some((x) => x.length > 0)) return fail(409, 'run_not_closable');
+        for (const u of d.run.usages) if (u.status === 'proposed' || u.status === 'needs_check') Object.assign(u, { status: 'rejected', checkReason: null });
+        d.run.status = 'cancelled';
+        d.run.cancelReason = i.reason.trim();
+        refreshCheck(d);
         return data({ ok: true });
       },
     },
@@ -412,6 +454,8 @@ export function fabricationServer(opts: FabricationOptions = {}) {
         if (!f) return fail(404, 'not_found');
         if (f.u.status === 'confirmed' || f.u.status === 'rejected') return fail(409, 'already_decided');
         if (i.qtyBase != null && i.qtyBase <= 0) return fail(400, 'invalid_quantity');
+        if (i.batchId && !FAB_LOTS.some((l) => l.batchId === i.batchId)) return fail(404, 'not_found');
+        if (f.u.checkReason === 'batch_required' && !i.batchId) return data({ status: 'needs_check' });
         if (f.d.run.status !== 'open') {
           f.u.status = 'needs_check';
           f.u.checkReason = 'run_closed';
@@ -422,8 +466,41 @@ export function fabricationServer(opts: FabricationOptions = {}) {
         f.u.checkReason = null;
         f.u.decidedAt = '2026-11-18T10:00:00Z';
         f.u.stockMovementId = id('8077', 50);
+        if (i.batchId) f.u.batchId = i.batchId;
         refreshCheck(f.d);
         return data({ status: 'confirmed' });
+      },
+    },
+    fixture(usagesLots, () => FAB_LOTS.map((l) => ({ ...l }))),
+    {
+      op: usagesAdd,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof usagesAdd>;
+        const d = runs.get(i.runId);
+        const it = INV_ITEMS.find((x) => x.id === i.itemId);
+        if (!d || !it || !FAB_WORKERS.some((w) => w.id === i.employeeId)) return fail(404, 'not_found');
+        if (d.run.status !== 'open') return fail(409, 'run_closed');
+        if (!(i.qty > 0)) return fail(400, 'invalid_quantity');
+        const seen = d.run.usages.find((u) => u.id === i.clientEventId);
+        if (seen) return data({ id: seen.id, status: seen.status });
+        // the demo stock: a line over 100 waits for a check (short stock)
+        const short = i.qty > 100;
+        const u = usage(0, INV_ITEMS.indexOf(it) + 1, {
+          id: i.clientEventId,
+          status: short ? 'needs_check' : 'confirmed',
+          checkReason: short ? 'insufficient_stock' : null,
+          direction: i.direction,
+          proposedQtyBase: i.qty.toFixed(3),
+          qtyBase: short ? null : i.qty.toFixed(3),
+          employeeId: i.employeeId,
+          locationId: i.locationId ?? d.run.locationId ?? locId(1),
+          batchId: i.batchId ?? null,
+          stockMovementId: short ? null : id('8077', 60),
+          decidedAt: short ? null : '2026-11-18T10:00:00Z',
+        });
+        d.run.usages.push(u);
+        refreshCheck(d);
+        return data({ id: u.id, status: u.status });
       },
     },
     {
@@ -462,13 +539,20 @@ export function fabricationServer(opts: FabricationOptions = {}) {
       op: productsSave,
       answer: (raw) => {
         const i = raw as OpInput<typeof productsSave>;
-        const p = i.id ? products.get(i.id) : undefined;
+        if (!i.id) {
+          // W2-E (FAB-03): a new manufactured product needs its name and picture
+          if (!i.name || !i.photoPath) return fail(400, 'invalid_event');
+          const np: Product = { id: prodId(10 + products.size), name: i.name, photoPath: i.photoPath, active: true, stockItem: null, runs: { open: 0, closed: 0, cancelled: 0 }, steps: [] };
+          products.set(np.id, np);
+          return data({ id: np.id });
+        }
+        const p = products.get(i.id);
         if (!p) return fail(400, 'invalid_event');
         if (i.name !== undefined) p.name = i.name;
         if (i.active !== undefined) p.active = i.active;
         if (i.stockItemId !== undefined) {
           const it = i.stockItemId ? INV_ITEMS.find((x) => x.id === i.stockItemId) : null;
-          p.stockItem = it ? { id: it.id, code: it.code, name: it.name } : null;
+          p.stockItem = it ? { id: it.id, code: it.code, name: it.name, tracksBatches: it.batches } : null;
         }
         return data({ id: p.id });
       },

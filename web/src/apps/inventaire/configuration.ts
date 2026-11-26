@@ -87,11 +87,14 @@ export interface LocationDraft {
   kind: 'warehouse' | 'vehicle' | 'damaged';
   isDefault: boolean;
   active: boolean;
+  /** W2-E PACK-01: the record is a site store (made by its chantier): the only case "Chantier" is listed. */
+  site?: true;
 }
 
 export function locationDraft(l: Location | null): LocationDraft {
   if (!l) return { name: '', kind: 'warehouse', isDefault: false, active: true };
-  return { name: l.name, kind: l.kind === 'site' ? 'warehouse' : l.kind, isDefault: l.isDefault, active: l.active };
+  if (l.kind === 'site') return { name: l.name, kind: 'warehouse', isDefault: l.isDefault, active: l.active, site: true };
+  return { name: l.name, kind: l.kind, isDefault: l.isDefault, active: l.active };
 }
 
 /** locations.save input: create = every field; edit = the id and only what changed (absent key = unchanged). */
@@ -166,10 +169,16 @@ export const LOCATION_FORM: FormDef<Location, LocationDraft> = {
   tabs: [],
 };
 
-/** The kinds a location may take here; site only shown on a site store (read only). */
-function useKindOptions() {
+/**
+ * The kinds a location may take here. "Chantier" only on a site store (read only: made by its chantier, so never
+ * offered on a new or edited store, pack on or off; W2-E PACK-01: choosing it used to save a Dépôt silently).
+ */
+export function kindOptions(d: Pick<LocationDraft, 'site'>): readonly ('warehouse' | 'vehicle' | 'damaged' | 'site')[] {
+  return d.site ? ['warehouse', 'vehicle', 'damaged', 'site'] : ['warehouse', 'vehicle', 'damaged'];
+}
+function useKindOptions(d: LocationDraft) {
   const label = useLabel();
-  return (['warehouse', 'vehicle', 'damaged', 'site'] as const).map((k) => ({ value: k, label: label(LOCATION_KIND_KEY[k]) }));
+  return kindOptions(d).map((k) => ({ value: k, label: label(LOCATION_KIND_KEY[k]) }));
 }
 
 // ---- stub lists (replica build only) -----------------------------------------------------------------------

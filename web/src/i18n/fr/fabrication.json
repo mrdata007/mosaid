@@ -20,7 +20,8 @@
   "time": {
     "minutes_one": "{{count}} min",
     "minutes_other": "{{count}} min",
-    "hours": "{{h}} h {{m}}"
+    "hours": "{{h}} h {{m}}",
+    "underMinute": "< 1 min"
   },
   "scrap": {
     "title": "Ordres de mise au rebut"
@@ -39,7 +40,7 @@
     "columns": {
       "priority": " ",
       "reference": "Référence",
-      "start": "Lancer",
+      "start": "Début",
       "product": "Produit",
       "activity": "Activité suivante",
       "source": "Source",
@@ -71,7 +72,9 @@
       "clearAbnormal": "Lever l'anomalie",
       "duplicate": "Dupliquer",
       "delete": "Supprimer",
-      "split": "Fractionner"
+      "split": "Fractionner",
+      "cancelRun": "Annuler l'ordre",
+      "addUsage": "Saisir une consommation"
     },
     "smart": {
       "overview": "Vue d'ensemble",
@@ -91,7 +94,10 @@
       "labour": "Main-d'œuvre",
       "value": "Valeur produite",
       "responsible": "Responsable",
-      "delivery": "Date de livraison"
+      "delivery": "Date de livraison",
+      "store": "Magasin des matières",
+      "storeHint": "Vide : l'entrepôt par défaut. Le téléphone de l'atelier prend les matières ici.",
+      "storeDefault": "Entrepôt par défaut"
     },
     "tabs": {
       "components": "Composants",
@@ -113,7 +119,9 @@
     "banner": {
       "abnormal": "Ordre marqué anormal.",
       "abnormalWhy": "Ordre marqué anormal : {{reason}}",
-      "needsCheck": "Des temps ou des consommations de cet ordre attendent une vérification avant la clôture."
+      "needsCheck": "Des temps ou des consommations de cet ordre attendent une vérification avant la clôture.",
+      "cancelled": "Ordre annulé.",
+      "cancelledWhy": "Ordre annulé : {{reason}}"
     },
     "close": {
       "title": "Clôturer l'ordre de fabrication",
@@ -124,7 +132,11 @@
       "item": "Article en stock : {{item}}",
       "qtyInvalid": "Indiquez une quantité plus grande que zéro.",
       "confirm": "Clôturer",
-      "done": "Ordre de fabrication clôturé"
+      "done": "Ordre de fabrication clôturé",
+      "lot": "Numéro de lot",
+      "lotHint": "Article suivi par lot : les produits finis entrent dans ce lot (créé s'il n'existe pas encore).",
+      "expiry": "Date de péremption (facultatif)",
+      "lotRequired": "Indiquez le numéro de lot des produits finis."
     },
     "abnormal": {
       "markTitle": "Marquer l'ordre anormal",
@@ -137,6 +149,28 @@
     },
     "dialog": {
       "back": "Retour"
+    },
+    "cancel": {
+      "title": "Annuler l'ordre de fabrication",
+      "body": "L'ordre passe à « Annulé ». Les consommations qui attendent encore sont rejetées. Un ordre avec des consommations validées ne s'annule pas : annulez-les d'abord dans la Vue d'ensemble.",
+      "reason": "Raison",
+      "reasonRequired": "Indiquez la raison.",
+      "confirm": "Annuler l'ordre",
+      "done": "Ordre de fabrication annulé"
+    },
+    "addUsage": {
+      "title": "Saisir une consommation",
+      "body": "La ligne est validée tout de suite et le stock bouge. S'il manque du stock, elle attend dans Consommations à valider.",
+      "item": "Composant",
+      "itemPick": "Choisissez le composant",
+      "qty": "Quantité",
+      "direction": "Sens",
+      "employee": "Employé",
+      "employeePick": "Choisissez l'employé",
+      "required": "Choisissez le composant, l'employé et une quantité plus grande que zéro.",
+      "confirm": "Enregistrer",
+      "done": "Consommation enregistrée : le stock est à jour",
+      "sentToCheck": "Ligne enregistrée : elle attend une vérification dans Consommations à valider."
     }
   },
   "errors": {
@@ -145,14 +179,18 @@
     "not_found": "Cet élément n'existe plus. Rechargez la page.",
     "run_not_closable": "Impossible de clôturer : une étape est encore en cours, un temps est à vérifier, une consommation attend sa validation ou l'ordre est déjà clôturé.",
     "invalid_quantity": "La quantité n'est pas valable.",
-    "batch_required": "Cet article est suivi par lot : la clôture avec un lot n'est pas encore possible ici.",
+    "batch_required": "Cet article est suivi par lot : indiquez le numéro de lot.",
     "invalid_movement": "Le stock ne peut pas recevoir cette production à cet emplacement (pas d'entrepôt par défaut ou valeur négative : corrigez d'abord une consommation).",
     "project_closed": "Le projet est clôturé ou annulé.",
     "already_decided": "Cette ligne a déjà été décidée. La liste est mise à jour.",
     "invalid_event": "La demande n'est pas valable. Rechargez la page et vérifiez.",
     "expired_only": "Il ne reste que des lots périmés de cet article.",
     "insufficient_stock": "Pas assez de stock pour cette consommation.",
-    "other": "L'action n'a pas abouti. Réessayez ou rechargez la page."
+    "other": "L'action n'a pas abouti. Réessayez ou rechargez la page.",
+    "run_closed": "Cet ordre n'est plus en cours. Rechargez la page.",
+    "invalid_transition": "Cet ordre n'est plus en cours. Rechargez la page.",
+    "run_has_usage": "Cet ordre a des consommations validées : annulez-les d'abord (Vue d'ensemble), puis annulez l'ordre.",
+    "batch_expiry_conflict": "Ce numéro de lot existe déjà avec une autre date de péremption : laissez la date vide ou changez de numéro."
   },
   "overview": {
     "title": "Vue d'ensemble",
@@ -206,7 +244,7 @@
     "qtyIn": "Quantité ({{unit}})",
     "qtyInvalid": "Indiquez une quantité plus grande que zéro.",
     "confirmed": "Consommation validée : le stock est à jour",
-    "sentToCheck": "L'ordre est déjà clôturé : la ligne passe à vérifier",
+    "sentToCheck": "La ligne passe à vérifier : la raison est affichée dans la liste.",
     "rejectTitle": "Rejeter la consommation",
     "rejectBody": "Rejeter la ligne {{item}} ? Rien ne sort du stock.",
     "rejected": "Ligne rejetée",
@@ -231,8 +269,20 @@
       "insufficient_stock": "Pas assez de stock à cet emplacement.",
       "expired_only": "Il ne reste que des lots périmés.",
       "low_confidence": "La lecture de la photo est incertaine.",
-      "unknown_item": "Article non reconnu sur la photo."
-    }
+      "unknown_item": "Article non reconnu sur la photo.",
+      "batch_required": "Choisissez le lot dans lequel la matière revient."
+    },
+    "errors": {
+      "invalid_movement": "Le stock ne peut pas bouger à cet emplacement : l'emplacement est archivé, ou le lot ne correspond pas à l'article."
+    },
+    "lot": "Lot",
+    "lotAuto": "Automatique (le lot qui périme le premier)",
+    "lotAutoReturn": "Le lot sorti pour cet ordre",
+    "lotPick": "Choisissez le lot",
+    "lotOut": "{{lot}} · sorti pour cet ordre : {{qty}}",
+    "lotExpiry": "{{lot}} · péremption {{date}}",
+    "lotRequired": "Choisissez le lot.",
+    "lotEmpty": "Cet article n'a encore aucun lot."
   },
   "products": {
     "nameLabel": "Nom du produit",
@@ -284,7 +334,16 @@
         "not_found": "Ce produit n'existe plus. Rechargez la page.",
         "other": "L'ajout n'a pas abouti. Réessayez."
       }
-    }
+    },
+    "new": {
+      "title": "Nouveau produit fabriqué",
+      "body": "Le nom et la photo sont ceux que les ouvriers voient sur le téléphone de l'atelier. Ensuite, sur la fiche : l'article en stock et les étapes.",
+      "confirm": "Créer",
+      "done": "Produit fabriqué créé",
+      "refusalName": "Indiquez le nom du produit.",
+      "refusalFile": "Choisissez la photo du produit."
+    },
+    "stepsHint": "Pour une nouvelle étape, utilisez « Ajouter une étape » en haut : elle a besoin de sa photo."
   },
   "stubs": {
     "bom": {
