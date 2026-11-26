@@ -1,4 +1,4 @@
-import { columnLetters, safeCell } from '../imports/xlsx-write.js';
+import { columnLetters } from '../imports/xlsx-write.js';
 import { dirhams, localDate, type CellType, type Lang, type Sheet } from './columns.js';
 import { zip } from './zip.js';
 
@@ -22,8 +22,13 @@ const styles = `<styleSheet xmlns="${main}"><numFmts count="4"><numFmt numFmtId=
   .join('')}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
+// An inline string cell (t="inlineStr") is always text: Excel and LibreOffice never evaluate "=1+1" or "@cmd"
+// there, so no apostrophe (the CSV writer keeps safeCell: CSV has no cell types). Only the characters XML 1.0
+// forbids are dropped, and the cell is cut at Excel's 32,767-character limit.
+const XML_INVALID = /[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+const xlsxText = (value: unknown) => String(value).replace(XML_INVALID, '').slice(0, 32_767);
 const textCell = (ref: string, value: unknown, style: number) =>
-  `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(safeCell(String(value)))}</t></is></c>`;
+  `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(xlsxText(value))}</t></is></c>`;
 
 function cell(ref: string, type: CellType, value: unknown) {
   if (value == null || value === '') return '';

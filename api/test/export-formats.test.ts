@@ -42,8 +42,12 @@ it('opens as typed Excel data, with exact centimes, Western digits, Arabic heade
   const file = await workbook([{ name: 'بيانات', columns: fields, rows }], 'ar');
   const data = await readSheet(file);
   expect(data[0]).toEqual(fields.map((c) => c.ar));
-  expect(data[1]).toEqual(['001234567000089', "'=1+1", 0.01, 1.235, new Date('2026-11-25T00:00:00Z')]);
-  expect(data[2]?.slice(1, 3)).toEqual(["'@cmd", 23665435.54]);
+  // xlsx text cells keep the value as typed (inline strings are never evaluated); only CSV adds the apostrophe
+  expect(data[1]).toEqual(['001234567000089', '=1+1', 0.01, 1.235, new Date('2026-11-25T00:00:00Z')]);
+  expect(data[2]?.slice(1, 3)).toEqual(['@cmd', 23665435.54]);
+  const sheetXml = entry(file, 'xl/worksheets/sheet1.xml');
+  expect(sheetXml).toContain('t="inlineStr"><is><t xml:space="preserve">=1+1</t>');
+  expect(sheetXml).not.toContain('<f>1+1');
   expect(data[3]?.[2]).toBe(-12.34);
   const xml = entry(file, 'xl/worksheets/sheet1.xml');
   expect(xml).toContain('rightToLeft="1"');

@@ -85,7 +85,11 @@ export async function reportData(
     }
     return {
       title,
-      period: [params.year, String(params.month).padStart(2, '0')].join('-'),
+      // { year, month } -> 2026-11; an inclusive { from, to } (0601) -> 2026-11-05 – 2026-11-10
+      period:
+        params.year != null
+          ? [params.year, String(params.month).padStart(2, '0')].join('-')
+          : String(params.from) + ' – ' + String(params.to),
       columns: vatColumns,
       rows,
       footerRows,
