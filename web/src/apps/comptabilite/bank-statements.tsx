@@ -60,7 +60,7 @@ function useBankWrite() {
 /** BTP-005: a refusal of bank_statements.grid in words (null = the generic error state). */
 export function statementSaveErrorKey(e: unknown): 'saveInvalid' | 'saveDuplicate' | 'saveAccount' | null {
   if (!(e instanceof ApiFailure)) return null;
-  if (e.code === 'invalid_input' || e.code === 'bad_request' || e.code === 'invalid_event') return 'saveInvalid';
+  if (e.code === 'invalid_input' || e.code === 'invalid_event') return 'saveInvalid';
   if (e.code === 'duplicate_document') return 'saveDuplicate';
   if (e.code === 'not_found') return 'saveAccount';
   return null;
