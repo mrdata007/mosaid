@@ -295,7 +295,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
                       <input
                         className="o-field__input"
                         dir="ltr"
-                        placeholder="jj/mm/aaaa"
+                        placeholder={label(lk('datePlaceholder'))}
                         aria-label={`${label(lk('expiry'))} ${l.itemName}`}
                         value={l.expiryText ?? ''}
                         disabled={busy || receiptId !== null}

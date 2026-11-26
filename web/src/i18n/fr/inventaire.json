@@ -260,6 +260,7 @@
     }
   },
   "receiptLots": {
+    "datePlaceholder": "jj/mm/aaaa",
     "storeNotSet": "La réception est gardée en brouillon et son emplacement n’est pas encore enregistré : cliquez encore pour réessayer.",
     "expiredTitle": "Lot déjà périmé",
     "expiredBody": "Un lot de cette réception a une date de péremption déjà passée. Il entrera dans le stock (et sera signalé Expiré dans Lots). Corrigez la date si c’est une erreur, ou mettez-le ensuite au Rebut.",
