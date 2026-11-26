@@ -21,6 +21,7 @@ import {
   invoicesCancelDraft,
   invoicesCreate,
   invoicesCreateFromDeliveries,
+  invoicesAggregate,
   invoicesGet,
   invoicesList,
   invoicesPost,
@@ -34,6 +35,45 @@ import { demoCustomers } from './clients.fixtures';
 import { FORM_ORDERS, type DemoOrder, type OrdersState } from './commandes.fixtures';
 
 export type DemoInvoice = NonNullable<OpOutput<typeof invoicesGet>>;
+
+/**
+ * invoices.aggregate as the server (registry/analysis.ts): no status filter = all but cancelled; credit notes
+ * negative; openings (imported balances) left out; date = invoice date, else creation day; both ends kept.
+ */
+export function invoicesAggregateFixture(all: () => Iterable<DemoInvoice>): FixtureEntry {
+  return fixture(invoicesAggregate, (q) => {
+    const status = q.filters.filter((f) => f === 'draft' || f === 'posted' || f === 'cancelled') as string[];
+    const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice'] : f === 'credit_notes' ? ['credit_note'] : []));
+    const day = (r: DemoInvoice) => r.invoiceDate ?? r.createdAt.slice(0, 10);
+    const rows = [...all()].filter(
+      (r) =>
+        r.kind !== 'opening' &&
+        (status.length ? status.includes(r.status) : r.status !== 'cancelled') &&
+        (!kinds.length || kinds.includes(r.kind)) &&
+        (q.dateFrom === null || day(r) >= q.dateFrom) &&
+        (q.dateTo === null || day(r) <= q.dateTo),
+    );
+    const keyOf = (r: DemoInvoice, dim: string) =>
+      dim === 'status' ? { key: r.status, label: r.status } : dim === 'customer' ? { key: r.customerId, label: r.customerName } : dim === 'month' ? { key: day(r).slice(0, 7), label: day(r).slice(0, 7) } : { key: day(r).slice(0, 4), label: day(r).slice(0, 4) };
+    const cells = new Map<string, OpOutput<typeof invoicesAggregate>['cells'][number]>();
+    const totals = { count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0 };
+    for (const r of rows) {
+      const sgn = r.kind === 'credit_note' ? -1 : 1;
+      const rk = keyOf(r, q.rows);
+      const ck = q.cols ? keyOf(r, q.cols) : null;
+      const id = `${rk.key}|${ck?.key ?? ''}`;
+      const c = cells.get(id) ?? { rowKey: rk.key, rowLabel: rk.label, colKey: ck?.key ?? null, colLabel: ck?.label ?? null, count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0 };
+      for (const x of [c, totals]) {
+        x.count += 1;
+        x.htCentimes += sgn * r.htCentimes;
+        x.vatCentimes += sgn * r.vatCentimes;
+        x.ttcCentimes += sgn * r.ttcCentimes;
+      }
+      cells.set(id, c);
+    }
+    return { cells: [...cells.values()], truncated: false, totals };
+  });
+}
 type DeliveryRow = OpOutput<typeof deliveriesList>['rows'][number];
 
 export interface InvoicingOptions {
@@ -487,6 +527,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     { op: invoicesCreate, answer: (i) => create(i as OpInput<typeof invoicesCreate>) },
     { op: invoicesCreateFromDeliveries, answer: (i) => createFromDeliveries(i as OpInput<typeof invoicesCreateFromDeliveries>) },
     fixture(invoicesGet, (i) => invoices.get(i.invoiceId) ?? null),
+    invoicesAggregateFixture(() => invoices.values()),
     { op: invoicesUpdate, answer: (i) => update(i as OpInput<typeof invoicesUpdate>) },
     fixture(invoicesList, (q) => {
       let rows = [...invoices.values()].map(row);

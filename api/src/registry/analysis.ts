@@ -72,7 +72,8 @@ export const ANALYSIS_ENTRIES = [
     map: aggMap,
   }),
 
-  // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts).
+  // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts). notInvoicedHtCentimes (Accueil, BTP-008):
+  // the same basis minus everything ever invoiced (posted credit notes added back): a credit note does not re-open.
   registerOp(ordersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
           -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
@@ -88,24 +89,36 @@ export const ANALYSIS_ENTRIES = [
                         AND ($4::date IS NULL OR o.order_date >= $4::date)
                         AND ($5::date IS NULL OR o.order_date <= $5::date))
           ),
+          -- posted credit-note quantity per order line (base unit, as order_line_invoicing's invoiced)
+          credited AS (
+            SELECT x.sales_order_line_id AS id, sum(coalesce(x.qty_base, x.qty)) AS q
+              FROM public.invoice_lines x
+              JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
+             WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
+               AND i.kind = 'credit_note' AND i.status = 'posted'
+             GROUP BY x.sales_order_line_id
+          ),
           lines AS (
-            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced, coalesce(c.q, 0) AS credited
               FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
               JOIN picked p ON p.id = f.order_line_id
+              LEFT JOIN credited c ON c.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,
                    bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
                    bool_and(x.invoiced >= x.ordered) AS all_done,
                    sum(greatest(x.basis - x.invoiced, 0)) AS qty_left,
-                   sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left
+                   sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left,
+                   sum(round(x.ht_centimes * greatest(x.basis - x.invoiced - x.credited, 0) / x.ordered))::bigint AS ht_unbilled
               FROM lines x GROUP BY x.sales_order_id
           ),
           base AS (
             SELECT o.status::text AS status, o.customer_id::text AS customer_id, c.name AS customer_name, o.order_date AS d,
                    o.salesperson_user_id::text AS salesperson_id, u.display_name AS salesperson_name,
                    o.ht_centimes, o.vat_centimes, o.ttc_centimes,
-                   CASE WHEN o.status = 'cancelled' THEN 0 ELSE coalesce(p.ht_left, 0) END AS ht_left
+                   CASE WHEN o.status = 'cancelled' THEN 0 ELSE coalesce(p.ht_left, 0) END AS ht_left,
+                   CASE WHEN o.status = 'cancelled' THEN 0 ELSE coalesce(p.ht_unbilled, 0) END AS ht_unbilled
               FROM public.sales_orders o
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
               LEFT JOIN progress p ON p.sales_order_id = o.id
@@ -126,25 +139,26 @@ export const ANALYSIS_ENTRIES = [
                                  WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS ck,
                    CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name WHEN 'salesperson' THEN b.salesperson_name
                                  WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS cl,
-                   b.ht_centimes, b.vat_centimes, b.ttc_centimes, b.ht_left
+                   b.ht_centimes, b.vat_centimes, b.ttc_centimes, b.ht_left, b.ht_unbilled
               FROM base b
           ),
           cells AS (
             SELECT rk, rl, ck, cl, count(*)::int AS n, sum(ht_centimes)::bigint AS ht, sum(vat_centimes)::bigint AS vat,
-                   sum(ttc_centimes)::bigint AS ttc, sum(ht_left)::bigint AS left_ht
+                   sum(ttc_centimes)::bigint AS ttc, sum(ht_left)::bigint AS left_ht, sum(ht_unbilled)::bigint AS unbilled_ht
               FROM keyed GROUP BY rk, rl, ck, cl
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM cells) AS ncells,
                  (SELECT json_agg(json_build_object('rowKey', x.rk, 'rowLabel', x.rl, 'colKey', x.ck, 'colLabel', x.cl, 'count', x.n,
                                                     'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc,
-                                                    'toInvoiceHtCentimes', x.left_ht)
+                                                    'toInvoiceHtCentimes', x.left_ht, 'notInvoicedHtCentimes', x.unbilled_ht)
                                   ORDER BY x.rl, x.rk, x.cl, x.ck)
                     FROM (SELECT * FROM cells ORDER BY rl, rk, cl, ck LIMIT 2000) x) AS list,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
                                            'vatCentimes', coalesce(sum(vat_centimes), 0)::bigint,
                                            'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint,
-                                           'toInvoiceHtCentimes', coalesce(sum(ht_left), 0)::bigint)
+                                           'toInvoiceHtCentimes', coalesce(sum(ht_left), 0)::bigint,
+                                           'notInvoicedHtCentimes', coalesce(sum(ht_unbilled), 0)::bigint)
                     FROM base) AS totals
             FROM g`,
     params: aggParams,
