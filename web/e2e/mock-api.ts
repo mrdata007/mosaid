@@ -99,8 +99,9 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     ...drive.entries,
     // GW4: cheques / LCN portfolio, deposit slips, customer statement, late supplier bills
     ...portfolioServer(opts.portfolio).entries,
-    // L2 Vérification: paged queue, waiting count, bulk ids and bulk decisions (a fresh server per call, nothing waiting)
-    ...verificationServer({ contactCount: 0 }).entries.filter((e) => L2_CHECK_OPS.includes(e.op.name)),
+    // L2 Vérification: paged queue, waiting count, bulk ids and bulk decisions (a fresh server per call, nothing waiting).
+    // A caller's own Vérification server in `first` keeps answering them (a second entry would take over after one call).
+    ...verificationServer({ contactCount: 0 }).entries.filter((e) => L2_CHECK_OPS.includes(e.op.name) && !opts.first?.some((f) => f.op.name === e.op.name)),
   ];
 }
 

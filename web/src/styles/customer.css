@@ -278,11 +278,12 @@ html[data-customer]:lang(ar) {
 .design-rail[data-folded] :is(.design-brand img, .design-destinations span, .design-rail-foot span, .design-review-label) {
   display: none;
 }
-/* Folded rail: no label, so the number shows once, beside the icon. */
+/* Folded rail: no label, so the number shows once, under the icon (the folded rail is too narrow for both side by side). */
 .design-rail[data-folded] .design-review .o-navbar__item {
+  flex-direction: column;
   justify-content: center;
-  gap: 4px;
-  padding: 0 6px;
+  gap: 2px;
+  padding: 2px;
 }
 .design-rail[data-folded] .design-review .o-systray-counter {
   display: inline-block;
