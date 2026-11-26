@@ -71,9 +71,9 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'file', labelKey: b('columns.file'), widget: 'badge', value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', width: 100 },
     { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
     { id: 'total', labelKey: b('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 111, info: draftRow },
-    { id: 'open', labelKey: b('columns.open'), widget: 'money', value: (r) => r.openCentimes, optional: 'hide', width: 111, needs: ['supplier_payments.view'] },
-    { id: 'payment', labelKey: b('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 132, needs: ['supplier_payments.view'] },
-    { id: 'status', labelKey: b('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => BILL_STATUS[r.status] ?? null, sort: 'status', optional: 'show', width: 100 },
+    { id: 'open', labelKey: b('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 111, needs: ['supplier_payments.view'] },
+    { id: 'payment', labelKey: b('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 168, needs: ['supplier_payments.view'] },
+    { id: 'status', labelKey: b('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => BILL_STATUS[r.status] ?? null, sort: 'status', optional: 'show', width: 140 },
   ];
   return defineList({
     op: billsList,

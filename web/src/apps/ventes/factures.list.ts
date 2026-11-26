@@ -38,7 +38,8 @@ export const FACTURES_LIST = defineList({
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', width: 150 },
     { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'date', value: (r) => r.dueDate, sort: 'due', optional: 'show', width: 150 },
-    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
+    // BTP-007: an opening has one amount (VAT not split): no HT cell, out of the HT sum, in the Total sum
+    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => (r.kind === 'opening' ? null : r.htCentimes), optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, width: 122 },
     { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_STATE[r.paymentState] ?? null)), optional: 'show', width: 150 },
     { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATE.opening : INVOICE_STATE[r.status]) ?? null, sort: 'status', width: 131 },

@@ -375,8 +375,8 @@ describe('guards and replay', () => {
   });
 });
 
-describe('list footers: openings are not revenue / purchases (QA fix)', () => {
-  it('invoices.list and bills.list: HT / TTC totals and groups = real documents only; count and openCentimes include openings', async () => {
+describe('list footers: the TTC sum is the rows shown, openings out of HT (BTP-007, was the T4 QA fix)', () => {
+  it('invoices.list and bills.list: TTC totals and groups include openings (their Total cell); HT = real documents only (null when only openings); count and openCentimes include openings', async () => {
     const C = await seedInvoicing(t, 'Atelier Pied L', { live: true });
     await t.asUser(C.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
     await postedInvoice(C, 50_000); // HT 100 000, TTC 120 000
@@ -392,29 +392,72 @@ describe('list footers: openings are not revenue / purchases (QA fix)', () => {
     await data('supplier_open_items.add', tok(C, 'achats'), { ...supItem(), supplierId: C.p.supplier, amountCentimes: 50_000 });
 
     const fin = tok(C, 'finance');
-    type Page = { totals: { count: number; htCentimes: number; ttcCentimes: number; openCentimes: number };
-                  groups: { key: string; count: number; htCentimes: number; ttcCentimes: number; openCentimes: number }[] };
+    type Page = { totals: { count: number; htCentimes: number | null; ttcCentimes: number; openCentimes: number };
+                  groups: { key: string; count: number; htCentimes: number | null; ttcCentimes: number; openCentimes: number }[] };
     const inv = await data<Page>('invoices.list', fin, { groupBy: 'customer', limit: 50 });
-    expect(inv.totals).toEqual({ count: 2, htCentimes: 100_000, ttcCentimes: 120_000, openCentimes: 420_000 });
+    expect(inv.totals).toEqual({ count: 2, htCentimes: 100_000, ttcCentimes: 420_000, openCentimes: 420_000 });
     expect(inv.groups).toHaveLength(1);
-    expect(inv.groups[0]).toMatchObject({ key: C.p.customer, count: 2, htCentimes: 100_000, ttcCentimes: 120_000, openCentimes: 420_000 });
+    expect(inv.groups[0]).toMatchObject({ key: C.p.customer, count: 2, htCentimes: 100_000, ttcCentimes: 420_000, openCentimes: 420_000 });
 
     const bills = await data<Page>('bills.list', fin, { groupBy: 'supplier', limit: 50 });
-    expect(bills.totals).toEqual({ count: 2, htCentimes: 1000, ttcCentimes: 1200, openCentimes: 51_200 });
+    expect(bills.totals).toEqual({ count: 2, htCentimes: 1000, ttcCentimes: 51_200, openCentimes: 51_200 });
     expect(bills.groups).toHaveLength(1);
-    expect(bills.groups[0]).toMatchObject({ key: C.p.supplier, count: 2, htCentimes: 1000, ttcCentimes: 1200, openCentimes: 51_200 });
-    // A group holding only openings shows 0, not the openings' amount (customer and supplier side).
+    expect(bills.groups[0]).toMatchObject({ key: C.p.supplier, count: 2, htCentimes: 1000, ttcCentimes: 51_200, openCentimes: 51_200 });
+    // A group holding only openings: no HT (blank, not 0), its TTC is the openings' amount (customer and supplier side).
     const owner = C.as('owner');
     const c2 = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_customer('Client Ouverture Seule', 'placeholder:t', '{}'::jsonb)::text AS id`)))[0]!.id;
     const s2 = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_supplier('Fournisseur Ouverture Seule', 'placeholder:t', '{}'::jsonb)::text AS id`)))[0]!.id;
     await data('customer_open_items.add', tok(C, 'ventes'), { ...custItem(), customerId: c2, amountCentimes: 7000 });
     await data('supplier_open_items.add', tok(C, 'achats'), { ...supItem(), supplierId: s2, amountCentimes: 8000 });
     const inv2 = await data<Page>('invoices.list', fin, { groupBy: 'customer', limit: 50 });
-    expect(inv2.groups.find((g) => g.key === c2)).toMatchObject({ count: 1, htCentimes: 0, ttcCentimes: 0, openCentimes: 7000 });
-    expect(inv2.totals).toMatchObject({ count: 3, htCentimes: 100_000, ttcCentimes: 120_000, openCentimes: 427_000 });
+    expect(inv2.groups.find((g) => g.key === c2)).toMatchObject({ count: 1, htCentimes: null, ttcCentimes: 7000, openCentimes: 7000 });
+    expect(inv2.totals).toMatchObject({ count: 3, htCentimes: 100_000, ttcCentimes: 427_000, openCentimes: 427_000 });
     const bills2 = await data<Page>('bills.list', fin, { groupBy: 'supplier', limit: 50 });
-    expect(bills2.groups.find((g) => g.key === s2)).toMatchObject({ count: 1, htCentimes: 0, ttcCentimes: 0, openCentimes: 8000 });
-    expect(bills2.totals).toMatchObject({ count: 3, htCentimes: 1000, ttcCentimes: 1200, openCentimes: 59_200 });
+    expect(bills2.groups.find((g) => g.key === s2)).toMatchObject({ count: 1, htCentimes: null, ttcCentimes: 8000, openCentimes: 8000 });
+    expect(bills2.totals).toMatchObject({ count: 3, htCentimes: 1000, ttcCentimes: 59_200, openCentimes: 59_200 });
+  });
+});
+
+describe('BTP-003: Factures fournisseurs lists the opening bills the dashboard counts', () => {
+  it('3 overdue opening bills (14 001,20 + 15 578,80 + 12 423,60 = 42 003,60 DH) + 1 real bill: list, filters and counts = accounting.dashboard', async () => {
+    const C = await seedInvoicing(t, 'BTP Souss Test', { live: true });
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+    const past = (await t.asUser(C.as('owner'), (q) => q<{ a: string; b: string }>(
+      "SELECT (app.today() - 90)::text AS a, (app.today() - 30)::text AS b")))[0]!;
+    for (const amount of [1_400_120, 1_557_880, 1_242_360]) {
+      await data('supplier_open_items.add', tok(C, 'achats'), { ...supItem(), supplierId: C.p.supplier, amountCentimes: amount, date: past.a, dueDate: past.b });
+    }
+    // a real confirmed bill, not yet due
+    const bill = await t.asUser(C.as('owner'), (q) =>
+      q<{ v: string }>(`SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice')::text AS v`, [
+        randomUUID(),
+        JSON.stringify({ supplier_id: C.p.supplier, supplier_ref: 'F-BTP-1', invoice_date: today, total_centimes: 1200, vat_centimes: 200 }),
+        JSON.stringify([{ description: 'Ciment', line_total_centimes: 1200, vat_centimes: 200 }]),
+      ]),
+    );
+    await data('bills.confirm', tok(C, 'owner'), { clientEventId: randomUUID(), billId: bill[0]!.v });
+
+    const fin = tok(C, 'finance');
+    type Sum = { count: number; centimes: number };
+    const dash = await data<{ bills: { unpaid: Sum; overdue: Sum } }>('accounting.dashboard', fin);
+    expect(dash.bills.unpaid).toEqual({ count: 4, centimes: 4_201_560 });
+    expect(dash.bills.overdue).toEqual({ count: 3, centimes: 4_200_360 });
+
+    type Page = { total: number; rows: { kind: string; openCentimes: number | null; overdueDays: number | null }[];
+                  totals: { count: number; ttcCentimes: number; openCentimes: number } };
+    // the screen's implicit filter is 'invoices' (Factures fournisseurs), plus the dashboard's link filter
+    const all = await data<Page>('bills.list', fin, { filters: ['invoices'], limit: 80 });
+    expect(all.total).toBe(4);
+    expect(all.rows.filter((r) => r.kind === 'opening')).toHaveLength(3);
+    const unpaid = await data<Page>('bills.list', fin, { filters: ['invoices', 'unpaid'], limit: 80 });
+    expect([unpaid.total, unpaid.totals.openCentimes]).toEqual([dash.bills.unpaid.count, dash.bills.unpaid.centimes]);
+    const overdue = await data<Page>('bills.list', fin, { filters: ['invoices', 'overdue'], limit: 80 });
+    expect([overdue.total, overdue.totals.openCentimes]).toEqual([dash.bills.overdue.count, dash.bills.overdue.centimes]);
+    expect(overdue.rows.every((r) => r.kind === 'opening' && (r.overdueDays ?? 0) > 0)).toBe(true);
+    // footer: the Total column of the rows shown
+    expect(overdue.totals.ttcCentimes).toBe(4_200_360);
+    // credit notes stay on Remboursements
+    expect((await data<Page>('bills.list', fin, { filters: ['credit_notes'], limit: 80 })).total).toBe(0);
   });
 });
 

@@ -278,7 +278,9 @@ export const ACCOUNTING_ENTRIES = [
                AND (NOT ('without_file' = ANY ($1::text[])) OR (b.kind <> 'opening' AND b.photo_path IS NULL))
                AND (NOT ($1::text[] && ARRAY['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']) OR b.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
-                    OR ('invoices' = ANY ($1::text[]) AND b.kind = 'invoice') OR ('credit_notes' = ANY ($1::text[]) AND b.kind = 'credit_note'))
+                    -- BTP-003: opening unpaid bills are bills to pay: listed with the invoices (the dashboard and the
+                    -- aged payables count them), so "N factures à payer / en retard" opens the same N rows.
+                    OR ('invoices' = ANY ($1::text[]) AND b.kind IN ('invoice', 'opening')) OR ('credit_notes' = ANY ($1::text[]) AND b.kind = 'credit_note'))
                AND ($3::text IS NULL
                     OR ($3::text = 'supplier' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
                     OR ($3::text = 'reference' AND b.supplier_ref = $4::text))
@@ -319,11 +321,12 @@ export const ACCOUNTING_ENTRIES = [
           page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
-                 -- Openings (T4 / Ali Q3): an opening balance, not purchases: out of the HT / TTC sums (totals and
-                 -- groups), kept in count and openCentimes.
+                 -- BTP-007: the footer sums the rows shown. An opening bill carries one amount (TTC, no VAT split):
+                 -- in the TTC sum like its Total cell; out of the HT sum (null when every row is an opening).
                  (SELECT json_build_object('count', count(*)::int,
-                                           'htCentimes', coalesce(sum(total_centimes - vat_centimes) FILTER (WHERE kind <> 'opening'), 0)::bigint,
-                                           'ttcCentimes', coalesce(sum(total_centimes) FILTER (WHERE kind <> 'opening'), 0)::bigint,
+                                           'htCentimes', CASE WHEN bool_and(kind = 'opening') THEN NULL
+                                                              ELSE coalesce(sum(total_centimes - vat_centimes) FILTER (WHERE kind <> 'opening'), 0) END::bigint,
+                                           'ttcCentimes', coalesce(sum(total_centimes), 0)::bigint,
                                            'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
                     FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
@@ -338,8 +341,8 @@ export const ACCOUNTING_ENTRIES = [
                     FROM (SELECT CASE $2::text WHEN 'supplier' THEN b.supplier_id::text ELSE b.status END AS key,
                                  CASE $2::text WHEN 'supplier' THEN b.supplier_name ELSE b.status END AS label,
                                  count(*)::int AS n,
-                                 CASE WHEN bool_and(b.kind = 'opening') THEN 0 ELSE sum(b.total_centimes - b.vat_centimes) FILTER (WHERE b.kind <> 'opening') END::bigint AS ht,
-                                 CASE WHEN bool_and(b.kind = 'opening') THEN 0 ELSE sum(b.total_centimes) FILTER (WHERE b.kind <> 'opening') END::bigint AS ttc,
+                                 CASE WHEN bool_and(b.kind = 'opening') THEN NULL ELSE sum(b.total_centimes - b.vat_centimes) FILTER (WHERE b.kind <> 'opening') END::bigint AS ht,
+                                 sum(b.total_centimes)::bigint AS ttc,
                                  coalesce(sum(b.open_c), 0)::bigint AS open
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,

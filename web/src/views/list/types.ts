@@ -24,7 +24,8 @@ export interface CellLink {
 export type RowOf<T extends OpDef> = OpOutput<T> extends { rows: (infer R)[] } ? R : never;
 
 /** Sums the server sends per group (ListGroup); nullable there (lists without amounts). */
-export type GroupSum = 'htCentimes' | 'ttcCentimes';
+/** openCentimes: invoices.list / bills.list only ("Montant dû"; null without the payment right: nothing drawn). */
+export type GroupSum = 'htCentimes' | 'ttcCentimes' | 'openCentimes';
 
 export interface ColumnDef<Row> {
   id: string;
