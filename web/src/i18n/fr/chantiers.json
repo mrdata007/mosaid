@@ -299,6 +299,7 @@
     "invalid_quantity": "Cette quantité n'est pas valable.",
     "batch_required": "Choisissez le lot de l'article.",
     "invalid_rate": "Ce taux de TVA n'est pas actif.",
+    "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % s'appliquent : choisissez-en un pour chaque ligne.",
     "invalid_date": "Cette date n'est pas valable.",
     "stock_moved_after": "Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible.",
     "already_decided": "Cette réception est déjà annulée. Rechargez la page.",

@@ -215,7 +215,7 @@ export const sendAction = (primary: boolean) =>
     needs: MANAGE,
     reloadOnDecided: true,
     doneKey: k('confirmed'),
-    errorKeys: { empty_document: k('errors.empty_document'), invalid_event: k('errors.invalid_event') },
+    errorKeys: { empty_document: k('errors.empty_document'), invalid_event: k('errors.invalid_event'), vat_rate_retired: k('errors.vat_rate_retired') },
     run: (c, r) => withEvent(`send:${r.id}`, (clientEventId) => c.callOp(purchaseOrdersSend, { clientEventId, purchaseOrderId: r.id })),
   });
 
@@ -321,7 +321,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   },
   validate: (d) => validatePo(d),
   save: savePo,
-  saveErrorKeys: { invalid_transition: k('errors.notDraft'), invalid_event: k('errors.invalid_event'), invalid_rate: k('errors.invalid_rate'), invalid_amount: k('errors.invalid_amount') },
+  saveErrorKeys: { invalid_transition: k('errors.notDraft'), invalid_event: k('errors.invalid_event'), invalid_rate: k('errors.invalid_rate'), vat_rate_retired: k('errors.vat_rate_retired'), invalid_amount: k('errors.invalid_amount') },
   canEdit: (r) => r === null || r.status === 'draft',
   status: poStep,
   steps: [
@@ -408,7 +408,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
       { id: 'vat', labelKey: k('line.taxes'), widget: 'selection', width: 110, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }),
-        // VAT 2026: a purchase order / price request is dated today: 7 % / 14 % hidden (a saved line keeps its rate)
+        // VAT 2026: a purchase order / price request is dated today: only 0 / 10 / 20 % (a saved line keeps its rate)
         useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: k('line.subtotal'), widget: 'amount', width: 120, get: (l) => l.savedHt },
     ],

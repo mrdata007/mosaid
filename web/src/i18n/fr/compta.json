@@ -421,6 +421,26 @@
       "back": "Annuler",
       "saveError": "Liens non enregistrés : rechargez la pièce et réessayez.",
       "invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité)."
+    },
+    "checkReason": {
+      "no_supplier": "le fournisseur n'est pas choisi",
+      "invalid_date": "la date de la facture manque (ou elle est dans le futur)",
+      "no_reference": "le numéro de la facture du fournisseur manque",
+      "duplicate_document": "une facture de ce fournisseur avec ce numéro est déjà comptabilisée",
+      "totals_mismatch": "le total TTC ou la TVA saisis ne correspondent pas à la somme des lignes",
+      "zero_total": "le total est de 0,00 DH",
+      "project_closed": "une ligne vise un projet clôturé ou annulé",
+      "no_quantity": "une ligne d'article n'a pas de quantité",
+      "unknown_invoice": "la facture d'origine de cet avoir est introuvable",
+      "unknown_item": "l'article d'une ligne est introuvable",
+      "unknown_unit": "l'unité d'une ligne est introuvable",
+      "invalid_qty": "la quantité d'une ligne n'est pas valable",
+      "invalid_line": "une ligne est incomplète",
+      "invalid_amount": "le montant d'une ligne n'est pas valable",
+      "invalid_rate": "le taux de TVA d'une ligne n'est pas dans la liste de la société",
+      "unknown_receipt_line": "une ligne vise une réception introuvable",
+      "invalid_project": "une ligne vise un projet introuvable",
+      "other": "une information est à vérifier"
     }
   },
   "money": {
@@ -626,6 +646,7 @@
       "active": "Active",
       "yes": "Oui",
       "no": "Non",
+      "retiredRate": "{{rate}} · retiré depuis 2026",
       "actions": {
         "edit": "Modifier"
       },
@@ -633,10 +654,10 @@
         "newTitle": "Nouveau taux de TVA",
         "editTitle": "Modifier le taux {{rate}}",
         "rate": "Taux (%)",
-        "rateHelp": "Par exemple 20 ou 5,5.",
+        "rateHelp": "Par exemple 20 ou 10. Depuis 2026, seuls 20 %, 10 % et 0 % (exonéré) peuvent être utilisés.",
         "label": "Nom (facultatif)",
         "save": "Enregistrer",
-        "exists": "Le taux {{rate}} existe déjà : enregistrer changera seulement son nom et le rendra actif.",
+        "exists": "Le taux {{rate}} est déjà dans la liste : fermez et utilisez « Modifier » sur ce taux pour changer son nom.",
         "oneOnly": "Choisissez un seul taux à la fois.",
         "gone": "Ce taux n'est plus dans la liste. Rechargez la page.",
         "confirmTitle": "Désactiver ce taux ?",
@@ -644,7 +665,9 @@
         "confirm": "Désactiver"
       },
       "refusal": {
-        "rate": "Taux non valide : tapez un nombre de 0 à 100, avec 2 chiffres au plus après la virgule (par exemple 5,5).",
+        "rate": "Taux non valide : tapez un nombre de 0 à 100, avec 2 chiffres au plus après la virgule (par exemple 20 ou 10).",
+        "retired": "Depuis le 1er janvier 2026, seuls les taux de 20 %, 10 % et 0 % (exonéré) peuvent être créés ou actifs. Un ancien taux (7 %, 14 %…) reste sur les documents de 2025 : laissez-le inactif.",
+        "exists": "Ce taux est déjà dans la liste : rien n'a été changé. Utilisez « Modifier » sur ce taux pour changer son nom.",
         "label": "Nom refusé : 60 caractères au plus, sans caractère spécial invisible.",
         "amount": "Taux refusé : il doit être entre 0 et 100 %.",
         "forbidden": "Vous n'avez pas le droit de changer les taxes.",

@@ -6,6 +6,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -17,7 +18,7 @@ import { SettingsPage } from '../../../views/settings/SettingsPage';
 import { companyServer, DEMO_COMPANY_ID } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { taxesServer, type DemoVatRate } from '../fixtures';
-import { parseRatePercent } from '../taxes.dialogs';
+import { parseRatePercent, taxRefusalOf } from '../taxes.dialogs';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -173,6 +174,10 @@ describe('Comptabilité › Taxes (C-67)', () => {
   it('lists vat.rates; company.edit sees Nouveau', async () => {
     renderAt('/a/comptabilite/taxes');
     expect(await screen.findByRole('cell', { name: 'TVA 20 %' })).toBeInTheDocument();
+    // Atelier Bois FIN-05.4: 7 % and 14 % say they are gone since 2026; 20 % does not
+    expect(within(rowOf('TVA 14 %')).getByRole('cell', { name: '14 % · retiré depuis 2026' })).toBeInTheDocument();
+    expect(within(rowOf('TVA 7 %')).getByRole('cell', { name: '7 % · retiré depuis 2026' })).toBeInTheDocument();
+    expect(within(rowOf('TVA 20 %')).getByRole('cell', { name: '20 %' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Exonéré (0 %)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nouveau' })).toBeInTheDocument();
   });
@@ -186,28 +191,82 @@ describe('Comptabilité › Taxes (C-67)', () => {
     expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
   });
 
-  it('Nouveau: "5,5" is sent as 550 basis points after the PIN, and the list shows it', async () => {
-    const { user, calls } = renderAt('/a/comptabilite/taxes');
+  it('Nouveau: "10" is sent as 1000 basis points with create after the PIN, and the list shows it', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/taxes', { rates: [{ rateBp: 2000, label: 'TVA 20 %', active: true }] });
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
-    await user.type(within(dialog).getByLabelText('Taux (%)'), '5,5');
+    expect(within(dialog).getByText(/Par exemple 20 ou 10\./)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/5,5/)).toBeNull();
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '10');
     await user.type(within(dialog).getByLabelText('Nom (facultatif)'), 'TVA réduite');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await pin(user);
-    await waitFor(() => expect(saved(calls).at(-1)).toEqual({ rateBp: 550, label: 'TVA réduite', active: true }));
+    await waitFor(() => expect(saved(calls).at(-1)).toEqual({ rateBp: 1000, label: 'TVA réduite', active: true, create: true }));
     expect(await screen.findByRole('cell', { name: 'TVA réduite' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Nouveau taux de TVA' })).toBeNull();
   });
 
-  it('Nouveau: a rate already in the list is said; a blank name is sent as null', async () => {
+  it('Nouveau: a blank name is sent as null', async () => {
+    const { user, calls, taxes } = renderAt('/a/comptabilite/taxes', { rates: [{ rateBp: 2000, label: 'TVA 20 %', active: true }] });
+    taxes.state.fresh = true;
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '0');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(saved(calls)).toEqual([{ rateBp: 0, label: null, active: true, create: true }]));
+  });
+
+  it('Nouveau: a rate already in the list is said and refused before any call (nothing renamed)', async () => {
     const { user, calls, taxes } = renderAt('/a/comptabilite/taxes');
     taxes.state.fresh = true;
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
-    await user.type(within(dialog).getByLabelText('Taux (%)'), '14');
-    expect(within(dialog).getByText(/Le taux 14 % existe déjà/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '20');
+    expect(within(dialog).getByText(/Le taux 20 % est déjà dans la liste/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Nom (facultatif)'), 'Autre nom');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    await waitFor(() => expect(saved(calls)).toEqual([{ rateBp: 1400, label: null, active: true }]));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/déjà dans la liste : rien n'a été changé/);
+    expect(calls(vatSaveRate.name)).toHaveLength(0);
+    expect(screen.getAllByRole('cell', { name: 'TVA 20 %' })).toHaveLength(1);
+  });
+
+  it.each(['7', '14', '13', '5,5'])('Nouveau: "%s" is refused in 2026 before any call, in plain words', async (typed) => {
+    const { user, calls } = renderAt('/a/comptabilite/taxes', { rates: [{ rateBp: 2000, label: 'TVA 20 %', active: true }] });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
+    await user.type(within(dialog).getByLabelText('Taux (%)'), typed);
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Depuis le 1er janvier 2026, seuls les taux de 20 %, 10 % et 0 %/);
+    expect(calls(vatSaveRate.name)).toHaveLength(0);
+  });
+
+  it('Modifier: a retired rate kept active is refused before any call (turn it off instead)', async () => {
+    const { user, calls, taxes } = renderAt('/a/comptabilite/taxes');
+    taxes.state.fresh = true;
+    await screen.findByRole('cell', { name: 'TVA 14 %' });
+    await user.click(within(rowOf('TVA 14 %')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Modifier' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier le taux 14 %' });
+    await user.clear(within(dialog).getByLabelText('Nom (facultatif)'));
+    await user.type(within(dialog).getByLabelText('Nom (facultatif)'), 'TVA 14 % ancienne');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/laissez-le inactif/);
+    expect(calls(vatSaveRate.name)).toHaveLength(0);
+  });
+
+  it("the server's vat_rate_retired and vat_rate_exists are said in plain words", async () => {
+    expect(taxRefusalOf(new ApiFailure(400, 'vat_rate_retired'))).toBe('retired');
+    expect(taxRefusalOf(new ApiFailure(409, 'vat_rate_exists'))).toBe('exists');
+    const { user, taxes } = renderAt('/a/comptabilite/taxes', {
+      rates: [{ rateBp: 2000, label: 'TVA 20 %', active: true }],
+      first: [failure(vatSaveRate, 409, 'vat_rate_exists')],
+    });
+    taxes.state.fresh = true;
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '10');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Ce taux est déjà dans la liste/);
   });
 
   it.each(['101', 'abc', '5,555', '-2', ''])('Nouveau: "%s" is refused before any call', async (typed) => {
@@ -251,11 +310,14 @@ describe('Comptabilité › Taxes (C-67)', () => {
   });
 
   it('a refusal of the server is said in plain words', async () => {
-    const { user, taxes } = renderAt('/a/comptabilite/taxes', { first: [failure(vatSaveRate, 403, 'forbidden_role')] });
+    const { user, taxes } = renderAt('/a/comptabilite/taxes', {
+      rates: [{ rateBp: 2000, label: 'TVA 20 %', active: true }],
+      first: [failure(vatSaveRate, 403, 'forbidden_role')],
+    });
     taxes.state.fresh = true;
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
-    await user.type(within(dialog).getByLabelText('Taux (%)'), '12');
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '10');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Vous n'avez pas le droit de changer les taxes.");
   });

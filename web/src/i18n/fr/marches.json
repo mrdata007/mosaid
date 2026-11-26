@@ -496,6 +496,7 @@
     "document_linked": "Ce lot a des lignes, des pièces ou une caution : il ne peut pas être supprimé.",
     "invalid_date": "Date refusée : une date limite doit être dans le futur, et l'heure du dépôt ne peut pas être après maintenant.",
     "invalid_rate": "Ce taux de TVA n'est pas dans la liste de la société.",
+    "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % s'appliquent. Un marché notifié en 2025 garde son ancien taux pour ses travaux de 2025 seulement.",
     "invalid_amount": "Montant refusé.",
     "invalid_event": "Demande refusée : une information manque ou n'est pas valable. Vérifiez les champs (si vous aviez déjà envoyé, rechargez la page).",
     "no_estimate": "Pas d'historique de coût pour ce produit.",

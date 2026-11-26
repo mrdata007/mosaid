@@ -1,9 +1,11 @@
 // Comptabilité › Configuration › Taxes (C-67): the two short dialogs of the VAT rates list, company.edit only.
-// "Nouveau": a rate in % ("20", "5,5": converted to basis points, 0..100, 2 decimals at most) and an optional
-// name; a rate already in the list is said (saving it only changes its name and makes it active again).
-// "Modifier" (one selected rate): its name and its Active box; turning it off asks a confirmation first (the rate
-// stays on documents already made, it can no longer be chosen on new lines). Both call vat.save_rate (stepUp: the
-// API client asks the PIN on pin_required and sends again), then read vat.rates again. No delete, on purpose.
+// "Nouveau": a rate in % ("20", "10": converted to basis points, 0..100, 2 decimals at most) and an optional
+// name, sent with create: true (0653): a rate already in the list is said and refused (vat_rate_exists, nothing
+// renamed: "Modifier" changes a name); from 2026 a rate outside 0 / 10 / 20 % is refused before sending and by
+// the server (vat_rate_retired). "Modifier" (one selected rate): its name and its Active box; turning it off asks
+// a confirmation first (the rate stays on documents already made, it can no longer be chosen on new lines); a
+// retired rate cannot be saved active from 2026. Both call vat.save_rate (stepUp: the API client asks the PIN on
+// pin_required and sends again), then read vat.rates again. No delete, on purpose.
 import { vatRates, vatSaveRate, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
@@ -14,6 +16,7 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { SelectionDialogProps } from '../../views/list/types';
 import type { LabelKey } from '../registry';
+import { isRetiredRate } from '../vat-rates-2026';
 
 type Rate = OpOutput<typeof vatRates>[number];
 const k = (s: string) => `compta:parametres.taxes.${s}` as LabelKey;
@@ -38,7 +41,7 @@ export function cleanLabel(text: string): string | null | undefined {
   return t.length > LABEL_MAX ? undefined : t;
 }
 
-export type TaxRefusal = 'rate' | 'label' | 'amount' | 'forbidden' | 'pin' | 'network' | 'other';
+export type TaxRefusal = 'rate' | 'retired' | 'exists' | 'label' | 'amount' | 'forbidden' | 'pin' | 'network' | 'other';
 
 /** A refusal of vat.save_rate in the words of the screen (compta:parametres.taxes.refusal.*). */
 export function taxRefusalOf(e: unknown): TaxRefusal {
@@ -46,6 +49,8 @@ export function taxRefusalOf(e: unknown): TaxRefusal {
   if (e.code === 'network' || e.status >= 500) return 'network';
   if (e.code === 'pin_required') return 'pin';
   if (e.code === 'invalid_amount') return 'amount';
+  if (e.code === 'vat_rate_retired') return 'retired';
+  if (e.code === 'vat_rate_exists') return 'exists';
   if (e.code === 'invalid_event' || e.code === 'invalid_input') return 'label';
   if (e.code === 'forbidden_role' || e.status === 403) return 'forbidden';
   return 'other';
@@ -57,7 +62,7 @@ function useSaveRate(onClose: () => void) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<TaxRefusal | null>(null);
-  const save = async (input: { rateBp: number; label: string | null; active: boolean }) => {
+  const save = async (input: { rateBp: number; label: string | null; active: boolean; create?: boolean }) => {
     if (busy) return;
     setBusy(true);
     setRefusal(null);
@@ -112,7 +117,10 @@ export function NewTaxDialog({ onClose }: { onClose: () => void }) {
     if (rateBp === null) return w.setRefusal('rate');
     const name = cleanLabel(labelText);
     if (name === undefined) return w.setRefusal('label');
-    void w.save({ rateBp, label: name, active: true });
+    // a missing date = today: from 2026 only 0 / 10 / 20 % (the server says the same: vat_rate_retired)
+    if (isRetiredRate(rateBp, null)) return w.setRefusal('retired');
+    if (existing) return w.setRefusal('exists');
+    void w.save({ rateBp, label: name, active: true, create: true });
   }
 
   return (
@@ -169,6 +177,7 @@ function EditTaxForm({ rate, onClose }: { rate: Rate; onClose: () => void }) {
     const i = input();
     if (!i) return;
     if (rate.active && !active) return setConfirming(true);
+    if (active && isRetiredRate(rate.rateBp, null)) return w.setRefusal('retired');
     void w.save(i);
   }
   function confirm() {

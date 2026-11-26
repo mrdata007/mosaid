@@ -29,6 +29,14 @@ describe('isRetiredRate', () => {
     expect(isRetiredRate(null, '2026-06-01')).toBe(false);
   });
 
+  it('W2-A allow list: any rate but 0 / 10 / 20 % from 2026 (13 %, 5,5 %), kept before 2026', () => {
+    expect(isRetiredRate(1300, '2026-03-01')).toBe(true);
+    expect(isRetiredRate('550', '2026-03-01')).toBe(true);
+    expect(isRetiredRate(1300, '2025-12-31')).toBe(false);
+    expect(values(vatOptionsFor([...ALL, { value: '1300', label: 'TVA 13 %' }], '2026-02-01'))).toEqual(['0', '1000', '2000']);
+    expect(hasRetiredRate({ date: '2026-02-01', draft: true, lines: [{ vatRateBp: 1300 }] })).toBe(true);
+  });
+
   it('no date = today', () => {
     expect(isRetiredRate(700, null, '2026-02-01')).toBe(true);
     expect(isRetiredRate(700, null, '2025-02-01')).toBe(false);

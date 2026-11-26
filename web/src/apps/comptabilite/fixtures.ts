@@ -39,6 +39,7 @@ import {
 } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry, type RouteFixtures } from '../../api/transport';
 import { DEMO_CUSTOMERS } from '../ventes/fixtures';
+import { isRetiredRate } from '../vat-rates-2026';
 import type { DemoInvoice } from '../ventes/factures.fixtures';
 
 export type DemoDashboard = OpOutput<typeof accountingDashboard>;
@@ -258,7 +259,7 @@ export function demoBills(): DemoBill[] {
   return [
     bill(1, { status: 'proposed', ...sansPiece }),
     bill(2, { status: 'proposed', ...sup(1), totalCentimes: 120_000, vatCentimes: 20_000 }),
-    bill(3, { status: 'needs_check', ...sup(2), totalCentimes: null, vatCentimes: null, checkReason: 'Total illisible sur la photo' }),
+    bill(3, { status: 'needs_check', ...sup(2), totalCentimes: null, vatCentimes: null, checkReason: 'totals_mismatch' }),
     bill(4, { status: 'proposed', ...sup(3), ...sansPiece, fileCheck: check('waiting') }),
     bill(5, { status: 'proposed', ...sup(0), ...sansPiece, fileCheck: check('approved', true) }),
     bill(6, {
@@ -594,7 +595,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
             dueDate: i.header.dueDate,
             totalCentimes: i.header.totalCentimes,
             vatCentimes: i.header.vatCentimes,
-            checkReason: missing ? 'Total ou lignes manquants' : null,
+            checkReason: missing ? 'totals_mismatch' : null,
             photoPath: i.fileId ? `file:${i.fileId}` : null,
             withoutFile: i.fileId === null,
             madeWithoutFile: i.fileId === null,
@@ -623,7 +624,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         if (i.lines) b.lines = i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null }));
         const missing = b.totalCentimes === null || b.lines.length === 0;
         b.status = missing ? 'needs_check' : 'proposed';
-        b.checkReason = missing ? 'Total ou lignes manquants' : null;
+        b.checkReason = missing ? 'totals_mismatch' : null;
         return data({ ok: true });
       },
     },
@@ -729,7 +730,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
 
 export type DemoVatRate = OpOutput<typeof vatRates>[number];
 
-/** The five rates every company starts with (0217). */
+/** The five rates of a company made before 0653 (7 % / 14 % still active: a new company gets them inactive). */
 export function demoVatRates(): DemoVatRate[] {
   return [
     { rateBp: 2000, label: 'TVA 20 %', active: true },
@@ -742,8 +743,10 @@ export function demoVatRates(): DemoVatRate[] {
 
 /**
  * Taxes (C-67): vat.rates over one in-memory list and vat.save_rate (company.edit, PIN: pin_required until the
- * step-up route answered, then fresh). The rate is the key: a known rate gets its label / active, a new one is
- * added. Refusals as the database: invalid_amount (outside 0..10000), invalid_event (label over 60 characters).
+ * step-up route answered, then fresh). The rate is the key: create (Nouveau, 0653) adds a new rate, a known one ->
+ * vat_rate_exists; otherwise a known rate gets its label / active, a new one is added. Refusals as the database:
+ * invalid_amount (outside 0..10000), invalid_event (label over 60 characters), vat_rate_retired (from 2026: creating
+ * a rate outside 0 / 10 / 20 %, or saving one active).
  */
 export function taxesServer(opts: { rates?: DemoVatRate[]; fresh?: boolean; canEdit?: boolean } = {}) {
   const state = { rates: opts.rates ?? demoVatRates(), fresh: opts.fresh ?? false, saved: 0 };
@@ -760,6 +763,8 @@ export function taxesServer(opts: { rates?: DemoVatRate[]; fresh?: boolean; canE
         if (i.label !== null && i.label.length > 60) return fail(400, 'invalid_event');
         const label = i.label === null || i.label.trim() === '' ? null : i.label.trim();
         const known = state.rates.find((r) => r.rateBp === i.rateBp);
+        if ((i.create || i.active) && isRetiredRate(i.rateBp, null)) return fail(400, 'vat_rate_retired');
+        if (i.create && known) return fail(409, 'vat_rate_exists');
         if (known) Object.assign(known, { label, active: i.active });
         else state.rates.push({ rateBp: i.rateBp, label, active: i.active });
         state.saved += 1;

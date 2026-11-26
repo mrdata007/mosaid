@@ -23,6 +23,7 @@ import {
   invoicesCreateFromDeliveries,
   invoicesGet,
   invoicesList,
+  invoicesMissingMentions,
   invoicesPost,
   invoicesRequestCheck,
   invoicesUpdate,
@@ -46,6 +47,9 @@ export interface InvoicingOptions {
   /** Today for the invoice date (Casablanca), default 2026-11-18. */
   today?: string;
   draftZeroVat?: boolean;
+  /** W2-A: legal mentions the database would report missing per customer (rule keys seller.* / buyer.* / document.*):
+   *  posting that customer's invoice answers missing_mentions, invoices.missing_mentions lists them. */
+  missingMentions?: Record<string, string[]>;
 }
 
 const LOCATION = '00000000-0000-4000-8000-000000000071';
@@ -365,6 +369,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (inv.status !== 'draft') return fail(409, 'already_decided');
     if (!opts.live) return fail(409, 'not_live');
     if (opts.unchecked?.includes(inv.customerId)) return fail(409, 'check_required');
+    if (opts.missingMentions?.[inv.customerId]?.length) return fail(400, 'missing_mentions');
     if (inv.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) return fail(400, 'vat_exemption_required');
     // 0077: only a counter-sale item line (no order line, no note) ships at post and needs a location
     if (!i.deliverLocationId && inv.lines.some((l) => l.itemId && !l.salesOrderLineId && !l.deliveryNoteLineId)) return fail(400, 'delivery_required');
@@ -511,6 +516,14 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };
     }),
     { op: invoicesPost, answer: (i) => post(i as OpInput<typeof invoicesPost>) },
+    {
+      op: invoicesMissingMentions,
+      answer: (i) => {
+        const inv = invoices.get((i as OpInput<typeof invoicesMissingMentions>).invoiceId);
+        if (!inv) return fail(404, 'not_found');
+        return data({ missing: inv.status === 'posted' ? [] : (opts.missingMentions?.[inv.customerId] ?? []) });
+      },
+    },
     { op: creditNotesCreate, answer: (i) => createCredit(i as OpInput<typeof creditNotesCreate>) },
     { op: creditNotesPost, answer: (i) => postCredit(i as OpInput<typeof creditNotesPost>) },
     { op: invoicesCancelDraft, answer: (i) => cancelDraft(i as OpInput<typeof invoicesCancelDraft>) },

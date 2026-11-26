@@ -345,7 +345,8 @@
       "attributes": "Attributs",
       "uom": "Unités de mesure"
     },
-    "noVatRate": "Aucun taux actif"
+    "noVatRate": "Aucun taux actif",
+    "retiredRate": "{{rate}} (retiré depuis 2026)"
   },
   "clients": {
     "columns": {
@@ -944,7 +945,7 @@
       "paid": "PAYÉ"
     },
     "errors": {
-      "missing_mentions": "Il manque des mentions légales de votre société (ICE, IF, RC…) : complétez-les avant de confirmer.",
+      "missing_mentions": "Il manque des mentions légales obligatoires (de votre société ou du client) : complétez-les avant de confirmer.",
       "delivery_required": "Des articles de cette facture ne sont pas encore livrés.",
       "insufficient_stock": "Stock insuffisant pour cette facture.",
       "backdated": "La date de facturation est avant celle de la dernière facture confirmée.",
@@ -1388,7 +1389,30 @@
     "error": "L'enregistrement n'a pas abouti. Réessayez."
   },
   "vat2026": {
-    "salesBanner": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Une ligne porte encore 7 % ou 14 % : choisissez 10 % ou 20 % avant de confirmer.",
+    "salesBanner": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Une ligne porte encore un autre taux (7 %, 14 %…) : choisissez 10 % ou 20 % avant de confirmer.",
     "supplierWarning": "Taux supprimé depuis 2026 : vérifiez la facture du fournisseur."
+  },
+  "mentions": {
+    "title": "Mentions légales manquantes",
+    "body": "La facture ne peut pas être confirmée : il manque des mentions obligatoires. Complétez-les puis cliquez à nouveau sur « Confirmer ».",
+    "seller": "Votre société : {{fields}} (Paramètres › Société).",
+    "buyer": "Client « {{name}} » : {{fields}} (fiche du client). Un client Particulier n'a besoin ni de raison sociale ni d'ICE : vérifiez son type.",
+    "document": "Facture : {{fields}}.",
+    "loading": "Recherche des mentions manquantes…",
+    "none": "Plus rien ne manque : cliquez à nouveau sur « Confirmer ».",
+    "failed": "La liste des mentions manquantes n'a pas pu être lue : vérifiez la fiche du client (raison sociale, ICE, adresse) et Paramètres › Société.",
+    "fields": {
+      "legal_name": "raison sociale",
+      "legal_form": "forme juridique",
+      "capital_text": "capital",
+      "address": "adresse",
+      "city": "ville",
+      "ice": "ICE",
+      "tax_id": "identifiant fiscal (IF)",
+      "trade_register": "registre de commerce (RC)",
+      "professional_tax": "taxe professionnelle",
+      "cnss_number": "CNSS",
+      "due_date": "date d'échéance"
+    }
   }
 }
