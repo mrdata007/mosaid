@@ -79,6 +79,13 @@ describe('bill rules', () => {
     expect(billActions({ ...attached, fromPurchaseOrder: true }).map((x) => x.id)).toEqual(['confirm', 'reject']);
   });
 
+  it('L3: a draft credit note offers "Retours fournisseur liés"; a confirmed one or an invoice does not', () => {
+    const draft = { ...bill('withFile'), kind: 'credit_note' as const };
+    expect(billActions(draft).map((x) => x.id)).toContain('linkSupplierReturn');
+    expect(billActions(bill('withFile')).map((x) => x.id)).not.toContain('linkSupplierReturn');
+    expect(billActions({ ...bill('partial'), kind: 'credit_note' as const }).map((x) => x.id)).not.toContain('linkSupplierReturn');
+  });
+
   it('BUG-009: Hors taxes input is HT; billLinesInput sends TTC (HT + VAT) and billDraft restores HT without breaking PO round-trip', () => {
     expect(billLinesInput([{ key: 'a', description: ' Clous ', qty: '2,5', total: '1 200,00', vatRateBp: '2000', vat: '240' }, { key: 'b', description: '', qty: '', total: '', vatRateBp: null, vat: '' }])).toEqual([
       { description: 'Clous', qty: 2.5, lineTotalCentimes: 144_000, vatCentimes: 24_000, vatRateBp: 2000 },

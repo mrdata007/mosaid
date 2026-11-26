@@ -71,8 +71,8 @@ describe('Inventaire app by right', () => {
     expect(visibleApps([INVENTAIRE], new Set(['stock.view_movements']))).toHaveLength(1);
     expect(firstAction(INVENTAIRE, new Set(['stock.view_movements']))).toBe('apercu');
     const pilot = JSON.stringify(visibleMenu(INVENTAIRE, new Set(STOREKEEPER)));
-    for (const absent of ['"fabrications"', '"ajustements"', '"vieillissement"', '"parametres"', '"types-operations"', '"modes-expedition"']) expect(pilot).not.toContain(absent);
-    for (const live of ['"receptions"', '"livraisons"', '"interne"', '"rebut"', '"reassort"', '"emplacements"', '"historique"', '"entrepots"', '"config-emplacements"']) expect(pilot).toContain(live);
+    for (const absent of ['"fabrications"', '"vieillissement"', '"parametres"', '"types-operations"', '"modes-expedition"']) expect(pilot).not.toContain(absent);
+    for (const live of ['"receptions"', '"livraisons"', '"ajustements"', '"lots"', '"interne"', '"rebut"', '"reassort"', '"emplacements"', '"historique"', '"entrepots"', '"config-emplacements"']) expect(pilot).toContain(live);
     const replica = JSON.stringify(visibleMenu(INVENTAIRE, new Set(STOREKEEPER), true));
     expect(replica).toContain('"ajustements"');
     expect(replica).toContain('"modes-expedition"');
@@ -155,11 +155,11 @@ describe('event ids (rule of money.tsx)', () => {
 });
 
 describe('receipts', () => {
-  it('buttons by state: Brouillon = Valider · Annuler; Fait = Annuler; Annulé = none live', () => {
+  it('buttons by state: Brouillon = Valider · Annuler; Fait = Retourner au fournisseur · Annuler; Annulé = none live', () => {
     const inv = inventaireServer();
     const live = (id: string) => receiptActions(inv.receipts.get(id)!).filter((a) => !a.stub).map((a) => a.id);
     expect(live(INV_RECEIPTS.draft)).toEqual(['validate', 'cancel']);
-    expect(live(INV_RECEIPTS.posted)).toEqual(['cancel']);
+    expect(live(INV_RECEIPTS.posted)).toEqual(['returnToSupplier', 'cancel']);
     expect(live(INV_RECEIPTS.cancelled)).toEqual([]);
   });
 

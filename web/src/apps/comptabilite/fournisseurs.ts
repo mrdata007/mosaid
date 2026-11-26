@@ -22,6 +22,7 @@ import {
   suppliersUpdate,
   type OpOutput,
 } from '@erp/contract';
+import { createElement, lazy, Suspense } from 'react';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -377,6 +378,11 @@ const rejectAction = a('reject', {
 
 const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
 const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
+// L3 (lead decision d): pick the posted supplier return each returned line belongs to (no double stock exit).
+// The dialog is the Inventaire lane's, loaded on first use (its own chunk loads its catalogue).
+const LazyCreditReturnLinks = lazy(() => import('../inventaire/credit-links.dialog').then((m) => ({ default: m.CreditReturnLinksDialog })));
+const CreditReturnLinksDialog = (props: { rec: Bill; onClose: () => void }) => createElement(Suspense, { fallback: null }, createElement(LazyCreditReturnLinks, props));
+export const linkSupplierReturnAction: FormAction<Bill> = { id: 'linkSupplierReturn', labelKey: b('actions.linkSupplierReturn'), needs: MANAGE, dialog: CreditReturnLinksDialog };
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
@@ -398,6 +404,7 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
       ...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []),
       ...(r.kind === 'credit_note' ? [creditReasonAction] : []),
       ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []),
+      ...(r.kind === 'credit_note' ? [linkSupplierReturnAction] : []),
       ...(ask ? [requestCheckAction] : []),
       ...(r.photoPath === null ? [attachAction] : []),
       rejectAction,

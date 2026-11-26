@@ -343,7 +343,8 @@
       "attach": "Joindre la pièce",
       "reject": "Annuler",
       "pay": "Enregistrer un paiement",
-      "release": "Annuler le lettrage"
+      "release": "Annuler le lettrage",
+      "linkSupplierReturn": "Retours fournisseur liés"
     },
     "returnLinks": {
       "title": "Associer les lignes à la facture d’origine",
@@ -406,6 +407,20 @@
       "bills": "Factures",
       "payment": "Paiement",
       "payments": "Paiements"
+    },
+    "supplierReturnLinks": {
+      "title": "Retours fournisseur liés",
+      "body": "Une ligne liée à un retour déjà sorti du stock ne sort rien de plus à la confirmation.",
+      "line": "{{item}} · {{qty}} {{unit}} retournés",
+      "open": "{{qty}} {{unit}} à créditer",
+      "noLink": "Pas de retour (la marchandise sort à la confirmation)",
+      "noReturn": "Aucun retour fournisseur ouvert",
+      "none": "Aucune ligne de cet avoir ne retourne de marchandise.",
+      "loading": "Chargement…",
+      "save": "Enregistrer",
+      "back": "Annuler",
+      "saveError": "Liens non enregistrés : rechargez la pièce et réessayez.",
+      "invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité)."
     }
   },
   "money": {
