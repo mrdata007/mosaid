@@ -8,12 +8,16 @@
 // the same draft). The draft opens; Confirmer there is credit_notes.post. Odoo's "Motif affiché sur l'avoir" and
 // "Journal" have no database field yet, and "Extourner et créer une facture" has no op: drawn inert in the replica
 // build only.
-import { creditNotesCreate } from '@erp/contract';
+// EPI-004 (0666): a lot-tracked item going back to stock asks for its lot (credit_notes.return_lots): the lot that
+// invoice line delivered is chosen first; "Lots livrés" (no lot sent) lets the database put it back into the
+// delivered lots. The delivery-note return of an invoiced line stays refused ("Déjà facturé").
+import { creditNotesCreate, creditNotesReturnLots, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
-import { useApiClient } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
+import { formatDateValue } from '../../views/list/widgets';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
@@ -36,12 +40,21 @@ export type ReturnChoice = 'none' | 'stock' | 'damaged';
 export interface CreditEdit {
   qty: string;
   returnTo: ReturnChoice;
+  /** EPI-004: the lot a lot-tracked item goes back into; '' = the lots that line delivered (the database's choice). */
+  batchId?: string;
 }
-type CreditLine = { invoiceLineId: string; qty: number; returnTo?: 'stock' | 'damaged' };
+type CreditLine = { invoiceLineId: string; qty: number; returnTo?: 'stock' | 'damaged'; batchId?: string };
+export type ReturnLots = OpOutput<typeof creditNotesReturnLots>;
 
 /** The starting point: every line for its invoiced quantity, no stock return. */
 export function defaultEdits(rec: Invoice): Record<string, CreditEdit> {
   return Object.fromEntries(rec.lines.filter((l) => Number(l.qty) > 0).map((l) => [l.lineId, { qty: qtyInput(l.qty), returnTo: 'none' as const }]));
+}
+
+/** EPI-004: the lot first offered for a line: the one it delivered when it delivered exactly one, else '' (the delivered lots). */
+export function defaultLot(lots: ReturnLots[number]['lots'] | undefined): string {
+  const delivered = (lots ?? []).filter((l) => l.deliveredQtyBase !== null);
+  return delivered.length === 1 ? delivered[0]!.batchId : '';
 }
 
 export type CreditPlan = { lines: CreditLine[] } | { error: 'nothing' | 'invalid' | 'too_much' };
@@ -62,7 +75,8 @@ export function creditPlan(rec: Invoice, edits: Readonly<Record<string, CreditEd
     const q = round3(qty);
     if (q === 0) continue;
     if (q > round3(Number(l.qty))) return { error: 'too_much' };
-    lines.push({ invoiceLineId: l.lineId, qty: q, ...(l.itemId && e.returnTo !== 'none' ? { returnTo: e.returnTo } : {}) });
+    const back = l.itemId && e.returnTo !== 'none';
+    lines.push({ invoiceLineId: l.lineId, qty: q, ...(back ? { returnTo: e.returnTo as 'stock' | 'damaged' } : {}), ...(back && e.batchId ? { batchId: e.batchId } : {}) });
   }
   return lines.length === 0 ? { error: 'nothing' } : { lines };
 }
@@ -72,6 +86,14 @@ export function creditPlan(rec: Invoice, edits: Readonly<Record<string, CreditEd
  * breadcrumb leads to the credit notes list; the invoices lists (Ventes or Comptabilité) never show it.
  */
 export const creditNotePath = (id: string) => recordPath(CREDIT_NOTE_PATH, id);
+
+/** "LOT-1 · livré 3 · exp. 05/12/2026" (delivered first) or "LOT-2 · exp. …". */
+function lotText(x: ReturnLots[number]['lots'][number]): string {
+  const parts = [x.batchNumber];
+  if (x.deliveredQtyBase !== null) parts.push(i18n.t('creditNoteDialog.lot.deliveredQty', { ns: 'ventes', qty: qtyInput(x.deliveredQtyBase) }));
+  if (x.expiryDate) parts.push(i18n.t('creditNoteDialog.lot.expiry', { ns: 'ventes', date: formatDateValue(x.expiryDate) }));
+  return parts.join(' · ');
+}
 
 export function creditRefusalOf(e: unknown): CreditRefusal {
   if (!(e instanceof ApiFailure)) return 'other';
@@ -92,6 +114,9 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   const sending = useRef(false);
   const sent = useRef<{ clientEventId: string; invoiceId: string; lines: CreditLine[]; date: null } | null>(null);
   const [edits, setEdits] = useState(() => defaultEdits(rec));
+  // EPI-004: the lots of the lot-tracked lines (a failure only hides the lot choice: the database then uses the delivered lots)
+  const lotsQ = useOp(creditNotesReturnLots, { invoiceId: rec.id }, { enabled: rec.lines.some((l) => l.itemId) });
+  const lotsByLine = new Map((lotsQ.data ?? []).map((x) => [x.invoiceLineId, x.lots]));
   // the request is fixed from the first click on (a retry sends the same one): the lines stop being editable
   const [fixed, setFixed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -154,6 +179,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
               line={l}
               edit={edits[l.lineId]!}
               disabled={busy || fixed}
+              lots={lotsByLine.get(l.lineId)}
               onChange={(e) => setEdits((all) => ({ ...all, [l.lineId]: e }))}
               qtyLabel={label(k('qty'))}
               invoicedLabel={label(k('invoiced'))}
@@ -171,6 +197,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
 function CreditRow({
   line,
   edit,
+  lots,
   disabled,
   onChange,
   qtyLabel,
@@ -180,6 +207,8 @@ function CreditRow({
 }: {
   line: Invoice['lines'][number];
   edit: CreditEdit;
+  /** EPI-004: the item's lots when it is lot-tracked (undefined = not tracked, or not loaded). */
+  lots?: ReturnLots[number]['lots'] | undefined;
   disabled: boolean;
   onChange: (e: CreditEdit) => void;
   qtyLabel: string;
@@ -187,7 +216,9 @@ function CreditRow({
   returnLabel: string;
   choices: Record<ReturnChoice, string>;
 }) {
+  const label = useLabel();
   const unit = useUnitOptions().find((u) => u.value === line.unitId)?.label ?? '';
+  const lot = edit.batchId ?? defaultLot(lots);
   return (
     <li className="o-delivery-lines__row o-delivery-lines__row--credit">
       <span className="o-delivery-lines__name">{line.description}</span>
@@ -212,11 +243,27 @@ function CreditRow({
           aria-label={`${returnLabel} ${line.description}`}
           value={edit.returnTo}
           disabled={disabled}
-          onChange={(e) => onChange({ ...edit, returnTo: e.target.value as ReturnChoice })}
+          onChange={(e) => onChange({ ...edit, returnTo: e.target.value as ReturnChoice, batchId: edit.batchId ?? defaultLot(lots) })}
         >
           {(['none', 'stock', 'damaged'] as const).map((c) => (
             <option key={c} value={c}>
               {choices[c]}
+            </option>
+          ))}
+        </select>
+      )}
+      {line.itemId && lots && edit.returnTo !== 'none' && (
+        <select
+          className="o-field__input o-delivery-lines__return"
+          aria-label={`${label(k('lot.label'))} ${line.description}`}
+          value={lot}
+          disabled={disabled}
+          onChange={(e) => onChange({ ...edit, batchId: e.target.value })}
+        >
+          <option value="">{label(k('lot.delivered'))}</option>
+          {lots.map((x) => (
+            <option key={x.batchId} value={x.batchId}>
+              {lotText(x)}
             </option>
           ))}
         </select>

@@ -15,6 +15,7 @@
 // invoiced). Every answer is parsed by the op's output schema. Test data only: the app never sums.
 import {
   creditNotesCreate,
+  creditNotesReturnLots,
   creditNotesPost,
   deliveriesGet,
   deliveriesList,
@@ -512,6 +513,8 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     }),
     { op: invoicesPost, answer: (i) => post(i as OpInput<typeof invoicesPost>) },
     { op: creditNotesCreate, answer: (i) => createCredit(i as OpInput<typeof creditNotesCreate>) },
+    // 0666: no lot-tracked line on the demo invoices (a test answers its own lots first)
+    { op: creditNotesReturnLots, answer: () => data([]) },
     { op: creditNotesPost, answer: (i) => postCredit(i as OpInput<typeof creditNotesPost>) },
     { op: invoicesCancelDraft, answer: (i) => cancelDraft(i as OpInput<typeof invoicesCancelDraft>) },
     {

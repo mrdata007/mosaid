@@ -2,7 +2,7 @@
 // order), the per-order results, the dialog on an order / a selection / delivery notes, the draft invoice
 // form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
 // them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
-import { creditNotesCreate, invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
+import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -19,7 +19,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { demoOrder, demoOrderLineId, demoPolicyOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
-import { creditPlan, creditRefusalOf, defaultEdits } from '../factures.avoir';
+import { creditPlan, creditRefusalOf, defaultEdits, defaultLot } from '../factures.avoir';
 
 /** The whole-invoice credit note body (the dialog's starting point). */
 const creditInput = (rec: Parameters<typeof defaultEdits>[0], clientEventId: string) => ({ clientEventId, invoiceId: rec.id, ...(creditPlan(rec, defaultEdits(rec)) as { lines: { invoiceLineId: string; qty: number }[] }), date: null });
@@ -371,6 +371,34 @@ describe('V5 screens', () => {
     expect(sent.lines[0]).toMatchObject({ qty: 1, returnTo: 'stock' });
     expect(sent.lines[1]).toMatchObject({ qty: 8 });
     expect(sent.lines[1]).not.toHaveProperty('returnTo');
+  });
+
+  it('EPI-004: a lot-tracked line going back to stock asks its lot, the delivered one first; "Les lots livrés" sends none', async () => {
+    const line = servers().inv.invoices.get(FORM_INVOICES.posted)!.lines[0]!;
+    const LOT_A = '00000000-0000-4000-8000-0000000a0001';
+    const LOT_B = '00000000-0000-4000-8000-0000000a0002';
+    const lots = fixture(creditNotesReturnLots, [
+      { invoiceLineId: line.lineId, itemId: line.itemId!, lots: [{ batchId: LOT_A, batchNumber: 'LOT-HUILE-A', expiryDate: '2027-06-30', deliveredQtyBase: '1.000' }, { batchId: LOT_B, batchNumber: 'LOT-HUILE-B', expiryDate: null, deliveredQtyBase: null }] },
+    ]);
+    expect(defaultLot(undefined)).toBe('');
+    expect(defaultLot([{ batchId: LOT_A, batchNumber: 'A', expiryDate: null, deliveredQtyBase: '1.000' }, { batchId: LOT_B, batchNumber: 'B', expiryDate: null, deliveredQtyBase: '2.000' }])).toBe('');
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { invoicing: { live: true }, first: [lots] });
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const dlg = screen.getByRole('dialog', { name: 'Avoir' });
+    const qty = within(dlg).getByRole('textbox', { name: new RegExp(`Quantité à créditer : ${line.description}`) });
+    await user.clear(qty);
+    await user.type(qty, '1');
+    // no lot choice while nothing goes back to stock
+    expect(within(dlg).queryByRole('combobox', { name: new RegExp(`Lot : ${line.description}`) })).toBeNull();
+    await user.selectOptions(within(dlg).getByRole('combobox', { name: new RegExp(`Retour en stock : ${line.description}`) }), 'stock');
+    const lot = await within(dlg).findByRole('combobox', { name: new RegExp(`Lot : ${line.description}`) });
+    expect(lot).toHaveValue(LOT_A);
+    expect(within(lot).getAllByRole('option').map((o) => o.textContent)).toEqual(['Les lots livrés', 'LOT-HUILE-A · livré 1 · exp. 30/06/2027', 'LOT-HUILE-B']);
+    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
+    const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number; returnTo?: string; batchId?: string }[] };
+    expect(sent.lines[0]).toEqual({ invoiceLineId: line.lineId, qty: 1, returnTo: 'stock', batchId: LOT_A });
+    expect(sent.lines[1]).not.toHaveProperty('batchId');
   });
 
   it('Avoir twice on the same invoice: the server refuses the second (over_credit), the dialog says so; no Avoir without sales.manage', async () => {
