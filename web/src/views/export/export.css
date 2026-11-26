@@ -24,19 +24,7 @@
   inline-size: 5rem;
 }
 
-.o-cp__gear .o-export-more {
-  display: none;
-}
-
 @media (width <= 37.5rem) {
-  .o-cp__gear .o-export-more {
-    display: inline-block;
-  }
-
-  .o-cp__gear .o-export-gear {
-    display: none;
-  }
-
   .o-dialog-backdrop:has(.o-export-options) {
     padding-inline: 0;
   }

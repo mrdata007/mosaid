@@ -13,6 +13,7 @@ import { useOpenable } from '../../apps/links';
 import { grants } from '../../apps/permissions';
 import { visibleMenu, type MenuNode } from '../../apps/registry';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PrintIcon, TrashIcon } from '../icons';
@@ -190,6 +191,29 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     </button>
   );
   const hasImport = canImport(granted, def.importTarget);
+  const phone = useMediaQuery('(width < 48em)');
+  const hasCreate = !def.noCreate && (def.createDialog || !def.createStub ? grants(granted, def.createNeeds ?? []) : showStubs());
+  // On a read-only phone list the pager already has touch-size controls. Keep the title compact.
+  const menuWithPager = phone && canExport && !hasCreate && !hasImport && !groupBy && !!page?.total;
+  const actionsMenu = canExport || hasImport ? (
+    <Dropdown
+      label={hasImport ? t('import.gear') : t('actions')}
+      button={phone ? <MoreIcon /> : <GearIcon />}
+      buttonClassName="o-cp__gear"
+      menuClassName="o-menu"
+      align={menuWithPager ? 'end' : 'start'}
+    >
+      {(close) => <>
+        {canExport && exportItem(close)}
+        {hasImport && (['new', 'recent'] as const).map((view) => (
+          <button key={view} type="button" role="menuitem" className="o-menu__item" onClick={() => {
+            close();
+            void loadImportRoute().then(() => navigate(importHref(location.search, view)));
+          }}>{t(view === 'new' ? 'import.menu' : 'import.recent')}</button>
+        ))}
+      </>}
+    </Dropdown>
+  ) : showStubs() && <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}><GearIcon /></button>;
   const selectionBar = selected.size > 0 && (
     <div className="o-selection" role="region" aria-label={t('list.selected', { count: selected.size })}>
       <span className="o-selection__count">
@@ -387,24 +411,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
               )
             )}
             <Breadcrumbs crumbs={a.crumbs} />
-            {(canExport || hasImport) ? (
-              <Dropdown label={hasImport ? t('import.gear') : t('actions')} button={<><GearIcon className="o-export-gear" /><MoreIcon className="o-export-more" /></>} buttonClassName="o-cp__gear" menuClassName="o-menu">
-                {(close) => <>
-                  {canExport && exportItem(close)}
-                  {hasImport && (['new','recent'] as const).map(v =>
-                    <button key={v} type="button" role="menuitem" className="o-menu__item" onClick={() => {
-                      close();
-                      void loadImportRoute().then(() => navigate(importHref(location.search, v)));
-                    }}>{t(v === 'new' ? 'import.menu' : 'import.recent')}</button>)}
-                </>}
-              </Dropdown>
-            ) : showStubs() && <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}><GearIcon /></button>}
+            {!menuWithPager && actionsMenu}
           </>
         }
         middle={selectionBar || <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
         end={
           <>
             {page && !groupBy && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
+            {menuWithPager && actionsMenu}
             <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
           </>
         }
