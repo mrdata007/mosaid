@@ -25,7 +25,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -261,7 +261,7 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
       <div className="o-count__bar">
         <input id={`${sid}-search`} aria-label={label(k('sheet.search'))} className="o-field__input o-count__search" type="search" placeholder={label(k('sheet.search'))} value={search} onChange={(e) => setSearch(e.target.value)} />
         <span className="o-count__summary" role="status">
-          {i18n.t('counts.sheet.summary', { ns: 'inventaire', ...summary })}
+          {summaryText(summary)}
         </span>
       </div>
       {saver.error && <p className="o-inv-refusal" role="alert">{saver.error}</p>}
@@ -311,6 +311,8 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
   const [text, setText] = useState(line.countedQtyBase === null ? '' : qtyInput(line.countedQtyBase));
   const [note, setNote] = useState(line.note ?? '');
   const [bad, setBad] = useState(false);
+  // STK-07: what was last sent for this line, so a typed count is saved once (pause, blur, Enter or leaving the screen)
+  const sent = useRef<number | null | undefined>(undefined);
   const typed = parseCount(text);
   const diff = typed === 'invalid' ? null : differenceOf(typed, line.expectedQtyBase);
   const fid = useId();
@@ -321,9 +323,23 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
     if (v === 'invalid') return setBad(true);
     setBad(false);
     const saved = line.countedQtyBase === null ? null : Number(line.countedQtyBase);
-    if (v === saved) return;
+    if (v === (sent.current === undefined ? saved : sent.current)) return;
+    sent.current = v;
     await save([{ lineId: line.id, countedQtyBase: v }]);
   }
+  // STK-07: a count typed and left without leaving the field was lost: saved after a short pause, and when the line goes
+  const latest = useRef({ text, commit, editable });
+  latest.current = { text, commit, editable };
+  useEffect(() => {
+    if (!editable) return;
+    const timer = window.setTimeout(() => void commit(text), 900);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+  useEffect(() => () => {
+    const { text: last, commit: send, editable: on } = latest.current;
+    if (on) void send(last);
+  }, []);
   function bump(delta: 1 | -1) {
     const next = bumpCount(text, line.expectedQtyBase, delta);
     setText(next);
@@ -505,7 +521,9 @@ function ValidateCount({ rec }: { rec: CountSheet }) {
       toast.success(i18n.t('counts.sheet.posted', { ns: 'inventaire', number: `INV-${res.posted.year}-${String(res.posted.number).padStart(4, '0')}` }));
     } catch (e) {
       const stale = (e as { staleLines?: string[] }).staleLines;
-      setMessage(stale ? i18n.t('counts.sheet.staleFound', { ns: 'inventaire', count: stale.length }) : refusalText(e));
+      // STK-07: every line is listed but none counted yet: say it, not "Ce document n'a aucune ligne"
+      const none = e instanceof ApiFailure && e.code === 'empty_document';
+      setMessage(stale ? i18n.t('counts.sheet.staleFound', { ns: 'inventaire', count: stale.length }) : none ? i18n.t('counts.sheet.noneCounted', { ns: 'inventaire' }) : refusalText(e));
     } finally {
       setBusy(false);
       await queryClient.invalidateQueries();
@@ -540,7 +558,17 @@ const useScopeOptions = (): Option[] => [
   { value: 'all', label: i18n.t('counts.fields.scopeAll', { ns: 'inventaire' }) },
   { value: 'chosen', label: i18n.t('counts.fields.scopeChosen', { ns: 'inventaire' }) },
 ];
-const when = (s: string | null) => (s ? s.slice(0, 16).replace('T', ' ') : null);
+/** STK-07: a moment as the person reads it: 26/11/2026 20:16, Morocco time (never raw UTC ISO). */
+export const when = (s: string | null) =>
+  s
+    ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(s)).replace(',', '')
+    : null;
+
+/** STK-07: "1 compté sur 4 · 1 écart · 3 non comptés" (singular on 1). */
+export function summaryText(s: { counted: number; total: number; differences: number; left: number }): string {
+  const t = (key: string, count: number) => (i18n.t as unknown as (k: string, v: Record<string, unknown>) => string)(`counts.sheet.${key}`, { ns: 'inventaire', count, total: s.total });
+  return [t('summaryCounted', s.counted), t('summaryDifferences', s.differences), t('summaryLeft', s.left)].join(' · ');
+}
 
 export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   key: 'inventaire.count.form',
@@ -554,7 +582,8 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   toDraft: (r) => (r ? { seed: r.id, locationId: r.locationId, scope: r.scope, itemIds: [], note: r.note ?? '' } : countDraft()),
   validate: (d) => validateCount(d),
   save: startCount,
-  saveErrorKeys: { invalid_transition: 'inventaire:errors.invalid_transition', invalid_movement: 'inventaire:errors.invalid_movement', invalid_event: 'inventaire:errors.invalid_event' },
+  // STK-07: the database answers invalid_transition when this place already has an open count sheet
+  saveErrorKeys: { invalid_transition: 'inventaire:counts.alreadyOpen', invalid_movement: 'inventaire:errors.invalid_movement', invalid_event: 'inventaire:errors.invalid_event' },
   canEdit: (r) => r === null,
   status: (r) => r?.status ?? 'draft',
   steps: [

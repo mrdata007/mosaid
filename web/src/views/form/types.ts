@@ -114,6 +114,8 @@ export interface LinesDef<D, L> {
   lineReadOnly?: (line: L) => boolean;
   /** Hook: optional columns shown by default for these lines (e.g. Lot / Péremption once a line's item is lot-tracked), until hidden from the menu. */
   useAutoShow?: (lines: L[]) => readonly string[];
+  /** Hook: columns left out for these lines (e.g. Reçu / Maximum once a return is posted). */
+  useHiddenColumns?: (lines: L[]) => readonly string[];
   /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */
   extra?: ComponentType<{ draft: D; editable: boolean; onChange: (draft: D) => void }>;
 }
@@ -132,6 +134,8 @@ export interface FormAction<R> {
    * order number and the customer); `confirmKey` / `backKey` replace the buttons' default words.
    */
   confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey };
+  /** Ask `confirm` only when this says so, from the record and the draft on screen (e.g. an expired lot received); absent = always. */
+  confirmWhen?: (rec: R, draft: unknown) => boolean;
   run?: (client: ApiClient, rec: R) => Promise<unknown>;
   /** Opens a server-made PDF of the record. */
   pdf?: PdfKind;

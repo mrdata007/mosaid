@@ -642,6 +642,7 @@
     }
   },
   "deliveryDialog": {
+    "from": "Emplacement d’origine",
     "title": "Créer une livraison",
     "intro": "Choisissez ce qui part : un bon de livraison brouillon est créé. Le stock ne sort qu'à la validation du bon, dans Inventaire.",
     "draftExists": "Un bon de livraison brouillon existe déjà pour cette commande : vérifiez-le avant d'en créer un autre.",

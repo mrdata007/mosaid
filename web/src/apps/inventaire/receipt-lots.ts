@@ -7,7 +7,10 @@ import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import type { Option } from '../../views/form/types';
+import { parseDateText } from '../../views/form/parse';
+import type { FormAction, Option } from '../../views/form/types';
+import type { LabelKey } from '../registry';
+import { todayMorocco } from '../ventes/vat2026';
 
 type Receipt = NonNullable<OpOutput<typeof receiptsGet>>;
 type ReceiptLine = Receipt['lines'][number];
@@ -54,6 +57,29 @@ export function receiptRefusalText(e: unknown): string | null {
   if (e instanceof ReceiptRefusal) return e.text;
   if (e instanceof ApiFailure && e.code === 'batch_required') return t('batchRequired');
   return null;
+}
+
+/**
+ * STK-02 (Atelier Bois): a lot whose expiry is already past, from the draft on screen (expiryText jj/mm/aaaa) or else the
+ * saved receipt (expiryDate). Receiving it is asked first (Valider confirms), never refused: the goods did arrive.
+ */
+export function hasExpiredLot(rec: { lines: readonly { expiryDate: string | null }[] } | null, draft: unknown, today = todayMorocco()): boolean {
+  const typed = (draft as { lines?: readonly { expiryText?: string }[] } | null)?.lines;
+  if (typed && typed.some((l) => l.expiryText !== undefined)) {
+    return typed.some((l) => {
+      const d = parseDateText(l.expiryText ?? '');
+      return d !== 'invalid' && d !== null && d < today;
+    });
+  }
+  return (rec?.lines ?? []).some((l) => l.expiryDate !== null && l.expiryDate < today);
+}
+
+/** The question Valider asks before an expired lot enters the stock (FormAction.confirm + confirmWhen). */
+export function expiredLotConfirm<R extends { lines: readonly { expiryDate: string | null }[] }>(): Pick<FormAction<R>, 'confirm' | 'confirmWhen'> {
+  return {
+    confirm: { titleKey: 'inventaire:receiptLots.expiredTitle' as LabelKey, bodyKey: 'inventaire:receiptLots.expiredBody' as LabelKey, confirmKey: 'inventaire:receiptLots.expiredConfirm' as LabelKey },
+    confirmWhen: (rec, draft) => hasExpiredLot(rec, draft),
+  };
 }
 
 /** Item id -> lot tracked (items.list, already cached by the item pickers). */

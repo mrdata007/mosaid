@@ -20,7 +20,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { parseDateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef } from '../../views/form/types';
 import { RECEPTION_FORM as INV_RECEPTION_FORM, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
-import { checkedReceiptPost, receiptRefusalText, useReceivingLocations, useTrackedItems } from '../inventaire/receipt-lots';
+import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, receiptRefusalText, useReceivingLocations, useTrackedItems } from '../inventaire/receipt-lots';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import { Loading, ErrorState, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
@@ -137,6 +137,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
   const sending = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [expiredAsked, setExpiredAsked] = useState(false);
 
   async function submit(post: boolean) {
     const input = receiveInput(lines);
@@ -145,6 +146,12 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
     // a draft may wait for its lots; Valider needs them (said by product, before anything is sent)
     const lotProblem = receiveLotProblem(lines, tracked);
     if (post && lotProblem) return setMessage(lotProblem);
+    // STK-02: an already expired lot: said once, the second Valider receives it anyway
+    const expired = hasExpiredLot(null, { lines: lines.filter((l) => (parseQty(l.qty) ?? 0) > 0).map((l) => ({ expiryText: l.expiryText ?? '' })) });
+    if (post && expired && !expiredAsked) {
+      setExpiredAsked(true);
+      return setMessage(label(lk('expiredAgain')));
+    }
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -449,6 +456,7 @@ export const postReceiptAction = ra('post', {
   },
   // W2-C: the line without its lot (or the missing supplier) is named before anything is sent
   errorText: receiptRefusalText,
+  ...expiredLotConfirm<Receipt>(),
   run: (c, r) => checkedReceiptPost(c, r.id, () => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id }))),
 });
 const cancelReceiptAction = ra('cancel', { needs: ['purchases.post'], dialog: CancelReceiptDialog });

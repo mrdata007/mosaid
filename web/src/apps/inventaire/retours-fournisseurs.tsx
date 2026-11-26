@@ -511,6 +511,8 @@ export const RETOUR_FOURNISSEUR_FORM: FormDef<SupplierReturn, SrDraft, SrLineDra
     newLine: () => ({ receiptLineId: '', itemName: '', itemId: '', unitCode: '', tracksBatches: false, receiptBatchId: null, receiptBatchNumber: null, received: '0', returned: '0', max: '0', qty: '', batchId: null }),
     fixed: true,
     stubLinks: [],
+    // STK-08: a posted / cancelled return has no Reçu / Déjà retourné / Maximum (sent empty) and says "Retourné"
+    useHiddenColumns: (lines) => (lines.length > 0 && lines.every((l) => l.received === '') ? ['received', 'returned', 'max', 'qty'] : ['qtyDone']),
     columns: [
       { id: 'product', labelKey: k('lines.product'), widget: 'char', get: (l) => l.itemName, readOnlyFor: () => true },
       { id: 'lot', labelKey: k('lines.lot'), widget: 'selection', width: 190, get: (l) => l.batchId, set: (l, v) => ({ ...l, batchId: (v as string | null) ?? l.receiptBatchId }), useLineOptions: (l) => (l.tracksBatches ? [{ value: l.batchId ?? '', label: l.receiptBatchNumber ?? '' }] : []), readOnlyFor: (l) => !l.tracksBatches },
@@ -518,6 +520,7 @@ export const RETOUR_FOURNISSEUR_FORM: FormDef<SupplierReturn, SrDraft, SrLineDra
       { id: 'returned', labelKey: k('lines.returned'), widget: 'number', width: 110, get: (l) => (l.returned ? qtyInput(l.returned) : ''), readOnlyFor: () => true },
       { id: 'max', labelKey: k('lines.max'), widget: 'number', width: 90, get: (l) => (l.max ? qtyInput(l.max) : ''), readOnlyFor: () => true },
       { id: 'qty', labelKey: k('lines.qty'), widget: 'number', width: 110, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
+      { id: 'qtyDone', labelKey: k('lines.qtyDone'), widget: 'number', width: 110, get: (l) => l.qty, readOnlyFor: () => true },
       { id: 'unit', labelKey: k('lines.unit'), widget: 'char', width: 80, get: (l) => l.unitCode, readOnlyFor: () => true },
     ],
   },

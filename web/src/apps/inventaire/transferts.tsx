@@ -6,11 +6,12 @@
 // same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
 // a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
-import { batchesSuggest, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
+import { batchesSuggest, stockOnHand, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import type { Transport } from '../../api/transport';
 import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { dateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
@@ -19,6 +20,7 @@ import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal } from './events';
 import { itemSource, PICKING_STATE } from './receptions';
 import { isStockSiteScoped } from './stock';
+import { todayMorocco } from '../ventes/vat2026';
 
 const k = (s: string) => `inventaire:transfers.${s}` as LabelKey;
 const sk = (s: string) => `inventaire:scrap.${s}` as LabelKey;
@@ -203,6 +205,24 @@ export function useBatchSuggestions(d: Pick<MoveDraft, 'item' | 'from' | 'qty'>)
   return on ? (q.data ?? []) : [];
 }
 
+/**
+ * STK-06 (Atelier Bois 2026-11-26): the lots of this item at this place, as soon as the item and the place are chosen
+ * (no quantity needed): stock.on_hand rows of the item (group key) at the place, in stock, earliest expiry first; an
+ * expired lot is never offered (the database refuses to move it, as batches.suggest).
+ */
+export function useLotsHere(d: Pick<MoveDraft, 'item' | 'from'>, today = todayMorocco()) {
+  const on = d.item !== null && d.from !== null;
+  const q = useOp(
+    stockOnHand,
+    { filters: ['in_stock'], groupBy: 'item', groupKey: { value: d.item?.value ?? NO_ID }, search: null, sort: { field: 'expiry', dir: 'asc' }, offset: 0, limit: 50, locationId: d.from ?? NO_ID },
+    { enabled: on },
+  );
+  if (!on) return [];
+  return (q.data?.rows ?? [])
+    .filter((r): r is typeof r & { batchId: string; batchNumber: string } => r.batchId !== null && r.batchNumber !== null && (r.expiryDate === null || r.expiryDate >= today))
+    .map((r) => ({ batchId: r.batchId, batchNumber: r.batchNumber, expiryDate: r.expiryDate, qtyBase: r.qtyBase }));
+}
+
 /** "LOT-7 · exp. 31/12/2027 · 40" (what the batch holds here, as the database says). */
 export function batchLabel(b: { batchNumber: string; expiryDate: string | null; qtyBase: string }): string {
   return [b.batchNumber, b.expiryDate ? `exp. ${dateText(b.expiryDate)}` : null, qtyInput(b.qtyBase)].filter(Boolean).join(' · ');
@@ -269,16 +289,21 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
         useOptions: () => useLocations(false),
         readOnly: isSaved,
       };
-  // N6: only for an item that has batches here (the suggestion is empty otherwise); a saved move shows none
+  // N6 / STK-06: only for an item that has lots at this place, shown once the item and the place are chosen; one lot
+  // only = said under the field (it is taken when nothing is chosen); a saved move shows none
   const batchField: MF = {
     id: 'batch',
     labelKey: k('fields.batch'),
     widget: 'selection',
     get: (d, r) => (r ? null : d.batch),
     set: (d, v) => ({ ...d, batch: (v as string | null) || null }),
-    useOptions: (d) => useBatchSuggestions(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
+    useOptions: (d) => useLotsHere(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
+    useHint: (d, r) => {
+      const lots = useLotsHere(d);
+      return r === null && d.batch === null && lots.length === 1 ? i18n.t('transfers.onlyLot', { ns: 'inventaire', lot: lots[0]!.batchNumber }) : null;
+    },
     useHidden: (d, r) => {
-      const found = useBatchSuggestions(d);
+      const found = useLotsHere(d);
       return r !== null || found.length === 0;
     },
   };

@@ -27,7 +27,7 @@ import { suppliers } from '../comptabilite/fournisseurs';
 import type { LabelKey } from '../registry';
 import { ReceiptReturnDialog } from './retours-fournisseurs';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
-import { checkedReceiptPost, receiptRefusalText, useTrackedItems } from './receipt-lots';
+import { checkedReceiptPost, expiredLotConfirm, receiptRefusalText, useTrackedItems } from './receipt-lots';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -42,9 +42,12 @@ export const PICKING_STATE: Record<string, Badge> = {
   cancelled: { tone: 'danger', s: 'danger', labelKey: p('status.cancelled') },
 };
 
-/** The printed reference of a receipt: year/number (no printed receipt number in the database), "Brouillon" before. */
-export const receiptNumber = (r: { number: number | null; year: number | null }) =>
-  r.number === null ? i18n.t('picking.status.draft', { ns: 'inventaire' }) : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
+/**
+ * The printed reference of a receipt: the database's number (BRF-2026-0003, A3d), the one Achats and the supplier
+ * returns show (STK-08: one number everywhere); year/number for an older answer; "Brouillon" before.
+ */
+export const receiptNumber = (r: { number: number | null; year: number | null; displayNumber?: string | null }) =>
+  r.number === null ? i18n.t('picking.status.draft', { ns: 'inventaire' }) : (r.displayNumber ?? `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`);
 
 /** A plain sentence for a refused stock / receipt write. */
 export function refusalText(e: unknown): string {
@@ -392,6 +395,8 @@ export const validateReceiptAction = ra('validate', {
   errorKeys: STOCK_ERRORS,
   // W2-C: which line lacks its lot (or the supplier is missing) is said before anything is sent
   errorText: receiptRefusalText,
+  // STK-02: an already expired lot is asked first
+  ...expiredLotConfirm<Receipt>(),
   run: (c, r) => checkedReceiptPost(c, r.id, () => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id }))),
 });
 const cancelAction = ra('cancel', { destructive: true, needs: ['purchases.post'], dialog: CancelReceiptDialog });

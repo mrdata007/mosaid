@@ -245,7 +245,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
   // the click on a button: its own dialog, a question first, or run it
-  const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm ? setAsking(x) : void run(x));
+  const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current))) ? setAsking(x) : void run(x));
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));

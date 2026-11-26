@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { batchesSuggest, itemsList, receiptsGet, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockMoves, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { batchesSuggest, itemsList, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockMoves, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -626,18 +626,20 @@ describe('Transfert: the batch taken (N6)', () => {
     expect(calls(stockTransfer.name)[1]!.input).toMatchObject({ batchId: null });
   });
 
-  it('the Lot field appears once item, place and quantity are typed, and only when the item has batches here', async () => {
-    const { user, calls } = renderAt('/a/inventaire/interne/new', { first: [fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot])] });
+  it('STK-06: the Lot field appears once item and place are chosen (no quantity needed), only with lots there; one lot is said', async () => {
+    const row = (batchId: string, batchNumber: string, expiryDate: string | null, qtyBase: string) => ({ itemId: invItemId(1), itemCode: 'IT-0101', itemName: 'Carreau 60x60 gris', unitCode: 'pièce', locationId: locId(1), locationName: 'Dépôt principal', locationKind: 'warehouse' as const, batchId, batchNumber, expiryDate, qtyBase });
+    const page = (rows: ReturnType<typeof row>[]) => ({ rows, total: rows.length, groups: [], totals: null });
+    const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, page([row(lot.batchId, 'LOT-7', '2027-12-31', '40.000'), row('00000000-0000-4000-8000-0000000b0077', 'LOT-OLD', '2020-01-01', '3.000')]))] });
     await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
     await user.click(await screen.findByRole('option', { name: /Carreau/ }));
-    expect(screen.queryByRole('combobox', { name: 'Lot' })).toBeNull();
     await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
-    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '5');
     const select = await screen.findByRole('combobox', { name: 'Lot' });
+    // the expired lot is never offered; one lot left = said under the field
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'LOT-7 · exp. 31/12/2027 · 40']);
+    expect(screen.getByText('Un seul lot ici : LOT-7, pris si vous n’en choisissez pas.')).toBeInTheDocument();
+    expect(calls(stockOnHand.name).at(-1)!.input).toMatchObject({ locationId: locId(1), groupBy: 'item', groupKey: { value: invItemId(1) }, filters: ['in_stock'] });
     await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
-    expect(calls(batchesSuggest.name).at(-1)!.input).toMatchObject({ itemId: invItemId(1), locationId: locId(1), qtyBase: 5 });
-    // a new quantity forgets the batch picked for the old one
-    await user.clear(screen.getByRole('textbox', { name: 'Quantité' }));
+    // a new quantity forgets the batch picked
     await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '6');
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot' }) as HTMLSelectElement).value).toBe(''));
   });

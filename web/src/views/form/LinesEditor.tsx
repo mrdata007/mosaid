@@ -17,6 +17,7 @@ const noEnter = () => undefined;
 const noMark = () => null;
 const noReadOnly = () => false;
 const noAutoShow = (): readonly string[] => [];
+const noHidden = (): readonly string[] => [];
 
 function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string }) {
   const { t } = useTranslation('views');
@@ -124,7 +125,8 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const isShown = (c: (typeof optional)[number]) => chosen.get(c.id) ?? (c.optional === 'show' || auto.includes(c.id));
   const shown = new Set(optional.filter(isShown).map((c) => c.id));
-  const columns = def.columns.filter((c) => !c.optional || shown.has(c.id));
+  const gone = (def.useHiddenColumns ?? noHidden)(lines);
+  const columns = def.columns.filter((c) => (!c.optional || shown.has(c.id)) && !gone.includes(c.id));
   const toggle = (id: string) => setChosen((m) => new Map([...m, [id, !shown.has(id)]]));
   const Extra = def.extra;
   // given rows (no add link, no trash): always, or for this record only (e.g. an invoice made from delivery notes)
