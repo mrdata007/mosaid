@@ -492,7 +492,7 @@ export const TENDERS_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok),
           base AS (
             -- BTP-014: a contract's guarantee (tender_id NULL, 0130) shows its contract, the contract's tender, buyer
-            -- (else the customer) and single lot; read with the caller's own rights (contracts / customers RLS)
+            -- (else the customer) and single lot, read with the caller's own rights (contracts / customers RLS)
             SELECT x.*, coalesce(t.reference, kt.reference) AS tender_reference,
                    coalesce(t.buyer_name, kt.buyer_name, cu.name) AS buyer_name, coalesce(l.lot_no, kl.lot_no) AS lot_no,
                    k.number AS contract_number,

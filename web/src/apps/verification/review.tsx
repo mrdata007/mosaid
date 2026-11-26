@@ -462,6 +462,9 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   if (!q.data) return <Empty title={t('review.notFound')} />;
   const c = q.data;
   const s = subjectOf(c.subjectType);
+  const kind = t(`subject.${s}`);
+  // VER-01 / BTP-010: what the check is about (the waiting row's subjectLabel, e.g. a first invoice's customer)
+  const title = asked?.partnerName ?? c.bill?.supplierName ?? c.companyLegal?.current.legalName ?? c.companyLegal?.asked.legalName ?? iq.data?.current.displayName ?? mp.title ?? asked?.subjectLabel ?? kind;
   const waiting = c.status === 'waiting';
   const changed =
     (c.bill?.contentChanged ?? false) ||
@@ -534,9 +537,10 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
       {!waiting && c.selfApproved && <Banner tone="warning"><Trans ns="verification" i18nKey={s === 'supplier_invoice' && !(c.bill?.fileAttached ?? false) ? 'review.selfApprovedBill' : 'review.selfApproved'}
         values={{ name: personName(c.decidedByName, t('deletedUser')) }} components={{ person: <bdi /> }} /></Banner>}
       <div className="o-sheet o-verif__sheet" data-subject={s}>
-        <div className="o-sheet__title-label">{t(`subject.${s}`)}</div>
+        {/* VER-01: the kind above the title only when the title says something else (never the same words twice) */}
+        {title !== kind && <div className="o-sheet__title-label">{kind}</div>}
         <h1 className="o-sheet__title">
-          <bdi>{asked?.partnerName ?? c.bill?.supplierName ?? c.companyLegal?.current.legalName ?? c.companyLegal?.asked.legalName ?? iq.data?.current.displayName ?? mp.title ?? t(`subject.${s}`)}</bdi>
+          <bdi>{title}</bdi>
         </h1>
         <p className="o-verif__meta">
           <span><Trans ns="verification" i18nKey="review.requested" values={{ name: personName(c.requestedByName, t('deletedUser')), date: formatDateValue(c.requestedAt) }} components={{ person: <bdi />, when: <bdi dir="ltr" /> }} /></span>

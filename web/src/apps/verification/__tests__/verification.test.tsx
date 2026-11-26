@@ -395,8 +395,19 @@ describe('review and decide', () => {
     renderAt(at(CK.invoice));
     expect(await screen.findByText('Table basse en cèdre')).toBeInTheDocument();
     expect(await screen.findByText('Ligne 1 — Art. 92 CGI, référence REF-EXPORT-TEST')).toBeInTheDocument();
-    expect(await screen.findByText('Riad Essaouira SARL')).toBeInTheDocument();
+    expect((await screen.findAllByText('Riad Essaouira SARL')).length).toBeGreaterThan(0);
     expect(screen.getByText('Brouillon')).toBeInTheDocument();
+    // VER-01: the title is the customer (subjectLabel), the kind is said once above it, not twice
+    expect(screen.getByRole('heading', { level: 1, name: 'Riad Essaouira SARL' })).toBeInTheDocument();
+    const sheet = document.querySelector<HTMLElement>('.o-verif__sheet')!;
+    expect(within(sheet).getAllByText("Première facture d'un client")).toHaveLength(1);
+  });
+
+  it('VER-01: without anything more precise, the kind is the title and is not repeated above it', async () => {
+    renderAt(at(CK.invoice), { first: [fixture(checksPage, { rows: [], total: 0, facets: { types: [], requesters: [], deciders: [] } })] });
+    expect(await screen.findByRole('heading', { level: 1, name: "Première facture d'un client" })).toBeInTheDocument();
+    const sheet = document.querySelector<HTMLElement>('.o-verif__sheet')!;
+    expect(within(sheet).getAllByText("Première facture d'un client")).toHaveLength(1);
   });
 
   it('unknown subject type: said, nothing to decide', async () => {

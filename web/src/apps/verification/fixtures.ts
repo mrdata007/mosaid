@@ -174,7 +174,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     bill: null,
     companyLegal: null,
   });
-  const SUBJECT_LABELS: Record<string, string> = { worker_identity: 'Youssef Amrani', tender_bid: 'AO 14/2026 — Aménagement de la voirie', company_qualification: 'Travaux de bâtiment — QC-2025-1183' };
+  const SUBJECT_LABELS: Record<string, string> = { worker_identity: 'Youssef Amrani', tender_bid: 'AO 14/2026 — Aménagement de la voirie', company_qualification: 'Travaux de bâtiment — QC-2025-1183', invoice: 'Riad Essaouira SARL' };
   const checks = new Map<string, CheckState>();
   const put = (detail: CheckDetail, asked: WaitingRow['bill'] = null) => checks.set(detail.id, { detail, asked, note: null });
   put({ ...base(CK.bill, 'supplier_invoice', SUBJECT.billA, PEOPLE.karim, 2), bill: currentBill(BILL_A, false) }, askedBill(BILL_A));
