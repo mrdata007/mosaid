@@ -1,7 +1,9 @@
 // One check, read and decided (M-CH-02 … M-CH-06). checks.get gives the state, who asked / decided and, for a bill
 // without a file, the bill AS IT IS NOW with contentChanged (the waiting row keeps what was asked: both are shown
-// side by side). Worker identity: workers.identity_check (asked vs now, the face; the ID photo stays closed until
-// the RH-folder fix opens it through the check, verdict C2a §8). Customer / supplier: the card as it is now
+// side by side). Worker identity: workers.identity_check (asked vs now, the face) and, BTP-010, the ID card photo
+// through GET /v1/check-photos/<check>/id (0101/0401: text.check, only while THIS identity check waits, one Drive log
+// line per opening; decision 16 "the Checker reads a worker's ID photo only through that worker's waiting identity
+// check"); a decided check or a refused photo says so in words. Customer / supplier: the card as it is now
 // (customers.get / suppliers.get: no snapshot read). First invoice: invoices.get and its customer's ICE.
 // Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
 // MP1b: those three send expectedRev = the check's subjectRev; a 409 stale locks the buttons (reload).
@@ -225,6 +227,9 @@ function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
 function WorkerBody({ identity }: { identity: Identity }) {
   const { t } = useTranslation('verification');
   const [broken, setBroken] = useState(false);
+  const [idBroken, setIdBroken] = useState(false);
+  // the photo of the card asked about (the check's snapshot), opened by the server only while the check waits
+  const idOpen = identity.status === 'waiting' && identity.asked.idDocumentId !== null;
   const face = photoUrl(identity.current.facePhotoPath);
   const rows: { key: 'name' | 'cin' | 'cnss'; asked: string | null; now: string | null }[] = [
     { key: 'name', asked: identity.asked.displayName, now: identity.current.displayName },
@@ -270,9 +275,13 @@ function WorkerBody({ identity }: { identity: Identity }) {
           <figcaption>{t('worker.face')}</figcaption>
         </figure>
         <figure className="o-verif__photo">
-          <div className="o-verif__noimg" data-testid="id-photo">
-            {t(identity.current.idDocumentId ? 'worker.idPhotoClosed' : 'worker.idPhotoNone')}
-          </div>
+          {idOpen && !idBroken ? (
+            <img src={`/v1/check-photos/${encodeURIComponent(identity.id)}/id`} alt={t('worker.idPhoto')} className="o-verif__img" data-testid="id-photo" onError={() => setIdBroken(true)} />
+          ) : (
+            <div className="o-verif__noimg" data-testid="id-photo">
+              {t(idOpen ? 'worker.idPhotoFailed' : identity.current.idDocumentId || identity.asked.idDocumentId ? 'worker.idPhotoClosed' : 'worker.idPhotoNone')}
+            </div>
+          )}
           <figcaption>{t('worker.idPhoto')}</figcaption>
         </figure>
       </div>

@@ -66,7 +66,10 @@ export const GUARANTEES_LIST = defineList({
   key: 'marches.guarantees',
   rowId: (r: GRow) => r.id,
   columns: [
-    { id: 'tender', labelKey: mk('guarantees.tender'), widget: 'text', value: (r: GRow) => r.tenderReference, strong: true, width: 140 },
+    // BTP-014: a contract's guarantee shows its contract's tender (else the contract's number); the contract has its own
+    // column in the optional-columns menu (hidden by default: the list keeps its width)
+    { id: 'tender', labelKey: mk('guarantees.tender'), widget: 'text', value: (r: GRow) => r.tenderReference ?? r.contractNumber, strong: true, width: 140 },
+    { id: 'contract', labelKey: mk('guarantees.contract'), widget: 'text', value: (r: GRow) => r.contractNumber, width: 130, optional: 'hide' },
     { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: GRow) => r.buyerName, grow: true },
     { id: 'lot', labelKey: mk('papers.lot'), widget: 'text', value: (r: GRow) => (r.lotNo === null ? '' : String(r.lotNo)), width: 60 },
     { id: 'kind', labelKey: mk('guarantees.kind'), widget: 'text', value: (r: GRow) => mt(`guaranteeKind.${r.kind}`), width: 110 },
@@ -109,7 +112,7 @@ export const GUARANTEES_LIST = defineList({
 
 export const GUARANTEES_KANBAN = defineKanban({
   list: GUARANTEES_LIST,
-  title: (r) => r.tenderReference ?? mt(`guaranteeKind.${r.kind}`),
+  title: (r) => r.tenderReference ?? r.contractNumber ?? mt(`guaranteeKind.${r.kind}`),
   amount: (r) => r.amountCentimes,
   subtitle: (r) => [r.buyerName, r.bank].filter(Boolean).join(' · '),
   badge: statusBadge,

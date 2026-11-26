@@ -85,14 +85,17 @@ describe('rules (pure)', () => {
     expect(contractButtons({ status: 'notifie', termsCheckState: 'none', canManage: true })).toEqual(['requestTermsCheck', 'resilie']);
     expect(contractButtons({ status: 'en_cours', termsCheckState: 'approved', canManage: true })).toEqual(['newDecompte', 'resilie']);
     expect(contractButtons({ status: 'en_cours', termsCheckState: 'none', canManage: false })).toEqual([]);
-    const d = { checkState: 'none' as const, canEdit: true, canPost: true, clientKind: 'public' as const };
-    expect(decompteButtons({ ...d, status: 'brouillon' })).toEqual(['propose']);
+    // as the real read: canEdit only while brouillon (BTP-001: the later buttons follow canManage)
+    const d = { checkState: 'none' as const, canEdit: false, canManage: true, canPost: true, clientKind: 'public' as const };
+    expect(decompteButtons({ ...d, status: 'brouillon', canEdit: true })).toEqual(['propose']);
     expect(decompteButtons({ ...d, status: 'propose' })).toEqual(['recordApproved']);
     expect(decompteButtons({ ...d, status: 'approuve' })).toEqual(['recordApproved', 'requestCheck']);
     expect(decompteButtons({ ...d, status: 'approuve', checkState: 'approved' })).toEqual(['recordApproved', 'createInvoice']);
     expect(decompteButtons({ ...d, status: 'approuve', checkState: 'approved', canPost: false })).toEqual(['recordApproved']);
     expect(decompteButtons({ ...d, status: 'facture' })).toEqual(['clock']);
     expect(decompteButtons({ ...d, status: 'facture', clientKind: 'private' })).toEqual([]);
+    // without contracts.manage nothing after "Proposer"
+    expect(decompteButtons({ ...d, status: 'propose', canManage: false })).toEqual([]);
     expect(attachementButtons({ status: 'brouillon', canEdit: true }, true)).toEqual(['file']);
     expect(attachementButtons({ status: 'remis', canEdit: false }, true)).toEqual(['accept']);
     expect(attachementButtons({ status: 'remis', canEdit: false }, false)).toEqual([]);

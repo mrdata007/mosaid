@@ -452,6 +452,10 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
   const navigate = useNavigate();
   const w = useWrite();
   const atts = useOp(attachementsList, { contractId });
+  // BTP-001: one décompte at a time (n+1 needs n facture, 409 invalid_transition): the open one is named before
+  // anything is sent, with a link to finish it
+  const others = useOp(decomptesList, { contractId, filters: [], groupBy: null, search: null, sort: { field: 'number', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
+  const open = (others.data?.rows ?? []).find((d) => d.status !== 'facture') ?? null;
   const [eventKey] = useState(() => `dec.new:${crypto.randomUUID()}`);
   const [kind, setKind] = useState<(typeof DECOMPTE_KINDS)[number]>('provisoire');
   const [period, setPeriod] = useState('');
@@ -483,10 +487,18 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
       title={label(mk(clientKind === 'private' ? 'dec.addPrivate' : 'dec.add'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('dec.create')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(mk('dec.create')), primary: true, onClick: submit, disabled: w.busy || open !== null },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
+      {open && (
+        <p className="o-mp-refusal" role="alert">
+          {mt(clientKind === 'private' ? 'dec.openFirstPrivate' : 'dec.openFirst', { no: open.number })}{' '}
+          <Link to={`${D_BASE}/${open.id}`} onClick={onClose}>
+            {label(mk('dec.openIt'))}
+          </Link>
+        </p>
+      )}
       <Row labelKey={mk('dec.kind')}>
         {(id) => (
           <select id={id} className="o-field__input" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
@@ -518,7 +530,7 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
         {(id) => <DateField id={id} value={period} invalid={bad} onChange={(v) => (setPeriod(v), setBad(false))} />}
       </Row>
       <FieldError show={bad} k={mk('dates.invalid')} />
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={{ invalid_transition: mk('dec.notNow'), terms_incomplete: mk('errors.terms_incomplete') }} />
     </Dialog>
   );
 }
@@ -645,7 +657,8 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
 
 export function ContractGuaranteesPanel({ rec }: { rec: Contract }) {
   const label = useLabel();
-  const q = useOp(guaranteesList, { tenderId: rec.tenderId ?? '00000000-0000-4000-8000-000000000000', filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }, { enabled: rec.tenderId !== null });
+  // BTP-014: the contract's own guarantees (contract_id; their tender_id is NULL), so the list and the count agree
+  const q = useOp(guaranteesList, { tenderId: null, contractId: rec.id, filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
   const [adding, setAdding] = useState(false);
   return (
     <div className="o-mp-tab">
@@ -659,7 +672,7 @@ export function ContractGuaranteesPanel({ rec }: { rec: Contract }) {
       <p className="o-mp-muted">
         {mt('cg.count', { count: rec.guaranteeCount })} <Link to="/a/marches/cautions">{label(mk('cg.all'))}</Link>
       </p>
-      {rec.tenderId === null ? null : q.isPending ? (
+      {q.isPending ? (
         <Loading rows={2} />
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />

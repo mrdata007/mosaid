@@ -406,8 +406,10 @@
     "totalTtc": "Total TTC",
     "vat": "TVA",
     "vatRate": "TVA {{rate}}",
-    "cost": "Coût estimé",
+    "cost": "Coût estimé de la ligne (HT)",
     "costTotal": "Coût estimé total",
+    "unitCost": "Coût unitaire estimé (HT)",
+    "unitCostHint": "Par unité. Le coût de la ligne = quantité × coût unitaire.",
     "margin": "Marge {{rate}}",
     "unpriced": "Sans prix",
     "lot": "Lot {{no}} — {{object}}",
@@ -462,6 +464,7 @@
   },
   "guarantees": {
     "tender": "Appel d'offres",
+    "contract": "Marché",
     "kind": "Type",
     "bank": "Banque",
     "reference": "Référence",
@@ -843,6 +846,7 @@
     "revisable": "Prix révisables",
     "revisionFormula": "Formule de révision",
     "revisionVatRateBp": "TVA de la révision",
+    "revisionVatOptional": "Facultatif : les prix ne sont pas révisables. Sert seulement de taux par défaut des avenants.",
     "advanceTerms": "Avance",
     "check": "Vérification des conditions",
     "summary": "En bref",
@@ -929,7 +933,11 @@
     "attachement": "Attachement",
     "attachementHint": "Les quantités partent de l'attachement accepté.",
     "noAttachement": "Aucun (quantités du décompte précédent)",
-    "periodFromAttachement": "Vide = la fin de l'attachement."
+    "periodFromAttachement": "Vide = la fin de l'attachement.",
+    "openFirst": "Le décompte n° {{no}} n'est pas encore facturé : terminez-le d'abord (chiffres approuvés, vérification, facture).",
+    "openFirstPrivate": "La situation n° {{no}} n'est pas encore facturée : terminez-la d'abord (chiffres approuvés, vérification, facture).",
+    "openIt": "Ouvrir",
+    "notNow": "Pas encore possible : le décompte précédent doit être facturé, et un décompte définitif demande la réception provisoire."
   },
   "decompte": {
     "noPublic": "Décompte n° {{no}}",
@@ -1028,7 +1036,7 @@
   "cg": {
     "add": "Ajouter une caution",
     "all": "Toutes les cautions",
-    "none": "Aucune caution liée à l'appel d'offres.",
+    "none": "Aucune caution pour ce marché.",
     "count_one": "{{count}} caution pour ce marché.",
     "count_other": "{{count}} cautions pour ce marché."
   },

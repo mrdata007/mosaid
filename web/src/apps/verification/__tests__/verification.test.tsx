@@ -170,6 +170,9 @@ describe('À vérifier', () => {
     expect(bill).toHaveTextContent('Karim Saisie');
     expect(bill).toHaveTextContent('2 jours');
     expect(rows.find((r) => r.textContent?.includes('Type non pris en charge'))).toBeTruthy();
+    // BTP-010: the "Objet" of a worker identity and of a bid (checks.page subjectLabel)
+    expect(rows.find((r) => r.textContent?.includes('Identité'))).toHaveTextContent('Youssef Amrani');
+    expect(rows.find((r) => r.textContent?.includes('AO 14/2026 — Aménagement de la voirie'))).toBeTruthy();
     expect(screen.getByText('1-12 / 12')).toBeInTheDocument();
   });
 
@@ -329,7 +332,7 @@ describe('review and decide', () => {
     await waitFor(() => expect(calls('checks.get').length).toBeGreaterThan(1));
   });
 
-  it('worker identity: name, CIN, CNSS asked vs now, the face; the ID photo stays closed', async () => {
+  it('worker identity: name, CIN, CNSS asked vs now, the face; BTP-010: the ID photo through the waiting check', async () => {
     renderAt(at(CK.worker));
     expect(await screen.findByRole('heading', { name: 'Youssef Amrani' })).toBeInTheDocument();
     expect(screen.getAllByText('BK482913')).toHaveLength(2);
@@ -338,7 +341,7 @@ describe('review and decide', () => {
     expect(cnss).toHaveTextContent('118374620');
     expect(cnss).toHaveTextContent('118374629');
     expect(screen.getByRole('img', { name: 'Photo du visage' })).toHaveAttribute('src', `/v1/files/${FACE_FILE}`);
-    expect(screen.getByTestId('id-photo')).toHaveTextContent("La photo de la pièce d'identité n'est pas encore ouverte au Vérificateur.");
+    expect(screen.getByRole('img', { name: "Photo de la pièce d'identité" })).toHaveAttribute('src', `/v1/check-photos/${CK.worker}/id`);
     expect(screen.getByText("L'identité a changé depuis la demande de vérification.", { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
   });

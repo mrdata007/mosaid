@@ -355,7 +355,8 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
   };
   const decState = (d: D): DecRec['checkState'] => (d.checkRev === d.rev ? 'approved' : d.checkWaiting ? 'waiting' : 'none');
   const termsState = (c: C): ContractRec['termsCheckState'] => (c.termsCheckRev === c.termsRev ? 'approved' : c.termsCheckWaiting ? 'waiting' : 'none');
-  const termsComplete = (c: C) => Object.entries(c.terms).every(([k, v]) => v !== null || k === 'revisionFormula' || k === 'advanceTerms');
+  // as app._contract_terms_complete (0661): the revision VAT is needed only when the prices are revisable
+  const termsComplete = (c: C) => Object.entries(c.terms).every(([k, v]) => v !== null || k === 'revisionFormula' || k === 'advanceTerms' || (k === 'revisionVatRateBp' && c.terms.revisable === false));
   const decRow = (d: D): OpOutput<typeof decomptesList>['rows'][number] => {
     const c = contractOf(d.contractId);
     const o = side(d, 'ours').side;
@@ -403,9 +404,10 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
       penaltyCapReached: ours.cum.penaltyCap,
       buyerNetMatches: d.buyerNetCumCentimes === null || !buyer ? null : d.buyerNetCumCentimes === buyer.side.cumulative.net,
       termsComplete: termsComplete(c),
-      // the contracts.manage right (the status rules are the buttons'; save refuses a non-brouillon)
-      canEdit: has('contracts.manage'),
-      canPost: has('contracts.post') && has('sales.manage'),
+      // as the real read (BTP-001): our side editable only while brouillon; canManage = the right alone
+      canEdit: d.status === 'brouillon' && has('contracts.manage'),
+      canManage: has('contracts.manage'),
+      canPost: d.status === 'approuve' && has('contracts.post') && has('sales.manage'),
     };
   };
 
@@ -573,7 +575,8 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
           freezeAmounts(c);
           // the prepared definitive caution: 3 % of the initial TTC, rounded up to the dirham
           const amount = Math.ceil((c.initial.ttc * (c.terms.cautionDefinitiveBp ?? 300)) / 10_000 / 100) * 100;
-          mp.guarantees.push({ id: misc(n++), tenderId: t.id, lotId: null, kind: 'definitive', form: 'caution_bancaire', bank: null, reference: null, amountCentimes: amount, amountReason: null, issuedOn: null, expectedReleaseOn: null, releaseAskedOn: null, releasedOn: null, calledOn: null, status: 'a_constituer', createdAt: `${today}T09:00:00.000Z`, documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false });
+          // as 0130: the contract's guarantee carries contract_id only (tender_id NULL)
+          mp.guarantees.push({ id: misc(n++), tenderId: null, contractId: c.id, contractNumber: c.number, contractTenderId: t.id, lotId: null, kind: 'definitive', form: 'caution_bancaire', bank: null, reference: null, amountCentimes: amount, amountReason: null, issuedOn: null, expectedReleaseOn: null, releaseAskedOn: null, releasedOn: null, calledOn: null, status: 'a_constituer', createdAt: `${today}T09:00:00.000Z`, documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false });
           return ok({ id: c.id });
         }),
       ),
@@ -717,7 +720,7 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
           const c = findC(q.contractId);
           if (!c) return fail(404, 'not_found');
           if (!q.fields.amountCentimes) return fail(400, 'invalid_amount');
-          const g = { id: misc(n++), tenderId: c.tenderId, lotId: null, kind: q.kind, form: q.fields.form ?? 'caution_bancaire', bank: q.fields.bank ?? null, reference: q.fields.reference ?? null, amountCentimes: q.fields.amountCentimes, amountReason: q.fields.amountReason ?? null, issuedOn: q.fields.issuedOn ?? null, expectedReleaseOn: q.fields.expectedReleaseOn ?? null, releaseAskedOn: null, releasedOn: null, calledOn: null, status: q.fields.status ?? 'a_constituer', createdAt: `${today}T10:00:00.000Z`, documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false };
+          const g = { id: misc(n++), tenderId: null, contractId: c.id, contractNumber: c.number, contractTenderId: c.tenderId, lotId: null, kind: q.kind, form: q.fields.form ?? 'caution_bancaire', bank: q.fields.bank ?? null, reference: q.fields.reference ?? null, amountCentimes: q.fields.amountCentimes, amountReason: q.fields.amountReason ?? null, issuedOn: q.fields.issuedOn ?? null, expectedReleaseOn: q.fields.expectedReleaseOn ?? null, releaseAskedOn: null, releasedOn: null, calledOn: null, status: q.fields.status ?? 'a_constituer', createdAt: `${today}T10:00:00.000Z`, documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false };
           mp.guarantees.push(g);
           c.guaranteeCount++;
           return ok({ id: g.id });

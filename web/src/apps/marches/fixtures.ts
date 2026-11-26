@@ -87,8 +87,17 @@ type Row = OpOutput<typeof tendersList>['rows'][number];
 type Lot = TenderRec['lots'][number];
 type Req = Omit<OpOutput<typeof tenderRequirementsList>['rows'][number], 'state' | 'lotNo' | 'documentName' | 'documentExpiresOn'> & { tenderId: string; state: 'pret' | 'expire' | 'manquant' };
 type Line = Omit<OpOutput<typeof tenderLinesList>['lines'][number], 'lotNo' | 'htCentimes' | 'vatCentimes' | 'ttcCentimes'> & { tenderId: string };
+/** As 0660: a typed unit cost makes the line's cost (quantity x unit cost, half away); else the stored line total. */
+const lineCost = (l: Line): number | null =>
+  l.estimatedUnitCostCentimes !== null ? (l.quantity === null ? null : roundHalfAway(Number(l.quantity) * l.estimatedUnitCostCentimes)) : l.estimatedCostCentimes;
+const lineUnitCost = (l: Line): number | null => {
+  if (l.estimatedUnitCostCentimes !== null) return l.estimatedUnitCostCentimes;
+  const total = l.estimatedCostCentimes;
+  return total !== null && l.quantity !== null && Number(l.quantity) > 0 ? roundHalfAway(total / Number(l.quantity)) : null;
+};
 type Totals = OpOutput<typeof tenderLinesList>['totals'][number];
-type G = Omit<NonNullable<OpOutput<typeof guaranteesGet>>, 'tenderReference' | 'buyerName' | 'lotNo' | 'ruleCentimes' | 'canManage' | 'checkState' | 'checkRedo'> & { checkRev: number | null; checkWaiting: boolean };
+// contractTenderId: a contract's guarantee carries contract_id only (tender_id NULL, as 0130); its tender is the contract's
+type G = Omit<NonNullable<OpOutput<typeof guaranteesGet>>, 'tenderReference' | 'buyerName' | 'lotNo' | 'ruleCentimes' | 'canManage' | 'checkState' | 'checkRedo'> & { checkRev: number | null; checkWaiting: boolean; contractTenderId?: string | null };
 
 export interface MarchesOptions {
   codes?: readonly string[];
@@ -245,16 +254,16 @@ export function marchesServer(opts: MarchesOptions = {}) {
 
   const lines: Line[] = [];
   const addLine = (tid: string, lid: string | null, extra: Partial<Line>) =>
-    lines.push({ id: lineIdOf(n++), tenderId: tid, lotId: lid, position: lines.filter((l) => l.tenderId === tid).length + 1, kind: 'prix', priceNo: null, designation: '', unit: null, quantity: null, unitPriceCentimes: null, vatRateBp: 2000, itemId: null, productId: null, estimatedCostCentimes: null, ...extra });
+    lines.push({ id: lineIdOf(n++), tenderId: tid, lotId: lid, position: lines.filter((l) => l.tenderId === tid).length + 1, kind: 'prix', priceNo: null, designation: '', unit: null, quantity: null, unitPriceCentimes: null, vatRateBp: 2000, itemId: null, productId: null, estimatedCostCentimes: null, estimatedUnitCostCentimes: null, ...extra });
   if (!opts.empty) {
     addLine(tenderId(3), lotId(1), { kind: 'section', designation: 'Série 100 — Menuiserie', vatRateBp: null });
-    for (let i = 1; i <= 7; i++) addLine(tenderId(3), lotId(1), { priceNo: `10${i}`, designation: `Prise électrique type ${i}`, unit: 'U', quantity: '1.000', unitPriceCentimes: 1012, estimatedCostCentimes: 700, productId: i === 1 ? productId(1) : null });
+    for (let i = 1; i <= 7; i++) addLine(tenderId(3), lotId(1), { priceNo: `10${i}`, designation: `Prise électrique type ${i}`, unit: 'U', quantity: '1.000', unitPriceCentimes: 1012, estimatedUnitCostCentimes: 700, productId: i === 1 ? productId(1) : null });
     addLine(tenderId(4), null, { priceNo: '1', designation: 'Table d’élève', unit: 'U', quantity: '40.000', unitPriceCentimes: 75_000 });
   }
 
   const gs: G[] = [];
   const addG = (tid: string, lid: string | null, amount: number, status: G['status'], extra: Partial<G> = {}) =>
-    gs.push({ id: guaranteeId(n++), tenderId: tid, lotId: lid, kind: 'provisoire', form: 'caution_bancaire', bank: null, reference: null, amountCentimes: amount, amountReason: null, issuedOn: null, expectedReleaseOn: null, releaseAskedOn: null, releasedOn: null, calledOn: null, status, createdAt: stamp(), documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false, ...extra });
+    gs.push({ id: guaranteeId(n++), tenderId: tid, lotId: lid, kind: 'provisoire', form: 'caution_bancaire', bank: null, reference: null, amountCentimes: amount, amountReason: null, issuedOn: null, expectedReleaseOn: null, releaseAskedOn: null, releasedOn: null, calledOn: null, status, createdAt: stamp(), documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false, contractId: null, contractNumber: null, ...extra });
   if (!opts.empty) {
     addG(tenderId(1), null, 3_000_000, 'a_constituer');
     addG(tenderId(3), lotId(1), 90_000, 'active', { bank: 'Banque Démo', reference: 'CP-2026-0042', issuedOn: '2026-11-12' });
@@ -298,7 +307,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
       for (const l of ls) {
         const ht = lineHt(l);
         if (ht !== null && l.vatRateBp !== null) byRate.set(l.vatRateBp, (byRate.get(l.vatRateBp) ?? 0) + ht);
-        cost += l.estimatedCostCentimes !== null && l.quantity !== null ? roundHalfAway(Number(l.quantity) * l.estimatedCostCentimes) : 0;
+        cost += lineCost(l) ?? 0;
       }
       const vatByRate = [...byRate].sort((a, b) => b[0] - a[0]).map(([rateBp, ht]) => ({ rateBp, htCentimes: ht, vatCentimes: roundHalfAway((ht * rateBp) / 10_000) }));
       const ht = vatByRate.reduce((s, r) => s + r.htCentimes, 0);
@@ -390,10 +399,11 @@ export function marchesServer(opts: MarchesOptions = {}) {
     };
   };
   const gRow = (g: G): OpOutput<typeof guaranteesList>['rows'][number] => {
-    const t = g.tenderId ? find(g.tenderId) : undefined;
+    const own = g.tenderId ? find(g.tenderId) : undefined;
+    const t = own ?? (g.contractTenderId ? find(g.contractTenderId) : undefined);
     const lot = g.lotId ? lots.find((l) => l.id === g.lotId) : undefined;
-    const { documentId: _d, callNote: _c, rev: _r, checkRev: _cr, checkWaiting: _cw, ...base } = g;
-    return { ...base, tenderReference: t?.reference ?? null, buyerName: t?.buyerName ?? null, lotNo: lot?.lotNo ?? null, ruleCentimes: lot ? lot.cautionCentimes : (t?.cautionCentimes ?? null) };
+    const { documentId: _d, callNote: _c, rev: _r, checkRev: _cr, checkWaiting: _cw, contractTenderId: _ct, ...base } = g;
+    return { ...base, tenderReference: t?.reference ?? null, buyerName: t?.buyerName ?? null, lotNo: lot?.lotNo ?? null, ruleCentimes: lot ? lot.cautionCentimes : (own?.cautionCentimes ?? null) };
   };
 
   type Qual = OpOutput<typeof companyQualificationsList>[number] & { rev: number; checkRev: number | null; checkWaiting: boolean };
@@ -735,19 +745,20 @@ export function marchesServer(opts: MarchesOptions = {}) {
         .map(({ tenderId: _t, ...l }) => {
           const ht = lineHt({ ...l, tenderId: _t });
           const vat = ht !== null && l.vatRateBp !== null ? roundHalfAway((ht * l.vatRateBp) / 10_000) : null;
-          return { ...l, lotNo: lotNo(l.lotId), htCentimes: ht, vatCentimes: vat, ttcCentimes: ht !== null && vat !== null ? ht + vat : null, estimatedCostCentimes: has('costs.view') ? l.estimatedCostCentimes : null };
+          return { ...l, lotNo: lotNo(l.lotId), htCentimes: ht, vatCentimes: vat, ttcCentimes: ht !== null && vat !== null ? ht + vat : null, estimatedCostCentimes: has('costs.view') ? lineCost({ ...l, tenderId: _t }) : null, estimatedUnitCostCentimes: has('costs.view') ? lineUnitCost({ ...l, tenderId: _t }) : null };
         });
       return ok({ lines: ls, totals: totals(q.tenderId), canSeeCosts: has('costs.view') });
     }),
     entry(tenderLinesSave, (q: OpInput<typeof tenderLinesSave>) =>
       guard('tenders.manage', () =>
         openTender(q.tenderId, (t) => {
-          if (q.fields.estimatedCostCentimes !== undefined && !has('costs.view')) return fail(403, 'forbidden_role');
-          const f = { ...q.fields, ...(q.fields.quantity !== undefined ? { quantity: q.fields.quantity === null ? null : q.fields.quantity.toFixed(3) } : {}) };
+          if ((q.fields.estimatedCostCentimes !== undefined || q.fields.estimatedUnitCostCentimes !== undefined) && !has('costs.view')) return fail(403, 'forbidden_role');
+          if (q.fields.estimatedCostCentimes !== undefined && q.fields.estimatedUnitCostCentimes !== undefined) return fail(400, 'invalid_event');
+          const f = { ...q.fields, ...(q.fields.quantity !== undefined ? { quantity: q.fields.quantity === null ? null : q.fields.quantity.toFixed(3) } : {}), ...(q.fields.estimatedCostCentimes !== undefined ? { estimatedUnitCostCentimes: null } : {}) };
           const l = q.lineId ? lines.find((x) => x.id === q.lineId) : undefined;
           if (l) Object.assign(l, f);
           else addLine(t.id, f.lotId ?? null, { ...(f as Partial<Line>), kind: f.kind ?? 'prix' });
-          if (Object.keys(q.fields).some((k) => k !== 'estimatedCostCentimes')) bump(t);
+          if (Object.keys(q.fields).some((k) => k !== 'estimatedCostCentimes' && k !== 'estimatedUnitCostCentimes')) bump(t);
           return ok({ id: l?.id ?? lines.at(-1)!.id });
         }),
       ),
@@ -777,15 +788,16 @@ export function marchesServer(opts: MarchesOptions = {}) {
       if (!l.productId) return fail(400, 'invalid_event');
       const cost = 800;
       l.estimatedCostCentimes = cost;
+      l.estimatedUnitCostCentimes = null;
       l.unitPriceCentimes = roundHalfAway((cost * (10_000 + q.marginBp)) / 10_000);
       bump(find(l.tenderId)!);
       return ok({ unitPriceCentimes: l.unitPriceCentimes });
     }),
     entry(guaranteesList, (q: OpInput<typeof guaranteesList>) => {
-      let rows = gs.filter((g) => !q.tenderId || g.tenderId === q.tenderId);
+      let rows = gs.filter((g) => (!q.tenderId || g.tenderId === q.tenderId) && (!q.contractId || g.contractId === q.contractId));
       // search: tender reference or bank (contains, any case), as the server
       const text = q.search?.text.toLocaleLowerCase('fr') ?? '';
-      if (text) rows = rows.filter((g) => (q.search!.field === 'bank' ? (g.bank ?? '') : (gRow(g).tenderReference ?? '')).toLocaleLowerCase('fr').includes(text));
+      if (text) rows = rows.filter((g) => (q.search!.field === 'bank' ? (g.bank ?? '') : `${gRow(g).tenderReference ?? ''} ${g.contractNumber ?? ''}`).toLocaleLowerCase('fr').includes(text));
       const f = q.filters ?? [];
       if (f.length) rows = rows.filter((g) => (f.includes('to_set_up') && g.status === 'a_constituer') || (f.includes('active') && g.status === 'active') || (f.includes('to_release') && ['a_liberer', 'mainlevee_demandee'].includes(g.status)) || (f.includes('released') && g.status === 'liberee') || (f.includes('called') && g.status === 'saisie'));
       return ok({ rows: rows.map(gRow), total: rows.length, groups: [], totals: { count: rows.length, htCentimes: null, ttcCentimes: rows.reduce((s, g) => s + g.amountCentimes, 0) } });

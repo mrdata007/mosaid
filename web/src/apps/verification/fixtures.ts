@@ -174,6 +174,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     bill: null,
     companyLegal: null,
   });
+  const SUBJECT_LABELS: Record<string, string> = { worker_identity: 'Youssef Amrani', tender_bid: 'AO 14/2026 — Aménagement de la voirie', company_qualification: 'Travaux de bâtiment — QC-2025-1183' };
   const checks = new Map<string, CheckState>();
   const put = (detail: CheckDetail, asked: WaitingRow['bill'] = null) => checks.set(detail.id, { detail, asked, note: null });
   put({ ...base(CK.bill, 'supplier_invoice', SUBJECT.billA, PEOPLE.karim, 2), bill: currentBill(BILL_A, false) }, askedBill(BILL_A));
@@ -242,6 +243,8 @@ export function verificationServer(opts: VerificationOptions = {}) {
         id: d.id, subjectType: d.subjectType, subjectId: d.subjectId, requestedAt: d.requestedAt,
         requestedBy: d.requestedBy, requestedByName: d.requestedByName, bill: asked,
         ...(includeName ? { partnerName: d.subjectType === 'customer' ? partner.name : d.subjectType === 'supplier' ? 'Ciments Oriental' : null } : {}),
+        // BTP-010: as checks.waiting subjectLabel (the snapshot's name / reference)
+        subjectLabel: SUBJECT_LABELS[d.subjectType] ?? null,
       }))
       .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
 
@@ -330,7 +333,8 @@ export function verificationServer(opts: VerificationOptions = {}) {
       if (i.search && ![partnerName, c.asked?.supplierRef].some(x => x?.toLowerCase().includes(i.search!.toLowerCase()))) continue;
       rows.push({ id: d.id, subjectId: d.subjectId, subjectRev: d.subjectRev, subjectType: d.subjectType, status: d.status,
         requestedBy: d.requestedBy, requestedByName: d.requestedByName, requestedAt: d.requestedAt, decidedBy: d.decidedBy,
-        decidedByName: d.decidedByName, decidedAt: d.decidedAt, note: c.note, batchSize: c.batchSize ?? null, selfApproved: d.selfApproved, partnerName, bill: c.asked });
+        decidedByName: d.decidedByName, decidedAt: d.decidedAt, note: c.note, batchSize: c.batchSize ?? null, selfApproved: d.selfApproved, partnerName, bill: c.asked,
+        subjectLabel: SUBJECT_LABELS[d.subjectType] ?? null });
     }
     return rows.sort((a, b) => {
       const order = (a.decidedAt ?? a.requestedAt).localeCompare(b.decidedAt ?? b.requestedAt);
