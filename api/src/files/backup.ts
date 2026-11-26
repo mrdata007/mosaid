@@ -19,6 +19,8 @@ import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Db } from '../../../db/src/db.js';
+import { diskStore } from './store.js';
+import { ensureSilhouette } from './silhouette.js';
 import { backupKey, decryptStream, encryptStream, unwrapKey, type MasterKey } from './crypto.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -46,6 +48,8 @@ export interface Manifest {
    * a warning only, they do not fail the backup. Absent in manifests made before this field.
    */
   missingTest?: string[];
+  /** Silhouette (face placeholder) rows still without bytes after the ensure step: regenerable, a warning only. */
+  missingPlaceholder?: string[];
 }
 export interface ExportResult {
   files: number;
@@ -55,6 +59,8 @@ export interface ExportResult {
   missing: number;
   /** Missing on disk, registered test companies: a warning. */
   missingTest: number;
+  /** Silhouette rows still missing after the ensure step: a warning. */
+  missingPlaceholder: number;
 }
 
 const sizeOf = async (p: string): Promise<number | null> => {
@@ -83,6 +89,21 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
   const keys = await db.query<{ id: string; company_id: string; wrapped_key: string; retired_at: string | null }>(
     'SELECT id::text AS id, company_id::text AS company_id, wrapped_key, retired_at::text AS retired_at FROM public.company_file_keys ORDER BY created_at, id',
   );
+  // The silhouette rows are made by the database alone (0198) and their bytes only when first served:
+  // write the missing ones now (idempotent, same bytes as ensureSilhouette), then export.
+  const placeholders = await db.query<{ company_id: string; file_id: string }>(
+    'SELECT company_id::text AS company_id, file_id::text AS file_id FROM public.face_placeholders',
+  );
+  const placeholderIds = new Set(placeholders.map((p) => p.file_id));
+  const store = diskStore(src);
+  for (const p of placeholders) {
+    if (!UUID.test(p.company_id) || !UUID.test(p.file_id)) throw new Error('bad_file_row');
+    try {
+      await ensureSilhouette(store, p.company_id, p.file_id);
+    } catch {
+      // reported below as missingPlaceholder
+    }
+  }
   const testCompanies = new Set(
     (await db.query<{ company_id: string }>('SELECT company_id::text AS company_id FROM app.test_companies')).map((r) => r.company_id),
   );
@@ -101,6 +122,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     files: [],
     missing: [],
     missingTest: [],
+    missingPlaceholder: [],
   };
   let written = 0;
   let unchanged = 0;
@@ -109,7 +131,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     const from = join(src, r.company_id, r.id);
     const size = await sizeOf(from);
     if (size === null) {
-      (testCompanies.has(r.company_id) ? manifest.missingTest! : manifest.missing).push(r.id);
+      (placeholderIds.has(r.id) ? manifest.missingPlaceholder! : testCompanies.has(r.company_id) ? manifest.missingTest! : manifest.missing).push(r.id);
       continue;
     }
     await mkdir(join(out, 'files', r.company_id), { recursive: true, mode: 0o700 });
@@ -142,7 +164,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
   }
   await writeFile(join(out, 'manifest.json.partial'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
   await rename(join(out, 'manifest.json.partial'), join(out, 'manifest.json'));
-  return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length, missingTest: manifest.missingTest!.length };
+  return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length, missingTest: manifest.missingTest!.length, missingPlaceholder: manifest.missingPlaceholder!.length };
 }
 
 /** One file's plain bytes from a backup folder; Error('restore_mismatch') when its sha256 differs. */

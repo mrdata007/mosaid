@@ -9,6 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { exportBackup, type Manifest } from '../src/files/backup.js';
+import { existsSync } from 'node:fs';
+import { SILHOUETTE_PNG, SILHOUETTE_SHA256 } from '../src/files/silhouette.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 
 let t: TestDb;
@@ -76,5 +78,24 @@ describe('drive backup and missing blobs', () => {
     expect(r.missing).toBe(1);
     expect(m.missing).toEqual([lostReal]);
     expect(m.missingTest).toHaveLength(1);
+  });
+
+  it('a silhouette (face placeholder) row without a blob is written by the backup, in a real company too', async () => {
+    const id = randomUUID();
+    await t.db.query(
+      `INSERT INTO public.files (id, company_id, kind, mime, bytes, sha256, created_by) VALUES ($1,$2,'face','image/png',$3,$4,$5)`,
+      [id, real.companyId, SILHOUETTE_PNG.length, SILHOUETTE_SHA256, real.userIds.owner],
+    );
+    await t.db.query('INSERT INTO public.face_placeholders(company_id, file_id) VALUES ($1,$2)', [real.companyId, id]);
+    expect(existsSync(join(src, real.companyId, id))).toBe(false);
+    const out = outDir();
+    const r = await exportBackup(t.db, src, out, master);
+    const m = manifestOf(out);
+    expect(existsSync(join(src, real.companyId, id))).toBe(true);
+    expect(readFileSync(join(src, real.companyId, id))).toEqual(SILHOUETTE_PNG);
+    expect(r.missingPlaceholder).toBe(0);
+    expect(m.files.map((f) => f.id)).toContain(id);
+    // the earlier real upload with no blob still counts as missing (the CLI exits 2)
+    expect(r.missing).toBe(1);
   });
 });
