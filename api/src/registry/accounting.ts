@@ -18,15 +18,9 @@ import {
   vatSummary,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, pageOf, str, strOrNull } from '../rows.js';
+import { idOf, int, monthDays, pageOf, str, strOrNull } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
-/** First and last ISO day of a calendar month (pure calendar arithmetic, no time zone). */
-export function monthDays(year: number, month: number): [string, string] {
-  const mm = String(month).padStart(2, '0');
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return [`${year}-${mm}-01`, `${year}-${mm}-${String(last).padStart(2, '0')}`];
-}
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 type LQ = {
   filters: readonly string[];

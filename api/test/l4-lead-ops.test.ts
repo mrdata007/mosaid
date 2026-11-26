@@ -9,7 +9,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import { EXPORT_PAGE_LIMIT, runBatch, type ExecDeps } from '../src/executor.js';
-import { monthDays } from '../src/registry/accounting.js';
+import { monthDays } from '../src/rows.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
