@@ -5,7 +5,11 @@ import { seedTrade } from '../src/cli/seed-trades/index.js';
 import { parseArgs } from '../src/cli/seed-trades/profiles.js';
 
 let t: TestDb;
-beforeAll(async () => { t = await createTestDb(); });
+beforeAll(async () => {
+  t = await createTestDb();
+  // 0630 verified the rules; this suite starts from an unverified installation (invoices stay drafts).
+  await t.db.query('UPDATE invoice_mention_rules SET verified = false WHERE required');
+});
 afterAll(async () => { await t?.db.close(); });
 
 const cases = [

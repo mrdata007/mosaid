@@ -163,9 +163,9 @@ describe('immutability and arithmetic', () => {
   });
 });
 
-describe('mentions (provisional list, verified = false)', () => {
-  it('every row of invoice_mention_rules has verified = false — PILOT GATE: the accountant must confirm each before a real invoice', async () => {
-    const rows = await adminRows<{ key: string; verified: boolean }>('SELECT key, verified FROM invoice_mention_rules ORDER BY key');
+describe('mentions (confirmed by Ali 2026-11-26, migration 0630)', () => {
+  it('every REQUIRED rule is verified; CNSS and share capital are optional (printed when filled)', async () => {
+    const rows = await adminRows<{ key: string; required: boolean; verified: boolean }>('SELECT key, required, verified FROM invoice_mention_rules ORDER BY key');
     expect(rows.map((r) => r.key)).toEqual([
       'buyer.address',
       'buyer.ice',
@@ -181,7 +181,8 @@ describe('mentions (provisional list, verified = false)', () => {
       'seller.tax_id',
       'seller.trade_register',
     ]);
-    expect(rows.every((r) => r.verified === false)).toBe(true);
+    expect(rows.filter((r) => !r.required).map((r) => r.key)).toEqual(['seller.capital_text', 'seller.cnss_number']);
+    expect(rows.filter((r) => r.required && !r.verified)).toEqual([]);
   });
 
   it('company legal without ICE -> missing_mentions; invoice_missing_mentions = {seller.ice}', async () => {
