@@ -242,6 +242,24 @@ describe('invoice form: payments (C-11)', () => {
     expect(compta.invoices.get(ledgerInvoiceId(4))!.paymentState).toBe('paid');
   });
 
+  it('FIN-01: more than the amount due (99 999 typed on 4 800 due): the excess is said, nothing sent until confirmed', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    const amount = within(dialog).getByLabelText('Montant');
+    await user.clear(amount);
+    await user.type(amount, '99999');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    const alert = within(dialog).getByRole('alert');
+    expect(alert.textContent?.replace(/\s/g, '')).toContain('95199,00DH');
+    expect(alert).toHaveTextContent(/au crédit du client/);
+    expect(calls('payments.record')).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer le trop-perçu' }));
+    await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
+    // only the amount due is allocated; the rest stays free on the customer
+    expect(calls('payments.record')[0]!.input).toMatchObject({ amountCentimes: 9_999_900, allocations: [{ documentId: ledgerInvoiceId(4), amountCentimes: 480_000 }] });
+  });
+
   it('a cheque needs its number before anything is sent', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
