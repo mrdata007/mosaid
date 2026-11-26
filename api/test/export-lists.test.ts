@@ -18,3 +18,8 @@ it('covers every registered ListQuery with distinct bilingual column definitions
     }
   }
 });
+
+it('the executor’s internal export page covers exactly the lists with column definitions', async () => {
+  const { EXPORT_PAGED_OPS } = await import('../src/executor.js');
+  expect([...EXPORT_PAGED_OPS].sort()).toEqual([...lists.keys()].sort());
+});

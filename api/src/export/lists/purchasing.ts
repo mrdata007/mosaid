@@ -1,5 +1,6 @@
 import { column, type Column } from '../columns.js';
 import { choice } from './labels.js';
+import * as value from './values.js';
 
 export const purchasing: Record<string, Column[]> = {
   'suppliers.list': [
@@ -33,6 +34,17 @@ export const purchasing: Record<string, Column[]> = {
     column('date', 'Date de réception', 'تاريخ الاستلام', 'date', 'receiptDate'),
     column('reference2', 'Référence fournisseur', 'مرجع المورد', 'code', 'supplierRef'),
     choice('status', 'Statut', 'الحالة', 'delivery'),
+    column('id', 'Identifiant', 'المعرف', 'code', 'id'),
+  ],
+  // L3 (0592), same columns as the screen (web/src/apps/inventaire/retours-fournisseurs.tsx).
+  'supplier_returns.list': [
+    column('reference', 'Numéro', 'الرقم', 'code', value.number),
+    column('supplier', 'Fournisseur', 'المورد', 'text', 'supplierName'),
+    column('receipt', 'Réception', 'الاستلام', 'code', 'receiptDisplayNumber'),
+    column('location', 'Emplacement', 'الموقع', 'text', 'locationName'),
+    column('date', 'Date', 'التاريخ', 'date', 'returnDate'),
+    choice('status', 'Statut', 'الحالة', 'delivery'),
+    column('lines', 'Lignes', 'السطور', 'int', 'lineCount'),
     column('id', 'Identifiant', 'المعرف', 'code', 'id'),
   ],
 };

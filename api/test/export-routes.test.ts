@@ -183,6 +183,9 @@ const queries: [string, string, string][] = [
   ['marches_reco.history_list', 'gagne', 'words'],
   ['delivery_returns.list', 'mine', 'customer'],
   ['opportunities.list', 'open', 'name'],
+  ['stock_counts.list', 'draft', 'location'],
+  ['stock_lots.list', 'expiring', 'item'],
+  ['supplier_returns.list', 'draft', 'supplier'],
 ];
 it.each(queries)('%s returns the screen op’s filtered IDs and order', async (op, filter, field) => {
   const entry = REGISTRY.get(op)!;
@@ -205,6 +208,15 @@ it.each(queries)('%s returns the screen op’s filtered IDs and order', async (o
   expect(response.statusCode, response.body.slice(0, 160)).toBe(200);
   expect(response.body.trimEnd().split('\r\n').slice(1)).toEqual([...data.rows, ...secondPage.rows].map((r) => r[key]));
 });
+it.runIf(REGISTRY.get('vat.summary')!.op.input.safeParse({ from: '2026-11-05', to: '2026-11-10' }).success)(
+  'issues a partial-period accountant file with the exact-day tax report (0601)',
+  async () => {
+    const res = await post('accountant', { lang: 'fr', from: '2026-11-05', to: '2026-11-10' });
+    expect(res.statusCode, res.body.slice(0, 150)).toBe(200);
+    expect((await readSheet(res.rawPayload, 'Rapport de taxes')).length).toBeGreaterThan(0);
+    expect((await readSheet(res.rawPayload, 'Dépenses')).length).toBeGreaterThan(0);
+  },
+);
 it.runIf(!REGISTRY.get('vat.summary')!.op.input.safeParse({ from: '2026-11-05', to: '2026-11-10' }).success)(
   'refuses partial-month VAT when only the monthly op is installed',
   async () => {
