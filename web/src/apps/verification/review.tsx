@@ -9,37 +9,24 @@
 import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
-import { Shape, type Status } from '../../mosaid/Shape';
+import { Shape } from '../../mosaid/Shape';
 import { Dialog } from '../../views/dialog/Dialog';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { useOpenable } from '../links';
 import { photoUrl } from '../ventes/produits.values';
+import { StatusBadge } from './StatusBadge';
 import { useMarchesSubject } from './tender';
-import { checksGetAny, decidable, decideRefusalOf, iceState, reasonError, rememberDecided, subjectOf, subjectPath, type CheckDetail, type DecideRefusal, type WaitingRow } from './logic';
+import { checksGetAny, decidable, decideRefusalOf, iceState, reasonError, personName, subjectOf, subjectPath, type CheckDetail, type DecideRefusal, type WaitingRow } from './logic';
 
 type Identity = NonNullable<OpOutput<typeof workersIdentityCheck>>;
 type Partner = NonNullable<OpOutput<typeof customersGet>> | NonNullable<OpOutput<typeof suppliersGet>>;
 type Bill = NonNullable<CheckDetail['bill']>;
 type AskedBill = NonNullable<WaitingRow['bill']>;
-
-export const STATUS_SHAPE: Record<string, Status> = { waiting: 'info', approved: 'ok', rejected: 'danger', superseded: 'draft' };
-
-export function StatusBadge({ status }: { status: string }) {
-  const { t } = useTranslation('verification');
-  const tone = status === 'approved' ? 'success' : status === 'rejected' ? 'danger' : status === 'waiting' ? 'info' : 'primary';
-  const known = ['waiting', 'approved', 'rejected', 'superseded'].includes(status);
-  return (
-    <span className="o-badge" data-tone={tone} data-s={STATUS_SHAPE[status] ?? 'draft'}>
-      <Shape s={STATUS_SHAPE[status] ?? 'draft'} />
-      {known ? t(`status.${status as 'waiting'}`) : status}
-    </span>
-  );
-}
 
 /** The decision write: one check, one decision (see logic.ts for the event rule). */
 function useDecide(checkId: string, expectedRev: number | undefined) {
@@ -60,14 +47,12 @@ function useDecide(checkId: string, expectedRev: number | undefined) {
     setRefusal(null);
     try {
       await client.callOp(checksDecide, expectedRev === undefined ? { checkId, approve, note } : { checkId, approve, note, expectedRev });
-      rememberDecided(checkId);
       toast.success(t(approve ? 'review.approved' : 'review.rejected'));
       await queryClient.invalidateQueries();
       return true;
     } catch (e) {
       const r = decideRefusalOf(e);
       setRefusal(r);
-      if (r === 'already_decided') rememberDecided(checkId);
       if (r === 'already_decided' || r === 'not_found' || r === 'stale' || r === 'other') await queryClient.invalidateQueries();
       return false;
     } finally {
@@ -222,7 +207,7 @@ function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
         <div className="o-sheet__group">
           <Compared label={t('bill.total')} now={bill.totalCentimes} asked={a?.totalCentimes} render={money} />
           <Compared label={t('bill.vat')} now={bill.vatCentimes} asked={a?.vatCentimes} render={money} />
-          <Field label={t('bill.proposedBy')}>{bill.proposedByName ?? t('partner.empty')}</Field>
+          <Field label={t('bill.proposedBy')}><bdi>{personName(bill.proposedByName, t('deletedUser'))}</bdi></Field>
           <Field label={t('bill.file')}>
             <span className="o-verif__file" data-file={bill.fileAttached || undefined}>
               <Shape s={bill.fileAttached ? 'info' : 'warn'} />
@@ -537,15 +522,16 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
           {t(s === 'worker_identity' ? 'worker.changed' : s === 'company_legal' ? 'company.changed' : mp.active ? 'marches.changed' : 'bill.changed')} {t('review.changedApprove')}
         </Banner>
       )}
-      {!waiting && c.selfApproved && <Banner tone="warning">{t(s === 'supplier_invoice' && !(c.bill?.fileAttached ?? false) ? 'review.selfApprovedBill' : 'review.selfApproved', { name: c.decidedByName ?? '' })}</Banner>}
+      {!waiting && c.selfApproved && <Banner tone="warning"><Trans ns="verification" i18nKey={s === 'supplier_invoice' && !(c.bill?.fileAttached ?? false) ? 'review.selfApprovedBill' : 'review.selfApproved'}
+        values={{ name: personName(c.decidedByName, t('deletedUser')) }} components={{ person: <bdi /> }} /></Banner>}
       <div className="o-sheet o-verif__sheet" data-subject={s}>
         <div className="o-sheet__title-label">{t(`subject.${s}`)}</div>
         <h1 className="o-sheet__title">
           <bdi>{asked?.partnerName ?? c.bill?.supplierName ?? c.companyLegal?.current.legalName ?? c.companyLegal?.asked.legalName ?? iq.data?.current.displayName ?? mp.title ?? t(`subject.${s}`)}</bdi>
         </h1>
         <p className="o-verif__meta">
-          <span>{t('review.requested', { name: c.requestedByName ?? '', date: formatDateValue(c.requestedAt) })}</span>
-          {c.decidedAt && <span>{t('review.decided', { name: c.decidedByName ?? '', date: formatDateValue(c.decidedAt) })}</span>}
+          <span><Trans ns="verification" i18nKey="review.requested" values={{ name: personName(c.requestedByName, t('deletedUser')), date: formatDateValue(c.requestedAt) }} components={{ person: <bdi />, when: <bdi dir="ltr" /> }} /></span>
+          {c.decidedAt && <span><Trans ns="verification" i18nKey="review.decided" values={{ name: personName(c.decidedByName, t('deletedUser')), date: formatDateValue(c.decidedAt) }} components={{ person: <bdi />, when: <bdi dir="ltr" /> }} /></span>}
           {recordTo && (
             <Link className="o-link" to={recordTo}>
               {t('review.openRecord')}

@@ -65,6 +65,10 @@ export const READ_OPS = new Set([
   // Plan 4b S1
   'customers.list',
   'checks.waiting',
+  // L2 verification (2026-11-26)
+  'checks.page',
+  'checks.count',
+  'checks.bulk_ids',
   'vat.rates',
   'quotes.list',
   'quotes.get',
