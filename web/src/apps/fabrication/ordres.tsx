@@ -119,6 +119,8 @@ export const ORDRES_LIST = defineList({
     searchFields: [
       { id: 'product', labelKey: k('columns.product') },
       { id: 'number', labelKey: k('columns.reference') },
+      // W2-E (FAB-07.4): the project form's "Fabrication" button opens the runs of that project
+      { id: 'project', labelKey: k('fields.project') },
     ],
     defaultFilters: ['open'],
     maxGroupBys: 1,

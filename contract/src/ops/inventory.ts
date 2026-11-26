@@ -339,13 +339,16 @@ export const RunRow = z.strictObject({
   closedAt: Timestamp.nullable(),
 });
 
-/** Filters: status values OR-ed; AND abnormal, needs_check. Search: product (contains), number (exact). */
+/**
+ * Filters: status values OR-ed; AND abnormal, needs_check. Search: product (contains), number (exact), project
+ * (W2-E: the project's name contains the text; the project form's "Fabrication" button).
+ */
 export const runsList = defineOp({
   name: 'runs.list',
   input: listQuery({
     filters: ['open', 'closed', 'cancelled', 'abnormal', 'needs_check'],
     groupBys: ['product', 'status'],
-    searchFields: ['product', 'number'],
+    searchFields: ['product', 'number', 'project'],
     sortFields: ['date', 'number', 'product', 'status'],
     defaultSort: { field: 'date', dir: 'desc' },
   }).extend(GroupKey),

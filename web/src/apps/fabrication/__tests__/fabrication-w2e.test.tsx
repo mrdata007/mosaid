@@ -29,6 +29,7 @@ import { confirmInput, reasonText } from '../consommations';
 import { FAB_LOTS, FAB_RUNS, fabricationServer, lotId, usageId, workerId, type FabricationOptions } from '../fixtures';
 import { closeInput, lotLabel, minutesText, runBanner, runCode, runCreateInput, runDraft, runPlaces, usageRefusalText, type Run } from '../ordres';
 import { newProductInput } from '../produits';
+import { projectRunsPath } from '../../projets/projects';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -126,6 +127,10 @@ describe('W2-E pure rules', () => {
     expect(kindOptions(locationDraft(null))).toEqual(['warehouse', 'vehicle', 'damaged']);
     expect(kindOptions(locationDraft({ id: 'x', kind: 'warehouse', name: 'D', photoPath: null, isDefault: false, active: true }))).not.toContain('site');
     expect(kindOptions(locationDraft({ id: 's', kind: 'site', name: 'Chantier', photoPath: null, isDefault: false, active: true }))).toContain('site');
+  });
+
+  it('FAB-07.4: the project form opens its runs in Fabrication (every state, search by project)', () => {
+    expect(projectRunsPath('Cuisine Cèdre')).toBe('/a/fabrication/ordres?f=&q=project%3ACuisine+C%C3%A8dre');
   });
 
   it('a new manufactured product: the name trimmed and the uploaded picture', () => {

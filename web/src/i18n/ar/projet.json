@@ -177,7 +177,8 @@
     "invoices": "الفواتير",
     "documents": "الوثائق",
     "collaborators": "المتعاونون",
-    "site": "الورش"
+    "site": "الورش",
+    "runs": "التصنيع"
   },
   "actions": {
     "accept": "قبول",

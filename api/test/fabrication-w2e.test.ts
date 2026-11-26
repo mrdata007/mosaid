@@ -168,6 +168,13 @@ describe('W2-E fabrication ops', () => {
     await t.asAdmin((q) => q('UPDATE products SET stock_item_id = NULL WHERE id = $1', [C.prod.product]));
   });
 
+  it('runs.list: search by project name (the Fabrication button of the project form)', async () => {
+    const prj = (await t.asUser(C.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_project('Cuisine Cèdre', 'test/c.jpg')::text AS id`)))[0]!.id;
+    const run = (await data<{ id: string }>('runs.create', tok('owner'), { clientEventId: randomUUID(), productId: C.prod.product, quantity: 1, projectId: prj })).id;
+    const page = await data<{ rows: { id: string }[] }>('runs.list', tok('owner'), { filters: [], search: { field: 'project', text: 'cèdre' } });
+    expect(page.rows.map((r) => r.id)).toEqual([run]);
+  });
+
   it('runs.get: an inactive step without minutes is left out; work rows come in step order', async () => {
     const run = await newRun();
     // S2 then S1 work (S2 first in time), then S2 deactivated: it has minutes, so it stays
