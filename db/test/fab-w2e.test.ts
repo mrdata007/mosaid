@@ -100,8 +100,9 @@ async function propose(s: Co, run: string, item: string, qty: string, direction:
   )[0]!.id;
 }
 
-async function confirmLot(c: UserCtx, usage: string, batch: string | null = null): Promise<string> {
-  return (await t.asUser(c, (q) => q<{ s: string }>('SELECT app.confirm_material_usage_lot($1, NULL, $2)::text AS s', [usage, batch])))[0]!.s;
+/** keep = the lot already on the line when none is named (usages.confirm without batchId); false = automatic. */
+async function confirmLot(c: UserCtx, usage: string, batch: string | null = null, keep = true): Promise<string> {
+  return (await t.asUser(c, (q) => q<{ s: string }>('SELECT app.confirm_material_usage_lot($1, NULL, $2, $3)::text AS s', [usage, batch, keep])))[0]!.s;
 }
 
 async function confirmOld(c: UserCtx, usage: string): Promise<string> {
@@ -218,23 +219,60 @@ describe('FAB-01: a return of a lot-tracked material', () => {
     expect((await usageRow(back)).status).toBe('proposed');
   });
 
-  it('run_usage_lots: the lots this run still has out first, then FEFO', async () => {
+  it('run_usage_lots: current lots first (still out on the run, or in stock), then the empty ones', async () => {
     const s = await fresh();
     const v = await seedVarnish(s);
+    // B0: the earliest expiry but no stock and never taken -> after the current lots
+    const b0 = await t.asAdmin(
+      async (q) =>
+        (await q<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, 'B0', app.today() + 10) RETURNING id::text AS id`, [s.co.companyId, v.item]))[0]!.id,
+    );
     const run = await newRun(s);
-    const before = await t.asUser(s.as('office'), (q) => q<{ b: string; o: string }>('SELECT batch_id::text AS b, out_qty::text AS o FROM app.run_usage_lots($1, $2)', [run, v.item]));
-    expect(before).toEqual([
-      { b: v.b1, o: '0.000' },
-      { b: v.b2, o: '0.000' },
+    const lots = () =>
+      t.asUser(s.as('office'), (q) => q<{ b: string; o: string; s: string }>('SELECT batch_id::text AS b, out_qty::text AS o, stock_qty::text AS s FROM app.run_usage_lots($1, $2)', [run, v.item]));
+    expect(await lots()).toEqual([
+      { b: v.b1, o: '0.000', s: '5.000' },
+      { b: v.b2, o: '0.000', s: '10.000' },
+      { b: b0, o: '0.000', s: '0.000' },
     ]);
     const used = await propose(s, run, v.item, '8');
     await confirmLot(s.as('office'), used);
-    const after = await t.asUser(s.as('office'), (q) => q<{ b: string; o: string }>('SELECT batch_id::text AS b, out_qty::text AS o FROM app.run_usage_lots($1, $2)', [run, v.item]));
-    expect(after).toEqual([
-      { b: v.b1, o: '5.000' },
-      { b: v.b2, o: '3.000' },
+    // B1 is empty now but still out on the run: it stays a current lot
+    expect(await lots()).toEqual([
+      { b: v.b1, o: '5.000', s: '0.000' },
+      { b: v.b2, o: '3.000', s: '7.000' },
+      { b: b0, o: '0.000', s: '0.000' },
     ]);
     await expect(t.asUser(s.as('worker'), (q) => q('SELECT * FROM app.run_usage_lots($1, $2)', [run, v.item]))).rejects.toThrow('forbidden_role');
+  });
+});
+
+describe('PR #65 review: the stored lot and "Automatique"', () => {
+  it('8 with B1 (5) stored on the line: kept -> short (needs_check, B1 kept); Automatique -> FEFO B1 5 + B2 3, lot cleared', async () => {
+    const s = await fresh();
+    const v = await seedVarnish(s);
+    const run = await newRun(s);
+    const u = await propose(s, run, v.item, '8');
+    await t.asAdmin((q) => q('UPDATE material_usages SET batch_id = $1 WHERE id = $2', [v.b1, u]));
+    expect(await confirmLot(s.as('office'), u)).toBe('needs_check');
+    expect(await usageRow(u)).toMatchObject({ status: 'needs_check', reason: 'insufficient_stock', batch: v.b1 });
+    expect(await confirmLot(s.as('office'), u, null, false)).toBe('confirmed');
+    expect(await moves(u)).toEqual([
+      ['issue_production', v.b1, '-5.000', -50000],
+      ['issue_production', v.b2, '-3.000', -30000],
+    ]);
+    expect(await usageRow(u)).toMatchObject({ status: 'confirmed', batch: null });
+    expect(await itemCost(v.item)).toEqual(['7.000', 70000]);
+  });
+
+  it('Automatique on a line that then waits keeps the cleared lot (the next confirm without a lot stays automatic)', async () => {
+    const s = await fresh();
+    const v = await seedVarnish(s);
+    const run = await newRun(s);
+    const u = await propose(s, run, v.item, '20');
+    await t.asAdmin((q) => q('UPDATE material_usages SET batch_id = $1 WHERE id = $2', [v.b2, u]));
+    expect(await confirmLot(s.as('office'), u, null, false)).toBe('needs_check');
+    expect(await usageRow(u)).toMatchObject({ reason: 'insufficient_stock', batch: null });
   });
 });
 
@@ -250,10 +288,17 @@ describe('FAB-07.1: the run has a store', () => {
     expect(await level(s.cat.wood, s.cat.vehicle, null)).toBe('8.000');
   });
 
-  it('the damaged store, or a store of another company -> invalid_movement; NULL -> as before', async () => {
+  it('the damaged store, a chantier site store, or a store of another company -> invalid_movement; NULL -> as before', async () => {
     const s = await fresh();
     const b = await fresh();
     await expect(newRun(s, s.cat.damaged)).rejects.toThrow('invalid_movement');
+    const prj = (await t.asUser(s.as('office'), (q) => q<{ id: string }>(`SELECT app.create_project('Villa', 'test/v.jpg')::text AS id`)))[0]!.id;
+    const site = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`INSERT INTO locations (company_id, kind, name, project_id, site_mode) VALUES ($1, 'site', 'Chantier Villa', $2, 'suivi') RETURNING id::text AS id`, [s.co.companyId, prj]),
+      )
+    )[0]!.id;
+    await expect(newRun(s, site)).rejects.toThrow('invalid_movement');
     await expect(newRun(s, b.cat.warehouse)).rejects.toThrow('invalid_movement');
     const run = await newRun(s, null);
     const loc = (await t.asAdmin((q) => q<{ l: string | null }>('SELECT location_id::text AS l FROM production_runs WHERE id = $1', [run])))[0]!.l;
@@ -306,6 +351,23 @@ describe('FAB-07.2: the office enters a line on the run', () => {
     expect(await moves(lot!.id)).toEqual([['issue_production', v.b2, '-2.000', -20000]]);
   });
 
+  it('replay: the same event with other content -> invalid_event (nothing written); an id held by a shop line -> invalid_event, no raw unique violation', async () => {
+    const s = await fresh();
+    await receiveWood(s, s.cat.warehouse, '10', 10000);
+    const run = await newRun(s);
+    const ev = crypto.randomUUID();
+    const [a] = await add(s, s.as('office'), ev, run, s.cat.wood, '2');
+    await expect(add(s, s.as('office'), ev, run, s.cat.wood, '3')).rejects.toThrow('invalid_event');
+    await expect(add(s, s.as('office'), ev, run, s.cat.wood, '2', 'returned')).rejects.toThrow('invalid_event');
+    expect((await add(s, s.as('office'), ev, run, s.cat.wood, '2'))[0]).toEqual(a);
+    expect(await level(s.cat.wood, s.cat.warehouse, null)).toBe('8.000');
+    const shopEv = crypto.randomUUID();
+    await t.asUser(s.as('worker'), (q) =>
+      q(`SELECT app.propose_material_usage($1, $2, $3, $4, 1, 'used', 'tap_count', $5)`, [shopEv, run, s.cat.wood, s.cat.piece, s.prod.e1]),
+    );
+    await expect(add(s, s.as('office'), shopEv, run, s.cat.wood, '5')).rejects.toThrow('invalid_event');
+  });
+
   it('a closed run -> run_closed; 0 -> invalid_quantity; a worker -> forbidden_role', async () => {
     const s = await fresh();
     const run = await newRun(s);
@@ -340,6 +402,43 @@ describe('FAB-07.3: cancel an open run', () => {
     expect((await usageRow(waiting)).status).toBe('rejected');
     expect(await level(s.cat.wood, s.cat.warehouse, null)).toBe('10.000');
     await expect(cancel(s.as('office'), run, 'encore')).rejects.toThrow('invalid_transition');
+  });
+
+  it('the time worked stays in the project labour (60 min x 60 DH = 6000); a step event still waiting is rejected', async () => {
+    const s = await fresh();
+    const prj = (await t.asUser(s.as('office'), (q) => q<{ id: string }>(`SELECT app.create_project('Cuisine', 'test/c.jpg')::text AS id`)))[0]!.id;
+    const run = (
+      await t.asUser(s.as('office'), (q) => q<{ id: string }>('SELECT app.create_production_run_once($1, $2, 1, $3, NULL)::text AS id', [crypto.randomUUID(), s.prod.product, prj]))
+    )[0]!.id;
+    const tap = (step: string, kind: 'start' | 'finish', at: number) =>
+      t.asUser(s.as('worker'), (q) =>
+        q<{ id: string }>(`SELECT app.record_step_event($1, $2, $3, $4, $5::app.step_event_kind, $6::timestamptz)::text AS id`, [
+          crypto.randomUUID(),
+          run,
+          step,
+          s.prod.e1,
+          kind,
+          new Date(at).toISOString(),
+        ]),
+      );
+    const now = Date.now();
+    await tap(s.prod.s1, 'start', now - 70 * 60_000);
+    await tap(s.prod.s1, 'finish', now - 10 * 60_000);
+    // sent 13-14 h late: waits for the office (past_event)
+    const late = (await tap(s.prod.s2, 'start', now - 14 * 3_600_000))[0]!.id;
+    await tap(s.prod.s2, 'finish', now - 13 * 3_600_000);
+    const labour = async () => Number((await t.asUser(s.as('owner'), (q) => q<{ l: string }>('SELECT labour_centimes::text AS l FROM app.project_actuals($1)', [prj])))[0]!.l);
+    expect(await labour()).toBe(6000);
+    await cancel(s.as('office'), run, 'Commande annulée par le client');
+    expect((await runRow(run)).status).toBe('cancelled');
+    expect(await labour()).toBe(6000);
+    const ev = (await t.asAdmin((q) => q<{ d: string | null; n: boolean }>('SELECT decision AS d, needs_check AS n FROM step_events WHERE id = $1', [late])))[0]!;
+    expect(ev).toEqual({ d: 'rejected', n: false });
+    const waiting = (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM step_events WHERE run_id = $1 AND needs_check`, [run])))[0]!.n;
+    expect(waiting).toBe(0);
+    // an office decision afterwards cannot add the late hour back
+    await expect(t.asUser(s.as('office'), (q) => q('SELECT app.decide_step_event($1, true)', [late]))).rejects.toThrow();
+    expect(await labour()).toBe(6000);
   });
 
   it('blank reason -> invalid_event; a worker -> forbidden_role; a closed run -> invalid_transition', async () => {

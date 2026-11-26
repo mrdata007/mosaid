@@ -4,26 +4,35 @@
 --   app.confirm_material_usage (0027) picked lots by FEFO only for 'used' lines; a 'returned' line
 --   without a lot was posted with batch NULL and _check_item_batch raised invalid_movement (the web
 --   then showed the run-close sentence). Now:
---     * app.confirm_material_usage_lot(usage, qty, batch): the office may name the lot (any lot of
---       the line's item; a lot for an item without lots -> invalid_event, another item's lot ->
---       not_found). A lot named here is used as given (no FEFO, no expiry check), like a lot set on
---       the draft.
+--     * app.confirm_material_usage_lot(usage, qty, batch, keep_stored): the office may name the lot
+--       (any lot of the line's item; a lot for an item without lots -> invalid_event, another
+--       item's lot -> not_found). A lot named here is used as given (no FEFO, no expiry check), like
+--       a lot set on the draft. batch NULL + keep_stored = the lot already on the line (if any);
+--       batch NULL + NOT keep_stored = automatic (PR #65 review): the stored lot is cleared first
+--       (kept cleared even when the line then waits), FEFO for a use, the run's lot for a return.
 --     * a 'returned' line of a lot-tracked item with no lot named goes back into the lot this run
 --       took the material from: the run's net issue per lot (its confirmed material_usage
 --       movements of that item, reversals included, any place). Exactly one lot still out with at
 --       least the returned quantity -> that lot. Otherwise (no lot out, several lots out, or less
 --       out than returned) -> needs_check / batch_required, nothing posted: the office picks the lot.
 --     * the lot posted is kept on the line (material_usages.batch_id) when one lot was used.
---   app.confirm_material_usage(usage, qty) stays (same answers) and calls the new one without a lot.
---   app.run_usage_lots(run, item): the lots of an item for the office's picker, the ones this run
---   still has out first (net issued qty), then FEFO. production.confirm.
+--   app.confirm_material_usage(usage, qty) stays (same answers) and calls the new one keeping the
+--   stored lot.
+--   app.run_usage_lots(run, item): the lots of an item for the office's picker. Current lots first
+--   (still out on this run, or with stock anywhere), every one of them; then the others, at most
+--   100. Each: the quantity still out on the run and the stock on hand. production.confirm.
 --
 -- FAB-07.2. The office enters a material line on the run itself (no worker phone needed):
 --   app.add_material_usage(event, run, item, unit, qty, direction, employee, location, batch)
 --   production.confirm. Writes the line (source tap_count, the employee who used it) and confirms
 --   it at once through app.confirm_material_usage_lot: the answer is 'confirmed' or 'needs_check'
 --   (short stock, expired only, lot to pick: the line then waits on Consommations à valider).
---   Replay-safe on the client event id (the same id -> the same line and its status now).
+--   Replay-safe on the client event id, under an advisory lock: the same id with the same content
+--   (run, item, unit, quantity sent, direction, employee; location and lot when given) -> the same
+--   line and its status now; other content -> invalid_event. A row already holding the id (e.g. a
+--   shop line, or a concurrent call) is compared the same way instead of a raw unique violation.
+--   Source: the line is written as 'tap_count' (app.usage_source has no office value; adding one
+--   changes the read contracts and screens: left for later, PR #65 note).
 --   location NULL -> the run's store (0680) when set, else the default warehouse. A run that is not
 --   open -> run_closed; quantity <= 0 or too large -> invalid_quantity.
 
@@ -53,8 +62,10 @@ CREATE FUNCTION app._run_lots_out(p_company uuid, p_run_id uuid, p_item_id uuid)
 -- 2. Confirm a line, optionally into / out of a named lot
 -- ---------------------------------------------------------------------------------------------
 
--- Same as 0027 confirm_material_usage, plus p_batch_id and the return-lot rule above.
-CREATE FUNCTION app.confirm_material_usage_lot(p_usage_id uuid, p_qty_base numeric, p_batch_id uuid) RETURNS app.usage_status
+-- Same as 0027 confirm_material_usage, plus the lot choice (p_batch_id / p_keep_stored) and the
+-- return-lot rule above.
+CREATE FUNCTION app.confirm_material_usage_lot(p_usage_id uuid, p_qty_base numeric, p_batch_id uuid, p_keep_stored boolean)
+  RETURNS app.usage_status
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -113,7 +124,12 @@ CREATE FUNCTION app.confirm_material_usage_lot(p_usage_id uuid, p_qty_base numer
         RAISE EXCEPTION 'not_found';
       END IF;
     END IF;
-    v_batch := coalesce(p_batch_id, u.batch_id);
+    v_batch := CASE WHEN p_batch_id IS NOT NULL THEN p_batch_id
+                    WHEN coalesce(p_keep_stored, true) THEN u.batch_id END;
+    -- The choice is kept on the line at once (a line that then waits keeps it).
+    IF v_batch IS DISTINCT FROM u.batch_id THEN
+      UPDATE public.material_usages SET batch_id = v_batch WHERE id = u.id;
+    END IF;
 
     -- A return without a lot: back into the one lot this run still has out (enough of it).
     IF v_tracks AND v_batch IS NULL AND u.direction = 'returned' THEN
@@ -166,7 +182,7 @@ CREATE FUNCTION app.confirm_material_usage_lot(p_usage_id uuid, p_qty_base numer
 
     UPDATE public.material_usages
        SET status = 'confirmed', check_reason = NULL, qty_base = v_qty, stock_movement_id = v_first,
-           batch_id = coalesce(v_batch, batch_id),
+           batch_id = v_batch,
            decided_by = app.current_user_id(), decided_at = now()
      WHERE id = u.id;
     IF u.ai_proposal_id IS NOT NULL THEN
@@ -185,7 +201,7 @@ CREATE OR REPLACE FUNCTION app.confirm_material_usage(p_usage_id uuid, p_qty_bas
   AS $$
   BEGIN
     PERFORM app.require_permission('production.confirm');
-    RETURN app.confirm_material_usage_lot(p_usage_id, p_qty_base, NULL);
+    RETURN app.confirm_material_usage_lot(p_usage_id, p_qty_base, NULL, true);
   END
   $$;
 
@@ -193,10 +209,11 @@ CREATE OR REPLACE FUNCTION app.confirm_material_usage(p_usage_id uuid, p_qty_bas
 -- 3. The lots of an item for the office's picker
 -- ---------------------------------------------------------------------------------------------
 
--- Every lot of the item: those this run still has out first (most out first), then FEFO (expiry
--- first, no expiry last, then number). out_qty = 0 for a lot the run never took. At most 100.
+-- The lots of the item: current ones first (still out on this run, or with stock anywhere), all of
+-- them, the run's own lots first (most out), then FEFO (expiry first, no expiry last, number);
+-- then the other lots, FEFO, at most 100 of them. out_qty / stock_qty = 0 when none.
 CREATE FUNCTION app.run_usage_lots(p_run_id uuid, p_item_id uuid)
-  RETURNS TABLE (batch_id uuid, batch_number text, expiry_date date, out_qty numeric)
+  RETURNS TABLE (batch_id uuid, batch_number text, expiry_date date, out_qty numeric, stock_qty numeric)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -210,18 +227,54 @@ CREATE FUNCTION app.run_usage_lots(p_run_id uuid, p_item_id uuid)
       RAISE EXCEPTION 'not_found';
     END IF;
     RETURN QUERY
-      SELECT bt.id, bt.batch_number, bt.expiry_date, coalesce(o.out_qty, 0)::numeric(14,3)
-        FROM public.batches bt
-        LEFT JOIN app._run_lots_out(v_company, p_run_id, p_item_id) o ON o.batch_id = bt.id
-       WHERE bt.company_id = v_company AND bt.item_id = p_item_id
-       ORDER BY coalesce(o.out_qty, 0) DESC, bt.expiry_date ASC NULLS LAST, bt.batch_number, bt.id
-       LIMIT 100;
+      WITH l AS (
+        SELECT bt.id, bt.batch_number, bt.expiry_date,
+               coalesce(o.out_qty, 0)::numeric(14,3) AS out_qty,
+               coalesce((SELECT sum(sl.qty_base) FROM public.stock_levels sl
+                          WHERE sl.company_id = v_company AND sl.item_id = p_item_id AND sl.batch_id = bt.id AND sl.qty_base > 0), 0)::numeric(14,3) AS stock_qty
+          FROM public.batches bt
+          LEFT JOIN app._run_lots_out(v_company, p_run_id, p_item_id) o ON o.batch_id = bt.id
+         WHERE bt.company_id = v_company AND bt.item_id = p_item_id
+      ),
+      ranked AS (
+        SELECT l.*, (l.out_qty > 0 OR l.stock_qty > 0) AS current,
+               row_number() OVER (PARTITION BY (l.out_qty > 0 OR l.stock_qty > 0)
+                                  ORDER BY l.out_qty DESC, l.expiry_date ASC NULLS LAST, l.batch_number, l.id) AS rn
+          FROM l
+      )
+      SELECT r.id, r.batch_number, r.expiry_date, r.out_qty, r.stock_qty
+        FROM ranked r
+       WHERE r.current OR r.rn <= 100
+       ORDER BY r.current DESC, r.rn;
   END
   $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. The office enters a material line on the run
 -- ---------------------------------------------------------------------------------------------
+
+-- A line already holding the event id answers the replay when it was written with the same content
+-- (location / lot compared only when given: they may be resolved or set later); else invalid_event.
+CREATE FUNCTION app._usage_add_replay(
+  x public.material_usages,
+  p_run_id uuid, p_item_id uuid, p_unit_id uuid, p_qty numeric, p_direction app.usage_direction,
+  p_employee_id uuid, p_location_id uuid, p_batch_id uuid
+) RETURNS TABLE (usage_id uuid, usage_status app.usage_status)
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF x.run_id IS DISTINCT FROM p_run_id OR x.item_id IS DISTINCT FROM p_item_id
+       OR x.sent_unit_id IS DISTINCT FROM p_unit_id OR x.sent_qty IS DISTINCT FROM p_qty
+       OR x.direction IS DISTINCT FROM p_direction OR x.employee_id IS DISTINCT FROM p_employee_id
+       OR x.source <> 'tap_count' OR x.ai_proposal_id IS NOT NULL
+       OR (p_location_id IS NOT NULL AND x.location_id IS DISTINCT FROM p_location_id)
+       OR (p_batch_id IS NOT NULL AND x.batch_id IS DISTINCT FROM p_batch_id) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    RETURN QUERY SELECT x.id, x.status;
+  END
+  $$;
 
 CREATE FUNCTION app.add_material_usage(
   p_client_event_id uuid,
@@ -247,18 +300,21 @@ CREATE FUNCTION app.add_material_usage(
     v_tracks boolean;
     v_qty numeric(14,3);
     v_result app.usage_status;
+    x public.material_usages%ROWTYPE;
   BEGIN
     PERFORM app.require_permission('production.confirm');
     v_company := app.current_company_id();
     IF p_client_event_id IS NULL OR p_direction IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
+    -- One caller per event id at a time (a retried request waits for the first one).
+    PERFORM pg_advisory_xact_lock(hashtextextended(v_company::text || ':' || p_client_event_id::text, 681));
 
-    -- Replay: the same event id -> the same line, as it stands now.
-    SELECT u.id INTO v_id FROM public.material_usages u
+    -- Replay: the same event id and content -> the same line, as it stands now; other content -> invalid_event.
+    SELECT * INTO x FROM public.material_usages u
      WHERE u.company_id = v_company AND u.client_event_id = p_client_event_id;
-    IF v_id IS NOT NULL THEN
-      RETURN QUERY SELECT u.id, u.status FROM public.material_usages u WHERE u.id = v_id;
+    IF x.id IS NOT NULL THEN
+      RETURN QUERY SELECT y.usage_id, y.usage_status FROM app._usage_add_replay(x, p_run_id, p_item_id, p_unit_id, p_qty, p_direction, p_employee_id, p_location_id, p_batch_id) y;
       RETURN;
     END IF;
 
@@ -308,9 +364,17 @@ CREATE FUNCTION app.add_material_usage(
       v_company, p_client_event_id, p_run_id, p_item_id, v_location, p_batch_id, p_direction, v_qty, p_qty, p_unit_id,
       'tap_count', p_employee_id, app.current_device_id(), 'proposed', app.current_user_id()
     )
+    ON CONFLICT (company_id, client_event_id) DO NOTHING
     RETURNING id INTO v_id;
+    IF v_id IS NULL THEN
+      -- The id was taken meanwhile (outside this lock: a shop line): compared like a replay.
+      SELECT * INTO x FROM public.material_usages u
+       WHERE u.company_id = v_company AND u.client_event_id = p_client_event_id;
+      RETURN QUERY SELECT y.usage_id, y.usage_status FROM app._usage_add_replay(x, p_run_id, p_item_id, p_unit_id, p_qty, p_direction, p_employee_id, p_location_id, p_batch_id) y;
+      RETURN;
+    END IF;
 
-    v_result := app.confirm_material_usage_lot(v_id, NULL, NULL);
+    v_result := app.confirm_material_usage_lot(v_id, NULL, NULL, true);
     RETURN QUERY SELECT v_id, v_result;
   END
   $$;
@@ -321,13 +385,15 @@ CREATE FUNCTION app.add_material_usage(
 
 ALTER FUNCTION app._run_lots_out(uuid, uuid, uuid) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._run_lots_out(uuid, uuid, uuid) FROM PUBLIC;
+ALTER FUNCTION app._usage_add_replay(public.material_usages, uuid, uuid, uuid, numeric, app.usage_direction, uuid, uuid, uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._usage_add_replay(public.material_usages, uuid, uuid, uuid, numeric, app.usage_direction, uuid, uuid, uuid) FROM PUBLIC;
 
 DO $$
 DECLARE
   f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'app.confirm_material_usage_lot(uuid,numeric,uuid)',
+    'app.confirm_material_usage_lot(uuid,numeric,uuid,boolean)',
     'app.run_usage_lots(uuid,uuid)',
     'app.add_material_usage(uuid,uuid,uuid,uuid,numeric,app.usage_direction,uuid,uuid,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);

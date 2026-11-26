@@ -5,7 +5,8 @@
 --   got "Pas assez de stock à cet emplacement". A run now has a store:
 --     * production_runs.location_id (NULL = the default warehouse, as before).
 --     * app.create_production_run_once(event, product, qty, project, location): the 4-argument
---       version plus the store (active, not the damaged store; else invalid_movement). NULL ->
+--       version plus the store (active, not the damaged store, not a chantier's site store; else
+--       invalid_movement). NULL ->
 --       exactly the 4-argument version (same replay hash).
 --     * the shop phone reads the store with the board and sends it with each line; the office
 --       entry (0681) and the close dialog default to it.
@@ -18,6 +19,9 @@
 --       else run_has_usage: reverse the lines first;
 --     * nobody on a step right now -> else run_not_closable;
 --     * the lines still waiting (proposed / needs_check) are rejected with it;
+--     * the step events still waiting a decision (past_event / long_interval, as the close refuses
+--       them) are rejected with it, so no labour is added after the cancel. The time really worked
+--       stays: app.project_actuals keeps counting a cancelled run's minutes (lead decision, PR #65);
 --     * cancelled_by / cancelled_at / cancel_reason are kept on the run (audited row; the status
 --       change shows in the chatter).
 
@@ -56,7 +60,7 @@ CREATE FUNCTION app.create_production_run_once(p_event uuid, p_product_id uuid, 
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.locations l
                     WHERE l.company_id = app.current_company_id() AND l.id = p_location_id
-                      AND l.active AND l.kind <> 'damaged') THEN
+                      AND l.active AND l.kind NOT IN ('damaged', 'site')) THEN
       RAISE EXCEPTION 'invalid_movement';
     END IF;
     IF p_event IS NOT NULL THEN
@@ -115,6 +119,10 @@ CREATE FUNCTION app.cancel_production_run(p_run_id uuid, p_reason text) RETURNS 
     UPDATE public.material_usages
        SET status = 'rejected', check_reason = NULL, decided_by = app.current_user_id(), decided_at = now()
      WHERE company_id = v_company AND run_id = p_run_id AND status IN ('proposed', 'needs_check');
+    UPDATE public.step_events e
+       SET needs_check = false, decision = 'rejected', decided_by = app.current_user_id(), decided_at = now()
+     WHERE e.company_id = v_company AND e.run_id = p_run_id AND e.needs_check
+       AND e.check_reason IN ('past_event', 'long_interval') AND e.decision IS NULL;
     UPDATE public.ai_proposals a
        SET status = 'rejected', decided_by = app.current_user_id(), decided_at = now()
      WHERE a.company_id = v_company AND a.status = 'proposed'

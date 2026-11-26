@@ -9,7 +9,8 @@
 --     keeps its expiry: a different expiry given -> batch_expiry_conflict (nothing changes).
 --     Not both a batch id and a number -> invalid_event. A number for a product with no stock
 --     item, or whose item tracks no lots -> invalid_event.
---   * location NULL -> the run's store (0680) when set and usable, else the default warehouse (as
+--   * location NULL -> the run's store (0680) when set and usable (active, not damaged, not a site
+--     store), else the default warehouse (as
 --     before, inside app.close_production_run).
 --   * then exactly app.close_production_run (same checks, same valuation: net confirmed materials +
 --     frozen labour, in centimes). Any refusal rolls the new lot back with it.
@@ -64,9 +65,19 @@ CREATE FUNCTION app.close_production_run_lot(
       SELECT b.id, b.expiry_date INTO v_batch, v_expiry FROM public.batches b
        WHERE b.company_id = v_company AND b.item_id = v_item AND b.batch_number = v_number;
       IF v_batch IS NULL THEN
+        -- Same as receipts / counts: a lot made meanwhile by another write is read back, not a raw
+        -- unique violation (PR #65 review); its expiry is then checked like any existing lot.
         INSERT INTO public.batches (company_id, item_id, batch_number, expiry_date)
         VALUES (v_company, v_item, v_number, p_expiry_date)
+        ON CONFLICT (company_id, item_id, batch_number) DO NOTHING
         RETURNING id INTO v_batch;
+        IF v_batch IS NULL THEN
+          SELECT b.id, b.expiry_date INTO v_batch, v_expiry FROM public.batches b
+           WHERE b.company_id = v_company AND b.item_id = v_item AND b.batch_number = v_number;
+          IF p_expiry_date IS NOT NULL AND p_expiry_date IS DISTINCT FROM v_expiry THEN
+            RAISE EXCEPTION 'batch_expiry_conflict';
+          END IF;
+        END IF;
       ELSIF p_expiry_date IS NOT NULL AND p_expiry_date IS DISTINCT FROM v_expiry THEN
         RAISE EXCEPTION 'batch_expiry_conflict';
       END IF;
@@ -75,7 +86,7 @@ CREATE FUNCTION app.close_production_run_lot(
     v_location := p_output_location_id;
     IF v_location IS NULL AND r.location_id IS NOT NULL AND EXISTS (
          SELECT 1 FROM public.locations l
-          WHERE l.company_id = v_company AND l.id = r.location_id AND l.active AND l.kind <> 'damaged') THEN
+          WHERE l.company_id = v_company AND l.id = r.location_id AND l.active AND l.kind NOT IN ('damaged', 'site')) THEN
       v_location := r.location_id;
     END IF;
 
