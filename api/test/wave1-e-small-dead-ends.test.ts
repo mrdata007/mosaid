@@ -354,6 +354,42 @@ describe('saved quote price sources', () => {
     expect((await q.read()).lines).toMatchObject([{ quoteLineId, priceSource: 'catalog', htCentimes: 90000 }]);
   });
 
+  it('a changed unit price is manual even when the edit echoes the saved rule id', async () => {
+    const q = await revisedQuote('Prix saisi', false);
+    const { quoteLineId, priceRuleId } = q.lines[0]!;
+    // The typed price also happens to match the revised rule.
+    const typed = { unitPriceCentimes: 10500, priceSource: 'manual', priceRuleId: null };
+    await call('quotes.update', { quoteId: q.quoteId, lines: [
+      { ...q.item, quoteLineId, unitPriceCentimes: typed.unitPriceCentimes, priceRuleId },
+    ] });
+    expect((await q.read()).lines).toMatchObject([{ quoteLineId, ...typed }]);
+
+    await call('quotes.update', { quoteId: q.quoteId, lines: [{ ...q.item, quoteLineId, qty: 10 }] });
+    const { orderId } = await call<{ orderId: string }>('quotes.confirm', { quoteId: q.quoteId });
+    expect(await call('orders.get', { orderId })).toMatchObject({ lines: [{ ...typed, htCentimes: 105000 }] });
+  });
+
+  it('a legacy edit keeps duplicate item lines in position when their prices coincide', async () => {
+    const q = await revisedQuote('Prix par position', false);
+    const ruleLineId = q.lines[0]!.quoteLineId;
+    await call('quotes.update', { quoteId: q.quoteId, lines: [
+      { ...q.item, quoteLineId: null, description: 'Prix négocié', unitPriceCentimes: 12000 },
+      { ...q.item, quoteLineId: ruleLineId, description: 'Tarif' },
+    ] });
+    const manual = (await q.read()).lines[0]!;
+    expect(manual).toMatchObject({ unitPriceCentimes: 12000, priceSource: 'manual' });
+
+    const line = { ...q.item, description: 'Tarif', unitPriceCentimes: 10000 };
+    await call('quotes.update', { quoteId: q.quoteId, lines: [line, line] });
+    const manualPrice = { position: 1, unitPriceCentimes: 10000, priceSource: 'manual', priceRuleId: null };
+    const rulePrice = { position: 2, unitPriceCentimes: 10000, priceSource: 'rule', priceRuleId: q.firstRule };
+    expect((await q.read()).lines).toMatchObject([
+      { ...manualPrice, quoteLineId: manual.quoteLineId }, { ...rulePrice, quoteLineId: ruleLineId },
+    ]);
+    const { orderId } = await call<{ orderId: string }>('quotes.confirm', { quoteId: q.quoteId });
+    expect(await call('orders.get', { orderId })).toMatchObject({ lines: [manualPrice, rulePrice] });
+  });
+
   it('reordering two lines of the same item and typing a discount on one preserves the other line', async () => {
     const q = await revisedQuote('Remise sur une autre ligne');
     const [rule, catalog] = q.lines as [QuoteLine, QuoteLine];
