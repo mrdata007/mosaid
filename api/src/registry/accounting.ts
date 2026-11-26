@@ -325,7 +325,7 @@ export const ACCOUNTING_ENTRIES = [
                  (SELECT count(*)::int FROM base) AS total,
                  -- BTP-007 / FIN-04: the footer sums the CONFIRMED bills shown (a draft, rejected or cancelled row is
                  -- not counted). An opening bill (confirmed) carries one amount (TTC, no VAT split): in the TTC sum like
-                 -- its Total cell; out of the HT sum (null when every confirmed row is an opening).
+                 -- its Total cell, out of the HT sum (null when every confirmed row is an opening).
                  (SELECT json_build_object('count', count(*)::int,
                                            'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'confirmed') THEN NULL
                                                               ELSE coalesce(sum(total_centimes - vat_centimes) FILTER (WHERE status = 'confirmed' AND kind <> 'opening'), 0) END::bigint,

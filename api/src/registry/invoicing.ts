@@ -225,7 +225,7 @@ export const INVOICING_ENTRIES = [
                  (SELECT count(*)::int FROM base) AS total,
                  -- BTP-007 / FIN-04: the footer sums the POSTED documents shown (a draft or cancelled row is not
                  -- counted). An opening (kind 'opening', imported balance, posted) carries one amount (TTC, VAT not
-                 -- split): in the TTC sum like its Total cell; out of the HT sum, where its cell is blank (null when
+                 -- split): in the TTC sum like its Total cell, out of the HT sum, where its cell is blank (null when
                  -- every posted row is an opening). Revenue reports still leave openings out.
                  (SELECT json_build_object('count', count(*)::int,
                                            'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'posted') THEN NULL
