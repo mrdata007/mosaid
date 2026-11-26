@@ -19,7 +19,15 @@ export function isSilhouetteRow(row: { kind: string; mime: string; bytes: number
   return row.kind === 'face' && row.mime === SILHOUETTE_MIME && row.bytes === SILHOUETTE_PNG.length && row.sha256 === SILHOUETTE_SHA256;
 }
 
-/** Writes the silhouette's bytes under the company's file id when they are not there yet (idempotent). */
+/** Writes the silhouette's bytes under the company's file id when they are missing or not the silhouette
+ * (an empty or partial file, e.g. a 0-byte marker), so the stored bytes always match the row (idempotent). */
 export async function ensureSilhouette(store: FileStore, companyId: string, fileId: string): Promise<void> {
-  if (!(await store.exists(companyId, fileId))) await store.put(companyId, fileId, SILHOUETTE_PNG);
+  const stream = await store.get(companyId, fileId);
+  if (stream) {
+    const parts: Buffer[] = [];
+    for await (const chunk of stream) parts.push(Buffer.from(chunk as Uint8Array));
+    if (Buffer.concat(parts).equals(SILHOUETTE_PNG)) return;
+    await store.remove(companyId, fileId); // the store never overwrites: clear the wrong bytes first
+  }
+  await store.put(companyId, fileId, SILHOUETTE_PNG);
 }

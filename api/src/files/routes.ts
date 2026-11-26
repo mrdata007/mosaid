@@ -39,7 +39,7 @@ import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type Mast
 import { DriveSniffer } from './drive-sniff.js';
 import { sniffMime } from './sniff.js';
 import { ensureSilhouette, isSilhouetteRow, SILHOUETTE_MIME, SILHOUETTE_PNG } from './silhouette.js';
-import type { FileStore } from './store.js';
+import { publishThenRegister, type FileStore } from './store.js';
 
 export interface FileDeps {
   pool: DbPool;
@@ -243,8 +243,8 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       const mime = sniffer.finish();
       if (bytes === 0 || !mime) throw new ApiError(400, 'invalid_file');
       const sha256 = hash.digest('hex');
-      const row = (await runOp(exec, registerDriveEntry!, token, { id, mime, bytes, sha256, keyId: key.keyId })) as { id: string; companyId: string };
-      await staged.commit(row.companyId, row.id);
+      await publishThenRegister(deps.files, staged, session.companyId, id, async () =>
+        (await runOp(exec, registerDriveEntry!, token, { id, mime, bytes, sha256, keyId: key.keyId })) as { id: string; companyId: string });
       return { id, mime, bytes };
     } catch (e) {
       await staged.discard();
@@ -276,11 +276,11 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     }
     const staged = await deps.files.stageStream(encryptStream(once(), dk, id));
     try {
-      const row = (await runOp(exec, registerInboxEntry!, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
-        id: string;
-        companyId: string;
-      };
-      await staged.commit(row.companyId, row.id);
+      await publishThenRegister(deps.files, staged, session.companyId, id, async () =>
+        (await runOp(exec, registerInboxEntry!, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
+          id: string;
+          companyId: string;
+        });
     } catch (e) {
       await staged.discard();
       throw e;
@@ -317,11 +317,11 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       dk.fill(0);
     }
     try {
-      const row = (await runOp(exec, registerFaceEntry!, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
-        id: string;
-        companyId: string;
-      };
-      await staged.commit(row.companyId, row.id);
+      await publishThenRegister(deps.files, staged, session.companyId, id, async () =>
+        (await runOp(exec, registerFaceEntry!, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
+          id: string;
+          companyId: string;
+        });
     } catch (e) {
       await staged.discard();
       throw e;
@@ -361,8 +361,10 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
           if (storedHash.digest('hex') !== sha256) throw new ApiError(400, 'invalid_event');
         }, { commit: true, allowEntry: (entry) => entry === registerEntry });
       } else {
-        const row = (await runOp(exec, registerEntry, token, input)) as { id: string; companyId: string };
-        await staged.commit(row.companyId, row.id);
+        const session = await inTransaction(deps.pool, (conn) => deps.sessions(conn, token));
+        if (!session) throw new ApiError(401, 'no_session');
+        await publishThenRegister(deps.files, staged, session.companyId, q.data.id, async () =>
+          (await runOp(exec, registerEntry, token, input)) as { id: string; companyId: string });
       }
     } catch (e) {
       await staged.discard();
