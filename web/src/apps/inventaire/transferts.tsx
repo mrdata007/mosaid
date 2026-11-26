@@ -11,13 +11,14 @@ import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import type { Transport } from '../../api/transport';
 import { useOp } from '../../api/query';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { dateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { defineList, type ListViewDef } from '../../views/list/types';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal } from './events';
 import { itemSource, PICKING_STATE } from './receptions';
+import { isStockSiteScoped } from './stock';
 
 const k = (s: string) => `inventaire:transfers.${s}` as LabelKey;
 const sk = (s: string) => `inventaire:scrap.${s}` as LabelKey;
@@ -141,14 +142,38 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
     return out.transferId;
   } catch (e) {
     event.afterFailure(stockRefusal(e));
+    // BUG-004: the site wall (0079) answers not_found for a site store the person is not allowed to move stock into;
+    // said as a refusal of the right, never as "not found".
+    if (e instanceof ApiFailure && e.code === 'not_found' && !scrap && d.to) {
+      const to = (await client.callOp(locationsList, {}).catch(() => [])).find((l) => l.id === d.to);
+      if (to?.kind === 'site') throw new ApiFailure(403, 'forbidden_role');
+    }
     throw e;
   }
 }
 
-/** Active locations; a scrap starts anywhere but the scrap location. */
+/**
+ * BUG-004 (retest 2026-11-26): a site store takes stock only from a person who may see its chantier (0079 site wall:
+ * owner, sites.view_all, or a member). A site-scoped person's list already holds only their sites (0170); anybody
+ * else without sites.view_all is not offered site stores at all (the server would refuse them).
+ */
+export function siteStoresAllowed(granted: ReadonlySet<string>): boolean {
+  return granted.has('sites.view_all') || isStockSiteScoped(granted);
+}
+
+/** Active locations; a scrap starts anywhere but the scrap location; site stores only when allowed. */
+export function moveLocationOptions(
+  all: readonly { id: string; name: string; kind: string; active: boolean }[],
+  o: { includeDamaged: boolean; includeSites: boolean },
+): Option[] {
+  return all
+    .filter((l) => l.active && (o.includeDamaged || l.kind !== 'damaged') && (o.includeSites || l.kind !== 'site'))
+    .map((l) => ({ value: l.id, label: l.name }));
+}
 function useLocations(includeDamaged: boolean): Option[] {
   const q = useOp(locationsList, {});
-  return (q.data ?? []).filter((l) => l.active && (includeDamaged || l.kind !== 'damaged')).map((l) => ({ value: l.id, label: l.name }));
+  const granted = usePermissions();
+  return moveLocationOptions(q.data ?? [], { includeDamaged, includeSites: siteStoresAllowed(granted) });
 }
 function useDamagedName(): string {
   const q = useOp(locationsList, {});
@@ -309,6 +334,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
       batch_required: 'inventaire:errors.batch_required',
       expired_only: 'inventaire:errors.expired_only',
       not_found: 'inventaire:errors.not_found',
+      forbidden_role: k('siteNotAllowed'),
       invalid_event: 'inventaire:errors.invalid_event',
       invalid_input: 'inventaire:errors.invalid_input',
       invalid_file: dk('invalidFile'),

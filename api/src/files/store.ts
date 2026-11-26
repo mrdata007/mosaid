@@ -9,8 +9,11 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 export interface StagedFile {
-  /** Moves the bytes to their final name (replaces nothing: an existing file is kept). */
-  commit(companyId: string, fileId: string): Promise<void>;
+  /**
+   * Moves the bytes to their final name (replaces nothing: an existing file is kept).
+   * Returns true when THIS call published the file, false when a file was already there (kept).
+   */
+  commit(companyId: string, fileId: string): Promise<boolean>;
   discard(): Promise<void>;
 }
 
@@ -50,10 +53,11 @@ export function diskStore(root: string): FileStore {
       const final = pathOf(companyId, fileId);
       if (await exists(companyId, fileId)) {
         await rm(tmp, { force: true });
-        return;
+        return false;
       }
       await mkdir(join(base, companyId), { recursive: true });
       await rename(tmp, final);
+      return true;
     },
     async discard() {
       await rm(tmp, { force: true });
@@ -79,10 +83,11 @@ export function diskStore(root: string): FileStore {
         const final = pathOf(companyId, fileId);
         if (await exists(companyId, fileId)) {
           await rm(tmp, { force: true });
-          return;
+          return false;
         }
         await mkdir(join(base, companyId), { recursive: true });
         await rename(tmp, final);
+        return true;
       },
       async discard() {
         await rm(tmp, { force: true });
@@ -107,4 +112,44 @@ export function diskStore(root: string): FileStore {
       return had;
     },
   };
+}
+
+/**
+ * All or nothing for a stored file (ops fix, 2026-11-26). The bytes are published under their final
+ * name FIRST (written, then renamed), and only then is the `public.files` row registered. A row can
+ * therefore never exist without its blob: if the publish fails, no row is ever attempted; if the row
+ * fails (quota, plan, rights, database error), the blob this call published is removed again (a file
+ * that was already there, from an earlier idempotent attempt, is never touched). A crash between the
+ * two steps leaves only an invisible orphan blob, which is harmless (no row points to it).
+ * Before this, the row was committed first and the rename came after: a failed rename, a full disk or
+ * a restart in between left a row without bytes (a 'face' photo in production).
+ */
+export async function publishThenRegister<T extends { companyId: string }>(
+  store: FileStore,
+  staged: StagedFile,
+  companyId: string,
+  fileId: string,
+  register: () => Promise<T>,
+  /** An error after which the blob belongs to another registered row and must stay (a lost race on a fixed id). */
+  keepBlobOn?: (e: unknown) => boolean,
+): Promise<T> {
+  let published = false;
+  try {
+    published = await staged.commit(companyId, fileId);
+  } catch (e) {
+    await staged.discard();
+    throw e;
+  }
+  const undo = async (e: unknown) => {
+    await staged.discard();
+    if (published && !keepBlobOn?.(e)) await store.remove(companyId, fileId).catch(() => false);
+  };
+  try {
+    const row = await register();
+    if (row.companyId !== companyId) throw new Error('file_company_mismatch');
+    return row;
+  } catch (e) {
+    await undo(e);
+    throw e;
+  }
 }

@@ -40,6 +40,7 @@ import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal, withStockEvent } from './events';
 import { PICKING_STATE, refusalText, useItemName, useUnitCode } from './receptions';
+import { CustomerReturnsHint } from './retours-fournisseurs';
 
 const k = (s: string) => `inventaire:returns.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -103,9 +104,10 @@ export const RETOURS_LIST = defineList({
   pageSize: 80,
   selectionActions: [],
   actionMenu: [],
-  // a return is born on its delivery note (Retourner), never from the list
+  // a return is born on its delivery note (Retourner), never from the list: the list says so (L3 spec D)
   createStub: false,
   noCreate: true,
+  banner: CustomerReturnsHint,
   // the server labels reason / status groups with their codes: said in French here
   groupLabel: (by, key, label) => (key === null ? label : by === 'reason' ? reasonLabel(key) : by === 'status' && PICKING_STATE[key] ? i18n.t(PICKING_STATE[key].labelKey.replace('inventaire:', '') as 'picking.status.draft', { ns: 'inventaire' }) : label),
 });

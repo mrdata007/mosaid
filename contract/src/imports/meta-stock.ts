@@ -1,6 +1,7 @@
 // Import targets T2 "Articles", T3 "Stock d'ouverture" and T3b "Stock d'ouverture chantier" (pack)
 // (plan 2026-11-19 §3 T2, T3, T3b): the columns as the web and the API see them. The line rules live
 // in api/src/imports/targets/{items,stock-opening,site-opening-stock}.ts.
+import { withArabic } from './ar-texts.js';
 import type { ImportFieldDef, ImportTargetMeta } from './fields.js';
 
 const ITEM_FIELDS: readonly ImportFieldDef[] = [
@@ -137,7 +138,7 @@ const OPENING_FIELDS: readonly ImportFieldDef[] = [
   },
 ];
 
-export const ITEMS_IMPORT_META: ImportTargetMeta = {
+export const ITEMS_IMPORT_META: ImportTargetMeta = withArabic({
   key: 'items',
   labelFr: 'Articles',
   pack: false,
@@ -145,9 +146,9 @@ export const ITEMS_IMPORT_META: ImportTargetMeta = {
   partial: true,
   needs: ['catalog.edit'],
   fields: ITEM_FIELDS,
-};
+});
 
-export const STOCK_OPENING_IMPORT_META: ImportTargetMeta = {
+export const STOCK_OPENING_IMPORT_META: ImportTargetMeta = withArabic({
   key: 'stock_opening',
   labelFr: "Stock d'ouverture",
   pack: false,
@@ -166,9 +167,9 @@ export const STOCK_OPENING_IMPORT_META: ImportTargetMeta = {
     },
     ...OPENING_FIELDS,
   ],
-};
+});
 
-export const SITE_OPENING_STOCK_IMPORT_META: ImportTargetMeta = {
+export const SITE_OPENING_STOCK_IMPORT_META: ImportTargetMeta = withArabic({
   key: 'site_opening_stock',
   labelFr: "Stock d'ouverture chantier",
   pack: true,
@@ -188,4 +189,4 @@ export const SITE_OPENING_STOCK_IMPORT_META: ImportTargetMeta = {
     },
     ...OPENING_FIELDS,
   ],
-};
+});

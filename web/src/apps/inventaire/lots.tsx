@@ -1,0 +1,136 @@
+// Inventaire › Analyse › Lots (L3, docs/specs/2026-11-25/L3-stock.md part C; stock_lots.list, stock.view_movements):
+// read only, one row per (lot, place) holding stock, FEFO order by default (earliest expiry first, no expiry last);
+// filters Expirés / Expirent sous 30 jours. Hidden site stores are left out by the server.
+// Also the stock keeper's "Réglages de stock" dialog of the product form (items.set_stock_settings: stock minimum and
+// lot tracking only; stock.post or catalog.edit).
+import { itemsSetStockSettings, stockLotsList, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import { ApiFailure } from '../../api/errors';
+import { useApiClient } from '../../api/query';
+import { i18n } from '../../i18n';
+import { useLabel } from '../../shell/context';
+import { Dialog } from '../../views/dialog/Dialog';
+import { parseQty, qtyInput } from '../../views/form/parse';
+import type { FormAction } from '../../views/form/types';
+import { defineList } from '../../views/list/types';
+import { useToast } from '../../views/states/states';
+import type { LabelKey } from '../registry';
+import { refusalText } from './receptions';
+
+const k = (s: string) => `inventaire:lots.${s}` as LabelKey;
+const s = (x: string) => `inventaire:stockSettings.${x}` as LabelKey;
+type LotRow = OpOutput<typeof stockLotsList>['rows'][number];
+
+export const LOTS_LIST = defineList({
+  op: stockLotsList,
+  key: 'inventaire.lots.list',
+  rowId: (r: LotRow) => r.id,
+  columns: [
+    { id: 'item', labelKey: k('columns.item'), widget: 'text', value: (r) => `${r.itemCode} ${r.itemName}`, sort: 'item', grow: true, strong: true },
+    { id: 'lot', labelKey: k('columns.lot'), widget: 'text', value: (r) => r.batchNumber, sort: 'batch', width: 130 },
+    { id: 'expiry', labelKey: k('columns.expiry'), widget: 'date', value: (r) => r.expiryDate, sort: 'expiry', width: 120 },
+    { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (r) => (r.expired ? 'expired' : 'valid'), badge: (r) => (r.expired === null ? null : r.expired ? { tone: 'danger', s: 'danger', labelKey: k('expired') } : { tone: 'success', s: 'ok', labelKey: k('valid') }), width: 90 },
+    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 170 },
+    { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110 },
+    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80 },
+  ],
+  search: {
+    filters: [
+      { id: 'expired', labelKey: k('filters.expired'), group: 1 },
+      { id: 'expiring', labelKey: k('filters.expiring'), group: 2 },
+    ],
+    groupBys: [
+      { id: 'item', labelKey: k('columns.item') },
+      { id: 'location', labelKey: k('columns.location') },
+    ],
+    searchFields: [
+      { id: 'item', labelKey: k('search.item') },
+      { id: 'batch', labelKey: k('search.batch') },
+      { id: 'location', labelKey: k('search.location') },
+    ],
+    defaultFilters: [],
+    maxGroupBys: 1,
+  },
+  sortFields: ['expiry', 'item', 'batch', 'location', 'qty'],
+  defaultSort: { field: 'expiry', dir: 'asc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: true,
+  noCreate: true,
+  rowOpens: false,
+});
+
+// ---- Réglages de stock (product form) ---------------------------------------------------------------------
+
+/** The minimum typed: '' = none (null); 0 or more with at most 3 decimals; else 'invalid'. */
+export function parseMinimum(text: string): number | null | 'invalid' {
+  if (text.trim() === '') return null;
+  const n = parseQty(text);
+  if (n === null || n < 0 || n > 99_999_999_999 || Math.round(n * 1000) / 1000 !== n) return 'invalid';
+  return n;
+}
+
+type Settable = { id: string; minQtyBase: string | null; tracksBatches: boolean };
+
+export function StockSettingsDialog({ rec, onClose }: { rec: Settable; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const fid = useId();
+  const [min, setMin] = useState(rec.minQtyBase === null ? '' : qtyInput(rec.minQtyBase));
+  const [tracks, setTracks] = useState(rec.tracksBatches);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const m = parseMinimum(min);
+    if (m === 'invalid') return setMessage(label(s('invalidMin')));
+    setBusy(true);
+    setMessage(null);
+    try {
+      await client.callOp(itemsSetStockSettings, { itemId: rec.id, minQtyBase: m, tracksBatches: tracks });
+      await queryClient.invalidateQueries();
+      toast.success(label(s('saved')));
+      onClose();
+    } catch (e) {
+      setMessage(e instanceof ApiFailure && e.code === 'invalid_transition' ? label(s('hasStock')) : refusalText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      title={label(s('title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(s('save')), primary: true, disabled: busy, onClick: () => void save() },
+        { label: label(s('back')), onClick: onClose },
+      ]}
+    >
+      <div className="o-field">
+        <label className="o-field__label" htmlFor={`${fid}-min`}>{label(s('min'))}</label>
+        <div className="o-field__value">
+          <input id={`${fid}-min`} className="o-field__input" inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} />
+          <div className="o-br-hint">{label(s('minHelp'))}</div>
+        </div>
+      </div>
+      <div className="o-field">
+        <label className="o-field__label" htmlFor={`${fid}-tracks`}>{label(s('tracks'))}</label>
+        <div className="o-field__value">
+          <input id={`${fid}-tracks`} type="checkbox" className="o-check" checked={tracks} onChange={(e) => setTracks(e.target.checked)} />
+          <div className="o-br-hint">{label(s('tracksHelp'))}</div>
+        </div>
+      </div>
+      {message && <p className="o-inv-refusal" role="alert">{message}</p>}
+    </Dialog>
+  );
+}
+
+/** The product form's gear entry (stock.post or catalog.edit). */
+export function stockSettingsAction<R extends Settable>(): FormAction<R> {
+  return { id: 'stockSettings', labelKey: s('action'), needs: [['stock.post', 'catalog.edit']], dialog: StockSettingsDialog as unknown as FormAction<R>['dialog'] };
+}
+
+export const lotsTitle = () => i18n.t('lots.title', { ns: 'inventaire' });

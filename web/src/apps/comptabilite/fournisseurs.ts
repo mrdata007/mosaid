@@ -22,6 +22,7 @@ import {
   suppliersUpdate,
   type OpOutput,
 } from '@erp/contract';
+import { createElement, lazy, Suspense } from 'react';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -35,6 +36,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
+import { SupplierBillRetiredNotice } from '../ventes/vat2026';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
@@ -377,6 +379,11 @@ const rejectAction = a('reject', {
 
 const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
 const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
+// L3 (lead decision d): pick the posted supplier return each returned line belongs to (no double stock exit).
+// The dialog is the Inventaire lane's, loaded on first use (its own chunk loads its catalogue).
+const LazyCreditReturnLinks = lazy(() => import('../inventaire/credit-links.dialog').then((m) => ({ default: m.CreditReturnLinksDialog })));
+const CreditReturnLinksDialog = (props: { rec: Bill; onClose: () => void }) => createElement(Suspense, { fallback: null }, createElement(LazyCreditReturnLinks, props));
+export const linkSupplierReturnAction: FormAction<Bill> = { id: 'linkSupplierReturn', labelKey: b('actions.linkSupplierReturn'), needs: MANAGE, dialog: CreditReturnLinksDialog };
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
@@ -398,6 +405,7 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
       ...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []),
       ...(r.kind === 'credit_note' ? [creditReasonAction] : []),
       ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []),
+      ...(r.kind === 'credit_note' ? [linkSupplierReturnAction] : []),
       ...(ask ? [requestCheckAction] : []),
       ...(r.photoPath === null ? [attachAction] : []),
       rejectAction,
@@ -473,6 +481,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       { id: 'cancelled', labelKey: b('steps.cancelled') },
     ],
     banner: billBanner,
+    // VAT 2026: a bill dated from 2026 with a 7 % / 14 % line, warning only (confirmation is not refused here)
+    notice: SupplierBillRetiredNotice,
     // L6: the supplier payments that pay this bill
     smartButtons: (r) =>
       paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),

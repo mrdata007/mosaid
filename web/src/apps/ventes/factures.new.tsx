@@ -17,6 +17,7 @@ import { useToast } from '../../views/states/states';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
 import { useUnitOptions, useVatOptions } from './devis.form';
+import { vatOptionsFor } from './vat2026';
 import { createRetryable, descriptionAfterItemChange, MAX_LINES, NewInvoiceWrite, planNewInvoice, type CreateRefusal, type NewInvoiceProblem, type TypedLine } from './factures.draft';
 import { INVOICE_PATH } from './factures.logic';
 import './factures.css';
@@ -160,7 +161,7 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
             <span />
           </div>
           {lines.map((l, i) => (
-            <LineRow key={l.key} line={l} n={i + 1} disabled={locked} onChange={(patch) => put(l.key, patch)} onRemove={lines.length > 1 ? () => setLines((ls) => ls.filter((x) => x.key !== l.key)) : null} />
+            <LineRow key={l.key} line={l} n={i + 1} invoiceDate={invoiceDate} disabled={locked} onChange={(patch) => put(l.key, patch)} onRemove={lines.length > 1 ? () => setLines((ls) => ls.filter((x) => x.key !== l.key)) : null} />
           ))}
           {!locked && lines.length < MAX_LINES && (
             <button type="button" className="o-link" onClick={() => setLines((ls) => [...ls, blank()])}>
@@ -188,11 +189,12 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function LineRow({ line, n, disabled, onChange, onRemove }: { line: Row; n: number; disabled: boolean; onChange: (patch: Partial<Row>) => void; onRemove: (() => void) | null }) {
+function LineRow({ line, n, invoiceDate, disabled, onChange, onRemove }: { line: Row; n: number; invoiceDate: string | null; disabled: boolean; onChange: (patch: Partial<Row>) => void; onRemove: (() => void) | null }) {
   const label = useLabel();
   const items = useOp(itemsList, {});
   const units = useUnitOptions();
-  const rates = useVatOptions();
+  // VAT 2026: 7 % / 14 % only for an invoice dated before 2026 (a line keeps the rate it already has)
+  const rates = vatOptionsFor(useVatOptions(), invoiceDate, { keep: line.vatRateBp });
   const active = (items.data ?? []).filter((i) => i.active);
   const name = (key: string) => `${label(k(`line.${key}`))}${SP}${n}`;
   // shown above each field on a phone only (the header row is hidden there); the field keeps its own aria-label

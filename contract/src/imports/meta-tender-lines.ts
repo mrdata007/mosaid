@@ -3,6 +3,7 @@
 // tender's Bordereau tab. Same columns as the paste box (web/src/apps/marches/logic.ts parsePasted): a
 // line with only a designation is a section. All or nothing, ≤ 500 lines. The line rules live in
 // api/src/imports/targets/tender-lines.ts.
+import { withArabic } from './ar-texts.js';
 import type { ImportFieldDef, ImportTargetMeta } from './fields.js';
 
 /** Lines per bordereau file (tender_lines.import takes 1..500). */
@@ -65,7 +66,7 @@ const TENDER_LINE_FIELDS: readonly ImportFieldDef[] = Object.freeze([
   },
 ]);
 
-export const TENDER_LINES_IMPORT_META: ImportTargetMeta = Object.freeze({
+export const TENDER_LINES_IMPORT_META: ImportTargetMeta = Object.freeze(withArabic({
   key: 'tender_lines',
   labelFr: 'Bordereau des prix',
   pack: true,
@@ -73,4 +74,4 @@ export const TENDER_LINES_IMPORT_META: ImportTargetMeta = Object.freeze({
   partial: false,
   needs: ['tenders.manage'],
   fields: TENDER_LINE_FIELDS,
-});
+}));

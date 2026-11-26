@@ -13,6 +13,7 @@ import { customersServer } from '../../../apps/ventes/clients.fixtures';
 import { lotId, marchesServer, OWNER_CODES, tenderId } from '../../../apps/marches/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
+import { i18n } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { KanbanView } from '../../kanban/KanbanView';
@@ -123,6 +124,29 @@ describe('Fichier -> Colonnes', () => {
     const { user } = renderAt(IMPORT_AT, { uploadFirst: [{ status: 400, body: { code: 'unsafe_file' } }] });
     await user.upload(await screen.findByLabelText('Choisir un fichier'), xlsx());
     expect(await screen.findByRole('alert')).toHaveTextContent('Fichier refusé par sécurité');
+  });
+});
+
+describe('Arabic screen (BUG-006)', () => {
+  it('the title and the column help are Arabic: no French target name, no French help', async () => {
+    const meta = {
+      ...CUSTOMERS_META,
+      labelAr: 'الزبناء',
+      fields: CUSTOMERS_META.fields.map((f) => (f.key === 'name' ? { ...f, help: '120 caractères au plus.', helpAr: 'ما لا يزيد عن 120 حرفاً.' } : f)),
+    };
+    i18n.addResourceBundle('ar', 'views', (await import('../../../i18n/ar/views.json')).default, true, true);
+    await i18n.changeLanguage('ar');
+    try {
+      const { user } = renderAt(IMPORT_AT, { meta });
+      await user.upload(await screen.findByLabelText(/.+/, { selector: 'input[type="file"]' }), xlsx());
+      expect(await screen.findByText('ما لا يزيد عن 120 حرفاً.')).toBeInTheDocument();
+      const title = document.querySelector('.o-import__title')!;
+      expect(title.textContent).toContain('استيراد: الزبناء');
+      expect(title.textContent).not.toContain('Clients');
+      expect(screen.queryByText('120 caractères au plus.')).toBeNull();
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
   });
 });
 

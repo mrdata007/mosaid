@@ -251,6 +251,10 @@ export const INVENTORY_ENTRIES = [
                              (SELECT v.rate_bp FROM public.item_default_sale_vat v
                                WHERE v.company_id = i.company_id AND v.item_id = i.id)) END,
                     'invoicePolicy', i.invoice_policy,
+                    -- BUG-002: the catalogue cost (item_catalog_costs: RLS shows it with costs.view only, else NULL), category, type
+                    'costCentimes', (SELECT cc.cost_centimes FROM public.item_catalog_costs cc
+                                      WHERE cc.company_id = i.company_id AND cc.item_id = i.id),
+                    'category', i.category, 'itemType', i.item_type,
                     'movesIn', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_in FROM moves) END,
                     'movesOut', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_out FROM moves) END,
                     'qtySold', CASE WHEN (SELECT ok FROM sv) THEN (SELECT q::text FROM sold) END)

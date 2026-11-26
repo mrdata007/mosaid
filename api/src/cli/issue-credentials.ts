@@ -77,23 +77,37 @@ export async function runIssueCredentials(argv: readonly string[], deps: CliDeps
   if (argv.includes('--new-test-owner')) {
     const name = argOf(argv, 'new-test-owner')?.trim();
     if (!companyId || !UUID_RE.test(companyId) || !name || name.length > 80 || argv.includes('--user')) {
-      return fail('the first test owner needs a test company UUID and a name');
+      return fail('the test owner needs a test company UUID and a name');
     }
     const db = await deps.openDb();
     try {
       await db.exec('BEGIN');
       const [company] = await db.query<{ name: string }>(`
         SELECT c.name FROM public.companies c JOIN app.test_companies t ON t.company_id=c.id WHERE c.id=$1 FOR UPDATE OF c`, [companyId]);
-      if (!company || (await db.query('SELECT FROM public.memberships WHERE company_id=$1 LIMIT 1', [companyId])).length) {
-        throw new Error('first test owner requires a registered test company with no members');
+      if (!company) throw new Error('first test owner requires a registered test company');
+      // A seeded trade company (deploy/mosaid.sh seed-trade) has synthetic members WITHOUT sign-in
+      // credentials: it may still get one test owner. Once any member holds credentials, or on a real
+      // company (not registered above), this is refused.
+      const members = await db.query<{ n: string; with_credentials: string }>(
+        `SELECT count(*)::text AS n, count(c.user_id)::text AS with_credentials
+           FROM public.memberships m LEFT JOIN auth.credentials c ON c.user_id = m.user_id
+          WHERE m.company_id=$1`, [companyId]);
+      if (Number(members[0]?.with_credentials ?? 0) > 0) {
+        throw new Error('first test owner requires a registered test company where no member has credentials yet');
       }
       if (!argv.includes('--confirm')) {
         await db.exec('ROLLBACK');
         out('First test owner for ' + company.name + ': ' + name + '. Run with --confirm to issue a sheet.');
         return 2;
       }
-      // Use an unassigned +999 sign-in identifier. Never reuse an existing login or a source contact.
-      const phone = '+999' + String(randomInt(1_000_000_000_000)).padStart(12, '0');
+      // An unassigned +999 sign-in identifier, never a number a real person could own (review #58),
+      // checked free. Never reuse an existing login.
+      let phone = '';
+      for (let i = 0; ; i++) {
+        phone = '+999' + String(randomInt(1_000_000_000_000)).padStart(12, '0');
+        if (!(await db.query('SELECT FROM auth.credentials WHERE phone_e164=$1', [phone])).length) break;
+        if (i >= 50) throw new Error('no free test phone number');
+      }
       const [user] = await db.query<{ id: string }>('INSERT INTO public.users(display_name) VALUES ($1) RETURNING id', [name]);
       await db.query(`INSERT INTO public.memberships(company_id, user_id, role_id)
         SELECT company_id, $2, id FROM public.company_roles WHERE company_id=$1 AND is_owner`, [companyId, user!.id]);

@@ -201,3 +201,127 @@ html[data-customer] .o-opcard { margin: 0; padding: 16px; }
 .o-opcard[data-operation="receipts"] .o-opcard__title svg { color: var(--mo-success); }
 .o-opcard[data-operation="deliveries"] .o-opcard__title svg { color: var(--mo-warning); }
 .o-stock-access { margin: var(--mo-s-3) var(--design-gap); }
+
+/* L3 count sheet: a table on a desktop, one card per line on a phone (large number field, - / + buttons) */
+.o-count {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.o-count__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.o-count__search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.o-count__summary,
+.o-count__muted {
+  color: var(--o-color-muted);
+}
+
+.o-count__qty {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.o-count__input {
+  width: 96px;
+  text-align: end;
+}
+
+.o-count__step {
+  min-width: 36px;
+}
+
+.o-count__reason {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.o-count__row[data-stale] td,
+.o-count__card[data-stale] {
+  background: var(--o-color-badge-warning);
+}
+
+.o-count__stale {
+  color: var(--o-color-badge-warning-text);
+}
+
+.o-count__diff[data-sign="down"] {
+  color: var(--o-color-danger);
+}
+
+.o-count__add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block-start: 8px;
+}
+
+.o-count__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.o-count__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.o-count__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 4px;
+}
+
+.o-count__card-head,
+.o-count__card-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.o-count[data-phone] .o-count__qty {
+  width: 100%;
+}
+
+.o-count[data-phone] .o-count__input {
+  flex: 1;
+  width: auto;
+  min-height: 48px;
+  font-size: 1.4rem;
+}
+
+.o-count[data-phone] .o-count__step {
+  min-width: 56px;
+  min-height: 48px;
+  font-size: 1.4rem;
+}
+
+.o-count[data-phone] .o-count__footer {
+  position: sticky;
+  inset-block-end: 0;
+  padding: 8px 0;
+  background: var(--o-color-surface);
+  align-items: stretch;
+}

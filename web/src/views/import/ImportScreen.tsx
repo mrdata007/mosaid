@@ -471,7 +471,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
         </div>
       )}
       <h2 className="o-import__title">
-        {t('import.title', { target: meta.labelFr })}
+        {t('import.title', { target: i18n.language === 'ar' && meta.labelAr ? meta.labelAr : meta.labelFr })}
         {state.fileName && <span className="o-import__file o-import__dash">{state.fileName}</span>}
       </h2>
       {problem && (

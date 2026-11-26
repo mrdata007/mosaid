@@ -18,6 +18,7 @@ import { useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
+import { stockSettingsAction } from './lots';
 import { ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 
@@ -55,6 +56,24 @@ export function SiteScopeBanner() {
 
 // ---- Analyse › Stock (I-40) ----------------------------------------------------------------------------
 
+/** What lies in the scrap place (Rebut): all stock minus the usable stock, in thousandths (exact), as a Decimal. */
+export function damagedQty(r: { qtyBase: string; usableQtyBase: string }): string {
+  const milli = Math.round(Number(r.qtyBase) * 1000) - Math.round(Number(r.usableQtyBase) * 1000);
+  return (milli / 1000).toFixed(3);
+}
+
+/**
+ * The value of the usable stock: the item's value (CMUP pool, the server's) times usable / all, to the centime.
+ * Without scrap it is the server's value itself; null stays null (no stock_value.view).
+ */
+export function availableValue(r: { qtyBase: string; usableQtyBase: string; valueCentimes: number | null }): number | null {
+  if (r.valueCentimes === null) return null;
+  const all = Math.round(Number(r.qtyBase) * 1000);
+  const usable = Math.round(Number(r.usableQtyBase) * 1000);
+  if (all <= 0 || usable >= all) return r.valueCentimes;
+  return Math.round((r.valueCentimes * usable) / all);
+}
+
 export const STOCK_LIST = defineList({
   op: stockItems,
   key: 'inventaire.stock.list',
@@ -62,10 +81,11 @@ export const STOCK_LIST = defineList({
   columns: [
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },
     { id: 'unitCost', labelKey: k('columns.unitCost'), widget: 'money', value: (r) => r.unitCostCentimes, width: 120, needs: ['stock_value.view', 'costs.view'] },
-    { id: 'value', labelKey: k('columns.value'), widget: 'money', value: (r) => r.valueCentimes, sort: 'value', width: 120, needs: ['stock_value.view'] },
-    { id: 'qty', labelKey: k('columns.onHand'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110, danger: (r) => r.belowMin },
+    // BUG-003 (retest 2026-11-26): Disponible and its value leave out the scrap place (Rebut, kind damaged)
+    { id: 'value', labelKey: k('columns.value'), widget: 'money', value: (r) => availableValue(r), sort: 'value', width: 120, needs: ['stock_value.view'] },
+    { id: 'qty', labelKey: k('columns.onHand'), widget: 'number', value: (r) => r.usableQtyBase, sort: 'qty', width: 110, danger: (r) => r.belowMin },
     { id: 'adjust', labelKey: k('columns.adjust'), widget: 'text', value: () => null, width: 40, stub: true },
-    { id: 'usable', labelKey: k('columns.usable'), widget: 'number', value: (r) => r.usableQtyBase, width: 120, optional: 'hide' },
+    { id: 'damaged', labelKey: k('columns.damaged'), widget: 'number', value: (r) => damagedQty(r), width: 110, optional: 'show' },
     { id: 'virtual', labelKey: k('columns.virtual'), widget: 'number', value: () => null, width: 150, stub: true },
     { id: 'incoming', labelKey: k('columns.incoming'), widget: 'number', value: () => null, width: 90, stub: true },
     { id: 'outgoing', labelKey: k('columns.outgoing'), widget: 'number', value: () => null, width: 90, stub: true },
@@ -97,8 +117,10 @@ export const STOCK_LIST = defineList({
   pageSize: 80,
   selectionActions: [],
   actionMenu: [],
-  // a new product is made in Ventes / Achats (items.save needs a photo on create)
-  createStub: true,
+  // L3 (spec D): Nouveau opens the product form, for a person who may create products (catalog.edit); else no button
+  createStub: false,
+  createNeeds: ['catalog.edit'],
+  newPath: '/a/inventaire/produits/new',
   importTarget: 'stock_opening',
   banner: SiteScopeBanner,
 });
@@ -280,4 +302,9 @@ export const INV_PRODUIT_FORM: FormDef<StockProduct, ProductDraft> = {
   ...PRODUIT_FORM,
   key: 'inventaire.produits.form',
   smartButtons: stockSmartButtons,
+  // L3: the stock keeper's narrow settings (minimum, lot tracking) in the gear menu (stock.post or catalog.edit)
+  gear: (r) => [...(PRODUIT_FORM.gear?.(r) ?? []), ...(r ? [stockSettingsAction<StockProduct>()] : [])],
 };
+
+/** The same form opened from Analyse › Stock: its Nouveau goes to the product form (catalog.edit). */
+export const INV_STOCK_PRODUIT_FORM: FormDef<StockProduct, ProductDraft> = { ...INV_PRODUIT_FORM, newPath: '/a/inventaire/produits/new' };

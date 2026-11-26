@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning, supplierPaymentsRecord } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -77,6 +77,13 @@ describe('bill rules', () => {
     const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
     expect(billActions(attached).map((x) => x.id)).toEqual(['confirm', 'requestCheck', 'reject']);
     expect(billActions({ ...attached, fromPurchaseOrder: true }).map((x) => x.id)).toEqual(['confirm', 'reject']);
+  });
+
+  it('L3: a draft credit note offers "Retours fournisseur liés"; a confirmed one or an invoice does not', () => {
+    const draft = { ...bill('withFile'), kind: 'credit_note' as const };
+    expect(billActions(draft).map((x) => x.id)).toContain('linkSupplierReturn');
+    expect(billActions(bill('withFile')).map((x) => x.id)).not.toContain('linkSupplierReturn');
+    expect(billActions({ ...bill('partial'), kind: 'credit_note' as const }).map((x) => x.id)).not.toContain('linkSupplierReturn');
   });
 
   it('BUG-009: Hors taxes input is HT; billLinesInput sends TTC (HT + VAT) and billDraft restores HT without breaking PO round-trip', () => {
@@ -205,6 +212,30 @@ describe('vendor bills screens', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('supplier_payments.record').map((c) => c.input)).toEqual([expect.objectContaining({ supplierId: supplierId(2), allocations: [{ documentId: FORM_BILLS.overdue, amountCentimes: 240_000 }] })]);
     expect(compta.bills.get(FORM_BILLS.overdue)!.paymentState).toBe('paid');
+  });
+
+  it('Espèces is offered on a supplier payment even without cash.view or a till; the server picks the till (no register sent)', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    const method = within(dialog).getByLabelText('Mode de paiement');
+    expect(within(method).getByRole('option', { name: 'Espèces' })).toBeInTheDocument();
+    await user.selectOptions(method, 'cash');
+    expect(within(dialog).getByText(/caisse par défaut ou la seule caisse active/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('supplier_payments.record').map((c) => c.input)).toEqual([expect.objectContaining({ method: 'cash', cashRegisterId: null, supplierId: supplierId(2) })]);
+  });
+
+  it('Espèces with several tills and none designated: the server refusal is said in plain French', async () => {
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
+      first: [{ op: supplierPaymentsRecord, answer: () => ({ status: 409, body: { code: 'cash_default_required' } }) }],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'), 'cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(await within(dialog).findByText(/Plusieurs caisses sont actives/)).toBeInTheDocument();
   });
 
   it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
