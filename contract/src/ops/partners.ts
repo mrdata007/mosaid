@@ -166,6 +166,13 @@ export const checksWaiting = defineOp({
       requestedAt: Timestamp,
       /** Requested by the review list; null when the partner is outside the caller's read access. */
       partnerName: z.string().nullable().optional(),
+      /**
+       * BTP-010: what the check is about, for the subjects without a partner: the worker's name (worker_identity),
+       * the tender's reference and object, the caution's tender / contract and bank, the qualification, the
+       * contract's number and object, "contract — n° décompte", the invoice's customer. Null when unknown or
+       * outside the caller's read access.
+       */
+      subjectLabel: z.string().nullable().optional(),
       /** Who asked (0075: shown so a self-approval is visible). */
       requestedBy: Id,
       requestedByName: z.string().nullable(),

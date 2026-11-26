@@ -514,7 +514,9 @@ export const CONTRACTS_ENTRIES = [
                            (c.caution_definitive_bp IS NOT NULL AND c.caution_definitive_days IS NOT NULL AND c.retenue_bp IS NOT NULL
                             AND c.retenue_cap_bp IS NOT NULL AND c.retenue_basis IS NOT NULL AND c.retenue_replaced_by_caution IS NOT NULL
                             AND c.penalty_per_day_millionths IS NOT NULL AND c.penalty_cap_bp IS NOT NULL AND c.payment_days IS NOT NULL
-                            AND c.guarantee_months IS NOT NULL AND c.revisable IS NOT NULL AND c.revision_vat_rate_bp IS NOT NULL
+                            AND c.guarantee_months IS NOT NULL AND c.revisable IS NOT NULL
+                            -- 0661 (BTP-012): the revision VAT only when the prices are revisable
+                            AND (c.revision_vat_rate_bp IS NOT NULL OR c.revisable IS FALSE)
                             AND c.payment_decree IS NOT NULL AND c.penalty_cap_bp::bigint * 100 >= c.penalty_per_day_millionths) AS terms_complete
                       FROM public.contracts c) k ON k.id = x.contract_id
              WHERE x.company_id = app.current_company_id() AND x.id = $1::uuid AND EXISTS (SELECT 1 FROM g)
@@ -568,6 +570,7 @@ export const CONTRACTS_ENTRIES = [
                     'buyerNetMatches', (SELECT o.j -> 'buyer_net_matches' FROM o),
                     'termsComplete', d.terms_complete,
                     'canEdit', d.status = 'brouillon' AND app.has_permission('contracts.manage'),
+                    'canManage', app.has_permission('contracts.manage'),
                     'canPost', d.status = 'approuve' AND app.has_permission('contracts.post') AND app.has_permission('sales.manage'))
                     FROM d) AS decompte`,
     params: (i) => [i.decompteId],

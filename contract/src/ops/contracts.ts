@@ -719,7 +719,13 @@ export const decomptesGet = defineOp({
       penaltyCapReached: z.boolean(),
       buyerNetMatches: z.boolean().nullable(),
       termsComplete: z.boolean(),
+      /** Our side (quantities, adjustments) editable: brouillon AND contracts.manage. */
       canEdit: z.boolean(),
+      /**
+       * contracts.manage whatever the status (BTP-001): the buyer's figures after "Proposer", the Checker
+       * request once approved, the payment clock once invoiced. The buttons add the status rule.
+       */
+      canManage: z.boolean(),
       canPost: z.boolean(),
     })
     .nullable(),

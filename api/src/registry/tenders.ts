@@ -441,7 +441,8 @@ export const TENDERS_ENTRIES = [
                              'designation', x.designation, 'unit', x.unit, 'quantity', x.quantity::text, 'unitPriceCentimes', x.unit_price_centimes,
                              'vatRateBp', x.vat_rate_bp, 'htCentimes', x.ht_centimes, 'vatCentimes', x.vat_centimes, 'ttcCentimes', x.ttc_centimes,
                              'itemId', x.item_id, 'productId', x.product_id,
-                             'estimatedCostCentimes', (SELECT c.estimated_cost_centimes FROM c WHERE c.line_id = x.id))
+                             'estimatedCostCentimes', (SELECT c.estimated_cost_centimes FROM c WHERE c.line_id = x.id),
+                             'estimatedUnitCostCentimes', (SELECT c.estimated_unit_cost_centimes FROM c WHERE c.line_id = x.id))
                              ORDER BY l.lot_no NULLS FIRST, x.position, x.id)
                              FROM public.tender_price_lines x
                              LEFT JOIN public.tender_lots l ON l.company_id = x.company_id AND l.id = x.lot_id
@@ -490,13 +491,22 @@ export const TENDERS_ENTRIES = [
   registerOp(guaranteesList, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok),
           base AS (
-            SELECT x.*, t.reference AS tender_reference, t.buyer_name, l.lot_no,
+            -- BTP-014: a contract's guarantee (tender_id NULL, 0130) shows its contract, the contract's tender, buyer
+            -- (else the customer) and single lot; read with the caller's own rights (contracts / customers RLS)
+            SELECT x.*, coalesce(t.reference, kt.reference) AS tender_reference,
+                   coalesce(t.buyer_name, kt.buyer_name, cu.name) AS buyer_name, coalesce(l.lot_no, kl.lot_no) AS lot_no,
+                   k.number AS contract_number,
                    CASE WHEN x.lot_id IS NOT NULL THEN nullif(l.caution_centimes, 0) ELSE nullif(t.caution_centimes, 0) END AS rule_centimes
               FROM public.guarantees x
               LEFT JOIN public.tenders t ON t.company_id = x.company_id AND t.id = x.tender_id
               LEFT JOIN public.tender_lots l ON l.company_id = x.company_id AND l.id = x.lot_id
+              LEFT JOIN public.contracts k ON k.company_id = x.company_id AND k.id = x.contract_id
+              LEFT JOIN public.tenders kt ON kt.company_id = k.company_id AND kt.id = k.tender_id
+              LEFT JOIN public.tender_lots kl ON kl.company_id = k.company_id AND cardinality(k.lot_ids) = 1 AND kl.id = k.lot_ids[1]
+              LEFT JOIN public.customers cu ON cu.company_id = k.company_id AND cu.id = k.customer_id
              WHERE x.company_id = app.current_company_id() AND EXISTS (SELECT 1 FROM g)
                AND ($9::uuid IS NULL OR x.tender_id = $9::uuid)
+               AND ($12::uuid IS NULL OR x.contract_id = $12::uuid)
                AND (cardinality($1::text[]) = 0
                     OR ('to_set_up' = ANY ($1::text[]) AND x.status = 'a_constituer')
                     OR ('active' = ANY ($1::text[]) AND x.status = 'active')
@@ -504,7 +514,8 @@ export const TENDERS_ENTRIES = [
                     OR ('released' = ANY ($1::text[]) AND x.status = 'liberee')
                     OR ('called' = ANY ($1::text[]) AND x.status = 'saisie'))
                AND ($3::text IS NULL
-                    OR ($3::text = 'tender' AND strpos(lower(coalesce(t.reference, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'tender' AND (strpos(lower(coalesce(t.reference, kt.reference, '')), lower($4::text)) > 0
+                                                 OR strpos(lower(coalesce(k.number, '')), lower($4::text)) > 0))
                     OR ($3::text = 'bank' AND strpos(lower(coalesce(x.bank, '')), lower($4::text)) > 0))
           ),
           keyed AS (
@@ -529,6 +540,7 @@ export const TENDERS_ENTRIES = [
                     FROM filtered f) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'tenderId', r.tender_id, 'tenderReference', r.tender_reference, 'buyerName', r.buyer_name,
+                           'contractId', r.contract_id, 'contractNumber', r.contract_number,
                            'lotId', r.lot_id, 'lotNo', r.lot_no, 'kind', r.kind, 'form', r.form, 'bank', r.bank, 'reference', r.reference,
                            'amountCentimes', r.amount_centimes, 'ruleCentimes', r.rule_centimes, 'amountReason', r.amount_reason,
                            'issuedOn', r.issued_on, 'expectedReleaseOn', r.expected_release_on, 'releaseAskedOn', r.release_asked_on,
@@ -551,6 +563,7 @@ export const TENDERS_ENTRIES = [
       i.tenderId,
       i.groupKey !== null,
       i.groupKey?.value ?? null,
+      i.contractId,
     ],
     guard: { permission: 'tenders.view' },
     map: pageOf,
@@ -559,8 +572,9 @@ export const TENDERS_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok)
           SELECT (SELECT g.ok FROM g) IS NULL AS checked,
                  (SELECT json_build_object(
-                           'id', x.id, 'tenderId', x.tender_id, 'tenderReference', t.reference, 'buyerName', t.buyer_name,
-                           'lotId', x.lot_id, 'lotNo', l.lot_no, 'kind', x.kind, 'form', x.form, 'bank', x.bank, 'reference', x.reference,
+                           'id', x.id, 'tenderId', x.tender_id, 'tenderReference', coalesce(t.reference, kt.reference),
+                           'buyerName', coalesce(t.buyer_name, kt.buyer_name, cu.name), 'contractId', x.contract_id, 'contractNumber', k.number,
+                           'lotId', x.lot_id, 'lotNo', coalesce(l.lot_no, kl.lot_no), 'kind', x.kind, 'form', x.form, 'bank', x.bank, 'reference', x.reference,
                            'amountCentimes', x.amount_centimes,
                            'ruleCentimes', CASE WHEN x.lot_id IS NOT NULL THEN nullif(l.caution_centimes, 0) ELSE nullif(t.caution_centimes, 0) END,
                            'amountReason', x.amount_reason, 'issuedOn', x.issued_on, 'expectedReleaseOn', x.expected_release_on,
@@ -571,6 +585,10 @@ export const TENDERS_ENTRIES = [
                     FROM public.guarantees x
                     LEFT JOIN public.tenders t ON t.company_id = x.company_id AND t.id = x.tender_id
                     LEFT JOIN public.tender_lots l ON l.company_id = x.company_id AND l.id = x.lot_id
+                    LEFT JOIN public.contracts k ON k.company_id = x.company_id AND k.id = x.contract_id
+                    LEFT JOIN public.tenders kt ON kt.company_id = k.company_id AND kt.id = k.tender_id
+                    LEFT JOIN public.tender_lots kl ON kl.company_id = k.company_id AND cardinality(k.lot_ids) = 1 AND kl.id = k.lot_ids[1]
+                    LEFT JOIN public.customers cu ON cu.company_id = k.company_id AND cu.id = k.customer_id
                    WHERE x.company_id = app.current_company_id() AND x.id = $1::uuid) AS guarantee`,
     params: (i) => [i.guaranteeId],
     guard: { permission: 'tenders.view' },
