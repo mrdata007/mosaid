@@ -60,7 +60,7 @@ export interface SrLineDraft {
   receiptBatchNumber: string | null;
   received: string;
   returned: string;
-  /** received - returned (posted returns and credit notes), as the server says. */
+  /** received - returned (posted returns and credit notes), as the server says; '' on a posted / cancelled return (not shown). */
   max: string;
   qty: string;
   batchId: string | null;
@@ -362,7 +362,7 @@ export function srDraft(r: SupplierReturn | null): SrDraft {
   const own = r.lines.map((l) => ({ receiptLineId: l.receiptLineId, qtyBase: l.qtyBase, batchId: l.batchId }));
   const lines = r.status === 'draft' && r.remaining
     ? srLines(r.remaining, own)
-    : r.lines.map((l) => ({ receiptLineId: l.receiptLineId, itemName: l.itemName, itemId: l.itemId, unitCode: l.unitCode, tracksBatches: l.batchId !== null, receiptBatchId: l.batchId, receiptBatchNumber: l.batchNumber, received: '0', returned: '0', max: l.qtyBase, qty: qtyInput(l.qtyBase), batchId: l.batchId }));
+    : r.lines.map((l) => ({ receiptLineId: l.receiptLineId, itemName: l.itemName, itemId: l.itemId, unitCode: l.unitCode, tracksBatches: l.batchId !== null, receiptBatchId: l.batchId, receiptBatchNumber: l.batchNumber, received: '', returned: '', max: '', qty: qtyInput(l.qtyBase), batchId: l.batchId }));
   return { locationId: r.locationId, note: r.note ?? '', lines };
 }
 
@@ -514,9 +514,9 @@ export const RETOUR_FOURNISSEUR_FORM: FormDef<SupplierReturn, SrDraft, SrLineDra
     columns: [
       { id: 'product', labelKey: k('lines.product'), widget: 'char', get: (l) => l.itemName, readOnlyFor: () => true },
       { id: 'lot', labelKey: k('lines.lot'), widget: 'selection', width: 190, get: (l) => l.batchId, set: (l, v) => ({ ...l, batchId: (v as string | null) ?? l.receiptBatchId }), useLineOptions: (l) => (l.tracksBatches ? [{ value: l.batchId ?? '', label: l.receiptBatchNumber ?? '' }] : []), readOnlyFor: (l) => !l.tracksBatches },
-      { id: 'received', labelKey: k('lines.received'), widget: 'number', width: 90, get: (l) => qtyInput(l.received), readOnlyFor: () => true },
-      { id: 'returned', labelKey: k('lines.returned'), widget: 'number', width: 110, get: (l) => qtyInput(l.returned), readOnlyFor: () => true },
-      { id: 'max', labelKey: k('lines.max'), widget: 'number', width: 90, get: (l) => qtyInput(l.max), readOnlyFor: () => true },
+      { id: 'received', labelKey: k('lines.received'), widget: 'number', width: 90, get: (l) => (l.received ? qtyInput(l.received) : ''), readOnlyFor: () => true },
+      { id: 'returned', labelKey: k('lines.returned'), widget: 'number', width: 110, get: (l) => (l.returned ? qtyInput(l.returned) : ''), readOnlyFor: () => true },
+      { id: 'max', labelKey: k('lines.max'), widget: 'number', width: 90, get: (l) => (l.max ? qtyInput(l.max) : ''), readOnlyFor: () => true },
       { id: 'qty', labelKey: k('lines.qty'), widget: 'number', width: 110, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
       { id: 'unit', labelKey: k('lines.unit'), widget: 'char', width: 80, get: (l) => l.unitCode, readOnlyFor: () => true },
     ],
