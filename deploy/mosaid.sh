@@ -184,6 +184,7 @@ case "$cmd" in
   staff) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
   send-notifications) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-notifications.ts "$@" ;;
   create-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/create-company.ts "$@" ;;
+  seed-trade) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/seed-trades/index.ts "$@" ;;
   clone-company|delete-test-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/clone-company.ts "$cmd" "$@" ;;
   issue-credentials) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/issue-credentials.ts "$@" ;;
   alert) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/alert.sh "${*:-Mosaid alert}" ;;
