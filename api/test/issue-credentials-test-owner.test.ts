@@ -44,7 +44,7 @@ afterAll(async () => {
 });
 
 describe('issue-credentials --new-test-owner', () => {
-  it('seeded test company with credential-less members: dry run, then one new owner with a +2126000xxxxxx phone and a sheet', async () => {
+  it('seeded test company with credential-less members: dry run, then one new owner with a +999 identifier and a sheet', async () => {
     const before = await members(seeded);
     expect(before).toBeGreaterThan(0);
     const args = ['--company', seeded.companyId, '--new-test-owner', 'Opérateur essai'];
@@ -54,7 +54,7 @@ describe('issue-credentials --new-test-owner', () => {
     expect(await members(seeded)).toBe(before + 1);
     const c = await creds(seeded);
     expect(c).toHaveLength(1);
-    expect(c[0]!.phone_e164).toMatch(/^\+2126000\d{6}$/);
+    expect(c[0]!.phone_e164).toMatch(/^\+999\d{12}$/);
     expect(lines.join('\n')).toContain('Test owner');
     // the new owner now holds credentials: a second one is refused
     expect(await runIssueCredentials([...args, '--confirm'], cli())).toBe(1);

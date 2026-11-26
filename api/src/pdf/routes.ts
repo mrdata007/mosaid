@@ -342,8 +342,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
           { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 },
           { allowWriteWhenReadOnly: true },
         )) as { companyId: string },
-      // invalid_event = the other request registered this same fixed PDF first: the blob is theirs now.
-      (e) => mapDbError(e)?.code === 'invalid_event');
+      // A fixed id's blob is never removed: its bytes are the same for every request (id fixed by the
+      // content), and another request may have registered a row on it meanwhile (review #58). An orphan is harmless.
+      () => fixed);
     } catch (e) {
       await staged.discard();
       // Two people asking at once: the other one registered the same PDF first (0048: another

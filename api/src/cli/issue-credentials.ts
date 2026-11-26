@@ -92,7 +92,6 @@ export async function runIssueCredentials(argv: readonly string[], deps: CliDeps
         `SELECT count(*)::text AS n, count(c.user_id)::text AS with_credentials
            FROM public.memberships m LEFT JOIN auth.credentials c ON c.user_id = m.user_id
           WHERE m.company_id=$1`, [companyId]);
-      const hasMembers = Number(members[0]?.n ?? 0) > 0;
       if (Number(members[0]?.with_credentials ?? 0) > 0) {
         throw new Error('first test owner requires a registered test company where no member has credentials yet');
       }
@@ -101,16 +100,13 @@ export async function runIssueCredentials(argv: readonly string[], deps: CliDeps
         out('First test owner for ' + company.name + ': ' + name + '. Run with --confirm to issue a sheet.');
         return 2;
       }
-      // Empty company: an unassigned +999 sign-in identifier. A company with credential-less members:
-      // a fake number in the +2126000xxxxxx range (the seeds' fictitious namespace), checked free.
-      // Never reuse an existing login.
-      let phone = '+999' + String(randomInt(1_000_000_000_000)).padStart(12, '0');
-      if (hasMembers) {
-        for (let i = 0; ; i++) {
-          phone = '+2126000' + String(randomInt(1_000_000)).padStart(6, '0');
-          if (!(await db.query('SELECT FROM auth.credentials WHERE phone_e164=$1', [phone])).length) break;
-          if (i >= 50) throw new Error('no free test phone number');
-        }
+      // An unassigned +999 sign-in identifier, never a number a real person could own (review #58),
+      // checked free. Never reuse an existing login.
+      let phone = '';
+      for (let i = 0; ; i++) {
+        phone = '+999' + String(randomInt(1_000_000_000_000)).padStart(12, '0');
+        if (!(await db.query('SELECT FROM auth.credentials WHERE phone_e164=$1', [phone])).length) break;
+        if (i >= 50) throw new Error('no free test phone number');
       }
       const [user] = await db.query<{ id: string }>('INSERT INTO public.users(display_name) VALUES ($1) RETURNING id', [name]);
       await db.query(`INSERT INTO public.memberships(company_id, user_id, role_id)
