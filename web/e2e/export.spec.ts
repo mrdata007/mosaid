@@ -1,5 +1,5 @@
 import { expect, test } from './settled';
-import { mockApi } from './mock-api';
+import { mockApi, signedIn } from './mock-api';
 
 for (const lang of ['fr', 'ar'] as const) {
   test(`filtered invoices and aged balance downloads (${lang})`, async ({ page }, info) => {
@@ -50,3 +50,21 @@ for (const lang of ['fr', 'ar'] as const) {
     expect(bodies[1]).toMatchObject({ report: 'aged_customers', params: { asOf: null }, lang, format: 'pdf' });
   });
 }
+
+// The shared mock API (no test route): the accountant file asks for the PIN, then downloads.
+test('accountant workbook through the shared export fixtures: PIN first, then the file', async ({ page }, info) => {
+  await page.setViewportSize({ width: info.project.name === 'phone' ? 375 : 1440, height: 900 });
+  const seen = await mockApi(page, {
+    permissions: ['sales.view', 'partners.view', 'payments.view', 'supplier_payments.view', 'purchases.view', 'expenses.view', 'vat.view'],
+    routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
+  });
+  await page.goto('/a/comptabilite/rapport-taxes?lang=fr');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Télécharger le dossier', exact: true }).click();
+  await page.getByLabel(/^Code PIN/).fill('482913');
+  await page.getByRole('button', { name: 'Valider' }).click();
+  expect((await download).suggestedFilename()).toBe('mosaid-accountant-2026-11-25.xlsx');
+  const calls = seen.filter((r) => r.path === '/v1/export/accountant');
+  expect(calls).toHaveLength(2);
+  expect(calls[1]!.body).toMatchObject({ lang: 'fr', from: expect.any(String), to: expect.any(String) });
+});
