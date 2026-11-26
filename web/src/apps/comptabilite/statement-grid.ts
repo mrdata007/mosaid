@@ -9,7 +9,7 @@
 import { parseCsv, parseMoney } from '@erp/contract';
 
 export type StatementRow = [date: string, label: string, amount: string, balance: string | null];
-export type GridIssueKind = 'columns' | 'date' | 'label' | 'amount' | 'zero' | 'balance';
+export type GridIssueKind = 'columns' | 'date' | 'label' | 'amount' | 'zero' | 'balance' | 'separator';
 export interface GridIssue {
   /** Line of the text box (1 = first line). */
   line: number;
@@ -41,10 +41,18 @@ export function statementAmount(text: string): number | null {
   return parsed.ok ? parsed.centimes : null;
 }
 
+/** First cell of a pasted header line: "Date", "Date opération", "Date de valeur", "Jour", "التاريخ". */
+const HEADER_DATE = /^(date|jour|التاريخ|تاريخ)(\s|$)/i;
+
 /** The text box -> rows for bank_statements.grid, or the faults line by line (never both). */
 export function parseStatementGrid(text: string): { rows: StatementRow[]; issues: GridIssue[] } {
   // ';' is the documented separator: when one is typed, it wins over the comma of "200,00"
   const sepLine = /^\s*sep=/i.test(text);
+  // PR #63 review: a comma-separated paste is refused (its "200,00" would split into two columns); ask for ';'
+  if (!sepLine && !text.includes(';') && !text.includes('\t') && text.includes(',')) {
+    const at = text.split(/\r?\n/).findIndex((l) => l.trim() !== '');
+    return { rows: [], issues: [{ line: at < 0 ? 1 : at + 1, kind: 'separator', value: ',' }] };
+  }
   const records = parseCsv(!sepLine && text.includes(';') ? 'sep=;\n' + text : text);
   const first = sepLine ? 2 : 1;
   const rows: StatementRow[] = [];
@@ -55,8 +63,9 @@ export function parseStatementGrid(text: string): { rows: StatementRow[]; issues
     const cells = raw.map((c) => c.trim());
     while (cells.length > 0 && cells[cells.length - 1] === '') cells.pop();
     if (cells.length === 0) return;
-    // a header line ("Date ; Libellé ; Montant ; Solde") pasted with the rows is skipped
-    if (!seenData && statementDate(cells[0] ?? '') === null && statementAmount(cells[2] ?? '') === null && !/\d/.test(cells[0] ?? '')) return;
+    // a header line ("Date ; Libellé ; Montant ; Solde") pasted with the rows is skipped; any other unreadable first
+    // line is named like the others (PR #63 review: never dropped silently)
+    if (!seenData && HEADER_DATE.test(cells[0] ?? '') && statementAmount(cells[2] ?? '') === null) return;
     seenData = true;
     if (cells.length < 3 || cells.length > 4) {
       issues.push({ line, kind: 'columns', value: String(cells.length) });

@@ -65,6 +65,16 @@ describe('parseStatementGrid', () => {
     expect(parseStatementGrid('2026-11-02\tVirement\t1500,00').rows).toEqual([['2026-11-02', 'Virement', '150000', null]]);
   });
 
+  it('PR #63 review: a comma-separated paste is refused with its line; a garbage first line is named, not skipped', () => {
+    expect(parseStatementGrid('\n2026-11-26, Virement, 200.00')).toEqual({ rows: [], issues: [{ line: 2, kind: 'separator', value: ',' }] });
+    expect(parseStatementGrid('xx ; yy ; zz\n2026-11-26 ; Virement ; 200,00').issues).toEqual([
+      { line: 1, kind: 'date', value: 'xx' },
+      { line: 1, kind: 'amount', value: 'zz' },
+    ]);
+    // a real header line is still skipped
+    expect(parseStatementGrid('Date opération ; Libellé ; Montant\n2026-11-26 ; Virement ; 200,00').rows).toEqual([['2026-11-26', 'Virement', '20000', null]]);
+  });
+
   it('names each fault with its line; nothing is sent while one remains', () => {
     const text = ['2026-11-01 ; Ok ; 10,00', '2026-13-01 ; Mauvaise date ; 10,00', '2026-11-03 ;  ; 10,00', '2026-11-04 ; Montant ; 1,500', '2026-11-05 ; Zéro ; 0,00', '2026-11-06 ; Trop ; 1 ; 2 ; 3', '2026-11-07 ; Solde ; 5,00 ; abc'].join('\n');
     expect(parseStatementGrid(text)).toEqual({

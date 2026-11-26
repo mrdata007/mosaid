@@ -971,7 +971,8 @@
       "label": "Ligne {{line}} : le libellé est vide (ou dépasse 2 000 caractères).",
       "amount": "Ligne {{line}} : montant « {{value}} » illisible. Écrivez 200.00, +200.00, 200,00 ou -1 500,00 (sans ambiguïté : pas « 1,500 »).",
       "zero": "Ligne {{line}} : un montant de 0 n’est pas une opération bancaire.",
-      "balance": "Ligne {{line}} : solde « {{value}} » illisible. Laissez la colonne vide ou écrivez 125000,00."
+      "balance": "Ligne {{line}} : solde « {{value}} » illisible. Laissez la colonne vide ou écrivez 125000,00.",
+      "separator": "Ligne {{line}} : séparez les colonnes par un point-virgule (;), pas par une virgule : la virgule sert aux centimes (200,00)."
     }
   },
   "bankAccounts": {
