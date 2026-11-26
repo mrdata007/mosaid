@@ -5,11 +5,69 @@
 -- then "Créer une facture": the bill took all 15 (2 700,00 DH HT). app._po_bill_lines (0564) counted a receipt
 -- line's received quantity from its stock movement only.
 --
--- Restated from 0564 with one change: the received quantity of a receipt line is its movement minus
--- app._receipt_line_returned(line, NULL) (0592: posted supplier returns + confirmed credit notes that moved the
--- stock out themselves). So 15 received - 2 returned - 0 billed -> 13 billed. A return made AFTER the bill
--- (billed 15, returned 2) leaves 15 - 2 - 15 < 0: nothing more to bill (the supplier's credit note settles it).
--- Amounts keep the 0248 / 0249 cumulative rule on the new total quantity. Nothing else changes.
+-- Restated from 0564. Left to bill on a receipt line (PR #63 review S2):
+--   (received - returned) - (billed - credited back), floored at 0, where
+--   returned  = app._receipt_line_returned(line, NULL) (0592: posted supplier returns + confirmed credit notes
+--               that moved the stock out themselves),
+--   credited  = app._receipt_line_credited(line) (below): the returned quantity of CONFIRMED supplier credit notes
+--               attributed to that receipt line (through their supplier return line, else through the corrected
+--               bill line, the 0592 attribution).
+-- Cases: receive 15, return 2, bill -> 13. Bill 15, then return 2 (with or without its credit note) -> 0.
+-- Receive 15, bill 10 confirmed, a credit note returns 2 of those 10 -> (15 - 2) - (10 - 2) = 5.
+-- Amounts keep the 0248 / 0249 cumulative rule on the GROSS billed quantity (the credit note carries its own
+-- amounts): the last bill of a line takes what is left of the order line's total, as before.
+-- app.receipt_line_backs(line) (granted, purchases.view) gives returned / credited to the purchase order reads, so
+-- "à facturer" and "Créer une facture" follow the same rule (PR #63 review S1).
+-- (Edited in place before merge, PR #63 review: 0676 was never on main.)
+
+-- Base quantity of a receipt line credited back by confirmed supplier credit notes (their return_qty).
+CREATE FUNCTION app._receipt_line_credited(p_receipt_line_id uuid) RETURNS numeric
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT (
+      -- linked to a supplier return of this receipt line
+      coalesce((SELECT sum(app.to_base_qty(cl.item_id, cl.unit_id, cl.return_qty))
+                  FROM public.supplier_invoice_lines cl
+                  JOIN public.supplier_invoices cn ON cn.company_id = cl.company_id AND cn.id = cl.supplier_invoice_id
+                  JOIN public.supplier_return_lines srl ON srl.company_id = cl.company_id AND srl.id = cl.supplier_return_line_id
+                 WHERE cl.company_id = app.current_company_id() AND cn.kind = 'credit_note' AND cn.status = 'confirmed'
+                   AND cl.return_qty IS NOT NULL AND cl.unit_id IS NOT NULL AND srl.receipt_line_id = p_receipt_line_id), 0)
+      -- not linked to a return: through the corrected bill line (explicit, else the 0316 rule; ambiguous -> none)
+      + coalesce((SELECT sum(app.to_base_qty(cl.item_id, cl.unit_id, cl.return_qty))
+                    FROM public.supplier_invoice_lines cl
+                    JOIN public.supplier_invoices cn ON cn.company_id = cl.company_id AND cn.id = cl.supplier_invoice_id
+                    JOIN public.supplier_invoice_lines ol
+                      ON ol.company_id = cl.company_id
+                     AND ol.id = coalesce(cl.original_line_id, app._sr_original_line(cn.corrects_id, cl.id))
+                   WHERE cl.company_id = app.current_company_id() AND cn.kind = 'credit_note' AND cn.status = 'confirmed'
+                     AND cl.return_qty IS NOT NULL AND cl.unit_id IS NOT NULL AND cl.supplier_return_line_id IS NULL
+                     AND ol.receipt_line_id = p_receipt_line_id
+                     AND cn.corrects_id IN (SELECT x.supplier_invoice_id FROM public.supplier_invoice_lines x
+                                             WHERE x.company_id = app.current_company_id() AND x.receipt_line_id = p_receipt_line_id)), 0)
+    )::numeric(14,3)
+  $$;
+ALTER FUNCTION app._receipt_line_credited(uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._receipt_line_credited(uuid) FROM PUBLIC;
+
+-- For the purchase order reads (registry/purchasing.ts): returned / credited of one receipt line of the caller's
+-- company. purchases.view (the reads' own right); quantities only.
+CREATE FUNCTION app.receipt_line_backs(p_receipt_line_id uuid, OUT returned numeric, OUT credited numeric)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF NOT app.has_permission('purchases.view') THEN
+      returned := 0; credited := 0;
+      RETURN;
+    END IF;
+    returned := app._receipt_line_returned(p_receipt_line_id, NULL);
+    credited := app._receipt_line_credited(p_receipt_line_id);
+  END
+  $$;
+ALTER FUNCTION app.receipt_line_backs(uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.receipt_line_backs(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.receipt_line_backs(uuid) TO app_user;
 
 CREATE OR REPLACE FUNCTION app._po_bill_lines(p_po_id uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE
@@ -48,9 +106,9 @@ CREATE OR REPLACE FUNCTION app._po_bill_lines(p_po_id uuid) RETURNS jsonb
        WHERE l.company_id = c AND l.purchase_order_id = p_po_id
        ORDER BY l.position
     LOOP
-      SELECT coalesce(array_agg(x.id ORDER BY x.receipt_date, x.number, x.position, x.id) FILTER (WHERE x.received - x.billed > 0), '{}'),
-             coalesce(array_agg(x.received - x.billed ORDER BY x.receipt_date, x.number, x.position, x.id) FILTER (WHERE x.received - x.billed > 0), '{}'),
-             coalesce(sum(x.received - x.billed) FILTER (WHERE x.received - x.billed > 0), 0),
+      SELECT coalesce(array_agg(x.id ORDER BY x.receipt_date, x.number, x.position, x.id) FILTER (WHERE x.received - (x.billed - x.credited) > 0), '{}'),
+             coalesce(array_agg(x.received - (x.billed - x.credited) ORDER BY x.receipt_date, x.number, x.position, x.id) FILTER (WHERE x.received - (x.billed - x.credited) > 0), '{}'),
+             coalesce(sum(x.received - (x.billed - x.credited)) FILTER (WHERE x.received - (x.billed - x.credited) > 0), 0),
              coalesce(sum(x.billed), 0),
              coalesce(sum(x.billed_ttc), 0)::bigint,
              coalesce(sum(x.billed_vat), 0)::bigint
@@ -59,6 +117,7 @@ CREATE OR REPLACE FUNCTION app._po_bill_lines(p_po_id uuid) RETURNS jsonb
           -- STK-04.3: what was received and NOT sent back (posted supplier returns, stock-moving credit notes)
           SELECT rl.id, rc.receipt_date, rc.number, rl.position, m.qty_base - app._receipt_line_returned(rl.id, NULL) AS received,
                  coalesce(b.qty, 0) AS billed,
+                 app._receipt_line_credited(rl.id) AS credited,
                  coalesce(b.ttc, 0) AS billed_ttc,
                  coalesce(b.vat, 0) AS billed_vat
             FROM public.receipt_lines rl

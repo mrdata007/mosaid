@@ -715,3 +715,26 @@ describe('0676: bill from an order minus posted supplier returns', () => {
     expect(got).toEqual([{ qty: '13.000', t: '280800', v: '46800' }]);
   });
 });
+
+// PR #63 review S2: left to bill = (received - returned) - (billed - credited back).
+describe('0676: a credit note that returns goods already billed', () => {
+  it('receive 10, bill 10 (confirmed), receive 5, a credit note returns 2 of the 10 -> the next bill takes 5', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 15, 18_000)]);
+    await send(L, po);
+    const [pl] = await poLineIds(po);
+    await receive(L, po, pl!, L.cat.wood, 10);
+    const b1 = await billFromPo(L, po, { supplier_ref: 'FA-S2', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [b1]));
+    await receive(L, po, pl!, L.cat.wood, 5);
+    // the supplier's credit note: 2 pieces of the first bill go back (stock moved out by the note itself)
+    const cn = await v<string>(L.as('achats'), `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'credit_note')::text AS v`, [
+      randomUUID(),
+      JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'AV-S2', invoice_date: '2026-01-16', total_centimes: 43_200, vat_centimes: 7_200, corrects_id: b1 }),
+      JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, line_total_centimes: 43_200, vat_centimes: 7_200, vat_rate_bp: 2000, return_qty: 2 }]),
+    ]);
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [cn]));
+    const b2 = await billFromPo(L, po);
+    const got = await t.asAdmin((q) => q<{ qty: string }>('SELECT qty::text AS qty FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [b2]));
+    expect(got.map((r) => r.qty)).toEqual(['5.000']);
+  });
+});
