@@ -489,11 +489,18 @@ describe('the access sheet: once, 7 days, must_setup, the set-up (T3, T4, T5)', 
     expect(await sql('SELECT 1 FROM auth.sessions WHERE user_id = $1', [p.id])).toEqual([]);
   });
 
-  it('a person who already has a PIN gets no PIN right from a sheet (he types his code)', async () => {
+  it('BUG-001 (retest 2026-11-26): a new sheet for a person who already has a PIN clears it, so he chooses his own PIN at first sign-in', async () => {
     const p = await person(A, 'worker', { pin: true });
+    await sql(`UPDATE auth.credentials SET failed_count = 3, lock_count = 1, locked_at = now(), locked_until = now() + interval '1 hour' WHERE user_id = $1`, [p.id]);
+    expect((await sql<{ pin_hash: string | null }>('SELECT pin_hash FROM auth.credentials WHERE user_id = $1', [p.id]))[0]!.pin_hash).not.toBeNull();
     await sheet(p);
+    expect(await sql('SELECT pin_hash, pin_salt, pin_set_at, failed_count, lock_count, locked_at, locked_until FROM auth.credentials WHERE user_id = $1', [p.id])).toEqual([
+      { pin_hash: null, pin_salt: null, pin_set_at: null, failed_count: 0, lock_count: 0, locked_at: null, locked_until: null },
+    ]);
     const r = await tryLogin(p.phone, true);
-    expect((await device(r.secret))?.may_set_pin).toBe(false);
+    expect(r.finish?.next_step).toBe('setup');
+    // the PIN right of a first sign-in (before the fix: false, so he was asked for the old code)
+    expect((await device(r.secret))?.may_set_pin).toBe(true);
   });
 
   it('day 8: refused and counted; a new sheet works; a new sheet kills the old one and the old set-up browser', async () => {

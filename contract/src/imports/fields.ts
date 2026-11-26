@@ -54,6 +54,8 @@ export interface ImportFieldDef extends HeaderSpec {
 export interface ImportTargetMeta {
   key: string;
   labelFr: string;
+  /** The title in Arabic (ar-texts.ts, added by withArabic). */
+  labelAr?: string;
   /** A construction-pack target (contract/src/ops/pack.ts CONSTRUCTION_PACK_IMPORT_TARGETS). */
   pack: boolean;
   /** Data lines per file (5 000; 1 000 opening invoices; 500 tender lines). */

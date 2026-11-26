@@ -467,6 +467,11 @@
       "minQty": "Stock minimum",
       "tracksBatches": "Suivi par lots"
     },
+    "types": {
+      "stockable": "Stockable",
+      "service": "Service",
+      "consumable": "Consommable"
+    },
     "costPer": "par {{unit}}",
     "policy": {
       "order": "Quantités commandées",

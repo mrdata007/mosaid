@@ -7,6 +7,7 @@ import { IMPORT_TARGET_METAS, importsCancel, importsList, type OpOutput } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { i18n } from '../../i18n';
 import { useApiClient, useOp } from '../../api/query';
 import { Dialog } from '../dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../states/states';
@@ -28,8 +29,10 @@ export function countsText(job: Pick<Job, 'status' | 'counts'>): string {
 
 /** "Clients", "Factures clients impayées d'ouverture"…: the target's French name (its key if unknown). */
 export function targetLabel(key: string): string {
-  const metas = IMPORT_TARGET_METAS as Readonly<Record<string, { labelFr: string } | undefined>>;
-  return Object.prototype.hasOwnProperty.call(metas, key) ? (metas[key]?.labelFr ?? key) : key;
+  const metas = IMPORT_TARGET_METAS as Readonly<Record<string, { labelFr: string; labelAr?: string } | undefined>>;
+  if (!Object.prototype.hasOwnProperty.call(metas, key)) return key;
+  const m = metas[key];
+  return (i18n.language === 'ar' && m?.labelAr ? m.labelAr : m?.labelFr) ?? key;
 }
 
 export function ImportHistory({ onOpen }: { onOpen: (jobId: string) => void }) {

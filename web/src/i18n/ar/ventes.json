@@ -467,6 +467,11 @@
       "minQty": "الحد الأدنى للمخزون",
       "tracksBatches": "التتبع حسب الدفعات"
     },
+    "types": {
+      "stockable": "قابل للتخزين",
+      "service": "خدمة",
+      "consumable": "مستهلك"
+    },
     "costPer": "لكل {{unit}}",
     "policy": {
       "order": "الكميات المطلوبة",

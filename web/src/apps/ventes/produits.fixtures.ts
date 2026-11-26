@@ -84,7 +84,8 @@ export function productsServer(all = demoProducts()): { entries: FixtureEntry[];
     fixture(stockItems, (q) => answerProducts(products, q)),
     fixture(itemsGet, ({ itemId }) => {
       const item = products.find((p) => p.id === itemId);
-      return item ? { ...item, movesIn: null, movesOut: null, qtySold: null } : null;
+      // items.get also carries the catalogue cost / category / type (costs.view shows the cost; the form hides it otherwise)
+      return item ? { ...item, costCentimes: item.unitCostCentimes === null ? 34759 : 12345, category: 'Ameublement', itemType: 'consumable' as const, movesIn: null, movesOut: null, qtySold: null } : null;
     }),
     fixture(itemsList, () =>
       products.map((p) => ({ id: p.id, code: p.code, name: p.name, photoPath: p.photoPath, baseUnitId: p.unitId, minQtyBase: p.minQtyBase, tracksBatches: p.tracksBatches, active: p.active, qtyBase: p.qtyBase, salePriceCentimes: p.salePriceCentimes, saleVatRateBp: p.saleVatRateBp, invoicePolicy: p.invoicePolicy })),

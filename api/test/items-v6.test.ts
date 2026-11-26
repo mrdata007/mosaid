@@ -70,6 +70,9 @@ type Item = {
   movesIn: number | null;
   movesOut: number | null;
   qtySold: string | null;
+  costCentimes?: number | null;
+  category?: string | null;
+  itemType?: string | null;
 };
 const get = (c: InvoicingCo, role: Role, itemId: string) => data<Item | null>('items.get', tok(c, role), { itemId });
 
@@ -135,8 +138,23 @@ describe('items.get', () => {
     expect([g!.movesIn, g!.movesOut]).toEqual([m[0]!.i, m[0]!.o]);
     // Same row as stock.items (items.get only adds the three counts).
     const page = await data<{ rows: Item[] }>('stock.items', tok(L, 'owner'), { search: { field: 'code', text: 'WOOD' } });
-    const { movesIn: _i, movesOut: _o, qtySold: _s, ...row } = g!;
+    const { movesIn: _i, movesOut: _o, qtySold: _s, costCentimes: _c, category: _g, itemType: _t, ...row } = g!;
     expect(page.rows[0]).toEqual(row);
+  });
+
+  it('BUG-002: costCentimes (costs.view only), category and itemType come back, as items.list sends them', async () => {
+    await sql(`UPDATE items SET category = 'Ameublement', item_type = 'consumable' WHERE id = $1`, [L.cat.screw]);
+    await sql(`INSERT INTO item_catalog_costs (company_id, item_id, cost_centimes) VALUES ($1, $2, 34759) ON CONFLICT (company_id, item_id) DO UPDATE SET cost_centimes = 34759`, [L.co.companyId, L.cat.screw]);
+    const pick = (g: Item | null) => [g!.costCentimes, g!.category, g!.itemType];
+    // The screw has no stock, so the server unit cost (CMUP) is null: the catalogue cost is the only cost it has.
+    expect((await get(L, 'owner', L.cat.screw))!.unitCostCentimes).toBeNull();
+    expect(pick(await get(L, 'owner', L.cat.screw))).toEqual([34759, 'Ameublement', 'consumable']);
+    expect(pick(await get(L, 'finance', L.cat.screw))).toEqual([34759, 'Ameublement', 'consumable']);
+    // ventes holds no costs.view: no cost, but category and type are plain catalogue facts
+    expect(pick(await get(L, 'ventes', L.cat.screw))).toEqual([null, 'Ameublement', 'consumable']);
+    // the same values items.list gives the owner
+    const list = await data<{ id: string; costCentimes: number | null; category: string | null; itemType: string | null }[]>('items.list', tok(L, 'owner'));
+    expect(list.find((x) => x.id === L.cat.screw)).toMatchObject({ costCentimes: 34759, category: 'Ameublement', itemType: 'consumable' });
   });
 
   it('qtySold is in the base unit: 2 boxes of 100 -> 200; nothing sold -> 0.000; no stock -> unit cost null', async () => {

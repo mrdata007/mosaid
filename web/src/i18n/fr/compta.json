@@ -540,6 +540,7 @@
       "already_decided": "C'est déjà fait : la page montre l'état actuel.",
       "not_found": "Document introuvable.",
       "cash_default_required": "Plusieurs caisses sont actives. Demandez au propriétaire de définir la caisse par défaut dans Comptabilité.",
+      "insufficient_cash": "La caisse ne contient pas assez d'espèces pour ce paiement.",
       "invalid_amount": "Montant refusé.",
       "other": "Réponse inattendue du serveur. Réessayez (rien ne sera enregistré deux fois) ou rechargez pour vérifier.",
       "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs.",
