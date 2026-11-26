@@ -162,7 +162,7 @@ export const PARTNERS_ENTRIES = [
                    WHEN 'guarantee' THEN concat_ws(' — ', coalesce(gt.reference, gk.number), c.snapshot ->> 'bank')
                    WHEN 'company_qualification' THEN concat_ws(' — ', c.snapshot ->> 'qualification_label', c.snapshot ->> 'certificate_no')
                    WHEN 'contract_terms' THEN concat_ws(' — ', c.snapshot ->> 'number', c.snapshot ->> 'object')
-                   WHEN 'decompte_approved' THEN concat_ws(' — ', dk.number, 'n° ' || (c.snapshot ->> 'number'))
+                   WHEN 'decompte_approved' THEN dk.number || ' — n° ' || (c.snapshot ->> 'number')
                    WHEN 'invoice' THEN ic.name
                  END, 160), '') AS subject_label,
                  CASE WHEN w.subject_type = 'supplier_invoice' THEN json_build_object(

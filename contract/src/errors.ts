@@ -227,6 +227,8 @@ export const DB_CODES = [
   'too_many',
   // 0130-0133: a contract term is empty (request a terms check, create / propose a décompte, invoice) (409)
   'terms_incomplete',
+  // 0663: a non-zero price revision on a décompte of a contract with no "TVA de la révision" (409)
+  'revision_rate_missing',
   // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
   'not_ready',
   'totals_mismatch',

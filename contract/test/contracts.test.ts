@@ -76,7 +76,7 @@ describe('contracts ops', () => {
       penaltyDaysOurs: 0, buyerApprovedOn: null, buyerNetCumCentimes: null, buyerDocumentId: null, invoiceId: null, rev: 2, checkState: 'none', checkRedo: false,
       lines: [{ priceLineId: id, priceNo: '1', designation: 'Terrassement', unit: 'm3', unitPriceCentimes: 5000, vatRateBp: 2000, qtyCumOurs: 400, qtyCumBuyer: null, htOurs: 2_000_000, htBuyer: null, gap: false }],
       adjustments: [{ id: null, code: 'retenue_garantie', label: 'Retenue de garantie', sign: -1, basis: 'rule', amountCumOurs: 960_000, amountCumBuyer: null, gap: false }],
-      ours: side, buyer: null, retenueCapReached: false, penaltyCapReached: false, buyerNetMatches: null, termsComplete: true, canEdit: false, canPost: false,
+      ours: side, buyer: null, retenueCapReached: false, penaltyCapReached: false, buyerNetMatches: null, termsComplete: true, canEdit: false, canManage: true, canPost: false,
     };
     expect(decomptesGet.output.safeParse(d).success).toBe(true);
     expect(decomptesGet.output.safeParse({ ...d, buyer: side, buyerNetMatches: true }).success).toBe(true);
