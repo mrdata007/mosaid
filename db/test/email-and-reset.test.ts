@@ -560,7 +560,7 @@ describe('REVIEW STOP 3 fixes', () => {
     await setMail(holder, held);
     const p = await person(A, 'worker', 'Nouveau Setup');
     const secret = await setupBrowser(p);
-    expect(await finishSetup(secret, held)).toEqual([{ needs_pin: false }]);
+    expect(await finishSetup(secret, held)).toEqual([{ needs_pin: true }]); // a re-issued sheet clears his PIN (0625): he chooses a new one
     expect(await creds(p.id)).toMatchObject({ email: null, email_claim: held, pw_temporary: false });
     // The holder's row is not touched (never an e-mail on another person's row).
     expect(await creds(holder.id)).toMatchObject({ email: held, verified: false, email_claim: null });
@@ -571,7 +571,7 @@ describe('REVIEW STOP 3 fixes', () => {
     expect(await creds(q.id)).toMatchObject({ email: null, email_claim: null, pw_temporary: true });
     // A free address: his e-mail as before (claim cleared).
     const free = newMail('libre');
-    expect(await finishSetup(s2, free)).toEqual([{ needs_pin: false }]);
+    expect(await finishSetup(s2, free)).toEqual([{ needs_pin: true }]);
     expect(await creds(q.id)).toMatchObject({ email: free, email_claim: null });
   });
 

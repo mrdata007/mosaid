@@ -476,6 +476,14 @@ describe('screens', () => {
     expect(screen.getByRole('textbox', { name: 'Limite propre Nadia Bureau' })).toBeInTheDocument();
   });
 
+  it('BUG-008: built-in roles show their French name, never the raw key', async () => {
+    renderAt('/a/ventes/limites-remise', ADMIN);
+    expect(await screen.findByRole('textbox', { name: 'Remise max. Vérification' })).toBeInTheDocument();
+    const roles = screen.getByRole('table', { name: 'Rôles' });
+    expect(within(roles).getByText('Vérification')).toBeInTheDocument();
+    expect(within(roles).queryByText('checker')).toBeNull();
+  });
+
   it('customer form: tab Ventes & Achats shows the list and the customer prices; set the list', async () => {
     const { user, calls } = renderAt(`/a/ventes/clients/${DEMO_CUSTOMERS[1]!.id}`, ADMIN);
     await user.click(await screen.findByRole('tab', { name: 'Ventes & achats' }));

@@ -518,6 +518,12 @@ describe('downloads, logs, purge', () => {
     const rep = await app.inject({ method: 'GET', url: `/v1/imports/${id}/report`, headers: bearer(owner) });
     expect(rep.statusCode).toBe(200);
     expect(String(rep.headers['content-disposition'])).toMatch(/^attachment; filename="lignes-refusees-clients\.xlsx"/);
+    // BUG-006: on an Arabic screen (?lang=ar) the file name is Arabic too
+    const repAr = await app.inject({ method: 'GET', url: `/v1/imports/${id}/report?lang=ar`, headers: bearer(owner) });
+    expect(repAr.statusCode).toBe(200);
+    const dispositionAr = String(repAr.headers['content-disposition']);
+    expect(dispositionAr).not.toContain('lignes-refusees');
+    expect(decodeURIComponent(dispositionAr.split("filename*=UTF-8''")[1]!)).toBe('الأسطر-المرفوضة-clients.xlsx');
     expect(rep.headers['cache-control']).toBe('no-store');
     expect(rep.headers['content-security-policy']).toBe("sandbox; default-src 'none'");
     // BUG-3: the author's own refused line, as he typed it (CIN included), to fix and send again; the

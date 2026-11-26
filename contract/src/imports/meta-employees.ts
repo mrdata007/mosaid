@@ -3,9 +3,10 @@
 // CIN and N° CNSS are personal (`pii`): masked in every preview, message and report, never logged.
 // The pay columns are offered only to a caller holding wages.edit (`needs`); the engine refuses a
 // mapping that forces them (403 forbidden_role).
+import { withArabic } from './ar-texts.js';
 import type { ImportTargetMeta } from './fields.js';
 
-export const EMPLOYEES_IMPORT_META: ImportTargetMeta = {
+export const EMPLOYEES_IMPORT_META: ImportTargetMeta = withArabic({
   key: 'employees',
   labelFr: 'Employés et journaliers',
   pack: false,
@@ -101,4 +102,4 @@ export const EMPLOYEES_IMPORT_META: ImportTargetMeta = {
       needs: ['wages.edit'],
     },
   ],
-};
+});

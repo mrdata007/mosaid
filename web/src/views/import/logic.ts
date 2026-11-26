@@ -29,6 +29,7 @@ import type { Transport } from '../../api/transport';
 export interface TargetMeta {
   key: string;
   labelFr: string;
+  labelAr?: string | undefined;
   pack: boolean;
   maxRows: number;
   partial: boolean;

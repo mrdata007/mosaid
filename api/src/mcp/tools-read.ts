@@ -526,7 +526,7 @@ const MFG_COST_OPS = new Set(['stock.items', 'items.get', 'stock.moves', 'runs.g
 /** A row about an item made by a production run: value and unit cost removed (they carry the runs' labour). */
 const dropCost = (r: unknown, itemKey: string, made: ReadonlySet<string>): unknown => {
   if (!r || typeof r !== 'object' || !made.has(String((r as Row)[itemKey]))) return r;
-  const { valueCentimes: _v, unitCostCentimes: _u, ...rest } = r as Row;
+  const { valueCentimes: _v, unitCostCentimes: _u, costCentimes: _c, ...rest } = r as Row;
   return rest;
 };
 
@@ -564,7 +564,7 @@ export function hideMfgCosts(call: OpCall): OpCall {
 export function hideAllStockValues(call: OpCall): OpCall {
   const strip = (r: unknown): unknown => {
     if (!r || typeof r !== 'object') return r;
-    const { valueCentimes: _v, unitCostCentimes: _u, ...rest } = r as Row;
+    const { valueCentimes: _v, unitCostCentimes: _u, costCentimes: _c, ...rest } = r as Row;
     return rest;
   };
   return async (name, input) => {

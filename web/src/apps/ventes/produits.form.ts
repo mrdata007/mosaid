@@ -1,7 +1,7 @@
 // Ventes › Produits — record (catalogue V-11: label "Nom du produit", star, name, picture box, the "Peut être
 // vendu / acheté / note de frais" row, five tabs, smart buttons + Plus menu, Réapprovisionner / Imprimer les
 // étiquettes, chatter). Our product = a stock item.
-// Read: items.list (catalog fields) + items.get (unit, quantity, stock value and movement counts).
+// Read: items.get only (catalog fields, unit, quantity, stock value and movement counts).
 // Write: items.save (catalog.edit), only the changed keys: name, internal reference (code), unit, minimum,
 // batch tracking, invoice policy (0077, "Politique de facturation": Quantités commandées / livrées, where
 // V-11 draws it with contextual help). New items use the server's default photo and optional generated code.
@@ -9,7 +9,7 @@
 // server's rule). Everything Odoo shows that the database lacks (type, purchase unit, sale
 // price, taxes, category, barcode, tags, the Attributs / Vente / Comptabilité tabs, the smart buttons) is a
 // stub: drawn inert in the replica build, absent in the pilot build (gaps file V-10-produits.gaps.md).
-import { itemsGet, itemsList, itemsSave, type OpOutput } from '@erp/contract';
+import { itemsGet, itemsSave, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
@@ -19,7 +19,27 @@ import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
 import { ProductSalePanel } from './wholesale/ProductSalePanel';
 
-type Item = OpOutput<typeof itemsList>[number];
+type Got = NonNullable<OpOutput<typeof itemsGet>>;
+
+/** The catalogue fields of one item (what items.list also gives, for the lists). */
+interface Item {
+  id: string;
+  code: string;
+  name: string;
+  photoPath: string;
+  baseUnitId: string;
+  /** Catalogue cost (an import or items.save), costs.view only, else null. */
+  costCentimes?: number | null;
+  category?: string | null;
+  itemType?: 'stockable' | 'service' | 'consumable' | null;
+  minQtyBase: string | null;
+  tracksBatches: boolean;
+  active: boolean;
+  qtyBase: string | null;
+  salePriceCentimes: number | null;
+  saleVatRateBp: number | null;
+  invoicePolicy: 'order' | 'delivery';
+}
 
 export interface Product extends Item {
   /** From items.get: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
@@ -68,30 +88,41 @@ export function changedFields(d: ProductDraft, rec: Product) {
   return out;
 }
 
-/** The catalog fields and the stock detail belong to the same item ID. */
+const fromGet = (row: Got): Product => ({
+  id: row.id,
+  code: row.code,
+  name: row.name,
+  photoPath: row.photoPath,
+  baseUnitId: row.unitId,
+  costCentimes: row.costCentimes ?? null,
+  category: row.category ?? null,
+  itemType: row.itemType ?? null,
+  minQtyBase: row.minQtyBase,
+  tracksBatches: row.tracksBatches,
+  active: row.active,
+  qtyBase: row.qtyBase,
+  salePriceCentimes: row.salePriceCentimes,
+  saleVatRateBp: row.saleVatRateBp,
+  invoicePolicy: row.invoicePolicy,
+  unitCode: row.unitCode,
+  valueCentimes: row.valueCentimes,
+  unitCostCentimes: row.unitCostCentimes,
+  movesIn: row.movesIn,
+  movesOut: row.movesOut,
+});
+
+/**
+ * One item = one items.get call (BUG-005: the page used to download the whole items.list, 12 000 rows on a real
+ * catalogue, to find one item). items.get carries the catalogue fields too (cost, category, type).
+ */
 export function useProduct(id: string | null) {
-  const all = useOp(itemsList, {}, { enabled: id !== null });
-  const item = all.data?.find((x) => x.id === id);
-  const stock = useOp(itemsGet, { itemId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: item !== undefined });
-  const row = stock.data;
-  const data: Product | null | undefined =
-    all.data === undefined ? undefined : !item ? null : row === undefined ? undefined : {
-      ...item,
-      unitCode: row?.unitCode ?? '',
-      valueCentimes: row?.valueCentimes ?? null,
-      unitCostCentimes: row?.unitCostCentimes ?? null,
-      qtyBase: row?.qtyBase ?? item.qtyBase,
-      movesIn: row?.movesIn ?? null,
-      movesOut: row?.movesOut ?? null,
-    };
+  const q = useOp(itemsGet, { itemId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+  const data: Product | null | undefined = q.data === undefined ? undefined : q.data === null ? null : fromGet(q.data);
   return {
     data,
-    isPending: all.isPending || (item !== undefined && stock.isPending),
-    error: all.error ?? stock.error,
-    refetch: () => {
-      void all.refetch();
-      void stock.refetch();
-    },
+    isPending: q.isPending,
+    error: q.error,
+    refetch: () => void q.refetch(),
   };
 }
 
@@ -150,9 +181,18 @@ const fields = {
     labelKey: f('cost'),
     widget: 'money',
     needs: ['costs.view'],
-    get: (_d, r) => (r ? r.unitCostCentimes : null),
+    // the server's unit cost (CMUP) once stock exists; before that, the catalogue cost (an import's "Coût")
+    get: (_d, r) => (r ? (r.unitCostCentimes ?? r.costCentimes ?? null) : null),
     suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
   } satisfies F,
+  // BUG-002: read-only facts of the catalogue (an import fills them)
+  type: {
+    id: 'type',
+    labelKey: f('type'),
+    widget: 'char',
+    get: (_d, r) => (r?.itemType ? i18n.t(`produitForm.types.${r.itemType}`, { ns: 'ventes' }) : ''),
+  } satisfies F,
+  category: { id: 'category', labelKey: f('category'), widget: 'char', get: (_d, r) => r?.category ?? '' } satisfies F,
   code: { id: 'code', labelKey: f('code'), widget: 'char', get: (d) => d.code, set: (d, v) => ({ ...d, code: String(v) }) } satisfies F,
   onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => (r && r.qtyBase != null ? `${formatQty(r.qtyBase)} ${r.unitCode}` : '') } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
@@ -224,8 +264,8 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     {
       id: 'general',
       labelKey: 'ventes:produitForm.tabs.general',
-      left: [stub('type', 'selection'), fields.invoicePolicy, fields.unit, stub('purchaseUnit')],
-      right: [fields.salePrice, stub('saleTaxes', 'tags'), fields.cost, stub('category'), fields.code, stub('barcode'), stub('tags', 'tags')],
+      left: [fields.type, fields.invoicePolicy, fields.unit, stub('purchaseUnit')],
+      right: [fields.salePrice, stub('saleTaxes', 'tags'), fields.cost, fields.category, fields.code, stub('barcode'), stub('tags', 'tags')],
     },
     { id: 'variants', labelKey: 'ventes:produitForm.tabs.variants', stub: true },
     // GW1 (I-94 .. I-98): Conditionnements (the item's unit conversions) + "-> Codes-barres", its barcodes, its weight

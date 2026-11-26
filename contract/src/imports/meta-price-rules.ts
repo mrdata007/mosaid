@@ -2,6 +2,7 @@
 // chosen on the list's page). The only target that changes what is there (D6, Q7): a line naming a
 // rule already in the list (same article + unit + minimum + period) with another price replaces its
 // price; the same price leaves it untouched. The line rules live in api/src/imports/targets/price-rules.ts.
+import { withArabic } from './ar-texts.js';
 import type { ImportFieldDef, ImportTargetMeta } from './fields.js';
 
 const PRICE_RULE_FIELDS: readonly ImportFieldDef[] = Object.freeze([
@@ -71,7 +72,7 @@ const PRICE_RULE_FIELDS: readonly ImportFieldDef[] = Object.freeze([
   },
 ]);
 
-export const PRICE_RULES_IMPORT_META: ImportTargetMeta = Object.freeze({
+export const PRICE_RULES_IMPORT_META: ImportTargetMeta = Object.freeze(withArabic({
   key: 'price_rules',
   labelFr: 'Tarifs de gros (règles de la liste de prix)',
   pack: false,
@@ -79,4 +80,4 @@ export const PRICE_RULES_IMPORT_META: ImportTargetMeta = Object.freeze({
   partial: true,
   needs: ['pricelists.manage'],
   fields: PRICE_RULE_FIELDS,
-});
+}));

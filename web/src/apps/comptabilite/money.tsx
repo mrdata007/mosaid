@@ -73,6 +73,7 @@ export const REFUSALS = [
   'not_found',
   'invalid_amount',
   'cash_default_required',
+  'insufficient_cash',
   'invalid_input',
   'check_required',
   'empty_document',
@@ -104,7 +105,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -247,13 +248,15 @@ export interface PaymentFieldValues {
 }
 
 /** The fields every "record a payment" dialog shares: method, cash register, amount, date, cheque / LCN details. */
-export function usePaymentFields(initialAmount: string, direction: Direction = 'in') {
+export function usePaymentFields(initialAmount: string, _direction: Direction = 'in') {
   const granted = usePermissions();
   const mayCash = grants(granted, ['cash.view']);
   const registers = useOp(cashRegisters, {}, { enabled: mayCash });
   const active = (registers.data ?? []).filter((r) => r.active);
   const defaultRegister = active.find((r) => r.isDefault)?.id ?? (active.length === 1 ? active[0]?.id : null);
-  const allowCash = direction === 'in' || (mayCash && active.length > 0);
+  // Espèces for both directions (wave 1b): the server picks the designated or only till when none is chosen
+  // (record_customer_payment_once / record_supplier_payment_once), and refuses when it is ambiguous.
+  const allowCash = true;
   const [method, setMethod] = useState<Method>('transfer');
   const [amount, setAmount] = useState(initialAmount);
   const [paidOn, setPaidOn] = useState<string | null>(todayIso());
@@ -267,7 +270,7 @@ export function usePaymentFields(initialAmount: string, direction: Direction = '
   /** The checked values, or null (the first missing one is said under the fields). */
   function validate(): PaymentFieldValues | null {
     const cents = parseMoney(amount);
-    const registerMissing = method === 'cash' && (direction === 'out' || (mayCash && active.length > 1)) && !(register ?? defaultRegister);
+    const registerMissing = method === 'cash' && mayCash && active.length > 1 && !(register ?? defaultRegister);
     const missing =
       cents === null || cents < 1 ? 'amount' : !paidOn ? 'paidOn' : instrument && !number.trim() ? 'number' : method === 'lcn' && !dueDate ? 'dueDate' : registerMissing ? 'register' : null;
     setInvalid(missing);

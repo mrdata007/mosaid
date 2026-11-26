@@ -3,6 +3,7 @@
 // ICE / IF / RC / Patente / ville du RC: the header synonyms are legal-ids.ts's (ONE list, French and
 // Arabic), plus the usual "No ..." / "N ..." spellings (normHeader keeps "n°" as the word "n").
 import { LEGAL_ID_HEADER_SYNONYMS, type LegalIdKind } from '../legal-ids.js';
+import { withArabic } from './ar-texts.js';
 import type { ImportFieldDef, ImportTargetMeta } from './fields.js';
 
 /** The short names a legal-id header is built on ("No IF", "N IF", "Num. IF"…). */
@@ -75,7 +76,7 @@ function partnerFields(who: 'client' | 'fournisseur'): ImportFieldDef[] {
   ];
 }
 
-export const CUSTOMERS_IMPORT_META: ImportTargetMeta = {
+export const CUSTOMERS_IMPORT_META: ImportTargetMeta = withArabic({
   key: 'customers',
   labelFr: 'Clients',
   pack: false,
@@ -83,9 +84,9 @@ export const CUSTOMERS_IMPORT_META: ImportTargetMeta = {
   partial: true,
   needs: ['partners.edit'],
   fields: partnerFields('client'),
-};
+});
 
-export const SUPPLIERS_IMPORT_META: ImportTargetMeta = {
+export const SUPPLIERS_IMPORT_META: ImportTargetMeta = withArabic({
   key: 'suppliers',
   labelFr: 'Fournisseurs',
   pack: false,
@@ -93,4 +94,4 @@ export const SUPPLIERS_IMPORT_META: ImportTargetMeta = {
   partial: true,
   needs: ['partners.edit'],
   fields: partnerFields('fournisseur'),
-};
+});
