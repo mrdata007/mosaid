@@ -240,35 +240,53 @@ html[data-customer]:lang(ar) {
 }
 .design-review {
   margin-block-start: auto;
-  padding-block-start: 12px;
+  padding-block-start: 8px;
 }
 .design-review-label {
   display: none;
 }
+/* L2 (BUG-029): one compact line (icon, number, short label), 44 px at most, so the app list above keeps its room. */
 .design-review .o-navbar__item {
   inline-size: 100%;
-  white-space: normal;
-  min-block-size: 106px;
-  padding: 16px;
-  justify-content: center;
-  flex-direction: column;
+  box-sizing: border-box;
+  block-size: 44px;
+  min-block-size: 0;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  overflow: hidden;
+  white-space: nowrap;
   color: white;
   background: var(--design-banner);
-  border-radius: 14px;
-  text-align: center;
+  border-radius: 10px;
+  text-align: start;
 }
 .design-review .design-review-label {
   display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
 }
+/* Open rail: the number is inside the label; the badge would repeat it. */
 .design-review .o-systray-counter {
   display: none;
 }
 .design-rail[data-folded] :is(.design-brand img, .design-destinations span, .design-rail-foot span, .design-review-label) {
   display: none;
 }
+/* Folded rail: no label, so the number shows once, beside the icon. */
 .design-rail[data-folded] .design-review .o-navbar__item {
-  min-block-size: 44px;
-  padding: 6px;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+}
+.design-rail[data-folded] .design-review .o-systray-counter {
+  display: inline-block;
+  position: static;
 }
 /* Short windows: the app list keeps its own scroll area and the review card shrinks to one line, so it never covers an app. */
 .design-destinations {
@@ -280,10 +298,6 @@ html[data-customer]:lang(ar) {
 @media (height < 52rem) {
   .design-brand {
     margin-block-end: 12px;
-  }
-  .design-review .o-navbar__item {
-    min-block-size: 44px;
-    padding: 6px 10px;
   }
   .design-rail-foot {
     padding-block-start: 8px;
@@ -928,11 +942,6 @@ html[data-customer]:lang(ar) {
   }
   [data-customer] .design-metrics .o-accueil__tile:is(:hover, :focus-visible) .o-accueil__line:not(:first-child) {
     visibility: visible;
-  }
-}
-@media (width >= 48em) and (height >= 52rem) {
-  .design-review .o-navbar__item {
-    min-block-size: 150px;
   }
 }
 

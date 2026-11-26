@@ -1,7 +1,7 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, activitiesMine, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, activitiesMine, checksCount, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
 import type { RecoDigest, TenderRow } from './logic';
@@ -183,6 +183,8 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
   return [
     fixture(accountingDashboard, dashboardFor(granted)),
     fixture(checksWaitingAny, waitingChecks(o.checks ?? 3)),
+    // L2: the rail counter reads checks.count (same number as the waiting list)
+    fixture(checksCount, { waiting: o.checks ?? 3 }),
     fixture(purchaseOrdersKpis, o.kpis ?? KPIS),
     fixture(tendersList, { rows: o.tenders ?? TENDERS, total: (o.tenders ?? TENDERS).length, groups: [], totals: null }),
     fixture(marchesRecoDigest, o.digest ?? DIGEST),
