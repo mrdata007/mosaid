@@ -111,6 +111,13 @@ export const READ_OPS = new Set([
   'purchase_orders.list',
   'purchase_orders.get',
   'receipts.list',
+  // L3 stock (2026-11-26)
+  'stock_counts.list',
+  'stock_counts.get',
+  'stock_lots.list',
+  'supplier_returns.list',
+  'supplier_returns.get',
+  'supplier_returns.remaining',
   'receipts.get',
   'purchase_orders.remaining',
   // Inventaire + Fabrication reads

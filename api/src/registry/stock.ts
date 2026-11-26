@@ -54,7 +54,7 @@ export const STOCK_ENTRIES = [
   registerOp(stockCount, {
     sql: `SELECT app.count_stock_once($1, $2, $3, $4, $5::numeric)::text AS id`,
     params: (i) => [i.clientEventId, i.itemId, i.locationId, i.batchId, i.countedQtyBase],
-    guard: { permission: 'stock.post' },
+    guard: { permission: 'stock.correct' },
     map: (rows) => ({ movementId: strOrNull(rows[0]?.id) }),
   }),
 ];

@@ -457,6 +457,13 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'quotes.margin_analysis',
   'receipts.get',
   'receipts.list',
+  // L3 stock (2026-11-26)
+  'stock_counts.list',
+  'stock_counts.get',
+  'stock_lots.list',
+  'supplier_returns.list',
+  'supplier_returns.get',
+  'supplier_returns.remaining',
   'receivables.aging',
   'receptions.list',
   'recovery.get',
