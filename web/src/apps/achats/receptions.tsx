@@ -138,13 +138,17 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
   const [message, setMessage] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [expiredAsked, setExpiredAsked] = useState(false);
+  const storeApplied = useRef(false);
 
   async function submit(post: boolean) {
     const input = receiveInput(lines);
     if (input === null) return setMessage(label(k('receive.invalidQty')));
     if (input.length === 0) return setMessage(label(k('receive.nothing')));
-    // a draft may wait for its lots; Valider needs them (said by product, before anything is sent)
+    // a draft may wait for its lots; Valider needs them (said by product, before anything is sent); a badly typed
+    // expiry is never dropped silently, even for a draft (review nit)
     const lotProblem = receiveLotProblem(lines, tracked);
+    const badExpiry = receiveLotProblem(lines, new Set());
+    if (badExpiry) return setMessage(badExpiry);
     if (post && lotProblem) return setMessage(lotProblem);
     // STK-02: an already expired lot: said once, the second Valider receives it anyway
     const expired = hasExpiredLot(null, { lines: lines.filter((l) => (parseQty(l.qty) ?? 0) > 0).map((l) => ({ expiryText: l.expiryText ?? '' })) });
@@ -162,16 +166,24 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
         try {
           id = (await client.callOp(receiptsDraft, { clientEventId: draftEvent.current, supplierId: rec.supplierId, purchaseOrderId: rec.id, photoPath: null, lines: input })).id;
           setReceiptId(id);
-          // the store chosen (not the default one): set on the draft before it is validated
-          if (mayChooseStore && store !== null && store !== stores.defaultId) {
-            const receipt = id;
-            await withEvent(`receipt-store:${receipt}:${store}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: receipt, header: { locationId: store }, lines: null }));
-          }
         } catch (e) {
           const r = refusalOf(e);
           draftEvent.afterFailure(r);
           if (r === 'invalid_event') setBlocked(true);
           setMessage(refusalText(e, r));
+          return;
+        }
+      }
+      // review B2: the store chosen (not the default one) is set on the draft before anything else; a failure keeps
+      // the draft, says so, and the next click sets it again (never validated into the default store by mistake)
+      if (mayChooseStore && store !== null && store !== stores.defaultId && !storeApplied.current) {
+        const receipt = id;
+        try {
+          await withEvent(`receipt-store:${receipt}:${store}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: receipt, header: { locationId: store }, lines: null }));
+          storeApplied.current = true;
+        } catch (e) {
+          await queryClient.invalidateQueries();
+          setMessage(`${refusalText(e, refusalOf(e))} ${label(lk('storeNotSet'))}`);
           return;
         }
       }

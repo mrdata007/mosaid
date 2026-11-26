@@ -164,3 +164,83 @@ describe('0666 credit note return of a lot-tracked item', () => {
     expect(await returns(cn)).toEqual([{ b: lot, q: '1.000' }]);
   });
 });
+
+describe('0666 review S1: what came back by a BL return is not "delivered" any more', () => {
+  const v = <T>(who: UserCtx, sql: string, params: unknown[] = []) => val<T>(who, sql, params);
+  let item = '';
+  let lotA = '';
+  let lotB = '';
+  let n = 0;
+
+  /** A fresh lot item with A (40 days) x4 and B (90 days) x10 in the warehouse: FEFO delivers A4 + B6 for 10. */
+  async function freshItem() {
+    n += 1;
+    item = await makeLotItem(t, L, `COMPOTE-${n}`);
+    lotA = await batch(L, item, `CMP-${n}-A`, 40);
+    lotB = await batch(L, item, `CMP-${n}-B`, 90);
+    await receive(L, item, L.cat.warehouse, 4, lotA);
+    await receive(L, item, L.cat.warehouse, 10, lotB);
+  }
+  async function deliver(orderId: string | null, orderLine: string | null) {
+    const dn = await v<string>(L.as('ventes'), 'SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS v', [
+      L.p.customer, JSON.stringify([{ item_id: item, qty: 10, ...(orderLine ? { sales_order_line_id: orderLine } : {}) }]), orderId, L.cat.warehouse,
+    ]);
+    await t.asUser(L.as('ventes'), (q) => q('SELECT app.post_delivery_note($1)', [dn]));
+    const dnl = (await admin<{ id: string }>('SELECT id::text FROM delivery_note_lines WHERE delivery_note_id = $1', [dn]))[0]!.id;
+    return { dn, dnl };
+  }
+  async function blReturnB(dn: string, dnl: string) {
+    const br = await v<string>(L.as('ventes'), 'SELECT app.create_delivery_return($1, $2::jsonb, $3, NULL, NULL, NULL)::text AS v', [
+      dn, JSON.stringify([{ delivery_note_line_id: dnl, qty: 6, batch_id: lotB }]), 'refus',
+    ]);
+    await t.asUser(L.as('ventes'), (q) => q('SELECT app.post_delivery_return($1)', [br]));
+  }
+  async function creditAll(inv: string) {
+    await approveInvoiceText(t, L, inv);
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_invoice($1, NULL)', [inv]));
+    const line = (await admin<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1', [inv]))[0]!.id;
+    const lots = await v<{ lots: { batchNumber: string; deliveredQtyBase: string | null }[] }[]>(L.as('office'), 'SELECT app.credit_return_lots($1) AS v', [inv]);
+    const cn = await v<string>(L.as('office'), 'SELECT app.set_credit_return_batches(app.create_credit_note_once($1, $2, $3::jsonb, NULL), $4::jsonb)::text AS v', [
+      crypto.randomUUID(), inv, JSON.stringify([{ invoice_line_id: line, qty: 4, return_to: 'stock' }]), '[]',
+    ]);
+    await v<number>(L.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+    const moves = await admin<{ b: string; q: string }>(
+      `SELECT m.batch_id::text AS b, m.qty_base::text AS q FROM stock_movements m JOIN invoice_lines l ON l.id = m.source_id
+        WHERE m.source_type = 'invoice_line' AND m.movement_type = 'customer_return' AND l.invoice_id = $1`, [cn]);
+    return { lots: lots[0]!.lots.filter((l) => l.deliveredQtyBase !== null).map((l) => [l.batchNumber, l.deliveredQtyBase]), moves };
+  }
+
+  it('note-line path: A4 + B6 delivered, B6 back by the BL, the rest invoiced: the credit note returns into A, never B', async () => {
+    await freshItem();
+    const order = await v<string>(L.as('ventes'), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
+      L.p.customer, JSON.stringify([{ item_id: item, qty: 10, unit_price_centimes: 40000, vat_rate_bp: 2000 }]),
+    ]);
+    const ol = (await admin<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1', [order]))[0]!.id;
+    const { dn, dnl } = await deliver(order, ol);
+    await blReturnB(dn, dnl);
+    const inv = await v<string>(L.as('ventes'), 'SELECT app.create_invoice_from_delivery_notes($1::uuid[])::text AS v', [[dn]]);
+    expect((await admin<{ d: string | null; q: string }>('SELECT delivery_note_line_id::text AS d, qty::text AS q FROM invoice_lines WHERE invoice_id = $1', [inv]))[0]).toEqual({ d: dnl, q: '4.000' });
+    const r = await creditAll(inv);
+    expect(r.lots).toEqual([[`CMP-${n}-A`, '4.000']]);
+    expect(r.moves).toEqual([{ b: lotA, q: '4.000' }]);
+    await expectStockInvariants(t, L.co.companyId);
+  });
+
+  it('order-line path: the invoice names the order line (no note line): BL returns of every note of that order line are counted', async () => {
+    await freshItem();
+    const order = await v<string>(L.as('ventes'), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
+      L.p.customer, JSON.stringify([{ item_id: item, qty: 10, unit_price_centimes: 40000, vat_rate_bp: 2000 }]),
+    ]);
+    const ol = (await admin<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1', [order]))[0]!.id;
+    const { dn, dnl } = await deliver(order, ol);
+    await blReturnB(dn, dnl);
+    const inv = await v<string>(L.as('ventes'), 'SELECT app.create_invoice($1, $2::jsonb, NULL, NULL, $3)::text AS v', [
+      L.p.customer, JSON.stringify([{ item_id: item, qty: 4, unit_price_centimes: 40000, vat_rate_bp: 2000, sales_order_line_id: ol }]), order,
+    ]);
+    expect((await admin<{ d: string | null }>('SELECT delivery_note_line_id::text AS d FROM invoice_lines WHERE invoice_id = $1', [inv]))[0]!.d).toBeNull();
+    const r = await creditAll(inv);
+    expect(r.lots).toEqual([[`CMP-${n}-A`, '4.000']]);
+    expect(r.moves).toEqual([{ b: lotA, q: '4.000' }]);
+    await expectStockInvariants(t, L.co.companyId);
+  });
+});

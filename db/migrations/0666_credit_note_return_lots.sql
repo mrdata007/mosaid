@@ -10,7 +10,9 @@
 -- 2. app._credit_delivered_batches(original invoice line) (internal): per lot, what that invoice line
 --    delivered and is not back yet = delivery movements (minus their reversals) of the line itself
 --    (a counter sale, source invoice_line), of its delivery-note line, or else of every delivery-note
---    line of its order line; minus the customer returns already posted by credit notes of that line.
+--    line of its order line; minus what came back by delivery-note returns (BL returns) of those note
+--    lines; minus the customer returns already posted by credit notes of that line. (Review S1: the BL
+--    returns were not subtracted; edited in place, 0666 is not merged yet.)
 -- 3. Read app.credit_return_lots(invoice) (sales.manage or sales.post, the Avoir dialog): per lot-tracked
 --    line of a posted invoice, the lots it delivered (with that quantity) first, then the item's other
 --    lots (at most 30), newest expiry first.
@@ -41,16 +43,25 @@ CREATE FUNCTION app._credit_delivered_batches(p_line_id uuid)
     WITH il AS (
       SELECT x.* FROM public.invoice_lines x WHERE x.company_id = app.current_company_id() AND x.id = p_line_id
     ),
+    -- the delivery-note lines this invoice line stands on: its own, else every note line of its order line
+    dnl AS (
+      SELECT dl.id
+        FROM il, public.delivery_note_lines dl
+       WHERE dl.company_id = il.company_id
+         AND ((il.delivery_note_line_id IS NOT NULL AND dl.id = il.delivery_note_line_id)
+              OR (il.delivery_note_line_id IS NULL AND il.sales_order_line_id IS NOT NULL AND dl.sales_order_line_id = il.sales_order_line_id))
+    ),
+    -- out per lot: deliveries (minus their reversals), minus what came back by a delivery-note return (BL return,
+    -- source delivery_return_line, minus a cancelled return's reversal), per note line or per order line
     out AS (
       SELECT m.batch_id, -sum(m.qty_base) AS q
         FROM il, public.stock_movements m
        WHERE m.company_id = il.company_id AND m.item_id = il.item_id AND m.batch_id IS NOT NULL
-         AND m.movement_type IN ('delivery', 'reversal')
-         AND ((m.source_type = 'invoice_line' AND m.source_id = il.id)
-              OR (m.source_type = 'delivery_note_line' AND il.delivery_note_line_id IS NOT NULL AND m.source_id = il.delivery_note_line_id)
-              OR (m.source_type = 'delivery_note_line' AND il.delivery_note_line_id IS NULL AND il.sales_order_line_id IS NOT NULL
-                  AND m.source_id IN (SELECT dl.id FROM public.delivery_note_lines dl
-                                       WHERE dl.company_id = il.company_id AND dl.sales_order_line_id = il.sales_order_line_id)))
+         AND ((m.movement_type IN ('delivery', 'reversal') AND m.source_type = 'invoice_line' AND m.source_id = il.id)
+              OR (m.movement_type IN ('delivery', 'reversal') AND m.source_type = 'delivery_note_line' AND m.source_id IN (SELECT id FROM dnl))
+              OR (m.movement_type IN ('customer_return', 'reversal') AND m.source_type = 'delivery_return_line'
+                  AND m.source_id IN (SELECT rl.id FROM public.delivery_return_lines rl
+                                       WHERE rl.company_id = il.company_id AND rl.delivery_note_line_id IN (SELECT id FROM dnl))))
        GROUP BY m.batch_id
     ),
     back AS (

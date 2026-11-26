@@ -20,6 +20,7 @@ import { formatQty } from '../../views/list/widgets';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatMoney } from '../../i18n/format';
 import { useSalesVatOptions, useUnitOptions } from './devis.form';
+import { isRetiredRate } from './vat2026';
 import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
 import { ProductSalePanel } from './wholesale/ProductSalePanel';
@@ -210,7 +211,8 @@ const typeOptions = (): Option[] =>
 /** The rate pickers hide retired rates (VAT 2026); an item's own saved rate stays listed so it still reads. */
 function withCurrent(options: Option[], current: string): Option[] {
   if (current === '' || options.some((o) => o.value === current)) return options;
-  return [...options, { value: current, label: i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(Number(current) / 100).replace('.', ',') }) }];
+  const rate = i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(Number(current) / 100).replace('.', ',') });
+  return [...options, { value: current, label: isRetiredRate(current, null) ? `${rate} (${i18n.t('produitForm.retired', { ns: 'ventes' })})` : rate }];
 }
 
 /** "Prix hors taxes (HT)" / "toutes taxes comprises (TTC)": the company's price mode, as quotes read it. */
@@ -256,6 +258,8 @@ const fields = {
     widget: 'selection',
     needs: ['sale_prices.view'],
     useOptions: (d) => withCurrent(useSalesVatOptions(), d.saleVat),
+    // review nit: a saved rate retired since 2026 (7 % / 14 %) is said; a price change then needs 0, 10 or 20 %
+    useHint: (d) => (isRetiredRate(d.saleVat, null) ? i18n.t('produitForm.vatRetired', { ns: 'ventes' }) : null),
     get: (d) => d.saleVat,
     set: (d, v) => ({ ...d, saleVat: typeof v === 'string' ? v : '' }),
   } satisfies F,
@@ -316,6 +320,11 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     // EPI-001: a price needs its rate; amounts must read as money; a catalogue cost is changed, never emptied
     if (d.salePrice.trim() !== '' && moneyOf(d.salePrice) === null) e.salePrice = 'invalidNumber';
     else if (moneyOf(d.salePrice) !== null && d.saleVat === '') e.saleTaxes = 'required';
+    else if (moneyOf(d.salePrice) !== null && isRetiredRate(d.saleVat, null)) {
+      // never resend a retired rate with a changed price: a new rate is chosen first
+      const before = toDraft(rec);
+      if (moneyOf(d.salePrice) !== moneyOf(before.salePrice) || d.saleVat !== before.saleVat || !rec) e.saleTaxes = 'required';
+    }
     if (d.cost.trim() !== '' && moneyOf(d.cost) === null) e.cost = 'invalidNumber';
     else if (d.cost.trim() === '' && rec?.costCentimes != null) e.cost = 'required';
     return e;

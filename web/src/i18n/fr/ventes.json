@@ -476,6 +476,8 @@
       "consumable": "Consommable"
     },
     "costPer": "par {{unit}}",
+    "vatRetired": "Taux retiré depuis 2026 : choisissez 0 %, 10 % ou 20 % avant de changer le prix.",
+    "retired": "retiré",
     "averageCost": "Coût moyen du stock : {{amount}}",
     "priceHt": "Prix hors taxes (HT), repris sur les devis.",
     "priceTtc": "Prix toutes taxes comprises (TTC), repris sur les devis.",

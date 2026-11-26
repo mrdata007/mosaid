@@ -156,10 +156,18 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
   }
 }
 
-/** The one lot that covers the whole quantity at this place (batches.suggest, FEFO, never expired), else null. */
-async function onlyLot(client: ApiClient, itemId: string, locationId: string, qtyBase: number): Promise<string | null> {
-  const found = await client.callOp(batchesSuggest, { itemId, locationId, qtyBase }).catch(() => []);
-  return found.length === 1 && Number(found[0]!.qtyBase) >= qtyBase ? found[0]!.batchId : null;
+/** The lots-here query of one item at one place (stock.on_hand rows of the item, in stock, earliest expiry first). */
+const lotsHereInput = (itemId: string, locationId: string) =>
+  ({ filters: ['in_stock' as const], groupBy: 'item' as const, groupKey: { value: itemId }, search: null, sort: { field: 'expiry' as const, dir: 'asc' as const }, offset: 0, limit: 50, locationId });
+
+/**
+ * Review B1: the lot taken when none is chosen: ONLY when this place holds exactly one lot of the item (expired ones
+ * counted) and it covers the quantity; otherwise null and the database asks (batch_required).
+ */
+export async function onlyLot(client: ApiClient, itemId: string, locationId: string, qtyBase: number): Promise<string | null> {
+  const page = await client.callOp(stockOnHand, lotsHereInput(itemId, locationId)).catch(() => null);
+  const lots = (page?.rows ?? []).filter((r) => r.batchId !== null);
+  return lots.length === 1 && Number(lots[0]!.qtyBase) >= qtyBase ? lots[0]!.batchId : null;
 }
 
 /**
@@ -207,25 +215,22 @@ export function useBatchSuggestions(d: Pick<MoveDraft, 'item' | 'from' | 'qty'>)
 
 /**
  * STK-06 (Atelier Bois 2026-11-26): the lots of this item at this place, as soon as the item and the place are chosen
- * (no quantity needed): stock.on_hand rows of the item (group key) at the place, in stock, earliest expiry first; an
- * expired lot is never offered (the database refuses to move it, as batches.suggest).
+ * (no quantity needed): stock.on_hand rows of the item (group key) at the place, in stock, earliest expiry first.
+ * Review B1: an expired lot is offered too, said "périmé" (it must be scrappable; a move names it, never FEFO).
  */
 export function useLotsHere(d: Pick<MoveDraft, 'item' | 'from'>, today = todayMorocco()) {
   const on = d.item !== null && d.from !== null;
-  const q = useOp(
-    stockOnHand,
-    { filters: ['in_stock'], groupBy: 'item', groupKey: { value: d.item?.value ?? NO_ID }, search: null, sort: { field: 'expiry', dir: 'asc' }, offset: 0, limit: 50, locationId: d.from ?? NO_ID },
-    { enabled: on },
-  );
+  const q = useOp(stockOnHand, lotsHereInput(d.item?.value ?? NO_ID, d.from ?? NO_ID), { enabled: on });
   if (!on) return [];
   return (q.data?.rows ?? [])
-    .filter((r): r is typeof r & { batchId: string; batchNumber: string } => r.batchId !== null && r.batchNumber !== null && (r.expiryDate === null || r.expiryDate >= today))
-    .map((r) => ({ batchId: r.batchId, batchNumber: r.batchNumber, expiryDate: r.expiryDate, qtyBase: r.qtyBase }));
+    .filter((r): r is typeof r & { batchId: string; batchNumber: string } => r.batchId !== null && r.batchNumber !== null)
+    .map((r) => ({ batchId: r.batchId, batchNumber: r.batchNumber, expiryDate: r.expiryDate, qtyBase: r.qtyBase, expired: r.expiryDate !== null && r.expiryDate < today }));
 }
 
-/** "LOT-7 · exp. 31/12/2027 · 40" (what the batch holds here, as the database says). */
-export function batchLabel(b: { batchNumber: string; expiryDate: string | null; qtyBase: string }): string {
-  return [b.batchNumber, b.expiryDate ? `exp. ${dateText(b.expiryDate)}` : null, qtyInput(b.qtyBase)].filter(Boolean).join(' · ');
+/** "LOT-7 · exp. 31/12/2027 · 40" (what the batch holds here, as the database says); "périmé" after an expired one's date. */
+export function batchLabel(b: { batchNumber: string; expiryDate: string | null; qtyBase: string; expired?: boolean }): string {
+  const expiry = b.expiryDate ? `exp. ${dateText(b.expiryDate)}${b.expired ? ` (${i18n.t('lots.expired', { ns: 'inventaire' }).toLowerCase()})` : ''}` : null;
+  return [b.batchNumber, expiry, qtyInput(b.qtyBase)].filter(Boolean).join(' · ');
 }
 
 /** One transfer or scrap (transfers.get, stock.view_movements); null = not found. */

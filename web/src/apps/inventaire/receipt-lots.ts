@@ -46,7 +46,9 @@ export function receiptProblem(r: Pick<Receipt, 'supplierId' | 'lines'>): Receip
 
 /** receipts.post after a fresh look at the receipt (the form may just have saved it): a problem is said, nothing is sent. */
 export async function checkedReceiptPost<T>(client: ApiClient, receiptId: string, post: () => Promise<T>): Promise<T> {
-  const fresh = await client.callOp(receiptsGet, { receiptId });
+  // review nit: a person who may post but not read receipts (no purchases.view) is not stopped by this look: the
+  // database still refuses what is wrong (its refusal is then said in the receipt wording)
+  const fresh = await client.callOp(receiptsGet, { receiptId }).catch(() => null);
   const problem = fresh ? receiptProblem(fresh) : null;
   if (problem) throw problem;
   return post();

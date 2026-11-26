@@ -260,6 +260,7 @@
     }
   },
   "receiptLots": {
+    "storeNotSet": "La réception est gardée en brouillon et son emplacement n’est pas encore enregistré : cliquez encore pour réessayer.",
     "expiredTitle": "Lot déjà périmé",
     "expiredBody": "Un lot de cette réception a une date de péremption déjà passée. Il entrera dans le stock (et sera signalé Expiré dans Lots). Corrigez la date si c’est une erreur, ou mettez-le ensuite au Rebut.",
     "expiredConfirm": "Recevoir quand même",
@@ -590,6 +591,7 @@
       "posted": "Inventaire validé : {{number}}",
       "staleFound": "Le stock a bougé sur {{count}} ligne(s) depuis le début : recomptez ou rafraîchissez-les, puis validez.",
       "reasonMissing": "Choisissez un motif pour chaque écart (une note pour « Autre »).",
+      "unsaved": "Pas encore enregistré : nouvel essai dans un instant.",
       "saveFailed": "Ligne non enregistrée : {{error}}",
       "empty": "Aucune ligne : ajoutez un article trouvé.",
       "noMatch": "Aucune ligne ne correspond.",

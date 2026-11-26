@@ -228,12 +228,15 @@ function useLineSaver(sheet: CountSheet) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  async function save(changes: LineChange[]) {
+  /** true = saved; false = refused or lost (said above the lines; the caller may try again). */
+  async function save(changes: LineChange[]): Promise<boolean> {
     setError(null);
     try {
       await client.callOp(stockCountsSaveLines, { countId: sheet.id, lines: changes });
+      return true;
     } catch (e) {
       setError(i18n.t('counts.sheet.saveFailed', { ns: 'inventaire', error: refusalText(e) }));
+      return false;
     } finally {
       await queryClient.invalidateQueries();
     }
@@ -304,7 +307,7 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
   );
 }
 
-function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { line: CountLine; sheet: CountSheet; editable: boolean; layout: 'row' | 'card'; showValue: boolean; save: (c: LineChange[]) => Promise<void> }) {
+function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { line: CountLine; sheet: CountSheet; editable: boolean; layout: 'row' | 'card'; showValue: boolean; save: (c: LineChange[]) => Promise<boolean> }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -313,6 +316,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
   const [bad, setBad] = useState(false);
   // STK-07: what was last sent for this line, so a typed count is saved once (pause, blur, Enter or leaving the screen)
   const sent = useRef<number | null | undefined>(undefined);
+  const [unsaved, setUnsaved] = useState(false);
   const typed = parseCount(text);
   const diff = typed === 'invalid' ? null : differenceOf(typed, line.expectedQtyBase);
   const fid = useId();
@@ -325,7 +329,10 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
     const saved = line.countedQtyBase === null ? null : Number(line.countedQtyBase);
     if (v === (sent.current === undefined ? saved : sent.current)) return;
     sent.current = v;
-    await save([{ lineId: line.id, countedQtyBase: v }]);
+    // review S2: a count not saved is sent again (next pause, blur, Enter or the retry below) and said on its line
+    const ok = await save([{ lineId: line.id, countedQtyBase: v }]);
+    if (!ok) sent.current = undefined;
+    setUnsaved(!ok);
   }
   // STK-07: a count typed and left without leaving the field was lost: saved after a short pause, and when the line goes
   const latest = useRef({ text, commit, editable });
@@ -336,6 +343,12 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
+  // review S2: a count the server did not take is tried again a few seconds later, while the line is on screen
+  useEffect(() => {
+    if (!unsaved || !editable) return;
+    const timer = window.setTimeout(() => void latest.current.commit(latest.current.text), 4000);
+    return () => window.clearTimeout(timer);
+  }, [unsaved, editable]);
   useEffect(() => () => {
     const { text: last, commit: send, editable: on } = latest.current;
     if (on) void send(last);
@@ -359,7 +372,8 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
         className="o-field__input o-count__input"
         inputMode="decimal"
         aria-label={`${label(k('sheet.counted'))} ${name}`}
-        aria-invalid={bad || undefined}
+        aria-invalid={bad || unsaved || undefined}
+        title={unsaved ? label(k('sheet.unsaved')) : undefined}
         placeholder={label(k('sheet.notCounted'))}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -369,6 +383,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
         }}
       />
       <button type="button" className="o-btn o-btn--outline o-count__step" aria-label={`${label(k('sheet.plus'))} ${name}`} onClick={() => bump(1)}>{PLUS}</button>
+      {unsaved && <small className="o-field__error" role="alert">{label(k('sheet.unsaved'))}</small>}
     </span>
   ) : (
     <span>{line.countedQtyBase === null ? label(k('sheet.notCounted')) : qtyInput(line.countedQtyBase)}</span>
@@ -453,7 +468,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
 }
 
 /** "Ajouter un article ou un lot trouvé": item, and for a lot-tracked item its lot number (existing or new) and expiry. */
-function AddFound({ save }: { save: (c: LineChange[]) => Promise<void> }) {
+function AddFound({ save }: { save: (c: LineChange[]) => Promise<boolean> }) {
   const label = useLabel();
   const items = useOp(itemsList, {});
   const [itemId, setItemId] = useState('');

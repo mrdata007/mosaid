@@ -2,7 +2,7 @@
 // missing reasons, search by barcode), the sheet screen (each line saved at once, Valider with stale lines then
 // posted, one clientEventId kept until a definite answer), supplier returns (from a posted receipt, the cap, the
 // event), lots list, the stock list's Nouveau by right, the stock settings minimum.
-import { locationsList, mePermissions, stockTransfer, stockCountsPost, supplierReturnsCreate, supplierReturnsCreditLinks, supplierReturnsLinkCreditNote } from '@erp/contract';
+import { locationsList, mePermissions, stockTransfer, stockCountsPost, stockCountsSaveLines, supplierReturnsCreate, supplierReturnsCreditLinks, supplierReturnsLinkCreditNote } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -123,6 +123,21 @@ describe('count sheet rules', () => {
 });
 
 describe('count sheet screen', () => {
+  it('review S2: a count the server did not take is said on its line and sent again', async () => {
+    const r = renderAt(`/a/inventaire/ajustements/${'00000000-0000-4000-8090-000000000001'}`, { first: [failure(stockCountsSaveLines, 500, 'internal')] });
+    const first = await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris · L-001$/ });
+    await r.user.type(first, '1');
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(1));
+    expect(await screen.findByText('Pas encore enregistré : nouvel essai dans un instant.')).toBeInTheDocument();
+    // the same count again (blur, Enter or the timed retry): sent, not skipped as "already sent"
+    await r.user.click(first);
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(2));
+    expect(r.calls('stock_counts.save_lines')[1]!.input).toMatchObject({ lines: [{ countedQtyBase: 1 }] });
+    await waitFor(() => expect(screen.queryByText('Pas encore enregistré : nouvel essai dans un instant.')).toBeNull());
+  });
+
   it('a count saves at once; Valider: stale line first (nothing posted), refresh, then posted; one event across the PIN', async () => {
     const r = renderAt(`/a/inventaire/ajustements/${'00000000-0000-4000-8090-000000000001'}`, { l3: { staleOnce: true } });
     const first = await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris · L-001$/ });

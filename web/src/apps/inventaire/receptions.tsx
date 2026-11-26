@@ -14,7 +14,7 @@ import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, moneyInput, parseDateText, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import { RECEIPT_DRAFT_NEEDS } from '../permissions';
@@ -427,6 +427,11 @@ export function receiptSmartButtons(r: Receipt): SmartButton[] {
 
 type RF = FieldDef<ReceiptDraft, Receipt>;
 
+/** Review S4: Montant TTC / TVA left out without costs.view (the server does not send them). */
+export function useAmountColumnsHidden(): readonly string[] {
+  return usePermissions().has('costs.view') ? [] : ['total', 'vat'];
+}
+
 /** W2-C: the Lot / Péremption columns, shown by default once a line's item is lot-tracked. */
 export function useLotColumns(lines: readonly { item: Option | null }[]): readonly string[] {
   const tracked = useTrackedItems();
@@ -512,6 +517,8 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
     stubLinks: [],
     // W2-C: Lot and Péremption come on their own as soon as a line's item is lot-tracked
     useAutoShow: useLotColumns,
+    // review S4 (lead decision): the line amounts are read with costs.view only (receipts.get sends null otherwise)
+    useHiddenColumns: useAmountColumnsHidden,
     columns: [
       {
         id: 'product',

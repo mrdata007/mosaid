@@ -203,6 +203,25 @@ describe('Product form (V-11)', () => {
     await waitFor(() => expect(server.saves).toEqual([{ id: rec.id, salePriceCentimes: 1250, saleVatRateBp: 0, costCentimes: 810, itemType: 'stockable', category: 'Épicerie' }]));
   });
 
+  it('review nit: a saved retired rate (14 %) is said; a price change needs a new rate, never resends 14 %', async () => {
+    const OWNER = [...FULL, 'sale_prices.view', 'costs.edit'];
+    const products = demoProducts().map((p, i) => (i === 0 ? { ...p, salePriceCentimes: 1000, saleVatRateBp: 1400 } : p));
+    const { user, server } = renderAt(`/a/ventes/produits/${products[0]!.id}`, OWNER, products);
+    const vat = await screen.findByRole('combobox', { name: 'Taxes à la vente' });
+    expect(vat).toHaveValue('1400');
+    expect(within(vat).getByRole('option', { name: /14 % \(retiré\)/ })).toBeInTheDocument();
+    expect(screen.getByText('Taux retiré depuis 2026 : choisissez 0 %, 10 % ou 20 % avant de changer le prix.')).toBeInTheDocument();
+    const price = screen.getByRole('textbox', { name: 'Prix de vente' });
+    await user.clear(price);
+    await user.type(price, '11,00');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(document.querySelector('[data-field="saleTaxes"] .o-field__error')).not.toBeNull());
+    expect(server.saves).toEqual([]);
+    await user.selectOptions(vat, '2000');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(server.saves).toEqual([{ id: products[0]!.id, salePriceCentimes: 1100, saleVatRateBp: 2000 }]));
+  });
+
   it('EPI-001: a new product saves its price and type with the first items.save; no empty Vente tab before it exists', async () => {
     const OWNER = [...FULL, 'sale_prices.view', 'costs.edit'];
     const { user, server } = renderAt('/a/ventes/produits/new', OWNER);

@@ -70,6 +70,9 @@ function clientOn(first: FixtureEntry[] = [], opts?: InventaireOptions) {
   return { client: createClient(transport), inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
+const lotRow = (n: number, batchNumber: string, expiryDate: string | null, qtyBase: string, location = locId(1)) => ({ itemId: invItemId(1), itemCode: 'IT-0101', itemName: 'Carreau 60x60 gris', unitCode: 'pièce', locationId: location, locationName: 'Dépôt principal', locationKind: 'warehouse' as const, batchId: `00000000-0000-4000-8000-0000000b00${String(n).padStart(2, '0')}`, batchNumber, expiryDate, qtyBase });
+const lotPage = (rows: ReturnType<typeof lotRow>[]) => ({ rows, total: rows.length, groups: [], totals: null });
+
 describe('Inventaire app by right', () => {
   it('the tile needs stock.view_movements; Vue d’ensemble first; stubs only in the replica build', () => {
     expect(visibleApps([INVENTAIRE], new Set(['sales.view', 'purchases.view']))).toEqual([]);
@@ -185,7 +188,8 @@ describe('receipts', () => {
 
   it('the list: printed reference, contact, state pill', async () => {
     renderAt('/a/inventaire/receptions');
-    const row = await screen.findByRole('row', { name: /2026\/0041/ });
+    // STK-08: the printed number (BRF-), as Achats and the supplier returns
+    const row = await screen.findByRole('row', { name: /BRF-2026-0041/ });
     expect(row).toHaveTextContent('Matériaux Derb Omar');
     expect(row).toHaveTextContent('Fait');
     expect(screen.getAllByRole('row', { name: /Brouillon/ }).length).toBeGreaterThanOrEqual(2);
@@ -626,22 +630,45 @@ describe('Transfert: the batch taken (N6)', () => {
     expect(calls(stockTransfer.name)[1]!.input).toMatchObject({ batchId: null });
   });
 
-  it('STK-06: the Lot field appears once item and place are chosen (no quantity needed), only with lots there; one lot is said', async () => {
-    const row = (batchId: string, batchNumber: string, expiryDate: string | null, qtyBase: string) => ({ itemId: invItemId(1), itemCode: 'IT-0101', itemName: 'Carreau 60x60 gris', unitCode: 'pièce', locationId: locId(1), locationName: 'Dépôt principal', locationKind: 'warehouse' as const, batchId, batchNumber, expiryDate, qtyBase });
-    const page = (rows: ReturnType<typeof row>[]) => ({ rows, total: rows.length, groups: [], totals: null });
-    const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, page([row(lot.batchId, 'LOT-7', '2027-12-31', '40.000'), row('00000000-0000-4000-8000-0000000b0077', 'LOT-OLD', '2020-01-01', '3.000')]))] });
+  it('STK-06 / review B1: the Lot field appears once item and place are chosen; an expired lot is offered, said expired', async () => {
+    const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(77, 'LOT-OLD', '2020-01-01', '3.000'), lotRow(7, 'LOT-7', '2027-12-31', '40.000')]))] });
     await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
     await user.click(await screen.findByRole('option', { name: /Carreau/ }));
     await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
     const select = await screen.findByRole('combobox', { name: 'Lot' });
-    // the expired lot is never offered; one lot left = said under the field
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'LOT-7 · exp. 31/12/2027 · 40']);
-    expect(screen.getByText('Un seul lot ici : LOT-7, pris si vous n’en choisissez pas.')).toBeInTheDocument();
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'LOT-OLD · exp. 01/01/2020 (expiré) · 3', 'LOT-7 · exp. 31/12/2027 · 40']);
+    // two lots here: nothing is said as "the only lot"
+    expect(screen.queryByText(/Un seul lot ici/)).toBeNull();
     expect(calls(stockOnHand.name).at(-1)!.input).toMatchObject({ locationId: locId(1), groupBy: 'item', groupKey: { value: invItemId(1) }, filters: ['in_stock'] });
     await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
     // a new quantity forgets the batch picked
     await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '6');
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot' }) as HTMLSelectElement).value).toBe(''));
+  });
+
+  it('review B1: two lots A / B here, B chosen -> the transfer sends B', async () => {
+    const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(1, 'LOT-A', '2027-01-31', '5.000'), lotRow(2, 'LOT-B', '2027-06-30', '8.000')]))] });
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '4');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot' }), 'LOT-B · exp. 30/06/2027 · 8');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(stockTransfer.name)).toHaveLength(1));
+    expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lotRow(2, '', null, '0').batchId, qtyBase: 4 });
+  });
+
+  it('review B1: an expired lot can be scrapped (chosen on Rebut, sent as is)', async () => {
+    const { user, calls } = renderAt('/a/inventaire/rebut/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(77, 'LOT-OLD', '2020-01-01', '3.000'), lotRow(7, 'LOT-7', '2027-12-31', '40.000')]))] });
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '3');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot' }), 'LOT-OLD · exp. 01/01/2020 (expiré) · 3');
+    await user.type(screen.getByRole('textbox', { name: 'Motif' }), 'Périmé');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(stockScrap.name)).toHaveLength(1));
+    expect(calls(stockScrap.name)[0]!.input).toMatchObject({ batchId: lotRow(77, '', null, '0').batchId, qtyBase: 3 });
   });
 });
 
@@ -692,7 +719,8 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
 
   it('shows the refusal and keeps a drafter’s depot and price in the open form', async () => {
     const { user, calls, router } = renderAt('/a/inventaire/receptions/new', {
-      permissions: STOREKEEPER.filter((p) => p !== 'purchases.manage'),
+      // review S4: the amounts are typed with costs.view only
+      permissions: [...STOREKEEPER.filter((p) => p !== 'purchases.manage'), 'costs.view'],
     });
     const depot = await screen.findByRole('combobox', { name: /Emplacement/ });
     await user.selectOptions(depot, await within(depot).findByRole('option', { name: /Ain Sebaâ/ }));
@@ -711,7 +739,7 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
   });
 
   it('new standalone receipt renders editable destination store and Montant TTC column before saving (BUG-010, BUG-036)', async () => {
-    renderAt('/a/inventaire/receptions/new');
+    renderAt('/a/inventaire/receptions/new', { permissions: [...STOREKEEPER, 'costs.view'] });
     const loc = await screen.findByRole('combobox', { name: /Emplacement/ });
     expect(loc).toBeEnabled();
     expect(screen.getByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
@@ -787,6 +815,15 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(calls('receipts.post')).toHaveLength(0);
   });
 
+  it('review S4: Montant TTC / TVA only with costs.view (the server sends no amounts otherwise)', async () => {
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
+    await screen.findByRole('columnheader', { name: 'Quantité' });
+    expect(screen.queryByRole('columnheader', { name: 'Montant TTC' })).toBeNull();
+    cleanup();
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`, { permissions: [...STOREKEEPER, 'costs.view'] });
+    expect(await screen.findByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
+  });
+
   it('without a lot-tracked line the Lot columns stay in the columns menu', async () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { overrides: [tracked([])] });
     await screen.findByRole('columnheader', { name: 'Quantité' });
@@ -802,18 +839,16 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(i18n.t('errors.batch_required', { ns: 'inventaire' })).not.toMatch(/colonne/);
   });
 
-  it('EPI-014: no lot chosen and one lot holds the whole quantity -> that lot is sent; several -> none (the database asks)', async () => {
-    const one = fixture(batchesSuggest, [{ batchId: '00000000-0000-4000-8000-0000000b0001', batchNumber: 'YAO-NOV', expiryDate: '2026-11-29', qtyBase: '8.000' }]);
-    const t1 = fixtureTransport([one, fixture(stockTransfer, { transferId: '00000000-0000-4000-8000-0000000b0009' })]);
-    const d = { ...moveDraft(), item: { value: invItemId(1), label: 'x' }, from: locId(1), to: locId(2), qty: '5' };
-    await saveMove(createClient(t1), d, false);
-    expect((t1.calls.find((c) => c.name === 'stock.transfer')!.input as OpInput<typeof stockTransfer>).batchId).toBe('00000000-0000-4000-8000-0000000b0001');
-    const two = fixture(batchesSuggest, [
-      { batchId: '00000000-0000-4000-8000-0000000b0001', batchNumber: 'A', expiryDate: null, qtyBase: '3.000' },
-      { batchId: '00000000-0000-4000-8000-0000000b0002', batchNumber: 'B', expiryDate: null, qtyBase: '2.000' },
-    ]);
-    const t2 = fixtureTransport([two, fixture(stockTransfer, { transferId: '00000000-0000-4000-8000-0000000b0009' })]);
-    await saveMove(createClient(t2), { ...d, seed: 'other-seed' }, false);
-    expect((t2.calls.find((c) => c.name === 'stock.transfer')!.input as OpInput<typeof stockTransfer>).batchId).toBeNull();
+  it('review B1: no lot chosen -> the one lot of this place when it covers the quantity; two lots or too little -> none (the database asks)', async () => {
+    const run = async (rows: ReturnType<typeof lotRow>[], qty: string) => {
+      const t = fixtureTransport([fixture(stockOnHand, lotPage(rows)), fixture(stockTransfer, { transferId: '00000000-0000-4000-8000-0000000b0099' })]);
+      await saveMove(createClient(t), { ...moveDraft(), item: { value: invItemId(1), label: 'x' }, from: locId(1), to: locId(2), qty }, false);
+      return (t.calls.find((c) => c.name === 'stock.transfer')!.input as OpInput<typeof stockTransfer>).batchId;
+    };
+    expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBe(lotRow(1, '', null, '0').batchId);
+    // an expired lot counts as a lot here: two lots -> none
+    expect(await run([lotRow(77, 'OLD', '2020-01-01', '1.000'), lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBeNull();
+    expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '3.000')], '5')).toBeNull();
+    expect(await run([], '5')).toBeNull();
   });
 });
