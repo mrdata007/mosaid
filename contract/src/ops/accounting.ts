@@ -180,10 +180,21 @@ export const receivablesAging = defineOp({ name: 'receivables.aging', input: AsO
 /** supplier_payments.view. "Montants fournisseurs à régler" (C-22): app.payables_aging. */
 export const payablesAging = defineOp({ name: 'payables.aging', input: AsOf, output: z.array(AgingRow) });
 
-/** vat.view. The month's VAT summary (app.vat_summary, accrual) and settled VAT (app.vat_settled_summary). */
+/** vat.summary for one calendar month (the screen, the assistant). */
+export const VatMonth = z.strictObject({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) });
+/** vat.summary for an inclusive ISO day range, both days counted (L4: the accountant file's partial months). */
+export const VatRange = z
+  .strictObject({ from: IsoDate, to: IsoDate })
+  .refine((v) => v.from <= v.to && v.from >= '2000-01-01' && v.to <= '2100-12-31', { message: 'invalid_range' });
+
+/**
+ * vat.view. VAT summary (app.vat_summary, accrual) and settled VAT (app.vat_settled_summary) of one month
+ * { year, month }, or of an inclusive day range { from, to } (0601, app.vat_summary_range /
+ * app.vat_settled_summary_range: the same rules; a whole month by range = the same month by { year, month }).
+ */
 export const vatSummary = defineOp({
   name: 'vat.summary',
-  input: z.strictObject({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) }),
+  input: z.union([VatMonth, VatRange]),
   output: z.strictObject({
     lines: z.array(
       z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int().nullable(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),

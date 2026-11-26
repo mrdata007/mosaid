@@ -208,10 +208,12 @@ export const MONEY_ENTRIES = [
                             LEFT JOIN public.expense_categories c ON c.company_id = e.company_id AND c.id = e.category_id
                             LEFT JOIN public.suppliers s ON s.company_id = e.company_id AND s.id = e.supplier_id
                            WHERE e.company_id = app.current_company_id() AND ($1::text IS NULL OR e.status::text = $1::text)
+                             AND ($3::date IS NULL OR e.expense_date >= $3::date) AND ($4::date IS NULL OR e.expense_date <= $4::date)
                            ORDER BY coalesce(e.expense_date, e.proposed_at::date) DESC, e.id DESC
-                           LIMIT $2) x) AS list
+                           LIMIT $2 OFFSET $5) x) AS list
             FROM g`,
-    params: (i) => [i.status, i.limit],
+    // L4: from / to inclusive on expense_date, offset pages the same order (old callers: null, null, 0).
+    params: (i) => [i.status, i.limit, i.from ?? null, i.to ?? null, i.offset],
     guard: { permission: 'expenses.view' },
     map: (rows) => listOf(rows) as never,
   }),

@@ -14,6 +14,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { AccountantCard, ReportButtons } from '../../views/export/ReportButtons';
 import { DateInput } from '../../views/form/DateInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { useOpenable } from '../links';
@@ -87,7 +88,7 @@ export function thisMonth(now = new Date()): { year: number; month: number } {
   return { year: Number(t.slice(0, 4)), month: Number(t.slice(5, 7)) };
 }
 
-function AsOfBar({ asOf, onChange }: { asOf: string | null; onChange: (v: string | null) => void }) {
+function AsOfBar({ asOf, onChange, side }: { side: AgingSide; asOf: string | null; onChange: (v: string | null) => void }) {
   const label = useLabel();
   const ids = useId();
   return (
@@ -100,6 +101,7 @@ function AsOfBar({ asOf, onChange }: { asOf: string | null; onChange: (v: string
           <DateInput id={`${ids}-d`} value={asOf} onChange={onChange} invalid={false} />
         </div>
       </div>
+      <ReportButtons report={side === 'customers' ? 'aged_customers' : 'aged_suppliers'} params={{ asOf }} />
       {asOf === null && <p className="o-pf-note">{label(k('asOfToday'))}</p>}
     </div>
   );
@@ -181,7 +183,7 @@ function Aging({ side }: { side: AgingSide }) {
         <p className="o-pf-legal" role="note">
           {label(k('aging.note'))}
         </p>
-        <AsOfBar asOf={asOf} onChange={setAsOf} />
+        <AsOfBar side={side} asOf={asOf} onChange={setAsOf} />
         <Refreshing on={q.isFetching && !q.isPending} />
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
           {body}
@@ -381,11 +383,13 @@ export function RapportTaxes() {
           <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, 1)} onClick={() => setPeriod((p) => shiftMonth(p, 1))}>
             {label(k('vat.next'))}
           </button>
+          <ReportButtons report="tax_report" params={period} />
         </div>
         <Refreshing on={q.isFetching && !q.isPending} />
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
           {body}
         </div>
+        <AccountantCard key={`${period.year}-${period.month}`} {...period} />
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ import {
   vatSummary,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, pageOf, str, strOrNull } from '../rows.js';
+import { idOf, int, monthDays, pageOf, str, strOrNull } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -420,10 +420,11 @@ export const ACCOUNTING_ENTRIES = [
     sql: `SELECT (SELECT json_agg(json_build_object('side', v.side, 'source', v.source, 'vatRateBp', v.vat_rate_bp,
                                                    'baseHtCentimes', v.base_ht_centimes, 'vatCentimes', v.vat_centimes)
                                  ORDER BY v.side, v.source, v.vat_rate_bp NULLS LAST)
-                    FROM app.vat_summary($1::int, $2::int) v) AS lines,
+                    FROM app.vat_summary_range($1::date, $2::date) v) AS lines,
                  (SELECT json_agg(json_build_object('side', s.side, 'vatCentimes', s.vat_centimes) ORDER BY s.side)
-                    FROM app.vat_settled_summary($1::int, $2::int) s) AS settled`,
-    params: (i) => [i.year, i.month],
+                    FROM app.vat_settled_summary_range($1::date, $2::date) s) AS settled`,
+    // { year, month } -> its first and last day (0601: the month functions are this same range), { from, to } as sent.
+    params: (i) => ('year' in i ? monthDays(i.year, i.month) : [i.from, i.to]),
     guard: { permission: 'vat.view' },
     map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')) }) as never,
   }),

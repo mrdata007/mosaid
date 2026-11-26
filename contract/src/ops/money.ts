@@ -365,10 +365,20 @@ const ExpenseRow = z.strictObject({
   cancelReason: z.string().nullable(),
 });
 
-/** expenses.view. Expenses newest first (confirmed / cancelled by date, others by proposal); status filters; at most `limit`. */
+/**
+ * expenses.view. Expenses newest first (confirmed / cancelled by date, others by proposal); status filters; at most `limit`.
+ * L4: optional inclusive `from` / `to` on expense_date (an expense without a date is then left out) and `offset` (default 0)
+ * to page the same order; callers that send neither get the same answer as before.
+ */
 export const expensesList = defineOp({
   name: 'expenses.list',
-  input: z.strictObject({ status: ExpenseStatus.nullable().default(null), limit: z.number().int().min(1).max(200).default(100) }),
+  input: z.strictObject({
+    status: ExpenseStatus.nullable().default(null),
+    from: IsoDate.optional(),
+    to: IsoDate.optional(),
+    offset: z.number().int().min(0).max(1_000_000).default(0),
+    limit: z.number().int().min(1).max(200).default(100),
+  }),
   output: z.array(ExpenseRow),
 });
 
