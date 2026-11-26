@@ -142,3 +142,30 @@ describe('FIN-04 (Atelier Bois): fully credited invoice, posted-only footer', ()
     expect(after.totals.ttcCentimes).toBe(posted);
   });
 });
+
+describe('PR #63 review S4: bon de retour + avoir on a partly invoiced line', () => {
+  it('ordered / delivered 10, invoiced 6, 2 given back by a bon de retour, avoir 2 -> Reste à facturer = 4 units (not 2)', async () => {
+    const owner = tok(L, 'owner');
+    const before = (await orders()).notInvoicedHtCentimes ?? 0;
+    const { id: q } = await data<{ id: string }>('quotes.create', owner, { customerId: L.p.customer, lines: [{ itemId: L.cat.wood, qty: 10, unitPriceCentimes: 8100, vatRateBp: 1000 }] });
+    await data('quotes.send', owner, { quoteId: q });
+    const orderId = (await data<{ orderId: string }>('quotes.accept', owner, { quoteId: q })).orderId;
+    const note = async (qty: number) => {
+      const { id } = await data<{ id: string }>('deliveries.create', owner, { customerId: L.p.customer, lines: [{ itemId: L.cat.wood, qty }], salesOrderId: orderId, locationId: L.cat.warehouse });
+      await data('deliveries.post', owner, { deliveryNoteId: id });
+      return id;
+    };
+    const bl1 = await note(6);
+    const bl2 = await note(4);
+    const { id: inv } = await data<{ id: string }>('invoices.create_from_deliveries', owner, { clientEventId: randomUUID(), deliveryNoteIds: [bl1] });
+    const { checkId } = await data<{ checkId: string }>('invoices.request_check', owner, { invoiceId: inv });
+    await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await data('invoices.post', owner, { invoiceId: inv });
+    const bl2Line = (await data<{ lines: { id: string }[] }>('deliveries.get', owner, { deliveryNoteId: bl2 })).lines[0]!.id;
+    const { id: br } = await data<{ id: string }>('delivery_returns.create', owner, { clientEventId: randomUUID(), deliveryNoteId: bl2, reason: 'refus', lines: [{ deliveryNoteLineId: bl2Line, qty: 2 }] });
+    await data('delivery_returns.post', owner, { clientEventId: randomUUID(), deliveryReturnId: br });
+    await postedCredit(inv, 2);
+    const ht = (await t.asAdmin((x) => x<{ ht: string }>('SELECT ht_centimes::text AS ht FROM sales_order_lines WHERE sales_order_id = $1', [orderId])))[0]!.ht;
+    expect(((await orders()).notInvoicedHtCentimes ?? 0) - before).toBe(Math.round((Number(ht) * 4) / 10));
+  });
+});

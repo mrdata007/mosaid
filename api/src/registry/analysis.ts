@@ -98,11 +98,21 @@ export const ANALYSIS_ENTRIES = [
                AND i.kind = 'credit_note' AND i.status = 'posted'
              GROUP BY x.sales_order_line_id
           ),
+          -- goods given back on a posted bon de retour (0168), per order line: already out of the basis
+          returned AS (
+            SELECT d.sales_order_line_id AS id, sum(rl.qty_base) AS q
+              FROM public.delivery_return_lines rl
+              JOIN public.delivery_returns r ON r.company_id = rl.company_id AND r.id = rl.delivery_return_id
+              JOIN public.delivery_note_lines d ON d.company_id = rl.company_id AND d.id = rl.delivery_note_line_id
+             WHERE rl.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT p.id FROM picked p) AND r.status = 'posted'
+             GROUP BY d.sales_order_line_id
+          ),
           lines AS (
-            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced, coalesce(c.q, 0) AS credited
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced, coalesce(c.q, 0) AS credited, coalesce(rt.q, 0) AS returned
               FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
               JOIN picked p ON p.id = f.order_line_id
               LEFT JOIN credited c ON c.id = f.order_line_id
+              LEFT JOIN returned rt ON rt.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -110,7 +120,10 @@ export const ANALYSIS_ENTRIES = [
                    bool_and(x.invoiced >= x.ordered) AS all_done,
                    sum(greatest(x.basis - x.invoiced, 0)) AS qty_left,
                    sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left,
-                   sum(round(x.ht_centimes * greatest(x.basis - x.invoiced - x.credited, 0) / x.ordered))::bigint AS ht_unbilled
+                   -- PR #63 review S4: a credit note for goods given back by a bon de retour is not subtracted twice
+                   -- (the return already lowered the basis): 10 delivered, 6 invoiced, 2 returned + credited -> 4.
+                   sum(round(x.ht_centimes * least(greatest(x.basis - x.invoiced, 0),
+                                                   greatest(x.basis + x.returned - x.invoiced - x.credited, 0)) / x.ordered))::bigint AS ht_unbilled
               FROM lines x GROUP BY x.sales_order_id
           ),
           base AS (
