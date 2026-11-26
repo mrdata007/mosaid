@@ -51,20 +51,21 @@ const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.
 function invoicesListDef(kind: 'invoices' | 'credit_notes') {
   const draftRow = (r: InvoiceRow) => r.status === 'draft';
   const columns: ColumnDef<InvoiceRow>[] = [
-    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'compta' }) : '/'), sort: 'number', strong: true, width: 150, danger: late, info: draftRow },
+    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'compta' }) : '/'), sort: 'number', strong: true, width: 120, danger: late, info: draftRow },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
-    { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 144, info: draftRow },
-    { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 126, danger: late, info: draftRow },
+    { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 128, info: draftRow },
+    { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 116, danger: late, info: draftRow },
     { id: 'activity', labelKey: f('columns.activity'), widget: 'text', value: () => null, optional: 'show', width: 63, stub: true },
     // BTP-007: an opening (imported balance) has one amount, VAT not split: no HT cell, out of the HT sum, in the Total sum
-    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => (r.kind === 'opening' ? null : r.htCentimes), optional: 'show', groupSum: 'htCentimes', width: 122, info: draftRow },
+    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => (r.kind === 'opening' ? null : r.htCentimes), optional: 'show', groupSum: 'htCentimes', width: 106, info: draftRow },
     { id: 'vat', labelKey: f('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122, info: draftRow },
-    { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 122, info: draftRow },
+    { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 116, info: draftRow },
     // "Montant dû" (optional, hidden by default as the reference): null without payments.view -> empty cell
     { id: 'open', labelKey: f('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 122, needs: ['payments.view'] },
-    { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 168, needs: ['payments.view'] },
-    // BTP-007: widths that fit "Partiellement réglé" / "Solde d'ouverture" with the status shape at 1440 px (no clipped pill)
-    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATUS.opening : INVOICE_STATUS[r.status]) ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 160 },
+    { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['payments.view'] },
+    // BTP-007: Paiement / Statut wide enough for "Partiellement réglée" / "Solde d'ouverture" with their shape (no clipped
+    // pill); the dates and amounts give the room back, so the row is as wide as before
+    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATUS.opening : INVOICE_STATUS[r.status]) ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 150 },
   ];
   return defineList({
     op: invoicesList,
