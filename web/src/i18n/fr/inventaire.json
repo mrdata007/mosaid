@@ -259,7 +259,21 @@
       "note": "Bon de livraison"
     }
   },
+  "receiptLots": {
+    "line": "ligne {{n}} · {{name}}",
+    "noSupplier": "Choisissez le fournisseur de la réception avant de la valider.",
+    "batchMissing": "Indiquez le lot (colonne Lot) de : {{lines}}.",
+    "batchNotTracked": "Ces produits ne sont pas suivis par lots : videz leur colonne Lot ({{lines}}).",
+    "priceMissing": "Indiquez le montant de : {{lines}}.",
+    "batchRequired": "Un produit de cette réception est suivi par lots : indiquez son lot dans la colonne Lot.",
+    "lot": "Lot",
+    "expiry": "Péremption (jj/mm/aaaa)",
+    "location": "Emplacement de destination",
+    "lotsMissing": "Indiquez le lot de : {{names}}.",
+    "badExpiry": "Une date de péremption n'est pas au format jj/mm/aaaa : {{names}}."
+  },
   "transfers": {
+    "batchRequired": "Ce produit est suivi par lots : choisissez son lot dans le champ « Lot ».",
     "title": "Transferts internes",
     "subtitle": "Transfert interne",
     "done": "Transfert fait : le stock a été déplacé",
@@ -303,7 +317,7 @@
     "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
     "insufficient_stock": "Pas assez de stock à cet emplacement pour cette quantité.",
     "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
-    "batch_required": "Ce produit est suivi par lots : indiquez le lot (colonnes Lot et Péremption, menu des colonnes de la ligne) ou choisissez-le.",
+    "batch_required": "Ce produit est suivi par lots : indiquez ou choisissez son lot.",
     "expired_only": "Il ne reste que des lots périmés pour ce produit.",
     "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus ou ne vous est pas visible.",
     "invalid_event": "Ce mouvement a peut-être déjà été enregistré — rechargez la page et vérifiez avant de recommencer.",

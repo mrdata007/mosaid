@@ -202,8 +202,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         setRefusal(dlg);
         return;
       }
+      const custom = action.errorText?.(e) ?? null;
       const known = e instanceof ApiFailure ? action.errorKeys?.[e.code] : undefined;
-      if (known) setFailureText(label(known));
+      if (custom) setFailureText(custom);
+      else if (known) setFailureText(label(known));
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
     } finally {
       setBusy(false);
@@ -384,7 +386,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         {(steps.length > 0 || actions.length > 0) && (
           <Statusbar actions={actions} primaryId={taskMenu ? primary?.id ?? null : undefined} steps={steps} current={status} busy={busy} onAction={press} onStep={stepRun ? (id) => void moveTo(id) : undefined} />
         )}
-        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
+        {/* a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014) */}
+        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
         {banner && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
             {banner.text ?? label(banner.labelKey)}

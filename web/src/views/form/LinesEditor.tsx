@@ -15,6 +15,8 @@ const noOptions = (): Option[] => [];
 const noLineOptions = (): Option[] | undefined => undefined;
 const noEnter = () => undefined;
 const noMark = () => null;
+const noReadOnly = () => false;
+const noAutoShow = (): readonly string[] => [];
 
 function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string }) {
   const { t } = useTranslation('views');
@@ -29,7 +31,8 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
   const v = col.get(line);
   const name = `${label(col.labelKey)} ${rowLabel}`;
   const set = (x: unknown) => col.set && onChange(col.set(line, x));
-  const ro = !editable || !col.set || (col.readOnlyFor?.(line) ?? false);
+  const lockedHere = (col.useReadOnly ?? noReadOnly)(line);
+  const ro = !editable || !col.set || (col.readOnlyFor?.(line) ?? false) || lockedHere;
 
   switch (col.widget) {
     case 'amount':
@@ -116,9 +119,13 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
   const replace = (i: number, l: L) => onChange(def.set(draft, lines.map((x, j) => (j === i ? l : x))));
   // optional columns (V-48 / I-103): chosen per visit in the menu at the header's end, as the reference's one2many
   const optional = def.columns.filter((c) => c.optional);
-  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(optional.filter((c) => c.optional === 'show').map((c) => c.id)));
+  // the person's own choices in the menu win; otherwise 'show', or what the lines ask for (useAutoShow, e.g. Lot)
+  const auto = (def.useAutoShow ?? noAutoShow)(lines);
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const isShown = (c: (typeof optional)[number]) => chosen.get(c.id) ?? (c.optional === 'show' || auto.includes(c.id));
+  const shown = new Set(optional.filter(isShown).map((c) => c.id));
   const columns = def.columns.filter((c) => !c.optional || shown.has(c.id));
-  const toggle = (id: string) => setShown((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
+  const toggle = (id: string) => setChosen((m) => new Map([...m, [id, !shown.has(id)]]));
   const Extra = def.extra;
   // given rows (no add link, no trash): always, or for this record only (e.g. an invoice made from delivery notes)
   const fixed = typeof def.fixed === 'function' ? def.fixed(draft) : (def.fixed ?? false);

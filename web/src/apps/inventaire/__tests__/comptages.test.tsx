@@ -288,12 +288,15 @@ describe('retest 2026-11-26 bugs', () => {
     expect(availableValue({ qtyBase: '0.000', usableQtyBase: '0.000', valueCentimes: 0 })).toBe(0);
   });
 
-  it('BUG-007: the receipt store picker lists each place once', () => {
+  it('BUG-007: the receipt store picker lists each place once; EPI-014: never the scrap place (Rebut) nor an inactive one', () => {
     const fresh = receiptLocationOptions(locs, DEFAULT_LOCATION);
-    expect(fresh.map((o) => o.label)).toEqual(['Entrepôt principal', 'Chantier 2026-0001', 'Rebut']);
+    expect(fresh.map((o) => o.label)).toEqual(['Entrepôt principal', 'Chantier 2026-0001']);
     expect(fresh[0]!.value).toBe(DEFAULT_LOCATION);
     const chosen = receiptLocationOptions(locs, 's');
-    expect(chosen.map((o) => o.value)).toEqual(['w', 's', 'd']);
+    expect(chosen.map((o) => o.value)).toEqual(['w', 's']);
+    expect(receiptLocationOptions([...locs, { id: 'x', name: 'Ancien dépôt', kind: 'warehouse', active: false, isDefault: false }], 's').map((o) => o.value)).toEqual(['w', 's']);
+    // an older receipt already into Rebut still reads its place
+    expect(receiptLocationOptions(locs, 'd').map((o) => o.value)).toEqual(['w', 's', 'd']);
   });
 
   it('BUG-004: site stores are offered only to who may move stock into them', () => {

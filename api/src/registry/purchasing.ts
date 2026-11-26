@@ -352,6 +352,8 @@ export const PURCHASING_ENTRIES = [
                                                                'unitId', l.unit_id, 'qty', l.qty::text, 'batchNumber', l.batch_number,
                                                                'expiryDate', l.expiry_date, 'lineTotalCentimes', l.line_total_centimes,
                                                                'vatCentimes', l.vat_centimes, 'poLineId', l.po_line_id,
+                                                               -- W2-C: the line's item name and lot tracking (the precise per-line refusals)
+                                                               'itemName', it.name, 'tracksBatches', coalesce(it.tracks_batches, false),
                                                                'overQtyBase', app.receipt_over_qty(l.id)::text,
                                                                'openDrafts', coalesce((
                                                                  SELECT json_agg(json_build_object('receiptId', r2.id, 'qtyBase', l2.qty_base::text)
@@ -361,7 +363,9 @@ export const PURCHASING_ENTRIES = [
                                                                   WHERE l2.company_id = l.company_id AND l.po_line_id IS NOT NULL
                                                                     AND l2.po_line_id = l.po_line_id AND r2.status = 'draft' AND r2.id <> r.id), '[]'::json))
                                              ORDER BY l.position)
-                               FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
+                               FROM public.receipt_lines l
+                               LEFT JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
+                              WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
                     FROM public.receipts r
                     LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
                    WHERE r.company_id = app.current_company_id() AND r.id = $1) AS receipt

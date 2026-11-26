@@ -87,6 +87,8 @@ export interface LineColumn<L> {
   useLineOptions?: (line: L) => Option[] | undefined;
   /** Absent = always shown; 'show' / 'hide' = in the lines' optional-columns menu, shown / hidden by default (V-48 / I-103). */
   optional?: 'show' | 'hide';
+  /** Hook: this cell is read-only for this line (e.g. the lot of an item without lot tracking). */
+  useReadOnly?: (line: L) => boolean;
   /** Hook: a warning on this cell (orange, with this sentence as its title), e.g. a net under the proposed price; null = none. */
   useMark?: (line: L) => string | null;
   /**
@@ -110,6 +112,8 @@ export interface LinesDef<D, L> {
   fixed?: boolean | ((draft: D) => boolean);
   /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
   lineReadOnly?: (line: L) => boolean;
+  /** Hook: optional columns shown by default for these lines (e.g. Lot / Péremption once a line's item is lot-tracked), until hidden from the menu. */
+  useAutoShow?: (lines: L[]) => readonly string[];
   /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */
   extra?: ComponentType<{ draft: D; editable: boolean; onChange: (draft: D) => void }>;
 }
@@ -144,6 +148,8 @@ export interface FormAction<R> {
   reloadOn?: readonly FailureCode[];
   /** A plain sentence for a known refusal (e.g. document_linked) instead of the generic error. */
   errorKeys?: Partial<Record<FailureCode, LabelKey>>;
+  /** A sentence made from the refusal itself (e.g. which receipt line lacks its lot); wins over errorKeys; null = none. */
+  errorText?: (error: unknown) => string | null;
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
   needs?: PermissionNeeds;
   /** Opens this dialog instead of running (e.g. V5 "Créer une facture": the invoice type, then the op). */

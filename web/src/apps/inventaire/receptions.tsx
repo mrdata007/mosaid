@@ -27,6 +27,7 @@ import { suppliers } from '../comptabilite/fournisseurs';
 import type { LabelKey } from '../registry';
 import { ReceiptReturnDialog } from './retours-fournisseurs';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
+import { checkedReceiptPost, receiptRefusalText, useTrackedItems } from './receipt-lots';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -143,8 +144,10 @@ export function useLocationOptions(): Option[] {
  * (the database's default depot) that depot is offered under DEFAULT_LOCATION instead of its id; once a place is
  * chosen, the depot is offered by its id like the others.
  */
-export function receiptLocationOptions(all: readonly { id: string; name: string; isDefault: boolean }[], current: string): Option[] {
-  return all.map((l) => ({ value: l.isDefault && current === DEFAULT_LOCATION ? DEFAULT_LOCATION : l.id, label: l.name }));
+export function receiptLocationOptions(all: readonly { id: string; name: string; isDefault: boolean; kind?: string; active?: boolean }[], current: string): Option[] {
+  // EPI-014: never the scrap place (Rebut) nor an inactive place; the receipt's own place stays listed so it still reads
+  const places = all.filter((l) => l.id === current || ((l.active ?? true) && l.kind !== 'damaged'));
+  return places.map((l) => ({ value: l.isDefault && current === DEFAULT_LOCATION ? DEFAULT_LOCATION : l.id, label: l.name }));
 }
 function useReceiptLocationOptions(current: string): Option[] {
   const q = useOp(locationsList, {});
@@ -387,7 +390,9 @@ export const validateReceiptAction = ra('validate', {
   reloadOnDecided: true,
   doneKey: k('posted'),
   errorKeys: STOCK_ERRORS,
-  run: (c, r) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id })),
+  // W2-C: which line lacks its lot (or the supplier is missing) is said before anything is sent
+  errorText: receiptRefusalText,
+  run: (c, r) => checkedReceiptPost(c, r.id, () => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id }))),
 });
 const cancelAction = ra('cancel', { destructive: true, needs: ['purchases.post'], dialog: CancelReceiptDialog });
 // L3: a posted receipt sends goods back to its supplier (supplier_returns.create, purchases.post, no PIN).
@@ -416,6 +421,17 @@ export function receiptSmartButtons(r: Receipt): SmartButton[] {
 }
 
 type RF = FieldDef<ReceiptDraft, Receipt>;
+
+/** W2-C: the Lot / Péremption columns, shown by default once a line's item is lot-tracked. */
+export function useLotColumns(lines: readonly { item: Option | null }[]): readonly string[] {
+  const tracked = useTrackedItems();
+  return lines.some((l) => l.item && tracked.has(l.item.value)) ? ['batch', 'expiry'] : [];
+}
+/** An item chosen that follows no lots: its lot cells stay empty (an empty line can still be typed). */
+function useNoLots(l: { item: Option | null; batchNumber: string | null }): boolean {
+  const tracked = useTrackedItems();
+  return l.item !== null && !tracked.has(l.item.value) && !l.batchNumber;
+}
 const ro = () => true;
 
 export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = {
@@ -489,6 +505,8 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
     key: (l) => l.key,
     newLine: () => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '', lineTotalText: '', vatText: '' }),
     stubLinks: [],
+    // W2-C: Lot and Péremption come on their own as soon as a line's item is lot-tracked
+    useAutoShow: useLotColumns,
     columns: [
       {
         id: 'product',
@@ -504,9 +522,10 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
       // Standalone receipt lines (no PO line) carry a valuation amount so Valider can post stock without price_required.
       { id: 'total', labelKey: p('lines.total'), widget: 'money', width: 130, get: (l) => l.lineTotalText ?? (l.lineTotalCentimes === null ? '' : moneyInput(l.lineTotalCentimes)), set: (l, v) => ({ ...l, lineTotalText: String(v) }), readOnlyFor: (l) => l.poLineId !== null },
       { id: 'vat', labelKey: p('lines.vat'), widget: 'money', width: 110, optional: 'hide', get: (l) => l.vatText ?? (l.vatCentimes === null ? '' : moneyInput(l.vatCentimes)), set: (l, v) => ({ ...l, vatText: String(v) }), readOnlyFor: (l) => l.poLineId !== null },
-      // N6: a batch-tracked item needs its batch (and, when it has one, its expiry): shown from the columns menu
-      { id: 'batch', labelKey: p('lines.batch'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.batchNumber ?? '', set: (l, v) => ({ ...l, batchNumber: String(v) === '' ? null : String(v) }) },
-      { id: 'expiry', labelKey: p('lines.expiry'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.expiryText, set: (l, v) => ({ ...l, expiryText: String(v) }) },
+      // N6 / W2-C: a lot-tracked item needs its lot (and, when it has one, its expiry): shown as soon as such a line is
+      // there, read-only on an item that follows no lots (the database refuses a lot there)
+      { id: 'batch', labelKey: p('lines.batch'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.batchNumber ?? '', set: (l, v) => ({ ...l, batchNumber: String(v) === '' ? null : String(v) }), useReadOnly: useNoLots },
+      { id: 'expiry', labelKey: p('lines.expiry'), widget: 'char', width: 130, optional: 'hide', get: (l) => l.expiryText, set: (l, v) => ({ ...l, expiryText: String(v) }), useReadOnly: useNoLots },
       // read only: the unit of the line (the item's base unit for a new line)
       { id: 'unit', labelKey: p('lines.unit'), widget: 'many2one', width: 110, get: (l) => (l.unitId ? { value: l.unitId, label: '' } : null), useDisplay: (l) => useUnitCode(l.unitId) },
     ],

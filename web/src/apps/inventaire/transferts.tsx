@@ -134,6 +134,8 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
     await client.route(() => upload(`/v1/files?id=${encodeURIComponent(scan.id)}&kind=stock_destruction`, scan.file), FileUploadAnswer);
     pv = parsed.data;
   }
+  // EPI-014: no lot chosen and ONE lot holds the whole quantity here -> that lot (else the database asks for it)
+  if (base.batchId === null) base.batchId = await onlyLot(client, base.itemId, base.fromLocationId, base.qtyBase);
   try {
     const out = scrap
       ? await client.callOp(stockScrap, { ...base, reason, ...(pv ? { kind: 'destruction' as const, pv } : {}) })
@@ -150,6 +152,12 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
     }
     throw e;
   }
+}
+
+/** The one lot that covers the whole quantity at this place (batches.suggest, FEFO, never expired), else null. */
+async function onlyLot(client: ApiClient, itemId: string, locationId: string, qtyBase: number): Promise<string | null> {
+  const found = await client.callOp(batchesSuggest, { itemId, locationId, qtyBase }).catch(() => []);
+  return found.length === 1 && Number(found[0]!.qtyBase) >= qtyBase ? found[0]!.batchId : null;
 }
 
 /**
@@ -257,7 +265,8 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
         required: true,
         get: (d, r) => (r ? r.toLocationId : d.to),
         set: (d, v) => ({ ...d, to: (v as string | null) ?? null }),
-        useOptions: () => useLocations(true),
+        // EPI-014: the scrap place (Rebut) is reached by Rebut, never offered as a transfer's destination
+        useOptions: () => useLocations(false),
         readOnly: isSaved,
       };
   // N6: only for an item that has batches here (the suggestion is empty otherwise); a saved move shows none
@@ -331,7 +340,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     saveErrorKeys: {
       insufficient_stock: 'inventaire:errors.insufficient_stock',
       invalid_movement: 'inventaire:errors.invalid_movement',
-      batch_required: 'inventaire:errors.batch_required',
+      batch_required: 'inventaire:transfers.batchRequired',
       expired_only: 'inventaire:errors.expired_only',
       not_found: 'inventaire:errors.not_found',
       forbidden_role: k('siteNotAllowed'),

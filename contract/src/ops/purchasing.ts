@@ -343,6 +343,9 @@ export const receiptsGet = defineOp({
         lineTotalCentimes: z.number().int().nullable(),
         vatCentimes: z.number().int().nullable(),
         poLineId: Id.nullable(),
+        /** W2-C: the item's name and whether it is lot-tracked (lot + expiry asked on the line); absent on older answers. */
+        itemName: z.string().nullable().optional(),
+        tracksBatches: z.boolean().optional(),
         /** Quantity over what is still open on the order line (app.receipt_over_qty, 0053): 0 when not over, null without an order line. */
         overQtyBase: Decimal.nullable(),
         /** Other draft receipts on the same order line (not counted in overQtyBase until posted). */
