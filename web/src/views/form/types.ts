@@ -58,6 +58,8 @@ export interface FieldDef<D, R> {
   suffix?: (draft: D, rec: R | null) => string | null;
   /** Permissions the field needs (me.permissions); without them it is not drawn (e.g. Coût without costs.view). */
   needs?: readonly PermissionCode[];
+  /** Permissions needed to CHANGE the field on top of the form's editNeeds (else drawn read-only, e.g. Coût without costs.edit). */
+  editNeeds?: readonly PermissionCode[];
   /** Hook: not drawn at all while the typed draft says so (e.g. the batch of an item that has none). Hooks allowed. */
   useHidden?: (draft: D, rec: R | null) => boolean;
   /** Not drawn at all for this record (e.g. "Montant dû" when the server sends null: nothing, never 0). */

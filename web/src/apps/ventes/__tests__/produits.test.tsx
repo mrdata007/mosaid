@@ -16,7 +16,7 @@ import { KanbanView } from '../../../views/kanban/KanbanView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { salesServer } from '../fixtures';
-import { changedFields, type Product } from '../produits.form';
+import { catalogChanges, changedFields, toDraft, type Product } from '../produits.form';
 import { answerProducts, demoProducts, productsServer } from '../produits.fixtures';
 import { photoUrl } from '../produits.values';
 
@@ -60,11 +60,25 @@ describe('values', () => {
 
   it('changedFields: only the keys that changed, the id always', () => {
     const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', movesIn: 1, movesOut: 0, unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
-    const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false, invoicePolicy: 'order' as const };
+    const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false, invoicePolicy: 'order' as const, salePrice: '', saleVat: '', cost: '', itemType: '' as const, category: '' };
     expect(changedFields(same, rec)).toEqual({ id: FIRST.id });
     expect(changedFields({ ...same, name: ' Table basse ', minQty: '', tracksBatches: true }, rec)).toEqual({ id: FIRST.id, name: 'Table basse', minQtyBase: null, tracksBatches: true });
     expect(changedFields({ ...same, minQty: '5,5', unit: { value: 'u2', label: 'm²' } }, rec)).toEqual({ id: FIRST.id, minQtyBase: 5.5, baseUnitId: 'u2' });
     expect(changedFields({ ...same, invoicePolicy: 'delivery' }, rec)).toEqual({ id: FIRST.id, invoicePolicy: 'delivery' });
+  });
+
+  it('EPI-001 catalogChanges: a price goes with its rate, a cleared price deletes it, a lone rate is the default rate', () => {
+    const before = { name: 'Lait', code: 'IT-1', unit: null, minQty: '', tracksBatches: false, invoicePolicy: 'order' as const, salePrice: '9,50', saleVat: '1000', cost: '7,00', itemType: 'stockable' as const, category: 'Laitier' };
+    expect(catalogChanges(before, before)).toEqual({});
+    expect(catalogChanges({ ...before, salePrice: '10' }, before)).toEqual({ salePriceCentimes: 1000, saleVatRateBp: 1000 });
+    expect(catalogChanges({ ...before, saleVat: '2000' }, before)).toEqual({ salePriceCentimes: 950, saleVatRateBp: 2000 });
+    expect(catalogChanges({ ...before, salePrice: '' }, before)).toEqual({ salePriceCentimes: null });
+    expect(catalogChanges({ ...before, salePrice: '', saleVat: '2000' }, { ...before, salePrice: '' })).toEqual({ defaultSaleVatRateBp: 2000 });
+    expect(catalogChanges({ ...before, cost: '7,25', itemType: 'consumable', category: ' Épicerie ' }, before)).toEqual({ costCentimes: 725, itemType: 'consumable', category: 'Épicerie' });
+    expect(catalogChanges({ ...before, category: '' }, before)).toEqual({ category: null });
+    // a new product: nothing typed = nothing sent (a person without sale_prices.view never sends a price key)
+    expect(catalogChanges(toDraft(null), toDraft(null))).toEqual({});
+    expect(catalogChanges({ ...toDraft(null), salePrice: '12,00' }, toDraft(null))).toEqual({ salePriceCentimes: 1200, saleVatRateBp: 2000 });
   });
 
   it('fixture answer follows stock.items: archived OR active, search code, sort qty', () => {
@@ -152,9 +166,11 @@ describe('Product form (V-11)', () => {
     expect(stockless.unitCostCentimes).toBeNull();
     const { calls } = renderAt(`/a/ventes/produits/${stockless.id}`);
     expect(await screen.findByRole('textbox', { name: 'Nom du produit' })).toHaveValue(stockless.name);
+    // costs.view without costs.edit: the catalogue cost is read, not changed
     expect(await screen.findByText(/347,59/)).toBeInTheDocument();
-    expect(screen.getByText('Ameublement')).toBeInTheDocument();
-    expect(screen.getByText('Consommable')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Coût' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Catégorie de produit' })).toHaveValue('Ameublement');
+    expect(screen.getByRole('combobox', { name: 'Type de produit' })).toHaveValue('consumable');
     expect(calls('items.get')).toHaveLength(1);
     expect(calls('items.list')).toHaveLength(0);
   });
@@ -162,8 +178,44 @@ describe('Product form (V-11)', () => {
   it('BUG-002: without costs.view the catalogue cost stays hidden; Catégorie and Type remain', async () => {
     renderAt(`/a/ventes/produits/${all[3]!.id}`, SALES);
     expect(await screen.findByText('Ameublement')).toBeInTheDocument();
+    expect(screen.getByText('Consommable')).toBeInTheDocument();
     expect(screen.queryByText(/347,59/)).toBeNull();
     expect(screen.queryByText('Coût')).toBeNull();
+  });
+
+  it('EPI-001: the owner edits Prix de vente + Taxes, Coût, Type and Catégorie; only those keys are sent', async () => {
+    const OWNER = [...FULL, 'sale_prices.view', 'costs.edit'];
+    const rec = all[3]!;
+    const { user, server } = renderAt(`/a/ventes/produits/${rec.id}`, OWNER);
+    const price = await screen.findByRole('textbox', { name: 'Prix de vente' });
+    await user.clear(price);
+    await user.type(price, '12,50');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Taxes à la vente' }), '0');
+    const cost = screen.getByRole('textbox', { name: 'Coût' });
+    expect(cost).toHaveValue('347,59');
+    await user.clear(cost);
+    await user.type(cost, '8,10');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de produit' }), 'stockable');
+    const category = screen.getByRole('textbox', { name: 'Catégorie de produit' });
+    await user.clear(category);
+    await user.type(category, 'Épicerie');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(server.saves).toEqual([{ id: rec.id, salePriceCentimes: 1250, saleVatRateBp: 0, costCentimes: 810, itemType: 'stockable', category: 'Épicerie' }]));
+  });
+
+  it('EPI-001: a new product saves its price and type with the first items.save; no empty Vente tab before it exists', async () => {
+    const OWNER = [...FULL, 'sale_prices.view', 'costs.edit'];
+    const { user, server } = renderAt('/a/ventes/produits/new', OWNER);
+    await user.type(await screen.findByRole('textbox', { name: 'Nom du produit' }), 'Lait UHT 1L');
+    expect(screen.queryByRole('tab', { name: 'Vente' })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Prix de vente' }), '9,50');
+    expect(screen.getByRole('combobox', { name: 'Taxes à la vente' })).toHaveValue('2000');
+    await user.click(screen.getByRole('combobox', { name: 'Unité de mesure' }));
+    await user.click(within(await screen.findByRole('listbox')).getAllByRole('option')[0]!);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(server.saves).toHaveLength(1));
+    expect(server.saves[0]).toMatchObject({ name: 'Lait UHT 1L', salePriceCentimes: 950, saleVatRateBp: 2000, itemType: 'stockable' });
+    expect(server.saves[0]).not.toHaveProperty('costCentimes');
   });
 
   it('keeps the base unit editable for an unused stock item', async () => {

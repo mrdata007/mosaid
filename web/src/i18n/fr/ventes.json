@@ -476,6 +476,9 @@
       "consumable": "Consommable"
     },
     "costPer": "par {{unit}}",
+    "averageCost": "Coût moyen du stock : {{amount}}",
+    "priceHt": "Prix hors taxes (HT), repris sur les devis.",
+    "priceTtc": "Prix toutes taxes comprises (TTC), repris sur les devis.",
     "policy": {
       "order": "Quantités commandées",
       "delivery": "Quantités livrées"

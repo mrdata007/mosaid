@@ -74,7 +74,8 @@ export const itemsSave = defineOp({
     photoPath: PhotoPath.optional(),
     baseUnitId: Id.optional(),
     costCentimes: z.number().int().min(0).max(SALE_PRICE_MAX_CENTIMES).optional(),
-    category: z.string().trim().min(1).max(2000).optional(),
+    /** null clears the category (EPI-001: the product form edits it). */
+    category: z.string().trim().min(1).max(2000).nullable().optional(),
     itemType: ItemType.optional(),
     defaultSaleVatRateBp: z.number().int().min(0).max(10000).optional(),
     minQtyBase: Qty.nullable().optional(),
