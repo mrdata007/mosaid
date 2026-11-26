@@ -189,17 +189,3 @@ export const CONDITIONNEMENTS_LIST = stub('conditionnements', [handle, stubCol('
 export const REGLES_REASSORT_LIST = stub('reglesReassort', [stubCol('reglesReassort', 'product', { grow: true }), stubCol('reglesReassort', 'location', { width: 150 }), stubCol('reglesReassort', 'min', { width: 120 }), stubCol('reglesReassort', 'max', { width: 120 }), stubCol('reglesReassort', 'unit', { width: 80 })]);
 /** I-57: ☐ · ⠿ · Mode de livraison · Fournisseur. */
 export const MODES_EXPEDITION_LIST = stub('modesExpedition', [handle, stubCol('modesExpedition', 'name', { width: 689 }), stubCol('modesExpedition', 'provider', { grow: true })]);
-/**
- * I-20 Ajustements de stock: Emplacement · Produit · Quantité disponible · UdM · Quantité comptée · Différence ·
- * Date planifiée · Utilisateur. No count op for a depot (only site_stock.count for a site store): stub (gaps).
- */
-export const AJUSTEMENTS_LIST = stub('ajustements', [
-  stubCol('ajustements', 'location', { width: 146 }),
-  stubCol('ajustements', 'product', { width: 146 }),
-  stubCol('ajustements', 'onHand', { width: 146 }),
-  stubCol('ajustements', 'unit', { width: 49 }),
-  stubCol('ajustements', 'counted', { width: 138 }),
-  stubCol('ajustements', 'difference', { width: 93 }),
-  stubCol('ajustements', 'date', { width: 110 }),
-  stubCol('ajustements', 'user', { grow: true }),
-]);

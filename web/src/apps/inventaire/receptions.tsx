@@ -25,6 +25,7 @@ import type { Status } from '../../mosaid/Shape';
 import { useToast } from '../../views/states/states';
 import { suppliers } from '../comptabilite/fournisseurs';
 import type { LabelKey } from '../registry';
+import { ReceiptReturnDialog } from './retours-fournisseurs';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
@@ -378,6 +379,13 @@ export const validateReceiptAction = ra('validate', {
   run: (c, r) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id })),
 });
 const cancelAction = ra('cancel', { destructive: true, needs: ['purchases.post'], dialog: CancelReceiptDialog });
+// L3: a posted receipt sends goods back to its supplier (supplier_returns.create, purchases.post, no PIN).
+const returnToSupplierAction: FormAction<Receipt> = {
+  id: 'returnToSupplier',
+  labelKey: 'inventaire:supplierReturns.actions.fromReceipt' as LabelKey,
+  needs: ['purchases.post'],
+  dialog: (props) => <ReceiptReturnDialog {...props} />,
+};
 const printAction = ra('print', { stub: true });
 const labelsAction = ra('printLabels', { stub: true });
 
@@ -385,7 +393,7 @@ const labelsAction = ra('printLabels', { stub: true });
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   if (!r) return [];
   if (r.status === 'draft') return [validateReceiptAction, printAction, labelsAction, cancelAction];
-  if (r.status === 'posted') return [labelsAction, printAction, cancelAction];
+  if (r.status === 'posted') return [returnToSupplierAction, labelsAction, printAction, cancelAction];
   return [labelsAction];
 }
 

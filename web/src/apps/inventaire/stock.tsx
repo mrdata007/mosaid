@@ -18,6 +18,7 @@ import { useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
+import { stockSettingsAction } from './lots';
 import { ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 
@@ -97,8 +98,10 @@ export const STOCK_LIST = defineList({
   pageSize: 80,
   selectionActions: [],
   actionMenu: [],
-  // a new product is made in Ventes / Achats (items.save needs a photo on create)
-  createStub: true,
+  // L3 (spec D): Nouveau opens the product form, for a person who may create products (catalog.edit); else no button
+  createStub: false,
+  createNeeds: ['catalog.edit'],
+  newPath: '/a/inventaire/produits/new',
   importTarget: 'stock_opening',
   banner: SiteScopeBanner,
 });
@@ -280,4 +283,9 @@ export const INV_PRODUIT_FORM: FormDef<StockProduct, ProductDraft> = {
   ...PRODUIT_FORM,
   key: 'inventaire.produits.form',
   smartButtons: stockSmartButtons,
+  // L3: the stock keeper's narrow settings (minimum, lot tracking) in the gear menu (stock.post or catalog.edit)
+  gear: (r) => [...(PRODUIT_FORM.gear?.(r) ?? []), ...(r ? [stockSettingsAction<StockProduct>()] : [])],
 };
+
+/** The same form opened from Analyse › Stock: its Nouveau goes to the product form (catalog.edit). */
+export const INV_STOCK_PRODUIT_FORM: FormDef<StockProduct, ProductDraft> = { ...INV_PRODUIT_FORM, newPath: '/a/inventaire/produits/new' };

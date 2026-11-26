@@ -38,10 +38,17 @@
     "h-udm": "Unités de mesure",
     "categories-udm": "Catégories d'unités de mesure",
     "h-livraison": "Livraison",
-    "modes-expedition": "Modes d'expédition"
+    "modes-expedition": "Modes d'expédition",
+    "retours-fournisseurs": "Retours fournisseurs",
+    "lots": "Lots"
   },
   "overview": {
-    "open": {"receipts": "Voir les réceptions", "internal": "Voir les transferts", "deliveries": "Voir les livraisons", "returns": "Voir les retours"},
+    "open": {
+      "receipts": "Voir les réceptions",
+      "internal": "Voir les transferts",
+      "deliveries": "Voir les livraisons",
+      "returns": "Voir les retours"
+    },
     "receiptsAccess": "Les entrées de marchandises se trouvent dans Réceptions. Demandez au propriétaire l’accès aux achats pour les voir.",
     "recent": "Derniers mouvements de stock",
     "noMovements": "Les réceptions et les transferts validés apparaîtront ici.",
@@ -310,7 +317,9 @@
     "invalid_date": "Date impossible : ni dans le futur, ni avant la date du bon de livraison.",
     "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
     "price_required": "Indiquez le montant TTC sur chaque ligne sans commande d'achat, enregistrez, puis validez.",
-    "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez."
+    "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez.",
+    "stale": "Le stock a bougé pendant la validation : validez à nouveau.",
+    "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité)."
   },
   "locationKind": {
     "warehouse": "Dépôt",
@@ -490,5 +499,184 @@
     "invalidFile": "Joignez le PV au format PDF, JPEG, PNG ou WebP.",
     "fileTooLarge": "Le scan du PV doit faire 5 Mo au maximum.",
     "quotaExceeded": "La limite quotidienne de téléversement est atteinte."
+  },
+  "counts": {
+    "title": "Ajustements de stock",
+    "columns": {
+      "number": "Référence",
+      "location": "Emplacement",
+      "status": "Statut",
+      "date": "Commencé le",
+      "lines": "Lignes",
+      "counted": "Comptées",
+      "differences": "Écarts"
+    },
+    "status": {
+      "draft": "En cours",
+      "posted": "Validé",
+      "cancelled": "Annulé"
+    },
+    "search": {
+      "location": "Emplacement",
+      "number": "Référence"
+    },
+    "fields": {
+      "location": "Emplacement",
+      "scope": "Articles",
+      "scopeAll": "Tout le stock de l’emplacement",
+      "scopeChosen": "Articles choisis",
+      "items": "Articles à compter",
+      "note": "Note",
+      "startedBy": "Commencé par",
+      "startedAt": "Commencé le",
+      "postedBy": "Validé par",
+      "postedAt": "Validé le"
+    },
+    "draftTitle": "Inventaire en cours",
+    "tab": "Comptage",
+    "sheet": {
+      "search": "Chercher un article ou un code-barres",
+      "item": "Article",
+      "lot": "Lot",
+      "expected": "Attendu",
+      "counted": "Compté",
+      "difference": "Écart",
+      "reason": "Motif",
+      "note": "Note",
+      "value": "Valeur",
+      "notCounted": "Non compté",
+      "summary": "{{counted}} comptés sur {{total}} · {{differences}} écarts · {{left}} non comptés",
+      "stale": "Le stock a bougé, recompter",
+      "refresh": "Rafraîchir",
+      "plus": "Ajouter 1",
+      "minus": "Retirer 1",
+      "add": "Ajouter un article ou un lot trouvé",
+      "addItem": "Article",
+      "lotNumber": "Lot (existant ou nouveau)",
+      "expiry": "Expiration",
+      "addButton": "Ajouter",
+      "remove": "Retirer la ligne",
+      "validate": "Valider l’inventaire",
+      "posted": "Inventaire validé : {{number}}",
+      "staleFound": "Le stock a bougé sur {{count}} ligne(s) depuis le début : recomptez ou rafraîchissez-les, puis validez.",
+      "reasonMissing": "Choisissez un motif pour chaque écart (une note pour « Autre »).",
+      "saveFailed": "Ligne non enregistrée : {{error}}",
+      "empty": "Aucune ligne : ajoutez un article trouvé.",
+      "noMatch": "Aucune ligne ne correspond.",
+      "readOnly": "Inventaire validé : il ne change plus. Une erreur se corrige par un nouvel inventaire.",
+      "cancelledNote": "Inventaire annulé : rien n’a bougé dans le stock.",
+      "qtyInvalid": "Quantité invalide (0 ou plus, 3 décimales au plus)."
+    },
+    "reason": {
+      "count": "Comptage",
+      "breakage": "Casse",
+      "loss": "Perte",
+      "theft": "Vol",
+      "expiry": "Péremption",
+      "entry_error": "Erreur de saisie",
+      "other": "Autre"
+    },
+    "actions": {
+      "cancel": "Annuler l’inventaire"
+    },
+    "cancel": {
+      "title": "Annuler cet inventaire ?",
+      "body": "Rien n’est enregistré dans le stock. L’emplacement pourra être recompté.",
+      "confirm": "Annuler l’inventaire",
+      "back": "Retour"
+    },
+    "cancelled": "Inventaire annulé"
+  },
+  "supplierReturns": {
+    "title": "Retours fournisseurs",
+    "columns": {
+      "number": "Référence",
+      "supplier": "Fournisseur",
+      "receipt": "Réception",
+      "location": "Sortie de",
+      "date": "Date",
+      "status": "Statut",
+      "lines": "Lignes"
+    },
+    "search": {
+      "supplier": "Fournisseur",
+      "number": "Référence",
+      "receipt": "Réception"
+    },
+    "fields": {
+      "receipt": "Réception",
+      "supplier": "Fournisseur",
+      "location": "Sortie de",
+      "note": "Note",
+      "date": "Date"
+    },
+    "lines": {
+      "product": "Article",
+      "lot": "Lot",
+      "received": "Reçu",
+      "returned": "Déjà retourné",
+      "max": "Maximum",
+      "qty": "À retourner",
+      "unit": "Unité"
+    },
+    "actions": {
+      "validate": "Valider",
+      "cancel": "Annuler le retour",
+      "fromReceipt": "Retourner au fournisseur"
+    },
+    "cancel": {
+      "title": "Annuler ce retour ?",
+      "body": "Un retour validé annulé remet la marchandise en stock.",
+      "reason": "Motif",
+      "confirm": "Annuler le retour",
+      "back": "Retour"
+    },
+    "posted": "Retour validé : la marchandise est sortie du stock.",
+    "cancelled": "Retour annulé.",
+    "pickReceipt": "Choisissez une réception validée : ses lignes s’affichent ensuite.",
+    "noLines": "Indiquez au moins une quantité à retourner.",
+    "overMax": "Plus que le maximum sur une ligne.",
+    "suggested": "suggéré (FEFO)",
+    "receiptLot": "lot reçu",
+    "customerHint": "Un retour client naît sur son bon de livraison : ouvrez le bon de livraison validé puis « Retourner ».",
+    "smart": {
+      "receipt": "Réception"
+    }
+  },
+  "lots": {
+    "title": "Lots",
+    "columns": {
+      "item": "Article",
+      "lot": "Lot",
+      "expiry": "Expiration",
+      "qty": "Quantité",
+      "unit": "Unité",
+      "location": "Emplacement",
+      "state": "État"
+    },
+    "filters": {
+      "expired": "Expirés",
+      "expiring": "Expirent sous 30 jours"
+    },
+    "search": {
+      "item": "Article",
+      "batch": "Lot",
+      "location": "Emplacement"
+    },
+    "expired": "Expiré",
+    "valid": "Valide"
+  },
+  "stockSettings": {
+    "action": "Réglages de stock",
+    "title": "Réglages de stock",
+    "min": "Stock minimum",
+    "minHelp": "Vide = pas de minimum (Réassort).",
+    "tracks": "Suivi par lot",
+    "tracksHelp": "Se change seulement quand l’article n’a plus de stock nulle part.",
+    "save": "Enregistrer",
+    "back": "Annuler",
+    "saved": "Réglages de stock enregistrés",
+    "hasStock": "L’article a encore du stock : videz-le partout avant de changer le suivi par lot.",
+    "invalidMin": "Quantité invalide (0 ou plus, 3 décimales au plus)."
   }
 }
