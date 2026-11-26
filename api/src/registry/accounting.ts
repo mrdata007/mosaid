@@ -295,7 +295,9 @@ export const ACCOUNTING_ENTRIES = [
           ),
           pv AS MATERIALIZED (SELECT app.has_permission('supplier_payments.view') AS ok),
           base AS (
-            SELECT x.*, o.open_centimes AS open_c, o.state AS pay_state, o.overdue_days AS overdue
+            SELECT x.*, o.open_centimes AS open_c, o.overdue_days AS overdue,
+                   CASE WHEN o.state = 'paid' AND o.paid_centimes = 0 AND o.pending_centimes = 0 AND o.credited_centimes > 0
+                        THEN 'credited' ELSE o.state END AS pay_state
               FROM cand x
               LEFT JOIN po o ON o.document_id = x.id
              WHERE NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
@@ -321,12 +323,13 @@ export const ACCOUNTING_ENTRIES = [
           page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
-                 -- BTP-007: the footer sums the rows shown. An opening bill carries one amount (TTC, no VAT split):
-                 -- in the TTC sum like its Total cell; out of the HT sum (null when every row is an opening).
+                 -- BTP-007 / FIN-04: the footer sums the CONFIRMED bills shown (a draft, rejected or cancelled row is
+                 -- not counted). An opening bill (confirmed) carries one amount (TTC, no VAT split): in the TTC sum like
+                 -- its Total cell; out of the HT sum (null when every confirmed row is an opening).
                  (SELECT json_build_object('count', count(*)::int,
-                                           'htCentimes', CASE WHEN bool_and(kind = 'opening') THEN NULL
-                                                              ELSE coalesce(sum(total_centimes - vat_centimes) FILTER (WHERE kind <> 'opening'), 0) END::bigint,
-                                           'ttcCentimes', coalesce(sum(total_centimes), 0)::bigint,
+                                           'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'confirmed') THEN NULL
+                                                              ELSE coalesce(sum(total_centimes - vat_centimes) FILTER (WHERE status = 'confirmed' AND kind <> 'opening'), 0) END::bigint,
+                                           'ttcCentimes', coalesce(sum(total_centimes) FILTER (WHERE status = 'confirmed'), 0)::bigint,
                                            'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
                     FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
@@ -341,8 +344,9 @@ export const ACCOUNTING_ENTRIES = [
                     FROM (SELECT CASE $2::text WHEN 'supplier' THEN b.supplier_id::text ELSE b.status END AS key,
                                  CASE $2::text WHEN 'supplier' THEN b.supplier_name ELSE b.status END AS label,
                                  count(*)::int AS n,
-                                 CASE WHEN bool_and(b.kind = 'opening') THEN NULL ELSE sum(b.total_centimes - b.vat_centimes) FILTER (WHERE b.kind <> 'opening') END::bigint AS ht,
-                                 sum(b.total_centimes)::bigint AS ttc,
+                                 CASE WHEN bool_and(b.kind = 'opening') FILTER (WHERE b.status = 'confirmed') THEN NULL
+                                      ELSE coalesce(sum(b.total_centimes - b.vat_centimes) FILTER (WHERE b.status = 'confirmed' AND b.kind <> 'opening'), 0) END::bigint AS ht,
+                                 coalesce(sum(b.total_centimes) FILTER (WHERE b.status = 'confirmed'), 0)::bigint AS ttc,
                                  coalesce(sum(b.open_c), 0)::bigint AS open
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,
@@ -367,7 +371,9 @@ export const ACCOUNTING_ENTRIES = [
                                            'decidedBy', k.decided_by, 'decidedByName', k.decided_by_name, 'decidedAt', k.decided_at,
                                            'selfApproved', k.self_approved, 'matchesCurrent', k.matches_current)
                                            FROM app.supplier_invoice_check_state(b.id) k),
-                           'openCentimes', o.open_centimes, 'paymentState', o.state, 'overdueDays', o.overdue_days,
+                           'openCentimes', o.open_centimes, 'overdueDays', o.overdue_days,
+                           'paymentState', CASE WHEN o.state = 'paid' AND o.paid_centimes = 0 AND o.pending_centimes = 0 AND o.credited_centimes > 0
+                                                THEN 'credited' ELSE o.state END,
                            'creditCentimes', o.credit_centimes,
                            'payments', coalesce((
                              SELECT json_agg(json_build_object(

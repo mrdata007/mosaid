@@ -229,20 +229,20 @@ describe('open amounts, allocate, release, status', () => {
     type Tot = Page & { totals: { count: number; htCentimes: number; ttcCentimes: number } };
     const t0 = await data<Tot>('invoices.list', tok(L, 'finance'), {});
     const sums = (await t.asAdmin((q) => q<{ n: number; ht: string; ttc: string }>(
-      "SELECT count(*)::int AS n, sum(ht_centimes) FILTER (WHERE kind <> 'opening')::text AS ht, sum(ttc_centimes)::text AS ttc FROM invoices WHERE company_id = $1", [L.co.companyId])))[0]!;
-    // BTP-007: TTC = the rows shown (openings included); HT leaves openings out (VAT not split); count and openCentimes keep them.
+      "SELECT count(*)::int AS n, sum(ht_centimes) FILTER (WHERE kind <> 'opening' AND status = 'posted')::text AS ht, sum(ttc_centimes) FILTER (WHERE status = 'posted')::text AS ttc FROM invoices WHERE company_id = $1", [L.co.companyId])))[0]!;
+    // BTP-007 / FIN-04: TTC = the posted rows shown (openings included); HT leaves openings out (VAT not split); drafts out; count and openCentimes keep them.
     // 0076: openCentimes = the sum of the documents' open amounts (checked page by page below).
     expect(t0.totals).toEqual({ count: sums.n, htCentimes: Number(sums.ht), ttcCentimes: Number(sums.ttc), openCentimes: expect.any(Number) });
     const full = await data<Tot>('invoices.list', tok(L, 'finance'), { filters: ['unpaid'] });
     let seen = 0;
-    let ttc = 0; // openings included, as the footer
+    let ttc = 0; // posted rows (openings included), as the footer
     let open = 0;
     for (let off = 0; off < full.total; off += 2) {
       const pg = await data<Tot & { rows: { ttcCentimes: number; openCentimes: number | null }[] }>('invoices.list', tok(L, 'finance'), { filters: ['unpaid'], offset: off, limit: 2 });
       expect(pg.totals).toEqual(full.totals);
       expect(pg.rows.every((r) => (r.openCentimes ?? 0) > 0)).toBe(true);
       seen += pg.rows.length;
-      ttc += pg.rows.reduce((s, r) => s + r.ttcCentimes, 0);
+      ttc += pg.rows.reduce((s, r) => s + ((r as { status?: string }).status === 'posted' ? r.ttcCentimes : 0), 0);
       open += pg.rows.reduce((s, r) => s + (r.openCentimes ?? 0), 0);
     }
     expect([seen, ttc, open]).toEqual([full.total, full.totals.ttcCentimes, (full.totals as { openCentimes?: number }).openCentimes]);

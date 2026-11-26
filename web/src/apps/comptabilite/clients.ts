@@ -37,6 +37,8 @@ export const PAYMENT_PILL: Record<string, Badge> = {
   partial: { tone: 'warning', s: 'info', labelKey: f('paymentState.partial') },
   in_payment: { tone: 'warning', s: 'info', labelKey: f('paymentState.in_payment') },
   paid: { tone: 'success', s: 'ok', labelKey: f('paymentState.paid') },
+  // FIN-04: settled by credit notes only, nothing paid
+  credited: { tone: 'neutral', s: 'ok', labelKey: f('paymentState.credited') },
 };
 
 type InvoiceRow = OpOutput<typeof invoicesList>['rows'][number];

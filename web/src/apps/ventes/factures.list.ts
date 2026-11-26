@@ -26,6 +26,7 @@ export const PAYMENT_STATE: Record<string, Badge> = {
   partial: { tone: 'warning', s: 'info', labelKey: f('paymentState.partial') },
   in_payment: { tone: 'info', s: 'info', labelKey: f('paymentState.in_payment') },
   paid: { tone: 'success', s: 'ok', labelKey: f('paymentState.paid') },
+  credited: { tone: 'neutral', s: 'ok', labelKey: f('paymentState.credited') },
 };
 
 export const FACTURES_LIST = defineList({

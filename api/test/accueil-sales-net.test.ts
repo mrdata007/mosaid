@@ -118,3 +118,27 @@ describe('Accueil sales: Ventes HT net of posted credit notes, Reste à facturer
     expect(await salesHt()).toBe(salesBefore);
   });
 });
+
+describe('FIN-04 (Atelier Bois): fully credited invoice, posted-only footer', () => {
+  it('an invoice reversed 100 % by a credit note reads "credited" (not "paid"); a draft invoice is listed but not in the footer', async () => {
+    const owner = tok(L, 'owner');
+    const { inv } = await invoicedOrder(1);
+    await postedCredit(inv, 1);
+    expect(await data('invoices.get', owner, { invoiceId: inv })).toMatchObject({ paymentState: 'credited', openCentimes: 0 });
+    type Page = { rows: { id: string; status: string; paymentState: string | null; ttcCentimes: number }[]; totals: { htCentimes: number | null; ttcCentimes: number } };
+    const listed = await data<Page>('invoices.list', owner, { filters: ['invoices'], limit: 80 });
+    expect(listed.rows.find((r) => r.id === inv)?.paymentState).toBe('credited');
+    // the 'paid' filter keeps it (nothing left to collect)
+    expect((await data<Page>('invoices.list', owner, { filters: ['invoices', 'paid'], limit: 80 })).rows.map((r) => r.id)).toContain(inv);
+    // a draft invoice: shown, not summed
+    const before = listed.totals;
+    const draft = await data<{ id: string }>('invoices.create', tok(L, 'ventes'), {
+      clientEventId: randomUUID(), customerId: L.p.customer, lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 145_000, vatRateBp: 2000 }],
+    });
+    const after = await data<Page>('invoices.list', owner, { filters: ['invoices'], limit: 80 });
+    expect(after.rows.find((r) => r.id === draft.id)?.status).toBe('draft');
+    expect(after.totals).toMatchObject({ htCentimes: before.htCentimes, ttcCentimes: before.ttcCentimes });
+    const posted = after.rows.filter((r) => r.status === 'posted').reduce((n, r) => n + r.ttcCentimes, 0);
+    expect(after.totals.ttcCentimes).toBe(posted);
+  });
+});
