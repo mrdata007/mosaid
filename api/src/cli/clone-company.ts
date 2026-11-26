@@ -56,7 +56,12 @@ export async function cloneCompany(db: Db, root: string, master: MasterKey | nul
     await prepareCopy(db, source, id);
     const files = await stageCompanyFiles(db, root, journal, source, id, master);
     const written = ['companies', ...copyTables, 'ai_budgets', 'mail_settings', 'company_file_keys', 'face_placeholders'];
-    const summary = await withoutBusinessTriggers(db, written, () => copyBusinessRows(db, tables, source, id, name));
+    const summary = await withoutBusinessTriggers(db, written, async () => {
+      const copied = await copyBusinessRows(db, tables, source, id, name);
+      // 0653: a test copy keeps only 0 / 10 / 20 % active (copied 7 % / 14 % stay, inactive, for 2025 history).
+      await db.query('SELECT app._vat_2026_test_company_rates($1)', [id]);
+      return copied;
+    });
     await publishFiles(root, journal, id);
     return { id, files, ...summary };
   });

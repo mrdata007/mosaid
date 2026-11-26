@@ -44,6 +44,8 @@ const CONFLICT: readonly DbCode[] = [
   'duplicate_partner',
   'duplicate_rule',
   'duplicate_unit',
+  // 0653: Taxes "Nouveau" on a rate already in the list
+  'vat_rate_exists',
   'email_taken',
   'email_unverified',
   'phone_missing',

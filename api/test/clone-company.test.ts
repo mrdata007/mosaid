@@ -281,6 +281,8 @@ afterAll(async () => {
 });
 
 it('copies the business graph and files, provisions an independent test seat, and posts only in the copy', async () => {
+  // 0653: the source still has 14 % active (a company made before 0653); the test copy keeps it inactive
+  await query('UPDATE vat_rates SET active=true WHERE company_id=$1 AND rate_bp=1400', [sourceId]);
   const before = await fingerprint(sourceId);
   const globalBefore = await identities();
   const result = await cloneCompany(t.db, root, master, sourceId, 'Synthetic workshop (copie test)');
@@ -414,6 +416,10 @@ it('copies the business graph and files, provisions an independent test seat, an
     ]),
   ).toEqual({ n: 0 });
   expect(await one('SELECT live FROM ledger_settings WHERE company_id=$1', [id])).toEqual({ live: false });
+  expect(await query('SELECT rate_bp FROM vat_rates WHERE company_id=$1 AND active ORDER BY rate_bp', [id])).toEqual([
+    { rate_bp: 0 }, { rate_bp: 1000 }, { rate_bp: 2000 },
+  ]);
+  expect(await query('SELECT rate_bp FROM vat_rates WHERE company_id=$1 AND rate_bp=1400 AND active', [sourceId])).toEqual([{ rate_bp: 1400 }]);
   expect(await one('SELECT app._ai_limit($1)::text AS budget', [id])).toEqual({ budget: '0' });
   await expect(query('UPDATE ledger_settings SET live=true,live_at=now() WHERE company_id=$1', [id])).rejects.toThrow(
     'test_company_ledger_disabled',
