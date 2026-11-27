@@ -495,9 +495,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 fieldGroups([openTab.left ?? [], openTab.right ?? []], def.left.length === 0 && def.right.length === 0)
               ) : (
                 <>
-                  {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />}
+                  {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} ctx={ctx} />}
                   <dl className="o-totals">
-                    {(def.totals?.(rec, current) ?? []).map((x, i) => (
+                    {(def.totals?.(rec, current, ctx) ?? []).map((x, i) => (
                       <div key={`${x.labelKey}-${i}`} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
                         <dt>{x.text ?? label(x.labelKey)}</dt>
                         <dd>

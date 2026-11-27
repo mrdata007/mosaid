@@ -100,10 +100,8 @@ const SITES_INPUT = { filters: ['accepted'] as 'accepted'[], groupBy: null, sear
 const SHEETS_INPUT = { projectId: null, statuses: ['signe' as const], from: null, to: null, limit: SHEETS_CAP };
 /** Material requests still 'demande': the list's total only. */
 const REQUESTS_INPUT = { filters: ['demande'] as 'demande'[], groupBy: null, search: null, sort: { field: 'date' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, projectId: null };
-/** Papers expiring within 30 days or expired (Pièces de la société, same filters): the total only. */
+/** Papers expiring within 30 days or expired (Pièces de la société, same filters): sorted by expires ASC so row 0 is expired if any are expired (GA-15: 1 call instead of 2). */
 const PAPERS_INPUT = { filters: ['expiring', 'expired'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expires' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false };
-/** The same papers, already expired only: the tile's red. */
-const EXPIRED_INPUT = { ...PAPERS_INPUT, filters: ['expired'] as ('expiring' | 'expired')[] };
 /** EPI-005: lots about to expire (30 days) and already expired, sellable places only (0665); only the totals are read. */
 const LOTS_EXPIRING_INPUT = { filters: ['expiring'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expiry' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null };
 const LOTS_EXPIRED_INPUT = { ...LOTS_EXPIRING_INPUT, filters: ['expired'] as ('expiring' | 'expired')[] };
@@ -337,8 +335,6 @@ export function AccueilPage() {
   const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: details && w.attendance });
   const requests = useOp(siteRequestsList, REQUESTS_INPUT, { enabled: details && w.requests });
   const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: details && w.papers });
-  // red only when one is already expired (its own total); "expiring" alone stays neutral
-  const expired = useOp(driveDocumentsList, EXPIRED_INPUT, { enabled: details && w.papers });
   const lotsExpiring = useOp(stockLotsList, LOTS_EXPIRING_INPUT, { enabled: details && w.expiry });
   const lotsExpired = useOp(stockLotsList, LOTS_EXPIRED_INPUT, { enabled: details && w.expiry });
   const asked = [
@@ -353,7 +349,6 @@ export function AccueilPage() {
     w.attendance && sheets,
     w.requests && requests,
     w.papers && papers,
-    w.papers && expired,
     w.expiry && lotsExpiring,
     w.expiry && lotsExpired,
   ].filter((q) => q !== false);
@@ -374,7 +369,8 @@ export function AccueilPage() {
       sheets: w.attendance ? sheets.data?.length : undefined,
       requests: w.requests ? requests.data?.total : undefined,
       papers: w.papers ? papers.data?.total : undefined,
-      papersExpired: w.papers ? expired.data?.total : undefined,
+      // PAPERS_INPUT sorts by expires ASC: the first row is 'expired' iff at least one paper is already expired
+      papersExpired: w.papers && papers.data ? (papers.data.rows[0]?.expiryState === 'expired' ? 1 : 0) : undefined,
       lotsExpiring: w.expiry ? lotsExpiring.data?.total : undefined,
       lotsExpired: w.expiry ? lotsExpired.data?.total : undefined,
     };

@@ -198,6 +198,8 @@ describe('DO-01 Documents by right', () => {
     expect(all.some((c) => c.name.startsWith('GET /v1/files'))).toBe(false);
     // the meter equals drive.usage (120 Mo of 1 Go)
     expect(screen.getByTestId('drive-usage')).toHaveTextContent('120 Mo sur 1 Go');
+    // GA-15: only one drive_documents.aggregate call (for the bin); folder counts come from drive_folders.list
+    expect(all.filter((c) => c.name === 'drive_documents.aggregate')).toHaveLength(1);
   });
 
   it('the ventes role: RH and Direction are not drawn and their files are not listed (the server hides them)', async () => {

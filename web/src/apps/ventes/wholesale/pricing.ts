@@ -62,6 +62,66 @@ export function lineAmountOf(qty: number | string, unitPriceCentimes: number, li
   return Number((n % d) * 2n >= d ? q + 1n : q);
 }
 
+/** Round num / den half away from zero (non-negative BigInt). */
+function roundDivHalfAway(num: bigint, den: bigint): number {
+  const q = num / den;
+  const r = num % den;
+  return Number(r * 2n >= den ? q + 1n : q);
+}
+
+/**
+ * GA-13: live line HT / VAT / TTC before saving, matching 0716 app._line_amounts (lineAmountOf + half-away-from-zero
+ * VAT split). Returns null when quantity, unit price, discount or VAT rate is missing or invalid.
+ */
+export function liveLineAmounts(
+  l: Pick<PricedLine, 'qty' | 'price' | 'discount' | 'priceRuleId'> & { vatRateBp: string | null },
+  pricesIncludeVat: boolean,
+): { ht: number; vat: number; ttc: number } | null {
+  const qty = parseQty(l.qty);
+  if (qty === null || qty <= 0) return null;
+  const m = lineMoney(l);
+  if (!m || m.net < 0) return null;
+  if (l.vatRateBp === null || l.vatRateBp === '') return null;
+  const bp = Number(l.vatRateBp);
+  if (!Number.isInteger(bp) || bp < 0 || bp > 10000) return null;
+  const base = lineAmountOf(qty, m.net, m.listPriceCentimes, m.discountBp);
+  if (pricesIncludeVat) {
+    const ttc = base;
+    const vat = roundDivHalfAway(BigInt(ttc) * BigInt(bp), BigInt(10000 + bp));
+    return { ht: ttc - vat, vat, ttc };
+  }
+  const ht = base;
+  const vat = roundDivHalfAway(BigInt(ht) * BigInt(bp), 10000n);
+  return { ht, vat, ttc: ht + vat };
+}
+
+/** GA-13: live quote HT / VAT / TTC totals across all computable lines; null when no line has a price yet. */
+export function liveQuoteTotals(
+  lines: readonly (Pick<PricedLine, 'qty' | 'price' | 'discount' | 'priceRuleId'> & { vatRateBp: string | null; saved?: { ht: number; vat?: number; ttc?: number } | null })[],
+  pricesIncludeVat: boolean,
+): { ht: number; vat: number; ttc: number } | null {
+  let ht = 0;
+  let vat = 0;
+  let ttc = 0;
+  let count = 0;
+  for (const l of lines) {
+    if (l.saved && l.saved.vat !== undefined && l.saved.ttc !== undefined) {
+      ht += l.saved.ht;
+      vat += l.saved.vat;
+      ttc += l.saved.ttc;
+      count++;
+      continue;
+    }
+    const a = liveLineAmounts(l, pricesIncludeVat);
+    if (!a) continue;
+    ht += a.ht;
+    vat += a.vat;
+    ttc += a.ttc;
+    count++;
+  }
+  return count > 0 ? { ht, vat, ttc } : null;
+}
+
 /** "10" / "12,5" / "12.25" -> basis points (1000 = 10 %); '' -> null; anything else (or > 100 %) -> 'invalid'. */
 export function parsePercentBp(text: string): number | null | 'invalid' {
   const s = text.replace(/[\s  %]/g, '').replace(',', '.');

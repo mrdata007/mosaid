@@ -23,7 +23,7 @@ import { DEVIS_FORM } from '../devis.form';
 import { productsServer } from '../produits.fixtures';
 import { CARTON, LIST_ID, RULE_ID, TABLE, TABLE_CARTON_CODE, TABLE_UNIT_CODE, wholesaleServer } from '../wholesale/fixtures';
 import { packagingCells, unitOptionsFor, factorText, type ItemPackaging } from '../wholesale/packaging';
-import { applyProposal, discountAllLines, lineAmountOf, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
+import { applyProposal, discountAllLines, lineAmountOf, lineMoney, linesToPrice, liveLineAmounts, liveQuoteTotals, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
 import { priceListInput, priceListsPage, validityText } from '../wholesale/pricelists';
 import { ruleInput, ruleProblem, emptyRule } from '../wholesale/PriceRulesPanel';
 import { overLimitText, OverLimitFailure } from '../wholesale/lines';
@@ -205,6 +205,21 @@ describe('pricing (pure)', () => {
     expect(overLimitText(new OverLimitFailure(500))).toContain('5,00 %');
     expect(overLimitText(new ApiFailure(400, 'discount_over_limit'))).toMatch(/Remise refusée/);
     expect(overLimitText(new ApiFailure(409, 'invalid_event'))).toBeNull();
+  });
+
+  it('GA-13 liveLineAmounts & liveQuoteTotals: matches server HT/TTC and GA-09 Rem.% rounding before saving', () => {
+    const priced = (patch: Partial<PricedLine> & { vatRateBp: string | null }) => ({ ...line(patch), vatRateBp: patch.vatRateBp });
+    // HT line with Rem.%: 4 x 4,20 - 6% = 15,79 HT, 20% VAT = 3,16, TTC = 18,95
+    expect(liveLineAmounts(priced({ qty: '4', price: '4,20', discount: '6', vatRateBp: '2000' }), false)).toEqual({ ht: 1579, vat: 316, ttc: 1895 });
+    // TTC line: 2 x 81,00 TTC at 10% = 162,00 TTC -> HT = round(16200 * 10000 / 11000) = 14727, VAT = 1473
+    expect(liveLineAmounts(priced({ qty: '2', price: '81,00', discount: '', vatRateBp: '1000' }), true)).toEqual({ ht: 14727, vat: 1473, ttc: 16200 });
+    // Missing price -> null; totals sum only priced lines
+    const blank = priced({ qty: '1', price: '', discount: '', vatRateBp: '2000' });
+    expect(liveLineAmounts(blank, false)).toBeNull();
+    expect(liveQuoteTotals([blank], false)).toBeNull();
+    const a = priced({ qty: '4', price: '4,20', discount: '6', vatRateBp: '2000' });
+    const b = priced({ qty: '2', price: '50,00', discount: '', vatRateBp: '1000' });
+    expect(liveQuoteTotals([a, b, blank], false)).toEqual({ ht: 11579, vat: 1316, ttc: 12895 });
   });
 });
 
@@ -522,5 +537,27 @@ describe('screens', () => {
     expect(screen.getByText(`10 ${DEMO_UNITS[0]!.code}`)).toBeInTheDocument();
     expect(screen.getByText(TABLE_CARTON_CODE)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '→ Codes-barres' })).toBeInTheDocument();
+  });
+
+  it('GA-13 & GA-15: new quote shows live line HT and HT/TVA/TTC totals before saving, and labels customer ICE with "ICE :"', async () => {
+    const { user, calls } = renderAt('/a/ventes/devis/new');
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
+    await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
+    // GA-15: ICE is labelled "ICE : …" instead of "– …"
+    expect(await screen.findByText(/ICE : 001122334000055/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('100,00'));
+    const qty = screen.getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '3');
+    // Live line HT = 300,00 DH, TVA 20% = 60,00 DH, TTC = 360,00 DH — all before saving!
+    expect(calls('quotes.create')).toHaveLength(0);
+    const norm = (el: Element | null) => (el?.textContent ?? '').replace(/\s/g, ' ');
+    await waitFor(() => expect(norm(document.querySelector('td[data-col="ht"]'))).toContain('300,00 DH'));
+    const totals = document.querySelector('.o-totals');
+    expect(norm(totals)).toContain('300,00 DH');
+    expect(norm(totals)).toContain('60,00 DH');
+    expect(norm(totals)).toContain('360,00 DH');
   });
 });

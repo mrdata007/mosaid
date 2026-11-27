@@ -77,7 +77,7 @@ export interface LineColumn<L> {
   positive?: boolean;
   /** Prices may be zero, but cannot be negative on a purchase order. */
   nonnegativePrice?: boolean;
-  get: (line: L) => unknown;
+  get: (line: L, ctx?: FormContext) => unknown;
   set?: (line: L, value: unknown) => L;
   /** This cell is read-only on this line (e.g. the item of an invoice line made from an order line: the server keeps it). */
   readOnlyFor?: (line: L) => boolean;
@@ -95,6 +95,8 @@ export interface LineColumn<L> {
   useReadOnly?: (line: L) => boolean;
   /** Hook: a warning on this cell (orange, with this sentence as its title), e.g. a net under the proposed price; null = none. */
   useMark?: (line: L) => string | null;
+  /** GA-13: wrap multi-word text (e.g. product variant names) instead of clipping with an ellipsis. */
+  wrap?: boolean;
   /**
    * Hook (many2one): Enter on typed text that matches no choice (e.g. GW1: a scanned barcode). Resolves to
    * the new line, or to a sentence to show under the cell (e.g. "introuvable").
@@ -261,7 +263,7 @@ export interface SmartButton {
  * the form asks for them (FormDef.usesCompany). null while loading or when not asked.
  */
 export interface FormContext {
-  company: { lockConfirmedOrders: boolean; invoicingLive: boolean } | null;
+  company: { lockConfirmedOrders: boolean; invoicingLive: boolean; pricesIncludeVat?: boolean } | null;
 }
 
 export interface FormDef<R, D, L = unknown> {
@@ -374,7 +376,7 @@ export interface FormDef<R, D, L = unknown> {
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;
   /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
-  totals?: (rec: R | null, draft?: D) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
+  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */
