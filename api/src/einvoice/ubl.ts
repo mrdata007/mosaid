@@ -151,6 +151,36 @@ function renderAllowance(
   return out;
 }
 
+const PRICE_4_RE = /^\d+(?:\.\d{1,4})?$/;
+
+/** qty "4.000" -> 4000n (thousandths; numeric(14,3) has at most 3 decimals). */
+function qtyMilli(qty: string): bigint {
+  const [whole, fraction = ''] = qty.split('.');
+  if (fraction.length > 3) throw new EinvoiceError('einvoice_invalid_input', `Invalid line quantity: ${qty}`);
+  return BigInt(whole! + fraction.padEnd(3, '0'));
+}
+
+/**
+ * 0718: a TTC-mode line prints its HT unit price with up to 4 decimals. It must be exactly round(line HT / qty, 4)
+ * (half up, as PostgreSQL rounds a positive numeric), so qty x price = the line HT within the price's own rounding;
+ * a line allowance is never combined with it.
+ */
+function validateNetUnitPrice(line: EinvoiceLine, qty: string): void {
+  const price = line.netUnitPriceHt;
+  if (price === null || price === undefined) return;
+  if (line.lineDiscount) throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} has both a net HT price and a discount`);
+  if (!PRICE_4_RE.test(price)) throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} has an invalid net HT price`);
+  const milli = qtyMilli(qty);
+  if (milli <= 0n) throw new EinvoiceError('einvoice_invalid_input', `Invalid line quantity: ${qty}`);
+  // price in 1/10000 of the currency unit: HT centimes x 100 / qty = HT x 100 x 1000 / qtyMilli
+  const n = BigInt(line.htCentimes) * 100_000n;
+  const expected = (n * 2n + milli) / (2n * milli);
+  const [whole, fraction = ''] = price.split('.');
+  if (BigInt(whole! + fraction.padEnd(4, '0')) !== expected) {
+    throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} net HT price does not reconcile to line HT`);
+  }
+}
+
 function validateLineDiscount(line: EinvoiceLine, qty: string): void {
   const discount = line.lineDiscount;
   if (!discount) return;
@@ -390,6 +420,7 @@ function renderLine(
     throw new EinvoiceError('einvoice_invalid_input', `Invalid line quantity: ${line.qty}`);
   }
   validateLineDiscount(line, qty);
+  validateNetUnitPrice(line, qty);
   const desc = nonEmpty(line.description);
   if (!desc) {
     throw new EinvoiceError('einvoice_invalid_input', `Line ${line.position} has empty description`);
@@ -419,7 +450,9 @@ function renderLine(
   out.push(`${i1}</cac:Item>`);
   out.push(`${i1}<cac:Price>`);
   const unitPrice = line.lineDiscount?.grossUnitPriceCentimes ?? line.unitPriceCentimes;
-  out.push(tag(i2, 'cbc:PriceAmount', centimesToDecimal(unitPrice), { currencyID: currency }));
+  // 0718: a TTC-mode line prints its checked HT unit price (4 decimals at most)
+  const priceAmount = line.netUnitPriceHt ?? centimesToDecimal(unitPrice);
+  out.push(tag(i2, 'cbc:PriceAmount', priceAmount, { currencyID: currency }));
   out.push(`${i1}</cac:Price>`);
   out.push(`${indent}</${lineTag}>`);
 

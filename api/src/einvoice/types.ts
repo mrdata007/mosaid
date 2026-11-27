@@ -61,6 +61,11 @@ export interface EinvoiceLine {
     grossUnitPriceCentimes: number;
     amountCentimes: number;
   } | null;
+  /**
+   * 0718 (TTC-mode document): the HT unit price in currency units with at most 4 decimals = round(line HT / qty, 4),
+   * printed as PriceAmount (no allowance). Checked here to be exactly that quotient. Absent / null on HT documents.
+   */
+  netUnitPriceHt?: string | null;
   /** Stored line HT after the line discount and before any document discount. */
   htCentimes: number;
   /** Stored line VAT in integer centimes (copied, never recomputed). */

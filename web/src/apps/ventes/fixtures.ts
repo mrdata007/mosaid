@@ -22,6 +22,7 @@ import {
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { customersServer, demoCustomers } from './clients.fixtures';
 import { unitsServer } from './configuration.fixtures';
+import { lineAmountOf } from './wholesale/pricing';
 
 type Row = OpOutput<typeof quotesList>['rows'][number];
 // (the form part below uses its own Quote / Line types)
@@ -149,7 +150,8 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
   let number = 1000;
   let orders = 200;
   const lineOf = (l: QuoteInputLine & { unitPriceCentimes: number }, i: number, inclusive: boolean): Line => {
-    const amount = Math.round(l.qty * l.unitPriceCentimes);
+    // GA-09: the database's one rule (a Rem.% line is rounded once on qty x list x (1 - r)).
+    const amount = lineAmountOf(l.qty, l.unitPriceCentimes, l.listPriceCentimes, l.discountBp);
     const ht = inclusive ? Math.round(amount * 10000 / (10000 + l.vatRateBp)) : amount;
     const vat = inclusive ? amount - ht : Math.round((ht * l.vatRateBp) / 10000);
     const item = DEMO_ITEMS.find((x) => x.id === l.itemId);

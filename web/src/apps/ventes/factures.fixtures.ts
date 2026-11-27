@@ -35,6 +35,7 @@ import {
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { demoCustomers } from './clients.fixtures';
 import { FORM_ORDERS, type DemoOrder, type OrdersState } from './commandes.fixtures';
+import { lineAmountOf } from './wholesale/pricing';
 
 export type DemoInvoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -242,7 +243,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
   };
 
   const amounts = (qty: number, price: number, rate: number) => {
-    const ht = Math.round(qty * price);
+    const ht = lineAmountOf(qty, price);
     const vat = Math.round((ht * rate) / 10000);
     return { htCentimes: ht, vatCentimes: vat, ttcCentimes: ht + vat };
   };
