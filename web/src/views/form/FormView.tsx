@@ -529,6 +529,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           ]}
         >
           <p className="o-dialog__text">{label(refusal.bodyKey)}</p>
+          {refusal.detail && rec !== null && <refusal.detail rec={rec} />}
         </Dialog>
       )}
       {asking && (

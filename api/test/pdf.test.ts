@@ -169,6 +169,25 @@ describe('PDFs', () => {
     expect(files[0]!.n).toBe(1);
   });
 
+  it('FIN-05.2 (CGI art. 145): a credit note names and prints the invoice it corrects, with its date', async () => {
+    const ventes = tok(L, 'ventes');
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 150000)] });
+    const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
+    await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await op('invoices.post', ventes, { invoiceId: id });
+    const inv = await op<{ displayNumber: string; invoiceDate: string; lines: { lineId: string }[] }>('invoices.get', ventes, { invoiceId: id });
+    const cn = await op<{ id: string }>('credit_notes.create', ventes, { clientEventId: randomUUID(), invoiceId: id, lines: [{ invoiceLineId: inv.lines[0]!.lineId, qty: 1 }], date: null });
+    await op('credit_notes.post', ventes, { clientEventId: randomUUID(), creditNoteId: cn.id });
+    const got = await op<{ corrects: { invoiceId: string; displayNumber: string; invoiceDate: string } | null }>('invoices.get', ventes, { invoiceId: cn.id });
+    expect(got.corrects).toEqual({ invoiceId: id, displayNumber: inv.displayNumber, invoiceDate: inv.invoiceDate });
+    const text = pdfText((await download(ventes, ((await pdf(ventes, 'invoice', cn.id)).json() as { fileId: string }).fileId)).rawPayload);
+    const [y, m, d] = inv.invoiceDate.split('-');
+    expect(text).toContain('Facture corrigée');
+    expect(text).toContain(`${inv.displayNumber} du ${d}/${m}/${y}`);
+    // an invoice names none
+    expect((await op<{ corrects: unknown }>('invoices.get', ventes, { invoiceId: id })).corrects).toBeNull();
+  });
+
   it('invoice of a company not live: BROUILLON and no FA- number', async () => {
     const ventes = tok(A, 'ventes');
     const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: A.p.customer, lines: [line(1, 1000)] });

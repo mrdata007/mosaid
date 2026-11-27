@@ -517,7 +517,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { checkId: r[0]!.id, approve: true };
   },
   'vat.rates': async () => ({}),
-  'vat.save_rate': async () => ({ rateBp: 1400, label: 'TVA 14 %', active: true }),
+  'vat.save_rate': async () => ({ rateBp: 1000, label: 'TVA 10 %', active: true, create: false }), // 0653: 14 % can no longer be saved active in 2026
   'quotes.list': async () => ({}),
   'quotes.get': async () => ({ quoteId: await draftQuote() }),
   'quotes.create': async () => ({ customerId: customer, lines: [LINE] }),
@@ -561,6 +561,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'deliveries.cancel': async () => ({ clientEventId: randomUUID(), deliveryNoteId: await draftDn(), reason: 'probe' }),
   'invoices.list': async () => ({ groupBy: 'status' }),
   'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.missing_mentions': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.create_from_deliveries': async () => ({ clientEventId: randomUUID(), deliveryNoteIds: [await postedDn()] }),
   'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
   'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),

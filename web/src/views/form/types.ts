@@ -160,6 +160,8 @@ export interface FormAction<R> {
 export interface ErrorDialog<R> {
   titleKey: LabelKey;
   bodyKey: LabelKey;
+  /** Says more than bodyKey with the record in hand (e.g. W2-A: which legal mention is missing, and whose); drawn under it. */
+  detail?: ComponentType<{ rec: R }>;
   /** The follow-up button (primary), e.g. "Demander la vérification". */
   follow?: FormAction<R>;
 }

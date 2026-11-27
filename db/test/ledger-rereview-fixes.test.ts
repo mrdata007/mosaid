@@ -19,7 +19,7 @@ async function val<T>(c: UserCtx, sql: string, params: unknown[] = []): Promise<
 let seq = 0;
 async function fresh(on = true): Promise<InvoicingCo> {
   seq += 1;
-  const c = await seedInvoicing(t, `ReReview ${seq}`);
+  const c = await seedInvoicing(t, `ReReview ${seq}`, { oldRates: true }); // 2025 sales at 7 %
   await rows('UPDATE companies SET prices_include_vat = false WHERE id = $1', [c.co.companyId]);
   await t.asUser(c.as('owner'), (q) => q(`SELECT app.set_company_cost_basis('ht')`));
   await rows(`UPDATE suppliers SET tax_id = '12345678' WHERE id = $1`, [c.p.supplier]);

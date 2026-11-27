@@ -29,6 +29,14 @@ describe('isRetiredRate', () => {
     expect(isRetiredRate(null, '2026-06-01')).toBe(false);
   });
 
+  it('W2-A allow list: any rate but 0 / 10 / 20 % from 2026 (13 %, 5,5 %), kept before 2026', () => {
+    expect(isRetiredRate(1300, '2026-03-01')).toBe(true);
+    expect(isRetiredRate('550', '2026-03-01')).toBe(true);
+    expect(isRetiredRate(1300, '2025-12-31')).toBe(false);
+    expect(values(vatOptionsFor([...ALL, { value: '1300', label: 'TVA 13 %' }], '2026-02-01'))).toEqual(['0', '1000', '2000']);
+    expect(hasRetiredRate({ date: '2026-02-01', draft: true, lines: [{ vatRateBp: 1300 }] })).toBe(true);
+  });
+
   it('no date = today', () => {
     expect(isRetiredRate(700, null, '2026-02-01')).toBe(true);
     expect(isRetiredRate(700, null, '2025-02-01')).toBe(false);
@@ -97,7 +105,7 @@ describe('the supplier bill warning (never a refusal)', () => {
     const rec = { invoiceDate: '2026-03-01', lines: [{ vatRateBp: 700 }] };
     expect(supplierBillRetiredRate(rec)).toBe(true);
     render(<SupplierBillRetiredNotice rec={rec} />);
-    expect(screen.getByRole('status').textContent).toBe('Taux supprimé depuis 2026 : vérifiez la facture du fournisseur.');
+    expect(screen.getByRole('status').textContent).toBe("Ce taux n'est plus en vigueur en 2026 : vérifiez la facture du fournisseur.");
   });
 
   it('a 2025 bill, a bill without a date, or 20 % only: nothing', () => {

@@ -56,6 +56,12 @@ export const AggCell = z.strictObject({
   ttcCentimes: z.number().int(),
   /** orders.aggregate only: HT left to invoice (same rule as orders.list). */
   toInvoiceHtCentimes: z.number().int().optional(),
+  /**
+   * orders.aggregate only (Accueil "Reste à facturer", BTP-008): HT of the basis never invoiced. A posted
+   * credit note does NOT re-open its quantity here (the sale was reduced, nothing is left to bill), unlike
+   * toInvoiceHtCentimes / orders.list, which follow the invoicing ceiling.
+   */
+  notInvoicedHtCentimes: z.number().int().optional(),
 });
 export const AggTotals = z.strictObject({
   count: z.number().int(),
@@ -63,6 +69,7 @@ export const AggTotals = z.strictObject({
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
   toInvoiceHtCentimes: z.number().int().optional(),
+  notInvoicedHtCentimes: z.number().int().optional(),
 });
 const AggAnswer = z.strictObject({ cells: z.array(AggCell), truncated: z.boolean(), totals: AggTotals });
 

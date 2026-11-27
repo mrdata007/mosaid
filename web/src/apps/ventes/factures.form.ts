@@ -23,11 +23,12 @@ import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
-import { NEEDS, ORDER_PATH, PAYMENT_PATH, paymentsButton, recordPath } from './links';
+import { INVOICE_PATH, NEEDS, ORDER_PATH, PAYMENT_PATH, paymentsButton, recordPath } from './links';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { salesVatNotice, withVatNotice } from './vat2026';
+import { MissingMentionsDetail } from './mentions';
 import { CreditNoteDialog } from './factures.avoir';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
@@ -198,6 +199,8 @@ export const postAction: FormAction<Invoice> = a('post', {
   errorDialogs: {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
     check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.body'), follow: requestCheckAction },
+    // EPI-002: which mention is missing and whose (our company, the customer, the invoice), read from the database
+    missing_mentions: { titleKey: 'ventes:mentions.title', bodyKey: 'ventes:mentions.body', detail: MissingMentionsDetail },
     vat_exemption_required: {
       titleKey: 'ventes:factureExemption.title',
       bodyKey: 'ventes:factureExemption.body',
@@ -233,6 +236,7 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
   reloadOnDecided: true,
   errorDialogs: {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
+    missing_mentions: { titleKey: 'ventes:mentions.title', bodyKey: 'ventes:mentions.body', detail: MissingMentionsDetail },
   },
   errorKeys: {
     vat_rate_retired: k('errors.vat_rate_retired'),
@@ -313,6 +317,8 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
 /** C-11: "Bons de commande 1" when the invoice comes from an order; L6: the payments that pay it (payments.view). */
 export function invoiceSmartButtons(r: Invoice): SmartButton[] {
   return [
+    // FIN-05.2 (CGI art. 145): a credit note leads to the invoice it corrects
+    ...(r.corrects ? [{ id: 'corrects', labelKey: k('smart.corrects'), count: 1, icon: 'invoice' as const, fit: true, to: recordPath(INVOICE_PATH, r.corrects.invoiceId), needs: NEEDS.sales }] : []),
     ...(r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document' as const, fit: true, to: recordPath(ORDER_PATH, r.salesOrderId), needs: NEEDS.sales }] : []),
     ...paymentsButton(r.payments, { base: PAYMENT_PATH, partner: r.customerName, needs: NEEDS.payments, oneKey: k('smart.payment'), manyKey: k('smart.payments') }),
   ];
@@ -398,6 +404,15 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     // editable on a draft (left empty: the posting day is used); invoices.update sends it only when changed
     { id: 'invoiceDate', labelKey: k('invoiceDate'), widget: 'date', get: (d) => d.invoiceDate, set: (d, v) => ({ ...d, invoiceDate: (v as string | null) ?? null }) },
     { id: 'paymentRef', labelKey: k('paymentRef'), widget: 'char', get: () => null, stub: true },
+    // FIN-05.2 (CGI art. 145): the corrected invoice's number and date, on the credit note (and its PDF)
+    {
+      id: 'corrects',
+      labelKey: k('corrects'),
+      widget: 'char',
+      get: (_d, r) => (r?.corrects ? (r.corrects.invoiceDate ? i18n.t('factureForm.correctsOf', { ns: 'ventes', number: r.corrects.displayNumber ?? '', date: formatDateValue(r.corrects.invoiceDate) }) : (r.corrects.displayNumber ?? '')) : null),
+      readOnly: () => true,
+      hidden: (r) => r === null || !r.corrects,
+    },
     { id: 'dueDate', labelKey: k('dueDate'), widget: 'date', get: (d) => d.dueDate, set: (d, v) => ({ ...d, dueDate: (v as string | null) ?? null }) },
     { id: 'journal', labelKey: k('journal'), widget: 'many2one', get: () => null, stub: true },
     // null without payments.view (or on a draft): not drawn

@@ -21,6 +21,7 @@ export const SITE_NOTHING_WRITTEN: readonly string[] = [
   'invalid_movement',
   'batch_required',
   'invalid_rate',
+  'vat_rate_retired',
   'document_linked',
   'stock_moved_after',
 ];
@@ -77,6 +78,7 @@ export const SITE_CODES = [
   'invalid_quantity',
   'batch_required',
   'invalid_rate',
+  'vat_rate_retired',
   'invalid_date',
   'stock_moved_after',
   'already_decided',

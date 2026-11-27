@@ -21,8 +21,10 @@ import {
   invoicesCancelDraft,
   invoicesCreate,
   invoicesCreateFromDeliveries,
+  invoicesAggregate,
   invoicesGet,
   invoicesList,
+  invoicesMissingMentions,
   invoicesPost,
   invoicesRequestCheck,
   invoicesUpdate,
@@ -34,6 +36,45 @@ import { demoCustomers } from './clients.fixtures';
 import { FORM_ORDERS, type DemoOrder, type OrdersState } from './commandes.fixtures';
 
 export type DemoInvoice = NonNullable<OpOutput<typeof invoicesGet>>;
+
+/**
+ * invoices.aggregate as the server (registry/analysis.ts): no status filter = all but cancelled; credit notes
+ * negative; openings (imported balances) left out; date = invoice date, else creation day; both ends kept.
+ */
+export function invoicesAggregateFixture(all: () => Iterable<DemoInvoice>): FixtureEntry {
+  return fixture(invoicesAggregate, (q) => {
+    const status = q.filters.filter((f) => f === 'draft' || f === 'posted' || f === 'cancelled') as string[];
+    const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice'] : f === 'credit_notes' ? ['credit_note'] : []));
+    const day = (r: DemoInvoice) => r.invoiceDate ?? r.createdAt.slice(0, 10);
+    const rows = [...all()].filter(
+      (r) =>
+        r.kind !== 'opening' &&
+        (status.length ? status.includes(r.status) : r.status !== 'cancelled') &&
+        (!kinds.length || kinds.includes(r.kind)) &&
+        (q.dateFrom === null || day(r) >= q.dateFrom) &&
+        (q.dateTo === null || day(r) <= q.dateTo),
+    );
+    const keyOf = (r: DemoInvoice, dim: string) =>
+      dim === 'status' ? { key: r.status, label: r.status } : dim === 'customer' ? { key: r.customerId, label: r.customerName } : dim === 'month' ? { key: day(r).slice(0, 7), label: day(r).slice(0, 7) } : { key: day(r).slice(0, 4), label: day(r).slice(0, 4) };
+    const cells = new Map<string, OpOutput<typeof invoicesAggregate>['cells'][number]>();
+    const totals = { count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0 };
+    for (const r of rows) {
+      const sgn = r.kind === 'credit_note' ? -1 : 1;
+      const rk = keyOf(r, q.rows);
+      const ck = q.cols ? keyOf(r, q.cols) : null;
+      const id = `${rk.key}|${ck?.key ?? ''}`;
+      const c = cells.get(id) ?? { rowKey: rk.key, rowLabel: rk.label, colKey: ck?.key ?? null, colLabel: ck?.label ?? null, count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0 };
+      for (const x of [c, totals]) {
+        x.count += 1;
+        x.htCentimes += sgn * r.htCentimes;
+        x.vatCentimes += sgn * r.vatCentimes;
+        x.ttcCentimes += sgn * r.ttcCentimes;
+      }
+      cells.set(id, c);
+    }
+    return { cells: [...cells.values()], truncated: false, totals };
+  });
+}
 type DeliveryRow = OpOutput<typeof deliveriesList>['rows'][number];
 
 export interface InvoicingOptions {
@@ -46,6 +87,9 @@ export interface InvoicingOptions {
   /** Today for the invoice date (Casablanca), default 2026-11-18. */
   today?: string;
   draftZeroVat?: boolean;
+  /** W2-A: legal mentions the database would report missing per customer (rule keys seller.* / buyer.* / document.*):
+   *  posting that customer's invoice answers missing_mentions, invoices.missing_mentions lists them. */
+  missingMentions?: Record<string, string[]>;
 }
 
 const LOCATION = '00000000-0000-4000-8000-000000000071';
@@ -365,6 +409,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (inv.status !== 'draft') return fail(409, 'already_decided');
     if (!opts.live) return fail(409, 'not_live');
     if (opts.unchecked?.includes(inv.customerId)) return fail(409, 'check_required');
+    if (opts.missingMentions?.[inv.customerId]?.length) return fail(400, 'missing_mentions');
     if (inv.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) return fail(400, 'vat_exemption_required');
     // 0077: only a counter-sale item line (no order line, no note) ships at post and needs a location
     if (!i.deliverLocationId && inv.lines.some((l) => l.itemId && !l.salesOrderLineId && !l.deliveryNoteLineId)) return fail(400, 'delivery_required');
@@ -487,6 +532,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     { op: invoicesCreate, answer: (i) => create(i as OpInput<typeof invoicesCreate>) },
     { op: invoicesCreateFromDeliveries, answer: (i) => createFromDeliveries(i as OpInput<typeof invoicesCreateFromDeliveries>) },
     fixture(invoicesGet, (i) => invoices.get(i.invoiceId) ?? null),
+    invoicesAggregateFixture(() => invoices.values()),
     { op: invoicesUpdate, answer: (i) => update(i as OpInput<typeof invoicesUpdate>) },
     fixture(invoicesList, (q) => {
       let rows = [...invoices.values()].map(row);
@@ -511,6 +557,14 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };
     }),
     { op: invoicesPost, answer: (i) => post(i as OpInput<typeof invoicesPost>) },
+    {
+      op: invoicesMissingMentions,
+      answer: (i) => {
+        const inv = invoices.get((i as OpInput<typeof invoicesMissingMentions>).invoiceId);
+        if (!inv) return fail(404, 'not_found');
+        return data({ missing: inv.status === 'posted' ? [] : (opts.missingMentions?.[inv.customerId] ?? []) });
+      },
+    },
     { op: creditNotesCreate, answer: (i) => createCredit(i as OpInput<typeof creditNotesCreate>) },
     { op: creditNotesPost, answer: (i) => postCredit(i as OpInput<typeof creditNotesPost>) },
     { op: invoicesCancelDraft, answer: (i) => cancelDraft(i as OpInput<typeof invoicesCancelDraft>) },
