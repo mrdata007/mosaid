@@ -51,7 +51,8 @@ import { withEvent } from '../events';
 import { billFromOrderInput } from '../facture';
 import { achatsServer, FORM_POS } from '../fixtures';
 import { TILE_FILTER } from '../kpis';
-import { receiveInput, receiveLotProblem } from '../receptions';
+import { receiveInput, receiveLotProblem, receiveOverLines } from '../receptions';
+import { overLineText } from '../../inventaire/receipt-lots';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -131,7 +132,7 @@ describe('order rules', () => {
   it('lines: unit price and VAT rate sent, never an amount; validation', () => {
     const d = poDraft(null, () => 'seed');
     expect(validatePo(d)).toEqual({ supplier: 'required', lines: 'noLines' });
-    const line: PoLineDraft = { key: 'a', item: { value: 'i', label: 'Table' }, qty: '2,5', unitId: 'u', price: '1 200,00', vatRateBp: '2000', typed: null, savedHt: null, received: null, billed: null };
+    const line: PoLineDraft = { key: 'a', item: { value: 'i', label: 'Table' }, qty: '2,5', unitId: 'u', price: '1 200,00', vatRateBp: '2000', typed: null, savedHt: null, received: null, billed: null, over: null };
     const ok = { ...d, supplier: { value: 's', label: 'S' } };
     expect(validatePo({ ...ok, lines: [line] })).toEqual({});
     expect(poLinesInput([line])).toEqual([{ itemId: 'i', unitId: 'u', qty: 2.5, unitPriceCentimes: 120_000, vatRateBp: 2000 }]);
@@ -378,6 +379,109 @@ describe('screens', () => {
     expect(screen.queryByRole('button', { name: 'Valider la réception' })).toBeNull();
   });
 
+  it('0732 GA-03: 999 on 6 ordered asks first (lines, excess); Corriger sends nothing; Recevoir quand même sends confirmOver; the order shows "Reçu en trop"', async () => {
+    const { user, calls, achats } = renderAt(`/a/achats/bons/${FORM_POS.late}`);
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    const qty = await screen.findByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ });
+    await user.clear(qty);
+    await user.type(qty, '999');
+    await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
+    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    expect(within(ask).getByText('Lampe en cuivre : commandé 6, déjà reçu 0, vous recevez 999 (+993)')).toBeInTheDocument();
+    // Corriger is the default (first, primary) and sends nothing
+    const buttons = within(ask).getAllByRole('button').filter((x) => x.textContent);
+    expect(buttons.map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
+    expect(buttons[0]).toHaveClass('o-btn--primary');
+    await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
+    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ })).toHaveValue('999');
+    expect(calls(receiptsDraft.name)).toHaveLength(0);
+    expect(calls(receiptsPost.name)).toHaveLength(0);
+    // asked again; the second button receives with the yes
+    await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
+    await user.click(await screen.findByRole('button', { name: 'Recevoir quand même' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: true });
+    await waitFor(() => expect(achats.pos.get(FORM_POS.late)!.receiptStatus).toBe('full'));
+    expect(achats.pos.get(FORM_POS.late)!.lines[0]).toMatchObject({ receivedQty: '999.000', remainingQtyBase: '0.000', overQtyBase: '993.000' });
+    // the order line: never a negative remainder, the excess said
+    expect(await screen.findByText('999 · Reçu en trop +993')).toBeInTheDocument();
+  });
+
+  it('0732: an exact receipt is not asked and sends confirmOver false', async () => {
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`);
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    expect(await screen.findByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ })).toHaveValue('6');
+    await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: false });
+    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+  });
+
+  it('0732: the server still refuses (a receipt posted meanwhile): asked again with fresh figures, the yes goes on the same event', async () => {
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { first: [failure(receiptsPost, 409, 'over_receipt_unconfirmed')] });
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    await user.click(await screen.findByRole('button', { name: 'Valider la réception' }));
+    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    expect(within(ask).getByText(/Une autre réception a été validée entre-temps/)).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(2));
+    const [first, second] = calls(receiptsPost.name).map((c) => c.input as OpInput<typeof receiptsPost>);
+    expect(first).toMatchObject({ confirmOver: false });
+    expect(second).toMatchObject({ confirmOver: true, clientEventId: first!.clientEventId, receiptId: first!.receiptId });
+    expect(calls(receiptsDraft.name)).toHaveLength(1);
+  });
+
+  it('0732: the receipt sheet asks before Valider when a line goes beyond its order; Corriger posts nothing, the yes sends confirmOver', async () => {
+    const { user, calls, achats } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000005');
+    // receipt 5 (draft) of the order with 10 ordered, 4 already received: 20 now = 14 beyond the order
+    const r = achats.receipts.get('00000000-0000-4000-8032-000000000005')!;
+    r.lines[0] = { ...r.lines[0]!, qty: '20.000', orderLineQtyBase: '20.000', orderedQtyBase: '10.000', receivedQtyBase: '4.000', overQtyBase: '14.000', itemName: 'Lampe' };
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    expect(within(ask).getByText('ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 20 (+14)')).toBeInTheDocument();
+    expect(within(ask).getAllByRole('button').filter((x) => x.textContent).map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
+    await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
+    expect(calls(receiptsPost.name)).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    await user.click(await screen.findByRole('button', { name: 'Recevoir quand même' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: true });
+    await waitFor(() => expect(r.status).toBe('posted'));
+  });
+
+  it('0732 review S1: two lots on one order line (each fits, together they do not) ask one row "+2" before sending', async () => {
+    const { user, calls, achats } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000005');
+    // receipt 5 (draft): order line 1 has 10 ordered and 4 already received; two lots of 4 on it = 12 = +2
+    const r = achats.receipts.get('00000000-0000-4000-8032-000000000005')!;
+    const first = r.lines[0]!;
+    r.lines = [
+      { ...first, position: 1, qty: '4.000', batchNumber: null, itemName: 'Lampe' },
+      { ...first, position: 2, qty: '4.000', batchNumber: null, itemName: 'Lampe' },
+    ];
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    expect(within(ask).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 8 (+2)']);
+    expect(calls(receiptsPost.name)).toHaveLength(0);
+    await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: true });
+  });
+
+  it('0732: the fixture refuses an over-receipt without the yes, as the database does', async () => {
+    const { user, calls, achats } = renderAt(`/a/achats/bons/${FORM_POS.late}`);
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    const qty = await screen.findByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ });
+    await user.clear(qty);
+    await user.type(qty, '7');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer en brouillon' }));
+    await waitFor(() => expect(calls(receiptsDraft.name)).toHaveLength(1));
+    const id = [...achats.receipts.values()].find((x) => x.purchaseOrderId === FORM_POS.late && x.status === 'draft')!.id;
+    const post = achats.entries.find((e) => e.op.name === receiptsPost.name)! as unknown as { answer: (raw: unknown) => { status: number } };
+    expect(post.answer({ clientEventId: '00000000-0000-4000-8000-00000000a001', receiptId: id, confirmOver: false })).toMatchObject({ status: 409 });
+    expect(post.answer({ clientEventId: '00000000-0000-4000-8000-00000000a001', receiptId: id, confirmOver: true })).toMatchObject({ status: 200 });
+  });
+
   it('the receipt form: Valider posts the draft (PIN op), the order link', async () => {
     const { user, calls } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000005');
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
@@ -586,5 +690,20 @@ describe('screens', () => {
     const { router } = renderAt('/a/achats/demandes', { permissions: ['sales.view', 'partners.view'] });
     expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
     expect(router.state.location.pathname).not.toBe('/');
+  });
+});
+
+describe('0732 GA-03: the over-receipt question', () => {
+  it('receiveOverLines: lines typed above what is left, the excess in base units; exact / under / empty lines not asked', () => {
+    const l = (qty: string, remaining: string, extra: object = {}) => ({ poLineId: 'p', itemId: 'i', itemName: 'Planche', remaining, ordered: '60.000', received: '0.000', qty, ...extra });
+    expect(receiveOverLines([l('60', '60.000'), l('40', '60.000'), l('', '60.000')])).toEqual([]);
+    expect(receiveOverLines([l('999', '60.000')])).toEqual([{ n: 0, name: 'Planche', ordered: '60.000', received: '0.000', qty: '999', over: '939' }]);
+    expect(receiveOverLines([l('20,5', '20.000', { received: '40.000' })])[0]).toMatchObject({ qty: '20.5', over: '0.5' });
+  });
+
+  it('overLineText: the full sentence, or the excess alone when the figures are not known', () => {
+    expect(overLineText({ n: 0, name: 'Planche', ordered: '60.000', received: '0.000', qty: '999', over: '939' })).toBe('Planche : commandé 60, déjà reçu 0, vous recevez 999 (+939)');
+    expect(overLineText({ n: 2, name: 'Vis', ordered: '2.500', received: '1.000', qty: '2.000', over: '0.500' })).toBe('ligne 2 · Vis : commandé 2,5, déjà reçu 1, vous recevez 2 (+0,5)');
+    expect(overLineText({ n: 1, name: 'Vis', ordered: null, received: null, qty: null, over: '3.000' })).toBe('ligne 1 · Vis : +3 au-delà de la commande');
   });
 });

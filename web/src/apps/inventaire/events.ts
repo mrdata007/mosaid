@@ -31,6 +31,8 @@ export const STOCK_NOTHING_WRITTEN: readonly string[] = [
   // L3 counts / supplier returns (0591 / 0592 raise before the write; 'stale' rolls the whole post back)
   'stale',
   'supplier_return_link_invalid',
+  // 0732: receipts.post beyond the order without the yes (raised before post_receipt, the event rolled back)
+  'over_receipt_unconfirmed',
 ];
 
 /** One word for a failure: network (or a 5xx), pin (cancelled / wrong PIN), forbidden (403), else the API code. */
@@ -96,6 +98,7 @@ export const STOCK_CODES = [
   'stale',
   'supplier_return_link_invalid',
   'supplier_return_link_required',
+  'over_receipt_unconfirmed',
 ] as const;
 export type StockCode = (typeof STOCK_CODES)[number] | 'other';
 

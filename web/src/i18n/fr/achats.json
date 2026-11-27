@@ -140,7 +140,8 @@
       "price": "Prix unitaire",
       "taxes": "Taxes",
       "subtotal": "Sous-total",
-      "typedNote": "Ancienne ligne, montant saisi tel qu'imprimé (non modifiable)"
+      "typedNote": "Ancienne ligne, montant saisi tel qu'imprimé (non modifiable)",
+      "over": "Reçu en trop +{{qty}}"
     },
     "totals": {
       "ht": "Montant hors taxes :",
@@ -270,7 +271,8 @@
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
       "empty_document": "La réception n'a aucune ligne.",
       "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire.",
-      "price_required": "Indiquez le montant sur chaque ligne sans commande d'achat avant de valider."
+      "price_required": "Indiquez le montant sur chaque ligne sans commande d'achat avant de valider.",
+      "over_receipt_unconfirmed": "Plus que ce qui reste à recevoir sur la commande : confirmez la quantité avant de valider."
     },
     "receive": {
       "title": "Recevoir les produits",

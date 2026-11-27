@@ -27,13 +27,22 @@ export const SYSTEM = [
 export function cacheableLists(tags: NoticeTags): string {
   const lines = [
     `Liste des métiers (version ${tags.version}) : code — nom — mots.`,
-    ...tags.trades.map((t) => `${t.code} — ${t.fr} / ${t.ar} — ${[...t.words_fr, ...t.words_ar].join(', ')}`),
+    ...tags.trades.flatMap((t) => [
+      `${t.code} — ${t.fr} / ${t.ar} — ${[...t.words_fr, ...t.words_ar].join(', ')}`,
+      ...(t.definition ? [`    couvre : ${t.definition}`] : []),
+      ...(t.not ?? []).map((x) => `    PAS : ${x}`),
+    ]),
     '',
     'Liste des exigences : code — mots.',
     ...tags.requirements.map((r) => `${r.code} — ${[...r.words_fr, ...r.words_ar].join(', ')}`),
     '',
     'Règles :',
     "- un code de métier quand l'objet (ou un lot) porte sur ce métier ; un par lot quand l'avis a des lots (lot = numéro du lot, null pour l'avis entier) ;",
+    // 1.2.0 (labelled run 2026-11-27): the judge's confirmed false positives
+    "- c'est l'OBJET qui décide : un domaine d'activité ou une qualification annexe (égout, fouilles, assainissement routier) n'ajoute pas son métier ;",
+    "- dans les domaines du portail « Travaux / catégorie / activité », seule l'activité (la dernière partie) compte, jamais la catégorie qui regroupe plusieurs métiers ;",
+    "- une étude, une assistance technique, un suivi ou un contrôle de travaux = etudes_controle SEUL, jamais le métier des travaux suivis ;",
+    "- une qualification exigée (ex. B.1 terrassements, O.2 revêtements spéciaux, A.6 réservoirs) compte comme le métier qu'elle nomme, sauf l'assainissement routier ;",
     "- un code d'exigence seulement si le texte l'exige (pas si elle est facultative ou absente) ;",
     `- field = le nom exact du champ cité (${NOTICE_FIELDS.join(', ')} pour l'avis ; ${LOT_FIELDS.join(', ')} pour un lot) ;`,
     '- quote = au moins deux mots copiés tels quels de ce champ, contenant un des mots du code, au plus 200 caractères.',

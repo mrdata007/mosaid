@@ -9,24 +9,40 @@
 #   négation dans la citation OU dans le reste de sa phrase fait tomber l'exigence (revue Fable S1) ;
 #   `negations` d'une exigence = ses propres mots en plus (marque imposée : "ou équivalent").
 # negations : ces mots, en mot entier (ou au début du mot quand ils finissent par *).
+# definition / not (1.2.0, run étiqueté du 2026-11-27 : précision 88,5 % < 90 %) : ce que le métier couvre et ce qu'il
+#   ne couvre PAS (exemples négatifs confirmés par le juge) ; montrés au modèle. Les cas sûrs sont aussi filtrés dans le
+#   code après le modèle (api/src/notice-reader/post-filter.ts).
 # Les codes et les mots sont recopiés dans contract/src/ops/notice-ai.ts (un test vérifie l'égalité).
-version: "1.1.0"
+version: "1.2.0"
 
 trades:
   - code: gros_oeuvre
     fr: Gros œuvre et bâtiment
     ar: البناء والأشغال الكبرى
+    definition: Construction ou réhabilitation de bâtiments et d'ouvrages en maçonnerie ou béton armé.
+    not:
+      - dallage, bétonnage ou pavage de rues, routes, pistes ou trottoirs (= voirie)
+      - abris ou hangars dont le seul domaine est la charpente (= charpente_metallique)
     words_fr: [gros oeuvre, construction, maçonnerie, béton, bâtiment, réhabilitation, extension]
     words_ar: [بناء, تشييد, خرسانة, بنايات, تأهيل, توسيع]
   - code: voirie
     fr: Routes et voirie
     ar: الطرق
+    definition: Construction, revêtement, dallage ou entretien de routes, rues, pistes et trottoirs.
+    not:
+      - études, assistance technique, suivi ou contrôle de travaux routiers (= etudes_controle seulement)
+      - éclairage public le long d'une voie (= electricite)
+      - un domaine « voiries » listé sans rapport avec l'objet (protection de terres agricoles, etc.)
     words_fr: [voirie, route, routes, routier, chaussée, piste, trottoir, vrd, revêtement routier]
     words_ar: [طريق, طرق, طرقات, مسالك, مسلك, رصيف, أرصفة, تعبيد]
   - code: eau_assainissement
     fr: Eau et assainissement
     ar: الماء والتطهير
-    words_fr: [assainissement, eau potable, adduction, réseau d'eau, égout, épuration, canalisation, forage, puits, réservoir]
+    definition: Réseaux et ouvrages d'eau potable, d'assainissement liquide, de pompage ou de points d'eau.
+    not:
+      - ouvrages d'assainissement ROUTIERS (buses, dalots, fossés) dans un marché de routes ou pistes (= voirie)
+      - conduites d'égout annexes d'un bâtiment (= le métier du bâtiment seulement)
+    words_fr: [assainissement, eau potable, adduction, réseau d'eau, égout, épuration, canalisation, forage, puits, réservoir, pompage, points d'eau, production d'eau]
     words_ar: [تطهير, ماء صالح للشرب, قنوات, شبكة الماء, تزويد بالماء, ثقب, بئر, آبار, خزان]
   - code: electricite
     fr: Électricité et éclairage
@@ -36,21 +52,30 @@ trades:
   - code: plomberie
     fr: Plomberie et sanitaire
     ar: الترصيص والمرافق الصحية
+    not:
+      - la seule catégorie « étanchéité, isolation, plomberie et menuiserie » du portail sans travaux de plomberie demandés
     words_fr: [plomberie, sanitaire, sanitaires, robinetterie]
     words_ar: [ترصيص, مرافق صحية, صنابير]
   - code: menuiserie
     fr: Menuiserie bois, alu et métal
     ar: النجارة والألمنيوم والحدادة
+    definition: Portes, fenêtres, placards et ouvrages de menuiserie ou ferronnerie.
+    not:
+      - charpente ou structure (bois, métal, alu) (= charpente_metallique)
+      - la seule catégorie « étanchéité, isolation, plomberie et menuiserie » du portail sans menuiserie demandée
     words_fr: [menuiserie, aluminium, ferronnerie, portes, fenêtres]
     words_ar: [نجارة, ألمنيوم, حدادة, أبواب, نوافذ]
   - code: peinture_revetements
     fr: Peinture et revêtements
     ar: الصباغة والتكسية
-    words_fr: [peinture, enduit, carrelage, faux plafond, revêtement de sol]
+    definition: Peinture, enduits, carrelage, faux plafonds, revêtements de sol et revêtements spéciaux (terrains de sport).
+    words_fr: [peinture, enduit, carrelage, faux plafond, revêtement de sol, revêtements spéciaux, revêtement spécial]
     words_ar: [صباغة, طلاء, تبليط, زليج, سقف مستعار]
   - code: etancheite
     fr: Étanchéité et isolation
     ar: العزل
+    not:
+      - la seule catégorie « étanchéité, isolation, plomberie et menuiserie » du portail quand le domaine demandé est la charpente
     words_fr: [étanchéité, isolation, toiture]
     words_ar: [عزل, كتامة, سطوح]
   - code: climatisation
@@ -66,12 +91,16 @@ trades:
   - code: terrassement
     fr: Terrassement
     ar: الحفر والتسوية
+    definition: Terrassements (déblais, remblais), y compris quand une qualification de terrassement (B.1, B.4) est exigée.
+    not:
+      - fouilles annexes d'un bâtiment sans qualification de terrassement
     words_fr: [terrassement, terrassements, déblai, remblai, nivellement]
     words_ar: [حفر, ردم, تسوية, أشغال ترابية]
   - code: charpente_metallique
     fr: Charpente métallique
     ar: الهياكل المعدنية
-    words_fr: [charpente métallique, structure métallique, hangar]
+    definition: Charpentes et structures en métal, bois ou aluminium (abris, hangars, préaux).
+    words_fr: [charpente métallique, structure métallique, hangar, charpente]
     words_ar: [هياكل معدنية, هيكل معدني, مستودع معدني]
   - code: nettoyage
     fr: Nettoyage
@@ -86,6 +115,8 @@ trades:
   - code: fournitures_bureau
     fr: Fournitures de bureau
     ar: لوازم المكتب
+    not:
+      - fournitures scolaires ou pédagogiques (préscolaire, écoles)
     words_fr: [fournitures de bureau, papeterie, consommables]
     words_ar: [لوازم المكتب, أدوات مكتبية, ورق]
   - code: informatique
@@ -106,7 +137,8 @@ trades:
   - code: etudes_controle
     fr: Études et contrôle
     ar: الدراسات والمراقبة
-    words_fr: [étude, études, bureau d'études, contrôle technique, topographique, géotechnique, suivi des travaux]
+    definition: Études, assistance technique, suivi, contrôle, essais de qualité et maîtrise d'œuvre (un service, pas les travaux).
+    words_fr: [étude, études, bureau d'études, contrôle technique, topographique, géotechnique, suivi des travaux, assistance technique, essais, contrôle de la qualité, contrôle des travaux, supervision]
     words_ar: [دراسة, دراسات, مكتب الدراسات, مراقبة تقنية, طبوغرافية, جيوتقنية, تتبع الأشغال]
   - code: restauration
     fr: Restauration et alimentation

@@ -82,6 +82,8 @@ function demoLine(poLine: string, position: number, l: LineSeed): DemoLine {
     orderedQtyBase: dec(l.qty),
     receivedQty: dec(0),
     billedQty: dec(l.billed ?? 0),
+    remainingQtyBase: dec(l.qty),
+    overQtyBase: dec(0),
   };
 }
 function po(
@@ -217,6 +219,23 @@ export function achatsServer(opts: AchatsOptions = {}) {
       for (const l of p.lines) {
         const got = mine.filter((r) => r.status === 'posted').flatMap((r) => r.lines).filter((x) => x.poLineId === l.poLineId).reduce((a, x) => a + Number(x.qty ?? 0), 0);
         l.receivedQty = dec(got);
+        // 0732: never a negative remainder, the excess apart
+        l.remainingQtyBase = dec(Math.max(0, Number(l.orderedQtyBase) - got));
+        l.overQtyBase = dec(Math.max(0, got - Number(l.orderedQtyBase)));
+      }
+      // receipts.get per line (app.receipt_over_qty, 0053; 0732 question figures): posted receipts of the order line, this one left out
+      // per ORDER LINE (0732 review S1): all this receipt's lines on it, the same figures on each of them
+      for (const r of mine) {
+        for (const x of r.lines) {
+          const ol = p.lines.find((l) => l.poLineId === x.poLineId);
+          if (!ol) continue;
+          const others = mine.filter((o) => o.status === 'posted' && o.id !== r.id).flatMap((o) => o.lines).filter((y) => y.poLineId === x.poLineId).reduce((a, y) => a + Number(y.qty ?? 0), 0);
+          const here = r.lines.filter((y) => y.poLineId === x.poLineId).reduce((a, y) => a + Number(y.qty ?? 0), 0);
+          x.orderLineQtyBase = dec(here);
+          x.orderedQtyBase = ol.orderedQtyBase;
+          x.receivedQtyBase = dec(others);
+          x.overQtyBase = dec(Math.max(0, others + here - Number(ol.orderedQtyBase)));
+        }
       }
       const rec = p.lines.map((l) => Number(l.receivedQty));
       const some = rec.some((x) => x > 0);
@@ -288,6 +307,8 @@ export function achatsServer(opts: AchatsOptions = {}) {
       orderedQtyBase: dec(l.qty),
       receivedQty: dec(0),
       billedQty: dec(0),
+      remainingQtyBase: dec(l.qty),
+      overQtyBase: dec(0),
     }));
     p.totalCentimes = p.lines.reduce((a, l) => a + l.lineTotalCentimes, 0);
     p.vatCentimes = p.lines.reduce((a, l) => a + l.vatCentimes, 0);
@@ -345,7 +366,15 @@ export function achatsServer(opts: AchatsOptions = {}) {
     };
   }
 
-  const remaining = (p: DemoPo) => p.lines.map((l) => ({ poLineId: l.poLineId, itemId: l.itemId, orderedQtyBase: l.orderedQtyBase, receivedQtyBase: l.receivedQty, remainingQtyBase: dec(Math.max(0, Number(l.orderedQtyBase) - Number(l.receivedQty))) }));
+  const remaining = (p: DemoPo) =>
+    p.lines.map((l) => ({
+      poLineId: l.poLineId,
+      itemId: l.itemId,
+      orderedQtyBase: l.orderedQtyBase,
+      receivedQtyBase: l.receivedQty,
+      remainingQtyBase: dec(Math.max(0, Number(l.orderedQtyBase) - Number(l.receivedQty))),
+      overQtyBase: dec(Math.max(0, Number(l.receivedQty) - Number(l.orderedQtyBase))),
+    }));
 
   const receiptRow = (r: DemoReceipt): OpOutput<typeof receiptsList>['rows'][number] => {
     const { locationId: _l, lines: _x, ...rest } = r;
@@ -471,7 +500,11 @@ export function achatsServer(opts: AchatsOptions = {}) {
       rows.sort((a, b) => ((a.receiptDate ?? '') < (b.receiptDate ?? '') ? 1 : -1));
       return { rows: rows.slice(q.offset, q.offset + q.limit).map(receiptRow), total: rows.length, groups: [], totals: null };
     }),
-    fixture(receiptsGet, (i) => receipts.get(i.receiptId) ?? null),
+    fixture(receiptsGet, (i) => {
+      // the figures of the question are read fresh, as the database computes them at each read
+      refresh();
+      return receipts.get(i.receiptId) ?? null;
+    }),
     {
       op: receiptsDraft,
       answer: (raw) => {
@@ -515,6 +548,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
           if (r.status !== 'draft') return fail(409, 'already_decided');
           if (i.lines) r.lines = i.lines.map((l, n) => ({ position: n + 1, itemId: l.itemId, description: l.description, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber, expiryDate: l.expiryDate, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes, poLineId: l.poLineId, overQtyBase: dec(0), openDrafts: [] }));
           r.needsCheck = false;
+          refresh();
           return data({ ok: true });
         });
       },
@@ -523,10 +557,14 @@ export function achatsServer(opts: AchatsOptions = {}) {
       op: receiptsPost,
       answer: (raw) => {
         const i = raw as OpInput<typeof receiptsPost>;
-        return once(i.clientEventId, i, () => {
+        // 0732: the event's content is the receipt only (the yes may come back on the same id), as the database's hash
+        return once(i.clientEventId, { receiptId: i.receiptId }, () => {
           const r = receipts.get(i.receiptId);
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
+          // 0732 (GA-03): beyond what is still open on an order line without the yes -> refused, nothing written
+          refresh();
+          if (!i.confirmOver && r.lines.some((l) => Number(l.overQtyBase ?? 0) > 0)) return fail(409, 'over_receipt_unconfirmed');
           r.status = 'posted';
           r.number = ++nextNumber;
           r.year = 2026;

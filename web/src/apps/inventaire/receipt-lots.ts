@@ -7,7 +7,7 @@ import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import { parseDateText } from '../../views/form/parse';
+import { parseDateText, qtyInput } from '../../views/form/parse';
 import type { FormAction, Option } from '../../views/form/types';
 import type { LabelKey } from '../registry';
 import { todayMorocco } from '../ventes/vat2026';
@@ -44,14 +44,80 @@ export function receiptProblem(r: Pick<Receipt, 'supplierId' | 'lines'>): Receip
   return null;
 }
 
-/** receipts.post after a fresh look at the receipt (the form may just have saved it): a problem is said, nothing is sent. */
-export async function checkedReceiptPost<T>(client: ApiClient, receiptId: string, post: () => Promise<T>): Promise<T> {
+/**
+ * 0732 (GA-03): one line received beyond its order, as the question names it: "ligne 1 · Planche : commandé 60,
+ * déjà reçu 0, vous recevez 999 (+939)". Figures in base units (decimal strings of the database); ordered / received
+ * / qty null when the answer did not carry them (the sentence then says the excess only).
+ */
+export interface OverLine {
+  n: number;
+  name: string;
+  ordered: string | null;
+  received: string | null;
+  qty: string | null;
+  over: string;
+}
+
+/**
+ * The order lines of a receipt that go beyond what is still open (receipts.get overQtyBase > 0, per order line: the
+ * server's sum, two lots of 40 on 60 = one row "+20"), named by their first line.
+ */
+export function overLinesOf(r: Pick<Receipt, 'lines'>): OverLine[] {
+  const seen = new Set<string>();
+  const out: OverLine[] = [];
+  for (const l of r.lines) {
+    if (l.poLineId === null || l.overQtyBase === null || !(Number(l.overQtyBase) > 0) || seen.has(l.poLineId)) continue;
+    seen.add(l.poLineId);
+    out.push({ n: l.position, name: l.itemName || l.description || '', ordered: l.orderedQtyBase ?? null, received: l.receivedQtyBase ?? null, qty: l.orderLineQtyBase ?? null, over: l.overQtyBase });
+  }
+  return out;
+}
+
+/** The sentence of one over line. */
+export function overLineText(l: OverLine): string {
+  const name = l.n > 0 ? t('line', { n: l.n, name: l.name }) : l.name;
+  if (l.ordered === null || l.received === null || l.qty === null) return t('overLineShort', { name, over: qtyInput(l.over) });
+  return t('overLine', { name, ordered: qtyInput(l.ordered), received: qtyInput(l.received), qty: qtyInput(l.qty), over: qtyInput(l.over) });
+}
+
+/**
+ * Valider on a receipt beyond its order: asked first (the screen's own look, or the server's refusal when another
+ * receipt was posted meanwhile: then the fresh figures). FormAction.errorDialogs reads `lines`.
+ */
+export class OverReceiptRefusal extends ApiFailure {
+  /** `stale`: the server refused although the screen had asked nothing or other figures (a receipt posted meanwhile). */
+  constructor(readonly lines: readonly OverLine[], readonly stale = false) {
+    super(409, 'over_receipt_unconfirmed');
+    this.name = 'OverReceiptRefusal';
+  }
+}
+
+/**
+ * receipts.post after a fresh look at the receipt (the form may just have saved it): a problem is said, nothing is sent.
+ * 0732 (GA-03): without `confirmOver`, a line beyond its order is asked first (OverReceiptRefusal, nothing sent);
+ * `post` gets the yes to send (receipts.post confirmOver). A server over_receipt_unconfirmed (figures changed
+ * meanwhile) comes back as the same question with the fresh figures.
+ */
+export async function checkedReceiptPost<T>(client: ApiClient, receiptId: string, post: (confirmOver: boolean) => Promise<T>, confirmOver = false): Promise<T> {
   // review nit: a person who may post but not read receipts (no purchases.view) is not stopped by this look: the
   // database still refuses what is wrong (its refusal is then said in the receipt wording)
-  const fresh = await client.callOp(receiptsGet, { receiptId }).catch(() => null);
+  const look = () => client.callOp(receiptsGet, { receiptId }).catch(() => null);
+  const fresh = await look();
   const problem = fresh ? receiptProblem(fresh) : null;
   if (problem) throw problem;
-  return post();
+  if (!confirmOver && fresh) {
+    const over = overLinesOf(fresh);
+    if (over.length > 0) throw new OverReceiptRefusal(over);
+  }
+  try {
+    return await post(confirmOver);
+  } catch (e) {
+    if (e instanceof ApiFailure && e.code === 'over_receipt_unconfirmed' && !(e instanceof OverReceiptRefusal)) {
+      const again = await look();
+      throw new OverReceiptRefusal(again ? overLinesOf(again) : [], true);
+    }
+    throw e;
+  }
 }
 
 /** The sentence of a Valider refusal: the line-by-line one, or the receipt wording of the server's batch_required. */

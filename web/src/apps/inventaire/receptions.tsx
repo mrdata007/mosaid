@@ -28,6 +28,7 @@ import type { LabelKey } from '../registry';
 import { ReceiptReturnDialog } from './retours-fournisseurs';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
 import { checkedReceiptPost, expiredLotConfirm, receiptRefusalText, useTrackedItems } from './receipt-lots';
+import { overReceiptDialog } from './over-receipt';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -385,7 +386,24 @@ const STOCK_ERRORS = {
   invalid_event: 'inventaire:errors.invalid_event',
   no_default_location: 'inventaire:errors.no_default_location',
   price_required: 'inventaire:errors.price_required',
+  over_receipt_unconfirmed: 'inventaire:errors.over_receipt_unconfirmed',
 } as const satisfies FormAction<Receipt>['errorKeys'];
+
+/** receipts.post of the sheet; `yes` = the person's yes to an over-receipt (0732 confirmOver). One event per receipt. */
+const postReceipt = (c: ApiClient, r: Receipt, yes: boolean) =>
+  checkedReceiptPost(c, r.id, (confirmOver) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver })), yes);
+
+/** 0732 (GA-03): "Recevoir quand même", the over-receipt question's second button: the same Valider with the yes. */
+export const validateOverAction: FormAction<Receipt> = {
+  id: 'validateOver',
+  labelKey: 'inventaire:receiptLots.overConfirm' as LabelKey,
+  needs: ['purchases.post'],
+  reloadOnDecided: true,
+  doneKey: k('posted'),
+  errorKeys: STOCK_ERRORS,
+  errorText: receiptRefusalText,
+  run: (c, r) => postReceipt(c, r, true),
+};
 
 export const validateReceiptAction = ra('validate', {
   primary: true,
@@ -397,7 +415,9 @@ export const validateReceiptAction = ra('validate', {
   errorText: receiptRefusalText,
   // STK-02: an already expired lot is asked first
   ...expiredLotConfirm<Receipt>(),
-  run: (c, r) => checkedReceiptPost(c, r.id, () => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id }))),
+  // 0732 (GA-03): a line beyond its order is asked (Corriger / Recevoir quand même), never sent silently
+  errorDialogs: { over_receipt_unconfirmed: overReceiptDialog(validateOverAction) },
+  run: (c, r) => postReceipt(c, r, false),
 });
 const cancelAction = ra('cancel', { destructive: true, needs: ['purchases.post'], dialog: CancelReceiptDialog });
 // L3: a posted receipt sends goods back to its supplier (supplier_returns.create, purchases.post, no PIN).

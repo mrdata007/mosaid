@@ -255,8 +255,10 @@ describe('Achats review fixes (Fable 2026-11-18)', () => {
     expect(g.lines[0]).toMatchObject({ overQtyBase: '2.000', openDrafts: [{ receiptId: other, qtyBase: '3.000' }] });
 
     const ev = randomUUID();
-    expect((await op('receipts.post', own, { clientEventId: ev, receiptId: big })).status).toBe(200);
-    await op('receipts.post', own, { clientEventId: ev, receiptId: big }); // replay: no second note
+    // 0732 (GA-03): over without the yes -> 409, nothing written; the same event with the yes posts
+    expect(await op('receipts.post', own, { clientEventId: ev, receiptId: big })).toMatchObject({ status: 409, body: { code: 'over_receipt_unconfirmed' } });
+    expect((await op('receipts.post', own, { clientEventId: ev, receiptId: big, confirmOver: true })).status).toBe(200);
+    await op('receipts.post', own, { clientEventId: ev, receiptId: big, confirmOver: true }); // replay: no second note
     const notes = await t.asAdmin((q) =>
       q<{ body: string; author: string }>(`SELECT body, author_user_id::text AS author FROM record_notes WHERE record_type = 'receipt' AND record_id = $1`, [big]),
     );
@@ -276,6 +278,94 @@ describe('Achats review fixes (Fable 2026-11-18)', () => {
     expect(m).toEqual([{ v: String(12 * unit), vat: '2400' }]);
     const cm = await sql<{ q: string; v: string }>('SELECT total_qty_base::text AS q, total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [C.cat.wood]);
     expect(Number(cm[0]!.v) / Number(cm[0]!.q)).toBe(unit);
+  });
+});
+
+describe('0732 GA-03: an over-receipt needs the yes (receipts.post confirmOver)', () => {
+  it('999 on 60 ordered: 409 without confirmOver, posted with it; the order shows 0 left, +939 over, fully received; replay safe', async () => {
+    const C = await seedInvoicing(t, 'Grossiste G');
+    const own = tok(C, 'owner');
+    const po = (await op('purchase_orders.create', own, {
+      clientEventId: randomUUID(),
+      supplierId: C.p.supplier,
+      lines: [{ itemId: C.cat.wood, unitId: C.cat.piece, qty: 60, lineTotalCentimes: 72000, vatCentimes: 12000 }],
+    })).body.data!.id as string;
+    await op('purchase_orders.send', own, { clientEventId: randomUUID(), purchaseOrderId: po });
+    type Rem = { poLineId: string; orderedQtyBase: string; receivedQtyBase: string; remainingQtyBase: string; overQtyBase: string };
+    const remaining = async () => (await op('purchase_orders.remaining', own, { purchaseOrderId: po })).body.data as unknown as Rem[];
+    const line = (await remaining())[0]!.poLineId;
+    expect((await remaining())[0]).toMatchObject({ orderedQtyBase: '60.000', receivedQtyBase: '0.000', remainingQtyBase: '60.000', overQtyBase: '0.000' });
+    const id = (await op('receipts.draft', own, { clientEventId: randomUUID(), purchaseOrderId: po, lines: [{ itemId: C.cat.wood, qty: 999, poLineId: line }] })).body.data!.id as string;
+    type G = { lines: { orderLineQtyBase: string; orderedQtyBase: string | null; receivedQtyBase: string | null; overQtyBase: string | null }[] };
+    expect(((await op('receipts.get', own, { receiptId: id })).body.data as unknown as G).lines[0]).toMatchObject({
+      orderLineQtyBase: '999.000',
+      orderedQtyBase: '60.000',
+      receivedQtyBase: '0.000',
+      overQtyBase: '939.000',
+    });
+
+    const ev = randomUUID();
+    expect(await op('receipts.post', own, { clientEventId: ev, receiptId: id, confirmOver: false })).toMatchObject({ status: 409, body: { code: 'over_receipt_unconfirmed' } });
+    expect((await sql<{ s: string }>('SELECT status::text AS s FROM receipts WHERE id = $1', [id]))[0]!.s).toBe('draft');
+    const ok = await op('receipts.post', own, { clientEventId: ev, receiptId: id, confirmOver: true });
+    expect(ok.status).toBe(200);
+    expect(await op('receipts.post', own, { clientEventId: ev, receiptId: id, confirmOver: true })).toEqual(ok);
+    expect(await op('receipts.post', own, { clientEventId: ev, receiptId: id })).toEqual(ok);
+    const stock = await sql<{ q: string }>('SELECT coalesce(sum(qty_base), 0)::text AS q FROM stock_levels WHERE item_id = $1', [C.cat.wood]);
+    expect(stock[0]!.q).toBe('999.000');
+
+    expect((await remaining())[0]).toMatchObject({ orderedQtyBase: '60.000', receivedQtyBase: '999.000', remainingQtyBase: '0.000', overQtyBase: '939.000' });
+    type P = { receiptStatus: string; lines: { receivedQty: string; remainingQtyBase: string; overQtyBase: string }[] };
+    const got = (await op('purchase_orders.get', own, { purchaseOrderId: po })).body.data as unknown as P;
+    expect(got.receiptStatus).toBe('full');
+    expect(got.lines[0]).toMatchObject({ receivedQty: '999.000', remainingQtyBase: '0.000', overQtyBase: '939.000' });
+    // posted: receipts.get still says the excess, the question's figures leave this receipt out
+    expect(((await op('receipts.get', own, { receiptId: id })).body.data as unknown as G).lines[0]).toMatchObject({ receivedQtyBase: '0.000', overQtyBase: '939.000' });
+  });
+
+  it('review S1: two lots of 40 on 60 ordered: each line reads the order line\'s +20; 409 without the yes; one note "+20"', async () => {
+    const C = await seedInvoicing(t, 'Grossiste K');
+    const own = tok(C, 'owner');
+    const po = (await op('purchase_orders.create', own, {
+      clientEventId: randomUUID(),
+      supplierId: C.p.supplier,
+      lines: [{ itemId: C.cat.wood, unitId: C.cat.piece, qty: 60, lineTotalCentimes: 72000, vatCentimes: 12000 }],
+    })).body.data!.id as string;
+    await op('purchase_orders.send', own, { clientEventId: randomUUID(), purchaseOrderId: po });
+    const line = ((await op('purchase_orders.remaining', own, { purchaseOrderId: po })).body.data as unknown as { poLineId: string }[])[0]!.poLineId;
+    const lot = (n: string) => ({ itemId: C.cat.wood, qty: 40, poLineId: line, batchNumber: null, description: n });
+    const id = (await op('receipts.draft', own, { clientEventId: randomUUID(), purchaseOrderId: po, lines: [lot('A'), lot('B')] })).body.data!.id as string;
+    type G = { lines: { orderLineQtyBase: string; orderedQtyBase: string; receivedQtyBase: string; overQtyBase: string }[] };
+    const g = (await op('receipts.get', own, { receiptId: id })).body.data as unknown as G;
+    const fig = { orderLineQtyBase: '80.000', orderedQtyBase: '60.000', receivedQtyBase: '0.000', overQtyBase: '20.000' };
+    expect(g.lines).toMatchObject([fig, fig]);
+    const ev = randomUUID();
+    expect(await op('receipts.post', own, { clientEventId: ev, receiptId: id })).toMatchObject({ status: 409, body: { code: 'over_receipt_unconfirmed' } });
+    expect((await op('receipts.post', own, { clientEventId: ev, receiptId: id, confirmOver: true })).status).toBe(200);
+    const notes = await sql<{ body: string }>(`SELECT body FROM record_notes WHERE record_type = 'receipt' AND record_id = $1`, [id]);
+    expect(notes).toEqual([{ body: 'Reçu au-delà de la commande : WOOD +20 (commandé 60)' }]);
+  });
+
+  it('exact and under receipts need no yes; a line without an order line has null figures', async () => {
+    const C = await seedInvoicing(t, 'Grossiste H');
+    const own = tok(C, 'owner');
+    const po = (await op('purchase_orders.create', own, {
+      clientEventId: randomUUID(),
+      supplierId: C.p.supplier,
+      lines: [{ itemId: C.cat.wood, unitId: C.cat.piece, qty: 60, lineTotalCentimes: 72000, vatCentimes: 12000 }],
+    })).body.data!.id as string;
+    await op('purchase_orders.send', own, { clientEventId: randomUUID(), purchaseOrderId: po });
+    const line = ((await op('purchase_orders.remaining', own, { purchaseOrderId: po })).body.data as unknown as { poLineId: string }[])[0]!.poLineId;
+    for (const qty of [40, 20]) {
+      const id = (await op('receipts.draft', own, { clientEventId: randomUUID(), purchaseOrderId: po, lines: [{ itemId: C.cat.wood, qty, poLineId: line }] })).body.data!.id as string;
+      expect((await op('receipts.post', own, { clientEventId: randomUUID(), receiptId: id })).status).toBe(200);
+    }
+    type P = { receiptStatus: string; lines: { remainingQtyBase: string; overQtyBase: string }[] };
+    const got = (await op('purchase_orders.get', own, { purchaseOrderId: po })).body.data as unknown as P;
+    expect(got).toMatchObject({ receiptStatus: 'full', lines: [{ remainingQtyBase: '0.000', overQtyBase: '0.000' }] });
+    const free = (await op('receipts.draft', own, { clientEventId: randomUUID(), supplierId: C.p.supplier, lines: [{ itemId: C.cat.wood, qty: 3 }] })).body.data!.id as string;
+    type G = { lines: { orderedQtyBase: string | null; receivedQtyBase: string | null; overQtyBase: string | null }[] };
+    expect(((await op('receipts.get', own, { receiptId: free })).body.data as unknown as G).lines[0]).toMatchObject({ orderedQtyBase: null, receivedQtyBase: null, overQtyBase: null });
   });
 });
 
