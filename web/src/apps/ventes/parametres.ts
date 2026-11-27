@@ -11,6 +11,7 @@ import { companySetLockConfirmedOrders, meCompany, vatRates, type OpOutput } fro
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { SettingsDef } from '../../views/settings/types';
+import { isRetiredRate } from '../vat-rates-2026';
 
 export const PARAMETRES: SettingsDef = {
   key: 'ventes.parametres',
@@ -115,5 +116,9 @@ export function vatRatesText(rates: OpOutput<typeof vatRates>): string {
   const active = rates.filter((r) => r.active).sort((a, b) => b.rateBp - a.rateBp);
   if (active.length === 0) return i18n.t('parametres.noVatRate', { ns: 'ventes' });
   const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
-  return active.map((r) => (r.label ? `${r.label} (${pct(r.rateBp)})` : pct(r.rateBp))).join(', ');
+  const text = (r: (typeof active)[number]) => (r.label ? `${r.label} (${pct(r.rateBp)})` : pct(r.rateBp));
+  // Atelier Bois FIN-05.4: a rate still active but gone since 2026 (7 %, 14 %...) says so
+  return active
+    .map((r) => (isRetiredRate(r.rateBp, null) ? i18n.t('parametres.retiredRate', { ns: 'ventes', rate: text(r) }) : text(r)))
+    .join(', ');
 }

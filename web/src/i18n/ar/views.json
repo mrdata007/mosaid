@@ -216,7 +216,13 @@
       "rejected": "مرفوض",
       "cleared": "محصّل",
       "bounced": "غير مؤدى",
-      "in_progress": "قيد التنفيذ"
+      "in_progress": "قيد التنفيذ",
+      "proposed": "مسودة",
+      "needs_check": "للإكمال",
+      "brouillon": "مسودة",
+      "propose": "مقترح",
+      "approuve": "مصادق عليه",
+      "facture": "مفوتر"
     },
     "plan": {
       "title": "برمجة نشاط",

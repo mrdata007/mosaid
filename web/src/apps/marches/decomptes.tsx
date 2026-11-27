@@ -292,7 +292,7 @@ export function decompteActions(r: Decompte | null): FormAction<Decompte>[] {
   const which = decompteButtons(r);
   const out: FormAction<Decompte>[] = [];
   if (which.includes('propose'))
-    out.push(da('propose', { primary: true, confirm: { titleKey: mk('dPropose.title'), bodyKey: mk('dPropose.body') }, run: (c, rec) => c.callOp(decomptesPropose, { decompteId: rec.id }), reloadOn: ['invalid_transition'], errorKeys: { terms_incomplete: mk('errors.terms_incomplete') } }));
+    out.push(da('propose', { primary: true, confirm: { titleKey: mk('dPropose.title'), bodyKey: mk('dPropose.body') }, run: (c, rec) => c.callOp(decomptesPropose, { decompteId: rec.id }), reloadOn: ['invalid_transition'], errorKeys: { terms_incomplete: mk('errors.terms_incomplete'), vat_rate_retired: mk('errors.decompteVatRetired') } }));
   if (which.includes('recordApproved')) out.push(da('recordApproved', { primary: true, dialog: RecordApprovedDialog }));
   if (which.includes('requestCheck')) out.push(da('requestCheck', { primary: true, run: (c, rec) => c.callOp(decomptesRequestCheck, { decompteId: rec.id }), doneKey: mk('check.asked'), reloadOnDecided: true }));
   if (which.includes('createInvoice')) out.push(da('createInvoice', { primary: true, needs: ['contracts.post', 'sales.manage'], dialog: InvoiceDialog }));

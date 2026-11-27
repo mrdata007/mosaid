@@ -14,6 +14,7 @@ import { defineLocalList, localPage } from '../../views/list/types';
 import type { SettingBlock, SettingsDef } from '../../views/settings/types';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
+import { isRetiredRate } from '../vat-rates-2026';
 import { PARAMETRES as VENTES_PARAMETRES, vatRatesText } from '../ventes/parametres';
 import { EditTaxDialog, NewTaxDialog, pct } from './taxes.dialogs';
 
@@ -134,7 +135,8 @@ export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   rowId: (r) => String(r.rateBp),
   columns: [
     { id: 'name', labelKey: s('taxes.name'), widget: 'text', value: (r) => r.label ?? pct(r.rateBp), sort: 'name', grow: true },
-    { id: 'rate', labelKey: s('taxes.rate'), widget: 'text', value: (r) => pct(r.rateBp), sort: 'rate', width: 120 },
+    // Atelier Bois FIN-05.4: 7 % / 14 % (any rate outside 0 / 10 / 20 %) marked as gone since 2026
+    { id: 'rate', labelKey: s('taxes.rate'), widget: 'text', value: (r) => (isRetiredRate(r.rateBp, null) ? i18n.t('parametres.taxes.retiredRate', { ns: 'compta', rate: pct(r.rateBp) }) : pct(r.rateBp)), sort: 'rate', width: 220 },
     { id: 'active', labelKey: s('taxes.active'), widget: 'text', value: (r) => i18n.t(r.active ? 'parametres.taxes.yes' : 'parametres.taxes.no', { ns: 'compta' }), width: 100 },
   ],
   search: { filters: [], groupBys: [], searchFields: [{ id: 'name', labelKey: s('taxes.name') }], defaultFilters: [], maxGroupBys: 0 },

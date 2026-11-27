@@ -217,7 +217,13 @@
       "rejected": "Rejeté",
       "cleared": "Encaissé",
       "bounced": "Impayé",
-      "in_progress": "En cours"
+      "in_progress": "En cours",
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "brouillon": "Brouillon",
+      "propose": "Proposé",
+      "approuve": "Approuvé",
+      "facture": "Facturé"
     },
     "plan": {
       "title": "Planifier une activité",

@@ -294,13 +294,16 @@ describe('no duplicate on retry', () => {
   });
 
   it('a failed call releases its claim: the same call runs again once the cause is fixed', async () => {
-    const args = { ...quoteArgs('released'), lignes: [{ description: 'Ligne', quantite: 1, prixUnitaireCentimes: 100, tauxTvaBp: 1234 }] };
+    // W2-A (0651): a rate outside 0 / 10 / 20 % can never become valid in 2026, so the cause is an inactive 10 %
+    // (invalid_rate) that the company then switches back on.
+    const args = { ...quoteArgs('released'), lignes: [{ description: 'Ligne', quantite: 1, prixUnitaireCentimes: 100, tauxTvaBp: 1000 }] };
+    await t.asAdmin((q) => q('UPDATE vat_rates SET active = false WHERE company_id = $1 AND rate_bp = 1000', [A.companyId]));
     const before = await counts();
     const bad = toolText(await call(app, draftToken, 'creer_devis_brouillon', args));
     expect(bad.isError).toBe(true);
     expect(bad.text).toContain('Rien');
     // The rate becomes valid: the identical call now creates the draft (not "busy", not a replay).
-    await t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1234, 'test')`, [A.companyId]));
+    await t.asAdmin((q) => q('UPDATE vat_rates SET active = true WHERE company_id = $1 AND rate_bp = 1000', [A.companyId]));
     const good = toolText(await call(app, draftToken, 'creer_devis_brouillon', args));
     expect(good.isError).toBe(false);
     expect(good.text).toContain('créé');

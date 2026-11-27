@@ -131,7 +131,7 @@ beforeAll(async () => {
   N = await seedInvoicing(t, 'Atelier N');
   L = await seedInvoicing(t, 'Atelier L');
   O = await seedInvoicing(t, 'Atelier O');
-  P = await seedInvoicing(t, 'Atelier P');
+  P = await seedInvoicing(t, 'Atelier P', { oldRates: true }); // the advance rate test picks 7 %
   B = await seedCompany(t, 'Atelier B');
   await prepare(M, { inclVat: false, on: true });
   await prepare(N, { inclVat: true, on: true });

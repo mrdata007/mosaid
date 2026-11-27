@@ -67,7 +67,7 @@ test('Paramètres: the pilot sections (Devis & Commandes, Facturation); Prix TTC
     await expect(page.getByRole('checkbox', { name })).not.toBeChecked();
   }
   await expect(page.getByText('Ne se change pas encore depuis cette page.')).toHaveCount(2);
-  await expect(page.getByText('20 %, 14 %, Exonéré (0 %)')).toBeVisible();
+  await expect(page.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeVisible();
   // pilot build: no stub box
   await expect(page.getByText('Variantes', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -103,7 +103,7 @@ test('baseline: unit form', async ({ page }) => {
 test('baseline: paramètres (pilot sections)', async ({ page }) => {
   await mockApi(page, { permissions: ADMIN });
   await page.goto('/a/ventes/parametres');
-  await expect(page.getByText('20 %, 14 %, Exonéré (0 %)')).toBeVisible();
+  await expect(page.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('parametres-pilot.png');
 });

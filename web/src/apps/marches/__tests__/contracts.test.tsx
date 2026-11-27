@@ -3,7 +3,7 @@
 // contract's words ("Situation n°", "Client", no payment clock), "Créer le marché" on a won tender, "Créer la
 // facture" with the PIN (the same clientEventId after the step-up), the payments list (interest, or "Taux du
 // trimestre manquant"), and no money computed in the page (an answer whose net is not ttc - retenue shows as given).
-import { decomptesCreateInvoice, decomptesGet, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
+import { decomptesCreateInvoice, decomptesGet, decomptesPropose, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -287,6 +287,19 @@ describe('M-MP-31 décompte', () => {
     expect(within(lines).queryByText("Maître d'ouvrage")).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Saisir les chiffres approuvés' }));
     expect(await screen.findByRole('dialog', { name: 'Chiffres approuvés par le Client' })).toBeInTheDocument();
+  });
+
+  it('Proposer refused with vat_rate_retired (review of PR #61, S2): the décompte says what to do (Conditions / support)', async () => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp);
+    const d2 = cs.decomptes.find((d) => d.id === decompteId(504))!;
+    d2.status = 'brouillon';
+    const { user } = renderAt(`/a/marches/decomptes/${d2.id}`, { mp, cs, first: [failure(decomptesPropose, 400, 'vat_rate_retired')] });
+    await screen.findByLabelText('Notre quantité cumulée — Béton', undefined, { timeout: 15_000 });
+    await user.click(await screen.findByRole('button', { name: 'Proposer' }, { timeout: 15_000 }));
+    const ask = await screen.findByRole('dialog', { name: 'Proposer ce décompte ?' });
+    await user.click(within(ask).getAllByRole('button').find((b) => /Proposer|Confirmer/.test(b.textContent ?? ''))!);
+    expect(await screen.findByText(/changez-le dans l'onglet Conditions.*contactez le support Mosaid/)).toBeInTheDocument();
   });
 
   it('a brouillon: our quantities saved with decomptes.save (ours only); a lower cumulative is refused', async () => {
