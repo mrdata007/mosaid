@@ -375,6 +375,17 @@ describe('Taxes: create / edit', () => {
     expect((await ratesOf(c.co.companyId)).find((r) => r.rate_bp === bp)).toEqual({ rate_bp: bp, label: 'Taux', active: true });
   });
 
+  it('app.save_vat_rate (the one call of vat.save_rate) dispatches: create -> create_vat_rate, else set_vat_rate; create NULL -> invalid_event', async () => {
+    const c = await seedInvoicing(t, `TVA save ${++n}`);
+    await expect(val(c.as('owner'), 'SELECT app.save_vat_rate(2000, $1, true, true)::text AS v', ['Autre'])).rejects.toThrow('vat_rate_exists');
+    await expect(val(c.as('owner'), 'SELECT app.save_vat_rate(1300, $1, true, true)::text AS v', ['X'])).rejects.toThrow('vat_rate_retired');
+    await val(c.as('owner'), 'SELECT app.save_vat_rate(2000, $1, true, false)::text AS v', ['Normal']);
+    expect((await ratesOf(c.co.companyId)).find((r) => r.rate_bp === 2000)).toEqual({ rate_bp: 2000, label: 'Normal', active: true });
+    await expect(val(c.as('owner'), 'SELECT app.save_vat_rate(1400, $1, true, false)::text AS v', ['X'])).rejects.toThrow('vat_rate_retired');
+    await expect(val(c.as('owner'), 'SELECT app.save_vat_rate(1000, $1, true, NULL)::text AS v', ['X'])).rejects.toThrow('invalid_event');
+    await expect(val(c.as('office'), 'SELECT app.save_vat_rate(1000, $1, true, false)::text AS v', ['X'])).rejects.toThrow('forbidden_role');
+  });
+
   it('Nouveau keeps the label checks and company.edit', async () => {
     const c = await seedInvoicing(t, `TVA checks ${++n}`);
     await expect(val(c.as('owner'), 'SELECT app.create_vat_rate($1, $2)::text AS v', [1300, 'x'.repeat(61)])).rejects.toThrow('invalid_event');

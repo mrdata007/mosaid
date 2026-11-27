@@ -290,7 +290,7 @@ describe('VAT rates', () => {
       q<{ name: string; owner: string; users: boolean }>(
         `SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('app_user', p.oid, 'EXECUTE') AS users
            FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace
-            AND p.proname IN ('_seed_vat_rates', '_seed_vat_rates_on_company', 'set_vat_rate', 'create_vat_rate', '_vat_2026_test_company_rates') ORDER BY 1`,
+            AND p.proname IN ('_seed_vat_rates', '_seed_vat_rates_on_company', 'set_vat_rate', 'create_vat_rate', 'save_vat_rate', '_vat_2026_test_company_rates') ORDER BY 1`,
       ),
     );
     expect(rows).toEqual([
@@ -298,6 +298,7 @@ describe('VAT rates', () => {
       { name: '_seed_vat_rates_on_company', owner: 'app_owner', users: false },
       { name: '_vat_2026_test_company_rates', owner: 'app_owner', users: false },
       { name: 'create_vat_rate', owner: 'app_owner', users: true },
+      { name: 'save_vat_rate', owner: 'app_owner', users: true },
       { name: 'set_vat_rate', owner: 'app_owner', users: true },
     ]);
   });

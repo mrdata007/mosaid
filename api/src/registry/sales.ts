@@ -47,11 +47,10 @@ export const SALES_ENTRIES = [
     map: (rows) => listOf(rows) as never,
   }),
   // 0217: add a rate or change its label / active flag (company.edit, fresh PIN). No delete op.
-  // 0653: create = "Nouveau" (app.create_vat_rate: vat_rate_exists, never renames); else "Modifier" (app.set_vat_rate).
-  // CASE runs only the branch it picks.
+  // 0653: app.save_vat_rate dispatches: create = "Nouveau" (app.create_vat_rate: vat_rate_exists, never renames);
+  // else "Modifier" (app.set_vat_rate).
   registerOp(vatSaveRate, {
-    sql: `SELECT (CASE WHEN $4::boolean THEN app.create_vat_rate($1::integer, $2::text)
-                       ELSE app.set_vat_rate($1::integer, $2::text, $3::boolean) END)::text AS id`,
+    sql: `SELECT app.save_vat_rate($1::integer, $2::text, $3::boolean, $4::boolean)::text AS id`,
     params: (i) => [i.rateBp, i.label, i.active, i.create],
     guard: { permission: 'company.edit' },
     map: idOf,

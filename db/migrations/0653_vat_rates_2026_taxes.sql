@@ -12,6 +12,10 @@
 --    2026-01-01 a rate outside the allow list cannot be saved ACTIVE -> 'vat_rate_retired'. Turning a retired
 --    rate off, or renaming it while it stays off, is still allowed (the row stays for 2025 history: a used
 --    rate is never deleted). Checked after the label checks (an invalid name still says invalid_event).
+-- 2b. app.save_vat_rate(rate, label, active, create) (review of PR #61): the one function the API op vat.save_rate
+--    calls (every write op is one app.* call): create true -> app.create_vat_rate (active), false ->
+--    app.set_vat_rate; create NULL -> invalid_event. Security invoker: the two functions check company.edit.
+--    (0653 edited in place before merge.)
 -- 3. app._seed_vat_rates restated from 0217: new companies get 20 %, 10 %, 0 % active and 14 % / 7 % INACTIVE
 --    (kept for documents dated before 2026, hidden from new lines). Existing ordinary companies are not
 --    changed (their 7 % / 14 % stay as their accountant left them; the line triggers of 0650-0652 refuse
@@ -82,6 +86,25 @@ CREATE OR REPLACE FUNCTION app.set_vat_rate(p_rate_bp integer, p_label text, p_a
     RETURN v_id;
   END
   $$;
+
+-- 2b. The op's one entry point: "Nouveau" (create) or "Modifier".
+CREATE FUNCTION app.save_vat_rate(p_rate_bp integer, p_label text, p_active boolean, p_create boolean) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF p_create IS NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF p_create THEN
+      RETURN app.create_vat_rate(p_rate_bp, p_label);
+    END IF;
+    RETURN app.set_vat_rate(p_rate_bp, p_label, p_active);
+  END
+  $$;
+ALTER FUNCTION app.save_vat_rate(integer, text, boolean, boolean) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.save_vat_rate(integer, text, boolean, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.save_vat_rate(integer, text, boolean, boolean) TO app_user;
 
 -- 3. The seed of a new company: 14 % and 7 % inactive.
 CREATE OR REPLACE FUNCTION app._seed_vat_rates(p_company uuid) RETURNS void
