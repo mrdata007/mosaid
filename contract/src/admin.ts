@@ -241,7 +241,7 @@ export const AdminRevealPhoneAnswer = z.strictObject({ companyId: z.uuid(), user
 /** Yes / no only (never a key or a value); null = the customer API has not reported since 0206. */
 const Flag = z.enum(['yes', 'no']).nullable();
 
-export const OPS_JOBS = ['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat'] as const;
+export const OPS_JOBS = ['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat', 'notice_reader'] as const;
 
 /** GET /admin/v1/health */
 export const AdminHealthAnswer = z.strictObject({

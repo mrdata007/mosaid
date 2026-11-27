@@ -264,6 +264,7 @@
     "job_purge_demo_requests": "Purge des demandes de démo",
     "job_import_notices": "Import des avis d'appels d'offres",
     "job_health_beat": "Contrôle du disque (15 min)",
+    "job_notice_reader": "Lecture IA des avis (agent marchés)",
     "inbox": "Boîte de réception",
     "inboxFailed": "Lectures en échec",
     "inboxStuck": "Lectures bloquées depuis plus d'1 h",
