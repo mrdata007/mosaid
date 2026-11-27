@@ -157,6 +157,9 @@ test('GA-02: browser lost after the password, before the PIN: the own password i
   await passwordLogin(page, LOGIN, OWN);
   await expect(page.getByRole('heading', { name: 'Choisissez votre code PIN' })).toBeVisible();
   await expect(page.getByText('Étape 3 sur 3 · votre code PIN')).toBeVisible();
+  // a reload in the middle of step 3 stays on step 3
+  await page.reload();
+  await expect(page.getByText('Étape 3 sur 3 · votre code PIN')).toBeVisible();
   await page.getByLabel(/^Code PIN/).fill(PIN);
   await page.getByLabel(/encore une fois/).fill(PIN);
   await page.getByRole('button', { name: 'Enregistrer le code PIN' }).click();

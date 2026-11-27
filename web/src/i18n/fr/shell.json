@@ -49,6 +49,7 @@
     "channelSet": "{{name}} a changé l'envoi de son code de récupération (SMS / e-mail)",
     "activated": "{{name}} a activé son compte (fiche d'accès)",
     "newBrowser": "Nouveau navigateur pour {{name}} (mot de passe et code PIN)",
+    "pinSetupResumed": "{{name}} a repris sa première connexion sur un nouveau navigateur (mot de passe, code PIN à choisir)",
     "passwordLockedFor_one": "{{name}} est bloqué {{count}} minute (5 mots de passe faux)",
     "passwordLockedFor_other": "{{name}} est bloqué {{count}} minutes (5 mots de passe faux)",
     "passwordLockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (mots de passe faux)",

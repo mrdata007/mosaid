@@ -21,6 +21,8 @@ const PASSWORD_ERRORS: Record<string, string> = {
   shared_device: 'password.sharedDevice',
   too_many: 'password.tooMany',
   pin_not_allowed: 'password.noPin',
+  // 0691: an owner has no administrator to ask
+  pin_not_allowed_owner: 'password.noPinOwner',
   busy: 'password.busy',
 };
 

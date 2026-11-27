@@ -14,8 +14,9 @@
 //        SHA-256 of the normalised identifier).
 //        GA-02 (0691): 'setup_pin' = a first activation whose browser was lost after the password (step 2)
 //        and before the PIN (step 3). Same checks as any right password; the new device may only choose
-//        the PIN (15 minutes, no session until the PIN is set and typed). A PIN removed by an admin still
-//        answers 401 pin_not_allowed (ask the admin).
+//        the PIN (15 minutes, no session until the PIN is set and typed); the person, the owner and the
+//        admins get a notice. A PIN removed by an admin still answers 401 pin_not_allowed (ask the admin);
+//        for an owner of the company 401 pin_not_allowed_owner (he has no admin: Mosaid support).
 //   POST /v1/web/setup { email, password } -> { needsPin }
 //        Only from the browser an access sheet made (device cookie, must_setup). The new password must
 //        pass the rules (common-passwords.ts) and must not be the sheet's password; 400 weak_password +
@@ -172,6 +173,7 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
     // A permanent password and no PIN, outside a first activation (0691): the password never sets a PIN
     // (the admin gives a new sheet).
     if (done.next_step === 'no_pin') return reply.code(401).send({ code: 'pin_not_allowed' });
+    if (done.next_step === 'no_pin_owner') return reply.code(401).send({ code: 'pin_not_allowed_owner' });
     if (!done.device_id || (done.next_step !== 'setup' && done.next_step !== 'pin' && done.next_step !== 'setup_pin')) return invalidLogin(reply);
     reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
     reply.clearCookie(cookies.session, base);

@@ -1,6 +1,6 @@
 // 0193 password login (the "no device" screen) and the first connection (needs_setup): e-mail twice, own
 // password twice, then the existing PIN screens. Invented people and passwords only.
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
@@ -114,6 +114,30 @@ describe('password login on the "no device" screen', () => {
     expect(transport.calls.map((c) => c.name).filter((n) => /^POST \/v1\/web\/(password\/login|pin|login)$/.test(n))).toEqual(['POST /v1/web/password/login', 'POST /v1/web/pin', 'POST /v1/web/login']);
   });
 
+  it('GA-02: a reload in the middle of the resumed step 3 keeps "Étape 3 sur 3"; then signed in, the flag is gone', async () => {
+    const { user } = setup({
+      'GET /v1/web/session': session('no_device'),
+      'POST /v1/web/password/login': { status: 200, body: { next: 'setup_pin' } },
+    });
+    await signInWith(user, LOGIN, OWN);
+    expect(await screen.findByText('Étape 3 sur 3 · votre code PIN')).toBeInTheDocument();
+    cleanup(); // the reload: a new page, the server still says needs_pin
+    const again = setup({
+      'GET /v1/web/session': [session('needs_pin', 'Karim Exemple'), session('signed_in', 'Karim Exemple')],
+      'POST /v1/web/pin': ok,
+      'POST /v1/web/login': { status: 200, body: { expiresInSeconds: 43200 } },
+    });
+    expect(await screen.findByText('Étape 3 sur 3 · votre code PIN')).toBeInTheDocument();
+    await again.user.type(screen.getByLabelText(/^Code PIN/), PIN);
+    await again.user.type(screen.getByLabelText(/encore une fois/), PIN);
+    await again.user.click(screen.getByRole('button', { name: 'Enregistrer le code PIN' }));
+    expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
+    cleanup();
+    setup({ 'GET /v1/web/session': session('needs_pin', 'Karim Exemple') });
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+    expect(screen.queryByText('Étape 3 sur 3 · votre code PIN')).toBeNull();
+  });
+
   it('wrong password -> one plain sentence with the 5-try rule; the password field is emptied, the identifier kept', async () => {
     const { user } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/password/login': fail(401, 'invalid_login') });
     await signInWith(user, LOGIN, 'pas le bon mot');
@@ -126,7 +150,8 @@ describe('password login on the "no device" screen', () => {
     [fail(403, 'shared_device'), /Cet appareil est partagé/],
     [fail(429, 'rate_limited'), /Trop d'essais. Attendez une minute/],
     [fail(409, 'too_many'), /Trop de navigateurs attendent votre code PIN/],
-    [fail(401, 'pin_not_allowed'), /pas encore de code PIN/],
+    [fail(401, 'pin_not_allowed'), /Demandez une nouvelle fiche d'accès à votre administrateur/],
+    [fail(401, 'pin_not_allowed_owner'), /Contactez le support Mosaid pour une nouvelle fiche d'accès/],
     [fail(503, 'busy'), /Le serveur est très occupé/],
   ])('refusal %# -> its sentence', async (answer, text) => {
     const { user } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/password/login': answer });

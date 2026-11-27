@@ -916,6 +916,57 @@ describe('first sign-in resumes the PIN step (GA-02)', () => {
     expect((await b.post('/v1/op/notices.mine', {})).status).toBe(200);
   });
 
+  it('the setup_pin cookie opens no op: reads and writes 401 no_session, nothing written', async () => {
+    const { p, password } = await savedPasswordNoPin();
+    const b = new Browser();
+    expect((await b.post('/v1/web/password/login', { login: p.phone, password })).body).toEqual({ next: 'setup_pin' });
+    for (const op of ['notices.mine', 'people.list', 'me.permissions', 'notices.read']) {
+      expect([op, await b.post(`/v1/op/${op}`, {})]).toMatchObject([op, { status: 401, body: { code: 'no_session' } }]);
+    }
+    expect(await b.post('/v1/auth/credentials', { userId: p.id })).toMatchObject({ status: 401 });
+    expect(await sql('SELECT 1 FROM auth.sessions WHERE user_id = $1', [p.id])).toEqual([]);
+  });
+
+  it('never silent: the owner sees a pin_setup_resumed notice about the person (notices.mine)', async () => {
+    const { p, password } = await savedPasswordNoPin();
+    expect((await new Browser().post('/v1/web/password/login', { login: p.phone, password })).body).toEqual({ next: 'setup_pin' });
+    const mine = await post(app, '/v1/op/notices.mine', {}, owner.token);
+    expect(mine.status).toBe(200);
+    const rows = (mine.body.data as { kind: string; subjectUserId: string }[]).filter((n) => n.subjectUserId === p.id);
+    expect(rows.map((n) => n.kind)).toContain('pin_setup_resumed');
+  });
+
+  it('an inactive person or membership: 401 invalid_login; a suspended company: 401 pin_not_allowed; no cookie', async () => {
+    const off = await savedPasswordNoPin();
+    await sql('UPDATE users SET active = false WHERE id = $1', [off.p.id]);
+    expect(await new Browser().post('/v1/web/password/login', { login: off.p.phone, password: off.password }))
+      .toMatchObject({ status: 401, body: { code: 'invalid_login' }, setCookies: [] });
+    const gone = await savedPasswordNoPin();
+    await sql('UPDATE memberships SET active = false WHERE user_id = $1', [gone.p.id]);
+    expect(await new Browser().post('/v1/web/password/login', { login: gone.p.phone, password: gone.password }))
+      .toMatchObject({ status: 401, body: { code: 'invalid_login' }, setCookies: [] });
+    const held = await savedPasswordNoPin();
+    await sql(`UPDATE companies SET plan_state = 'locked' WHERE id = $1`, [A.companyId]);
+    try {
+      expect(await new Browser().post('/v1/web/password/login', { login: held.p.phone, password: held.password }))
+        .toMatchObject({ status: 401, body: { code: 'pin_not_allowed' }, setCookies: [] });
+    } finally {
+      await sql(`UPDATE companies SET plan_state = 'active' WHERE id = $1`, [A.companyId]);
+    }
+  });
+
+  it('an owner refused: 401 pin_not_allowed_owner (Mosaid support, not "your administrator")', async () => {
+    const password = ownPassword();
+    const phone = `+2126${String(phoneSeq++).padStart(8, '0')}`;
+    await sql(
+      `INSERT INTO auth.credentials (user_id, phone_e164, pw_hash) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET phone_e164 = EXCLUDED.phone_e164, pw_hash = EXCLUDED.pw_hash, pin_hash = NULL, pin_salt = NULL`,
+      [B.userIds.owner, phone, await passwords.hash(password)],
+    );
+    expect(await new Browser().post('/v1/web/password/login', { login: phone, password }, prepare))
+      .toMatchObject({ status: 401, body: { code: 'pin_not_allowed_owner' }, setCookies: [] });
+  });
+
   it('wrong password: 401 invalid_login, counted, no cookie; 5 wrong lock the right one out too', async () => {
     const { p, password } = await savedPasswordNoPin();
     const w = await new Browser().post('/v1/web/password/login', { login: p.phone, password: keepPw('pas le bon mot de passe') });

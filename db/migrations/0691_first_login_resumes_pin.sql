@@ -6,30 +6,56 @@
 --
 -- Now a right password on such an account makes this browser a device in a SHORT "PIN set-up" state, after
 -- every check a password login does (counted before compared, lock scale, shared-device refusal, at most 3
--- unconfirmed devices): may_set_pin for 15 minutes, unconfirmed for 15 minutes, no session. next_step =
--- 'setup_pin'. That device can do one thing: choose the PIN (auth.set_pin), then type it (auth.finish_login
--- gives the session and confirms the device, as for any password browser). No PIN, no session: begin_login
--- returns nothing while the person has no PIN (_count_attempt needs pin_hash), so every op stays 401.
+-- unconfirmed devices): may_set_pin for 15 minutes, unconfirmed for 20 minutes (a PIN chosen at minute 14 can
+-- still be typed a little after minute 15), no session. next_step = 'setup_pin'. That device can do one thing:
+-- choose the PIN (auth.set_pin), then type it (auth.finish_login gives the session and confirms the device, as
+-- for any password browser). No PIN, no session: begin_login returns nothing while the person has no PIN
+-- (_count_attempt needs pin_hash), so every op stays 401.
+-- A resume is never silent (a leaked password in the window): event 'pin_setup_resumed', and a notice of that
+-- kind to the person, the owner and the company's admins (as 'new_browser').
 --
 -- "Still in first activation" is read from auth.events (immutable: events_immutable trigger; every event
 -- below is written under the person's auth.credentials row lock, so id order = commit order):
 --   the person has no PIN and no temporary password, AND after his LATEST 'credentials_issued' (the sheet)
---   there is an 'account_activated' (the sheet's first use) less than 7 days old (a sheet's own life) and a
---   'password_set' (step 2 done), AND no 'pin_set' and no 'pin_reset' since that sheet.
+--   there is an 'account_activated' less than 72 hours old and a 'password_set' (step 2 done), AND no
+--   'pin_set' and no 'pin_reset' since that sheet, AND the company is not suspended (plan_state 'locked').
 -- An admin who removed the PIN (app._forget_pin / unlock with reset: event 'pin_reset') keeps today's answer
 -- 'no_pin' (the admin opened the PIN right on one chosen phone; the password never overrides that). So does a
 -- person who never had a sheet (no 'credentials_issued'), and one who already chose a PIN after the sheet
--- ('pin_set'): his PIN is the way in. Past 7 days the sheet's window is over: a new sheet (an owner: Mosaid
--- staff, app.admin_issue_credentials).
+-- ('pin_set'): his PIN is the way in. Past 72 hours: a new sheet. An inactive person or membership never gets
+-- this far (auth._password_person). 'no_pin_owner' = the same refusal for an owner of the company (the API
+-- tells him to contact Mosaid support: he has no administrator to ask).
 --
 -- Restated (from its latest CREATE OR REPLACE, 0193; body identical except the lines marked GA-02):
---   auth.finish_password_login  + v_resume: 'no_pin' only when not resuming; the PIN right of the new device
---                               for 15 minutes when resuming; next_step 'setup_pin'.
+--   auth.finish_password_login  + v_resume: 'no_pin' / 'no_pin_owner' only when not resuming; the PIN right of
+--                               the new device for 15 minutes, its life 20 minutes when resuming; the event and
+--                               the notices; next_step 'setup_pin'.
+--   auth.events kind CHECK      from 0210: + pin_setup_resumed.
+--   auth.account_notices kind CHECK from 0194: + pin_setup_resumed.
 -- New: auth._pin_setup_pending(user, company) (internal, no EXECUTE for anyone but its owner), and an index
 -- on auth.events (user_id, kind, id) for its look-ups.
--- Migration range of this work: 0691-0694.
+-- Migration range of this work: 0691-0694. (Review fixes of PR #66 edited in place, unmerged: 72 h instead of
+-- 7 days, the event and notices, the suspended company, 20-minute device, no_pin_owner.)
 
 CREATE INDEX events_user_kind_idx ON auth.events (user_id, kind, id);
+
+ALTER TABLE auth.events DROP CONSTRAINT events_kind_check;
+ALTER TABLE auth.events ADD CONSTRAINT events_kind_check CHECK (kind IN (
+  'enrolment_created', 'device_enrolled', 'pin_set', 'locked', 'unlocked', 'device_revoked',
+  'member_created', 'shop_account_created', 'member_deactivated', 'member_reactivated', 'pin_reset', 'role_assigned',
+  'member_renamed', 'face_changed', 'enrolment_cancelled',
+  'recovery_requested', 'recovered', 'recovery_email_set', 'recovery_email_code', 'recovery_email_verified',
+  'recovery_channel_set',
+  'credentials_issued', 'account_activated', 'password_set', 'password_locked', 'web_device_by_password',
+  'email_set', 'email_cleared', 'password_changed', 'password_reset_requested', 'password_reset',
+  'password_unlocked',
+  'pin_setup_resumed'));
+
+ALTER TABLE auth.account_notices DROP CONSTRAINT account_notices_kind_check;
+ALTER TABLE auth.account_notices ADD CONSTRAINT account_notices_kind_check
+  CHECK (kind IN ('member_locked', 'owner_recovered', 'recovery_email_set', 'recovery_channel_set',
+                  'account_activated', 'new_browser', 'password_locked', 'password_changed',
+                  'email_cleared', 'pin_setup_resumed'));
 
 -- True while the person's first activation (the latest access sheet) still waits for its PIN: see the header.
 CREATE FUNCTION auth._pin_setup_pending(p_user uuid, p_company uuid) RETURNS boolean
@@ -44,12 +70,13 @@ CREATE FUNCTION auth._pin_setup_pending(p_user uuid, p_company uuid) RETURNS boo
       SELECT 1
         FROM sheet s
         JOIN auth.events a ON a.user_id = p_user AND a.company_id = p_company AND a.kind = 'account_activated'
-                          AND a.id > s.id AND a.at > now() - interval '7 days'
+                          AND a.id > s.id AND a.at > now() - interval '72 hours'
         JOIN auth.events w ON w.user_id = p_user AND w.company_id = p_company AND w.kind = 'password_set'
                           AND w.id > a.id
        WHERE s.id IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM auth.events x
                           WHERE x.user_id = p_user AND x.kind IN ('pin_set', 'pin_reset') AND x.id > s.id)
+         AND NOT EXISTS (SELECT 1 FROM public.companies co WHERE co.id = p_company AND co.plan_state = 'locked')
     )
   $$;
 ALTER FUNCTION auth._pin_setup_pending(uuid, uuid) OWNER TO app_owner;
@@ -98,7 +125,14 @@ CREATE OR REPLACE FUNCTION auth.finish_password_login(p_login text, p_ok boolean
     -- GA-02: a permanent password and no PIN resumes the PIN step only inside a first activation.
     v_resume := NOT c.pw_temporary AND c.pin_hash IS NULL AND auth._pin_setup_pending(p.user_id, p.company_id);
     IF NOT c.pw_temporary AND c.pin_hash IS NULL AND NOT v_resume THEN
-      RETURN QUERY SELECT 'no_pin'::text, NULL::uuid;
+      -- GA-02: an owner has no administrator to ask (the API names Mosaid support).
+      IF EXISTS (SELECT 1 FROM public.memberships m
+                   JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+                  WHERE m.company_id = p.company_id AND m.user_id = p.user_id AND r.active AND r.is_owner) THEN
+        RETURN QUERY SELECT 'no_pin_owner'::text, NULL::uuid;
+      ELSE
+        RETURN QUERY SELECT 'no_pin'::text, NULL::uuid;
+      END IF;
       RETURN;
     END IF;
     IF (SELECT count(*) FROM public.enrolled_devices d JOIN auth.device_secrets ds ON ds.device_id = d.id
@@ -115,11 +149,14 @@ CREATE OR REPLACE FUNCTION auth.finish_password_login(p_login text, p_ok boolean
       RAISE EXCEPTION 'invalid_event';
     END IF;
     -- The PIN right of the enrolment stays only for a sheet given to someone with no PIN yet, or (GA-02) for
-    -- the resumed first activation, then for 15 minutes only (as long as the unconfirmed device lives).
+    -- the resumed first activation, then for 15 minutes only; the device itself lives 20 minutes (a PIN chosen
+    -- at minute 14 can still be typed).
     v_pin_right := (c.pw_temporary AND c.pin_hash IS NULL) OR v_resume;
     UPDATE auth.device_secrets ds
        SET must_setup = c.pw_temporary,
-           confirm_until = now() + CASE WHEN c.pw_temporary THEN interval '24 hours' ELSE interval '15 minutes' END,
+           confirm_until = now() + CASE WHEN c.pw_temporary THEN interval '24 hours'
+                                        WHEN v_resume THEN interval '20 minutes'
+                                        ELSE interval '15 minutes' END,
            may_set_pin = v_pin_right,
            may_set_pin_until = CASE WHEN v_resume THEN now() + interval '15 minutes'
                                     WHEN v_pin_right THEN ds.may_set_pin_until END
@@ -132,6 +169,11 @@ CREATE OR REPLACE FUNCTION auth.finish_password_login(p_login text, p_ok boolean
       PERFORM auth._notify_admins(p.company_id, p.user_id, 'account_activated', NULL);
       RETURN QUERY SELECT 'setup'::text, v_dev;
     ELSIF v_resume THEN
+      -- GA-02: never silent. The person, the owner and the admins see it (as new_browser).
+      PERFORM auth._event(p.company_id, p.user_id, v_dev, 'pin_setup_resumed', NULL);
+      PERFORM auth._notify_admins(p.company_id, p.user_id, 'pin_setup_resumed', NULL);
+      INSERT INTO auth.account_notices (company_id, user_id, kind, subject_user_id)
+        VALUES (p.company_id, p.user_id, 'pin_setup_resumed', p.user_id);
       RETURN QUERY SELECT 'setup_pin'::text, v_dev;
     ELSE
       RETURN QUERY SELECT 'pin'::text, v_dev;
