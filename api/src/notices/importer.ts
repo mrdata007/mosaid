@@ -25,7 +25,7 @@ import { readNoticeList } from './list.js';
 import { hasLotsLink, parseLotsPage, parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
 import { parseRobots } from './robots.js';
 import { describeOverride, type RobotsOverride } from './permission.js';
-import type { NoticeStore, RefreshItem } from './store.js';
+import type { NoticeStore, RefreshItem, RereadItem } from './store.js';
 
 export type RunStop = StopReason | 'robots_unreadable' | 'portal_changed' | 'halted' | 'error';
 
@@ -59,6 +59,9 @@ export interface ImportSummary {
   published: { new: number; known: number } | null;
   /** 0218: notices refreshed (details read once more, or a lot page tried again). */
   refreshed?: number;
+  /** 0698: followed notices read again at J-7 / J-2, and how many of them had changed. */
+  reread?: number;
+  rereadChanged?: number;
 }
 
 export async function purgeRaw(rawDir: string, today: string, keepDays: number): Promise<number> {
@@ -279,6 +282,47 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
       }
       if (items.length > 0) summary.refreshed = (await store.refresh(run, items)).refreshed;
     }
+
+    // 8. 0698 (Ali, 2026-11-27): followed notices read again before their deadline, at J-7 and J-2, with what is left
+    //    of the night's budget. Same fetcher: same pace (10 s), caps, window and stops. A page we cannot get is
+    //    recorded as failed (the person checks the portal); a page read overwrites what it gives (deadline, additif).
+    if (stopped === null && store.rereadDue && store.reread) {
+      const left = limits.maxRequests - fetcher.requests;
+      const due = left >= 2 ? await store.rereadDue(Math.floor(left / 2)) : [];
+      const items: RereadItem[] = [];
+      for (const d of due) {
+        const r = await fetcher.get(noticeDetailPath(d.org, d.ref));
+        if (r.kind === 'stop') {
+          stopped = r.reason;
+          break;
+        }
+        if (r.kind === 'disallowed') continue;
+        if (r.kind === 'error') {
+          items.push({ org: d.org, ref: d.ref, stage: d.stage, failed: true });
+          continue;
+        }
+        const n = parseNoticePage({ org: d.org, ref: d.ref }, r.body);
+        if (n.parse_status === 'illisible') {
+          items.push({ org: d.org, ref: d.ref, stage: d.stage, failed: true });
+          continue;
+        }
+        if (deps.override?.lot_pages && hasLotsLink(r.body)) {
+          const lr = await fetcher.get(noticeLotsPath(d.org, d.ref));
+          if (lr.kind === 'stop') {
+            items.push({ org: d.org, ref: d.ref, stage: d.stage, notice: n });
+            stopped = lr.reason;
+            break;
+          }
+          if (lr.kind === 'ok') n.lots = parseLotsPage(lr.body);
+        }
+        items.push({ org: d.org, ref: d.ref, stage: d.stage, notice: n });
+      }
+      if (items.length > 0) {
+        const rr = await store.reread(run, items);
+        summary.reread = rr.reread;
+        summary.rereadChanged = rr.changed;
+      }
+    }
   } catch (err) {
     stopped = 'error';
     deps.alert(`ALERT notice import failed: ${err instanceof Error ? err.message : 'unknown'}`);
@@ -298,7 +342,8 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
   }
   deps.log(
     `notice import: requests ${summary.requests}, listed ${summary.listed}, already known ${summary.knownBefore}, read ${summary.read}, ` +
-      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, refreshed ${summary.refreshed ?? 0}, under override ${fetcher.overridden}, stopped ${stopped ?? 'no'}`,
+      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, refreshed ${summary.refreshed ?? 0}, ` +
+      `re-read (J-7 / J-2) ${summary.reread ?? 0} (changed ${summary.rereadChanged ?? 0}), under override ${fetcher.overridden}, stopped ${stopped ?? 'no'}`,
   );
   return summary;
 }

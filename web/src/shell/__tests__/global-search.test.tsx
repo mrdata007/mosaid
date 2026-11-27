@@ -1,6 +1,6 @@
 // Audit S2: the magnifier of the navbar opens a search by number or name. Each source is one existing list op, asked
 // only when the person may open its screen; a hit links to the record; a source that fails is left out.
-import { customersList, driveDocumentsList, mePermissions, opportunitiesList, quotesList } from '@erp/contract';
+import { customersList, driveDocumentsList, mePermissions, opportunitiesList, quotesList, stockItems } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -11,7 +11,8 @@ import { SessionGate } from '../../auth/SessionGate';
 import '../../i18n';
 import { crmServer, oppId } from '../../apps/crm/fixtures';
 import { DOCS, driveServer } from '../../apps/documents/fixtures';
-import { demoQuotes, quotesFixture } from '../../apps/ventes/fixtures';
+import { DEMO_ITEMS, demoQuotes, quotesFixture, salesServer } from '../../apps/ventes/fixtures';
+import { productsServer } from '../../apps/ventes/produits.fixtures';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider } from '../context';
 import { mergeHits, searchText } from '../global-search';
@@ -81,6 +82,18 @@ describe('global search dialog', () => {
     await user.clear(box);
     await user.type(box, 'fiscale');
     expect(await dialog.findByRole('link', { name: /Attestation fiscale 2026/ })).toHaveAttribute('href', '/a/documents/documents?doc=' + DOCS.attestation);
+  });
+
+  it('GA-11: products are asked ONCE per search (the server matches name, reference or barcode), customers by name, phone, ICE or city', async () => {
+    const { user, calls } = renderHome(['sales.view', 'partners.view', 'catalog.edit'], [...productsServer().entries, ...salesServer().customers.entries]);
+    await openSearch(user);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Rechercher une fiche' }));
+    await user.type(dialog.getByRole('searchbox'), DEMO_ITEMS[0]!.code);
+    expect(await dialog.findByRole('link', { name: new RegExp(DEMO_ITEMS[0]!.name) })).toBeInTheDocument();
+    const asks = calls(stockItems.name).filter((c) => c.search?.text === DEMO_ITEMS[0]!.code);
+    expect(asks).toHaveLength(1);
+    expect(asks[0]!.search).toEqual({ field: 'all', text: DEMO_ITEMS[0]!.code });
+    expect(calls(customersList.name).at(-1)?.search).toEqual({ field: 'all', text: DEMO_ITEMS[0]!.code });
   });
 
   it('says so when nothing matches, and waits for 2 characters before asking', async () => {

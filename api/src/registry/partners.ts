@@ -29,6 +29,8 @@ export const PARTNERS_ENTRIES = [
   // $7 offset, $8 limit (all enums of the contract, compared inside this one statement).
   registerOp(customersList, {
     sql: `WITH g AS (SELECT app.require_permission('partners.view') AS ok),
+          -- 0721: the typed text folded, cut in words and reduced to its phone digits ONCE per call
+          sq AS MATERIALIZED (SELECT app.search_fold($4::text) AS t, app.search_patterns($4::text) AS p, app.phone_digits($4::text) AS d),
           base AS (
             SELECT c.* FROM public.customers c
              WHERE c.company_id = app.current_company_id()
@@ -36,9 +38,13 @@ export const PARTNERS_ENTRIES = [
                     OR ('active' = ANY ($1::text[]) AND c.active) OR ('archived' = ANY ($1::text[]) AND NOT c.active))
                AND (NOT ($1::text[] && ARRAY['companies', 'individuals'])
                     OR ('companies' = ANY ($1::text[]) AND c.is_company) OR ('individuals' = ANY ($1::text[]) AND NOT c.is_company))
+               -- 0721 GA-05 / GA-06: accents and case ignored, 'all' = name, legal name, city, ICE or phone
                AND ($3::text IS NULL
-                    OR ($3::text = 'name' AND strpos(lower(c.name), lower($4::text)) > 0)
-                    OR ($3::text = 'city' AND strpos(lower(coalesce(c.city, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'all' AND (c.search_text LIKE ALL ((SELECT sq.p FROM sq)::text[])
+                         OR (length((SELECT sq.d FROM sq)) >= 6 AND strpos(c.phone_key, (SELECT sq.d FROM sq)) > 0)))
+                    OR ($3::text = 'name' AND strpos(app.search_fold(c.name), (SELECT sq.t FROM sq)) > 0)
+                    OR ($3::text = 'phone' AND (SELECT sq.d FROM sq) <> '' AND strpos(c.phone_key, (SELECT sq.d FROM sq)) > 0)
+                    OR ($3::text = 'city' AND strpos(app.search_fold(c.city), (SELECT sq.t FROM sq)) > 0)
                     OR ($3::text = 'ice' AND c.ice = $4::text))
                -- $9 / $10: open one group (city, a bound value, NULL = no city).
                AND (NOT $9::boolean OR ($2::text = 'city' AND c.city IS NOT DISTINCT FROM $10::text))

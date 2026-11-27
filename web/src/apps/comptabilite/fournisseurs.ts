@@ -429,7 +429,7 @@ const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const suppliers: Many2OneSource = {
   useOptions(text) {
     const t = text.trim();
-    const q = useOp(suppliersList, { filters: ['active'], groupBy: null, search: t ? { field: 'name', text: t } : null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 8, groupKey: null });
+    const q = useOp(suppliersList, { filters: ['active'], groupBy: null, search: t ? { field: 'all', text: t } : null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 8, groupKey: null });
     return { options: (q.data?.rows ?? []).map((s) => ({ value: s.id, label: s.name })), loading: q.isPending };
   },
 };
@@ -630,8 +630,11 @@ export const FOURNISSEURS_LIST = defineList({
     filters: [{ id: 'archived', labelKey: 'ventes:clients.filters.archived', group: 1 }],
     implicitFilters: [{ id: 'active', unless: ['archived'] }],
     groupBys: [{ id: 'city', labelKey: 'ventes:clients.groupBy.city' }],
+    // GA-06: Enter searches the first field: name, phone, ICE or city (accents ignored, the server's 'all')
     searchFields: [
+      { id: 'all', labelKey: 'ventes:clients.search.all' },
       { id: 'name', labelKey: 'ventes:clients.search.name' },
+      { id: 'phone', labelKey: 'ventes:clients.search.phone' },
       { id: 'city', labelKey: 'ventes:clients.search.city' },
       { id: 'ice', labelKey: 'ventes:clients.search.ice' },
     ],
@@ -653,6 +656,8 @@ export const FOURNISSEURS_KANBAN = defineKanban({
   title: (r: SupplierRow) => r.name,
   subtitle: (r: SupplierRow) => (r.city ? i18n.t('clients.kanbanSub', { ns: 'ventes', city: r.city }) : ''),
   picture: () => 'company',
+  // GA-11: grouped by city, the cities come folded (as the customers)
+  foldedGroups: true,
 });
 
 type SupplierDraft = CustomerDraft & {

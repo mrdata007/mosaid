@@ -48,11 +48,13 @@ const known = { unknownBecause: null };
 /** 0505: the mots data (families and words derived from the matches per family). */
 export function motsData(
   matches: { family: string; words: string[] }[],
-  support: 'domaines_portail' | 'plusieurs_mots' | 'expression' | 'seul_mot' | 'contexte' | null,
+  support: 'domaines_portail' | 'plusieurs_mots' | 'expression' | 'seul_mot' | 'contexte' | 'ia_metier' | null,
   contextWords: string[] = [],
   capsTier: 'a_etudier' | 'faible' | null = null,
 ) {
-  return { families: matches.map((m) => m.family), words: matches.flatMap((m) => m.words), matches, support, contextWords, capsTier };
+  const base = { families: matches.map((m) => m.family), words: matches.flatMap((m) => m.words), matches, support, contextWords, capsTier };
+  // tender agent V1: an ia_metier reason names the AI trades (a lot named)
+  return support === 'ia_metier' ? { ...base, aiTrades: [{ code: 'gros_oeuvre' as const, lotNo: null }, { code: 'voirie' as const, lotNo: 2 }] } : base;
 }
 const SET_ASIDE = { criterion: null, state: 'contre' as const, points: null, max: null, weight: null, unknownBecause: null };
 
@@ -349,6 +351,13 @@ export interface RecoOptions {
   quiet?: boolean;
   /** No saved search to start with. */
   noAlerts?: boolean;
+  /**
+   * Tender agent V1: the company's switch marches_veille is on: every row carries aiRead, the first ranked notice
+   * is lifted by an AI trade (support ia_metier, chip IA), aiOnly keeps the AI-read rows. Off (default): no aiRead key.
+   */
+  ai?: boolean;
+  /** "Vos métiers" saved (profile_get.trades). */
+  trades?: string[];
 }
 
 const fold = (s: string) =>
@@ -385,6 +394,7 @@ export function recoServer(opts: RecoOptions = {}) {
       portalUrl: `https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseDetailsConsultation&refConsultation=${920000 + s.k}`,
       readAt: '2026-11-17T02:14:00.000Z',
       readAtLocal: '2026-11-17T03:14',
+      rereadAtLocal: null,
       parseStatus: 'ok',
       missingFields: [],
       followedTenderId: null,
@@ -408,6 +418,7 @@ export function recoServer(opts: RecoOptions = {}) {
   let profile: Profile | null = opts.noProfile ? null : { ...SAVED_PROFILE };
   let terms: Term[] = opts.noProfile ? [] : SAVED_TERMS.map((t) => ({ ...t, words: [...t.words] }));
   let stale = opts.staleOnce ?? false;
+  let trades: string[] = opts.trades ?? [];
   const marks = new Map<string, Mark>();
   const calls: { name: string; input: unknown }[] = [];
   const canManage = codes.has('tenders.manage');
@@ -441,7 +452,10 @@ export function recoServer(opts: RecoOptions = {}) {
     // 0505: the trade words found (the mots reason's words), on every row
     matchedWords: s.reasons.flatMap((r) => (r.code === 'mots' ? r.data.words : [])),
   });
-  const row = (s: Seed) => ({ ...rowOf(notice(s)), reco: summary(s) });
+  // tender agent V1 (switch on): the first ranked seed is the AI-lifted one
+  const aiSeed = () => SEEDS.find((x) => x.status === 'classe' && x.tier !== 'faible')!;
+  const aiRead = (s: Seed) => ({ status: 'lu' as const, readAtLocal: '2026-11-18T05:00', ia: s === aiSeed() });
+  const row = (s: Seed) => ({ ...rowOf(notice(s)), reco: opts.ai ? { ...summary(s), aiRead: aiRead(s) } : summary(s) });
   const ranked = (s: Seed) => statusOf(s) === 'classe' && markOf(s) === null;
   // 0505: Pour vous (and the week's digest) = très bon and à étudier only; faible stays in Avis publiés
   const forYou = (s: Seed) => ranked(s) && s.tier !== 'faible';
@@ -526,11 +540,19 @@ export function recoServer(opts: RecoOptions = {}) {
         complete: profile !== null && terms.length > 0,
         ...completeness(),
         canManage,
+        trades,
       }),
     ),
     entry(marchesRecoProfileSave, (q) => {
       if (!canManage) return fail(403, 'forbidden_role');
-      const { expectedRev, terms: t, ...fields } = q;
+      const { expectedRev, terms: t, trades: tr, ...fields } = q;
+      if (tr !== undefined && JSON.stringify(tr) !== JSON.stringify(trades)) {
+        trades = [...tr];
+        if (profile !== null && JSON.stringify({ ...fields, terms: t }) === JSON.stringify({ ...stripRev(profile), terms })) {
+          profile = { ...profile, rev: profile.rev + 1 };
+          return ok(marchesRecoProfileSave, { rev: profile.rev });
+        }
+      }
       const same = profile !== null && JSON.stringify({ ...fields, terms: t }) === JSON.stringify({ ...stripRev(profile), terms });
       if (same) return ok(marchesRecoProfileSave, { rev: profile!.rev });
       if (stale) {
@@ -554,7 +576,8 @@ export function recoServer(opts: RecoOptions = {}) {
           (!q.natures?.length || q.natures.includes(notice(s).nature ?? 'travaux')) &&
           (!q.newOnly || s.isNew) &&
           (!q.dueWeek || (notice(s).daysLeft !== null && notice(s).daysLeft! <= 7)) &&
-          (!alert || matchesAlert(alert.a, s)),
+          (!alert || matchesAlert(alert.a, s)) &&
+          (!q.aiOnly || (opts.ai === true && s === aiSeed())),
       ).sort(sorters[q.sort ?? 'pertinence']);
       const offset = q.offset ?? 0;
       return ok(marchesRecoList, { rows: all.slice(offset, offset + (q.limit ?? 50)).map(row), total: all.length, hasProfile: profile !== null });

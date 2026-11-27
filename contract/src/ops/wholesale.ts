@@ -33,20 +33,52 @@ export const ItemBarcode = z.strictObject({
   unitId: Id.nullable(),
 });
 
+/** One item's weight, packagings and barcodes (items.packaging, and each items.pick hit). */
+export const ItemPackagingInfo = z.strictObject({
+  itemId: Id,
+  baseUnitId: Id,
+  baseUnitCode: z.string(),
+  weightGrams: z.number().int().nullable(),
+  packagings: z.array(Packaging),
+  barcodes: z.array(ItemBarcode),
+});
+
 /** Every member (the shop phone too). One item's weight, packagings and barcodes; null for an unknown / other company's item. */
 export const itemsPackaging = defineOp({
   name: 'items.packaging',
   input: z.strictObject({ itemId: Id }),
-  output: z
-    .strictObject({
-      itemId: Id,
-      baseUnitId: Id,
-      baseUnitCode: z.string(),
-      weightGrams: z.number().int().nullable(),
-      packagings: z.array(Packaging),
-      barcodes: z.array(ItemBarcode),
-    })
-    .nullable(),
+  output: ItemPackagingInfo.nullable(),
+  shop: true,
+});
+
+/** Most hits a product picker asks for (GA-04: never the whole catalogue). */
+export const ITEMS_PICK_MAX = 50;
+
+/**
+ * Every member (the shop phone too, as items.list). GA-04 / GA-05 (W3-C): the product picker of the quote, order, invoice and
+ * purchase lines asks the server for a few ACTIVE items instead of downloading items.list (316 KB for 800
+ * products, once per line). text = every word inside the code or the name, accents and case ignored
+ * ("tige filetee" finds "Tige filetée M8"); empty = the first items by name. A barcode is not matched here:
+ * the scan (items.find_by_code) gives the item AND the packaging's unit. Order: code typed exactly, then code /
+ * name starting with the text, then by name. Each hit carries its packaging (the items.packaging answer), so
+ * a picked line needs no second call.
+ */
+export const itemsPick = defineOp({
+  name: 'items.pick',
+  input: z.strictObject({ text: z.string().trim().max(100).default(''), limit: z.number().int().min(1).max(ITEMS_PICK_MAX).default(20) }),
+  output: z.array(z.strictObject({ id: Id, code: z.string(), name: z.string(), baseUnitId: Id, packaging: ItemPackagingInfo })),
+  shop: true,
+});
+
+/**
+ * Every member (the shop phone too). The code and name of the items a saved document's lines hold (active or
+ * archived), in ONE call for all the lines (GA-04: the line cells used to read items.list to find a name).
+ * Unknown ids and other companies' ids are left out.
+ */
+export const itemsNames = defineOp({
+  name: 'items.names',
+  input: z.strictObject({ ids: z.array(Id).min(1).max(200) }),
+  output: z.array(z.strictObject({ id: Id, code: z.string(), name: z.string() })),
   shop: true,
 });
 
@@ -324,6 +356,8 @@ export const discountLimitsSet = defineOp({
 
 export const WHOLESALE_OPS = [
   itemsPackaging,
+  itemsPick,
+  itemsNames,
   packagingsList,
   barcodesList,
   itemsFindByCode,

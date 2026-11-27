@@ -24,6 +24,8 @@
     "demo-requests": "tsx src/cli/demo-requests.ts",
     "purge-demo-requests": "tsx src/cli/purge-demo-requests.ts",
     "import-notices": "tsx src/cli/import-notices.ts",
+    "notice-reader": "tsx src/cli/notice-reader.ts",
+    "notice-reader-switch": "tsx src/cli/notice-reader-switch.ts",
     "send-notifications": "tsx src/cli/send-notifications.ts",
     "probe-notices": "tsx src/cli/probe-notices.ts",
     "staff": "tsx src/cli/staff.ts",

@@ -265,3 +265,38 @@ describe('server CLIs write the staff journal too (actor cli)', () => {
     expect(rows.every((r) => r.reason === 'commande serveur set-ai-switch')).toBe(true);
   });
 });
+
+describe('tender agent V1 (0697): marches_veille goes to test companies first, from BOTH doors', () => {
+  const NOTE = 'premier client BTP réel après un run propre sur la société de test';
+  it('admin dashboard: a real company without the flag -> forbidden_role, nothing written; with the flag + reason -> on; a test company without the flag -> on', async () => {
+    const R = await seedCompany(t, 'BTP réel (dashboard)');
+    const T = await seedCompany(t, 'BTP test (dashboard)');
+    await t.db.query('INSERT INTO app.test_companies (company_id) VALUES ($1)', [T.companyId]);
+    const veille = { docType: 'marches_veille', model: 'claude-haiku-5-5', packVersion: 'tags@1.0.0' };
+    const refused = await post('ai-switch', explCookie, body('ai-switch', veille), R.companyId);
+    expect(refused).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await t.db.query(`SELECT 1 FROM public.ai_doc_switches WHERE company_id = $1 AND doc_type = 'marches_veille'`, [R.companyId])).toHaveLength(0);
+    const ok = await post('ai-switch', explCookie, body('ai-switch', { ...veille, realCompany: true, reason: NOTE }), R.companyId);
+    expect(ok.body).toMatchObject({ data: { docType: 'marches_veille', enabled: true } });
+    const testOk = await post('ai-switch', explCookie, body('ai-switch', veille), T.companyId);
+    expect(testOk.body).toMatchObject({ data: { docType: 'marches_veille', enabled: true } });
+  });
+
+  it('server CLI: --real-company needs --note (and the reverse); a real company without them -> forbidden_role; with them -> on, the note in the journal', async () => {
+    const R = await seedCompany(t, 'BTP réel (CLI)');
+    const base = ['--company', R.companyId, '--doc-type', 'marches_veille', '--on', '--model', 'claude-haiku-5-5', '--pack-version', 'tags@1.0.0'];
+    expect(() => parseSetAiSwitchArgs([...base, '--real-company'])).toThrow('invalid_input');
+    expect(() => parseSetAiSwitchArgs([...base, '--note', NOTE])).toThrow('invalid_input');
+    expect(() => parseSetAiSwitchArgs([...base, '--real-company', '--note', 'court'])).toThrow('invalid_input');
+    await expect(setAiSwitch(t.db, parseSetAiSwitchArgs(base))).rejects.toThrow('forbidden_role');
+    expect(await t.db.query(`SELECT 1 FROM public.ai_doc_switches WHERE company_id = $1 AND doc_type = 'marches_veille'`, [R.companyId])).toHaveLength(0);
+    const state = await setAiSwitch(t.db, parseSetAiSwitchArgs([...base, '--real-company', '--note', NOTE]));
+    expect(state).toMatchObject({ enabled: true });
+    const rows = await t.db.query<{ reason: string; after: Record<string, unknown> }>(
+      `SELECT reason, after FROM staff.audit_log WHERE company_id = $1 AND action = 'company.set_ai_switch' ORDER BY id`,
+      [R.companyId],
+    );
+    expect(rows.at(-1)!.reason).toBe(`commande serveur set-ai-switch : ${NOTE}`);
+    expect(rows.at(-1)!.after).toMatchObject({ enabled: true, realCompany: true });
+  });
+});

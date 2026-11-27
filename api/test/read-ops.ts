@@ -248,6 +248,7 @@ export const READ_OPS = new Set([
   'marches_reco.profile_get',
   'marches_reco.list',
   'marches_reco.get',
+  'notice_ai.get',
   'marches_reco.paper_alerts',
   'marches_reco.capacity',
   'marches_reco.digest',
@@ -259,6 +260,9 @@ export const READ_OPS = new Set([
   'marches_reco.price_position',
   // Wholesale (0088 / 0089)
   'items.packaging',
+  // 0721 W3-C (GA-04): the document lines' product picker and item names
+  'items.pick',
+  'items.names',
   'packagings.list',
   'barcodes.list',
   'items.find_by_code',

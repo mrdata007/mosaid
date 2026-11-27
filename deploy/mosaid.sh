@@ -12,6 +12,11 @@
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
 #   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
+#   deploy/mosaid.sh notice-reader [--status|--dry-run]  the shared notice reader of the tender agent (0696; needs
+#                                 DATABASE_NOTICE_READER_URL + NOTICE_READER_ANTHROPIC_KEY); runs in its OWN compose
+#                                 service `notice-reader` (only those two variables + TZ, no volume, no admin URL)
+#   deploy/mosaid.sh notice-reader-switch --on|--off [--model M] [--arabic on|off]  the reader's switch (admin login, in ops)
+#   deploy/mosaid.sh tz-check  pre-deploy: Node (api image) and Python (procurement image) know Casablanca = UTC+0 (2026-09-20)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
 #   deploy/mosaid.sh clone-company <source uuid> "<new name>" / delete-test-company <test uuid>
@@ -139,6 +144,13 @@ case "$cmd" in
   purge-drive) with_beat purge_drive "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
   purge-demo-requests) with_beat purge_demo_requests "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
   import-notices) with_beat import_notices "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
+  # its own service: the reader's container never sees the env file's other secrets (Fable review B-2)
+  notice-reader) with_beat notice_reader "${COMPOSE[@]}" --profile notice-reader run --rm -T notice-reader "$@" ;;
+  notice-reader-switch) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/notice-reader-switch.ts "$@" ;;
+  # pre-deploy (tender agent R12): the built images know Casablanca = UTC+0 since 2026-09-20 (same checks as CI)
+  tz-check)
+    "${COMPOSE[@]}" --profile notice-reader run --rm -T --entrypoint node notice-reader -e       "const p=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Casablanca',timeZoneName:'longOffset'}).formatToParts(new Date('2026-12-01T12:00:00Z')).find(x=>x.type==='timeZoneName').value; if(p!=='GMT'&&p!=='GMT+00:00'){console.error('refused: Node '+p);process.exit(1)} console.log('ok: Node tz '+process.versions.tz)"
+    "${COMPOSE[@]}" --profile procurement run --rm -T --entrypoint python procurement-intelligence -m timecheck ;;
   health-beat)
     # / of this server, and the folder of the backups volume (named volume <project>_backups).
     min="${HEALTH_MIN_FREE_PCT:-10}"

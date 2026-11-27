@@ -4,6 +4,8 @@
 // computed from a clock in this file. Amounts are TTC (Q4), said so on screen.
 import {
   RECO_REGIONS,
+  TRADES,
+  type TradeCode,
   RecoCriterion,
   type marchesRecoAlertSave,
   type marchesRecoAlertsList,
@@ -52,6 +54,8 @@ export interface FeedState {
   newOnly: boolean;
   dueWeek: boolean;
   alertId: string | null;
+  /** Tender agent V1: "Lu par l'IA" (only while the company's switch is on; ?ia=1). */
+  aiOnly: boolean;
   /** The notice open in the detail (split view right side; on a phone, the detail screen). */
   noticeId: string | null;
 }
@@ -68,6 +72,7 @@ export function feedOf(p: URLSearchParams): FeedState {
     newOnly: p.get('new') === '1',
     dueWeek: p.get('week') === '1',
     alertId: id(p.get('alert')),
+    aiOnly: p.get('ia') === '1',
     noticeId: id(p.get('n')),
   };
 }
@@ -81,6 +86,7 @@ export function feedParams(s: FeedState): URLSearchParams {
   if (s.newOnly) p.set('new', '1');
   if (s.dueWeek) p.set('week', '1');
   if (s.alertId) p.set('alert', s.alertId);
+  if (s.aiOnly) p.set('ia', '1');
   if (s.noticeId) p.set('n', s.noticeId);
   return p;
 }
@@ -98,10 +104,15 @@ export function nextParams(s: FeedState, page: number, patch: Partial<FeedState>
 
 /** marches_reco.list input of a feed state (one page). */
 export function listInput(s: FeedState, offset: number, limit: number): ListInput {
-  return { scope: s.scope, sort: s.sort, natures: s.natures, newOnly: s.newOnly, dueWeek: s.dueWeek, alertId: s.alertId, offset, limit };
+  return { scope: s.scope, sort: s.sort, natures: s.natures, newOnly: s.newOnly, dueWeek: s.dueWeek, alertId: s.alertId, aiOnly: s.aiOnly, offset, limit };
 }
 
-export const filtered = (s: FeedState) => s.natures.length > 0 || s.newOnly || s.dueWeek || s.alertId !== null;
+export const filtered = (s: FeedState) => s.natures.length > 0 || s.newOnly || s.dueWeek || s.alertId !== null || s.aiOnly;
+
+/** "Gros œuvre (lot 2), Voirie": the AI trades of an ia_metier reason, the lot named (tender agent V1). */
+export function aiTradesText(ts: readonly { code: string; lotNo: number | null }[]): string {
+  return ts.map((t) => (t.lotNo === null ? mt(`noticeAi.trade.${t.code}`) : mt('noticeAi.tradeLot', { trade: mt(`noticeAi.trade.${t.code}`), lot: t.lotNo }))).join(', ');
+}
 
 // ---- words of a reason ----------------------------------------------------------------------------------
 
@@ -267,6 +278,12 @@ export function familiesText(d: MotsReason['data']): string {
  */
 export function motsSentence(r: MotsReason): string {
   const d = r.data;
+  // tender agent V1: no word found, an AI trade of the notice (or a lot) is one of "Vos métiers" (half, capped)
+  if (d.support === 'ia_metier') {
+    const ia = [mt('reco.reason.mots_ia', { trades: aiTradesText(d.aiTrades ?? []) })];
+    if (d.capsTier) ia.push(mt('reco.reason.mots_cap', { tier: mt(`reco.match.${d.capsTier}`), why: mt('reco.reason.mots_capWhy.ia') }));
+    return ia.join(' ');
+  }
   const parts = [d.words.length > 0 ? mt('reco.reason.mots_found', { found: familiesText(d) }) : mt('reco.reason.mots_contre')];
   if (d.support === 'contexte') parts.push(mt(r.points !== null && r.points > 0 ? 'reco.reason.mots_support.contexte_moitie' : 'reco.reason.mots_support.contexte', { count: d.contextWords.length, words: words(d.contextWords) }));
   else if (d.support) parts.push(mt(`reco.reason.mots_support.${d.support}`));
@@ -434,6 +451,8 @@ export interface ProfileDraft {
   domaines: TermDraft[];
   exclusion: string[];
   zones: TermDraft[];
+  /** Tender agent V1: "Vos métiers" (trade codes); pre-filled from the domaine words when none is saved. */
+  trades: TradeCode[];
 }
 
 export const DEFAULT_WEIGHTS: Record<Criterion, Weight> = { mots: 1, qualification: 1, zone: 1, taille: 1, charge: 1, caution: 1, papiers: 1, historique: 1, retours: 1 };
@@ -454,7 +473,21 @@ export function draftOf(pg: ProfileGet): ProfileDraft {
     domaines: terms.filter((t) => t.kind === 'domaine').map((t) => ({ label: t.label, words: [...t.words], regionCode: null })),
     exclusion: terms.filter((t) => t.kind === 'exclusion').flatMap((t) => t.words),
     zones: terms.filter((t) => t.kind === 'zone').map((t) => ({ label: t.label, words: [...t.words], regionCode: t.regionCode })),
+    trades: pg.trades.length > 0 ? [...pg.trades] : suggestTrades(terms.filter((t) => t.kind === 'domaine').flatMap((t) => [t.label, ...t.words])),
   };
+}
+
+const foldAll = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr').replace(/œ/g, 'oe').trim();
+
+/**
+ * "Vos métiers" pre-filled from the company's own trade words (domaine labels and words): a trade is suggested when one
+ * of its key words (contract TRADES, = knowledge/commun/notice-tags.yaml) appears in them, accents and case folded.
+ */
+export function suggestTrades(words: readonly string[]): TradeCode[] {
+  const typed = words.map(foldAll).filter((w) => w.length > 0);
+  return TRADES.filter((t) => [...t.words_fr, ...t.words_ar].some((k) => typed.some((w) => w === foldAll(k) || ` ${w} `.includes(` ${foldAll(k)} `)))).map(
+    (t) => t.code as TradeCode,
+  );
 }
 
 const MAX_WORDS = 40;
@@ -538,6 +571,7 @@ export function profileInput(d: ProfileDraft, expectedRev: number): { ok: true; 
       weights: d.weights,
       expectedRev,
       terms,
+      trades: d.trades,
     },
   };
 }

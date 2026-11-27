@@ -3,8 +3,9 @@
 // A source is asked only when the person may open its screen (the registry's rights, never a role name); the server
 // checks again, and a source whose answer fails (no right, network) is just left out of the results.
 // Quotes, orders and purchase orders are found by number (DV-2026-0211, 2026-211, 211: the server's own matching);
-// invoices by the full printed number (FA-2026-0001: the list matches it exactly); people, products, projects
-// and tenders by name / reference. Nothing is written here.
+// invoices by the full printed number (FA-2026-0001: the list matches it exactly); customers and suppliers by name,
+// phone, ICE or city, products by name, reference or barcode (one ask each, W3-C), projects and tenders by name /
+// reference. Nothing is written here.
 import {
   customersList,
   driveDocumentsList,
@@ -68,7 +69,7 @@ export const SOURCES: readonly SearchSource[] = [
     id: 'customers',
     type: 'customer',
     run: async (c, text) => {
-      const page = await c.callOp(customersList, { ...common, search: { field: 'name', text }, sort: { field: 'name', dir: 'asc' } });
+      const page = await c.callOp(customersList, { ...common, search: { field: 'all', text }, sort: { field: 'name', dir: 'asc' } });
       return page.rows.map((r) => ({ id: r.id, title: r.name, detail: r.city }));
     },
   },
@@ -76,7 +77,7 @@ export const SOURCES: readonly SearchSource[] = [
     id: 'suppliers',
     type: 'supplier',
     run: async (c, text) => {
-      const page = await c.callOp(suppliersList, { ...common, search: { field: 'name', text }, sort: { field: 'name', dir: 'asc' } });
+      const page = await c.callOp(suppliersList, { ...common, search: { field: 'all', text }, sort: { field: 'name', dir: 'asc' } });
       return page.rows.map((r) => ({ id: r.id, title: r.name, detail: r.city }));
     },
   },
@@ -116,9 +117,9 @@ export const SOURCES: readonly SearchSource[] = [
     id: 'items',
     type: 'item',
     run: async (c, text) => {
-      const ask = (field: 'name' | 'code') => c.callOp(stockItems, { ...common, search: { field, text }, sort: { field, dir: 'asc' } });
-      const [byNameRows, byCodeRows] = await Promise.all([ask('name'), ask('code')]);
-      return mergeHits([byNameRows.rows, byCodeRows.rows].map((rows) => rows.map((r) => ({ id: r.id, title: r.name, detail: r.code }))));
+      // GA-11: ONE ask, the server's 'all' (name, internal reference or barcode), not one per field
+      const page = await c.callOp(stockItems, { ...common, search: { field: 'all', text }, sort: { field: 'name', dir: 'asc' } });
+      return page.rows.map((r) => ({ id: r.id, title: r.name, detail: r.code }));
     },
   },
   {

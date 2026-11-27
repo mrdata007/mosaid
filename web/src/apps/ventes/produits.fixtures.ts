@@ -5,6 +5,7 @@
 // item picker keeps working when this server replaces the sales server's items.list.
 import { itemsGet, itemsList, itemsSave, stockItems, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
+import { searchFold, searchMatch } from '../../lib/search-fold';
 import { DEMO_ITEMS, DEMO_UNITS } from './fixtures';
 
 export type DemoProduct = OpOutput<typeof stockItems>['rows'][number];
@@ -60,8 +61,9 @@ export function answerProducts(all: DemoProduct[], q: Partial<Query>): OpOutput<
   );
   const s = q.search;
   if (s) {
-    const t = s.text.toLowerCase();
-    rows = rows.filter((p) => (s.field === 'code' ? p.code : p.name).toLowerCase().includes(t));
+    // as the server (0721): accents and case ignored; 'all' = every word in the code or the name
+    const t = searchFold(s.text);
+    rows = rows.filter((p) => (s.field === 'all' ? searchMatch(`${p.code} ${p.name}`, s.text) : searchFold(s.field === 'code' ? p.code : p.name).includes(t)));
   }
   const sort = q.sort ?? { field: 'code', dir: 'asc' };
   const key = (p: DemoProduct): string | number => (sort.field === 'qty' ? Number(p.qtyBase) : sort.field === 'value' ? (p.valueCentimes ?? 0) : sort.field === 'name' ? p.name.toLowerCase() : p.code.toLowerCase());

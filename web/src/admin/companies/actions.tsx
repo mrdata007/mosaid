@@ -69,6 +69,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   const [model, setModel] = useState('');
   const [packVersion, setPackVersion] = useState('');
   const [docSector, setDocSector] = useState('');
+  const [realCompany, setRealCompany] = useState(false);
   const [usd, setUsd] = useState('');
   const [toDefault, setToDefault] = useState(false);
   const [go, setGo] = useState('');
@@ -132,7 +133,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
         break;
       case 'ai':
         route = 'ai-switch';
-        body = { docType: docType.trim(), enabled, model: model.trim() || null, packVersion: packVersion.trim() || null, docSector: docSector || null };
+        body = { docType: docType.trim(), enabled, model: model.trim() || null, packVersion: packVersion.trim() || null, docSector: docSector || null, realCompany };
         break;
       case 'budget':
         route = 'ai-budget';
@@ -236,6 +237,14 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
               <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
               {t('actions.enabled')}
             </label>
+          </div>
+          {/* 0697: the tender agent's doc types go to test companies first; a real company needs this tick + the reason */}
+          <div className="mo-auth__field">
+            <label className="mo-adm-check">
+              <input type="checkbox" checked={realCompany} onChange={(e) => setRealCompany(e.target.checked)} />
+              {t('actions.realCompany')}
+            </label>
+            <p className="mo-adm-reason__help">{t('actions.realCompanyHelp')}</p>
           </div>
           <Field id="mo-adm-model" label={t('actions.model')} hint={marches ? t('actions.modelMarches') : t('actions.modelHelp')}>
             <input id="mo-adm-model" className="mo-adm-input" list="mo-adm-models" aria-invalid={!modelOk || undefined} value={model} onChange={(e) => setModel(e.target.value)} />

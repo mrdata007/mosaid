@@ -132,6 +132,8 @@ export const AUDITED_TABLES = [
   'tender_reco_profiles',
   'tender_reco_terms',
   'tender_notice_marks',
+  // 0697 (tender agent V1): the company's reports on an AI tag (reason codes only)
+  'tender_notice_ai_reports',
   // 0181: old results typed or pasted (amounts, result)
   'tender_history_entries',
   // 0182: saved searches (per person; tender_reco_visits is not audited: a visit cursor, no money)

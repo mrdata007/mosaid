@@ -516,7 +516,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
     fixture(stockItems, (q) =>
       pageOf(INV_ITEMS.map(stockRow), q as ListIn, {
         keep: (r, f) => (!f.includes('in_stock') || Number(r.qtyBase) > 0) && (!f.includes('below_min') || r.belowMin) && (!f.includes('archived') || !r.active),
-        searchOf: (r, field) => (field === 'code' ? r.code : r.name),
+        searchOf: (r, field) => (field === 'code' ? r.code : field === 'all' ? `${r.code} ${r.name}` : r.name),
         sortOf: (r, field) => (field === 'qty' ? Number(r.qtyBase) : field === 'value' ? (r.valueCentimes ?? 0) : field === 'name' ? r.name : r.code),
         groupOf: (r) => ({ key: r.unitId, label: r.unitCode }),
       }),

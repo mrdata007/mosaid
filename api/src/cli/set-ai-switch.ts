@@ -1,6 +1,6 @@
 // `npm run set-ai-switch -- --company <id> [--sector btp|amenagement|negoce|fabrication]
 //                           [--doc-type <code> --on|--off [--model M] [--pack-version V] [--doc-sector S]]
-//                           [--budget-usd N|default]`
+//                           [--budget-usd N|default] [--real-company --note "…"]`
 // Run by us on the server, as the migration login (DATABASE_ADMIN_URL), like set-plan (0097).
 //   --sector adds a sector to the company (app.admin_add_company_sector; idempotent; 'commun' is
 //   implicit and refused).
@@ -11,6 +11,9 @@
 //   e.g. commun@1.2.0+btp@1.1.0): every pack a reading uses, in load order. Not a single pack's version.
 //   --budget-usd sets the company's monthly AI budget in USD (0141 Marchés AI: 'marches_lecture' and
 //   'marches_avis' are doc-type switches like the others); 'default' goes back to 10 USD (0140).
+//   --real-company --note "…": tender agent V1 (0697). Turning a tender-agent doc type (marches_veille; V2
+//   marches_chiffrage, marches_resultat) ON for a company that is NOT a test company is refused by the database
+//   (forbidden_role) unless both are given; the note (>= 10 characters) is written in the staff journal.
 // No app role can do this (Ali flips switches, not the company). Nothing is paid or sent.
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
@@ -29,18 +32,22 @@ export interface SetAiSwitchArgs {
   docSwitch: { docType: string; enabled: boolean; model: string | null; packVersion: string | null; docSector: string | null } | null;
   /** micro-USD; 'default' = back to the default; null = unchanged. */
   budgetMicroUsd: number | 'default' | null;
+  /** 0697: --real-company and its --note (the staff-journal note). */
+  realCompany: boolean;
+  note: string | null;
 }
 
 export const SET_AI_SWITCH_USAGE =
   'usage: set-ai-switch --company <uuid> [--sector btp|amenagement|negoce|fabrication] ' +
   '[--doc-type <code> --on|--off [--model M] [--pack-version V] [--doc-sector commun|btp|amenagement|negoce|fabrication]]\n' +
   '  --pack-version V: the pack version string exactly as the sector-test report prints it ("Packs:" line),\n' +
-  '  e.g. commun@1.2.0+btp@1.1.0 (every pack the reading uses, in load order; at most 32 characters).';
+  '  e.g. commun@1.2.0+btp@1.1.0 (every pack the reading uses, in load order; at most 32 characters).\n' +
+  '  --real-company --note "...": needed to turn marches_veille on for a company that is not a test company (note >= 10 characters).';
 
 /** Parses the command line; throws 'invalid_input' on anything wrong. */
 export function parseSetAiSwitchArgs(argv: readonly string[]): SetAiSwitchArgs {
-  const known = new Set(['--company', '--sector', '--doc-type', '--on', '--off', '--model', '--pack-version', '--doc-sector', '--budget-usd']);
-  const flags = new Set(['--on', '--off']);
+  const known = new Set(['--company', '--sector', '--doc-type', '--on', '--off', '--model', '--pack-version', '--doc-sector', '--budget-usd', '--real-company', '--note']);
+  const flags = new Set(['--on', '--off', '--real-company']);
   const values = new Map<string, string>();
   const seen = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
@@ -80,7 +87,12 @@ export function parseSetAiSwitchArgs(argv: readonly string[]): SetAiSwitchArgs {
     // doc type, model (Marchés AI, 0141: a model the database can price), pack version, pack sector
     checkDocSwitch(docSwitch);
   }
-  return { companyId, sector, docSwitch, budgetMicroUsd };
+  const realCompany = seen.has('--real-company');
+  const note = values.get('--note')?.trim() ?? null;
+  // the flag and the note go together, with a doc switch, and the note is a real sentence (the database checks again)
+  if (realCompany !== (note !== null)) throw new Error('invalid_input');
+  if (realCompany && (docSwitch === null || note === null || note.length < 10 || note.length > 500)) throw new Error('invalid_input');
+  return { companyId, sector, docSwitch, budgetMicroUsd, realCompany, note };
 }
 
 export interface AiSwitchState {
@@ -94,7 +106,7 @@ export interface AiSwitchState {
 export async function setAiSwitch(db: Db, a: SetAiSwitchArgs): Promise<AiSwitchState | null> {
   await db.exec('BEGIN');
   try {
-    const reason = cliReason('set-ai-switch');
+    const reason = cliReason('set-ai-switch', a.note);
     const journal = (action: string, target: string | null, before: unknown, after: unknown) =>
       db.query('SELECT staff.audit_cli($1, $2, $3, $4, $5, $6)', [action, a.companyId, target, reason, before, after]);
     const sectors = async () =>
@@ -122,9 +134,18 @@ export async function setAiSwitch(db: Db, a: SetAiSwitchArgs): Promise<AiSwitchS
         )[0] ?? null;
       const view = (x: AiSwitchState | null) => (x ? { enabled: x.enabled, model: x.model, packVersion: x.pack_version, sector: x.sector } : null);
       const before = await read();
-      await db.query('SELECT app.set_ai_doc_switch($1, $2, $3, $4, $5, $6)', [a.companyId, s.docType, s.enabled, s.model, s.packVersion, s.docSector]);
+      await db.query('SELECT app.set_ai_doc_switch($1, $2, $3, $4, $5, $6, $7, $8)', [
+        a.companyId,
+        s.docType,
+        s.enabled,
+        s.model,
+        s.packVersion,
+        s.docSector,
+        a.realCompany,
+        a.note,
+      ]);
       state = await read();
-      await journal('company.set_ai_switch', s.docType, view(before), view(state));
+      await journal('company.set_ai_switch', s.docType, view(before), a.realCompany ? { ...view(state), realCompany: true } : view(state));
     }
     await db.exec('COMMIT');
     return state;

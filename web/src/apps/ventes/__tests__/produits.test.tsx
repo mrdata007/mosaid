@@ -135,6 +135,26 @@ describe('Produits kanban / list (V-10)', () => {
     expect(await screen.findByText(`1-${archived.length} / ${archived.length}`)).toBeInTheDocument();
   });
 
+  it('GA-06 / GA-05: Enter on a reference searches name, reference or barcode (one field), accents ignored; the field choice stays', async () => {
+    const { user, calls } = renderAt('/a/ventes/produits?view=list');
+    await screen.findByRole('cell', { name: FIRST.name });
+    const box = screen.getByRole('combobox', { name: 'Rechercher...' });
+    const lamp = all.find((p) => p.code === 'IT-0003')!;
+    await user.type(box, 'IT-0003{Enter}');
+    await waitFor(() => expect(calls('stock.items').at(-1)!.input).toMatchObject({ search: { field: 'all', text: 'IT-0003' } }));
+    expect(await screen.findByRole('navigation', { name: '1-1 / 1' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: lamp.name })).toBeInTheDocument();
+    // "Chaise paillee" finds "Chaise paillée"
+    await user.keyboard('{Backspace}');
+    await user.type(box, 'chaise paillee{Enter}');
+    expect(await screen.findByRole('cell', { name: 'Chaise paillée' })).toBeInTheDocument();
+    // Référence interne alone is still offered
+    await user.keyboard('{Backspace}');
+    await user.type(box, 'IT-0003');
+    await user.click(screen.getByRole('option', { name: 'Rechercher Référence interne pour : IT-0003' }));
+    await waitFor(() => expect(calls('stock.items').at(-1)!.input).toMatchObject({ search: { field: 'code', text: 'IT-0003' } }));
+  });
+
   it('Variantes de produit: list by default on the same rows, Référence interne first', async () => {
     renderAt('/a/ventes/variantes');
     expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();

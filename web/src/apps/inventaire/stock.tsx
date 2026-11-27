@@ -104,7 +104,9 @@ export const STOCK_LIST = defineList({
       { id: 'unit', labelKey: k('columns.unit') },
       { id: 'category', labelKey: k('groupBy.category'), stub: true },
     ],
+    // GA-06: Enter searches the first field: name, internal reference or barcode (accents ignored, the server's 'all')
     searchFields: [
+      { id: 'all', labelKey: k('search.all') },
       { id: 'name', labelKey: k('columns.product') },
       { id: 'code', labelKey: k('search.code') },
     ],
