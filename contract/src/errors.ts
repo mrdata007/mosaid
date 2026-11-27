@@ -31,6 +31,8 @@ export const API_ONLY_CODES = [
   'invalid_login',
   'weak_pin',
   'pin_not_allowed',
+  // 0691: the same refusal of a password login for an owner of the company (no admin to ask: Mosaid support)
+  'pin_not_allowed_owner',
   // 0039: the PIN was reset; this phone must choose a new one (POST /v1/auth/pin)
   'new_pin_required',
   // files (Task 5): not an allowed type, or not what it claims to be

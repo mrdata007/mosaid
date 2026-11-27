@@ -10,8 +10,8 @@ export type TenderRow = OpOutput<typeof tendersList>['rows'][number];
 /** Marchés recommandés (plan 2026-11-19 marches-recommendations §3.5): the tile's one call. */
 export type RecoDigest = OpOutput<typeof marchesRecoDigest>;
 
-export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'activities' | 'attendance' | 'requests' | 'papers' | 'tenders' | 'reco' | 'purchases' | 'stock' | 'sites' | 'photos';
-export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'activities', 'attendance', 'requests', 'papers', 'tenders', 'reco', 'purchases', 'stock', 'sites', 'photos'];
+export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'activities' | 'attendance' | 'requests' | 'papers' | 'tenders' | 'reco' | 'purchases' | 'stock' | 'expiry' | 'sites' | 'photos';
+export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'activities', 'attendance', 'requests', 'papers', 'tenders', 'reco', 'purchases', 'stock', 'expiry', 'sites', 'photos'];
 
 export type TileIcon = 'invoice' | 'bill' | 'cash' | 'check' | 'clock' | 'star' | 'truck' | 'layers' | 'building' | 'person' | 'paperclip';
 export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
@@ -27,6 +27,7 @@ export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
   reco: 'star',
   purchases: 'truck',
   stock: 'layers',
+  expiry: 'clock',
   sites: 'building',
   photos: 'person',
 };
@@ -43,6 +44,8 @@ export interface TileLine {
     | 'checks'
     | 'orders'
     | 'lowStock'
+    | 'lotsExpiring'
+    | 'lotsExpired'
     | 'sites'
     | 'photos'
     | 'papersToRenew'
@@ -117,6 +120,8 @@ export interface Wanted {
   requests: boolean;
   /** drive_documents.list (drive.view): papers expiring within 30 days or expired. */
   papers: boolean;
+  /** EPI-005 stock_lots.list (stock.view_movements): lots expiring within 30 days / already expired, sellable places only. */
+  expiry: boolean;
 }
 
 /**
@@ -151,6 +156,8 @@ export function wanted(granted: ReadonlySet<string>): Wanted {
     attendance: granted.has('attendance.approve') && granted.has('attendance.draft'),
     requests: granted.has('sites.view'),
     papers: granted.has('drive.view'),
+    // EPI-005: the near-expiry lots, for who runs the stock (the owner holds it): same rule as Stock bas
+    expiry: office && granted.has('stock.view_movements'),
   };
 }
 
@@ -185,6 +192,10 @@ export interface Sources {
   papers?: number;
   /** Of those, the papers already expired (drive_documents.list 'expired' total): the tile is red only then. */
   papersExpired?: number;
+  /** EPI-005: lot rows in a sellable place expiring within 30 days (stock_lots.list 'expiring' total). */
+  lotsExpiring?: number;
+  /** EPI-005: lot rows in a sellable place already expired (stock_lots.list 'expired' total): the tile is red then. */
+  lotsExpired?: number;
 }
 
 interface Target {
@@ -212,6 +223,8 @@ export const TARGETS: Readonly<Record<TileId, Target | null>> = {
   reco: { app: 'marches', action: 'recommandes' },
   purchases: { app: 'achats', action: 'bons', query: 'f=to_receive' },
   stock: { app: 'inventaire', action: 'reassort' },
+  // Inventaire › Lots on "Expirent sous 30 jours" (EPI-005)
+  expiry: { app: 'inventaire', action: 'lots', query: 'f=expiring' },
   sites: { app: 'projet', action: 'projets', query: 'f=accepted' },
   // Employés › Photo manquante (0198)
   photos: { app: 'employes', action: 'photo-manquante' },
@@ -309,6 +322,17 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
     });
   }
   if (s.lowStock !== undefined) tiles.push({ id: 'stock', big: { kind: 'count', n: s.lowStock }, danger: s.lowStock > 0, lines: [{ key: 'lowStock', count: s.lowStock }], to: to('stock') });
+  // EPI-005: only while some lot is about to expire or already expired in a sellable place (no empty reminder)
+  if (s.lotsExpiring !== undefined && s.lotsExpired !== undefined && s.lotsExpiring + s.lotsExpired > 0) {
+    const n = s.lotsExpiring + s.lotsExpired;
+    tiles.push({
+      id: 'expiry',
+      big: { kind: 'count', n },
+      danger: s.lotsExpired > 0,
+      lines: [...(s.lotsExpiring > 0 ? [{ key: 'lotsExpiring' as const, count: s.lotsExpiring }] : []), ...(s.lotsExpired > 0 ? [{ key: 'lotsExpired' as const, count: s.lotsExpired, danger: true }] : [])],
+      to: to('expiry'),
+    });
+  }
   if (s.sites !== undefined) tiles.push({ id: 'sites', big: { kind: 'count', n: s.sites }, lines: [{ key: 'sites', count: s.sites }], to: to('sites') });
   // a reminder, not a figure to watch: only while some photo is still to take
   if (s.photos !== undefined && s.photos > 0) tiles.push({ id: 'photos', big: { kind: 'count', n: s.photos }, lines: [{ key: 'photos', count: s.photos }], to: to('photos') });

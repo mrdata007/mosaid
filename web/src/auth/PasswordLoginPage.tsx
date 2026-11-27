@@ -1,8 +1,10 @@
 // 0193 password login, on the "no device" screen (plan docs/superpowers/plans/2026-11-20-credential-onboarding.md
 // §4-§5): the identifier (phone or e-mail) and the password (an access sheet's, or the person's own). A right
 // password does not open a session: this browser becomes the person's device, then the session says what comes
-// next (needs_setup -> SetupPage, signed_out -> the PIN). The password lives in this component's state only while
-// it is typed (cleared after every try); the browser's password manager may keep it (autocomplete).
+// next (needs_setup -> SetupPage, signed_out -> the PIN). 0691 (GA-02): 'setup_pin' = the first sign-in resumed in
+// a new browser after the password was saved (step 2) but before the PIN: straight to step 3. The password lives
+// in this component's state only while it is typed (cleared after every try); the browser's password manager may
+// keep it (autocomplete).
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoginIdentifier } from '@erp/contract';
@@ -19,6 +21,8 @@ const PASSWORD_ERRORS: Record<string, string> = {
   shared_device: 'password.sharedDevice',
   too_many: 'password.tooMany',
   pin_not_allowed: 'password.noPin',
+  // 0691: an owner has no administrator to ask
+  pin_not_allowed_owner: 'password.noPinOwner',
   busy: 'password.busy',
 };
 
@@ -51,6 +55,10 @@ export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessShee
       const result = await s.auth.passwordLogin(login.trim(), password);
       if (result.next === 'prepare') {
         onPrepare({ login: login.trim(), password });
+        return;
+      }
+      if (result.next === 'setup_pin') {
+        s.go('setup_pin');
         return;
       }
       // needs_setup (an access sheet) or signed_out (type the PIN): the session says which

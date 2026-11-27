@@ -6,11 +6,12 @@
 // same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
 // a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
-import { batchesSuggest, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
+import { batchesSuggest, stockOnHand, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import type { Transport } from '../../api/transport';
 import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { dateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
@@ -19,6 +20,7 @@ import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal } from './events';
 import { itemSource, PICKING_STATE } from './receptions';
 import { isStockSiteScoped } from './stock';
+import { todayMorocco } from '../ventes/vat2026';
 
 const k = (s: string) => `inventaire:transfers.${s}` as LabelKey;
 const sk = (s: string) => `inventaire:scrap.${s}` as LabelKey;
@@ -134,6 +136,8 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
     await client.route(() => upload(`/v1/files?id=${encodeURIComponent(scan.id)}&kind=stock_destruction`, scan.file), FileUploadAnswer);
     pv = parsed.data;
   }
+  // EPI-014: no lot chosen and ONE lot holds the whole quantity here -> that lot (else the database asks for it)
+  if (base.batchId === null) base.batchId = await onlyLot(client, base.itemId, base.fromLocationId, base.qtyBase);
   try {
     const out = scrap
       ? await client.callOp(stockScrap, { ...base, reason, ...(pv ? { kind: 'destruction' as const, pv } : {}) })
@@ -150,6 +154,20 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
     }
     throw e;
   }
+}
+
+/** The lots-here query of one item at one place (stock.on_hand rows of the item, in stock, earliest expiry first). */
+const lotsHereInput = (itemId: string, locationId: string) =>
+  ({ filters: ['in_stock' as const], groupBy: 'item' as const, groupKey: { value: itemId }, search: null, sort: { field: 'expiry' as const, dir: 'asc' as const }, offset: 0, limit: 50, locationId });
+
+/**
+ * Review B1: the lot taken when none is chosen: ONLY when this place holds exactly one lot of the item (expired ones
+ * counted) and it covers the quantity; otherwise null and the database asks (batch_required).
+ */
+export async function onlyLot(client: ApiClient, itemId: string, locationId: string, qtyBase: number): Promise<string | null> {
+  const page = await client.callOp(stockOnHand, lotsHereInput(itemId, locationId)).catch(() => null);
+  const lots = (page?.rows ?? []).filter((r) => r.batchId !== null);
+  return lots.length === 1 && Number(lots[0]!.qtyBase) >= qtyBase ? lots[0]!.batchId : null;
 }
 
 /**
@@ -195,9 +213,24 @@ export function useBatchSuggestions(d: Pick<MoveDraft, 'item' | 'from' | 'qty'>)
   return on ? (q.data ?? []) : [];
 }
 
-/** "LOT-7 · exp. 31/12/2027 · 40" (what the batch holds here, as the database says). */
-export function batchLabel(b: { batchNumber: string; expiryDate: string | null; qtyBase: string }): string {
-  return [b.batchNumber, b.expiryDate ? `exp. ${dateText(b.expiryDate)}` : null, qtyInput(b.qtyBase)].filter(Boolean).join(' · ');
+/**
+ * STK-06 (Atelier Bois 2026-11-26): the lots of this item at this place, as soon as the item and the place are chosen
+ * (no quantity needed): stock.on_hand rows of the item (group key) at the place, in stock, earliest expiry first.
+ * Review B1: an expired lot is offered too, said "périmé" (it must be scrappable; a move names it, never FEFO).
+ */
+export function useLotsHere(d: Pick<MoveDraft, 'item' | 'from'>, today = todayMorocco()) {
+  const on = d.item !== null && d.from !== null;
+  const q = useOp(stockOnHand, lotsHereInput(d.item?.value ?? NO_ID, d.from ?? NO_ID), { enabled: on });
+  if (!on) return [];
+  return (q.data?.rows ?? [])
+    .filter((r): r is typeof r & { batchId: string; batchNumber: string } => r.batchId !== null && r.batchNumber !== null)
+    .map((r) => ({ batchId: r.batchId, batchNumber: r.batchNumber, expiryDate: r.expiryDate, qtyBase: r.qtyBase, expired: r.expiryDate !== null && r.expiryDate < today }));
+}
+
+/** "LOT-7 · exp. 31/12/2027 · 40" (what the batch holds here, as the database says); "périmé" after an expired one's date. */
+export function batchLabel(b: { batchNumber: string; expiryDate: string | null; qtyBase: string; expired?: boolean }): string {
+  const expiry = b.expiryDate ? `exp. ${dateText(b.expiryDate)}${b.expired ? ` (${i18n.t('lots.expired', { ns: 'inventaire' }).toLowerCase()})` : ''}` : null;
+  return [b.batchNumber, expiry, qtyInput(b.qtyBase)].filter(Boolean).join(' · ');
 }
 
 /** One transfer or scrap (transfers.get, stock.view_movements); null = not found. */
@@ -257,19 +290,25 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
         required: true,
         get: (d, r) => (r ? r.toLocationId : d.to),
         set: (d, v) => ({ ...d, to: (v as string | null) ?? null }),
-        useOptions: () => useLocations(true),
+        // EPI-014: the scrap place (Rebut) is reached by Rebut, never offered as a transfer's destination
+        useOptions: () => useLocations(false),
         readOnly: isSaved,
       };
-  // N6: only for an item that has batches here (the suggestion is empty otherwise); a saved move shows none
+  // N6 / STK-06: only for an item that has lots at this place, shown once the item and the place are chosen; one lot
+  // only = said under the field (it is taken when nothing is chosen); a saved move shows none
   const batchField: MF = {
     id: 'batch',
     labelKey: k('fields.batch'),
     widget: 'selection',
     get: (d, r) => (r ? null : d.batch),
     set: (d, v) => ({ ...d, batch: (v as string | null) || null }),
-    useOptions: (d) => useBatchSuggestions(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
+    useOptions: (d) => useLotsHere(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
+    useHint: (d, r) => {
+      const lots = useLotsHere(d);
+      return r === null && d.batch === null && lots.length === 1 ? i18n.t('transfers.onlyLot', { ns: 'inventaire', lot: lots[0]!.batchNumber }) : null;
+    },
     useHidden: (d, r) => {
-      const found = useBatchSuggestions(d);
+      const found = useLotsHere(d);
       return r !== null || found.length === 0;
     },
   };
@@ -331,7 +370,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     saveErrorKeys: {
       insufficient_stock: 'inventaire:errors.insufficient_stock',
       invalid_movement: 'inventaire:errors.invalid_movement',
-      batch_required: 'inventaire:errors.batch_required',
+      batch_required: 'inventaire:transfers.batchRequired',
       expired_only: 'inventaire:errors.expired_only',
       not_found: 'inventaire:errors.not_found',
       forbidden_role: k('siteNotAllowed'),

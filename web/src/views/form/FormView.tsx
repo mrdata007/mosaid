@@ -202,8 +202,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         setRefusal(dlg);
         return;
       }
+      const custom = action.errorText?.(e) ?? null;
       const known = e instanceof ApiFailure ? action.errorKeys?.[e.code] : undefined;
-      if (known) setFailureText(label(known));
+      if (custom) setFailureText(custom);
+      else if (known) setFailureText(label(known));
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
     } finally {
       setBusy(false);
@@ -243,7 +245,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
   // the click on a button: its own dialog, a question first, or run it
-  const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm ? setAsking(x) : void run(x));
+  const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current))) ? setAsking(x) : void run(x));
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
@@ -384,7 +386,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         {(steps.length > 0 || actions.length > 0) && (
           <Statusbar actions={actions} primaryId={taskMenu ? primary?.id ?? null : undefined} steps={steps} current={status} busy={busy} onAction={press} onStep={stepRun ? (id) => void moveTo(id) : undefined} />
         )}
-        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
+        {/* a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014) */}
+        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
         {banner && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
             {banner.text ?? label(banner.labelKey)}

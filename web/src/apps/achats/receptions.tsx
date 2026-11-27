@@ -5,7 +5,10 @@
 // A partial receipt = smaller quantities than what is left; the order stays "À recevoir" for the rest.
 // Event ids follow the money rule (money.tsx): one per dialog / receipt, kept after a failure of unknown outcome,
 // renewed only after a refusal that wrote nothing; invalid_event never renewed.
-import { purchaseOrdersGet, purchaseOrdersRemaining, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, itemsList, type OpOutput } from '@erp/contract';
+// W2-C (EPI-003, BTP-004, BTP UX-006): the dialog asks the destination store (default warehouse; another one needs
+// purchases.manage, receipts.update) and, for a lot-tracked item, its lot and expiry; the receipt screen is the
+// Inventaire one (store, Lot / Péremption shown for lot-tracked lines). A refusal names the line, never "facture".
+import { purchaseOrdersGet, purchaseOrdersRemaining, receiptsCancel, receiptsDraft, receiptsList, receiptsPost, receiptsUpdate, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -14,8 +17,10 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { parseQty, qtyInput } from '../../views/form/parse';
+import { parseDateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef } from '../../views/form/types';
+import { RECEPTION_FORM as INV_RECEPTION_FORM, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
+import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, receiptRefusalText, useReceivingLocations, useTrackedItems } from '../inventaire/receipt-lots';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import { Loading, ErrorState, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
@@ -27,7 +32,8 @@ import { withEvent } from './events';
 import { poNumber } from './commandes.list';
 
 const k = (s: string) => `achats:receipts.${s}` as LabelKey;
-export type Receipt = NonNullable<OpOutput<typeof receiptsGet>>;
+const lk = (s: string) => `inventaire:receiptLots.${s}` as LabelKey;
+export type Receipt = InvReceipt;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 
 export const RECEIPT_STATE: Record<string, Badge> = {
@@ -39,6 +45,9 @@ export const RECEIPT_STATE: Record<string, Badge> = {
 /** Codes a receipt write says in plain words (beyond the money refusals). */
 const RECEIPT_CODES = ['insufficient_stock', 'document_linked', 'already_decided', 'invalid_event', 'no_default_location', 'price_required'] as const;
 function refusalText(e: unknown, r: Refusal): string {
+  // W2-C: a receipt says which line lacks its lot (never the bill's "facture" sentence)
+  const own = receiptRefusalText(e);
+  if (own) return own;
   const code = e instanceof ApiFailure ? e.code : '';
   if ((RECEIPT_CODES as readonly string[]).includes(code)) return i18n.t(`receipts.errors.${code}` as 'receipts.errors.insufficient_stock', { ns: 'achats' });
   return i18n.t(`money.refusal.${r}` as 'money.refusal.other', { ns: 'compta' });
@@ -52,18 +61,35 @@ export interface ReceiveLine {
   itemName: string;
   remaining: string;
   qty: string;
+  /** W2-C: a lot-tracked item: its lot and expiry as typed (jj/mm/aaaa). */
+  lot?: string;
+  expiryText?: string;
 }
 
-/** The receipt lines sent: only lines with a quantity above 0 (base unit: unitId null), each on its order line. */
-export function receiveInput(lines: ReceiveLine[]): { itemId: string; unitId: null; qty: number; poLineId: string; description: null; batchNumber: null; expiryDate: null }[] | null {
+/** The receipt lines sent: only lines with a quantity above 0 (base unit: unitId null), each on its order line, with its lot. */
+export function receiveInput(lines: ReceiveLine[]): { itemId: string; unitId: null; qty: number; poLineId: string; description: null; batchNumber: string | null; expiryDate: string | null }[] | null {
   const out = [];
   for (const l of lines) {
     if (!l.qty.trim()) continue;
     const q = parseQty(l.qty);
     if (q === null || q < 0) return null;
-    if (q > 0) out.push({ itemId: l.itemId, unitId: null, qty: q, poLineId: l.poLineId, description: null, batchNumber: null, expiryDate: null });
+    const expiry = parseDateText(l.expiryText ?? '');
+    if (q > 0) out.push({ itemId: l.itemId, unitId: null, qty: q, poLineId: l.poLineId, description: null, batchNumber: l.lot?.trim() || null, expiryDate: expiry === 'invalid' ? null : expiry });
   }
   return out;
+}
+
+/**
+ * W2-C: what the dialog says before sending: the lot-tracked items received without a lot, then the expiries that are
+ * not a date (by product name); null = nothing to say.
+ */
+export function receiveLotProblem(lines: ReceiveLine[], tracked: ReadonlySet<string>): string | null {
+  const received = lines.filter((l) => (parseQty(l.qty) ?? 0) > 0);
+  const noLot = received.filter((l) => tracked.has(l.itemId) && !l.lot?.trim());
+  if (noLot.length > 0) return i18n.t('receiptLots.lotsMissing', { ns: 'inventaire', names: noLot.map((l) => l.itemName).join(', ') });
+  const badDate = received.filter((l) => parseDateText(l.expiryText ?? '') === 'invalid');
+  if (badDate.length > 0) return i18n.t('receiptLots.badExpiry', { ns: 'inventaire', names: badDate.map((l) => l.itemName).join(', ') });
+  return null;
 }
 
 export function ReceiveDialog({ rec, onClose }: { rec: PurchaseOrder; onClose: () => void }) {
@@ -96,6 +122,13 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
   const navigate = useNavigate();
   const ids = useId();
   const mayPost = grants(granted, ['purchases.post']);
+  // W2-C: another store than the default one is set with receipts.update (purchases.manage)
+  const mayChooseStore = grants(granted, ['purchases.manage']);
+  const tracked = useTrackedItems();
+  const stores = useReceivingLocations();
+  const [store, setStore] = useState<string | null>(null);
+  const target = store ?? stores.defaultId;
+  const hasLots = initial.some((l) => tracked.has(l.itemId));
   const [lines, setLines] = useState(initial);
   const [draftEvent] = useState(() => new MoneyEvent());
   const [postEvent] = useState(() => new MoneyEvent());
@@ -104,11 +137,25 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
   const sending = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [expiredAsked, setExpiredAsked] = useState(false);
+  const storeApplied = useRef(false);
 
   async function submit(post: boolean) {
     const input = receiveInput(lines);
     if (input === null) return setMessage(label(k('receive.invalidQty')));
     if (input.length === 0) return setMessage(label(k('receive.nothing')));
+    // a draft may wait for its lots; Valider needs them (said by product, before anything is sent); a badly typed
+    // expiry is never dropped silently, even for a draft (review nit)
+    const lotProblem = receiveLotProblem(lines, tracked);
+    const badExpiry = receiveLotProblem(lines, new Set());
+    if (badExpiry) return setMessage(badExpiry);
+    if (post && lotProblem) return setMessage(lotProblem);
+    // STK-02: an already expired lot: said once, the second Valider receives it anyway
+    const expired = hasExpiredLot(null, { lines: lines.filter((l) => (parseQty(l.qty) ?? 0) > 0).map((l) => ({ expiryText: l.expiryText ?? '' })) });
+    if (post && expired && !expiredAsked) {
+      setExpiredAsked(true);
+      return setMessage(label(lk('expiredAgain')));
+    }
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -127,9 +174,23 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
           return;
         }
       }
+      // review B2: the store chosen (not the default one) is set on the draft before anything else; a failure keeps
+      // the draft, says so, and the next click sets it again (never validated into the default store by mistake)
+      if (mayChooseStore && store !== null && store !== stores.defaultId && !storeApplied.current) {
+        const receipt = id;
+        try {
+          await withEvent(`receipt-store:${receipt}:${store}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: receipt, header: { locationId: store }, lines: null }));
+          storeApplied.current = true;
+        } catch (e) {
+          await queryClient.invalidateQueries();
+          setMessage(`${refusalText(e, refusalOf(e))} ${label(lk('storeNotSet'))}`);
+          return;
+        }
+      }
       if (post) {
         try {
-          await client.callOp(receiptsPost, { clientEventId: postEvent.current, receiptId: id });
+          const receipt = id;
+          await checkedReceiptPost(client, receipt, () => client.callOp(receiptsPost, { clientEventId: postEvent.current, receiptId: receipt }));
         } catch (e) {
           const r = refusalOf(e);
           postEvent.afterFailure(r);
@@ -161,15 +222,41 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
       ]}
     >
       <p className="o-dialog__text">{i18n.t('receipts.receive.intro', { ns: 'achats', number: poNumber(rec), supplier: rec.supplierName })}</p>
+      {lines.length > 0 && (
+        <div className="o-field">
+          <label className="o-field__label" htmlFor={`${ids}-store`}>
+            {label(lk('location'))}
+          </label>
+          <div className="o-field__value">
+            {mayChooseStore ? (
+              <select id={`${ids}-store`} className="o-field__input" value={target ?? ''} disabled={busy || receiptId !== null} onChange={(e) => setStore(e.target.value || null)}>
+                {target === null && <option value="" />}
+                {stores.options.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span id={`${ids}-store`} className="o-field__text">
+                {stores.options.find((o) => o.value === stores.defaultId)?.label ?? ''}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       {lines.length === 0 ? (
         <p className="o-dialog__text">{label(k('receive.allReceived'))}</p>
       ) : (
+        <div className="o-po-receive__scroll">
         <table className="o-po-receive">
           <thead>
             <tr>
               <th>{label(k('receive.item'))}</th>
               <th className="o-po-receive__num">{label(k('receive.left'))}</th>
               <th className="o-po-receive__num">{label(k('receive.qty'))}</th>
+              {hasLots && <th>{label(lk('lot'))}</th>}
+              {hasLots && <th>{label(lk('expiry'))}</th>}
             </tr>
           </thead>
           <tbody>
@@ -188,10 +275,40 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
                     onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))}
                   />
                 </td>
+                {hasLots && (
+                  <td>
+                    {tracked.has(l.itemId) && (
+                      <input
+                        className="o-field__input"
+                        aria-label={`${label(lk('lot'))} ${l.itemName}`}
+                        value={l.lot ?? ''}
+                        maxLength={60}
+                        disabled={busy || receiptId !== null}
+                        onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, lot: e.target.value } : x)))}
+                      />
+                    )}
+                  </td>
+                )}
+                {hasLots && (
+                  <td>
+                    {tracked.has(l.itemId) && (
+                      <input
+                        className="o-field__input"
+                        dir="ltr"
+                        placeholder={label(lk('datePlaceholder'))}
+                        aria-label={`${label(lk('expiry'))} ${l.itemName}`}
+                        value={l.expiryText ?? ''}
+                        disabled={busy || receiptId !== null}
+                        onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, expiryText: e.target.value } : x)))}
+                      />
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {message && (
         <p className="o-money__refusal" role="alert">
@@ -333,43 +450,10 @@ export const RECEPTIONS_LIST = defineList({
   banner: OrderReceiptsBanner,
 });
 
-export interface ReceiptLineDraft {
-  key: string;
-  itemId: string | null;
-  description: string | null;
-  unitId: string | null;
-  qty: string;
-  batchNumber: string | null;
-  expiryDate: string | null;
-  poLineId: string | null;
-  lineTotalCentimes: number | null;
-  vatCentimes: number | null;
-}
-export interface ReceiptDraft {
-  lines: ReceiptLineDraft[];
-}
+export type ReceiptLineDraft = InvReceiptLineDraft;
+export type ReceiptDraft = InvReceiptDraft;
 
 const ITEM_NONE = '00000000-0000-4000-8000-000000000000';
-
-function useItemName(id: string | null): string {
-  const q = useOp(itemsList, {}, { enabled: id !== null });
-  return q.data?.find((i) => i.id === id)?.name ?? '';
-}
-
-/** receipts.update lines: every line as it is, with the typed quantity (prices kept as the database has them). */
-export function receiptLinesInput(lines: ReceiptLineDraft[]) {
-  return lines.map((l) => ({
-    itemId: l.itemId ?? ITEM_NONE,
-    unitId: l.unitId,
-    qty: parseQty(l.qty)!,
-    description: l.description,
-    batchNumber: l.batchNumber,
-    expiryDate: l.expiryDate,
-    poLineId: l.poLineId,
-    lineTotalCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.lineTotalCentimes,
-    vatCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.vatCentimes,
-  }));
-}
 
 const ra = (id: string, extra: Partial<FormAction<Receipt>> = {}): FormAction<Receipt> => ({ id, labelKey: k(`actions.${id}`), ...extra });
 
@@ -384,7 +468,10 @@ export const postReceiptAction = ra('post', {
     no_default_location: k('errors.no_default_location'),
     price_required: k('errors.price_required'),
   },
-  run: (c, r) => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id })),
+  // W2-C: the line without its lot (or the missing supplier) is named before anything is sent
+  errorText: receiptRefusalText,
+  ...expiredLotConfirm<Receipt>(),
+  run: (c, r) => checkedReceiptPost(c, r.id, () => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id }))),
 });
 const cancelReceiptAction = ra('cancel', { needs: ['purchases.post'], dialog: CancelReceiptDialog });
 
@@ -395,76 +482,27 @@ export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   return [];
 }
 
+/**
+ * The receipt of an order, opened from Achats ("Ouvrir la réception", "Reçu N"): the Inventaire receipt screen (store,
+ * lines with Lot / Péremption shown for lot-tracked items, line amounts) with the Achats buttons, breadcrumb and title.
+ * A receipt starts from its order: no new one here.
+ */
 export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = {
+  ...INV_RECEPTION_FORM,
   key: 'achats.receipt.form',
   editNeeds: ['purchases.manage'],
   createStub: true,
-  useRecord(id) {
-    const q = useOp(receiptsGet, { receiptId: id ?? ITEM_NONE }, { enabled: id !== null });
-    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
-  },
-  recordId: (r) => r.id,
-  chatter: (r) => ({ recordType: 'receipt', recordId: r.id }),
+  titleStar: false,
   titleLabelKey: k('subtitle'),
   title: (r) => (r ? receiptNumber(r) : null),
-  toDraft: (r) => ({
-    lines: (r?.lines ?? []).map((l) => ({
-      key: `${r!.id}-${l.position}`,
-      itemId: l.itemId,
-      description: l.description,
-      unitId: l.unitId,
-      qty: l.qty === null ? '' : qtyInput(l.qty),
-      batchNumber: l.batchNumber,
-      expiryDate: l.expiryDate,
-      poLineId: l.poLineId,
-      lineTotalCentimes: l.lineTotalCentimes,
-      vatCentimes: l.vatCentimes,
-    })),
-  }),
-  validate(d) {
-    const e: Record<string, 'required' | 'invalidNumber' | 'noLines'> = {};
-    if (d.lines.length === 0) e.lines = 'noLines';
-    else if (d.lines.some((l) => !l.itemId)) e.lines = 'required';
-    else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
-    return e;
-  },
-  async save(client, d, rec) {
-    const lines = receiptLinesInput(d.lines);
-    await withEvent(`receipt-update:${rec!.id}:${JSON.stringify(lines)}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec!.id, header: {}, lines }));
-    return rec!.id;
-  },
-  saveErrorKeys: { already_decided: k('errors.already_decided'), invalid_event: k('errors.invalid_event') },
   canEdit: (r) => r !== null && r.status === 'draft',
-  status: (r) => r?.status ?? 'draft',
   steps: [
     { id: 'draft', labelKey: k('status.draft') },
     { id: 'posted', labelKey: k('status.posted') },
   ],
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
-  banner: (r) =>
-    r.lines.some((l) => l.overQtyBase !== null && Number(l.overQtyBase) > 0)
-      ? { tone: 'warning', labelKey: k('banner.over') }
-      : r.needsCheck
-        ? { tone: 'warning', labelKey: k('banner.needsCheck') }
-        : null,
   smartButtons: (r) => (r.purchaseOrderId ? [{ id: 'po', labelKey: k('smart.po'), count: null, icon: 'sales', fit: true, to: `/a/achats/bons/${r.purchaseOrderId}` }] : []),
   actions: (r) => receiptActions(r),
-  left: [
-    { id: 'supplier', labelKey: k('columns.supplier'), widget: 'char', get: (_d, r) => r?.supplierName ?? null, readOnly: () => true },
-    { id: 'reference', labelKey: k('columns.reference'), widget: 'char', get: (_d, r) => r?.supplierRef ?? null, readOnly: () => true },
-  ],
-  right: [{ id: 'date', labelKey: k('columns.date'), widget: 'date', get: (_d, r) => r?.receiptDate ?? null, readOnly: () => true }],
+  gear: () => [],
   tabs: [{ id: 'lines', labelKey: k('tabs.lines') }],
-  lines: {
-    get: (d) => d.lines,
-    set: (d, lines) => ({ ...d, lines }),
-    key: (l) => l.key,
-    // a receipt line comes from its order: none is added here
-    newLine: () => ({ key: `r-new-${Date.now()}`, itemId: null, description: null, unitId: null, qty: '', batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null }),
-    stubLinks: [],
-    columns: [
-      { id: 'product', labelKey: k('receive.item'), widget: 'many2one', get: (l) => (l.itemId ? { value: l.itemId, label: l.description ?? '' } : null), useDisplay: (l) => useItemName(l.itemId) || l.description || '' },
-      { id: 'qty', labelKey: k('receive.qty'), widget: 'number', width: 120, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
-    ],
-  },
 };

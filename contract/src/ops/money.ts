@@ -4,7 +4,7 @@
 // supplier_payments.record, sales.manage (credit note), purchases.post (vendor bill).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, Ok, PositiveQty } from './common.js';
+import { Decimal, Id, IdAnswer, Ok, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
 import { TaxCertificateChange } from './partners.js';
 
@@ -64,20 +64,40 @@ export const supplierPaymentsRecord = defineOp({
   stepUp: true,
 });
 
-/** A draft credit note on a posted invoice (lines: the invoice line, the quantity, stock return). */
+/**
+ * A draft credit note on a posted invoice (lines: the invoice line, the quantity, stock return).
+ * 0666: batchId = the lot a lot-tracked line goes back into (only with returnTo; else invalid_event); left
+ * out, posting puts it back into the lots that invoice line delivered (credit_notes.return_lots).
+ */
 export const creditNotesCreate = defineOp({
   name: 'credit_notes.create',
   input: z.strictObject({
     clientEventId: Id,
     invoiceId: Id,
     lines: z
-      .array(z.strictObject({ invoiceLineId: Id, qty: PositiveQty, returnTo: z.enum(['stock', 'damaged']).optional() }))
+      .array(z.strictObject({ invoiceLineId: Id, qty: PositiveQty, returnTo: z.enum(['stock', 'damaged']).optional(), batchId: Id.nullable().optional() }))
       .min(1)
       .max(200),
     date: IsoDate.nullable().default(null),
   }),
   output: IdAnswer,
   stepUp: true,
+});
+
+/**
+ * 0666 (sales.manage or sales.post): the Avoir dialog's lots. Per lot-tracked line of the invoice: the lots
+ * that line delivered and are not back yet (deliveredQtyBase), then the item's other lots (null), at most 30.
+ */
+export const creditNotesReturnLots = defineOp({
+  name: 'credit_notes.return_lots',
+  input: z.strictObject({ invoiceId: Id }),
+  output: z.array(
+    z.strictObject({
+      invoiceLineId: Id,
+      itemId: Id,
+      lots: z.array(z.strictObject({ batchId: Id, batchNumber: z.string(), expiryDate: IsoDate.nullable(), deliveredQtyBase: Decimal.nullable() })),
+    }),
+  ),
 });
 
 /** Confirm a vendor bill (stock in when it brings items: receiveLocationId). */
@@ -474,6 +494,7 @@ export const MONEY_OPS = [
   paymentsRecord,
   supplierPaymentsRecord,
   creditNotesCreate,
+  creditNotesReturnLots,
   billsConfirm,
   creditNotesPost,
   paymentsSetStatus,

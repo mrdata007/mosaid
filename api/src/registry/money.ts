@@ -22,6 +22,7 @@ import {
   supplierPaymentsReleaseAllocation,
   creditNotesCreate,
   creditNotesPost,
+  creditNotesReturnLots,
   paymentsRecord,
   paymentsSetStatus,
   supplierPaymentsRecord,
@@ -85,11 +86,24 @@ export const MONEY_ENTRIES = [
     guard: { permission: 'supplier_payments.record' },
     map: idOf,
   }),
+  // 0666: the chosen lots (batchId) are set in the same statement, after the replay-safe create (one transaction)
   registerOp(creditNotesCreate, {
-    sql: `SELECT app.create_credit_note_once($1, $2, $3::jsonb, $4::date)::text AS id`,
-    params: (i) => [i.clientEventId, i.invoiceId, JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.date],
+    sql: `SELECT app.set_credit_return_batches(app.create_credit_note_once($1, $2, $3::jsonb, $4::date), $5::jsonb)::text AS id`,
+    params: (i) => [
+      i.clientEventId,
+      i.invoiceId,
+      JSON.stringify(i.lines.map(({ batchId: _batch, ...l }) => snakeKeys(l))),
+      i.date,
+      JSON.stringify(i.lines.filter((l) => l.batchId).map((l) => ({ invoice_line_id: l.invoiceLineId, batch_id: l.batchId }))),
+    ],
     guard: { permission: 'sales.manage' },
     map: idOf,
+  }),
+  registerOp(creditNotesReturnLots, {
+    sql: `SELECT app.credit_return_lots($1) AS v`,
+    params: (i) => [i.invoiceId],
+    guard: { anyOf: ['sales.manage', 'sales.post'] },
+    map: (rows) => (rows[0]?.v ?? []) as never,
   }),
   registerOp(billsConfirm, {
     sql: `SELECT app.confirm_supplier_invoice_once($1, $2, $3)::text AS id`,

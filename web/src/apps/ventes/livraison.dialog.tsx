@@ -3,9 +3,11 @@
 // and opens it. Stock moves only when the note is validated (Inventaire, PIN). The event id is made when the dialog
 // opens; the first click fixes the request, so "Réessayer" after a lost answer sends the same one and the database
 // answers the same note (no double note). See livraison.logic.ts.
+// FIN-03 (Atelier Bois 2026-11-26): the store the goods leave from (deliveries.create locationId; default warehouse
+// first, never the scrap place nor an inactive one); the default store sends null (the database's default).
 import { deliveriesCreate, type ordersGet, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useApiClient } from '../../api/query';
 import { useLabel } from '../../shell/context';
@@ -15,6 +17,7 @@ import { useToast } from '../../views/states/states';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { useUnitOptions } from './devis.form';
+import { useReceivingLocations } from '../inventaire/receipt-lots';
 import { DELIVERY_PATH } from './links';
 import { deliverableLines, planDelivery, refusalOf, type DeliverableLine, type DeliveryInput, type DeliveryRefusal } from './livraison.logic';
 import './factures.css';
@@ -43,6 +46,9 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
   // the request is fixed from the first click on (a retry sends the same one): the quantities stop being editable
   const [fixed, setFixed] = useState(false);
   const draft = rec.deliveries.find((d) => d.status === 'draft');
+  const stores = useReceivingLocations();
+  const [store, setStore] = useState<string | null>(null);
+  const storeId = useId();
 
   async function create() {
     if (sending.current) return;
@@ -50,7 +56,7 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
     if (!input) {
       const plan = planDelivery(rec, typed);
       if ('error' in plan) return setProblem(plan.error);
-      input = plan.input;
+      input = { ...plan.input, locationId: store !== null && store !== stores.defaultId ? store : null };
     }
     sending.current = true;
     setBusy(true);
@@ -95,6 +101,22 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
         <p className="o-dialog__text" role="note">
           {label(k('draftExists'))}
         </p>
+      )}
+      {lines.length > 0 && stores.options.length > 1 && (
+        <div className="o-field">
+          <label className="o-field__label" htmlFor={storeId}>
+            {label(k('from'))}
+          </label>
+          <div className="o-field__value">
+            <select id={storeId} className="o-field__input" value={store ?? stores.defaultId ?? ''} disabled={busy || fixed} onChange={(e) => setStore(e.target.value || null)}>
+              {stores.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       )}
       <ul className="o-delivery-lines">
         {lines.map((l) => (

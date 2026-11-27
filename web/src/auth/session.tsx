@@ -61,6 +61,25 @@ type ConfirmedSession = Pick<SessionValue, 'sessionProof' | 'welcomeRole'> & { i
 
 const VIEW_OF_STATE = { no_device: 'no_device', needs_setup: 'setup', needs_pin: 'choose_pin', signed_out: 'login', signed_in: 'signed_in', shared: 'shared' } as const;
 
+// 0691 GA-02: this tab is on step 3 of a first sign-in. A flag (no secret) in the history entry's state, which a
+// reload of the tab keeps and nothing else reads (no browser storage: no-token-storage test). A reload while the
+// server still says needs_pin keeps the "Étape 3 sur 3" screen; any other state forgets it.
+const FIRST_PIN_KEY = 'moFirstSignInPin';
+function firstPinFlag(set?: boolean): boolean {
+  try {
+    const state: unknown = window.history.state;
+    const current = typeof state === 'object' && state !== null ? (state as Record<string, unknown>) : {};
+    if (set !== undefined && (current[FIRST_PIN_KEY] === true) !== set) {
+      const { [FIRST_PIN_KEY]: _old, ...rest } = current;
+      window.history.replaceState(set ? { ...rest, [FIRST_PIN_KEY]: true } : rest, '');
+      return set;
+    }
+    return current[FIRST_PIN_KEY] === true;
+  } catch {
+    return false; // history refused: the plain PIN screen
+  }
+}
+
 export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
   // The link's code is read once, at the first render, then wiped from the address bar (effect below).
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
@@ -151,7 +170,9 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       setFailure(null);
       setDisplayName(s.displayName);
       setShared(s.shared === true);
-      setView(VIEW_OF_STATE[s.state]);
+      const next = VIEW_OF_STATE[s.state];
+      setView(next === 'choose_pin' && firstPinFlag() ? 'setup_pin' : next);
+      if (next !== 'choose_pin') firstPinFlag(false);
     } catch (e) {
       if (version !== refreshVersion.current) return;
       bootstrapProof.current = undefined;
@@ -171,6 +192,12 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     // oxlint-disable-next-line react/set-state-in-effect -- refresh() sets state only after the network answer (async)
     void refresh();
   }, [enrolCode, refresh]);
+
+  // setup_pin (step 3 of a first sign-in) is remembered for a reload of this tab; any other screen forgets it.
+  const go = useCallback((next: SessionView) => {
+    firstPinFlag(next === 'setup_pin');
+    setView(next);
+  }, []);
 
   const signedIn = useCallback(async () => {
     bootstrapProof.current = undefined;
@@ -230,7 +257,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       client,
       transport,
       refresh,
-      go: setView,
+      go,
       signedIn,
       logout,
       stepUpOpen,
@@ -239,7 +266,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, confirmed, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
+    [view, displayName, confirmed, enrolCode, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { batchesSuggest, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockMoves, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { itemsList, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockMoves, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -26,11 +26,14 @@ import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
 import { INVENTAIRE } from '../app';
 import { LOCATION_FORM, locationSaveInput, locationDraft } from '../configuration';
 import { StockEvent, withStockEvent } from '../events';
-import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
+import { demoReceipts, INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
 import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
 import { isStockSiteScoped, movePath, stockSmartButtons, type StockProduct } from '../stock';
 import { batchLabel, moveDraft, saveMove, validateMove } from '../transferts';
+import { lotBadge } from '../lots';
+import { receiptProblem, receiptRefusalText } from '../receipt-lots';
+import { i18n } from '../../../i18n';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -41,9 +44,11 @@ const VIEWS: ViewRenderers = {
 const STOREKEEPER = ['stock.view_movements', 'stock.post', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'sales.view', 'sales.post', 'partners.view'];
 const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions; apps?: typeof apps; routes?: RouteFixtures } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; overrides?: FixtureEntry[]; server?: InventaireOptions; apps?: typeof apps; routes?: RouteFixtures } = {}) {
   const inv = inventaireServer(opts.server);
-  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(), ...inv.entries, ...chatterServer().entries], {
+  // overrides answer every call of their op (first answers once, then the server's own entry takes over)
+  const kept = (e: FixtureEntry) => !opts.overrides?.some((o) => o.op === e.op);
+  const transport = fixtureTransport([...(opts.first ?? []), ...(opts.overrides ?? []), ...[fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(), ...inv.entries, ...chatterServer().entries].filter(kept)], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...opts.routes,
   });
@@ -64,6 +69,9 @@ function clientOn(first: FixtureEntry[] = [], opts?: InventaireOptions) {
   const transport = fixtureTransport([...first, fixture(mePermissions, STOREKEEPER), ...inv.entries]);
   return { client: createClient(transport), inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
+
+const lotRow = (n: number, batchNumber: string, expiryDate: string | null, qtyBase: string, location = locId(1)) => ({ itemId: invItemId(1), itemCode: 'IT-0101', itemName: 'Carreau 60x60 gris', unitCode: 'pièce', locationId: location, locationName: 'Dépôt principal', locationKind: 'warehouse' as const, batchId: `00000000-0000-4000-8000-0000000b00${String(n).padStart(2, '0')}`, batchNumber, expiryDate, qtyBase });
+const lotPage = (rows: ReturnType<typeof lotRow>[]) => ({ rows, total: rows.length, groups: [], totals: null });
 
 describe('Inventaire app by right', () => {
   it('the tile needs stock.view_movements; Vue d’ensemble first; stubs only in the replica build', () => {
@@ -180,7 +188,8 @@ describe('receipts', () => {
 
   it('the list: printed reference, contact, state pill', async () => {
     renderAt('/a/inventaire/receptions');
-    const row = await screen.findByRole('row', { name: /2026\/0041/ });
+    // STK-08: the printed number (BRF-), as Achats and the supplier returns
+    const row = await screen.findByRole('row', { name: /BRF-2026-0041/ });
     expect(row).toHaveTextContent('Matériaux Derb Omar');
     expect(row).toHaveTextContent('Fait');
     expect(screen.getAllByRole('row', { name: /Brouillon/ }).length).toBeGreaterThanOrEqual(2);
@@ -621,20 +630,45 @@ describe('Transfert: the batch taken (N6)', () => {
     expect(calls(stockTransfer.name)[1]!.input).toMatchObject({ batchId: null });
   });
 
-  it('the Lot field appears once item, place and quantity are typed, and only when the item has batches here', async () => {
-    const { user, calls } = renderAt('/a/inventaire/interne/new', { first: [fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot])] });
+  it('STK-06 / review B1: the Lot field appears once item and place are chosen; an expired lot is offered, said expired', async () => {
+    const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(77, 'LOT-OLD', '2020-01-01', '3.000'), lotRow(7, 'LOT-7', '2027-12-31', '40.000')]))] });
     await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
     await user.click(await screen.findByRole('option', { name: /Carreau/ }));
-    expect(screen.queryByRole('combobox', { name: 'Lot' })).toBeNull();
     await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
-    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '5');
     const select = await screen.findByRole('combobox', { name: 'Lot' });
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'LOT-OLD · exp. 01/01/2020 (expiré) · 3', 'LOT-7 · exp. 31/12/2027 · 40']);
+    // two lots here: nothing is said as "the only lot"
+    expect(screen.queryByText(/Un seul lot ici/)).toBeNull();
+    expect(calls(stockOnHand.name).at(-1)!.input).toMatchObject({ locationId: locId(1), groupBy: 'item', groupKey: { value: invItemId(1) }, filters: ['in_stock'] });
     await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
-    expect(calls(batchesSuggest.name).at(-1)!.input).toMatchObject({ itemId: invItemId(1), locationId: locId(1), qtyBase: 5 });
-    // a new quantity forgets the batch picked for the old one
-    await user.clear(screen.getByRole('textbox', { name: 'Quantité' }));
+    // a new quantity forgets the batch picked
     await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '6');
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot' }) as HTMLSelectElement).value).toBe(''));
+  });
+
+  it('review B1: two lots A / B here, B chosen -> the transfer sends B', async () => {
+    const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(1, 'LOT-A', '2027-01-31', '5.000'), lotRow(2, 'LOT-B', '2027-06-30', '8.000')]))] });
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '4');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot' }), 'LOT-B · exp. 30/06/2027 · 8');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(stockTransfer.name)).toHaveLength(1));
+    expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lotRow(2, '', null, '0').batchId, qtyBase: 4 });
+  });
+
+  it('review B1: an expired lot can be scrapped (chosen on Rebut, sent as is)', async () => {
+    const { user, calls } = renderAt('/a/inventaire/rebut/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(77, 'LOT-OLD', '2020-01-01', '3.000'), lotRow(7, 'LOT-7', '2027-12-31', '40.000')]))] });
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '3');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot' }), 'LOT-OLD · exp. 01/01/2020 (expiré) · 3');
+    await user.type(screen.getByRole('textbox', { name: 'Motif' }), 'Périmé');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(stockScrap.name)).toHaveLength(1));
+    expect(calls(stockScrap.name)[0]!.input).toMatchObject({ batchId: lotRow(77, '', null, '0').batchId, qtyBase: 3 });
   });
 });
 
@@ -685,7 +719,8 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
 
   it('shows the refusal and keeps a drafter’s depot and price in the open form', async () => {
     const { user, calls, router } = renderAt('/a/inventaire/receptions/new', {
-      permissions: STOREKEEPER.filter((p) => p !== 'purchases.manage'),
+      // review S4: the amounts are typed with costs.view only
+      permissions: [...STOREKEEPER.filter((p) => p !== 'purchases.manage'), 'costs.view'],
     });
     const depot = await screen.findByRole('combobox', { name: /Emplacement/ });
     await user.selectOptions(depot, await within(depot).findByRole('option', { name: /Ain Sebaâ/ }));
@@ -704,20 +739,27 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
   });
 
   it('new standalone receipt renders editable destination store and Montant TTC column before saving (BUG-010, BUG-036)', async () => {
-    renderAt('/a/inventaire/receptions/new');
+    renderAt('/a/inventaire/receptions/new', { permissions: [...STOREKEEPER, 'costs.view'] });
     const loc = await screen.findByRole('combobox', { name: /Emplacement/ });
     expect(loc).toBeEnabled();
     expect(screen.getByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
   });
 
-  it('Valider shows honest messages for no_default_location and price_required (BUG-010, BUG-036)', async () => {
-    const { user } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`, { first: [failure(receiptsPost, 409, 'no_default_location')] });
+  it('Valider shows honest messages for no_default_location and price_required (BUG-010, BUG-036); W2-C: no supplier is said before sending', async () => {
+    const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 409, 'no_default_location')] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
     expect(await screen.findByText(/Aucun entrepôt par défaut actif/)).toBeInTheDocument();
     cleanup();
-    const s2 = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`, { first: [failure(receiptsPost, 400, 'price_required')] });
+    const s2 = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 400, 'price_required')] });
     await s2.user.click(await screen.findByRole('button', { name: 'Valider' }));
     expect(await screen.findByText(/Indiquez le montant TTC/)).toBeInTheDocument();
+    cleanup();
+    // BTP-004: a receipt without its supplier was refused as "already recorded" (invalid_event): now said, nothing sent
+    const s3 = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
+    await s3.user.click(await screen.findByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText('Choisissez le fournisseur de la réception avant de la valider.')).toBeInTheDocument();
+    expect(s3.calls('receipts.post')).toHaveLength(0);
+    expect(calls('receipts.post')).toHaveLength(1);
   });
 
   it('new transfer and scrap forms default Emplacement d\'origine to the active default warehouse (BUG-011, BUG-013)', async () => {
@@ -727,5 +769,86 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     renderAt('/a/inventaire/rebut/new');
     await waitFor(() => expect((screen.getByRole('combobox', { name: "Emplacement d'origine" }) as HTMLSelectElement).value).toBe(locId(1)));
     expect(await screen.findByText('Rebut')).toBeInTheDocument();
+  });
+});
+
+describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, EPI-014, BTP-004)', () => {
+  const tracked = (ids: string[]) =>
+    fixture(itemsList, [1, 2, 3, 4].map((n) => ({ id: invItemId(n), code: `IT-010${n}`, name: `Article ${n}`, photoPath: 'placeholder:web', baseUnitId: '00000000-0000-4000-8000-000000000001', minQtyBase: null, tracksBatches: ids.includes(invItemId(n)), active: true, qtyBase: '0.000', salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' as const })));
+
+  it('EPI-005 lotBadge: expired red, 0..7 days red, 8..30 orange, later green, no expiry none', () => {
+    expect(lotBadge({ expired: null, daysLeft: null })).toBeNull();
+    expect(lotBadge({ expired: true, daysLeft: -2 })).toMatchObject({ tone: 'danger', labelKey: 'inventaire:lots.expired' });
+    expect(lotBadge({ expired: false, daysLeft: 0 })).toMatchObject({ tone: 'danger', text: 'Expire aujourd’hui' });
+    expect(lotBadge({ expired: false, daysLeft: 3 })).toMatchObject({ tone: 'danger', text: 'Expire dans 3 j' });
+    expect(lotBadge({ expired: false, daysLeft: 7 })).toMatchObject({ tone: 'danger' });
+    expect(lotBadge({ expired: false, daysLeft: 9 })).toMatchObject({ tone: 'warning', s: 'warn', text: 'Expire dans 9 j' });
+    expect(lotBadge({ expired: false, daysLeft: 30 })).toMatchObject({ tone: 'warning' });
+    expect(lotBadge({ expired: false, daysLeft: 31 })).toMatchObject({ tone: 'success', labelKey: 'inventaire:lots.valid' });
+    // an older answer without daysLeft keeps the old two states
+    expect(lotBadge({ expired: false })).toMatchObject({ tone: 'success' });
+  });
+
+  it('receiptProblem: no supplier, the lot-tracked lines without a lot (named), a lot on an item without lots', () => {
+    const line = (n: number, over: object) => ({ position: n, itemId: invItemId(n), itemName: `Article ${n}`, description: null, unitId: null, qty: '1.000', batchNumber: null, expiryDate: null, lineTotalCentimes: null, vatCentimes: null, poLineId: 'p', overQtyBase: null, openDrafts: [], tracksBatches: false, ...over });
+    expect(receiptProblem({ supplierId: null, lines: [] })?.text).toBe('Choisissez le fournisseur de la réception avant de la valider.');
+    const missing = receiptProblem({ supplierId: 's', lines: [line(1, { tracksBatches: true }), line(2, {}), line(3, { tracksBatches: true })] });
+    expect(missing).toMatchObject({ code: 'batch_required', text: 'Indiquez le lot (colonne Lot) de : ligne 1 · Article 1, ligne 3 · Article 3.' });
+    expect(receiptProblem({ supplierId: 's', lines: [line(1, { batchNumber: 'X' })] })).toMatchObject({ code: 'invalid_event', text: 'Ces produits ne sont pas suivis par lots : videz leur colonne Lot (ligne 1 · Article 1).' });
+    expect(receiptProblem({ supplierId: 's', lines: [line(1, { tracksBatches: true, batchNumber: 'L1' })] })).toBeNull();
+    expect(receiptRefusalText(new ApiFailure(400, 'batch_required'))).toBe('Un produit de cette réception est suivi par lots : indiquez son lot dans la colonne Lot.');
+    expect(receiptRefusalText(new ApiFailure(409, 'already_decided'))).toBeNull();
+  });
+
+  it('a receipt with a lot-tracked line shows Lot and Péremption by default; Valider names the line without its lot, nothing is sent', async () => {
+    const draft = demoReceipts().find((r) => r.id === INV_RECEIPTS.draft)!;
+    // receipts.get says which lines follow lots (W2-C)
+    const withLots = { ...draft, lines: draft.lines.map((l) => ({ ...l, itemName: l.itemId === invItemId(1) ? 'Carreau 60x60 gris' : 'Plinthe chêne', tracksBatches: l.itemId === invItemId(1) })) };
+    const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { overrides: [tracked([invItemId(1)]), fixture(receiptsGet, withLots)] });
+    await waitFor(() => expect(screen.getByRole('columnheader', { name: 'Lot' })).toBeInTheDocument());
+    expect(screen.getByRole('columnheader', { name: /^Péremption/ })).toBeInTheDocument();
+    // the line of an item without lots keeps its lot cell read-only
+    expect(screen.getByRole('textbox', { name: 'Lot 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Lot 2' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText('Indiquez le lot (colonne Lot) de : ligne 1 · Carreau 60x60 gris.')).toBeInTheDocument();
+    expect(calls('receipts.post')).toHaveLength(0);
+  });
+
+  it('review S4: Montant TTC / TVA only with costs.view (the server sends no amounts otherwise)', async () => {
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
+    await screen.findByRole('columnheader', { name: 'Quantité' });
+    expect(screen.queryByRole('columnheader', { name: 'Montant TTC' })).toBeNull();
+    cleanup();
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`, { permissions: [...STOREKEEPER, 'costs.view'] });
+    expect(await screen.findByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
+  });
+
+  it('without a lot-tracked line the Lot columns stay in the columns menu', async () => {
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { overrides: [tracked([])] });
+    await screen.findByRole('columnheader', { name: 'Quantité' });
+    expect(screen.queryByRole('columnheader', { name: 'Lot' })).toBeNull();
+  });
+
+  it('EPI-014: the scrap place (Rebut) is not a transfer destination; the lot refusal names the Lot field', async () => {
+    renderAt('/a/inventaire/interne/new');
+    const to = await screen.findByRole('combobox', { name: 'Emplacement de destination' });
+    await waitFor(() => expect(within(to).getAllByRole('option').length).toBeGreaterThan(1));
+    expect(within(to).queryByRole('option', { name: 'Rebut' })).toBeNull();
+    expect(i18n.t('transfers.batchRequired', { ns: 'inventaire' })).not.toMatch(/colonne/);
+    expect(i18n.t('errors.batch_required', { ns: 'inventaire' })).not.toMatch(/colonne/);
+  });
+
+  it('review B1: no lot chosen -> the one lot of this place when it covers the quantity; two lots or too little -> none (the database asks)', async () => {
+    const run = async (rows: ReturnType<typeof lotRow>[], qty: string) => {
+      const t = fixtureTransport([fixture(stockOnHand, lotPage(rows)), fixture(stockTransfer, { transferId: '00000000-0000-4000-8000-0000000b0099' })]);
+      await saveMove(createClient(t), { ...moveDraft(), item: { value: invItemId(1), label: 'x' }, from: locId(1), to: locId(2), qty }, false);
+      return (t.calls.find((c) => c.name === 'stock.transfer')!.input as OpInput<typeof stockTransfer>).batchId;
+    };
+    expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBe(lotRow(1, '', null, '0').batchId);
+    // an expired lot counts as a lot here: two lots -> none
+    expect(await run([lotRow(77, 'OLD', '2020-01-01', '1.000'), lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBeNull();
+    expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '3.000')], '5')).toBeNull();
+    expect(await run([], '5')).toBeNull();
   });
 });
