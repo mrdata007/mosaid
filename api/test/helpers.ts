@@ -19,7 +19,10 @@ export function testConfig(over: Partial<Config> = {}): Config {
     authDeviceMax: 10_000,
     enrolIpMax: 10_000,
     resetIpMaxPerHour: 10_000,
-    opIpMax: 10_000,
+    // setup-ops probes every op for every role (~670 ops x the template roles, over 10 000 calls) and runs in
+    // under a minute on an idle machine: a 10 000 cap made its plan-gate tests answer 429 (W2-E, after #61/#63).
+    // The op limit itself is not what these tests check.
+    opIpMax: 1_000_000,
     filesIpMax: 10_000,
     healthIpMax: 10_000,
     filesDir: './data/test-files-unused',
