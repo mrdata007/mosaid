@@ -18,28 +18,28 @@ export interface TradeDef {
   words_ar: readonly string[];
 }
 
-export const NOTICE_TAGS_VERSION = '1.1.0';
+export const NOTICE_TAGS_VERSION = '1.2.0';
 
 export const TRADES: readonly TradeDef[] = Object.freeze([
   { code: 'gros_oeuvre', words_fr: ['gros oeuvre', 'construction', 'maçonnerie', 'béton', 'bâtiment', 'réhabilitation', 'extension'], words_ar: ['بناء', 'تشييد', 'خرسانة', 'بنايات', 'تأهيل', 'توسيع'] },
   { code: 'voirie', words_fr: ['voirie', 'route', 'routes', 'routier', 'chaussée', 'piste', 'trottoir', 'vrd', 'revêtement routier'], words_ar: ['طريق', 'طرق', 'طرقات', 'مسالك', 'مسلك', 'رصيف', 'أرصفة', 'تعبيد'] },
-  { code: 'eau_assainissement', words_fr: ['assainissement', 'eau potable', 'adduction', "réseau d'eau", 'égout', 'épuration', 'canalisation', 'forage', 'puits', 'réservoir'], words_ar: ['تطهير', 'ماء صالح للشرب', 'قنوات', 'شبكة الماء', 'تزويد بالماء', 'ثقب', 'بئر', 'آبار', 'خزان'] },
+  { code: 'eau_assainissement', words_fr: ['assainissement', 'eau potable', 'adduction', "réseau d'eau", 'égout', 'épuration', 'canalisation', 'forage', 'puits', 'réservoir', 'pompage', "points d'eau", "production d'eau"], words_ar: ['تطهير', 'ماء صالح للشرب', 'قنوات', 'شبكة الماء', 'تزويد بالماء', 'ثقب', 'بئر', 'آبار', 'خزان'] },
   { code: 'electricite', words_fr: ['électricité', 'électrique', 'éclairage', 'électrification', 'câblage', 'transformateur'], words_ar: ['كهرباء', 'كهربائية', 'إنارة', 'كهربة', 'محول'] },
   { code: 'plomberie', words_fr: ['plomberie', 'sanitaire', 'sanitaires', 'robinetterie'], words_ar: ['ترصيص', 'مرافق صحية', 'صنابير'] },
   { code: 'menuiserie', words_fr: ['menuiserie', 'aluminium', 'ferronnerie', 'portes', 'fenêtres'], words_ar: ['نجارة', 'ألمنيوم', 'حدادة', 'أبواب', 'نوافذ'] },
-  { code: 'peinture_revetements', words_fr: ['peinture', 'enduit', 'carrelage', 'faux plafond', 'revêtement de sol'], words_ar: ['صباغة', 'طلاء', 'تبليط', 'زليج', 'سقف مستعار'] },
+  { code: 'peinture_revetements', words_fr: ['peinture', 'enduit', 'carrelage', 'faux plafond', 'revêtement de sol', 'revêtements spéciaux', 'revêtement spécial'], words_ar: ['صباغة', 'طلاء', 'تبليط', 'زليج', 'سقف مستعار'] },
   { code: 'etancheite', words_fr: ['étanchéité', 'isolation', 'toiture'], words_ar: ['عزل', 'كتامة', 'سطوح'] },
   { code: 'climatisation', words_fr: ['climatisation', 'chauffage', 'ventilation', 'cvc'], words_ar: ['تكييف', 'تبريد', 'تدفئة', 'تهوية'] },
   { code: 'espaces_verts', words_fr: ['espaces verts', 'jardin', 'jardins', 'plantation', 'arrosage', 'paysager'], words_ar: ['مساحات خضراء', 'حدائق', 'حديقة', 'غرس', 'سقي', 'بستنة'] },
   { code: 'terrassement', words_fr: ['terrassement', 'terrassements', 'déblai', 'remblai', 'nivellement'], words_ar: ['حفر', 'ردم', 'تسوية', 'أشغال ترابية'] },
-  { code: 'charpente_metallique', words_fr: ['charpente métallique', 'structure métallique', 'hangar'], words_ar: ['هياكل معدنية', 'هيكل معدني', 'مستودع معدني'] },
+  { code: 'charpente_metallique', words_fr: ['charpente métallique', 'structure métallique', 'hangar', 'charpente'], words_ar: ['هياكل معدنية', 'هيكل معدني', 'مستودع معدني'] },
   { code: 'nettoyage', words_fr: ['nettoyage', 'propreté', 'entretien des locaux'], words_ar: ['نظافة', 'تنظيف'] },
   { code: 'gardiennage', words_fr: ['gardiennage', 'surveillance', 'sécurité des locaux'], words_ar: ['حراسة', 'مراقبة'] },
   { code: 'fournitures_bureau', words_fr: ['fournitures de bureau', 'papeterie', 'consommables'], words_ar: ['لوازم المكتب', 'أدوات مكتبية', 'ورق'] },
   { code: 'informatique', words_fr: ['informatique', 'ordinateur', 'ordinateurs', 'imprimante', 'logiciel'], words_ar: ['معلوميات', 'حواسيب', 'حاسوب', 'طابعة', 'برنامج معلوماتي'] },
   { code: 'mobilier', words_fr: ['mobilier', 'meubles', 'tables', 'chaises'], words_ar: ['أثاث', 'كراسي', 'طاولات'] },
   { code: 'transport_engins', words_fr: ['transport', 'location de véhicules', "location d'engins", 'camion', 'engins'], words_ar: ['نقل', 'كراء السيارات', 'كراء الآليات', 'شاحنة', 'آليات'] },
-  { code: 'etudes_controle', words_fr: ['étude', 'études', "bureau d'études", 'contrôle technique', 'topographique', 'géotechnique', 'suivi des travaux'], words_ar: ['دراسة', 'دراسات', 'مكتب الدراسات', 'مراقبة تقنية', 'طبوغرافية', 'جيوتقنية', 'تتبع الأشغال'] },
+  { code: 'etudes_controle', words_fr: ['étude', 'études', "bureau d'études", 'contrôle technique', 'topographique', 'géotechnique', 'suivi des travaux', 'assistance technique', 'essais', 'contrôle de la qualité', 'contrôle des travaux', 'supervision'], words_ar: ['دراسة', 'دراسات', 'مكتب الدراسات', 'مراقبة تقنية', 'طبوغرافية', 'جيوتقنية', 'تتبع الأشغال'] },
   { code: 'restauration', words_fr: ['restauration', 'repas', 'alimentation', 'denrées alimentaires'], words_ar: ['إطعام', 'تغذية', 'وجبات', 'مواد غذائية'] },
 ] as const);
 

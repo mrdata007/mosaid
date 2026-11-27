@@ -204,7 +204,7 @@ describe('T24: health shows yes / no flags only, never a value', () => {
     for (const s of SECRETS) expect(h.raw).not.toContain(s);
     for (const v of Object.values(h.body.flags as Record<string, string>)) expect(['yes', 'no']).toContain(v);
     expect(h.body.lastMigration).toBe(lastMigrationName());
-    expect((h.body.jobs as { job: string }[]).map((j) => j.job)).toEqual(['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat']);
+    expect((h.body.jobs as { job: string }[]).map((j) => j.job)).toEqual(['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat', 'notice_reader']);
   });
 
   it('a failed report never throws and logs its kind only', async () => {

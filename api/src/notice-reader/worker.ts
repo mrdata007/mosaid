@@ -12,6 +12,7 @@
 import { noticeTagsVersion, type NoticeTags } from '../../../knowledge/src/notice-tags.js';
 import { ModelCallError, NO_USAGE, type ModelClient, type ModelUsage } from '../ai/client.js';
 import { buildRequest, parseAnswer, requestTokens, INPUT_MAX_TOKENS } from './prompt.js';
+import { postFilter } from './post-filter.js';
 import { checkItems, tagRules } from './quote-check.js';
 import { sourceTexts, steeringText } from './steering.js';
 import type { Outcome, ReaderStore, ReadStatus } from './store.js';
@@ -158,8 +159,10 @@ export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
         status = 'ecarte';
       } else {
         const r = checkItems(c.source, parsed.items, rules, built.lotsIncluded);
-        items = r.items;
-        dropped = r.dropped;
+        // tags 1.2.0: the judge's sure false positives dropped after the model (post-filter.ts)
+        const pf = postFilter(c.source, r.items, rules);
+        items = pf.items;
+        dropped = r.dropped + pf.reasons.length;
         status = built.cut ? 'tronque' : 'lu';
       }
     }
