@@ -16,8 +16,12 @@
 -- Frozen history:
 --   - New column vat_rounding ('line' | 'rate'), NOT NULL DEFAULT 'line' on quotes, sales_orders
 --     and invoices. Every existing row and every draft created before 0735 stays 'line' for ever.
---   - Documents created after 0735 receive vat_rounding = 'rate' explicitly from the create
---     functions (not from a column default).
+--   - Documents created from scratch after 0735 receive vat_rounding = 'rate' explicitly from the
+--     create functions (not from a column default).
+--   - Conversions inherit their source's vat_rounding (lead decision): an order made from a quote
+--     takes the quote's vat_rounding; an invoice made from an order or from delivery notes takes
+--     the order's vat_rounding (mixing 'line' and 'rate' orders on one delivery invoice is refused
+--     with invalid_event, matching prices_include_vat).
 --   - Excluded: supplier bills (typed from paper), décompte invoices (0133 period VAT per rate;
 --     _create_invoice_from_decompte leaves the default 'line'), opening balances.
 --   - Credit notes copy vat_rounding from the invoice they correct (0737).
@@ -364,11 +368,11 @@ CREATE OR REPLACE FUNCTION app._write_quote_lines(p_quote_id uuid, p_include_vat
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 5. Sales orders: insert allocates per-rate VAT and sets vat_rounding = 'rate'
+-- 5. Sales orders: inherit quote vat_rounding on conversion, else 'rate'
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0716:209 (latest). Changed: allocates per-rate VAT across v_priced before
--- inserting into write-once sales_orders / sales_order_lines, and sets vat_rounding = 'rate'.
+-- Restated from 0716:209 (latest). Changed: inherits vat_rounding from p_quote_id when converted
+-- from a quote (else 'rate'); allocates per-rate VAT across v_priced only when vat_rounding = 'rate'.
 CREATE OR REPLACE FUNCTION app._insert_sales_order(
   p_customer_id uuid,
   p_quote_id uuid,
@@ -386,6 +390,7 @@ CREATE OR REPLACE FUNCTION app._insert_sales_order(
     v_year integer;
     v_number integer;
     v_id uuid;
+    v_rounding text := 'rate'; -- 0735
     v_priced app.sales_line[] := '{}';
     ln app.sales_line;
     v_list bigint;
@@ -394,6 +399,12 @@ CREATE OR REPLACE FUNCTION app._insert_sales_order(
   BEGIN
     IF coalesce(cardinality(p_lines), 0) = 0 THEN
       RAISE EXCEPTION 'empty_document';
+    END IF;
+    -- 0735 (lead decision): an order converted from a quote inherits the quote's vat_rounding.
+    IF p_quote_id IS NOT NULL THEN
+      SELECT coalesce(q.vat_rounding, 'rate') INTO v_rounding
+        FROM public.quotes q WHERE q.company_id = v_company AND q.id = p_quote_id;
+      v_rounding := coalesce(v_rounding, 'rate');
     END IF;
     -- 0716: the amounts each line will store (same inputs as the line insert and its triggers below).
     FOREACH ln IN ARRAY p_lines LOOP
@@ -412,14 +423,16 @@ CREATE OR REPLACE FUNCTION app._insert_sales_order(
       ln.ttc_centimes := a.ttc;
       v_priced := v_priced || ln;
     END LOOP;
-    -- 0735: allocate per-rate VAT before writing the immutable order and lines.
-    v_priced := app._vat_allocate_sales_lines(p_include_vat, v_priced);
+    -- 0735: allocate per-rate VAT before writing the immutable order and lines (only for 'rate').
+    IF v_rounding = 'rate' THEN
+      v_priced := app._vat_allocate_sales_lines(p_include_vat, v_priced);
+    END IF;
     v_year := extract(year FROM v_date)::integer;
     v_number := app.next_document_number(v_company, 'sales_order', v_year);
     INSERT INTO public.sales_orders (company_id, number, year, customer_id, quote_id, project_id, order_date, prices_include_vat,
                                      vat_rounding, ht_centimes, vat_centimes, ttc_centimes, created_by)
     SELECT v_company, v_number, v_year, p_customer_id, p_quote_id, p_project_id, v_date, p_include_vat,
-           'rate', sum(u.ht_centimes), sum(u.vat_centimes), sum(u.ttc_centimes), app.current_user_id() -- 0735
+           v_rounding, sum(u.ht_centimes), sum(u.vat_centimes), sum(u.ttc_centimes), app.current_user_id() -- 0735
       FROM unnest(v_priced) u
     RETURNING id INTO v_id;
     INSERT INTO public.sales_order_lines (company_id, sales_order_id, position, item_id, description, unit_id, qty, qty_base,
@@ -448,7 +461,8 @@ CREATE OR REPLACE FUNCTION app._insert_sales_order(
 -- 6. Invoices: create functions set 'rate', line writers call _doc_vat_allocate
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0077:146 (latest). Changed: new invoices get vat_rounding = 'rate'.
+-- Restated from 0077:146 (latest). Changed: inherits vat_rounding from p_sales_order_id when
+-- created from an order, else 'rate'.
 CREATE OR REPLACE FUNCTION app.create_invoice(
   p_customer_id uuid,
   p_lines jsonb,
@@ -465,6 +479,7 @@ CREATE OR REPLACE FUNCTION app.create_invoice(
     o public.sales_orders%ROWTYPE;
     v_project uuid := p_project_id;
     v_incl boolean;
+    v_rounding text := 'rate'; -- 0735
     v_id uuid;
   BEGIN
     PERFORM app.require_permission('sales.manage');
@@ -486,6 +501,7 @@ CREATE OR REPLACE FUNCTION app.create_invoice(
       END IF;
       v_project := coalesce(v_project, o.project_id);
       v_incl := o.prices_include_vat;
+      v_rounding := o.vat_rounding; -- 0735 (lead decision): inherit order's vat_rounding
     END IF;
     PERFORM app._require_open_project(v_project);
     IF p_due_date IS NOT NULL AND p_invoice_date IS NOT NULL AND p_due_date < p_invoice_date THEN
@@ -495,7 +511,7 @@ CREATE OR REPLACE FUNCTION app.create_invoice(
     INSERT INTO public.invoices (company_id, kind, customer_id, project_id, sales_order_id, invoice_date, due_date,
                                  prices_include_vat, vat_rounding, created_by)
     VALUES (v_company, 'invoice', p_customer_id, v_project, p_sales_order_id, p_invoice_date, p_due_date, v_incl,
-            'rate', app.current_user_id()) -- 0735
+            v_rounding, app.current_user_id()) -- 0735
     RETURNING id INTO v_id;
     PERFORM app._write_invoice_lines(v_id, v_incl, p_sales_order_id, p_lines);
     PERFORM app._invoice_over_order(v_id);
@@ -556,8 +572,9 @@ CREATE OR REPLACE FUNCTION app._write_invoice_lines(p_invoice_id uuid, p_include
   END
   $$;
 
--- Restated from 0717:27 (latest). Changed: sets vat_rounding = 'rate' and allocates per-rate VAT
--- via app._doc_vat_allocate.
+-- Restated from 0717:27 (latest). Changed: inherits vat_rounding from the source order(s)
+-- (mixing 'line' and 'rate' orders raises invalid_event, as for prices_include_vat) and calls
+-- app._doc_vat_allocate.
 CREATE OR REPLACE FUNCTION app.create_invoice_from_delivery_notes(p_delivery_note_ids uuid[], p_invoice_date date DEFAULT NULL) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -569,6 +586,8 @@ CREATE OR REPLACE FUNCTION app.create_invoice_from_delivery_notes(p_delivery_not
     v_found integer;
     v_modes integer;
     v_incl boolean;
+    v_roundings integer; -- 0735
+    v_rounding text; -- 0735
     v_orders integer;
     v_order uuid;
     v_projects integer;
@@ -616,12 +635,14 @@ CREATE OR REPLACE FUNCTION app.create_invoice_from_delivery_notes(p_delivery_not
                   AND app._dn_line_invoiced(l.id)) THEN
       RAISE EXCEPTION 'document_linked';
     END IF;
-    SELECT count(DISTINCT o.prices_include_vat), bool_and(o.prices_include_vat) INTO v_modes, v_incl
+    SELECT count(DISTINCT o.prices_include_vat), bool_and(o.prices_include_vat),
+           count(DISTINCT o.vat_rounding), min(o.vat_rounding)
+      INTO v_modes, v_incl, v_roundings, v_rounding
       FROM public.delivery_note_lines l
       JOIN public.sales_order_lines ol ON ol.id = l.sales_order_line_id
       JOIN public.sales_orders o ON o.id = ol.sales_order_id
      WHERE l.company_id = v_company AND l.delivery_note_id = ANY (p_delivery_note_ids);
-    IF v_modes <> 1 THEN
+    IF v_modes <> 1 OR v_roundings <> 1 THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     PERFORM app._require_open_project(CASE WHEN v_projects = 1 THEN v_project END);
@@ -629,7 +650,7 @@ CREATE OR REPLACE FUNCTION app.create_invoice_from_delivery_notes(p_delivery_not
     INSERT INTO public.invoices (company_id, kind, customer_id, project_id, sales_order_id, invoice_date, delivery_date,
                                  prices_include_vat, vat_rounding, created_by)
     VALUES (v_company, 'invoice', v_customer, CASE WHEN v_projects = 1 THEN v_project END,
-            CASE WHEN v_orders = 1 THEN v_order END, p_invoice_date, v_delivery, v_incl, 'rate', app.current_user_id()) -- 0735
+            CASE WHEN v_orders = 1 THEN v_order END, p_invoice_date, v_delivery, v_incl, v_rounding, app.current_user_id()) -- 0735
     RETURNING id INTO v_id;
 
     FOR r IN
@@ -677,7 +698,7 @@ CREATE OR REPLACE FUNCTION app.create_invoice_from_delivery_notes(p_delivery_not
 -- 7. UBL source reader: expose vatRounding for the BR-CO-17 guard / legacy warning
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0718:17 (latest). Changed: adds 'vatRounding', i.vat_rounding.
+-- Restated from 0718:17 (latest). Changed: adds 'vatRounding' and 'pricesIncludeVat'.
 CREATE OR REPLACE FUNCTION app.invoice_ubl_source(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,app,public,pg_temp AS $$
 BEGIN
@@ -688,7 +709,7 @@ BEGIN
       'invoiceDate',i.invoice_date,'dueDate',i.due_date,'deliveryDate',i.delivery_date,'currency',i.currency,
       'paymentTermsText',i.payment_terms_text,'sellerLegal',i.seller_legal,'buyerLegal',i.buyer_legal,
       'htCentimes',i.ht_centimes,'vatCentimes',i.vat_centimes,'ttcCentimes',i.ttc_centimes,
-      'vatRounding',i.vat_rounding, -- 0735
+      'vatRounding',i.vat_rounding,'pricesIncludeVat',i.prices_include_vat, -- 0735
       'correctsInvoiceId',i.corrects_invoice_id,'correctedInvoiceDisplayNumber',original.display_number,'correctedInvoiceDate',original.invoice_date,
       'lines',coalesce((SELECT jsonb_agg(jsonb_build_object(
         'lineId',l.id,'position',l.position,'description',l.description,'qty',l.qty::text,'unitUblCode',u.ubl_code,

@@ -1,9 +1,14 @@
 // W3-A4 (0735-0737): UBL export passes BR-CO-17 per rate on new 'rate' invoices and credit notes;
-// hard error on 'rate' documents drifting > 1 centime; warning header on legacy 'line' documents
-// drifting > 1 centime (still renders). Amounts are test values only.
+// exact 0-centime check on HT 'rate' invoices, ±1 centime on TTC 'rate' invoices and credit notes;
+// warning header on legacy 'line' documents drifting > 1 centime (still renders);
+// pre-0735 posted invoice UBL bytes identical before and after 0735-0737. Amounts are test values only.
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
+import { migrate } from '../../db/src/migrate.js';
 import type { Role } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, MIGRATIONS_DIR, type TestDb } from '../../db/src/testing.js';
 import { approveInvoiceText, postInvoice, seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import { checkVatRounding, EinvoiceError, invoiceToUbl, roundRateVat, type EinvoiceInput } from '../src/einvoice/index.js';
@@ -69,6 +74,7 @@ describe('W3-A4 UBL BR-CO-17 per-rate VAT', () => {
 
     const source = (await t.asUser(HT.as('ventes'), (q) => q<{ v: EinvoiceInput }>('SELECT app.invoice_ubl_source($1) AS v', [inv])))[0]!.v;
     expect(source.vatRounding).toBe('rate');
+    expect(source.pricesIncludeVat).toBe(false);
     for (const vt of source.vatTotals) {
       expect(vt.vatCentimes).toBe(roundRateVat(vt.htCentimes, vt.vatRateBp));
     }
@@ -91,6 +97,10 @@ describe('W3-A4 UBL BR-CO-17 per-rate VAT', () => {
     await approveInvoiceText(t, TTC, inv);
     await postInvoice(t, owner, inv);
 
+    const source = (await t.asUser(TTC.as('ventes'), (q) => q<{ v: EinvoiceInput }>('SELECT app.invoice_ubl_source($1) AS v', [inv])))[0]!.v;
+    expect(source.vatRounding).toBe('rate');
+    expect(source.pricesIncludeVat).toBe(true);
+
     const r = await ubl(TTC, inv);
     expect(r.statusCode).toBe(200);
     expect(r.headers['x-clearance-status']).toBe('VALIDATED_LOCAL');
@@ -99,25 +109,44 @@ describe('W3-A4 UBL BR-CO-17 per-rate VAT', () => {
     expect(subs).toEqual([['0.07', '0.02']]);
   });
 
-  it('renderer hard-rejects a rate-mode document whose VAT drifts > 1 centime from round(base x rate)', async () => {
+  it('renderer enforces EXACT 0-centime BR-CO-17 on HT rate-mode invoices, and ±1 centime on TTC invoices and credit notes', async () => {
     const owner = HT.as('owner');
     const inv = (await t.asUser(owner, (q) => q<{ v: string }>('SELECT app.create_invoice($1, $2::jsonb)::text AS v', [HT.p.customer, json([{ description: 'X', qty: 1, unit_price_centimes: 1002, vat_rate_bp: 2000 }])])))[0]!.v;
     await approveInvoiceText(t, HT, inv);
     await postInvoice(t, owner, inv);
     const source = (await t.asUser(HT.as('ventes'), (q) => q<{ v: EinvoiceInput }>('SELECT app.invoice_ubl_source($1) AS v', [inv])))[0]!.v;
-    // Construct a tampered rate-mode payload drifting by +2 centimes (still internally summing to header)
-    const bad: EinvoiceInput = {
-      ...source,
+    const shiftVat = (src: EinvoiceInput, delta: number, extra: Partial<EinvoiceInput> = {}): EinvoiceInput => ({
+      ...src,
+      ...extra,
+      vatCentimes: src.vatCentimes + delta,
+      ttcCentimes: src.ttcCentimes + delta,
+      lines: [{ ...src.lines[0]!, vatCentimes: src.lines[0]!.vatCentimes + delta, ttcCentimes: src.lines[0]!.ttcCentimes + delta }],
+      vatTotals: [{ ...src.vatTotals[0]!, vatCentimes: src.vatTotals[0]!.vatCentimes + delta }],
+    });
+
+    // HT 'rate' invoice off by even 1 centime (+1 or -1) is REFUSED (exact BR-CO-17)
+    expect(() => invoiceToUbl(shiftVat(source, 1, { vatRounding: 'rate', pricesIncludeVat: false }))).toThrow(EinvoiceError);
+    expect(() => invoiceToUbl(shiftVat(source, -1, { vatRounding: 'rate', pricesIncludeVat: false }))).toThrow(EinvoiceError);
+
+    // TTC 'rate' invoice off by 1 centime passes; off by 2 centimes is refused
+    expect(() => invoiceToUbl(shiftVat(source, 1, { vatRounding: 'rate', pricesIncludeVat: true }))).not.toThrow();
+    expect(() => invoiceToUbl(shiftVat(source, 2, { vatRounding: 'rate', pricesIncludeVat: true }))).toThrow(EinvoiceError);
+
+    // 'rate' credit note off by 1 centime passes; off by 2 centimes is refused
+    const cnBase: Partial<EinvoiceInput> = {
+      kind: 'credit_note',
       vatRounding: 'rate',
-      vatCentimes: source.vatCentimes + 2,
-      ttcCentimes: source.ttcCentimes + 2,
-      lines: [{ ...source.lines[0]!, vatCentimes: source.lines[0]!.vatCentimes + 2, ttcCentimes: source.lines[0]!.ttcCentimes + 2 }],
-      vatTotals: [{ ...source.vatTotals[0]!, vatCentimes: source.vatTotals[0]!.vatCentimes + 2 }],
+      pricesIncludeVat: false,
+      correctedInvoiceDisplayNumber: 'FA-2026-0001',
+      correctedInvoiceDate: '2026-11-27',
     };
-    expect(checkVatRounding(bad)).toHaveLength(1);
-    expect(() => invoiceToUbl(bad)).toThrow(EinvoiceError);
-    // Same payload on a legacy 'line' document still renders (does not throw)
-    expect(() => invoiceToUbl({ ...bad, vatRounding: 'line' })).not.toThrow();
+    expect(() => invoiceToUbl(shiftVat(source, 1, cnBase))).not.toThrow();
+    expect(() => invoiceToUbl(shiftVat(source, 2, cnBase))).toThrow(EinvoiceError);
+
+    // Legacy 'line' invoice drifting by +2 centimes still renders (does not throw)
+    const badLine = shiftVat(source, 2, { vatRounding: 'line', pricesIncludeVat: false });
+    expect(checkVatRounding(badLine)).toHaveLength(1);
+    expect(() => invoiceToUbl(badLine)).not.toThrow();
   });
 
   it('legacy line-mode posted invoice drifting by > 1 centime still renders 200 VALIDATED_LOCAL with X-Vat-Rounding-Warning', async () => {
@@ -153,12 +182,16 @@ describe('W3-A4 UBL BR-CO-17 per-rate VAT', () => {
     ))[0]!.v;
     await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn1]));
 
+    // Second partial credit note for line 2 alone: cumulative 2004 -> VAT 401 -> carries 201 (1 centime above round(1002 x 20%) = 200!)
     const cn2 = (await t.asUser(owner, (q) =>
-      q<{ v: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [
-        inv, json([{ invoice_line_id: ils[1]!.id, qty: 1 }, { invoice_line_id: ils[2]!.id, qty: 1 }]),
-      ]),
+      q<{ v: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json([{ invoice_line_id: ils[1]!.id, qty: 1 }])]),
     ))[0]!.v;
     await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn2]));
+
+    const cn3 = (await t.asUser(owner, (q) =>
+      q<{ v: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json([{ invoice_line_id: ils[2]!.id, qty: 1 }])]),
+    ))[0]!.v;
+    await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn3]));
 
     const r1 = await ubl(HT, cn1);
     expect(r1.statusCode).toBe(200);
@@ -166,10 +199,52 @@ describe('W3-A4 UBL BR-CO-17 per-rate VAT', () => {
     expect(r1.headers['x-vat-rounding-warning']).toBeUndefined();
     expect(blocks(r1.body, 'cac:TaxSubtotal').map((s) => [first(s, 'cbc:TaxableAmount'), first(s, 'cbc:TaxAmount')])).toEqual([['10.02', '2.00']]);
 
+    // cn2 is legitimately 1 centime off (2.01 vs round(10.02 x 20%) = 2.00) and MUST pass the credit-note ±1 centime tolerance
     const r2 = await ubl(HT, cn2);
     expect(r2.statusCode).toBe(200);
     expect(r2.headers['x-clearance-status']).toBe('VALIDATED_LOCAL');
     expect(r2.headers['x-vat-rounding-warning']).toBeUndefined();
-    expect(blocks(r2.body, 'cac:TaxSubtotal').map((s) => [first(s, 'cbc:TaxableAmount'), first(s, 'cbc:TaxAmount')])).toEqual([['20.04', '4.01']]);
+    expect(blocks(r2.body, 'cac:TaxSubtotal').map((s) => [first(s, 'cbc:TaxableAmount'), first(s, 'cbc:TaxAmount')])).toEqual([['10.02', '2.01']]);
+
+    const r3 = await ubl(HT, cn3);
+    expect(r3.statusCode).toBe(200);
+    expect(r3.headers['x-clearance-status']).toBe('VALIDATED_LOCAL');
+    expect(blocks(r3.body, 'cac:TaxSubtotal').map((s) => [first(s, 'cbc:TaxableAmount'), first(s, 'cbc:TaxAmount')])).toEqual([['10.02', '2.00']]);
   });
+
+  it('UBL XML bytes of an invoice posted BEFORE 0735 are byte-for-byte identical after applying 0735-0737', async () => {
+    const staged = mkdtempSync(join(tmpdir(), 'mosaid-w3a4-ubl-frozen-'));
+    const stage = (name: string) => copyFileSync(join(MIGRATIONS_DIR, name), join(staged, name));
+    let db2: TestDb | undefined;
+    try {
+      for (const name of readdirSync(MIGRATIONS_DIR)) {
+        if (/^\d{4}_.*\.sql$/.test(name) && name.slice(0, 4) < '0735') stage(name);
+      }
+      db2 = await createTestDb(staged);
+      const co = await seedInvoicing(db2, 'Atlas UBL Avant 0735');
+      const owner = co.as('owner');
+      await db2.asUser(owner, (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+      const three = [1, 2, 3].map((k) => ({ description: `Pre${k}`, qty: 1, unit_price_centimes: 1002, vat_rate_bp: 2000 }));
+      const inv = (await db2.asUser(owner, (q) => q<{ v: string }>('SELECT app.create_invoice($1, $2::jsonb)::text AS v', [co.p.customer, json(three)])))[0]!.v;
+      await approveInvoiceText(db2, co, inv);
+      await postInvoice(db2, owner, inv);
+
+      const srcBefore = (await db2.asUser(co.as('ventes'), (q) => q<{ v: EinvoiceInput }>('SELECT app.invoice_ubl_source($1) AS v', [inv])))[0]!.v;
+      const xmlBefore = invoiceToUbl(srcBefore);
+
+      stage('0735_vat_rounding_per_rate.sql');
+      stage('0736_post_invoice_per_rate.sql');
+      stage('0737_credit_note_per_rate.sql');
+      expect(await migrate(db2.db, staged)).toEqual(['0735', '0736', '0737']);
+
+      const srcAfter = (await db2.asUser(co.as('ventes'), (q) => q<{ v: EinvoiceInput }>('SELECT app.invoice_ubl_source($1) AS v', [inv])))[0]!.v;
+      expect(srcAfter.vatRounding).toBe('line');
+      expect(srcAfter.pricesIncludeVat).toBe(false);
+      const xmlAfter = invoiceToUbl(srcAfter);
+      expect(xmlAfter).toBe(xmlBefore);
+    } finally {
+      await db2?.db.close();
+      rmSync(staged, { recursive: true, force: true });
+    }
+  }, 180000);
 });

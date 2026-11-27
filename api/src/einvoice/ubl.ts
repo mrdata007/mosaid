@@ -476,10 +476,11 @@ export function roundRateVat(htCentimes: number, vatRateBp: number): number {
 
 /**
  * 0735 (EN 16931 BR-CO-17): checks each VAT rate's stored subtotal against round(TaxableAmount x rate).
- * Returns rates whose |TaxAmount - expected| exceeds 1 centime (hard error for vatRounding === 'rate';
- * warning header on /ubl for legacy 'line' documents).
+ * Returns rates whose |TaxAmount - expected| exceeds `maxDiffCentimes`:
+ *   - 0 centimes (exact) for HT-mode 'rate' invoices;
+ *   - 1 centime for TTC-mode 'rate' documents, 'rate' credit notes, and legacy 'line' warnings.
  */
-export function checkVatRounding(input: Pick<EinvoiceInput, 'vatTotals'>): VatRoundingWarning[] {
+export function checkVatRounding(input: Pick<EinvoiceInput, 'vatTotals'>, maxDiffCentimes = 1): VatRoundingWarning[] {
   const byRate = new Map<number, { ht: number; vat: number }>();
   for (const vt of input.vatTotals) {
     const cur = byRate.get(vt.vatRateBp) ?? { ht: 0, vat: 0 };
@@ -491,7 +492,7 @@ export function checkVatRounding(input: Pick<EinvoiceInput, 'vatTotals'>): VatRo
   for (const [vatRateBp, { ht, vat }] of [...byRate.entries()].sort((a, b) => a[0] - b[0])) {
     const expected = roundRateVat(ht, vatRateBp);
     const diff = vat - expected;
-    if (Math.abs(diff) > 1) {
+    if (Math.abs(diff) > maxDiffCentimes) {
       warnings.push({
         vatRateBp,
         taxableCentimes: ht,
@@ -688,10 +689,18 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     throw new EinvoiceError('einvoice_invalid_input', 'VAT taxable amounts do not match the net line bases per rate');
   }
 
-  // 0735 (BR-CO-17): 'rate' documents must stay within 1 centime of round(TaxableAmount x rate) per rate
-  // (0 centimes in HT mode; at most 1 centime in TTC mode / cumulative partial credit notes).
-  if (input.vatRounding === 'rate' && checkVatRounding(input).length > 0) {
-    throw new EinvoiceError('einvoice_invalid_input', 'VAT subtotal differs by more than 1 centime from per-rate rounding (BR-CO-17)');
+  // 0735 (BR-CO-17): HT-mode 'rate' invoices must match round(TaxableAmount x rate) exactly (0 centime);
+  // TTC-mode 'rate' documents and 'rate' credit notes allow at most 1 centime.
+  if (input.vatRounding === 'rate') {
+    const maxDiff = input.kind === 'invoice' && !input.pricesIncludeVat ? 0 : 1;
+    if (checkVatRounding(input, maxDiff).length > 0) {
+      throw new EinvoiceError(
+        'einvoice_invalid_input',
+        maxDiff === 0
+          ? 'VAT subtotal does not match exact per-rate rounding (BR-CO-17)'
+          : 'VAT subtotal differs by more than 1 centime from per-rate rounding (BR-CO-17)',
+      );
+    }
   }
 
   const currency =

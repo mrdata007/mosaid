@@ -52,7 +52,6 @@ CREATE FUNCTION app._credit_note_vat_allocate(
     v_old_ttc bigint[];
     v_n integer;
     v_k integer;
-    v_moved boolean;
     v_new_ht bigint;
     v_new_ttc bigint;
   BEGIN
@@ -119,22 +118,21 @@ CREATE FUNCTION app._credit_note_vat_allocate(
       IF v_diff <> 0 THEN
         v_step := CASE WHEN v_diff > 0 THEN 1 ELSE -1 END;
         v_rem := abs(v_diff);
-        WHILE v_rem > 0 LOOP
-          v_moved := false;
-          FOR v_k IN 1 .. v_n LOOP
-            EXIT WHEN v_rem = 0;
-            IF v_step < 0 AND v_vats[v_k] <= 0 THEN
-              CONTINUE;
-            END IF;
-            IF v_step > 0 AND p_include_vat AND v_prim[v_k] - v_vats[v_k] <= 0 THEN
-              CONTINUE;
-            END IF;
-            v_vats[v_k] := v_vats[v_k] + v_step;
-            v_rem := v_rem - 1;
-            v_moved := true;
-          END LOOP;
-          EXIT WHEN NOT v_moved;
+        -- Single pass: move at most 1 centime per line; never silently drop unplaced centimes.
+        FOR v_k IN 1 .. v_n LOOP
+          EXIT WHEN v_rem = 0;
+          IF v_step < 0 AND v_vats[v_k] <= 0 THEN
+            CONTINUE;
+          END IF;
+          IF v_step > 0 AND p_include_vat AND v_prim[v_k] - v_vats[v_k] <= 0 THEN
+            CONTINUE;
+          END IF;
+          v_vats[v_k] := v_vats[v_k] + v_step;
+          v_rem := v_rem - 1;
         END LOOP;
+        IF v_rem > 0 THEN
+          RAISE EXCEPTION 'totals_mismatch';
+        END IF;
       END IF;
 
       FOR v_k IN 1 .. v_n LOOP

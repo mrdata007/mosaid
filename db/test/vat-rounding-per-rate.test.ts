@@ -317,4 +317,136 @@ describe('0737 credit notes on rate-mode invoices (partial, full, TTC, cancel re
     const vatLine = lines.find((x) => x.base !== null);
     expect(vatLine).toEqual({ dr: '0', cr: '601', rate: 2000, base: '3006' });
   });
+
+  it('draft credit notes posted out of creation order (C, then A, then B) keep exact sums in HT and TTC', async () => {
+    // HT: 3 x 10,02 at 20 % -> (3006, 601, 3607)
+    const ownerHt = htCo.as('owner');
+    const invHt = await val<string>(ownerHt, 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [htCo.p.customer, json([line1002('A'), line1002('B'), line1002('C')])]);
+    await approveInvoiceText(t, htCo, invHt);
+    await postInvoice(t, ownerHt, invHt);
+    const ilsHt = await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [invHt]));
+
+    const aHt = await credit(htCo, invHt, [{ invoice_line_id: ilsHt[0]!.id, qty: 1 }]);
+    const bHt = await credit(htCo, invHt, [{ invoice_line_id: ilsHt[1]!.id, qty: 1 }]);
+    const cHt = await credit(htCo, invHt, [{ invoice_line_id: ilsHt[2]!.id, qty: 1 }]);
+    expect(await header('invoices', aHt)).toEqual([1002, 200, 1202]);
+    expect(await header('invoices', bHt)).toEqual([1002, 201, 1203]);
+    expect(await header('invoices', cHt)).toEqual([1002, 200, 1202]);
+
+    // Post out of creation order: C, then A, then B
+    await postCn(htCo, cHt);
+    await postCn(htCo, aHt);
+    await postCn(htCo, bHt);
+    expect(await header('invoices', aHt)).toEqual([1002, 200, 1202]);
+    expect(await header('invoices', bHt)).toEqual([1002, 201, 1203]);
+    expect(await header('invoices', cHt)).toEqual([1002, 200, 1202]);
+
+    // TTC: 3 x 0,03 at 20 % -> (7, 2, 9)
+    const ownerTtc = ttcCo.as('owner');
+    const invTtc = await val<string>(ownerTtc, 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [
+      ttcCo.p.customer, json([1, 2, 3].map((k) => ({ description: `T${k}`, qty: 1, unit_price_centimes: 3, vat_rate_bp: 2000 }))),
+    ]);
+    await approveInvoiceText(t, ttcCo, invTtc);
+    await postInvoice(t, ownerTtc, invTtc);
+    const ilsTtc = await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [invTtc]));
+
+    const aTtc = await credit(ttcCo, invTtc, [{ invoice_line_id: ilsTtc[0]!.id, qty: 1 }]);
+    const bTtc = await credit(ttcCo, invTtc, [{ invoice_line_id: ilsTtc[1]!.id, qty: 1 }]);
+    const cTtc = await credit(ttcCo, invTtc, [{ invoice_line_id: ilsTtc[2]!.id, qty: 1 }]);
+    // Post out of creation order: C, then A, then B
+    await postCn(ttcCo, cTtc);
+    await postCn(ttcCo, aTtc);
+    await postCn(ttcCo, bTtc);
+    const tot = [aTtc, bTtc, cTtc];
+    const sumTtc: Amounts = [0, 0, 0];
+    for (const id of tot) {
+      const h = await header('invoices', id);
+      sumTtc[0] += h[0]; sumTtc[1] += h[1]; sumTtc[2] += h[2];
+    }
+    expect(sumTtc).toEqual([7, 2, 9]);
+  });
+
+  it('mixed-rate and discounted TTC credit notes (partial then remaining) net to zero at every rate', async () => {
+    const owner = ttcCo.as('owner');
+    const discLine = (qty: number, list: number, bp: number, rate: number) => ({
+      item_id: ttcCo.chair,
+      qty,
+      unit_price_centimes: Math.round((list * (10000 - bp)) / 10000),
+      list_price_centimes: list,
+      discount_bp: bp,
+      price_source: 'manual',
+      vat_rate_bp: rate,
+    });
+    const orderLines = [
+      discLine(4, 420, 600, 2000), // TTC round(4 x 420 x 0.94) = 1579
+      discLine(4, 420, 600, 2000), // TTC 1579 -> S=3158, VAT round(3158x2000/12000)=526, HT=2632
+      discLine(3, 510, 500, 1000), // TTC round(3 x 510 x 0.95) = 1454
+      discLine(3, 510, 500, 1000), // TTC 1454 -> S=2908, VAT round(2908x1000/11000)=264, HT=2644
+      discLine(2, 500, 1000, 0),   // TTC 900, VAT 0, HT 900
+    ];
+    const order = await val<string>(owner, 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [ttcCo.p.customer, json(orderLines)]);
+    const ols = await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1 ORDER BY position', [order]));
+    const inv = await val<string>(owner, 'SELECT app.create_invoice($1, $2::jsonb, NULL, NULL, $3)::text AS v', [
+      ttcCo.p.customer,
+      json(orderLines.map((l, idx) => ({ item_id: l.item_id, qty: l.qty, unit_price_centimes: l.unit_price_centimes, vat_rate_bp: l.vat_rate_bp, sales_order_line_id: ols[idx]!.id }))),
+      order,
+    ]);
+    const zeroLine = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0', [inv])))[0]!.id;
+    await t.asUser(owner, (q) => q('SELECT app.update_invoice_draft($1, NULL, NULL, $2::jsonb)', [inv, json([{ line_id: zeroLine, article: '92', reference: 'Export TTC' }])]));
+    await approveInvoiceText(t, ttcCo, inv);
+    await postInvoice(t, owner, inv);
+
+    const invByRate = await t.asAdmin((q) =>
+      q<{ r: number; ht: string; vat: string; ttc: string }>(
+        'SELECT vat_rate_bp AS r, sum(ht_centimes)::text AS ht, sum(vat_centimes)::text AS vat, sum(ttc_centimes)::text AS ttc FROM invoice_lines WHERE invoice_id = $1 GROUP BY vat_rate_bp ORDER BY vat_rate_bp',
+        [inv],
+      ),
+    );
+    expect(invByRate).toEqual([
+      { r: 0, ht: '900', vat: '0', ttc: '900' },
+      { r: 1000, ht: '2644', vat: '264', ttc: '2908' },
+      { r: 2000, ht: '2632', vat: '526', ttc: '3158' },
+    ]);
+
+    const ils = await t.asAdmin((q) => q<{ id: string; qty: string }>('SELECT id::text, qty::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [inv]));
+    // Partial credit note 1: qty 1 of each line
+    const cn1 = await credit(ttcCo, inv, ils.map((x) => ({ invoice_line_id: x.id, qty: 1 })));
+    await postCn(ttcCo, cn1);
+    // Remaining credit note 2: remaining qty of each line
+    const cn2 = await credit(ttcCo, inv, ils.map((x) => ({ invoice_line_id: x.id, qty: Number(x.qty) - 1 })));
+    await postCn(ttcCo, cn2);
+
+    const creditedByRate = await t.asAdmin((q) =>
+      q<{ r: number; ht: string; vat: string; ttc: string }>(
+        `SELECT l.vat_rate_bp AS r, sum(l.ht_centimes)::text AS ht, sum(l.vat_centimes)::text AS vat, sum(l.ttc_centimes)::text AS ttc
+           FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+          WHERE i.corrects_invoice_id = $1 AND i.kind = 'credit_note' AND i.status = 'posted'
+          GROUP BY l.vat_rate_bp ORDER BY l.vat_rate_bp`,
+        [inv],
+      ),
+    );
+    expect(creditedByRate).toEqual(invByRate);
+  });
+
+  it('app._credit_note_vat_allocate raises totals_mismatch instead of moving > 1 centime per line or dropping centimes', async () => {
+    const owner = htCo.as('owner');
+    const inv = await val<string>(owner, 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [htCo.p.customer, json([line1002('A'), line1002('B')])]);
+    await approveInvoiceText(t, htCo, inv);
+    await postInvoice(t, owner, inv);
+    const ils = await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [inv]));
+
+    // Create two draft credit notes: cn1 (line 1) and cn2 (line 2).
+    const cn1 = await credit(htCo, inv, [{ invoice_line_id: ils[0]!.id, qty: 1 }]);
+    const cn2 = await credit(htCo, inv, [{ invoice_line_id: ils[1]!.id, qty: 1 }]);
+
+    // Tamper cn1's VAT to 203 (leaving only inv_vat 401 - 203 = 198 for cn2's single line whose init_vat is 200 -> capped diff = -2 on 1 line!).
+    // Single pass can move cn2's 1 line by at most 1 centime (200 -> 199), leaving 1 centime unplaced -> must raise totals_mismatch.
+    await t.asAdmin(async (q) => {
+      await q('UPDATE invoice_lines SET vat_centimes = 203, ttc_centimes = 1205 WHERE invoice_id = $1', [cn1]);
+      await q('UPDATE invoices SET vat_centimes = 203, ttc_centimes = 1205 WHERE id = $1', [cn1]);
+    });
+    await expect(
+      t.asAdmin((q) => q('SELECT app._credit_note_vat_allocate($1, $2, $3, false, NULL, NULL)', [htCo.co.companyId, cn2, inv])),
+    ).rejects.toThrow('totals_mismatch');
+  });
 });
