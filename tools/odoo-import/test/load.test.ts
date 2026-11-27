@@ -153,7 +153,7 @@ describe('load as the owner (CLI, one transaction per file)', () => {
     });
   });
 
-  it('partners carry name, ICE, IF, address, phone, company flag; each opens a Checker check', async () => {
+  it('partners carry name, ICE, IF, address, phone, company flag; each is created already approved (owner import)', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ name: string; ice: string | null; legal_name: string | null; address: string | null; city: string | null; phone: string | null; is_company: boolean; photo_path: string }>(
         `SELECT name, ice, legal_name, address, city, phone, is_company, photo_path FROM customers WHERE company_id = $1 ORDER BY name`,
@@ -174,10 +174,15 @@ describe('load as the owner (CLI, one transaction per file)', () => {
     expect(rows.find((r) => r.name === 'Gamma Démo SARLAU')?.ice).toBeNull();
     const sup = await t.asAdmin((q) => q<{ tax_id: string | null }>(`SELECT tax_id FROM suppliers WHERE company_id = $1 AND name = 'Transport Démo'`, [A.companyId]));
     expect(sup[0]?.tax_id).toBe('7654321');
+    // Migration 0582: contacts a company OWNER imports from Odoo are approved on creation (the owner is
+    // the one who checks). A non-owner cannot load at all (not_owner above), so nothing stays waiting.
     const checks = await t.asAdmin((q) =>
-      q<{ n: string }>(`SELECT count(*)::text AS n FROM text_checks WHERE company_id = $1 AND subject_type IN ('customer', 'supplier') AND status = 'waiting'`, [A.companyId]),
+      q<{ status: string; n: string }>(
+        `SELECT status, count(*)::text AS n FROM text_checks WHERE company_id = $1 AND subject_type IN ('customer', 'supplier') GROUP BY status`,
+        [A.companyId],
+      ),
     );
-    expect(Number(checks[0]?.n)).toBe(10);
+    expect(Object.fromEntries(checks.map((c) => [c.status, Number(c.n)]))).toEqual({ approved: 10 });
   });
 
   it('open items: Odoo number as reference, Odoo dates, right partner; supplier own ref kept', async () => {
