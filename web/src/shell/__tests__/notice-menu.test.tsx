@@ -70,6 +70,7 @@ describe('noticeText (0193)', () => {
   it('the four new kinds in plain French, the old ones unchanged', () => {
     expect(n('account_activated')).toBe("Karim Exemple a activé son compte (fiche d'accès)");
     expect(n('new_browser')).toBe('Nouveau navigateur pour Karim Exemple (mot de passe et code PIN)');
+    expect(n('pin_setup_resumed')).toBe('Karim Exemple a repris sa première connexion sur un nouveau navigateur (mot de passe, code PIN à choisir)');
     expect(n('password_locked', 15)).toBe('Karim Exemple est bloqué 15 minutes (5 mots de passe faux)');
     expect(n('password_locked', 1)).toBe('Karim Exemple est bloqué 1 minute (5 mots de passe faux)');
     expect(n('password_locked')).toBe("Karim Exemple est bloqué jusqu'au déblocage (mots de passe faux)");

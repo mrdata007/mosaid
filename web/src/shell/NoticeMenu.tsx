@@ -33,6 +33,8 @@ export function noticeText(t: TFunction<'shell'>, n: Pick<Notice, 'kind' | 'subj
       return t('notices.activated', { name });
     case 'new_browser':
       return t('notices.newBrowser', { name });
+    case 'pin_setup_resumed':
+      return t('notices.pinSetupResumed', { name });
     case 'password_changed':
       return t('notices.passwordChanged', { name });
     case 'email_cleared':

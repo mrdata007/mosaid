@@ -148,10 +148,11 @@ export const TemporaryPassword = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-
 
 /** POST /v1/web/password/login — 401 invalid_login for any refusal (unknown, wrong, locked, used, expired). */
 export const WebPasswordLoginBody = z.strictObject({ login: LoginIdentifier, password: PasswordInput });
-export const WebPasswordLoginAnswer = z.strictObject({ next: z.enum(['setup', 'pin']) });
+// 'setup_pin' (0691, GA-02): a first activation resumed after a lost browser; this browser may only choose the PIN.
+export const WebPasswordLoginAnswer = z.strictObject({ next: z.enum(['setup', 'pin', 'setup_pin']) });
 /** POST /v1/web/setup — from the browser the sheet made (device cookie). */
 export const WebSetupBody = z.strictObject({ email: SetupEmail, password: PasswordInput });
-export const WebPreparedLoginAnswer = z.strictObject({ next: z.enum(['prepare', 'setup', 'pin']) });
+export const WebPreparedLoginAnswer = z.strictObject({ next: z.enum(['prepare', 'setup', 'pin', 'setup_pin']) });
 export const WebActivateBody = WebPasswordLoginBody.extend({ setup: WebSetupBody });
 export const WebSetupAnswer = z.strictObject({ needsPin: z.boolean() });
 export const WeakPasswordAnswer = z.strictObject({ code: z.literal('weak_password'), reason: PasswordProblem });

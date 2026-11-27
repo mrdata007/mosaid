@@ -75,8 +75,11 @@ export interface AuthApi {
   /** 0156 signed-in owner: a code to his new recovery e-mail, then the code typed back (verifies it). */
   emailCheckStart(): Promise<void>;
   emailCheckFinish(code: string): Promise<void>;
-  /** 0193: identifier + password -> this browser becomes the person's device; then 'setup' (access sheet) or 'pin'. */
-  passwordLogin(login: string, password: string): Promise<{ next: 'prepare' | 'setup' | 'pin' }>;
+  /**
+   * 0193: identifier + password -> this browser becomes the person's device; then 'setup' (access sheet) or 'pin'.
+   * 0691 'setup_pin': a first activation resumed after a lost browser (password saved, no PIN yet): choose the PIN.
+   */
+  passwordLogin(login: string, password: string): Promise<{ next: 'prepare' | 'setup' | 'pin' | 'setup_pin' }>;
   activate(login: string, temporary: string, email: string, password: string): Promise<{ needsPin: boolean }>;
   /** 0193 first connection (browser of an access sheet): e-mail + own password. WeakPasswordFailure on a refused password. */
   setup(email: string, password: string): Promise<{ needsPin: boolean }>;
