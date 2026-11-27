@@ -58,11 +58,19 @@ export interface OverLine {
   over: string;
 }
 
-/** The lines of a receipt that go beyond what is still open on their order line (receipts.get overQtyBase > 0). */
+/**
+ * The order lines of a receipt that go beyond what is still open (receipts.get overQtyBase > 0, per order line: the
+ * server's sum, two lots of 40 on 60 = one row "+20"), named by their first line.
+ */
 export function overLinesOf(r: Pick<Receipt, 'lines'>): OverLine[] {
-  return r.lines
-    .filter((l) => l.overQtyBase !== null && Number(l.overQtyBase) > 0)
-    .map((l) => ({ n: l.position, name: l.itemName || l.description || '', ordered: l.orderedQtyBase ?? null, received: l.receivedQtyBase ?? null, qty: l.qtyBase ?? null, over: l.overQtyBase! }));
+  const seen = new Set<string>();
+  const out: OverLine[] = [];
+  for (const l of r.lines) {
+    if (l.poLineId === null || l.overQtyBase === null || !(Number(l.overQtyBase) > 0) || seen.has(l.poLineId)) continue;
+    seen.add(l.poLineId);
+    out.push({ n: l.position, name: l.itemName || l.description || '', ordered: l.orderedQtyBase ?? null, received: l.receivedQtyBase ?? null, qty: l.orderLineQtyBase ?? null, over: l.overQtyBase });
+  }
+  return out;
 }
 
 /** The sentence of one over line. */

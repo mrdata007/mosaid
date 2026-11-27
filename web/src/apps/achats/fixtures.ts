@@ -224,15 +224,17 @@ export function achatsServer(opts: AchatsOptions = {}) {
         l.overQtyBase = dec(Math.max(0, got - Number(l.orderedQtyBase)));
       }
       // receipts.get per line (app.receipt_over_qty, 0053; 0732 question figures): posted receipts of the order line, this one left out
+      // per ORDER LINE (0732 review S1): all this receipt's lines on it, the same figures on each of them
       for (const r of mine) {
         for (const x of r.lines) {
           const ol = p.lines.find((l) => l.poLineId === x.poLineId);
           if (!ol) continue;
           const others = mine.filter((o) => o.status === 'posted' && o.id !== r.id).flatMap((o) => o.lines).filter((y) => y.poLineId === x.poLineId).reduce((a, y) => a + Number(y.qty ?? 0), 0);
-          x.qtyBase = dec(Number(x.qty ?? 0));
+          const here = r.lines.filter((y) => y.poLineId === x.poLineId).reduce((a, y) => a + Number(y.qty ?? 0), 0);
+          x.orderLineQtyBase = dec(here);
           x.orderedQtyBase = ol.orderedQtyBase;
           x.receivedQtyBase = dec(others);
-          x.overQtyBase = dec(Math.max(0, others + Number(x.qty ?? 0) - Number(ol.orderedQtyBase)));
+          x.overQtyBase = dec(Math.max(0, others + here - Number(ol.orderedQtyBase)));
         }
       }
       const rec = p.lines.map((l) => Number(l.receivedQty));
@@ -498,7 +500,11 @@ export function achatsServer(opts: AchatsOptions = {}) {
       rows.sort((a, b) => ((a.receiptDate ?? '') < (b.receiptDate ?? '') ? 1 : -1));
       return { rows: rows.slice(q.offset, q.offset + q.limit).map(receiptRow), total: rows.length, groups: [], totals: null };
     }),
-    fixture(receiptsGet, (i) => receipts.get(i.receiptId) ?? null),
+    fixture(receiptsGet, (i) => {
+      // the figures of the question are read fresh, as the database computes them at each read
+      refresh();
+      return receipts.get(i.receiptId) ?? null;
+    }),
     {
       op: receiptsDraft,
       answer: (raw) => {

@@ -142,6 +142,14 @@ describe('0732 over-receipt needs a yes', () => {
       { item_id: c.cat.wood, unit_id: c.cat.piece, qty: 6, po_line_id: line },
     ]);
     await expect(post(c, crypto.randomUUID(), r, false)).rejects.toThrow('over_receipt_unconfirmed');
+    // the question's figures: one row per order line (receipts.get reads the same sum)
+    const rows = await t.asUser(c.as('admin'), (q) =>
+      q<{ ordered: string; received: string; here: string; over: string }>(
+        'SELECT ordered_qty_base::text AS ordered, received_qty_base::text AS received, receipt_qty_base::text AS here, over_qty_base::text AS over FROM app.receipt_po_lines($1)',
+        [r],
+      ),
+    );
+    expect(rows).toEqual([{ ordered: '10.000', received: '0.000', here: '12.000', over: '2.000' }]);
 
     const free = await val<string>(c.as('admin'), `SELECT app.draft_receipt($1, $2, NULL, NULL, $3::jsonb, NULL)::text AS v`, [
       crypto.randomUUID(),
@@ -155,6 +163,48 @@ describe('0732 over-receipt needs a yes', () => {
     // the other draft of the order (12, never posted) does not count: 10 on 10 open needs no yes
     const mixed = await draft(c, po, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 10, po_line_id: line }]);
     expect(await post(c, crypto.randomUUID(), mixed, false)).toBeGreaterThan(0);
+  });
+
+  it('S1: 60 ordered received as two lots of 40: refused without the yes; the note says +20 once (per order line)', async () => {
+    const c = await fresh();
+    const { po, line } = await order(c, c.cat.wood, c.cat.piece, 60);
+    const r = await draft(c, po, [
+      { item_id: c.cat.wood, unit_id: c.cat.piece, qty: 40, po_line_id: line },
+      { item_id: c.cat.wood, unit_id: c.cat.piece, qty: 40, po_line_id: line },
+    ]);
+    await expect(post(c, crypto.randomUUID(), r, false)).rejects.toThrow('over_receipt_unconfirmed');
+    await post(c, crypto.randomUUID(), r, true);
+    expect(await notes(r)).toEqual(['Reçu au-delà de la commande : WOOD +20 (commandé 60)']);
+    expect(await stock(c.cat.wood)).toBe('80.000');
+  });
+
+  it('S2: the base quantity is computed at posting, not read from the draft (50 cartons typed before carton = 20 existed)', async () => {
+    const c = await fresh();
+    const { po, line } = await order(c, c.cat.wood, c.cat.piece, 60);
+    // WOOD has no box conversion yet: the draft keeps unit and quantity, qty_base NULL
+    const r = await draft(c, po, [{ item_id: c.cat.wood, unit_id: c.cat.box, qty: 50, po_line_id: line }]);
+    const kept = await t.asAdmin((q) => q<{ b: string | null }>('SELECT qty_base::text AS b FROM receipt_lines WHERE receipt_id = $1', [r]));
+    expect(kept).toEqual([{ b: null }]);
+    // the read does not fail on a line it cannot convert
+    const before = await t.asUser(c.as('admin'), (q) => q<{ here: string; over: string }>('SELECT receipt_qty_base::text AS here, over_qty_base::text AS over FROM app.receipt_po_lines($1)', [r]));
+    expect(before).toEqual([{ here: '0.000', over: '0.000' }]);
+    await t.asAdmin((q) => q('INSERT INTO item_unit_conversions (company_id, item_id, unit_id, factor_to_base) VALUES ($1, $2, $3, 20)', [c.co.companyId, c.cat.wood, c.cat.box]));
+    // 50 x 20 = 1000 on 60 ordered: refused without the yes (qty_base is still NULL on the draft)
+    await expect(post(c, crypto.randomUUID(), r, false)).rejects.toThrow('over_receipt_unconfirmed');
+    expect(await state(r)).toEqual({ status: 'draft', number: null });
+    await post(c, crypto.randomUUID(), r, true);
+    expect(await stock(c.cat.wood)).toBe('1000.000');
+    expect(await notes(r)).toEqual(['Reçu au-delà de la commande : WOOD +940 (commandé 60)']);
+  });
+
+  it('S3: a second post of the same draft (another event) answers already_decided and moves nothing more', async () => {
+    const c = await fresh();
+    const { po, line } = await order(c, c.cat.wood, c.cat.piece, 10);
+    const r = await draft(c, po, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 10, po_line_id: line }]);
+    await post(c, crypto.randomUUID(), r, false);
+    await expect(post(c, crypto.randomUUID(), r, true)).rejects.toThrow('already_decided');
+    await expect(post(c, crypto.randomUUID(), r, false)).rejects.toThrow('already_decided');
+    expect(await stock(c.cat.wood)).toBe('10.000');
   });
 
   it('a line in another unit is compared in base units (1 box = 100 pieces)', async () => {

@@ -351,14 +351,17 @@ export const receiptsGet = defineOp({
         /** W2-C: the item's name and whether it is lot-tracked (lot + expiry asked on the line); absent on older answers. */
         itemName: z.string().nullable().optional(),
         tracksBatches: z.boolean().optional(),
-        /** Quantity over what is still open on the order line (app.receipt_over_qty, 0053): 0 when not over, null without an order line. */
+        /**
+         * 0732 (GA-03): quantity over what is still open on the line's ORDER LINE (app.receipt_po_lines: all this receipt's
+         * lines on that order line + other posted receipts - ordered, base units; the sum receipts.post checks): 0 when not
+         * over, null without an order line. The same value on each line of one order line.
+         */
         overQtyBase: Decimal.nullable(),
         /**
-         * 0732 (GA-03): what the over-receipt question names: this line in base units, its order line's ordered quantity and
-         * what posted receipts of that order line already brought (this receipt left out); null without an order line.
-         * Absent on older answers.
+         * 0732: what the over-receipt question names, per order line: this receipt's quantity on it (all its lines), the
+         * ordered quantity and what other posted receipts already brought; null without an order line. Absent on older answers.
          */
-        qtyBase: Decimal.nullable().optional(),
+        orderLineQtyBase: Decimal.nullable().optional(),
         orderedQtyBase: Decimal.nullable().optional(),
         receivedQtyBase: Decimal.nullable().optional(),
         /** Other draft receipts on the same order line (not counted in overQtyBase until posted). */

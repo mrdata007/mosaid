@@ -92,6 +92,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const [refusal, setRefusal] = useState<ErrorDialog<unknown> | null>(null);
   // the refusal itself, for a dialog whose detail names what the refusal carries (e.g. 0732 over-receipt lines)
   const [refusalError, setRefusalError] = useState<unknown>(null);
+  const closeRefusal = () => {
+    setRefusal(null);
+    setRefusalError(null);
+  };
   // V9: the "Envoyer par email" composer, as a preview (nothing is ever sent)
   const [emailing, setEmailing] = useState(false);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
@@ -516,10 +520,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       {refusal && (
         <Dialog
           title={label(refusal.titleKey)}
-          onClose={() => setRefusal(null)}
+          onClose={closeRefusal}
           buttons={[
             // 0732: closePrimary puts the close button ("Corriger") first, as the default; the follow-up then comes second
-            ...(refusal.closePrimary && refusal.follow ? [{ label: refusal.closeKey ? label(refusal.closeKey) : t('dialog.close'), primary: true, onClick: () => setRefusal(null) }] : []),
+            ...(refusal.closePrimary && refusal.follow ? [{ label: refusal.closeKey ? label(refusal.closeKey) : t('dialog.close'), primary: true, onClick: () => closeRefusal() }] : []),
             ...(refusal.follow
               ? [
                   {
@@ -527,13 +531,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                     primary: !refusal.closePrimary,
                     onClick: () => {
                       const next = refusal.follow!;
-                      setRefusal(null);
+                      closeRefusal();
                       press(next);
                     },
                   },
                 ]
               : []),
-            ...(refusal.closePrimary && refusal.follow ? [] : [{ label: refusal.closeKey ? label(refusal.closeKey) : t('dialog.close'), primary: !refusal.follow, onClick: () => setRefusal(null) }]),
+            ...(refusal.closePrimary && refusal.follow ? [] : [{ label: refusal.closeKey ? label(refusal.closeKey) : t('dialog.close'), primary: !refusal.follow, onClick: () => closeRefusal() }]),
           ]}
         >
           <p className="o-dialog__text">{label(refusal.bodyKey)}</p>
@@ -668,4 +672,3 @@ function HeaderCheck({ def, draft, rec, editable, onChange }: { def: FieldDef<un
     </label>
   );
 }
-

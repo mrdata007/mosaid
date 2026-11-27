@@ -436,7 +436,7 @@ describe('screens', () => {
     const { user, calls, achats } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000005');
     // receipt 5 (draft) of the order with 10 ordered, 4 already received: 20 now = 14 beyond the order
     const r = achats.receipts.get('00000000-0000-4000-8032-000000000005')!;
-    r.lines[0] = { ...r.lines[0]!, qty: '20.000', qtyBase: '20.000', orderedQtyBase: '10.000', receivedQtyBase: '4.000', overQtyBase: '14.000', itemName: 'Lampe' };
+    r.lines[0] = { ...r.lines[0]!, qty: '20.000', orderLineQtyBase: '20.000', orderedQtyBase: '10.000', receivedQtyBase: '4.000', overQtyBase: '14.000', itemName: 'Lampe' };
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
     const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
     expect(within(ask).getByText('ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 20 (+14)')).toBeInTheDocument();
@@ -448,6 +448,24 @@ describe('screens', () => {
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
     expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: true });
     await waitFor(() => expect(r.status).toBe('posted'));
+  });
+
+  it('0732 review S1: two lots on one order line (each fits, together they do not) ask one row "+2" before sending', async () => {
+    const { user, calls, achats } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000005');
+    // receipt 5 (draft): order line 1 has 10 ordered and 4 already received; two lots of 4 on it = 12 = +2
+    const r = achats.receipts.get('00000000-0000-4000-8032-000000000005')!;
+    const first = r.lines[0]!;
+    r.lines = [
+      { ...first, position: 1, qty: '4.000', batchNumber: null, itemName: 'Lampe' },
+      { ...first, position: 2, qty: '4.000', batchNumber: null, itemName: 'Lampe' },
+    ];
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    expect(within(ask).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 8 (+2)']);
+    expect(calls(receiptsPost.name)).toHaveLength(0);
+    await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: true });
   });
 
   it('0732: the fixture refuses an over-receipt without the yes, as the database does', async () => {

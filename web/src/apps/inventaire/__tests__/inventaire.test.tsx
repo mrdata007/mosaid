@@ -817,7 +817,7 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
 
   it('0732 GA-03: Valider on a receipt beyond its order asks first; Corriger posts nothing; Recevoir quand même posts with confirmOver', async () => {
     const draft = demoReceipts().find((r) => r.id === INV_RECEIPTS.draft)!;
-    const over = { ...draft, lines: draft.lines.map((l, i) => (i === 0 ? { ...l, itemName: 'Carreau 60x60 gris', poLineId: '00000000-0000-4000-8000-00000000c0a1', qtyBase: '80.000', orderedQtyBase: '60.000', receivedQtyBase: '0.000', overQtyBase: '20.000' } : l)) };
+    const over = { ...draft, lines: draft.lines.map((l, i) => (i === 0 ? { ...l, itemName: 'Carreau 60x60 gris', poLineId: '00000000-0000-4000-8000-00000000c0a1', orderLineQtyBase: '80.000', orderedQtyBase: '60.000', receivedQtyBase: '0.000', overQtyBase: '20.000' } : l)) };
     const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { overrides: [fixture(receiptsGet, over)] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
     const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });

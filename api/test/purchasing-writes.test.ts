@@ -296,9 +296,9 @@ describe('0732 GA-03: an over-receipt needs the yes (receipts.post confirmOver)'
     const line = (await remaining())[0]!.poLineId;
     expect((await remaining())[0]).toMatchObject({ orderedQtyBase: '60.000', receivedQtyBase: '0.000', remainingQtyBase: '60.000', overQtyBase: '0.000' });
     const id = (await op('receipts.draft', own, { clientEventId: randomUUID(), purchaseOrderId: po, lines: [{ itemId: C.cat.wood, qty: 999, poLineId: line }] })).body.data!.id as string;
-    type G = { lines: { qtyBase: string; orderedQtyBase: string | null; receivedQtyBase: string | null; overQtyBase: string | null }[] };
+    type G = { lines: { orderLineQtyBase: string; orderedQtyBase: string | null; receivedQtyBase: string | null; overQtyBase: string | null }[] };
     expect(((await op('receipts.get', own, { receiptId: id })).body.data as unknown as G).lines[0]).toMatchObject({
-      qtyBase: '999.000',
+      orderLineQtyBase: '999.000',
       orderedQtyBase: '60.000',
       receivedQtyBase: '0.000',
       overQtyBase: '939.000',
@@ -321,6 +321,29 @@ describe('0732 GA-03: an over-receipt needs the yes (receipts.post confirmOver)'
     expect(got.lines[0]).toMatchObject({ receivedQty: '999.000', remainingQtyBase: '0.000', overQtyBase: '939.000' });
     // posted: receipts.get still says the excess, the question's figures leave this receipt out
     expect(((await op('receipts.get', own, { receiptId: id })).body.data as unknown as G).lines[0]).toMatchObject({ receivedQtyBase: '0.000', overQtyBase: '939.000' });
+  });
+
+  it('review S1: two lots of 40 on 60 ordered: each line reads the order line\'s +20; 409 without the yes; one note "+20"', async () => {
+    const C = await seedInvoicing(t, 'Grossiste K');
+    const own = tok(C, 'owner');
+    const po = (await op('purchase_orders.create', own, {
+      clientEventId: randomUUID(),
+      supplierId: C.p.supplier,
+      lines: [{ itemId: C.cat.wood, unitId: C.cat.piece, qty: 60, lineTotalCentimes: 72000, vatCentimes: 12000 }],
+    })).body.data!.id as string;
+    await op('purchase_orders.send', own, { clientEventId: randomUUID(), purchaseOrderId: po });
+    const line = ((await op('purchase_orders.remaining', own, { purchaseOrderId: po })).body.data as unknown as { poLineId: string }[])[0]!.poLineId;
+    const lot = (n: string) => ({ itemId: C.cat.wood, qty: 40, poLineId: line, batchNumber: null, description: n });
+    const id = (await op('receipts.draft', own, { clientEventId: randomUUID(), purchaseOrderId: po, lines: [lot('A'), lot('B')] })).body.data!.id as string;
+    type G = { lines: { orderLineQtyBase: string; orderedQtyBase: string; receivedQtyBase: string; overQtyBase: string }[] };
+    const g = (await op('receipts.get', own, { receiptId: id })).body.data as unknown as G;
+    const fig = { orderLineQtyBase: '80.000', orderedQtyBase: '60.000', receivedQtyBase: '0.000', overQtyBase: '20.000' };
+    expect(g.lines).toMatchObject([fig, fig]);
+    const ev = randomUUID();
+    expect(await op('receipts.post', own, { clientEventId: ev, receiptId: id })).toMatchObject({ status: 409, body: { code: 'over_receipt_unconfirmed' } });
+    expect((await op('receipts.post', own, { clientEventId: ev, receiptId: id, confirmOver: true })).status).toBe(200);
+    const notes = await sql<{ body: string }>(`SELECT body FROM record_notes WHERE record_type = 'receipt' AND record_id = $1`, [id]);
+    expect(notes).toEqual([{ body: 'Reçu au-delà de la commande : WOOD +20 (commandé 60)' }]);
   });
 
   it('exact and under receipts need no yes; a line without an order line has null figures', async () => {
