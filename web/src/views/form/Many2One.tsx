@@ -53,7 +53,24 @@ export function Many2One({
     setOpen(false);
   };
 
-  const { options, loading, openCreate, dialog } = source.useOptions(open ? query : '', pick);
+  // the list's openness too: a source that asks the server (items.pick) asks nothing while closed (GA-04)
+  const { options, loading, openCreate, dialog } = source.useOptions(open ? query : '', pick, open);
+  // Enter while the server is still answering the typed text: decided once the answer is in (the first choice, or
+  // the typed code for onEnterText, e.g. a scanned barcode), never on the previous text's choices
+  const [enterFor, setEnterFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (enterFor === null || loading) return;
+    setEnterFor(null);
+    if (enterFor !== query) return;
+    const o = options[active] ?? options[0];
+    if (o) pick(o);
+    else if (onEnterText && query.trim() !== '') {
+      setOpen(false);
+      onEnterText(query.trim());
+    }
+    // runs when the answer lands
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [enterFor, loading]);
 
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown') {
@@ -63,6 +80,9 @@ export function Many2One({
     } else if (e.key === 'ArrowUp' && open) {
       e.preventDefault();
       setActive((active - 1 + options.length) % Math.max(1, options.length));
+    } else if (e.key === 'Enter' && open && loading && query.trim() !== '') {
+      e.preventDefault();
+      setEnterFor(query);
     } else if (e.key === 'Enter' && onEnterText && query.trim() !== '' && (!open || (!loading && options.length === 0))) {
       e.preventDefault();
       setOpen(false);

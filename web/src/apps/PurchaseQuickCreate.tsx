@@ -43,7 +43,7 @@ function useCreateRecord(kind: Kind, onCreated: (option: Option) => void) {
       } else {
         result = await client.callOp(unitsSave, { code: name.trim() });
       }
-      const keys = kind === 'item' ? ['items.list', 'stock.items'] : kind === 'supplier' ? ['suppliers.list'] : [unitsList.name];
+      const keys = kind === 'item' ? ['items.list', 'items.pick', 'stock.items'] : kind === 'supplier' ? ['suppliers.list'] : [unitsList.name];
       await Promise.all(keys.map((key) => cache.invalidateQueries({ queryKey: [key] })));
       onCreated({ value: result.id, label: name.trim(), ...(baseUnitId ? { baseUnitId } : {}) });
       setName(null);
@@ -89,8 +89,8 @@ const creation: Record<Kind, NonNullable<Many2OneSource['create']>> = {
 export function purchasePicker(kind: Kind, source: Many2OneSource): Many2OneSource {
   return {
     create: creation[kind],
-    useOptions(text, onCreated) {
-      const choices = source.useOptions(text, onCreated);
+    useOptions(text, onCreated, open) {
+      const choices = source.useOptions(text, onCreated, open);
       return { ...choices, ...useCreateRecord(kind, onCreated) };
     },
   };

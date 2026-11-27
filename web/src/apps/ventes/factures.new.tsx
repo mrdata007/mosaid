@@ -4,16 +4,17 @@
 // (from vat.rates, active ones). invoices.create makes the draft (sales.manage) and it opens; posting stays the
 // form's Confirmer (invoices.post, sales.post, PIN). No amount is shown or computed here: HT / VAT / TTC are the
 // database's, read on the draft. The event id and the fixed body follow factures.draft.ts (NewInvoiceWrite).
-import { itemsList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { useApiClient, useOp } from '../../api/query';
+import { useApiClient } from '../../api/query';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
+import { Many2One } from '../../views/form/Many2One';
 import { dateText } from '../../views/form/parse';
 import { useToast } from '../../views/states/states';
+import { itemPickSource } from '../items-pick';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
 import { useUnitOptions, useVatOptions } from './devis.form';
@@ -29,7 +30,12 @@ interface Row extends TypedLine {
   key: string;
   /** The item was changed and the description typed for the old one was kept: said under the line. */
   descriptionKept?: boolean;
+  /** The picked item's name (shown in the picker; the old name when another item is picked). */
+  itemName?: string | null;
 }
+
+/** GA-04: the line's product picker asks the server as typed (items.pick), never the whole catalogue per line. */
+const ITEMS = itemPickSource();
 
 let seq = 0;
 const blank = (): Row => ({ key: `l${++seq}`, itemId: null, description: '', qty: '1', unitId: null, price: '', vatRateBp: null });
@@ -191,11 +197,9 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
 
 function LineRow({ line, n, invoiceDate, disabled, onChange, onRemove }: { line: Row; n: number; invoiceDate: string | null; disabled: boolean; onChange: (patch: Partial<Row>) => void; onRemove: (() => void) | null }) {
   const label = useLabel();
-  const items = useOp(itemsList, {});
   const units = useUnitOptions();
   // VAT 2026: 7 % / 14 % only for an invoice dated before 2026 (a line keeps the rate it already has)
   const rates = vatOptionsFor(useVatOptions(), invoiceDate, { keep: line.vatRateBp });
-  const active = (items.data ?? []).filter((i) => i.active);
   const name = (key: string) => `${label(k(`line.${key}`))}${SP}${n}`;
   // shown above each field on a phone only (the header row is hidden there); the field keeps its own aria-label
   const cell = (key: 'item' | 'description' | 'qty' | 'unit' | 'price' | 'vat') => (
@@ -203,25 +207,23 @@ function LineRow({ line, n, invoiceDate, disabled, onChange, onRemove }: { line:
       {label(k(`head.${key}`))}
     </span>
   );
-  function pickItem(itemId: string | null) {
+  function pickItem(item: { value: string; label: string } | null) {
+    const itemId = item?.value ?? null;
     if (itemId === line.itemId) return;
     // the old item's name as description goes (the database writes the new item's name); a typed one stays, said
-    const old = line.itemId ? ((items.data ?? []).find((i) => i.id === line.itemId)?.name ?? null) : null;
+    const old = line.itemId ? (line.itemName ?? null) : null;
     const next = line.itemId ? descriptionAfterItemChange(line.description, old) : { description: line.description, kept: false };
-    onChange({ itemId, unitId: null, description: next.description, descriptionKept: next.kept });
+    onChange({ itemId, itemName: item?.label ?? null, unitId: null, description: next.description, descriptionKept: next.kept });
   }
   return (
     <div className="o-new-invoice__line">
       <label className="o-new-invoice__cell">
         {cell('item')}
-        <select className="o-field__input" aria-label={name('item')} value={line.itemId ?? ''} disabled={disabled} onChange={(e) => pickItem(e.target.value || null)}>
-          <option value="">{label(k('noItem'))}</option>
-          {active.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name}
-            </option>
-          ))}
-        </select>
+        {disabled ? (
+          <input className="o-field__input" aria-label={name('item')} value={line.itemName ?? ''} disabled readOnly />
+        ) : (
+          <Many2One id={`${line.key}-item`} label={name('item')} placeholder={label(k('noItem'))} value={line.itemId ? { value: line.itemId, label: line.itemName ?? '' } : null} onChange={pickItem} source={ITEMS} />
+        )}
       </label>
       <label className="o-new-invoice__cell">
         {cell('description')}

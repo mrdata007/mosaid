@@ -17,7 +17,8 @@
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { createElement } from 'react';
-import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, itemsList, type OpOutput } from '@erp/contract';
+import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
+import { itemPickSource } from '../items-pick';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
@@ -100,17 +101,8 @@ const linkedLine = (l: InvoiceLine) => l.salesOrderLineId !== null || l.delivery
 /** Item names seen on this page (the pick list, the saved lines): the old item's name when another item is picked. */
 const itemNames = new Map<string, string>();
 
-/** The catalogue's active items (one small list), narrowed by name or code as typed. */
-const items: Many2OneSource = {
-  useOptions(text) {
-    const q = useOp(itemsList, {});
-    for (const i of q.data ?? []) itemNames.set(i.id, i.name);
-    const t = text.trim().toLowerCase();
-    const all = (q.data ?? []).filter((i) => i.active);
-    const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
-  },
-};
+/** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
+const items: Many2OneSource = itemPickSource({ onHits: (hits) => hits.forEach((i) => itemNames.set(i.id, i.name)) });
 
 /** A read-only cell shows the figure as before (grouped, 2 decimals); an editable one the text as typed. */
 const shownQty = (l: InvoiceLine) => {
@@ -326,6 +318,7 @@ export function invoiceSmartButtons(r: Invoice): SmartButton[] {
 
 export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   key: 'ventes.factures.form',
+  refresh: 'document',
   usesCompany: true,
   // never typed from scratch in this form: an order / delivery notes (V5) or the list's "Nouveau" dialog (N2,
   // factures.new.tsx: one event id per dialog) make the draft, which then opens here

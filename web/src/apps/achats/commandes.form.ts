@@ -12,7 +12,6 @@
 // price) is shown read only with a note and sent back as it is.
 import { RECEIPT_DRAFT_NEEDS } from '../permissions';
 import {
-  itemsList,
   purchaseOrdersCancel,
   purchaseOrdersClose,
   purchaseOrdersCreate,
@@ -28,6 +27,7 @@ import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/par
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { MoneyEvent, refusalOf } from '../comptabilite/money';
 import { purchasePicker } from '../PurchaseQuickCreate';
+import { itemPickSource } from '../items-pick';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
 import { useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from '../ventes/devis.form';
@@ -188,16 +188,8 @@ export async function savePo(client: ApiClient, d: PoDraft, rec: PurchaseOrder |
 
 // ---- choices ------------------------------------------------------------------------------------------
 
-/** The catalogue's active items; typing narrows by code or name. */
-const items: Many2OneSource = purchasePicker('item', {
-  useOptions(text) {
-    const q = useOp(itemsList, {});
-    const t = text.trim().toLowerCase();
-    const all = (q.data ?? []).filter((i) => i.active);
-    const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name, baseUnitId: i.baseUnitId })), loading: q.isPending };
-  },
-});
+/** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
+const items: Many2OneSource = purchasePicker('item', itemPickSource({ option: (h) => ({ value: h.id, label: h.name, baseUnitId: h.baseUnitId }) }));
 
 // ---- states, buttons, smart buttons -------------------------------------------------------------------
 
@@ -304,6 +296,7 @@ const edited = (l: PoLineDraft, patch: Partial<PoLineDraft>): PoLineDraft => ({ 
 
 export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   key: 'achats.po.form',
+  refresh: 'document',
   editNeeds: MANAGE,
   useRecord(id) {
     const q = useOp(purchaseOrdersGet, { purchaseOrderId: id ?? NO_ID }, { enabled: id !== null });
