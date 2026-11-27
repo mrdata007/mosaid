@@ -133,8 +133,11 @@ describe('the importer role sees no company data', () => {
       'notice_import_history',
       'notice_import_publish',
       'notice_import_refresh',
+      // + the J-7 / J-2 re-read of followed notices (0698)
+      'notice_import_reread',
       'notice_known',
       'notice_refresh_due',
+      'notice_reread_due',
     ]);
   });
 

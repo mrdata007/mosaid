@@ -76,6 +76,8 @@ export const NoticeRow = z.strictObject({
   /** When the importer read the page ("lu le …"). */
   readAt: Timestamp,
   readAtLocal: z.string(),
+  /** Ali 2026-11-27: a followed notice is read again on the portal at J-7 and J-2 ("relu le …"); null = never. */
+  rereadAtLocal: z.string().nullable(),
   parseStatus: NoticeParseStatus,
   missingFields: z.array(NoticeField),
   /** The caller's company's tender following this notice, if any. */

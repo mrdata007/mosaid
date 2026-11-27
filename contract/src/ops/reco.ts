@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, listPage, listQuery, Ok } from './common.js';
 import { NoticeRow } from './notices.js';
+import { TradeCode } from './notice-ai.js';
 import { BuyerType, DeadlineChip, TenderNature, TenderProcedure } from './tenders.js';
 
 const Amount = z.number().int().min(0).max(100_000_000_000_000);
@@ -96,6 +97,8 @@ export const marchesRecoProfileGet = defineOp({
     /** The next thing to fill, in that order (null = everything filled). */
     nextStep: z.enum(['natures', 'taille', 'domaines', 'zones', 'qualifications', 'caution', 'exclusions']).nullable(),
     canManage: z.boolean(),
+    /** Tender agent V1: "Vos métiers" (trade codes of knowledge/commun/notice-tags.yaml); [] = none chosen. */
+    trades: z.array(TradeCode),
   }),
 });
 
@@ -110,6 +113,8 @@ export const marchesRecoProfileSave = defineOp({
   input: RecoProfileFields.extend({
     expectedRev: z.number().int().min(0),
     terms: z.array(RecoTerm).max(80),
+    /** Tender agent V1: "Vos métiers"; absent = keep the stored list. */
+    trades: z.array(TradeCode).max(20).optional(),
   }),
   output: z.strictObject({ rev: z.number().int() }),
 });
@@ -187,7 +192,12 @@ export const RecoReason = z.discriminatedUnion('code', [
        * contexte = discounted by contextWords (0, or 0,5 when the domains are unknown and several words hit).
        * Null when no word is found or the criterion is inconnu.
        */
-      support: z.enum(['domaines_portail', 'plusieurs_mots', 'expression', 'seul_mot', 'contexte']).nullable(),
+      support: z.enum(['domaines_portail', 'plusieurs_mots', 'expression', 'seul_mot', 'contexte', 'ia_metier']).nullable(),
+      /**
+       * Tender agent V1 (support ia_metier, 0,5 like seul_mot, capped at "À étudier"): the AI trade codes of the notice
+       * (lotNo null) or of a lot that are among the company's trades. Present only while the switch marches_veille is on.
+       */
+      aiTrades: z.array(z.strictObject({ code: TradeCode, lotNo: z.number().int().nullable() })).optional(),
       /** 0505: the stop-context words found in the object or the domains (support contexte only; else []). */
       contextWords: z.array(z.string()),
       /** 0505: the tier this criterion capped the notice to (the score lowered under that tier's floor); null = no cap applied. */
@@ -327,6 +337,13 @@ const RecoCore = {
   mark: RecoMark.nullable(),
 };
 
+/** What the shared notice reader did on this notice (tender agent V1): status and when; ia = an ia_metier lift. */
+export const RecoAiRead = z.strictObject({
+  status: z.enum(['pas_lu', 'lu', 'tronque', 'ecarte']),
+  readAtLocal: z.string().nullable(),
+  ia: z.boolean(),
+});
+
 /** The list's summary: the set-aside reasons (if any) and the three strongest criterion reasons. */
 export const RecoSummary = z.strictObject({
   ...RecoCore,
@@ -339,6 +356,8 @@ export const RecoSummary = z.strictObject({
   isNew: z.boolean(),
   /** 0505: the trade words found in the object (the mots reason's words), for the card's trade line. */
   matchedWords: z.array(z.string()),
+  /** Tender agent V1: present only while the switch marches_veille is on (the "IA" chip, "lu le …"). */
+  aiRead: RecoAiRead.optional(),
 });
 /** The panel's full view: every criterion's reason (in RecoCriterion order) and the set-aside reasons. */
 export const RecoDetail = z.strictObject({
@@ -379,6 +398,8 @@ export const marchesRecoList = defineOp({
     newOnly: z.boolean().default(false),
     dueWeek: z.boolean().default(false),
     alertId: Id.nullable().default(null),
+    /** Tender agent V1: "Lu par l'IA" = only the notices lifted by an AI trade (ia_metier); nothing while the switch is off. */
+    aiOnly: z.boolean().default(false),
     offset: z.number().int().min(0).max(1_000_000).default(0),
     limit: z.number().int().min(1).max(100).default(50),
   }),
@@ -491,6 +512,11 @@ export const marchesRecoDigest = defineOp({
           tier: RecoTier,
           daysLeft: z.number().int().nullable(),
           deadlineChip: DeadlineChip.nullable(),
+          /** Tender agent V1, only while marches_veille is on: the pick was lifted by an AI trade ("IA" chip). */
+          ia: z.boolean().optional(),
+          /** Tender agent V1, only while marches_veille is on: "lu le …" (the portal page), and "relu le …" after a J-7 / J-2 re-read. */
+          readAtLocal: z.string().optional(),
+          rereadAtLocal: z.string().nullable().optional(),
         }),
       )
       .max(5),

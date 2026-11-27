@@ -1,0 +1,133 @@
+# Étiquettes IA des avis publics (agent marchés V1, spec specs/agent-tenders-2026-11-27.md §3a).
+# Liste FERMÉE : le modèle ne peut répondre que ces codes. Changer un mot ou un code = monter "version"
+# (les avis encore ouverts sont relus dans le plafond du jour).
+#
+# trades : un métier = un code, son nom (FR / AR) et ses mots. Un mot sert à la règle "mot-clé" :
+#   la citation du modèle doit contenir un de ces mots (comparé sans accents, sans casse, lettres
+#   arabes repliées : أ إ آ -> ا, ى -> ي, ة -> ه). Mots arabes écrits sans "ال" (le préfixe est toléré).
+# requirements : les exigences lues (jamais de points en plus) ; même règle "mot-clé", et UN mot de
+#   négation n'importe où dans la citation fait tomber l'exigence.
+# negations : ces mots, en mot entier (ou au début du mot quand ils finissent par *).
+# Les codes et les mots sont recopiés dans contract/src/ops/notice-ai.ts (un test vérifie l'égalité).
+version: "1.0.0"
+
+trades:
+  - code: gros_oeuvre
+    fr: Gros œuvre et bâtiment
+    ar: البناء والأشغال الكبرى
+    words_fr: [gros oeuvre, construction, maçonnerie, béton, bâtiment, réhabilitation, extension]
+    words_ar: [بناء, تشييد, خرسانة, بنايات, تأهيل, توسيع]
+  - code: voirie
+    fr: Routes et voirie
+    ar: الطرق
+    words_fr: [voirie, route, routes, routier, chaussée, piste, trottoir, vrd, revêtement routier]
+    words_ar: [طريق, طرق, طرقات, مسالك, مسلك, رصيف, أرصفة, تعبيد]
+  - code: eau_assainissement
+    fr: Eau et assainissement
+    ar: الماء والتطهير
+    words_fr: [assainissement, eau potable, adduction, réseau d'eau, égout, épuration, canalisation, forage, puits, réservoir]
+    words_ar: [تطهير, ماء صالح للشرب, قنوات, شبكة الماء, تزويد بالماء, ثقب, بئر, آبار, خزان]
+  - code: electricite
+    fr: Électricité et éclairage
+    ar: الكهرباء والإنارة
+    words_fr: [électricité, électrique, éclairage, électrification, câblage, transformateur]
+    words_ar: [كهرباء, كهربائية, إنارة, كهربة, محول]
+  - code: plomberie
+    fr: Plomberie et sanitaire
+    ar: الترصيص والمرافق الصحية
+    words_fr: [plomberie, sanitaire, sanitaires, robinetterie]
+    words_ar: [ترصيص, مرافق صحية, صنابير]
+  - code: menuiserie
+    fr: Menuiserie bois, alu et métal
+    ar: النجارة والألمنيوم والحدادة
+    words_fr: [menuiserie, aluminium, ferronnerie, portes, fenêtres]
+    words_ar: [نجارة, ألمنيوم, حدادة, أبواب, نوافذ]
+  - code: peinture_revetements
+    fr: Peinture et revêtements
+    ar: الصباغة والتكسية
+    words_fr: [peinture, enduit, carrelage, faux plafond, revêtement de sol]
+    words_ar: [صباغة, طلاء, تبليط, زليج, سقف مستعار]
+  - code: etancheite
+    fr: Étanchéité et isolation
+    ar: العزل
+    words_fr: [étanchéité, isolation, toiture]
+    words_ar: [عزل, كتامة, سطوح]
+  - code: climatisation
+    fr: Climatisation et chauffage
+    ar: التكييف والتدفئة
+    words_fr: [climatisation, chauffage, ventilation, cvc]
+    words_ar: [تكييف, تبريد, تدفئة, تهوية]
+  - code: espaces_verts
+    fr: Espaces verts
+    ar: المساحات الخضراء
+    words_fr: [espaces verts, jardin, jardins, plantation, arrosage, paysager]
+    words_ar: [مساحات خضراء, حدائق, حديقة, غرس, سقي, بستنة]
+  - code: terrassement
+    fr: Terrassement
+    ar: الحفر والتسوية
+    words_fr: [terrassement, terrassements, déblai, remblai, nivellement]
+    words_ar: [حفر, ردم, تسوية, أشغال ترابية]
+  - code: charpente_metallique
+    fr: Charpente métallique
+    ar: الهياكل المعدنية
+    words_fr: [charpente métallique, structure métallique, hangar]
+    words_ar: [هياكل معدنية, هيكل معدني, مستودع معدني]
+  - code: nettoyage
+    fr: Nettoyage
+    ar: النظافة
+    words_fr: [nettoyage, propreté, entretien des locaux]
+    words_ar: [نظافة, تنظيف]
+  - code: gardiennage
+    fr: Gardiennage et surveillance
+    ar: الحراسة
+    words_fr: [gardiennage, surveillance, sécurité des locaux]
+    words_ar: [حراسة, مراقبة]
+  - code: fournitures_bureau
+    fr: Fournitures de bureau
+    ar: لوازم المكتب
+    words_fr: [fournitures de bureau, papeterie, consommables]
+    words_ar: [لوازم المكتب, أدوات مكتبية, ورق]
+  - code: informatique
+    fr: Informatique
+    ar: المعلوميات
+    words_fr: [informatique, ordinateur, ordinateurs, imprimante, logiciel]
+    words_ar: [معلوميات, حواسيب, حاسوب, طابعة, برنامج معلوماتي]
+  - code: mobilier
+    fr: Mobilier
+    ar: الأثاث
+    words_fr: [mobilier, meubles, tables, chaises]
+    words_ar: [أثاث, كراسي, طاولات]
+  - code: transport_engins
+    fr: Transport et location d'engins
+    ar: النقل وكراء الآليات
+    words_fr: [transport, location de véhicules, location d'engins, camion, engins]
+    words_ar: [نقل, كراء السيارات, كراء الآليات, شاحنة, آليات]
+  - code: etudes_controle
+    fr: Études et contrôle
+    ar: الدراسات والمراقبة
+    words_fr: [étude, études, bureau d'études, contrôle technique, topographique, géotechnique, suivi des travaux]
+    words_ar: [دراسة, دراسات, مكتب الدراسات, مراقبة تقنية, طبوغرافية, جيوتقنية, تتبع الأشغال]
+  - code: restauration
+    fr: Restauration et alimentation
+    ar: الإطعام والتغذية
+    words_fr: [restauration, repas, alimentation, denrées alimentaires]
+    words_ar: [إطعام, تغذية, وجبات, مواد غذائية]
+
+requirements:
+  - code: visite_obligatoire
+    words_fr: [visite]
+    words_ar: [زيارة, معاينة]
+  - code: echantillons
+    words_fr: [échantillon, échantillons, prototype]
+    words_ar: [عينات, عينة]
+  - code: agrement_requis
+    words_fr: [agrément, agréments, agréé]
+    words_ar: [اعتماد, ترخيص]
+  - code: reunion_obligatoire
+    words_fr: [réunion]
+    words_ar: [اجتماع, لقاء]
+  - code: marque_imposee
+    words_fr: [marque]
+    words_ar: [علامة, ماركة]
+
+negations: [non, pas, sans, aucun, aucune, ni, "facultati*", "optionnel*", غير, لا, بدون, ليس, اختياري, اختيارية]

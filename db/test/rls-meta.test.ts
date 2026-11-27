@@ -38,6 +38,9 @@ ALLOWLIST.add('audit_read_rules');
 ALLOWLIST.add('plan_tiers');
 // Ledger L2 ACH-03/04: global account routing reference, no app_user privileges.
 ALLOWLIST.add('ledger_supplier_discount_accounts');
+// Tender agent V1 (0696): the shared notice reader's tables (no company column by design, like tender_notices; RLS
+// on, NO policy: no app role reads them, only the definer functions of notice_reader.* and the 0697 ops).
+for (const name of ['tender_notice_ai', 'ai_platform_switch', 'ai_platform_budget', 'ai_platform_usage']) ALLOWLIST.add(name);
 
 let t: TestDb;
 

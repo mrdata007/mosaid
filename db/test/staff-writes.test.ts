@@ -52,7 +52,7 @@ const WRITES: Record<string, { sql: string; args: unknown[] }> = {
   set_plan_once: { sql: 'SELECT staff.set_plan_once($1, $2, $3, $4, $5, $6) AS r', args: ['trial', 20] },
   set_construction_pack_once: { sql: 'SELECT staff.set_construction_pack_once($1, $2, $3, $4, $5) AS r', args: [true] },
   add_sector_once: { sql: 'SELECT staff.add_sector_once($1, $2, $3, $4, $5) AS r', args: ['negoce'] },
-  set_ai_switch_once: { sql: 'SELECT staff.set_ai_switch_once($1, $2, $3, $4, $5, $6, $7, $8, $9) AS r', args: ['facture', true, 'claude-sonnet-5-5', '1.0.0', null] },
+  set_ai_switch_once: { sql: 'SELECT staff.set_ai_switch_once($1, $2, $3, $4, $5, $6, $7, $8, $9, false) AS r', args: ['facture', true, 'claude-sonnet-5-5', '1.0.0', null] },
   set_ai_budget_once: { sql: 'SELECT staff.set_ai_budget_once($1, $2, $3, $4, $5) AS r', args: [5_000_000] },
   set_storage_quota_once: { sql: 'SELECT staff.set_storage_quota_once($1, $2, $3, $4, $5) AS r', args: [2_147_483_648] },
 };

@@ -65,6 +65,8 @@ export const CONSTRUCTION_PACK_PREFIXES: readonly string[] = Object.freeze([
   'ai_proposals.',
   // Marchés recommendations (0180 …)
   'marches_reco.',
+  // tender agent V1 (0696-0699): the AI reading of a notice and its reports
+  'notice_ai.',
 ]);
 
 /**

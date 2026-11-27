@@ -130,7 +130,7 @@ describe('T1/T2: the role wall (catalog)', () => {
         // 0207
         'staff.add_sector_once(text,uuid,uuid,text,text)',
         'staff.set_ai_budget_once(text,uuid,uuid,bigint,text)',
-        'staff.set_ai_switch_once(text,uuid,uuid,text,boolean,text,text,text,text)',
+        'staff.set_ai_switch_once(text,uuid,uuid,text,boolean,text,text,text,text,boolean)',
         'staff.set_construction_pack_once(text,uuid,uuid,boolean,text)',
         'staff.set_plan_once(text,uuid,uuid,text,integer,text)',
         'staff.set_storage_quota_once(text,uuid,uuid,bigint,text)',
