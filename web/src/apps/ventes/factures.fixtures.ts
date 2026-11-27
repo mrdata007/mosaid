@@ -236,7 +236,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       ...o,
       invoiceStatus: left ? 'to_invoice' : all ? 'fully_invoiced' : 'nothing_to_invoice',
       toInvoiceQty: lines.reduce((n, l) => n + Number(l.toInvoiceQty), 0).toFixed(3),
-      toInvoiceHtCentimes: lines.reduce((n, l) => n + lineAmountOf(l.toInvoiceLineQty, l.unitPriceCentimes, l.listPriceCentimes, l.discountBp), 0),
+      toInvoiceHtCentimes: lines.reduce((n, l) => n + Math.round(Number(l.toInvoiceLineQty) * l.unitPriceCentimes), 0),
       lines,
       invoices: [...o.invoices, { id: inv.id, kind: 'invoice', displayNumber: inv.displayNumber, status: inv.status }],
     };

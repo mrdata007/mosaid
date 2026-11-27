@@ -49,8 +49,8 @@ const snapshot = (id: string) =>
   );
 
 it('an invoice posted with the old figures is identical after 0716-0717; its credit notes and their cancel keep the old rule', async () => {
-  const [{ version }] = await t.db.query<{ version: string }>('SELECT max(version) AS version FROM schema_migrations');
-  expect(version < '0716').toBe(true);
+  const [top] = await t.db.query<{ version: string }>('SELECT max(version) AS version FROM schema_migrations');
+  expect(top!.version < '0716').toBe(true);
   const c: InvoicingCo = await seedInvoicing(t, 'Grossiste Avant GA-09');
   const owner = c.as('owner');
   await t.asUser(owner, (q) => q('SELECT app.set_company_prices_include_vat(false)'));
@@ -139,4 +139,8 @@ it('an invoice posted with the old figures is identical after 0716-0717; its cre
   const fresh = await val<string>(owner, 'SELECT app.create_invoice_from_delivery_notes($1::uuid[])::text AS v', [[dn3]]);
   expect(await header('invoices', fresh)).toEqual([1579, 316, 1895]);
   expect(await header('sales_orders', oldOrder)).toEqual([1580, 316, 1896]);
+  // The old quote (15,80 stored) confirmed after 0716: the order is a new document, on the new rule.
+  const fromOldQuote = await val<string>(owner, 'SELECT app.confirm_quote($1)::text AS v', [quote]);
+  expect(await header('sales_orders', fromOldQuote)).toEqual([1579, 316, 1895]);
+  expect(await header('quotes', quote)).toEqual([1580, 316, 1896]);
 });

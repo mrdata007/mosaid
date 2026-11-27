@@ -120,7 +120,7 @@ describe('W3-A1 invoice PDF', () => {
       const i = rows.lastIndexOf(rate);
       expect(rows.slice(i, i + 3), rate).toEqual([rate, base, vat]);
     }
-    expect(text).toContain('821,71 DH'); // Total HT = 100,00 + 50,05 + 666,66
+    expect(text).toContain('816,71 DH'); // Total HT = 100,00 + 50,05 + 666,66
     expect(text).toContain('138,34 DH'); // TVA = the stored total
     const [y, m, d] = inv.dueDate.split('-');
     const due = `Échéance : ${d}/${m}/${y}`;

@@ -100,9 +100,9 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
 const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null, description: l.description, qty: l.qty, unitId: l.unitId, price: l.price, vatRateBp: l.vatRateBp, salesOrderLineId: l.salesOrderLineId });
 /** GA-09: the line carries a list price and a Rem.% (an invoice line made from a discounted order line). */
 const discounted = (l: InvoiceLine) => !!l.discountBp && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined;
-/** Optional columns shown by default once a line has a discount (Prix catalogue, Rem.%). */
+/** Prix catalogue and Rem.% are drawn only when a line has a discount (otherwise the form is as before). */
 const DISCOUNT_COLUMNS = ['listPrice', 'discount'] as const;
-const useDiscountColumns = (lines: InvoiceLine[]): readonly string[] => (lines.some(discounted) ? DISCOUNT_COLUMNS : []);
+const useNoDiscountColumns = (lines: InvoiceLine[]): readonly string[] => (lines.some(discounted) ? [] : DISCOUNT_COLUMNS);
 /** An edited line: its saved HT no longer applies (the database gives the new one when saved). */
 const edited = (l: InvoiceLine, patch: Partial<InvoiceLine>): InvoiceLine => ({ ...l, ...patch, ht: null });
 /** The item of a line made from an order or a delivery note is the server's (another item: invalid_event). */
@@ -456,7 +456,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     // and its rows are given: no line added or removed (the server keeps the note's lines)
     fixed: (d) => d.lines.some((l) => l.deliveryNoteLineId !== null),
     // GA-09: Prix catalogue and Rem.% appear when a line has them (read-only: the server keeps the order line's)
-    useAutoShow: useDiscountColumns,
+    useHiddenColumns: useNoDiscountColumns,
     // the kept-description warning as a visible line under the table too (the cell's mark is a hover title only)
     extra: KeptDescriptionNote,
     // widths as measured (C-11-invoice-draft.metrics.json lines_th_widths); no Compte / Distribution analytique (no ledger)
@@ -495,9 +495,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 96, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), listPriceCentimes: null, discountBp: null }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
-      // GA-09 (0717): read-only, from the saved line (optional, shown once a line has a discount)
-      { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, optional: 'hide', get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
-      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'hide', get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
+      // GA-09 (0717): read-only, from the saved line (drawn only when a line has a discount)
+      { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 106, get: (l) => l.ht },
     ],

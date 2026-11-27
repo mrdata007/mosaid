@@ -298,6 +298,23 @@ describe('V5 screens', () => {
     expect(await screen.findByText(/Classement D7 historique.*Art. 92.*Art. 91 CGI — REF-HIST/)).toBeInTheDocument();
   });
 
+  it('GA-09: a line kept with its list price and Rem.% shows both read-only; an invoice without one shows neither column', async () => {
+    const { inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
+    const line = inv.invoices.get(FORM_INVOICES.draft)!.lines[0]!;
+    line.listPriceCentimes = line.unitPriceCentimes + 1000;
+    line.discountBp = 600;
+    expect(await screen.findByRole('columnheader', { name: 'Prix catalogue' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Rem.%' })).toBeInTheDocument();
+    expect(screen.getByText('6,00')).toBeInTheDocument();
+  });
+
+  it('GA-09: no discounted line -> no Prix catalogue / Rem.% column', async () => {
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
+    expect(await screen.findByRole('columnheader', { name: 'Hors taxes' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Rem.%' })).toBeNull();
+  });
+
   it.each(['92', 'out_of_scope'])('saves the chosen 0% treatment %s and reference before retrying confirmation', async (treatment) => {
     const { user, calls, inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, draftZeroVat: true } });
     const invoice = inv.invoices.get(FORM_INVOICES.draft)!;
