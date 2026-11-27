@@ -36,9 +36,13 @@ export const PARTNERS_ENTRIES = [
                     OR ('active' = ANY ($1::text[]) AND c.active) OR ('archived' = ANY ($1::text[]) AND NOT c.active))
                AND (NOT ($1::text[] && ARRAY['companies', 'individuals'])
                     OR ('companies' = ANY ($1::text[]) AND c.is_company) OR ('individuals' = ANY ($1::text[]) AND NOT c.is_company))
+               -- 0721 GA-05 / GA-06: accents and case ignored, 'all' = name, legal name, city, ICE or phone
                AND ($3::text IS NULL
-                    OR ($3::text = 'name' AND strpos(lower(c.name), lower($4::text)) > 0)
-                    OR ($3::text = 'city' AND strpos(lower(coalesce(c.city, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'all' AND (app.search_match(concat_ws(' ', c.name, c.legal_name, c.city, c.ice), $4::text)
+                         OR (length(app.phone_digits($4::text)) >= 6 AND strpos(app.phone_digits(c.phone), app.phone_digits($4::text)) > 0)))
+                    OR ($3::text = 'name' AND strpos(app.search_fold(c.name), app.search_fold($4::text)) > 0)
+                    OR ($3::text = 'phone' AND length(app.phone_digits($4::text)) > 0 AND strpos(app.phone_digits(c.phone), app.phone_digits($4::text)) > 0)
+                    OR ($3::text = 'city' AND strpos(app.search_fold(c.city), app.search_fold($4::text)) > 0)
                     OR ($3::text = 'ice' AND c.ice = $4::text))
                -- $9 / $10: open one group (city, a bound value, NULL = no city).
                AND (NOT $9::boolean OR ($2::text = 'city' AND c.city IS NOT DISTINCT FROM $10::text))

@@ -163,9 +163,13 @@ export const INVENTORY_ENTRIES = [
                     OR ('active' = ANY ($1::text[]) AND i.active) OR ('archived' = ANY ($1::text[]) AND NOT i.active))
                AND (NOT ('below_min' = ANY ($1::text[])) OR EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id))
                AND (NOT ('tracks_batches' = ANY ($1::text[])) OR i.tracks_batches)
+               -- 0721 GA-05 / GA-06: accents and case ignored, 'all' = every word in the code or name, or a barcode
                AND ($3::text IS NULL
-                    OR ($3::text = 'name' AND strpos(lower(i.name), lower($4::text)) > 0)
-                    OR ($3::text = 'code' AND strpos(lower(i.code), lower($4::text)) > 0))
+                    OR ($3::text = 'all' AND (app.search_match(i.code || ' ' || i.name, $4::text)
+                         OR EXISTS (SELECT 1 FROM public.item_barcodes bc
+                                     WHERE bc.company_id = i.company_id AND bc.item_id = i.id AND lower(bc.code) = lower($4::text))))
+                    OR ($3::text = 'name' AND strpos(app.search_fold(i.name), app.search_fold($4::text)) > 0)
+                    OR ($3::text = 'code' AND strpos(app.search_fold(i.code), app.search_fold($4::text)) > 0))
                AND (NOT $9::boolean OR ($2::text = 'unit' AND i.base_unit_id::text IS NOT DISTINCT FROM $10::text))
           ),
           -- BTP-006: "en stock" and the quantity sort read the usable stock (the scrap place, Rebut, left out)
