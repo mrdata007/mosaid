@@ -50,7 +50,7 @@ const editable = (rec: Tender) => rec.canManage && !isReadOnly(rec.stage);
 /** Lines, the provisoires and their check state: what "prêt à déposer ?" is drawn from (rule 6). */
 export function useGate(rec: Tender) {
   const lines = useOp(tenderLinesList, { tenderId: rec.id });
-  const gl = useOp(guaranteesList, { tenderId: rec.id, filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
+  const gl = useOp(guaranteesList, { tenderId: rec.id, contractId: null, filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
   const provisoires = (gl.data?.rows ?? []).filter((g) => g.kind === 'provisoire');
   const client = useApiClient();
   const gets = useQueries({ queries: provisoires.map((g) => ({ queryKey: opKey(guaranteesGet, { guaranteeId: g.id }), queryFn: () => client.callOp(guaranteesGet, { guaranteeId: g.id }) })) });
@@ -703,9 +703,11 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
     price: line?.unitPriceCentimes != null ? moneyInput(line.unitPriceCentimes) : '',
     rate: line?.vatRateBp != null ? String(line.vatRateBp) : '2000',
     product: line?.productId ?? '',
-    cost: line?.estimatedCostCentimes != null ? moneyInput(line.estimatedCostCentimes) : '',
+    // BTP-009: typed PER UNIT (the server makes the line's cost = quantity x unit cost)
+    cost: line?.estimatedUnitCostCentimes != null ? moneyInput(line.estimatedUnitCostCentimes) : '',
     margin: '',
   });
+  const [costTyped] = useState(() => f.cost);
   const [bad, setBad] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => (setF((x) => ({ ...x, [k]: e.target.value })), setBad(false));
   const submit = () => {
@@ -729,7 +731,8 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
             quantity: qty,
             unitPriceCentimes: price,
             vatRateBp: rate,
-            ...(canSeeCosts ? { productId: f.product || null, estimatedCostCentimes: cost } : {}),
+            // the unit cost only when it was changed: an older line keeps its total (shown per unit, rounded)
+            ...(canSeeCosts ? { productId: f.product || null, ...(f.cost !== costTyped ? { estimatedUnitCostCentimes: cost } : {}) } : {}),
           };
     void w.run(() => client.callOp(tenderLinesSave, { tenderId: rec.id, ...(line ? { lineId: line.id } : {}), fields }), onClose);
   };
@@ -801,7 +804,9 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
                   </select>
                 )}
               </Row>
-              <Row labelKey={mk('lines.cost')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={f.cost} onChange={set('cost')} />}</Row>
+              <Row labelKey={mk('lines.unitCost')} hint={mk('lines.unitCostHint')}>
+                {(id) => <input id={id} className="o-field__input" inputMode="decimal" value={f.cost} onChange={set('cost')} />}
+              </Row>
               {line?.productId && (
                 <div className="o-mp-estimate">
                   <Row labelKey={mk('lines.marginPct')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={f.margin} onChange={set('margin')} />}</Row>

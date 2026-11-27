@@ -14,7 +14,8 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const PIN = '482913';
 type Codes = { owner: string; ventes: string; checker: string };
-const codes = () => (JSON.parse(readFileSync(join(tmpdir(), 'mosaid-real-api-e2e.json'), 'utf8')) as { marchesCodes: Codes }).marchesCodes;
+const state = () => JSON.parse(readFileSync(join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json'), 'utf8')) as { marchesCodes: Codes; customerId: string };
+const codes = () => state().marchesCodes;
 // formatMoney of src/i18n/format.ts (that module loads the i18n JSON, which Node cannot import here)
 const n2 = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
 const money = (c: number) => `${n2.formatToParts(c / 100).map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value)).join('')} DH`;
@@ -98,6 +99,14 @@ async function readyTender(ventes: Page, checker: Page, owner: Page, ref: string
   return id;
 }
 
+// The enrolment codes are single-use: every test of this file shares the three signed-in pages (one worker).
+let signedIn: Promise<{ ventes: Page; owner: Page; checker: Page }> | null = null;
+function people(browser: Browser) {
+  const c = codes();
+  signedIn ??= (async () => ({ ventes: await signIn(browser, c.ventes), owner: await signIn(browser, c.owner), checker: await signIn(browser, c.checker) }))();
+  return signedIn;
+}
+
 async function pinIfAsked(page: Page) {
   const pin = page.getByLabel(/^Code PIN/);
   await pin.waitFor({ timeout: 10_000 }).catch(() => undefined);
@@ -109,10 +118,7 @@ async function pinIfAsked(page: Page) {
 
 test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (ventes asks, Checker approves) -> go -> caution checked -> filed with PIN -> won; lost; late filing; roles', async ({ browser }) => {
   test.setTimeout(300_000);
-  const c = codes();
-  const ventes = await signIn(browser, c.ventes);
-  const owner = await signIn(browser, c.owner);
-  const checker = await signIn(browser, c.checker);
+  const { ventes, owner, checker } = await people(browser);
   const asked: string[] = [];
   for (const p of [ventes, checker]) p.on('request', (r) => asked.push(new URL(r.url()).pathname));
 
@@ -238,7 +244,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
 
   // 10. a third tender, typed after its deadline: time + note + receipt, then marked
   const id3 = await readyTender(ventes, checker, owner, 'AO E2E-3', '2027-05-01T10:00');
-  const moved = await fetch('http://127.0.0.1:8081/sql/tender-past?id=' + id3, { method: 'POST' });
+  const moved = await fetch(`http://127.0.0.1:${process.env.MOSAID_E2E_CONTROL_PORT ?? 8081}/sql/tender-past?id=` + id3, { method: 'POST' });
   expect(await moved.text()).toBe('ok');
   const t3 = await ok(op<{ submissionDeadlineLocal: string; deadlineChip: string }>(owner, 'tenders.get', { tenderId: id3 }));
   expect(t3.deadlineChip).toBe('grey');
@@ -263,4 +269,106 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
 
   // role run: neither ventes nor the Checker sent a cost request from the screens
   expect(asked.filter((p) => p.endsWith('/tender_lines.price_from_estimate'))).toEqual([]);
+});
+
+// W2-B BTP-001 (trade swarm BTP Souss): a décompte was stuck after "Proposer" (no button even after a reload: the
+// screen followed canEdit, false once proposed) and décompte 2 was refused. Here, on the REAL API, the whole
+// décompte 1 -> 2 run on screen: create, quantities, Proposer, reload, the buyer's figures, the check (the Checker
+// approves), the invoice with the PIN, then décompte 2. The contract, its terms check and its commencement order are
+// set up through the API (other screens).
+test('real API Marchés BTP-001: décompte 1 -> proposé -> chiffres approuvés -> vérifié -> facturé -> décompte 2', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { owner, checker } = await people(browser);
+  const customerId = state().customerId;
+  await ok(op(owner, 'public_buyers.set', { customerId, isPublicBuyer: true, buyerType: 'etat' }));
+  const number = `M-E2E-${Date.now().toString().slice(-6)}`;
+  const { id: K } = await ok(
+    op<{ id: string }>(owner, 'contracts.create', {
+      clientEventId: crypto.randomUUID(),
+      number,
+      object: 'Réfection de voirie E2E',
+      nature: 'travaux',
+      clientKind: 'public',
+      customerId,
+      approvalNotifiedOn: '2026-01-05',
+      executionDays: 365,
+      lines: [
+        { kind: 'prix', priceNo: '1.01', designation: 'Terrassement E2E', unit: 'm3', quantity: 100, unitPriceCentimes: 45000, vatRateBp: 2000 },
+        { kind: 'prix', priceNo: '1.02', designation: 'Béton E2E', unit: 'm2', quantity: 50, unitPriceCentimes: 78000, vatRateBp: 2000 },
+      ],
+    }),
+  );
+  const { checkId } = await ok(op<{ checkId: string }>(owner, 'contracts.request_terms_check', { contractId: K }));
+  await ok(op(checker, 'checks.decide', { checkId, approve: true, note: null }));
+  await ok(op(owner, 'service_orders.save', { clientEventId: crypto.randomUUID(), contractId: K, fields: { kind: 'commencement', notifiedOn: '2026-01-15', effectiveOn: '2026-01-15' } }));
+  const today = new Date().toISOString().slice(0, 10);
+  const fr = (iso: string) => iso.split('-').reverse().join('/');
+
+  // 1. Nouveau décompte from the contract's Décomptes tab
+  await owner.goto(`/a/marches/contrats/${K}`);
+  await owner.getByRole('tab', { name: 'Décomptes' }).click();
+  await owner.getByRole('tabpanel', { name: 'Décomptes' }).getByRole('button', { name: 'Nouveau décompte' }).click();
+  let dialog = owner.getByRole('dialog', { name: 'Nouveau décompte' });
+  await dialog.getByLabel('Arrêté au').fill(fr(today));
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(owner).toHaveURL(/\/a\/marches\/decomptes\/[0-9a-f-]{36}$/);
+  const D1 = owner.url().split('/').at(-1)!;
+
+  // 2. quantities, then Proposer
+  await owner.getByLabel('Notre quantité cumulée — Terrassement E2E').fill('40');
+  await owner.getByLabel('Notre quantité cumulée — Béton E2E').fill('20');
+  await owner.getByRole('button', { name: 'Enregistrer les quantités' }).click();
+  await expect.poll(async () => (await ok(op<{ ours: { cumulative: { net: number } } }>(owner, 'decomptes.get', { decompteId: D1 }))).ours.cumulative.net).toBe(3_628_800);
+  await owner.getByRole('button', { name: 'Proposer' }).click();
+  await owner.getByRole('dialog', { name: 'Proposer ce décompte ?' }).getByRole('button', { name: 'Confirmer' }).click();
+  await expect.poll(async () => (await ok(op<{ status: string }>(owner, 'decomptes.get', { decompteId: D1 }))).status).toBe('propose');
+
+  // 3. THE bug: after a reload the next button is there
+  await owner.reload();
+  await expect(owner.getByRole('button', { name: 'Saisir les chiffres approuvés' })).toBeVisible();
+
+  // 4. décompte 2 is not offered while décompte 1 is open: said in the dialog, Créer disabled
+  await owner.goto(`/a/marches/contrats/${K}`);
+  await owner.getByRole('tab', { name: 'Décomptes' }).click();
+  await owner.getByRole('tabpanel', { name: 'Décomptes' }).getByRole('button', { name: 'Nouveau décompte' }).click();
+  dialog = owner.getByRole('dialog', { name: 'Nouveau décompte' });
+  await expect(dialog.getByText("Le décompte n° 1 n'est pas encore facturé")).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Créer' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // 5. the buyer's figures (the net printed on his paper), then the check
+  await owner.goto(`/a/marches/decomptes/${D1}`);
+  await owner.getByRole('button', { name: 'Saisir les chiffres approuvés' }).click();
+  dialog = owner.getByRole('dialog', { name: /Chiffres approuvés par le/ });
+  await dialog.getByLabel('Approuvé le').fill(fr(today));
+  await dialog.getByLabel('Net cumulé imprimé').fill('36 288,00');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(owner.getByRole('button', { name: 'Demander la vérification' })).toBeVisible();
+  await owner.getByRole('button', { name: 'Demander la vérification' }).click();
+  await expect.poll(async () => (await ok(op<{ checkState: string }>(owner, 'decomptes.get', { decompteId: D1 }))).checkState).toBe('waiting');
+  await approve(checker, D1);
+
+  // 6. the invoice, with the PIN
+  await owner.reload();
+  await owner.getByRole('button', { name: 'Créer la facture' }).click();
+  dialog = owner.getByRole('dialog', { name: 'Créer la facture du décompte' });
+  await dialog.getByRole('button', { name: 'Créer la facture' }).click();
+  await pinIfAsked(owner);
+  await expect.poll(async () => (await ok(op<{ status: string }>(owner, 'decomptes.get', { decompteId: D1 }))).status).toBe('facture');
+
+  // 7. décompte 2
+  await owner.goto(`/a/marches/contrats/${K}`);
+  await owner.getByRole('tab', { name: 'Décomptes' }).click();
+  await owner.getByRole('tabpanel', { name: 'Décomptes' }).getByRole('button', { name: 'Nouveau décompte' }).click();
+  dialog = owner.getByRole('dialog', { name: 'Nouveau décompte' });
+  await expect(dialog.getByText("n'est pas encore facturé")).toHaveCount(0);
+  await dialog.getByLabel('Arrêté au').fill(fr(today));
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(owner).toHaveURL(/\/a\/marches\/decomptes\/[0-9a-f-]{36}$/);
+  const D2 = owner.url().split('/').at(-1)!;
+  expect(D2).not.toBe(D1);
+  const d2 = await ok(op<{ number: number; status: string; lines: { qtyCumOurs: number }[] }>(owner, 'decomptes.get', { decompteId: D2 }));
+  expect(d2).toMatchObject({ number: 2, status: 'brouillon' });
+  expect(d2.lines.map((l) => l.qtyCumOurs)).toEqual([40, 20]);
+  await expect(owner.getByRole('button', { name: 'Proposer' })).toBeVisible();
 });

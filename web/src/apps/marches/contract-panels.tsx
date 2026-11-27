@@ -24,13 +24,14 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseDateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CONTRACT_GUARANTEE_KINDS, DECOMPTE_KINDS, decompteNoKey, hasPaymentClock, parseDays, qtyText, SERVICE_ORDER_KINDS, type ClientKind, type Contract } from './contract-logic';
 import { withTenderEvent } from './events';
 import { HoldbacksTable, PaymentsTable } from './payments';
+import { grants } from '../permissions';
 import { rateText } from './logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -452,6 +453,10 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
   const navigate = useNavigate();
   const w = useWrite();
   const atts = useOp(attachementsList, { contractId });
+  // BTP-001: one décompte at a time (n+1 needs n facture, 409 invalid_transition): the open one is named before
+  // anything is sent, with a link to finish it
+  const others = useOp(decomptesList, { contractId, filters: [], groupBy: null, search: null, sort: { field: 'number', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
+  const open = (others.data?.rows ?? []).find((d) => d.status !== 'facture') ?? null;
   const [eventKey] = useState(() => `dec.new:${crypto.randomUUID()}`);
   const [kind, setKind] = useState<(typeof DECOMPTE_KINDS)[number]>('provisoire');
   const [period, setPeriod] = useState('');
@@ -483,10 +488,18 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
       title={label(mk(clientKind === 'private' ? 'dec.addPrivate' : 'dec.add'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('dec.create')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(mk('dec.create')), primary: true, onClick: submit, disabled: w.busy || open !== null },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
+      {open && (
+        <p className="o-mp-refusal" role="alert">
+          {mt(clientKind === 'private' ? 'dec.openFirstPrivate' : 'dec.openFirst', { no: open.number })}
+          <Link to={`${D_BASE}/${open.id}`} onClick={onClose} style={{ marginInlineStart: '0.3em' }}>
+            {label(mk('dec.openIt'))}
+          </Link>
+        </p>
+      )}
       <Row labelKey={mk('dec.kind')}>
         {(id) => (
           <select id={id} className="o-field__input" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
@@ -519,7 +532,7 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
       </Row>
       <FieldError show={bad} k={mk('dates.invalid')} />
       {/* review of PR #61 (S2): a marché carrying a rate outside 2026 says what to do */}
-      <Refusal error={w.error} keys={{ vat_rate_retired: mk('errors.decompteVatRetired') }} />
+      <Refusal error={w.error} keys={{ invalid_transition: mk('dec.notNow'), terms_incomplete: mk('errors.terms_incomplete'), vat_rate_retired: mk('errors.decompteVatRetired') }} />
     </Dialog>
   );
 }
@@ -646,7 +659,10 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
 
 export function ContractGuaranteesPanel({ rec }: { rec: Contract }) {
   const label = useLabel();
-  const q = useOp(guaranteesList, { tenderId: rec.tenderId ?? '00000000-0000-4000-8000-000000000000', filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }, { enabled: rec.tenderId !== null });
+  // BTP-014: the contract's own guarantees (contract_id; their tender_id is NULL), so the list and the count agree.
+  // guarantees.list needs tenders.view: without it nothing is asked (no 403 panel), a plain line says so.
+  const mayRead = grants(usePermissions(), ['tenders.view']);
+  const q = useOp(guaranteesList, { tenderId: null, contractId: rec.id, filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }, { enabled: mayRead });
   const [adding, setAdding] = useState(false);
   return (
     <div className="o-mp-tab">
@@ -657,10 +673,17 @@ export function ContractGuaranteesPanel({ rec }: { rec: Contract }) {
           </button>
         )}
       </Head>
-      <p className="o-mp-muted">
-        {mt('cg.count', { count: rec.guaranteeCount })} <Link to="/a/marches/cautions">{label(mk('cg.all'))}</Link>
-      </p>
-      {rec.tenderId === null ? null : q.isPending ? (
+      {/* without tenders.view the count is 0 by row security: not said (the line below says why) */}
+      {mayRead && (
+        <p className="o-mp-muted">
+          {mt('cg.count', { count: rec.guaranteeCount })} <Link to="/a/marches/cautions">{label(mk('cg.all'))}</Link>
+        </p>
+      )}
+      {!mayRead ? (
+        <p className="o-mp-muted" role="note">
+          {label(mk('cg.notAllowed'))}
+        </p>
+      ) : q.isPending ? (
         <Loading rows={2} />
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
