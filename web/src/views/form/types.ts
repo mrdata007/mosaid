@@ -176,10 +176,17 @@ export interface FormAction<R> {
 export interface ErrorDialog<R> {
   titleKey: LabelKey;
   bodyKey: LabelKey;
-  /** Says more than bodyKey with the record in hand (e.g. W2-A: which legal mention is missing, and whose); drawn under it. */
-  detail?: ComponentType<{ rec: R }>;
-  /** The follow-up button (primary), e.g. "Demander la vérification". */
+  /**
+   * Says more than bodyKey with the record in hand (e.g. W2-A: which legal mention is missing, and whose); drawn under it.
+   * `error` = the refusal itself (e.g. 0732: the receipt lines beyond their order it carries).
+   */
+  detail?: ComponentType<{ rec: R; error?: unknown }>;
+  /** The follow-up button (primary unless closePrimary), e.g. "Demander la vérification". */
   follow?: FormAction<R>;
+  /** The close button's words instead of "Fermer" (e.g. 0732 "Corriger"). */
+  closeKey?: LabelKey;
+  /** The close button is the default one and the follow-up the second (e.g. 0732: "Corriger" before "Recevoir quand même"). */
+  closePrimary?: boolean;
 }
 
 /** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
