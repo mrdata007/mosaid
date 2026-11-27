@@ -51,9 +51,12 @@ describe('official invoicing switches on by itself', () => {
           AND old_row ->> 'invoicing_live' = 'false' AND new_row ->> 'invoicing_live' = 'true'`, [c.co.companyId]);
     expect(audit.map((a) => a.user_id)).toEqual([c.co.userIds.checker]);
     // The notice: owner only.
+    const notice = (who: UserCtx) => val<boolean>(who, 'SELECT app.invoicing_auto_notice() AS v');
+    expect([await notice(c.as('owner')), await notice(c.as('admin'))]).toEqual([true, false]);
     await expect(t.asUser(c.as('admin'), (q) => q('SELECT app.ack_invoicing_auto_notice()'))).rejects.toThrow('forbidden_role');
     await t.asUser(c.as('owner'), (q) => q('SELECT app.ack_invoicing_auto_notice()'));
     expect((await company(c)).seen).not.toBeNull();
+    expect(await notice(c.as('owner'))).toBe(false);
   });
 
   it('owner self-approval switches it on too', async () => {

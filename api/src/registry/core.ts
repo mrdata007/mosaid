@@ -1,5 +1,6 @@
 // me.permissions, me.company, company settings (0059), plan.status (0060).
 import {
+  companyAckInvoicingNotice,
   companyLegalGet,
   companySetLegalDetails,
   companySetInvoiceNumberFormat,
@@ -31,7 +32,7 @@ export const CORE_ENTRIES = [
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
                  c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
-                 app.company_invoicing_status() AS invoicing_status
+                 app.company_invoicing_status() AS invoicing_status, app.invoicing_auto_notice() AS invoicing_auto_notice
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
     params: () => [],
@@ -49,6 +50,7 @@ export const CORE_ENTRIES = [
         isOwner: r.is_owner === true,
         constructionPack: r.construction_pack === true,
         invoicingStatus: r.invoicing_status as never,
+        invoicingAutoNotice: r.invoicing_auto_notice === true,
       };
     },
   }),
@@ -71,6 +73,13 @@ export const CORE_ENTRIES = [
   registerOp(companySetInvoicingLive, {
     sql: `SELECT app.set_invoicing_live($1) AS done`,
     params: (i) => [i.on],
+    guard: 'owner',
+    map: ok,
+  }),
+  // 0742: owner only in the database (forbidden_role); closes the notice "Facturation officielle activée".
+  registerOp(companyAckInvoicingNotice, {
+    sql: `SELECT app.ack_invoicing_auto_notice() AS done`,
+    params: () => [],
     guard: 'owner',
     map: ok,
   }),

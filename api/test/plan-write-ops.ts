@@ -53,6 +53,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'chantiers.update',
   'checks.decide',
   'checks.decide_many', // L2 verification (2026-11-26)
+  'company.ack_invoicing_notice',
   'company.disable_voice_chat',
   'company.enable_voice_chat',
   'company.set_ai_connectors',

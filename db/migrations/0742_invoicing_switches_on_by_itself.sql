@@ -22,6 +22,8 @@
 --    switch is audited (companies audit_row) under the approver.
 -- 3. app.set_invoicing_live (0563 body) records an explicit off (and clears it on an explicit on).
 -- 4. app.ack_invoicing_auto_notice(): owner only (forbidden_role); closes the notice.
+--    app.invoicing_auto_notice(): true for the owner while the notice is open (me.company; the new columns are not
+--    granted to app_user, as most companies columns).
 
 ALTER TABLE public.companies
   ADD COLUMN invoicing_switched_off_at timestamptz,
@@ -123,8 +125,19 @@ CREATE FUNCTION app.ack_invoicing_auto_notice() RETURNS void
   END
   $$;
 
+CREATE FUNCTION app.invoicing_auto_notice() RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT coalesce((SELECT app.is_owner() AND c.invoicing_live AND c.invoicing_auto_on_at IS NOT NULL AND c.invoicing_auto_notice_seen_at IS NULL
+                       FROM public.companies c WHERE c.id = app.current_company_id()), false)
+  $$;
+
 ALTER FUNCTION app.tg_company_legal_auto_live() OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.tg_company_legal_auto_live() FROM PUBLIC;
 ALTER FUNCTION app.ack_invoicing_auto_notice() OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.ack_invoicing_auto_notice() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.ack_invoicing_auto_notice() TO app_user;
+ALTER FUNCTION app.invoicing_auto_notice() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.invoicing_auto_notice() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.invoicing_auto_notice() TO app_user;
