@@ -521,6 +521,46 @@ describe('me.company and the owner switches', () => {
   });
 });
 
+// 0727 (GA-01 phase 1): the basis on me.company for every member, and the owner's answer company.set_cost_basis.
+describe('0727: me.company cost basis and company.set_cost_basis', () => {
+  it('every member reads the basis and its status (a seeded company is on ttc, nothing moved, no VAT invoice)', async () => {
+    const n = await fresh();
+    for (const role of ['owner', 'worker', 'ventes'] as const) {
+      expect(await data('me.company', tok(n, role))).toMatchObject({
+        costBasis: 'ttc',
+        costBasisStatus: { locked: false, vatOnSales: false, ledgerLive: false, vatProrataBp: 10000 },
+      });
+    }
+  });
+
+  it('owner only (admin -> 403), fresh PIN (stale -> 401); Oui -> ht with a replay-safe id; after a stock movement -> 409 basis_locked', async () => {
+    const n = await fresh();
+    const event = randomUUID();
+    expect(await op('company.set_cost_basis', tok(n, 'admin'), { clientEventId: event, basis: 'ht' })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('company.set_cost_basis', tok(n, 'owner', false), { clientEventId: event, basis: 'ht' })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    expect(await op('company.set_cost_basis', tok(n, 'owner'), { clientEventId: event, basis: 'HT' })).toMatchObject({ status: 400 });
+    expect(await data('company.set_cost_basis', tok(n, 'owner'), { clientEventId: event, basis: 'ht' })).toEqual({ id: n.co.companyId });
+    expect(await data('company.set_cost_basis', tok(n, 'owner'), { clientEventId: event, basis: 'ht' })).toEqual({ id: n.co.companyId });
+    expect(await data('me.company', tok(n, 'worker'))).toMatchObject({ costBasis: 'ht', costBasisStatus: { locked: false } });
+    await t.asUser(n.as('office'), (q) =>
+      q(
+        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt'::app.movement_type, 10::numeric, 120000::bigint, 'test', NULL, NULL, now(), 20000::bigint)`,
+        [n.cat.wood, n.cat.warehouse],
+      ),
+    );
+    expect(await data('me.company', tok(n, 'worker'))).toMatchObject({ costBasis: 'ht', costBasisStatus: { locked: true } });
+    expect(await op('company.set_cost_basis', tok(n, 'owner'), { clientEventId: randomUUID(), basis: 'ttc' })).toMatchObject({ status: 409, body: { code: 'basis_locked' } });
+  });
+
+  it('a ttc company that posted an invoice with VAT: vatOnSales (the owner warning)', async () => {
+    const n = await fresh();
+    await t.asAdmin((q) => q('UPDATE companies SET invoicing_live = true WHERE id = $1', [n.co.companyId]));
+    expect(await data('me.company', tok(n, 'owner'))).toMatchObject({ costBasis: 'ttc', costBasisStatus: { vatOnSales: false } });
+    await postedInvoice(n);
+    expect(await data('me.company', tok(n, 'owner'))).toMatchObject({ costBasis: 'ttc', costBasisStatus: { vatOnSales: true } });
+  });
+});
+
 let nFresh = 0;
 async function fresh(): Promise<InvoicingCo> {
   nFresh += 1;

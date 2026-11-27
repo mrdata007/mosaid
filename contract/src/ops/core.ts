@@ -1,7 +1,7 @@
 // Who am I: the permission codes (the app picks its mode from them) and the company flags.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, Ok } from './common.js';
+import { Id, IdAnswer, Ok } from './common.js';
 import { legalIdSchema } from '../legal-ids.js';
 
 export const mePermissions = defineOp({
@@ -16,6 +16,21 @@ export const CompanyInvoicingStatus = z.strictObject({
   missingSellerFields: z.array(z.string()),
   legalCheckStatus: z.enum(['none', 'waiting', 'approved', 'rejected', 'superseded']),
   waitingCheckId: Id.nullable(),
+});
+
+/** How stock and costs are valued (0016 / 0727): 'ht' = the company recovers VAT on its purchases, 'ttc' = outside VAT. */
+export const CostBasis = z.enum(['ht', 'ttc']);
+
+/** 0727 app.company_cost_basis_status(): what the "TVA sur les achats" block and the owner notice need. */
+export const CompanyCostBasisStatus = z.strictObject({
+  /** One stock movement exists: the basis can no longer be changed with company.set_cost_basis (basis_locked). */
+  locked: z.boolean(),
+  /** 'ttc' only: one posted invoice charges VAT, so the company probably recovers VAT (always false on 'ht'). */
+  vatOnSales: z.boolean(),
+  /** The general ledger is live. */
+  ledgerLive: z.boolean(),
+  /** Deduction prorata in basis points (10000 = 100 %; below, the non-recoverable part is not yet in the stock cost). */
+  vatProrataBp: z.number().int().min(0).max(10000),
 });
 
 export const meCompany = defineOp({
@@ -36,8 +51,24 @@ export const meCompany = defineOp({
     constructionPack: z.boolean(),
     /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
     invoicingStatus: CompanyInvoicingStatus.optional(),
+    /** 0727: how stock and costs are valued. */
+    costBasis: CostBasis,
+    costBasisStatus: CompanyCostBasisStatus,
   }),
   shop: true,
+});
+
+/**
+ * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN, replay-safe (0727,
+ * app.set_company_cost_basis_once). The answer to "Votre société récupère-t-elle la TVA sur ses achats ?":
+ * 'ht' = yes (stock and costs without VAT), 'ttc' = no (outside VAT). Refused once the company has one stock
+ * movement (basis_locked): switching later is a separate tool. Returns the company id.
+ */
+export const companySetCostBasis = defineOp({
+  name: 'company.set_cost_basis',
+  input: z.strictObject({ clientEventId: Id, basis: CostBasis }),
+  output: IdAnswer,
+  stepUp: true,
 });
 
 /**
@@ -193,6 +224,7 @@ export const CORE_OPS = [
   companySetLockConfirmedOrders,
   companySetInvoicingLive,
   companySetInvoiceNumberFormat,
+  companySetCostBasis,
   companyLegalGet,
   companySetLegalDetails,
 ] as const;

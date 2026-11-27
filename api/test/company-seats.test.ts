@@ -240,6 +240,26 @@ describe('create-company with two people (T11)', () => {
 });
 
 describe('the create-company command', () => {
+  // 0727: a new company values its stock without VAT; --outside-vat puts it on TTC. The basis is printed back.
+  it('prints the basis: hors taxe by default, TTC with --outside-vat (both paths, the database agrees)', async () => {
+    const basisOf = async (id: string) => (await sql<{ b: string }>('SELECT cost_basis::text AS b FROM companies WHERE id = $1', [id]))[0]!.b;
+    const companyOf = (lines: string[]) => lines.find((l) => l.startsWith('company '))!.slice('company '.length).trim();
+    const plain = cli();
+    expect(await runCreateCompany(['--name', 'Atelier HT CLI', '--owner', 'Patron HT', '--owner-phone', newPhone(), '--admin', 'Employe HT', '--admin-phone', newPhone(), '--confirm'], plain)).toBe(0);
+    expect(plain.lines.join('\n')).toMatch(/hors taxe/);
+    expect(await basisOf(companyOf(plain.lines))).toBe('ht');
+    const outside = cli();
+    expect(
+      await runCreateCompany(['--name', 'Auto-entrepreneur CLI', '--owner', 'Patron TTC', '--owner-phone', newPhone(), '--admin', 'Employe TTC', '--admin-phone', newPhone(), '--outside-vat', '--confirm'], outside),
+    ).toBe(0);
+    expect(outside.lines.join('\n')).toMatch(/TTC/);
+    expect(await basisOf(companyOf(outside.lines))).toBe('ttc');
+    const link = cli();
+    expect(await runCreateCompany(['--link', '--name', 'Lien TTC CLI', '--owner', 'Patron Lien', '--phone', newPhone(), '--outside-vat'], link)).toBe(0);
+    expect(link.lines.join('\n')).toMatch(/TTC/);
+    expect(await basisOf(companyOf(link.lines))).toBe('ttc');
+  });
+
   it('without --confirm: prints both people back, opens no database, creates nothing', async () => {
     const o = newPhone();
     const a = newPhone();
