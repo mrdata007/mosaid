@@ -320,6 +320,12 @@ describe('heartbeats, server flags, T24 health', () => {
     expect(by.import_notices!.state).toBe('unknown');
   });
 
+  it('0700: the shared notice reader beats too (deploy/mosaid.sh notice-reader); listed last, daily', async () => {
+    await t.db.query(`SELECT staff.record_heartbeat('notice_reader', true, 'exit=0')`);
+    const h = (await asStaff((q) => q<{ r: { jobs: { job: string; state: string }[] } }>('SELECT staff.health($1) AS r', [lect])))[0]!.r;
+    expect(h.jobs.at(-1)).toMatchObject({ job: 'notice_reader', state: 'ok' });
+  });
+
   it('report_server_flags (app_auth): yes / no only; an unknown reader mode -> invalid_input', async () => {
     const asAuth = (sql: string, p: unknown[]) =>
       t.asAdmin(async (q) => {

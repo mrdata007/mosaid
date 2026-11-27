@@ -102,7 +102,7 @@ export const fold = (s: string): string => foldWithMap(cleanText(s)).text;
 const PROCLITIC = /^(و|ف|ب|ل|ك)?(ال|لل)?$/u;
 
 /** Does `kw` (folded) start a word of `text` (folded)? Arabic key words may follow a proclitic. Whole word when `whole`. */
-function hasWord(text: string, kw: string, whole: boolean): boolean {
+export function hasWord(text: string, kw: string, whole: boolean): boolean {
   if (kw === '') return false;
   const prefixOnly = kw.endsWith('*');
   const k = prefixOnly ? kw.slice(0, -1) : kw;
