@@ -38,6 +38,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry, type RouteFixtures } from '../../api/transport';
+import { partnerMatches, searchFold } from '../../lib/search-fold';
 import { DEMO_CUSTOMERS } from '../ventes/fixtures';
 import { isRetiredRate } from '../vat-rates-2026';
 import type { DemoInvoice } from '../ventes/factures.fixtures';
@@ -690,8 +691,9 @@ export function comptaServer(opts: ComptaOptions = {}) {
     },
     fixture(suppliersList, (q) => {
       let rows = [...suppliers.values()].filter((s) => (q.filters.includes('archived') ? !s.active : q.filters.includes('active') ? s.active : true));
-      if (q.search?.field === 'name') rows = rows.filter((r) => r.name.toLowerCase().includes(q.search!.text.toLowerCase()));
-      if (q.search?.field === 'city') rows = rows.filter((r) => (r.city ?? '').toLowerCase().includes(q.search!.text.toLowerCase()));
+      if (q.search?.field === 'all') rows = rows.filter((r) => partnerMatches(r, q.search!.text));
+      if (q.search?.field === 'name') rows = rows.filter((r) => searchFold(r.name).includes(searchFold(q.search!.text)));
+      if (q.search?.field === 'city') rows = rows.filter((r) => searchFold(r.city).includes(searchFold(q.search!.text)));
       rows.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
       return page(
         rows.map((s) => ({ id: s.id, name: s.name, photoPath: s.photoPath, legalName: s.legalName, ice: s.ice, city: s.city, phone: s.phone, active: s.active })),

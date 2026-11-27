@@ -119,6 +119,33 @@
   color: var(--o-color-muted);
 }
 
+/* GA-11: a folded group's head is a button (name + count); the caret turns when the group is folded */
+.o-kanban__column-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-kanban-card-pad);
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-kanban__column-caret {
+  flex: none;
+  transition: transform 0.15s;
+}
+
+.o-kanban__column[data-folded] .o-kanban__column-caret {
+  transform: rotate(-90deg);
+}
+
+[dir='rtl'] .o-kanban__column[data-folded] .o-kanban__column-caret {
+  transform: rotate(90deg);
+}
+
 .o-kanban__quick {
   margin-inline-start: auto;
   padding: 0 var(--o-kanban-card-pad);

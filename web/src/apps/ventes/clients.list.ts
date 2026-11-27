@@ -31,8 +31,11 @@ export const CLIENTS_LIST = defineList({
     ],
     implicitFilters: [{ id: 'active', unless: ['archived'] }],
     groupBys: [{ id: 'city', labelKey: 'ventes:clients.groupBy.city' }],
+    // GA-06: Enter searches the first field: name, phone, ICE or city (accents ignored, the server's 'all')
     searchFields: [
+      { id: 'all', labelKey: 'ventes:clients.search.all' },
       { id: 'name', labelKey: 'ventes:clients.search.name' },
+      { id: 'phone', labelKey: 'ventes:clients.search.phone' },
       { id: 'city', labelKey: 'ventes:clients.search.city' },
       { id: 'ice', labelKey: 'ventes:clients.search.ice' },
     ],
@@ -54,6 +57,8 @@ export const CLIENTS_KANBAN = defineKanban({
   subtitle: (r) => (r.city ? i18n.t('clients.kanbanSub', { ns: 'ventes', city: r.city }) : ''),
   picture: (r) => (r.isCompany ? 'company' : 'person'),
   activity: (r) => r.activityState,
+  // GA-11: grouped by city, the cities come folded (one request, no 300 cards at once)
+  foldedGroups: true,
   // K-01 card counters ($ Ventes, invoices); null = the caller may not see sales: not drawn
   counters: (r) => [
     ...(r.salesCount !== null && r.salesCount > 0 ? [{ id: 'sales', icon: 'sales' as const, labelKey: 'ventes:clients.counters.sales' as const, count: r.salesCount }] : []),

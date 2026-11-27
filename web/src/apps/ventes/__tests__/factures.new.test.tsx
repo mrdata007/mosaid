@@ -387,14 +387,21 @@ describe('Nouveau on Factures clients (dialog)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
     const item = within(dialog).getByRole('combobox', { name: 'Article, ligne 1' });
     const description = within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' });
-    await within(dialog).findByRole('option', { name: DEMO_ITEMS[0]!.name });
-    await user.selectOptions(item, DEMO_ITEMS[0]!.id);
+    // GA-04: the item is found by typing (items.pick), not chosen in a list of the whole catalogue
+    const pick = async (name: string) => {
+      // the typed text replaces the shown name (never emptied: an emptied picker clears the item)
+      await user.tripleClick(item);
+      await user.keyboard(name.slice(0, 5));
+      await user.click(await within(dialog).findByRole('option', { name }));
+    };
+    await pick(DEMO_ITEMS[0]!.name);
+    expect(item).toHaveValue(DEMO_ITEMS[0]!.name);
     await user.type(description, DEMO_ITEMS[0]!.name);
-    await user.selectOptions(item, DEMO_ITEMS[1]!.id);
+    await pick(DEMO_ITEMS[1]!.name);
     expect(description).toHaveValue('');
     expect(within(dialog).queryByRole('note')).toBeNull();
     await user.type(description, 'Chaise sur mesure');
-    await user.selectOptions(item, DEMO_ITEMS[2]!.id);
+    await pick(DEMO_ITEMS[2]!.name);
     expect(description).toHaveValue('Chaise sur mesure');
     expect(within(dialog).getByRole('note')).toHaveTextContent("L'article a changé mais le libellé tapé est resté");
   });

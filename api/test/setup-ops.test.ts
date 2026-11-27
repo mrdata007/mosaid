@@ -1034,6 +1034,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'marches_reco.price_position': async () => ({}),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
+  // W3-C (0721)
+  'items.pick': async () => ({ text: 'vis', limit: 5 }),
+  'items.names': async () => ({ ids: [cat.screw] }),
   'packagings.list': async () => ({}),
   'barcodes.list': async () => ({}),
   'items.find_by_code': async () => ({ code: await whBarcode() }),

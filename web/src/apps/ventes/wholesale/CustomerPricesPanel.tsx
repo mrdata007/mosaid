@@ -5,7 +5,7 @@
 import { customerPricesDelete, customerPricesList, customerPricesSave, customersSetPriceList, priceListsList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useApiClient, useOp } from '../../../api/query';
+import { refreshAfterWrite, useApiClient, useOp, type RefreshScope } from '../../../api/query';
 import { formatMoney } from '../../../i18n/format';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { DateInput } from '../../../views/form/DateInput';
@@ -23,6 +23,9 @@ import './wholesale.css';
 
 const k = (s: string) => `ventes:wholesale.customer.${s}` as LabelKey;
 
+/** GA-04: the customer's list or own prices changed: the customer and price reads refresh, not the whole cache. */
+export const CUSTOMER_PRICES_REFRESH: RefreshScope = { only: ['customers.', 'customer_prices.', 'price_lists.', 'prices.'] };
+
 export function CustomerPricesPanel({ rec }: { rec: { id: string } }) {
   const label = useLabel();
   const client = useApiClient();
@@ -39,7 +42,7 @@ export function CustomerPricesPanel({ rec }: { rec: { id: string } }) {
     setError(null);
     try {
       await run();
-      await queryClient.invalidateQueries();
+      await refreshAfterWrite(queryClient, CUSTOMER_PRICES_REFRESH);
       return true;
     } catch (e) {
       setError(wholesaleError(e));

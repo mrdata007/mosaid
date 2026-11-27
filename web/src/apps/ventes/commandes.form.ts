@@ -131,6 +131,7 @@ export function orderSmartButtons(r: Order): SmartButton[] {
 
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
+  refresh: 'document',
   usesCompany: true,
   // GW2c (V-46): the credit alert while the order is open (its own amount excluded from the open orders)
   notice: OrderCreditAlert,

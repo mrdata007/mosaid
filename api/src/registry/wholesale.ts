@@ -10,7 +10,9 @@ import {
   discountLimitsList,
   discountLimitsSet,
   itemsFindByCode,
+  itemsNames,
   itemsPackaging,
+  itemsPick,
   packagingsList,
   priceListRulesDelete,
   priceListRulesSave,
@@ -49,6 +51,52 @@ export const WHOLESALE_ENTRIES = [
     params: (i) => [i.itemId],
     guard: 'member',
     map: (rows) => col(rows, 'v') as never,
+  }),
+  // GA-04 / GA-05 (W3-C, 0721): the product picker of the document lines. A few ACTIVE items (limit $2), every
+  // word of $1 in the code or name with accents and case ignored, each with its packaging (the items.packaging
+  // answer, so a picked line asks nothing more). A barcode is the scan's (items.find_by_code: item AND unit).
+  registerOp(itemsPick, {
+    sql: `WITH q AS MATERIALIZED (SELECT app.search_fold($1::text) AS t, app.search_patterns($1::text) AS p, lower($1::text) AS raw),
+          top AS MATERIALIZED (
+            SELECT i.id, i.code, i.name, i.base_unit_id, i.weight_grams, i.company_id,
+                   (lower(i.code) = q.raw) AS k1,
+                   starts_with(i.search_code, q.t) AS k2,
+                   starts_with(i.search_name, q.t) AS k3,
+                   lower(i.name) AS k4
+              FROM public.items i CROSS JOIN q
+             WHERE i.company_id = app.current_company_id() AND i.active
+               AND (i.search_code || ' ' || i.search_name) LIKE ALL (q.p)
+             ORDER BY k1 DESC, k2 DESC, k3 DESC, k4, i.id
+             LIMIT $2::int
+          )
+          SELECT (SELECT coalesce(json_agg(json_build_object(
+                    'id', t.id, 'code', t.code, 'name', t.name, 'baseUnitId', t.base_unit_id,
+                    'packaging', json_build_object(
+                      'itemId', t.id, 'baseUnitId', t.base_unit_id, 'baseUnitCode', u.code, 'weightGrams', t.weight_grams,
+                      'packagings', coalesce((
+                        SELECT json_agg(json_build_object('unitId', c.unit_id, 'unitCode', cu.code, 'factorToBase', c.factor_to_base::text,
+                                                          'label', c.label, 'forSale', c.for_sale, 'forPurchase', c.for_purchase)
+                                        ORDER BY c.factor_to_base, cu.code)
+                          FROM public.item_unit_conversions c
+                          JOIN public.units cu ON cu.company_id = c.company_id AND cu.id = c.unit_id
+                         WHERE c.company_id = t.company_id AND c.item_id = t.id), '[]'::json),
+                      'barcodes', coalesce((
+                        SELECT json_agg(json_build_object('code', b.code, 'unitId', b.unit_id) ORDER BY b.code)
+                          FROM public.item_barcodes b WHERE b.company_id = t.company_id AND b.item_id = t.id), '[]'::json)))
+                    ORDER BY t.k1 DESC, t.k2 DESC, t.k3 DESC, t.k4, t.id), '[]'::json)
+                    FROM top t JOIN public.units u ON u.company_id = t.company_id AND u.id = t.base_unit_id) AS list`,
+    params: (i) => [i.text, i.limit],
+    guard: 'member',
+    map: (rows) => listOf(rows) as never,
+  }),
+  // GA-04: the names of a saved document's items, one call for all its lines (archived items too).
+  registerOp(itemsNames, {
+    sql: `SELECT (SELECT coalesce(json_agg(json_build_object('id', i.id, 'code', i.code, 'name', i.name) ORDER BY i.code, i.id), '[]'::json)
+                    FROM public.items i
+                   WHERE i.company_id = app.current_company_id() AND i.id = ANY ($1::uuid[])) AS list`,
+    params: (i) => [i.ids],
+    guard: 'member',
+    map: (rows) => listOf(rows) as never,
   }),
   registerOp(packagingsList, {
     sql: `SELECT c.item_id::text AS item_id, i.code AS item_code, i.name AS item_name, c.unit_id::text AS unit_id, cu.code AS unit_code,
