@@ -10,6 +10,9 @@ import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
+import { catalog, copyBusinessRows, deleteBusinessRows, deletionTables, prepareCopy, withoutBusinessTriggers } from '../src/cli/company-copy-data.js';
+import { copyTables } from '../src/cli/company-copy-policy.js';
+import { newDataKey, wrapKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -277,5 +280,52 @@ describe('4. stock.reorder counts open confirmed POs (GA-08)', () => {
     const after = await data<ReorderRow[]>('stock.reorder', tok(L, 'magasin'));
     expect(after.find((r) => r.itemId === covered)).toMatchObject({ qtyBase: '51.000', minQtyBase: '100.000', onOrderQtyBase: '60.000', suggestedQtyBase: '0.000' });
     expect(after.find((r) => r.itemId === partial)).toMatchObject({ qtyBase: '51.000', minQtyBase: '100.000', onOrderQtyBase: '30.000', suggestedQtyBase: '19.000' });
+  });
+});
+
+describe('5. company copy classifies and clones stock_transfers + stock_transfer_lines', () => {
+  it('catalog classifies both tables and copyBusinessRows preserves header -> lines -> movements links', async () => {
+    const tables = await catalog(t.db);
+    expect(copyTables).toContain('stock_transfers');
+    expect(copyTables).toContain('stock_transfer_lines');
+    const target = randomUUID();
+    await t.db.exec('BEGIN');
+    try {
+      await prepareCopy(t.db, L.co.companyId, target);
+      const keyId = randomUUID();
+      const wrapped = wrapKey({ id: 'test', key: newDataKey() }, target, keyId, newDataKey());
+      await t.db.query('INSERT INTO copy_key(id,wrapped) VALUES ($1,$2)', [keyId, wrapped]);
+      const written = ['companies', ...copyTables, 'ai_budgets', 'mail_settings', 'company_file_keys', 'face_placeholders'];
+      const copied = await withoutBusinessTriggers(t.db, written, () =>
+        copyBusinessRows(t.db, tables, L.co.companyId, target, 'W3D Copy (copie test)'),
+      );
+      expect(copied.rows['stock_transfers']).toBe(1);
+      expect(copied.rows['stock_transfer_lines']).toBe(20);
+      const [check] = await t.db.query<{
+        docs: number;
+        lines: number;
+        linked_moves: number;
+        remapped: boolean;
+        header_linked: boolean;
+      }>(
+        `SELECT count(DISTINCT st.id)::int AS docs,
+                count(DISTINCT sl.id)::int AS lines,
+                count(DISTINCT m.transfer_id)::int AS linked_moves,
+                bool_and(st.id <> orig.id) AS remapped,
+                bool_and(sl.transfer_id = st.id) AS header_linked
+           FROM public.stock_transfers st
+           JOIN public.stock_transfer_lines sl ON sl.company_id = st.company_id AND sl.transfer_id = st.id
+           JOIN public.stock_movements m ON m.company_id = sl.company_id AND m.transfer_id = sl.movement_transfer_id
+           CROSS JOIN public.stock_transfers orig
+          WHERE st.company_id = $1 AND orig.company_id = $2`,
+        [target, L.co.companyId],
+      );
+      expect(check).toEqual({ docs: 1, lines: 20, linked_moves: 20, remapped: true, header_linked: true });
+      const del = deletionTables(tables);
+      await withoutBusinessTriggers(t.db, ['companies', ...del], () => deleteBusinessRows(t.db, del, target));
+      expect(await t.db.query('SELECT 1 FROM public.companies WHERE id = $1', [target])).toEqual([]);
+    } finally {
+      await t.db.exec('ROLLBACK');
+    }
   });
 });

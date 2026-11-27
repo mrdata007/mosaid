@@ -21,7 +21,7 @@ CREATE TABLE public.stock_transfers (
   UNIQUE (company_id, id),
   FOREIGN KEY (company_id, from_location_id) REFERENCES public.locations (company_id, id),
   FOREIGN KEY (company_id, to_location_id) REFERENCES public.locations (company_id, id),
-  FOREIGN KEY (company_id, created_by) REFERENCES public.memberships (company_id, user_id)
+  FOREIGN KEY (company_id, created_by) REFERENCES app.company_record_actors (company_id, user_id)
 );
 CREATE INDEX stock_transfers_company_idx ON public.stock_transfers (company_id, occurred_at DESC, id);
 
