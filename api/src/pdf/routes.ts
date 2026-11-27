@@ -41,11 +41,19 @@ export interface PdfDeps {
 }
 
 /**
- * A v4-shaped uuid fixed for one posted invoice: an HMAC of a server secret, so no client can know
- * it in advance and place a file there (review M1).
+ * The invoice PDF layout version. A posted invoice's PDF is made once at a fixed id and an existing file there is
+ * only reused when it is byte-identical (else 409, review M1), so a layout change must move the id: v2 (W3-A1) adds
+ * the VAT per rate and the payment terms. Old files stay where they are; the next print makes the v2 file.
  */
-export function postedInvoiceFileId(invoiceId: string, key: Buffer): string {
-  const h = createHmac('sha256', key).update(`mosaid-pdf:invoice:${invoiceId}`).digest('hex');
+export const INVOICE_PDF_LAYOUT = 'v2';
+
+/**
+ * A v4-shaped uuid fixed for one posted invoice (and one layout version): an HMAC of a server secret, so no
+ * client can know it in advance and place a file there (review M1).
+ */
+export function postedInvoiceFileId(invoiceId: string, key: Buffer, layout: 'v1' | typeof INVOICE_PDF_LAYOUT = INVOICE_PDF_LAYOUT): string {
+  // v1 (before W3-A1) had no version in the input
+  const h = createHmac('sha256', key).update(layout === 'v1' ? `mosaid-pdf:invoice:${invoiceId}` : `mosaid-pdf:invoice:${layout}:${invoiceId}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -57,7 +65,7 @@ export function orderFileId(orderId: string, sha256: string, key: Buffer, kind: 
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-interface Header {
+export interface Header {
   number: number | null;
   year: number | null;
   status: string;
@@ -79,6 +87,10 @@ interface Header {
   kind?: string;
   /** invoices.get on a credit note: the invoice it corrects (FIN-05.2, CGI art. 145). */
   corrects?: { displayNumber: string | null; invoiceDate: string | null } | null;
+  /** invoices.get (W3-A1): stated payment terms, printed beside the due date. */
+  paymentTermsText?: string | null;
+  /** invoices.get (W3-A1): base HT and VAT per rate, summed by the database from the stored lines. */
+  vatBreakdown?: { vatRateBp: number; htCentimes: number; vatCentimes: number }[];
   lines: {
     description: string;
     qty: string;
@@ -109,6 +121,101 @@ interface PoHeader {
   vatCentimes: number;
   totalCentimes: number;
   lines: { itemName: string; qty: string; unitPriceCentimes: number | null; vatRateBp: number | null; htCentimes: number }[];
+}
+
+/** documents.legal as the PDF reads it. */
+export interface LegalAnswer {
+  companyName: string;
+  seller: Record<string, unknown> | null;
+  buyer: Record<string, unknown> | null;
+  sellerSnapshot: Record<string, unknown> | null;
+  buyerSnapshot: Record<string, unknown> | null;
+}
+
+export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice';
+
+/** The PdfDoc of a sales document from what the ops answered (pure: nothing read here). */
+export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, now: Date): { doc: PdfDoc; posted: boolean } {
+  const posted = kind === 'invoice' && h.status === 'posted';
+
+  const seller = posted && legal.sellerSnapshot ? legal.sellerSnapshot : legal.seller;
+  const buyer = posted && legal.buyerSnapshot ? legal.buyerSnapshot : legal.buyer;
+  const draft = kind === 'invoice' ? !posted : h.status === 'draft';
+  const cancelled = kind !== 'invoice' && h.status === 'cancelled';
+  const title =
+    kind === 'quote'
+      ? 'Devis'
+      : kind === 'delivery_note'
+        ? 'Bon de livraison'
+        : kind === 'delivery_return'
+          ? 'Bon de retour'
+        : kind === 'order'
+          ? 'Bon de commande'
+          : h.kind === 'credit_note'
+            ? 'Avoir'
+            : 'Facture';
+  // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
+  // DV- / BL-YYYY-NNNN); the PDF never builds it.
+  const number = draft ? null : (h.displayNumber ?? null);
+  const dates: [string, string][] = [];
+  const add = (k: string, v: string | null | undefined) => {
+    const f = frDate(v);
+    if (f) dates.push([k, f]);
+  };
+  add('Date', h.quoteDate ?? h.deliveryDate ?? h.returnDate ?? h.invoiceDate ?? h.orderDate);
+  // 0168: a bon de retour names the delivery note it comes from (BL-YYYY-NNNN).
+  if (kind === 'delivery_return' && h.deliveryNoteNumber) dates.push(['Bon de livraison', h.deliveryNoteNumber]);
+  // FIN-05.2 (CGI art. 145): an avoir names the invoice it corrects, with its date.
+  if (kind === 'invoice' && h.kind === 'credit_note' && h.corrects?.displayNumber) {
+    const of = frDate(h.corrects.invoiceDate);
+    dates.push(['Facture corrigée', of ? `${h.corrects.displayNumber} du ${of}` : h.corrects.displayNumber]);
+  }
+  add("Valable jusqu'au", h.validUntil);
+  add('Échéance', h.dueDate);
+  // W3-A1: the stated payment terms, beside the due date (invoices and credit notes).
+  if (kind === 'invoice' && h.paymentTermsText) dates.push(['Conditions de paiement', h.paymentTermsText]);
+
+  const doc: PdfDoc = {
+    title,
+    number,
+    dates,
+    draft,
+    cancelled,
+    seller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller) },
+    buyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }) },
+    // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
+    lines: h.lines.map((l) => ({
+      description: l.description,
+      qty: l.qty,
+      unitPriceCentimes: l.unitPriceCentimes,
+      listPriceCentimes: l.listPriceCentimes,
+      discountBp: l.discountBp,
+      vatRateBp: l.vatRateBp,
+      htCentimes: l.htCentimes,
+      vatEvidence: l.vatExemptionArticle || l.vatOutOfScope ? l.vatExemptionNote : null,
+    })),
+    totals:
+      kind === 'delivery_note' || kind === 'delivery_return' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
+    // W3-A1: invoices and credit notes print the VAT per rate (display of what the database summed).
+    vatBreakdown:
+      kind === 'invoice' ? (h.vatBreakdown ?? []).map((r) => ({ rateBp: r.vatRateBp, htCentimes: r.htCentimes, vatCentimes: r.vatCentimes })) : null,
+    // Fixed for a posted invoice and for an order, so the same content gives the same bytes.
+    creationDate:
+      posted && h.invoiceDate
+        ? new Date(`${h.invoiceDate}T00:00:00Z`)
+        : kind === 'order' && h.createdAt
+          ? new Date(h.createdAt)
+          : now,
+  };
+  return { doc, posted };
+}
+
+/**
+ * The invoice PDF as layout v1 drew it (before W3-A1): no VAT per rate, no payment terms, buyer and lines at
+ * their fixed places. Used only to recognise a v1 file already stored for a posted invoice (same bytes = served).
+ */
+export function invoiceLayoutV1(doc: PdfDoc): PdfDoc {
+  return { ...doc, vatBreakdown: null, dates: doc.dates.filter(([k]) => k !== 'Conditions de paiement'), legacyLayout: true };
 }
 
 export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
@@ -235,79 +342,18 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     if (kind === 'invoice' && h.kind === 'opening') {
       return reply.code(409).send({ code: 'opening_not_issued', message: 'Un solde d’ouverture est un montant repris. Aucune facture ne peut être émise pour ce solde.' });
     }
-    const posted = kind === 'invoice' && h.status === 'posted';
-
-    const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as {
-      companyName: string;
-      seller: Record<string, unknown> | null;
-      buyer: Record<string, unknown> | null;
-      sellerSnapshot: Record<string, unknown> | null;
-      buyerSnapshot: Record<string, unknown> | null;
-    };
-    const seller = posted && legal.sellerSnapshot ? legal.sellerSnapshot : legal.seller;
-    const buyer = posted && legal.buyerSnapshot ? legal.buyerSnapshot : legal.buyer;
-    const draft = kind === 'invoice' ? !posted : h.status === 'draft';
-    const cancelled = kind !== 'invoice' && h.status === 'cancelled';
-    const title =
-      kind === 'quote'
-        ? 'Devis'
-        : kind === 'delivery_note'
-          ? 'Bon de livraison'
-          : kind === 'delivery_return'
-            ? 'Bon de retour'
-          : kind === 'order'
-            ? 'Bon de commande'
-            : h.kind === 'credit_note'
-              ? 'Avoir'
-              : 'Facture';
-    // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
-    // DV- / BL-YYYY-NNNN); the PDF never builds it.
-    const number = draft ? null : (h.displayNumber ?? null);
-    const dates: [string, string][] = [];
-    const add = (k: string, v: string | null | undefined) => {
-      const f = frDate(v);
-      if (f) dates.push([k, f]);
-    };
-    add('Date', h.quoteDate ?? h.deliveryDate ?? h.returnDate ?? h.invoiceDate ?? h.orderDate);
-    // 0168: a bon de retour names the delivery note it comes from (BL-YYYY-NNNN).
-    if (kind === 'delivery_return' && h.deliveryNoteNumber) dates.push(['Bon de livraison', h.deliveryNoteNumber]);
-    // FIN-05.2 (CGI art. 145): an avoir names the invoice it corrects, with its date.
-    if (kind === 'invoice' && h.kind === 'credit_note' && h.corrects?.displayNumber) {
-      const of = frDate(h.corrects.invoiceDate);
-      dates.push(['Facture corrigée', of ? `${h.corrects.displayNumber} du ${of}` : h.corrects.displayNumber]);
+    const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
+    const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now());
+    if (posted) {
+      // W3-A1 review N1: a posted invoice already printed with layout v1 is served from that stored file (byte-identical
+      // re-print), but only when it is exactly the v1 rendering of this invoice (kind, mime, hash: the M1 rule).
+      const v1Id = postedInvoiceFileId(id, deps.idKey, 'v1');
+      const v1 = (await runOp(exec, ops.fileGet, token, { id: v1Id })) as { kind: string; mime: string; sha256: string; bytes: number } | null;
+      if (v1 && v1.kind === 'document' && v1.mime === 'application/pdf') {
+        const legacy = await renderPdf(invoiceLayoutV1(doc));
+        if (v1.sha256 === createHash('sha256').update(legacy).digest('hex')) return { fileId: v1Id, bytes: v1.bytes };
+      }
     }
-    add("Valable jusqu'au", h.validUntil);
-    add('Échéance', h.dueDate);
-
-    const doc: PdfDoc = {
-      title,
-      number,
-      dates,
-      draft,
-      cancelled,
-      seller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller) },
-      buyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }) },
-      // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
-      lines: h.lines.map((l) => ({
-        description: l.description,
-        qty: l.qty,
-        unitPriceCentimes: l.unitPriceCentimes,
-        listPriceCentimes: l.listPriceCentimes,
-        discountBp: l.discountBp,
-        vatRateBp: l.vatRateBp,
-        htCentimes: l.htCentimes,
-        vatEvidence: l.vatExemptionArticle || l.vatOutOfScope ? l.vatExemptionNote : null,
-      })),
-      totals:
-        kind === 'delivery_note' || kind === 'delivery_return' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
-      // Fixed for a posted invoice and for an order, so the same content gives the same bytes.
-      creationDate:
-        posted && h.invoiceDate
-          ? new Date(`${h.invoiceDate}T00:00:00Z`)
-          : kind === 'order' && h.createdAt
-            ? new Date(h.createdAt)
-            : deps.now(),
-    };
     const bytes = await renderPdf(doc);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     // fixed: a file id the server derives (posted invoice; order + content); an existing file there is reused.

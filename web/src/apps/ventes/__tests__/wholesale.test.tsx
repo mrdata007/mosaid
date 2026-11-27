@@ -23,7 +23,7 @@ import { DEVIS_FORM } from '../devis.form';
 import { productsServer } from '../produits.fixtures';
 import { CARTON, LIST_ID, RULE_ID, TABLE, TABLE_CARTON_CODE, TABLE_UNIT_CODE, wholesaleServer } from '../wholesale/fixtures';
 import { packagingCells, unitOptionsFor, factorText, type ItemPackaging } from '../wholesale/packaging';
-import { applyProposal, discountAllLines, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
+import { applyProposal, discountAllLines, lineAmountOf, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
 import { priceListInput, priceListsPage, validityText } from '../wholesale/pricelists';
 import { ruleInput, ruleProblem, emptyRule } from '../wholesale/PriceRulesPanel';
 import { overLimitText, OverLimitFailure } from '../wholesale/lines';
@@ -99,6 +99,24 @@ describe('pricing (pure)', () => {
     expect(netOf(1_000_000_000_000, 1)).toBe(999_900_000_000);
     expect(netOf(1234, null)).toBe(1234);
     expect(netOf(1234, 10000)).toBe(0);
+  });
+
+  // The same table of cases as db/test/line-discount-total.test.ts (0716 app._line_amounts), amounts before VAT.
+  it("GA-09 lineAmountOf: the database's one rule (a Rem.% line rounded once on qty x list x (1 - r))", () => {
+    expect(lineAmountOf(4, 395, 420, 600)).toBe(1579); // 15,79 (not 4 x 3,95 = 15,80)
+    expect(lineAmountOf(4, 790, 840, 600)).toBe(3158); // 31,58
+    expect(lineAmountOf(1000, 395, 420, 600)).toBe(394800); // 3 948,00
+    expect(lineAmountOf('2.000', 395, 420, 600)).toBe(790); // 7,896 -> 7,90 (a delivery of 2 of 4)
+    expect(lineAmountOf(3, 420, 420, 0)).toBe(1260); // 0 %: qty x unit price
+    expect(lineAmountOf(3, 0, 420, 10000)).toBe(0); // 100 %
+    // without a discount: round(qty x unit price), half away from zero
+    expect(lineAmountOf(4, 395)).toBe(1580);
+    expect(lineAmountOf('2.5', 1999)).toBe(4998); // 4997,5 -> 4998
+    expect(lineAmountOf('0.333', 12345)).toBe(4111); // 4110,885
+    expect(lineAmountOf('7.125', 99)).toBe(705); // 705,375
+    expect(lineAmountOf(12, 100000)).toBe(1200000);
+    expect(lineAmountOf(4, 395, null, 600)).toBe(1580); // no list price: plain price
+    expect(lineAmountOf(1, 1_000_000_000_000, 1_000_000_000_000, 1)).toBe(999_900_000_000);
   });
 
   it('percent: typed -> bp and back; > 100 % or 3 decimals is invalid', () => {

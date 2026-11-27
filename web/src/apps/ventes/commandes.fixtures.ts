@@ -8,6 +8,7 @@
 import { ordersAggregate, ordersCalendar, ordersCancel, ordersClose, ordersGet, ordersList, ordersLock, ordersUnlock, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { demoActivityState, demoOrderNumber, DEMO_CUSTOMERS, DEMO_ITEMS, DEMO_UNITS } from './fixtures';
+import { lineAmountOf } from './wholesale/pricing';
 
 type Row = OpOutput<typeof ordersList>['rows'][number];
 export type DemoOrder = NonNullable<OpOutput<typeof ordersGet>>;
@@ -139,7 +140,7 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
   const fresh = kind === 'open' || kind === 'locked';
   const delivered = kind === 'cancelled' || fresh ? '0.000' : '2.000';
   const line = (position: number, item: (typeof DEMO_ITEMS)[number], qty: string, price: number) => {
-    const ht = Math.round(Number(qty) * price);
+    const ht = lineAmountOf(qty, price);
     // line-unit figures; line 1 is sold in packs of 12, so its base figures (the item's unit) are x 12
     const deliveredLine = position === 1 ? delivered : qty === '8.000' && kind !== 'cancelled' && !fresh ? qty : '0.000';
     const invoicedLine = invoiced ? qty : '0.000';

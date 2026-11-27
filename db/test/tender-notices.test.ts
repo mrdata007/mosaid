@@ -269,6 +269,19 @@ describe('reading the notices', () => {
     expect(await st()).toEqual({ stopped: true, stopped_reason: 'blocked', halted: true, good: true });
     expect(await code(user(as(A, 'worker'), 'SELECT * FROM app.tender_notices_status()'))).toBe('forbidden_role');
   });
+
+  it('status: runs that share the same start time still resolve to the last one begun', async () => {
+    for (const reason of ['portal_changed', 'budget_reached', 'blocked']) {
+      const r = await run();
+      await importer('SELECT app.notice_import_end($1, 1, 0, 0, $2)', [r, reason]);
+    }
+    // Same started_at on every run (what a coarse clock or one shared transaction would give).
+    await admin(`UPDATE notice_import_runs SET started_at = '2026-01-01T00:00:00Z'`);
+    const st = await user<{ stopped_reason: string | null }>(as(A, 'checker'), 'SELECT stopped_reason FROM app.tender_notices_status()');
+    expect(st[0]!.stopped_reason).toBe('blocked');
+    const h = await importer<{ v: string[] }>('SELECT app.notice_import_history(3) AS v');
+    expect(h[0]!.v).toEqual(['blocked', 'budget_reached', 'portal_changed']);
+  });
 });
 
 describe('following a notice (tenders.create_from_notice)', () => {
