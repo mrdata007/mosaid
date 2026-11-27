@@ -32,3 +32,10 @@ it('stock.items damaged = all minus usable, exact to the thousandth', async () =
   expect(damaged({ qtyBase: '-1.5', usableQtyBase: '-2' })).toBe('0.500');
   expect(damaged({ qtyBase: '3', usableQtyBase: '3' })).toBe('0.000');
 });
+
+it('W2-C / BTP-006: stock.items "En stock" is the usable stock (the scrap place left out), as the screens', () => {
+  const cols = lists.get('stock.items')!;
+  const row = { qtyBase: '55.000', usableQtyBase: '53.000' };
+  for (const c of cols.filter((x) => x.fr === 'En stock')) expect(c.get(row as never, 'fr')).toBe('53.000');
+  expect(cols.filter((x) => x.fr === 'En stock')).toHaveLength(2);
+});

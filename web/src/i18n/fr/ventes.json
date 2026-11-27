@@ -477,6 +477,11 @@
       "consumable": "Consommable"
     },
     "costPer": "par {{unit}}",
+    "vatRetired": "Taux retiré depuis 2026 : choisissez 0 %, 10 % ou 20 % avant de changer le prix.",
+    "retired": "retiré",
+    "averageCost": "Coût moyen du stock : {{amount}}",
+    "priceHt": "Prix hors taxes (HT), repris sur les devis.",
+    "priceTtc": "Prix toutes taxes comprises (TTC), repris sur les devis.",
     "policy": {
       "order": "Quantités commandées",
       "delivery": "Quantités livrées"
@@ -640,6 +645,7 @@
     }
   },
   "deliveryDialog": {
+    "from": "Emplacement d’origine",
     "title": "Créer une livraison",
     "intro": "Choisissez ce qui part : un bon de livraison brouillon est créé. Le stock ne sort qu'à la validation du bon, dans Inventaire.",
     "draftExists": "Un bon de livraison brouillon existe déjà pour cette commande : vérifiez-le avant d'en créer un autre.",
@@ -780,6 +786,12 @@
       "none": "Pas de retour en stock",
       "stock": "Retour en stock",
       "damaged": "Retour en stock (abîmé)"
+    },
+    "lot": {
+      "label": "Lot :",
+      "delivered": "Les lots livrés",
+      "deliveredQty": "livré {{qty}}",
+      "expiry": "exp. {{date}}"
     },
     "refusal": {
       "nothing": "Aucune quantité à créditer : gardez au moins une ligne.",
@@ -955,7 +967,7 @@
       "invalid_date": "La date de facturation n'est pas valable.",
       "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
       "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture.",
-      "credit_batch_required": "Un article repris en stock suit des lots : cette note de crédit ne peut pas le remettre en stock d'ici. Annulez ce brouillon et refaites l'avoir sans retour en stock pour cet article.",
+      "credit_batch_required": "Un article repris en stock suit des lots et ses lots livrés ne couvrent pas cette quantité. Annulez ce brouillon et refaites l'avoir en choisissant le lot de l'article.",
       "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les articles abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez.",
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."

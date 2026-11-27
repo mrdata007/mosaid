@@ -189,6 +189,8 @@ export const StockLotRow = z.strictObject({
   expiryDate: IsoDate.nullable(),
   /** null when the lot has no expiry date. */
   expired: z.boolean().nullable(),
+  /** 0665: expiry date minus today (Africa/Casablanca), negative once expired; null without an expiry date. */
+  daysLeft: z.number().int().nullable().optional(),
   locationId: Id,
   locationName: z.string(),
   qtyBase: Decimal,
@@ -196,7 +198,8 @@ export const StockLotRow = z.strictObject({
 
 /**
  * stock.view_movements. One row per (lot, location) holding stock; default FEFO order (earliest expiry first, no
- * expiry last). Filters AND-ed: expired, expiring (within 30 days). Hidden site stores left out.
+ * expiry last). Filters AND-ed: expired, expiring (within 30 days); both leave out the scrap place (0665).
+ * Hidden site stores left out.
  */
 export const stockLotsList = defineOp({
   name: 'stock_lots.list',

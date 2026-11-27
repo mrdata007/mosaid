@@ -194,7 +194,7 @@ describe('screens', () => {
   it('a note already invoiced: "Déjà facturé : faites un avoir"', async () => {
     const { user } = renderAt(`/a/inventaire/retours/${INV_RETURNS.draft}`, { server: { invoicedNotes: [INV_DELIVERIES.posted] } });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    expect(await screen.findByText('Déjà facturé : faites un avoir.')).toBeTruthy();
+    expect(await screen.findByText(/Cette livraison est reprise sur une facture.*faites un avoir/)).toBeTruthy();
   });
 
   it('a draft is edited in place: every note line, the quantity saved by delivery_returns.update', async () => {

@@ -50,7 +50,7 @@ export function errorKey(e: unknown): ErrorKey {
  * plan's refusals (0060) are said with the strip's words, never a code: read-only = the sentence for this
  * person (owner / others), blocked = the lock page's.
  */
-export function ErrorState({ error, onRetry, message }: { error: unknown; onRetry?: () => void; message?: string }) {
+export function ErrorState({ error, onRetry, message, shape = 'danger' }: { error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn' }) {
   const { t } = useTranslation();
   const plan = usePlan();
   const requestId = error instanceof ApiFailure ? error.requestId : undefined;
@@ -58,7 +58,7 @@ export function ErrorState({ error, onRetry, message }: { error: unknown; onRetr
   if (message === undefined && error instanceof ApiFailure && error.code === 'account_blocked') message = t('blocked.title', { ns: 'plan' });
   return (
     <div className="o-state o-state--error" role="alert">
-      <Shape s="danger" className="o-state__shape" />
+      <Shape s={shape} className="o-state__shape" />
       <p className="o-state__title">{message ?? t(errorKey(error))}</p>
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
       {onRetry && (

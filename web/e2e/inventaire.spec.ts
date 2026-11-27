@@ -58,7 +58,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
   test('list, then Valider on a draft (PIN op, one event id): the receipt shows Fait', async ({ page }) => {
     const seen = await inventaire(page);
     await page.goto('/a/inventaire/receptions');
-    await expect(page.getByRole('row', { name: /2026\/0041/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /BRF-2026-0041/ })).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('receptions.png');
     await page.goto(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`);

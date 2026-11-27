@@ -362,8 +362,13 @@ export const PURCHASING_ENTRIES = [
                            'lines', coalesce((
                              SELECT json_agg(json_build_object('position', l.position, 'itemId', l.item_id, 'description', l.description,
                                                                'unitId', l.unit_id, 'qty', l.qty::text, 'batchNumber', l.batch_number,
-                                                               'expiryDate', l.expiry_date, 'lineTotalCentimes', l.line_total_centimes,
-                                                               'vatCentimes', l.vat_centimes, 'poLineId', l.po_line_id,
+                                                               'expiryDate', l.expiry_date,
+                                                               -- W2-C S4 (lead decision): line amounts with costs.view only
+                                                               'lineTotalCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) THEN l.line_total_centimes END,
+                                                               'vatCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) THEN l.vat_centimes END,
+                                                               'poLineId', l.po_line_id,
+                                                               -- W2-C: the line's item name and lot tracking (the precise per-line refusals)
+                                                               'itemName', it.name, 'tracksBatches', coalesce(it.tracks_batches, false),
                                                                'overQtyBase', app.receipt_over_qty(l.id)::text,
                                                                'openDrafts', coalesce((
                                                                  SELECT json_agg(json_build_object('receiptId', r2.id, 'qtyBase', l2.qty_base::text)
@@ -373,7 +378,9 @@ export const PURCHASING_ENTRIES = [
                                                                   WHERE l2.company_id = l.company_id AND l.po_line_id IS NOT NULL
                                                                     AND l2.po_line_id = l.po_line_id AND r2.status = 'draft' AND r2.id <> r.id), '[]'::json))
                                              ORDER BY l.position)
-                               FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
+                               FROM public.receipt_lines l
+                               LEFT JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
+                              WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
                     FROM public.receipts r
                     LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
                    WHERE r.company_id = app.current_company_id() AND r.id = $1) AS receipt
@@ -727,7 +734,8 @@ export const PURCHASING_ENTRIES = [
     map: idOf,
   }),
   registerOp(receiptsUpdate, {
-    sql: `SELECT app.update_receipt_draft_once($1, $2, $3::jsonb, $4::jsonb)::text AS id`,
+    // W2-C S4 (0667): without costs.view the amounts are not read, so lines sent without them keep the saved ones
+    sql: `SELECT app.update_receipt_draft_once($1, $2, $3::jsonb, app._receipt_lines_keep_prices($2, $4::jsonb))::text AS id`,
     params: (i) => [i.clientEventId, i.receiptId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : linesJson(i.lines)],
     guard: { permission: 'purchases.manage' },
     map: ok,

@@ -42,7 +42,7 @@ const cost: ColumnDef<ProductRow> = {
   optional: 'show',
   needs: COST,
 };
-const onHand = (width: number): ColumnDef<ProductRow> => ({ id: 'onHand', labelKey: 'ventes:produits.columns.onHand', widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width, optional: 'show' });
+const onHand = (width: number): ColumnDef<ProductRow> => ({ id: 'onHand', labelKey: 'ventes:produits.columns.onHand', widget: 'number', value: (r) => r.usableQtyBase, sort: 'qty', width, optional: 'show' });
 const forecast: ColumnDef<ProductRow> = { id: 'forecast', labelKey: 'ventes:produits.columns.forecast', widget: 'number', value: () => null, width: 80, optional: 'show', stub: true };
 const unit = (width: number): ColumnDef<ProductRow> => ({ id: 'unit', labelKey: 'ventes:produits.columns.unit', widget: 'text', value: (r) => r.unitCode, width });
 
@@ -78,7 +78,7 @@ export const PRODUITS_KANBAN = defineKanban({
   subtitle: () => '',
   image: (r) => photoUrl(r.photoPath),
   // the reference's line is "Prix : 0,00 DH" (no sale price in the database): ours is the quantity in stock
-  lines: (r) => [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: formatQty(r.qtyBase), unit: r.unitCode })],
+  lines: (r) => [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: formatQty(r.usableQtyBase), unit: r.unitCode })],
 });
 
 /** V-12: Référence interne · Nom · Valeurs de la variante · Prix de vente · Coût · En stock · Prévu · Unité. */

@@ -11,6 +11,7 @@ import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
 import { ArrowRightIcon, CloseIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
 import { DateInput } from './DateInput';
+import { parseMoney } from './parse';
 import { Many2One } from './Many2One';
 import type { FieldDef, Option } from './types';
 import './m2o-link.css';
@@ -36,8 +37,9 @@ export function FieldRow<D, R>({
   const { t } = useTranslation('views');
   const label = useLabel();
   const id = useId();
+  const granted = usePermissions();
   const value = def.get(draft, rec);
-  const readOnly = !editable || !def.set || (def.readOnly?.(rec) ?? false) || def.stub === true;
+  const readOnly = !editable || !def.set || (def.readOnly?.(rec) ?? false) || def.stub === true || !(def.editNeeds ?? []).every((c) => granted.has(c));
   const set = (v: unknown) => def.set && onChange(def.set(draft, v));
   const hint = def.useHint?.(draft, rec);
   const gone = def.useHidden?.(draft, rec) ?? false;
@@ -118,7 +120,11 @@ function Widget<D, R>({
         </>
       );
     case 'money': {
-      if (readOnly) return typeof value === 'number' ? <Money centimes={value} /> : <span className="o-field__text" id={id} />;
+      if (readOnly) {
+        // a number from the record, or the draft's typed text (a field editable for others, read-only here)
+        const centimes = typeof value === 'number' ? value : typeof value === 'string' ? parseMoney(value) : null;
+        return centimes !== null ? <Money centimes={centimes} /> : <span className="o-field__text" id={id} />;
+      }
       return <input {...common} className="o-field__input" inputMode="decimal" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
     }
     case 'selection': {

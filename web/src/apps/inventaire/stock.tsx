@@ -291,7 +291,8 @@ export type StockProduct = Product;
 export function stockSmartButtons(r: StockProduct): SmartButton[] {
   const q = itemSearch(r.code);
   return [
-    { id: 'onHand', labelKey: 'inventaire:product.smart.onHand', count: Number(r.qtyBase), icon: 'document', to: `/a/inventaire/emplacements?${q}` },
+    // BTP-006: the usable quantity (the scrap place, Rebut, left out)
+    { id: 'onHand', labelKey: 'inventaire:product.smart.onHand', count: Number(r.usableQtyBase ?? r.qtyBase), icon: 'document', to: `/a/inventaire/emplacements?${q}` },
     { id: 'forecast', labelKey: 'inventaire:product.smart.forecast', count: null, icon: 'inout', stub: true },
     ...(r.movesIn !== null ? [{ id: 'in', labelKey: 'inventaire:product.smart.in' as LabelKey, count: r.movesIn, icon: 'swap' as const, to: `/a/inventaire/historique?${q}&f=incoming` }] : []),
     ...(r.movesOut !== null ? [{ id: 'out', labelKey: 'inventaire:product.smart.out' as LabelKey, count: r.movesOut, icon: 'swap' as const, to: `/a/inventaire/historique?${q}&f=outgoing` }] : []),

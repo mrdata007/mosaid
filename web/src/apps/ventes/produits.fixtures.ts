@@ -94,8 +94,13 @@ export function productsServer(all = demoProducts()): { entries: FixtureEntry[];
       op: itemsSave,
       answer: (input) => {
         const i = input as OpInput<typeof itemsSave>;
+        // a new item (no id): recorded, answered with a fresh id (EPI-001: the first save carries its price)
+        if (!i.id) {
+          saves.push(i);
+          return { status: 200, body: { data: { id: '00000000-0000-4000-8000-00000000ce01' } } };
+        }
         const p = products.find((x) => x.id === i.id);
-        if (!i.id || !p) return { status: 404, body: { code: 'not_found' } };
+        if (!p) return { status: 404, body: { code: 'not_found' } };
         saves.push(i);
         if (i.name !== undefined) p.name = i.name;
         if (i.code !== undefined) p.code = i.code;
