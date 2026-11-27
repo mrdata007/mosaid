@@ -31,6 +31,11 @@ export interface SettingBox {
   /** A live text value the person types (SettingsDef.live strings[key], e.g. the invoice number format). */
   input?: string;
   /**
+   * With `input`: the value is one of these choices, drawn as radio buttons instead of a text field (e.g. 0727
+   * "Votre société récupère-t-elle la TVA sur ses achats ?" Oui = 'ht' / Non = 'ttc'). Read only: the chosen label.
+   */
+  options?: readonly { value: string; labelKey: LabelKey }[];
+  /**
    * Only the owner may change it (me.company.isOwner; the database refuses anyone else): everybody else who
    * opens the page sees it disabled with a plain note. The op asks the PIN (step-up) when saved.
    */
@@ -65,8 +70,13 @@ export interface SettingsDef {
       texts?: Record<string, string> | undefined;
       /** Values of the `input` boxes. */
       strings?: Record<string, string> | undefined;
-      /** Boxes temporarily blocked from being switched on, with a plain explanation and optional link. */
+      /**
+       * Boxes temporarily blocked from being switched on (by `live` key), or an `input` box that can no longer be
+       * changed (by `input` key: drawn read only), with a plain explanation and optional link.
+       */
       blocked?: Record<string, SettingBlock | undefined>;
+      /** Plain warnings drawn under a box (by its `live` or `input` key), whatever its state. */
+      notes?: Record<string, readonly string[] | undefined>;
       /** The caller is the owner (ownerOnly boxes are writable). */
       isOwner?: boolean;
       isPending: boolean;

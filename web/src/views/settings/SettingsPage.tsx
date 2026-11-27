@@ -20,6 +20,26 @@ import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import type { SettingBox, SettingsDef } from './types';
 import './settings.css';
 
+/** An `input` box with `options`: one radio per choice while writable, else the chosen label (or nothing). */
+function Choices({ box, value, writable, busy, onPick }: { box: SettingBox; value: string; writable: boolean; busy: boolean; onPick: (v: string) => void }) {
+  const label = useLabel();
+  const options = box.options ?? [];
+  if (!writable) {
+    const chosen = options.find((o) => o.value === value);
+    return <div className="o-settings__desc o-settings__value">{chosen ? label(chosen.labelKey) : ''}</div>;
+  }
+  return (
+    <div className="o-settings__choices" role="radiogroup" aria-label={label(box.labelKey)}>
+      {options.map((o) => (
+        <label key={o.value} className="o-settings__choice">
+          <input type="radio" className="o-settings__radio" name={`setting-${box.id}`} value={o.value} checked={value === o.value} disabled={busy} onChange={() => onPick(o.value)} />
+          {label(o.labelKey)}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function SettingsPage({ def }: { def: SettingsDef }) {
   const { t } = useTranslation('views');
   const label = useLabel();
@@ -87,7 +107,9 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
         <div className="o-settings__boxes">
           {s.boxes.map((b) => {
             const live = b.live !== undefined || b.text !== undefined || b.input !== undefined;
-            const block = b.live !== undefined ? values.blocked?.[b.live] : undefined;
+            const key = b.live ?? b.input;
+            const block = key !== undefined ? values.blocked?.[key] : undefined;
+            const notes = key !== undefined ? (values.notes?.[key] ?? []) : [];
             const writable = (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
@@ -116,7 +138,11 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   </label>
                   {b.descKey && <div className="o-settings__desc">{label(b.descKey)}</div>}
                   {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
+                  {b.input !== undefined && b.options !== undefined && (
+                    <Choices box={b} value={draftText[b.input] ?? values.strings?.[b.input] ?? ''} writable={writable} busy={busy} onPick={(v) => setDraftText({ ...draftText, [b.input!]: v })} />
+                  )}
                   {b.input !== undefined &&
+                    b.options === undefined &&
                     (writable ? (
                       <input
                         className="o-field__input o-settings__input"
@@ -141,6 +167,11 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       )}
                     </>
                   )}
+                  {notes.map((n) => (
+                    <div key={n} className="o-settings__desc o-settings__note o-settings__warning" role="note">
+                      {n}
+                    </div>
+                  ))}
                   {b.linkKey && (
                     <span className="o-settings__link" aria-disabled="true">
                       <ArrowRightIcon className="o-settings__link-icon" />

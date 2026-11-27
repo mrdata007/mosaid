@@ -238,6 +238,8 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
   side: {
     collected: ['TVA collectée', 'ضريبة محصّلة'],
     deductible: ['TVA déductible', 'ضريبة قابلة للخصم'],
+    // 0727: the purchase side of a company on the 'ttc' cost basis (outside VAT: part of its costs)
+    deductibleTtc: ['TVA non récupérable (incluse dans les coûts)', 'ضريبة غير قابلة للاسترجاع (مدرجة في التكاليف)'],
   },
   vatSource: {
     invoice: ['Factures clients', 'فواتير الزبناء'],

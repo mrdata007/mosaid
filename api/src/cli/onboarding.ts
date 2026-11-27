@@ -20,6 +20,8 @@ export interface CreatedCompany {
   adminUserId: string;
   /** Last day of the 30-day trial (Casablanca date, YYYY-MM-DD), or null. */
   trialEndsOn: string | null;
+  /** 0727: how the new company values its stock ('ht' unless created --outside-vat). */
+  costBasis: 'ht' | 'ttc';
   /** The ADMIN's sheet. The owner's seat has none: it sleeps until a call-back (issueStaffSheet). */
   sheet: AccessSheet;
 }
@@ -49,10 +51,13 @@ function dbCode(e: unknown): Error {
 export async function createCompanyWithSeats(
   db: Db,
   hasher: PasswordHasher,
-  o: { company: string; owner: { name: string; phone: string }; admin: { name: string; phone: string } },
+  o: { company: string; owner: { name: string; phone: string }; admin: { name: string; phone: string }; outsideVat?: boolean },
 ): Promise<CreatedCompany> {
   const pw = await makeSheetPassword(hasher);
   let rows: { company_id: string; owner_user_id: string; admin_user_id: string; admin_login: string; expires_at: unknown; trial_ends_on: string | null }[];
+  let costBasis: CostBasis;
+  // One transaction: the company and, for an outside-VAT company, its basis (no company left half made).
+  await db.exec('BEGIN');
   try {
     rows = await db.query(
       `SELECT company_id::text AS company_id, owner_user_id::text AS owner_user_id, admin_user_id::text AS admin_user_id,
@@ -60,7 +65,11 @@ export async function createCompanyWithSeats(
          FROM app.admin_create_company_with_seats($1, $2, $3, $4, $5, $6, $7)`,
       [o.company, o.owner.name, o.owner.phone, o.admin.name, o.admin.phone, pw.hash, TEMP_PASSWORD_DAYS],
     );
+    if (!rows[0]) throw new Error('invalid_event');
+    costBasis = await setCostBasisAtCreation(db, rows[0].company_id, o.outsideVat === true);
+    await db.exec('COMMIT');
   } catch (e) {
+    await db.exec('ROLLBACK');
     throw dbCode(e);
   }
   const r = rows[0];
@@ -70,8 +79,31 @@ export async function createCompanyWithSeats(
     ownerUserId: r.owner_user_id,
     adminUserId: r.admin_user_id,
     trialEndsOn: r.trial_ends_on,
+    costBasis,
     sheet: { login: r.admin_login, temporaryPassword: pw.shown, expiresAt: iso(r.expires_at) },
   };
+}
+
+/** How the company values its stock (0016 / 0727): 'ht' = it recovers VAT (the default), 'ttc' = outside VAT. */
+export type CostBasis = 'ht' | 'ttc';
+
+/**
+ * 0727: a new company values its stock without the recoverable VAT ('ht', the column default). An outside-VAT
+ * company (auto-entrepreneur, exempt activity without a right to deduct: staff's --outside-vat) is put on 'ttc'
+ * right after its creation, before any movement exists. Returns the basis the company ends on (read back).
+ */
+export async function setCostBasisAtCreation(db: Db, companyId: string, outsideVat: boolean): Promise<CostBasis> {
+  if (outsideVat) await db.query(`UPDATE public.companies SET cost_basis = 'ttc' WHERE id = $1`, [companyId]);
+  const [row] = await db.query<{ b: string }>('SELECT cost_basis::text AS b FROM public.companies WHERE id = $1', [companyId]);
+  if (row?.b !== 'ht' && row?.b !== 'ttc') throw new Error('invalid_event');
+  return row.b;
+}
+
+/** The printed line for staff: what the basis means, in plain words. */
+export function costBasisLine(b: CostBasis): string {
+  return b === 'ht'
+    ? 'stock   : valued without VAT (hors taxe): the company recovers VAT on its purchases'
+    : 'stock   : valued with VAT (TTC): the company is outside VAT (--outside-vat)';
 }
 
 /**

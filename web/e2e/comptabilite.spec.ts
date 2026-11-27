@@ -172,6 +172,20 @@ test.describe('Configuration (C-60, C-67)', () => {
     await expect(format).toHaveValue('{kind_prefix}/{year}/{number:00000}');
   });
 
+  // 0727 (GA-01 phase 1): the owner question, sent alone with its own op (PIN), the answer reads back.
+  test('Paramètres: the owner answers "récupère la TVA sur ses achats ?" Non, the answer reads back', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/parametres');
+    const group = page.getByRole('radiogroup', { name: 'Votre société récupère-t-elle la TVA sur ses achats ?' });
+    await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxe' })).toBeChecked();
+    await expect(page.getByText("Modifiable jusqu'au premier mouvement de stock", { exact: false })).toBeVisible();
+    await group.getByRole('radio', { name: 'Non : stock et coûts TTC' }).check();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect.poll(() => seen.filter((r) => r.path === '/v1/op/company.set_cost_basis').map((r) => (r.body as { basis: string }).basis)).toEqual(['ttc']);
+    expect(seen.filter((r) => r.path === '/v1/op/company.set_invoice_number_format')).toHaveLength(0);
+    await expect(group.getByRole('radio', { name: 'Non : stock et coûts TTC' })).toBeChecked();
+  });
+
   test('Taxes lists the VAT rates', async ({ page }) => {
     await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto('/a/comptabilite/taxes');

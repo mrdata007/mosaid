@@ -1,4 +1,4 @@
-import type { OpOutput, customersStatement, vatSummary } from '@erp/contract';
+import type { OpOutput, customersStatement, meCompany, vatSummary } from '@erp/contract';
 import type { BatchTx } from '../executor.js';
 import { column as c, type Column, type ExportRow, type Lang } from './columns.js';
 import { choice } from './lists/labels.js';
@@ -52,11 +52,21 @@ const vatColumns = [
 ];
 const linesLabel = ['TVA sur pièces', 'الضريبة حسب الوثائق'] as const;
 const settledLabel = ['TVA sur règlements', 'الضريبة حسب الأداءات'] as const;
-export function vatRows(data: OpOutput<typeof vatSummary>, lang: Lang): ExportRow[] {
+/**
+ * The VAT rows of the tax report and the accountant workbook. 0727: a company on the 'ttc' cost basis does not
+ * recover VAT, so its purchase side is 'deductibleTtc' ("TVA non récupérable (incluse dans les coûts)"), as on the
+ * screen; never "TVA déductible".
+ */
+export function vatRows(data: OpOutput<typeof vatSummary>, lang: Lang, ttc = false): ExportRow[] {
+  const side = (s: string) => (ttc && s === 'deductible' ? 'deductibleTtc' : s);
   return [
-    ...data.lines.map((r) => ({ ...r, label: pick(lang, linesLabel) })),
-    ...data.settled.map((r) => ({ ...r, label: pick(lang, settledLabel) })),
+    ...data.lines.map((r) => ({ ...r, side: side(r.side), label: pick(lang, linesLabel) })),
+    ...data.settled.map((r) => ({ ...r, side: side(r.side), label: pick(lang, settledLabel) })),
   ];
+}
+/** The company's cost basis is 'ttc' (me.company, any member). */
+export async function costBasisTtc(tx: BatchTx): Promise<boolean> {
+  return (await read<OpOutput<typeof meCompany>>(tx, 'me.company', {})).costBasis === 'ttc';
 }
 export async function reportData(
   tx: BatchTx,
@@ -70,7 +80,7 @@ export async function reportData(
   if (name === 'tax_report') {
     const v = await read<OpOutput<typeof vatSummary>>(tx, reportOps[name], params);
     // Accrual and settled VAT describe different bases. Each side has its own subtotal.
-    const rows = vatRows(v, lang);
+    const rows = vatRows(v, lang, await costBasisTtc(tx));
     const footerRows = [];
     for (const label of [pick(lang, linesLabel), pick(lang, settledLabel)]) {
       for (const side of new Set(rows.filter((r) => r.label === label).map((r) => r.side))) {
