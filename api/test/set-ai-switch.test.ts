@@ -75,7 +75,26 @@ describe('set-ai-switch', () => {
       sector: null,
       docSwitch: { docType: 'cheque', enabled: false, model: null, packVersion: null, docSector: null },
       budgetMicroUsd: null,
+      realCompany: false,
+      note: null,
     });
+  });
+
+  it('tender agent V1 (0697): --real-company and --note go together, with a doc switch, the note 10-500 characters', () => {
+    const id = randomUUID();
+    const base = ['--company', id, '--doc-type', 'marches_veille', '--on', '--model', 'claude-haiku-5-5', '--pack-version', 'tags@1.1.0'];
+    const note = 'premier client BTP réel après un run propre';
+    expect(parseSetAiSwitchArgs([...base, '--real-company', '--note', `  ${note}  `])).toMatchObject({ realCompany: true, note });
+    for (const argv of [
+      [...base, '--real-company'],
+      [...base, '--note', note],
+      [...base, '--real-company', '--note', 'court'],
+      [...base, '--real-company', '--note', 'x'.repeat(501)],
+      ['--company', id, '--sector', 'btp', '--real-company', '--note', note],
+      [...base, '--real-company', '--real-company', '--note', note],
+    ]) {
+      expect(() => parseSetAiSwitchArgs(argv), argv.join(' ')).toThrow('invalid_input');
+    }
   });
 });
 
