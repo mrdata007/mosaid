@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
+import { CostBasisNotice } from './CostBasisNotice';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
@@ -434,6 +435,7 @@ export function AccueilPage() {
           <div className="design-workspace">
             <div className="design-work-main">
               {guide}
+              <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
                 const to = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null;

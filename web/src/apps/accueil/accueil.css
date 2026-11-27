@@ -233,3 +233,27 @@ a.o-accueil__tile:focus-visible {
   font-size: 12px;
   opacity: 0.75;
 }
+
+/* 0727: stock valued TTC while the company charges VAT (owner only, CostBasisNotice.tsx). */
+.design-strip[data-warn] {
+  border-color: color-mix(in srgb, var(--mo-warn-ink) 35%, var(--design-rule));
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
+}
+
+.o-accueil__cost-basis-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.o-accueil__cost-basis-text {
+  margin: 0;
+  font-weight: 400;
+}
+
+.o-accueil__cost-basis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+}

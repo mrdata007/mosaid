@@ -159,5 +159,11 @@
     "disable": "Couper Parler à Mosaid IA",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
   },
-  "reviewOverdue": "Voir les factures"
+  "reviewOverdue": "Voir les factures",
+  "costBasisNotice": {
+    "title": "Stock valorisé TTC",
+    "text": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxe sera un outil séparé.",
+    "open": "Voir le réglage",
+    "dismiss": "J'ai compris"
+  }
 }

@@ -610,7 +610,8 @@
       "fiscal": "Localisation fiscale",
       "taxes": "Taxes",
       "invoices": "Factures clients",
-      "vendorPayments": "Paiements fournisseurs"
+      "vendorPayments": "Paiements fournisseurs",
+      "purchaseVat": "TVA sur les achats"
     },
     "boxes": {
       "localisation": "Localisation fiscale",
@@ -622,11 +623,13 @@
       "postal": "Envoi postal",
       "warnings": "Avertissements",
       "amountInWords": "Montant total de la facture en toutes lettres",
-      "cheques": "Chèques"
+      "cheques": "Chèques",
+      "costBasis": "Votre société récupère-t-elle la TVA sur ses achats ?"
     },
     "desc": {
       "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. Ne se met en service que lorsque les mentions obligatoires sont vérifiées.",
-      "numberFormat": "Exemple : {kind_prefix}-{year}-{number:0000}. Ne change plus dès que la facturation est en service ou qu'une facture est numérotée."
+      "numberFormat": "Exemple : {kind_prefix}-{year}-{number:0000}. Ne change plus dès que la facturation est en service ou qu'une facture est numérotée.",
+      "costBasis": "Oui : le stock et les coûts sont comptés hors taxe, car la TVA payée aux fournisseurs vous est rendue (le cas normal d'une société qui facture la TVA). Non : ils sont comptés TTC, car cette TVA reste à votre charge (auto-entrepreneur, activité exonérée sans droit à déduction). Modifiable jusqu'au premier mouvement de stock."
     },
     "errors": {
       "format_locked": "Le format ne change plus : la facturation est en service ou une facture est déjà numérotée.",
@@ -634,7 +637,8 @@
       "mentions_unverified": "La facturation ne peut pas être mise en service : une mention obligatoire de la société n'est pas encore vérifiée.",
       "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
       "pin_required": "Code PIN non saisi : rien n'a été changé.",
-      "oneAtATime": "Rien n'a été changé : enregistrez un réglage à la fois (d'abord le format, puis la mise en service), chacun avec votre code PIN."
+      "oneAtATime": "Rien n'a été changé : enregistrez un réglage à la fois (d'abord le format, puis la mise en service), chacun avec votre code PIN.",
+      "basis_locked": "La base ne change plus : la société a déjà un mouvement de stock. Rien n'a été changé."
     },
     "blocked": {
       "legalWaiting": "Bloqué : les informations légales de la société attendent encore l'approbation dans Vérification.",
@@ -681,6 +685,13 @@
         "network": "Pas de réponse du serveur. Rechargez la page pour vérifier, puis réessayez.",
         "other": "Rien n'a été changé. Rechargez la page et réessayez."
       }
+    },
+    "costBasis": {
+      "yes": "Oui : stock et coûts hors taxe",
+      "no": "Non : stock et coûts TTC",
+      "locked": "Fixé depuis le premier mouvement de stock. Changer de base ensuite se fera avec un outil séparé qui revalorise le stock : ce réglage ne le fait pas.",
+      "ttcWithVat": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxe sera un outil séparé.",
+      "prorata": "Prorata de déduction : la part de TVA non récupérable n'est pas encore ajoutée au coût du stock."
     }
   },
   "portefeuille": {
@@ -885,7 +896,8 @@
       },
       "side": {
         "collected": "TVA collectée",
-        "deductible": "TVA déductible"
+        "deductible": "TVA déductible",
+        "deductibleTtc": "TVA non récupérable (incluse dans les coûts)"
       },
       "source": {
         "invoice": "Factures clients",
@@ -908,7 +920,8 @@
         "10": "Octobre",
         "11": "Novembre",
         "12": "Décembre"
-      }
+      },
+      "ttcNote": "Votre société est en base TTC : la TVA payée sur les achats et les dépenses fait partie de vos coûts. Elle est montrée ici pour information, elle n'est pas à déduire."
     }
   },
   "sage-task-3": {
