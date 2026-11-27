@@ -215,6 +215,8 @@ export function pointageServer(opts: PointageOptions = {}) {
           updatedAt: at(addDays(TODAY, -4), 19),
         },
       ];
+  // as app._drive_fresh_file (0064): an ID card file already in a Drive document -> invalid_event (BTP-013)
+  const usedIdFiles = new Set<string>();
   const proposals: Proposal[] = opts.empty
     ? []
     : [
@@ -550,6 +552,8 @@ export function pointageServer(opts: PointageOptions = {}) {
         return once(clientEventId, content, () => {
           if (opts.shopPhone) return fail(403, 'forbidden_role');
           if (!site(i.projectId)) return fail(404, 'not_found');
+          if (usedIdFiles.has(i.idFileId)) return fail(400, 'invalid_event');
+          usedIdFiles.add(i.idFileId);
           const p: Proposal = {
             id: nextId(),
             projectId: i.projectId,

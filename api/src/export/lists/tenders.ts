@@ -21,6 +21,7 @@ export const tenders: Record<string, Column[]> = {
   ],
   'guarantees.list': [
     column('tender', 'Appel d’offres', 'طلب العروض', 'code', 'tenderReference'),
+    column('contract', 'Marché', 'الصفقة', 'code', 'contractNumber'),
     column('buyer', 'Acheteur', 'صاحب المشروع', 'text', 'buyerName'),
     column('lot', 'Lot', 'الحصة', 'int', 'lotNo'),
     choice('kind', 'Type', 'النوع', 'guarantee'),

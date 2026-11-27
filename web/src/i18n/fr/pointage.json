@@ -102,6 +102,7 @@
     "cancel": "Annuler",
     "done": "{{name}} est envoyé au bureau",
     "forbidden": "Seul le chef connecté avec son visage et son code peut ajouter un journalier.",
+    "photoUsed": "Une de ces photos a déjà servi pour un autre journalier. Rien n'a été envoyé : appuyez encore sur « Envoyer au bureau », les photos repartent comme nouvelles.",
     "required": {
       "name": "Le nom est obligatoire.",
       "cin": "N° de CIN non valable (1 ou 2 lettres puis des chiffres, ex. BK123456).",

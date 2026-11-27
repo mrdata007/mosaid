@@ -25,6 +25,7 @@ import {
   sameMarks,
   shiftMonth,
   type SheetView,
+  proposalInputOk,
 } from '../logic';
 
 const NOW = new Date('2026-11-18T09:00:00Z');
@@ -195,5 +196,17 @@ describe('months and minutes', () => {
     expect(formatMinutes(30)).toBe('30 min');
     expect(formatMinutes(60)).toBe('1 h');
     expect(formatMinutes(90)).toBe('1 h 30');
+  });
+});
+
+describe('BTP-013 proposalInputOk (what else the server refuses as invalid_event)', () => {
+  it('a valid name, trade, note and an image card -> true; anything else -> false', () => {
+    const ok = { displayName: 'Brahim Lahlou', trade: 'Coffreur', note: '' };
+    expect(proposalInputOk(ok, { type: 'image/jpeg' })).toBe(true);
+    expect(proposalInputOk({ ...ok, displayName: '   ' }, { type: 'image/jpeg' })).toBe(false);
+    expect(proposalInputOk({ ...ok, displayName: 'x'.repeat(81) }, { type: 'image/jpeg' })).toBe(false);
+    expect(proposalInputOk({ ...ok, trade: 'x'.repeat(61) }, { type: 'image/png' })).toBe(false);
+    expect(proposalInputOk({ ...ok, note: 'x'.repeat(501) }, { type: 'image/webp' })).toBe(false);
+    expect(proposalInputOk(ok, { type: 'image/heic' })).toBe(false);
   });
 });

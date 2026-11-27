@@ -1,6 +1,7 @@
 // W9 Vérification (Checker, Mosaid only: M-CH-00, no Odoo reference, gate 3 baselines only) in the built app, every
 // op answered by the invented Checker server: the tile and the systray counter, the waiting list, approve a bill
-// without a file, reject with a reason, the worker identity view (face from the file route, ID photo closed), the
+// without a file, reject with a reason, the worker identity view (face from the file route, ID photo from the check's
+// photo route while the check waits: BTP-010), the
 // server's self-approval refusal in French, an unknown subject type, the session history. W10b (M-MP-12): the tender
 // bid (file left, lines right, server foot, no cost) approved / rejected, the caution (own request refused; the owner).
 import { expect, test, type Page } from './settled';
@@ -20,6 +21,8 @@ async function open(page: Page, path: string, server: VerificationOptions = {}):
   const seen = await mockApi(page, { ops });
   // registered after mockApi: this route answers first
   await page.route(`**/v1/files/${FACE_FILE}`, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: FACE_PNG }));
+  // BTP-010: the ID card of a waiting identity check (GET /v1/check-photos/<check>/id, 0101), the same invented PNG
+  await page.route(`**/v1/check-photos/${CK.worker}/id`, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: FACE_PNG }));
   await page.goto(path);
   return seen;
 }
@@ -123,7 +126,7 @@ test.describe('M-CH-02 bill without a file', () => {
 });
 
 test.describe('M-CH-03 worker identity', () => {
-  test('name, CIN, CNSS asked vs now, the face shown here only, the ID photo closed', async ({ page }) => {
+  test('name, CIN, CNSS asked vs now, the face shown here only, the ID photo through the waiting check', async ({ page }) => {
     await open(page, review(CK.worker));
     await expect(page.getByRole('heading', { name: 'Youssef Amrani' })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: 'CIN' })).toBeVisible();
@@ -131,7 +134,9 @@ test.describe('M-CH-03 worker identity', () => {
     const face = page.getByRole('img', { name: 'Photo du visage' });
     await expect(face).toBeVisible();
     await expect.poll(() => face.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(2);
-    await expect(page.getByTestId('id-photo')).toContainText("n'est pas encore ouverte au Vérificateur");
+    const idPhoto = page.getByRole('img', { name: "Photo de la pièce d'identité" });
+    await expect(idPhoto).toHaveAttribute('src', `/v1/check-photos/${CK.worker}/id`);
+    await expect.poll(() => idPhoto.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(2);
     await expect(page.getByRole('button', { name: 'Approuver' })).toBeDisabled();
     await settle(page);
     await expect(page).toHaveScreenshot('verification-worker.png');
@@ -159,7 +164,7 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
     await expect(bpu.getByText('Prise électrique type 7')).toBeVisible();
     await expect(bpu).toContainText(/14,17\sDH/);
     await expect(bpu).toContainText(/85,01\sDH/);
-    await expect(page.getByText('Coût estimé')).toHaveCount(0);
+    await expect(page.getByText(/Coût estimé/)).toHaveCount(0);
     await settle(page);
     await expect(page).toHaveScreenshot('mp-12-tender-check.png');
     await page.getByRole('button', { name: 'Approuver' }).click();

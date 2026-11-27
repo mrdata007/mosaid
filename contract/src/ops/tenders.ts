@@ -598,8 +598,13 @@ export const TenderLineRow = z.strictObject({
   ttcCentimes: z.number().int().nullable(),
   itemId: Id.nullable(),
   productId: Id.nullable(),
-  /** costs.view only (null otherwise; the Checker never sees it). */
+  /** costs.view only (null otherwise; the Checker never sees it): the LINE's cost (quantity x unit cost). */
   estimatedCostCentimes: z.number().int().nullable(),
+  /**
+   * costs.view only (BTP-009, 0660): the cost per unit as typed, else (an older line, a price from the estimate)
+   * the line's cost / quantity, rounded. Null without a cost or a quantity.
+   */
+  estimatedUnitCostCentimes: z.number().int().nullable(),
 });
 
 export const TenderTotals = z.strictObject({
@@ -652,7 +657,18 @@ const TenderLineFields = z.strictObject({
  */
 export const tenderLinesSave = defineOp({
   name: 'tender_lines.save',
-  input: z.strictObject({ tenderId: Id, lineId: Id.optional(), fields: TenderLineFields }),
+  input: z.strictObject({
+    tenderId: Id,
+    lineId: Id.optional(),
+    fields: TenderLineFields.extend({
+      /**
+       * costs.view (403 otherwise). BTP-009 (0660): the cost PER UNIT; the server sets the line's cost to
+       * round(quantity x unit cost) and keeps it in step with the quantity. Not with estimatedCostCentimes
+       * in the same call (400 invalid_event). Not accepted by tender_lines.import.
+       */
+      estimatedUnitCostCentimes: Money.nullable().optional(),
+    }),
+  }),
   output: IdAnswer,
 });
 
@@ -690,8 +706,14 @@ export const tenderLinesPriceFromEstimate = defineOp({
 export const GuaranteeRow = z.strictObject({
   id: Id,
   tenderId: Id.nullable(),
+  /** The tender's reference; a contract's guarantee (BTP-014): the contract's tender. */
   tenderReference: z.string().nullable(),
+  /** The tender's buyer; a contract's guarantee: the contract's tender buyer, else its customer. */
   buyerName: z.string().nullable(),
+  /** A contract's guarantee (0130: définitive, retenue, ...); null for a tender's provisoire. */
+  contractId: Id.nullable(),
+  /** Null without contracts.view. */
+  contractNumber: z.string().nullable(),
   lotId: Id.nullable(),
   lotNo: z.number().int().nullable(),
   kind: GuaranteeKind,
@@ -722,7 +744,7 @@ export const GuaranteesQuery = listQuery({
   searchFields: ['tender', 'bank'],
   sortFields: ['created', 'amount', 'release'],
   defaultSort: { field: 'created', dir: 'desc' },
-}).extend({ tenderId: Id.nullable().default(null), ...GroupKey });
+}).extend({ tenderId: Id.nullable().default(null), /** BTP-014: the guarantees of one contract. */ contractId: Id.nullable().default(null), ...GroupKey });
 export const guaranteesList = defineOp({ name: 'guarantees.list', input: GuaranteesQuery, output: listPage(GuaranteeRow) });
 
 /** tenders.view. One guarantee; null for an unknown id or another company's. */

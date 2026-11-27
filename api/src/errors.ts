@@ -95,6 +95,8 @@ const CONFLICT: readonly DbCode[] = [
   'tender_not_ready',
   'too_many',
   'terms_incomplete',
+  // 0663
+  'revision_rate_missing',
   'value_changed',
   'worker_busy',
   // 0225 Parler à Said

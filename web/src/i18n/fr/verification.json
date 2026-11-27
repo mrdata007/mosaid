@@ -150,7 +150,8 @@
     "face": "Photo du visage",
     "idPhoto": "Photo de la pièce d'identité",
     "faceMissing": "Pas de photo du visage.",
-    "idPhotoClosed": "La photo de la pièce d'identité n'est pas encore ouverte au Vérificateur.",
+    "idPhotoClosed": "La photo de la pièce d'identité ne se voit que tant que la vérification attend une décision.",
+    "idPhotoFailed": "La photo de la pièce d'identité n'a pas pu être ouverte (elle a peut-être été supprimée). Rechargez la page.",
     "idPhotoNone": "Aucune pièce d'identité jointe.",
     "privacy": "Ces informations personnelles ne sont montrées qu'ici, pour cette vérification.",
     "changed": "L'identité a changé depuis la demande de vérification."

@@ -308,8 +308,47 @@ describe('M-MP-10 form', () => {
     expect(text).toContain(`Total HT${flat(formatMoney(7084))}`);
     expect(text).toContain(`TVA 20 %${flat(formatMoney(1417))}`);
     expect(text).toContain(`Total TTC${flat(formatMoney(8501))}`);
-    expect(within(table).getByRole('columnheader', { name: 'Coût estimé' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Coût estimé de la ligne (HT)' })).toBeInTheDocument();
     noRawKeys();
+  });
+
+  it('BTP-009: the cost is typed PER UNIT; the line cost and "Coût estimé total" are quantity x unit cost (computed by the server)', async () => {
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
+    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
+    const table = await screen.findByRole('table', { name: 'Bordereau des prix' });
+    // 7 lines of 1 x 7,00 DH (unit cost) -> 49,00 DH
+    expect(flat(table.textContent)).toContain(`Coût estimé total${flat(formatMoney(4900))}`);
+    await user.click(within(table).getByRole('button', { name: 'Modifier : Prise électrique type 1' }));
+    const dialog = screen.getByRole('dialog', { name: 'Modifier la ligne' });
+    const unit = within(dialog).getByLabelText('Coût unitaire estimé (HT)');
+    expect(unit).toHaveValue('7,00');
+    expect(within(dialog).getByText('Par unité. Le coût de la ligne = quantité × coût unitaire.')).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('Quantité'));
+    await user.type(within(dialog).getByLabelText('Quantité'), '3');
+    await user.clear(unit);
+    await user.type(unit, '8');
+    await user.click(within(dialog).getByRole('button', { name: /^Enregistrer/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const sent = calls('tender_lines.save').at(-1)!.input as { fields: Record<string, unknown> };
+    expect(sent.fields).toMatchObject({ quantity: 3, estimatedUnitCostCentimes: 800 });
+    expect(sent.fields).not.toHaveProperty('estimatedCostCentimes');
+    // 3 x 8,00 + 6 x 7,00 = 66,00 DH
+    await waitFor(() => expect(flat(screen.getByRole('table', { name: 'Bordereau des prix' }).textContent)).toContain(`Coût estimé total${flat(formatMoney(6600))}`));
+  });
+
+  it('BTP-009: a line saved without touching its cost sends no cost (an older total is kept)', async () => {
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
+    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
+    const table = await screen.findByRole('table', { name: 'Bordereau des prix' });
+    await user.click(within(table).getByRole('button', { name: 'Modifier : Prise électrique type 2' }));
+    const dialog = screen.getByRole('dialog', { name: 'Modifier la ligne' });
+    await user.click(within(dialog).getByRole('button', { name: /^Enregistrer/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const sent = calls('tender_lines.save').at(-1)!.input as { fields: Record<string, unknown> };
+    expect(sent.fields).not.toHaveProperty('estimatedUnitCostCentimes');
+    expect(sent.fields).not.toHaveProperty('estimatedCostCentimes');
   });
 
   it('L11: the Caution button opens the cautions of this tender only (search facet on its reference)', async () => {
@@ -334,7 +373,7 @@ describe('M-MP-10 form', () => {
     expect(screen.queryByRole('button', { name: 'Marquer déposé' })).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     await screen.findByText(/Aucune ligne/);
-    expect(screen.queryByRole('columnheader', { name: 'Coût estimé' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: /Coût estimé/ })).toBeNull();
     expect(calls('tender_lines.price_from_estimate')).toHaveLength(0);
   });
 
@@ -356,7 +395,7 @@ describe('M-MP-10 form', () => {
     await screen.findByRole('table', { name: 'Bordereau des prix' });
     expect(screen.queryByRole('button', { name: 'Ajouter une ligne' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Modifier :/ })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Coût estimé' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: /Coût estimé/ })).toBeNull();
   });
 
   it('lines pasted from a spreadsheet: preview, then tender_lines.import with every line at once', async () => {

@@ -271,6 +271,16 @@ export function photoProblem(file: { type: string; size: number }, maxBytes: num
   return null;
 }
 
+/**
+ * BTP-013: what app.propose_worker_once refuses as invalid_event besides a used ID file (0105): a name empty or
+ * over 80, a trade over 60, a note over 500 characters, an ID card that is not jpeg / png / webp. True when none of
+ * these holds, so an invalid_event can only be the photo file already used.
+ */
+export function proposalInputOk(i: { displayName: string; trade: string; note: string }, card: { type: string }): boolean {
+  const name = i.displayName.trim();
+  return name.length >= 1 && name.length <= 80 && i.trade.trim().length <= 60 && i.note.length <= 500 && (PHOTO_TYPES as readonly string[]).includes(card.type);
+}
+
 /** A CIN as the contract takes it (CinRef: 1 or 2 letters then digits, 4 to 20 characters), else null. */
 export function normalizeSiteCin(v: string): string | null {
   const n = v.replace(/[\s\-./]/g, '').toUpperCase();

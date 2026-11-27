@@ -249,7 +249,7 @@ test.describe('role run', () => {
     await expect(page.getByRole('button', { name: 'Marquer déposé' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Bordereau des prix' }).click();
     await expect(page.getByRole('table', { name: 'Bordereau des prix' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Coût estimé' })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: /Coût estimé/ })).toHaveCount(0);
     expect(ops(seen, 'tender_lines.price_from_estimate')).toHaveLength(0);
   });
 
