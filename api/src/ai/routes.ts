@@ -27,7 +27,7 @@ import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { loadPacksFor, packVersionString } from '../../../knowledge/src/load.js';
-import { NO_USAGE, ModelCallError, PRICED_MODELS as PRICED, estimateUsage, type ModelAnswer, type ModelClient, type ModelDocument, type ModelUsage } from './client.js';
+import { IMAGE_MAX_TOKENS, NO_USAGE, ModelCallError, PRICED_MODELS as PRICED, estimateUsage, type ModelAnswer, type ModelClient, type ModelDocument, type ModelUsage } from './client.js';
 import { buildGoPrompt, GO_MAX_OUTPUT_TOKENS, parseGoAdvice } from './go-advice.js';
 import { buildTenderReadPrompt, parseTenderReading, READ_MAX_OUTPUT_TOKENS } from './tender-read.js';
 
@@ -51,6 +51,21 @@ export interface AiDeps {
 export const READ_MAX_BYTES = 20 * 1024 * 1024;
 /** All pages of one reading together: keeps the input under the budget's worst case (0141: 400 000 tokens, ~3 000 a page). */
 export const READ_MAX_PAGES = 100;
+/** The input the 0141 reserve assumes for one reading (app._ai_worst_case('tender_read'): 400 000 input tokens). */
+export const READ_MAX_INPUT_TOKENS = 400_000;
+/** A text page as 0141 counts it. */
+export const TEXT_PAGE_TOKENS = 3_000;
+
+/**
+ * Tender agent spec §8 (scanned PDFs, before V2): a scanned page costs up to IMAGE_MAX_TOKENS (4 784), not ~3 000, so
+ * 100 scanned pages (~478k) would pass the 400k reserve. A PDF is counted as scanned (every page at 4 784 tokens) when
+ * it holds an image and no font we can see (cautious: fonts hidden in compressed object streams count as none).
+ */
+export function pdfInputTokens(data: Buffer, pages: number): number {
+  const text = data.toString('latin1');
+  const scanned = /\/Subtype\s*\/Image/.test(text) && !/\/Font\b/.test(text);
+  return pages * (scanned ? IMAGE_MAX_TOKENS : TEXT_PAGE_TOKENS);
+}
 
 const PAGE_OBJECT = /\/Type\s*\/Page(?![a-z])/g;
 /** Bounds for inflating object streams (a "zip bomb" PDF stops here and counts as unreadable). */
@@ -259,6 +274,7 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
     const documents: ModelDocument[] = [];
     let total = 0;
     let pages = 0;
+    let tokens = 0;
     try {
       for (const d of b.documents ?? []) {
         const doc = await readPdf(req, token, d.id);
@@ -267,7 +283,9 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
         // Pages that cannot be counted: refused (the cap is never passed blindly).
         if (docPages === 0) return fail('document_unreadable');
         pages += docPages;
-        if (total > READ_MAX_BYTES || pages > READ_MAX_PAGES) return fail('too_large');
+        tokens += pdfInputTokens(doc.data, docPages);
+        // also the tokens: scanned pages at their ceiling never pass the reserved worst case (no call is made)
+        if (total > READ_MAX_BYTES || pages > READ_MAX_PAGES || tokens > READ_MAX_INPUT_TOKENS) return fail('too_large');
         documents.push(doc);
       }
     } catch (e) {
