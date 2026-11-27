@@ -3,10 +3,11 @@
 // a trash per row and "Ajouter une ligne" -> the rule dialog (V-43: Remise or Prix fixe only; Surcharge,
 // category and country groups are gaps). Writes need pricelists.manage. A rule of a list typed in the
 // other VAT mode whose preview is empty says "TVA de vente manquante" (Verdict G1/G2 ruling 3).
-import { itemsList, meCompany, priceListRulesDelete, priceListRulesSave, priceListsPreview, type OpInput } from '@erp/contract';
+import { meCompany, priceListRulesDelete, priceListRulesSave, priceListsPreview, type OpInput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useApiClient, useOp } from '../../../api/query';
+import { refreshAfterWrite, useApiClient, useOp, type RefreshScope } from '../../../api/query';
+import { itemPickSource } from '../../items-pick';
 import { i18n } from '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
 import { useLabel, usePermissions } from '../../../shell/context';
@@ -30,16 +31,11 @@ const k = (s: string) => `ventes:wholesale.rules.${s}` as LabelKey;
 type Rule = PriceList['rules'][number];
 type Preview = { priceCentimes: number | null; itemPriceCentimes: number | null };
 
-/** The catalogue's live items (one small list), narrowed by name or code. */
-export const itemSource: Many2OneSource = {
-  useOptions(text) {
-    const q = useOp(itemsList, {});
-    const t = text.trim().toLowerCase();
-    const all = (q.data ?? []).filter((i) => i.active);
-    const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
-  },
-};
+/** GA-04 / GA-05: the catalogue's live items, asked from the server as typed (items.pick: code or name, accents ignored). */
+export const itemSource: Many2OneSource = itemPickSource();
+
+/** GA-04: a rule saved or deleted changes the price list reads and the price proposals, not the whole cache. */
+export const PRICE_RULE_REFRESH: RefreshScope = { only: ['price_lists.', 'customer_prices.', 'prices.'] };
 
 /** "80,00 DH" or "10 % de remise sur prix de vente" (V-44). */
 export function ruleText(r: Pick<Rule, 'fixedPriceCentimes' | 'discountBp'>): string {
@@ -74,7 +70,7 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
     setError(null);
     try {
       await client.callOp(priceListRulesDelete, { id: r.id });
-      await queryClient.invalidateQueries();
+      await refreshAfterWrite(queryClient, PRICE_RULE_REFRESH);
     } catch (e) {
       setError(wholesaleError(e));
     } finally {
@@ -238,7 +234,7 @@ function RuleDialog({ listId, rule, onClose }: { listId: string; rule: Rule | nu
     setError(null);
     try {
       await client.callOp(priceListRulesSave, ruleInput(d, listId, rule?.id ?? null));
-      await queryClient.invalidateQueries();
+      await refreshAfterWrite(queryClient, PRICE_RULE_REFRESH);
       if (then === 'close') onClose();
       else {
         setD(emptyRule());

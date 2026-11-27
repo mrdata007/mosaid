@@ -367,7 +367,9 @@
       "city": "Ville"
     },
     "search": {
+      "all": "Nom, téléphone, ICE ou ville",
       "name": "Nom",
+      "phone": "Téléphone",
       "city": "Ville",
       "ice": "ICE"
     },
@@ -433,6 +435,7 @@
       "unit": "Unité de mesure"
     },
     "search": {
+      "all": "Nom, référence ou code-barres",
       "name": "Produit",
       "code": "Référence interne"
     },

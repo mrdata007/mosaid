@@ -58,9 +58,10 @@ export const ITEMS_PICK_MAX = 50;
  * Every member (the shop phone too, as items.list). GA-04 / GA-05 (W3-C): the product picker of the quote, order, invoice and
  * purchase lines asks the server for a few ACTIVE items instead of downloading items.list (316 KB for 800
  * products, once per line). text = every word inside the code or the name, accents and case ignored
- * ("tige filetee" finds "Tige filetée M8"), or one of the item's barcodes exactly; empty = the first items by
- * name. Order: barcode, then code typed exactly, then code / name starting with the text, then by name.
- * Each hit carries its packaging (the items.packaging answer), so a picked line needs no second call.
+ * ("tige filetee" finds "Tige filetée M8"); empty = the first items by name. A barcode is not matched here:
+ * the scan (items.find_by_code) gives the item AND the packaging's unit. Order: code typed exactly, then code /
+ * name starting with the text, then by name. Each hit carries its packaging (the items.packaging answer), so
+ * a picked line needs no second call.
  */
 export const itemsPick = defineOp({
   name: 'items.pick',

@@ -23,7 +23,9 @@ const SEARCH = {
   filters: [{ id: 'archived', labelKey: 'ventes:produits.filters.archived' as const, group: 1 }],
   implicitFilters: [{ id: 'active', unless: ['archived'] }],
   groupBys: [{ id: 'unit', labelKey: 'ventes:produits.groupBy.unit' as const }],
+  // GA-06: Enter searches the first field: name, internal reference or barcode (accents ignored, the server's 'all')
   searchFields: [
+    { id: 'all', labelKey: 'ventes:produits.search.all' as const },
     { id: 'name', labelKey: 'ventes:produits.search.name' as const },
     { id: 'code', labelKey: 'ventes:produits.search.code' as const },
   ],
