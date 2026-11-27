@@ -54,7 +54,7 @@ describe('form: read and states', () => {
     expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull();
     expect(screen.getByText(DEMO_CUSTOMERS[0]!.name)).toBeInTheDocument();
     // V-03: the customer's address block and ICE under the name (from customers.list)
-    expect(await screen.findByText(/12, rue des Artisans, Quartier Industriel\s+Marrakech\s+– 001122334000055/)).toBeInTheDocument();
+    expect(await screen.findByText(/12, rue des Artisans, Quartier Industriel\s+Marrakech\s+ICE\s*:\s*001122334000055/)).toBeInTheDocument();
     // V-03-devis: opened by URL -> record pager "1 / 1" with its arrows
     expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Suivant' })).toBeInTheDocument();
@@ -109,7 +109,8 @@ describe('form: editing', () => {
     await user.clear(qty);
     await user.type(qty, '3');
     expect(save).toBeEnabled();
-    expect(within(lineRows()[0]!).getByText('—')).toBeInTheDocument();
+    // W3-E GA-13: the edited line shows its amount live (3 x 4 500 = 13 500 HT) before the save
+    expect(within(lineRows()[0]!).getByText(/13\s500,00/)).toBeInTheDocument();
     await user.click(save);
     await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
     expect(calls('quotes.update')[0]!.input).toMatchObject({ quoteId: QUOTE.id, lines: [{ qty: 3, unitPriceCentimes: 450000, vatRateBp: 2000 }, { qty: 8 }] });
