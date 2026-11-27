@@ -647,3 +647,6 @@ html:not(.js) .tab__body { grid-template-rows: 1fr; }
 
 html:not(.js) body:has(#navigation) :is(.nav__item:has(.mega), .nav__burger, .arrows) { display: none; }
 html:not(.js) .nav__row > noscript a { pointer-events: auto; display: inline-flex; padding: 12px; }
+
+/* Links inside the home page text: underlined, with a tap target of at least 24 px. */
+.lead a { padding-block: 4px; text-decoration: underline; text-underline-offset: 3px; }
