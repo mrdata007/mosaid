@@ -109,6 +109,7 @@ const WORDS: Record<string, string> = {
   not_paid: 'non payée',
   partial: 'partiel',
   in_payment: 'en paiement',
+  credited: 'soldée par avoir',
   paid: 'payée',
   to_invoice: 'à facturer',
   fully_invoiced: 'facturée',

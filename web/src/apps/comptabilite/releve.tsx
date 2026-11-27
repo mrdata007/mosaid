@@ -11,6 +11,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { ReportButtons } from '../../views/export/ReportButtons';
 import { DateInput } from '../../views/form/DateInput';
 import { Many2One } from '../../views/form/Many2One';
 import type { Option } from '../../views/form/types';
@@ -182,6 +183,7 @@ export function ReleveClient() {
               <DateInput id={`${ids}-t`} value={to} onChange={(value) => updateFilter('to', value ?? '')} invalid={!to || badRange} required />
             </div>
           </div>
+          <ReportButtons report="customer_statement" params={{customerId,from,to}} disabled={!ready} />
         </div>
         {body}
       </div>

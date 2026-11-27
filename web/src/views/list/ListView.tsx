@@ -13,9 +13,10 @@ import { useOpenable } from '../../apps/links';
 import { grants } from '../../apps/permissions';
 import { visibleMenu, type MenuNode } from '../../apps/registry';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
-import { CloseIcon, CopyIcon, ExportIcon, GearIcon, PrintIcon, TrashIcon } from '../icons';
+import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PrintIcon, TrashIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { activeFilters, toListQuery, type SearchState } from '../search/model';
@@ -23,7 +24,8 @@ import { SearchBar } from '../search/SearchBar';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewSwitcher } from '../ViewSwitcher';
 import { canImport } from '../import/access';
-import { ImportGear } from '../import/ImportGear';
+import { importHref, loadImportRoute } from '../import/route';
+import { ExportDialog } from './ExportDialog';
 import { ListTable, type ListGroupData } from './ListTable';
 import type { ListViewDef, SelectionAction } from './types';
 
@@ -132,6 +134,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   // a live selection action's dialog (e.g. V5 "Créer des factures"), on the ids chosen when it was clicked
   const [acting, setActing] = useState<{ action: SelectionAction; ids: string[] } | null>(null);
   const [creating, setCreating] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const queryKey = JSON.stringify(query);
 
   // selection belongs to one query: a new page / filter starts empty
@@ -181,6 +184,36 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     a.setState({ ...a.state, sort: { field, dir }, page: 1 });
   };
 
+  const canExport = !source && !!page && !q.isError && !q.isPlaceholderData;
+  const exportItem = (close: () => void) => (
+    <button type="button" role="menuitem" className="o-menu__item" disabled={!canExport} onClick={() => { close(); setExporting(true); }}>
+      <ExportIcon className="o-menu__icon" />{t('actionsMenu.export')}
+    </button>
+  );
+  const hasImport = canImport(granted, def.importTarget);
+  const phone = useMediaQuery('(width < 48em)');
+  const hasCreate = !def.noCreate && (def.createDialog || !def.createStub ? grants(granted, def.createNeeds ?? []) : showStubs());
+  // On a read-only phone list the pager already has touch-size controls. Keep the title compact.
+  const menuWithPager = phone && canExport && !hasCreate && !hasImport && !groupBy && !!page?.total;
+  const actionsMenu = canExport || hasImport ? (
+    <Dropdown
+      label={hasImport ? t('import.gear') : t('actions')}
+      button={phone ? <MoreIcon /> : <GearIcon />}
+      buttonClassName="o-cp__gear"
+      menuClassName="o-menu"
+      align={menuWithPager ? 'end' : 'start'}
+    >
+      {(close) => <>
+        {canExport && exportItem(close)}
+        {hasImport && (['new', 'recent'] as const).map((view) => (
+          <button key={view} type="button" role="menuitem" className="o-menu__item" onClick={() => {
+            close();
+            void loadImportRoute().then(() => navigate(importHref(location.search, view)));
+          }}>{t(view === 'new' ? 'import.menu' : 'import.recent')}</button>
+        ))}
+      </>}
+    </Dropdown>
+  ) : showStubs() && <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}><GearIcon /></button>;
   const selectionBar = selected.size > 0 && (
     <div className="o-selection" role="region" aria-label={t('list.selected', { count: selected.size })}>
       <span className="o-selection__count">
@@ -227,10 +260,10 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
               buttonClassName="o-btn o-btn--secondary"
               menuClassName="o-menu"
             >
-              {() => (
+              {(close) => (
                 <>
+                  {exportItem(close)}
                   {([
-                    ['export', ExportIcon],
                     ['duplicate', CopyIcon],
                     ['delete', TrashIcon],
                   ] as const).map(([k, Icon]) => (
@@ -378,21 +411,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
               )
             )}
             <Breadcrumbs crumbs={a.crumbs} />
-            {canImport(granted, def.importTarget) ? (
-              <ImportGear target={def.importTarget} />
-            ) : (
-              showStubs() && (
-                <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
-                  <GearIcon />
-                </button>
-              )
-            )}
+            {!menuWithPager && actionsMenu}
           </>
         }
         middle={selectionBar || <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
         end={
           <>
             {page && !groupBy && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
+            {menuWithPager && actionsMenu}
             <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
           </>
         }
@@ -402,6 +428,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         {body}
         {!showStubs() && page && !q.isError && !q.isPlaceholderData && !groupBy && page.total <= 6 && <RelatedListActions />}
       </div>
+      {exporting && page && <ExportDialog op={def.op.name} query={query} columns={columns.filter(c => !c.stub).map(c =>
+        def.key === 'achats.receipts.list' && c.id === 'reference' ? 'reference2' : c.id)}
+        total={page.total} onClose={() => setExporting(false)} />}
       {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
       {creating && def.createDialog && <def.createDialog onClose={() => setCreating(false)} />}
     </div>

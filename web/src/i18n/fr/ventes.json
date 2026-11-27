@@ -829,7 +829,8 @@
       "not_paid": "Non payées",
       "partial": "Partiellement réglé",
       "in_payment": "En paiement",
-      "paid": "Payé"
+      "paid": "Payé",
+      "credited": "Soldé par avoir"
     }
   },
   "factureExemption": {
@@ -918,7 +919,8 @@
     "smart": {
       "orders": "Bons de commande",
       "payments": "Paiements",
-      "payment": "Paiement"
+      "payment": "Paiement",
+      "corrects": "Facture corrigée"
     },
     "cancelConfirm": {
       "title": "Annuler la facture brouillon de {{customer}} ?",
@@ -941,7 +943,8 @@
     "ribbon": {
       "partial": "PARTIEL",
       "in_payment": "EN PAIEMENT",
-      "paid": "PAYÉ"
+      "paid": "PAYÉ",
+      "credited": "SOLDÉ PAR AVOIR"
     },
     "errors": {
       "missing_mentions": "Il manque des mentions légales de votre société (ICE, IF, RC…) : complétez-les avant de confirmer.",
@@ -975,7 +978,9 @@
     "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
     "savedRecheck": "Enregistré. Un libellé ou un taux de TVA a changé : le Vérificateur devra peut-être approuver la facture à nouveau (Confirmer proposera « Demander la vérification »).",
     "descriptionKeptLines_one": "Ligne {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-le avant d'enregistrer.",
-    "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer."
+    "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer.",
+    "corrects": "Facture corrigée",
+    "correctsOf": "{{number}} du {{date}}"
   },
   "wholesale": {
     "line": {

@@ -96,19 +96,21 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
       const rk = keyOf(r, q.rows);
       const ck = q.cols ? keyOf(r, q.cols) : null;
       const id = `${rk.key}|${ck?.key ?? ''}`;
-      const c = cells.get(id) ?? { rowKey: rk.key, rowLabel: rk.label, colKey: ck?.key ?? null, colLabel: ck?.label ?? null, count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0, toInvoiceHtCentimes: 0 };
+      const c = cells.get(id) ?? { rowKey: rk.key, rowLabel: rk.label, colKey: ck?.key ?? null, colLabel: ck?.label ?? null, count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0, toInvoiceHtCentimes: 0, notInvoicedHtCentimes: 0 };
       c.count += 1;
       c.htCentimes += r.htCentimes;
       c.vatCentimes += r.vatCentimes;
       c.ttcCentimes += r.ttcCentimes;
       c.toInvoiceHtCentimes = (c.toInvoiceHtCentimes ?? 0) + r.toInvoiceHtCentimes;
+      // no posted credit note in the demo orders: nothing re-opened, the same figure
+      c.notInvoicedHtCentimes = (c.notInvoicedHtCentimes ?? 0) + r.toInvoiceHtCentimes;
       cells.set(id, c);
     }
     const sum = (f: 'htCentimes' | 'vatCentimes' | 'ttcCentimes' | 'toInvoiceHtCentimes') => rows.reduce((n, r) => n + r[f], 0);
     return {
       cells: [...cells.values()],
       truncated: false,
-      totals: { count: rows.length, htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes'), toInvoiceHtCentimes: sum('toInvoiceHtCentimes') },
+      totals: { count: rows.length, htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes'), toInvoiceHtCentimes: sum('toInvoiceHtCentimes'), notInvoicedHtCentimes: sum('toInvoiceHtCentimes') },
     };
   });
 }
