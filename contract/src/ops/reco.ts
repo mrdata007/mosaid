@@ -398,7 +398,7 @@ export const marchesRecoList = defineOp({
     newOnly: z.boolean().default(false),
     dueWeek: z.boolean().default(false),
     alertId: Id.nullable().default(null),
-    /** Tender agent V1: "Lu par l'IA" = only the notices lifted by an AI trade (ia_metier); nothing while the switch is off. */
+    /** Tender agent V1: "Lu par l'IA" = only the notices the shared reader tagged with one of the company's trades; nothing while the switch is off. */
     aiOnly: z.boolean().default(false),
     offset: z.number().int().min(0).max(1_000_000).default(0),
     limit: z.number().int().min(1).max(100).default(50),
