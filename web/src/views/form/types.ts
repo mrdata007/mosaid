@@ -25,6 +25,8 @@ export interface Many2OneSource {
   useOptions: (text: string, onCreated: (option: Option) => void, open?: boolean) => {
     options: Option[];
     loading: boolean;
+    /** Said in the list instead of "Aucun résultat" when there is no choice yet (e.g. type 2 characters first). */
+    hint?: string | null;
     openCreate?: (name: string) => void;
     dialog?: ReactNode;
   };

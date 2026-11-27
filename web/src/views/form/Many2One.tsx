@@ -54,7 +54,7 @@ export function Many2One({
   };
 
   // the list's openness too: a source that asks the server (items.pick) asks nothing while closed (GA-04)
-  const { options, loading, openCreate, dialog } = source.useOptions(open ? query : '', pick, open);
+  const { options, loading, hint, openCreate, dialog } = source.useOptions(open ? query : '', pick, open);
   // Enter while the server is still answering the typed text: decided once the answer is in (the first choice, or
   // the typed code for onEnterText, e.g. a scanned barcode), never on the previous text's choices
   const [enterFor, setEnterFor] = useState<string | null>(null);
@@ -155,7 +155,9 @@ export function Many2One({
               {o.label}
             </li>
           ))}
-          {!loading && options.length === 0 && <li className="o-m2o__empty">{create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult')}</li>}
+          {!loading && options.length === 0 && <li className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
+          {/* a cell that takes a scanned code (onEnterText): one line says a barcode goes there, then Enter */}
+          {onEnterText && <li className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
         </ul>
       )}
     </div>

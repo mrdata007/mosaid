@@ -134,6 +134,8 @@ export const INVENTORY_ENTRIES = [
   registerOp(stockItems, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
           low AS (SELECT s.item_id FROM app.low_stock_items() s),
+          -- 0721: the typed text folded and cut in words ONCE per call (never per row)
+          sq AS MATERIALIZED (SELECT app.search_fold($4::text) AS t, app.search_patterns($4::text) AS p),
           base AS (
             SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base, i.invoice_policy,
                    coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
@@ -165,11 +167,11 @@ export const INVENTORY_ENTRIES = [
                AND (NOT ('tracks_batches' = ANY ($1::text[])) OR i.tracks_batches)
                -- 0721 GA-05 / GA-06: accents and case ignored, 'all' = every word in the code or name, or a barcode
                AND ($3::text IS NULL
-                    OR ($3::text = 'all' AND (app.search_match(i.code || ' ' || i.name, $4::text)
-                         OR EXISTS (SELECT 1 FROM public.item_barcodes bc
-                                     WHERE bc.company_id = i.company_id AND bc.item_id = i.id AND lower(bc.code) = lower($4::text))))
-                    OR ($3::text = 'name' AND strpos(app.search_fold(i.name), app.search_fold($4::text)) > 0)
-                    OR ($3::text = 'code' AND strpos(app.search_fold(i.code), app.search_fold($4::text)) > 0))
+                    OR ($3::text = 'all' AND ((i.search_code || ' ' || i.search_name) LIKE ALL ((SELECT sq.p FROM sq)::text[])
+                         OR i.id IN (SELECT bc.item_id FROM public.item_barcodes bc
+                                      WHERE bc.company_id = app.current_company_id() AND lower(bc.code) = lower($4::text))))
+                    OR ($3::text = 'name' AND strpos(i.search_name, (SELECT sq.t FROM sq)) > 0)
+                    OR ($3::text = 'code' AND strpos(i.search_code, (SELECT sq.t FROM sq)) > 0))
                AND (NOT $9::boolean OR ($2::text = 'unit' AND i.base_unit_id::text IS NOT DISTINCT FROM $10::text))
           ),
           -- BTP-006: "en stock" and the quantity sort read the usable stock (the scrap place, Rebut, left out)

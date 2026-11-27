@@ -26,6 +26,27 @@ describe('app.search_fold (0721)', () => {
     expect(await one<string>(`SELECT app.search_fold(NULL) AS v`)).toBe('');
   });
 
+  it('folds Latin Extended-A too (Š Ł Ğ Ś Ő Ĳ)', async () => {
+    expect(await one<string>(`SELECT app.search_fold($1) AS v`, ['ŁÓDŹ Šibenik Ğazi Śląsk Őrs Ĳssel'])).toBe('lodz sibenik gazi slask ors ijssel');
+  });
+
+  it('the stored search columns follow the row (0722)', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ code: string; name: string }>(
+        `SELECT search_code AS code, search_name AS name FROM items WHERE company_id = $1 ORDER BY code LIMIT 1`,
+        [A.companyId],
+      ),
+    );
+    if (rows.length) expect(rows[0]!.code).toBe(rows[0]!.code.toLowerCase());
+    const c = await t.asAdmin(async (q) => {
+      await q(`INSERT INTO customers (company_id, name, photo_path, created_by, city, phone, ice, legal_name)
+               VALUES ($1, 'Établissements Ébène', 'placeholder:web', $2, 'Fès', '+212 (0)6 11 22 33 44', '990000000000001', 'Ébène SARL')`, [A.companyId, A.userIds.owner]);
+      await q(`UPDATE customers SET city = 'Meknès' WHERE company_id = $1 AND name = 'Établissements Ébène'`, [A.companyId]);
+      return q<{ s: string; p: string }>(`SELECT search_text AS s, phone_key AS p FROM customers WHERE company_id = $1 AND name = 'Établissements Ébène'`, [A.companyId]);
+    });
+    expect(c).toEqual([{ s: 'etablissements ebene ebene sarl meknes 990000000000001', p: '611223344' }]);
+  });
+
   it('is IMMUTABLE and executable by app_user (an index may use it later)', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ name: string; vol: string; ok: boolean }>(
@@ -51,6 +72,9 @@ describe('app.search_match (0721)', () => {
     expect(await m('Établissements Atlas', 'etab fes')).toBe(false);
     expect(await m('Établissements Atlas', '   ')).toBe(true);
     expect(await m(null, 'atlas')).toBe(false);
+    // LIKE characters typed are plain characters
+    expect(await m('Remise 10%', '10%')).toBe(true);
+    expect(await m('Remise 100', '1_0')).toBe(false);
   });
 });
 
@@ -60,6 +84,9 @@ describe('app.phone_digits (0721)', () => {
     expect(await p('+212600000088')).toBe('600000088');
     expect(await p('00212 600 000 088')).toBe('600000088');
     expect(await p('06-00-00-00-88')).toBe('600000088');
+    // 212 / 00212 first, then the leading zeros: "+212 (0)6..." and "+212 0600..." too (review PR #71)
+    expect(await p('+212 (0)6 00 00 00 88')).toBe('600000088');
+    expect(await p('+212 0600000088')).toBe('600000088');
     expect(await p(null)).toBe('');
   });
 });

@@ -99,6 +99,8 @@
     "noLines": "Ajoutez au moins une ligne",
     "searchMore": "Rechercher plus...",
     "noResult": "Aucun résultat",
+    "typeMore": "Tapez au moins 2 caractères (référence ou nom)",
+    "scanHint": "Code-barres : scannez-le ou tapez-le puis Entrée",
     "openRecord": "Ouvrir la fiche : {{name}}",
     "open": "Ouvrir la liste",
     "help": "Aide",

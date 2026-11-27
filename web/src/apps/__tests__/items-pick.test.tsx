@@ -56,18 +56,25 @@ describe('search rules of the mock servers (as the database, 0721)', () => {
 });
 
 describe('useItemPick / itemPickSource', () => {
-  it('closed: no call; open: one items.pick after the typing pause, 20 hits at most, active only, accents ignored', async () => {
+  it('closed or under 2 characters: no call; then one items.pick after the typing pause, 20 hits at most, active only, accents ignored', async () => {
     const { wrapper, calls } = setup();
-    const { result, rerender } = renderHook(({ text, open }) => useItemPick(text, open), { wrapper, initialProps: { text: '', open: false } });
+    const { result, rerender } = renderHook(({ text, open }) => useItemPick(text, open), { wrapper, initialProps: { text: 'vis', open: false } });
     await new Promise((r) => setTimeout(r, 300));
     expect(calls(itemsPick.name)).toHaveLength(0);
+    // opened with nothing or one character typed: nothing asked (13 000 products: no list of everything)
     rerender({ text: '', open: true });
+    expect(result.current).toEqual({ hits: [], loading: false, tooShort: true });
+    rerender({ text: 'v', open: true });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(result.current.tooShort).toBe(true);
+    expect(calls(itemsPick.name)).toHaveLength(0);
+    rerender({ text: 'vis', open: true });
     await waitFor(() => expect(result.current.hits).toHaveLength(PICK_LIMIT));
-    expect(calls(itemsPick.name)).toEqual([{ name: 'items.pick', input: { text: '', limit: 20 } }]);
+    expect(calls(itemsPick.name)).toEqual([{ name: 'items.pick', input: { text: 'vis', limit: 20 } }]);
     // typing letter by letter: one call for the last text only
     for (const t of ['t', 'ti', 'tig', 'tige', 'tige f', 'tige filetee']) rerender({ text: t, open: true });
     await waitFor(() => expect(result.current.hits.map((h) => h.name)).toEqual(['Tige filetée M8']));
-    expect(calls(itemsPick.name).map((c) => (c.input as { text: string }).text)).toEqual(['', 'tige filetee']);
+    expect(calls(itemsPick.name).map((c) => (c.input as { text: string }).text)).toEqual(['vis', 'tige filetee']);
     expect(result.current.loading).toBe(false);
     // an archived item is never offered
     rerender({ text: 'TEST-0060', open: true });
@@ -105,8 +112,10 @@ describe('useItemPick / itemPickSource', () => {
     render(<Picker />, { wrapper });
     const user = userEvent.setup();
     expect(calls(itemsPick.name)).toHaveLength(0);
+    // opened: no call, the list says to type 2 characters
     await user.click(screen.getByRole('combobox', { name: 'Produit' }));
-    await screen.findAllByRole('option');
+    expect(screen.getByText('Tapez au moins 2 caractères (référence ou nom)')).toBeInTheDocument();
+    expect(calls(itemsPick.name)).toHaveLength(0);
     await user.type(screen.getByRole('combobox', { name: 'Produit' }), 'TEST-0042{Enter}');
     await waitFor(() => expect(picked).toEqual({ value: ITEMS[41]!.id, label: ITEMS[41]!.name }));
     expect(screen.getByRole('combobox', { name: 'Produit' })).toHaveValue(ITEMS[41]!.name);

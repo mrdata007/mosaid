@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import type { ApiFailure } from '../api/errors';
 import { opKey, useApiClient } from '../api/query';
+import { i18n } from '../i18n';
 import type { Many2OneSource, Option } from '../views/form/types';
 
 export type PickHit = OpOutput<typeof itemsPick>[number];
@@ -18,6 +19,8 @@ export type PickHit = OpOutput<typeof itemsPick>[number];
 export const PICK_LIMIT = 20;
 /** The pause after the last key before the picker asks (typing "TEST-0799" asks once, not nine times). */
 export const PICK_PAUSE_MS = 200;
+/** The picker asks the server only from this many typed characters (13 000 products: no list of "everything"). */
+export const PICK_MIN = 2;
 
 /** The value, once it has not changed for `ms`. */
 export function usePaused<T>(value: T, ms: number): T {
@@ -42,11 +45,13 @@ export function rememberHits(cache: QueryClient, hits: readonly PickHit[]): void
   }
 }
 
-/** The picker's hits for the typed text; nothing is asked while `enabled` is false (the list closed). */
-export function useItemPick(text: string, enabled: boolean): { hits: PickHit[]; loading: boolean } {
+/** The picker's hits for the typed text; nothing is asked while `enabled` is false (the list closed) or under PICK_MIN characters. */
+export function useItemPick(text: string, enabled: boolean): { hits: PickHit[]; loading: boolean; tooShort: boolean } {
   const client = useApiClient();
   const cache = useQueryClient();
   const typed = usePaused(text.trim().slice(0, 100), PICK_PAUSE_MS);
+  const tooShort = text.trim().length < PICK_MIN;
+  const asking = enabled && !tooShort && typed.length >= PICK_MIN;
   const input = { text: typed, limit: PICK_LIMIT };
   const q = useQuery<PickHit[], ApiFailure>({
     queryKey: opKey(itemsPick, input),
@@ -55,11 +60,12 @@ export function useItemPick(text: string, enabled: boolean): { hits: PickHit[]; 
       rememberHits(cache, hits);
       return hits;
     },
-    enabled,
+    enabled: asking,
     placeholderData: keepPreviousData,
   });
+  if (!enabled || tooShort) return { hits: [], loading: false, tooShort };
   const waiting = typed !== text.trim().slice(0, 100);
-  return { hits: q.data ?? [], loading: enabled && (q.isPending || q.isPlaceholderData || waiting) };
+  return { hits: q.data ?? [], loading: waiting || q.isPending || q.isPlaceholderData, tooShort };
 }
 
 /**
@@ -70,9 +76,9 @@ export function itemPickSource(opts: { option?: (hit: PickHit) => Option; onHits
   const option = opts.option ?? ((h: PickHit) => ({ value: h.id, label: h.name }));
   return {
     useOptions(text, _onCreated, open = true) {
-      const { hits, loading } = useItemPick(text, open);
+      const { hits, loading, tooShort } = useItemPick(text, open);
       opts.onHits?.(hits);
-      return { options: open ? hits.map(option) : [], loading };
+      return { options: open ? hits.map(option) : [], loading, hint: tooShort ? i18n.t('form.typeMore', { ns: 'views' }) : null };
     },
   };
 }
