@@ -881,6 +881,79 @@ describe('STOP 1 fixes through HTTP', () => {
   });
 });
 
+// 0691 GA-02: the browser is lost after the password (step 2) and before the PIN (step 3). The saved password
+// in a fresh browser resumes step 3 after the same checks as any password login; that browser can only choose
+// the PIN. An admin-removed PIN still answers pin_not_allowed.
+describe('first sign-in resumes the PIN step (GA-02)', () => {
+  /** Sheet -> password login -> own password saved; the browser is then dropped (no PIN yet). */
+  async function savedPasswordNoPin(): Promise<{ p: Person; password: string; lost: Browser }> {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const lost = new Browser();
+    expect((await lost.post('/v1/web/password/login', { login: p.phone, password: sheet.temporaryPassword })).body).toEqual({ next: 'setup' });
+    const password = ownPassword();
+    expect(await lost.post('/v1/web/setup', { email: `g${p.phone.slice(-8)}@exemple.ma`, password })).toMatchObject({ status: 200, body: { needsPin: true } });
+    return { p, password, lost };
+  }
+  const prepare = { extra: { 'x-mosaid-setup': 'prepare' } };
+
+  it('resume: the saved password in a fresh browser -> setup_pin; nothing opens before the PIN; then signed in', async () => {
+    const { p, password } = await savedPasswordNoPin();
+    const b = new Browser();
+    const l = await b.post('/v1/web/password/login', { login: p.phone, password }, prepare);
+    expect(l).toMatchObject({ status: 200, body: { next: 'setup_pin' } });
+    expect(l.setCookies.find((c) => c.name === '__Host-mo_dev')?.raw).toMatch(/HttpOnly/);
+    expect(b.session).toBeUndefined();
+    expect((await b.get('/v1/web/session')).body).toMatchObject({ state: 'needs_pin' });
+    // Only the PIN may be chosen: no session, no op, the PIN login says a PIN must be chosen first.
+    expect(await b.post('/v1/web/login', { pin: '274819' })).toMatchObject({ status: 401, body: { code: 'new_pin_required' } });
+    expect(await b.post('/v1/op/notices.mine', {})).toMatchObject({ status: 401, body: { code: 'no_session' } });
+    expect(await sql('SELECT 1 FROM auth.sessions WHERE user_id = $1', [p.id])).toEqual([]);
+    const pin = newPin();
+    expect((await b.post('/v1/web/pin', { pin })).status).toBe(200);
+    expect((await b.post('/v1/web/login', { pin })).status).toBe(200);
+    expect((await b.get('/v1/web/session')).body).toMatchObject({ state: 'signed_in' });
+    expect((await b.post('/v1/op/notices.mine', {})).status).toBe(200);
+  });
+
+  it('wrong password: 401 invalid_login, counted, no cookie; 5 wrong lock the right one out too', async () => {
+    const { p, password } = await savedPasswordNoPin();
+    const w = await new Browser().post('/v1/web/password/login', { login: p.phone, password: keepPw('pas le bon mot de passe') });
+    expect(w).toMatchObject({ status: 401, body: { code: 'invalid_login' }, setCookies: [] });
+    expect((await cred(p.id)).pw_failed_count).toBe(1);
+    for (let i = 0; i < 4; i++) await new Browser().post('/v1/web/password/login', { login: p.phone, password: keepPw(`faux ${i} mot de passe`) });
+    const right = await new Browser().post('/v1/web/password/login', { login: p.phone, password });
+    expect(right).toMatchObject({ status: 401, body: { code: 'invalid_login' }, setCookies: [] });
+    expect((await cred(p.id)).pw_locked).toBe(true);
+  });
+
+  it('a PIN removed by an admin keeps 401 pin_not_allowed (ask the admin), no cookie', async () => {
+    const a = await activate();
+    const dev = await sql<{ id: string }>('SELECT id::text AS id FROM public.enrolled_devices WHERE user_id = $1 AND revoked_at IS NULL', [a.p.id]);
+    expect(dev).toHaveLength(1);
+    expect((await post(app, '/v1/op/people.reset_pin', { userId: a.p.id, deviceId: dev[0]!.id }, admin.token)).status).toBe(200);
+    const r = await new Browser().post('/v1/web/password/login', { login: a.p.phone, password: a.password }, prepare);
+    expect(r).toMatchObject({ status: 401, body: { code: 'pin_not_allowed' }, setCookies: [] });
+  });
+
+  it('replay: after the PIN, the same password asks for it (pin); a second resumed browser can no longer choose one', async () => {
+    const { p, password } = await savedPasswordNoPin();
+    const one = new Browser();
+    const two = new Browser();
+    expect((await one.post('/v1/web/password/login', { login: p.phone, password })).body).toEqual({ next: 'setup_pin' });
+    expect((await two.post('/v1/web/password/login', { login: p.phone, password })).body).toEqual({ next: 'setup_pin' });
+    const pin = newPin();
+    expect((await one.post('/v1/web/pin', { pin })).status).toBe(200);
+    expect((await one.post('/v1/web/login', { pin })).status).toBe(200);
+    expect(await two.post('/v1/web/pin', { pin: newPin() })).toMatchObject({ status: 401, body: { code: 'pin_not_allowed' } });
+    expect((await two.get('/v1/web/session')).body).toMatchObject({ state: 'signed_out' });
+    const three = new Browser();
+    expect((await three.post('/v1/web/password/login', { login: p.phone, password })).body).toEqual({ next: 'pin' });
+    expect(await three.post('/v1/web/pin', { pin: newPin() })).toMatchObject({ status: 401, body: { code: 'pin_not_allowed' } });
+    expect((await three.post('/v1/web/login', { pin })).status).toBe(200);
+  });
+});
+
 // Last: T12. No password or temporary password in any log line or in any stored text; the stored
 // hashes only in auth.credentials.pw_hash.
 describe('secrets (T12)', () => {

@@ -96,6 +96,24 @@ describe('password login on the "no device" screen', () => {
     expect(transport.calls.find((c) => c.name === 'POST /v1/web/password/login')?.input).toEqual({ login: LOGIN, password: OWN });
   });
 
+  it('GA-02: first sign-in resumed in a new browser (password saved, no PIN yet) -> step 3 of 3 -> signed in', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('no_device'), session('signed_in', 'Karim Exemple')],
+      'POST /v1/web/password/login': { status: 200, body: { next: 'setup_pin' } },
+      'POST /v1/web/pin': ok,
+      'POST /v1/web/login': { status: 200, body: { expiresInSeconds: 43200 } },
+    });
+    await signInWith(user, LOGIN, OWN);
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+    expect(screen.getByText('Étape 3 sur 3 · votre code PIN')).toBeInTheDocument();
+    expect(screen.getByText('Votre mot de passe est enregistré.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Code PIN/), PIN);
+    await user.type(screen.getByLabelText(/encore une fois/), PIN);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le code PIN' }));
+    expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
+    expect(transport.calls.map((c) => c.name).filter((n) => /^POST \/v1\/web\/(password\/login|pin|login)$/.test(n))).toEqual(['POST /v1/web/password/login', 'POST /v1/web/pin', 'POST /v1/web/login']);
+  });
+
   it('wrong password -> one plain sentence with the 5-try rule; the password field is emptied, the identifier kept', async () => {
     const { user } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/password/login': fail(401, 'invalid_login') });
     await signInWith(user, LOGIN, 'pas le bon mot');

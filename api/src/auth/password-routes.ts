@@ -1,6 +1,6 @@
 // Password login, first-login set-up and access sheets (0193; plan docs/superpowers/plans/
 // 2026-11-20-credential-onboarding.md §3-§5).
-//   POST /v1/web/password/login { login, password } -> { next: 'setup' | 'pin' }
+//   POST /v1/web/password/login { login, password } -> { next: 'setup' | 'pin' | 'setup_pin' }
 //        A right password does NOT open a session: this browser becomes a device of the person (the
 //        server makes the device secret, httpOnly cookie, as /v1/web/enrol); the PIN then opens the
 //        session (POST /v1/web/login, unchanged). Counted before compared (auth.begin_password_login
@@ -12,6 +12,10 @@
 //        this browser are revoked and the session cookie cleared, only after a right password.
 //        Limits: per IP (PASSWORD_IP_MAX_PER_MIN, default 10) and per identifier (10 a minute, key =
 //        SHA-256 of the normalised identifier).
+//        GA-02 (0691): 'setup_pin' = a first activation whose browser was lost after the password (step 2)
+//        and before the PIN (step 3). Same checks as any right password; the new device may only choose
+//        the PIN (15 minutes, no session until the PIN is set and typed). A PIN removed by an admin still
+//        answers 401 pin_not_allowed (ask the admin).
 //   POST /v1/web/setup { email, password } -> { needsPin }
 //        Only from the browser an access sheet made (device cookie, must_setup). The new password must
 //        pass the rules (common-passwords.ts) and must not be the sheet's password; 400 weak_password +
@@ -165,9 +169,10 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
     });
     if (!ok || !done) return invalidLogin(reply);
     if (done.next_step === 'too_many') return reply.code(409).send({ code: 'too_many' });
-    // A permanent password and no PIN: the password never sets a PIN (the admin gives a new sheet).
+    // A permanent password and no PIN, outside a first activation (0691): the password never sets a PIN
+    // (the admin gives a new sheet).
     if (done.next_step === 'no_pin') return reply.code(401).send({ code: 'pin_not_allowed' });
-    if (!done.device_id || (done.next_step !== 'setup' && done.next_step !== 'pin')) return invalidLogin(reply);
+    if (!done.device_id || (done.next_step !== 'setup' && done.next_step !== 'pin' && done.next_step !== 'setup_pin')) return invalidLogin(reply);
     reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
     reply.clearCookie(cookies.session, base);
     return activate ? { needsPin: done.needsPin } : { next: done.next_step };

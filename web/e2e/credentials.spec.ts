@@ -1,6 +1,7 @@
 // 0193 credential onboarding in the built app, the API answered by fixtures (invented people and passwords):
 // first connection with an access sheet (sheet -> e-mail -> own password -> PIN -> signed in), a new computer
-// (own password -> PIN), a wrong sheet, and the admin who generates a sheet (shown once, gone after close).
+// (own password -> PIN), a first sign-in resumed at the PIN (GA-02), a wrong sheet, and the admin who generates a
+// sheet (shown once, gone after close).
 import { expect, test, type Page } from './settled';
 import { devicesList, meCompany, mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
@@ -32,6 +33,11 @@ function personServer(start: { hasPassword: boolean; hasPin: boolean }) {
         password = b.setup.password;
         state = hasPin ? 'signed_out' : 'needs_pin';
         return { status: 200, body: { needsPin: !hasPin } };
+      }
+      // 0691 GA-02: own password saved, no PIN yet (first sign-in left before step 3): this browser chooses it
+      if (!hasPin) {
+        state = 'needs_pin';
+        return { status: 200, body: { next: 'setup_pin' } };
       }
       state = 'signed_out';
       return { status: 200, body: { next: 'pin' } };
@@ -140,6 +146,20 @@ test('new computer: own password -> PIN -> signed in', async ({ page }) => {
   await expect(page.getByText('Bonjour Karim Exemple')).toBeVisible();
   await page.getByLabel(/^Code PIN/).fill(PIN);
   await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page.locator('#app')).toHaveAttribute('data-permissions', '5');
+  await nothingKept(page, [OWN, PIN]);
+});
+
+test('GA-02: browser lost after the password, before the PIN: the own password in a new browser resumes step 3', async ({ page }) => {
+  const server = personServer({ hasPassword: true, hasPin: false });
+  await mockApi(page, { routes: server.routes });
+  await page.goto('/');
+  await passwordLogin(page, LOGIN, OWN);
+  await expect(page.getByRole('heading', { name: 'Choisissez votre code PIN' })).toBeVisible();
+  await expect(page.getByText('Étape 3 sur 3 · votre code PIN')).toBeVisible();
+  await page.getByLabel(/^Code PIN/).fill(PIN);
+  await page.getByLabel(/encore une fois/).fill(PIN);
+  await page.getByRole('button', { name: 'Enregistrer le code PIN' }).click();
   await expect(page.locator('#app')).toHaveAttribute('data-permissions', '5');
   await nothingKept(page, [OWN, PIN]);
 });
