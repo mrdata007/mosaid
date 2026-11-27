@@ -130,6 +130,15 @@
 .o-pf-aging-region { container-type: inline-size; }
 .o-pf-aging-help { display: none; }
 .o-rp-aging td, .o-rp-aging th { white-space: nowrap; }
+/* FIN-05.3: the partner column keeps room for a real name ("Établissement Ait Lahcen et fils") and wraps instead
+   of cutting it; the nine money columns keep their width, the region scrolls sideways when narrower */
+.o-rp-aging { min-inline-size: 1440px; }
+.o-rp-aging th:first-child,
+.o-rp-aging td:first-child {
+  inline-size: 17rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 @container (max-width: 80rem) {
   .o-pf-aging-help { display: block; margin-block: var(--mo-s-2); color: var(--o-color-text); }
 }

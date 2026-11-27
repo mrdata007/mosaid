@@ -19,6 +19,8 @@ function useValueText(recordType: string) {
       case 'status':
         // a quote's states read as on its badge (a draft quote is "Devis", as the reference's tracking line)
         if (recordType === 'quote' && i18n.exists(`ventes:devis.status.${v}`)) return i18n.t(`ventes:devis.status.${v}` as 'ventes:devis.status.draft');
+        // STK-08.3: a purchase order's states read as on its badge (confirmed = "Bon de commande", not the quote's "Devis envoyé")
+        if (recordType === 'purchase_order' && i18n.exists(`achats:status.${v}`)) return i18n.t(`achats:status.${v}` as 'achats:status.draft');
         return i18n.exists(`views:chatter.statuses.${v}`) ? t(`chatter.statuses.${v}` as 'chatter.statuses.draft') : v;
       case 'money':
         return /^-?\d+$/.test(v) ? formatMoney(Number(v)) : v;

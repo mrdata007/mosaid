@@ -189,7 +189,9 @@ export const INVOICING_ENTRIES = [
           ),
           pv AS MATERIALIZED (SELECT app.has_permission('payments.view') AS ok),
           base AS (
-            SELECT x.*, o.open_centimes AS open_c, o.state AS pay_state, o.overdue_days AS overdue
+            SELECT x.*, o.open_centimes AS open_c, o.overdue_days AS overdue,
+                   CASE WHEN o.state = 'paid' AND o.paid_centimes = 0 AND o.pending_centimes = 0 AND o.credited_centimes > 0
+                        THEN 'credited' ELSE o.state END AS pay_state
               FROM cand x
               LEFT JOIN po o ON o.document_id = x.id
              WHERE NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
@@ -221,10 +223,14 @@ export const INVOICING_ENTRIES = [
           page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
-                 -- Openings (kind 'opening', T4 / Ali Q3) are an opening balance, not revenue: out of the HT / TTC
-                 -- sums (totals and groups), kept in count and openCentimes.
-                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes) FILTER (WHERE kind <> 'opening'), 0)::bigint,
-                                           'ttcCentimes', coalesce(sum(ttc_centimes) FILTER (WHERE kind <> 'opening'), 0)::bigint,
+                 -- BTP-007 / FIN-04: the footer sums the POSTED documents shown (a draft or cancelled row is not
+                 -- counted). An opening (kind 'opening', imported balance, posted) carries one amount (TTC, VAT not
+                 -- split): in the TTC sum like its Total cell, out of the HT sum, where its cell is blank (null when
+                 -- every posted row is an opening). Revenue reports still leave openings out.
+                 (SELECT json_build_object('count', count(*)::int,
+                                           'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'posted') THEN NULL
+                                                              ELSE coalesce(sum(ht_centimes) FILTER (WHERE status = 'posted' AND kind <> 'opening'), 0) END::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes) FILTER (WHERE status = 'posted'), 0)::bigint,
                                            'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
                     FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
@@ -240,8 +246,10 @@ export const INVOICING_ENTRIES = [
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
                                  CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
-                                 count(*)::int AS n, coalesce(sum(b.ht_centimes) FILTER (WHERE b.kind <> 'opening'), 0)::bigint AS ht,
-                                 coalesce(sum(b.ttc_centimes) FILTER (WHERE b.kind <> 'opening'), 0)::bigint AS ttc,
+                                 count(*)::int AS n,
+                                 CASE WHEN bool_and(b.kind = 'opening') FILTER (WHERE b.status = 'posted') THEN NULL
+                                      ELSE coalesce(sum(b.ht_centimes) FILTER (WHERE b.status = 'posted' AND b.kind <> 'opening'), 0) END::bigint AS ht,
+                                 coalesce(sum(b.ttc_centimes) FILTER (WHERE b.status = 'posted'), 0)::bigint AS ttc,
                                  coalesce(sum(b.open_c), 0)::bigint AS open
                             FROM base b WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
@@ -260,8 +268,13 @@ export const INVOICING_ENTRIES = [
                            'customerId', i.customer_id, 'customerName', c.name, 'salesOrderId', i.sales_order_id,
                            'htCentimes', i.ht_centimes, 'vatCentimes', i.vat_centimes, 'ttcCentimes', i.ttc_centimes,
                            'createdAt', i.created_at, 'pricesIncludeVat', i.prices_include_vat,
-                           'openCentimes', o.open_centimes, 'paymentState', o.state, 'overdueDays', o.overdue_days,
+                           'openCentimes', o.open_centimes, 'overdueDays', o.overdue_days,
+                           'paymentState', CASE WHEN o.state = 'paid' AND o.paid_centimes = 0 AND o.pending_centimes = 0 AND o.credited_centimes > 0
+                                                THEN 'credited' ELSE o.state END,
                            'fiscalOperation', i.cgi_operation, 'creditCentimes', o.credit_centimes,
+                           -- FIN-05.2 (CGI art. 145): the corrected invoice of a credit note
+                           'corrects', (SELECT json_build_object('invoiceId', ci.id, 'displayNumber', ci.display_number, 'invoiceDate', ci.invoice_date)
+                                          FROM public.invoices ci WHERE ci.company_id = i.company_id AND ci.id = i.corrects_invoice_id),
                            'payments', coalesce((
                              SELECT json_agg(json_build_object(
                                       'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,

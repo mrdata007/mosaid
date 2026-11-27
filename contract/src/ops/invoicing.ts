@@ -123,7 +123,8 @@ export const deliveriesCancel = defineOp({
 // ---- invoices ---------------------------------------------------------------------------------
 
 /** 0074 app.document_open state of one invoice / bill (the same rule as receivables / payables aging). */
-export const PaymentState = z.enum(['not_paid', 'partial', 'in_payment', 'paid']);
+/** credited (FIN-04): nothing paid, settled by credit notes only ("Soldée par avoir"); the 'paid' filter keeps it. */
+export const PaymentState = z.enum(['not_paid', 'partial', 'in_payment', 'paid', 'credited']);
 
 /** One payment allocation on an invoice / bill (visible with payments.view / supplier_payments.view). */
 export const DocumentPayment = z.strictObject({
@@ -195,6 +196,11 @@ export const invoicesGet = defineOp({
     pricesIncludeVat: z.boolean(),
     /** 0074: what we owe the customer when credit notes exceed what was left (null as openCentimes). */
     creditCentimes: z.number().int().nullable(),
+    /**
+     * FIN-05.2 (CGI art. 145): a credit note names the invoice it corrects (id, printed number, date); null on an
+     * invoice. Optional so older answers still parse.
+     */
+    corrects: z.strictObject({ invoiceId: Id, displayNumber: z.string().nullable(), invoiceDate: IsoDate.nullable() }).nullable().optional(),
     /** Allocations on this invoice, released ones included (empty without payments.view). */
     payments: z.array(DocumentPayment),
     lines: z.array(

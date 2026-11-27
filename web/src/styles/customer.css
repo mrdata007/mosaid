@@ -696,6 +696,13 @@ html[data-customer]:lang(ar) {
 .design-chart canvas {
   color: var(--design-muted);
 }
+/* BTP-008: what the two series count, under the chart */
+.design-plot-note {
+  margin-block: 10px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--design-muted);
+}
 .design-summary h2 {
   font-size: 14px;
   color: var(--design-muted);

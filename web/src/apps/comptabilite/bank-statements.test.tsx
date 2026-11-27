@@ -92,3 +92,36 @@ it.each(['bounce','deposit'] as const)('shows the %s effects and waits for a sec
   await user.click(dialog.getByRole('button',{name:'Confirmer le rapprochement'}));
   expect(transport.calls.filter(c=>c.name==='bank_statements.confirm')).toHaveLength(1);
 });
+
+it('BTP-005 / EPI-011: names each wrong line, sends nothing; then +200.00 typed with spaces around ; is saved as 20000', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const transport = fixtureTransport([fixture(mePermissions,['bank.import','bank.view']), ...companyServer(),
+    fixture(statementAccounts,[{id:accountId,label:'Compte fictif'}]), fixture(bankStatementsList,[]), fixture(bankStatementGrid,{id:accountId})], {
+    'GET /v1/web/session':{status:200,body:{state:'signed_in',displayName:'Essai'}},
+  });
+  const router = createMemoryRouter(appRoutes(), {initialEntries:['/a/comptabilite/rapprocher']});
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router}/></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByText('Saisir un relevé', {}, { timeout: 10_000 }));
+  // the file picker speaks French (the native input stays, hidden, under its label)
+  expect(screen.getByText('Choisir un fichier')).toBeInTheDocument();
+  expect(screen.getByText('Aucun fichier choisi')).toBeInTheDocument();
+  await user.type(screen.getByLabelText('Du'), '2026-11-01');
+  await user.type(screen.getByLabelText('Au'), '2026-11-30');
+  await user.type(screen.getByLabelText('Solde initial'), '123500');
+  await user.type(screen.getByLabelText('Solde final'), '123700');
+  const box = screen.getByRole('textbox', { name: /Une opération par ligne/ });
+  await user.type(box, '2026-11-26 ; Virement Café Atlas Agadir ; +200.00{Enter}2026-13-01 ; Faux ; 1,500');
+  await user.click(screen.getByRole('button',{name:'Vérifier et enregistrer'}));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Ligne 2 : date « 2026-13-01 » illisible');
+  expect(alert).toHaveTextContent('Ligne 2 : montant « 1,500 » illisible');
+  expect(alert).not.toHaveTextContent('Une erreur est survenue');
+  expect(transport.calls.some(c=>c.name==='bank_statements.grid')).toBe(false);
+  await user.clear(box);
+  await user.type(box, '2026-11-26 ; Virement Café Atlas Agadir ; +200.00');
+  await user.click(screen.getByRole('button',{name:'Vérifier et enregistrer'}));
+  expect(transport.calls.find(c=>c.name==='bank_statements.grid')?.input).toMatchObject({
+    accountId, start:'2026-11-01', end:'2026-11-30', opening:'12350000', closing:'12370000', rows:[['2026-11-26','Virement Café Atlas Agadir','20000',null]]
+  });
+});

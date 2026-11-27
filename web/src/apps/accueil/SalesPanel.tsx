@@ -1,6 +1,6 @@
-import { ordersAggregate } from '@erp/contract';
+import { invoicesAggregate, ordersAggregate, type OpOutput } from '@erp/contract';
 import { Chart, BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip } from 'chart.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
@@ -8,6 +8,32 @@ import { formatNumber0 } from '../../i18n/format';
 import { ErrorState, Loading } from '../../views/states/states';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
+
+type Cell = OpOutput<typeof invoicesAggregate>['cells'][number];
+export interface SalesMonth {
+  month: string;
+  /** Posted invoices minus posted credit notes, HT, by invoice month (openings left out). */
+  salesHt: number;
+  /** Ordered / delivered HT never invoiced, by order month; a posted credit note does not re-open it. */
+  unbilledHt: number;
+}
+
+/**
+ * BTP-008 / EPI-008: the two series of the panel, by month. "Ventes HT" = invoices.aggregate posted only (credit
+ * notes count negative, imported opening balances are not sales of a month); "Reste à facturer" = orders.aggregate
+ * notInvoicedHtCentimes (a credit note on a fully invoiced order leaves nothing to bill).
+ */
+export function salesMonths(invoiced: readonly Cell[], ordered: readonly Cell[]): SalesMonth[] {
+  const by = new Map<string, SalesMonth>();
+  const at = (k: string) => {
+    let m = by.get(k);
+    if (!m) by.set(k, (m = { month: k, salesHt: 0, unbilledHt: 0 }));
+    return m;
+  };
+  for (const c of invoiced) if (c.rowKey) at(c.rowKey).salesHt += c.htCentimes;
+  for (const c of ordered) if (c.rowKey) at(c.rowKey).unbilledHt += c.notInvoicedHtCentimes ?? 0;
+  return [...by.values()].filter((m) => m.salesHt !== 0 || m.unbilledHt !== 0).sort((a, b) => a.month.localeCompare(b.month));
+}
 
 export function SalesPanel() {
   const { t, i18n } = useTranslation('accueil');
@@ -22,23 +48,20 @@ export function SalesPanel() {
   const start = new Date(today);
   start.setUTCDate(1);
   start.setUTCMonth(start.getUTCMonth() - months + 1);
-  const q = useOp(ordersAggregate, {
-    rows: 'month',
-    cols: null,
-    filters: [],
-    search: null,
-    dateFrom: start.toISOString().slice(0, 10),
-    dateTo: today,
-  });
+  const period = { rows: 'month' as const, cols: null, search: null, dateFrom: start.toISOString().slice(0, 10), dateTo: today };
+  const sales = useOp(invoicesAggregate, { ...period, filters: ['posted'] });
+  const orders = useOp(ordersAggregate, { ...period, filters: [] });
   const canvas = useRef<HTMLCanvasElement>(null);
   const locale = i18n.language === 'ar' ? 'ar-MA' : 'fr-MA';
-  const rows = q.data?.cells;
+  const rows = useMemo(() => (sales.data && orders.data ? salesMonths(sales.data.cells, orders.data.cells) : undefined), [sales.data, orders.data]);
+  const pending = sales.isPending || orders.isPending;
+  const failed = sales.isError ? sales : orders.isError ? orders : null;
   const total = t('salesHt');
   const remaining = t('unbilled');
   useEffect(() => {
     const el = canvas.current;
     if (!el || !rows?.length || !el.getContext('2d')) return;
-    const byMonth = new Map(rows.map((row) => [row.rowKey, row]));
+    const byMonth = new Map(rows.map((row) => [row.month, row]));
     const periods = Array.from({ length: months }, (_, i) => {
       const date = new Date(today);
       date.setUTCDate(1);
@@ -58,7 +81,7 @@ export function SalesPanel() {
             backgroundColor: palette.getPropertyValue('--design-accent').trim(),
             tension: 0.32,
             label: total,
-            data: periods.map((date) => (byMonth.get(date.toISOString().slice(0, 7))?.htCentimes ?? 0) / 100),
+            data: periods.map((date) => (byMonth.get(date.toISOString().slice(0, 7))?.salesHt ?? 0) / 100),
             pointRadius: 3,
             borderWidth: 2,
           },
@@ -66,7 +89,7 @@ export function SalesPanel() {
             type: 'bar',
             backgroundColor: palette.getPropertyValue('--design-bar').trim(),
             label: remaining,
-            data: periods.map((date) => (byMonth.get(date.toISOString().slice(0, 7))?.toInvoiceHtCentimes ?? 0) / 100),
+            data: periods.map((date) => (byMonth.get(date.toISOString().slice(0, 7))?.unbilledHt ?? 0) / 100),
             maxBarThickness: 36,
           },
         ],
@@ -116,10 +139,10 @@ export function SalesPanel() {
           ))}
         </div>
       </header>
-      {q.isPending ? (
+      {pending ? (
         <Loading rows={2} />
-      ) : q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : failed ? (
+        <ErrorState error={failed.error} onRetry={() => { void sales.refetch(); void orders.refetch(); }} />
       ) : !rows?.length ? (
         <p>{t('noSales')}</p>
       ) : (
@@ -142,16 +165,18 @@ export function SalesPanel() {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.rowKey}>
-                  <th>{r.rowLabel ?? r.rowKey}</th>
-                  <td>{r.htCentimes === undefined ? '—' : <Money centimes={r.htCentimes} />}</td>
-                  <td>{r.toInvoiceHtCentimes === undefined ? '—' : <Money centimes={r.toInvoiceHtCentimes} />}</td>
+                <tr key={r.month}>
+                  <th>{r.month}</th>
+                  {/* a month with only one of the two series: the other cell is a dash, not "0,00" */}
+                  <td>{r.salesHt === 0 ? '—' : <Money centimes={r.salesHt} />}</td>
+                  <td>{r.unbilledHt === 0 ? '—' : <Money centimes={r.unbilledHt} />}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {!pending && !failed && <p className="design-plot-note">{t('salesNote')}</p>}
     </section>
   );
 }
