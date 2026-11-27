@@ -154,6 +154,32 @@ test.describe('A-03 order form', () => {
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Fait');
   });
 
+  test('0732 GA-03: receiving beyond the order is asked first (Corriger sends nothing); Recevoir quand même sends the yes; the line says Reçu en trop', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: BUYER, first: [fixture(locationsList, INV_LOCATIONS)] });
+    await page.goto(`/a/achats/bons/${FORM_POS.late}`);
+    await page.getByRole('button', { name: 'Recevoir les produits' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Recevoir les produits' });
+    await dialog.getByRole('textbox', { name: /Quantité reçue/ }).fill('999');
+    await dialog.getByRole('textbox', { name: /^Lot / }).fill('LOT-LAMPE-2');
+    await dialog.getByRole('textbox', { name: /^Péremption/ }).fill('30/06/2027');
+    await dialog.getByRole('button', { name: 'Valider la réception' }).click();
+    const ask = page.getByRole('dialog', { name: 'Plus que la commande' });
+    await expect(ask.getByText('Lampe en cuivre : commandé 6, déjà reçu 0, vous recevez 999 (+993)')).toBeVisible();
+    // Corriger is the default button: Enter on it sends nothing and brings the quantities back
+    await expect(ask.getByRole('button', { name: 'Corriger' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(ask).toHaveCount(0);
+    await expect(dialog.getByRole('textbox', { name: /Quantité reçue/ })).toHaveValue('999');
+    expect(seen.filter((r) => r.path === '/v1/op/receipts.draft' || r.path === '/v1/op/receipts.post')).toHaveLength(0);
+    await dialog.getByRole('button', { name: 'Valider la réception' }).click();
+    await ask.getByRole('button', { name: 'Recevoir quand même' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const posts = seen.filter((r) => r.path === '/v1/op/receipts.post').map((r) => r.body as { confirmOver?: boolean });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.confirmOver).toBe(true);
+    await expect(page.getByText('999 · Reçu en trop +993')).toBeVisible();
+  });
+
   test('Verrouiller: asked first, then the order is Verrouillé with no button left', async ({ page }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto(`/a/achats/bons/${FORM_POS.toBill}`);
