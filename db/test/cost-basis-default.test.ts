@@ -196,16 +196,20 @@ describe('0727: app.company_cost_basis_status: VAT on sales', () => {
   it("a 'ttc' company with one posted invoice that charges VAT -> vatOnSales; the same on 'ht' -> false", async () => {
     const c = await seedInvoicing(t, 'Facture la TVA');
     const office = c.as('office');
-    expect(await status(office)).toMatchObject({ costBasis: 'ttc', vatOnSales: false, locked: false });
+    const reader = c.as('finance'); // finance holds ledger.view (and so vat.view)
+    expect(await status(reader)).toMatchObject({ costBasis: 'ttc', vatOnSales: false, locked: false });
     const inv = await createInvoice(t, office, c.p.customer, [serviceLine(10000)]);
     // a draft does not count
-    expect(await status(office)).toMatchObject({ vatOnSales: false });
+    expect(await status(reader)).toMatchObject({ vatOnSales: false });
     await approveInvoiceText(t, c, inv);
     await postInvoice(t, office, inv);
-    expect(await status(office)).toMatchObject({ costBasis: 'ttc', vatOnSales: true, locked: false });
+    expect(await status(reader)).toMatchObject({ costBasis: 'ttc', vatOnSales: true, locked: false });
+    // S3: an accounting fact, told to the owner and ledger.view / vat.view holders only (the worker gets false)
+    expect(await status(c.as('owner'))).toMatchObject({ vatOnSales: true });
+    expect(await status(c.as('worker'))).toEqual({ costBasis: 'ttc', locked: false, vatOnSales: false, ledgerLive: false, vatProrataBp: 10000 });
     // the owner answers Oui (no movement yet: a service invoice moves no stock): the warning has no cause any more
     await setOnce(c.as('owner'), randomUUID(), 'ht');
-    expect(await status(office)).toMatchObject({ costBasis: 'ht', vatOnSales: false });
+    expect(await status(reader)).toMatchObject({ costBasis: 'ht', vatOnSales: false });
   });
 
   it('the prorata of the ledger settings is read (10000 when untouched)', async () => {
@@ -217,6 +221,30 @@ describe('0727: app.company_cost_basis_status: VAT on sales', () => {
         [c.companyId],
       ),
     );
-    expect(await status(ctx(c, 'worker'))).toMatchObject({ vatProrataBp: 8000, ledgerLive: false });
+    expect(await status(ctx(c, 'owner'))).toMatchObject({ vatProrataBp: 8000, ledgerLive: false });
+    expect(await status(ctx(c, 'finance'))).toMatchObject({ vatProrataBp: 8000 });
+    // S3: not told to a member without ledger.view / vat.view
+    expect(await status(ctx(c, 'worker'))).toMatchObject({ vatProrataBp: 10000 });
+  });
+});
+
+describe('0727: a ledger switched on (live or paused) refuses the answer: ledger_live_basis', () => {
+  it('an activation row (paused: live off) -> ledger_live_basis, basis unchanged, no event kept; the status says ledgerLive to the owner only', async () => {
+    const c = await seedCompany(t, 'Grand livre en pause');
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO ledger_activations (company_id, books_start, recovers_vat, result, by) VALUES ($1, '2026-01-01', true, '{}'::jsonb, $2)`,
+        [c.companyId, c.userIds.owner],
+      ),
+    );
+    expect(await status(ctx(c, 'owner'))).toMatchObject({ ledgerLive: true, locked: false });
+    expect(await status(ctx(c, 'worker'))).toMatchObject({ ledgerLive: false });
+    const event = randomUUID();
+    expect(await errOf(setOnce(ctx(c, 'owner'), event, 'ht'))).toBe('ledger_live_basis');
+    expect(await basisOf(c.companyId)).toBe('ttc');
+    const kept = await t.asAdmin((q) => q('SELECT 1 FROM client_events WHERE company_id = $1 AND client_event_id = $2', [c.companyId, event]));
+    expect(kept).toEqual([]);
+    // the owner check still comes first
+    expect(await errOf(setOnce(ctx(c, 'admin'), randomUUID(), 'ht'))).toBe('forbidden_role');
   });
 });

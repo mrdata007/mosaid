@@ -91,6 +91,7 @@ export function companyServer(
       op: companySetCostBasis,
       answer: (raw) => {
         if (!isOwner) return fail(403, 'forbidden_role');
+        if (init.costBasisStatus?.ledgerLive) return fail(409, 'ledger_live_basis');
         if (init.costBasisStatus?.locked) return fail(409, 'basis_locked');
         state.costBasis = (raw as { basis: 'ht' | 'ttc' }).basis;
         return { status: 200, body: { data: { id: DEMO_COMPANY_ID } } };

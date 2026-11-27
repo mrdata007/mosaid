@@ -25,9 +25,13 @@ export const CostBasis = z.enum(['ht', 'ttc']);
 export const CompanyCostBasisStatus = z.strictObject({
   /** One stock movement exists: the basis can no longer be changed with company.set_cost_basis (basis_locked). */
   locked: z.boolean(),
-  /** 'ttc' only: one posted invoice charges VAT, so the company probably recovers VAT (always false on 'ht'). */
+  /**
+   * 'ttc' only: one posted invoice charges VAT, so the company probably recovers VAT (always false on 'ht').
+   * vatOnSales, ledgerLive and vatProrataBp are told to the owner and ledger.view / vat.view holders only;
+   * everybody else gets the neutral false / false / 10000.
+   */
   vatOnSales: z.boolean(),
-  /** The general ledger is live. */
+  /** The general ledger was switched on (live or paused): the basis can no longer change (ledger_live_basis). */
   ledgerLive: z.boolean(),
   /** Deduction prorata in basis points (10000 = 100 %; below, the non-recoverable part is not yet in the stock cost). */
   vatProrataBp: z.number().int().min(0).max(10000),
@@ -62,7 +66,7 @@ export const meCompany = defineOp({
  * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN, replay-safe (0727,
  * app.set_company_cost_basis_once). The answer to "Votre société récupère-t-elle la TVA sur ses achats ?":
  * 'ht' = yes (stock and costs without VAT), 'ttc' = no (outside VAT). Refused once the company has one stock
- * movement (basis_locked): switching later is a separate tool. Returns the company id.
+ * movement (basis_locked) or once a ledger was switched on, live or paused (ledger_live_basis). Returns the company id.
  */
 export const companySetCostBasis = defineOp({
   name: 'company.set_cost_basis',

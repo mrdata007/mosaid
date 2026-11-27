@@ -552,6 +552,19 @@ describe('0727: me.company cost basis and company.set_cost_basis', () => {
     expect(await op('company.set_cost_basis', tok(n, 'owner'), { clientEventId: randomUUID(), basis: 'ttc' })).toMatchObject({ status: 409, body: { code: 'basis_locked' } });
   });
 
+  it('a ledger switched on once (paused: an activation row) -> 409 ledger_live_basis; ledgerLive for the owner only', async () => {
+    const n = await fresh();
+    await t.asAdmin((q) =>
+      q(`INSERT INTO ledger_activations (company_id, books_start, recovers_vat, result, by) VALUES ($1, '2026-01-01', true, '{}'::jsonb, $2)`, [
+        n.co.companyId,
+        n.co.userIds.owner,
+      ]),
+    );
+    expect(await data('me.company', tok(n, 'owner'))).toMatchObject({ costBasisStatus: { ledgerLive: true } });
+    expect(await data('me.company', tok(n, 'worker'))).toMatchObject({ costBasisStatus: { ledgerLive: false } });
+    expect(await op('company.set_cost_basis', tok(n, 'owner'), { clientEventId: randomUUID(), basis: 'ht' })).toMatchObject({ status: 409, body: { code: 'ledger_live_basis' } });
+  });
+
   it('a ttc company that posted an invoice with VAT: vatOnSales (the owner warning)', async () => {
     const n = await fresh();
     await t.asAdmin((q) => q('UPDATE companies SET invoicing_live = true WHERE id = $1', [n.co.companyId]));

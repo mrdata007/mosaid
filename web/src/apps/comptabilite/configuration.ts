@@ -39,8 +39,12 @@ type BlockedKey =
 
 type Company = OpOutput<typeof meCompany>;
 
-/** The "TVA sur les achats" box can no longer change once the company has a stock movement (basis_locked). */
-export function costBasisBlock(c: Company | undefined, t: (key: 'parametres.costBasis.locked') => string): SettingBlock | undefined {
+/**
+ * The "TVA sur les achats" box can no longer change once the ledger was switched on (live or paused:
+ * ledger_live_basis) or the company has a stock movement (basis_locked). The ledger reason first.
+ */
+export function costBasisBlock(c: Company | undefined, t: (key: 'parametres.costBasis.locked' | 'parametres.costBasis.ledger') => string): SettingBlock | undefined {
+  if (c?.costBasisStatus.ledgerLive) return { message: t('parametres.costBasis.ledger') };
   return c?.costBasisStatus.locked ? { message: t('parametres.costBasis.locked') } : undefined;
 }
 
@@ -156,6 +160,7 @@ export const PARAMETRES: SettingsDef = {
     },
     errorKeys: {
       basis_locked: s('errors.basis_locked'),
+      ledger_live_basis: s('errors.ledger_live_basis'),
       format_locked: s('errors.format_locked'),
       invalid_event: s('errors.invalid_event'),
       invalid_input: s('errors.invalid_event'),

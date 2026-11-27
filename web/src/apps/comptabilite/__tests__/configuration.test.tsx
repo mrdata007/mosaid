@@ -224,6 +224,20 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
     expect(screen.queryByText(/Votre stock est valorisé TTC/)).toBeNull();
   });
 
+  it('a ledger switched on (live or paused), no movement yet: read only with the ledger reason', async () => {
+    renderAt('/a/comptabilite/parametres', { costBasisStatus: { ledgerLive: true } });
+    expect(await screen.findByText(YES)).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: QUESTION })).toBeNull();
+    expect(screen.getByText(/la comptabilité générale a été mise en service/)).toBeInTheDocument();
+  });
+
+  it('ledger_live_basis from the server is said plainly', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres', { first: [failure(companySetCostBasis, 409, 'ledger_live_basis')] });
+    await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/La base ne change plus : la comptabilité générale a été mise en service/)).toBeInTheDocument();
+  });
+
   it('a deduction prorata below 100 % is said under the question', async () => {
     renderAt('/a/comptabilite/parametres', { costBasisStatus: { vatProrataBp: 8000 } });
     expect(await screen.findByText(/Prorata de déduction/)).toBeInTheDocument();
