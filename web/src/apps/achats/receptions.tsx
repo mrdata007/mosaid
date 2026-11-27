@@ -20,7 +20,9 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { parseDateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef } from '../../views/form/types';
 import { RECEPTION_FORM as INV_RECEPTION_FORM, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
-import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, receiptRefusalText, useReceivingLocations, useTrackedItems } from '../inventaire/receipt-lots';
+import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, OverReceiptRefusal, receiptRefusalText, useReceivingLocations, useTrackedItems, type OverLine } from '../inventaire/receipt-lots';
+import { OverReceiptQuestion, overReceiptDialog } from '../inventaire/over-receipt';
+import type { ApiClient } from '../../api/client';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import { Loading, ErrorState, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
@@ -43,7 +45,7 @@ export const RECEIPT_STATE: Record<string, Badge> = {
 };
 
 /** Codes a receipt write says in plain words (beyond the money refusals). */
-const RECEIPT_CODES = ['insufficient_stock', 'document_linked', 'already_decided', 'invalid_event', 'no_default_location', 'price_required'] as const;
+const RECEIPT_CODES = ['insufficient_stock', 'document_linked', 'already_decided', 'invalid_event', 'no_default_location', 'price_required', 'over_receipt_unconfirmed'] as const;
 function refusalText(e: unknown, r: Refusal): string {
   // W2-C: a receipt says which line lacks its lot (never the bill's "facture" sentence)
   const own = receiptRefusalText(e);
@@ -60,6 +62,9 @@ export interface ReceiveLine {
   itemId: string;
   itemName: string;
   remaining: string;
+  /** 0732: the order line's ordered quantity and what posted receipts already brought (base units), for the over-receipt question. */
+  ordered?: string;
+  received?: string;
   qty: string;
   /** W2-C: a lot-tracked item: its lot and expiry as typed (jj/mm/aaaa). */
   lot?: string;
@@ -83,6 +88,24 @@ export function receiveInput(lines: ReceiveLine[]): { itemId: string; unitId: nu
  * W2-C: what the dialog says before sending: the lot-tracked items received without a lot, then the expiries that are
  * not a date (by product name); null = nothing to say.
  */
+/** "999" - "60.000" -> "939" (3 decimals at most, as the database keeps quantities). */
+const minus = (a: number, b: number) => String(Math.round((a - b) * 1000) / 1000);
+
+/**
+ * 0732 (GA-03): the lines typed above what is still open on their order line (base units), as the question names them;
+ * [] = nothing to ask.
+ */
+export function receiveOverLines(lines: ReceiveLine[]): OverLine[] {
+  const out: OverLine[] = [];
+  for (const l of lines) {
+    const q = parseQty(l.qty);
+    const left = Number(l.remaining);
+    if (q === null || !Number.isFinite(left) || q <= left) continue;
+    out.push({ n: 0, name: l.itemName, ordered: l.ordered ?? null, received: l.received ?? null, qty: String(q), over: minus(q, Math.max(left, 0)) });
+  }
+  return out;
+}
+
 export function receiveLotProblem(lines: ReceiveLine[], tracked: ReadonlySet<string>): string | null {
   const received = lines.filter((l) => (parseQty(l.qty) ?? 0) > 0);
   const noLot = received.filter((l) => tracked.has(l.itemId) && !l.lot?.trim());
@@ -109,7 +132,7 @@ export function ReceiveDialog({ rec, onClose }: { rec: PurchaseOrder; onClose: (
   const names = new Map(rec.lines.map((l) => [l.poLineId, l.itemName]));
   const lines = (remaining.data ?? [])
     .filter((l) => Number(l.remainingQtyBase) > 0)
-    .map((l) => ({ poLineId: l.poLineId, itemId: l.itemId, itemName: names.get(l.poLineId) ?? '', remaining: l.remainingQtyBase, qty: qtyInput(l.remainingQtyBase) }));
+    .map((l) => ({ poLineId: l.poLineId, itemId: l.itemId, itemName: names.get(l.poLineId) ?? '', remaining: l.remainingQtyBase, ordered: l.orderedQtyBase, received: l.receivedQtyBase, qty: qtyInput(l.remainingQtyBase) }));
   return <ReceiveForm rec={rec} initial={lines} onClose={onClose} />;
 }
 
@@ -138,9 +161,12 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
   const [message, setMessage] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [expiredAsked, setExpiredAsked] = useState(false);
+  // 0732 (GA-03): the over-receipt question, shown in place of this dialog while asked; stale = asked again with fresh figures
+  const [asking, setAsking] = useState<{ lines: OverLine[]; stale: boolean } | null>(null);
   const storeApplied = useRef(false);
 
-  async function submit(post: boolean) {
+  /** `yes` = "Recevoir quand même" was clicked: receipts.post carries confirmOver. */
+  async function submit(post: boolean, yes = false) {
     const input = receiveInput(lines);
     if (input === null) return setMessage(label(k('receive.invalidQty')));
     if (input.length === 0) return setMessage(label(k('receive.nothing')));
@@ -155,6 +181,12 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
     if (post && expired && !expiredAsked) {
       setExpiredAsked(true);
       return setMessage(label(lk('expiredAgain')));
+    }
+    // 0732: more than what is left on an order line is asked first; nothing is sent before the answer
+    const over = post && !yes ? receiveOverLines(lines) : [];
+    if (over.length > 0) {
+      setMessage(null);
+      return setAsking({ lines: over, stale: false });
     }
     if (sending.current) return;
     sending.current = true;
@@ -190,11 +222,19 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
       if (post) {
         try {
           const receipt = id;
-          await checkedReceiptPost(client, receipt, () => client.callOp(receiptsPost, { clientEventId: postEvent.current, receiptId: receipt }));
+          await checkedReceiptPost(client, receipt, (confirmOver) => client.callOp(receiptsPost, { clientEventId: postEvent.current, receiptId: receipt, confirmOver }), yes);
         } catch (e) {
           const r = refusalOf(e);
           postEvent.afterFailure(r);
           await queryClient.invalidateQueries();
+          // 0732: beyond the order by the server's figures (a receipt posted meanwhile): asked again with fresh numbers
+          if (e instanceof OverReceiptRefusal) {
+            const fresh = await freshLines(client, rec.id, lines);
+            setLines(fresh);
+            const again = receiveOverLines(fresh);
+            setAsking({ lines: again.length > 0 ? again : [...e.lines], stale: true });
+            return;
+          }
           // the draft receipt exists: say so, it can be validated from its own screen
           setMessage(`${refusalText(e, r)} ${label(k('receive.keptDraft'))}`);
           return;
@@ -209,6 +249,24 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
       setBusy(false);
     }
   }
+
+  if (asking)
+    return (
+      <OverReceiptQuestion
+        lines={asking.lines}
+        stale={asking.stale}
+        busy={busy}
+        onFix={() => {
+          setAsking(null);
+          // asked again after the draft was made: its quantities are corrected on the receipt's own screen
+          if (receiptId !== null) setMessage(label(k('receive.keptDraft')));
+        }}
+        onConfirm={() => {
+          setAsking(null);
+          void submit(true, true);
+        }}
+      />
+    );
 
   return (
     <Dialog
@@ -317,6 +375,17 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
       )}
     </Dialog>
   );
+}
+
+/** The dialog's lines with the order's fresh figures (purchase_orders.remaining); the typed quantities are kept. */
+async function freshLines(client: ApiClient, purchaseOrderId: string, lines: ReceiveLine[]): Promise<ReceiveLine[]> {
+  const rows = await client.callOp(purchaseOrdersRemaining, { purchaseOrderId }).catch(() => null);
+  if (!rows) return lines;
+  const by = new Map(rows.map((r) => [r.poLineId, r]));
+  return lines.map((l) => {
+    const r = by.get(l.poLineId);
+    return r ? { ...l, remaining: r.remainingQtyBase, ordered: r.orderedQtyBase, received: r.receivedQtyBase } : l;
+  });
 }
 
 // ---- Annuler une réception (reason required, PIN) -----------------------------------------------------
@@ -457,21 +526,42 @@ const ITEM_NONE = '00000000-0000-4000-8000-000000000000';
 
 const ra = (id: string, extra: Partial<FormAction<Receipt>> = {}): FormAction<Receipt> => ({ id, labelKey: k(`actions.${id}`), ...extra });
 
+const POST_ERRORS = {
+  invalid_event: k('errors.invalid_event'),
+  empty_document: k('errors.empty_document'),
+  no_default_location: k('errors.no_default_location'),
+  price_required: k('errors.price_required'),
+  over_receipt_unconfirmed: k('errors.over_receipt_unconfirmed'),
+} as const satisfies FormAction<Receipt>['errorKeys'];
+
+/** receipts.post of the sheet; `yes` = the person's yes to an over-receipt (0732 confirmOver). One event per receipt. */
+const postReceipt = (c: ApiClient, r: Receipt, yes: boolean) =>
+  checkedReceiptPost(c, r.id, (confirmOver) => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver })), yes);
+
+/** 0732 (GA-03): "Recevoir quand même", the over-receipt question's second button: the same Valider with the yes. */
+export const postOverAction: FormAction<Receipt> = {
+  id: 'postOver',
+  labelKey: lk('overConfirm'),
+  needs: ['purchases.post'],
+  reloadOnDecided: true,
+  doneKey: k('receive.posted'),
+  errorKeys: POST_ERRORS,
+  errorText: receiptRefusalText,
+  run: (c, r) => postReceipt(c, r, true),
+};
+
 export const postReceiptAction = ra('post', {
   primary: true,
   needs: ['purchases.post'],
   reloadOnDecided: true,
   doneKey: k('receive.posted'),
-  errorKeys: {
-    invalid_event: k('errors.invalid_event'),
-    empty_document: k('errors.empty_document'),
-    no_default_location: k('errors.no_default_location'),
-    price_required: k('errors.price_required'),
-  },
+  errorKeys: POST_ERRORS,
   // W2-C: the line without its lot (or the missing supplier) is named before anything is sent
   errorText: receiptRefusalText,
   ...expiredLotConfirm<Receipt>(),
-  run: (c, r) => checkedReceiptPost(c, r.id, () => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id }))),
+  // 0732 (GA-03): a line beyond its order is asked (Corriger / Recevoir quand même), never sent silently
+  errorDialogs: { over_receipt_unconfirmed: overReceiptDialog(postOverAction) },
+  run: (c, r) => postReceipt(c, r, false),
 });
 const cancelReceiptAction = ra('cancel', { needs: ['purchases.post'], dialog: CancelReceiptDialog });
 
