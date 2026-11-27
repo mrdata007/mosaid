@@ -35,6 +35,7 @@ import {
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { demoCustomers } from './clients.fixtures';
 import { FORM_ORDERS, type DemoOrder, type OrdersState } from './commandes.fixtures';
+import { lineAmountOf } from './wholesale/pricing';
 
 export type DemoInvoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -235,14 +236,14 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       ...o,
       invoiceStatus: left ? 'to_invoice' : all ? 'fully_invoiced' : 'nothing_to_invoice',
       toInvoiceQty: lines.reduce((n, l) => n + Number(l.toInvoiceQty), 0).toFixed(3),
-      toInvoiceHtCentimes: lines.reduce((n, l) => n + Math.round(Number(l.toInvoiceLineQty) * l.unitPriceCentimes), 0),
+      toInvoiceHtCentimes: lines.reduce((n, l) => n + lineAmountOf(l.toInvoiceLineQty, l.unitPriceCentimes, l.listPriceCentimes, l.discountBp), 0),
       lines,
       invoices: [...o.invoices, { id: inv.id, kind: 'invoice', displayNumber: inv.displayNumber, status: inv.status }],
     };
   };
 
   const amounts = (qty: number, price: number, rate: number) => {
-    const ht = Math.round(qty * price);
+    const ht = lineAmountOf(qty, price);
     const vat = Math.round((ht * rate) / 10000);
     return { htCentimes: ht, vatCentimes: vat, ttcCentimes: ht + vat };
   };

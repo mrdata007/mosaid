@@ -895,6 +895,7 @@
       "qty": "Quantité",
       "unit": "UdM",
       "price": "Prix",
+      "listPrice": "Prix catalogue",
       "vat": "TVA",
       "ht": "Hors taxes"
     },
