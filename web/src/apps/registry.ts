@@ -329,6 +329,7 @@ export const COMPTABILITE: AppDef = {
       ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cl('rapport-taxes')]),
       ch('h-audit', [cs('grand-livre'), cs('balance-generale'), cs('rapport-journal')]),
       ch('h-partenaires', [cs('livre-tiers'), cl('balance-clients'), cl('balance-fournisseurs')]),
+      ch('h-finance-agent', [cl('lettres-finance'), cl('alertes-finance'), cl('reglages-finance')]),
       ch('h-analyse-gestion', [cs('analyse-factures'), cs('amortissement'), cs('charges-avance'), cs('produits-avance'), cs('rapports-analytiques')]),
     ]),
     ch('configuration-menu', [
@@ -372,6 +373,10 @@ export const COMPTABILITE: AppDef = {
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
+    // Finance agent V1 (0706-0710): weekly letter, nightly alerts, owner settings
+    'lettres-finance': { titleKey: 'compta:menu.lettres-finance', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view', 'sales.view'], views: [] },
+    'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view', 'sales.view', 'expenses.view', 'stock.view_movements', 'supplier_payments.view'], views: [] },
+    'reglages-finance': { titleKey: 'compta:menu.reglages-finance', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view', 'sales.view'], views: [] },
     // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
     parametres: compta('compta:menu.parametres', ['sales.view']),
     // C-67 on vat.rates: company.edit adds a rate and renames / (de)activates one (vat.save_rate, PIN); read only for the rest

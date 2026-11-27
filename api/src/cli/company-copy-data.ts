@@ -191,7 +191,7 @@ export async function withoutBusinessTriggers<T>(db: Db, tables: string[], actio
 
 export async function copyBusinessRows(db: Db, tables: Catalog, source: string, target: string, name: string) {
   await db.query(insertSelect('companies', tables), [source, target, name]);
-  await db.query('INSERT INTO app.test_companies(company_id) VALUES ($1)', [target]);
+  await db.query("INSERT INTO app.test_companies(company_id, origin) VALUES ($1, 'clone')", [target]);
   await db.query(
     `INSERT INTO app.company_record_actors(company_id,user_id)
     SELECT $2::uuid,pg_temp.copy_id(user_id) FROM app.company_record_actors WHERE company_id=$1

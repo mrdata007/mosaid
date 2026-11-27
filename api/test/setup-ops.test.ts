@@ -1208,6 +1208,22 @@ const BODIES: Record<string, () => Promise<object>> = {
   'onboarding.welcome_once': async () => ({}),
   'company.onboarding_get': async () => ({}),
   'company.set_onboarding': async () => ({ vatLabel: null }),
+  // Finance agent V1 (0706-0710)
+  'finance_agent.status': async () => ({}),
+  'company.enable_finance_agent': async () => ({ noticeVersion: '2026-11-27' }),
+  'company.disable_finance_agent': async () => ({}),
+  'finance_agent.settings_save': async () => ({ letterWeekday: 1, vatRegime: 'encaissement', vatPeriod: 'monthly', confirmVat: false }),
+  'finance_letters.latest': async () => ({}),
+  'finance_letters.list': async () => ({ limit: 10, offset: 0 }),
+  'finance_letters.get': async () => ({ letterId: randomUUID() }),
+  'finance_letters.mark_shared': async () => ({ letterId: randomUUID(), channel: 'copy' }),
+  'finance_letters.generate_now': async () => ({}),
+  'finance_alerts.list': async () => ({ limit: 10, offset: 0 }),
+  'finance_alerts.get': async () => ({ alertId: randomUUID() }),
+  'finance_alerts.count': async () => ({}),
+  'finance_alerts.decide': async () => ({ clientEventId: randomUUID(), alertId: randomUUID(), status: 'vu' }),
+  'finance_alerts.mute': async () => ({ clientEventId: randomUUID(), rule: 'A2_bill', supplierId: supplier, reason: 'Normal' }),
+  'finance_alerts.unmute': async () => ({ clientEventId: randomUUID(), muteId: randomUUID() }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

@@ -74,5 +74,12 @@ export const skippedTables = {
     'face_placeholders',
     'app.test_companies',
     'app.company_record_actors',
+    'app.finance_agent_rollout',
+    'finance_agent_settings',
+    'finance_agent_runs',
+    'finance_letters',
+    'finance_alerts',
+    'finance_alert_overflow',
+    'finance_mutes',
   ],
 } as const;

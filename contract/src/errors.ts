@@ -275,6 +275,10 @@ export const DB_CODES = [
   'vat_exemption_out_of_scope',
   'vat_exemption_activation_required',
   'vat_exemption_activation_out_of_scope',
+  // Finance agent V1 (0706-0710)
+  'finance_agent_off',
+  'self_decision',
+  'reason_required',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

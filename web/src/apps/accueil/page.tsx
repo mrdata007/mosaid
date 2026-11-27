@@ -23,6 +23,7 @@ import { Link } from 'react-router';
 import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
+import { FinanceWeekTile } from './FinanceWeekTile';
 import { showStubs } from '../../views/replica';
 import { useOp } from '../../api/query';
 import { formatNumber0 } from '../../i18n/format';
@@ -430,10 +431,22 @@ export function AccueilPage() {
     <div className="o-accueil-view">
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
-        {showStubs() ? <><TalkToSaid />{guide}{body()}</> : (
+        {showStubs() ? (
+          <>
+            <TalkToSaid />
+            {guide}
+            <ErrorBoundary fallback={() => null}>
+              <FinanceWeekTile />
+            </ErrorBoundary>
+            {body()}
+          </>
+        ) : (
           <div className="design-workspace">
             <div className="design-work-main">
               {guide}
+              <ErrorBoundary fallback={() => null}>
+                <FinanceWeekTile />
+              </ErrorBoundary>
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
                 const to = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null;
