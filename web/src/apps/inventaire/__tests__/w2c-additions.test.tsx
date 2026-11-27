@@ -38,7 +38,9 @@ describe('STK-07 count sheet words', () => {
     expect(summaryText({ counted: 2, total: 2, differences: 2, left: 0 })).toBe('2 comptés sur 2 · 2 écarts · 0 non compté');
   });
   it('moments in Morocco time, day first (never raw UTC ISO)', () => {
-    expect(when('2026-11-26T19:16:00Z')).toBe('26/11/2026 20:16');
+    // Morocco is on UTC+0 since 2026-09-20 (tzdata 2026c); an older Node tz still says UTC+1
+    const casaNewRule = (process.versions.tz ?? '') >= '2026c';
+    expect(when('2026-11-26T19:16:00Z')).toBe(casaNewRule ? '26/11/2026 19:16' : '26/11/2026 20:16');
     expect(when(null)).toBeNull();
   });
 });
