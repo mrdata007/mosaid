@@ -298,14 +298,23 @@ describe('V5 screens', () => {
     expect(await screen.findByText(/Classement D7 historique.*Art. 92.*Art. 91 CGI — REF-HIST/)).toBeInTheDocument();
   });
 
-  it('GA-09: a line kept with its list price and Rem.% shows both read-only; an invoice without one shows neither column', async () => {
-    const { inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
+  it('GA-09: a line kept with its list price and Rem.% shows both read-only; retyping the same price keeps them, another price hides them (N4)', async () => {
+    const { inv, user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     const line = inv.invoices.get(FORM_INVOICES.draft)!.lines[0]!;
-    line.listPriceCentimes = line.unitPriceCentimes + 1000;
+    // 4,20 at 6 % -> net 3,95 (the stored unit price)
+    line.unitPriceCentimes = 395;
+    line.listPriceCentimes = 420;
     line.discountBp = 600;
     expect(await screen.findByRole('columnheader', { name: 'Prix catalogue' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Rem.%' })).toBeInTheDocument();
     expect(screen.getByText('6,00')).toBeInTheDocument();
+    const price = screen.getByRole('textbox', { name: 'Prix 1' });
+    await user.clear(price);
+    await user.type(price, '3,95');
+    expect(screen.getByRole('columnheader', { name: 'Rem.%' })).toBeInTheDocument();
+    await user.clear(price);
+    await user.type(price, '4,00');
+    expect(screen.queryByRole('columnheader', { name: 'Rem.%' })).toBeNull();
   });
 
   it('GA-09: no discounted line -> no Prix catalogue / Rem.% column', async () => {

@@ -236,3 +236,51 @@ describe('0717 invoices carry the discount', () => {
     expect(await header('invoices', b)).toEqual([790, 158, 948]);
   });
 });
+
+describe('0717 credit notes on new-rule lines: TTC mode and a fractional quantity (review N5)', () => {
+  /** A posted invoice typed from a new order (same price and unit: the discount is kept), and its line id. */
+  async function postedFromOrder(co: InvoicingCo, line: ReturnType<typeof disc>): Promise<{ inv: string; il: string }> {
+    const owner = co.as('owner');
+    const order = await val<string>(owner, 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [co.p.customer, json([line])]);
+    const ol = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1', [order])))[0]!.id;
+    const inv = await val<string>(owner, 'SELECT app.create_invoice($1, $2::jsonb, NULL, NULL, $3)::text AS v', [
+      co.p.customer,
+      json([{ item_id: co.chair, qty: line.qty, unit_price_centimes: line.unit_price_centimes, vat_rate_bp: 2000, sales_order_line_id: ol }]),
+      order,
+    ]);
+    await approveInvoiceText(t, co, inv);
+    await postInvoice(t, owner, inv);
+    const il = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1', [inv])))[0]!.id;
+    return { inv, il };
+  }
+  const creditOf = (co: InvoicingCo, inv: string, il: string, qty: number) =>
+    val<string>(co.as('owner'), 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json([{ invoice_line_id: il, qty }])]);
+  const post = (co: InvoicingCo, cn: string) => t.asUser(co.as('owner'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+
+  it('TTC: 4 x 4,20 TTC at 6 % (13,16 / 2,63 / 15,79); credit 1 then 3 -> the two sum exactly to the line', async () => {
+    const { inv, il } = await postedFromOrder(ttc, disc(ttc, 4, 420));
+    expect(await header('invoices', inv)).toEqual([1316, 263, 1579]);
+    expect(await discountOf(inv)).toEqual([{ l: '420', d: 600 }]);
+    const a = await creditOf(ttc, inv, il, 1);
+    // TTC round(1 x 420 x 0,94) = 395, VAT round(395 x 2000 / 12000) = round(65,83) = 66, HT 329
+    expect(await header('invoices', a)).toEqual([329, 66, 395]);
+    await post(ttc, a);
+    const b = await creditOf(ttc, inv, il, 3);
+    expect(await header('invoices', b)).toEqual([1316 - 329, 263 - 66, 1579 - 395]);
+    await post(ttc, b);
+  });
+
+  it('fractional quantity: 2,5 x 3,33 at 6 % = round(782,55) = 7,83; credit 1, 1, then 0,5 -> 3,13 + 3,13 + 1,57 = 7,83', async () => {
+    const { inv, il } = await postedFromOrder(c, disc(c, 2.5, 333));
+    expect(await header('invoices', inv)).toEqual([783, 157, 940]);
+    // 1 -> round(313,02) = 313; 2 -> round(626,04) - 313 = 313; the last 0,5 completes the line: 783 - 626 = 157
+    const parts: number[] = [];
+    for (const qty of [1, 1, 0.5]) {
+      const cn = await creditOf(c, inv, il, qty);
+      parts.push((await header('invoices', cn))[0]);
+      await post(c, cn);
+    }
+    expect(parts).toEqual([313, 313, 157]);
+    expect(parts.reduce((x, y) => x + y, 0)).toBe(783);
+  });
+});

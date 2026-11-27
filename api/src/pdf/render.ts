@@ -41,6 +41,8 @@ export interface PdfDoc {
   vatBreakdown?: { rateBp: number; htCentimes: number; vatCentimes: number }[] | null;
   /** Fixed for a posted invoice so the bytes are the same every time. */
   creationDate: Date;
+  /** Layout v1 (before W3-A1): buyer at 140 and lines at 230 whatever the dates (recognising a stored v1 invoice PDF). */
+  legacyLayout?: boolean;
 }
 
 /** The currency label printed after every amount (W10c: "DH", as people say it; MAD stays in data exports and code). */
@@ -121,14 +123,14 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
 
     // The buyer block and the lines move down only when the dates above run long (payment terms on several
     // lines); otherwise they stay at 140 / 230 as before.
-    const buyerTop = Math.max(140, doc.y + 8);
+    const buyerTop = d.legacyLayout ? 140 : Math.max(140, doc.y + 8);
     doc.font('Helvetica-Bold').fontSize(10);
     arText(doc, d.buyer.name, 320, buyerTop, { width: W - 360 });
     doc.font('Helvetica').fontSize(8);
     for (const l of d.buyer.lines) arText(doc, l, undefined, undefined, { width: W - 360 });
 
     // Lines
-    let y = Math.max(230, doc.y + 12);
+    let y = d.legacyLayout ? 230 : Math.max(230, doc.y + 12);
     const prices = d.totals !== null;
     const hasDiscount = prices && d.lines.some((l) => (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined);
     const head = prices

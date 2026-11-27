@@ -10,7 +10,10 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
-import { postedInvoiceFileId } from '../src/pdf/routes.js';
+import { runOp } from '../src/executor.js';
+import { renderPdf } from '../src/pdf/render.js';
+import { invoiceLayoutV1, postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -179,14 +182,35 @@ describe('W3-A1 invoice PDF', () => {
     expect(rows.slice(i, i + 6)).toEqual(['Chaise', '4', '4,20', '6 %', '20 %', '15,79']);
   });
 
-  it('layout v2: a PDF stored at the previous fixed id (printed before W3-A1) does not block printing the posted invoice', async () => {
+  it('N1: a posted invoice already printed with layout v1 is served from that stored file (byte-identical re-print)', async () => {
+    const ventes = tok(L, 'ventes');
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 4500)] });
+    await postWithCheck(L, id);
+    // The v1 file as the server stored it before W3-A1: the v1 rendering of this invoice at the v1 id.
+    const exec = { pool, sessions, now: () => new Date() };
+    const h = (await runOp(exec, REGISTRY.get('invoices.get')!, ventes, { invoiceId: id })) as Header;
+    const legal = (await runOp(exec, INTERNAL_REGISTRY.get('documents.legal')!, ventes, { customerId: h.customerId, invoiceId: id })) as LegalAnswer;
+    const v1Bytes = await renderPdf(invoiceLayoutV1(salesPdfDoc('invoice', h, legal, new Date()).doc));
+    expect(pdfText(v1Bytes)).not.toContain('Taux TVA');
+    const key = createHmac('sha256', testConfig().pinPepper).update('mosaid-pdf-file-id').digest();
+    const v1 = postedInvoiceFileId(id, key, 'v1');
+    const up = await app.inject({ method: 'POST', url: `/v1/files?id=${v1}&kind=document`, headers: { ...bearer(ventes), 'content-type': 'application/pdf' }, payload: v1Bytes });
+    expect(up.statusCode).toBe(200);
+    const r = await pdf(ventes, 'invoice', id);
+    expect(r.statusCode).toBe(200);
+    expect((r.json() as { fileId: string }).fileId).toBe(v1);
+    expect((await download(ventes, v1)).rawPayload.equals(v1Bytes)).toBe(true);
+  });
+
+  it('layout v2 + M1: another file at the v1 id (not the v1 rendering of this invoice) is never served; the v2 file is made, no 409', async () => {
     const ventes = tok(L, 'ventes');
     const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 4000)] });
     await postWithCheck(L, id);
     const key = createHmac('sha256', testConfig().pinPepper).update('mosaid-pdf-file-id').digest();
     const h = createHmac('sha256', key).update(`mosaid-pdf:invoice:${id}`).digest('hex');
     const v1 = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
-    const old = Buffer.from('%PDF-1.7\n% invoice printed with the layout before W3-A1\n');
+    expect(postedInvoiceFileId(id, key, 'v1')).toBe(v1);
+    const old = Buffer.from('%PDF-1.7\n% not the v1 rendering of this invoice\n');
     const up = await app.inject({ method: 'POST', url: `/v1/files?id=${v1}&kind=document`, headers: { ...bearer(ventes), 'content-type': 'application/pdf' }, payload: old });
     expect(up.statusCode).toBe(200);
     const r = await pdf(ventes, 'invoice', id);

@@ -33,7 +33,7 @@ import { CreditNoteDialog } from './factures.avoir';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
-import { percentText } from './wholesale/pricing';
+import { netOf, percentText } from './wholesale/pricing';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -52,7 +52,7 @@ export interface InvoiceLine {
   /** invoices.get: the order line / delivery note line this line comes from (kept; never typed). */
   salesOrderLineId: string | null;
   deliveryNoteLineId: string | null;
-  /** GA-09 (0717): the saved line's list price and Rem.% (from its order line), shown read-only; cleared when the price is edited. */
+  /** GA-09 (0717): the saved line's list price and Rem.% (from its order line), shown read-only while the price is still their net. */
   listPriceCentimes?: number | null;
   discountBp?: number | null;
   /** The item was changed and the description typed for the old one was kept: the cell says to check it. */
@@ -99,7 +99,10 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
 
 const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null, description: l.description, qty: l.qty, unitId: l.unitId, price: l.price, vatRateBp: l.vatRateBp, salesOrderLineId: l.salesOrderLineId });
 /** GA-09: the line carries a list price and a Rem.% (an invoice line made from a discounted order line). */
-const discounted = (l: InvoiceLine) => !!l.discountBp && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined;
+// The server keeps the order line's discount while the typed price is still its net (0717): retyping the same price
+// keeps Prix catalogue / Rem.% shown; another price hides them (a plain price).
+const discounted = (l: InvoiceLine) =>
+  !!l.discountBp && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined && parseMoney(l.price) === netOf(l.listPriceCentimes, l.discountBp);
 /** Prix catalogue and Rem.% are drawn only when a line has a discount (otherwise the form is as before). */
 const DISCOUNT_COLUMNS = ['listPrice', 'discount'] as const;
 const useNoDiscountColumns = (lines: InvoiceLine[]): readonly string[] => (lines.some(discounted) ? [] : DISCOUNT_COLUMNS);
@@ -494,7 +497,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       },
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 96, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), listPriceCentimes: null, discountBp: null }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
       // GA-09 (0717): read-only, from the saved line (drawn only when a line has a discount)
       { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
