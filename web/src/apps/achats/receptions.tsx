@@ -84,10 +84,6 @@ export function receiveInput(lines: ReceiveLine[]): { itemId: string; unitId: nu
   return out;
 }
 
-/**
- * W2-C: what the dialog says before sending: the lot-tracked items received without a lot, then the expiries that are
- * not a date (by product name); null = nothing to say.
- */
 /** "999" - "60.000" -> "939" (3 decimals at most, as the database keeps quantities). */
 const minus = (a: number, b: number) => String(Math.round((a - b) * 1000) / 1000);
 
@@ -106,6 +102,10 @@ export function receiveOverLines(lines: ReceiveLine[]): OverLine[] {
   return out;
 }
 
+/**
+ * W2-C: what the dialog says before sending: the lot-tracked items received without a lot, then the expiries that are
+ * not a date (by product name); null = nothing to say.
+ */
 export function receiveLotProblem(lines: ReceiveLine[], tracked: ReadonlySet<string>): string | null {
   const received = lines.filter((l) => (parseQty(l.qty) ?? 0) > 0);
   const noLot = received.filter((l) => tracked.has(l.itemId) && !l.lot?.trim());
