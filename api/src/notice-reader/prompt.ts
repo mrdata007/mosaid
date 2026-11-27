@@ -58,16 +58,18 @@ export function answerSchema(tags: NoticeTags): Record<string, unknown> {
       consigne: { type: 'boolean' },
       items: {
         type: 'array',
-        maxItems: MAX_ITEMS,
+        // no maxItems / maxLength here: the provider's structured output refuses them (400 on every call);
+        // parseAnswer (zod) enforces MAX_ITEMS and 300 characters on the answer instead
         items: {
           type: 'object',
           additionalProperties: false,
           required: ['code', 'lot', 'field', 'quote'],
           properties: {
             code: { type: 'string', enum: [...tags.trades.map((t) => t.code), ...tags.requirements.map((r) => r.code)] },
+            // PAID-RUN CHECK: the type list ['integer', 'null'] is to be confirmed on the first labelled run
             lot: { type: ['integer', 'null'] },
             field: { type: 'string', enum: [...new Set<string>([...NOTICE_FIELDS, ...LOT_FIELDS])] },
-            quote: { type: 'string', maxLength: 300 },
+            quote: { type: 'string' },
           },
         },
       },

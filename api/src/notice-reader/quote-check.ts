@@ -7,7 +7,9 @@
 //  2. the quote must be found in that one cleaned field, and the matched span holds at least 2 words AND at least
 //     10 characters (F1: "زيارة إجبارية" and "visite obligatoire" must pass);
 //  3. the span holds a key word of the code (French or Arabic list of knowledge/commun/notice-tags.yaml); for a
-//     REQUIREMENT code, a negation word anywhere in the span drops the item (F2); trade codes skip that rule;
+//     REQUIREMENT code, a negation word anywhere in the span OR in the rest of its source sentence drops the item
+//     (F2; Fable review S1: a short quote cannot cut "n'est pas" off), plus the code's own negations ("ou équivalent"
+//     for marque_imposee); trade codes skip that rule;
 //  4. what is kept is the matching span of the CLEANED SOURCE field, never the model's string.
 // Failed items are dropped and counted. The database checks every stored span again (app._notice_ai_span_ok, the
 // same cleaning in SQL).
@@ -122,6 +124,8 @@ export interface TagRules {
   trades: Map<string, string[]>;
   requirements: Map<string, string[]>;
   negations: string[];
+  /** A requirement's own negation words (marque_imposee: "équivalent"). */
+  requirementNegations: Map<string, string[]>;
 }
 
 /** The folded key words per code, from the versioned list. */
@@ -131,10 +135,27 @@ export function tagRules(tags: NoticeTags): TagRules {
     trades: new Map(tags.trades.map((t) => [t.code, f([...t.words_fr, ...t.words_ar])])),
     requirements: new Map(tags.requirements.map((r) => [r.code, f([...r.words_fr, ...r.words_ar])])),
     negations: f(tags.negations),
+    requirementNegations: new Map(tags.requirements.map((r) => [r.code, f(r.negations ?? [])])),
   };
 }
 
 const wordCount = (s: string) => s.split(' ').filter((w) => LETTER.test(w)).length;
+
+/** Sentence ends in a notice field: ; ! ? ؛ ؟ and a dot not followed by a letter or digit ("A.2" is not an end). */
+const isEnd = (field: string, i: number): boolean => {
+  const c = field[i]!;
+  if (/[;!?\u061B\u061F]/u.test(c)) return true;
+  return c === '.' && !/[\p{L}\p{N}]/u.test(field[i + 1] ?? '');
+};
+
+/** The whole sentence of the cleaned field holding [from, to). */
+export function sourceSentence(field: string, from: number, to: number): string {
+  let s = from;
+  while (s > 0 && !isEnd(field, s - 1)) s--;
+  let e = to;
+  while (e < field.length && !isEnd(field, e)) e++;
+  return field.slice(s, e);
+}
 
 /** Checks one item; returns the stored item or why it is dropped. `lotsIncluded`: the lots the model was shown. */
 export function checkItem(source: NoticeSource, item: AnswerItem, rules: TagRules, lotsIncluded: ReadonlySet<number>): StoredItem | DropReason {
@@ -158,13 +179,19 @@ export function checkItem(source: NoticeSource, item: AnswerItem, rules: TagRule
   if (q === '') return 'not_in_field';
   const at = f.text.indexOf(q);
   if (at < 0) return 'not_in_field';
-  const span = field.slice(f.start[at]!, f.end[at + q.length - 1]!).replace(/^ +| +$/g, '');
+  const from = f.start[at]!;
+  const to = f.end[at + q.length - 1]!;
+  const span = field.slice(from, to).replace(/^ +| +$/g, '');
   if ([...span].length > MAX_SPAN) return 'too_long';
   if (wordCount(span) < MIN_WORDS || [...span].length < MIN_CHARS) return 'too_short';
   const folded = fold(span);
   const words = (kind === 'trade' ? rules.trades : rules.requirements).get(item.code)!;
   if (!words.some((w) => hasWord(folded, w, false))) return 'no_keyword';
-  if (kind === 'req' && rules.negations.some((w) => hasWord(folded, w, true))) return 'negation';
+  if (kind === 'req') {
+    const sentence = fold(sourceSentence(field, from, to));
+    const neg = [...rules.negations, ...(rules.requirementNegations.get(item.code) ?? [])];
+    if (neg.some((w) => hasWord(folded, w, true) || hasWord(sentence, w, true))) return 'negation';
+  }
   return { kind, code: item.code, lotNo: item.lot, field: item.field, span };
 }
 

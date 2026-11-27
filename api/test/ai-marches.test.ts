@@ -296,6 +296,8 @@ describe('tender-read', () => {
     const scanned = pages(100, '/Resources << /XObject << /Im1 << /Subtype /Image /Width 2480 /Height 3508 >> >> >>');
     expect(pdfInputTokens(scanned, 100)).toBe(478_400);
     expect(pdfInputTokens(pages(100, '/Resources << /Font << /F1 5 0 R >> >>'), 100)).toBe(300_000);
+    // Fable S6: a scan with an OCR text layer (fonts AND page images) still counts as scanned
+    expect(pdfInputTokens(pages(100, '/Resources << /Font << /F1 5 0 R >> /XObject << /Im1 << /Subtype /Image >> >> >>'), 100)).toBe(478_400);
     const scan = await docIn(key(A, 'ventes'), FOLDER, scanned, 'DCE-scanne.pdf');
     const n = seen.length;
     const r = (await read(key(A, 'ventes'), { clientEventId: randomUUID(), tenderId: T, documentIds: [scan] })).json() as { proposalId: string; status: string };

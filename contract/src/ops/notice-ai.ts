@@ -18,7 +18,7 @@ export interface TradeDef {
   words_ar: readonly string[];
 }
 
-export const NOTICE_TAGS_VERSION = '1.0.0';
+export const NOTICE_TAGS_VERSION = '1.1.0';
 
 export const TRADES: readonly TradeDef[] = Object.freeze([
   { code: 'gros_oeuvre', words_fr: ['gros oeuvre', 'construction', 'maçonnerie', 'béton', 'bâtiment', 'réhabilitation', 'extension'], words_ar: ['بناء', 'تشييد', 'خرسانة', 'بنايات', 'تأهيل', 'توسيع'] },

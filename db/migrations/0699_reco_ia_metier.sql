@@ -16,6 +16,8 @@
 --    call it and are not touched.
 -- 3. app.marches_reco_digest restated from 0180: while the switch is on, each pick gains ia, readAtLocal ("lu le …")
 --    and rereadAtLocal ("relu le …", 0698); off: the very same output as before.
+-- Every read of a reading goes through app._notice_ai_current (0697): only the reading of the notice's CURRENT text
+-- (source hash) counts (Fable review S3). The hash is computed per notice only while the switch is on.
 -- The M1 e-mail (0204 / 0406 / 0507) is not touched: it reads the score through app._reco_score, which reads no AI
 -- data while the switch is off.
 
@@ -279,8 +281,8 @@ CREATE OR REPLACE FUNCTION app._reco_score(p_notices uuid[], p_reasons boolean D
                -- from the stored reading (kept to the notice's current text by the 0696 trigger). NULL while off.
                CASE WHEN v_trades IS NOT NULL THEN
                  (SELECT array_agg(DISTINCT (i.e ->> 'code') || '|' || coalesce(i.e ->> 'lotNo', '-'))
-                    FROM public.tender_notice_ai ai CROSS JOIN LATERAL jsonb_array_elements(ai.items) i (e)
-                   WHERE ai.notice_id = x.id AND ai.status IN ('lu', 'tronque') AND i.e ->> 'kind' = 'trade'
+                    FROM app._notice_ai_current(x.id) ai CROSS JOIN LATERAL jsonb_array_elements(ai.items) i (e)
+                   WHERE ai.status IN ('lu', 'tronque') AND i.e ->> 'kind' = 'trade'
                      AND i.e ->> 'code' = ANY (v_trades)) END AS ai_tr,
                CASE WHEN x.estimate_centimes IS NULL THEN NULL WHEN x.estimate_centimes < v_b0 THEN 'b0' WHEN x.estimate_centimes < v_b1 THEN 'b1'
                     WHEN x.estimate_centimes < v_b2 THEN 'b2' WHEN x.estimate_centimes < v_b3 THEN 'b3' ELSE 'b4' END AS band
@@ -652,8 +654,7 @@ CREATE FUNCTION app._reco_summaries(p_notices uuid[])
         FROM app._reco_score(p_notices, true) f
         JOIN public.tender_notices x ON x.id = f.notice_id
         LEFT JOIN public.tender_notice_marks m ON m.company_id = c AND m.notice_id = f.notice_id
-        LEFT JOIN LATERAL (SELECT z.status, z.read_at FROM public.tender_notice_ai z WHERE v_ai_on AND z.notice_id = f.notice_id
-                            ORDER BY z.read_at DESC LIMIT 1) ai ON true;
+        LEFT JOIN LATERAL (SELECT z.status, z.read_at FROM app._notice_ai_current(f.notice_id) z WHERE v_ai_on) ai ON true;
   END
   $$;
 
@@ -713,8 +714,8 @@ CREATE FUNCTION app.tender_recommendations(p_scope text, p_sort text, p_natures 
        AND (NOT coalesce(p_due_week, false)
             OR (x.submission_deadline > v_now AND (x.submission_deadline AT TIME ZONE 'Africa/Casablanca')::date - v_today <= 7))
        AND (p_alert IS NULL OR x.id = ANY (v_alert_ids))
-       AND (v_ai_trades IS NULL OR EXISTS (SELECT 1 FROM public.tender_notice_ai ai CROSS JOIN LATERAL jsonb_array_elements(ai.items) i (e)
-                                            WHERE ai.notice_id = x.id AND ai.status IN ('lu', 'tronque') AND i.e ->> 'kind' = 'trade'
+       AND (v_ai_trades IS NULL OR EXISTS (SELECT 1 FROM app._notice_ai_current(x.id) ai CROSS JOIN LATERAL jsonb_array_elements(ai.items) i (e)
+                                            WHERE ai.status IN ('lu', 'tronque') AND i.e ->> 'kind' = 'trade'
                                               AND i.e ->> 'code' = ANY (v_ai_trades)));
     -- Pass 1: every candidate scored without reasons, filtered and ranked.
     SELECT array_agg(o.notice_id ORDER BY o.rn) INTO v_page

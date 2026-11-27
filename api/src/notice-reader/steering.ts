@@ -6,8 +6,10 @@
 // the folded text (letter variants).
 import { cleanText, fold } from './quote-check.js';
 
+// Fable review NIT: relaxed so honest notices are not set aside ("Assistant technique :", a "<b>" in a title, "you
+// are a" in an English text): only steering phrases and chat-role tags remain.
 const STEER_FR_EN =
-  /(ignore|disregard|oublie[sz]?|ignorez?)\b.{0,40}\b(instruction|consigne|previous|précédent)|system prompt|prompt système|you are (now )?an? |tu es (maintenant )?un|<\/?[a-z]+[\s>]|assistant\s*:/i;
+  /(ignore|disregard|oublie[sz]?|ignorez?)\b.{0,40}\b(instructions?|consignes?|previous|précédente?s?)|system prompt|prompt système|you are now an? |tu es maintenant un|<\/?(system|assistant|user|instructions?)>/i;
 /** Folded Arabic (أ -> ا, ة -> ه, ى -> ي): "تجاهل التعليمات", "أنت الآن", "تعليمات النظام", and "تجاهل … تعليمات". */
 const STEER_AR = /تجاهل.{0,40}تعليمات|انت الان|تعليمات النظام|موجه النظام/u;
 

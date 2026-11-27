@@ -113,6 +113,14 @@ describe('the wall: erp_notice_reader holds only notice_reader.* (walk over ever
                OR has_table_privilege('erp_notice_reader', c.oid, 'TRIGGER'))`,
     );
     expect(tables.map((r) => r.obj)).toEqual([]);
+    // Fable NIT: column grants too (a column grant does not show in has_table_privilege)
+    const cols = await admin<{ obj: string }>(
+      `SELECT n.nspname || '.' || c.relname AS obj
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'
+          AND has_any_column_privilege('erp_notice_reader', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')`,
+    );
+    expect(cols.map((r) => r.obj)).toEqual([]);
     const seqs = await admin<{ obj: string }>(
       `SELECT n.nspname || '.' || c.relname AS obj
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -151,6 +159,21 @@ describe('the wall: erp_notice_reader holds only notice_reader.* (walk over ever
           AND has_schema_privilege('erp_notice_reader', n.oid, 'USAGE') ORDER BY 1`,
     );
     expect(schemas.map((r) => r.s)).toEqual(['notice_reader']);
+    // no CREATE in any schema (public included; the per-session temporary schemas are the database TEMP right below)
+    const creates = await admin<{ s: string }>(
+      `SELECT n.nspname AS s FROM pg_namespace n
+        WHERE n.nspname NOT LIKE 'pg\_temp\_%' AND n.nspname NOT LIKE 'pg\_toast\_temp\_%'
+          AND has_schema_privilege('erp_notice_reader', n.oid, 'CREATE') ORDER BY 1`,
+    );
+    expect(creates.map((r) => r.s)).toEqual([]);
+    // the database: CONNECT; TEMP only as PostgreSQL gives it to PUBLIC (a temporary table holds nothing of ours: noted)
+    const dbp = (await admin<{ create: boolean; temp: boolean; pub_temp: boolean }>(
+      `SELECT has_database_privilege('erp_notice_reader', current_database(), 'CREATE') AS create,
+              has_database_privilege('erp_notice_reader', current_database(), 'TEMP') AS temp,
+              has_database_privilege('public', current_database(), 'TEMP') AS pub_temp`,
+    ))[0]!;
+    expect(dbp.create).toBe(false);
+    expect(dbp.temp).toBe(dbp.pub_temp);
     // its only membership
     const member = await admin<{ r: string }>(
       `SELECT g.rolname AS r FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = 'erp_notice_reader'`,
@@ -289,6 +312,28 @@ describe('claim / reserve / finish', () => {
     // the caps are CHECKs: raising them needs a migration
     expect(await code(admin('UPDATE ai_platform_budget SET daily_limit_micro_usd = 2000000'))).toMatch(/check/);
     expect(await code(admin('UPDATE ai_platform_budget SET max_per_run = 401'))).toMatch(/check/);
+  });
+
+  it('Fable review: span floor 10 characters and 2 words in SQL; unbilled = no try; already read = no second reserve', async () => {
+    const id = await notice('fable', { object: 'Travaux de voirie et réseaux divers - VRD lot b' });
+    // 'VRD lot b' (9 characters) and 'Travaux' (one word) are refused by the SQL check itself
+    for (const span of ['VRD lot b', 'Travaux']) {
+      expect(await code(readAs(id, 'lu', [{ kind: 'trade', code: 'voirie', lotNo: null, field: 'object', span }]))).toMatch(/invalid_input/);
+    }
+    const h = await sha(id);
+    const r = await asReader(async (q) => {
+      const u = (await q('SELECT notice_reader.reserve($1, $2) AS u', [id, h]))[0]!.u;
+      return (await q(`SELECT notice_reader.finish($1, $2, $3, 'unbilled', 'echec', '[]'::jsonb, 0, 0, 0, 0, 0) AS r`, [u, id, h]))[0]!.r;
+    });
+    expect(r).toEqual({ stored: false, status: 'unbilled' });
+    expect((await admin('SELECT 1 FROM tender_notice_ai WHERE notice_id = $1', [id])).length).toBe(0);
+    // unbilled with tokens: refused (it was billed)
+    expect(await code(asReader(async (q) => {
+      const u = (await q('SELECT notice_reader.reserve($1, $2) AS u', [id, h]))[0]!.u;
+      return q(`SELECT notice_reader.finish($1, $2, $3, 'unbilled', 'echec', '[]'::jsonb, 0, 10, 0, 0, 0)`, [u, id, h]);
+    }))).toBe('invalid_input');
+    await readAs(id, 'lu', [{ kind: 'trade', code: 'voirie', lotNo: null, field: 'object', span: 'Travaux de voirie et réseaux divers' }]);
+    expect(await code(asReader((q) => q('SELECT notice_reader.reserve($1, $2)', [id, h])))).toBe('already_read');
   });
 
   it('a stale hash stores nothing; a text change drops the reading (trigger)', async () => {
@@ -501,11 +546,14 @@ describe('J-7 / J-2 re-read of followed notices (0698)', () => {
     const run = (await admin<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
     const [o6, r6] = (await keyOf(d6)).split('/');
     const [o1, r1] = (await keyOf(d1)).split('/');
+    const [oN, rN] = (await keyOf(ID['rr-notfollowed']!)).split('/');
     const res = await t.asAdmin(async (q) => {
       await q('SET LOCAL ROLE app_notice_importer');
       return (await q<{ v: unknown }>('SELECT app.notice_import_reread($1, $2::jsonb) AS v', [run, JSON.stringify([
         { org: o6, ref: r6, stage: 7, submission_deadline_local: '2026-12-20T10:00', object: 'Travaux de construction du dispensaire (additif n°1)' },
         { org: o1, ref: r1, stage: 2, failed: true },
+        // Fable S5: a notice nobody follows is never touched, even when the importer sends it
+        { org: oN, ref: rN, stage: 7, object: 'Travaux réécrits par erreur' },
       ])]))[0]!.v;
     });
     expect(res).toEqual({ reread: 2, changed: 1 });
@@ -514,6 +562,7 @@ describe('J-7 / J-2 re-read of followed notices (0698)', () => {
     expect(n6).toEqual({ dl: '2026-12-20T10:00', object: 'Travaux de construction du dispensaire (additif n°1)', place: 'Agadir', stage: 7, reread: true });
     const n1 = (await admin<{ stage: number; failed: boolean; reread: boolean }>(`SELECT reread_stage AS stage, reread_failed_at IS NOT NULL AS failed, reread_at IS NOT NULL AS reread FROM tender_notices WHERE id = $1`, [d1]))[0]!;
     expect(n1).toEqual({ stage: 2, failed: true, reread: false });
+    expect((await admin<{ object: string; stage: number }>('SELECT object, reread_stage AS stage FROM tender_notices WHERE id = $1', [ID['rr-notfollowed']]))[0]).toEqual({ object: 'Travaux non suivis', stage: 0 });
   });
 });
 

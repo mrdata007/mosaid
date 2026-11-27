@@ -58,13 +58,13 @@ export const TEXT_PAGE_TOKENS = 3_000;
 
 /**
  * Tender agent spec §8 (scanned PDFs, before V2): a scanned page costs up to IMAGE_MAX_TOKENS (4 784), not ~3 000, so
- * 100 scanned pages (~478k) would pass the 400k reserve. A PDF is counted as scanned (every page at 4 784 tokens) when
- * it holds an image and no font we can see (cautious: fonts hidden in compressed object streams count as none).
+ * 100 scanned pages (~478k) would pass the 400k reserve. Every page of a PDF holding any page image counts 4 784 tokens
+ * (Fable review S6: a scan with an OCR text layer has fonts too). Cautious: a logo makes a long file count as scanned.
  */
 export function pdfInputTokens(data: Buffer, pages: number): number {
   const text = data.toString('latin1');
-  const scanned = /\/Subtype\s*\/Image/.test(text) && !/\/Font\b/.test(text);
-  return pages * (scanned ? IMAGE_MAX_TOKENS : TEXT_PAGE_TOKENS);
+  const hasImages = /\/Subtype\s*\/Image/.test(text);
+  return pages * (hasImages ? IMAGE_MAX_TOKENS : TEXT_PAGE_TOKENS);
 }
 
 const PAGE_OBJECT = /\/Type\s*\/Page(?![a-z])/g;

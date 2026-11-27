@@ -10,7 +10,9 @@ requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115,<1", "pydantic>=2.10,<3", "psycopg[binary]>=3.2,<4",
   "numpy>=2,<3", "scipy>=1.13,<2", "lxml>=5,<7", "uvicorn>=0.30,<1",
-  "python-dateutil>=2.9,<5", "pdfplumber>=0.11.9,<1", "pypdfium2>=4.30,<6", "rank-bm25>=0.2.2,<1", "httpx>=0.27,<1"
+  "python-dateutil>=2.9,<5", "pdfplumber>=0.11.9,<1", "pypdfium2>=4.30,<6", "rank-bm25>=0.2.2,<1", "httpx>=0.27,<1",
+  # R12 (tender agent spec): IANA data that knows Morocco = UTC+0 since 2026-09-20 (the image reads only this one)
+  "tzdata>=2026.5"
 ]
 
 [project.optional-dependencies]

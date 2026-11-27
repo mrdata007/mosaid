@@ -249,6 +249,26 @@ describe('failures and money', () => {
   });
 });
 
+describe('Fable S2: errors', () => {
+  it('an unbilled error (no token, not a timeout) costs 0 and is not a try; 5 failed calls in a row stop the run', async () => {
+    // the notices still open and unread here are the ones this test makes (the others are read or out of tries)
+    const ids = [];
+    for (let i = 0; i < 7; i++) ids.push(await notice(`unb${i}`, `Travaux de voirie REF-unb${i}`));
+    const m = fakeModel(Object.fromEntries(ids.map((_, i) => [`REF-unb${i}`, () => new ModelCallError('model_error')])));
+    const s = await runNoticeReader(deps(m));
+    expect(s.stoppedFor).toBe('errors_in_a_row');
+    expect(m.calls).toHaveLength(5);
+    const usage = await t.db.query<{ outcome: string; cost: string }>(
+      `SELECT outcome, cost_micro_usd::text AS cost FROM ai_platform_usage WHERE notice_id = ANY ($1::uuid[]) ORDER BY created_at`, [ids]);
+    expect(usage).toHaveLength(5);
+    expect(usage.every((u) => u.outcome === 'unbilled' && u.cost === '0')).toBe(true);
+    // not a try: no reading row, all claimed again
+    expect(await t.db.query('SELECT 1 FROM tender_notice_ai WHERE notice_id = ANY ($1::uuid[])', [ids])).toEqual([]);
+    const again = (await dbReaderStore(readerDb(t.db)).claim(400)).map((c) => c.noticeId);
+    for (const id of ids) expect(again).toContain(id);
+  });
+});
+
 describe('MCP', () => {
   it('no notice_ai op among the MCP tools (TOOL_OPS unchanged in V1)', () => {
     expect(Object.values(TOOL_OPS).flat().filter((o) => String(o).startsWith('notice_ai.'))).toEqual([]);

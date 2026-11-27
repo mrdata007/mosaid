@@ -6,10 +6,11 @@
 #   la citation du modèle doit contenir un de ces mots (comparé sans accents, sans casse, lettres
 #   arabes repliées : أ إ آ -> ا, ى -> ي, ة -> ه). Mots arabes écrits sans "ال" (le préfixe est toléré).
 # requirements : les exigences lues (jamais de points en plus) ; même règle "mot-clé", et UN mot de
-#   négation n'importe où dans la citation fait tomber l'exigence.
+#   négation dans la citation OU dans le reste de sa phrase fait tomber l'exigence (revue Fable S1) ;
+#   `negations` d'une exigence = ses propres mots en plus (marque imposée : "ou équivalent").
 # negations : ces mots, en mot entier (ou au début du mot quand ils finissent par *).
 # Les codes et les mots sont recopiés dans contract/src/ops/notice-ai.ts (un test vérifie l'égalité).
-version: "1.0.0"
+version: "1.1.0"
 
 trades:
   - code: gros_oeuvre
@@ -129,5 +130,6 @@ requirements:
   - code: marque_imposee
     words_fr: [marque]
     words_ar: [علامة, ماركة]
+    negations: ["équivalent*", "equivalent*", "مماثل*", "يعادل*", "معادل*"]
 
 negations: [non, pas, sans, aucun, aucune, ni, "facultati*", "optionnel*", غير, لا, بدون, ليس, اختياري, اختيارية]

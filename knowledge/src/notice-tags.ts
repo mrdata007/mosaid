@@ -24,7 +24,15 @@ export const noticeTagsSchema = z.strictObject({
     .min(1)
     .max(60),
   requirements: z
-    .array(z.strictObject({ code: CODE, words_fr: z.array(WORD).min(1).max(20), words_ar: z.array(WORD).min(1).max(20) }))
+    .array(
+      z.strictObject({
+        code: CODE,
+        words_fr: z.array(WORD).min(1).max(20),
+        words_ar: z.array(WORD).min(1).max(20),
+        /** This requirement's own negation words (marque_imposee: "équivalent"), on top of `negations`. */
+        negations: z.array(z.string().trim().min(1).max(30)).max(20).optional(),
+      }),
+    )
     .min(1)
     .max(20),
   negations: z.array(z.string().trim().min(1).max(30)).min(1).max(40),

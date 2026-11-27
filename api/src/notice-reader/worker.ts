@@ -45,6 +45,8 @@ export interface RunSummary {
 }
 
 export const CALL_TIMEOUT_MS = 60_000;
+/** Fable review S2: this many failed calls in a row (the provider down, a bad key) stop the run. */
+export const MAX_ERRORS_IN_A_ROW = 5;
 
 export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
   const s: RunSummary = { started: false, refused: null, claimed: 0, called: 0, byStatus: {}, dropped: 0, stale: 0, skipped: 0, stoppedFor: null };
@@ -64,6 +66,7 @@ export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
     return s;
   }
   s.started = true;
+  let errorsInARow = 0;
   const rules = tagRules(deps.tags);
   const claimed = await deps.store.claim(deps.limit);
   s.claimed = claimed.length;
@@ -112,6 +115,7 @@ export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
         deps.log(`notice reader: stopped (${code})`);
         break;
       }
+      // busy (another run), already_read (another run finished it), not_found (closed meanwhile): skip
       s.skipped++;
       continue;
     }
@@ -133,6 +137,9 @@ export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
       if (e instanceof ModelCallError) {
         usage = e.usage;
         outcome = e.code === 'model_timeout' ? 'timeout' : e.code === 'model_refused' ? 'refus' : 'echec';
+        // an error before any token (not a timeout) was not billed: no cost, not a try (Fable S2)
+        const none = usage.inputTokens + usage.outputTokens + usage.cacheWriteTokens + usage.cacheReadTokens === 0;
+        if (outcome === 'echec' && none) outcome = 'unbilled';
       } else {
         outcome = ac.signal.aborted ? 'timeout' : 'echec';
       }
@@ -156,10 +163,12 @@ export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
         status = built.cut ? 'tronque' : 'lu';
       }
     }
+    errorsInARow = outcome === 'ok' ? 0 : errorsInARow + 1;
     // 6. finish
     try {
       const r = await deps.store.finish({ usageId, noticeId: c.noticeId, sha: c.sha, outcome, status, items, dropped, usage });
-      if (r.stored) {
+      if (outcome === 'unbilled') count('unbilled');
+      else if (r.stored) {
         count(status);
         s.dropped += dropped;
       } else s.stale++;
@@ -173,6 +182,11 @@ export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
       } catch {
         s.skipped++;
       }
+    }
+    if (errorsInARow >= MAX_ERRORS_IN_A_ROW) {
+      s.stoppedFor = 'errors_in_a_row';
+      deps.alert(`ALERT notice reader: ${MAX_ERRORS_IN_A_ROW} failed calls in a row; run stopped`);
+      break;
     }
   }
   deps.log(

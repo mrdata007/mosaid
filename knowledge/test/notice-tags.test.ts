@@ -18,6 +18,10 @@ describe('notice tags list (commun/notice-tags.yaml)', () => {
       expect(x.words_ar.every((w) => /[؀-ۿ]/.test(w))).toBe(true);
     }
   });
+  it('the brand code has its own negations ("ou équivalent", Arabic too)', () => {
+    const m = t.requirements.find((r) => r.code === 'marque_imposee')!;
+    expect(m.negations).toEqual(expect.arrayContaining(['équivalent*', 'مماثل*']));
+  });
   it('holds the negation words of the spec (non, pas, sans, facultati*, غير, لا, بدون)', () => {
     for (const w of ['non', 'pas', 'sans', 'facultati*', 'غير', 'لا', 'بدون']) expect(t.negations).toContain(w);
   });

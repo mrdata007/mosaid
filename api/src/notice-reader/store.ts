@@ -12,7 +12,8 @@ export interface Claimed {
   model: string;
 }
 
-export type Outcome = 'ok' | 'echec' | 'timeout' | 'refus';
+/** unbilled: the provider answered an error before any token (not a timeout): no cost, not a try (Fable S2). */
+export type Outcome = 'ok' | 'echec' | 'timeout' | 'refus' | 'unbilled';
 export type ReadStatus = 'lu' | 'tronque' | 'ecarte' | 'echec';
 
 export interface FinishArgs {

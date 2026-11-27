@@ -31,6 +31,11 @@
 --                still the notice's (else 'stale': nothing stored, the cost kept).
 --    status()    backlog, tries pending, spend today / this month, limits (the CLI --status).
 --    tz_ok()     Casablanca offset on 2026-12-01 is 0 in this database (spec R12); the worker refuses otherwise.
+-- Fable review (2026-11-27, edited in place, unmerged): an error the provider did not bill ('unbilled': no token,
+-- not a timeout) closes the call at 0 and is NOT a try (S2); finish locks the notice row first, so a re-read of the
+-- importer cannot change the text between the hash check and the store (S3); the SQL span check has the same floor
+-- as the code, 10 characters and 2 words (S4); reserve refuses a (notice, hash) already read under the current
+-- version or out of tries, for two runs at once ('already_read').
 -- 4. A notice whose AI-read fields change (the J-7 / J-2 re-read of 0699, the 0218 refresh) loses its reading: a
 --    trigger deletes it, so a stored reading always belongs to the notice's current text.
 --
@@ -155,7 +160,7 @@ CREATE TABLE public.ai_platform_usage (
   cache_write_tokens integer CHECK (cache_write_tokens >= 0),
   cache_read_tokens  integer CHECK (cache_read_tokens >= 0),
   cost_micro_usd     bigint CHECK (cost_micro_usd >= 0),
-  outcome            text CHECK (outcome IN ('ok', 'echec', 'timeout', 'refus', 'stale')),
+  outcome            text CHECK (outcome IN ('ok', 'echec', 'timeout', 'refus', 'stale', 'unbilled')),
   created_at         timestamptz NOT NULL DEFAULT now(),
   finished_at        timestamptz,
   CHECK ((finished_at IS NULL) = (cost_micro_usd IS NULL) AND (finished_at IS NULL) = (outcome IS NULL))
@@ -250,7 +255,9 @@ CREATE FUNCTION app._notice_ai_span_ok(p_notice uuid, p_lot integer, p_field tex
   DECLARE
     v text;
   BEGIN
-    IF p_span IS NULL OR length(p_span) NOT BETWEEN 2 AND 300 OR p_span <> app._ai_clean(p_span) THEN
+    -- the code's floor (api/src/notice-reader/quote-check.ts MIN_CHARS / MIN_WORDS): 10 characters and 2 words
+    IF p_span IS NULL OR length(p_span) NOT BETWEEN 10 AND 300 OR p_span <> app._ai_clean(p_span)
+       OR (SELECT count(*) FROM regexp_split_to_table(p_span, ' ') w (t) WHERE w.t ~ '[0-9A-Za-z\u00C0-\u024F\u0600-\u06FF]') < 2 THEN
       RETURN false;
     END IF;
     IF p_lot IS NULL THEN
@@ -381,6 +388,11 @@ CREATE FUNCTION notice_reader.reserve(p_notice uuid, p_sha text) RETURNS uuid
                 AND u.created_at > now() - interval '15 minutes') THEN
       RAISE EXCEPTION 'busy';
     END IF;
+    -- two runs at once: a (notice, hash) already read under this version, or out of tries, is not paid again
+    IF EXISTS (SELECT 1 FROM public.tender_notice_ai a WHERE a.notice_id = p_notice AND a.source_sha256 = p_sha
+                AND (a.pack_version IS NOT DISTINCT FROM sw.pack_version OR (a.try_version = sw.pack_version AND a.attempts >= 2))) THEN
+      RAISE EXCEPTION 'already_read';
+    END IF;
     SELECT * INTO b FROM public.ai_platform_budget x WHERE x.task = 'notice_tags';
     v_worst := app._ai_platform_worst(sw.model);
     IF app._ai_platform_spent(app._ai_day_start()) + v_worst > b.daily_limit_micro_usd
@@ -413,7 +425,7 @@ CREATE FUNCTION notice_reader.finish(p_usage uuid, p_notice uuid, p_sha text, p_
     v_cost bigint;
     v_current text;
   BEGIN
-    IF p_notice IS NULL OR p_sha IS NULL OR p_sha !~ '^[0-9a-f]{64}$' OR p_outcome NOT IN ('ok', 'echec', 'timeout', 'refus')
+    IF p_notice IS NULL OR p_sha IS NULL OR p_sha !~ '^[0-9a-f]{64}$' OR p_outcome NOT IN ('ok', 'echec', 'timeout', 'refus', 'unbilled')
        OR p_status NOT IN ('lu', 'tronque', 'ecarte', 'echec') OR p_dropped IS NULL OR p_dropped NOT BETWEEN 0 AND 1000
        OR (p_outcome <> 'ok' AND p_status <> 'echec') OR (p_outcome = 'ok' AND p_status = 'echec')
        OR least(p_input, p_output, p_cache_write, p_cache_read) < 0 THEN
@@ -430,9 +442,15 @@ CREATE FUNCTION notice_reader.finish(p_usage uuid, p_notice uuid, p_sha text, p_
       IF NOT FOUND OR u.finished_at IS NOT NULL OR u.notice_id IS DISTINCT FROM p_notice OR u.source_sha256 IS DISTINCT FROM p_sha THEN
         RAISE EXCEPTION 'not_found';
       END IF;
+      -- unbilled: the provider answered an error before any token (no timeout): no cost, no tokens
+      IF p_outcome = 'unbilled' AND (p_usage IS NULL OR greatest(p_input, p_output, p_cache_write, p_cache_read) > 0) THEN
+        RAISE EXCEPTION 'invalid_input';
+      END IF;
       v_cost := CASE WHEN p_outcome = 'timeout' THEN u.reserved_micro_usd
                      ELSE app._ai_cost_micro(u.model, p_input, p_output, p_cache_write, p_cache_read) END;
     END IF;
+    -- S3: the notice row locked: its text cannot change between this hash check and the store
+    PERFORM 1 FROM public.tender_notices n WHERE n.id = p_notice FOR UPDATE;
     v_current := app._notice_ai_sha(app._notice_ai_source(p_notice));
     IF NOT sw.enabled OR v_current IS DISTINCT FROM p_sha OR (p_usage IS NOT NULL AND u.model IS DISTINCT FROM sw.model) THEN
       IF p_usage IS NOT NULL THEN
@@ -446,6 +464,10 @@ CREATE FUNCTION notice_reader.finish(p_usage uuid, p_notice uuid, p_sha text, p_
       UPDATE public.ai_platform_usage SET input_tokens = p_input, output_tokens = p_output, cache_write_tokens = p_cache_write,
              cache_read_tokens = p_cache_read, cost_micro_usd = v_cost, outcome = p_outcome, finished_at = now()
        WHERE id = p_usage;
+    END IF;
+    -- S2: an error nobody billed is not a try (the notice is claimed again on a later run)
+    IF p_outcome = 'unbilled' THEN
+      RETURN jsonb_build_object('stored', false, 'status', 'unbilled');
     END IF;
     v_items := CASE WHEN v_status IN ('lu', 'tronque') THEN app._notice_ai_items_valid(p_notice, coalesce(p_items, '[]'::jsonb)) ELSE '[]'::jsonb END;
     IF v_status IN ('ecarte', 'echec') AND coalesce(p_items, '[]'::jsonb) <> '[]'::jsonb THEN

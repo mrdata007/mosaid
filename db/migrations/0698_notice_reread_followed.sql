@@ -11,7 +11,8 @@
 -- 3. app.notice_import_reread(run, items) (importer role): [{org, ref, stage: 7 | 2, failed?, <0212 fields>, lots?}].
 --    Here a value read OVERWRITES the stored one (that is the point), but a value the page did not give never
 --    erases one (a parse miss is not a change). Lots: a lot read again updates its own row (by lot number); lots
---    are never deleted. The status is re-derived. The AI reading of a notice whose text changed is dropped by the
+--    are never deleted. The status is re-derived. Only an open, followed notice due for that stage is touched (an
+--    item for any other notice is skipped: Fable review S5). The AI reading of a notice whose text changed is dropped by the
 --    0696 trigger and read again by the shared reader inside its caps. A failed page sets reread_failed_at.
 -- The importer's role still reads no company table: the definer function answers keys only.
 
@@ -71,6 +72,10 @@ CREATE FUNCTION app.notice_import_reread(p_run uuid, p_items jsonb) RETURNS json
       CONTINUE WHEN NOT FOUND;
       -- only what is due: stage 2 always wins over 7, a stage done is never re-done
       CONTINUE WHEN r.reread_stage = 2 OR (v_stage = 7 AND r.reread_stage = 7);
+      -- Fable review S5: only an OPEN notice FOLLOWED by a company and DUE for that stage (as notice_reread_due says)
+      CONTINUE WHEN r.submission_deadline IS NULL OR r.submission_deadline <= now()
+                 OR NOT EXISTS (SELECT 1 FROM public.tenders t WHERE t.notice_id = r.id)
+                 OR (r.submission_deadline AT TIME ZONE 'Africa/Casablanca')::date - (now() AT TIME ZONE 'Africa/Casablanca')::date > v_stage;
       v_failed := coalesce(e -> 'failed' = 'true'::jsonb, false);
       IF v_failed THEN
         UPDATE public.tender_notices SET reread_stage = v_stage, reread_failed_at = now() WHERE id = r.id;
