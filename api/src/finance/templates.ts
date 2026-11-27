@@ -203,8 +203,11 @@ export function renderLetter(input: LetterRenderInput): FinanceLetter['rendered'
   // 5. VAT line ("TVA de la période (estimation)")
   if (sections.vat) {
     const v = sections.vat;
-    const dlFr = v.deadline ? ` (échéance télédéclaration : ${formatDateShort(v.deadline, 'fr', true)})` : '';
-    const dlAr = v.deadline ? ` (آخر أجل للتصريح: ${formatDateShort(v.deadline, 'ar', true)})` : '';
+    // S-2: legal deadline is ALWAYS télédéclaration; optional vat_deadline_day is labelled "rappel interne".
+    const remFr = v.reminderDate ? `, rappel interne : ${formatDateShort(v.reminderDate, 'fr', true)}` : '';
+    const remAr = v.reminderDate ? `، تذكير داخلي: ${formatDateShort(v.reminderDate, 'ar', true)}` : '';
+    const dlFr = v.deadline ? ` (échéance télédéclaration : ${formatDateShort(v.deadline, 'fr', true)}${remFr})` : '';
+    const dlAr = v.deadline ? ` (آخر أجل للتصريح: ${formatDateShort(v.deadline, 'ar', true)}${remAr})` : '';
     if (!v.computed) {
       frLines.push(`TVA de la période (estimation) : Non calculé — ${vatReasonFr(v.reason, v.pendingCount)}.`);
       arLines.push(`الضريبة على القيمة المضافة للفترة (تقدير): غير محسوبة — ${vatReasonAr(v.reason, v.pendingCount)}.`);
@@ -316,13 +319,18 @@ export function renderAlertSummary(a: AlertSummaryInput): { fr: string; ar: stri
       };
     }
     case 'A3_cash_limit': {
-      // Accountant-side answer (CGI art. 106-II, NC 726): only the excess loses VAT deduction; "à vérifier avec votre comptable".
+      // Accountant-side answer (CGI art. 106-II, NC 726) + NIT-5: follow the company's cash_deduction_mode (excess vs all).
       const excess = Number(m.excessCentimes ?? 0);
       const periodFr = m.periodKind === 'month' ? 'du mois' : 'du jour';
       const periodAr = m.periodKind === 'month' ? 'الشهر' : 'اليوم';
+      const isAll = m.cashDeductionMode === 'all';
       return {
-        fr: `Paiements en espèces à ${sup} au-delà de la limite ${periodFr} (excédent ${formatDh(excess, 'fr')} : seule la part au-delà perd sa déduction TVA, à vérifier avec votre comptable).`,
-        ar: `أداءات نقدية للمورد ${sup} تجاوزت سقف ${periodAr} (الفائض ${formatDh(excess, 'ar')}: الجزء الزائد فقط يفقد حق خصم الضريبة، يرجى التحقق مع محاسبك).`,
+        fr: isAll
+          ? `Paiements en espèces à ${sup} au-delà de la limite ${periodFr} (excédent ${formatDh(excess, 'fr')} : selon votre réglage, la déduction TVA du règlement concerné peut être perdue, à vérifier avec votre comptable).`
+          : `Paiements en espèces à ${sup} au-delà de la limite ${periodFr} (excédent ${formatDh(excess, 'fr')} : seule la part au-delà perd sa déduction TVA, à vérifier avec votre comptable).`,
+        ar: isAll
+          ? `أداءات نقدية للمورد ${sup} تجاوزت سقف ${periodAr} (الفائض ${formatDh(excess, 'ar')}: حسب إعداداتكم، قد يفقد الأداء المعني حق خصم الضريبة، يرجى التحقق مع محاسبك).`
+          : `أداءات نقدية للمورد ${sup} تجاوزت سقف ${periodAr} (الفائض ${formatDh(excess, 'ar')}: الجزء الزائد فقط يفقد حق خصم الضريبة، يرجى التحقق مع محاسبك).`,
       };
     }
     case 'A4_stock': {

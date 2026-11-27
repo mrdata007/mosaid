@@ -165,6 +165,7 @@ export const FinanceLetterSectionsSchema = z.strictObject({
       periodStart: z.string().optional(),
       periodEnd: z.string().optional(),
       deadline: z.string().optional(),
+      reminderDate: z.string().nullable().optional(),
       regime: z.enum(['encaissement', 'debit']).optional(),
       periodKind: z.enum(['monthly', 'quarterly']).optional(),
     })
@@ -266,6 +267,7 @@ export const FinanceAlertSchema = z.strictObject({
   decidedAt: z.string().nullable(),
   reason: z.string().nullable(),
   canDecide: z.boolean(),
+  canMute: z.boolean().optional(),
   isSelfActor: z.boolean(),
   reasonRequired: z.boolean(),
   canRequestBillCheck: z.boolean(),

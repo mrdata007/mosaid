@@ -1094,6 +1094,7 @@
     "vatDeductible": "TVA déductible",
     "vatNoCarry": "Hors crédit reporté",
     "vatDeadline": "Échéance télédéclaration : {{date}}",
+    "vatReminder": "Rappel interne : {{date}}",
     "vatNotComputed": "Non calculé",
     "vatReasons": {
       "vat_not_confirmed": "Confirmez votre régime TVA dans les réglages.",

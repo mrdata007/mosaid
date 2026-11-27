@@ -28,7 +28,7 @@ CREATE FUNCTION finance._as_owner(p_company uuid) RETURNS uuid
     v_reason text;
   BEGIN
     SELECT * INTO v_s FROM public.finance_agent_settings s WHERE s.company_id = p_company FOR UPDATE;
-    IF NOT FOUND OR NOT v_s.enabled OR v_s.enabled_by IS NULL THEN
+    IF NOT FOUND OR NOT v_s.enabled OR v_s.enabled_by IS NULL OR v_s.paused_at IS NOT NULL THEN
       RETURN NULL;
     END IF;
     SELECT * INTO v_c FROM public.companies c WHERE c.id = p_company;
@@ -63,11 +63,6 @@ CREATE FUNCTION finance._as_owner(p_company uuid) RETURNS uuid
       RETURN NULL;
     END IF;
 
-    IF v_s.paused_at IS NOT NULL THEN
-      UPDATE public.finance_agent_settings
-         SET paused_at = NULL, paused_reason = NULL, updated_at = now()
-       WHERE company_id = p_company;
-    END IF;
     RETURN v_s.enabled_by;
   END
   $$;
@@ -93,6 +88,7 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
     v_deductible    bigint := 0;
     v_period_kind   text;
     v_regime        text;
+    v_meta          jsonb;
   BEGIN
     IF NOT app.has_permission('vat.view') THEN
       RETURN jsonb_build_object('computed', false, 'reason', 'vat_permission_required', 'source', 'none');
@@ -104,15 +100,20 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
     v_period_kind := CASE WHEN coalesce(v_ls.live, false) THEN v_ls.vat_period ELSE p_s.vat_period END;
     v_regime := CASE WHEN coalesce(v_ls.live, false) THEN v_ls.vat_regime ELSE p_s.vat_regime END;
 
+    -- S-2: period switch and legal deadline use ONLY the legal deadline; vat_deadline_day populates reminderDate separately.
     SELECT * INTO v_per FROM app._finance_vat_target_period(p_as_of, v_period_kind, p_s.vat_deadline_day);
+    v_meta := jsonb_strip_nulls(jsonb_build_object(
+      'periodStart', v_per.period_start,
+      'periodEnd', v_per.period_end,
+      'deadline', v_per.deadline,
+      'reminderDate', v_per.reminder_date,
+      'regime', v_regime,
+      'periodKind', v_period_kind
+    ));
 
     -- Trigger 1: regime / period not confirmed by the owner in agent settings (unless ledger is live).
     IF p_s.vat_confirmed_at IS NULL THEN
-      RETURN jsonb_build_object(
-        'computed', false, 'reason', 'vat_not_confirmed', 'source', 'none',
-        'periodStart', v_per.period_start, 'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline, 'regime', v_regime, 'periodKind', v_period_kind
-      );
+      RETURN jsonb_build_object('computed', false, 'reason', 'vat_not_confirmed', 'source', 'none') || v_meta;
     END IF;
 
     -- Trigger 2: cost_basis = 'ttc' with VAT on sales (GA-01).
@@ -123,20 +124,12 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
          AND i.invoice_date BETWEEN v_per.period_start AND v_per.period_end
     ) INTO v_has_sales_vat;
     IF v_cost_basis = 'ttc' AND v_has_sales_vat THEN
-      RETURN jsonb_build_object(
-        'computed', false, 'reason', 'cost_basis_ttc_with_vat', 'source', 'none',
-        'periodStart', v_per.period_start, 'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline, 'regime', v_regime, 'periodKind', v_period_kind
-      );
+      RETURN jsonb_build_object('computed', false, 'reason', 'cost_basis_ttc_with_vat', 'source', 'none') || v_meta;
     END IF;
 
     -- Trigger 3: prorata < 100 % without a live ledger.
     IF NOT coalesce(v_ls.live, false) AND coalesce(v_ls.vat_prorata_bp, 10000) < 10000 THEN
-      RETURN jsonb_build_object(
-        'computed', false, 'reason', 'prorata_without_ledger', 'source', 'none',
-        'periodStart', v_per.period_start, 'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline, 'regime', v_regime, 'periodKind', v_period_kind
-      );
+      RETURN jsonb_build_object('computed', false, 'reason', 'prorata_without_ledger', 'source', 'none') || v_meta;
     END IF;
 
     -- Trigger 4: any line at retired rates 700 / 1400 bp dated >= 2026-01-01 in the period.
@@ -159,11 +152,7 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
       )
     ) INTO v_retired;
     IF v_retired THEN
-      RETURN jsonb_build_object(
-        'computed', false, 'reason', 'retired_vat_rate', 'source', 'none',
-        'periodStart', v_per.period_start, 'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline, 'regime', v_regime, 'periodKind', v_period_kind
-      );
+      RETURN jsonb_build_object('computed', false, 'reason', 'retired_vat_rate', 'source', 'none') || v_meta;
     END IF;
 
     -- Trigger 5: any expense or bill of the period still proposed / needs_check (builder fix #4: include count).
@@ -177,11 +166,7 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
           AND coalesce(e.expense_date, app._casablanca_day(e.proposed_at)) BETWEEN v_per.period_start AND v_per.period_end)
     ) INTO v_pending_docs;
     IF v_pending_docs > 0 THEN
-      RETURN jsonb_build_object(
-        'computed', false, 'reason', 'pending_documents', 'pendingCount', v_pending_docs, 'source', 'none',
-        'periodStart', v_per.period_start, 'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline, 'regime', v_regime, 'periodKind', v_period_kind
-      );
+      RETURN jsonb_build_object('computed', false, 'reason', 'pending_documents', 'pendingCount', v_pending_docs, 'source', 'none') || v_meta;
     END IF;
 
     -- Ledger-live path (builder fix #5: check enabled_by has ledger.view; store source = ledger_vat_return).
@@ -195,13 +180,8 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
         'computed', true,
         'source', 'ledger_vat_return',
         'collectedCentimes', v_collected,
-        'deductibleCentimes', v_deductible,
-        'periodStart', v_per.period_start,
-        'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline,
-        'regime', v_regime,
-        'periodKind', v_period_kind
-      );
+        'deductibleCentimes', v_deductible
+      ) || v_meta;
     END IF;
 
     -- Trigger 6 (non-live ledger only): cheques / LCN pending in the period.
@@ -212,11 +192,7 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
          AND p.paid_on BETWEEN v_per.period_start AND v_per.period_end
     ) INTO v_pending_instr;
     IF v_pending_instr THEN
-      RETURN jsonb_build_object(
-        'computed', false, 'reason', 'pending_instruments', 'source', 'none',
-        'periodStart', v_per.period_start, 'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline, 'regime', v_regime, 'periodKind', v_period_kind
-      );
+      RETURN jsonb_build_object('computed', false, 'reason', 'pending_instruments', 'source', 'none') || v_meta;
     END IF;
 
     -- Trigger 7 (non-live ledger only): cash payments / expenses over the CGI art. 106-II limits in the period.
@@ -234,11 +210,7 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
       )
     ) INTO v_cash_over;
     IF v_cash_over THEN
-      RETURN jsonb_build_object(
-        'computed', false, 'reason', 'cash_limit_without_ledger', 'source', 'none',
-        'periodStart', v_per.period_start, 'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline, 'regime', v_regime, 'periodKind', v_period_kind
-      );
+      RETURN jsonb_build_object('computed', false, 'reason', 'cash_limit_without_ledger', 'source', 'none') || v_meta;
     END IF;
 
     -- Non-live calculation: exact match with app.vat_settled_summary_range or app.vat_summary_range (spec acceptance #2).
@@ -251,13 +223,8 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
         'computed', true,
         'source', 'vat_settled_summary_range',
         'collectedCentimes', v_collected,
-        'deductibleCentimes', v_deductible,
-        'periodStart', v_per.period_start,
-        'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline,
-        'regime', v_regime,
-        'periodKind', v_period_kind
-      );
+        'deductibleCentimes', v_deductible
+      ) || v_meta;
     ELSE
       SELECT coalesce(sum(s.vat_centimes) FILTER (WHERE s.side = 'collected'), 0)::bigint,
              coalesce(sum(s.vat_centimes) FILTER (WHERE s.side = 'deductible'), 0)::bigint
@@ -267,13 +234,8 @@ CREATE FUNCTION finance._compute_vat_section(p_company uuid, p_as_of date, p_s p
         'computed', true,
         'source', 'vat_summary_range',
         'collectedCentimes', v_collected,
-        'deductibleCentimes', v_deductible,
-        'periodStart', v_per.period_start,
-        'periodEnd', v_per.period_end,
-        'deadline', v_per.deadline,
-        'regime', v_regime,
-        'periodKind', v_period_kind
-      );
+        'deductibleCentimes', v_deductible
+      ) || v_meta;
     END IF;
   END
   $$;
@@ -339,10 +301,39 @@ CREATE FUNCTION finance._compute_letter_sections(
        AND e.status = 'confirmed'
        AND e.expense_date BETWEEN p_week_start AND p_week_end;
 
-    -- Cash position (app.cash_position_detail)
-    SELECT c.cash_centimes, c.bank_centimes, c.bank_as_of
+    -- Cash position AS OF p_week_end ("arrêtée au dimanche", mirrors 0565 cash_position_detail scoped to <= p_week_end)
+    WITH manual AS (
+      SELECT e.amount_centimes, e.as_of
+        FROM public.bank_balance_entries e
+       WHERE e.company_id = p_company AND e.as_of <= p_week_end
+       ORDER BY e.as_of DESC, e.entered_at DESC, e.id DESC
+       LIMIT 1
+    ), closings AS (
+      SELECT a.id, s.period_end, s.closing_centimes
+        FROM public.bank_accounts a
+        LEFT JOIN LATERAL (
+          SELECT b.period_end, b.closing_centimes
+            FROM public.bank_statements b
+           WHERE b.company_id = a.company_id AND b.account_id = a.id
+             AND b.status IN ('balanced', 'reconciled')
+             AND b.period_end <= p_week_end
+           ORDER BY b.period_end DESC, b.created_at DESC, b.id DESC
+           LIMIT 1
+        ) s ON true
+       WHERE a.company_id = p_company AND a.active
+    ), coverage AS (
+      SELECT count(*) > 0 AND count(*) = count(closing_centimes) AS complete,
+             min(period_end) AS oldest,
+             sum(closing_centimes)::bigint AS total
+        FROM closings
+    )
+    SELECT (SELECT coalesce(sum(m.amount_centimes), 0)::bigint
+              FROM public.cash_movements m
+             WHERE m.company_id = p_company AND m.occurred_on <= p_week_end) AS cash_centimes,
+           CASE WHEN v.complete AND (m.as_of IS NULL OR v.oldest > m.as_of) THEN v.total ELSE m.amount_centimes END AS bank_centimes,
+           CASE WHEN v.complete AND (m.as_of IS NULL OR v.oldest > m.as_of) THEN v.oldest ELSE m.as_of END AS bank_as_of
       INTO v_pos
-      FROM app.cash_position_detail() c;
+      FROM coverage v LEFT JOIN manual m ON true;
     v_bank_stale := (v_pos.bank_as_of IS NOT NULL AND (p_week_end - v_pos.bank_as_of) > 7);
 
     -- Late customers as of p_week_end (using app.document_open('in', NULL, p_week_end))

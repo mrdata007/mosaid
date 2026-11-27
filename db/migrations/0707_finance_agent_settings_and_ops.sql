@@ -71,7 +71,7 @@ CREATE FUNCTION app.set_company_finance_agent(
       END IF;
       SELECT * INTO v_old FROM public.finance_agent_settings s WHERE s.company_id = v_company FOR UPDATE;
       SELECT * INTO v_ls FROM public.ledger_settings l WHERE l.company_id = v_company;
-      IF NOT FOUND OR v_old.company_id IS NULL THEN
+      IF v_old.company_id IS NULL THEN
         INSERT INTO public.finance_agent_settings (
           company_id, enabled, enabled_by, enabled_at, notice_version,
           vat_regime, vat_period, paused_at, paused_reason, updated_at
@@ -106,7 +106,8 @@ CREATE FUNCTION app.finance_agent_settings_save(
   p_vat_regime text,
   p_vat_period text,
   p_confirm_vat boolean DEFAULT false,
-  p_deadline_day smallint DEFAULT NULL
+  p_deadline_day smallint DEFAULT NULL,
+  p_server_mode text DEFAULT 'on'
 ) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -116,6 +117,9 @@ CREATE FUNCTION app.finance_agent_settings_save(
     v_old     public.finance_agent_settings%ROWTYPE;
     v_user    uuid := app.current_user_id();
   BEGIN
+    IF NOT app._finance_company_allowed(v_company, p_server_mode, false) THEN
+      RAISE EXCEPTION 'finance_agent_off';
+    END IF;
     IF p_weekday IS NULL OR p_weekday NOT BETWEEN 1 AND 7
        OR p_vat_regime IS NULL OR p_vat_regime NOT IN ('encaissement', 'debit')
        OR p_vat_period IS NULL OR p_vat_period NOT IN ('monthly', 'quarterly')
@@ -243,8 +247,10 @@ CREATE FUNCTION app._finance_alert_project(a public.finance_alerts) RETURNS json
   DECLARE
     v_can_val  boolean := app._finance_can_see_stock_value();
     v_can_dec  boolean;
+    v_can_mute boolean;
     v_self     boolean := (app.current_user_id() = ANY (a.subject_actors));
     v_owner    boolean := app.is_owner();
+    v_severity text := a.severity;
     v_amount   bigint;
     v_metrics  jsonb;
     v_links    jsonb;
@@ -253,6 +259,11 @@ CREATE FUNCTION app._finance_alert_project(a public.finance_alerts) RETURNS json
     v_loc_name text;
   BEGIN
     v_can_dec := app._finance_has_manage_perm(a.rule) AND (v_owner OR NOT v_self);
+    -- S-1 (lead decision): muting A3 (cash limit / cash) and A6 (cash sale) is owner-only.
+    v_can_mute := CASE
+      WHEN a.rule IN ('A3_cash_nodoc', 'A3_cash_count', 'A3_cash_limit', 'A6_cash_sale') THEN v_owner
+      ELSE app._finance_has_manage_perm(a.rule)
+    END;
 
     SELECT s.name INTO v_sup_name FROM public.suppliers s WHERE s.company_id = a.company_id AND s.id = a.supplier_id;
     SELECT i.name INTO v_itm_name FROM public.items i WHERE i.company_id = a.company_id AND i.id = a.item_id;
@@ -260,6 +271,10 @@ CREATE FUNCTION app._finance_alert_project(a public.finance_alerts) RETURNS json
 
     -- Build safe per-rule metrics (never raw facts jsonb)
     IF a.rule = 'A4_stock' THEN
+      -- S-8: non-value readers must not infer val_triggered from severity = 'high'
+      IF NOT v_can_val THEN
+        v_severity := CASE WHEN coalesce((a.facts ->> 'pct_loss')::integer, 0) >= 25 THEN 'high' ELSE 'warning' END;
+      END IF;
       v_amount := CASE WHEN v_can_val THEN (a.facts ->> 'loss_value_centimes')::bigint END;
       v_metrics := jsonb_strip_nulls(jsonb_build_object(
         'month', a.facts ->> 'month',
@@ -296,14 +311,22 @@ CREATE FUNCTION app._finance_alert_project(a public.finance_alerts) RETURNS json
         'excessCentimes', (a.facts ->> 'excess_centimes')::bigint,
         'limitCentimes', (a.facts ->> 'limit_centimes')::bigint,
         'periodKind', a.facts ->> 'period_kind',
-        'occurredOn', a.facts ->> 'occurred_on'
+        'occurredOn', a.facts ->> 'occurred_on',
+        'cashDeductionMode', a.facts ->> 'cash_deduction_mode'
       ));
     ELSIF a.rule IN ('A5_customer', 'A5_supplier') THEN
       v_amount := (a.facts ->> 'unallocated_centimes')::bigint;
       v_metrics := jsonb_strip_nulls(jsonb_build_object(
         'unallocatedCentimes', (a.facts ->> 'unallocated_centimes')::bigint,
         'paymentAmountCentimes', (a.facts ->> 'payment_amount_centimes')::bigint,
-        'daysUnallocated', (a.facts ->> 'days_unallocated')::integer,
+        'openBillsCentimes', (a.facts ->> 'open_bills_centimes')::bigint,
+        'excessCentimes', (a.facts ->> 'excess_centimes')::bigint,
+        'paidOn', a.facts ->> 'paid_on',
+        -- B-2: compute daysUnallocated at read time from paid_on (never stored in hashed facts)
+        'daysUnallocated', CASE
+          WHEN a.facts ? 'paid_on' THEN greatest((app.today() - (a.facts ->> 'paid_on')::date)::integer, 0)
+          ELSE (a.facts ->> 'days_unallocated')::integer
+        END,
         'partnerName', a.facts ->> 'partner_name',
         'docRef', a.facts ->> 'doc_ref'
       ));
@@ -336,7 +359,7 @@ CREATE FUNCTION app._finance_alert_project(a public.finance_alerts) RETURNS json
     RETURN jsonb_build_object(
       'id', a.id,
       'rule', a.rule,
-      'severity', a.severity,
+      'severity', v_severity,
       'status', a.status,
       'detectedDay', a.detected_day,
       'createdAt', a.created_at,
@@ -354,6 +377,7 @@ CREATE FUNCTION app._finance_alert_project(a public.finance_alerts) RETURNS json
       'decidedAt', a.decided_at,
       'reason', a.reason,
       'canDecide', v_can_dec,
+      'canMute', v_can_mute,
       'isSelfActor', v_self,
       'reasonRequired', (a.rule IN ('A2_bill', 'A2_expense', 'A3_cash_nodoc', 'A3_cash_count', 'A3_cash_limit') OR (v_owner AND v_self)),
       'canRequestBillCheck', (a.subject_type IN ('supplier_invoice', 'supplier_invoice_line') AND app.has_permission('purchases.manage'))
@@ -422,20 +446,31 @@ CREATE FUNCTION app.finance_alerts_list(
            coalesce((SELECT jsonb_agg(app._finance_alert_project(v)) FROM (SELECT * FROM vis LIMIT v_lim OFFSET v_off) v), '[]'::jsonb)
       INTO v_total, v_rows;
 
-    SELECT coalesce(jsonb_agg(jsonb_build_object('rule', o.rule, 'detectedDay', o.detected_day, 'extraCount', o.extra_count)
-                               ORDER BY o.detected_day DESC, o.rule), '[]'::jsonb)
+    -- S-8: for A4_stock, readers without stock value rights or with hidden site stores see only qty_extra_count
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+             'rule', x.rule, 'detectedDay', x.detected_day, 'extraCount', x.vis_extra
+           ) ORDER BY x.detected_day DESC, x.rule), '[]'::jsonb)
       INTO v_overflow
-      FROM public.finance_alert_overflow o
-     WHERE o.company_id = v_company
-       AND o.detected_day >= app.today() - 7
-       AND (p_rule IS NULL OR o.rule = p_rule)
-       AND app._finance_has_rule_perms(o.rule);
+      FROM (
+        SELECT o.rule, o.detected_day,
+               CASE
+                 WHEN o.rule = 'A4_stock' AND (NOT app._finance_can_see_stock_value() OR cardinality(app.hidden_stock_locations()) > 0)
+                   THEN o.qty_extra_count
+                 ELSE o.extra_count
+               END AS vis_extra
+          FROM public.finance_alert_overflow o
+         WHERE o.company_id = v_company
+           AND o.detected_day >= app.today() - 7
+           AND (p_rule IS NULL OR o.rule = p_rule)
+           AND app._finance_has_rule_perms(o.rule)
+      ) x
+     WHERE x.vis_extra > 0;
 
     RETURN jsonb_build_object('rows', v_rows, 'total', coalesce(v_total, 0), 'overflow', v_overflow);
   END
   $$;
 
--- Single alert by id. Hidden / unauthorized / flag-off -> not_found (never leaks existence).
+-- Single alert by id. Hidden / unauthorized / flag-off / agent-disabled -> not_found (never leaks existence).
 CREATE FUNCTION app.finance_alert_get(p_server_mode text, p_alert_id uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -445,7 +480,9 @@ CREATE FUNCTION app.finance_alert_get(p_server_mode text, p_alert_id uuid) RETUR
     v_a       public.finance_alerts%ROWTYPE;
   BEGIN
     PERFORM app.require_member();
-    IF p_alert_id IS NULL OR NOT app._finance_company_allowed(v_company, p_server_mode, false) THEN
+    IF p_alert_id IS NULL
+       OR NOT app._finance_company_allowed(v_company, p_server_mode, false)
+       OR NOT EXISTS (SELECT 1 FROM public.finance_agent_settings s WHERE s.company_id = v_company AND s.enabled) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
     SELECT * INTO v_a FROM public.finance_alerts a WHERE a.company_id = v_company AND a.id = p_alert_id;
@@ -499,7 +536,18 @@ CREATE FUNCTION app.finance_alert_decide_once(
     END IF;
     v_owner := app.is_owner();
     v_self := (v_user = ANY (v_a.subject_actors));
-    IF p_status IN ('normal', 'a_corriger') THEN
+    IF p_status = 'vu' THEN
+      -- S-7: "Vu" may only be set from nouveau; never overwrites normal / a_corriger or decided_by.
+      IF v_a.status IN ('normal', 'a_corriger') THEN
+        RAISE EXCEPTION 'invalid_transition';
+      END IF;
+      IF v_a.status = 'nouveau' THEN
+        UPDATE public.finance_alerts
+           SET status = 'vu',
+               updated_at = now()
+         WHERE id = v_a.id;
+      END IF;
+    ELSE
       IF NOT app._finance_has_manage_perm(v_a.rule) THEN
         RAISE EXCEPTION 'forbidden_role';
       END IF;
@@ -511,14 +559,14 @@ CREATE FUNCTION app.finance_alert_decide_once(
          OR (p_status = 'normal' AND v_a.rule IN ('A2_bill', 'A2_expense', 'A3_cash_nodoc', 'A3_cash_count', 'A3_cash_limit') AND v_reason IS NULL) THEN
         RAISE EXCEPTION 'reason_required';
       END IF;
+      UPDATE public.finance_alerts
+         SET status = p_status,
+             decided_by = v_user,
+             decided_at = now(),
+             reason = coalesce(v_reason, reason),
+             updated_at = now()
+       WHERE id = v_a.id;
     END IF;
-    UPDATE public.finance_alerts
-       SET status = p_status,
-           decided_by = v_user,
-           decided_at = now(),
-           reason = coalesce(v_reason, reason),
-           updated_at = now()
-     WHERE id = v_a.id;
     RETURN app._event_end(p_event, 'finance_alert_decide', h, v_a.id);
   END
   $$;
@@ -542,14 +590,20 @@ CREATE FUNCTION app.finance_alert_mute_once(
     v_id      uuid;
   BEGIN
     PERFORM app.require_member();
+    IF NOT app._finance_company_allowed(v_company, p_server_mode, false) THEN
+      RAISE EXCEPTION 'finance_agent_off';
+    END IF;
     IF p_rule IS NULL OR NOT EXISTS (SELECT 1 FROM public.finance_rule_permissions r WHERE r.key = p_rule AND r.kind = 'rule') THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
-    IF NOT app._finance_has_manage_perm(p_rule) THEN
+    -- S-1 (lead decision): muting A3 (cash limit / cash) and A6 (cash sale >= 20 000 DH) is OWNER ONLY;
+    -- all other rules require that rule's own manage right.
+    IF p_rule IN ('A3_cash_nodoc', 'A3_cash_count', 'A3_cash_limit', 'A6_cash_sale') THEN
+      IF NOT app.is_owner() THEN
+        RAISE EXCEPTION 'forbidden_role';
+      END IF;
+    ELSIF NOT app._finance_has_manage_perm(p_rule) THEN
       RAISE EXCEPTION 'forbidden_role';
-    END IF;
-    IF NOT app._finance_company_allowed(v_company, p_server_mode, false) THEN
-      RAISE EXCEPTION 'finance_agent_off';
     END IF;
     IF (p_supplier_id IS NULL) = (p_item_id IS NULL) THEN
       RAISE EXCEPTION 'invalid_input';
@@ -769,7 +823,10 @@ CREATE FUNCTION app.finance_letter_get(p_server_mode text, p_letter_id uuid) RET
     v_l       public.finance_letters%ROWTYPE;
   BEGIN
     PERFORM app.require_member();
-    IF p_letter_id IS NULL OR NOT app.is_owner() OR NOT app._finance_company_allowed(v_company, p_server_mode, false) THEN
+    IF p_letter_id IS NULL
+       OR NOT app.is_owner()
+       OR NOT app._finance_company_allowed(v_company, p_server_mode, false)
+       OR NOT EXISTS (SELECT 1 FROM public.finance_agent_settings s WHERE s.company_id = v_company AND s.enabled) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
     SELECT * INTO v_l FROM public.finance_letters l WHERE l.company_id = v_company AND l.id = p_letter_id;
@@ -815,7 +872,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app._finance_company_allowed(uuid,text,boolean)',
     'app.set_company_finance_agent(boolean,text,text,boolean)',
-    'app.finance_agent_settings_save(smallint,text,text,boolean,smallint)',
+    'app.finance_agent_settings_save(smallint,text,text,boolean,smallint,text)',
     'app.finance_agent_status(text)',
     'app._finance_alert_project(public.finance_alerts)',
     'app.finance_alerts_count(text)',
@@ -835,7 +892,7 @@ BEGIN
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'app.set_company_finance_agent(boolean,text,text,boolean)',
-    'app.finance_agent_settings_save(smallint,text,text,boolean,smallint)',
+    'app.finance_agent_settings_save(smallint,text,text,boolean,smallint,text)',
     'app.finance_agent_status(text)',
     'app.finance_alerts_count(text)',
     'app.finance_alerts_list(text,text,text,integer,integer)',

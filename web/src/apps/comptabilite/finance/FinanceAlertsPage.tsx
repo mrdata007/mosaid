@@ -309,9 +309,11 @@ export function FinanceAlertsPage() {
               )}
 
               <div className="mo-fin-btn-group">
-                <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void decide('vu')}>
-                  {t('financeAgent.actions.markSeen')}
-                </button>
+                {alert.status === 'nouveau' && (
+                  <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void decide('vu')}>
+                    {t('financeAgent.actions.markSeen')}
+                  </button>
+                )}
                 {alert.canDecide && (
                   <>
                     <button
@@ -335,7 +337,7 @@ export function FinanceAlertsPage() {
               </div>
 
               <div className="mo-fin-btn-group">
-                {alert.canDecide && alert.supplierId && (
+                {(alert.canMute ?? alert.canDecide) && alert.supplierId && (
                   <button
                     type="button"
                     className="o-btn o-btn--secondary"
@@ -345,7 +347,7 @@ export function FinanceAlertsPage() {
                     {t('financeAgent.actions.muteSupplier')}
                   </button>
                 )}
-                {alert.canDecide && alert.itemId && (
+                {(alert.canMute ?? alert.canDecide) && alert.itemId && (
                   <button
                     type="button"
                     className="o-btn o-btn--secondary"

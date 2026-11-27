@@ -88,6 +88,7 @@ describe('Finance agent V1 FR/AR templates & WhatsApp bidi safety', () => {
           collectedCentimes: 400_000,
           deductibleCentimes: 150_000,
           deadline: '2026-11-30',
+          reminderDate: '2026-11-20',
         },
         openAlertsCount: 2,
       },
@@ -97,25 +98,41 @@ describe('Finance agent V1 FR/AR templates & WhatsApp bidi safety', () => {
     expect(rendered.fr.shareText).toContain('48 200 DH');
     expect(rendered.fr.shareText).toContain('mettez-le à jour');
     expect(rendered.fr.shareText).toContain('hors crédit reporté');
+    expect(rendered.fr.shareText).toContain('échéance télédéclaration : 30/11/2026');
+    expect(rendered.fr.shareText).toContain('rappel interne : 20/11/2026');
     expect(rendered.fr.shareText).not.toContain('à payer');
     expect(rendered.ar.shareText).toContain(LRI);
     expect(rendered.ar.shareText).toContain(PDI);
+    expect(rendered.ar.shareText).toContain('تذكير داخلي');
     expect(rendered.ar.shareText).toContain('زبناء متأخرون');
     expect(rendered.ar.shareText).toContain('نقطتان للمراجعة');
   });
 
-  it('uses neutral wording for A3 cash limit (CGI art. 106-II) and A6 cash sale (CGI art. 193)', () => {
+  it('uses neutral wording for A3 cash limit (excess vs all modes, CGI art. 106-II) and A6 cash sale (CGI art. 193)', () => {
     const a3 = renderAlertSummary({
       rule: 'A3_cash_limit',
       supplierName: 'Atlas Bois',
       itemName: null,
       locationName: null,
       amountCentimes: 700_000,
-      metrics: { excessCentimes: 200_000, periodKind: 'day' },
+      metrics: { excessCentimes: 200_000, periodKind: 'day', cashDeductionMode: 'excess' },
     });
     expect(a3.fr).toContain('seule la part au-delà perd sa déduction TVA');
     expect(a3.fr).toContain('à vérifier avec votre comptable');
     expect(a3.fr.toLowerCase()).not.toContain('vol');
+
+    // NIT-5: mode = 'all' reflects that the entire payment's deduction may be lost
+    const a3All = renderAlertSummary({
+      rule: 'A3_cash_limit',
+      supplierName: 'Atlas Bois',
+      itemName: null,
+      locationName: null,
+      amountCentimes: 700_000,
+      metrics: { excessCentimes: 200_000, periodKind: 'day', cashDeductionMode: 'all' },
+    });
+    expect(a3All.fr).toContain('la déduction TVA du règlement concerné peut être perdue');
+    expect(a3All.fr).toContain('à vérifier avec votre comptable');
+    expect(a3All.ar).toContain('قد يفقد الأداء المعني حق خصم الضريبة');
 
     const a6 = renderAlertSummary({
       rule: 'A6_cash_sale',
@@ -172,6 +189,13 @@ describe('Finance agent V1 HTTP API & worker end-to-end', () => {
       pinVerifiedAt: new Date(),
       isShop: false,
     });
+    tokens.set('seeded-admin', {
+      userId: seeded.userIds.admin,
+      companyId: seeded.companyId,
+      deviceId: seeded.deviceId,
+      pinVerifiedAt: new Date(),
+      isShop: false,
+    });
     pool = poolFor(t, 4);
     appOff = buildServer({ db: pool, config: testConfig({ financeAgent: 'off' }), sessions });
     appTest = buildServer({ db: pool, config: testConfig({ financeAgent: 'test' }), sessions });
@@ -193,6 +217,16 @@ describe('Finance agent V1 HTTP API & worker end-to-end', () => {
 
     const cntOff = await appOff.inject({ method: 'POST', url: '/v1/op/finance_alerts.count', headers: bearer('owner-fresh'), payload: {} });
     expect(cntOff.json().data).toEqual({ count: 0 });
+
+    // NIT-3: settings_save refused 409 finance_agent_off when flag is off
+    const saveOff = await appOff.inject({
+      method: 'POST',
+      url: '/v1/op/finance_agent.settings_save',
+      headers: bearer('owner-fresh'),
+      payload: { letterWeekday: 2, vatRegime: 'encaissement', vatPeriod: 'monthly', confirmVat: false },
+    });
+    expect(saveOff.statusCode).toBe(409);
+    expect(saveOff.json().code).toBe('finance_agent_off');
 
     // Real company refused under FINANCE_AGENT=test
     const realEnable = await appTest.inject({
@@ -248,6 +282,18 @@ describe('Finance agent V1 HTTP API & worker end-to-end', () => {
     expect(letter.rendered.fr.asOfLine).toContain('Semaine arrêtée au dimanche');
     expect(letter.rendered.ar.asOfLine).toContain(LRI);
 
+    // S-1: non-owner admin gets 403 forbidden_role muting A3_cash_limit or A6_cash_sale
+    for (const rule of ['A3_cash_limit', 'A6_cash_sale']) {
+      const mRes = await appTest.inject({
+        method: 'POST',
+        url: '/v1/op/finance_alerts.mute',
+        headers: bearer('seeded-admin'),
+        payload: { clientEventId: '00000000-0000-4000-8000-000000009099', rule, supplierId: '00000000-0000-4000-8000-000000009098', reason: 'test' },
+      });
+      expect(mRes.statusCode).toBe(403);
+      expect(mRes.json().code).toBe('forbidden_role');
+    }
+
     // Disable requires NO PIN (works with stale PIN!)
     const okDisable = await appTest.inject({
       method: 'POST',
@@ -256,5 +302,15 @@ describe('Finance agent V1 HTTP API & worker end-to-end', () => {
       payload: {},
     });
     expect(okDisable.statusCode).toBe(200);
+
+    // NIT-2: after disable, finance_letters.get returns 404 not_found
+    const getAfterOff = await appTest.inject({
+      method: 'POST',
+      url: '/v1/op/finance_letters.get',
+      headers: bearer('owner-fresh'),
+      payload: { letterId: letter.id },
+    });
+    expect(getAfterOff.statusCode).toBe(404);
+    expect(getAfterOff.json().code).toBe('not_found');
   });
 });

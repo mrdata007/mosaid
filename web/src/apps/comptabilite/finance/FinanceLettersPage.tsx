@@ -339,6 +339,11 @@ export function FinanceLettersPage() {
                             {t('financeAgent.vatDeadline', { date: formatDateValue(s.vat.deadline) })}
                           </p>
                         )}
+                        {s.vat.reminderDate && (
+                          <p className="mo-fin-asof">
+                            {t('financeAgent.vatReminder', { date: formatDateValue(s.vat.reminderDate) })}
+                          </p>
+                        )}
                       </>
                     ) : (
                       <>

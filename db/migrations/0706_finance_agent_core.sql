@@ -148,11 +148,12 @@ CREATE TABLE public.finance_alerts (
   severity       text NOT NULL CHECK (severity IN ('info', 'warning', 'high')),
   status         text NOT NULL DEFAULT 'nouveau' CHECK (status IN ('nouveau', 'vu', 'normal', 'a_corriger')),
   decided_by     uuid REFERENCES public.users (id),
-  decided_at     timestamptz,
-  reason         text CHECK (reason IS NULL OR length(reason) <= 500),
-  detected_day   date NOT NULL,
-  created_at     timestamptz NOT NULL DEFAULT now(),
-  updated_at     timestamptz NOT NULL DEFAULT now(),
+  decided_at         timestamptz,
+  reason             text CHECK (reason IS NULL OR length(reason) <= 500),
+  first_detected_day date NOT NULL,
+  detected_day       date NOT NULL,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
   UNIQUE (company_id, id),
   UNIQUE (company_id, rule, dedupe_key)
 );
@@ -160,11 +161,12 @@ CREATE INDEX finance_alerts_company_status_idx ON public.finance_alerts (company
 CREATE INDEX finance_alerts_company_rule_idx ON public.finance_alerts (company_id, rule, detected_day DESC);
 
 CREATE TABLE public.finance_alert_overflow (
-  company_id   uuid NOT NULL REFERENCES public.companies (id) ON DELETE CASCADE,
-  detected_day date NOT NULL,
-  rule         text NOT NULL REFERENCES public.finance_rule_permissions (key),
-  extra_count  integer NOT NULL CHECK (extra_count > 0),
-  updated_at   timestamptz NOT NULL DEFAULT now(),
+  company_id      uuid NOT NULL REFERENCES public.companies (id) ON DELETE CASCADE,
+  detected_day    date NOT NULL,
+  rule            text NOT NULL REFERENCES public.finance_rule_permissions (key),
+  extra_count     integer NOT NULL CHECK (extra_count > 0),
+  qty_extra_count integer NOT NULL DEFAULT 0 CHECK (qty_extra_count >= 0),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (company_id, detected_day, rule)
 );
 
@@ -210,7 +212,7 @@ END $$;
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION app._finance_audit_view(p_table text, p_row jsonb) RETURNS jsonb
-  LANGUAGE plpgsql IMMUTABLE
+  LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -347,29 +349,42 @@ CREATE FUNCTION app._finance_is_imported(p_company uuid, p_entity text, p_target
     )
   $$;
 
--- Filing deadline for a VAT period ending on p_period_end:
--- Default (p_deadline_day NULL): last day of the following month (accountant answer: télédéclaration).
--- Custom reminder day (1..31): that day in the following month, clamped to the month's last day.
-CREATE FUNCTION app._finance_vat_deadline(p_period_end date, p_deadline_day smallint DEFAULT NULL) RETURNS date
+-- Legal filing deadline for a VAT period ending on p_period_end (accountant answer: télédéclaration):
+-- ALWAYS the last day of the following month (never moved by the optional internal reminder day).
+CREATE FUNCTION app._finance_vat_deadline(p_period_end date) RETURNS date
+  LANGUAGE sql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT ((date_trunc('month', p_period_end)::date + interval '2 months')::date - 1)
+  $$;
+
+-- Optional internal reminder date for a VAT period ending on p_period_end (clamped to the following month).
+CREATE FUNCTION app._finance_vat_reminder(p_period_end date, p_reminder_day smallint) RETURNS date
   LANGUAGE plpgsql IMMUTABLE
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_next_start date := (date_trunc('month', p_period_end)::date + interval '1 month')::date;
-    v_next_end   date := (date_trunc('month', p_period_end)::date + interval '2 months')::date - 1;
+    v_next_start date;
+    v_next_end   date;
     v_day        integer;
   BEGIN
-    IF p_deadline_day IS NULL THEN
-      RETURN v_next_end;
+    IF p_reminder_day IS NULL THEN
+      RETURN NULL;
     END IF;
-    v_day := least(greatest(p_deadline_day::integer, 1), extract(day FROM v_next_end)::integer);
+    v_next_start := (date_trunc('month', p_period_end)::date + interval '1 month')::date;
+    v_next_end := (date_trunc('month', p_period_end)::date + interval '2 months')::date - 1;
+    v_day := least(greatest(p_reminder_day::integer, 1), extract(day FROM v_next_end)::integer);
     RETURN make_date(extract(year FROM v_next_start)::integer, extract(month FROM v_next_start)::integer, v_day);
   END
   $$;
 
--- Target VAT period on p_as_of: the LAST CLOSED period until its filing deadline, then the running one.
-CREATE FUNCTION app._finance_vat_target_period(p_as_of date, p_period_kind text, p_deadline_day smallint DEFAULT NULL)
-  RETURNS TABLE (year integer, period_no integer, period_start date, period_end date, deadline date, is_closed boolean)
+-- Target VAT period on p_as_of: the LAST CLOSED period until its LEGAL filing deadline, then the running one.
+-- p_reminder_day never shifts the period switch or legal deadline; it only populates reminder_date.
+CREATE FUNCTION app._finance_vat_target_period(p_as_of date, p_period_kind text, p_reminder_day smallint DEFAULT NULL)
+  RETURNS TABLE (
+    year integer, period_no integer, period_start date, period_end date,
+    deadline date, reminder_date date, is_closed boolean
+  )
   LANGUAGE plpgsql IMMUTABLE
   SET search_path = app, public, pg_temp
   AS $$
@@ -395,18 +410,20 @@ CREATE FUNCTION app._finance_vat_target_period(p_as_of date, p_period_kind text,
       v_prev_start := (v_cur_start - interval '1 month')::date;
       v_prev_end := v_cur_start - 1;
     END IF;
-    v_prev_dl := app._finance_vat_deadline(v_prev_end, p_deadline_day);
-    v_cur_dl := app._finance_vat_deadline(v_cur_end, p_deadline_day);
+    v_prev_dl := app._finance_vat_deadline(v_prev_end);
+    v_cur_dl := app._finance_vat_deadline(v_cur_end);
     IF p_as_of <= v_prev_dl THEN
       v_m := extract(month FROM v_prev_start)::integer;
       RETURN QUERY SELECT extract(year FROM v_prev_start)::integer,
                           CASE WHEN p_period_kind = 'quarterly' THEN ((v_m - 1) / 3) + 1 ELSE v_m END,
-                          v_prev_start, v_prev_end, v_prev_dl, true;
+                          v_prev_start, v_prev_end, v_prev_dl,
+                          app._finance_vat_reminder(v_prev_end, p_reminder_day), true;
     ELSE
       v_m := extract(month FROM v_cur_start)::integer;
       RETURN QUERY SELECT extract(year FROM v_cur_start)::integer,
                           CASE WHEN p_period_kind = 'quarterly' THEN ((v_m - 1) / 3) + 1 ELSE v_m END,
-                          v_cur_start, v_cur_end, v_cur_dl, false;
+                          v_cur_start, v_cur_end, v_cur_dl,
+                          app._finance_vat_reminder(v_cur_end, p_reminder_day), false;
     END IF;
   END
   $$;
@@ -585,7 +602,8 @@ BEGIN
     'app._finance_audit_view(text,jsonb)',
     'app.tg_finance_audit()',
     'app._finance_is_imported(uuid,text,uuid)',
-    'app._finance_vat_deadline(date,smallint)',
+    'app._finance_vat_deadline(date)',
+    'app._finance_vat_reminder(date,smallint)',
     'app._finance_vat_target_period(date,text,smallint)',
     'app._finance_has_rule_perms(text)',
     'app._finance_has_manage_perm(text)',

@@ -1094,6 +1094,7 @@
     "vatDeductible": "ضريبة قابلة للخصم",
     "vatNoCarry": "دون احتساب الرصيد المرحل",
     "vatDeadline": "آخر أجل للتصريح: {{date}}",
+    "vatReminder": "تذكير داخلي: {{date}}",
     "vatNotComputed": "غير محسوبة",
     "vatReasons": {
       "vat_not_confirmed": "يرجى تأكيد نظام الضريبة على القيمة المضافة في الإعدادات.",

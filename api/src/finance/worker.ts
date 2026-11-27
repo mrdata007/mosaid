@@ -75,10 +75,15 @@ export async function runFinanceWorker(deps: FinanceWorkerDeps): Promise<Finance
       summary.processed++;
       const res = await inTransaction(deps.pool, async (conn) => {
         await conn.query('SET LOCAL ROLE app_auth');
-        const sql = k === 'letter'
-          ? 'SELECT finance.run_letter($1::uuid) AS r'
-          : 'SELECT finance.run_alerts($1::uuid) AS r';
-        const out = await conn.query<{ r: { status?: string } }>(sql, [row.company_id]);
+        if (k === 'letter') {
+          const out = await conn.query<{ r: { status?: string } }>('SELECT finance.run_letter($1::uuid) AS r', [row.company_id]);
+          return out[0]?.r ?? {};
+        }
+        // S-3: pass the exact missed-night date from period_key ('day:YYYY-MM-DD') to finance.run_alerts
+        const m = /^day:(\d{4}-\d{2}-\d{2})$/.exec(row.period_key);
+        const out = m
+          ? await conn.query<{ r: { status?: string } }>('SELECT finance.run_alerts($1::uuid, $2::date) AS r', [row.company_id, m[1]])
+          : await conn.query<{ r: { status?: string } }>('SELECT finance.run_alerts($1::uuid) AS r', [row.company_id]);
         return out[0]?.r ?? {};
       });
       if (res.status === 'ok' || res.status === 'already_done') summary.ok++;

@@ -80,8 +80,8 @@ export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEn
     }),
 
     registerOp(financeAgentSettingsSave, {
-      sql: `SELECT app.finance_agent_settings_save($1::smallint, $2, $3, $4::boolean, $5::smallint) AS done`,
-      params: (i) => [i.letterWeekday, i.vatRegime, i.vatPeriod, i.confirmVat, i.vatDeadlineDay ?? null],
+      sql: `SELECT app.finance_agent_settings_save($1::smallint, $2, $3, $4::boolean, $5::smallint, $6) AS done`,
+      params: (i) => [i.letterWeekday, i.vatRegime, i.vatPeriod, i.confirmVat, i.vatDeadlineDay ?? null, mode],
       guard: 'owner',
       map: ok,
     }),
@@ -176,7 +176,7 @@ export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEn
     registerOp(financeAlertsMute, {
       sql: `SELECT app.finance_alert_mute_once($1::uuid, $2, $3::uuid, $4::uuid, $5, $6)::text AS id`,
       params: (i) => [i.clientEventId, i.rule, i.supplierId ?? null, i.itemId ?? null, i.reason, mode],
-      guard: { permission: 'purchases.manage' },
+      guard: 'member_no_shop',
       map: idOf,
     }),
 
