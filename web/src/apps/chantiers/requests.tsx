@@ -194,9 +194,9 @@ function TransferRowOf({ id }: { id: string }) {
   const to = open(transferPath(t.id));
   return (
     <tr>
-      <td>{t.itemName}</td>
+      <td>{t.lineCount && t.lineCount > 1 ? i18n.t('transfers.multiItems', { ns: 'inventaire', count: t.lineCount }) : t.itemName}</td>
       <td className="o-cw-num" dir="ltr">
-        {formatQty(t.qtyBase)} {t.unitCode}
+        {t.qtyBase !== null ? `${formatQty(t.qtyBase)} ${t.unitCode ?? ''}`.trim() : ''}
       </td>
       <td>{i18n.t('request.transfer.routeValue', { ns: 'chantiers', from: t.fromLocationName, to: t.toLocationName })}</td>
       <td>

@@ -600,7 +600,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       pageOf(transfers.filter((t) => visible(t.fromLocationId) && (t.toLocationId === null || visible(t.toLocationId))), q as ListIn, {
         keep: (r, f) => (f.length === 0 ? true : (f.includes('internal') && !r.toDamaged) || (f.includes('to_damaged') && r.toDamaged)),
         searchOf: (r, field) => (field === 'location' ? `${r.fromLocationName} ${r.toLocationName}` : `${r.itemCode} ${r.itemName}`),
-        sortOf: (r, field) => (field === 'qty' ? Number(r.qtyBase) : field === 'item' ? r.itemName : r.occurredAt),
+        sortOf: (r, field) => (field === 'qty' ? Number(r.qtyBase ?? 0) : field === 'item' ? r.itemName : r.occurredAt),
         groupOf: (r, by) => (by === 'from_location' ? { key: r.fromLocationId, label: r.fromLocationName } : by === 'to_location' ? { key: r.toLocationId, label: r.toLocationName } : { key: r.itemId, label: r.itemName }),
       }),
     ),
@@ -928,7 +928,6 @@ export function inventaireServer(opts: InventaireOptions = {}) {
           }
           const tid = transferId(nextTransfer++);
           const outLines: NonNullable<Transfer['lines']> = [];
-          let totalQty = 0;
           i.lines.forEach((l, idx) => {
             const it = itemOf(l.itemId)!;
             add(l.itemId, i.fromLocationId, -l.qtyBase);
@@ -936,7 +935,6 @@ export function inventaireServer(opts: InventaireOptions = {}) {
             const movTid = transferId(nextTransfer++);
             ledger('transfer_out', l.itemId, i.fromLocationId, -l.qtyBase, { transferId: movTid });
             ledger('transfer_in', l.itemId, i.toLocationId, l.qtyBase, { transferId: movTid });
-            totalQty += l.qtyBase;
             outLines.push({
               position: idx + 1,
               itemId: l.itemId,
@@ -956,14 +954,14 @@ export function inventaireServer(opts: InventaireOptions = {}) {
             itemId: first.itemId,
             itemCode: first.itemCode,
             itemName: first.itemName,
-            unitCode: first.unitCode,
+            unitCode: outLines.length === 1 ? first.unitCode : null,
             fromLocationId: i.fromLocationId,
             fromLocationName: locName(i.fromLocationId),
             toLocationId: i.toLocationId,
             toLocationName: locName(i.toLocationId),
             batchId: outLines.length === 1 ? first.batchId : null,
             batchNumber: outLines.length === 1 ? first.batchNumber : null,
-            qtyBase: dec(totalQty),
+            qtyBase: outLines.length === 1 ? first.qtyBase : null,
             reason: null,
             lineCount: outLines.length,
             note: i.note ?? null,

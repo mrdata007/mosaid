@@ -481,19 +481,19 @@ export const INVENTORY_ENTRIES = [
                    fl.item_id,
                    fi.code AS item_code,
                    fi.name AS item_name,
-                   fu.code AS unit_code,
+                   CASE WHEN agg.cnt = 1 THEN fu.code ELSE NULL END AS unit_code,
                    st.from_location_id AS from_id,
                    coalesce(lf.name, '') AS from_name,
                    st.to_location_id AS to_id,
                    coalesce(lt.name, '') AS to_name,
                    CASE WHEN agg.cnt = 1 THEN fl.batch_id ELSE NULL END AS batch_id,
                    CASE WHEN agg.cnt = 1 THEN fb.batch_number ELSE NULL END AS batch_number,
-                   agg.total_qty AS qty_base,
+                   CASE WHEN agg.cnt = 1 THEN fl.qty_base ELSE NULL END AS qty_base,
                    NULL::text AS reason,
                    agg.cnt AS line_count,
                    st.note
               FROM g, public.stock_transfers st
-              JOIN (SELECT sl.transfer_id, count(*)::int AS cnt, sum(sl.qty_base)::numeric(14,3) AS total_qty
+              JOIN (SELECT sl.transfer_id, count(*)::int AS cnt
                       FROM public.stock_transfer_lines sl
                      WHERE sl.company_id = app.current_company_id()
                      GROUP BY sl.transfer_id) agg ON agg.transfer_id = st.id
@@ -564,12 +564,13 @@ export const INVENTORY_ENTRIES = [
           batch_doc AS (
             SELECT jsonb_build_object(
                      'id', st.id, 'occurredAt', st.occurred_at, 'toDamaged', false,
-                     'itemId', fl.item_id, 'itemCode', fi.code, 'itemName', fi.name, 'unitCode', fu.code,
+                     'itemId', fl.item_id, 'itemCode', fi.code, 'itemName', fi.name,
+                     'unitCode', CASE WHEN agg.cnt = 1 THEN fu.code ELSE NULL END,
                      'fromLocationId', st.from_location_id, 'fromLocationName', coalesce(lf.name, ''),
                      'toLocationId', st.to_location_id, 'toLocationName', coalesce(lt.name, ''),
                      'batchId', CASE WHEN agg.cnt = 1 THEN fl.batch_id ELSE NULL END,
                      'batchNumber', CASE WHEN agg.cnt = 1 THEN fb.batch_number ELSE NULL END,
-                     'qtyBase', agg.total_qty::text, 'reason', NULL,
+                     'qtyBase', CASE WHEN agg.cnt = 1 THEN fl.qty_base::text ELSE NULL END, 'reason', NULL,
                      'lineCount', agg.cnt, 'note', st.note,
                      'lines', coalesce((
                        SELECT jsonb_agg(jsonb_build_object(
@@ -582,7 +583,7 @@ export const INVENTORY_ENTRIES = [
                          LEFT JOIN public.batches sb ON sb.company_id = sl.company_id AND sb.id = sl.batch_id
                         WHERE sl.company_id = st.company_id AND sl.transfer_id = st.id), '[]'::jsonb)) AS doc
               FROM public.stock_transfers st
-              JOIN (SELECT sl.transfer_id, count(*)::int AS cnt, sum(sl.qty_base)::numeric(14,3) AS total_qty
+              JOIN (SELECT sl.transfer_id, count(*)::int AS cnt
                       FROM public.stock_transfer_lines sl
                      WHERE sl.company_id = app.current_company_id()
                      GROUP BY sl.transfer_id) agg ON agg.transfer_id = st.id

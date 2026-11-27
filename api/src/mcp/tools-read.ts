@@ -1062,8 +1062,17 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
     search: ['item', 'location'],
     idKey: 'id',
     path: (id) => `/a/inventaire/interne/${id}`,
-    title: (r) => `Transfert ${s(r, 'itemCode')} ${s(r, 'itemName')}`,
-    facts: (r) => facts(when(r, 'occurredAt'), `${qty(r.qtyBase as string)} ${s(r, 'unitCode')}`, `${s(r, 'fromLocationName')} → ${s(r, 'toLocationName')}`, s(r, 'reason')),
+    title: (r) =>
+      typeof r.lineCount === 'number' && r.lineCount > 1
+        ? `Transfert (${r.lineCount} articles)`
+        : `Transfert ${s(r, 'itemCode')} ${s(r, 'itemName')}`,
+    facts: (r) =>
+      facts(
+        when(r, 'occurredAt'),
+        r.qtyBase != null ? `${qty(r.qtyBase as string)} ${s(r, 'unitCode')}` : '',
+        `${s(r, 'fromLocationName')} → ${s(r, 'toLocationName')}`,
+        s(r, 'reason'),
+      ),
   });
   const reorder = K({
     key: 'a_commander',

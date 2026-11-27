@@ -285,7 +285,8 @@ export const TransferRow = z.strictObject({
   itemId: Id,
   itemCode: z.string(),
   itemName: z.string(),
-  unitCode: z.string(),
+  /** Null on a multi-line transfer (lines may have mixed units). */
+  unitCode: z.string().nullable(),
   fromLocationId: Id,
   fromLocationName: z.string(),
   /** Null on a terminal withdrawal for destruction. */
@@ -293,7 +294,8 @@ export const TransferRow = z.strictObject({
   toLocationName: z.string(),
   batchId: Id.nullable(),
   batchNumber: z.string().nullable(),
-  qtyBase: Decimal,
+  /** Null on a multi-line transfer (never sum mixed units across lines). */
+  qtyBase: Decimal.nullable(),
   /** Why (stock.scrap requires one); null for a plain transfer. */
   reason: z.string().nullable(),
   /** Present on transfers.get for a documented destruction. */

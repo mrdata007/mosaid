@@ -148,18 +148,38 @@ describe('2. Multi-line internal transfers via API', () => {
     const r2 = await data<{ transferId: string }>('stock.transfer_batch', owner, payload);
     expect(r2.transferId).toBe(r1.transferId);
 
-    // Listed as 1 row with lineCount = 20, searchable by line 20's item!
-    const listed = await data<{ rows: { id: string; lineCount?: number; qtyBase: string }[] }>('transfers.list', owner, {
+    // Listed as 1 row with lineCount = 20 and NO mixed-unit qtyBase/unitCode; searchable by line 20's item!
+    const listed = await data<{ rows: { id: string; lineCount?: number; qtyBase: string | null; unitCode: string | null }[] }>('transfers.list', owner, {
       filters: ['internal'],
       search: { field: 'item', text: 'API20-20' },
     });
-    expect(listed.rows.map((r) => [r.id, r.lineCount, r.qtyBase])).toEqual([[r1.transferId, 20, '22.000']]);
+    expect(listed.rows.map((r) => [r.id, r.lineCount, r.qtyBase, r.unitCode])).toEqual([[r1.transferId, 20, null, null]]);
 
-    // transfers.get returns all 20 lines in position order.
-    const got = await data<{ id: string; lineCount: number; note: string; lines: { position: number; itemId: string; qtyBase: string }[] }>('transfers.get', owner, {
+    // Single-line transfer stays identical: item, qtyBase, unitCode, no lineCount.
+    const single = await data<{ transferId: string }>('stock.transfer', owner, {
+      clientEventId: randomUUID(),
+      itemId: itemIds[0]!,
+      fromLocationId: L.cat.warehouse,
+      toLocationId: dest,
+      batchId: null,
+      qtyBase: 2,
+    });
+    const singleListed = await data<{ rows: { id: string; lineCount?: number; qtyBase: string | null; unitCode: string | null; itemCode: string }[] }>('transfers.list', owner, {
+      filters: ['internal'],
+      search: { field: 'item', text: 'API20-01' },
+    });
+    const singleRow = singleListed.rows.find((r) => r.id === single.transferId);
+    expect(singleRow).toMatchObject({ id: single.transferId, itemCode: 'API20-01', qtyBase: '2.000' });
+    expect(singleRow?.unitCode).toBeTruthy();
+    expect(singleRow?.lineCount).toBeUndefined();
+
+    // transfers.get returns all 20 lines in position order (header qtyBase/unitCode null for multi-line).
+    const got = await data<{ id: string; lineCount: number; qtyBase: string | null; unitCode: string | null; note: string; lines: { position: number; itemId: string; qtyBase: string }[] }>('transfers.get', owner, {
       transferId: r1.transferId,
     });
     expect(got.lineCount).toBe(20);
+    expect(got.qtyBase).toBeNull();
+    expect(got.unitCode).toBeNull();
     expect(got.note).toBe('Réappro Fès');
     expect(got.lines).toHaveLength(20);
     expect(got.lines[19]).toMatchObject({ position: 20, itemId: itemIds[19], qtyBase: '3.000' });

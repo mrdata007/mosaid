@@ -99,8 +99,12 @@ describe('0745 delivery note source store', () => {
     await expect(t.asUser(B.as('owner'), (q) => q('SELECT app.update_delivery_note_location($1, $2)', [dn, B.cat.warehouse]))).rejects.toThrow('not_found');
     await expect(t.asUser(L.as('worker'), (q) => q('SELECT app.update_delivery_note_location($1, $2)', [dn, store2]))).rejects.toThrow('forbidden_role');
 
-    // Switch draft BL to store2, then post -> succeeds!
+    // Switch draft BL to store2; if store2 is deactivated before post, post_delivery_note refuses with invalid_movement (0407).
     await t.asUser(L.as('ventes'), (q) => q('SELECT app.update_delivery_note_location($1, $2)', [dn, store2]));
+    await admin('UPDATE locations SET active = false WHERE id = $1', [store2]);
+    await expect(val(L.as('office'), 'SELECT app.post_delivery_note($1) AS v', [dn])).rejects.toThrow('invalid_movement');
+    await admin('UPDATE locations SET active = true WHERE id = $1', [store2]);
+
     const blNo = await val<number>(L.as('office'), 'SELECT app.post_delivery_note($1) AS v', [dn]);
     expect(blNo).toBeGreaterThan(0);
 
@@ -177,8 +181,22 @@ describe('0746 multi-line internal transfers', () => {
       expect(Number(await levelOf(t, items[i]!.id, L.cat.warehouse, items[i]!.batchId))).toBe(10 - moved);
       expect(Number(await levelOf(t, items[i]!.id, dest, items[i]!.batchId))).toBe(moved);
     }
-    const lineCount = (await admin<{ n: number }>('SELECT count(*)::int AS n FROM stock_transfer_lines WHERE transfer_id = $1', [tid]))[0]!.n;
-    expect(lineCount).toBe(20);
+    const lineIds = (await admin<{ id: string }>('SELECT id::text FROM stock_transfer_lines WHERE transfer_id = $1 ORDER BY position', [tid])).map((r) => r.id);
+    expect(lineIds).toHaveLength(20);
+
+    // Audit trail (0746 review): 1 insert row for stock_transfers + 20 insert rows for stock_transfer_lines.
+    const hdrAudit = await t.asUser(L.as('owner'), (q) =>
+      q<{ action: string; user_id: string }>('SELECT action, user_id::text FROM audit_log WHERE table_name = $1 AND row_id = $2', ['stock_transfers', tid]),
+    );
+    expect(hdrAudit).toEqual([{ action: 'insert', user_id: L.co.userIds.office }]);
+    const lineAudit = await t.asUser(L.as('owner'), (q) =>
+      q<{ row_id: string; action: string; user_id: string }>(
+        'SELECT row_id, action, user_id::text FROM audit_log WHERE table_name = $1 AND row_id = ANY($2::text[])',
+        ['stock_transfer_lines', lineIds],
+      ),
+    );
+    expect(lineAudit).toHaveLength(20);
+    expect(lineAudit.every((r) => r.action === 'insert' && r.user_id === L.co.userIds.office)).toBe(true);
 
     // Atomicity: line 2 fails (insufficient_stock) -> line 1 does NOT move.
     const before0 = Number(await levelOf(t, items[0]!.id, L.cat.warehouse, null));

@@ -39,15 +39,15 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
         id: 'product',
         labelKey: k('columns.product'),
         widget: 'text',
-        value: (r) => (r.lineCount && r.lineCount > 1 ? i18n.t('transfers.multiItem', { ns: 'inventaire', first: r.itemName, extra: r.lineCount - 1 }) : r.itemName),
+        value: (r) => (r.lineCount && r.lineCount > 1 ? i18n.t('transfers.multiItems', { ns: 'inventaire', count: r.lineCount }) : r.itemName),
         sort: 'item',
         grow: true,
         strong: true,
       },
       { id: 'from', labelKey: p('columns.from'), widget: 'text', value: (r) => r.fromLocationName, width: 170 },
       ...(o.reason ? [] : [{ id: 'to', labelKey: p('columns.to'), widget: 'text' as const, value: (r: Transfer) => r.toLocationName, width: 170 }]),
-      { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110 },
-      { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80 },
+      { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => (r.lineCount && r.lineCount > 1 ? null : r.qtyBase), sort: 'qty', width: 110 },
+      { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => (r.lineCount && r.lineCount > 1 ? null : r.unitCode), width: 80 },
       { id: 'batch', labelKey: k('columns.batch'), widget: 'text', value: (r) => r.batchNumber, optional: 'hide', width: 110 },
       ...(o.reason ? [{ id: 'reason', labelKey: sk('columns.reason'), widget: 'text' as const, value: (r: Transfer) => r.reason, width: 220 }] : []),
       { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: 78 },
@@ -268,7 +268,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     labelKey: k('columns.qty'),
     widget: 'char',
     required: true,
-    get: (d, r) => (r ? qtyInput(r.qtyBase) : d.qty),
+    get: (d, r) => (r ? (r.qtyBase !== null ? qtyInput(r.qtyBase) : '') : d.qty),
     set: (d, v) => ({ ...d, qty: String(v ?? ''), batch: null }),
     suffix: (_d, r) => r?.unitCode ?? null,
     readOnly: isSaved,
@@ -432,7 +432,7 @@ export function batchTransferDraft(r: Transfer | null, seed: () => string = () =
   if (!r) return { seed: seed(), from: null, to: null, note: '', lines: [newTransferLine(null)] };
   const rawLines = r.lines && r.lines.length > 0
     ? r.lines
-    : [{ position: 1, itemId: r.itemId, itemCode: r.itemCode, itemName: r.itemName, unitCode: r.unitCode, batchId: r.batchId, batchNumber: r.batchNumber, qtyBase: r.qtyBase }];
+    : [{ position: 1, itemId: r.itemId, itemCode: r.itemCode, itemName: r.itemName, unitCode: r.unitCode ?? '', batchId: r.batchId, batchNumber: r.batchNumber, qtyBase: r.qtyBase ?? '0.000' }];
   return {
     seed: r.id,
     from: r.fromLocationId,

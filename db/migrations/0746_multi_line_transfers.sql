@@ -71,6 +71,11 @@ CREATE POLICY stock_transfer_lines_select ON public.stock_transfer_lines FOR SEL
 GRANT SELECT ON public.stock_transfers TO app_user;
 GRANT SELECT ON public.stock_transfer_lines TO app_user;
 
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.stock_transfers
+  FOR EACH ROW EXECUTE FUNCTION app.audit_row();
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.stock_transfer_lines
+  FOR EACH ROW EXECUTE FUNCTION app.audit_row();
+
 -- stock.post. Posts 1..200 transfer lines from p_from_location_id to p_to_location_id in one transaction.
 -- Lines: [{ item_id, batch_id?, qty_base }]. Destination cannot be the damaged store (use stock.scrap).
 -- Replay-safe on p_event: same id + same content -> same transfer_id; other content -> invalid_event.

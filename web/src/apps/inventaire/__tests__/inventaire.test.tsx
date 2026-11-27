@@ -35,6 +35,7 @@ import { deliveryStoreAvailability, deliveryStoreOptions } from '../stock-by-sto
 import { lotBadge } from '../lots';
 import { receiptProblem, receiptRefusalText } from '../receipt-lots';
 import { i18n } from '../../../i18n';
+import arInventaire from '../../../i18n/ar/inventaire.json';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -960,6 +961,39 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     expect(secondCall!.clientEventId).toBe(firstCall!.clientEventId);
     expect(secondCall!.lines).toHaveLength(20);
     expect(secondCall!.note).toBe('Chargement 20 lignes');
+  });
+
+  it('2b. transfers list shows "N articles" (AR: "N أصناف") with no total qty/unit for multi-line, and keeps single-line as today', async () => {
+    const { user } = renderAt('/a/inventaire/interne/new');
+    const from = await screen.findByRole('combobox', { name: "Emplacement d'origine" });
+    await within(from).findByRole('option', { name: 'Dépôt principal' });
+    await user.selectOptions(from, locId(1));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
+    // Add 3 lines with mixed units (Unité, kg, Unité).
+    const picks = [
+      ['carreau', 'Carreau 60x60 gris', '2'],
+      ['ciment', 'Ciment CPJ 45', '5'],
+      ['robinet', 'Robinet mitigeur', '1'],
+    ] as const;
+    for (let i = 0; i < picks.length; i++) {
+      if (i > 0) await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+      await user.type(screen.getByRole('combobox', { name: `Produit ${i + 1}` }), picks[i]![0]);
+      await user.click(await screen.findByRole('option', { name: picks[i]![1] }));
+      await user.type(screen.getByRole('textbox', { name: `Quantité ${i + 1}` }), picks[i]![2]);
+    }
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await screen.findByRole('heading', { level: 1, name: /3 lignes/ });
+
+    // Navigate back to Interne list: multi-line row shows "3 articles" and blank qty/unit; legacy single-line row keeps item + qty + unit.
+    await user.click(screen.getByRole('link', { name: 'Transferts internes' }));
+    const multiRow = await screen.findByRole('row', { name: /3 articles/ });
+    expect(within(multiRow).getByText('3 articles')).toBeInTheDocument();
+    expect(multiRow.querySelector('td[data-col="qty"]')?.textContent?.trim()).toBe('');
+    expect(multiRow.querySelector('td[data-col="unit"]')?.textContent?.trim()).toBe('');
+    const singleRow = screen.getByRole('row', { name: /Carreau 60x60 gris/ });
+    expect(singleRow.querySelector('td[data-col="qty"]')?.textContent?.trim()).not.toBe('');
+    expect(singleRow.querySelector('td[data-col="unit"]')?.textContent?.trim()).toBe('Unité');
+    expect(arInventaire.transfers.multiItems).toBe('{{count}} أصناف');
   });
 
   it('3. per-store stock breakdown: product sheet tab & Stock list expandable row respect costs.view and stock_value.view', async () => {

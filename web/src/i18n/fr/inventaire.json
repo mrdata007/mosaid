@@ -310,7 +310,7 @@
       "batch": "Lot",
       "note": "Note"
     },
-    "multiItem": "{{first}} (+{{extra}})",
+    "multiItems": "{{count}} articles",
     "multiTitle": "Transfert ({{count}} lignes)",
     "siteNotAllowed": "Vous ne pouvez pas déplacer du stock vers ce chantier : il faut en être membre ou avoir le droit « voir tous les chantiers »."
   },
