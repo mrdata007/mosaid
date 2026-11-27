@@ -35,7 +35,7 @@ import {
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { demoCustomers } from './clients.fixtures';
 import { FORM_ORDERS, type DemoOrder, type OrdersState } from './commandes.fixtures';
-import { lineAmountOf } from './wholesale/pricing';
+import { documentTotalsOf, lineAmountOf } from './wholesale/pricing';
 
 export type DemoInvoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -250,11 +250,14 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
 
   type NewLine = Omit<DemoInvoice['lines'][number], 'lineId' | 'position'>;
 
-  /** A new draft with its line ids and test totals (sum of the lines). */
+  /** A new draft with its line ids and W3-A4 per-rate VAT totals. */
   const draftOf = (customer: { id: string; name: string }, salesOrderId: string | null, dates: { invoiceDate: string | null; dueDate: string | null }, lines: NewLine[]): DemoInvoice => {
     const id = invoiceId(++seq);
-    const numbered = lines.map((l, n) => ({ ...l, lineId: invoiceLineId(id, n + 1), position: n + 1 }));
-    const sum = (k: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => numbered.reduce((n, l) => n + l[k], 0);
+    const doc = documentTotalsOf(
+      lines.map((l) => ({ amountCentimes: l.htCentimes, vatRateBp: l.vatRateBp })),
+      false,
+    );
+    const numbered = lines.map((l, n) => ({ ...l, ...doc.lines[n]!, lineId: invoiceLineId(id, n + 1), position: n + 1 }));
     return {
       id,
       kind: 'invoice',
@@ -268,9 +271,9 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       customerId: customer.id,
       customerName: customer.name,
       salesOrderId,
-      htCentimes: sum('htCentimes'),
-      vatCentimes: sum('vatCentimes'),
-      ttcCentimes: sum('ttcCentimes'),
+      htCentimes: doc.htCentimes,
+      vatCentimes: doc.vatCentimes,
+      ttcCentimes: doc.ttcCentimes,
       createdAt: `${today}T09:00:00Z`,
       openCentimes: null,
       paymentState: null,
@@ -378,6 +381,10 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     let lines = inv.lines;
     if (i.lines) {
       if (inv.lines.some((l) => l.deliveryNoteLineId)) return fail(409, 'document_linked');
+      const doc = documentTotalsOf(
+        i.lines.map((l) => ({ amountCentimes: lineAmountOf(l.qty, l.unitPriceCentimes), vatRateBp: l.vatRateBp })),
+        inv.pricesIncludeVat,
+      );
       lines = i.lines.map((l, n) => ({
         lineId: invoiceLineId(inv.id, n + 1),
         position: n + 1,
@@ -387,7 +394,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
         qty: l.qty.toFixed(3),
         unitPriceCentimes: l.unitPriceCentimes,
         vatRateBp: l.vatRateBp,
-        ...amounts(l.qty, l.unitPriceCentimes, l.vatRateBp),
+        ...doc.lines[n]!,
         deliveryNoteLineId: null,
         salesOrderLineId: l.salesOrderLineId ?? null,
       }));

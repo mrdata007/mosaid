@@ -23,7 +23,7 @@ import { DEVIS_FORM } from '../devis.form';
 import { productsServer } from '../produits.fixtures';
 import { CARTON, LIST_ID, RULE_ID, TABLE, TABLE_CARTON_CODE, TABLE_UNIT_CODE, wholesaleServer } from '../wholesale/fixtures';
 import { packagingCells, unitOptionsFor, factorText, type ItemPackaging } from '../wholesale/packaging';
-import { applyProposal, discountAllLines, lineAmountOf, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
+import { applyProposal, discountAllLines, documentTotalsOf, lineAmountOf, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
 import { priceListInput, priceListsPage, validityText } from '../wholesale/pricelists';
 import { ruleInput, ruleProblem, emptyRule } from '../wholesale/PriceRulesPanel';
 import { overLimitText, OverLimitFailure } from '../wholesale/lines';
@@ -117,6 +117,61 @@ describe('pricing (pure)', () => {
     expect(lineAmountOf(12, 100000)).toBe(1200000);
     expect(lineAmountOf(4, 395, null, 600)).toBe(1580); // no list price: plain price
     expect(lineAmountOf(1, 1_000_000_000_000, 1_000_000_000_000, 1)).toBe(999_900_000_000);
+  });
+
+  it("W3-A4 documentTotalsOf: VAT rounded once per rate (matches app._doc_vat_allocate)", () => {
+    // 3 lines of 10,02 HT at 20 % -> 6,01 VAT (not 6,00), allocated [201, 200, 200]
+    const three1002 = documentTotalsOf([
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+    ]);
+    expect([three1002.htCentimes, three1002.vatCentimes, three1002.ttcCentimes]).toEqual([3006, 601, 3607]);
+    expect(three1002.lines.map((l) => l.vatCentimes)).toEqual([201, 200, 200]);
+
+    // 3 lines of 0,33 HT at 20 % -> base 99, VAT 20, lines [6, 7, 7], TTC 119
+    const three33 = documentTotalsOf([
+      { amountCentimes: 33, vatRateBp: 2000 },
+      { amountCentimes: 33, vatRateBp: 2000 },
+      { amountCentimes: 33, vatRateBp: 2000 },
+    ]);
+    expect([three33.htCentimes, three33.vatCentimes, three33.ttcCentimes]).toEqual([99, 20, 119]);
+    expect(three33.lines.map((l) => l.vatCentimes)).toEqual([6, 7, 7]);
+
+    // Mixed rates (20 %, 10 %, 0 %)
+    const mixed = documentTotalsOf([
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 105, vatRateBp: 1000 },
+      { amountCentimes: 105, vatRateBp: 1000 },
+      { amountCentimes: 105, vatRateBp: 1000 },
+      { amountCentimes: 500, vatRateBp: 0 },
+    ]);
+    expect(mixed.byRate).toEqual([
+      { vatRateBp: 0, htCentimes: 500, vatCentimes: 0, ttcCentimes: 500 },
+      { vatRateBp: 1000, htCentimes: 315, vatCentimes: 32, ttcCentimes: 347 },
+      { vatRateBp: 2000, htCentimes: 3006, vatCentimes: 601, ttcCentimes: 3607 },
+    ]);
+
+    // TTC mode S = 0,09 (3 x 0,03 TTC at 20 %): line TTC unchanged, VAT = 2, HT = 7
+    const ttc9 = documentTotalsOf([
+      { amountCentimes: 3, vatRateBp: 2000 },
+      { amountCentimes: 3, vatRateBp: 2000 },
+      { amountCentimes: 3, vatRateBp: 2000 },
+    ], true);
+    expect([ttc9.htCentimes, ttc9.vatCentimes, ttc9.ttcCentimes]).toEqual([7, 2, 9]);
+    expect(ttc9.lines).toEqual([
+      { htCentimes: 3, vatCentimes: 0, ttcCentimes: 3 },
+      { htCentimes: 2, vatCentimes: 1, ttcCentimes: 3 },
+      { htCentimes: 2, vatCentimes: 1, ttcCentimes: 3 },
+    ]);
+
+    // 200 lines of 10,02 HT at 20 % -> VAT 40080, first 80 lines 201, rest 200
+    const twoHundred = documentTotalsOf(Array.from({ length: 200 }, () => ({ amountCentimes: 1002, vatRateBp: 2000 })));
+    expect([twoHundred.htCentimes, twoHundred.vatCentimes, twoHundred.ttcCentimes]).toEqual([200400, 40080, 240480]);
+    expect(twoHundred.lines.slice(0, 80).every((l) => l.vatCentimes === 201)).toBe(true);
+    expect(twoHundred.lines.slice(80).every((l) => l.vatCentimes === 200)).toBe(true);
   });
 
   it('percent: typed -> bp and back; > 100 % or 3 decimals is invalid', () => {
