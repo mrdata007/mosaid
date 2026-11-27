@@ -6,6 +6,8 @@
 // run was closed meanwhile comes back "À vérifier" (run_closed): the server's answer, shown as it is.
 // Names: items.list (code, name, base unit), units.list, locations.list, employees.faces; the run's reference from
 // runs.list (the newest 80 runs; an older run shows its link only, gaps F-00: usages.to_confirm + runNumber).
+// W2-E (FAB-01): a lot-tracked item's line offers its lot (usages.lots, the run's lots first): automatic by default
+// (used: FEFO; returned: the lot the run took it from), required when the server asked for it (batch_required).
 import { itemsList, locationsList, runsList, unitsList, usagesConfirm, usagesReject, usagesToConfirm, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -21,12 +23,12 @@ import { parseQty, qtyInput } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { useEmployeeNames } from './apercu';
-import { runCode, runRef, runRefusalText } from './ordres';
+import { LotSelect, runCode, runRef, usageRefusalText } from './ordres';
 
 const k = (s: string) => `fabrication:usages.${s}` as LabelKey;
 const tf = (key: string, o: Record<string, unknown> = {}) => i18n.t(key as 'app', { ns: 'fabrication', ...o });
 export type Usage = OpOutput<typeof usagesToConfirm>[number];
-const KNOWN_REASONS = ['run_closed', 'insufficient_stock', 'expired_only', 'low_confidence', 'unknown_item'];
+const KNOWN_REASONS = ['run_closed', 'insufficient_stock', 'expired_only', 'low_confidence', 'unknown_item', 'batch_required'];
 
 /** The check reason in plain words; an unknown reason is shown as the server wrote it. */
 export function reasonText(reason: string | null): string {
@@ -34,36 +36,45 @@ export function reasonText(reason: string | null): string {
   return KNOWN_REASONS.includes(reason) ? tf(`usages.reasons.${reason}`) : reason;
 }
 
-/** usages.confirm input: the quantity only when the office changed it (null = the proposed one). */
-export function confirmInput(u: Pick<Usage, 'id' | 'proposedQtyBase'>, typed: string) {
+/**
+ * usages.confirm input: the quantity only when the office changed it (null = the proposed one). The lot of a
+ * lot-tracked item is always said: the one picked, or null = "Automatique" (the lot stored on the line is cleared);
+ * nothing for an item without lots (undefined).
+ */
+export function confirmInput(u: Pick<Usage, 'id' | 'proposedQtyBase'>, typed: string, lot?: string) {
   const q = parseQty(typed);
   const changed = q !== null && q !== Number(u.proposedQtyBase);
-  return { usageId: u.id, qtyBase: changed ? q : null };
+  return { usageId: u.id, qtyBase: changed ? q : null, ...(lot === undefined ? {} : { batchId: lot || null }) };
 }
 
-function ConfirmDialog({ usage, item, unit, onClose }: { usage: Usage; item: string; unit: string; onClose: () => void }) {
+function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usage; item: string; unit: string; tracksLots: boolean; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
   const fid = useId();
+  const lotId = useId();
   const [qty, setQty] = useState(() => qtyInput(usage.proposedQtyBase));
+  // the lot already on the line is preselected (PR #65 review)
+  const [lot, setLot] = useState(() => usage.batchId ?? '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const lotRequired = tracksLots && usage.checkReason === 'batch_required';
 
   async function submit() {
     const q = parseQty(qty);
     if (q === null || q <= 0) return setMessage(label(k('qtyInvalid')));
+    if (lotRequired && !lot) return setMessage(label(k('lotRequired')));
     if (busy) return;
     setBusy(true);
     setMessage(null);
     try {
-      const out = await client.callOp(usagesConfirm, confirmInput(usage, qty));
+      const out = await client.callOp(usagesConfirm, confirmInput(usage, qty, tracksLots ? lot : undefined));
       await queryClient.invalidateQueries();
       toast.success(label(out.status === 'confirmed' ? k('confirmed') : k('sentToCheck')));
       onClose();
     } catch (e) {
-      setMessage(runRefusalText(e));
+      setMessage(usageRefusalText(e));
       if (runCode(e) === 'already_decided') await queryClient.invalidateQueries();
     } finally {
       setBusy(false);
@@ -84,6 +95,7 @@ function ConfirmDialog({ usage, item, unit, onClose }: { usage: Usage; item: str
           {tf('usages.qtyIn', { unit })}
         </label>
         <input id={fid} className="o-field__input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+        {tracksLots && <LotSelect id={lotId} runId={usage.runId} itemId={usage.itemId} direction={usage.direction} value={lot} required={lotRequired} stored={usage.batchId} onChange={setLot} />}
       </div>
       {message && (
         <p className="o-fab-dialog__error" role="alert">
@@ -112,7 +124,7 @@ function RejectDialog({ usage, item, onClose }: { usage: Usage; item: string; on
       toast.success(label(k('rejected')));
       onClose();
     } catch (e) {
-      setMessage(runRefusalText(e));
+      setMessage(usageRefusalText(e));
       if (runCode(e) === 'already_decided') await queryClient.invalidateQueries();
     } finally {
       setBusy(false);
@@ -234,7 +246,9 @@ export function ConsommationsPage() {
     <div className="o-fab-page">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-fab-content">{body()}</div>
-      {deciding?.kind === 'confirm' && <ConfirmDialog usage={deciding.usage} item={itemText(deciding.usage.itemId)} unit={unitText(deciding.usage.itemId)} onClose={() => setDeciding(null)} />}
+      {deciding?.kind === 'confirm' && (
+        <ConfirmDialog usage={deciding.usage} item={itemText(deciding.usage.itemId)} unit={unitText(deciding.usage.itemId)} tracksLots={item.get(deciding.usage.itemId)?.tracksBatches === true} onClose={() => setDeciding(null)} />
+      )}
       {deciding?.kind === 'reject' && <RejectDialog usage={deciding.usage} item={itemText(deciding.usage.itemId)} onClose={() => setDeciding(null)} />}
     </div>
   );

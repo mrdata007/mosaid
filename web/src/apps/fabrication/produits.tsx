@@ -5,11 +5,14 @@
 // goes there), archives it, renames or removes steps (a step left out is deactivated by the server, never deleted;
 // its minutes stay). A new step needs its picture (the shop phone shows pictures, not words): "Ajouter une étape"
 // uploads it (POST /v1/files kind catalog, id made when the dialog opens: a retry is the same file) and then sends
-// the steps. A new product needs a picture too: Nouveau is not offered here yet (gaps F-00: no picture box in the
-// shared form). Steps keep their order (no drag in the shared lines editor: gaps).
+// the steps. W2-E (FAB-03): Nouveau opens a short dialog (name + picture, uploaded like a step's, then products.save)
+// and lands on the new product's form (stock item, steps). The Étapes tab adds no row in place (FAB-05: a new step
+// needs its picture, so it only comes from "Ajouter une étape"). Steps keep their order (no drag in the shared lines
+// editor: gaps).
 import { FILE_MAX_BYTES, FileUploadAnswer, filePath, productsGet, productsList, productsSave, productsSaveSteps, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { request, type ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -65,8 +68,10 @@ export const FICHES_LIST = defineLocalList({
   pageSize: 80,
   selectionActions: [],
   actionMenu: [],
-  // products.save needs a picture on create (no picture box in the shared form yet: gaps)
-  createStub: true,
+  // W2-E (FAB-03): products.save needs a picture on create, so Nouveau is a dialog (name + picture), then the form
+  createStub: false,
+  createNeeds: EDIT,
+  createDialog: NewProductDialog,
   minRows: 4,
 });
 
@@ -190,12 +195,98 @@ export const FICHE_FORM: FormDef<Product, ProductDraft, StepLine> = {
     set: (d, steps) => ({ ...d, steps }),
     key: (l) => l.key,
     newLine: () => ({ key: crypto.randomUUID(), id: null, name: '' }),
+    // W2-E (FAB-05): rename / remove here; a new step only through "Ajouter une étape" (it needs its picture)
+    noAdd: true,
+    extra: StepsHint,
     stubLinks: [],
     columns: [
       { id: 'name', labelKey: k('lines.name'), widget: 'char', get: (l) => l.name, set: (l, v) => ({ ...l, name: String(v ?? '') }) },
     ],
   },
 };
+
+function StepsHint({ editable }: { editable: boolean }) {
+  const label = useLabel();
+  return editable ? <p className="o-fab-dialog__hint">{label(k('stepsHint'))}</p> : null;
+}
+
+// ---- Nouveau produit fabriqué (picture + name, W2-E FAB-03) ------------------------------------------------------
+
+/** products.save input of a new manufactured product: its name and the picture just uploaded. */
+export function newProductInput(name: string, fileId: string) {
+  return { name: name.trim(), photoPath: filePath(fileId) };
+}
+
+export function NewProductDialog({ onClose }: { onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const nameId = useId();
+  const fileInput = useId();
+  // made when the dialog opens: the same picture sent again is the same upload (contract files.ts)
+  const [fileId] = useState(() => crypto.randomUUID());
+  const [name, setName] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<StepRefusal | 'name' | 'file' | null>(null);
+
+  async function send() {
+    if (sending.current) return;
+    if (!name.trim()) return setRefusal('name');
+    if (!file) return setRefusal('file');
+    if (file.size > FILE_MAX_BYTES) return setRefusal('too_large');
+    const upload = session.transport.upload?.bind(session.transport);
+    if (!upload) return setRefusal('unsupported');
+    sending.current = true;
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await request(() => upload(`/v1/files?id=${fileId}&kind=catalog`, file), FileUploadAnswer, false);
+      const { id } = await client.callOp(productsSave, newProductInput(name, fileId));
+      await queryClient.invalidateQueries();
+      toast.success(label(k('new.done')));
+      onClose();
+      void navigate(`/a/fabrication/fiches/${encodeURIComponent(id)}`);
+    } catch (e) {
+      setRefusal(stepRefusalOf(e));
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={label(k('new.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(k('new.confirm')), primary: true, disabled: busy, onClick: () => void send() },
+        { label: label('fabrication:runs.dialog.back'), onClick: onClose },
+      ]}
+    >
+      <p className="o-fab-dialog__text">{label(k('new.body'))}</p>
+      <div className="o-fab-dialog__fields">
+        <label className="o-fab-dialog__label" htmlFor={nameId}>
+          {label(k('columns.name'))}
+        </label>
+        <input id={nameId} className="o-field__input" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="o-fab-dialog__label" htmlFor={fileInput}>
+          {label(k('addStep.picture'))}
+        </label>
+        <input id={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      </div>
+      {refusal && (
+        <p className="o-fab-dialog__error" role="alert">
+          {label(refusal === 'name' ? k('new.refusalName') : refusal === 'file' ? k('new.refusalFile') : k(`addStep.refusal.${refusal}`))}
+        </p>
+      )}
+    </Dialog>
+  );
+}
 
 // ---- Ajouter une étape (picture + name) --------------------------------------------------------------------------
 

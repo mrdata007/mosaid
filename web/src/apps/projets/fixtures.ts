@@ -164,6 +164,7 @@ export function projetsServer(opts: ProjetsOptions = {}) {
     orderCount: 1,
     invoiceCount: 0,
     documentCount: 0,
+    runCount: 0,
     ...extra,
   });
   const projects: P[] = opts.empty
@@ -303,7 +304,7 @@ export function projetsServer(opts: ProjetsOptions = {}) {
   const spent = (pred: (l: (typeof lines)[number]) => boolean) => lines.filter(pred).reduce((s, l) => s + l.minutes, 0);
   const openTasks = (pid: string) => tasks.filter((t) => t.projectId === pid && !t.archived && t.state !== 'done' && t.state !== 'cancelled').length;
   const projectRow = (p: P): ProjectListRow => {
-    const { description: _d, taskLabel: _l, cancelReason: _c, salePriceCentimes: _s, saleVatCentimes: _v, quoteCount: _q, orderCount: _o, invoiceCount: _i, documentCount: _dc, ...row } = p;
+    const { description: _d, taskLabel: _l, cancelReason: _c, salePriceCentimes: _s, saleVatCentimes: _v, quoteCount: _q, orderCount: _o, invoiceCount: _i, documentCount: _dc, runCount: _rc, ...row } = p;
     return { ...row, customerName: has('partners.view') ? p.customerName : null, spentMinutes: spent((l) => l.projectId === p.id), openTaskCount: openTasks(p.id) };
   };
   const projectGet = (p: P): ProjectRec => ({
@@ -315,6 +316,7 @@ export function projetsServer(opts: ProjetsOptions = {}) {
     orderCount: has('sales.view') ? p.orderCount : null,
     invoiceCount: has('sales.view') ? p.invoiceCount : null,
     documentCount: has('drive.view') ? p.documentCount : 0,
+    runCount: has('production.manage') || has('production.confirm') ? p.runCount : null,
     taskCount: tasks.filter((t) => t.projectId === p.id && !t.archived).length,
     canManage: has('projects.manage'),
     canClose: has('projects.close'),

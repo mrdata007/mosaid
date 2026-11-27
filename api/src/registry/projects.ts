@@ -194,6 +194,8 @@ export const PROJECTS_ENTRIES = [
                                                 WHERE i.company_id = p.company_id AND i.project_id = p.id AND i.kind = 'invoice' AND i.status = 'posted') END,
                     'documentCount', CASE WHEN p.det THEN (SELECT count(*)::int FROM public.drive_documents d
                                        WHERE d.company_id = p.company_id AND d.linked_type = 'project' AND d.linked_id = p.id AND d.trashed_at IS NULL) ELSE 0 END,
+                    'runCount', CASE WHEN app.has_permission('production.manage') OR app.has_permission('production.confirm')
+                                     THEN (SELECT count(*)::int FROM public.production_runs r WHERE r.company_id = p.company_id AND r.project_id = p.id) END,
                     'canManage', app.has_permission('projects.manage'),
                     'canClose', app.has_permission('projects.close'),
                     'canManageTasks', app.has_permission('tasks.manage'),

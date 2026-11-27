@@ -106,6 +106,8 @@ export interface LinesDef<D, L> {
   addKey?: LabelKey;
   /** The rows are given (e.g. GW5: one per delivery note line of a bon de retour): no add link, no trash. A function: per record (e.g. N2: an invoice made from delivery notes). */
   fixed?: boolean | ((draft: D) => boolean);
+  /** Rows can be removed but not added here (e.g. W2-E: a product step needs its picture, added by its own dialog). */
+  noAdd?: boolean;
   /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
   lineReadOnly?: (line: L) => boolean;
   /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */

@@ -142,6 +142,8 @@ export interface PosteOptions {
   empty?: boolean;
   /** No active employee (empty "Qui êtes-vous ?"). */
   noFaces?: boolean;
+  /** W2-E: every run is made for this store (shopfloor.board locationId); default none (the default warehouse). */
+  store?: string;
 }
 
 export type Proposal = Omit<OpInput<typeof usagesPropose>, 'clientEventId'> & { id: string };
@@ -193,6 +195,7 @@ export function posteServer(opts: PosteOptions = {}) {
         year: r.year,
         quantity: r.quantity,
         createdAt: r.createdAt,
+        locationId: opts.store ?? null,
         productId: r.productId,
         productName: r.productName,
         productPhotoPath: r.productPhotoPath,

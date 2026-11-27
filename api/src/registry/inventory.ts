@@ -565,7 +565,8 @@ export const INVENTORY_ENTRIES = [
                AND (NOT ('needs_check' = ANY ($1::text[])) OR r.needs_check)
                AND ($3::text IS NULL
                     OR ($3::text = 'product' AND strpos(lower(p.name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND r.number::text = $4::text))
+                    OR ($3::text = 'number' AND r.number::text = $4::text)
+                    OR ($3::text = 'project' AND r.project_id::text = $4::text))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'product' THEN r.product_id::text
                     ELSE r.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -613,6 +614,7 @@ export const INVENTORY_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['production.manage', 'production.confirm', 'costs.view']) AS ok),
           r AS (
             SELECT r.*, p.name AS product_name, pj.name AS project_name, un.code AS unit_code,
+                   (SELECT lo.name FROM public.locations lo WHERE lo.company_id = r.company_id AND lo.id = r.location_id) AS location_name,
                    (SELECT app.has_permission('costs.view')) AS cv,
                    (SELECT app.has_permission('stock_value.view')) AS sv
               FROM public.production_runs r
@@ -642,6 +644,7 @@ export const INVENTORY_ENTRIES = [
                     'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
                     'projectName', r.project_name, 'unitCode', r.unit_code,
                     'createdAt', r.created_at, 'closedAt', r.closed_at, 'abnormalReason', r.abnormal_reason,
+                    'locationId', r.location_id, 'locationName', r.location_name, 'cancelReason', r.cancel_reason,
                     'outputValueCentimes', CASE WHEN r.cv AND r.sv THEN
                       (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = r.output_movement_id) END,
                     'minutes', (SELECT coalesce(sum(tm.minutes), 0) FROM tm),
@@ -652,12 +655,18 @@ export const INVENTORY_ENTRIES = [
                                'minutes', (SELECT coalesce(sum(tm.minutes), 0) FROM tm WHERE tm.step_id = s.id),
                                'labourCentimes', CASE WHEN r.cv THEN (SELECT coalesce(sum(lab.labour), 0) FROM lab WHERE lab.step_id = s.id) END)
                              ORDER BY s.position)
-                        FROM public.product_steps s WHERE s.company_id = r.company_id AND s.product_id = r.product_id), '[]'::json),
+                        FROM public.product_steps s
+                       WHERE s.company_id = r.company_id AND s.product_id = r.product_id
+                         -- W2-E (FAB-06): an inactive step only when this run has minutes on it
+                         AND (s.active OR EXISTS (SELECT 1 FROM tm WHERE tm.step_id = s.id AND tm.minutes > 0))), '[]'::json),
                     'work', coalesce((
                       SELECT json_agg(json_build_object('stepId', tm.step_id, 'employeeId', tm.employee_id, 'minutes', tm.minutes,
                                                         'labourCentimes', CASE WHEN r.cv THEN coalesce(lab.labour, 0) END)
-                                      ORDER BY tm.step_id, tm.employee_id)
-                        FROM tm LEFT JOIN lab ON lab.step_id = tm.step_id AND lab.employee_id = tm.employee_id), '[]'::json),
+                                      ORDER BY ps.position NULLS LAST, tm.step_id, tm.employee_id)
+                        FROM tm
+                        LEFT JOIN lab ON lab.step_id = tm.step_id AND lab.employee_id = tm.employee_id
+                        -- W2-E (FAB-08): in step order, not by step id
+                        LEFT JOIN public.product_steps ps ON ps.company_id = r.company_id AND ps.id = tm.step_id), '[]'::json),
                     'usages', coalesce((
                       SELECT json_agg(json_build_object(
                                'id', u.id, 'itemId', u.item_id, 'itemCode', i.code, 'itemName', i.name, 'unitCode', un.code,
@@ -681,7 +690,7 @@ export const INVENTORY_ENTRIES = [
   registerOp(productsGet, {
     sql: `SELECT (SELECT json_build_object(
                     'id', p.id, 'name', p.name, 'photoPath', p.photo_path, 'active', p.active,
-                    'stockItem', (SELECT json_build_object('id', i.id, 'code', i.code, 'name', i.name)
+                    'stockItem', (SELECT json_build_object('id', i.id, 'code', i.code, 'name', i.name, 'tracksBatches', i.tracks_batches)
                                     FROM public.items i WHERE i.company_id = p.company_id AND i.id = p.stock_item_id),
                     'runs', (SELECT json_build_object('open', count(*) FILTER (WHERE r.status = 'open'),
                                                       'closed', count(*) FILTER (WHERE r.status = 'closed'),

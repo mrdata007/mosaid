@@ -57,7 +57,8 @@ function RunOverview({ run }: { run: Run }) {
   const stepLabour = seeCosts && anyValue(run.steps, 'labourCentimes');
   const workLabour = seeCosts && anyValue(run.work, 'labourCentimes');
   const usageValue = anyValue(run.usages, 'valueCentimes');
-  const canReverse = grants(granted, ['production.confirm']);
+  // W2-E (FAB-04): a closed or cancelled run's lines are frozen (the server answers run_closed)
+  const canReverse = grants(granted, ['production.confirm']) && run.status === 'open';
   const state = RUN_STATE[run.status];
   return (
     <div className="o-fab-overview">
@@ -154,7 +155,7 @@ function RunOverview({ run }: { run: Run }) {
               <tr key={u.id}>
                 <td>{[u.itemCode, u.itemName].join(' ')}</td>
                 <td>{tf(`usage.direction.${u.direction}`)}</td>
-                <td data-num>{qtyInput(u.qtyBase ?? u.proposedQtyBase)}</td>
+                <td data-num>{usedQtyText(u)}</td>
                 <td>{u.unitCode}</td>
                 <td>{tf(`usage.status.${u.status}`)}</td>
                 <td>{nameOf(u.employeeId)}</td>
@@ -176,6 +177,15 @@ function RunOverview({ run }: { run: Run }) {
       {reversing && <ReverseDialog usageId={reversing} onClose={() => setReversing(null)} />}
     </div>
   );
+}
+
+/**
+ * The "Consommé" cell (W2-E FAB-08): a confirmed line's quantity; a line still waiting shows the proposed one; a
+ * rejected or reversed line consumed nothing (blank, as on the run's form).
+ */
+export function usedQtyText(u: { status: string; qtyBase: string | null; proposedQtyBase: string }): string {
+  if (u.qtyBase !== null) return qtyInput(u.qtyBase);
+  return u.status === 'proposed' || u.status === 'needs_check' ? qtyInput(u.proposedQtyBase) : '';
 }
 
 export function ReverseDialog({ usageId, onClose }: { usageId: string; onClose: () => void }) {
@@ -200,7 +210,7 @@ export function ReverseDialog({ usageId, onClose }: { usageId: string; onClose: 
       onClose();
     } catch (e) {
       setMessage(runRefusalText(e));
-      if (runCode(e) === 'already_decided') await queryClient.invalidateQueries();
+      if (runCode(e) === 'already_decided' || runCode(e) === 'run_closed') await queryClient.invalidateQueries();
     } finally {
       setBusy(false);
     }

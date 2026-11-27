@@ -86,6 +86,9 @@ const CONFLICT: readonly DbCode[] = [
   'role_inactive',
   'role_name_taken',
   'run_closed',
+  // W2-E 0680 / 0682
+  'run_has_usage',
+  'batch_expiry_conflict',
   'run_not_closable',
   'stale',
   'stock_moved_after',

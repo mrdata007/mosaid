@@ -474,7 +474,8 @@ function Material({ run, me, onBack, onSent }: { run: BoardRun; me: string; onBa
     setBusy(true);
     setNote(null);
     try {
-      const input = { runId: run.runId, itemId: item.id, unitId: item.baseUnitId, qty, direction, employeeId: me };
+      // W2-E (FAB-07.1): the line comes out of / goes back into the run's store (none = the default warehouse)
+      const input = { runId: run.runId, itemId: item.id, unitId: item.baseUnitId, qty, direction, employeeId: me, ...(run.locationId ? { locationId: run.locationId } : {}) };
       await withEvent(`use|${JSON.stringify(input)}`, (clientEventId) => client.callOp(usagesPropose, { clientEventId, ...input }));
       onSent();
     } catch (e) {

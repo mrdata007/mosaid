@@ -376,6 +376,10 @@ export function projectSmartButtons(r: Project): SmartButton[] {
   const out: SmartButton[] = [{ id: 'tasks', labelKey: pk('smart.tasks'), count: r.taskCount, icon: 'inout', to: boardPath(r.id) }];
   // L8: the chantier of this project (the chantier form already links back to the project)
   if (r.sitePath) out.push({ id: 'site', labelKey: pk('smart.site'), count: null, icon: 'document', to: r.sitePath, fit: true });
+  // W2-E (FAB-07.4): the production runs made for this project (every state), back from the run's "Projet" button;
+  // only when there are some. runCount is null without production.manage / production.confirm, the same codes that
+  // open Fabrication, so no extra needs here.
+  if (r.runCount) out.push({ id: 'runs', labelKey: pk('smart.runs'), count: r.runCount, icon: 'flask', to: projectRunsPath(r.id) });
   // L8 / C2 (server needed): quotes.list, orders.list and invoices.list take no project filter, so these stay inert
   if (r.quoteCount !== null) out.push({ id: 'quotes', labelKey: pk('smart.quotes'), count: r.quoteCount, icon: 'sales', inert: true });
   if (r.orderCount !== null) out.push({ id: 'orders', labelKey: pk('smart.orders'), count: r.orderCount, icon: 'sales', inert: true });
@@ -384,6 +388,9 @@ export function projectSmartButtons(r: Project): SmartButton[] {
   out.push({ id: 'collaborators', labelKey: pk('smart.collaborators'), count: null, icon: 'swap', stub: true });
   return out;
 }
+
+/** The runs of a project in Fabrication (every state: f empty; runs.list search by the project's id). */
+export const projectRunsPath = (projectId: string) => `/a/fabrication/ordres?${new URLSearchParams({ f: '', q: `project:${projectId}` }).toString()}`;
 
 /** Where a chantier opens (Chantiers app, sites.view). */
 export const sitePath = (projectId: string) => `/a/chantiers/chantiers/${encodeURIComponent(projectId)}`;
