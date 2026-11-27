@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { readPref, writePref } from '../../lib/prefs';
 
+/** The screen preference key (lib/prefs.ts; written out at each call, as no-token-storage.test.ts reads them). */
 export const COST_BASIS_PREF = 'owner.costBasis.hiddenOn';
 /** Days the notice stays hidden after "J'ai compris". */
 export const COST_BASIS_HIDE_DAYS = 30;
@@ -32,7 +33,7 @@ export function costBasisNoticeDue(c: OpOutput<typeof meCompany> | undefined, hi
 
 export function CostBasisNotice({ company, settingsPath }: { company: OpOutput<typeof meCompany> | undefined; settingsPath: string | null }) {
   const { t } = useTranslation('accueil');
-  const [hiddenOn, setHiddenOn] = useState(() => readPref(COST_BASIS_PREF, '', isString));
+  const [hiddenOn, setHiddenOn] = useState(() => readPref(`owner.costBasis.hiddenOn`, '', isString));
   if (!costBasisNoticeDue(company, hiddenOn, today())) return null;
   return (
     <section className="design-strip o-accueil__cost-basis" data-warn="" aria-labelledby="o-accueil-cost-basis">
@@ -53,7 +54,7 @@ export function CostBasisNotice({ company, settingsPath }: { company: OpOutput<t
           className="o-btn o-btn--secondary"
           onClick={() => {
             const day = today();
-            writePref(COST_BASIS_PREF, day);
+            writePref(`owner.costBasis.hiddenOn`, day);
             setHiddenOn(day);
           }}
         >

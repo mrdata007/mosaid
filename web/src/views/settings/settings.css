@@ -166,7 +166,7 @@
 
 .o-settings__warning {
   margin-block-start: var(--o-settings-link-gap);
-  color: var(--mo-warn-ink, var(--o-color-jcard-warning));
+  color: var(--o-color-jcard-warning);
   opacity: 1;
 }
 
