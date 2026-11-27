@@ -741,6 +741,9 @@ export function LotSelect({
 
 // ---- Saisir une consommation (W2-E, usages.add) -----------------------------------------------------------------
 
+/** An item as the pickers write it: its code, then its name. */
+const itemText = (i: { code: string; name: string }) => [i.code, i.name].join(' ');
+
 export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
@@ -833,7 +836,7 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
           <option value="">{label(k('addUsage.itemPick'))}</option>
           {active.map((i) => (
             <option key={i.id} value={i.id}>
-              {`${i.code} ${i.name}`}
+              {itemText(i)}
             </option>
           ))}
         </select>
