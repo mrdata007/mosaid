@@ -41,11 +41,18 @@ export interface PdfDeps {
 }
 
 /**
- * A v4-shaped uuid fixed for one posted invoice: an HMAC of a server secret, so no client can know
- * it in advance and place a file there (review M1).
+ * The invoice PDF layout version. A posted invoice's PDF is made once at a fixed id and an existing file there is
+ * only reused when it is byte-identical (else 409, review M1), so a layout change must move the id: v2 (W3-A1) adds
+ * the VAT per rate and the payment terms. Old files stay where they are; the next print makes the v2 file.
+ */
+export const INVOICE_PDF_LAYOUT = 'v2';
+
+/**
+ * A v4-shaped uuid fixed for one posted invoice (and one layout version): an HMAC of a server secret, so no
+ * client can know it in advance and place a file there (review M1).
  */
 export function postedInvoiceFileId(invoiceId: string, key: Buffer): string {
-  const h = createHmac('sha256', key).update(`mosaid-pdf:invoice:${invoiceId}`).digest('hex');
+  const h = createHmac('sha256', key).update(`mosaid-pdf:invoice:${INVOICE_PDF_LAYOUT}:${invoiceId}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -79,6 +86,10 @@ interface Header {
   kind?: string;
   /** invoices.get on a credit note: the invoice it corrects (FIN-05.2, CGI art. 145). */
   corrects?: { displayNumber: string | null; invoiceDate: string | null } | null;
+  /** invoices.get (W3-A1): stated payment terms, printed beside the due date. */
+  paymentTermsText?: string | null;
+  /** invoices.get (W3-A1): base HT and VAT per rate, summed by the database from the stored lines. */
+  vatBreakdown?: { vatRateBp: number; htCentimes: number; vatCentimes: number }[];
   lines: {
     description: string;
     qty: string;
@@ -278,6 +289,8 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     }
     add("Valable jusqu'au", h.validUntil);
     add('Échéance', h.dueDate);
+    // W3-A1: the stated payment terms, beside the due date (invoices and credit notes).
+    if (kind === 'invoice' && h.paymentTermsText) dates.push(['Conditions de paiement', h.paymentTermsText]);
 
     const doc: PdfDoc = {
       title,
@@ -300,6 +313,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       })),
       totals:
         kind === 'delivery_note' || kind === 'delivery_return' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
+      // W3-A1: invoices and credit notes print the VAT per rate (display of what the database summed).
+      vatBreakdown:
+        kind === 'invoice' ? (h.vatBreakdown ?? []).map((r) => ({ rateBp: r.vatRateBp, htCentimes: r.htCentimes, vatCentimes: r.vatCentimes })) : null,
       // Fixed for a posted invoice and for an order, so the same content gives the same bytes.
       creationDate:
         posted && h.invoiceDate

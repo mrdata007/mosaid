@@ -201,6 +201,13 @@ export const invoicesGet = defineOp({
      * invoice. Optional so older answers still parse.
      */
     corrects: z.strictObject({ invoiceId: Id, displayNumber: z.string().nullable(), invoiceDate: IsoDate.nullable() }).nullable().optional(),
+    /** Stated payment terms (invoices.payment_terms_text), printed beside the due date. Optional so older answers still parse. */
+    paymentTermsText: z.string().nullable().optional(),
+    /**
+     * VAT per rate, summed in the database from the STORED lines (base HT and VAT of each rate present, rate
+     * ascending). Display only: the totals stay the stored header. Optional so older answers still parse.
+     */
+    vatBreakdown: z.array(z.strictObject({ vatRateBp: z.number().int(), htCentimes: z.number().int(), vatCentimes: z.number().int() })).optional(),
     /** Allocations on this invoice, released ones included (empty without payments.view). */
     payments: z.array(DocumentPayment),
     lines: z.array(
@@ -213,6 +220,9 @@ export const invoicesGet = defineOp({
         unitId: Id.nullable(),
         qty: Decimal,
         unitPriceCentimes: z.number().int(),
+        /** 0717 GA-09: the order line's list price and discount (bp) kept on the invoice / credit note; null on a plain price. */
+        listPriceCentimes: z.number().int().nullable().optional(),
+        discountBp: z.number().int().nullable().optional(),
         vatRateBp: z.number().int(),
         legacyVatKindForReview: z.enum(['art91_without_deduction', 'art92_with_deduction', 'art94_suspension', 'out_of_scope']).nullable().optional(),
         vatExemptionNote: z.string().nullable().optional(),
