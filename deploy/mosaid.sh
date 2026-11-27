@@ -12,6 +12,9 @@
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
 #   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
+#   deploy/mosaid.sh notice-reader [--status|--dry-run]  the shared notice reader of the tender agent (0696; needs
+#                                 DATABASE_NOTICE_READER_URL + NOTICE_READER_ANTHROPIC_KEY); runs with ONLY those two
+#                                 variables (env -i): the reader never holds the admin / API URL or the companies' key
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
 #   deploy/mosaid.sh clone-company <source uuid> "<new name>" / delete-test-company <test uuid>
@@ -139,6 +142,9 @@ case "$cmd" in
   purge-drive) with_beat purge_drive "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
   purge-demo-requests) with_beat purge_demo_requests "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
   import-notices) with_beat import_notices "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
+  notice-reader)
+    # a clean environment: only the reader's own login URL and its own provider key reach the process
+    "${COMPOSE[@]}" run --rm -T -w /srv/api ops sh -c 'exec env -i PATH="$PATH" HOME=/tmp TZ=Africa/Casablanca DATABASE_NOTICE_READER_URL="$DATABASE_NOTICE_READER_URL" NOTICE_READER_ANTHROPIC_KEY="$NOTICE_READER_ANTHROPIC_KEY" node_modules/.bin/tsx src/cli/notice-reader.ts "$@"' notice-reader "$@" ;;
   health-beat)
     # / of this server, and the folder of the backups volume (named volume <project>_backups).
     min="${HEALTH_MIN_FREE_PCT:-10}"

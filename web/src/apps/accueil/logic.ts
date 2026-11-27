@@ -71,6 +71,10 @@ export interface Pick {
   score: number;
   daysLeft: number | null;
   chip: TenderRow['deadlineChip'];
+  /** Tender agent V1 (only while the company's switch is on): lifted by an AI trade; when the portal page was read / re-read. */
+  ia?: boolean;
+  readAtLocal?: string;
+  rereadAtLocal?: string | null;
 }
 
 export interface Deadline {
@@ -338,7 +342,16 @@ export function recoTile(d: RecoDigest, to: string | null): Tile {
         ? [{ key: 'cautionsBlocked' as const, centimes: c.blockedCentimes }]
         : []),
   ];
-  const picks = d.picks.slice(0, 3).map((p) => ({ id: p.noticeId, object: cutObject(p.object), score: p.score, daysLeft: p.daysLeft, chip: p.deadlineChip }));
+  const picks = d.picks.slice(0, 3).map((p) => ({
+    id: p.noticeId,
+    object: cutObject(p.object),
+    score: p.score,
+    daysLeft: p.daysLeft,
+    chip: p.deadlineChip,
+    // tender agent V1: present only while the switch is on (the tile is unchanged otherwise)
+    ...(p.ia !== undefined ? { ia: p.ia } : {}),
+    ...(p.readAtLocal !== undefined ? { readAtLocal: p.readAtLocal, rereadAtLocal: p.rereadAtLocal ?? null } : {}),
+  }));
   return { id: 'reco', big: { kind: 'count', n: d.picks.length + d.morePicks }, lines, picks, to };
 }
 

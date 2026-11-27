@@ -321,6 +321,11 @@ function RecoCard({ row, selected, canManage, onOpen, onHide }: { row: RecoRow; 
       <div className="o-mp-reco__card-top">
         <MatchBadge reco={r} />
         {r.isNew && <span className="o-mp-reco__new">{label(rk('isNew'))}</span>}
+        {r.aiRead?.ia && (
+          <span className="o-mp-reco__ia" title={label(rk('iaChipTitle'))}>
+            {label(rk('iaChip'))}
+          </span>
+        )}
         <DeadlineChip daysLeft={row.daysLeft} chip={row.deadlineChip} local={row.submissionDeadlineLocal} />
       </div>
       <button type="button" className="o-mp-reco__card-open" aria-label={mt('reco.buttons.open', { ref })} onClick={onOpen}>
@@ -816,6 +821,12 @@ export function RecoPage() {
             <button type="button" className="o-mp-reco__chip-btn" aria-pressed={s.dueWeek} title={label(rk('filters.semaineTitle'))} onClick={() => toggle({ dueWeek: !s.dueWeek })}>
               {label(rk('filters.semaine'))}
             </button>
+            {/* tender agent V1: only while the company's switch is on (the rows then carry aiRead) */}
+            {(s.aiOnly || rows.some((x) => x.reco.aiRead !== undefined)) && (
+              <button type="button" className="o-mp-reco__chip-btn" aria-pressed={s.aiOnly} onClick={() => toggle({ aiOnly: !s.aiOnly })}>
+                {label(rk('filters.ia'))}
+              </button>
+            )}
           </div>
           <label className="o-mp-reco__sort" htmlFor={sortId}>
             <span className="o-mp-muted">{label(rk('sort.label'))}</span>

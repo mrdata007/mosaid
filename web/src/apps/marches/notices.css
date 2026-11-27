@@ -166,3 +166,65 @@
 [data-customer] .o-mp-notice-card .o-mp-card__title::after { content: ""; position: absolute; inset: 0; }
 [data-customer] .o-mp-notice-card :is(button, a:not(.o-mp-card__title)) { position: relative; z-index: 1; }
 [data-customer] .o-mp-notices__amount input { border-block-end: 1px solid var(--o-color-border-strong); }
+
+/* Tender agent V1: "Ce que l'IA a lu" (big, short lines; the notice's own words in grey, bidi-isolated) */
+.o-mp-ai {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+}
+.o-mp-ai__title {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+.o-mp-ai__items {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.o-mp-ai__item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.o-mp-ai__icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--o-mp-green-bg);
+}
+.o-mp-ai__icon[data-kind='req'] {
+  background: var(--o-mp-orange-bg);
+}
+.o-mp-ai__body {
+  min-width: 0;
+}
+.o-mp-ai__sentence {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.o-mp-ai__source,
+.o-mp-ai__reported {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.o-mp-ai__span {
+  color: var(--o-color-muted);
+  overflow-wrap: anywhere;
+}
+.o-mp-ai__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.o-mp-ai__state--ecarte {
+  color: var(--o-mp-orange);
+}

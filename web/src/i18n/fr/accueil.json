@@ -92,7 +92,11 @@
     "picks_other": "avis recommandés cette semaine",
     "alertsNew_one": "{{count}} nouvel avis dans vos alertes",
     "alertsNew_other": "{{count}} nouveaux avis dans vos alertes",
-    "bankMissing": "Solde bancaire à renseigner"
+    "bankMissing": "Solde bancaire à renseigner",
+    "iaChip": "IA",
+    "iaChipTitle": "Métier lu par l'IA — à vérifier",
+    "readAt": "lu le {{at}}",
+    "rereadAt": "relu le {{at}}"
   },
   "upcoming": "Activités à venir",
   "nothingUpcoming": "Aucune activité prévue.",

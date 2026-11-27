@@ -218,3 +218,18 @@ a.o-accueil__tile:focus-visible {
   align-items: center;
   white-space: normal;
 }
+
+/* Tender agent V1 (switch on only): the "IA" chip and "lu le …" on a pick */
+.o-accueil__ia {
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid currentcolor;
+  font-size: 11px;
+  font-weight: 700;
+}
+.o-accueil__read {
+  display: block;
+  font-size: 12px;
+  opacity: 0.75;
+}

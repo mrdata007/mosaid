@@ -18,6 +18,9 @@
 -- app_mailer            : the NOLOGIN role of 0202 (the automatic e-mails job: EXECUTE on the 0203 /
 --                         0204 mail functions, no privilege on any table). Its login erp_mailer is made
 --                         by hand with deploy/mailer-login.sql when Ali switches the e-mails on.
+-- app_notice_reader     : the NOLOGIN role of 0696 (the shared notice reader of the tender agent: EXECUTE on the
+--                         notice_reader.* functions only). Its login erp_notice_reader is made by
+--                         deploy/notice-reader-login.sql, run below only when -v notice_reader_password=... is given.
 -- app_staff             : the NOLOGIN role of 0205 (the admin dashboard: EXECUTE on the staff.*
 --                         functions, no privilege on any table). Its login erp_admin (NOINHERIT,
 --                         member of app_staff only) is made by hand with deploy/admin-login.sql
@@ -32,6 +35,11 @@ CREATE ROLE erp_api LOGIN NOINHERIT NOBYPASSRLS PASSWORD :'api_password';
 \ir roles.sql
 
 GRANT app_user, app_auth TO erp_api;
+
+-- 0696: the shared notice reader's login, only when its password is given (else later, by hand).
+\if :{?notice_reader_password}
+\ir notice-reader-login.sql
+\endif
 
 -- 0064 creates auth.file_key_probe() with `SET app.key_probe = 'on'`. Since PostgreSQL 15 a
 -- non-superuser may attach a custom (placeholder) setting to a function only with SET privilege on

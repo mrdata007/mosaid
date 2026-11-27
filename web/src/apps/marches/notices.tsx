@@ -33,6 +33,7 @@ import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, NOTHING_WRITTEN, refusalOf, tenderCode, withTenderEvent } from './events';
 import { buyerText, localText } from './logic';
+import { NoticeAiBlock } from './notice-ai';
 import { NoticeRecoTab } from './reco';
 import { DeadlineChip, mk, mt, Row } from './ui';
 
@@ -631,6 +632,11 @@ export function NoticeSheet({ rec: n }: { rec: Notice }) {
       <p className="o-mp-muted o-mp-notice__read" dir="auto">
         {mt('notices.readAt', { at: localText(n.readAtLocal) || n.readAtLocal })}
       </p>
+      {/* Ali 2026-11-27: a followed notice is read again at J-7 / J-2; until then the person checks the portal */}
+      <p className="o-mp-muted o-mp-notice__reread" dir="auto">
+        {n.rereadAtLocal ? mt('notices.reread', { at: localText(n.rereadAtLocal) || n.rereadAtLocal }) : mt('notices.checkPortal')}
+      </p>
+      <NoticeAiBlock noticeId={n.id} />
       <dl className="o-mp-notice__fields">
         {SHEET_FIELDS.map((field) => (
           <div key={field} className="o-mp-notice__field" data-field={field}>

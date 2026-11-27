@@ -17,7 +17,7 @@ dependencies = [
 test = ["pytest>=8,<10", "hypothesis>=6.100,<7"]
 
 [tool.setuptools]
-py-modules = ["app", "adapters", "publication"]
+py-modules = ["app", "adapters", "publication", "timecheck"]
 packages = ["procurement", "erp_core", "documents", "fiscal"]
 
 [tool.pytest.ini_options]

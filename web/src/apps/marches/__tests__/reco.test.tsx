@@ -163,10 +163,10 @@ describe('reasons -> French sentences (pure)', () => {
   it('the feed state lives in the address (defaults left out) and becomes the list input', () => {
     const a = alertFixtureId(1);
     const s = feedOf(new URLSearchParams(`scope=suivis&sort=date_limite&nat=services,travaux,nope&new=1&week=1&alert=${a}&n=bad`));
-    expect(s).toEqual({ scope: 'suivis', sort: 'date_limite', natures: ['travaux', 'services'], newOnly: true, dueWeek: true, alertId: a, noticeId: null });
+    expect(s).toEqual({ scope: 'suivis', sort: 'date_limite', natures: ['travaux', 'services'], newOnly: true, dueWeek: true, alertId: a, aiOnly: false, noticeId: null });
     expect(feedParams(s).toString()).toBe(`scope=suivis&sort=date_limite&nat=travaux%2Cservices&new=1&week=1&alert=${a}`);
     expect(feedParams(feedOf(new URLSearchParams('scope=nope'))).toString()).toBe('');
-    expect(listInput(s, 0, 50)).toEqual({ scope: 'suivis', sort: 'date_limite', natures: ['travaux', 'services'], newOnly: true, dueWeek: true, alertId: a, offset: 0, limit: 50 });
+    expect(listInput(s, 0, 50)).toEqual({ scope: 'suivis', sort: 'date_limite', natures: ['travaux', 'services'], newOnly: true, dueWeek: true, alertId: a, aiOnly: false, offset: 0, limit: 50 });
   });
 
   it('the page (?p=) survives opening a card or Retour; a new tab, sort, filter or alert goes back to page 1', () => {
@@ -193,7 +193,7 @@ describe('reasons -> French sentences (pure)', () => {
   });
 
   it('profile draft -> the whole profile to save (retours importance too); errors said; region words', () => {
-    const empty = draftOf({ profile: null, terms: [], suggestions: { natures: ['travaux'], estimateMinCentimes: 50_000_000, estimateMaxCentimes: null }, complete: false, completenessPct: 0, nextStep: 'natures', canManage: true });
+    const empty = draftOf({ profile: null, terms: [], suggestions: { natures: ['travaux'], estimateMinCentimes: 50_000_000, estimateMaxCentimes: null }, complete: false, completenessPct: 0, nextStep: 'natures', canManage: true, trades: [] });
     expect(empty.natures).toEqual(['travaux']);
     expect(empty.weights).toEqual(DEFAULT_WEIGHTS);
     expect(empty.weights.retours).toBe(1);
@@ -291,7 +291,7 @@ describe('test report 2026-11-21 §5: card words and buyer names (pure)', () => 
     // every support × cap of the contract has words (no raw key, no empty placeholder)
     // (a Record over the contract's types: a new support or tier value fails the typecheck until listed here)
     type MotsData = Extract<Reason, { code: 'mots' }>['data'];
-    const SUPPORTS: Record<NonNullable<MotsData['support']>, true> = { domaines_portail: true, plusieurs_mots: true, expression: true, seul_mot: true, contexte: true };
+    const SUPPORTS: Record<NonNullable<MotsData['support']>, true> = { domaines_portail: true, plusieurs_mots: true, expression: true, seul_mot: true, contexte: true, ia_metier: true };
     const CAPS: Record<NonNullable<MotsData['capsTier']>, true> = { a_etudier: true, faible: true };
     for (const support of [...(Object.keys(SUPPORTS) as MotsData['support'][]), null])
       for (const capsTier of [...(Object.keys(CAPS) as MotsData['capsTier'][]), null])
