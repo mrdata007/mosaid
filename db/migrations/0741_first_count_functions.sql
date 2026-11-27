@@ -19,18 +19,25 @@
 --       (5000 at most: too_many; none: empty_document), lines as for chosen items. stock_counts.area keeps it.
 --       Same event + same content -> the same sheet (the content hash of a start without an area is 0591's,
 --       so a replay across this migration still answers). Every first-count line gets the import cost
---       (stock_count_line_costs, source 'import'); a first-count line without one is cost_flagged.
+--       (stock_count_line_costs, source 'import'); a first-count line without one is cost_flagged. A 'ttc'
+--       company: EVERY first-count line is flagged (the Odoo cost is HT: a costs.view user must check it).
+--       Area search and reference prefix compare folded text (app.search_fold 0721, items.search_name /
+--       search_code 0722): "chene" finds "Chêne".
 --       app.stock_count_start_once (0591) is restated to call it with no area.
 --   app.stock_count_save_lines (0591 body) + key unit_cost_centimes (0 .. 10^12 centimes, first-count lines
 --       only: else invalid_event; costs.view: else forbidden_role; NULL: invalid_amount): the cost becomes
 --       'typed', the line is no longer flagged. A first-count line counted by someone without costs.view
---       is cost_flagged (they never saw the cost); counted by a costs.view user it is flagged only while
---       it has no cost at all. A line found during the count gets the import cost as at the start.
+--       is cost_flagged (they never saw the cost) unless a costs.view user already typed its cost; counted
+--       by a costs.view user it is flagged only while it has no cost at all (or only an import cost on a
+--       'ttc' company). A line found during the count gets the import cost as at the start. Counted qty x
+--       cost over 10^15 centimes -> first_count_value_too_large (also checked at the post).
 --   app.stock_count_post_once (0591 body) + first-count lines: under the item_costs locks (no other
 --       movement can land for those items), a counted first-count line posts an 'opening' of the counted
 --       quantity at unit cost x quantity (rounded half away from zero; no cost = 0), VAT 0, source
 --       'stock_count_line'; counted 0 posts nothing. Such a line needs no reason (it is a count: reason
 --       'count' is stored). Every other counted line: 0591's adjustment. Uncounted lines: untouched.
+--       FLAGGED LINES: counted first-count lines still cost_flagged can be validated only by a costs.view user
+--       (else first_count_costs_unchecked, nothing posted): someone who saw the costs answers for them.
 --       COST BASIS: the opening's total is passed with VAT 0, so app._post_stock_movement stores the same
 --       value for an 'ht' and a 'ttc' company (ht: total - 0; ttc: total). The line's unit cost is read as
 --       the company's own basis. The import cost is HT: an 'ht' company (the pilot) gets the right figure;
@@ -105,7 +112,7 @@ CREATE FUNCTION app._count_area_items(p_company uuid, p_area jsonb) RETURNS TABL
   SET search_path = app, public, pg_temp
   AS $$
     SELECT x.id, x.cat
-      FROM (SELECT i.id, i.code, i.name, coalesce(i.category, ir.cat) AS cat
+      FROM (SELECT i.id, i.search_code, i.search_name, coalesce(i.category, ir.cat) AS cat
               FROM public.items i
               LEFT JOIN (SELECT DISTINCT ON (r.target_id) r.target_id, nullif(btrim(r.data ->> 'category'), '') AS cat
                            FROM public.import_refs r
@@ -114,10 +121,9 @@ CREATE FUNCTION app._count_area_items(p_company uuid, p_area jsonb) RETURNS TABL
              WHERE i.company_id = p_company AND i.active AND i.item_type IS DISTINCT FROM 'service') x
      WHERE (p_area ->> 'category' IS NULL OR x.cat = p_area ->> 'category')
        AND (p_area ->> 'codePrefix' IS NULL
-            OR left(lower(x.code), length(p_area ->> 'codePrefix')) = lower(p_area ->> 'codePrefix'))
+            OR left(x.search_code, length(app.search_fold(p_area ->> 'codePrefix'))) = app.search_fold(p_area ->> 'codePrefix'))
        AND (p_area ->> 'search' IS NULL
-            OR strpos(lower(x.name), lower(p_area ->> 'search')) > 0
-            OR strpos(lower(x.code), lower(p_area ->> 'search')) > 0)
+            OR (x.search_name || ' ' || x.search_code) LIKE ALL (app.search_patterns(p_area ->> 'search')))
   $$;
 
 -- The import cost of every first-count line of a sheet that has none yet; a first-count line without any cost
@@ -132,22 +138,69 @@ CREATE FUNCTION app._stock_count_prefill_costs(p_company uuid, p_count_id uuid, 
     SELECT p_company, p_count_id, l.id, coalesce(cc.cost_centimes, ir.cost), 'import'
       FROM public.stock_count_lines l
       LEFT JOIN public.item_catalog_costs cc ON cc.company_id = p_company AND cc.item_id = l.item_id
-      LEFT JOIN (SELECT DISTINCT ON (r.target_id) r.target_id, round((r.data ->> 'cost_centimes')::numeric)::bigint AS cost
-                   FROM public.import_refs r
-                  WHERE r.company_id = p_company AND r.entity = 'product'
-                    AND jsonb_typeof(r.data -> 'cost_centimes') = 'number'
-                    AND (r.data ->> 'cost_centimes')::numeric BETWEEN 0 AND 1000000000000
-                  ORDER BY r.target_id, r.imported_at DESC, r.id) ir ON ir.target_id = l.item_id
+      -- one index probe per line (import_refs_target_idx): the plan never depends on fresh, unanalysed lines
+      LEFT JOIN LATERAL (SELECT round((r.data ->> 'cost_centimes')::numeric)::bigint AS cost
+                           FROM public.import_refs r
+                          WHERE r.company_id = p_company AND r.entity = 'product' AND r.target_id = l.item_id
+                            AND jsonb_typeof(r.data -> 'cost_centimes') = 'number'
+                            AND (r.data ->> 'cost_centimes')::numeric BETWEEN 0 AND 1000000000000
+                          ORDER BY r.imported_at DESC, r.id
+                          LIMIT 1) ir ON true
      WHERE l.company_id = p_company AND l.count_id = p_count_id AND (p_line IS NULL OR l.id = p_line)
        AND coalesce(cc.cost_centimes, ir.cost) IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = p_company AND m.item_id = l.item_id)
        AND NOT EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = p_company AND k.line_id = l.id)
     ON CONFLICT DO NOTHING;
+    -- No cost, or (a 'ttc' company) only the HT import cost: to be checked by a costs.view user.
     UPDATE public.stock_count_lines l SET cost_flagged = true
      WHERE l.company_id = p_company AND l.count_id = p_count_id AND (p_line IS NULL OR l.id = p_line)
        AND NOT l.cost_flagged
        AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = p_company AND m.item_id = l.item_id)
-       AND NOT EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = p_company AND k.line_id = l.id);
+       AND (NOT EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = p_company AND k.line_id = l.id)
+            OR (SELECT c.cost_basis FROM public.companies c WHERE c.id = p_company) = 'ttc');
+  END
+  $$;
+
+-- 0591's app._lock_stock_rows_nowait restated set-based for big sheets (5000 lines): the missing rows are created
+-- in one statement each, and the level rows are found by a join on (item, batch) instead of an EXISTS over every
+-- pair for every level row of the place. Same rows, same lock order ((item), then (item, batch NULLS FIRST)), same
+-- NOWAIT and retry; used by the count post and the supplier return post (0592).
+CREATE OR REPLACE FUNCTION app._lock_stock_rows_nowait(p_company uuid, p_location uuid, p_items uuid[], p_batches uuid[]) RETURNS void
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_try integer := 0;
+    v_none constant uuid := '00000000-0000-0000-0000-000000000000';
+  BEGIN
+    IF cardinality(p_items) IS DISTINCT FROM cardinality(p_batches) THEN
+      RAISE EXCEPTION 'invalid_movement';
+    END IF;
+    INSERT INTO public.item_costs (company_id, item_id)
+    SELECT DISTINCT p_company, k.item FROM unnest(p_items) k(item) ORDER BY 2
+    ON CONFLICT (item_id) DO NOTHING;
+    INSERT INTO public.stock_levels (company_id, item_id, location_id, batch_id)
+    SELECT DISTINCT p_company, k.item, p_location, k.batch FROM unnest(p_items, p_batches) k(item, batch) ORDER BY 2, 4 NULLS FIRST
+    ON CONFLICT ON CONSTRAINT stock_levels_key DO NOTHING;
+    LOOP
+      BEGIN
+        PERFORM 1 FROM public.item_costs ic
+         WHERE ic.company_id = p_company AND ic.item_id IN (SELECT k.item FROM unnest(p_items) k(item))
+         ORDER BY ic.item_id FOR UPDATE NOWAIT;
+        PERFORM 1 FROM public.stock_levels l
+          JOIN (SELECT DISTINCT k.item, coalesce(k.batch, v_none) AS batch FROM unnest(p_items, p_batches) k(item, batch)) k
+            ON k.item = l.item_id AND k.batch = coalesce(l.batch_id, v_none)
+         WHERE l.company_id = p_company AND l.location_id = p_location
+         ORDER BY l.item_id, l.batch_id NULLS FIRST FOR UPDATE OF l NOWAIT;
+        RETURN;
+      EXCEPTION WHEN lock_not_available THEN
+        v_try := v_try + 1;
+        IF v_try >= 100 THEN
+          RAISE;
+        END IF;
+        PERFORM pg_sleep(least(0.005 * v_try, 0.1));
+      END;
+    END LOOP;
   END
   $$;
 
@@ -222,7 +275,7 @@ CREATE FUNCTION app.stock_count_start_area_once(p_event uuid, p_location_id uuid
       IF cardinality(v_items) > 5000 THEN
         RAISE EXCEPTION 'too_many';
       END IF;
-      IF (SELECT count(*) FROM public.items i WHERE i.company_id = c AND i.id = ANY (v_items)) <> cardinality(v_items) THEN
+      IF (SELECT count(*) FROM unnest(v_items) u(id) JOIN public.items i ON i.company_id = c AND i.id = u.id) <> cardinality(v_items) THEN
         RAISE EXCEPTION 'not_found';
       END IF;
     END IF;
@@ -243,13 +296,14 @@ CREATE FUNCTION app.stock_count_start_area_once(p_event uuid, p_location_id uuid
     SELECT c, v, l.item_id, l.batch_id, l.qty_base
       FROM public.stock_levels l
      WHERE l.company_id = c AND l.location_id = p_location_id AND l.qty_base > 0
-       AND (v_items IS NULL OR l.item_id = ANY (v_items));
+       AND (v_items IS NULL OR l.item_id IN (SELECT u.id FROM unnest(v_items) u(id)));
     IF v_items IS NOT NULL THEN
       -- A chosen untracked item with nothing there: one line expected 0 (a lot-tracked one gets its lots as found).
       INSERT INTO public.stock_count_lines (company_id, count_id, item_id, batch_id, expected_qty_base)
       SELECT c, v, i.id, NULL, 0
-        FROM public.items i
-       WHERE i.company_id = c AND i.id = ANY (v_items) AND NOT i.tracks_batches
+        FROM unnest(v_items) u(id)
+        JOIN public.items i ON i.company_id = c AND i.id = u.id
+       WHERE NOT i.tracks_batches
          AND NOT EXISTS (SELECT 1 FROM public.stock_count_lines x WHERE x.count_id = v AND x.item_id = i.id);
     END IF;
     PERFORM app._stock_count_prefill_costs(c, v, NULL);
@@ -291,10 +345,12 @@ CREATE OR REPLACE FUNCTION app.stock_count_save_lines(p_count_id uuid, p_lines j
     v_cost bigint;
     v_first boolean;
     v_new boolean;
+    v_basis app.cost_basis;
   BEGIN
     PERFORM app.require_permission('stock.post');
     c := app.current_company_id();
     v_costs := app.has_permission('costs.view');
+    SELECT x.cost_basis INTO v_basis FROM public.companies x WHERE x.id = c;
     s := app._stock_count_lock(p_count_id);
     IF s.status <> 'draft' THEN
       RAISE EXCEPTION 'already_decided';
@@ -402,13 +458,23 @@ CREATE OR REPLACE FUNCTION app.stock_count_save_lines(p_count_id uuid, p_lines j
         reason = CASE WHEN e ? 'reason' THEN v_reason ELSE x.reason END,
         note = CASE WHEN e ? 'note' THEN v_note ELSE x.note END,
         -- A first-count line: flagged when its cost was never seen by a costs.view user, or when it has none.
+        -- A typed cost (a costs.view user saw and set it) is never flagged again; an import cost is checked
+        -- by whoever counts with costs.view, except on a 'ttc' company (HT figure: typed only).
         cost_flagged = CASE
           WHEN NOT v_first THEN false
           WHEN e ? 'unit_cost_centimes' THEN false
+          WHEN EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = c AND k.line_id = x.id AND k.source = 'typed') THEN false
           WHEN e ? 'counted_qty_base' AND NOT v_costs THEN true
           WHEN e ? 'counted_qty_base' THEN NOT EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = c AND k.line_id = x.id)
+                                           OR v_basis = 'ttc'
           ELSE x.cost_flagged END
        WHERE x.id = ln.id;
+      -- N6: counted quantity x unit cost must stay a storable amount.
+      IF v_first AND EXISTS (SELECT 1 FROM public.stock_count_lines x
+                               JOIN public.stock_count_line_costs k ON k.company_id = x.company_id AND k.line_id = x.id
+                              WHERE x.id = ln.id AND x.counted_qty_base * k.unit_cost_centimes > 1000000000000000) THEN
+        RAISE EXCEPTION 'first_count_value_too_large';
+      END IF;
     END LOOP;
   END
   $$;
@@ -428,7 +494,7 @@ CREATE OR REPLACE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uu
     s public.stock_counts;
     ln public.stock_count_lines;
     v_stale uuid[];
-    v_first uuid[];
+    v_first jsonb;
     v_year integer;
     v_number integer;
     v_level numeric;
@@ -458,6 +524,21 @@ CREATE OR REPLACE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uu
                   AND (x.reason IS NULL OR (x.reason = 'other' AND x.note IS NULL))
                   AND EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = c AND m.item_id = x.item_id)) THEN
       RAISE EXCEPTION 'invalid_input';
+    END IF;
+
+    -- S1: costs still to check on counted first-count lines: only someone who may see costs validates them.
+    IF NOT app.has_permission('costs.view')
+       AND EXISTS (SELECT 1 FROM public.stock_count_lines x
+                    WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL AND x.cost_flagged
+                      AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = c AND m.item_id = x.item_id)) THEN
+      RAISE EXCEPTION 'first_count_costs_unchecked';
+    END IF;
+    -- N6: an opening value that cannot be stored is refused before anything moves.
+    IF EXISTS (SELECT 1 FROM public.stock_count_lines x
+                 JOIN public.stock_count_line_costs k ON k.company_id = x.company_id AND k.line_id = x.id
+                WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
+                  AND (x.counted_qty_base - x.expected_qty_base) * k.unit_cost_centimes > 1000000000000000) THEN
+      RAISE EXCEPTION 'first_count_value_too_large';
     END IF;
 
     -- The stock moved since the start (unlocked read): nothing posted, the lines are flagged.
@@ -491,16 +572,17 @@ CREATE OR REPLACE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uu
     END LOOP;
     -- Under the item_costs locks no movement can land for these items: the first-count set is final. Read once,
     -- before the first opening, so every lot line of a first-count item opens (not only the first one).
-    v_first := ARRAY(SELECT DISTINCT x.item_id FROM public.stock_count_lines x
-                      WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
-                        AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = c AND m.item_id = x.item_id));
+    SELECT coalesce(jsonb_object_agg(f.item_id::text, true), '{}'::jsonb) INTO v_first
+      FROM (SELECT DISTINCT x.item_id FROM public.stock_count_lines x
+             WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = c AND m.item_id = x.item_id)) f;
     FOR ln IN SELECT * FROM public.stock_count_lines x
                WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
                ORDER BY x.item_id, x.batch_id NULLS FIRST LOOP
       v_diff := (ln.counted_qty_base - ln.expected_qty_base)::numeric(14,3);
       v_move := NULL;
       v_reason := ln.reason;
-      IF ln.item_id = ANY (v_first) THEN
+      IF v_first ? ln.item_id::text THEN
         v_reason := coalesce(ln.reason, 'count');
         IF v_diff > 0 THEN
           SELECT k.unit_cost_centimes INTO v_cost FROM public.stock_count_line_costs k WHERE k.company_id = c AND k.line_id = ln.id;
@@ -534,12 +616,15 @@ CREATE OR REPLACE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uu
 -- check the right, the company and the location. Values with p_value (stock_value.view), costs with p_costs.
 CREATE FUNCTION app._stock_count_line_rows(p_company uuid, p_count_id uuid, p_status text, p_value boolean, p_costs boolean)
   RETURNS TABLE (id uuid, pos bigint, item_id uuid, item_code text, item_name text, batch_number text,
-                 counted boolean, differs boolean, first_count boolean, flagged boolean, missing_reason boolean, j jsonb)
+                 counted boolean, differs boolean, first_count boolean, flagged boolean, missing_reason boolean,
+                 no_cost boolean, search_text text, j jsonb)
   LANGUAGE sql STABLE
   SET search_path = app, public, pg_temp
   AS $$
     SELECT y.id, y.pos, y.item_id, y.code, y.name, y.batch_number, y.counted, y.differs, y.first_count, y.flagged,
            y.counted AND y.differs AND NOT y.first_count AND (y.reason IS NULL OR (y.reason = 'other' AND y.note IS NULL)),
+           y.first_count AND y.unit_cost IS NULL,
+           y.search_name || ' ' || y.search_code || ' ' || app.search_fold(coalesce(y.batch_number, '')),
            jsonb_build_object(
              'id', y.id, 'itemId', y.item_id, 'itemCode', y.code, 'itemName', y.name, 'unitCode', y.unit_code,
              'tracksBatches', y.tracks_batches,
@@ -554,7 +639,7 @@ CREATE FUNCTION app._stock_count_line_rows(p_company uuid, p_count_id uuid, p_st
              'firstCount', y.first_count,
              'unitCostCentimes', CASE WHEN p_costs AND y.first_count THEN y.unit_cost END,
              'costFlagged', y.first_count AND y.flagged)
-      FROM (SELECT l.id, l.item_id, i.code, i.name, u.code AS unit_code, i.tracks_batches, l.batch_id, b.batch_number, b.expiry_date,
+      FROM (SELECT l.id, l.item_id, i.code, i.name, i.search_code, i.search_name, u.code AS unit_code, i.tracks_batches, l.batch_id, b.batch_number, b.expiry_date,
                    l.expected_qty_base, l.counted_qty_base, l.reason, l.note, l.added, l.stale, l.movement_id, l.cost_flagged AS flagged,
                    m.value_centimes, k.unit_cost_centimes AS unit_cost,
                    l.counted_qty_base IS NOT NULL AS counted,
@@ -598,7 +683,10 @@ CREATE FUNCTION app.stock_count_sheet(p_count_id uuid, p_with_lines boolean) RET
              'left', count(*) FILTER (WHERE NOT r.counted)::int,
              'missingReason', count(*) FILTER (WHERE r.missing_reason)::int,
              'firstCount', count(*) FILTER (WHERE r.first_count)::int,
-             'flagged', count(*) FILTER (WHERE r.first_count AND r.flagged)::int),
+             'flagged', count(*) FILTER (WHERE r.first_count AND r.flagged)::int,
+             -- counted lines the validation looks at: still to check (S1), and opened at 0 DH (no cost at all)
+             'flaggedCounted', count(*) FILTER (WHERE r.counted AND r.first_count AND r.flagged)::int,
+             'zeroCostCounted', count(*) FILTER (WHERE r.counted AND r.no_cost)::int),
            CASE WHEN coalesce(p_with_lines, true) THEN coalesce(jsonb_agg(r.j ORDER BY r.pos), '[]'::jsonb) ELSE '[]'::jsonb END
       INTO v_summary, v_lines
       FROM app._stock_count_line_rows(c, s.id, s.status, v_value, v_costs) r;
@@ -607,6 +695,7 @@ CREATE FUNCTION app.stock_count_sheet(p_count_id uuid, p_with_lines boolean) RET
                'id', s.id, 'number', s.number, 'year', s.year, 'displayNumber', app._sc_display_number(s.year, s.number),
                'status', s.status, 'locationId', s.location_id, 'locationName', lo.name, 'scope', s.scope, 'note', s.note,
                'area', s.area,
+               'costBasis', (SELECT co.cost_basis::text FROM public.companies co WHERE co.id = s.company_id),
                'startedAt', s.started_at, 'startedByName', (SELECT u.display_name FROM public.users u WHERE u.id = s.started_by),
                'postedAt', s.posted_at, 'postedByName', (SELECT u.display_name FROM public.users u WHERE u.id = s.posted_by),
                'cancelledAt', s.cancelled_at,
@@ -632,7 +721,7 @@ CREATE FUNCTION app.stock_count_lines_page(p_count_id uuid, p_search text, p_fil
   DECLARE
     c uuid;
     s public.stock_counts;
-    v_search text := lower(nullif(btrim(coalesce(p_search, '')), ''));
+    v_search text := nullif(btrim(coalesce(p_search, '')), '');
     v_filter text := coalesce(p_filter, 'all');
   BEGIN
     PERFORM app.require_permission('stock.view_movements');
@@ -655,11 +744,9 @@ CREATE FUNCTION app.stock_count_lines_page(p_count_id uuid, p_search text, p_fil
                 OR (v_filter = 'differences' AND r.differs)
                 OR (v_filter = 'flagged' AND r.first_count AND r.flagged))
            AND (v_search IS NULL
-                OR strpos(lower(r.item_name), v_search) > 0
-                OR strpos(lower(r.item_code), v_search) > 0
-                OR strpos(lower(coalesce(r.batch_number, '')), v_search) > 0
+                OR r.search_text LIKE ALL (app.search_patterns(v_search))
                 OR EXISTS (SELECT 1 FROM public.item_barcodes bc
-                            WHERE bc.company_id = c AND bc.item_id = r.item_id AND lower(bc.code) = v_search))
+                            WHERE bc.company_id = c AND bc.item_id = r.item_id AND lower(bc.code) = lower(v_search)))
       )
       SELECT jsonb_build_object(
                'total', (SELECT count(*)::int FROM hits),

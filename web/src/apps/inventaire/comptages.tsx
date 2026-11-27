@@ -45,6 +45,7 @@ import { useMediaQuery } from '../../styles/useMediaQuery';
 import { moneyInput, parseMoney, qtyInput, parseQty } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
 import { defineList } from '../../views/list/types';
+import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal, withStockEvent } from './events';
@@ -122,8 +123,24 @@ export function countSummary(lines: readonly Pick<CountLine, 'countedQtyBase' | 
 
 /** The sheet's counters: the server's summary (every line, not one page), else counted from the lines it sent. */
 export function sheetSummary(rec: Pick<CountSheet, 'summary' | 'lines'>) {
-  return rec.summary ?? { ...countSummary(rec.lines), missingReason: linesMissingReason(rec.lines).length, firstCount: 0, flagged: 0 };
+  const s = rec.summary ?? { ...countSummary(rec.lines), missingReason: linesMissingReason(rec.lines).length, firstCount: 0, flagged: 0 };
+  return { ...s, flaggedCounted: s.flaggedCounted ?? 0, zeroCostCounted: s.zeroCostCounted ?? 0 };
 }
+
+/**
+ * What Valider does for this person (0741 review S1): blocked while a counted line misses its reason; blocked for
+ * someone without costs.view while counted lines are still "coût à vérifier" (the server refuses too); a costs.view
+ * user is asked to confirm first when counted lines have no cost at all (they open at 0 DH).
+ */
+export function validateGate(s: { missingReason: number; flaggedCounted: number; zeroCostCounted: number }, costs: boolean): 'reason' | 'costs' | 'confirmZero' | 'go' {
+  if (s.missingReason > 0) return 'reason';
+  if (s.flaggedCounted > 0 && !costs) return 'costs';
+  if (s.zeroCostCounted > 0 && costs) return 'confirmZero';
+  return 'go';
+}
+
+/** The unit cost's label: the company's cost basis ("Coût unitaire HT" / "TTC"). */
+export const costLabelKey = (basis: CountSheet['costBasis']) => k(basis === 'ttc' ? 'sheet.unitCostTtc' : 'sheet.unitCostHt');
 
 /**
  * Counted lines with a difference but no reason, or 'other' without a note (the server refuses them: invalid_input).
@@ -376,7 +393,7 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
             <th data-num>{label(k('sheet.counted'))}</th>
             <th data-num>{label(k('sheet.difference'))}</th>
             <th>{label(k('sheet.reason'))}</th>
-            {costs && summary.firstCount > 0 && <th data-num>{label(k('sheet.unitCost'))}</th>}
+            {costs && summary.firstCount > 0 && <th data-num>{label(costLabelKey(rec.costBasis))}</th>}
             {showValue && <th data-num>{label(k('sheet.value'))}</th>}
             <th />
           </tr>
@@ -433,7 +450,7 @@ export function areaText(a: { category: string | null; codePrefix: string | null
 }
 
 /** 0741: the unit cost of a first-count line (costs.view): pre-filled, saved on blur or Enter. */
-function CostEditor({ line, name, editable, save }: { line: CountLine; name: string; editable: boolean; save: (c: LineChange[]) => Promise<boolean> }) {
+function CostEditor({ line, name, editable, basis, save }: { line: CountLine; name: string; editable: boolean; basis: CountSheet['costBasis']; save: (c: LineChange[]) => Promise<boolean> }) {
   const label = useLabel();
   const saved = line.unitCostCentimes ?? null;
   const [text, setText] = useState(saved === null ? '' : moneyInput(saved));
@@ -461,7 +478,7 @@ function CostEditor({ line, name, editable, save }: { line: CountLine; name: str
         id={`${fid}-cost`}
         className="o-field__input o-count__cost-input"
         inputMode="decimal"
-        aria-label={`${label(k('sheet.unitCost'))} ${name}`}
+        aria-label={`${label(costLabelKey(basis))} ${name}`}
         aria-invalid={bad || undefined}
         placeholder={label(k('first.noCost'))}
         value={text}
@@ -601,7 +618,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
   const diffCell = <span className="o-count__diff" data-sign={diff === null ? undefined : diff > 0 ? 'up' : diff < 0 ? 'down' : 'zero'}>{differenceText(diff)}</span>;
   const value = showValue && line.valueCentimes !== null ? formatMoney(line.valueCentimes) : '';
   const firstTag = first ? <span className="o-count__first">{label(k('first.tag'))}</span> : null;
-  const cost = first && costs ? <CostEditor line={line} name={name} editable={editable} save={save} /> : null;
+  const cost = first && costs ? <CostEditor line={line} name={name} editable={editable} basis={sheet.costBasis} save={save} /> : null;
 
   if (layout === 'card') {
     return (
@@ -619,7 +636,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
         {bad && <span className="o-inv-refusal" role="alert">{label(k('sheet.qtyInvalid'))}</span>}
         {cost && (
           <div className="o-count__card-row">
-            <span className="o-count__muted">{label(k('sheet.unitCost'))}</span>
+            <span className="o-count__muted">{label(costLabelKey(sheet.costBasis))}</span>
             {cost}
           </div>
         )}
@@ -717,11 +734,17 @@ function ValidateCount({ rec, onShowFlagged }: { rec: CountSheet; onShowFlagged:
   const granted = usePermissions();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmZero, setConfirmZero] = useState(false);
   const summary = sheetSummary(rec);
-  const flagged = granted.has('costs.view') ? summary.flagged : 0;
-  async function post() {
+  const costs = granted.has('costs.view');
+  const flagged = costs ? summary.flagged : 0;
+  const gate = validateGate(summary, costs);
+  async function post(confirmed = false) {
     if (busy) return;
-    if (summary.missingReason > 0) return setMessage(label(k('sheet.reasonMissing')));
+    if (gate === 'reason') return setMessage(label(k('sheet.reasonMissing')));
+    if (gate === 'costs') return setMessage(label(k('first.needsCostsCheck')));
+    if (gate === 'confirmZero' && !confirmed) return setConfirmZero(true);
+    setConfirmZero(false);
     setBusy(true);
     setMessage(null);
     try {
@@ -750,10 +773,23 @@ function ValidateCount({ rec, onShowFlagged }: { rec: CountSheet; onShowFlagged:
           <button type="button" className="o-btn o-btn--link" onClick={onShowFlagged}>{label(k('first.showFlagged'))}</button>
         </p>
       )}
+      {gate === 'costs' && !message && <p className="o-count__flag" role="status">{label(k('first.needsCostsCheck'))}</p>}
       {message && <p className="o-inv-refusal" role="alert">{message}</p>}
-      <button type="button" className="o-btn o-btn--primary o-count__validate" disabled={busy} onClick={() => void post()}>
+      <button type="button" className="o-btn o-btn--primary o-count__validate" disabled={busy || gate === 'costs'} onClick={() => void post()}>
         {label(k('sheet.validate'))}
       </button>
+      {confirmZero && (
+        <Dialog
+          title={label(k('first.zeroTitle'))}
+          onClose={() => setConfirmZero(false)}
+          buttons={[
+            { label: label(k('first.zeroConfirm')), primary: true, onClick: () => void post(true) },
+            { label: label(k('first.zeroBack')), onClick: () => setConfirmZero(false) },
+          ]}
+        >
+          <p>{i18n.t('counts.first.zeroBody', { ns: 'inventaire', count: summary.zeroCostCounted })}</p>
+        </Dialog>
+      )}
     </div>
   );
 }

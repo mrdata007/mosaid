@@ -65,6 +65,8 @@ export interface L3Options {
   values?: boolean;
   /** 0741: the caller holds costs.view (unit costs of first-count lines sent, typed costs taken). */
   costs?: boolean;
+  /** 0741: the company's cost basis (a 'ttc' company: every import cost is to be checked). */
+  basis?: 'ht' | 'ttc';
 }
 
 /** A count sheet on the main depot with 30 lines (a phone count), and the L3 ops. */
@@ -86,6 +88,7 @@ export function l3Server(opts: L3Options = {}) {
   // 0741: items with a stock movement (every demo item; an imported one once its first count is posted)
   const moved = new Set<string>(INV_ITEMS.map((i) => i.id as string));
   const costs = new Map<string, number | null>();
+  const typed = new Set<string>();
   const imported = (item: string) => IMPORTED_ITEMS.find((i) => i.id === item);
 
   function line(item: string, expected: number, batch: { id: string; number: string; expiry: string | null } | null = null, added = false): SheetLine {
@@ -95,7 +98,7 @@ export function l3Server(opts: L3Options = {}) {
       id: countLineId(nextLine++), itemId: item, itemCode: it.code, itemName: it.name, unitCode: unitOf(item), tracksBatches: batch !== null,
       batchId: batch?.id ?? null, batchNumber: batch?.number ?? null, expiryDate: batch?.expiry ?? null,
       expectedQtyBase: dec(expected), countedQtyBase: null, differenceQtyBase: null, reason: null, note: null, added, stale: false, movementId: null, valueCentimes: null,
-      firstCount: first, unitCostCentimes: null, costFlagged: first && (imported(item)?.cost ?? null) === null,
+      firstCount: first, unitCostCentimes: null, costFlagged: first && ((imported(item)?.cost ?? null) === null || opts.basis === 'ttc'),
     };
     if (first) costs.set(l.id, imported(item)?.cost ?? null);
     return l;
@@ -109,6 +112,8 @@ export function l3Server(opts: L3Options = {}) {
       total: s.lines.length, counted: c.length, differences: s.lines.filter(differs).length, left: s.lines.length - c.length,
       missingReason: s.lines.filter((l) => differs(l) && !l.firstCount && (l.reason === null || (l.reason === 'other' && !l.note))).length,
       firstCount: s.lines.filter((l) => l.firstCount).length, flagged: s.lines.filter((l) => l.firstCount && l.costFlagged).length,
+      flaggedCounted: c.filter((l) => l.firstCount && l.costFlagged).length,
+      zeroCostCounted: c.filter((l) => l.firstCount && (costs.get(l.id) ?? null) === null).length,
     };
   };
   type Area = NonNullable<OpInput<typeof stockCountsStart>['area']>;
@@ -182,7 +187,7 @@ export function l3Server(opts: L3Options = {}) {
     { op: stockCountsGet, answer: (input) => {
       const i = input as OpInput<typeof stockCountsGet>;
       const s = sheets.get(i.countId);
-      return data(s ? { ...s, summary: summaryOf(s), lines: i.withLines === false ? [] : s.lines.map(sent) } : null);
+      return data(s ? { ...s, summary: summaryOf(s), costBasis: opts.basis ?? 'ht', lines: i.withLines === false ? [] : s.lines.map(sent) } : null);
     } },
     { op: stockCountsLines, answer: (input) => {
       const i = input as OpInput<typeof stockCountsLines>;
@@ -233,10 +238,11 @@ export function l3Server(opts: L3Options = {}) {
             if (!l.firstCount) return fail(400, 'invalid_event');
             costs.set(l.id, c.unitCostCentimes);
             l.costFlagged = false;
+            typed.add(l.id);
           }
           if (c.countedQtyBase !== undefined) {
             l.countedQtyBase = c.countedQtyBase === null ? null : dec(c.countedQtyBase);
-            if (l.firstCount) l.costFlagged = !opts.costs || (costs.get(l.id) ?? null) === null;
+            if (l.firstCount && !typed.has(l.id)) l.costFlagged = !opts.costs || (costs.get(l.id) ?? null) === null || opts.basis === 'ttc';
           }
           if (c.reason !== undefined) l.reason = c.reason;
           if (c.note !== undefined) l.note = c.note;
@@ -274,6 +280,7 @@ export function l3Server(opts: L3Options = {}) {
       const counted = s.lines.filter((l) => l.countedQtyBase !== null);
       if (counted.length === 0) return fail(400, 'empty_document');
       if (counted.some((l) => !l.firstCount && l.countedQtyBase !== l.expectedQtyBase && (l.reason === null || (l.reason === 'other' && !l.note)))) return fail(400, 'invalid_input');
+      if (!opts.costs && counted.some((l) => l.firstCount && l.costFlagged)) return fail(409, 'first_count_costs_unchecked');
       if (staleOnce) {
         staleOnce = false;
         counted[0]!.stale = true;

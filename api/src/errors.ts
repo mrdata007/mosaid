@@ -28,6 +28,7 @@ const CONFLICT: readonly DbCode[] = [
   'basis_locked',
   'budget_frozen',
   'check_required',
+  'first_count_costs_unchecked',
   // 0186: customer on manual credit hold (confirm / deliver)
   'credit_hold',
   'code_taken',

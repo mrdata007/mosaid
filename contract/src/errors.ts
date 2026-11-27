@@ -98,6 +98,10 @@ export const DB_CODES = [
   'batch_required',
   'budget_frozen',
   'check_required',
+  // 0741: counted first-count lines whose cost is still to check need a costs.view validator (409); an opening
+  // value (qty x cost) too large to store (400).
+  'first_count_costs_unchecked',
+  'first_count_value_too_large',
   'code_taken',
   // 0145: "Nouveau devis" on a CRM card without a customer (409)
   'customer_required',

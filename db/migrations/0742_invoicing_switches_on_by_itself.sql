@@ -13,8 +13,10 @@
 --    waiting -> approved, by any route (decide_text_check, decide_text_check_at, the bulk decide), switches
 --    official invoicing on when ALL of:
 --      - the check was requested by an active OWNER of the company (non-owners saving details: nothing);
---      - it is the check of the CURRENT legal revision (the legal row is locked FOR SHARE first, as
---        app.set_invoicing_live does, so a concurrent edit cannot slip between the check and the switch);
+--      - it is the check of the CURRENT legal revision (the legal row is locked FOR SHARE NOWAIT first, as
+--        app.set_invoicing_live locks it, so a concurrent edit cannot slip between the check and the switch;
+--        a save holding that row means a newer revision is coming: no switch, and no wait, so the two never
+--        deadlock: the save locks the legal row then the check, the approval the check then the legal row);
 --      - invoicing is off and the owner did not switch it off himself (invoicing_switched_off_at IS NULL);
 --      - app.company_invoicing_status() says ready, exactly the gate of app.set_invoicing_live: every required
 --        mention rule verified, the legal check approved, no required seller mention missing.
@@ -84,7 +86,14 @@ CREATE FUNCTION app.tg_company_legal_auto_live() RETURNS trigger
                       AND m.active AND r.active AND r.is_owner) THEN
       RETURN NULL;
     END IF;
-    SELECT d.legal_rev INTO v_rev FROM public.company_legal_details d WHERE d.company_id = NEW.company_id FOR SHARE;
+    -- N1: app.set_company_legal_details locks the legal row (FOR UPDATE) and then supersedes the waiting check;
+    -- this approval holds the check and would wait for the legal row: the opposite order. Never wait here: a save
+    -- in progress makes this revision stale anyway, so the approval stands and invoicing stays off.
+    BEGIN
+      SELECT d.legal_rev INTO v_rev FROM public.company_legal_details d WHERE d.company_id = NEW.company_id FOR SHARE NOWAIT;
+    EXCEPTION WHEN lock_not_available THEN
+      RETURN NULL;
+    END;
     IF v_rev IS NULL OR NEW.subject_rev IS DISTINCT FROM v_rev THEN
       RETURN NULL;
     END IF;

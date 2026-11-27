@@ -207,6 +207,77 @@ describe('first count', () => {
   });
 });
 
+describe('review fixes (S1, S2, N2, N3, N6)', () => {
+  const keeperWithCorrect = async () => {
+    // a stock keeper allowed to validate (stock.correct) but not to see costs (test grant)
+    await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code)
+                 SELECT m.company_id, m.role_id, 'stock.correct' FROM memberships m WHERE m.company_id = $1 AND m.user_id = $2
+                 ON CONFLICT DO NOTHING`, [L.co.companyId, L.co.userIds.production]);
+    return L.as('production');
+  };
+
+  it('S1: counted lines still "coût à vérifier" are validated only with costs.view; the summary says how many and how many at 0 DH', async () => {
+    const keeper = await keeperWithCorrect();
+    const kit = await importedItem(L, 'KIT-001', 'Kit chêne', 'Kits', 900);
+    const nocost = await importedItem(L, 'KIT-002', 'Kit sapin', 'Kits', null);
+    const c = await startArea(owner(), L.cat.warehouse, { category: 'Kits' });
+    const ls = (await sheet(owner(), c)).lines;
+    await save(keeper, c, ls.map((l) => ({ line_id: l.id, counted_qty_base: 2 })));
+    expect((await sheet(keeper, c, false)).summary).toMatchObject({ flaggedCounted: 2, zeroCostCounted: 1 });
+    await expect(post(keeper, c)).rejects.toThrow('first_count_costs_unchecked');
+    expect(await movesOf(kit)).toEqual([]);
+    // the owner (costs.view) may validate; the line without a cost opens at 0
+    await post(owner(), c);
+    expect((await movesOf(nocost))[0]).toMatchObject({ type: 'opening', value: '0' });
+    expect((await movesOf(kit))[0]).toMatchObject({ type: 'opening', value: '1800' });
+  });
+
+  it('N3: a cost typed by a costs.view user is not flagged again when someone else counts', async () => {
+    await importedItem(L, 'TAB-001', 'Tablette', 'Tablettes', 700);
+    const c = await startArea(owner(), L.cat.warehouse, { category: 'Tablettes' });
+    const line = (await sheet(owner(), c)).lines[0]!;
+    await save(owner(), c, [{ line_id: line.id, unit_cost_centimes: 750 }]);
+    await save(L.as('production'), c, [{ line_id: line.id, counted_qty_base: 1 }]);
+    expect((await lineOf(c, 'TAB-001')).costFlagged).toBe(false);
+    await cancel(owner(), c);
+  });
+
+  it('S2: a ttc company flags every import-cost line until a cost is typed; the sheet says its basis', async () => {
+    const it2 = await importedItem(T, 'TTC-002', 'Étagère', 'Étagères', 1000);
+    const c = await startArea(T.as('owner'), T.cat.warehouse, { category: 'Étagères' });
+    const s = await sheet(T.as('owner'), c);
+    expect((s as unknown as { costBasis: string }).costBasis).toBe('ttc');
+    const l = s.lines.find((x) => x.itemId === it2)!;
+    expect([l.unitCostCentimes, l.costFlagged]).toEqual([1000, true]);
+    // counted by the owner without typing: still flagged (the import cost is HT)
+    await save(T.as('owner'), c, [{ line_id: l.id, counted_qty_base: 1 }]);
+    expect((await sheet(T.as('owner'), c)).lines.find((x) => x.id === l.id)!.costFlagged).toBe(true);
+    await save(T.as('owner'), c, [{ line_id: l.id, unit_cost_centimes: 1200 }]);
+    expect((await sheet(T.as('owner'), c)).lines.find((x) => x.id === l.id)!.costFlagged).toBe(false);
+    expect((await sheet(owner(), (await startArea(owner(), L.cat.vehicle, { codePrefix: 'QUI' })), false) as unknown as { costBasis: string }).costBasis).toBe('ht');
+    await cancel(T.as('owner'), c);
+    await t.asUser(owner(), (q) => q(`SELECT app.stock_count_cancel(s.id) FROM stock_counts s WHERE s.company_id = $1 AND s.location_id = $2 AND s.status = 'draft'`, [L.co.companyId, L.cat.vehicle]));
+  });
+
+  it('N2: area and line search ignore accents and case ("chene" finds "chêne")', async () => {
+    const m = (area: object) => val<{ matching: number }>(owner(), 'SELECT app.stock_count_area_options($1::jsonb) AS v', [JSON.stringify(area)]);
+    expect((await m({ search: 'CHENE' })).matching).toBeGreaterThanOrEqual(1);
+    expect((await m({ search: 'planche chene' })).matching).toBe(1);
+    const c = await startArea(owner(), L.cat.vehicle, { search: 'chene' });
+    const page = await val<{ total: number; rows: Line[] }>(owner(), 'SELECT app.stock_count_lines_page($1, $2, $3, 0, 50) AS v', [c, 'planche chêne', 'all']);
+    expect(page.rows.map((r) => r.itemCode)).toEqual(['BOIS-001']);
+    await cancel(owner(), c);
+  });
+
+  it('N6: a counted quantity x cost too large to store is refused in plain terms', async () => {
+    await importedItem(L, 'LUX-001', 'Pièce rare', 'Luxe', 1000000000000);
+    const c = await startArea(owner(), L.cat.warehouse, { category: 'Luxe' });
+    const l = (await sheet(owner(), c)).lines[0]!;
+    await expect(save(owner(), c, [{ line_id: l.id, counted_qty_base: 5000 }])).rejects.toThrow('first_count_value_too_large');
+    await cancel(owner(), c);
+  });
+});
+
 describe('reads', () => {
   it('lines page: search (name, code, barcode), filters, paging in the sheet order', async () => {
     const c = await startArea(owner(), L.cat.vehicle, { codePrefix: 'BOIS' });
@@ -232,8 +303,8 @@ describe('reads', () => {
     const p = await val<{ countedItems: number; totalItems: number; valueCentimes: number | null }>(owner(), 'SELECT app.first_count_progress() AS v');
     const total = (await admin<{ n: number }>(`SELECT count(*)::int AS n FROM items WHERE company_id = $1 AND active AND item_type IS DISTINCT FROM 'service'`, [L.co.companyId]))[0]!.n;
     expect(p.totalItems).toBe(total);
-    // plank, beam, screw, hinge, varnish counted on posted sheets.
-    expect(p.countedItems).toBe(5);
+    // plank, beam, screw, hinge, varnish, and the two kits (S1 test) counted on posted sheets.
+    expect(p.countedItems).toBe(7);
     const value = (await admin<{ v: string }>('SELECT coalesce(sum(total_value_centimes), 0)::text AS v FROM item_costs WHERE company_id = $1', [L.co.companyId]))[0]!.v;
     expect(String(p.valueCentimes)).toBe(value);
     const keeper = await val<{ valueCentimes: number | null }>(L.as('production'), 'SELECT app.first_count_progress() AS v');

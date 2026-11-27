@@ -21,7 +21,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS } from '../../registry';
 import { INVENTAIRE } from '../app';
-import { areaOf, areaText, countDraft, linesMissingReason, pageRange, parseCost, sheetSummary, validateCount, type CountLine } from '../comptages';
+import { areaOf, areaText, countDraft, linesMissingReason, pageRange, parseCost, sheetSummary, validateCount, validateGate, type CountLine } from '../comptages';
 import { inventaireServer } from '../fixtures';
 import { l3Server, type L3Options } from '../l3.fixtures';
 
@@ -88,10 +88,19 @@ describe('first count rules', () => {
   it('a first-count line needs no reason; the summary is the server one when sent; page range', () => {
     expect(linesMissingReason([line({ firstCount: true }), line({ firstCount: false })])).toHaveLength(1);
     const summary = { total: 500, counted: 3, differences: 3, left: 497, missingReason: 0, firstCount: 500, flagged: 2 };
-    expect(sheetSummary({ summary, lines: [] })).toBe(summary);
+    expect(sheetSummary({ summary, lines: [] })).toEqual({ ...summary, flaggedCounted: 0, zeroCostCounted: 0 });
     expect(sheetSummary({ lines: [line({})] })).toMatchObject({ total: 1, counted: 1, missingReason: 1 });
     expect(pageRange(40, 10, 50)).toEqual({ from: 41, to: 50, total: 50 });
     expect(pageRange(0, 0, 0)).toEqual({ from: 0, to: 0, total: 0 });
+  });
+
+  it('review S1: who may validate what', () => {
+    const s = { missingReason: 0, flaggedCounted: 0, zeroCostCounted: 0 };
+    expect(validateGate(s, false)).toBe('go');
+    expect(validateGate({ ...s, missingReason: 1, flaggedCounted: 1 }, true)).toBe('reason');
+    expect(validateGate({ ...s, flaggedCounted: 2 }, false)).toBe('costs');
+    expect(validateGate({ ...s, flaggedCounted: 2, zeroCostCounted: 1 }, true)).toBe('confirmZero');
+    expect(validateGate({ ...s, flaggedCounted: 2 }, true)).toBe('go');
   });
 });
 
@@ -110,11 +119,18 @@ describe('first count screens', () => {
     expect(r.calls('stock_counts.lines').length).toBeGreaterThan(0);
     // the keeper (no costs.view): no cost on screen
     expect(screen.queryByRole('textbox', { name: /^Coût unitaire/ })).toBeNull();
+    // S1: the keeper counts, but validating flagged lines needs someone who sees the costs
+    await r.user.type(screen.getByRole('textbox', { name: /^Compté Charnière 1$/ }), '4');
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(1));
+    expect((await screen.findAllByText('Un responsable doit vérifier les coûts avant de valider.')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Valider l’inventaire' })).toBeDisabled();
+    expect(r.calls('stock_counts.post')).toHaveLength(0);
     expect(screen.getAllByText('Premier comptage').length).toBeGreaterThan(0);
   });
 
   it('50 lines: pages of 40 from the server; search asks the server; a first-count line is validated without a reason', async () => {
-    const r = renderAt('/a/inventaire/ajustements');
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
     await startArea(r, async (user) => {
       await user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'e');
       expect(await screen.findByText('50 articles à compter dans cette zone.')).toBeInTheDocument();
@@ -124,6 +140,8 @@ describe('first count screens', () => {
     expect(await screen.findByText('41–50 sur 50')).toBeInTheDocument();
     await r.user.type(screen.getByRole('searchbox', { name: 'Chercher un article ou un code-barres' }), 'Charnière 7');
     await waitFor(() => expect(r.calls('stock_counts.lines').some((c) => (c.input as { search: string | null }).search === 'Charnière 7')).toBe(true));
+    // the cost is labelled with the company's basis
+    expect(await screen.findByRole('textbox', { name: /^Coût unitaire HT Charnière 7$/ })).toHaveValue('3,07');
     const qty = await screen.findByRole('textbox', { name: /^Compté Charnière 7$/ });
     await r.user.type(qty, '12');
     await r.user.tab();
@@ -141,7 +159,7 @@ describe('first count screens', () => {
       expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
     });
     // QUI-020 has no import cost: empty field, flagged, said at the bottom with a link to those lines
-    const cost = await screen.findByRole('textbox', { name: /^Coût unitaire Charnière 20$/ });
+    const cost = await screen.findByRole('textbox', { name: /^Coût unitaire HT Charnière 20$/ });
     expect(cost).toHaveValue('');
     expect(screen.getAllByText('Coût à vérifier').length).toBeGreaterThan(0);
     expect(screen.getByText(/1 ligne : coût à vérifier/)).toBeInTheDocument();
@@ -157,13 +175,40 @@ describe('first count screens', () => {
       await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-001');
       expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
     });
-    const cost = await screen.findByRole('textbox', { name: /^Coût unitaire Charnière 1$/ });
+    const cost = await screen.findByRole('textbox', { name: /^Coût unitaire HT Charnière 1$/ });
     expect(cost).toHaveValue('3,01');
     await r.user.clear(cost);
     await r.user.type(cost, '3,015');
     await r.user.tab();
     expect(await screen.findByText('Montant invalide (2 décimales au plus).')).toBeInTheDocument();
     expect(r.calls('stock_counts.save_lines').filter((c) => JSON.stringify(c.input).includes('unitCostCentimes'))).toHaveLength(0);
+  });
+
+  it('S1: a costs.view user counting a line without any cost is asked to confirm "entrés à 0 DH"', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
+    await startArea(r, async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-02');
+      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+    });
+    await r.user.type(await screen.findByRole('textbox', { name: /^Compté Charnière 20$/ }), '6');
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(1));
+    await r.user.click(screen.getByRole('button', { name: 'Valider l’inventaire' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Articles sans coût' });
+    expect(within(dialog).getByText('1 article sera entré à 0 DH (aucun coût connu). Valider quand même ?')).toBeInTheDocument();
+    expect(r.calls('stock_counts.post')).toHaveLength(0);
+    await r.user.click(within(dialog).getByRole('button', { name: 'Valider à 0 DH' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'INV-2026-0007' })).toBeInTheDocument());
+  });
+
+  it('S2: a ttc company: the cost says TTC and every import cost is to check', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true, basis: 'ttc' } });
+    await startArea(r, async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-001');
+      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+    });
+    expect(await screen.findByRole('textbox', { name: /^Coût unitaire TTC Charnière 1$/ })).toHaveValue('3,01');
+    expect(screen.getAllByText('Coût à vérifier').length).toBeGreaterThan(0);
   });
 
   it('an empty area is refused in plain words', async () => {

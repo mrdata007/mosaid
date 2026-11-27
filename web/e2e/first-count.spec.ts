@@ -12,12 +12,13 @@ import { inventaireServer } from '../src/apps/inventaire/fixtures';
 import { l3Server } from '../src/apps/inventaire/l3.fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
-const KEEPER = ['stock.view_movements', 'stock.post', 'stock.correct', 'purchases.view', 'partners.view'];
+// the person who counts and validates sees the costs (review S1: flagged costs need costs.view to validate)
+const KEEPER = ['stock.view_movements', 'stock.post', 'stock.correct', 'costs.view', 'purchases.view', 'partners.view'];
 
 function server(page: Page, first: FixtureEntry[] = []): Promise<SeenRequest[]> {
   return mockApi(page, {
     routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
-    ops: [...first, fixture(mePermissions, KEEPER), ...companyServer(), ...planFixtures(), ...l3Server().entries, ...inventaireServer().entries, ...chatterServer().entries],
+    ops: [...first, fixture(mePermissions, KEEPER), ...companyServer(), ...planFixtures(), ...l3Server({ costs: true }).entries, ...inventaireServer().entries, ...chatterServer().entries],
   });
 }
 

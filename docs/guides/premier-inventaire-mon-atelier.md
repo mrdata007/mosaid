@@ -35,6 +35,12 @@ Pour chaque article :
 - Un article que vous ne trouvez pas : **ne tapez rien**. Il reste à 0.
 - Vous ne trouvez pas un article dans la liste ? Tapez son nom ou son code dans **Chercher**.
 - Un article est là mais pas dans la liste ? Touchez **Ajouter un article ou un lot trouvé**.
+- Un article avec **numéro de lot** n'est jamais dans la liste au premier comptage. Ajoutez-le à la main :
+  1. Touchez **Ajouter un article ou un lot trouvé**.
+  2. Tapez son nom ou son code dans **Chercher**.
+  3. Choisissez l'article.
+  4. Tapez le numéro de lot (et la date d'expiration s'il y en a une).
+  5. Touchez **Ajouter**, puis tapez le nombre.
 - La liste est longue ? Touchez **Suivantes** en bas.
 
 ## 3. Finir
@@ -42,6 +48,7 @@ Pour chaque article :
 - Le haut de l'écran dit combien d'articles sont comptés.
 - Quand la zone est finie, appelez le responsable.
 - Le responsable vérifie les prix, puis touche **Valider l'inventaire** et tape son code.
+- Le message « Un responsable doit vérifier les coûts avant de valider » ? C'est normal : seul le responsable valide.
 
 ## Bon à savoir
 

@@ -109,6 +109,10 @@ export const StockCountSummary = z.strictObject({
   missingReason: z.number().int(),
   firstCount: z.number().int(),
   flagged: z.number().int(),
+  /** Counted first-count lines still "coût à vérifier": validating them needs costs.view (first_count_costs_unchecked). */
+  flaggedCounted: z.number().int().optional(),
+  /** Counted first-count lines with no cost at all: they open at 0 DH (the screen asks to confirm). */
+  zeroCostCounted: z.number().int().optional(),
 });
 
 /**
@@ -124,6 +128,8 @@ export const stockCountsGet = defineOp({
       postedByName: z.string().nullable(),
       cancelledAt: Timestamp.nullable(),
       summary: StockCountSummary.optional(),
+      /** 0741: the company's cost basis, the unit cost's label ("Coût unitaire HT" / "TTC"). */
+      costBasis: z.enum(['ht', 'ttc']).optional(),
       lines: z.array(StockCountLine),
     })
     .nullable(),
@@ -239,7 +245,9 @@ export const stockCountsCancel = defineOp({
  * stock.correct, PIN step-up. All or nothing: posted (one adjustment per counted line with a difference) or
  * staleLines (nothing posted; recount those lines). A difference without a reason, or 'other' without a note ->
  * invalid_input; nothing counted -> empty_document; a level that moved during the post itself -> 409 stale (ask
- * again). The same clientEventId after a post -> the same answer.
+ * again). The same clientEventId after a post -> the same answer. 0741: counted first-count lines still flagged "coût
+ * à vérifier" need costs.view (first_count_costs_unchecked, 409); an opening too large to store ->
+ * first_count_value_too_large.
  */
 export const stockCountsPost = defineOp({
   name: 'stock_counts.post',

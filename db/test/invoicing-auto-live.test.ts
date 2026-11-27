@@ -111,6 +111,16 @@ describe('official invoicing switches on by itself', () => {
     expect([on.live, on.off, on.auto_on]).toEqual([true, null, null]);
   });
 
+  it('an approval of a revision that is no longer the current one never switches it on', async () => {
+    const c = await fresh();
+    await saveLegal(c.as('owner'), { phone: '0522000007' });
+    const check = await waitingCheck(c);
+    // a newer save landed (its revision) while the check was still waiting
+    await admin('UPDATE company_legal_details SET legal_rev = legal_rev + 1 WHERE company_id = $1', [c.co.companyId]);
+    await decide(c.as('checker'), check);
+    expect((await company(c)).live).toBe(false);
+  });
+
   it('already live: nothing changes (no notice)', async () => {
     const c = await fresh();
     await setLive(c.as('owner'), true);

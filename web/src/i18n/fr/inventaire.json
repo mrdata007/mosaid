@@ -349,7 +349,9 @@
     "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez.",
     "stale": "Le stock a bougé pendant la validation : validez à nouveau.",
     "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
-    "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer."
+    "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer.",
+    "first_count_costs_unchecked": "Un responsable doit vérifier les coûts avant de valider.",
+    "first_count_value_too_large": "Quantité x coût trop grand : vérifiez la quantité ou le coût de la ligne."
   },
   "locationKind": {
     "warehouse": "Dépôt",
@@ -618,8 +620,9 @@
       "previous": "Précédentes",
       "next": "Suivantes",
       "range": "{{from}}–{{to}} sur {{total}}",
-      "unitCost": "Coût unitaire",
-      "addFind": "Chercher (nom ou référence)"
+      "addFind": "Chercher (nom ou référence)",
+      "unitCostHt": "Coût unitaire HT",
+      "unitCostTtc": "Coût unitaire TTC"
     },
     "reason": {
       "count": "Comptage",
@@ -668,7 +671,13 @@
       "costInvalid": "Montant invalide (2 décimales au plus).",
       "flaggedCount_one": "{{count}} ligne : coût à vérifier (comptée sans voir le coût, ou coût inconnu).",
       "flaggedCount_other": "{{count}} lignes : coût à vérifier (comptées sans voir le coût, ou coût inconnu).",
-      "showFlagged": "Voir ces lignes"
+      "showFlagged": "Voir ces lignes",
+      "needsCostsCheck": "Un responsable doit vérifier les coûts avant de valider.",
+      "zeroTitle": "Articles sans coût",
+      "zeroBody_one": "{{count}} article sera entré à 0 DH (aucun coût connu). Valider quand même ?",
+      "zeroBody_other": "{{count}} articles seront entrés à 0 DH (aucun coût connu). Valider quand même ?",
+      "zeroConfirm": "Valider à 0 DH",
+      "zeroBack": "Revenir aux coûts"
     }
   },
   "supplierReturns": {
