@@ -45,6 +45,23 @@ export function netOf(listCentimes: number, discountBp: number | null): number {
   return Number(r * 2n >= 10000n ? q + 1n : q);
 }
 
+/**
+ * GA-09 (0716): a sales line's amount, the database's one rule (app._line_amounts with a list price and a
+ * discount): round(qty x list x (10000 - bp) / 10000) when the line has a Rem.% and a list price, else
+ * round(qty x unit price). One rounding at the end, half away from zero, exact (BigInt; qty has at most 3
+ * decimals as numeric(14,3)). The amount is HT or TTC as the document; the VAT split is not made here.
+ * Fixtures and any live total shown before saving must call this and nothing else.
+ */
+export function lineAmountOf(qty: number | string, unitPriceCentimes: number, listPriceCentimes?: number | null, discountBp?: number | null): number {
+  const [whole, frac = ''] = (typeof qty === 'number' ? qty.toFixed(3) : qty.trim()).split('.');
+  const milli = BigInt(whole! + frac.padEnd(3, '0').slice(0, 3));
+  const discounted = !!discountBp && listPriceCentimes !== null && listPriceCentimes !== undefined;
+  const n = discounted ? milli * BigInt(listPriceCentimes) * BigInt(10000 - discountBp) : milli * BigInt(unitPriceCentimes) * 10000n;
+  const d = 1000n * 10000n;
+  const q = n / d;
+  return Number((n % d) * 2n >= d ? q + 1n : q);
+}
+
 /** "10" / "12,5" / "12.25" -> basis points (1000 = 10 %); '' -> null; anything else (or > 100 %) -> 'invalid'. */
 export function parsePercentBp(text: string): number | null | 'invalid' {
   const s = text.replace(/[\s  %]/g, '').replace(',', '.');

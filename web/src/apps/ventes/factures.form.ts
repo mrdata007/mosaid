@@ -17,7 +17,8 @@
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { createElement } from 'react';
-import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, itemsList, type OpOutput } from '@erp/contract';
+import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
+import { itemPickSource } from '../items-pick';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
@@ -33,6 +34,7 @@ import { CreditNoteDialog } from './factures.avoir';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
+import { netOf, percentText } from './wholesale/pricing';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -51,6 +53,9 @@ export interface InvoiceLine {
   /** invoices.get: the order line / delivery note line this line comes from (kept; never typed). */
   salesOrderLineId: string | null;
   deliveryNoteLineId: string | null;
+  /** GA-09 (0717): the saved line's list price and Rem.% (from its order line), shown read-only while the price is still their net. */
+  listPriceCentimes?: number | null;
+  discountBp?: number | null;
   /** The item was changed and the description typed for the old one was kept: the cell says to check it. */
   descriptionKept?: boolean;
 }
@@ -87,11 +92,21 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
       ht: l.htCentimes,
       salesOrderLineId: l.salesOrderLineId,
       deliveryNoteLineId: l.deliveryNoteLineId,
+      listPriceCentimes: l.listPriceCentimes ?? null,
+      discountBp: l.discountBp ?? null,
     })),
   };
 }
 
 const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null, description: l.description, qty: l.qty, unitId: l.unitId, price: l.price, vatRateBp: l.vatRateBp, salesOrderLineId: l.salesOrderLineId });
+/** GA-09: the line carries a list price and a Rem.% (an invoice line made from a discounted order line). */
+// The server keeps the order line's discount while the typed price is still its net (0717): retyping the same price
+// keeps Prix catalogue / Rem.% shown; another price hides them (a plain price).
+const discounted = (l: InvoiceLine) =>
+  !!l.discountBp && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined && parseMoney(l.price) === netOf(l.listPriceCentimes, l.discountBp);
+/** Prix catalogue and Rem.% are drawn only when a line has a discount (otherwise the form is as before). */
+const DISCOUNT_COLUMNS = ['listPrice', 'discount'] as const;
+const useNoDiscountColumns = (lines: InvoiceLine[]): readonly string[] => (lines.some(discounted) ? [] : DISCOUNT_COLUMNS);
 /** An edited line: its saved HT no longer applies (the database gives the new one when saved). */
 const edited = (l: InvoiceLine, patch: Partial<InvoiceLine>): InvoiceLine => ({ ...l, ...patch, ht: null });
 /** The item of a line made from an order or a delivery note is the server's (another item: invalid_event). */
@@ -100,17 +115,8 @@ const linkedLine = (l: InvoiceLine) => l.salesOrderLineId !== null || l.delivery
 /** Item names seen on this page (the pick list, the saved lines): the old item's name when another item is picked. */
 const itemNames = new Map<string, string>();
 
-/** The catalogue's active items (one small list), narrowed by name or code as typed. */
-const items: Many2OneSource = {
-  useOptions(text) {
-    const q = useOp(itemsList, {});
-    for (const i of q.data ?? []) itemNames.set(i.id, i.name);
-    const t = text.trim().toLowerCase();
-    const all = (q.data ?? []).filter((i) => i.active);
-    const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
-  },
-};
+/** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
+const items: Many2OneSource = itemPickSource({ onHits: (hits) => hits.forEach((i) => itemNames.set(i.id, i.name)) });
 
 /** A read-only cell shows the figure as before (grouped, 2 decimals); an editable one the text as typed. */
 const shownQty = (l: InvoiceLine) => {
@@ -326,6 +332,7 @@ export function invoiceSmartButtons(r: Invoice): SmartButton[] {
 
 export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   key: 'ventes.factures.form',
+  refresh: 'document',
   usesCompany: true,
   // never typed from scratch in this form: an order / delivery notes (V5) or the list's "Nouveau" dialog (N2,
   // factures.new.tsx: one event id per dialog) make the draft, which then opens here
@@ -444,6 +451,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     lineReadOnly: (l) => l.deliveryNoteLineId !== null,
     // and its rows are given: no line added or removed (the server keeps the note's lines)
     fixed: (d) => d.lines.some((l) => l.deliveryNoteLineId !== null),
+    // GA-09: Prix catalogue and Rem.% appear when a line has them (read-only: the server keeps the order line's)
+    useHiddenColumns: useNoDiscountColumns,
     // the kept-description warning as a visible line under the table too (the cell's mark is a hover title only)
     extra: KeptDescriptionNote,
     // widths as measured (C-11-invoice-draft.metrics.json lines_th_widths); no Compte / Distribution analytique (no ledger)
@@ -482,6 +491,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 96, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
+      // GA-09 (0717): read-only, from the saved line (drawn only when a line has a discount)
+      { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 106, get: (l) => l.ht },
     ],
@@ -494,7 +506,10 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     mark: (r) => r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null,
     customer: (r) => r.customerName,
     dates: (r) => [{ labelKey: k('invoiceDate'), date: r.invoiceDate }, { labelKey: k('dueDate'), date: r.dueDate }],
-    lines: (r) => r.lines.map((l) => ({ key: l.lineId, description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    lines: (r) => r.lines.map((l) => ({
+      key: l.lineId, description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes,
+      listPriceCentimes: l.listPriceCentimes ?? null, discountBp: l.discountBp ?? null, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes,
+    })),
     awaitsAnswer: () => false,
   },
   totals: invoiceTotals,

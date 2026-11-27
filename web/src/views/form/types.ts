@@ -2,6 +2,7 @@
 // record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
 import type { ComponentType, ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
+import type { RefreshScope } from '../../api/query';
 import type { FailureCode } from '../../api/errors';
 import type { Transport } from '../../api/transport';
 import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
@@ -20,9 +21,12 @@ export interface Option {
 /** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
 export interface Many2OneSource {
   create?: { permission: PermissionCode; label: LabelKey; help: LabelKey };
-  useOptions: (text: string, onCreated: (option: Option) => void) => {
+  /** `open`: the list is shown (a source asking the server may wait until then); absent = treat as open. */
+  useOptions: (text: string, onCreated: (option: Option) => void, open?: boolean) => {
     options: Option[];
     loading: boolean;
+    /** Said in the list instead of "Aucun résultat" when there is no choice yet (e.g. type 2 characters first). */
+    hint?: string | null;
     openCreate?: (name: string) => void;
     dialog?: ReactNode;
   };
@@ -255,6 +259,11 @@ export interface FormContext {
 
 export interface FormDef<R, D, L = unknown> {
   key: string;
+  /**
+   * What a save, an action or a step refreshes (GA-04): absent = every query; 'document' = all but the shell and
+   * the catalogue lookups (a quote / order / invoice / purchase order changes neither).
+   */
+  refresh?: RefreshScope;
   /** The buttons depend on me.company (e.g. "Verrouiller" only with "Verrouiller les ventes confirmées" on). */
   usesCompany?: boolean;
   /** A grey pill at the sheet's top end (catalogue: Odoo's "Verrouillé" badge with a padlock), or null. */

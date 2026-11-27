@@ -275,6 +275,13 @@ export const INVOICING_ENTRIES = [
                            -- FIN-05.2 (CGI art. 145): the corrected invoice of a credit note
                            'corrects', (SELECT json_build_object('invoiceId', ci.id, 'displayNumber', ci.display_number, 'invoiceDate', ci.invoice_date)
                                           FROM public.invoices ci WHERE ci.company_id = i.company_id AND ci.id = i.corrects_invoice_id),
+                           'paymentTermsText', i.payment_terms_text,
+                           -- W3-A1: VAT per rate, summed from the stored lines (display only)
+                           'vatBreakdown', coalesce((
+                             SELECT json_agg(json_build_object('vatRateBp', r.vat_rate_bp, 'htCentimes', r.ht, 'vatCentimes', r.vat) ORDER BY r.vat_rate_bp)
+                               FROM (SELECT l.vat_rate_bp, sum(l.ht_centimes)::bigint AS ht, sum(l.vat_centimes)::bigint AS vat
+                                       FROM public.invoice_lines l WHERE l.company_id = i.company_id AND l.invoice_id = i.id
+                                      GROUP BY l.vat_rate_bp) r), '[]'::json),
                            'payments', coalesce((
                              SELECT json_agg(json_build_object(
                                       'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,
@@ -287,6 +294,7 @@ export const INVOICING_ENTRIES = [
                              SELECT json_agg(json_build_object(
                                       'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
+                                      'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
                                       'vatOutOfScope', l.vat_out_of_scope, 'vatExemptionNote', l.vat_exemption_note,
                                       'legacyVatKindForReview', CASE WHEN l.vat_rate_bp=0 THEN app.ledger_sales_basis_review(l.id) END,

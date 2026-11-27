@@ -6,12 +6,13 @@ import { defineOp } from '../op.js';
 import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty, Timestamp } from './common.js';
 import { ActivityState, IsoDate } from './sales.js';
 
+/** Search as customers.list (0721): 'all' = name, legal name, city, ICE or phone; accents and case ignored. */
 export const suppliersList = defineOp({
   name: 'suppliers.list',
   input: listQuery({
     filters: ['active', 'archived'],
     groupBys: ['city'],
-    searchFields: ['name', 'city', 'ice'],
+    searchFields: ['all', 'name', 'phone', 'city', 'ice'],
     sortFields: ['name', 'city'],
     defaultSort: { field: 'name', dir: 'asc' },
   }).extend(GroupKey),

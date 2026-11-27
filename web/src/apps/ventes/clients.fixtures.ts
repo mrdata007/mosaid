@@ -6,6 +6,7 @@
 // ICE, catalogue V-03).
 import { customersCreate, customersGet, customersUpdate, customersList, PHOTO_PLACEHOLDER_WEB, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
+import { partnerMatches, phoneDigits, searchFold } from '../../lib/search-fold';
 
 export type DemoCustomer = OpOutput<typeof customersList>['rows'][number];
 
@@ -56,8 +57,14 @@ export function answerCustomers(all: DemoCustomer[], q: Partial<Query>): OpOutpu
   );
   const s = q.search;
   if (s) {
-    const t = s.text.toLowerCase();
-    rows = rows.filter((c) => (s.field === 'name' ? c.name.toLowerCase().includes(t) : s.field === 'city' ? (c.city ?? '').toLowerCase().includes(t) : c.ice === s.text));
+    // as the server (0721): accents and case ignored; 'all' = name, legal name, city, ICE or phone
+    const t = searchFold(s.text);
+    rows = rows.filter((c) =>
+      s.field === 'all' ? partnerMatches(c, s.text)
+      : s.field === 'name' ? searchFold(c.name).includes(t)
+      : s.field === 'city' ? searchFold(c.city).includes(t)
+      : s.field === 'phone' ? phoneDigits(s.text) !== '' && phoneDigits(c.phone).includes(phoneDigits(s.text))
+      : c.ice === s.text);
   }
   const sort = q.sort ?? { field: 'name', dir: 'asc' };
   const key = (c: DemoCustomer) => (sort.field === 'city' ? (c.city ?? '').toLowerCase() : sort.field === 'created' ? c.id : c.name.toLowerCase());

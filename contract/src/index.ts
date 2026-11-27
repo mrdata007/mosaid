@@ -50,6 +50,7 @@ import { SUPPLIER_RETURNS_OPS } from './ops/supplier-returns.js';
 export { z } from 'zod';
 export { defineOp, type OpDef, type OpInput, type OpOutput } from './op.js';
 export { API_ERROR_CODES, API_ONLY_CODES, DB_CODES, type ApiErrorCode } from './errors.js';
+export { FOLD_FROM, FOLD_MULTI, FOLD_TO, partnerMatches, phoneDigits, searchFold, searchMatch, searchWords } from './search-fold.js';
 export * from './ops/core.js';
 export * from './ops/auth.js';
 export * from './ops/common.js';

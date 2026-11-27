@@ -6,6 +6,8 @@ import {
   WHOLESALE_OPS,
   discountLimitsSet,
   itemsFindByCode,
+  itemsNames,
+  itemsPick,
   itemsSave,
   pricesForLine,
   priceListRulesSave,
@@ -15,18 +17,29 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('wholesale contract', () => {
-  it('18 ops, all in ALL_OPS; only discount_limits.set is step-up (Ali 2026-11-21: price edits are routine); only the four G1 reads are for the shop phone', () => {
-    expect(WHOLESALE_OPS.length).toBe(18);
+  it('20 ops, all in ALL_OPS; only discount_limits.set is step-up (Ali 2026-11-21: price edits are routine); only the G1 reads (and the W3-C picker reads) are for the shop phone', () => {
+    expect(WHOLESALE_OPS.length).toBe(20);
     for (const o of WHOLESALE_OPS) {
       expect(ALL_OPS).toContain(o);
     }
     expect(WHOLESALE_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['discount_limits.set']);
     expect(WHOLESALE_OPS.filter((o) => o.shop).map((o) => o.name).sort()).toEqual(
-      ['barcodes.list', 'items.find_by_code', 'items.packaging', 'packagings.list'].sort(),
+      ['barcodes.list', 'items.find_by_code', 'items.names', 'items.packaging', 'items.pick', 'packagings.list'].sort(),
     );
     expect(new Set(ALL_OPS.map((o) => o.name)).size).toBe(ALL_OPS.length);
     expect(DB_CODES).toContain('discount_over_limit');
     expect(DB_CODES).toContain('duplicate_rule');
+  });
+
+  it('W3-C items.pick: text up to 100 characters (empty = the first items), limit 1..50 (20 by default); items.names 1..200 ids', () => {
+    expect(itemsPick.input.parse({})).toEqual({ text: '', limit: 20 });
+    expect(itemsPick.input.parse({ text: '  tige  ', limit: 5 })).toEqual({ text: 'tige', limit: 5 });
+    expect(itemsPick.input.safeParse({ text: 'x'.repeat(101) }).success).toBe(false);
+    expect(itemsPick.input.safeParse({ limit: 51 }).success).toBe(false);
+    expect(itemsPick.input.safeParse({ limit: 0 }).success).toBe(false);
+    expect(itemsNames.input.safeParse({ ids: [] }).success).toBe(false);
+    expect(itemsNames.input.safeParse({ ids: Array.from({ length: 201 }, () => ID) }).success).toBe(false);
+    expect(itemsNames.input.safeParse({ ids: [ID] }).success).toBe(true);
   });
 
   it('items.save: packagings and barcodes bounded; a scanner code is printable ASCII without space', () => {

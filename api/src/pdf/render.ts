@@ -34,8 +34,15 @@ export interface PdfDoc {
   buyer: PdfParty;
   lines: PdfLine[];
   totals: { ht: number; vat: number; ttc: number } | null;
+  /**
+   * Invoices and credit notes (W3-A1): base HT and VAT of each rate present, as the database summed them from the
+   * stored lines. Printed beside the totals; absent or empty: nothing printed.
+   */
+  vatBreakdown?: { rateBp: number; htCentimes: number; vatCentimes: number }[] | null;
   /** Fixed for a posted invoice so the bytes are the same every time. */
   creationDate: Date;
+  /** Layout v1 (before W3-A1): buyer at 140 and lines at 230 whatever the dates (recognising a stored v1 invoice PDF). */
+  legacyLayout?: boolean;
 }
 
 /** The currency label printed after every amount (W10c: "DH", as people say it; MAD stays in data exports and code). */
@@ -114,13 +121,16 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     doc.font('Helvetica').fontSize(9);
     for (const [k, v] of d.dates) arText(doc, `${k} : ${v}`, undefined, undefined, { width: W - 360, align: 'right' });
 
+    // The buyer block and the lines move down only when the dates above run long (payment terms on several
+    // lines); otherwise they stay at 140 / 230 as before.
+    const buyerTop = d.legacyLayout ? 140 : Math.max(140, doc.y + 8);
     doc.font('Helvetica-Bold').fontSize(10);
-    arText(doc, d.buyer.name, 320, 140, { width: W - 360 });
+    arText(doc, d.buyer.name, 320, buyerTop, { width: W - 360 });
     doc.font('Helvetica').fontSize(8);
     for (const l of d.buyer.lines) arText(doc, l, undefined, undefined, { width: W - 360 });
 
     // Lines
-    let y = 230;
+    let y = d.legacyLayout ? 230 : Math.max(230, doc.y + 12);
     const prices = d.totals !== null;
     const hasDiscount = prices && d.lines.some((l) => (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined);
     const head = prices
@@ -171,11 +181,28 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       }
     }
     if (d.totals) {
-      if (y + 55 > doc.page.height - doc.page.margins.bottom) {
+      const breakdown = d.vatBreakdown ?? [];
+      // Totals: 3 rows; the VAT per rate beside them: a heading + one row per rate.
+      const blockHeight = 15 * Math.max(3, breakdown.length > 0 ? breakdown.length + 1 : 0) + 10;
+      if (y + blockHeight > doc.page.height - doc.page.margins.bottom) {
         doc.addPage();
         y = doc.page.margins.top;
       }
       y += 10;
+      if (breakdown.length > 0) {
+        // VAT per rate (CGI art. 145: the VAT of each rate on the invoice), left of the totals.
+        const cols: [number, number][] = [[40, 70], [115, 95], [215, 95]];
+        let by = y;
+        doc.font('Helvetica-Bold');
+        ['Taux TVA', 'Base HT', 'Montant TVA'].forEach((h, i) => doc.text(h, cols[i]![0], by, { width: cols[i]![1], align: i === 0 ? 'left' : 'right' }));
+        doc.font('Helvetica');
+        for (const r of breakdown) {
+          by += 15;
+          [pct(r.rateBp), `${money(r.htCentimes)} ${CURRENCY_LABEL}`, `${money(r.vatCentimes)} ${CURRENCY_LABEL}`].forEach((c, i) =>
+            doc.text(c, cols[i]![0], by, { width: cols[i]![1], align: i === 0 ? 'left' : 'right' }),
+          );
+        }
+      }
       const rows: [string, number][] = [
         ['Total HT', d.totals.ht],
         ['TVA', d.totals.vat],
