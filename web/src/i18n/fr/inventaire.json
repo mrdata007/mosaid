@@ -388,6 +388,7 @@
       "category": "Catégorie de produit"
     },
     "search": {
+      "all": "Nom, référence ou code-barres",
       "code": "Référence interne"
     },
     "actions": {

@@ -219,6 +219,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'marches_reco.history_save',
   'marches_reco.mark',
   'marches_reco.profile_save',
+  'notice_ai.report',
   'marches_reco.seen',
   'marches_reco.unmark',
   'notes.delete',

@@ -148,6 +148,9 @@ function Line({ line }: { line: TileLine }) {
   );
 }
 
+/** '2026-11-18T05:00' -> '18/11 05:00' (the server's Casablanca wall clock, never converted here). */
+const wall = (local: string) => `${local.slice(8, 10)}/${local.slice(5, 7)} ${local.slice(11, 16)}`;
+
 const SLASH = ' / ';
 const DOT = ' · ';
 
@@ -161,7 +164,15 @@ function Picks({ picks }: { picks: Pick[] }) {
         <li key={p.id} className="o-accueil__date">
           {p.daysLeft !== null && p.daysLeft >= 0 ? <Chip d={{ id: p.id, reference: '', buyerName: '', daysLeft: p.daysLeft, chip: p.chip }} /> : <span />}
           <span className="o-accueil__ref">{t('line.score', { score: p.score })}</span>
-          <span className="o-accueil__buyer">{p.object}</span>
+          <span className="o-accueil__buyer">
+            {p.object}
+            {p.ia && (
+              <span className="o-accueil__ia" title={t('line.iaChipTitle')}>
+                {t('line.iaChip')}
+              </span>
+            )}
+            {p.readAtLocal && <small className="o-accueil__read">{p.rereadAtLocal ? t('line.rereadAt', { at: wall(p.rereadAtLocal) }) : t('line.readAt', { at: wall(p.readAtLocal) })}</small>}
+          </span>
         </li>
       ))}
     </ul>

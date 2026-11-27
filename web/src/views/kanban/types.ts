@@ -36,6 +36,11 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
   /**
+   * GA-11: grouped, every column starts folded (its name and count only, a click opens it): grouping 300 customers
+   * by city is ONE request (the groups) and no card, not one request and all the cards per city at once.
+   */
+  foldedGroups?: boolean;
+  /**
    * A screen of its own instead of the cards (W10a: the tender board by stage on the shared drag board). It draws
    * its control panel itself (ViewControlPanel: the same search and view switcher).
    */

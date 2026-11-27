@@ -2,6 +2,7 @@
 // script cannot read, plan W-D3); the phone wrap later uses `bearerTransport` with the secret kept in the
 // OS keychain; tests and Playwright use `fixtureTransport`. No transport ever stores a token.
 import type { OpDef, OpInput, OpOutput } from '@erp/contract';
+import { searchFold, searchMatch } from '../lib/search-fold';
 
 export interface Answer {
   status: number;
@@ -156,7 +157,7 @@ export function fixtureTransport(entries: readonly FixtureEntry[], routes: Route
       calls.push({ name, input: body, ...(headers && { headers }) });
       const queue = queues.get(name);
       const entry = queue && (queue.length > 1 ? queue.shift() : queue[0]);
-      if (!entry) return { status: 404, body: { code: 'unknown_op' } };
+      if (!entry) return derivedItemsAnswer(queues, name, body) ?? { status: 404, body: { code: 'unknown_op' } };
       return entry.answer(body);
     },
     async get(path) {
@@ -168,4 +169,56 @@ export function fixtureTransport(entries: readonly FixtureEntry[], routes: Route
       return route(`POST ${path.split('?')[0]}`, { query: path.split('?')[1] ?? '', bytes: file.size });
     },
   };
+}
+
+// ---- items.pick / items.names from an items.list fixture (W3-C) --------------------------------------------
+
+type ListItem = { id: string; code: string; name: string; baseUnitId: string; active: boolean };
+type Queues = ReadonlyMap<string, FixtureEntry[]>;
+
+/** The answer the op's latest fixture gives (the one that repeats), without using up a queued one. */
+function peek(queues: Queues, op: string, input: unknown): Answer | null {
+  const q = queues.get(op);
+  const e = q?.[q.length - 1];
+  return e ? e.answer(input) : null;
+}
+
+/**
+ * A fixture server with items.list but no items.pick / items.names (every server written before W3-C) answers
+ * them from its items.list rows, as the database does (0721): active items whose code or name holds every typed
+ * word (accents and case ignored), exact code first, then code / name starting with the text, then by name; each
+ * hit with the server's items.packaging answer, or the base unit alone (its code from units.list).
+ */
+function derivedItemsAnswer(queues: Queues, name: string, body: unknown): Answer | null {
+  if (name !== 'items.pick' && name !== 'items.names') return null;
+  const list = peek(queues, 'items.list', {});
+  if (!list) return null;
+  if (list.status !== 200) return list;
+  const rows = (list.body as { data: ListItem[] }).data;
+  if (name === 'items.names') {
+    const ids = new Set((body as { ids: string[] }).ids);
+    const hits = rows.filter((r) => ids.has(r.id)).map((r) => ({ id: r.id, code: r.code, name: r.name }));
+    return { status: 200, body: { data: hits.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0)) } };
+  }
+  const { text = '', limit = 20 } = body as { text?: string; limit?: number };
+  const t = searchFold(text.trim());
+  const rank = (r: ListItem) => [r.code.toLowerCase() === text.trim().toLowerCase() ? 0 : 1, searchFold(r.code).startsWith(t) ? 0 : 1, searchFold(r.name).startsWith(t) ? 0 : 1];
+  const order = (a: ListItem, b: ListItem) => {
+    const [x, y] = [rank(a), rank(b)];
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
+    return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0;
+  };
+  const units = peek(queues, 'units.list', {});
+  const unitCode = (id: string) => (units?.status === 200 ? ((units.body as { data: { id: string; code: string }[] }).data.find((u) => u.id === id)?.code ?? '') : '');
+  const packaging = (r: ListItem) => {
+    const a = peek(queues, 'items.packaging', { itemId: r.id });
+    const p = a?.status === 200 ? (a.body as { data: unknown }).data : null;
+    return p ?? { itemId: r.id, baseUnitId: r.baseUnitId, baseUnitCode: unitCode(r.baseUnitId), weightGrams: null, packagings: [], barcodes: [] };
+  };
+  const hits = rows
+    .filter((r) => r.active && searchMatch(`${r.code} ${r.name}`, text))
+    .sort(order)
+    .slice(0, limit)
+    .map((r) => ({ id: r.id, code: r.code, name: r.name, baseUnitId: r.baseUnitId, packaging: packaging(r) }));
+  return { status: 200, body: { data: hits } };
 }

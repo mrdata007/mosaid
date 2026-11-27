@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
-import { useApiClient, useOp } from '../../api/query';
+import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -128,7 +128,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       const id = await def.save(client, current, rec, session.transport);
       dirtyRef.current = false;
       setDraft(null);
-      await queryClient.invalidateQueries();
+      await refreshAfterWrite(queryClient, def.refresh);
       const note = def.savedKey?.(current, rec) ?? null;
       toast.success(note ? label(note) : t('form.saved'));
       if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: location.state });
@@ -179,21 +179,21 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         }
       } else if (action.run && rec) {
         await action.run(client, rec);
-        await queryClient.invalidateQueries();
+        await refreshAfterWrite(queryClient, def.refresh);
         toast.success(action.doneKey ? label(action.doneKey) : t('form.actionDone'));
       }
     } catch (e) {
       // someone decided the record first (409 already_decided): reload it and show it as it now is
       // (an accepted quote is shown in its "Bon de commande" state, i.e. its order), no error
       if (action.reloadOnDecided && e instanceof ApiFailure && e.code === 'already_decided') {
-        await queryClient.invalidateQueries();
+        await refreshAfterWrite(queryClient, def.refresh);
         const note = rec && def.onDecided ? await def.onDecided(client, rec).catch(() => null) : null;
         if (note) toast.success(note);
         return;
       }
       // the record moved meanwhile (e.g. invalid_transition: already cancelled / closed): show it as it now is
       if (e instanceof ApiFailure && action.reloadOn?.includes(e.code)) {
-        await queryClient.invalidateQueries();
+        await refreshAfterWrite(queryClient, def.refresh);
         return;
       }
       // a refusal with its own plain-French dialog (e.g. not_live, check_required on Confirmer)
@@ -225,10 +225,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     setFailureText(null);
     try {
       await stepRun(client, stepId);
-      await queryClient.invalidateQueries();
+      await refreshAfterWrite(queryClient, def.refresh);
     } catch (e) {
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
-      await queryClient.invalidateQueries();
+      await refreshAfterWrite(queryClient, def.refresh);
     } finally {
       setBusy(false);
     }

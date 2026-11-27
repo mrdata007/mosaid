@@ -105,13 +105,15 @@ export const StockItemRow = z.strictObject({
  * One row per item: quantity in every location, usable quantity (all but the damaged location),
  * the minimum, `belowMin` = listed by app.low_stock_items(), and the stock value (item_costs total,
  * stock_value.view; else null). Filters: active / archived OR-ed; AND in_stock, below_min, tracks_batches.
+ * Search (0721, accents and case ignored): 'all' (GA-06, the default of Enter) = every word inside the code or
+ * the name, or a barcode of the item exactly; 'name' / 'code' = the text inside that field.
  */
 export const stockItems = defineOp({
   name: 'stock.items',
   input: listQuery({
     filters: ['active', 'archived', 'in_stock', 'below_min', 'tracks_batches'],
     groupBys: ['unit'],
-    searchFields: ['name', 'code'],
+    searchFields: ['all', 'name', 'code'],
     sortFields: ['code', 'name', 'qty', 'value'],
     defaultSort: { field: 'code', dir: 'asc' },
   }).extend(GroupKey),

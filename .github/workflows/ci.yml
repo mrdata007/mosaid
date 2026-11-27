@@ -50,6 +50,11 @@ jobs:
           docker build -t mosaid-pi-ci services/procurement-intelligence
           docker run --rm --network none --read-only --tmpfs /tmp mosaid-pi-ci python -c \
             "import os; from fastapi.testclient import TestClient; from app import app; assert os.getuid() != 0 and TestClient(app).get('/healthz').json() == {'ok': True}"
+      - name: Time-zone guard of the built images (tender agent R12, Casablanca = UTC+0 since 2026-09-20)
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp mosaid-pi-ci python -m timecheck
+          docker build -f deploy/api.Dockerfile --target api -t mosaid-api-ci .
+          docker run --rm --network none --read-only --tmpfs /tmp --entrypoint node mosaid-api-ci -e             "const p=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Casablanca',timeZoneName:'longOffset'}).formatToParts(new Date('2026-12-01T12:00:00Z')).find(x=>x.type==='timeZoneName').value; if(p!=='GMT'&&p!=='GMT+00:00'){console.error('refused: '+p+' (Node tz '+process.versions.tz+')');process.exit(1)} console.log('ok: Node tz '+process.versions.tz)"
       - name: Check out the byte-exact research fixtures
         uses: actions/checkout@v4
         with:

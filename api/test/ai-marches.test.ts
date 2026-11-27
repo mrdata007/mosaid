@@ -19,6 +19,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { loadPacksFor, packVersionString } from '../../knowledge/src/load.js';
 import { ModelCallError, type ModelAnswer, type ModelClient, type ModelRequest } from '../src/ai/client.js';
 import type { DbPool } from '../src/db.js';
+import { pdfInputTokens } from '../src/ai/routes.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
@@ -287,6 +288,22 @@ describe('tender-read', () => {
     ]);
     const c = await admin<{ c: string }>('SELECT cost_micro_usd::text AS c FROM ai_usage WHERE proposal_id = $1', [r1.proposalId]);
     expect(c).toEqual([{ c: '600' }]);
+  });
+
+  it('tender agent spec §8: a 100-page SCANNED PDF -> too_large before any call (4 784 tokens a page > the 400k reserve); text pages count 3 000', async () => {
+    const pages = (n: number, extra: string) =>
+      Buffer.from(`%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n${Array.from({ length: n }, (_, i) => `${i + 2} 0 obj\n<< /Type /Page ${extra} >>\nendobj\n`).join('')}%%EOF\n`);
+    const scanned = pages(100, '/Resources << /XObject << /Im1 << /Subtype /Image /Width 2480 /Height 3508 >> >> >>');
+    expect(pdfInputTokens(scanned, 100)).toBe(478_400);
+    expect(pdfInputTokens(pages(100, '/Resources << /Font << /F1 5 0 R >> >>'), 100)).toBe(300_000);
+    // Fable S6: a scan with an OCR text layer (fonts AND page images) still counts as scanned
+    expect(pdfInputTokens(pages(100, '/Resources << /Font << /F1 5 0 R >> /XObject << /Im1 << /Subtype /Image >> >> >>'), 100)).toBe(478_400);
+    const scan = await docIn(key(A, 'ventes'), FOLDER, scanned, 'DCE-scanne.pdf');
+    const n = seen.length;
+    const r = (await read(key(A, 'ventes'), { clientEventId: randomUUID(), tenderId: T, documentIds: [scan] })).json() as { proposalId: string; status: string };
+    expect(r.status).toBe('echec');
+    expect(seen.length).toBe(n); // no call
+    expect((await admin<{ e: string }>('SELECT error_code AS e FROM tender_ai_proposals WHERE id = $1', [r.proposalId]))[0]!.e).toBe('too_large');
   });
 
   it('a pack version other than the switched one -> fails before any call', async () => {

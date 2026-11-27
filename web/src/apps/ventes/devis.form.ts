@@ -4,7 +4,6 @@
 import { QuoteCreditAlert } from './wholesale/CreditAlert';
 import {
   customersList,
-  itemsList,
   quotesCancel,
   quotesConfirm,
   quotesCreate,
@@ -17,6 +16,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { QuoteGuideHint } from './QuoteGuideHint';
+import { itemPickSource, useItemName } from '../items-pick';
 import { salesVatNotice, vatOptionsFor, withVatNotice } from './vat2026';
 import { useOp } from '../../api/query';
 import type { ApiClient } from '../../api/client';
@@ -108,7 +108,8 @@ export const customers: Many2OneSource = {
     const q = useOp(customersList, {
       filters: ['active'],
       groupBy: null,
-      search: t ? { field: 'name', text: t } : null,
+      // GA-05 / GA-06: name, phone, ICE or city, accents ignored (the server's 'all' search)
+      search: t ? { field: 'all', text: t } : null,
       sort: { field: 'name', dir: 'asc' },
       offset: 0,
       limit: 8,
@@ -118,16 +119,8 @@ export const customers: Many2OneSource = {
   },
 };
 
-/** The catalogue's items (one small list for the company); typing narrows it by code or name. */
-const items: Many2OneSource = {
-  useOptions(text) {
-    const q = useOp(itemsList, {});
-    const t = text.trim().toLowerCase();
-    const all = (q.data ?? []).filter((i) => i.active);
-    const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
-  },
-};
+/** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
+const items: Many2OneSource = itemPickSource();
 
 export function useUnitOptions(): Option[] {
   const q = useOp(unitsList, {});
@@ -172,11 +165,8 @@ export function useCustomerBlock(customer: Option | null): string | null {
   return lines.length ? lines.join('\n') : null;
 }
 
-/** Item names for lines already saved (the quote stores the item id, the description and the unit). */
-export function useItemName(id: string | null): string {
-  const q = useOp(itemsList, {}, { enabled: id !== null });
-  return q.data?.find((i) => i.id === id)?.name ?? '';
-}
+/** Item names for lines already saved (the quote stores the item id, the description and the unit): one items.names call for all the lines (GA-04). */
+export { useItemName };
 
 // ---- record <-> draft ---------------------------------------------------------------------------
 
@@ -282,6 +272,8 @@ export function quoteSmartButtons(r: Quote): SmartButton[] {
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
+  // GA-04: a save / Confirmer refreshes the quote's reads, not the shell and the catalogue lookups
+  refresh: 'document',
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
   // + VAT 2026: a draft still carrying 7 % / 14 % (refused when sent)
   notice: withVatNotice<Quote>(QuoteCreditAlert, salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),

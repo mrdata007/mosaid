@@ -1017,6 +1017,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'marches_reco.list': async () => ({ scope: 'pour_vous', sort: 'recent', natures: ['travaux'] }),
   'marches_reco.get': async () => ({ noticeId: await noticeOf() }),
+  // tender agent V1 (0697): the reading of a notice (null while marches_veille is off) and a report (refused not_found while off)
+  'notice_ai.get': async () => ({ noticeId: await noticeOf() }),
+  'notice_ai.report': async () => ({ noticeId: await noticeOf(), itemKey: 'trade:gros_oeuvre:-', reason: 'mauvais_metier' }),
   'marches_reco.mark': async () => ({ noticeId: await noticeOf(), mark: 'masque', reason: 'trop_loin' }),
   'marches_reco.unmark': async () => ({ noticeId: await noticeOf() }),
   'marches_reco.paper_alerts': async () => ({}),
@@ -1038,6 +1041,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'marches_reco.price_position': async () => ({}),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
+  // W3-C (0721)
+  'items.pick': async () => ({ text: 'vis', limit: 5 }),
+  'items.names': async () => ({ ids: [cat.screw] }),
   'packagings.list': async () => ({}),
   'barcodes.list': async () => ({}),
   'items.find_by_code': async () => ({ code: await whBarcode() }),

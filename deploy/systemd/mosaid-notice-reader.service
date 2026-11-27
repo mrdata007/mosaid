@@ -1,0 +1,20 @@
+# The shared notice reader of the tender agent V1 (migration 0696, spec agent-tenders-2026-11-27.md §3a): tags the open
+# public notices (trade and requirement codes + the notice's own words) after the morning import. No company data.
+# Caps in the database (1 USD a Casablanca day, 15 USD a month, <= 400 notices a run) and a provider-side monthly
+# limit on its own key. NOT enabled by install.sh: the lead enables the timer (systemctl enable --now
+# mosaid-notice-reader.timer) after Ali's OK, once DATABASE_NOTICE_READER_URL and NOTICE_READER_ANTHROPIC_KEY are in
+# the env file and the switch is on (deploy/mosaid.sh notice-reader-switch --on). It runs in its OWN compose service
+# `notice-reader` (only its login URL, its key and TZ; no volume). Refuses to start with a wrong Casablanca
+# offset (Node or PostgreSQL time-zone data older than the 2026-09-20 change).
+[Unit]
+Description=Mosaid shared notice reader (tender agent)
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh notice-reader
+TimeoutStartSec=2h

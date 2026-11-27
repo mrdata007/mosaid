@@ -42,7 +42,7 @@ const SQL = {
   plan: 'SELECT staff.set_plan_once($1, $2, $3, $4, $5, $6) AS r',
   pack: 'SELECT staff.set_construction_pack_once($1, $2, $3, $4, $5) AS r',
   sector: 'SELECT staff.add_sector_once($1, $2, $3, $4, $5) AS r',
-  ai: 'SELECT staff.set_ai_switch_once($1, $2, $3, $4, $5, $6, $7, $8, $9) AS r',
+  ai: 'SELECT staff.set_ai_switch_once($1, $2, $3, $4, $5, $6, $7, $8, $9, false) AS r',
   budget: 'SELECT staff.set_ai_budget_once($1, $2, $3, $4, $5) AS r',
   quota: 'SELECT staff.set_storage_quota_once($1, $2, $3, $4, $5) AS r',
 } as const;
@@ -366,7 +366,7 @@ describe('a write touches only what it should', () => {
       'company.set_plan': ['planState', 'trialEndsOn'],
       'company.set_construction_pack': ['constructionPack'],
       'company.add_sector': ['sectors'],
-      'company.set_ai_switch': ['enabled', 'model', 'packVersion', 'sector'],
+      'company.set_ai_switch': ['enabled', 'model', 'packVersion', 'sector', 'realCompany'],
       'company.set_ai_budget': ['limitMicroUsd', 'default'],
       'company.set_storage_quota': ['quotaBytes'],
     };

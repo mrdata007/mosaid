@@ -814,3 +814,38 @@
     padding: 12px;
   }
 }
+
+/* Tender agent V1: the "IA" chip (a trade lifted by the shared reader, to check) */
+.o-mp-reco__ia {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--o-mp-orange-line);
+  background: var(--o-mp-orange-bg);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--o-color-text);
+  white-space: nowrap;
+}
+
+/* Tender agent V1: "Vos métiers" — big tiles (phone: two per line) */
+.o-mp-profile__trades {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.o-mp-profile__trade {
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 10px;
+  background: var(--o-color-surface, transparent);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.o-mp-profile__trade[aria-pressed='true'] {
+  border-color: var(--o-mp-green-line);
+  background: var(--o-mp-green-bg);
+}

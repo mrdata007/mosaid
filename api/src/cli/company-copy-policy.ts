@@ -37,6 +37,8 @@ export const skippedTables = {
     'mail_member_prefs',
     'tender_reco_alerts',
     'tender_reco_visits',
+    // tender agent V1 (0697): one person's reports on an AI tag of the source company (reason codes); not copied
+    'tender_notice_ai_reports',
     'voice_chat_sessions',
     'voice_consents',
     'voice_name_clips',

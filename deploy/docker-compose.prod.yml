@@ -304,6 +304,37 @@ services:
   # `check-backup` (dead-man check), `alert`, `drill`. Gets ONLY the variables listed here (no
   # env_file): database login for the dump, Drive master key, backup public key, the backup box
   # (one rclone remote named "box": RCLONE_CONFIG_BOX_*), alert settings.
+  # Tender agent V1 (migration 0696): the shared notice reader, its OWN service (Fable review B-2). Same image as the
+  # API, entry = the reader CLI. It gets ONLY its own login URL (erp_notice_reader, member of app_notice_reader:
+  # EXECUTE on notice_reader.* and nothing else), its OWN provider key and TZ: no admin / API / mailer / importer
+  # URL, no files key, no volume. Networks: backend (the database) and egress (the provider API only; nothing is
+  # published). Run by deploy/mosaid.sh notice-reader (timer mosaid-notice-reader, not enabled by install.sh).
+  notice-reader:
+    profiles: [notice-reader]
+    image: mosaid-api:${MOSAID_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+      target: api
+      args:
+        NODE_IMAGE: *image_node
+    entrypoint: ["node_modules/.bin/tsx", "src/cli/notice-reader.ts"]
+    command: []
+    environment:
+      DATABASE_NOTICE_READER_URL: ${DATABASE_NOTICE_READER_URL:-}
+      NOTICE_READER_ANTHROPIC_KEY: ${NOTICE_READER_ANTHROPIC_KEY:-}
+      TZ: Africa/Casablanca
+    read_only: true
+    tmpfs: [/tmp]
+    <<: *hardening
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 100
+    networks: [backend, egress]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
   ops:
     profiles: [ops]
     image: mosaid-ops:${MOSAID_IMAGE_TAG:-local}

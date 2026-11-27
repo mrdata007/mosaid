@@ -14,6 +14,7 @@ import {
   marchesRecoProfileGet,
   marchesRecoProfileSave,
   RECO_REGIONS,
+  TRADE_CODES,
   tenderTemplatesList,
   tenderTemplatesSave,
   VAULT_DOC_TYPES,
@@ -510,6 +511,27 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
         {d.domaines.map((t, i) => (
           <TermBlock key={i} t={t} kind="domaine" disabled={disabled} onChange={(x) => set('domaines', d.domaines.map((y, j) => (j === i ? x : y)))} onRemove={() => set('domaines', d.domaines.filter((_, j) => j !== i))} />
         ))}
+      </section>
+
+      {/* tender agent V1: "Vos métiers" (big tiles, the closed list of knowledge/commun/notice-tags.yaml) */}
+      <section className="o-mp-profile__group" aria-label={label(pk('trades'))}>
+        <h3 className="o-mp-profile__group-title">{label(pk('trades'))}</h3>
+        <p className="o-mp-muted">{label(pk('tradesHelp'))}</p>
+        <div className="o-mp-profile__trades" role="group" aria-label={label(pk('trades'))}>
+          {TRADE_CODES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className="o-mp-profile__trade"
+              data-trade={c}
+              aria-pressed={d.trades.includes(c)}
+              disabled={disabled}
+              onClick={() => set('trades', d.trades.includes(c) ? d.trades.filter((x) => x !== c) : [...d.trades, c])}
+            >
+              {mt(`noticeAi.trade.${c}`)}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="o-mp-profile__group" aria-label={label(pk('exclusion'))}>

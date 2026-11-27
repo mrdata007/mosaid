@@ -87,6 +87,51 @@ describe('Clients kanban / list (V-07)', () => {
   });
 });
 
+describe('W3-C: search and group-by on 300-customer lists (GA-05 / GA-06 / GA-11)', () => {
+  it('GA-06: Enter searches name, phone, ICE or city; a phone written +212 finds the 06 number; the field choice still works', async () => {
+    const { user, calls } = renderAt('/a/ventes/clients?view=list');
+    const box = await screen.findByRole('combobox', { name: 'Rechercher...' });
+    await user.type(box, '+212612341000');
+    // the first proposal is the default of Enter
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Rechercher Nom, téléphone, ICE ou ville pour : +212612341000');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ search: { field: 'all', text: '+212612341000' } }));
+    expect(await screen.findByRole('navigation', { name: '1-1 / 1' })).toBeInTheDocument();
+    expect(screen.getByText(FIRST.name)).toBeInTheDocument();
+    // ICE, then a city typed without its accent (GA-05)
+    await user.keyboard('{Backspace}');
+    await user.type(box, '001122334000055{Enter}');
+    await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ search: { field: 'all', text: '001122334000055' } }));
+    expect(await screen.findByRole('navigation', { name: '1-1 / 1' })).toBeInTheDocument();
+    await user.keyboard('{Backspace}');
+    await user.type(box, 'fes{Enter}');
+    const fes = active.filter((c) => c.city === 'Fès').length;
+    expect(await screen.findByText(`1-${fes} / ${fes}`)).toBeInTheDocument();
+    // the dropdown still offers one field: Téléphone
+    await user.keyboard('{Backspace}');
+    await user.type(box, '0612341000');
+    await user.click(screen.getByRole('option', { name: 'Rechercher Téléphone pour : 0612341000' }));
+    await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ search: { field: 'phone', text: '0612341000' } }));
+    expect(await screen.findByRole('navigation', { name: '1-1 / 1' })).toBeInTheDocument();
+  });
+
+  it('GA-11: grouped by city = ONE request and no card; a city opens on a click (its own request)', async () => {
+    const { user, calls } = renderAt('/a/ventes/clients?g=city');
+    const marrakech = await screen.findByRole('button', { name: 'Marrakech' });
+    expect(marrakech).toHaveAttribute('aria-expanded', 'false');
+    expect(calls('customers.list')).toHaveLength(1);
+    expect(calls('customers.list')[0]!.input).toMatchObject({ groupBy: 'city', groupKey: null });
+    expect(document.querySelectorAll('.o-kanban article')).toHaveLength(0);
+    await user.click(marrakech);
+    expect(marrakech).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText(FIRST.name)).toBeInTheDocument();
+    expect(calls('customers.list')).toHaveLength(2);
+    expect(calls('customers.list')[1]!.input).toMatchObject({ groupBy: 'city', groupKey: { value: 'Marrakech' } });
+    const inMarrakech = active.filter((c) => c.city === 'Marrakech').length;
+    expect(document.querySelectorAll('.o-kanban article')).toHaveLength(inMarrakech);
+  });
+});
+
 describe('Customer form (contacts.md K-10 / K-11)', () => {
   it('company: opened with customers.get (no list paging); Société checked, building picture, smart buttons; an ICE change goes to the Checker and shows "waiting"', async () => {
     const { user, server, calls } = renderAt(`/a/ventes/clients/${FIRST.id}`);

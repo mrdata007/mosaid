@@ -129,6 +129,7 @@ export const MARCHES_PLAN_PREFIXES: readonly string[] = Object.freeze([
   'public_payments.',
   'marches_reco.',
   'ai_proposals.',
+  'notice_ai.',
 ]);
 
 export const MARCHES_PLAN_OPS: readonly string[] = Object.freeze([
@@ -375,7 +376,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'items.find_by_code',
   'items.get',
   'items.list',
+  'items.names',
   'items.packaging',
+  'items.pick',
   'items.purchase_history',
   'ledger.account_lines',
   'ledger.accounts',
@@ -413,6 +416,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'me.company',
   'me.permissions',
   'members.pick',
+  'notice_ai.get',
   'notices.mine',
   'notices.owner_admins',
   'notices.owner_not_activated',

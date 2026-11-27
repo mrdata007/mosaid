@@ -16,7 +16,7 @@ import { useAction } from '../../shell/ActionPage';
 import { grants } from '../../apps/permissions';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ActivityClock } from '../list/ActivityClock';
-import { BuildingIcon, InvoiceIcon, PersonIcon, PictureIcon, SalesIcon, StarIcon } from '../icons';
+import { BuildingIcon, CaretDownIcon, InvoiceIcon, PersonIcon, PictureIcon, SalesIcon, StarIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery } from '../search/model';
@@ -208,6 +208,8 @@ function GroupColumn({ def, query, group, canCreate }: { def: AnyKanban; query: 
   const list = def.list;
   const [pages, setPages] = useState(1);
   const [ids, setIds] = useState<Record<number, string[]>>({});
+  // GA-11: a folded column asks nothing until opened
+  const [unfolded, setUnfolded] = useState(!def.foldedGroups);
   // some groups come as codes (status): the definition names them
   const key = def.groupLabelKey?.((query as { groupBy: string }).groupBy, group.key);
   const name = key ? label(key) : (group.label ?? t('list.noGroup'));
@@ -216,9 +218,16 @@ function GroupColumn({ def, query, group, canCreate }: { def: AnyKanban; query: 
   const allIds = offsets.flatMap((o) => ids[o] ?? []);
   const lastReady = ids[offsets[offsets.length - 1]!] !== undefined;
   return (
-    <section className="o-kanban__column" aria-label={name}>
+    <section className="o-kanban__column" aria-label={name} data-folded={unfolded ? undefined : 'true'}>
       <header className="o-kanban__column-head">
-        <span className="o-kanban__column-title">{name}</span>
+        {def.foldedGroups ? (
+          <button type="button" className="o-kanban__column-toggle" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+            <CaretDownIcon className="o-kanban__column-caret" />
+            <span className="o-kanban__column-title">{name}</span>
+          </button>
+        ) : (
+          <span className="o-kanban__column-title">{name}</span>
+        )}
         <span className="o-kanban__column-count">{group.count}</span>
         {a.action.form && canCreate && (
           <Link className="o-kanban__quick" to={list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`} aria-label={t('new')} title={t('new')}>
@@ -227,7 +236,7 @@ function GroupColumn({ def, query, group, canCreate }: { def: AnyKanban; query: 
         )}
       </header>
       {showStubs() && <div className="o-kanban__progress" aria-hidden="true" />}
-      {offsets.map((offset) => (
+      {unfolded && offsets.map((offset) => (
         <ColumnPage
           key={offset}
           def={def}
@@ -238,7 +247,7 @@ function GroupColumn({ def, query, group, canCreate }: { def: AnyKanban; query: 
           openIds={allIds}
         />
       ))}
-      {lastReady && group.count > loaded && loaded === pages * list.pageSize && (
+      {unfolded && lastReady && group.count > loaded && loaded === pages * list.pageSize && (
         <button type="button" className="o-btn o-btn--secondary o-kanban__load" onClick={() => setPages(pages + 1)}>
           {t('kanban.loadMore')}
         </button>

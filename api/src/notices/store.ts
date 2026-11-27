@@ -14,6 +14,23 @@ export interface NoticeStore {
   refreshDue?(limit: number): Promise<RefreshDue[]>;
   /** 0218: what the refresh pass read. */
   refresh?(run: string, items: RefreshItem[]): Promise<{ refreshed: number }>;
+  /** 0698: followed open notices due for their J-7 / J-2 re-read (keys only, never which company follows). */
+  rereadDue?(limit: number): Promise<RereadDue[]>;
+  /** 0698: what the re-read pass read (a value read overwrites; a value missed never erases). */
+  reread?(run: string, items: RereadItem[]): Promise<{ reread: number; changed: number }>;
+}
+
+export interface RereadDue {
+  org: string;
+  ref: string;
+  stage: 7 | 2;
+}
+
+export type RereadItem = { org: string; ref: string; stage: 7 | 2; failed: true } | { org: string; ref: string; stage: 7 | 2; failed?: false; notice: ParsedNotice };
+
+export function rereadJson(i: RereadItem): Record<string, unknown> {
+  if (i.failed) return { org: i.org, ref: i.ref, stage: i.stage, failed: true };
+  return { ...toJson(i.notice), org: i.org, ref: i.ref, stage: i.stage };
 }
 
 export interface RefreshDue {
@@ -125,6 +142,17 @@ export function dbNoticeStore(db: Db): NoticeStore {
     async refreshDue(limit) {
       const r = await asImporter<{ key: string; what: 'details' | 'lots' }>(db, 'SELECT key, what FROM app.notice_refresh_due($1)', [limit]);
       return r.map((x) => ({ org: x.key.split('/')[0]!, ref: x.key.split('/')[1]!, what: x.what }));
+    },
+    async rereadDue(limit) {
+      const r = await asImporter<{ key: string; stage: number }>(db, 'SELECT key, stage FROM app.notice_reread_due($1)', [limit]);
+      return r.map((x) => ({ org: x.key.split('/')[0]!, ref: x.key.split('/')[1]!, stage: x.stage === 2 ? 2 : 7 }));
+    },
+    async reread(run, items) {
+      const r = await asImporter<{ v: { reread: number; changed: number } }>(db, 'SELECT app.notice_import_reread($1, $2::jsonb) AS v', [
+        run,
+        JSON.stringify(items.map(rereadJson)),
+      ]);
+      return r[0]!.v;
     },
     async refresh(run, items) {
       const r = await asImporter<{ v: { refreshed: number } }>(db, 'SELECT app.notice_import_refresh($1, $2::jsonb) AS v', [

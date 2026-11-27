@@ -1,0 +1,11 @@
+# Every day at 12:30 Casablanca time, after the morning import window (08:00-12:00). Not enabled by install.sh (see the service).
+[Unit]
+Description=Mosaid shared notice reader (tender agent)
+
+[Timer]
+OnCalendar=*-*-* 12:30:00 Africa/Casablanca
+RandomizedDelaySec=10min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

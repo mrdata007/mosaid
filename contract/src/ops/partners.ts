@@ -73,13 +73,15 @@ export const CustomerListRow = Customer.extend({
 
 /**
  * partners.view. Filters: 'active' / 'archived' (OR-ed), 'companies' / 'individuals' (OR-ed), the two
- * pairs AND-ed. Search: name or city (contains, any case), ICE (exact). Groups: per city.
+ * pairs AND-ed. Search (0721, accents and case ignored): 'all' (GA-06, the default of Enter) = every word inside
+ * the name, legal name, city or ICE, or the phone number (6 digits or more, written any way: +212 6…, 06…);
+ * 'name' / 'city' = contains; 'phone' = the digits; 'ice' = exact. Groups: per city.
  * The Checker's status is not in the list (one check per row was too costly): checks.waiting.
  */
 export const CustomersQuery = listQuery({
   filters: ['active', 'archived', 'companies', 'individuals'],
   groupBys: ['city'],
-  searchFields: ['name', 'city', 'ice'],
+  searchFields: ['all', 'name', 'phone', 'city', 'ice'],
   sortFields: ['name', 'city', 'created'],
   defaultSort: { field: 'name', dir: 'asc' },
 }).extend(GroupKey);
