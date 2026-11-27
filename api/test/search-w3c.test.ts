@@ -4,7 +4,7 @@
 //   GA-06 search field 'all' (the default of Enter): products by name, internal reference or barcode;
 //         customers / suppliers by name, phone (written any way), ICE or city; the other fields still work
 //   GA-04 items.pick: a few ACTIVE items with their packaging (the items.packaging answer), limit kept,
-//         exact code / barcode first, other company never seen; items.names: one call
+//         exact code first (a barcode is the scan's), other company never seen; items.names: one call
 //         for the names of saved lines (archived items too)
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
@@ -154,8 +154,8 @@ describe('GA-04 items.pick and items.names', () => {
     expect(vis.packaging.packagings.map((p) => p.label)).toEqual(['Boîte de 200']);
   });
 
-  it('exact code or barcode first; empty text = the first items by name; the limit is kept', async () => {
-    expect((await data<Pick[]>('items.pick', tok(L, 'owner'), { text: '6111234567890' })).map((h) => h.id)).toEqual([ids.vis]);
+  it('exact code first, a barcode is for the scan (not a pick hit), empty text = the first items by name; the limit is kept', async () => {
+    expect(await data<Pick[]>('items.pick', tok(L, 'owner'), { text: '6111234567890' })).toEqual([]);
     const first = await data<Pick[]>('items.pick', tok(L, 'owner'), { text: 'TEST-000' });
     expect(first.map((h) => h.code).sort()).toEqual(['TEST-0001', 'TEST-0002']);
     const exact = await data<Pick[]>('items.pick', tok(L, 'owner'), { text: 'test-0002' });

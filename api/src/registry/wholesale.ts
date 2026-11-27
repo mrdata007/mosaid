@@ -53,23 +53,19 @@ export const WHOLESALE_ENTRIES = [
     map: (rows) => col(rows, 'v') as never,
   }),
   // GA-04 / GA-05 (W3-C, 0721): the product picker of the document lines. A few ACTIVE items (limit $2), every
-  // word of $1 in the code or name with accents and case ignored, or one of its barcodes, each with its
-  // packaging (the items.packaging answer, so a picked line asks nothing more).
+  // word of $1 in the code or name with accents and case ignored, each with its packaging (the items.packaging
+  // answer, so a picked line asks nothing more). A barcode is the scan's (items.find_by_code: item AND unit).
   registerOp(itemsPick, {
     sql: `WITH hit AS (
             SELECT i.id, i.code, i.name, i.base_unit_id, i.weight_grams, i.company_id,
                    row_number() OVER (ORDER BY
-                     EXISTS (SELECT 1 FROM public.item_barcodes b0
-                              WHERE b0.company_id = i.company_id AND b0.item_id = i.id AND lower(b0.code) = lower($1::text)) DESC,
                      (lower(i.code) = lower($1::text)) DESC,
                      (strpos(app.search_fold(i.code), app.search_fold($1::text)) = 1) DESC,
                      (strpos(app.search_fold(i.name), app.search_fold($1::text)) = 1) DESC,
                      lower(i.name), i.id) AS rn
               FROM public.items i
              WHERE i.company_id = app.current_company_id() AND i.active
-               AND (app.search_match(i.code || ' ' || i.name, $1::text)
-                    OR EXISTS (SELECT 1 FROM public.item_barcodes b1
-                                WHERE b1.company_id = i.company_id AND b1.item_id = i.id AND lower(b1.code) = lower($1::text)))
+               AND app.search_match(i.code || ' ' || i.name, $1::text)
           ),
           top AS MATERIALIZED (SELECT h.* FROM hit h WHERE h.rn <= $2::int)
           SELECT (SELECT coalesce(json_agg(json_build_object(
