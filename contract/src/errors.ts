@@ -95,6 +95,8 @@ export const DB_CODES = [
   'already_reversed',
   'backdated',
   'basis_locked',
+  // 0727: the cost basis cannot change once a ledger was switched on (live or paused): a staff job (409)
+  'ledger_live_basis',
   'batch_required',
   'budget_frozen',
   'check_required',
@@ -208,6 +210,8 @@ export const DB_CODES = [
   'over_invoiced',
   // 0168: a bon de retour above delivered - already returned - already credited (400)
   'over_returned',
+  // 0732 (GA-03): receipts.post above what is still open on an order line without confirmOver (409)
+  'over_receipt_unconfirmed',
   'owner_role_locked',
   'partner_mismatch',
   'phone_taken',

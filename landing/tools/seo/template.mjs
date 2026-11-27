@@ -1,0 +1,326 @@
+// HTML of one topic page of the public site. Used by tools/seo/build.mjs; the content is in tools/seo/pages/.
+// Same header, footer, fonts and scripts as index.html / ar.html, so the pages look and behave alike.
+
+export const SITE = 'https://mosaid.ma';
+export const urlOf = (file) => `${SITE}/${file.replace(/(^|\/)index\.html$/, '$1')}`;
+
+// The one inline script of the site: deploy/caddy/Caddyfile allows it by hash, so this line must not change.
+const JS_FLAG = "<script>document.documentElement.classList.add('js')</script>";
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const plain = (html) => String(html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+
+// French typography: no break before ? ! : ; » and after «. Applied to text only, never inside tags.
+const frenchSpaces = (html) =>
+  html.split(/(<[^>]+>)/).map((part) => (part.startsWith('<') ? part : part.replace(/ ([?!;:»])/g, ' $1').replace(/« /g, '« '))).join('');
+
+const ICONS = {
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+};
+const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const sprite = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(ICONS)
+  .map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`)
+  .join('')}</svg>`;
+
+// Words and links of the header and footer, per language.
+const CHROME = {
+  fr: {
+    dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil',
+    skip: 'Aller au contenu', navLabel: 'Navigation principale', openMenu: 'Ouvrir le menu', login: 'Se connecter',
+    cta: 'Demander mon essai', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
+    crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
+    endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
+    articles: ['articles/index.html', 'Articles'], published: 'Publié le 27 novembre 2026 par l’équipe Mosaid', sources: 'Sources',
+    disclaimer: 'Article d’information générale. Les textes et les montants peuvent changer : vérifiez la version en vigueur et demandez conseil pour votre situation.',
+    menus: [
+      ['mega-produit', 'Solutions', [
+        ['logiciel-erp-maroc.html', 'ERP pour PME'],
+        ['comptabilite-facturation-maroc.html', 'Facturation et TVA'],
+        ['logiciel-gestion-stock-achats.html', 'Stock et achats'],
+        ['logiciel-gestion-commerciale-negoce.html', 'Ventes et négoce'],
+        ['ia-pour-les-entreprises.html', 'IA pour les entreprises'],
+      ]],
+      ['mega-solutions', 'Métiers', [
+        ['logiciel-marches-publics-maroc.html', 'Marchés publics'],
+        ['logiciel-btp-suivi-chantier.html', 'BTP et suivi de chantier'],
+        ['logiciel-gestion-production-atelier.html', 'Fabrication et atelier'],
+        ['guide-marches-publics-maroc.html', 'Guide des marchés publics'],
+      ]],
+    ],
+    footer: [
+      ['Solutions', [
+        ['logiciel-erp-maroc.html', 'Logiciel ERP'],
+        ['comptabilite-facturation-maroc.html', 'Facturation et TVA'],
+        ['logiciel-gestion-stock-achats.html', 'Gestion de stock et achats'],
+        ['logiciel-gestion-commerciale-negoce.html', 'Gestion commerciale'],
+        ['ia-pour-les-entreprises.html', 'IA pour les entreprises'],
+      ]],
+      ['Métiers', [
+        ['logiciel-marches-publics-maroc.html', 'Logiciel marchés publics'],
+        ['logiciel-btp-suivi-chantier.html', 'Logiciel BTP'],
+        ['logiciel-gestion-production-atelier.html', 'Gestion de production'],
+      ]],
+      ['Guides', [['guide-marches-publics-maroc.html', 'Lexique des marchés publics']]],
+      ['Accès', [['demo.html', 'Demander mon essai'], ['tarifs.html', 'Tarifs'], ['https://app.mosaid.ma/', 'Se connecter']]],
+      ['Société', [['mailto:contact@mosaid.ma', 'Écrire à l’équipe']]],
+    ],
+    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid. Ce site n’utilise ni cookie ni outil de mesure.',
+  },
+  ar: {
+    dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية',
+    skip: 'الانتقال إلى المحتوى', navLabel: 'التصفح الرئيسي', openMenu: 'فتح القائمة', login: 'تسجيل الدخول',
+    cta: 'طلب تجربة مجانية', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
+    crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
+    endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
+    articles: ['articles/ar.html', 'مقالات'], published: 'نشره فريق Mosaid يوم 27 نونبر 2026', sources: 'المصادر',
+    disclaimer: 'هذا المقال للإخبار العام. قد تتغير النصوص والمبالغ: تحقق من الصيغة الجاري بها العمل واستشر مختصاً في حالتك.',
+    menus: [
+      ['mega-produit', 'الحلول', [
+        ['ar-erp.html', 'برنامج تسيير المقاولة (ERP)'],
+        ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
+      ]],
+      ['mega-solutions', 'المهن', [
+        ['ar-safaqat-oumoumia.html', 'الصفقات العمومية'],
+        ['ar.html#metiers', 'البناء والتصنيع والتجارة'],
+      ]],
+    ],
+    footer: [
+      ['الحلول', [
+        ['ar-erp.html', 'برنامج ERP'],
+        ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
+        ['ar-safaqat-oumoumia.html', 'الصفقات العمومية والأوراش'],
+      ]],
+      ['الولوج', [['demo.html', 'طلب تجربة مجانية (بالفرنسية)'], ['ar-tarifs.html', 'الأسعار'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
+      ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
+    ],
+    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid. لا يستعمل هذا الموقع ملفات تعريف الارتباط ولا أي أداة لقياس الزيارات.',
+  },
+  en: {
+    dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home',
+    skip: 'Skip to content', navLabel: 'Main navigation', openMenu: 'Open the menu', login: 'Sign in',
+    cta: 'Request a trial', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
+    crumbs: 'Breadcrumb', toc: 'On this page', faq: 'Frequently asked questions', related: 'Read next (in French)',
+    endTitle: 'Try it on your own documents', endText: '30 days free with your team, no bank card.',
+    articles: ['articles/index.html', 'Articles (French)'],
+    menus: [
+      ['mega-produit', 'Solutions (in French)', [['logiciel-erp-maroc.html', 'ERP software'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting'], ['logiciel-gestion-stock-achats.html', 'Stock and purchasing']]],
+      ['mega-solutions', 'Trades (in French)', [['logiciel-marches-publics-maroc.html', 'Public tenders'], ['logiciel-btp-suivi-chantier.html', 'Construction'], ['logiciel-gestion-production-atelier.html', 'Workshops']]],
+    ],
+    footer: [
+      ['In French', [['logiciel-erp-maroc.html', 'ERP software'], ['logiciel-marches-publics-maroc.html', 'Public tenders'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting']]],
+      ['Access', [['demo.html', 'Request a trial (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
+      ['Company', [['mailto:contact@mosaid.ma', 'Write to the team']]],
+    ],
+    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid. This site uses no cookie and no audience tracking.',
+  },
+};
+
+const LANG_LINKS = [['fr', './', 'Français'], ['ar', 'ar.html', 'العربية'], ['en', 'erp-software-morocco.html', 'English']];
+
+const link = ([href, label]) => `<li><a href="${href}"${href === 'demo.html' ? ' data-demo' : ''}>${esc(label)}</a></li>`;
+
+function header(c, page) {
+  const menus = c.menus
+    .map(([id, label, items]) => `<li class="nav__item"><button type="button" aria-expanded="false" aria-controls="${id}">${esc(label)} ${icon('chev', 'icon chev')}</button><div class="mega" id="${id}"><div><ul class="mega__list">${items.map(link).join('')}</ul></div></div></li>`)
+    .join('');
+  const mobile = c.menus.map(([, label, items]) => `<details><summary>${esc(label)} ${icon('chev', 'icon chev')}</summary><ul>${items.map(link).join('')}</ul></details>`).join('');
+  const [priceHref, priceLabel] = c.pricing;
+  return `<header class="nav" id="nav">
+  <div class="announce"><div><a href="demo.html" data-demo><span>${esc(c.announce)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+  <div class="nav__row">
+    <a class="nav__box nav__logo" href="${c.home}" aria-label="${esc(c.homeLabel)}"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
+    <nav class="nav__box nav__links" aria-label="${esc(c.navLabel)}">
+      <ul class="nav__menu">${menus}<li class="nav__item"><a href="${priceHref}">${esc(priceLabel)}</a></li><li class="nav__item"><a href="${c.articles[0]}">${esc(c.articles[1])}</a></li></ul>
+      <a class="nav__login" href="https://app.mosaid.ma/">${esc(c.login)}</a>
+    </nav>
+    <div class="nav__box nav__cta"><a class="btn btn--primary" href="demo.html" data-demo>${esc(c.cta)}</a></div>
+    <noscript><a href="#navigation">Menu</a></noscript>
+    <button class="nav__box nav__burger" type="button" aria-expanded="false" aria-controls="mpanel" aria-label="${esc(c.openMenu)}">${icon('menu')}</button>
+  </div>
+</header>
+
+<div class="mpanel" id="mpanel">
+  ${mobile}
+  <a href="${priceHref}">${esc(priceLabel)}</a>
+  <a href="${c.articles[0]}">${esc(c.articles[1])}</a>
+  ${LANG_LINKS.filter(([l]) => l !== page.lang).map(([l, home, label]) => `<a href="${page.alternates?.[l] ?? home}" lang="${l}" hreflang="${l}">${label}</a>`).join('\n  ')}
+  <a href="https://app.mosaid.ma/">${esc(c.login)}</a>
+  <a class="btn btn--primary btn--lg" href="demo.html" data-demo>${esc(c.cta)}</a>
+</div>`;
+}
+
+function footer(c, page) {
+  // The articles list goes with the last "company" column.
+  const columns = c.footer.map(([title, items], i) => [title, i === c.footer.length - 1 ? [c.articles, ...items] : items]);
+  const cols = columns.map(([title, items]) => `<div><h3>${esc(title)}</h3><ul>${items.map(link).join('')}</ul></div>`).join('\n      ');
+  // The language links go to the same topic in the other language when the page has one.
+  const langs = LANG_LINKS.map(([l, home, label]) => {
+    const href = page.alternates?.[l] ?? home;
+    return `<li><a href="${l === page.lang ? page.file : href}" lang="${l}"${l === page.lang ? ' aria-current="page"' : ` hreflang="${l}"`}>${label}</a></li>`;
+  }).join('');
+  return `<footer class="foot" id="navigation">
+  <div class="wrap">
+    <div class="foot__cols">
+      ${cols}
+      <div><h3>${esc(c.langTitle)}</h3><ul>${langs}</ul></div>
+    </div>
+    <div class="foot__base">
+      <img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="300" height="87" loading="lazy">
+      <div class="foot__legal">
+        <nav aria-label="${esc(c.contact)}"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a></nav>
+        <span>${esc(c.legal)}</span>
+      </div>
+    </div>
+  </div>
+</footer>`;
+}
+
+function structuredData(page, c, crumbs) {
+  const url = urlOf(page.file);
+  const graph = [
+    { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Mosaid', url: `${SITE}/`, logo: `${SITE}/img/mosaid_horizontal_color.svg`, email: 'contact@mosaid.ma' },
+    { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Mosaid', publisher: { '@id': `${SITE}/#organization` }, inLanguage: ['fr', 'ar', 'en'] },
+    {
+      '@type': 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description, inLanguage: page.lang,
+      isPartOf: { '@id': `${SITE}/#website` }, about: { '@id': `${SITE}/#software` }, breadcrumb: { '@id': `${url}#breadcrumb` }, dateModified: page.updated,
+    },
+    {
+      '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`,
+      itemListElement: crumbs.map(([file, name], i) => ({ '@type': 'ListItem', position: i + 1, name, item: urlOf(file) })),
+    },
+    {
+      '@type': 'SoftwareApplication', '@id': `${SITE}/#software`, name: 'Mosaid', url: `${SITE}/`, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', publisher: { '@id': `${SITE}/#organization` },
+      offers: { '@type': 'AggregateOffer', url: `${SITE}/${page.lang === 'ar' ? 'ar-tarifs' : 'tarifs'}.html`, priceCurrency: 'MAD', lowPrice: 249, highPrice: 899, offerCount: 3 },
+    },
+  ];
+  if (page.article) {
+    graph.push({
+      '@type': 'BlogPosting', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
+      datePublished: page.updated, dateModified: page.updated, mainEntityOfPage: { '@id': `${url}#webpage` },
+      author: { '@id': `${SITE}/#organization` }, publisher: { '@id': `${SITE}/#organization` }, image: `${SITE}/img/og/mosaid-${page.lang}.png`,
+    });
+  }
+  if (page.faq?.length) {
+    graph.push({
+      '@type': 'FAQPage', '@id': `${url}#faq`, inLanguage: page.lang,
+      mainEntity: page.faq.map(([q, a]) => ({ '@type': 'Question', name: plain(q), acceptedAnswer: { '@type': 'Answer', text: plain(a) } })),
+    });
+  }
+  const terms = page.sections.flatMap((s) => (s.terms ?? []).map((t) => [s, t]));
+  if (terms.length) {
+    graph.push({
+      '@type': 'DefinedTermSet', '@id': `${url}#lexique`, name: page.h1, inLanguage: page.lang,
+      hasDefinedTerm: terms.map(([, [id, name, text]]) => ({ '@type': 'DefinedTerm', '@id': `${url}#${id}`, name: plain(name), description: plain(text) })),
+    });
+  }
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 1).replace(/</g, '\\u003c');
+}
+
+function section(s) {
+  const terms = s.terms ? `<div class="terms">${s.terms.map(([id, name, text]) => `<div class="term" id="${id}"><h3>${name}</h3><p>${text}</p></div>`).join('')}</div>` : '';
+  const figure = s.image
+    ? `<figure class="doc__fig"><img src="${s.image.src}" width="${s.image.width}" height="${s.image.height}" alt="${esc(s.image.alt)}" loading="lazy" decoding="async"><figcaption>${s.image.caption}</figcaption></figure>`
+    : '';
+  return `<section class="doc__sec" id="${s.id}" aria-labelledby="h-${s.id}">
+      <h2 id="h-${s.id}">${s.h2}</h2>
+      ${s.body ?? ''}${terms}${figure}
+    </section>`;
+}
+
+export function renderPage(page, pages, stamp, dialogs = {}) {
+  // The request dialog of the home page in the same language; without it (English) the buttons open demo.html.
+  const dialog = dialogs[page.lang] ?? '';
+  const c = CHROME[page.lang];
+  const url = urlOf(page.file);
+  const crumbs = [[c.home === './' ? 'index.html' : c.home, c.homeName], ...(page.parent ? [[page.parent, pages.find((p) => p.file === page.parent).crumb]] : []), [page.file, page.crumb]];
+  const alternates = page.alternates ? { ...page.alternates, [page.lang]: page.file } : null;
+  const hreflang = alternates
+    ? Object.entries(alternates).sort().map(([l, f]) => `<link rel="alternate" hreflang="${l}" href="${urlOf(f)}">`).concat(`<link rel="alternate" hreflang="x-default" href="${urlOf(alternates.fr ?? page.file)}">`).join('\n')
+    : `<link rel="alternate" hreflang="${page.lang}" href="${url}">`;
+  const ogImage = `${SITE}/img/og/mosaid-${page.lang === 'ar' ? 'ar' : 'fr'}.png`;
+  const ogAlt = { ar: 'Mosaid، برنامج تسيير للمقاولات المغربية', fr: 'Mosaid, logiciel de gestion pour les PME au Maroc', en: 'Mosaid, business software for small companies in Morocco (picture in French)' }[page.lang];
+  const fonts = page.lang === 'ar'
+    ? ['ibm-plex-sans-arabic-arabic-700-normal', 'ibm-plex-sans-arabic-arabic-400-normal']
+    : ['archivo-latin-var'];
+  const related = (page.related ?? []).map((f) => pages.find((p) => p.file === f));
+  const toc = page.sections.map((s) => `<li><a href="#${s.id}">${s.toc ?? s.h2}</a></li>`).join('') + (page.faq?.length ? `<li><a href="#faq">${c.faq}</a></li>` : '');
+  const body = `
+<main id="main" class="doc">
+  <div class="doc__head">
+    <div class="wrap doc__wrap">
+      <nav class="crumbs" aria-label="${esc(c.crumbs)}"><ol>${crumbs.map(([f, n], i) => (i === crumbs.length - 1 ? `<li aria-current="page">${esc(n)}</li>` : `<li><a href="${f === 'index.html' ? './' : f}">${esc(n)}</a></li>`)).join('')}</ol></nav>
+      <h1>${page.h1}</h1>
+      <p class="doc__lead">${page.lead}</p>
+      ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published}</time></p>` : ''}
+      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="demo.html" data-demo>${esc(c.cta)}</a> <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
+    </div>
+  </div>
+  <div class="wrap doc__wrap">
+    <nav class="toc" aria-label="${esc(c.toc)}"><p class="toc__h">${esc(c.toc)}</p><ul>${toc}</ul></nav>
+    ${page.sections.map(section).join('\n    ')}
+    ${page.faq?.length ? `<section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">${esc(c.faq)}</h2>${page.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>` : ''}
+    ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}
+    ${page.article ? `<p class="doc__note">${c.disclaimer}</p>` : ''}
+    ${related.length ? `<section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">${esc(c.related)}</h2><ul class="related">${related.map((p) => `<li><a href="${p.file}"><strong>${p.card[0]}</strong><span>${p.card[1]}</span></a></li>`).join('')}</ul></section>` : ''}
+    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="demo.html" data-demo>${esc(c.cta)}</a></aside>
+  </div>
+</main>`;
+  const html = `<!doctype html>
+<html lang="${page.lang}" dir="${c.dir}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>${esc(page.title)}</title>
+<meta name="description" content="${esc(page.description)}">
+<meta name="theme-color" content="#F1EEFF">
+<link rel="canonical" href="${url}">
+${hreflang}
+<link rel="icon" href="img/mosaid_favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/favicon_180.png">
+<meta property="og:title" content="${esc(page.title)}">
+<meta property="og:description" content="${esc(page.description)}">
+<meta property="og:type" content="${page.article ? 'article' : 'website'}">
+<meta property="og:site_name" content="Mosaid">
+<meta property="og:locale" content="${c.locale}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${ogImage}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(ogAlt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(page.title)}">
+<meta name="twitter:description" content="${esc(page.description)}">
+<meta name="twitter:image" content="${ogImage}">
+<meta name="twitter:image:alt" content="${esc(ogAlt)}">
+<script type="application/ld+json">
+${structuredData(page, c, crumbs)}
+</script>
+${fonts.map((f) => `<link rel="preload" href="fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n')}
+<link rel="stylesheet" href="styles.css?v=${stamp('styles.css')}">
+<link rel="stylesheet" href="pages.css?v=${stamp('pages.css')}">
+${JS_FLAG}
+<script src="main.js?v=${stamp('main.js')}" defer></script>
+${dialog ? `<script src="form.js?v=${stamp('form.js')}" defer></script>
+` : ''}</head>
+<body>
+<a class="skip" href="#main">${esc(c.skip)}</a>
+${sprite}
+${header(c, page)}
+${body}
+
+${footer(c, page)}
+${dialog}
+</body>
+</html>
+`;
+  const typed = page.lang === 'fr' ? html.replace(/(<main[\s\S]*<\/main>)/, (m) => frenchSpaces(m)) : html;
+  return page.file.includes('/') ? fromFolder(typed) : typed;
+}
+
+/** In a page one folder down, local links and files are reached with "../". Anchors and full addresses stay. */
+const fromFolder = (html) =>
+  html.replace(/\s(href|src|srcset)="(?!(?:https?:|mailto:|tel:|data:|#|\/))([^"]*)"/g, (m, attr, ref) => ` ${attr}="../${ref === './' ? '' : ref}"`);

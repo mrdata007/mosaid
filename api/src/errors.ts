@@ -26,6 +26,7 @@ const CONFLICT: readonly DbCode[] = [
   'already_reversed',
   'backdated',
   'basis_locked',
+  'ledger_live_basis',
   'budget_frozen',
   'check_required',
   'first_count_costs_unchecked',
@@ -122,6 +123,8 @@ const CONFLICT: readonly DbCode[] = [
   // L2 sales activation preflight
   'vat_exemption_activation_required',
   'vat_exemption_activation_out_of_scope',
+  // 0732 (GA-03): an over-receipt posted without the person's yes (confirmOver)
+  'over_receipt_unconfirmed',
 ];
 
 function statusOf(code: DbCode): number {

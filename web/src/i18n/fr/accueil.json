@@ -165,5 +165,11 @@
     "body": "Vos informations légales sont vérifiées : vos factures portent maintenant un numéro officiel et toutes les mentions obligatoires.",
     "ok": "Compris",
     "open": "Voir les réglages"
+  },
+  "costBasisNotice": {
+    "title": "Stock valorisé TTC",
+    "text": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxe sera un outil séparé.",
+    "open": "Voir le réglage",
+    "dismiss": "J'ai compris"
   }
 }

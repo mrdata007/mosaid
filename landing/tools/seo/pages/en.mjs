@@ -1,0 +1,37 @@
+// One English overview for people who search in English. The product itself is not in English; the page says so.
+const updated = '2026-11-27';
+
+export default [
+  {
+    file: 'erp-software-morocco.html', lang: 'en', updated, crumb: 'ERP software in Morocco',
+    title: 'ERP software in Morocco for small businesses | Mosaid',
+    description: 'ERP Morocco: invoicing and stock from MAD 249 a month, construction from MAD 499, public tenders MAD 899, before tax. App in French.',
+    h1: 'ERP software in Morocco for small and mid-sized companies',
+    lead: 'Mosaid brings sales, purchasing, stock, workshops, construction sites and public tenders into one web application. The interface is in French, with Arabic screens; it is not available in English.',
+    card: ['ERP software in Morocco', 'English overview.'],
+    related: ['logiciel-erp-maroc.html', 'logiciel-marches-publics-maroc.html', 'comptabilite-facturation-maroc.html'],
+    sections: [
+      {
+        id: 'covers', h2: 'What this ERP covers',
+        body: `<ul><li><strong>Sales and invoicing</strong>: quotes, orders, delivery notes, invoices in Moroccan dirhams, credit notes, payments by cash, cheque, bill of exchange or transfer.</li><li><strong>Purchasing and stock</strong>: supplier orders, receipts, warehouses, lots, expiry dates, stock counts.</li><li><strong>Construction</strong>: site records, material requests, site stock and daily roll call on a phone. Usable as an ERP for construction in Morocco, with no payroll (Pro plan).</li><li><strong>Workshops and trade</strong>: production steps, cost price, price lists, customer credit limits.</li><li><strong>Public tenders in Morocco</strong>: tender files, required documents, bank guarantees, price schedule, contract follow-up.</li></ul>`,
+        image: { src: 'img/shots/hero-fr.webp', width: 1600, height: 1000, alt: 'Mosaid home screen in French: money owed, cash, sales and upcoming public tender dates', caption: 'The home screen, in French (invented demonstration data).' },
+      },
+      {
+        id: 'limits', h2: 'What it does not do',
+        body: `<p>Mosaid is not general-ledger accounting software for Morocco: bookkeeping under the Moroccan chart of accounts stays with your accountant. It shows a monthly VAT summary but files no return. It is not connected to the Moroccan tax administration’s system for Morocco e-invoicing, runs no payroll and does not submit bids on the public procurement portal. It has no offline mode and no store app.</p>`,
+      },
+      {
+        id: 'tenders', h2: 'Public procurement in Morocco',
+        body: `<p>Notices for public tenders in Morocco are published on the official portal, marchespublics.gov.ma. Mosaid helps a bidding company organise each file and follow the contract afterwards; it does not replace the portal. Recommendations and an AI opinion on a tender file are in pilot, in the Marchés plan.</p>`,
+      },
+      {
+        id: 'price', h2: 'Price and trial',
+        body: `<p>Prices per month before tax, billed quarterly in advance: Atelier MAD 249 (sales, purchasing, stock), Pro MAD 499 (adds construction, workshops and trade), Marchés MAD 899 (adds public tenders). A yearly subscription is billed as ten months. The trial lasts 30 days with no bank card, and our team opens the account.</p>`,
+      },
+    ],
+    faq: [
+      ['Is there an English version of the software?', 'No. The application is in French, with Arabic screens. This English page is an overview for people who search in English.'],
+      ['Can data be imported from spreadsheets?', 'Yes. Customers, suppliers, items, employees, stock, open invoices and price rules can be imported from Excel or CSV files.'],
+    ],
+  },
+];

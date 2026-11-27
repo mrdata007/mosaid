@@ -1,0 +1,306 @@
+{
+ "0045892f-e6d6-47c4-8940-a289ca3c0701": [
+  "voirie",
+  "terrassement"
+ ],
+ "054247b0-3009-4a8b-901c-d5f06316bc39": [
+  "etudes_controle"
+ ],
+ "0b62efd5-f331-4fff-9bf8-b0bda390e2a6": [
+  "espaces_verts"
+ ],
+ "0bbff66d-054a-425a-8419-6fc67431243b": [
+  "etudes_controle"
+ ],
+ "0e9130bf-e815-43d4-8491-d03349c43ff0": [
+  "voirie"
+ ],
+ "0e942a72-3418-4feb-84f5-05659af18219": [
+  "eau_assainissement"
+ ],
+ "1181b16f-a146-48d8-920f-3f6c0023e292": [
+  "gros_oeuvre"
+ ],
+ "11eccb85-9b5a-4576-a03d-7899c46c5e71": [
+  "electricite"
+ ],
+ "125db71b-9ef1-471f-b491-c3164ffcec04": [
+  "gros_oeuvre",
+  "etancheite",
+  "plomberie",
+  "eau_assainissement"
+ ],
+ "126dc49c-d161-42f1-bde5-2e7f6af8de0c": [],
+ "126dcb1a-7c78-42fe-8808-6402e21daf3e": [],
+ "1431c038-a0e9-4fb2-814e-2bf273094092": [
+  "voirie",
+  "terrassement"
+ ],
+ "16107d81-18f3-40c5-b8b7-b6378f411477": [
+  "voirie"
+ ],
+ "16a06666-14af-474b-a77b-3e81676c9fd9": [],
+ "16caabc9-e9e2-47b4-894d-85c530f6f681": [
+  "voirie"
+ ],
+ "179dcd88-e913-4547-9f1b-03f4549048d5": [],
+ "1948a7e5-5285-4d08-8a6f-fb496a285b64": [
+  "etudes_controle"
+ ],
+ "198aa417-9654-47ce-b031-0ad09b685e62": [
+  "informatique"
+ ],
+ "19b9b74f-ce3c-4b9c-aa02-806b9e6d82dc": [
+  "gros_oeuvre",
+  "eau_assainissement"
+ ],
+ "1ba8dc47-a0c0-494b-963c-3811f8707688": [
+  "gros_oeuvre"
+ ],
+ "1bec917f-335b-4d6f-a1cd-23167d5a8710": [
+  "voirie"
+ ],
+ "1c7f814c-c71b-46b1-a286-a6caa2b7914b": [
+  "voirie",
+  "terrassement"
+ ],
+ "1f19ef9d-5eb9-4191-85f3-7182a52c9b08": [
+  "voirie",
+  "electricite",
+  "terrassement",
+  "eau_assainissement",
+  "espaces_verts"
+ ],
+ "1f6e8ae0-c742-4e7e-beea-50798004b76a": [
+  "eau_assainissement"
+ ],
+ "20e09b3b-a3e8-4ada-be97-42739bcd0f8d": [
+  "gros_oeuvre"
+ ],
+ "21b7e5c1-8a0d-4fb3-8d07-44105bea2599": [
+  "etudes_controle"
+ ],
+ "22b77da2-9528-4075-bd08-969f1ad2e6f8": [],
+ "25b19cea-e5b7-4043-b319-86dafe28d1b0": [
+  "voirie",
+  "terrassement"
+ ],
+ "2c22fa1f-e709-4b50-8e24-dc84f71dbb56": [
+  "voirie",
+  "gros_oeuvre"
+ ],
+ "2cea43bb-e1a7-40f1-bb65-72ec5ab8abd9": [
+  "gros_oeuvre"
+ ],
+ "2cedb990-a8b6-403f-8a73-ff66737ed9fa": [
+  "gros_oeuvre"
+ ],
+ "2d1ebbc5-8cbd-41be-b0d9-3f32b29df3f1": [
+  "etudes_controle"
+ ],
+ "2ef19cc1-cbc5-4551-8372-cef13ad6d8d3": [
+  "eau_assainissement"
+ ],
+ "311d5bea-3e13-412d-b5c5-575ed89e654e": [
+  "voirie"
+ ],
+ "315813c9-5197-463e-bb6d-b3d1da9fad05": [
+  "informatique"
+ ],
+ "3289b816-ea7f-4c8a-9716-0634d0dfa3f1": [
+  "mobilier"
+ ],
+ "36edd746-274e-4616-aa66-bf2f6780e8a6": [
+  "gros_oeuvre"
+ ],
+ "383024a6-f9cc-4f53-b60f-50bf56de7783": [
+  "gros_oeuvre",
+  "etancheite",
+  "charpente_metallique",
+  "terrassement",
+  "eau_assainissement"
+ ],
+ "39d2f8b5-bdef-4d7c-b1da-7dd4983b112d": [
+  "espaces_verts"
+ ],
+ "3c4ae63b-db1e-4bd5-a4d5-a49ec85bc037": [
+  "etudes_controle"
+ ],
+ "3de2030f-27d9-41f7-b6e2-e0ec86eea694": [
+  "etudes_controle"
+ ],
+ "3e86a4eb-7a25-4ccf-870f-2a1ae7b9282a": [
+  "electricite"
+ ],
+ "3fd19b7b-14aa-40f0-a600-974a3447bb6d": [
+  "etudes_controle"
+ ],
+ "409da039-9086-4447-861f-259a149ddeae": [
+  "voirie",
+  "terrassement"
+ ],
+ "433f07bd-234a-40a5-824c-9d13b2f80a20": [
+  "eau_assainissement"
+ ],
+ "43b9f334-fca3-40a7-a786-0abcb7d1fbc9": [],
+ "46d829e0-8cfa-4a5c-bdd4-dd47b89e7b4f": [
+  "electricite"
+ ],
+ "46e333c4-a153-4365-bae1-d66df944db07": [
+  "climatisation"
+ ],
+ "471ebf58-bc41-4ac5-b28f-ff886e4b7ffe": [
+  "nettoyage"
+ ],
+ "49303c31-18f5-4021-ab45-764ac0b23753": [
+  "gros_oeuvre"
+ ],
+ "49706c4c-48c3-4014-a1a1-60f56e24980f": [
+  "transport_engins"
+ ],
+ "4bab3ec9-d446-4831-972f-37db1cfc086d": [],
+ "4eb77fe8-84f2-4413-9213-9d0274b3ff42": [
+  "etudes_controle"
+ ],
+ "54cea91c-8fc3-4bd3-9cc8-fc5917ea98ae": [
+  "voirie",
+  "terrassement",
+  "electricite"
+ ],
+ "54fd1b82-bc68-48b8-8b09-7c58199e753d": [
+  "electricite",
+  "etancheite",
+  "plomberie",
+  "menuiserie",
+  "peinture_revetements"
+ ],
+ "584cc17f-454c-42ba-af8a-5e914a131f97": [
+  "restauration"
+ ],
+ "5852a57d-923d-4d10-97a4-01f5141c66e3": [
+  "espaces_verts"
+ ],
+ "58af2df7-090a-4f79-b759-7640a4d5332a": [
+  "eau_assainissement",
+  "gros_oeuvre"
+ ],
+ "5933b7bb-8bfd-46eb-a2ea-9b6a6e7ee6c2": [
+  "transport_engins"
+ ],
+ "5be2b371-e68e-47a5-be97-2f9329d87f49": [
+  "etudes_controle"
+ ],
+ "5eeed246-ede4-49a7-932e-e7070586f277": [
+  "restauration"
+ ],
+ "6331588d-3e56-4694-a438-156936f54a3b": [
+  "etudes_controle"
+ ],
+ "6c00f3e3-5b26-4a90-91d4-80203327773a": [
+  "electricite"
+ ],
+ "727dbae7-c1c6-4ac5-8d32-48f6643181f0": [
+  "gros_oeuvre"
+ ],
+ "738b2ec4-7f9a-4abe-8998-34d58d8ff699": [
+  "voirie",
+  "terrassement"
+ ],
+ "74872925-a7f8-490e-bb6f-9a5c90e6dd50": [],
+ "74e891b7-f748-4d70-bcc4-b942d546e070": [
+  "voirie"
+ ],
+ "74ec22da-b191-43e0-8b76-a134bf53fc15": [
+  "electricite"
+ ],
+ "7918a566-8194-4947-9855-f5b82d73825f": [
+  "voirie"
+ ],
+ "7de18d4f-b71f-427f-b868-e997183ed85f": [
+  "gros_oeuvre"
+ ],
+ "7e80ae95-a724-4287-9ca9-3e0963b2bfb4": [
+  "etudes_controle"
+ ],
+ "81aa6075-d4a9-4954-a2be-fafbe8c74d40": [
+  "gros_oeuvre",
+  "peinture_revetements"
+ ],
+ "839e5781-eae0-4a40-bcf3-8af65572c556": [
+  "etudes_controle"
+ ],
+ "83f78bff-6278-4290-b284-6459b7b37cbb": [
+  "transport_engins"
+ ],
+ "8dbeb7c8-350a-438c-879b-8539f154e9bf": [
+  "nettoyage"
+ ],
+ "8dd0b7cc-371d-41af-bb37-716c9bfd9ba6": [
+  "etudes_controle"
+ ],
+ "8f862c1f-06e1-421c-9288-3e125c7fef26": [
+  "mobilier"
+ ],
+ "90409d80-398c-4f0c-82cf-63dfcd61416e": [
+  "fournitures_bureau"
+ ],
+ "917ddedf-e46c-458f-9612-88a20b996265": [
+  "etudes_controle"
+ ],
+ "91bfc16f-8b61-4901-ae6a-a49659762212": [
+  "voirie",
+  "terrassement"
+ ],
+ "93ff0b79-0bf4-4136-862b-89f7941299f1": [
+  "electricite",
+  "voirie"
+ ],
+ "94ff53c2-bac9-459c-8d66-15ec085dd9c7": [
+  "charpente_metallique"
+ ],
+ "9701e939-f06c-4177-987c-fd8d6d4a4570": [
+  "etudes_controle"
+ ],
+ "9a8120ad-cf5e-492d-8fbc-3ffaf21dbfe4": [
+  "voirie",
+  "terrassement"
+ ],
+ "9b1317e8-f85b-4656-9bee-ec16cbd9384a": [
+  "gardiennage"
+ ],
+ "9b20e9b0-3133-4e80-822c-0163d42b1549": [],
+ "9be69625-f33d-414d-9ab7-d418b314d8be": [
+  "voirie",
+  "terrassement"
+ ],
+ "9cd089f7-58b3-457d-bfe9-d9b2d1303f37": [
+  "transport_engins"
+ ],
+ "9f634ecd-c9a8-4c65-8f94-7719aa169007": [
+  "gros_oeuvre"
+ ],
+ "a0167550-70a6-4f10-9307-617813606ea9": [],
+ "a1d80503-b674-4bb4-bc48-cb00402272b7": [
+  "gros_oeuvre",
+  "peinture_revetements"
+ ],
+ "a2c47717-9400-4e85-b9eb-7e6dbd302fb0": [
+  "eau_assainissement"
+ ],
+ "a30d65d7-66db-4548-8198-99f2283f6318": [
+  "eau_assainissement",
+  "electricite"
+ ],
+ "a3eb3669-fe0a-4b7e-ba50-a00ba2e5eac5": [
+  "restauration"
+ ],
+ "a502efb4-8a11-4f00-97d7-425cc8148c4e": [
+  "electricite"
+ ],
+ "a7a34d55-ce4d-47de-94ae-fef01448ef16": [
+  "restauration"
+ ],
+ "aad24ce2-c025-4e70-8766-8013a089e097": [
+  "voirie"
+ ]
+}

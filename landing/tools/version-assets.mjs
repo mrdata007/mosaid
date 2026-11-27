@@ -6,13 +6,14 @@
 //   node landing/tools/version-assets.mjs          (rewrites the HTML files)
 //   node landing/tools/version-assets.mjs --check  (exit 1 if a stamp is missing or stale)
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
 const hash = (f) => createHash('sha256').update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
-const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(readdirSync(join(root, 'bot')).filter((f) => f.endsWith('.html')).map((f) => 'bot/' + f));
+const folder = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []);
+const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(folder('bot'), folder('articles'));
 let stale = 0;
 for (const page of pages) {
   const path = join(root, page);

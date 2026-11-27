@@ -69,6 +69,8 @@ const allowed = new Set([
   ...lists.keys(),
   ...Object.values(reportOps),
   'me.permissions',
+  // 0727: the cost basis labels the purchase VAT of the tax report / accountant workbook (reports.ts costBasisTtc)
+  'me.company',
   'suppliers.get',
   'expenses.list',
 ]);

@@ -1,6 +1,14 @@
 # landing/ — public site for mosaid.ma
 
-Static site, no build step: `index.html`, `ar.html`, `styles.css`, `main.js`, `form.js` (+ `demo.html`, `demande-recue.html`, `legal.html`).
+Static site, served as it is: `index.html`, `ar.html`, `tarifs.html`, `ar-tarifs.html`, `styles.css`, `main.js`, `form.js`
+(+ `demo.html`, `demande-recue.html`, `legal.html`), and the topic pages.
+
+**Topic pages** (search engine pages, French, Arabic, one in English) and `sitemap.xml` are written by
+`node tools/seo/build.mjs` from `tools/seo/pages/*.mjs`, and committed: edit the sources, not the HTML. Their styles are in
+`pages.css`. Keywords, rules for what may be claimed and the commands: `docs/seo/README.md`.
+
+**Articles** (`articles/`, French `articles/<slug>.html` and Arabic `articles/ar-<slug>.html`) come from
+`tools/seo/articles/{fr,ar}/*.mjs`; the topic list is `tools/seo/articles/topics.mjs`.
 The web app lives at `app.mosaid.ma`; this folder is only the marketing page.
 
 - **Layout** modelled on rillet.com (section order, grid, type scale, nav / footer pattern, scroll and hover behaviour).
@@ -37,6 +45,9 @@ node landing/tools/serve.mjs 4322      # gzip + cache headers like production, h
 | `tools/sections.mjs <url> <prefix> [desktop\|phone] [single\|wide]` | one screenshot per section |
 | `tools/sheet.mjs <out.png> <cols> <width> label=img ...` | side-by-side / contact sheet |
 | `tools/check.mjs <url> <outDir> [fr\|ar]` | menus, tabs, sliders, dialog, phone menu, RTL, basic accessibility |
+| `tools/seo/build.mjs [--check]` | writes the topic pages and the sitemap |
+| `tools/seo/check.mjs [--report]` | titles, descriptions, canonical, languages, links, sitemap, structured data, keywords (no browser) |
+| `tools/seo/og-image.mjs` | draws the share pictures `img/og/mosaid-{fr,ar}.png` |
 | `tools/perf.mjs <url>` | rough phone load under slow-4G + 4x CPU |
 | `tools/form-e2e.mjs <site> <localApi> <outDir>` | the form end to end against a LOCAL API: FR desktop, AR phone, no-JS post, duplicates, errors |
 
@@ -50,6 +61,6 @@ npx lighthouse@12 http://127.0.0.1:4322/ --form-factor=mobile --view
 
 ## Deploy (later, not done)
 
-Copy `index.html ar.html demo.html demande-recue.html legal.html styles.css main.js form.js img/ fonts/` to the web root of `mosaid.ma`
-(not `tools/`, `.ref/`, `README.md`). nginx: gzip on for html/css/js/svg; `Cache-Control: no-cache` on `.html`,
+The server's web image copies the whole of `landing/` (without `tools/`, `.ref/`, `*.md`; `deploy/web.Dockerfile`). On another
+server, do the same. nginx: gzip on for html/css/js/svg; `Cache-Control: no-cache` on `.html`,
 long cache on the rest (rename files when they change, or add `?v=` in the HTML).

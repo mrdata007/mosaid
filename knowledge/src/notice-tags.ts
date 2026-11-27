@@ -19,6 +19,9 @@ export const noticeTagsSchema = z.strictObject({
         ar: z.string().min(2).max(60),
         words_fr: z.array(WORD).min(1).max(30),
         words_ar: z.array(WORD).min(1).max(30),
+        /** 1.2.0: what the trade covers, and what it does NOT cover (negative examples), shown to the model. */
+        definition: z.string().min(5).max(200).optional(),
+        not: z.array(z.string().min(5).max(200)).max(10).optional(),
       }),
     )
     .min(1)

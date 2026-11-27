@@ -283,7 +283,14 @@
     "expiry": "Péremption (jj/mm/aaaa)",
     "location": "Emplacement de destination",
     "lotsMissing": "Indiquez le lot de : {{names}}.",
-    "badExpiry": "Une date de péremption n'est pas au format jj/mm/aaaa : {{names}}."
+    "badExpiry": "Une date de péremption n'est pas au format jj/mm/aaaa : {{names}}.",
+    "overTitle": "Plus que la commande",
+    "overBody": "Vous recevez plus que ce qui reste à recevoir sur la commande. Vérifiez les quantités avant de valider :",
+    "overLine": "{{name}} : commandé {{ordered}}, déjà reçu {{received}}, vous recevez {{qty}} (+{{over}})",
+    "overLineShort": "{{name}} : +{{over}} au-delà de la commande",
+    "overFix": "Corriger",
+    "overConfirm": "Recevoir quand même",
+    "overStale": "Une autre réception a été validée entre-temps : voici les chiffres à jour."
   },
   "transfers": {
     "onlyLot": "Un seul lot ici : {{lot}}, pris si vous n’en choisissez pas.",
@@ -351,7 +358,8 @@
     "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
     "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer.",
     "first_count_costs_unchecked": "Un responsable doit vérifier les coûts avant de valider.",
-    "first_count_value_too_large": "Quantité x coût trop grand : vérifiez la quantité ou le coût de la ligne."
+    "first_count_value_too_large": "Quantité x coût trop grand : vérifiez la quantité ou le coût de la ligne.",
+    "over_receipt_unconfirmed": "Plus que ce qui reste à recevoir sur la commande : confirmez la quantité avant de valider."
   },
   "locationKind": {
     "warehouse": "Dépôt",

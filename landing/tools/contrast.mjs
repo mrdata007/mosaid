@@ -1,6 +1,6 @@
 // WCAG AA contrast on the REAL pixels (gradients included), which rule-based checkers cannot judge.
 // Usage:
-//   node landing/tools/contrast.mjs                  (starts local server, checks index.html, ar.html, tarifs.html, ar-tarifs.html)
+//   node landing/tools/contrast.mjs                  (starts local server, checks the home and price pages and a sample of the topic pages)
 //   node landing/tools/contrast.mjs <url> [desktop|phone]
 // 1. Every visible text element: its text colour (with opacity), font size and weight.
 // 2. A full-page capture with all text made transparent = the background behind each text.
@@ -179,7 +179,9 @@ try {
     totalFails += await checkContrast(b, urlArg, modeArg);
   } else {
     srv = await startLandingServer();
-    for (const path of ['/index.html', '/ar.html', '/tarifs.html', '/ar-tarifs.html']) {
+    for (const path of ['/index.html', '/ar.html', '/tarifs.html', '/ar-tarifs.html',
+      '/logiciel-erp-maroc.html', '/logiciel-marches-publics-maroc.html', '/guide-marches-publics-maroc.html', '/ar-safaqat-oumoumia.html', '/erp-software-morocco.html',
+      '/articles/index.html', '/articles/mentions-facture-maroc.html', '/articles/ar-mentions-facture-maroc.html']) {
       totalFails += await checkContrast(b, `${srv.baseUrl}${path}`, modeArg);
     }
   }

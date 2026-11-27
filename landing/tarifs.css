@@ -195,3 +195,5 @@ html:lang(ar) .plan__num, html:lang(ar) .plan__num bdi { font-family: var(--head
 .cmp__pick .cmp__no { background: #7C7E94; }
 .tf-compare .head-row .link-arrow .icon, [dir="rtl"] .tf-compare .head-row .link-arrow .icon { transform: rotate(-90deg); }
 .tf-compare .head-row .link-arrow:hover .icon, [dir="rtl"] .tf-compare .head-row .link-arrow:hover .icon { transform: rotate(-90deg) translateX(3px); }
+/* a feature that is not offered yet */
+.cmp__soon { font-size: 14px; color: var(--text-2); }

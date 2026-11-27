@@ -1,0 +1,64 @@
+/* Topic pages of mosaid.ma (built by tools/seo/build.mjs). Loaded after styles.css; same tokens. */
+
+.mega__list a { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; padding-block: 10px; }
+.mega { min-width: 280px; }
+
+.doc__head { background: var(--ground); padding: calc(var(--nav-h) + 78px) 0 var(--sec); }
+.doc__wrap { max-width: 980px; }
+.crumbs ol { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0 0 22px; padding: 0; font-size: 14px; color: var(--muted); }
+.crumbs li + li::before { content: "/"; margin-inline-end: 4px; }
+.crumbs a { display: inline-block; min-height: 24px; text-decoration: underline; text-underline-offset: 3px; }
+.doc h1 { margin: 0; font: 600 clamp(32px, 4.6vw, 60px)/1.08 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; text-wrap: balance; }
+.doc__lead { max-width: 720px; margin-top: 22px; font-size: clamp(18px, 1.53vw, 21px); line-height: 1.5; }
+.doc__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 28px; }
+
+.toc { margin-top: 36px; padding: 18px 22px; border: 1px solid var(--border); border-radius: var(--r-m); }
+.toc__h { font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.toc ul { columns: 2; column-gap: 28px; margin: 10px 0 0; padding: 0; list-style: none; }
+.toc a { display: inline-block; min-height: 32px; padding: 5px 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+
+.doc__sec { padding-top: var(--sec); }
+.doc__sec h2, .doc__end h2 { margin: 0 0 18px; font: 600 clamp(24px, 2.4vw, 34px)/1.2 var(--head); font-stretch: 112%; letter-spacing: -0.4px; text-wrap: balance; }
+.doc__sec h3 { margin: 26px 0 8px; font: 600 clamp(18px, 1.4vw, 20px)/1.35 var(--head); }
+.doc__sec p, .doc__sec li { font-size: 17px; line-height: 1.65; color: var(--ink-2); text-wrap: pretty; }
+.doc__sec p + p { margin-top: 14px; }
+.doc__sec > ul, .doc__sec > ol { display: grid; gap: 8px; margin: 14px 0 0; padding-inline-start: 22px; }
+.doc__sec p a, .doc__sec li:not(.related li) a { color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; padding-block: 4px; }
+.doc__sec p + ul, .doc__sec ul + p, .doc__sec ol + p { margin-top: 14px; }
+.doc__note { margin-top: 18px; padding: 14px 18px; border-radius: var(--r-s); background: var(--indigo-50); border: 1px solid var(--indigo-100); }
+
+.doc__fig { margin: 28px 0 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-m); background: var(--surface-2); }
+.doc__fig img { width: 100%; height: auto; border-radius: var(--r-s); }
+.doc__fig figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); }
+
+.term { padding: 18px 0; border-top: 1px solid var(--border); }
+.doc__sec .term h3 { margin: 0 0 8px; }
+
+.doc .faq details { border-top: 1px solid var(--border); }
+.doc .faq summary { min-height: 48px; padding: 14px 0; font: 600 17px/1.4 var(--head); cursor: pointer; }
+.doc .faq details p { padding-bottom: 16px; }
+
+.doc__sec .related { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.related a { display: grid; align-content: start; gap: 8px; height: 100%; padding: 18px; border: 1px solid var(--border); border-radius: var(--r-m); background: #fff; }
+.related a:hover { border-color: var(--indigo); }
+.related strong { font: 600 17px/1.35 var(--head); }
+.related span { font-size: 15px; line-height: 1.5; color: var(--text-2); }
+
+.doc__end { margin: var(--sec) 0; padding: clamp(22px, 3vw, 36px); border-radius: var(--r-m); background: var(--indigo); color: #fff; }
+.doc__end p { margin: 0 0 20px; font-size: 18px; }
+.doc__end :focus-visible { outline-color: #fff; }
+
+html:lang(ar) .doc h1, html:lang(ar) .doc__sec h2, html:lang(ar) .doc__end h2 { font-weight: 700; line-height: 1.45; }
+html:lang(ar) .doc__sec p, html:lang(ar) .doc__sec li { font-size: 18px; line-height: 1.85; }
+
+@media (max-width: 760px) {
+  .doc__head { padding-top: calc(var(--nav-h) + 62px); }
+  .toc ul { columns: 1; }
+}
+
+/* Articles */
+.doc__date { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.doc__sec table { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 15px; }
+.doc__sec th, .doc__sec td { padding: 10px 12px; border: 1px solid var(--border); text-align: start; vertical-align: top; }
+.doc__sec th { background: var(--surface-2); }
+.sources li { font-size: 14px; overflow-wrap: anywhere; }

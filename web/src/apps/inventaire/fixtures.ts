@@ -677,6 +677,9 @@ export function inventaireServer(opts: InventaireOptions = {}) {
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
           if (r.lines.length === 0) return fail(400, 'empty_document');
+          // 0732 (GA-03): a line beyond its order line without the yes -> refused, nothing written (the event's content
+          // stays the receipt: the yes comes back on the same id, as the database's hash)
+          if (!i.confirmOver && r.lines.some((l) => l.overQtyBase !== null && Number(l.overQtyBase) > 0)) return fail(409, 'over_receipt_unconfirmed');
           r.status = 'posted';
           r.number = nextReceiptNumber++;
           r.year = 2026;

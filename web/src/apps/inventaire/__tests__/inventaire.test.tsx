@@ -815,6 +815,44 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(calls('receipts.post')).toHaveLength(0);
   });
 
+  it('0732 GA-03: Valider on a receipt beyond its order asks first; Corriger posts nothing; Recevoir quand même posts with confirmOver', async () => {
+    const draft = demoReceipts().find((r) => r.id === INV_RECEIPTS.draft)!;
+    const over = { ...draft, lines: draft.lines.map((l, i) => (i === 0 ? { ...l, itemName: 'Carreau 60x60 gris', poLineId: '00000000-0000-4000-8000-00000000c0a1', orderLineQtyBase: '80.000', orderedQtyBase: '60.000', receivedQtyBase: '0.000', overQtyBase: '20.000' } : l)) };
+    const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { overrides: [fixture(receiptsGet, over)] });
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    expect(within(ask).getByText('ligne 1 · Carreau 60x60 gris : commandé 60, déjà reçu 0, vous recevez 80 (+20)')).toBeInTheDocument();
+    expect(within(ask).getAllByRole('button').filter((x) => x.textContent).map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
+    await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
+    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+    expect(calls('receipts.post')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    await user.click(await screen.findByRole('button', { name: 'Recevoir quand même' }));
+    await waitFor(() => expect(calls('receipts.post')).toHaveLength(1));
+    expect(calls('receipts.post')[0]!.input).toMatchObject({ receiptId: INV_RECEIPTS.draft, confirmOver: true });
+  });
+
+  it('0732: a receipt within its order posts with confirmOver false; a server refusal (posted meanwhile) asks with the fresh figures', async () => {
+    const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 409, 'over_receipt_unconfirmed')] });
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    expect(within(ask).getByText(/Une autre réception a été validée entre-temps/)).toBeInTheDocument();
+    expect(calls('receipts.post')[0]!.input).toMatchObject({ confirmOver: false });
+    await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
+    await waitFor(() => expect(calls('receipts.post')).toHaveLength(2));
+    expect(calls('receipts.post')[1]!.input).toMatchObject({ confirmOver: true });
+  });
+
+  it('0732: the fixture mirrors the database (over without the yes -> 409, nothing posted)', async () => {
+    const { client, inv } = clientOn();
+    const r = [...inv.receipts.values()].find((x) => x.id === INV_RECEIPTS.draft)!;
+    r.lines[0] = { ...r.lines[0]!, overQtyBase: '5.000' };
+    await expect(client.callOp(receiptsPost, { clientEventId: '00000000-0000-4000-8000-00000000b001', receiptId: r.id, confirmOver: false })).rejects.toMatchObject({ code: 'over_receipt_unconfirmed' });
+    expect(r.status).toBe('draft');
+    await client.callOp(receiptsPost, { clientEventId: '00000000-0000-4000-8000-00000000b001', receiptId: r.id, confirmOver: true });
+    expect(r.status).toBe('posted');
+  });
+
   it('review S4: Montant TTC / TVA only with costs.view (the server sends no amounts otherwise)', async () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
     await screen.findByRole('columnheader', { name: 'Quantité' });

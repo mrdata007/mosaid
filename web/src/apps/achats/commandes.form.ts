@@ -63,6 +63,8 @@ export interface PoLineDraft {
   /** The database's base quantities of a saved line (read only). */
   received: string | null;
   billed: string | null;
+  /** 0732 (GA-03): received beyond the order (base units, the database's overQtyBase); null = a new line. */
+  over: string | null;
 }
 
 export interface PoDraft {
@@ -95,6 +97,7 @@ export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => cr
       savedHt: l.htCentimes,
       received: l.receivedQty,
       billed: l.billedQty,
+      over: l.overQtyBase,
     })),
   };
 }
@@ -108,6 +111,17 @@ export function poLinesInput(lines: PoLineDraft[]) {
     const base = { itemId: l.item!.value, unitId: l.unitId!, qty: parseQty(l.qty)! };
     return l.typed ? { ...base, ...l.typed } : { ...base, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
   });
+}
+
+/** 0732 (GA-03): "Reçu en trop +939" for a line received beyond its order, else null. */
+export function overText(l: Pick<PoLineDraft, 'over'>): string | null {
+  return l.over !== null && Number(l.over) > 0 ? i18n.t('form.line.over', { ns: 'achats', qty: qtyInput(l.over) }) : null;
+}
+/** The Reçu cell: the received quantity, and the excess beside it when the line went beyond its order. */
+export function receivedText(l: Pick<PoLineDraft, 'received' | 'over'>): string {
+  const got = l.received === null ? '' : qtyInput(l.received);
+  const over = overText(l);
+  return over ? `${got} · ${over}` : got;
 }
 
 /** What the reorder list hands to a new order (navigation state `{ prefill }`): the supplier and one line per item to buy. */
@@ -144,7 +158,7 @@ export function poFromPrefill(base: PoDraft, p: PoPrefill): PoDraft {
   return {
     ...base,
     supplier: { value: p.supplier.id, label: p.supplier.name },
-    lines: p.lines.map((l) => ({ key: newKey(), item: { value: l.itemId, label: l.name }, qty: l.qty, unitId: l.unitId, price: '', vatRateBp: DEFAULT_RATE, typed: null, savedHt: null, received: null, billed: null })),
+    lines: p.lines.map((l) => ({ key: newKey(), item: { value: l.itemId, label: l.name }, qty: l.qty, unitId: l.unitId, price: '', vatRateBp: DEFAULT_RATE, typed: null, savedHt: null, received: null, billed: null, over: null })),
   };
 }
 
@@ -385,7 +399,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, qty: '1', unitId: null, price: '', vatRateBp: DEFAULT_RATE, typed: null, savedHt: null, received: null, billed: null }),
+    newLine: () => ({ key: newKey(), item: null, qty: '1', unitId: null, price: '', vatRateBp: DEFAULT_RATE, typed: null, savedHt: null, received: null, billed: null, over: null }),
     stubLinks: ['views:form.addSection', 'views:form.addNote', 'views:form.catalog'],
     // an older line typed as printed has no unit price to edit: shown as stored (it can be removed)
     lineReadOnly: (l) => l.typed !== null,
@@ -396,7 +410,8 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       }, source: items, useDisplay: (l) => l.item?.label ?? '' },
       { id: 'description', labelKey: k('line.description'), widget: 'char', get: lineDescription },
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', positive: true, width: 90, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
-      { id: 'received', labelKey: k('line.received'), widget: 'number', width: 70, get: (l) => (l.received === null ? '' : qtyInput(l.received)) },
+      // 0732 (GA-03): a line received beyond its order says so: "999 · Reçu en trop +939" (orange), never a negative remainder
+      { id: 'received', labelKey: k('line.received'), widget: 'number', width: 70, get: (l) => (l.received === null ? '' : qtyInput(l.received)), useDisplay: receivedText, useMark: overText },
       { id: 'billed', labelKey: k('line.billed'), widget: 'number', width: 70, get: (l) => (l.billed === null ? '' : qtyInput(l.billed)) },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
