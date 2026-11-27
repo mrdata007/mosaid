@@ -34,6 +34,7 @@ export const AUDITED_TABLES = [
   'stock_movements',
   'stock_counts',
   'stock_count_lines',
+  'stock_count_line_costs',
   'supplier_returns',
   'supplier_return_lines',
   'material_usages',
