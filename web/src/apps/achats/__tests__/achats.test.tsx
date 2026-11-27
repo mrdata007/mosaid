@@ -21,6 +21,9 @@ import {
   receiptsDraft,
   receiptsList,
   receiptsPost,
+  receiptsUpdate,
+  itemsList,
+  locationsList,
   type OpInput,
 } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -48,7 +51,7 @@ import { withEvent } from '../events';
 import { billFromOrderInput } from '../facture';
 import { achatsServer, FORM_POS } from '../fixtures';
 import { TILE_FILTER } from '../kpis';
-import { receiveInput } from '../receptions';
+import { receiveInput, receiveLotProblem } from '../receptions';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -197,6 +200,22 @@ describe('order rules', () => {
       { itemId: 'i1', unitId: null, qty: 2.5, poLineId: 'l1', description: null, batchNumber: null, expiryDate: null },
     ]);
     expect(receiveInput([{ poLineId: 'l1', itemId: 'i1', itemName: 'A', remaining: '6.000', qty: 'deux' }])).toBeNull();
+    // W2-C: a lot-tracked line carries its lot and expiry (jj/mm/aaaa -> ISO)
+    expect(receiveInput([{ poLineId: 'l1', itemId: 'i1', itemName: 'Lait', remaining: '6.000', qty: '6', lot: ' LOT-LAIT ', expiryText: '05/12/2026' }])).toEqual([
+      { itemId: 'i1', unitId: null, qty: 6, poLineId: 'l1', description: null, batchNumber: 'LOT-LAIT', expiryDate: '2026-12-05' },
+    ]);
+  });
+
+  it('W2-C receiveLotProblem: names the lot-tracked products received without a lot, then the bad expiries', () => {
+    const lines = [
+      { poLineId: 'l1', itemId: 'i1', itemName: 'Lait UHT 1L', remaining: '6.000', qty: '6' },
+      { poLineId: 'l2', itemId: 'i2', itemName: 'Yaourt', remaining: '2.000', qty: '0' },
+      { poLineId: 'l3', itemId: 'i3', itemName: 'Sucre', remaining: '2.000', qty: '2' },
+    ];
+    const tracked = new Set(['i1', 'i2']);
+    expect(receiveLotProblem(lines, tracked)).toBe('Indiquez le lot de : Lait UHT 1L.');
+    expect(receiveLotProblem([{ ...lines[0]!, lot: 'L1', expiryText: '31/02' }], tracked)).toBe("Une date de péremption n'est pas au format jj/mm/aaaa : Lait UHT 1L.");
+    expect(receiveLotProblem([{ ...lines[0]!, lot: 'L1', expiryText: '05/12/2026' }, lines[1]!, lines[2]!], tracked)).toBeNull();
   });
 });
 
@@ -284,6 +303,72 @@ describe('screens', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/gardée en brouillon/);
     expect(calls(receiptsDraft.name)).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Ouvrir la réception' })).toBeInTheDocument();
+  });
+
+  it('W2-C (EPI-003, BTP UX-006): a lot-tracked item asks its lot and expiry, the store is chosen; nothing is sent without the lot', async () => {
+    const po = achatsServer().pos.get(FORM_POS.late)!;
+    const itemId = po.lines[0]!.itemId!;
+    const STORE = '00000000-0000-4000-8000-0000000c0002';
+    const overrides = [
+      fixture(itemsList, [{ id: itemId, code: 'IT-LAMP', name: 'Lampe en cuivre', photoPath: 'placeholder:web', baseUnitId: DEMO_UNITS[0]!.id, minQtyBase: null, tracksBatches: true, active: true, qtyBase: '0.000', salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' as const }]),
+      fixture(locationsList, [
+        { id: '00000000-0000-4000-8000-0000000c0001', kind: 'warehouse' as const, name: 'Entrepôt principal', photoPath: null, isDefault: true, active: true },
+        { id: STORE, kind: 'warehouse' as const, name: 'Dépôt Agadir Sud', photoPath: null, isDefault: false, active: true },
+        { id: '00000000-0000-4000-8000-0000000c0003', kind: 'damaged' as const, name: 'Rebut', photoPath: null, isDefault: false, active: true },
+      ]),
+    ];
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { overrides });
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    const store = await screen.findByRole('combobox', { name: 'Emplacement de destination' });
+    await waitFor(() => expect(within(store).getAllByRole('option').map((o) => o.textContent)).toEqual(['Entrepôt principal', 'Dépôt Agadir Sud']));
+    expect(store).toHaveValue('00000000-0000-4000-8000-0000000c0001');
+    await user.selectOptions(store, STORE);
+    await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Indiquez le lot de : Lampe en cuivre.');
+    expect(calls(receiptsDraft.name)).toHaveLength(0);
+    await user.type(screen.getByRole('textbox', { name: /Lot Lampe en cuivre/ }), 'LOT-LAMP-1');
+    await user.type(screen.getByRole('textbox', { name: /Péremption \(jj\/mm\/aaaa\) Lampe en cuivre/ }), '30/06/2027');
+    await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    const draft = calls(receiptsDraft.name)[0]!.input as OpInput<typeof receiptsDraft>;
+    expect(draft.lines[0]).toMatchObject({ batchNumber: 'LOT-LAMP-1', expiryDate: '2027-06-30' });
+    expect(calls(receiptsUpdate.name)[0]!.input).toMatchObject({ header: { locationId: STORE }, lines: null });
+  });
+
+  it('review B2: the chosen store not set (receipts.update refused) -> nothing validated; the next Valider sets it, then posts', async () => {
+    const STORE = '00000000-0000-4000-8000-0000000c0002';
+    const overrides = [
+      fixture(locationsList, [
+        { id: '00000000-0000-4000-8000-0000000c0001', kind: 'warehouse' as const, name: 'Entrepôt principal', photoPath: null, isDefault: true, active: true },
+        { id: STORE, kind: 'warehouse' as const, name: 'Dépôt Agadir Sud', photoPath: null, isDefault: false, active: true },
+      ]),
+    ];
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { overrides, first: [failure(receiptsUpdate, 403, 'forbidden')] });
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    const store = await screen.findByRole('combobox', { name: 'Emplacement de destination' });
+    await waitFor(() => expect(within(store).getAllByRole('option')).toHaveLength(2));
+    await user.selectOptions(store, STORE);
+    await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/emplacement n’est pas encore enregistré/);
+    expect(calls(receiptsPost.name)).toHaveLength(0);
+    expect(calls(receiptsDraft.name)).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    expect(calls(receiptsDraft.name)).toHaveLength(1);
+    expect(calls(receiptsUpdate.name)).toHaveLength(2);
+    expect(calls(receiptsUpdate.name)[1]!.input).toMatchObject({ header: { locationId: STORE } });
+  });
+
+  it('review nit: a badly typed expiry is said even for a draft, nothing is sent', async () => {
+    const po = achatsServer().pos.get(FORM_POS.late)!;
+    const itemId = po.lines[0]!.itemId!;
+    const overrides = [fixture(itemsList, [{ id: itemId, code: 'IT-LAMP', name: 'Lampe en cuivre', photoPath: 'placeholder:web', baseUnitId: DEMO_UNITS[0]!.id, minQtyBase: null, tracksBatches: true, active: true, qtyBase: '0.000', salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' as const }])];
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { overrides });
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    await user.type(await screen.findByRole('textbox', { name: /Péremption \(jj\/mm\/aaaa\) Lampe en cuivre/ }), '31/02/2027');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer en brouillon' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Une date de péremption n'est pas au format jj/mm/aaaa : Lampe en cuivre.");
+    expect(calls(receiptsDraft.name)).toHaveLength(0);
   });
 
   it('a buyer without purchases.post can only save the receipt as a draft', async () => {

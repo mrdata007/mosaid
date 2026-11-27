@@ -278,3 +278,33 @@ describe('Achats review fixes (Fable 2026-11-18)', () => {
     expect(Number(cm[0]!.v) / Number(cm[0]!.q)).toBe(unit);
   });
 });
+
+describe('W2-C review S4: receipt line amounts with costs.view only', () => {
+  it('receipts.get nulls them without costs.view; a line sent back without them keeps the saved amounts (0667)', async () => {
+    const has = async (role: Role, code: string) =>
+      (await t.asUser({ userId: L.co.userIds[role], companyId: L.co.companyId }, (q) => q<{ v: boolean }>('SELECT app.has_permission($1) AS v', [code])))[0]!.v;
+    const roles: Role[] = ['achats', 'magasin', 'office', 'owner'];
+    const blind: Role[] = [];
+    for (const r of roles) if ((await has(r, 'purchases.manage')) && !(await has(r, 'costs.view'))) blind.push(r);
+    const seeing: Role[] = [];
+    for (const r of roles) if ((await has(r, 'purchases.manage')) && (await has(r, 'costs.view'))) seeing.push(r);
+    expect(blind.length, 'a role with purchases.manage and without costs.view').toBeGreaterThan(0);
+    expect(seeing.length).toBeGreaterThan(0);
+    const who = blind[0]!;
+    const boss = seeing[0]!;
+    const d = await op('receipts.draft', tok(L, boss), { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: LINES().map(({ lineTotalCentimes: _t, vatCentimes: _v, ...l }) => l) });
+    expect(d.status).toBe(200);
+    const id = d.body.data!.id as string;
+    expect((await op('receipts.update', tok(L, boss), { clientEventId: randomUUID(), receiptId: id, lines: LINES() })).status).toBe(200);
+    type Line = { itemId: string; unitId: string; qty: string; lineTotalCentimes: number | null; vatCentimes: number | null };
+    const get = async (role: Role) => (await op('receipts.get', tok(L, role), { receiptId: id })).body.data as unknown as { lines: Line[] };
+    expect((await get(boss)).lines.map((l) => [l.lineTotalCentimes, l.vatCentimes])).toEqual([[12000, 2000], [600, 100]]);
+    const seen = await get(who);
+    expect(seen.lines.map((l) => [l.lineTotalCentimes, l.vatCentimes])).toEqual([[null, null], [null, null]]);
+    // the blind person changes a quantity and sends the lines as read (amounts null): the saved amounts stay
+    const sent = seen.lines.map((l, i) => ({ itemId: l.itemId, unitId: l.unitId, qty: i === 1 ? 6 : Number(l.qty), lineTotalCentimes: null, vatCentimes: null }));
+    expect((await op('receipts.update', tok(L, who), { clientEventId: randomUUID(), receiptId: id, lines: sent })).status).toBe(200);
+    const after = await get(boss);
+    expect(after.lines.map((l) => [l.qty, l.lineTotalCentimes, l.vatCentimes])).toEqual([['10.000', 12000, 2000], ['6.000', 600, 100]]);
+  });
+});

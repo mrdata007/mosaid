@@ -259,7 +259,28 @@
       "note": "Bon de livraison"
     }
   },
+  "receiptLots": {
+    "datePlaceholder": "jj/mm/aaaa",
+    "storeNotSet": "La réception est gardée en brouillon et son emplacement n’est pas encore enregistré : cliquez encore pour réessayer.",
+    "expiredTitle": "Lot déjà périmé",
+    "expiredBody": "Un lot de cette réception a une date de péremption déjà passée. Il entrera dans le stock (et sera signalé Expiré dans Lots). Corrigez la date si c’est une erreur, ou mettez-le ensuite au Rebut.",
+    "expiredConfirm": "Recevoir quand même",
+    "expiredAgain": "Un lot a une date de péremption déjà passée. Corrigez-la, ou cliquez encore sur « Valider la réception » pour le recevoir quand même.",
+    "line": "ligne {{n}} · {{name}}",
+    "noSupplier": "Choisissez le fournisseur de la réception avant de la valider.",
+    "batchMissing": "Indiquez le lot (colonne Lot) de : {{lines}}.",
+    "batchNotTracked": "Ces produits ne sont pas suivis par lots : videz leur colonne Lot ({{lines}}).",
+    "priceMissing": "Indiquez le montant de : {{lines}}.",
+    "batchRequired": "Un produit de cette réception est suivi par lots : indiquez son lot dans la colonne Lot.",
+    "lot": "Lot",
+    "expiry": "Péremption (jj/mm/aaaa)",
+    "location": "Emplacement de destination",
+    "lotsMissing": "Indiquez le lot de : {{names}}.",
+    "badExpiry": "Une date de péremption n'est pas au format jj/mm/aaaa : {{names}}."
+  },
   "transfers": {
+    "onlyLot": "Un seul lot ici : {{lot}}, pris si vous n’en choisissez pas.",
+    "batchRequired": "Ce produit est suivi par lots : choisissez son lot dans le champ « Lot ».",
     "title": "Transferts internes",
     "subtitle": "Transfert interne",
     "done": "Transfert fait : le stock a été déplacé",
@@ -303,7 +324,7 @@
     "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
     "insufficient_stock": "Pas assez de stock à cet emplacement pour cette quantité.",
     "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
-    "batch_required": "Ce produit est suivi par lots : indiquez le lot (colonnes Lot et Péremption, menu des colonnes de la ligne) ou choisissez-le.",
+    "batch_required": "Ce produit est suivi par lots : indiquez ou choisissez son lot.",
     "expired_only": "Il ne reste que des lots périmés pour ce produit.",
     "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus ou ne vous est pas visible.",
     "invalid_event": "Ce mouvement a peut-être déjà été enregistré — rechargez la page et vérifiez avant de recommencer.",
@@ -314,7 +335,7 @@
     "invalid_transition": "Ce document n'est plus dans un état qui permet cette action.",
     "invalid_input": "Vérifiez les champs saisis.",
     "over_returned": "Plus que ce qui reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).",
-    "return_invoiced": "Déjà facturé : faites un avoir.",
+    "return_invoiced": "Cette livraison est reprise sur une facture. Si la facture est encore un brouillon, annulez ce brouillon puis validez le retour ; si elle est validée, faites un avoir.",
     "invalid_date": "Date impossible : ni dans le futur, ni avant la date du bon de livraison.",
     "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
     "price_required": "Indiquez le montant TTC sur chaque ligne sans commande d'achat, enregistrez, puis validez.",
@@ -504,6 +525,7 @@
     "quotaExceeded": "La limite quotidienne de téléversement est atteinte."
   },
   "counts": {
+    "alreadyOpen": "Un inventaire est déjà en cours sur cet emplacement : ouvrez-le dans la liste des ajustements, ou annulez-le avant d’en commencer un autre.",
     "title": "Ajustements de stock",
     "columns": {
       "number": "Référence",
@@ -549,6 +571,13 @@
       "value": "Valeur",
       "notCounted": "Non compté",
       "summary": "{{counted}} comptés sur {{total}} · {{differences}} écarts · {{left}} non comptés",
+      "summaryCounted_one": "{{count}} compté sur {{total}}",
+      "summaryCounted_other": "{{count}} comptés sur {{total}}",
+      "summaryDifferences_one": "{{count}} écart",
+      "summaryDifferences_other": "{{count}} écarts",
+      "summaryLeft_one": "{{count}} non compté",
+      "summaryLeft_other": "{{count}} non comptés",
+      "noneCounted": "Aucune ligne n’est encore comptée : tapez au moins une quantité dans « Compté » avant de valider l’inventaire.",
       "stale": "Le stock a bougé, recompter",
       "refresh": "Rafraîchir",
       "plus": "Ajouter 1",
@@ -563,6 +592,7 @@
       "posted": "Inventaire validé : {{number}}",
       "staleFound": "Le stock a bougé sur {{count}} ligne(s) depuis le début : recomptez ou rafraîchissez-les, puis validez.",
       "reasonMissing": "Choisissez un motif pour chaque écart (une note pour « Autre »).",
+      "unsaved": "Pas encore enregistré : nouvel essai dans un instant.",
       "saveFailed": "Ligne non enregistrée : {{error}}",
       "empty": "Aucune ligne : ajoutez un article trouvé.",
       "noMatch": "Aucune ligne ne correspond.",
@@ -620,6 +650,7 @@
       "returned": "Déjà retourné",
       "max": "Maximum",
       "qty": "À retourner",
+      "qtyDone": "Retourné",
       "unit": "Unité"
     },
     "actions": {
@@ -667,7 +698,11 @@
       "location": "Emplacement"
     },
     "expired": "Expiré",
-    "valid": "Valide"
+    "valid": "Valide",
+    "expiresIn": "Expire bientôt",
+    "expiresIn_one": "Expire dans {{count}} j",
+    "expiresIn_other": "Expire dans {{count}} j",
+    "expiresToday": "Expire aujourd’hui"
   },
   "stockSettings": {
     "action": "Réglages de stock",

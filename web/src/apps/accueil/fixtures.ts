@@ -1,7 +1,7 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, activitiesMine, checksCount, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, activitiesMine, checksCount, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockLotsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
 import type { RecoDigest, TenderRow } from './logic';
@@ -152,6 +152,9 @@ export interface AccueilOptions {
   papers?: number;
   /** Of those, expired (the 'expired' only total; default 0). */
   papersExpired?: number;
+  /** EPI-005: lots expiring within 30 days / already expired (stock_lots.list totals; default 0 = no tile). */
+  lotsExpiring?: number;
+  lotsExpired?: number;
 }
 
 function signedSheets(n: number): OpOutput<typeof attendanceList> {
@@ -196,5 +199,6 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
     fixture(attendanceList, signedSheets(o.sheets ?? 0)),
     fixture(siteRequestsList, { rows: [], total: o.requests ?? 0, groups: [], totals: null }),
     fixture(driveDocumentsList, (i) => ({ rows: [], total: (i.filters ?? []).join() === 'expired' ? (o.papersExpired ?? 0) : (o.papers ?? 0), groups: [], totals: null })),
+    fixture(stockLotsList, (i) => ({ rows: [], total: (i.filters ?? []).join() === 'expired' ? (o.lotsExpired ?? 0) : (o.lotsExpiring ?? 0), groups: [], totals: null })),
   ];
 }

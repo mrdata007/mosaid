@@ -14,7 +14,7 @@ export const inventory: Record<string, Column[]> = {
   ],
   'stock.items': [
     column('cost', 'Coût', 'التكلفة', 'money', 'unitCostCentimes', ['costs.view']),
-    column('onHand', 'En stock', 'في المخزون', 'qty', 'qtyBase'),
+    column('onHand', 'En stock', 'في المخزون', 'qty', 'usableQtyBase'), // BTP-006: as the screens, the scrap place (Rebut) left out
     column('product', 'Produit', 'المنتج', 'text', value.product),
     column('name', 'Nom', 'الاسم'),
     column('code', 'Référence interne', 'المرجع الداخلي', 'code'),
@@ -23,7 +23,7 @@ export const inventory: Record<string, Column[]> = {
       'costs.view',
     ]),
     column('value', 'Valeur du stock', 'قيمة المخزون', 'money', 'valueCentimes', ['stock_value.view']),
-    column('qty', 'En stock', 'في المخزون', 'qty', 'qtyBase'),
+    column('qty', 'En stock', 'في المخزون', 'qty', 'usableQtyBase'),
     column('usable', 'Disponible', 'متاح', 'qty', 'usableQtyBase'),
     column('damaged', 'Au rebut', 'في الإتلاف', 'qty', value.damaged),
     column('unit', 'Unité', 'الوحدة', 'code', 'unitCode'),

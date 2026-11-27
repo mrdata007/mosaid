@@ -4,8 +4,9 @@
 // history of a product, Analyse des achats; A3d: printed numbers, the activity clock, the late tile, priced lines
 // (an older typed line read only), Créer une facture, Aperçu and the receipts of one order.
 import { expect, test, type Page } from './settled';
-import { receiptsPost } from '@erp/contract';
-import { failure } from '../src/api/transport';
+import { locationsList, receiptsPost } from '@erp/contract';
+import { failure, fixture } from '../src/api/transport';
+import { INV_LOCATIONS } from '../src/apps/inventaire/fixtures';
 import { FORM_POS } from '../src/apps/achats/fixtures';
 import { DEMO_ITEMS } from '../src/apps/ventes/fixtures';
 import { mockApi, signedIn } from './mock-api';
@@ -128,13 +129,18 @@ test.describe('A-03 order form', () => {
     const seen = await mockApi(page, {
       permissions: BUYER,
       routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
-      first: [failure(receiptsPost, 401, 'pin_required')],
+      // W2-C: the store the goods go into (the default depot first; Rebut is never offered)
+      first: [failure(receiptsPost, 401, 'pin_required'), fixture(locationsList, INV_LOCATIONS)],
     });
     await page.goto(`/a/achats/bons/${FORM_POS.late}`);
     await page.getByRole('button', { name: 'Recevoir les produits' }).click();
     const dialog = page.getByRole('dialog', { name: 'Recevoir les produits' });
     await dialog.getByRole('textbox', { name: /Quantité reçue/ }).fill('4');
+    // W2-C: the demo lamp follows lots: its lot and expiry are asked in the dialog
+    await dialog.getByRole('textbox', { name: /^Lot / }).fill('LOT-LAMPE-1');
+    await dialog.getByRole('textbox', { name: /^Péremption/ }).fill('30/06/2027');
     await settle(page);
+    await expect(dialog.getByRole('combobox', { name: 'Emplacement de destination' })).toHaveValue(INV_LOCATIONS[0]!.id);
     await expect(page).toHaveScreenshot('recevoir-les-produits.png');
     await dialog.getByRole('button', { name: 'Valider la réception' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');

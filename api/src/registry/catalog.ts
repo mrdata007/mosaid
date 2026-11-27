@@ -32,8 +32,10 @@ export const CATALOG_ENTRIES = [
                  i.category, i.item_type, c.cost_centimes,
                  i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active, i.invoice_policy,
                  CASE WHEN (SELECT app.has_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']))
+                        -- BTP-006: the usable stock, the scrap place (Rebut) left out
                         THEN coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
-                                        WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::text END AS qty_base,
+                                        JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
+                                        WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::text END AS qty_base,
                  -- 0061: sale price in the company's current mode, sale_prices.view (never the shop account's)
                  CASE WHEN (SELECT app.has_permission('sale_prices.view'))
                         THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)

@@ -36,7 +36,7 @@ export const itemsList = defineOp({
       minQtyBase: Decimal.nullable(),
       tracksBatches: z.boolean(),
       active: z.boolean(),
-      /** Quantity in stock, all locations, in the base unit; null for a role with no stock, sales, purchases or production code (0410: the worker's production.draft counts). */
+      /** Usable quantity in stock (every location but the scrap place, Rebut: BTP-006), in the base unit; null for a role with no stock, sales, purchases or production code (0410: the worker's production.draft counts). */
       qtyBase: Decimal.nullable(),
       /** Sale price per base unit in the company's current mode (with / without VAT); null without sale_prices.view (the shop phone never holds it). */
       salePriceCentimes: z.number().int().nullable(),
@@ -74,7 +74,8 @@ export const itemsSave = defineOp({
     photoPath: PhotoPath.optional(),
     baseUnitId: Id.optional(),
     costCentimes: z.number().int().min(0).max(SALE_PRICE_MAX_CENTIMES).optional(),
-    category: z.string().trim().min(1).max(2000).optional(),
+    /** null clears the category (EPI-001: the product form edits it). */
+    category: z.string().trim().min(1).max(2000).nullable().optional(),
     itemType: ItemType.optional(),
     defaultSaleVatRateBp: z.number().int().min(0).max(10000).optional(),
     minQtyBase: Qty.nullable().optional(),
