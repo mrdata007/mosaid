@@ -22,11 +22,12 @@ import { accueilServer, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST,
 import { cutObject, dueActivities, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, urgentStrip, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
 import { ordersAggregateFixture } from '../../ventes/commandes.fixtures';
+import { invoicesAggregateFixture } from '../../ventes/factures.fixtures';
 
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
 function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}) {
-  const transport = fixtureTransport([...first, ordersAggregateFixture([]), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, o)], {
+  const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, o)], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });

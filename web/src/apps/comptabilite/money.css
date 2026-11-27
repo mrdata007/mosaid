@@ -34,3 +34,11 @@
   padding: 0;
   list-style: none;
 }
+
+/* FIN-01: paying more than the open amount: the excess is said before the payment is created */
+.o-money__warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--o-color-badge-warning, #f59e0b);
+  border-radius: 6px;
+}

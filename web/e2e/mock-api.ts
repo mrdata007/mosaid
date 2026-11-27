@@ -105,6 +105,36 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
   ];
 }
 
+/** L4: the accountant workbook needs these three rights (as api/src/export/accountant.ts). */
+const ACCOUNTANT_RIGHTS = ['vat.view', 'payments.view', 'supplier_payments.view'];
+const EXPORT_TYPES = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  csv: 'text/csv; charset=utf-8',
+  pdf: 'application/pdf',
+} as const;
+// Invented bytes with the right magic numbers: enough for the browser download, never parsed.
+const EXPORT_BYTES = { xlsx: 'PK\u0003\u0004mosaid-e2e', csv: '\ufeffColonne;Valeur\r\n', pdf: '%PDF-1.4\n%mosaid-e2e\n' } as const;
+
+/**
+ * POST /v1/export/{list,report,accountant} (L4): a file with the matching type and attachment name
+ * `mosaid-<target>-2026-11-25.<ext>`, as the API sends it. A test's own `routes['POST /v1/export/<kind>']`
+ * answer wins (e.g. 413 export_too_large). The accountant workbook keeps its errors: 403 forbidden_role
+ * without the three rights (when `permissions` is set), 401 pin_required until a step-up succeeded.
+ */
+type ExportAnswer = { ok: false; status: number; code: string } | { ok: true; format: keyof typeof EXPORT_TYPES; target: string };
+function exportAnswer(path: string, body: unknown, opts: MockOptions, pinTyped: boolean): ExportAnswer {
+  const kind = path.slice('/v1/export/'.length);
+  const b = (body ?? {}) as { op?: unknown; report?: unknown; format?: unknown };
+  if (kind === 'accountant') {
+    if (opts.permissions && !ACCOUNTANT_RIGHTS.every((r) => opts.permissions!.includes(r))) return { ok: false, status: 403, code: 'forbidden_role' };
+    if (!pinTyped) return { ok: false, status: 401, code: 'pin_required' };
+  }
+  const format = kind === 'accountant' ? 'xlsx' : b.format;
+  const target = kind === 'list' ? b.op : kind === 'report' ? b.report : 'accountant';
+  if (typeof target !== 'string' || (format !== 'xlsx' && format !== 'csv' && format !== 'pdf')) return { ok: false, status: 400, code: 'invalid_input' };
+  return { ok: true, format, target };
+}
+
 export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenRequest[]> {
   const drive = driveServer(opts.drive);
   const routes = opts.routes ?? signedIn;
@@ -113,6 +143,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
   const withDrive = typeof files === 'function' ? { ...routes, 'POST /v1/files': drive.uploadRoute(files) } : routes;
   const transport = fixtureTransport(opts.ops ?? defaultOps(opts, drive), withDrive);
   const seen: SeenRequest[] = [];
+  // step-up answers seen on this page (the accountant export asks for the PIN until one succeeded)
+  const stepUps: boolean[] = [];
   // only paths that START with /v1/ (like Caddy and the Vite proxy): /voice-pack/v1/... are static files
   await page.route((url) => url.pathname.startsWith('/v1/'), async (route) => {
     const req = route.request();
@@ -121,6 +153,24 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
     const body = req.method() !== 'POST' ? undefined : path === '/v1/files' ? { query: url.search.slice(1), bytes: req.postDataBuffer()?.length ?? 0 } : (req.postDataJSON() as unknown);
     seen.push({ method: req.method(), path, body, webHeader: req.headers()['x-mosaid-web'] });
     try {
+      if (req.method() === 'POST' && /^\/v1\/export\/(list|report|accountant)$/.test(path) && !(`POST ${path}` in withDrive)) {
+        const pinTyped = stepUps.some((ok) => ok);
+        const out = exportAnswer(path, body, opts, pinTyped);
+        if (!out.ok) {
+          await route.fulfill({ status: out.status, contentType: 'application/json', body: JSON.stringify({ code: out.code }) });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          headers: {
+            'Content-Type': EXPORT_TYPES[out.format],
+            'Content-Disposition': `attachment; filename="mosaid-${out.target}-2026-11-25.${out.format}"`,
+            'Cache-Control': 'private, no-store',
+          },
+          body: EXPORT_BYTES[out.format],
+        });
+        return;
+      }
       const answer = req.method() === 'GET' ? await transport.get(path + url.search) : await transport.post(path, body);
       await route.fulfill({
         status: answer.status,
@@ -128,6 +178,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
         headers: answer.headers ? Object.fromEntries(answer.headers) : undefined,
         body: JSON.stringify(answer.body),
       });
+      if (path === '/v1/auth/step-up') stepUps.push(answer.status === 200);
     } catch {
       await route.abort('internetdisconnected');
     }

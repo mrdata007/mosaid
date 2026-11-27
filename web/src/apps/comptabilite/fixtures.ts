@@ -553,7 +553,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
       let rows = [...bills.values()];
       const status = q.filters.filter((f) => ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled'].includes(f));
       if (status.length) rows = rows.filter((r) => (status as string[]).includes(r.status));
-      const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice'] : f === 'credit_notes' ? ['credit_note'] : []));
+      // BTP-003: opening bills are listed with the invoices (as the server)
+      const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice', 'opening'] : f === 'credit_notes' ? ['credit_note'] : []));
       if (kinds.length) rows = rows.filter((r) => kinds.includes(r.kind));
       const pay = q.filters.filter((f) => f === 'unpaid' || f === 'paid' || f === 'overdue');
       if (pay.length)

@@ -77,6 +77,8 @@ interface Header {
   createdAt?: string;
   displayNumber?: string | null;
   kind?: string;
+  /** invoices.get on a credit note: the invoice it corrects (FIN-05.2, CGI art. 145). */
+  corrects?: { displayNumber: string | null; invoiceDate: string | null } | null;
   lines: {
     description: string;
     qty: string;
@@ -269,6 +271,11 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     add('Date', h.quoteDate ?? h.deliveryDate ?? h.returnDate ?? h.invoiceDate ?? h.orderDate);
     // 0168: a bon de retour names the delivery note it comes from (BL-YYYY-NNNN).
     if (kind === 'delivery_return' && h.deliveryNoteNumber) dates.push(['Bon de livraison', h.deliveryNoteNumber]);
+    // FIN-05.2 (CGI art. 145): an avoir names the invoice it corrects, with its date.
+    if (kind === 'invoice' && h.kind === 'credit_note' && h.corrects?.displayNumber) {
+      const of = frDate(h.corrects.invoiceDate);
+      dates.push(['Facture corrigée', of ? `${h.corrects.displayNumber} du ${of}` : h.corrects.displayNumber]);
+    }
     add("Valable jusqu'au", h.validUntil);
     add('Échéance', h.dueDate);
 

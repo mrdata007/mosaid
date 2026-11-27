@@ -1,4 +1,16 @@
 {
+  "exportFile": {
+    "format": "Format",
+    "columns": "Colonnes",
+    "shown": "Colonnes affichées",
+    "all": "Toutes les colonnes",
+    "rowCount": "Nombre de lignes ({{total}})",
+    "preparing": "Préparation du fichier…",
+    "accountant": "Dossier comptable",
+    "from": "Du",
+    "to": "Au",
+    "download": "Télécharger le dossier"
+  },
   "creation": {
     "restricted": "Votre rôle permet de consulter cette liste.",
     "ask": "Demandez à la personne qui gère les accès de créer la fiche ou de vous donner le droit de le faire.",

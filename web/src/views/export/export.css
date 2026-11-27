@@ -1,0 +1,35 @@
+.o-export-options fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block: 1rem;
+  border: 0;
+  padding: 0;
+}
+
+.o-export-options legend {
+  margin-block-end: 0.5rem;
+  font-weight: 600;
+}
+
+.o-export-options label,
+.o-export-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.o-export-options progress {
+  inline-size: 5rem;
+}
+
+@media (width <= 37.5rem) {
+  .o-dialog-backdrop:has(.o-export-options) {
+    padding-inline: 0;
+  }
+
+  .o-dialog:has(.o-export-options) {
+    inline-size: 100%;
+  }
+}
