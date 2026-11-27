@@ -494,8 +494,8 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
     >
       {open && (
         <p className="o-mp-refusal" role="alert">
-          {mt(clientKind === 'private' ? 'dec.openFirstPrivate' : 'dec.openFirst', { no: open.number })}{' '}
-          <Link to={`${D_BASE}/${open.id}`} onClick={onClose}>
+          {mt(clientKind === 'private' ? 'dec.openFirstPrivate' : 'dec.openFirst', { no: open.number })}
+          <Link to={`${D_BASE}/${open.id}`} onClick={onClose} style={{ marginInlineStart: '0.3em' }}>
             {label(mk('dec.openIt'))}
           </Link>
         </p>
