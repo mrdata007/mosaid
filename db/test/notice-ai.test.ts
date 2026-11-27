@@ -219,7 +219,7 @@ describe('claim / reserve / finish', () => {
       { kind: 'trade', code: 'electricite', lotNo: 3, field: 'object', span: 'matériel électrique' },
       { kind: 'trade', code: 'plongee', lotNo: null, field: 'object', span: 'matériel électrique' },
       { kind: 'trade', code: 'electricite', lotNo: null, field: 'withdrawal_address', span: 'matériel électrique' },
-      { kind: 'trade', code: 'electricite', lotNo: null, field: 'object', span: 'matériel‮ électrique' },
+      { kind: 'trade', code: 'electricite', lotNo: null, field: 'object', span: 'matériel\u202E électrique' },
     ]) {
       expect(await code(readAs(id, 'lu', [bad]))).toMatch(/invalid_input|invalid_event/);
     }
@@ -313,7 +313,7 @@ describe('claim / reserve / finish', () => {
   });
 
   it('the SQL cleaning removes every Cc / Cf character, tatweel and diacritics (NFKC first)', async () => {
-    const v = (await admin<{ v: string }>(`SELECT app._ai_clean(E'\\u00ADvi\\u200Bsite\\u2060  \\u061Cobligatoire\\u2066 زيـــارَةٌ إجبارية\\t\\nﻻ') AS v`))[0]!.v;
+    const v = (await admin<{ v: string }>(`SELECT app._ai_clean(E'\\u00ADvi\\u200Bsite\\u2060  \\u061Cobligatoire\\u2066 زيـــار\u064Eة\u064C إجبارية\\t\\nﻻ') AS v`))[0]!.v;
     expect(v).toBe('visite obligatoire زيارة إجبارية لا');
   });
 });

@@ -101,7 +101,8 @@ export function registerAdminWriteRoutes(app: FastifyInstance, deps: AdminWriteD
     const b = parse(AdminAiSwitchBody, req.body);
     const id = companyId(req);
     rule(() => checkDocSwitch({ docType: b.docType, enabled: b.enabled, model: b.model, packVersion: b.packVersion, docSector: b.docSector }));
-    return run(th, 'set_ai_switch_once', [b.clientEventId, id, b.docType, b.enabled, b.model, b.packVersion, b.docSector, b.reason]);
+    // 0697: the real-company flag goes to the database, which applies the tender agent's test-company rule
+    return run(th, 'set_ai_switch_once', [b.clientEventId, id, b.docType, b.enabled, b.model, b.packVersion, b.docSector, b.reason, b.realCompany]);
   });
 
   app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/ai-budget', { config: writeLimit }, async (req: Req) => {

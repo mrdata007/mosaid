@@ -308,6 +308,8 @@
     "aiTitle": "Régler la lecture IA d'un type de document",
     "docType": "Type de document",
     "docTypeHelp": "Code en minuscules, par exemple facture ou marches_lecture.",
+    "realCompany": "Entreprise réelle (pas une entreprise de test)",
+    "realCompanyHelp": "Agent marchés (marches_veille…) : obligatoire pour une vraie entreprise. La raison sert de note au journal.",
     "enabled": "Lecture IA activée",
     "model": "Modèle",
     "modelHelp": "Laisser vide pour garder le modèle actuel.",

@@ -306,6 +306,12 @@ export const AdminAiSwitchBody = AdminWriteBase.extend({
   model: z.string().trim().min(1).max(100).refine(noNul).nullable().default(null),
   packVersion: z.string().trim().min(1).max(32).refine(noNul).nullable().default(null),
   docSector: z.enum(ADMIN_PACK_SECTORS).nullable().default(null),
+  /**
+   * Tender agent V1 (0697): turning a tender-agent doc type (marches_veille, …) ON for a company that is not a test
+   * company needs this flag; the reason (the staff-journal note, >= 10 characters) is the note. The database refuses
+   * otherwise (forbidden_role).
+   */
+  realCompany: z.boolean().default(false),
 });
 
 /** POST /admin/v1/companies/:id/ai-budget — monthly limit in micro-USD; null = back to the default (10 USD). */

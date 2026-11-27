@@ -63,10 +63,10 @@ CREATE FUNCTION app._ai_clean(p text) RETURNS text
     SELECT btrim(regexp_replace(
              regexp_replace(
                regexp_replace(
-                 regexp_replace(normalize(p, NFKC), '[\u0009-\u000D\u0085   -     　]', ' ', 'g'),
-                 '[\u0000-\u001F\u007F-\u009F­؀-؅؜۝܏࢐࢑࣢᠎​-‏‪-‮⁠-⁤⁦-⁯﻿￹-￻\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]',
+                 regexp_replace(normalize(p, NFKC), '[\u0009-\u000D\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]', ' ', 'g'),
+                 '[\u0000-\u001F\u007F-\u009F\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890\u0891\u08E2\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]',
                  '', 'g'),
-               '[ـً-ٰٟ]', '', 'g'),
+               '[\u0640\u064B-\u065F\u0670]', '', 'g'),
              ' {2,}', ' ', 'g'))
   $$;
 
@@ -112,7 +112,7 @@ CREATE FUNCTION app._notice_ai_sha(p_source jsonb) RETURNS text
 -- Mostly Arabic object (more Arabic letters than Latin ones): not tagged while tag_arabic is off.
 CREATE FUNCTION app._notice_ai_arabic(p_object text) RETURNS boolean
   LANGUAGE sql IMMUTABLE
-  AS $$ SELECT coalesce(length(regexp_replace(p_object, '[^؀-ۿ]', '', 'g')) > length(regexp_replace(p_object, '[^A-Za-z]', '', 'g')), false) $$;
+  AS $$ SELECT coalesce(length(regexp_replace(p_object, '[^\u0600-ۿ]', '', 'g')) > length(regexp_replace(p_object, '[^A-Za-z]', '', 'g')), false) $$;
 
 -- Start of the Casablanca day / month, as app._ai_month_start (0140).
 CREATE FUNCTION app._ai_day_start() RETURNS timestamptz
