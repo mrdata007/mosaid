@@ -243,7 +243,8 @@ describe('the create-company command', () => {
   // 0727: a new company values its stock without VAT; --outside-vat puts it on TTC. The basis is printed back.
   it('prints the basis: hors taxe by default, TTC with --outside-vat (both paths, the database agrees)', async () => {
     const basisOf = async (id: string) => (await sql<{ b: string }>('SELECT cost_basis::text AS b FROM companies WHERE id = $1', [id]))[0]!.b;
-    const companyOf = (lines: string[]) => lines.find((l) => l.startsWith('company '))!.slice('company '.length).trim();
+    // the created id line ("company <uuid>"), not the echo of the name ("company : ...")
+    const companyOf = (lines: string[]) => /^company ([0-9a-f-]{36})$/.exec(lines.find((l) => /^company [0-9a-f-]{36}$/.test(l)) ?? '')![1]!;
     const plain = cli();
     expect(await runCreateCompany(['--name', 'Atelier HT CLI', '--owner', 'Patron HT', '--owner-phone', newPhone(), '--admin', 'Employe HT', '--admin-phone', newPhone(), '--confirm'], plain)).toBe(0);
     expect(plain.lines.join('\n')).toMatch(/hors taxe/);
