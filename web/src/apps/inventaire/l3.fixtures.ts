@@ -5,8 +5,10 @@ import {
   barcodesList,
   batchesSuggest,
   itemsSetStockSettings,
+  stockCountsAreaOptions,
   stockCountsCancel,
   stockCountsGet,
+  stockCountsLines,
   stockCountsList,
   stockCountsPost,
   stockCountsRefreshLine,
@@ -32,12 +34,22 @@ const countLineId = (n: number) => id('8091', n);
 export const srId = (n: number) => id('8092', n);
 const srLineId = (n: number) => id('8093', n);
 const lotId = (n: number) => id('8094', n);
+export const importedItemId = (n: number) => id('8096', n);
 const receiptLineId = (receipt: string, position: number) => `${receipt.slice(0, 24)}${String(9000 + position).padStart(12, '0')}`;
 
 const dec = (n: number) => n.toFixed(3);
 const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
 const fail = (status: number, code: string): Answer => ({ status, body: { code } });
-const itemOf = (itemId: string) => INV_ITEMS.find((i) => i.id === itemId)!;
+/**
+ * 0741: an imported catalogue (invented): products brought from Odoo with their cost and category, no stock movement.
+ * Bois: BOIS-001 … BOIS-030 (Planche 1 …, cost 12,51 DH …); Quincaillerie: QUI-001 … QUI-020 (Charnière 1 …, cost
+ * 3,01 DH …; QUI-020 has none).
+ */
+export const IMPORTED_ITEMS: { id: string; code: string; name: string; unit: number; category: string; cost: number | null }[] = [
+  ...Array.from({ length: 30 }, (_, i) => ({ id: importedItemId(i + 1), code: `BOIS-${String(i + 1).padStart(3, '0')}`, name: `Planche ${i + 1}`, unit: 1, category: 'Bois', cost: 1251 + i })),
+  ...Array.from({ length: 20 }, (_, i) => ({ id: importedItemId(31 + i), code: `QUI-${String(i + 1).padStart(3, '0')}`, name: `Charnière ${i + 1}`, unit: 1, category: 'Quincaillerie', cost: i === 19 ? null : 301 + i })),
+];
+const itemOf = (itemId: string): { id: string; code: string; name: string; unit: number } => INV_ITEMS.find((i) => i.id === itemId) ?? IMPORTED_ITEMS.find((i) => i.id === itemId)!;
 const unitOf = (itemId: string) => INV_UNITS[itemOf(itemId).unit - 1]!.code;
 const locName = (l: string) => INV_LOCATIONS.find((x) => x.id === l)?.name ?? '';
 type ListIn = { filters: string[]; offset: number; limit: number };
@@ -51,6 +63,8 @@ export interface L3Options {
   staleOnce?: boolean;
   /** Without stock_value.view the server sends no values. */
   values?: boolean;
+  /** 0741: the caller holds costs.view (unit costs of first-count lines sent, typed costs taken). */
+  costs?: boolean;
 }
 
 /** A count sheet on the main depot with 30 lines (a phone count), and the L3 ops. */
@@ -69,15 +83,39 @@ export function l3Server(opts: L3Options = {}) {
   let nextNumber = 7;
   let staleOnce = opts.staleOnce ?? false;
   let clock = Date.UTC(2026, 10, 25, 8, 0);
+  // 0741: items with a stock movement (every demo item; an imported one once its first count is posted)
+  const moved = new Set<string>(INV_ITEMS.map((i) => i.id as string));
+  const costs = new Map<string, number | null>();
+  const imported = (item: string) => IMPORTED_ITEMS.find((i) => i.id === item);
 
   function line(item: string, expected: number, batch: { id: string; number: string; expiry: string | null } | null = null, added = false): SheetLine {
     const it = itemOf(item);
-    return {
+    const first = !moved.has(item);
+    const l: SheetLine = {
       id: countLineId(nextLine++), itemId: item, itemCode: it.code, itemName: it.name, unitCode: unitOf(item), tracksBatches: batch !== null,
       batchId: batch?.id ?? null, batchNumber: batch?.number ?? null, expiryDate: batch?.expiry ?? null,
       expectedQtyBase: dec(expected), countedQtyBase: null, differenceQtyBase: null, reason: null, note: null, added, stale: false, movementId: null, valueCentimes: null,
+      firstCount: first, unitCostCentimes: null, costFlagged: first && (imported(item)?.cost ?? null) === null,
     };
+    if (first) costs.set(l.id, imported(item)?.cost ?? null);
+    return l;
   }
+  /** A line as the server sends it: the difference, the cost with costs.view only. */
+  const sent = (l: SheetLine): SheetLine => ({ ...l, differenceQtyBase: diffOf(l), unitCostCentimes: opts.costs && l.firstCount ? (costs.get(l.id) ?? null) : null });
+  const summaryOf = (s: Sheet) => {
+    const c = s.lines.filter((l) => l.countedQtyBase !== null);
+    const differs = (l: SheetLine) => l.countedQtyBase !== null && l.countedQtyBase !== l.expectedQtyBase;
+    return {
+      total: s.lines.length, counted: c.length, differences: s.lines.filter(differs).length, left: s.lines.length - c.length,
+      missingReason: s.lines.filter((l) => differs(l) && !l.firstCount && (l.reason === null || (l.reason === 'other' && !l.note))).length,
+      firstCount: s.lines.filter((l) => l.firstCount).length, flagged: s.lines.filter((l) => l.firstCount && l.costFlagged).length,
+    };
+  };
+  type Area = NonNullable<OpInput<typeof stockCountsStart>['area']>;
+  const inArea = (a: Area) => IMPORTED_ITEMS.filter((i) =>
+    (a.category === null || i.category === a.category)
+    && (a.codePrefix === null || i.code.toLowerCase().startsWith(a.codePrefix.toLowerCase()))
+    && (a.search === null || i.name.toLowerCase().includes(a.search.toLowerCase()) || i.code.toLowerCase().includes(a.search.toLowerCase())));
   function sheet(location: string, lines: SheetLine[], status: Sheet['status'] = 'draft'): Sheet {
     const s: Sheet = {
       id: countId(nextSheet++), number: null, year: null, displayNumber: null, status, locationId: location, locationName: locName(location), scope: 'all', note: null,
@@ -142,16 +180,38 @@ export function l3Server(opts: L3Options = {}) {
   const entries: FixtureEntry[] = [
     { op: stockCountsList, answer: (input) => data(page([...sheets.values()].filter((s) => (input as ListIn).filters.length === 0 || (input as ListIn).filters.includes(s.status)).reverse().map(row), input as ListIn)) },
     { op: stockCountsGet, answer: (input) => {
-      const s = sheets.get((input as { countId: string }).countId);
-      return data(s ? { ...s, lines: s.lines.map((l) => ({ ...l, differenceQtyBase: diffOf(l) })) } : null);
+      const i = input as OpInput<typeof stockCountsGet>;
+      const s = sheets.get(i.countId);
+      return data(s ? { ...s, summary: summaryOf(s), lines: i.withLines === false ? [] : s.lines.map(sent) } : null);
+    } },
+    { op: stockCountsLines, answer: (input) => {
+      const i = input as OpInput<typeof stockCountsLines>;
+      const s = sheets.get(i.countId);
+      if (!s) return fail(404, 'not_found');
+      const t = (i.search ?? '').toLowerCase();
+      const rows = s.lines
+        .filter((l) => i.filter === 'all'
+          || (i.filter === 'todo' && l.countedQtyBase === null)
+          || (i.filter === 'counted' && l.countedQtyBase !== null)
+          || (i.filter === 'differences' && l.countedQtyBase !== null && l.countedQtyBase !== l.expectedQtyBase)
+          || (i.filter === 'flagged' && l.firstCount === true && l.costFlagged === true))
+        .filter((l) => !t || l.itemName.toLowerCase().includes(t) || l.itemCode.toLowerCase().includes(t) || (l.batchNumber ?? '').toLowerCase().includes(t) || (t === '6111000000017' && l.itemId === invItemId(3)));
+      return data({ total: rows.length, rows: rows.slice(i.offset, i.offset + i.limit).map(sent) });
+    } },
+    { op: stockCountsAreaOptions, answer: (input) => {
+      const a = (input as OpInput<typeof stockCountsAreaOptions>).area;
+      const cats = [...new Set(IMPORTED_ITEMS.map((x) => x.category))].sort().map((c) => ({ value: c, count: IMPORTED_ITEMS.filter((x) => x.category === c).length }));
+      return data({ matching: a ? inArea(a).length : null, categories: cats });
     } },
     { op: stockCountsStart, answer: (input) => {
       const i = input as OpInput<typeof stockCountsStart>;
       if (events.has(i.clientEventId)) return data(events.get(i.clientEventId));
       if ([...sheets.values()].some((s) => s.locationId === i.locationId && s.status === 'draft')) return fail(409, 'invalid_transition');
-      const items = i.itemIds ?? INV_ITEMS.map((x) => x.id as string).filter((x) => lvl(x, i.locationId) > 0);
+      const items = i.area ? inArea(i.area).map((x) => x.id) : i.itemIds ?? INV_ITEMS.map((x) => x.id as string).filter((x) => lvl(x, i.locationId) > 0);
+      if (i.area && items.length === 0) return fail(400, 'empty_document');
       const s = sheet(i.locationId, items.map((x) => line(x, lvl(x, i.locationId))));
-      s.scope = i.itemIds ? 'chosen' : 'all';
+      s.scope = i.itemIds || i.area ? 'chosen' : 'all';
+      s.area = i.area ?? null;
       events.set(i.clientEventId, { countId: s.id });
       return data({ countId: s.id });
     } },
@@ -168,7 +228,16 @@ export function l3Server(opts: L3Options = {}) {
             s.lines = s.lines.filter((x) => x !== l);
             continue;
           }
-          if (c.countedQtyBase !== undefined) l.countedQtyBase = c.countedQtyBase === null ? null : dec(c.countedQtyBase);
+          if (c.unitCostCentimes !== undefined) {
+            if (!opts.costs) return fail(403, 'forbidden_role');
+            if (!l.firstCount) return fail(400, 'invalid_event');
+            costs.set(l.id, c.unitCostCentimes);
+            l.costFlagged = false;
+          }
+          if (c.countedQtyBase !== undefined) {
+            l.countedQtyBase = c.countedQtyBase === null ? null : dec(c.countedQtyBase);
+            if (l.firstCount) l.costFlagged = !opts.costs || (costs.get(l.id) ?? null) === null;
+          }
           if (c.reason !== undefined) l.reason = c.reason;
           if (c.note !== undefined) l.note = c.note;
         } else if (c.itemId) {
@@ -204,7 +273,7 @@ export function l3Server(opts: L3Options = {}) {
       if (s.status !== 'draft') return fail(409, 'already_decided');
       const counted = s.lines.filter((l) => l.countedQtyBase !== null);
       if (counted.length === 0) return fail(400, 'empty_document');
-      if (counted.some((l) => l.countedQtyBase !== l.expectedQtyBase && (l.reason === null || (l.reason === 'other' && !l.note)))) return fail(400, 'invalid_input');
+      if (counted.some((l) => !l.firstCount && l.countedQtyBase !== l.expectedQtyBase && (l.reason === null || (l.reason === 'other' && !l.note)))) return fail(400, 'invalid_input');
       if (staleOnce) {
         staleOnce = false;
         counted[0]!.stale = true;
@@ -216,10 +285,13 @@ export function l3Server(opts: L3Options = {}) {
         if (d !== 0) {
           movements += 1;
           l.movementId = id('8095', movements);
-          l.valueCentimes = opts.values ? Math.round(d * 1000) : null;
+          // 0741: a first-count line opens at counted quantity x its unit cost
+          l.valueCentimes = opts.values ? (l.firstCount ? Math.round(d * (costs.get(l.id) ?? 0)) : Math.round(d * 1000)) : null;
+          if (l.firstCount) l.reason = l.reason ?? 'count';
           put(l.itemId, s.locationId, Number(l.countedQtyBase), l.batchId);
         }
       }
+      for (const l of counted) if (Number(l.countedQtyBase) > 0) moved.add(l.itemId);
       s.status = 'posted';
       s.number = nextNumber++;
       s.year = 2026;

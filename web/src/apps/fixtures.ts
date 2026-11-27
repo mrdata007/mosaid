@@ -1,6 +1,6 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import { companySetConstructionPack, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
+import { companyAckInvoicingNotice, companySetConstructionPack, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../api/transport';
 
 export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
@@ -38,6 +38,8 @@ export function companyServer(
     pricesIncludeVat?: boolean;
     invoicingLive?: boolean;
     invoicingStatus?: OpOutput<typeof meCompany>['invoicingStatus'];
+    /** 0742: official invoicing switched itself on and the owner has not closed the notice yet. */
+    invoicingAutoNotice?: boolean;
     isOwner?: boolean;
     constructionPack?: boolean;
     permissions?: string[];
@@ -51,6 +53,7 @@ export function companyServer(
     constructionPack: init.constructionPack ?? true,
     recoveryEmail: init.recoveryEmail ?? null,
     recoveryChannel: 'sms' as 'sms' | 'email',
+    invoicingAutoNotice: init.invoicingAutoNotice ?? false,
   };
   const isOwner = init.isOwner ?? true;
   const fail = (status: number, code: string) => ({ status, body: { code } });
@@ -79,7 +82,16 @@ export function companyServer(
       isOwner,
       constructionPack: state.constructionPack,
       ...(init.invoicingStatus ? { invoicingStatus: init.invoicingStatus } : {}),
+      invoicingAutoNotice: isOwner && state.invoicingAutoNotice,
     })),
+    {
+      op: companyAckInvoicingNotice,
+      answer: () => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        state.invoicingAutoNotice = false;
+        return { status: 200, body: { data: { ok: true } } };
+      },
+    },
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;
       return { ok: true as const };

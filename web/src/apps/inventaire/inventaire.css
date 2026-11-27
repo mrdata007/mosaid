@@ -325,3 +325,55 @@ html[data-customer] .o-opcard { margin: 0; padding: 16px; }
   background: var(--o-color-surface);
   align-items: stretch;
 }
+
+/* 0741 first count: area line, filter, pager, "Premier comptage" tag, unit cost, "Coût à vérifier" */
+.o-count__area {
+  margin: 0;
+  font-weight: 600;
+}
+
+.o-count__filter {
+  flex: 0 1 200px;
+}
+
+.o-count__pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.o-count__first {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--o-color-badge-neutral);
+  color: var(--o-color-badge-neutral-text);
+  font-size: 0.85em;
+}
+
+.o-count__cost {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.o-count__cost-input {
+  width: 110px;
+  text-align: end;
+}
+
+.o-count__flag {
+  color: var(--o-color-badge-warning-text);
+}
+
+.o-count[data-phone] .o-count__cost-input {
+  min-height: 44px;
+  font-size: 1.1rem;
+}
+
+.o-count[data-phone] .o-count__pager .o-btn {
+  min-height: 48px;
+  flex: 1;
+}

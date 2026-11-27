@@ -1,0 +1,227 @@
+// 0740-0742 on the web: the first count of an imported company (an area chosen with its item count, the sheet read by
+// page from the server, unit costs with costs.view only, first-count lines without a reason, "Coût à vérifier"), the
+// Inventaire header (stock value, "N produits comptés sur M") and the owner's notice "Facturation officielle activée".
+// Invented data only (l3.fixtures IMPORTED_ITEMS).
+import { mePermissions } from '@erp/contract';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { accueilServer, OWNER } from '../../accueil/fixtures';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { APPS } from '../../registry';
+import { INVENTAIRE } from '../app';
+import { areaOf, areaText, countDraft, linesMissingReason, pageRange, parseCost, sheetSummary, validateCount, type CountLine } from '../comptages';
+import { inventaireServer } from '../fixtures';
+import { l3Server, type L3Options } from '../l3.fixtures';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+const KEEPER = ['stock.view_movements', 'stock.post', 'stock.correct', 'purchases.view', 'partners.view'];
+const OWNER_STOCK = [...KEEPER, 'stock_value.view', 'costs.view'];
+const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; l3?: L3Options; valueView?: boolean } = {}) {
+  const l3 = l3Server(opts.l3);
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? KEEPER), ...companyServer(), ...l3.entries, ...inventaireServer({ valueView: opts.valueView }).entries, ...chatterServer().entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider apps={apps} views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+afterEach(cleanup);
+
+/** Nouveau, a depot, "Une zone", then the area fields; saved -> the sheet. */
+async function startArea(r: ReturnType<typeof renderAt>, fill: (u: typeof r.user) => Promise<void>) {
+  await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
+  await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
+  await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
+  await fill(r.user);
+  await r.user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+  await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
+}
+
+const line = (extra: Partial<CountLine>): CountLine => ({
+  id: crypto.randomUUID(), itemId: 'x', itemCode: 'QUI-001', itemName: 'Charnière 1', unitCode: 'Unité', tracksBatches: false, batchId: null, batchNumber: null, expiryDate: null,
+  expectedQtyBase: '0.000', countedQtyBase: '3.000', differenceQtyBase: null, reason: null, note: null, added: false, stale: false, movementId: null, valueCentimes: null, ...extra,
+});
+
+describe('first count rules', () => {
+  it('area: blank = none; trimmed; required when the scope is an area', () => {
+    const d = countDraft(() => 's');
+    expect(areaOf(d)).toBeNull();
+    expect(areaOf({ ...d, codePrefix: ' QUI- ' })).toEqual({ category: null, codePrefix: 'QUI-', search: null });
+    expect(validateCount({ ...d, locationId: 'l', scope: 'area' })).toEqual({ category: 'required' });
+    expect(validateCount({ ...d, locationId: 'l', scope: 'area', category: 'Bois' })).toEqual({});
+    expect(areaText({ category: 'Bois', codePrefix: 'BOIS-', search: 'chêne' })).toBe('Zone : Bois · réf. BOIS-… · « chêne »');
+  });
+
+  it('cost typed: French amounts, 2 decimals, blank = nothing to send', () => {
+    expect(parseCost('3,50')).toBe(350);
+    expect(parseCost('1 250')).toBe(125000);
+    expect(parseCost('')).toBeNull();
+    expect(parseCost('3,505')).toBe('invalid');
+    expect(parseCost('-1')).toBe('invalid');
+  });
+
+  it('a first-count line needs no reason; the summary is the server one when sent; page range', () => {
+    expect(linesMissingReason([line({ firstCount: true }), line({ firstCount: false })])).toHaveLength(1);
+    const summary = { total: 500, counted: 3, differences: 3, left: 497, missingReason: 0, firstCount: 500, flagged: 2 };
+    expect(sheetSummary({ summary, lines: [] })).toBe(summary);
+    expect(sheetSummary({ lines: [line({})] })).toMatchObject({ total: 1, counted: 1, missingReason: 1 });
+    expect(pageRange(40, 10, 50)).toEqual({ from: 41, to: 50, total: 50 });
+    expect(pageRange(0, 0, 0)).toEqual({ from: 0, to: 0, total: 0 });
+  });
+});
+
+describe('first count screens', () => {
+  it('Nouveau for one area: categories with counts, "N articles" said before saving, the area sent (no item list)', async () => {
+    const r = renderAt('/a/inventaire/ajustements');
+    await startArea(r, async (user) => {
+      await user.selectOptions(await screen.findByRole('combobox', { name: 'Catégorie' }), 'Quincaillerie (20)');
+      expect(await screen.findByText('20 articles à compter dans cette zone.')).toBeInTheDocument();
+    });
+    expect(r.calls('stock_counts.start')[0]!.input).toMatchObject({ itemIds: null, area: { category: 'Quincaillerie', codePrefix: null, search: null } });
+    expect(await screen.findByText('Zone : Quincaillerie')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: /^Compté Charnière 1$/ })).toBeInTheDocument();
+    // the sheet's header is read without its lines; the lines come by page
+    expect(r.calls('stock_counts.get').every((c) => (c.input as { withLines: boolean }).withLines === false)).toBe(true);
+    expect(r.calls('stock_counts.lines').length).toBeGreaterThan(0);
+    // the keeper (no costs.view): no cost on screen
+    expect(screen.queryByRole('textbox', { name: /^Coût unitaire/ })).toBeNull();
+    expect(screen.getAllByText('Premier comptage').length).toBeGreaterThan(0);
+  });
+
+  it('50 lines: pages of 40 from the server; search asks the server; a first-count line is validated without a reason', async () => {
+    const r = renderAt('/a/inventaire/ajustements');
+    await startArea(r, async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'e');
+      expect(await screen.findByText('50 articles à compter dans cette zone.')).toBeInTheDocument();
+    });
+    expect(await screen.findByText('1–40 sur 50')).toBeInTheDocument();
+    await r.user.click(screen.getByRole('button', { name: 'Suivantes' }));
+    expect(await screen.findByText('41–50 sur 50')).toBeInTheDocument();
+    await r.user.type(screen.getByRole('searchbox', { name: 'Chercher un article ou un code-barres' }), 'Charnière 7');
+    await waitFor(() => expect(r.calls('stock_counts.lines').some((c) => (c.input as { search: string | null }).search === 'Charnière 7')).toBe(true));
+    const qty = await screen.findByRole('textbox', { name: /^Compté Charnière 7$/ });
+    await r.user.type(qty, '12');
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(1));
+    // a difference (0 -> 12) but no reason asked on a first-count line
+    expect(screen.queryByRole('combobox', { name: /^Motif Charnière 7$/ })).toBeNull();
+    await r.user.click(screen.getByRole('button', { name: 'Valider l’inventaire' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'INV-2026-0007' })).toBeInTheDocument());
+  });
+
+  it('costs.view: the import cost pre-filled and changed on the line; a line without a cost is "Coût à vérifier"', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
+    await startArea(r, async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-02');
+      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+    });
+    // QUI-020 has no import cost: empty field, flagged, said at the bottom with a link to those lines
+    const cost = await screen.findByRole('textbox', { name: /^Coût unitaire Charnière 20$/ });
+    expect(cost).toHaveValue('');
+    expect(screen.getAllByText('Coût à vérifier').length).toBeGreaterThan(0);
+    expect(screen.getByText(/1 ligne : coût à vérifier/)).toBeInTheDocument();
+    await r.user.type(cost, '4,25');
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines').map((c) => c.input)).toContainEqual(expect.objectContaining({ lines: [{ lineId: expect.any(String), unitCostCentimes: 425 }] })));
+    await waitFor(() => expect(screen.queryByText(/1 ligne : coût à vérifier/)).toBeNull());
+  });
+
+  it('costs.view on a sheet with import costs: pre-filled 3,01; a bad amount said on the line, not sent', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
+    await startArea(r, async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-001');
+      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+    });
+    const cost = await screen.findByRole('textbox', { name: /^Coût unitaire Charnière 1$/ });
+    expect(cost).toHaveValue('3,01');
+    await r.user.clear(cost);
+    await r.user.type(cost, '3,015');
+    await r.user.tab();
+    expect(await screen.findByText('Montant invalide (2 décimales au plus).')).toBeInTheDocument();
+    expect(r.calls('stock_counts.save_lines').filter((c) => JSON.stringify(c.input).includes('unitCostCentimes'))).toHaveLength(0);
+  });
+
+  it('an empty area is refused in plain words', async () => {
+    const r = renderAt('/a/inventaire/ajustements');
+    await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
+    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
+    await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'zzz');
+    await r.user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByText(/Aucun article dans cette zone/)).toBeInTheDocument();
+  });
+});
+
+describe('Inventaire header', () => {
+  it('stock value (stock_value.view) and "N produits comptés sur M", with "Compter une zone" for stock.post', async () => {
+    renderAt('/a/inventaire/apercu', { permissions: OWNER_STOCK, valueView: true });
+    const head = await screen.findByRole('region', { name: 'Inventaire' });
+    expect(within(head).getByText('3 produits comptés sur 4')).toBeInTheDocument();
+    expect(within(head).getByText('Valeur du stock')).toBeInTheDocument();
+    expect(within(head).getByRole('link', { name: 'Compter une zone' })).toHaveAttribute('href', '/a/inventaire/ajustements/new');
+  });
+
+  it('without stock_value.view: no value; without stock.post: no link', async () => {
+    renderAt('/a/inventaire/apercu', { permissions: ['stock.view_movements'] });
+    const head = await screen.findByRole('region', { name: 'Inventaire' });
+    expect(within(head).getByText('3 produits comptés sur 4')).toBeInTheDocument();
+    expect(within(head).queryByText('Valeur du stock')).toBeNull();
+    expect(within(head).queryByRole('link', { name: 'Compter une zone' })).toBeNull();
+  });
+});
+
+describe('Facturation officielle activée (Accueil)', () => {
+  function accueil(owner: boolean) {
+    const transport = fixtureTransport([...companyServer({ isOwner: owner, invoicingLive: true, invoicingAutoNotice: true }), fixture(mePermissions, OWNER), ...accueilServer(OWNER)], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/accueil/accueil'] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider apps={APPS} views={{}}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    return { user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  }
+
+  it('the owner sees it once and closes it with Compris', async () => {
+    const r = accueil(true);
+    expect(await screen.findByText('Facturation officielle activée')).toBeInTheDocument();
+    await r.user.click(screen.getByRole('button', { name: 'Compris' }));
+    await waitFor(() => expect(r.calls('company.ack_invoicing_notice')).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText('Facturation officielle activée')).toBeNull());
+  });
+
+  it('anyone else never sees it', async () => {
+    accueil(false);
+    await screen.findByRole('list', { name: 'Chiffres du jour' });
+    expect(screen.queryByText('Facturation officielle activée')).toBeNull();
+  });
+});

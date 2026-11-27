@@ -183,7 +183,8 @@ describe('first count', () => {
     const ls = (await sheet(owner(), c)).lines;
     expect(ls.map((l) => [l.batchNumber, l.unitCostCentimes, l.costFlagged])).toEqual([['V-1', 2000, false], ['V-2', 2000, false]]);
     await post(owner(), c);
-    expect((await movesOf(items.varnish!)).map((m) => [m.type, m.qty, m.value])).toEqual([['opening', '2.000', '4000'], ['opening', '3.000', '6000']]);
+    // posted in (item, lot id) order: compare as a set
+    expect((await movesOf(items.varnish!)).map((m) => [m.type, m.qty, m.value]).sort()).toEqual([['opening', '2.000', '4000'], ['opening', '3.000', '6000']]);
     await expectStockInvariants(t, L.co.companyId);
   });
 

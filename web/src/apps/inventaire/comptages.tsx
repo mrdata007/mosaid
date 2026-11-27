@@ -1,31 +1,40 @@
 // Inventaire › Ajustements: count sheets (L3, docs/specs/2026-11-25/L3-stock.md part A; stock_counts.*, database 0591).
 // - List (stock.view_movements): one row per sheet, Nouveau with stock.post.
-// - New sheet (stock.post): one depot (never a site store), all its stock or chosen items; saving = stock_counts.start
+// - New sheet (stock.post): one depot (never a site store), all its stock, ONE AREA (0741: a category, the start of a
+//   reference, or a search; "N articles à compter" said before saving) or chosen items; saving = stock_counts.start
 //   (one clientEventId per new screen, events.ts rule). A second open sheet on the place is refused in plain words.
 // - The sheet (tab "Comptage"): desktop = a table (article, lot, attendu, compté, écart, motif); phone = one card
-//   per line with a large number field and - / + buttons. Search by name, code or barcode. Every change of a line is
-//   saved at once (stock_counts.save_lines, stock.post): a lost phone keeps what was counted. Uncounted lines stay
-//   "non comptés" and are left alone. An item or lot found is added (a new lot number is created by the server).
+//   per line with a large number field and - / + buttons. 0741: the lines are read by page from the server
+//   (stock_counts.lines: 13 000 imported items stay fast), searched there by name, code, lot or barcode, filtered (à
+//   compter, comptés, écarts, coût à vérifier); the counters are the server's (stock_counts.get summary). Every change
+//   of a line is saved at once (stock_counts.save_lines, stock.post): a lost phone keeps what was counted (STK-07 /
+//   review S2: saved after a pause, on blur, Enter, leaving; retried and said on its line). Uncounted lines stay
+//   "non comptés" and are left alone. An item or lot found is added (searched on the server, stock.items).
+// - 0741 first count: a line whose item has no stock movement yet ("Premier comptage") opens the stock at counted
+//   quantity x unit cost; the cost is pre-filled from the Odoo import, shown and changed with costs.view only;
+//   counted by someone else the line says "Coût à vérifier" to the cost readers. Such a line needs no reason.
 // - Valider l'inventaire (stock.correct + PIN, one clientEventId kept across the PIN retry): all or nothing. When the
 //   stock moved since the start the server posts nothing and lists the lines: they turn orange ("le stock a bougé,
 //   recompter") with Rafraîchir (re-reads the expected quantity, clears the count). Values only with stock_value.view.
 // - A posted sheet is read only (a wrong line is corrected by a new sheet); a draft can be cancelled.
 import {
-  barcodesList,
   itemsList,
   locationsList,
+  stockCountsAreaOptions,
   stockCountsCancel,
   stockCountsGet,
+  stockCountsLines,
   stockCountsList,
   stockCountsPost,
   stockCountsRefreshLine,
   stockCountsSaveLines,
   stockCountsStart,
+  stockItems,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -33,7 +42,7 @@ import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import { useLabel, usePermissions } from '../../shell/context';
 import { useMediaQuery } from '../../styles/useMediaQuery';
-import { qtyInput, parseQty } from '../../views/form/parse';
+import { moneyInput, parseMoney, qtyInput, parseQty } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
 import { defineList } from '../../views/list/types';
 import { useToast } from '../../views/states/states';
@@ -47,13 +56,17 @@ const PLUS = String.fromCharCode(0x2b);
 const TIMES = String.fromCharCode(0xd7);
 const itemText = (i: { code: string; name: string }) => [i.code, i.name].join(String.fromCharCode(0x20));
 const NO_ID = '00000000-0000-4000-8000-000000000000';
+/** Lines per page of the sheet (stock_counts.lines allows 80). */
+export const COUNT_PAGE = 40;
 
 export type CountSheet = NonNullable<OpOutput<typeof stockCountsGet>>;
 export type CountLine = CountSheet['lines'][number];
 type CountRow = OpOutput<typeof stockCountsList>['rows'][number];
 type LineChange = OpInput<typeof stockCountsSaveLines>['lines'][number];
 export type CountReason = NonNullable<CountLine['reason']>;
+export type CountLineFilter = OpInput<typeof stockCountsLines>['filter'];
 export const COUNT_REASONS: readonly CountReason[] = ['count', 'breakage', 'loss', 'theft', 'expiry', 'entry_error', 'other'];
+const LINE_FILTERS: readonly CountLineFilter[] = ['all', 'todo', 'counted', 'differences', 'flagged'];
 
 const COUNT_STATE = {
   draft: { ...PICKING_STATE.draft!, labelKey: k('status.draft') },
@@ -107,19 +120,39 @@ export function countSummary(lines: readonly Pick<CountLine, 'countedQtyBase' | 
   return { total: lines.length, counted, differences, left: lines.length - counted };
 }
 
-/** Counted lines with a difference but no reason, or 'other' without a note (the server refuses them: invalid_input). */
+/** The sheet's counters: the server's summary (every line, not one page), else counted from the lines it sent. */
+export function sheetSummary(rec: Pick<CountSheet, 'summary' | 'lines'>) {
+  return rec.summary ?? { ...countSummary(rec.lines), missingReason: linesMissingReason(rec.lines).length, firstCount: 0, flagged: 0 };
+}
+
+/**
+ * Counted lines with a difference but no reason, or 'other' without a note (the server refuses them: invalid_input).
+ * 0741: a first-count line needs none (its count opens the stock).
+ */
 export function linesMissingReason(lines: readonly CountLine[]): string[] {
   return lines
-    .filter((l) => l.countedQtyBase !== null && differenceOf(Number(l.countedQtyBase), l.expectedQtyBase) !== 0 && (l.reason === null || (l.reason === 'other' && !l.note)))
+    .filter((l) => !l.firstCount && l.countedQtyBase !== null && differenceOf(Number(l.countedQtyBase), l.expectedQtyBase) !== 0 && (l.reason === null || (l.reason === 'other' && !l.note)))
     .map((l) => l.id);
 }
 
-/** Search on name, code, lot, or a barcode of the item (exact code). */
+/** Search on name, code, lot, or a barcode of the item (exact code). The sheet screen searches on the server (0741). */
 export function matchLines(lines: readonly CountLine[], text: string, barcodes: readonly { code: string; itemId: string }[] = []): CountLine[] {
   const t = text.trim().toLowerCase();
   if (!t) return [...lines];
   const byCode = new Set(barcodes.filter((b) => b.code.toLowerCase() === t).map((b) => b.itemId));
   return lines.filter((l) => byCode.has(l.itemId) || l.itemName.toLowerCase().includes(t) || l.itemCode.toLowerCase().includes(t) || (l.batchNumber ?? '').toLowerCase().includes(t));
+}
+
+/** A typed unit cost -> centimes; '' = 0 is NOT assumed (null: nothing to send); bad text -> 'invalid'. */
+export function parseCost(text: string): number | null | 'invalid' {
+  if (text.trim() === '') return null;
+  const c = parseMoney(text);
+  return c === null || c > 1_000_000_000_000 ? 'invalid' : c;
+}
+
+/** "41–80 sur 230" for a page. */
+export function pageRange(offset: number, shown: number, total: number): { from: number; to: number; total: number } {
+  return { from: total === 0 ? 0 : offset + 1, to: offset + shown, total };
 }
 
 // ---- list ------------------------------------------------------------------------------------------------
@@ -169,19 +202,32 @@ export const AJUSTEMENTS_LIST = defineList({
 export interface CountDraft {
   seed: string;
   locationId: string | null;
-  scope: 'all' | 'chosen';
+  /** 0741 'area': one part of the catalogue (category, reference start, search). */
+  scope: 'all' | 'area' | 'chosen';
   itemIds: string[];
   note: string;
+  category: string | null;
+  codePrefix: string;
+  areaSearch: string;
 }
 
 export function countDraft(seed: () => string = () => crypto.randomUUID()): CountDraft {
-  return { seed: seed(), locationId: null, scope: 'all', itemIds: [], note: '' };
+  return { seed: seed(), locationId: null, scope: 'all', itemIds: [], note: '', category: null, codePrefix: '', areaSearch: '' };
+}
+
+/** The area as stock_counts.start / area_options take it; null when nothing is chosen. */
+export function areaOf(d: Pick<CountDraft, 'category' | 'codePrefix' | 'areaSearch'>): OpInput<typeof stockCountsStart>['area'] {
+  const prefix = d.codePrefix.trim();
+  const search = d.areaSearch.trim();
+  if (d.category === null && prefix === '' && search === '') return null;
+  return { category: d.category, codePrefix: prefix === '' ? null : prefix, search: search === '' ? null : search };
 }
 
 export function validateCount(d: CountDraft): Record<string, 'required'> {
   const e: Record<string, 'required'> = {};
   if (!d.locationId) e.location = 'required';
   if (d.scope === 'chosen' && d.itemIds.length === 0) e.items = 'required';
+  if (d.scope === 'area' && areaOf(d) === null) e.category = 'required';
   return e;
 }
 
@@ -201,6 +247,7 @@ export async function startCount(client: ApiClient, d: CountDraft, rec: CountShe
       clientEventId: event.current,
       locationId: d.locationId!,
       itemIds: d.scope === 'chosen' ? d.itemIds : null,
+      area: d.scope === 'area' ? areaOf(d) : null,
       note: d.note.trim() === '' ? null : d.note.trim(),
     });
     startEvents.delete(d.seed);
@@ -219,6 +266,31 @@ function useCountLocations(): Option[] {
 function useItemOptions(): Option[] {
   const q = useOp(itemsList, {});
   return (q.data ?? []).filter((i) => i.active && i.itemType !== 'service').map((i) => ({ value: i.id, label: `${i.code} ${i.name}` }));
+}
+/** 0741: the categories of the catalogue ("Bois (120)"), from the server. */
+function useCategoryOptions(): Option[] {
+  const q = useOp(stockCountsAreaOptions, { area: null });
+  return (q.data?.categories ?? []).map((c) => ({ value: c.value, label: `${c.value} (${c.count})` }));
+}
+
+/** A value that follows `value` once it stops changing for `ms` (typing a search does not ask the server per key). */
+export function useSettled<T>(value: T, ms = 300): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setV(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return v;
+}
+
+/** 0741: "42 articles à compter" under the area fields (the server's count, before saving). */
+function useAreaHint(d: CountDraft): string | null {
+  const area = useSettled(areaOf(d));
+  const q = useOp(stockCountsAreaOptions, { area }, { enabled: d.scope === 'area' && area !== null, keepPrevious: true });
+  if (d.scope !== 'area') return null;
+  if (area === null) return i18n.t('counts.area.choose', { ns: 'inventaire' });
+  if (q.data?.matching === undefined || q.data.matching === null) return null;
+  return q.data.matching > 5000 ? i18n.t('counts.area.tooMany', { ns: 'inventaire', count: q.data.matching }) : i18n.t('counts.area.matching', { ns: 'inventaire', count: q.data.matching });
 }
 
 // ---- the sheet -----------------------------------------------------------------------------------------
@@ -244,70 +316,168 @@ function useLineSaver(sheet: CountSheet) {
   return { save, error };
 }
 
+/** What a filter is called on the sheet. */
+const filterLabel = (f: CountLineFilter) => i18n.t(`counts.filter.${f}` as 'counts.filter.all', { ns: 'inventaire' });
+
 export function CountSheetPanel({ rec }: { rec: CountSheet }) {
   const label = useLabel();
   const granted = usePermissions();
   const phone = useMediaQuery('(width < 48em)');
   const editable = rec.status === 'draft' && granted.has('stock.post');
+  const costs = granted.has('costs.view');
   const [search, setSearch] = useState('');
-  const barcodes = useOp(barcodesList, {}, { enabled: search.trim() !== '' });
-  const shown = useMemo(() => matchLines(rec.lines, search, barcodes.data ?? []), [rec.lines, search, barcodes.data]);
+  const [filter, setFilter] = useState<CountLineFilter>('all');
+  const settled = useSettled(search.trim());
+  // a new search or filter starts again at the first page (the page is kept per search and filter)
+  const [pageAt, setPageAt] = useState({ key: '', offset: 0 });
+  const pageKey = `${filter}|${settled}`;
+  const offset = pageAt.key === pageKey ? pageAt.offset : 0;
+  const setOffset = (o: number) => setPageAt({ key: pageKey, offset: o });
+  const page = useOp(stockCountsLines, { countId: rec.id, search: settled === '' ? null : settled, filter, offset, limit: COUNT_PAGE }, { keepPrevious: true });
   const saver = useLineSaver(rec);
-  const summary = countSummary(rec.lines);
+  const summary = sheetSummary(rec);
   const showValue = granted.has('stock_value.view') && rec.status === 'posted';
   const sid = useId();
+  const lines = page.data?.rows ?? [];
+  const total = page.data?.total ?? 0;
+  const range = pageRange(offset, lines.length, total);
+  const filters = LINE_FILTERS.filter((f) => f !== 'flagged' || (costs && summary.firstCount > 0));
+
+  const body = () => {
+    if (page.isPending) return <p className="o-state o-state--loading">{label(k('sheet.loading'))}</p>;
+    if (page.isError) {
+      return (
+        <p className="o-inv-refusal" role="alert">
+          {refusalText(page.error)}
+          <button type="button" className="o-btn o-btn--link" onClick={() => void page.refetch()}>{label(k('sheet.retry'))}</button>
+        </p>
+      );
+    }
+    if (summary.total === 0) return <p className="o-state">{label(k('sheet.empty'))}</p>;
+    if (lines.length === 0) return <p className="o-state">{label(k('sheet.noMatch'))}</p>;
+    if (phone) {
+      return (
+        <ul className="o-count__cards">
+          {lines.map((l) => (
+            <li key={l.id} className="o-count__card" data-stale={l.stale ? '' : undefined} data-first={l.firstCount ? '' : undefined}>
+              <CountLineEditor line={l} sheet={rec} editable={editable} layout="card" showValue={showValue} costs={costs} save={saver.save} />
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    return (
+      <table className="o-list o-count__table">
+        <thead>
+          <tr>
+            <th>{label(k('sheet.item'))}</th>
+            <th>{label(k('sheet.lot'))}</th>
+            <th data-num>{label(k('sheet.expected'))}</th>
+            <th data-num>{label(k('sheet.counted'))}</th>
+            <th data-num>{label(k('sheet.difference'))}</th>
+            <th>{label(k('sheet.reason'))}</th>
+            {costs && summary.firstCount > 0 && <th data-num>{label(k('sheet.unitCost'))}</th>}
+            {showValue && <th data-num>{label(k('sheet.value'))}</th>}
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <CountLineEditor key={l.id} line={l} sheet={rec} editable={editable} layout="row" showValue={showValue} costs={costs} costColumn={summary.firstCount > 0} save={saver.save} />
+          ))}
+        </tbody>
+      </table>
+    );
+  };
 
   return (
     <div className="o-count" data-phone={phone ? '' : undefined}>
       {rec.status === 'posted' && <p className="o-form-banner" data-tone="info" role="status">{label(k('sheet.readOnly'))}</p>}
       {rec.status === 'cancelled' && <p className="o-form-banner" data-tone="info" role="status">{label(k('sheet.cancelledNote'))}</p>}
+      {rec.area && <p className="o-count__area">{areaText(rec.area)}</p>}
+      {rec.status === 'draft' && summary.firstCount > 0 && <p className="o-form-banner" data-tone="info" role="status">{label(k(costs ? 'first.helpCosts' : 'first.help'))}</p>}
       <div className="o-count__bar">
         <input id={`${sid}-search`} aria-label={label(k('sheet.search'))} className="o-field__input o-count__search" type="search" placeholder={label(k('sheet.search'))} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className="o-field__input o-count__filter" aria-label={label(k('sheet.filter'))} value={filter} onChange={(e) => setFilter(e.target.value as CountLineFilter)}>
+          {filters.map((f) => (
+            <option key={f} value={f}>{filterLabel(f)}</option>
+          ))}
+        </select>
         <span className="o-count__summary" role="status">
           {summaryText(summary)}
         </span>
       </div>
       {saver.error && <p className="o-inv-refusal" role="alert">{saver.error}</p>}
-      {rec.lines.length === 0 ? (
-        <p className="o-state">{label(k('sheet.empty'))}</p>
-      ) : shown.length === 0 ? (
-        <p className="o-state">{label(k('sheet.noMatch'))}</p>
-      ) : phone ? (
-        <ul className="o-count__cards">
-          {shown.map((l) => (
-            <li key={l.id} className="o-count__card" data-stale={l.stale ? '' : undefined}>
-              <CountLineEditor line={l} sheet={rec} editable={editable} layout="card" showValue={showValue} save={saver.save} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <table className="o-list o-count__table">
-          <thead>
-            <tr>
-              <th>{label(k('sheet.item'))}</th>
-              <th>{label(k('sheet.lot'))}</th>
-              <th data-num>{label(k('sheet.expected'))}</th>
-              <th data-num>{label(k('sheet.counted'))}</th>
-              <th data-num>{label(k('sheet.difference'))}</th>
-              <th>{label(k('sheet.reason'))}</th>
-              {showValue && <th data-num>{label(k('sheet.value'))}</th>}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((l) => (
-              <CountLineEditor key={l.id} line={l} sheet={rec} editable={editable} layout="row" showValue={showValue} save={saver.save} />
-            ))}
-          </tbody>
-        </table>
+      {body()}
+      {total > COUNT_PAGE && (
+        <nav className="o-count__pager" aria-label={label(k('sheet.pages'))}>
+          <button type="button" className="o-btn o-btn--outline" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - COUNT_PAGE))}>{label(k('sheet.previous'))}</button>
+          <span>{i18n.t('counts.sheet.range', { ns: 'inventaire', ...range })}</span>
+          <button type="button" className="o-btn o-btn--outline" disabled={offset + COUNT_PAGE >= total} onClick={() => setOffset(offset + COUNT_PAGE)}>{label(k('sheet.next'))}</button>
+        </nav>
       )}
       {editable && <AddFound save={saver.save} />}
-      {editable && granted.has('stock.correct') && <ValidateCount rec={rec} />}
+      {editable && granted.has('stock.correct') && <ValidateCount rec={rec} onShowFlagged={() => setFilter('flagged')} />}
     </div>
   );
 }
 
-function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { line: CountLine; sheet: CountSheet; editable: boolean; layout: 'row' | 'card'; showValue: boolean; save: (c: LineChange[]) => Promise<boolean> }) {
+/** "Zone : Bois · réf. BOIS- · « chêne »" */
+export function areaText(a: { category: string | null; codePrefix: string | null; search: string | null }): string {
+  const parts = [
+    a.category ? a.category : null,
+    a.codePrefix ? i18n.t('counts.area.prefixShort', { ns: 'inventaire', prefix: a.codePrefix }) : null,
+    a.search ? i18n.t('counts.area.searchShort', { ns: 'inventaire', search: a.search }) : null,
+  ].filter((x): x is string => x !== null);
+  return i18n.t('counts.area.title', { ns: 'inventaire', area: parts.join(' · ') });
+}
+
+/** 0741: the unit cost of a first-count line (costs.view): pre-filled, saved on blur or Enter. */
+function CostEditor({ line, name, editable, save }: { line: CountLine; name: string; editable: boolean; save: (c: LineChange[]) => Promise<boolean> }) {
+  const label = useLabel();
+  const saved = line.unitCostCentimes ?? null;
+  const [text, setText] = useState(saved === null ? '' : moneyInput(saved));
+  const [bad, setBad] = useState(false);
+  const fid = useId();
+  async function commit() {
+    const v = parseCost(text);
+    if (v === 'invalid') return setBad(true);
+    setBad(false);
+    if (v === null || v === saved) return;
+    await save([{ lineId: line.id, unitCostCentimes: v }]);
+  }
+  const flag = line.costFlagged ? <small className="o-count__flag" role="status">{label(k('first.flagged'))}</small> : null;
+  if (!editable) {
+    return (
+      <span className="o-count__cost">
+        {saved === null ? '' : formatMoney(saved)}
+        {flag}
+      </span>
+    );
+  }
+  return (
+    <span className="o-count__cost">
+      <input
+        id={`${fid}-cost`}
+        className="o-field__input o-count__cost-input"
+        inputMode="decimal"
+        aria-label={`${label(k('sheet.unitCost'))} ${name}`}
+        aria-invalid={bad || undefined}
+        placeholder={label(k('first.noCost'))}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void commit();
+        }}
+      />
+      {bad && <small className="o-field__error" role="alert">{label(k('first.costInvalid'))}</small>}
+      {flag}
+    </span>
+  );
+}
+
+function CountLineEditor({ line, sheet, editable, layout, showValue, costs, costColumn = false, save }: { line: CountLine; sheet: CountSheet; editable: boolean; layout: 'row' | 'card'; showValue: boolean; costs: boolean; costColumn?: boolean; save: (c: LineChange[]) => Promise<boolean> }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -321,6 +491,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
   const diff = typed === 'invalid' ? null : differenceOf(typed, line.expectedQtyBase);
   const fid = useId();
   const name = `${line.itemName}${line.batchNumber ? ` · ${line.batchNumber}` : ''}`;
+  const first = line.firstCount === true;
 
   async function commit(next: string) {
     const v = parseCount(next);
@@ -388,6 +559,8 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
   ) : (
     <span>{line.countedQtyBase === null ? label(k('sheet.notCounted')) : qtyInput(line.countedQtyBase)}</span>
   );
+  // 0741: a first-count line needs no reason (its count opens the stock)
+  const needsReason = !first && diff !== null && diff !== 0;
   const reason = editable ? (
     <span className="o-count__reason">
       <select
@@ -427,6 +600,8 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
   ) : null;
   const diffCell = <span className="o-count__diff" data-sign={diff === null ? undefined : diff > 0 ? 'up' : diff < 0 ? 'down' : 'zero'}>{differenceText(diff)}</span>;
   const value = showValue && line.valueCentimes !== null ? formatMoney(line.valueCentimes) : '';
+  const firstTag = first ? <span className="o-count__first">{label(k('first.tag'))}</span> : null;
+  const cost = first && costs ? <CostEditor line={line} name={name} editable={editable} save={save} /> : null;
 
   if (layout === 'card') {
     return (
@@ -434,6 +609,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
         <div className="o-count__card-head">
           <strong>{line.itemName}</strong>
           <span className="o-count__muted">{line.itemCode}{line.batchNumber ? ` · ${label(k('sheet.lot'))} ${line.batchNumber}` : ''}</span>
+          {firstTag}
         </div>
         <div className="o-count__card-row">
           <span className="o-count__muted">{label(k('sheet.expected'))} {qtyInput(line.expectedQtyBase)} {line.unitCode}</span>
@@ -441,16 +617,23 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
         </div>
         {qty}
         {bad && <span className="o-inv-refusal" role="alert">{label(k('sheet.qtyInvalid'))}</span>}
-        {diff !== null && diff !== 0 && reason}
+        {cost && (
+          <div className="o-count__card-row">
+            <span className="o-count__muted">{label(k('sheet.unitCost'))}</span>
+            {cost}
+          </div>
+        )}
+        {needsReason && reason}
         {stale}
         {remove}
       </>
     );
   }
   return (
-    <tr className="o-count__row" data-stale={line.stale ? '' : undefined}>
+    <tr className="o-count__row" data-stale={line.stale ? '' : undefined} data-first={first ? '' : undefined}>
       <td>
         <strong>{line.itemName}</strong> <span className="o-count__muted">{line.itemCode}</span>
+        {firstTag && <div>{firstTag}</div>}
         {stale && <div>{stale}</div>}
       </td>
       <td>{line.batchNumber ?? ''}</td>
@@ -460,22 +643,32 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, save }: { l
         {bad && <div className="o-inv-refusal" role="alert">{label(k('sheet.qtyInvalid'))}</div>}
       </td>
       <td data-num>{diffCell}</td>
-      <td>{diff !== null && diff !== 0 ? reason : null}</td>
+      <td>{needsReason ? reason : null}</td>
+      {costs && costColumn && <td data-num>{cost}</td>}
       {showValue && <td data-num>{value}</td>}
       <td>{remove}</td>
     </tr>
   );
 }
 
-/** "Ajouter un article ou un lot trouvé": item, and for a lot-tracked item its lot number (existing or new) and expiry. */
+/**
+ * "Ajouter un article ou un lot trouvé": the item searched on the server (stock.items, name or code: a 13 000-item
+ * catalogue is never loaded whole), and for a lot-tracked item its lot number (existing or new) and expiry.
+ */
 function AddFound({ save }: { save: (c: LineChange[]) => Promise<boolean> }) {
   const label = useLabel();
-  const items = useOp(itemsList, {});
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
   const [itemId, setItemId] = useState('');
   const [lot, setLot] = useState('');
   const [expiry, setExpiry] = useState('');
   const fid = useId();
-  const item = (items.data ?? []).find((i) => i.id === itemId);
+  const q = useSettled(text.trim());
+  const base = { filters: ['active' as const], groupBy: null, groupKey: null, sort: { field: 'code' as const, dir: 'asc' as const }, offset: 0, limit: 20 };
+  const byName = useOp(stockItems, { ...base, search: { field: 'name', text: q } }, { enabled: open && q !== '', keepPrevious: true });
+  const byCode = useOp(stockItems, { ...base, search: { field: 'code', text: q } }, { enabled: open && q !== '', keepPrevious: true });
+  const found = q === '' ? [] : [...(byCode.data?.rows ?? []), ...(byName.data?.rows ?? [])].filter((r, i, all) => all.findIndex((x) => x.id === r.id) === i).slice(0, 20);
+  const item = found.find((i) => i.id === itemId);
   const ready = item !== undefined && (!item.tracksBatches || lot.trim() !== '');
   async function add() {
     if (!item || !ready) return;
@@ -484,17 +677,20 @@ function AddFound({ save }: { save: (c: LineChange[]) => Promise<boolean> }) {
       : { itemId: item.id };
     await save([change]);
     setItemId('');
+    setText('');
     setLot('');
     setExpiry('');
   }
   return (
-    <details className="o-count__add">
+    <details className="o-count__add" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>{label(k('sheet.add'))}</summary>
       <div className="o-count__add-row">
+        <label htmlFor={`${fid}-find`}>{label(k('sheet.addFind'))}</label>
+        <input id={`${fid}-find`} className="o-field__input" type="search" value={text} onChange={(e) => setText(e.target.value)} />
         <label htmlFor={`${fid}-item`}>{label(k('sheet.addItem'))}</label>
         <select id={`${fid}-item`} className="o-field__input" value={itemId} onChange={(e) => setItemId(e.target.value)}>
           <option value="" />
-          {(items.data ?? []).filter((i) => i.active && i.itemType !== 'service').map((i) => (
+          {found.map((i) => (
             <option key={i.id} value={i.id}>{itemText(i)}</option>
           ))}
         </select>
@@ -513,17 +709,19 @@ function AddFound({ save }: { save: (c: LineChange[]) => Promise<boolean> }) {
 }
 
 /** The post: stock.correct + PIN; staleLines -> the lines turn orange and nothing moved. */
-function ValidateCount({ rec }: { rec: CountSheet }) {
+function ValidateCount({ rec, onShowFlagged }: { rec: CountSheet; onShowFlagged: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const granted = usePermissions();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const missing = linesMissingReason(rec.lines);
+  const summary = sheetSummary(rec);
+  const flagged = granted.has('costs.view') ? summary.flagged : 0;
   async function post() {
     if (busy) return;
-    if (missing.length) return setMessage(label(k('sheet.reasonMissing')));
+    if (summary.missingReason > 0) return setMessage(label(k('sheet.reasonMissing')));
     setBusy(true);
     setMessage(null);
     try {
@@ -546,6 +744,12 @@ function ValidateCount({ rec }: { rec: CountSheet }) {
   }
   return (
     <div className="o-count__footer">
+      {flagged > 0 && (
+        <p className="o-count__flag" role="status">
+          {i18n.t('counts.first.flaggedCount', { ns: 'inventaire', count: flagged })}
+          <button type="button" className="o-btn o-btn--link" onClick={onShowFlagged}>{label(k('first.showFlagged'))}</button>
+        </p>
+      )}
       {message && <p className="o-inv-refusal" role="alert">{message}</p>}
       <button type="button" className="o-btn o-btn--primary o-count__validate" disabled={busy} onClick={() => void post()}>
         {label(k('sheet.validate'))}
@@ -571,8 +775,10 @@ type CF = FieldDef<CountDraft, CountSheet>;
 const saved = (r: CountSheet | null) => r !== null;
 const useScopeOptions = (): Option[] => [
   { value: 'all', label: i18n.t('counts.fields.scopeAll', { ns: 'inventaire' }) },
+  { value: 'area', label: i18n.t('counts.fields.scopeArea', { ns: 'inventaire' }) },
   { value: 'chosen', label: i18n.t('counts.fields.scopeChosen', { ns: 'inventaire' }) },
 ];
+const notArea = (d: CountDraft) => d.scope !== 'area';
 /** STK-07: a moment as the person reads it: 26/11/2026 20:16, Morocco time (never raw UTC ISO). */
 export const when = (s: string | null) =>
   s
@@ -589,16 +795,23 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   key: 'inventaire.count.form',
   editNeeds: ['stock.post'],
   useRecord(rid) {
-    const q = useOp(stockCountsGet, { countId: rid ?? NO_ID }, { enabled: rid !== null });
+    // 0741: the header and the counters only; the lines come by page (stock_counts.lines)
+    const q = useOp(stockCountsGet, { countId: rid ?? NO_ID, withLines: false }, { enabled: rid !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
   title: (r) => (r ? countTitle(r) : null),
-  toDraft: (r) => (r ? { seed: r.id, locationId: r.locationId, scope: r.scope, itemIds: [], note: r.note ?? '' } : countDraft()),
+  toDraft: (r) => (r ? { ...countDraft(() => r.id), locationId: r.locationId, scope: r.area ? 'area' : r.scope, note: r.note ?? '' } : countDraft()),
   validate: (d) => validateCount(d),
   save: startCount,
   // STK-07: the database answers invalid_transition when this place already has an open count sheet
-  saveErrorKeys: { invalid_transition: 'inventaire:counts.alreadyOpen', invalid_movement: 'inventaire:errors.invalid_movement', invalid_event: 'inventaire:errors.invalid_event' },
+  saveErrorKeys: {
+    invalid_transition: 'inventaire:counts.alreadyOpen',
+    invalid_movement: 'inventaire:errors.invalid_movement',
+    invalid_event: 'inventaire:errors.invalid_event',
+    empty_document: 'inventaire:counts.area.empty',
+    too_many: 'inventaire:counts.area.tooManyRefused',
+  },
   canEdit: (r) => r === null,
   status: (r) => r?.status ?? 'draft',
   steps: [
@@ -609,7 +822,15 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   actions: (r) => (r?.status === 'draft' ? [cancelCountAction] : []),
   left: [
     { id: 'location', labelKey: k('fields.location'), widget: 'selection', required: true, get: (d, r) => r?.locationId ?? d.locationId, set: (d, v) => ({ ...d, locationId: (v as string | null) ?? null }), useOptions: () => useCountLocations(), readOnly: saved } satisfies CF,
-    { id: 'scope', labelKey: k('fields.scope'), widget: 'selection', get: (d, r) => r?.scope ?? d.scope, set: (d, v) => ({ ...d, scope: v === 'chosen' ? 'chosen' : 'all' }), useOptions: useScopeOptions, readOnly: saved } satisfies CF,
+    {
+      id: 'scope', labelKey: k('fields.scope'), widget: 'selection',
+      get: (d, r) => (r ? (r.area ? 'area' : r.scope) : d.scope),
+      set: (d, v) => ({ ...d, scope: v === 'chosen' ? 'chosen' : v === 'area' ? 'area' : 'all' }),
+      useOptions: useScopeOptions, readOnly: saved,
+    } satisfies CF,
+    { id: 'category', labelKey: k('fields.category'), widget: 'selection', get: (d) => d.category, set: (d, v) => ({ ...d, category: (v as string | null) || null }), useOptions: () => useCategoryOptions(), hidden: saved, useHidden: notArea } satisfies CF,
+    { id: 'codePrefix', labelKey: k('fields.codePrefix'), widget: 'char', get: (d) => d.codePrefix, set: (d, v) => ({ ...d, codePrefix: String(v ?? '') }), hidden: saved, useHidden: notArea } satisfies CF,
+    { id: 'areaSearch', labelKey: k('fields.areaSearch'), widget: 'char', get: (d) => d.areaSearch, set: (d, v) => ({ ...d, areaSearch: String(v ?? '') }), hidden: saved, useHidden: notArea, useHint: (d) => useAreaHint(d) } satisfies CF,
     { id: 'items', labelKey: k('fields.items'), widget: 'tags', get: (d) => d.itemIds, set: (d, v) => ({ ...d, itemIds: Array.isArray(v) ? (v as string[]) : [] }), useOptions: () => useItemOptions(), hidden: saved, useHidden: (d) => d.scope !== 'chosen' } satisfies CF,
   ],
   right: [

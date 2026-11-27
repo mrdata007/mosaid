@@ -5,10 +5,13 @@
 // (never a 0). Odoo's per-warehouse cards: our operation types are not per depot (gaps I-00); the subtitle is
 // the company's default depot. The ⋮ menu, Manufacturing / PdV cards and the search are stubs.
 // GW5: the Retours card (after Livraisons, as the reference's): the bons de retour, "N À traiter" = drafts.
-import { deliveriesList, deliveryReturnsList, locationsList, receiptsList, stockMoves } from '@erp/contract';
+// 0741: the Inventaire header (stock.view_movements): the stock value (stock_value.view) and "N produits comptés sur
+// M" (stock.first_count_progress), with "Compter une zone" for stock.post: an imported company counts area by area.
+import { deliveriesList, deliveryReturnsList, locationsList, receiptsList, stockFirstCountProgress, stockMoves } from '@erp/contract';
 import { Link, useLocation } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { formatMoney } from '../../i18n/format';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -106,6 +109,33 @@ function Card({ card, depot, primary }: { card: OpCard; depot: string; primary: 
   );
 }
 
+/** 0741: the stock value and the first count's progress ("N produits comptés sur M"). */
+export function FirstCountHeader({ canCount }: { canCount: boolean }) {
+  const label = useLabel();
+  const q = useOp(stockFirstCountProgress, {});
+  if (q.isPending) return <Loading rows={1} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const p = q.data;
+  return (
+    <section className="o-stock-first" aria-labelledby="stock-first-heading">
+      <h2 id="stock-first-heading">{label(k('firstCount.title'))}</h2>
+      {p.valueCentimes !== null && (
+        <p className="o-stock-first__value">
+          <span>{label(k('firstCount.value'))}</span>
+          <strong><bdi dir="ltr">{formatMoney(p.valueCentimes)}</bdi></strong>
+        </p>
+      )}
+      <p className="o-stock-first__counted">
+        {i18n.t('overview.firstCount.counted', { ns: 'inventaire', count: p.countedItems, total: p.totalItems })}
+      </p>
+      <progress max={Math.max(1, p.totalItems)} value={p.countedItems} aria-hidden="true" />
+      {canCount && (
+        <Link className="o-btn o-btn--primary" to={`${BASE}/ajustements/new`}>{label(k('firstCount.start'))}</Link>
+      )}
+    </section>
+  );
+}
+
 function RecentMovements() {
   const label = useLabel();
   const location = useLocation();
@@ -181,6 +211,7 @@ export function InventaireOverview() {
       <div className="o-content o-opcards-content">
         {body()}
         {!showStubs() && !seeReceipts && <p className="o-settings__desc o-stock-access">{i18n.t('overview.receiptsAccess', { ns: 'inventaire' })}</p>}
+        {!showStubs() && grants(granted, ['stock.view_movements']) && <FirstCountHeader canCount={grants(granted, ['stock.post'])} />}
         {!showStubs() && grants(granted, ['stock.view_movements']) && <RecentMovements />}
       </div>
     </div>

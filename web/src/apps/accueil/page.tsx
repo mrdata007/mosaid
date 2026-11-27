@@ -2,7 +2,10 @@
 // existing list (Stock bas: the reorder list). Only the ops this person may call are asked (logic.wanted); a null section or a figure not asked
 // has no tile (never a 0). Loading: one skeleton; a failed figure: its tile is left out and one line offers
 // Réessayer; no tile at all: the empty state. "Ouvrir cette page à la connexion" = a browser screen preference.
+// 0742: the owner's notice "Facturation officielle activée" (me.company.invoicingAutoNotice) until he closes it
+// (company.ack_invoicing_notice).
 import {
+  companyAckInvoicingNotice,
   meCompany,
   accountingDashboard,
   activitiesMySummary,
@@ -24,7 +27,8 @@ import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { showStubs } from '../../views/replica';
-import { useOp } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
+import { useQueryClient } from '@tanstack/react-query';
 import { formatNumber0 } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -287,6 +291,40 @@ function StartToggle() {
   );
 }
 
+/** 0742: official invoicing switched itself on after the owner's legal details were approved: said once, closed by Compris. */
+export function InvoicingAutoNotice({ show }: { show: boolean }) {
+  const { t } = useTranslation('accueil');
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  const [busy, setBusy] = useState(false);
+  if (!show) return null;
+  const to = targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' });
+  async function close() {
+    setBusy(true);
+    try {
+      await client.callOp(companyAckInvoicingNotice, {});
+    } catch {
+      // the notice stays; the next visit says it again
+    } finally {
+      setBusy(false);
+      await queryClient.invalidateQueries({ queryKey: [meCompany.name] });
+    }
+  }
+  return (
+    <div className="design-strip o-accueil__invoicing" role="status">
+      <span>
+        <strong>{t('invoicingAuto.title')}</strong>
+        {DOT}
+        {t('invoicingAuto.body')}
+      </span>
+      {to && <Link className="o-btn o-btn--secondary" to={to}>{t('invoicingAuto.open')}</Link>}
+      <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void close()}>{t('invoicingAuto.ok')}</button>
+    </div>
+  );
+}
+
 export function AccueilPage() {
   const { t } = useTranslation('accueil');
   const { t: shellText } = useTranslation('shell');
@@ -422,6 +460,7 @@ export function AccueilPage() {
         {showStubs() ? <><TalkToSaid />{guide}{body()}</> : (
           <div className="design-workspace">
             <div className="design-work-main">
+              <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
               {guide}
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;

@@ -105,15 +105,12 @@ CREATE FUNCTION app._count_area_items(p_company uuid, p_area jsonb) RETURNS TABL
   SET search_path = app, public, pg_temp
   AS $$
     SELECT x.id, x.cat
-      FROM (SELECT i.id, i.code, i.name,
-                   coalesce(i.category,
-                            (SELECT nullif(btrim(r.data ->> 'category'), '')
-                               FROM public.import_refs r
-                              WHERE r.company_id = i.company_id AND r.entity = 'product' AND r.target_id = i.id
-                                AND jsonb_typeof(r.data -> 'category') = 'string'
-                              ORDER BY r.imported_at DESC, r.id
-                              LIMIT 1)) AS cat
+      FROM (SELECT i.id, i.code, i.name, coalesce(i.category, ir.cat) AS cat
               FROM public.items i
+              LEFT JOIN (SELECT DISTINCT ON (r.target_id) r.target_id, nullif(btrim(r.data ->> 'category'), '') AS cat
+                           FROM public.import_refs r
+                          WHERE r.company_id = p_company AND r.entity = 'product' AND jsonb_typeof(r.data -> 'category') = 'string'
+                          ORDER BY r.target_id, r.imported_at DESC, r.id) ir ON ir.target_id = i.id
              WHERE i.company_id = p_company AND i.active AND i.item_type IS DISTINCT FROM 'service') x
      WHERE (p_area ->> 'category' IS NULL OR x.cat = p_area ->> 'category')
        AND (p_area ->> 'codePrefix' IS NULL
@@ -130,19 +127,26 @@ CREATE FUNCTION app._stock_count_prefill_costs(p_company uuid, p_count_id uuid, 
   SET search_path = app, public, pg_temp
   AS $$
   BEGIN
+    -- One pass (the same rule as app._item_import_cost: the catalogue cost, else the latest Odoo cost).
     INSERT INTO public.stock_count_line_costs (company_id, count_id, line_id, unit_cost_centimes, source)
-    SELECT p_company, p_count_id, l.id, x.cost, 'import'
+    SELECT p_company, p_count_id, l.id, coalesce(cc.cost_centimes, ir.cost), 'import'
       FROM public.stock_count_lines l
-      CROSS JOIN LATERAL (SELECT app._item_import_cost(p_company, l.item_id) AS cost) x
+      LEFT JOIN public.item_catalog_costs cc ON cc.company_id = p_company AND cc.item_id = l.item_id
+      LEFT JOIN (SELECT DISTINCT ON (r.target_id) r.target_id, round((r.data ->> 'cost_centimes')::numeric)::bigint AS cost
+                   FROM public.import_refs r
+                  WHERE r.company_id = p_company AND r.entity = 'product'
+                    AND jsonb_typeof(r.data -> 'cost_centimes') = 'number'
+                    AND (r.data ->> 'cost_centimes')::numeric BETWEEN 0 AND 1000000000000
+                  ORDER BY r.target_id, r.imported_at DESC, r.id) ir ON ir.target_id = l.item_id
      WHERE l.company_id = p_company AND l.count_id = p_count_id AND (p_line IS NULL OR l.id = p_line)
-       AND x.cost IS NOT NULL
-       AND app._item_first_count(p_company, l.item_id)
+       AND coalesce(cc.cost_centimes, ir.cost) IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = p_company AND m.item_id = l.item_id)
        AND NOT EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = p_company AND k.line_id = l.id)
     ON CONFLICT DO NOTHING;
     UPDATE public.stock_count_lines l SET cost_flagged = true
      WHERE l.company_id = p_company AND l.count_id = p_count_id AND (p_line IS NULL OR l.id = p_line)
        AND NOT l.cost_flagged
-       AND app._item_first_count(p_company, l.item_id)
+       AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = p_company AND m.item_id = l.item_id)
        AND NOT EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = p_company AND k.line_id = l.id);
   END
   $$;
@@ -452,7 +456,7 @@ CREATE OR REPLACE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uu
     IF EXISTS (SELECT 1 FROM public.stock_count_lines x
                 WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL AND x.counted_qty_base <> x.expected_qty_base
                   AND (x.reason IS NULL OR (x.reason = 'other' AND x.note IS NULL))
-                  AND NOT app._item_first_count(c, x.item_id)) THEN
+                  AND EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = c AND m.item_id = x.item_id)) THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
 
@@ -488,7 +492,8 @@ CREATE OR REPLACE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uu
     -- Under the item_costs locks no movement can land for these items: the first-count set is final. Read once,
     -- before the first opening, so every lot line of a first-count item opens (not only the first one).
     v_first := ARRAY(SELECT DISTINCT x.item_id FROM public.stock_count_lines x
-                      WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL AND app._item_first_count(c, x.item_id));
+                      WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
+                        AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = c AND m.item_id = x.item_id));
     FOR ln IN SELECT * FROM public.stock_count_lines x
                WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
                ORDER BY x.item_id, x.batch_id NULLS FIRST LOOP
@@ -555,7 +560,7 @@ CREATE FUNCTION app._stock_count_line_rows(p_company uuid, p_count_id uuid, p_st
                    l.counted_qty_base IS NOT NULL AS counted,
                    l.counted_qty_base IS NOT NULL AND l.counted_qty_base <> l.expected_qty_base AS differs,
                    CASE WHEN p_status = 'posted' THEN coalesce(m.movement_type = 'opening', false)
-                        ELSE app._item_first_count(p_company, l.item_id) END AS first_count,
+                        ELSE NOT EXISTS (SELECT 1 FROM public.stock_movements mv WHERE mv.company_id = p_company AND mv.item_id = l.item_id) END AS first_count,
                    row_number() OVER (ORDER BY lower(i.name), i.code, b.expiry_date NULLS LAST, b.batch_number, l.id) AS pos
               FROM public.stock_count_lines l
               JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id

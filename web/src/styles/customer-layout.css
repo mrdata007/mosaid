@@ -236,3 +236,21 @@ html[data-customer] [data-record-controls] .o-list__select {
 [data-customer] [data-tile="owed"] .o-accueil__icon { color: var(--mo-warn-ink); background: var(--mo-warn-bg); }
 [data-customer] [data-tile="cash"] .o-accueil__icon { color: var(--mo-ok-ink); background: var(--mo-ok-bg); }
 [data-customer] [data-tile="check"] .o-accueil__icon { color: var(--o-color-link); background: var(--o-color-hover); }
+
+/* 0741: Inventaire header, the stock value and "N produits comptés sur M" */
+.o-stock-first {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-2) var(--mo-s-4);
+  margin: 0 var(--design-gap) var(--design-gap);
+  padding: var(--mo-s-4);
+  background: var(--design-sheet);
+  border: 1px solid var(--design-rule);
+  border-radius: var(--design-card-radius);
+}
+.o-stock-first h2 { flex-basis: 100%; margin: 0; font-size: var(--mo-text-xl); }
+.o-stock-first p { margin: 0; }
+.o-stock-first__value { display: flex; gap: var(--mo-s-2); align-items: baseline; }
+.o-stock-first__value strong { font-size: var(--mo-text-xl); font-variant-numeric: tabular-nums; }
+.o-stock-first progress { flex: 1 1 10rem; }
