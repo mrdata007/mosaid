@@ -152,6 +152,10 @@ export const purchaseOrdersGet = defineOp({
         orderedQtyBase: Decimal,
         receivedQty: Decimal,
         billedQty: Decimal,
+        /** 0732 (GA-03): still to receive, never below 0 (max(ordered - received, 0), base units). */
+        remainingQtyBase: Decimal,
+        /** 0732 (GA-03): received beyond the order ("Reçu en trop : +N"), 0 when not over (base units). */
+        overQtyBase: Decimal,
       }),
     ),
   }).nullable(),
@@ -349,6 +353,14 @@ export const receiptsGet = defineOp({
         tracksBatches: z.boolean().optional(),
         /** Quantity over what is still open on the order line (app.receipt_over_qty, 0053): 0 when not over, null without an order line. */
         overQtyBase: Decimal.nullable(),
+        /**
+         * 0732 (GA-03): what the over-receipt question names: this line in base units, its order line's ordered quantity and
+         * what posted receipts of that order line already brought (this receipt left out); null without an order line.
+         * Absent on older answers.
+         */
+        qtyBase: Decimal.nullable().optional(),
+        orderedQtyBase: Decimal.nullable().optional(),
+        receivedQtyBase: Decimal.nullable().optional(),
         /** Other draft receipts on the same order line (not counted in overQtyBase until posted). */
         openDrafts: z.array(z.strictObject({ receiptId: Id, qtyBase: Decimal.nullable() })),
       }),
@@ -438,12 +450,15 @@ export const purchaseOrdersClose = defineOp({
   input: z.strictObject({ purchaseOrderId: Id }),
   output: Ok,
 });
-/** purchases.view. app.po_remaining: per order line, ordered / received on posted receipts / left. */
+/**
+ * purchases.view. app.po_remaining: per order line, ordered / received on posted receipts / left. 0732 (GA-03): left is
+ * never below 0 (max(ordered - received, 0)); what came beyond the order is overQtyBase ("Reçu en trop : +N").
+ */
 export const purchaseOrdersRemaining = defineOp({
   name: 'purchase_orders.remaining',
   input: z.strictObject({ purchaseOrderId: Id }),
   output: z.array(
-    z.strictObject({ poLineId: Id, itemId: Id, orderedQtyBase: Decimal, receivedQtyBase: Decimal, remainingQtyBase: Decimal }),
+    z.strictObject({ poLineId: Id, itemId: Id, orderedQtyBase: Decimal, receivedQtyBase: Decimal, remainingQtyBase: Decimal, overQtyBase: Decimal }),
   ),
 });
 
@@ -502,10 +517,15 @@ export const receiptsUpdate = defineOp({
   }),
   output: Ok,
 });
-/** purchases.post, PIN step-up (stock moves). draft -> posted: numbered, one receipt movement per line. */
+/**
+ * purchases.post, PIN step-up (stock moves). draft -> posted: numbered, one receipt movement per line.
+ * 0732 (GA-03): a quantity above what is still open on its order line (ordered - posted receipts, base units) needs
+ * confirmOver: true ("Recevoir quand même"), else 409 over_receipt_unconfirmed (nothing written; the same
+ * clientEventId may come back with the yes). No hard block, no tolerance.
+ */
 export const receiptsPost = defineOp({
   name: 'receipts.post',
-  input: z.strictObject({ clientEventId: Id, receiptId: Id }),
+  input: z.strictObject({ clientEventId: Id, receiptId: Id, confirmOver: z.boolean().default(false) }),
   output: z.strictObject({ number: z.number().int() }),
   stepUp: true,
 });

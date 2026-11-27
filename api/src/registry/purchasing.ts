@@ -286,7 +286,10 @@ export const PURCHASING_ENTRIES = [
                                                                'htCentimes', l.line_total_centimes - l.vat_centimes,
                                                                'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes,
                                                                'orderedQtyBase', l.qty_base::text, 'receivedQty', l.received::numeric(14,3)::text,
-                                                               'billedQty', l.billed::numeric(14,3)::text)
+                                                               'billedQty', l.billed::numeric(14,3)::text,
+                                                               -- 0732 (GA-03): left never below 0, the excess said apart
+                                                               'remainingQtyBase', greatest(l.qty_base - l.received, 0)::numeric(14,3)::text,
+                                                               'overQtyBase', greatest(l.received - l.qty_base, 0)::numeric(14,3)::text)
                                              ORDER BY l.position)
                                FROM pol l), '[]'::json))
                     FROM o
@@ -376,6 +379,15 @@ export const PURCHASING_ENTRIES = [
                                                                -- W2-C: the line's item name and lot tracking (the precise per-line refusals)
                                                                'itemName', it.name, 'tracksBatches', coalesce(it.tracks_batches, false),
                                                                'overQtyBase', app.receipt_over_qty(l.id)::text,
+                                                               -- 0732 (GA-03): what the over-receipt question names (base units)
+                                                               'qtyBase', l.qty_base::text,
+                                                               'orderedQtyBase', pl.qty_base::text,
+                                                               'receivedQtyBase', CASE WHEN pl.id IS NOT NULL THEN coalesce((
+                                                                 SELECT sum(l3.qty_base)
+                                                                   FROM public.receipt_lines l3
+                                                                   JOIN public.receipts r3 ON r3.company_id = l3.company_id AND r3.id = l3.receipt_id
+                                                                  WHERE l3.company_id = l.company_id AND l3.po_line_id = pl.id
+                                                                    AND r3.status = 'posted' AND r3.id <> r.id), 0)::numeric(14,3)::text END,
                                                                'openDrafts', coalesce((
                                                                  SELECT json_agg(json_build_object('receiptId', r2.id, 'qtyBase', l2.qty_base::text)
                                                                                  ORDER BY r2.drafted_at, r2.id)
@@ -386,6 +398,7 @@ export const PURCHASING_ENTRIES = [
                                              ORDER BY l.position)
                                FROM public.receipt_lines l
                                LEFT JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
+                               LEFT JOIN public.purchase_order_lines pl ON pl.company_id = l.company_id AND pl.id = l.po_line_id
                               WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
                     FROM public.receipts r
                     LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
@@ -435,8 +448,10 @@ export const PURCHASING_ENTRIES = [
     map: ok,
   }),
   registerOp(purchaseOrdersRemaining, {
+    // 0732 (GA-03): left never below 0 (max(ordered - received, 0)), the excess apart ("Reçu en trop : +N")
     sql: `SELECT po_line_id::text AS po_line_id, item_id::text AS item_id, ordered_qty_base::text AS ordered,
-                 received_qty_base::text AS received, remaining_qty_base::text AS remaining
+                 received_qty_base::text AS received, greatest(remaining_qty_base, 0)::numeric(14,3)::text AS remaining,
+                 greatest(-remaining_qty_base, 0)::numeric(14,3)::text AS over
             FROM app.po_remaining($1)`,
     params: (i) => [i.purchaseOrderId],
     guard: { permission: 'purchases.view' },
@@ -447,6 +462,7 @@ export const PURCHASING_ENTRIES = [
         orderedQtyBase: str(r.ordered),
         receivedQtyBase: str(r.received),
         remainingQtyBase: str(r.remaining),
+        overQtyBase: str(r.over),
       })),
   }),
   // Header figures (A-3): one pass over pos; today = app.today() (Africa/Casablanca).
@@ -746,9 +762,10 @@ export const PURCHASING_ENTRIES = [
     guard: { permission: 'purchases.manage' },
     map: ok,
   }),
+  // 0732 (GA-03): confirmOver = the person's yes to an over-receipt ("Recevoir quand même"), else over_receipt_unconfirmed
   registerOp(receiptsPost, {
-    sql: `SELECT app.post_receipt_once($1, $2) AS number`,
-    params: (i) => [i.clientEventId, i.receiptId],
+    sql: `SELECT app.post_receipt_once($1, $2, $3::boolean) AS number`,
+    params: (i) => [i.clientEventId, i.receiptId, i.confirmOver],
     guard: { permission: 'purchases.post' },
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),
