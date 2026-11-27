@@ -19,7 +19,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { billActions, billBanner, billDraft, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
+import { billActions, billBanner, billDraft, checkReasonText, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
 import { art193Warns, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
@@ -58,7 +58,11 @@ describe('bill rules', () => {
     const changed = { ...bill('selfApproved'), fileCheck: { ...bill('selfApproved').fileCheck!, matchesCurrent: false } };
     expect(billBanner(changed)!.labelKey).toBe('compta:bills.banner.changed');
     expect(billBanner(bill('withFile'))).toBeNull();
-    expect(billBanner(bill('needsCheck'))!.text).toBe('À compléter : Total illisible sur la photo');
+    // BTP-011 / EPI-010: the database's reason code in words, never the raw code
+    expect(billBanner(bill('needsCheck'))!.text).toBe('À compléter : le total TTC ou la TVA saisis ne correspondent pas à la somme des lignes');
+    expect(billBanner({ ...bill('needsCheck'), checkReason: 'invalid_date' })!.text).toBe('À compléter : la date de la facture manque (ou elle est dans le futur)');
+    expect(billBanner({ ...bill('needsCheck'), checkReason: 'something_new' })!.text).toBe('À compléter : une information est à vérifier');
+    expect(checkReasonText('no_reference')).toBe('le numéro de la facture du fournisseur manque');
     // BUG-033: attaching a file clears the Sans pièce banner even if madeWithoutFile is true
     const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
     expect(billBanner(attached)?.labelKey).toBe('compta:bills.banner.manualReview');
@@ -143,7 +147,7 @@ describe('vendor bills screens', () => {
     expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
     expect(sent[0]).toMatchObject({ fileId: null, header: { supplierId: supplierId(1), supplierRef: 'F-9001', totalCentimes: 120_000, vatCentimes: 20_000 } });
     // no line typed: the server keeps it "À compléter" (needs_check); the Pièce field says Sans pièce
-    expect(await screen.findByText('À compléter : Total ou lignes manquants')).toBeInTheDocument();
+    expect(await screen.findByText('À compléter : le total TTC ou la TVA saisis ne correspondent pas à la somme des lignes')).toBeInTheDocument();
     expect(screen.getAllByText('Sans pièce').length).toBeGreaterThan(0);
   });
 

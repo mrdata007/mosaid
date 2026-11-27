@@ -9,6 +9,7 @@ import { companyServer, DEMO_USER_ID } from '../../../apps/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { Chatter } from '../Chatter';
+import { Thread } from '../Thread';
 import { mayDeleteNote } from '../notes';
 import { dayLabel, isoDatePlus, relativeTime } from '../time';
 
@@ -303,5 +304,21 @@ describe('chatter: delete a note and move an activity (S5)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('activities.reschedule')).toEqual([{ activityId: s.activities[0]!.id, dueDate: '2026-11-30', assignedUserId: null, summary: null }]);
     expect(await screen.findByText('30/11/2026')).toBeInTheDocument();
+  });
+});
+
+describe('chatter: status words (BTP-011 / EPI-010)', () => {
+  const track = (oldValue: string, newValue: string) => ({ ...demoThread()[0]!, oldValue, newValue });
+
+  it('a supplier bill reads its states in words, never proposed / needs_check', () => {
+    render(<Thread items={[track('proposed', 'needs_check'), { ...track('needs_check', 'proposed'), id: 'audit:3:status' }]} now={NOW} recordType="supplier_invoice" />);
+    const rows = [...document.querySelectorAll('.o-chatter__tracking-row')].map((r) => r.textContent);
+    expect(rows).toEqual(['BrouillonÀ compléter(Statut)', 'À compléterBrouillon(Statut)']);
+    expect(document.body.textContent).not.toMatch(/proposed|needs_check/);
+  });
+
+  it('another record type: the shared words (décompte states included), never the raw key', () => {
+    render(<Thread items={[track('brouillon', 'propose')]} now={NOW} recordType="decompte" />);
+    expect(document.querySelector('.o-chatter__tracking-row')!.textContent).toBe('BrouillonProposé(Statut)');
   });
 });

@@ -499,6 +499,8 @@
     "document_linked": "Ce lot a des lignes, des pièces ou une caution : il ne peut pas être supprimé.",
     "invalid_date": "Date refusée : une date limite doit être dans le futur, et l'heure du dépôt ne peut pas être après maintenant.",
     "invalid_rate": "Ce taux de TVA n'est pas dans la liste de la société.",
+    "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % s'appliquent.",
+    "decompteVatRetired": "Ce marché porte un taux de TVA qui n'est plus en vigueur depuis le 1er janvier 2026 (seuls 20 %, 10 % et 0 %) : le décompte et sa facture seraient refusés. Si c'est le taux de TVA de la révision, changez-le dans l'onglet Conditions. Si c'est une ligne du bordereau du marché, elle ne peut pas être modifiée dans Mosaid : contactez le support Mosaid.",
     "invalid_amount": "Montant refusé.",
     "invalid_event": "Demande refusée : une information manque ou n'est pas valable. Vérifiez les champs (si vous aviez déjà envoyé, rechargez la page).",
     "no_estimate": "Pas d'historique de coût pour ce produit.",

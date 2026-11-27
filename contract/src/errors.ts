@@ -173,6 +173,8 @@ export const DB_CODES = [
   'invalid_quantity',
   'invalid_rate',
   'vat_rate_retired',
+  // 0653: Taxes "Nouveau" on a rate already in the company's list (nothing renamed)
+  'vat_rate_exists',
   'invalid_transition',
   'last_owner',
   'mentions_unverified',

@@ -323,6 +323,12 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
  */
 const needsFileReview = (r: Bill) => r.withoutFile || (r.madeWithoutFile && !r.fromPurchaseOrder);
 
+/** BTP-011 / EPI-010: the database's check reason (invalid_date, totals_mismatch, ...) in words; never the raw code. */
+export function checkReasonText(code: string): string {
+  const key = `bills.checkReason.${code}`;
+  return i18n.exists(key, { ns: 'compta' }) ? i18n.t(key as 'bills.checkReason.other', { ns: 'compta' }) : i18n.t('bills.checkReason.other', { ns: 'compta' });
+}
+
 export function billBanner(r: Bill): { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null {
   const c = r.fileCheck;
   const t = (key: string, v: Record<string, string> = {}) => i18n.t(`bills.banner.${key}` as 'bills.banner.sansPiece', { ns: 'compta', ...v });
@@ -336,7 +342,7 @@ export function billBanner(r: Bill): { tone: 'info' | 'success' | 'warning' | 'd
     return { tone: 'success', labelKey: b('banner.approved'), text: t('approved', { name: c.decidedByName ?? '' }) };
   }
   if (r.status !== 'proposed' && r.status !== 'needs_check') return r.withoutFile ? { tone: 'warning', labelKey: b('banner.sansPieceDone') } : null;
-  if (r.status === 'needs_check' && r.checkReason) return { tone: 'warning', labelKey: b('banner.needsCheck'), text: t('needsCheck', { reason: r.checkReason }) };
+  if (r.status === 'needs_check' && r.checkReason) return { tone: 'warning', labelKey: b('banner.needsCheck'), text: t('needsCheck', { reason: checkReasonText(r.checkReason) }) };
   if (!needsFileReview(r)) return null;
   if (c && !c.matchesCurrent) return { tone: 'warning', labelKey: b('banner.changed') };
   if (c?.status === 'waiting') return { tone: 'info', labelKey: b('banner.waiting'), text: t('waiting', { name: c.requestedByName ?? '' }) };

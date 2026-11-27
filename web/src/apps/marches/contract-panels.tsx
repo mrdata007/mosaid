@@ -531,7 +531,8 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
         {(id) => <DateField id={id} value={period} invalid={bad} onChange={(v) => (setPeriod(v), setBad(false))} />}
       </Row>
       <FieldError show={bad} k={mk('dates.invalid')} />
-      <Refusal error={w.error} keys={{ invalid_transition: mk('dec.notNow'), terms_incomplete: mk('errors.terms_incomplete') }} />
+      {/* review of PR #61 (S2): a marché carrying a rate outside 2026 says what to do */}
+      <Refusal error={w.error} keys={{ invalid_transition: mk('dec.notNow'), terms_incomplete: mk('errors.terms_incomplete'), vat_rate_retired: mk('errors.decompteVatRetired') }} />
     </Dialog>
   );
 }

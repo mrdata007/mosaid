@@ -86,7 +86,7 @@ describe('values', () => {
         { rateBp: 550, label: null, active: true },
         { rateBp: 700, label: null, active: false },
       ]),
-    ).toBe('20 %, 14 %, 5,5 %, Exonéré (0 %)');
+    ).toBe('20 %, 14 % (plus en vigueur en 2026), 5,5 % (plus en vigueur en 2026), Exonéré (0 %)');
     expect(vatRatesText([{ rateBp: 700, label: null, active: false }])).toBe('Aucun taux actif');
   });
 });
@@ -225,7 +225,7 @@ describe('Paramètres › Facturation (V8, read-only)', () => {
     expect(live).toBeDisabled();
     expect(screen.getAllByText('Ne se change pas encore depuis cette page.')).toHaveLength(2);
     expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
-    expect(screen.getByText('20 %, 14 %, Exonéré (0 %)')).toBeInTheDocument();
+    expect(screen.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);
     await user.click(ttc);
     expect(ttc).toBeChecked();

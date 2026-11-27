@@ -85,10 +85,13 @@ export const vatRates = defineOp({
 });
 
 /**
- * company.edit, fresh PIN (0217 app.set_vat_rate). Adds a rate, or changes the label / active flag of the
- * company's rate with this value (the rate is the key: a rate's value never changes). No delete: a rate used
- * on lines stays; inactive only hides it from new lines (invalid_rate on a new line). Every company starts
- * with 20, 14, 10, 7 and 0 % (0217). Label: at most 60 characters; null or blank = none.
+ * company.edit, fresh PIN. `create` is required. `create: true` ("Nouveau", 0653 app.create_vat_rate): adds the rate active; a rate
+ * already in the list -> vat_rate_exists (nothing renamed). Otherwise ("Modifier", 0217 / 0653 app.set_vat_rate):
+ * changes the label / active flag of the company's rate with this value (the rate is the key: a rate's value
+ * never changes). From 2026 a rate outside 0 / 10 / 20 % cannot be created nor saved active -> vat_rate_retired.
+ * No delete: a rate used on lines stays; inactive only hides it from new lines (invalid_rate on a new line).
+ * Every company starts with 20, 10 and 0 % active and 14 / 7 % inactive (0217, 0653). Label: at most 60
+ * characters; null or blank = none.
  */
 export const vatSaveRate = defineOp({
   name: 'vat.save_rate',
@@ -96,6 +99,8 @@ export const vatSaveRate = defineOp({
     rateBp: z.number().int().min(0).max(10000),
     label: z.string().trim().max(60).regex(/^[^\p{Cc}]*$/u).nullable(),
     active: z.boolean(),
+    // required (review of PR #61): only the Taxes screen calls this op; no caller may rename by accident
+    create: z.boolean(),
   }),
   output: IdAnswer,
   stepUp: true,
@@ -336,6 +341,18 @@ export const invoicesRequestCheck = defineOp({
   output: z.strictObject({ checkId: Id }),
 });
 
+/**
+ * sales.view (0029 app.invoice_missing_mentions; 0654). The required legal mentions an invoice / credit note still
+ * lacks, as rule keys: 'seller.<field>' (our company's legal details), 'buyer.<field>' (the customer's),
+ * 'document.due_date'. A draft is read from the live company / customer data, a posted one from its snapshots;
+ * an opening item -> []. Read after a missing_mentions refusal to say which field is missing and whose.
+ */
+export const invoicesMissingMentions = defineOp({
+  name: 'invoices.missing_mentions',
+  input: z.strictObject({ invoiceId: Id }),
+  output: z.strictObject({ missing: z.array(z.string().regex(/^(seller|buyer|document)\.[a-z0-9_.]+$/)) }),
+});
+
 /** sales.post, step-up. Posts (numbers) the invoice; refused with not_live until the company's switch; 0077: 400 over_invoiced when an order line went above its basis since the draft (e.g. a delivery note cancelled). */
 export const invoicesPost = defineOp({
   name: 'invoices.post',
@@ -412,5 +429,6 @@ export const SALES_OPS = [
   invoicesCreate,
   invoicesUpdate,
   invoicesRequestCheck,
+  invoicesMissingMentions,
   invoicesPost,
 ] as const;

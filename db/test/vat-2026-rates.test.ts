@@ -17,7 +17,8 @@ afterAll(async () => {
   await t.db.close();
 });
 
-const fresh = async (): Promise<InvoicingCo> => seedInvoicing(t, `TVA 2026 ${++n}`);
+// a company made before 0653: 7 % / 14 % still active in its list (the 2026 rule is what refuses them)
+const fresh = async (): Promise<InvoicingCo> => seedInvoicing(t, `TVA 2026 ${++n}`, { oldRates: true });
 
 async function val<T>(c: UserCtx, sql: string, params: unknown[] = []): Promise<T> {
   const rows = await t.asUser(c, (q) => q<{ v: T }>(sql, params));

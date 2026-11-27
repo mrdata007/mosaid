@@ -37,6 +37,7 @@ import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/par
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { DocTypeField, docTypeName, docTypeOf, docTypeValue, type DocTypeValue } from '../documents/Inspector';
 import { grants } from '../permissions';
+import { isRetiredRate } from '../vat-rates-2026';
 import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, readyKey, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
 import { RowActions } from './row-actions';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
@@ -683,7 +684,8 @@ function Foot({ t, cols, canSeeCosts }: { t: Lines['totals'][number]; cols: numb
 function useRateOptions(): { value: number; label: string }[] {
   const granted = usePermissions();
   const q = useOp(vatRates, {}, { enabled: grants(granted, ['sales.view']) });
-  return (q.data ?? []).filter((r) => r.active).map((r) => ({ value: r.rateBp, label: r.label ?? rateText(r.rateBp) }));
+  // VAT 2026: a bordereau line is priced now: only 0 / 10 / 20 % (the server refuses the rest: vat_rate_retired)
+  return (q.data ?? []).filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ?? rateText(r.rateBp) }));
 }
 
 function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; line: Line | null; kind: 'prix' | 'section'; canSeeCosts: boolean; onClose: () => void }) {

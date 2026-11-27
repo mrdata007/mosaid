@@ -82,6 +82,8 @@ export const READ_OPS = new Set([
   'delivery_returns.get',
   'invoices.list',
   'invoices.get',
+  // W2-A (0654): which mention is missing, and whose
+  'invoices.missing_mentions',
   'quotes.aggregate',
   'orders.aggregate',
   'quotes.calendar',

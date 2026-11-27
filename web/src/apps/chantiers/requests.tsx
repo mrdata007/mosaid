@@ -42,6 +42,7 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { photoUrl } from '../ventes/produits.values';
+import { isRetiredRate } from '../vat-rates-2026';
 import { withSiteEvent } from './events';
 import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requestErrors, requestLinesInput, statusKey, transferQtyFor, type OrderLineDraft, type RequestLineDraft, type TransferLineDraft } from './logic';
 import { useWrite } from './panels';
@@ -321,7 +322,8 @@ function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }
   const units = useOp(unitsList, {});
   const vats = useOp(vatRates, {});
   const suppliers = useOp(suppliersList, { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
-  const activeVats = (vats.data ?? []).filter((v) => v.active);
+  // VAT 2026: the order is dated today, so only 0 / 10 / 20 % (the server refuses the rest: vat_rate_retired)
+  const activeVats = (vats.data ?? []).filter((v) => v.active && !isRetiredRate(v.rateBp, null));
   const [supplier, setSupplier] = useState('');
   const [lines, setLines] = useState<OrderLineDraft[]>(() => orderLinesOf(rec, 2000));
   const [expected, setExpected] = useState(rec.neededOn ?? '');
