@@ -6,15 +6,17 @@
 // (0052 / 0054: same id + same content -> the first answer; same id + other content -> invalid_event).
 import {
   deliveriesCancel,
+  deliveriesCreate,
+  deliveriesGet,
+  deliveriesList,
+  deliveriesPost,
+  deliveriesSetLocation,
   deliveryReturnsCancel,
   deliveryReturnsCreate,
   deliveryReturnsGet,
   deliveryReturnsList,
   deliveryReturnsPost,
   deliveryReturnsUpdate,
-  deliveriesGet,
-  deliveriesList,
-  deliveriesPost,
   itemsGet,
   itemsList,
   locationsList,
@@ -25,12 +27,14 @@ import {
   receiptsList,
   receiptsPost,
   receiptsUpdate,
+  stockByLocation,
   stockItems,
   stockMoves,
   stockOnHand,
   stockReorder,
   stockScrap,
   stockTransfer,
+  stockTransferBatch,
   suppliersList,
   transfersGet,
   transfersList,
@@ -254,10 +258,14 @@ function demoLevels(): Map<string, number> {
 export interface InventaireOptions {
   /** The site store's rows are left out (a person who may not see that site: the server's row rule). */
   hideSites?: boolean;
-  /** stock_value.view: values in stock.items; else null. */
+  /** stock_value.view: values in stock.items / stock.by_location; else null. */
   valueView?: boolean;
+  /** costs.view: unitCostCentimes in stock.items / stock.by_location (also requires valueView); defaults to valueView. */
+  costView?: boolean;
   /** GW5: notes whose lines are on an invoice already (delivery_returns.post answers return_invoiced). */
   invoicedNotes?: string[];
+  /** W3-D (GA-08): open confirmed PO quantities by itemId for stock.reorder. */
+  onOrder?: Record<string, number>;
 }
 
 export function inventaireServer(opts: InventaireOptions = {}) {
@@ -278,7 +286,9 @@ export function inventaireServer(opts: InventaireOptions = {}) {
   let nextTransfer = 1;
   let nextReceipt = 50;
   let nextReceiptNumber = 42;
+  let nextDelivery = 50;
   let nextDeliveryNumber = 212;
+  const costView = opts.costView ?? opts.valueView ?? false;
   let clock = Date.UTC(2026, 10, 18, 9, 0);
 
   const qtyAt = (item: string, loc: string) => levels.get(`${item}|${loc}`) ?? 0;
@@ -391,7 +401,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       usableQtyBase: dec(usable),
       belowMin: it.min !== null && usable < it.min,
       valueCentimes: value,
-      unitCostCentimes: opts.valueView && qty > 0 ? 4500 : null,
+      unitCostCentimes: opts.valueView && costView && qty > 0 ? 4500 : null,
       salePriceCentimes: null,
       saleVatRateBp: null,
       invoicePolicy: 'order' as const,
@@ -513,6 +523,27 @@ export function inventaireServer(opts: InventaireOptions = {}) {
         groupOf: (r, by) => (by === 'location' ? { key: r.locationId, label: r.locationName } : { key: r.itemId, label: r.itemName }),
       }),
     ),
+    fixture(stockByLocation, (q) => {
+      const wanted = new Set(q.itemIds);
+      return onHandRows()
+        .filter((r) => wanted.has(r.itemId) && Number(r.qtyBase) > 0)
+        .map((r) => {
+          const loc = locations.find((l) => l.id === r.locationId)!;
+          const qty = Number(r.qtyBase);
+          return {
+            itemId: r.itemId,
+            locationId: r.locationId,
+            locationName: r.locationName,
+            locationKind: r.locationKind,
+            isDefault: loc.isDefault,
+            active: loc.active,
+            qtyBase: r.qtyBase,
+            valueCentimes: opts.valueView ? Math.round(qty * 4500) : null,
+            unitCostCentimes: opts.valueView && costView ? 4500 : null,
+          };
+        })
+        .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.locationName.localeCompare(b.locationName, 'fr'));
+    }),
     fixture(stockItems, (q) =>
       pageOf(INV_ITEMS.map(stockRow), q as ListIn, {
         keep: (r, f) => (!f.includes('in_stock') || Number(r.qtyBase) > 0) && (!f.includes('below_min') || r.belowMin) && (!f.includes('archived') || !r.active),
@@ -530,7 +561,20 @@ export function inventaireServer(opts: InventaireOptions = {}) {
     fixture(stockReorder, () =>
       INV_ITEMS.map(stockRow)
         .filter((r) => r.belowMin)
-        .map((r) => ({ itemId: r.id, code: r.code, name: r.name, unitCode: r.unitCode, qtyBase: r.usableQtyBase, minQtyBase: r.minQtyBase! })),
+        .map((r) => {
+          const onOrder = opts.onOrder?.[r.id] ?? 0;
+          const suggested = Math.max(Math.round((Number(r.minQtyBase!) - (Number(r.usableQtyBase) + onOrder)) * 1000) / 1000, 0);
+          return {
+            itemId: r.id,
+            code: r.code,
+            name: r.name,
+            unitCode: r.unitCode,
+            qtyBase: r.usableQtyBase,
+            minQtyBase: r.minQtyBase!,
+            onOrderQtyBase: dec(onOrder),
+            suggestedQtyBase: dec(suggested),
+          };
+        }),
     ),
     fixture(stockMoves, (q) =>
       pageOf(moves, q as ListIn, {
@@ -709,6 +753,48 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       },
     },
     {
+      op: deliveriesCreate,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof deliveriesCreate>;
+        const run = () => {
+          const loc = i.locationId
+            ? locations.find((l) => l.id === i.locationId)
+            : locations.find((l) => l.isDefault && l.active);
+          if (!loc) return fail(404, i.locationId ? 'not_found' : 'no_default_location');
+          if (!loc.active || loc.kind === 'damaged') return fail(400, 'invalid_movement');
+          const n = nextDelivery++;
+          const note = delivery(n, {
+            status: 'draft',
+            customer: 1,
+            date: '2026-11-18',
+            lines: i.lines.map((l) => [Math.max(1, INV_ITEMS.findIndex((it) => it.id === l.itemId) + 1), l.qty] as [number, number]),
+          });
+          note.customerId = i.customerId;
+          note.salesOrderId = i.salesOrderId ?? null;
+          note.locationId = loc.id;
+          deliveries.set(note.id, note);
+          return data({ id: note.id });
+        };
+        return i.clientEventId ? once(i.clientEventId, { k: 'dn-create', ...i, clientEventId: undefined }, run) : run();
+      },
+    },
+    {
+      op: deliveriesSetLocation,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof deliveriesSetLocation>;
+        const d = deliveries.get(i.deliveryNoteId);
+        if (!d) return fail(404, 'not_found');
+        if (d.status !== 'draft') return fail(409, 'already_decided');
+        const loc = i.locationId
+          ? locations.find((l) => l.id === i.locationId)
+          : locations.find((l) => l.isDefault && l.active);
+        if (!loc) return fail(404, i.locationId ? 'not_found' : 'no_default_location');
+        if (!loc.active || loc.kind === 'damaged') return fail(400, 'invalid_movement');
+        d.locationId = loc.id;
+        return data({ ok: true });
+      },
+    },
+    {
       op: deliveriesPost,
       answer: (raw) => {
         const i = raw as OpInput<typeof deliveriesPost>;
@@ -823,6 +909,68 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       answer: (raw) => {
         const i = raw as OpInput<typeof stockTransfer>;
         return once(i.clientEventId, { k: 'transfer', ...i, clientEventId: undefined }, () => move(i.itemId, i.fromLocationId, i.toLocationId, i.qtyBase, null));
+      },
+    },
+    {
+      op: stockTransferBatch,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof stockTransferBatch>;
+        return once(i.clientEventId, { k: 'transfer-batch', ...i, clientEventId: undefined }, () => {
+          if (!visible(i.fromLocationId) || !visible(i.toLocationId)) return fail(404, 'not_found');
+          if (i.fromLocationId === i.toLocationId || locKind(i.toLocationId) === 'damaged') return fail(400, 'invalid_movement');
+          const needed = new Map<string, number>();
+          for (const l of i.lines) {
+            if (!itemOf(l.itemId)) return fail(400, 'invalid_movement');
+            needed.set(l.itemId, (needed.get(l.itemId) ?? 0) + l.qtyBase);
+          }
+          for (const [itemId, qty] of needed) {
+            if (qtyAt(itemId, i.fromLocationId) < qty) return fail(409, 'insufficient_stock');
+          }
+          const tid = transferId(nextTransfer++);
+          const outLines: NonNullable<Transfer['lines']> = [];
+          let totalQty = 0;
+          i.lines.forEach((l, idx) => {
+            const it = itemOf(l.itemId)!;
+            add(l.itemId, i.fromLocationId, -l.qtyBase);
+            add(l.itemId, i.toLocationId, l.qtyBase);
+            const movTid = transferId(nextTransfer++);
+            ledger('transfer_out', l.itemId, i.fromLocationId, -l.qtyBase, { transferId: movTid });
+            ledger('transfer_in', l.itemId, i.toLocationId, l.qtyBase, { transferId: movTid });
+            totalQty += l.qtyBase;
+            outLines.push({
+              position: idx + 1,
+              itemId: l.itemId,
+              itemCode: it.code,
+              itemName: it.name,
+              unitCode: unitCodeOf(l.itemId),
+              batchId: l.batchId ?? null,
+              batchNumber: null,
+              qtyBase: dec(l.qtyBase),
+            });
+          });
+          const first = outLines[0]!;
+          transfers.push({
+            id: tid,
+            occurredAt: new Date(clock).toISOString(),
+            toDamaged: false,
+            itemId: first.itemId,
+            itemCode: first.itemCode,
+            itemName: first.itemName,
+            unitCode: first.unitCode,
+            fromLocationId: i.fromLocationId,
+            fromLocationName: locName(i.fromLocationId),
+            toLocationId: i.toLocationId,
+            toLocationName: locName(i.toLocationId),
+            batchId: outLines.length === 1 ? first.batchId : null,
+            batchNumber: outLines.length === 1 ? first.batchNumber : null,
+            qtyBase: dec(totalQty),
+            reason: null,
+            lineCount: outLines.length,
+            note: i.note ?? null,
+            lines: outLines,
+          });
+          return data({ transferId: tid });
+        });
       },
     },
     {

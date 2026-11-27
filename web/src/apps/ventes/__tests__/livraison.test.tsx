@@ -1,7 +1,7 @@
 // N1 (REVIEW STOP: stock): "Créer une livraison" on an open order. The plan (what is sent) is pure and tested alone;
 // the dialog is tested against the invented server: the quantities start at what is left, a draft note is asked with
 // the order lines named, one event id survives a lost answer, and nothing moves stock (no post is ever called).
-import { deliveriesCreate, deliveriesPost, mePermissions } from '@erp/contract';
+import { deliveriesCreate, deliveriesPost, locationsList, mePermissions, stockByLocation } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -162,5 +162,38 @@ describe('Créer une livraison (dialog)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
     expect(await within(dialog).findByText(/Aucun entrepôt par défaut actif/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/La commande a changé/)).toBeNull();
+  });
+
+  it('W3-D: offers stores holding the order items (+ main store) and sends chosen locationId', async () => {
+    const open = demoOrder('open');
+    const [l1, l2] = open.lines;
+    const LOC1 = '00000000-0000-4000-8060-000000000001';
+    const LOC2 = '00000000-0000-4000-8060-000000000002';
+    const LOC3 = '00000000-0000-4000-8060-000000000003';
+    const DAMAGED = '00000000-0000-4000-8060-000000000004';
+    const { user, calls } = renderOrder(FORM_ORDERS.open, ['sales.view', 'sales.manage'], [
+      fixture(deliveriesCreate, { id: NEW_NOTE }),
+      fixture(locationsList, [
+        { id: LOC1, kind: 'warehouse', name: 'Dépôt principal', photoPath: null, isDefault: true, active: true },
+        { id: LOC2, kind: 'warehouse', name: 'Dépôt Ain Sebaâ', photoPath: null, isDefault: false, active: true },
+        { id: LOC3, kind: 'warehouse', name: 'Dépôt Vide', photoPath: null, isDefault: false, active: true },
+        { id: DAMAGED, kind: 'damaged', name: 'Rebut', photoPath: null, isDefault: false, active: true },
+      ]),
+      fixture(stockByLocation, [
+        { itemId: l1!.itemId!, locationId: LOC2, locationName: 'Dépôt Ain Sebaâ', locationKind: 'warehouse', isDefault: false, active: true, qtyBase: '20.000', valueCentimes: null, unitCostCentimes: null },
+        { itemId: l2!.itemId!, locationId: LOC2, locationName: 'Dépôt Ain Sebaâ', locationKind: 'warehouse', isDefault: false, active: true, qtyBase: '20.000', valueCentimes: null, unitCostCentimes: null },
+      ]),
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Créer une livraison' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une livraison' });
+    const store = await within(dialog).findByRole('combobox', { name: /Emplacement d.origine/ });
+    await waitFor(() => expect(within(store).getAllByRole('option').map((o) => o.textContent)).toEqual(['Dépôt principal', 'Dépôt Ain Sebaâ']));
+    // Default main store has 0 -> warns user; picking Ain Sebaâ covers all items.
+    expect(within(dialog).getByText(/Stock insuffisant dans cet emplacement/)).toBeInTheDocument();
+    await user.selectOptions(store, LOC2);
+    expect(within(dialog).getByText(/Stock disponible dans cet emplacement/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
+    await waitFor(() => expect(calls(deliveriesCreate.name)).toHaveLength(1));
+    expect(calls(deliveriesCreate.name)[0]).toMatchObject({ locationId: LOC2 });
   });
 });

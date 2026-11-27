@@ -145,7 +145,35 @@ export const itemsGet = defineOp({
   }).nullable(),
 });
 
-/** Reorder list = app.low_stock_items(): active items with a minimum whose usable stock is below it. */
+/**
+ * Per-store stock breakdown for one or more items (W3-D / GA-07). Aggregates across batches per
+ * (item, location) for rows with non-zero stock, respecting 0170 site-stock privacy and value/cost
+ * permissions: valueCentimes needs stock_value.view (else null), unitCostCentimes needs costs.view
+ * AND stock_value.view (else null).
+ */
+export const StockByLocationRow = z.strictObject({
+  itemId: Id,
+  locationId: Id,
+  locationName: z.string(),
+  locationKind: LocationKind,
+  isDefault: z.boolean(),
+  active: z.boolean(),
+  qtyBase: Decimal,
+  valueCentimes: z.number().int().nullable(),
+  unitCostCentimes: z.number().int().nullable(),
+});
+
+export const stockByLocation = defineOp({
+  name: 'stock.by_location',
+  input: z.strictObject({ itemIds: z.array(Id).min(1).max(200) }),
+  output: z.array(StockByLocationRow),
+});
+
+/**
+ * Reorder list = app.low_stock_items() + open confirmed PO quantities (0747, W3-D / GA-08).
+ * onOrderQtyBase = remaining base qty on confirmed open POs (status = 'sent', minus posted receipts,
+ * floored at 0 per PO line). suggestedQtyBase = max(minQtyBase - (qtyBase + onOrderQtyBase), 0).
+ */
 export const stockReorder = defineOp({
   name: 'stock.reorder',
   input: z.strictObject({}),
@@ -157,6 +185,10 @@ export const stockReorder = defineOp({
       unitCode: z.string(),
       qtyBase: Decimal,
       minQtyBase: Decimal,
+      /** Always sent by the API (0747); optional only so older fixtures still parse. */
+      onOrderQtyBase: Decimal.optional(),
+      /** Always sent by the API (0747); optional only so older fixtures still parse. */
+      suggestedQtyBase: Decimal.optional(),
     }),
   ),
 });
@@ -235,6 +267,17 @@ export const stockOpenings = defineOp({
   ),
 });
 
+export const TransferLineRow = z.strictObject({
+  position: z.number().int(),
+  itemId: Id,
+  itemCode: z.string(),
+  itemName: z.string(),
+  unitCode: z.string(),
+  batchId: Id.nullable(),
+  batchNumber: z.string().nullable(),
+  qtyBase: Decimal,
+});
+
 export const TransferRow = z.strictObject({
   id: Id,
   occurredAt: Timestamp,
@@ -255,6 +298,10 @@ export const TransferRow = z.strictObject({
   reason: z.string().nullable(),
   /** Present on transfers.get for a documented destruction. */
   pv: StockDestructionPV.optional(),
+  /** 0746 (W3-D): present on multi-line internal transfers (number of lines, optional note, and lines on transfers.get). */
+  lineCount: z.number().int().optional(),
+  note: z.string().nullable().optional(),
+  lines: z.array(TransferLineRow).optional(),
 });
 
 /**
@@ -435,6 +482,7 @@ export const productsGet = defineOp({
 
 export const INVENTORY_OPS = [
   stockOnHand,
+  stockByLocation,
   stockItems,
   itemsGet,
   stockReorder,

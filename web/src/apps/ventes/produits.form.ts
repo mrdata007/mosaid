@@ -24,6 +24,7 @@ import { isRetiredRate } from './vat2026';
 import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
 import { ProductSalePanel } from './wholesale/ProductSalePanel';
+import { ProductStockByStorePanel } from '../inventaire/stock-by-store';
 
 type Got = NonNullable<OpOutput<typeof itemsGet>>;
 
@@ -379,6 +380,8 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     { id: 'sale', labelKey: 'ventes:produitForm.tabs.sale', panel: ProductSalePanel, when: (r) => r !== null },
     // ours: quantity in stock (every location), the minimum (reorder list), batch tracking (FEFO)
     { id: 'inventory', labelKey: 'ventes:produitForm.tabs.inventory', left: [fields.onHand, fields.minQty, fields.tracksBatches], right: [] },
+    // W3-D (GA-07): per-store stock breakdown respecting costs.view and stock_value.view
+    { id: 'stockByStore', labelKey: 'inventaire:stock.perStore.tab', panel: ProductStockByStorePanel, when: (r) => r !== null },
     { id: 'accounting', labelKey: 'ventes:produitForm.tabs.accounting', stub: true },
   ],
 };
