@@ -107,6 +107,8 @@ export const projectsGet = defineOp({
     orderCount: z.number().int().nullable(),
     invoiceCount: z.number().int().nullable(),
     documentCount: z.number().int(),
+    /** W2-E (FAB-07.4): production runs made for this project, any state; null without production.manage / production.confirm. */
+    runCount: z.number().int().nullable(),
     canManage: z.boolean(),
     canClose: z.boolean(),
     canManageTasks: z.boolean(),

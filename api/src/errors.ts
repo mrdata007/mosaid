@@ -44,6 +44,8 @@ const CONFLICT: readonly DbCode[] = [
   'duplicate_partner',
   'duplicate_rule',
   'duplicate_unit',
+  // 0653: Taxes "Nouveau" on a rate already in the list
+  'vat_rate_exists',
   'email_taken',
   'email_unverified',
   'phone_missing',
@@ -84,12 +86,17 @@ const CONFLICT: readonly DbCode[] = [
   'role_inactive',
   'role_name_taken',
   'run_closed',
+  // W2-E 0680 / 0682
+  'run_has_usage',
+  'batch_expiry_conflict',
   'run_not_closable',
   'stale',
   'stock_moved_after',
   'tender_not_ready',
   'too_many',
   'terms_incomplete',
+  // 0663
+  'revision_rate_missing',
   'value_changed',
   'worker_busy',
   // 0225 Parler à Said

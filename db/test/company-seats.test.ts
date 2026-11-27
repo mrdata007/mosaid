@@ -85,7 +85,8 @@ describe('app.admin_create_company_with_seats (T11)', () => {
       'SELECT rate_bp, active FROM vat_rates WHERE company_id = $1 ORDER BY rate_bp',
       [m.company_id],
     );
-    expect(rates).toEqual([0, 700, 1000, 1400, 2000].map((rate_bp) => ({ rate_bp, active: true })));
+    // 0653: 7 % / 14 % kept inactive (only 0 / 10 / 20 % from 2026)
+    expect(rates).toEqual([0, 700, 1000, 1400, 2000].map((rate_bp) => ({ rate_bp, active: rate_bp !== 700 && rate_bp !== 1400 })));
     const seats = await sql<{ id: string; is_owner: boolean; template_key: string | null; manage: boolean; phone: string; pw_hash: string | null; pw_temporary: boolean; pin_hash: string | null; devices: number }>(
       `SELECT m.user_id::text AS id, r.is_owner, r.template_key,
               EXISTS (SELECT 1 FROM role_permissions rp WHERE rp.company_id = r.company_id AND rp.role_id = r.id AND rp.permission_code = 'users.manage') AS manage,

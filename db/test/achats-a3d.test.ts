@@ -694,3 +694,47 @@ it('upgrades an edited PO bill with an original reference and date, and leaves a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// 0676 (STK-04.3, Atelier Bois swarm 2026-11-26): received 15, 2 sent back by a posted supplier return -> the bill
+// made from the order takes 13 (HT 13 x 18 000 = 234 000, not 15 x 18 000 = 270 000).
+describe('0676: bill from an order minus posted supplier returns', () => {
+  it('15 received, 2 returned -> 13 billed; a return after a full bill leaves nothing to bill', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 15, 18_000)]);
+    await send(L, po);
+    const [pl] = await poLineIds(po);
+    const rl = await receive(L, po, pl!, L.cat.wood, 15);
+    const receipt = (await t.asAdmin((q) => q<{ id: string }>('SELECT receipt_id::text AS id FROM receipt_lines WHERE id = $1', [rl])))[0]!.id;
+    const ret = await v<string>(L.as('achats'), 'SELECT app.supplier_return_create_once($1, $2, NULL, $3::jsonb, NULL)::text AS v', [
+      randomUUID(), receipt, JSON.stringify([{ receipt_line_id: rl, qty_base: 2 }]),
+    ]);
+    await v<number>(L.as('achats'), 'SELECT app.supplier_return_post_once($1, $2) AS v', [randomUUID(), ret]);
+    const bill = await billFromPo(L, po);
+    const got = await t.asAdmin((q) => q<{ qty: string; t: string; v: string }>(
+      'SELECT qty::text AS qty, line_total_centimes::text AS t, vat_centimes::text AS v FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [bill]));
+    // prices without VAT (company L): 13 x 18 000 = 234 000 HT, VAT 20 % 46 800, TTC 280 800
+    expect(got).toEqual([{ qty: '13.000', t: '280800', v: '46800' }]);
+  });
+});
+
+// PR #63 review S2: left to bill = (received - returned) - (billed - credited back).
+describe('0676: a credit note that returns goods already billed', () => {
+  it('receive 10, bill 10 (confirmed), receive 5, a credit note returns 2 of the 10 -> the next bill takes 5', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 15, 18_000)]);
+    await send(L, po);
+    const [pl] = await poLineIds(po);
+    await receive(L, po, pl!, L.cat.wood, 10);
+    const b1 = await billFromPo(L, po, { supplier_ref: 'FA-S2', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [b1]));
+    await receive(L, po, pl!, L.cat.wood, 5);
+    // the supplier's credit note: 2 pieces of the first bill go back (stock moved out by the note itself)
+    const cn = await v<string>(L.as('achats'), `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'credit_note')::text AS v`, [
+      randomUUID(),
+      JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'AV-S2', invoice_date: '2026-01-16', total_centimes: 43_200, vat_centimes: 7_200, corrects_id: b1 }),
+      JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, line_total_centimes: 43_200, vat_centimes: 7_200, vat_rate_bp: 2000, return_qty: 2 }]),
+    ]);
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [cn]));
+    const b2 = await billFromPo(L, po);
+    const got = await t.asAdmin((q) => q<{ qty: string }>('SELECT qty::text AS qty FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [b2]));
+    expect(got.map((r) => r.qty)).toEqual(['5.000']);
+  });
+});

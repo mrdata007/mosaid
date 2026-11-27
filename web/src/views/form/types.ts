@@ -110,6 +110,8 @@ export interface LinesDef<D, L> {
   addKey?: LabelKey;
   /** The rows are given (e.g. GW5: one per delivery note line of a bon de retour): no add link, no trash. A function: per record (e.g. N2: an invoice made from delivery notes). */
   fixed?: boolean | ((draft: D) => boolean);
+  /** Rows can be removed but not added here (e.g. W2-E: a product step needs its picture, added by its own dialog). */
+  noAdd?: boolean;
   /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
   lineReadOnly?: (line: L) => boolean;
   /** Hook: optional columns shown by default for these lines (e.g. Lot / Péremption once a line's item is lot-tracked), until hidden from the menu. */
@@ -170,6 +172,8 @@ export interface FormAction<R> {
 export interface ErrorDialog<R> {
   titleKey: LabelKey;
   bodyKey: LabelKey;
+  /** Says more than bodyKey with the record in hand (e.g. W2-A: which legal mention is missing, and whose); drawn under it. */
+  detail?: ComponentType<{ rec: R }>;
   /** The follow-up button (primary), e.g. "Demander la vérification". */
   follow?: FormAction<R>;
 }

@@ -9,6 +9,7 @@
 // page (0057), never one per row.
 import {
   invoicesCreate,
+  invoicesMissingMentions,
   invoicesPost,
   invoicesRequestCheck,
   invoicesUpdate,
@@ -46,9 +47,11 @@ export const SALES_ENTRIES = [
     map: (rows) => listOf(rows) as never,
   }),
   // 0217: add a rate or change its label / active flag (company.edit, fresh PIN). No delete op.
+  // 0653: app.save_vat_rate dispatches: create = "Nouveau" (app.create_vat_rate: vat_rate_exists, never renames);
+  // else "Modifier" (app.set_vat_rate).
   registerOp(vatSaveRate, {
-    sql: `SELECT app.set_vat_rate($1::integer, $2::text, $3::boolean)::text AS id`,
-    params: (i) => [i.rateBp, i.label, i.active],
+    sql: `SELECT app.save_vat_rate($1::integer, $2::text, $3::boolean, $4::boolean)::text AS id`,
+    params: (i) => [i.rateBp, i.label, i.active, i.create],
     guard: { permission: 'company.edit' },
     map: idOf,
   }),
@@ -448,6 +451,13 @@ export const SALES_ENTRIES = [
     params: (i) => [i.invoiceId],
     guard: { permission: 'sales.manage' },
     map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
+  }),
+  // 0654: the missing legal mentions as rule keys (seller.* / buyer.* / document.*), sales.view inside.
+  registerOp(invoicesMissingMentions, {
+    sql: `SELECT to_json(app.invoice_missing_mentions($1)) AS missing`,
+    params: (i) => [i.invoiceId],
+    guard: { permission: 'sales.view' },
+    map: (rows) => ({ missing: Array.isArray(col(rows, 'missing')) ? (col(rows, 'missing') as string[]) : [] }),
   }),
   registerOp(invoicesPost, {
     sql: `SELECT app.post_invoice($1, $2, $3::jsonb) AS number`,

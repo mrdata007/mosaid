@@ -177,7 +177,8 @@
     "invoices": "Factures",
     "documents": "Documents",
     "collaborators": "Collaborateurs",
-    "site": "Chantier"
+    "site": "Chantier",
+    "runs": "Fabrication"
   },
   "actions": {
     "accept": "Accepter",

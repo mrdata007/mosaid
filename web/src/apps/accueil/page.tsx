@@ -304,6 +304,8 @@ export function AccueilPage() {
   }, [w.dashboard, dash.isPending]);
   const details = showStubs() || !w.dashboard || !dash.isPending || startDetails;
   const company = useOp(meCompany, {}, { enabled: !showStubs() });
+  // W2-E PACK-01: "Chantiers en cours" only with the Construction Pack on (off hides Chantiers everywhere)
+  const sitesOn = w.sites && (showStubs() || company.data?.constructionPack === true);
   useEffect(() => markAccueilSeen(), []);
 
   const plan = usePlan();
@@ -318,7 +320,7 @@ export function AccueilPage() {
   // (e.g. 403 pack_off) only leaves its tile out: it never raises the "Réessayer" line nor the error state.
   const reco = useOp(marchesRecoDigest, {}, { enabled: details && w.tenders });
   const stock = useOp(stockReorder, {}, { enabled: details && w.stock });
-  const sites = useOp(projectsList, SITES_INPUT, { enabled: details && w.sites });
+  const sites = useOp(projectsList, SITES_INPUT, { enabled: details && sitesOn });
   const photos = useOp(employeesMissingPhoto, {}, { enabled: details && w.photos });
   const activities = useOp(activitiesMySummary, {}, { enabled: details && w.activities });
   const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: details && w.attendance });
@@ -334,7 +336,7 @@ export function AccueilPage() {
     w.kpis && kpis,
     w.tenders && tenders,
     w.stock && stock,
-    w.sites && sites,
+    sitesOn && sites,
     w.photos && photos,
     w.activities && activities,
     w.attendance && sheets,
@@ -355,7 +357,7 @@ export function AccueilPage() {
       tenders: w.tenders ? tenders.data?.rows : undefined,
       reco: w.tenders ? reco.data : undefined,
       lowStock: w.stock ? stock.data?.length : undefined,
-      sites: w.sites ? sites.data?.total : undefined,
+      sites: sitesOn ? sites.data?.total : undefined,
       photos: w.photos ? photos.data?.count : undefined,
       activities: w.activities && activities.data ? dueActivities(activities.data) : undefined,
       sheets: w.attendance ? sheets.data?.length : undefined,

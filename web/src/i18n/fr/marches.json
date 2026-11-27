@@ -406,8 +406,10 @@
     "totalTtc": "Total TTC",
     "vat": "TVA",
     "vatRate": "TVA {{rate}}",
-    "cost": "Coût estimé",
+    "cost": "Coût estimé de la ligne (HT)",
     "costTotal": "Coût estimé total",
+    "unitCost": "Coût unitaire estimé (HT)",
+    "unitCostHint": "Par unité. Le coût de la ligne = quantité × coût unitaire.",
     "margin": "Marge {{rate}}",
     "unpriced": "Sans prix",
     "lot": "Lot {{no}} — {{object}}",
@@ -462,6 +464,7 @@
   },
   "guarantees": {
     "tender": "Appel d'offres",
+    "contract": "Marché",
     "kind": "Type",
     "bank": "Banque",
     "reference": "Référence",
@@ -496,6 +499,8 @@
     "document_linked": "Ce lot a des lignes, des pièces ou une caution : il ne peut pas être supprimé.",
     "invalid_date": "Date refusée : une date limite doit être dans le futur, et l'heure du dépôt ne peut pas être après maintenant.",
     "invalid_rate": "Ce taux de TVA n'est pas dans la liste de la société.",
+    "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % s'appliquent.",
+    "decompteVatRetired": "Ce marché porte un taux de TVA qui n'est plus en vigueur depuis le 1er janvier 2026 (seuls 20 %, 10 % et 0 %) : le décompte et sa facture seraient refusés. Si c'est le taux de TVA de la révision, changez-le dans l'onglet Conditions. Si c'est une ligne du bordereau du marché, elle ne peut pas être modifiée dans Mosaid : contactez le support Mosaid.",
     "invalid_amount": "Montant refusé.",
     "invalid_event": "Demande refusée : une information manque ou n'est pas valable. Vérifiez les champs (si vous aviez déjà envoyé, rechargez la page).",
     "no_estimate": "Pas d'historique de coût pour ce produit.",
@@ -506,6 +511,7 @@
     "invalid_amount_caution": "Le montant n'est pas celui demandé par l'avis : écrivez la raison.",
     "guarantee_decided": "Cette caution ne peut plus être modifiée.",
     "terms_incomplete": "Les conditions du marché ne sont pas toutes remplies (onglet Conditions).",
+    "revision_rate_missing": "Ce marché n'a pas de « TVA de la révision » : renseignez-la dans l'onglet Conditions avant de saisir une révision des prix. Rien n'a été enregistré.",
     "cumulative_decrease": "Une quantité cumulée est plus petite que celle du décompte précédent.",
     "totals_mismatch": "Le net saisi ne correspond pas aux chiffres du maître d'ouvrage saisis : rien n'a été enregistré. Vérifiez le papier et les quantités.",
     "negative_instalment": "Le montant de la période est négatif à un taux de TVA : la facture ne peut pas être créée (il faut un avoir).",
@@ -843,6 +849,7 @@
     "revisable": "Prix révisables",
     "revisionFormula": "Formule de révision",
     "revisionVatRateBp": "TVA de la révision",
+    "revisionVatOptional": "Facultatif : les prix ne sont pas révisables. Sert seulement de taux par défaut des avenants.",
     "advanceTerms": "Avance",
     "check": "Vérification des conditions",
     "summary": "En bref",
@@ -929,7 +936,11 @@
     "attachement": "Attachement",
     "attachementHint": "Les quantités partent de l'attachement accepté.",
     "noAttachement": "Aucun (quantités du décompte précédent)",
-    "periodFromAttachement": "Vide = la fin de l'attachement."
+    "periodFromAttachement": "Vide = la fin de l'attachement.",
+    "openFirst": "Le décompte n° {{no}} n'est pas encore facturé : terminez-le d'abord (chiffres approuvés, vérification, facture).",
+    "openFirstPrivate": "La situation n° {{no}} n'est pas encore facturée : terminez-la d'abord (chiffres approuvés, vérification, facture).",
+    "openIt": "Ouvrir",
+    "notNow": "Pas encore possible : le décompte précédent doit être facturé, et un décompte définitif demande la réception provisoire."
   },
   "decompte": {
     "noPublic": "Décompte n° {{no}}",
@@ -1028,7 +1039,8 @@
   "cg": {
     "add": "Ajouter une caution",
     "all": "Toutes les cautions",
-    "none": "Aucune caution liée à l'appel d'offres.",
+    "none": "Aucune caution pour ce marché.",
+    "notAllowed": "Le détail des cautions demande le droit de voir les appels d'offres : vous n'y avez pas accès.",
     "count_one": "{{count}} caution pour ce marché.",
     "count_other": "{{count}} cautions pour ce marché."
   },

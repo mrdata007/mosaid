@@ -56,14 +56,17 @@ export type DecompteButton = 'propose' | 'recordApproved' | 'requestCheck' | 'cr
  * vérification (approuvé, not yet approved by the Checker), Créer la facture (approuvé, Checker approved, the
  * contracts.post right: the API asks the PIN), the deposit date of the payment clock (invoiced, public only).
  */
-export function decompteButtons(d: Pick<Decompte, 'status' | 'checkState' | 'canEdit' | 'canPost' | 'clientKind'>): DecompteButton[] {
+// BTP-001: canEdit is the server's "our side editable" (brouillon AND contracts.manage), so every button after
+// "Proposer" follows canManage (contracts.manage whatever the status); gating them on canEdit left a proposed
+// décompte with no button at all.
+export function decompteButtons(d: Pick<Decompte, 'status' | 'checkState' | 'canEdit' | 'canManage' | 'canPost' | 'clientKind'>): DecompteButton[] {
   const out: DecompteButton[] = [];
   if (d.status === 'brouillon' && d.canEdit) out.push('propose');
   // the buyer's figures: after proposing, and again while approved (a corrected paper) before the invoice
-  if ((d.status === 'propose' || d.status === 'approuve') && d.canEdit) out.push('recordApproved');
-  if (d.status === 'approuve' && d.canEdit && (d.checkState === 'none' || d.checkState === 'rejected')) out.push('requestCheck');
+  if ((d.status === 'propose' || d.status === 'approuve') && d.canManage) out.push('recordApproved');
+  if (d.status === 'approuve' && d.canManage && (d.checkState === 'none' || d.checkState === 'rejected')) out.push('requestCheck');
   if (d.status === 'approuve' && d.canPost && d.checkState === 'approved') out.push('createInvoice');
-  if (d.status === 'facture' && d.canEdit && hasPaymentClock(d.clientKind)) out.push('clock');
+  if (d.status === 'facture' && d.canManage && hasPaymentClock(d.clientKind)) out.push('clock');
   return out;
 }
 

@@ -253,6 +253,34 @@ describe('V5 screens', () => {
     expect(await screen.findByText('Demande envoyée au Vérificateur')).toBeInTheDocument();
   });
 
+  it('missing_mentions (EPI-002): the dialog names each missing field and whose it is (customer vs our company)', async () => {
+    const customer = demoOrder('invoiced').customerId;
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, {
+      invoicing: { live: true, missingMentions: { [customer]: ['buyer.ice', 'buyer.legal_name', 'seller.tax_id'] } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Mentions légales manquantes' });
+    const list = await within(dlg).findByTestId('missing-mentions');
+    const items = within(list).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual([
+      'Votre société : identifiant fiscal (IF) (Paramètres › Société).',
+      expect.stringMatching(/^Client « .+ » : ICE, raison sociale \(fiche du client\)\. Un client Particulier n'a besoin ni de raison sociale ni d'ICE/),
+    ]);
+    expect(within(dlg).queryByText(/de votre société \(ICE, IF, RC…\)/)).toBeNull();
+    expect(calls('invoices.missing_mentions').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]);
+  });
+
+  it('missing_mentions with only a customer field: our company is not blamed', async () => {
+    const customer = demoOrder('invoiced').customerId;
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, missingMentions: { [customer]: ['buyer.address'] } } });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Mentions légales manquantes' });
+    const list = await within(dlg).findByTestId('missing-mentions');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(list.textContent).toMatch(/^Client « .+ » : adresse/);
+    expect(list.textContent).not.toMatch(/Votre société/);
+  });
+
   it('Confirmer on a live company: posted, number in the title, Comptabilisé, Montant dû from the server', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));

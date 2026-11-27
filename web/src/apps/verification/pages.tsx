@@ -82,6 +82,8 @@ function QueueTable({ rows, history, selected, toggle, open, locked }: {
         </button>{!history && !bulk && <small className="o-verif__hint">{t('bulk.individual')}</small>}</td>
         <td className="o-list__cell">{row.partnerName && <bdi>{row.partnerName}</bdi>}
           {!row.partnerName && bulk && t('waiting.partnerHidden')}
+          {/* BTP-010: the worker, the tender, the contract... (checks.waiting subjectLabel) */}
+          {!row.partnerName && !bulk && !row.bill && row.subjectLabel && <bdi>{row.subjectLabel}</bdi>}
           {row.bill && <span className="o-verif__bill"><bdi>{[row.bill.supplierName,row.bill.supplierRef].filter(Boolean).join(' · ')}</bdi>
             {row.bill.totalCentimes !== null && <Money centimes={row.bill.totalCentimes} />}</span>}</td>
         <td className="o-list__cell"><small className="o-verif__mobile-label">{t('col.requestedBy')} </small><bdi>{personName(row.requestedByName, unknown)}</bdi></td>

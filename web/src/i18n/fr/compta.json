@@ -178,7 +178,8 @@
       "not_paid": "Non payée",
       "partial": "Partiellement réglée",
       "in_payment": "En paiement",
-      "paid": "Payée"
+      "paid": "Payée",
+      "credited": "Soldée par avoir"
     },
     "filters": {
       "mine": "Mes factures",
@@ -421,6 +422,26 @@
       "back": "Annuler",
       "saveError": "Liens non enregistrés : rechargez la pièce et réessayez.",
       "invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité)."
+    },
+    "checkReason": {
+      "no_supplier": "le fournisseur n'est pas choisi",
+      "invalid_date": "la date de la facture manque (ou elle est dans le futur)",
+      "no_reference": "le numéro de la facture du fournisseur manque",
+      "duplicate_document": "une facture de ce fournisseur avec ce numéro est déjà comptabilisée",
+      "totals_mismatch": "le total TTC ou la TVA saisis ne correspondent pas à la somme des lignes",
+      "zero_total": "le total est de 0,00 DH",
+      "project_closed": "une ligne vise un projet clôturé ou annulé",
+      "no_quantity": "une ligne d'article n'a pas de quantité",
+      "unknown_invoice": "la facture d'origine de cet avoir est introuvable",
+      "unknown_item": "l'article d'une ligne est introuvable",
+      "unknown_unit": "l'unité d'une ligne est introuvable",
+      "invalid_qty": "la quantité d'une ligne n'est pas valable",
+      "invalid_line": "une ligne est incomplète",
+      "invalid_amount": "le montant d'une ligne n'est pas valable",
+      "invalid_rate": "le taux de TVA d'une ligne n'est pas dans la liste de la société",
+      "unknown_receipt_line": "une ligne vise une réception introuvable",
+      "invalid_project": "une ligne vise un projet introuvable",
+      "other": "une information est à vérifier"
     }
   },
   "money": {
@@ -453,7 +474,10 @@
       "date": "Date de paiement",
       "number": "Numéro du chèque / LCN",
       "bank": "Banque",
-      "dueDate": "Échéance"
+      "dueDate": "Échéance",
+      "excess": "Le montant ({{amount}}) dépasse le reste dû de {{open}} : {{excess}} ne seront affectés à aucune facture et resteront au crédit du client (avance). Corrigez le montant ou confirmez le trop-perçu.",
+      "excessSupplier": "Le montant ({{amount}}) dépasse le reste dû de {{open}} : {{excess}} ne seront affectés à aucune facture et resteront en avance chez le fournisseur. Corrigez le montant ou confirmez.",
+      "excessConfirm": "Confirmer le trop-perçu"
     },
     "invalid": {
       "amount": "Saisissez un montant (par exemple 1 250,00).",
@@ -626,6 +650,7 @@
       "active": "Active",
       "yes": "Oui",
       "no": "Non",
+      "retiredRate": "{{rate}} · plus en vigueur en 2026",
       "actions": {
         "edit": "Modifier"
       },
@@ -633,18 +658,22 @@
         "newTitle": "Nouveau taux de TVA",
         "editTitle": "Modifier le taux {{rate}}",
         "rate": "Taux (%)",
-        "rateHelp": "Par exemple 20 ou 5,5.",
+        "rateHelp": "Par exemple 20 ou 10. Depuis 2026, seuls 20 %, 10 % et 0 % (exonéré) peuvent être utilisés.",
+        "allPresent": "Les trois taux de 2026 (20 %, 10 % et 0 %) sont déjà dans la liste : il n'y a rien à créer. Utilisez « Modifier » sur un taux pour le renommer ou le réactiver.",
         "label": "Nom (facultatif)",
         "save": "Enregistrer",
-        "exists": "Le taux {{rate}} existe déjà : enregistrer changera seulement son nom et le rendra actif.",
+        "exists": "Le taux {{rate}} est déjà dans la liste : fermez et utilisez « Modifier » sur ce taux pour changer son nom.",
         "oneOnly": "Choisissez un seul taux à la fois.",
         "gone": "Ce taux n'est plus dans la liste. Rechargez la page.",
         "confirmTitle": "Désactiver ce taux ?",
         "confirmText": "Le taux {{rate}} reste sur les devis et factures déjà faits, mais il ne pourra plus être choisi sur de nouvelles lignes.",
+        "confirmNoReturn": "Ce taux n'est plus en vigueur en 2026 : une fois désactivé, il ne pourra plus être réactivé.",
         "confirm": "Désactiver"
       },
       "refusal": {
-        "rate": "Taux non valide : tapez un nombre de 0 à 100, avec 2 chiffres au plus après la virgule (par exemple 5,5).",
+        "rate": "Taux non valide : tapez un nombre de 0 à 100, avec 2 chiffres au plus après la virgule (par exemple 20 ou 10).",
+        "retired": "Depuis le 1er janvier 2026, seuls les taux de 20 %, 10 % et 0 % (exonéré) peuvent être créés ou actifs. Un ancien taux (7 %, 14 %…) reste sur les documents d'avant 2026 : laissez-le inactif.",
+        "exists": "Ce taux est déjà dans la liste : rien n'a été changé. Utilisez « Modifier » sur ce taux pour changer son nom.",
         "label": "Nom refusé : 60 caractères au plus, sans caractère spécial invisible.",
         "amount": "Taux refusé : il doit être entre 0 et 100 %.",
         "forbidden": "Vous n'avez pas le droit de changer les taxes.",
@@ -894,7 +923,7 @@
     "end": "Au",
     "opening": "Solde initial",
     "closing": "Solde final",
-    "grid": "Une opération par ligne : date AAAA-MM-JJ ; libellé ; montant signé en DH ; solde facultatif",
+    "grid": "Une opération par ligne : date ; libellé ; montant (+ entrée, - sortie) ; solde facultatif",
     "enter": "Saisir un relevé",
     "check": "Vérifier et enregistrer",
     "invalidGrid": "Vérifiez les colonnes, les dates et les montants de chaque ligne.",
@@ -943,7 +972,33 @@
     "unavailable": "Paiement indisponible.",
     "splitSlip": "Un bordereau de plus de 50 instruments doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
     "noAccounts": "Aucun compte bancaire configuré. Ajoutez un compte bancaire pour importer un relevé.",
-    "addAccount": "Ajouter un compte bancaire"
+    "addAccount": "Ajouter un compte bancaire",
+    "gridExample": "Exemple : 2026-11-26 ; Virement Omar Amrani ; 1500,00 ; 125000,00 — le montant s’écrit 200.00, +200.00 ou 200,00 ; la date 2026-11-26 ou 26/11/2026.",
+    "chooseFile": "Choisir un fichier",
+    "noFile": "Aucun fichier choisi",
+    "reading": "Lecture du fichier…",
+    "moreIssues_one": "… et {{count}} autre erreur.",
+    "moreIssues_other": "… et {{count}} autres erreurs.",
+    "saveInvalid": "Le relevé a été refusé : vérifiez la période (Du avant Au), les dates des lignes et qu’aucun montant n’est à 0, puis réessayez.",
+    "saveDuplicate": "Ce relevé, ou une de ses lignes (même date, même montant, même libellé), est déjà enregistré sur ce compte. Ouvrez le relevé existant dans la liste ou annulez-le avant de recommencer.",
+    "saveAccount": "Ce compte bancaire est introuvable ou archivé. Choisissez un autre compte.",
+    "header": {
+      "start": "Indiquez la date de début du relevé (Du).",
+      "end": "Indiquez la date de fin du relevé (Au).",
+      "period": "La date « Du » doit être avant la date « Au ».",
+      "opening": "Solde initial illisible : écrivez par exemple 123500,00 ou 123 500.00.",
+      "closing": "Solde final illisible : écrivez par exemple 125000,00 ou 125 000.00.",
+      "empty": "Saisissez au moins une opération, ou choisissez un fichier."
+    },
+    "line": {
+      "columns": "Ligne {{line}} : 3 ou 4 colonnes attendues (date ; libellé ; montant ; solde), {{value}} trouvée(s).",
+      "date": "Ligne {{line}} : date « {{value}} » illisible. Écrivez 2026-11-26 ou 26/11/2026.",
+      "label": "Ligne {{line}} : le libellé est vide (ou dépasse 2 000 caractères).",
+      "amount": "Ligne {{line}} : montant « {{value}} » illisible. Écrivez 200.00, +200.00, 200,00 ou -1 500,00 (sans ambiguïté : pas « 1,500 »).",
+      "zero": "Ligne {{line}} : un montant de 0 n’est pas une opération bancaire.",
+      "balance": "Ligne {{line}} : solde « {{value}} » illisible. Laissez la colonne vide ou écrivez 125000,00.",
+      "separator": "Ligne {{line}} : séparez les colonnes par un point-virgule (;), pas par une virgule : la virgule sert aux centimes (200,00)."
+    }
   },
   "bankAccounts": {
     "title": "Comptes bancaires",

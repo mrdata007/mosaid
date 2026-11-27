@@ -91,16 +91,18 @@ describe('runs: pure rules', () => {
     expect(d.qty).toBe('1');
     expect(validateRun(d)).toEqual({ product: 'required' });
     expect(validateRun({ ...d, product: { value: 'p', label: 'P' }, qty: '0' })).toEqual({ qty: 'invalidNumber' });
-    expect(runCreateInput({ ...d, product: { value: 'p', label: 'P' }, qty: '2,5' })).toEqual({ productId: 'p', quantity: 2.5, projectId: null });
+    expect(runCreateInput({ ...d, product: { value: 'p', label: 'P' }, qty: '2,5' })).toEqual({ productId: 'p', quantity: 2.5, projectId: null, locationId: null });
   });
 
-  it('buttons by state: En cours = Clôturer · Anormal (production.manage); Fait / Annulé = none live', () => {
+  it('buttons by state: En cours = Clôturer · Saisir une consommation · Anormal · Annuler l’ordre; Fait / Annulé = none live', () => {
     const live = (r: Run) => runActions(r).filter((a) => !a.stub).map((a) => [a.id, a.needs]);
     expect(live(run('open'))).toEqual([
       ['close', ['production.manage']],
+      ['addUsage', ['production.confirm']],
       ['markAbnormal', ['production.manage']],
+      ['cancelRun', ['production.manage']],
     ]);
-    expect(live(run('abnormal')).map((x) => x[0])).toEqual(['close', 'clearAbnormal']);
+    expect(live(run('abnormal')).map((x) => x[0])).toEqual(['close', 'addUsage', 'clearAbnormal', 'cancelRun']);
     expect(live(run('closed'))).toEqual([]);
     expect(live(run('cancelled'))).toEqual([]);
     expect(runActions(null).filter((a) => !a.stub)).toEqual([]);
@@ -190,7 +192,7 @@ describe('Ordres de fabrication', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(router.state.location.pathname).not.toMatch(/\/new$/));
     const sent = calls(runsCreate.name).map((c) => c.input as OpInput<typeof runsCreate>);
-    expect(sent).toEqual([{ productId: FAB_PRODUCTS.table, quantity: 3, projectId: '00000000-0000-4000-8075-000000000001' }]);
+    expect(sent).toEqual([{ productId: FAB_PRODUCTS.table, quantity: 3, projectId: '00000000-0000-4000-8075-000000000001', locationId: null }]);
   });
 
   it('Clôturer with a line still waiting: the server refuses in plain words, nothing closes', async () => {

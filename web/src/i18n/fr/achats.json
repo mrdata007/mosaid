@@ -181,6 +181,7 @@
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
       "notDraft": "La commande n'est plus une demande de prix : elle ne peut plus être modifiée. Rechargez la page.",
       "invalid_rate": "Ce taux de TVA n'est pas actif dans la liste de la société : choisissez-en un autre.",
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % (exonéré) s'appliquent : choisissez-en un pour chaque ligne. Rien n'a été changé.",
       "invalid_amount": "Un montant est trop grand (prix unitaire × quantité)."
     },
     "cancelConfirm": {

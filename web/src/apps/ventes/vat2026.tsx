@@ -1,28 +1,19 @@
-// VAT 2026 (finance law 2024, DGI note circulaire 737): from 2026-01-01 the Moroccan VAT rates are
-// 20 % and 10 %, plus exempt / 0 %. 7 % and 14 % stay only on documents dated before 2026 (history),
-// and on a credit note of such an invoice. The server refuses them ('vat_rate_retired', migration
-// 0650); these helpers hide them in the rate pickers and warn on documents that still carry them.
+// VAT 2026 (finance law 2026, DGI note circulaire 737; the 2024 law, note 735, had already ended 7 % and 14 %
+// with stepped rates over 2024-2025): from 2026-01-01 the Moroccan VAT rates are 20 % and 10 %, plus exempt / 0 %.
+// Any other rate (7 %, 14 %, a stepped rate or a hand-made 13 %) stays only on documents dated before 2026
+// (history), and on a credit note of such an invoice. The server refuses them
+// ('vat_rate_retired', migrations 0650-0652: sales, purchase orders, Marchés); these helpers hide them in
+// the rate pickers and warn on documents that still carry them. An allow list, as the server (0651).
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Option } from '../../views/form/types';
+import { isRetiredRate, todayMorocco, VAT_2026_START } from '../vat-rates-2026';
 
-/** Rates (basis points) gone for operations dated from VAT_2026_START. */
-export const RETIRED_RATES: readonly number[] = [700, 1400];
-export const VAT_2026_START = '2026-01-01';
-
-/** Today as YYYY-MM-DD in Morocco (the date a document without one will get). */
-export function todayMorocco(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
-
-/** Is this rate retired on this date? A missing date means today. */
-export function isRetiredRate(rateBp: number | string | null | undefined, date: string | null | undefined, today = todayMorocco()): boolean {
-  if (rateBp === null || rateBp === undefined || rateBp === '') return false;
-  return RETIRED_RATES.includes(Number(rateBp)) && (date || today) >= VAT_2026_START;
-}
+// The pure rules live in ../vat-rates-2026 (no catalogue: other apps' pickers import them); re-exported here.
+export { ALLOWED_RATES_2026, isRetiredRate, todayMorocco, VAT_2026_START } from '../vat-rates-2026';
 
 /**
- * The picker's choices for a document dated `date`: 7 % / 14 % hidden from 2026, unless `creditOfDate`
+ * The picker's choices for a document dated `date`: anything but 0 / 10 / 20 % hidden from 2026, unless `creditOfDate`
  * (the corrected invoice's date of a credit note) is before 2026. `keep`: the line's own rate, always
  * kept so a saved line still reads its rate (the banner then asks to change it).
  */
@@ -45,7 +36,7 @@ export interface VatDoc {
   lines: readonly { vatRateBp: number | null }[];
 }
 
-/** A draft dated from 2026 (not an opening item nor a credit note) with a 7 % / 14 % line. */
+/** A draft dated from 2026 (not an opening item nor a credit note) with a line outside 0 / 10 / 20 %. */
 export function hasRetiredRate(doc: VatDoc, today = todayMorocco()): boolean {
   if (!doc.draft || doc.kind === 'opening' || doc.kind === 'credit_note') return false;
   return doc.lines.some((l) => isRetiredRate(l.vatRateBp, doc.date, today));

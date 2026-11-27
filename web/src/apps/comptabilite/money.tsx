@@ -26,6 +26,7 @@ import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { formatMoney } from '../../i18n/format';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
@@ -338,6 +339,16 @@ export function PaymentFields({ f, ids }: { f: PaymentFieldsState; ids: string }
   );
 }
 
+/**
+ * FIN-01 (Atelier Bois swarm): paying more than the document's open amount from its own dialog (99 999 typed on
+ * 2 712 due). Only the open amount is allocated; the excess stays on the partner as an unallocated credit. The
+ * dialog asks once, showing the excess, before sending; null = nothing to ask (no excess, or open amount unknown).
+ */
+export function paymentExcess(t: Pick<PaymentTarget, 'openCentimes'>, amountCentimes: number): number | null {
+  if (t.openCentimes === null || t.openCentimes <= 0) return null;
+  return amountCentimes > t.openCentimes ? amountCentimes - t.openCentimes : null;
+}
+
 export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarget; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
@@ -346,10 +357,20 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const [form, setForm] = useState<ProofForm>({});
   const f = usePaymentFields(target.openCentimes === null ? '' : moneyInput(target.openCentimes), target.direction);
   const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
+  // FIN-01: the amount whose excess the person saw and confirmed (a changed amount asks again)
+  const [excessOk, setExcessOk] = useState<number | null>(null);
+  const typed = parseMoney(f.amount);
+  const excess = typed === null ? null : paymentExcess(target, typed);
+  const asking = excess !== null && excessOk !== typed;
+  const [warned, setWarned] = useState(false);
 
   function submit() {
     const fields = f.validate();
     if (!fields) return;
+    if (paymentExcess(target, fields.amountCentimes) !== null && excessOk !== fields.amountCentimes) {
+      if (!warned) return setWarned(true);
+      setExcessOk(fields.amountCentimes);
+    }
     void w.run(
       (eventId) => {
         const input = recordInput(target, fields, eventId, form);
@@ -369,12 +390,19 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
       title={label(k('register.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k('register.confirm')), primary: true, disabled: w.busy || w.blocked, onClick: submit },
+        { label: label(w.retryable ? k('retry') : asking && warned ? k('register.excessConfirm') : k('register.confirm')), primary: true, disabled: w.busy || w.blocked, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
       <div className="o-money">
         <PaymentFields f={f} ids={ids} />
+        {asking && warned && target.openCentimes !== null && (
+          <p role="alert" className="o-money__warning">
+            {i18n.t(target.direction === 'in' ? 'money.register.excess' : 'money.register.excessSupplier', {
+              ns: 'compta', open: formatMoney(target.openCentimes), excess: formatMoney(excess!), amount: formatMoney(typed!),
+            })}
+          </p>
+        )}
         {target.openCentimes !== null && target.openCentimes > 0 && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />

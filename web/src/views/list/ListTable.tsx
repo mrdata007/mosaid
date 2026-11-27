@@ -95,7 +95,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     );
   };
 
-  const sum = (g: { htCentimes: number | null; ttcCentimes: number | null }, key: GroupSum | undefined) => {
+  const sum = (g: { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null }, key: GroupSum | undefined) => {
     const v = key ? g[key] : null;
     return typeof v === 'number' ? <Money centimes={v} /> : null;
   };

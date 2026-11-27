@@ -154,6 +154,17 @@ export const PARTNERS_ENTRIES = [
     sql: `SELECT w.id::text AS id, w.subject_type, w.subject_id::text AS subject_id, w.requested_at,
                  c.requested_by::text AS requested_by, u.display_name AS requested_by_name,
                  $1::boolean AS names_requested, coalesce(cust.name, supp.name) AS partner_name,
+                 -- BTP-010: the "Objet" of the other subjects, from what the Checker approves (the snapshot) and,
+                 -- for a caution / décompte / invoice, the record's reference read with the caller's own rights
+                 nullif(left(CASE w.subject_type
+                   WHEN 'worker_identity' THEN c.snapshot ->> 'display_name'
+                   WHEN 'tender_bid' THEN concat_ws(' — ', c.snapshot ->> 'reference', c.snapshot ->> 'object')
+                   WHEN 'guarantee' THEN concat_ws(' — ', coalesce(gt.reference, gk.number), c.snapshot ->> 'bank')
+                   WHEN 'company_qualification' THEN concat_ws(' — ', c.snapshot ->> 'qualification_label', c.snapshot ->> 'certificate_no')
+                   WHEN 'contract_terms' THEN concat_ws(' — ', c.snapshot ->> 'number', c.snapshot ->> 'object')
+                   WHEN 'decompte_approved' THEN dk.number || ' — n° ' || (c.snapshot ->> 'number')
+                   WHEN 'invoice' THEN ic.name
+                 END, 160), '') AS subject_label,
                  CASE WHEN w.subject_type = 'supplier_invoice' THEN json_build_object(
                    'supplierName', c.snapshot ->> 'supplier_name', 'supplierRef', c.snapshot ->> 'supplier_ref',
                    'invoiceDate', c.snapshot ->> 'invoice_date', 'totalCentimes', (c.snapshot ->> 'total_centimes')::bigint,
@@ -174,6 +185,13 @@ export const PARTNERS_ENTRIES = [
             LEFT JOIN public.suppliers supp ON $1::boolean AND w.subject_type = 'supplier'
               AND supp.company_id = c.company_id AND supp.id = w.subject_id
             LEFT JOIN public.users u ON u.id = c.requested_by
+            LEFT JOIN public.guarantees gg ON w.subject_type = 'guarantee' AND gg.company_id = c.company_id AND gg.id = w.subject_id
+            LEFT JOIN public.tenders gt ON gt.company_id = gg.company_id AND gt.id = gg.tender_id
+            LEFT JOIN public.contracts gk ON gk.company_id = gg.company_id AND gk.id = gg.contract_id
+            LEFT JOIN public.decomptes dd ON w.subject_type = 'decompte_approved' AND dd.company_id = c.company_id AND dd.id = w.subject_id
+            LEFT JOIN public.contracts dk ON dk.company_id = dd.company_id AND dk.id = dd.contract_id
+            LEFT JOIN public.customers ic ON w.subject_type = 'invoice' AND ic.company_id = c.company_id
+              AND ic.id::text = c.snapshot ->> 'customer_id'
            -- 0175: the construction pack's subjects (contract CONSTRUCTION_PACK_CHECK_SUBJECTS) only while it is on
            WHERE app.construction_pack_on()
               OR w.subject_type NOT IN ('tender_bid', 'guarantee', 'company_qualification', 'contract_terms', 'decompte_approved')
@@ -189,6 +207,7 @@ export const PARTNERS_ENTRIES = [
         requestedBy: str(r.requested_by),
         requestedByName: r.requested_by_name === null || r.requested_by_name === undefined ? null : str(r.requested_by_name),
         ...(r.names_requested ? { partnerName: r.partner_name == null ? null : str(r.partner_name) } : {}),
+        subjectLabel: r.subject_label == null ? null : str(r.subject_label),
         bill: (r.bill ?? null) as never,
       })),
   }),

@@ -4,7 +4,7 @@
 // CIN in the note, wrong type refused, shared phone refused), the office (validate, self-validation refused,
 // proposal_pending, refuse with a reason), the new workers (accept with / without wages.edit, self-decision
 // refused, ID card on demand), the month (gross only with wages.view, "Sans n° CNSS", CSV export).
-import { attendanceSheetSave, mePermissions, workersReject } from '@erp/contract';
+import { attendanceSheetSave, mePermissions, workersPropose, workersReject } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -189,6 +189,50 @@ describe('M-PT-02 Ajouter un journalier', () => {
     expect(propose).toMatchObject({ projectId: SITES.anfa.id, displayName: 'Driss Kabbaj', trade: 'Coffreur', idFileId: uploads[0]!.get('id'), facePhotoPath: `file:${uploads[1]!.get('id')}`, note: '', idNumber: 'BK556677' });
     // the new face is on the grid, ready to tap
     expect(await screen.findByRole('group', { name: 'Driss Kabbaj' })).toBeInTheDocument();
+  });
+
+  it('BTP-013: three workers in a row with the same picture files: each proposal sends new files, no invalid_event', async () => {
+    const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
+    const people = [
+      ['Hassan Ouahbi', 'BK100001'],
+      ['Said Amzil', 'BK100002'],
+      ['Brahim Lahlou', 'BK100003'],
+    ] as const;
+    for (const [name, cin] of people) {
+      await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
+      const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
+      await user.type(within(dialog).getByLabelText('Nom et prénom'), name);
+      await user.type(within(dialog).getByLabelText('N° de CIN'), cin);
+      // the same two files every time (same name, size and date: the same pending key before the fix)
+      await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
+      await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
+      await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(await screen.findByRole('group', { name })).toBeInTheDocument();
+    }
+    const ids = calls('workers.propose').map((c) => (c.input as { idFileId: string }).idFileId);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('BTP-013: an ID photo already used -> said on top of the dialog in words; the next send uploads it again and goes through', async () => {
+    const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`, { first: [failure(workersPropose, 400, 'invalid_event')] });
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
+    await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Brahim Lahlou');
+    await user.type(within(dialog).getByLabelText('N° de CIN'), 'BK100003');
+    await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
+    await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
+    await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Une de ces photos a déjà servi pour un autre journalier');
+    // on top: before the help text
+    expect(alert.compareDocumentPosition(dialog.querySelector('.o-pt-add__help')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const ids = calls('workers.propose').map((c) => (c.input as { idFileId: string }).idFileId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it('a PDF is not a photo; the shared site phone is told who may add a worker', async () => {

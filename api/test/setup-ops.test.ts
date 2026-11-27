@@ -450,6 +450,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'runs.create': async () => ({ clientEventId: randomUUID(), productId: prod.product, quantity: 1 }),
   'runs.close': async () => ({ runId: await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]) }),
   'runs.set_abnormal': async () => ({ runId: run, abnormal: false }),
+  // W2-E (0680): a fresh run per call (a cancelled run stays cancelled)
+  'runs.cancel': async () => ({ runId: await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]), reason: 'probe' }),
   'steps.record': async () => ({
     clientEventId: randomUUID(),
     runId: run,
@@ -491,6 +493,9 @@ const BODIES: Record<string, () => Promise<object>> = {
     employeeId: prod.e1,
   }),
   'usages.confirm': async () => ({ usageId: await usage() }),
+  // W2-E (0681)
+  'usages.lots': async () => ({ runId: run, itemId: cat.wood }),
+  'usages.add': async () => ({ clientEventId: randomUUID(), runId: run, itemId: cat.wood, unitId: cat.piece, qty: 1, direction: 'returned', employeeId: prod.e1 }),
   'usages.reject': async () => ({ usageId: await usage() }),
   'customers.list': async () => ({}),
   'customers.get': async () => ({ customerId: customer }),
@@ -512,7 +517,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { checkId: r[0]!.id, approve: true };
   },
   'vat.rates': async () => ({}),
-  'vat.save_rate': async () => ({ rateBp: 1400, label: 'TVA 14 %', active: true }),
+  'vat.save_rate': async () => ({ rateBp: 1000, label: 'TVA 10 %', active: true, create: false }), // 0653: 14 % can no longer be saved active in 2026
   'quotes.list': async () => ({}),
   'quotes.get': async () => ({ quoteId: await draftQuote() }),
   'quotes.create': async () => ({ customerId: customer, lines: [LINE] }),
@@ -556,6 +561,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'deliveries.cancel': async () => ({ clientEventId: randomUUID(), deliveryNoteId: await draftDn(), reason: 'probe' }),
   'invoices.list': async () => ({ groupBy: 'status' }),
   'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.missing_mentions': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.create_from_deliveries': async () => ({ clientEventId: randomUUID(), deliveryNoteIds: [await postedDn()] }),
   'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
   'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),

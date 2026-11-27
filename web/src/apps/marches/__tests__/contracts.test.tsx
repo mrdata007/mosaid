@@ -3,7 +3,7 @@
 // contract's words ("Situation n°", "Client", no payment clock), "Créer le marché" on a won tender, "Créer la
 // facture" with the PIN (the same clientEventId after the step-up), the payments list (interest, or "Taux du
 // trimestre manquant"), and no money computed in the page (an answer whose net is not ttc - retenue shows as given).
-import { decomptesCreateInvoice, decomptesGet, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
+import { decomptesCreateInvoice, decomptesGet, decomptesPropose, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -25,6 +25,8 @@ import { MARCHES } from '../app';
 import { CONTRACT_CODES, contractId, contractsServer, decompteId, WON_TENDER_ID, type ContractsOptions, type ContractsServer } from '../contract-fixtures';
 import { attachementButtons, contractButtons, decompteButtons, decompteNoKey, interestCell, parseBp, parseLineQty, parsePerMille, partyKey, paymentState, qtyCum, qtyText, termsChanges, termsDraft } from '../contract-logic';
 import { CCAG_T } from '../contract-fixtures';
+import { ContractGuaranteesPanel } from '../contract-panels';
+import type { Contract } from '../contract-logic';
 import { marchesServer, type MarchesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -85,14 +87,17 @@ describe('rules (pure)', () => {
     expect(contractButtons({ status: 'notifie', termsCheckState: 'none', canManage: true })).toEqual(['requestTermsCheck', 'resilie']);
     expect(contractButtons({ status: 'en_cours', termsCheckState: 'approved', canManage: true })).toEqual(['newDecompte', 'resilie']);
     expect(contractButtons({ status: 'en_cours', termsCheckState: 'none', canManage: false })).toEqual([]);
-    const d = { checkState: 'none' as const, canEdit: true, canPost: true, clientKind: 'public' as const };
-    expect(decompteButtons({ ...d, status: 'brouillon' })).toEqual(['propose']);
+    // as the real read: canEdit only while brouillon (BTP-001: the later buttons follow canManage)
+    const d = { checkState: 'none' as const, canEdit: false, canManage: true, canPost: true, clientKind: 'public' as const };
+    expect(decompteButtons({ ...d, status: 'brouillon', canEdit: true })).toEqual(['propose']);
     expect(decompteButtons({ ...d, status: 'propose' })).toEqual(['recordApproved']);
     expect(decompteButtons({ ...d, status: 'approuve' })).toEqual(['recordApproved', 'requestCheck']);
     expect(decompteButtons({ ...d, status: 'approuve', checkState: 'approved' })).toEqual(['recordApproved', 'createInvoice']);
     expect(decompteButtons({ ...d, status: 'approuve', checkState: 'approved', canPost: false })).toEqual(['recordApproved']);
     expect(decompteButtons({ ...d, status: 'facture' })).toEqual(['clock']);
     expect(decompteButtons({ ...d, status: 'facture', clientKind: 'private' })).toEqual([]);
+    // without contracts.manage nothing after "Proposer"
+    expect(decompteButtons({ ...d, status: 'propose', canManage: false })).toEqual([]);
     expect(attachementButtons({ status: 'brouillon', canEdit: true }, true)).toEqual(['file']);
     expect(attachementButtons({ status: 'remis', canEdit: false }, true)).toEqual(['accept']);
     expect(attachementButtons({ status: 'remis', canEdit: false }, false)).toEqual([]);
@@ -119,6 +124,45 @@ describe('rules (pure)', () => {
     expect(d.penaltyPerDay).toBe('1');
     expect(termsChanges(d, CCAG_T)).toEqual({});
     expect(termsChanges({ ...d, retenueCapBp: '6', penaltyPerDay: '' }, CCAG_T)).toEqual({ retenueCapBp: 600, penaltyPerDayMillionths: null });
+  });
+});
+
+describe("BTP-014 the contract's Cautions tab", () => {
+  const definitive = (mp: MarchesServer) =>
+    mp.guarantees.push({ id: '00000000-0000-4000-8000-0000000b7014', tenderId: null, contractId: contractId(1), contractNumber: 'M-001', contractTenderId: null, lotId: null, kind: 'definitive', form: 'caution_bancaire', bank: 'Banque Contrat', reference: 'CD-001', amountCentimes: 1_044_000, amountReason: null, issuedOn: null, expectedReleaseOn: null, releaseAskedOn: null, releasedOn: null, calledOn: null, status: 'a_constituer', createdAt: '2026-11-19T09:00:00.000Z', documentId: null, callNote: null, rev: 1, checkRev: null, checkWaiting: false });
+
+  it("lists the contract's own guarantees (by contractId), count and rows agree", async () => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    definitive(mp);
+    const { user, calls } = renderAt(`/a/marches/contrats/${contractId(1)}`, { mp });
+    await user.click(await screen.findByRole('tab', { name: 'Cautions' }, { timeout: 15_000 }));
+    const table = await screen.findByRole('table', { name: 'Cautions' });
+    expect(within(table).getByText('Banque Contrat')).toBeInTheDocument();
+    expect(screen.getByText('1 caution pour ce marché.')).toBeInTheDocument();
+    expect(calls('guarantees.list').at(-1)!.input).toMatchObject({ contractId: contractId(1), tenderId: null });
+  });
+
+  it('without tenders.view: nothing asked, a plain line instead of a 403 panel', async () => {
+    // the Marchés app shell itself needs tenders.view today, so the tab is drawn on its own with contracts.view only
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp, { codes: CONTRACT_CODES.owner });
+    const get = cs.entries.find((e) => e.op.name === 'contracts.get')!;
+    const rec = (get.answer({ contractId: contractId(1) }).body as { data: Contract }).data;
+    const transport = fixtureTransport([fixture(mePermissions, [...CONTRACT_CODES.contractsOnly]), ...companyServer(), ...mp.entries, ...cs.entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter([{ path: '/', element: <ContractGuaranteesPanel rec={rec} /> }], { initialEntries: ['/'] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider apps={APPS} views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    expect(await screen.findByText(/Le détail des cautions demande le droit de voir les appels d'offres/)).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'guarantees.list')).toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/caution pour ce marché/)).toBeNull();
   });
 });
 
@@ -287,6 +331,19 @@ describe('M-MP-31 décompte', () => {
     expect(within(lines).queryByText("Maître d'ouvrage")).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Saisir les chiffres approuvés' }));
     expect(await screen.findByRole('dialog', { name: 'Chiffres approuvés par le Client' })).toBeInTheDocument();
+  });
+
+  it('Proposer refused with vat_rate_retired (review of PR #61, S2): the décompte says what to do (Conditions / support)', async () => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp);
+    const d2 = cs.decomptes.find((d) => d.id === decompteId(504))!;
+    d2.status = 'brouillon';
+    const { user } = renderAt(`/a/marches/decomptes/${d2.id}`, { mp, cs, first: [failure(decomptesPropose, 400, 'vat_rate_retired')] });
+    await screen.findByLabelText('Notre quantité cumulée — Béton', undefined, { timeout: 15_000 });
+    await user.click(await screen.findByRole('button', { name: 'Proposer' }, { timeout: 15_000 }));
+    const ask = await screen.findByRole('dialog', { name: 'Proposer ce décompte ?' });
+    await user.click(within(ask).getAllByRole('button').find((b) => /Proposer|Confirmer/.test(b.textContent ?? ''))!);
+    expect(await screen.findByText(/changez-le dans l'onglet Conditions.*contactez le support Mosaid/)).toBeInTheDocument();
   });
 
   it('a brouillon: our quantities saved with decomptes.save (ours only); a lower cumulative is refused', async () => {

@@ -173,6 +173,8 @@ export const DB_CODES = [
   'invalid_quantity',
   'invalid_rate',
   'vat_rate_retired',
+  // 0653: Taxes "Nouveau" on a rate already in the company's list (nothing renamed)
+  'vat_rate_exists',
   'invalid_transition',
   'last_owner',
   'mentions_unverified',
@@ -216,7 +218,11 @@ export const DB_CODES = [
   'role_inactive',
   'role_name_taken',
   'run_closed',
+  // W2-E 0680: cancel a run that still has a confirmed material line (reverse it first, 409)
+  'run_has_usage',
   'run_not_closable',
+  // W2-E 0682: closing into an existing lot number with another expiry date (409)
+  'batch_expiry_conflict',
   // 0103: checks.decide with expectedRev when the subject changed since the Checker's page read it (409)
   'stale',
   // 0104: site_stock.cancel_direct_receipt when the site store moved on that item after the receipt (409)
@@ -227,6 +233,8 @@ export const DB_CODES = [
   'too_many',
   // 0130-0133: a contract term is empty (request a terms check, create / propose a décompte, invoice) (409)
   'terms_incomplete',
+  // 0663: a non-zero price revision on a décompte of a contract with no "TVA de la révision" (409)
+  'revision_rate_missing',
   // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
   'not_ready',
   'totals_mismatch',

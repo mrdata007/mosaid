@@ -28,7 +28,15 @@ export interface InvoicingCo {
   as: (role: Role) => UserCtx;
 }
 
-export async function seedInvoicing(t: TestDb, name: string, opts: { live?: boolean } = {}): Promise<InvoicingCo> {
+/**
+ * 0653: a new company gets 7 % / 14 % INACTIVE. A test about 2025 documents (or 2025 history) stands for a company
+ * made before 0653, whose 7 % / 14 % are still active: `oldRates: true` switches them on (admin, test only).
+ */
+export async function activateOldRates(t: TestDb, companyId: string): Promise<void> {
+  await t.asAdmin((q) => q('UPDATE vat_rates SET active = true WHERE company_id = $1 AND rate_bp IN (700, 1400)', [companyId]));
+}
+
+export async function seedInvoicing(t: TestDb, name: string, opts: { live?: boolean; oldRates?: boolean } = {}): Promise<InvoicingCo> {
   const co = await seedCompany(t, name);
   const cat = await seedCatalog(t, co.companyId);
   const prod = await seedProduction(t, co.companyId);
@@ -45,6 +53,7 @@ export async function seedInvoicing(t: TestDb, name: string, opts: { live?: bool
     await q(`UPDATE customers SET address = '2 rue Client', payment_terms_days = 30 WHERE id = $1`, [p.customer]);
     if (opts.live ?? true) await q('UPDATE companies SET invoicing_live = true WHERE id = $1', [co.companyId]);
   });
+  if (opts.oldRates) await activateOldRates(t, co.companyId);
   return { co, cat, prod, p, chair, as: (role) => ({ userId: co.userIds[role], companyId: co.companyId }) };
 }
 

@@ -12,6 +12,7 @@ export const NOTHING_WRITTEN: readonly string[] = [
   'code_taken',
   'invalid_date',
   'invalid_rate',
+  'vat_rate_retired',
   'invalid_amount',
   'not_found',
   'forbidden',
@@ -20,6 +21,8 @@ export const NOTHING_WRITTEN: readonly string[] = [
   'already_decided',
   // MP3 (0130-0133): refused before any write
   'terms_incomplete',
+  // 0663: a price revision without the contract's revision VAT, refused before any write
+  'revision_rate_missing',
   'cumulative_decrease',
   'totals_mismatch',
   'negative_instalment',
@@ -104,6 +107,7 @@ export const TENDER_CODES = [
   'document_linked',
   'invalid_date',
   'invalid_rate',
+  'vat_rate_retired',
   'invalid_amount',
   'invalid_event',
   'no_estimate',
@@ -111,6 +115,7 @@ export const TENDER_CODES = [
   'too_large',
   'closed_stage',
   'terms_incomplete',
+  'revision_rate_missing',
   'cumulative_decrease',
   'totals_mismatch',
   'negative_instalment',
