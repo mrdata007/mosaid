@@ -1,6 +1,6 @@
 // Behaviour + basic accessibility checks for the landing page.
 // Usage:
-//   node landing/tools/check.mjs                     (starts local server, checks index.html, ar.html, tarifs.html, ar-tarifs.html)
+//   node landing/tools/check.mjs                     (starts local server, checks the home, price and topic pages)
 //   node landing/tools/check.mjs <url> [outDir] [fr|ar]
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -115,6 +115,8 @@ async function checkPage(b, url, out, lang) {
     ok('billing toggle switches to annual', await p.evaluate(() => document.getElementById('bill-y').checked));
   }
 
+  // The English overview has no request dialog: its buttons open demo.html.
+  if ((await p.locator('#demo').count()) > 0) {
   await p.click('a.nav__cta, .nav__cta a'); await p.waitForTimeout(300);
   ok('demo dialog opens', await p.isVisible('#demo'));
   await p.fill('#demo input[name=nom]', 'Test'); await p.fill('#demo input[name=entreprise]', 'Exemple SARL');
@@ -127,6 +129,7 @@ async function checkPage(b, url, out, lang) {
   ok('demo form collects its fields', mailUrl.includes('Exemple SARL'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   ok('dialog closes with Escape', !(await p.isVisible('#demo')));
+  }
 
   // a11y basics
   const a = await p.evaluate(() => {
@@ -169,8 +172,7 @@ async function checkPage(b, url, out, lang) {
     await p.click('#mpanel a[href="#assistant"]'); await p.waitForTimeout(800);
     ok('phone: menu closes after a link', !(await p.isVisible('#mpanel summary >> nth=0')));
   } else {
-    const langLink = lang === 'fr' ? '#mpanel a[href="ar-tarifs.html"]' : '#mpanel a[href="tarifs.html"]';
-    ok('phone: language switch link present', (await p.locator(langLink).count()) === 1);
+    ok('phone: language switch link present', (await p.locator(`#mpanel a[lang="${lang === 'ar' ? 'fr' : 'ar'}"]`).count()) === 1);
     await p.click('.nav__burger'); await p.waitForTimeout(400);
     ok('phone: menu closes on toggle', !(await p.isVisible('#mpanel summary >> nth=0')));
   }
@@ -201,6 +203,13 @@ try {
       { path: '/ar.html', lang: 'ar' },
       { path: '/tarifs.html', lang: 'fr' },
       { path: '/ar-tarifs.html', lang: 'ar' },
+      ...['logiciel-erp-maroc', 'logiciel-marches-publics-maroc', 'guide-marches-publics-maroc', 'comptabilite-facturation-maroc', 'logiciel-gestion-stock-achats',
+        'logiciel-gestion-commerciale-negoce', 'logiciel-btp-suivi-chantier', 'logiciel-gestion-production-atelier', 'ia-pour-les-entreprises'].map((n) => ({ path: `/${n}.html`, lang: 'fr' })),
+      ...['ar-erp', 'ar-mouhasaba-fawtara', 'ar-safaqat-oumoumia'].map((n) => ({ path: `/${n}.html`, lang: 'ar' })),
+      { path: '/erp-software-morocco.html', lang: 'en' },
+      { path: '/articles/index.html', lang: 'fr' },
+      { path: '/articles/ar.html', lang: 'ar' },
+      ...['repondre-appel-offres-maroc', 'mentions-facture-maroc'].flatMap((n) => [{ path: `/articles/${n}.html`, lang: 'fr' }, { path: `/articles/ar-${n}.html`, lang: 'ar' }]),
     ];
     for (const t of targets) {
       totalFailed += await checkPage(b, `${srv.baseUrl}${t.path}`, null, t.lang);
