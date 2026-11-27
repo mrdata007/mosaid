@@ -16,7 +16,7 @@ export const NOTICES_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok),
           base AS (
             SELECT n.id, n.procedure, n.nature, n.reference, n.object, n.buyer_name, n.buyer_display_name, n.place, n.estimate_centimes, n.caution_centimes,
-                   n.qualification_text, n.submission_deadline, n.site_visit_at, n.opening_at, n.official_url, n.read_at, n.parse_status,
+                   n.qualification_text, n.submission_deadline, n.site_visit_at, n.opening_at, n.official_url, n.read_at, n.reread_at, n.parse_status,
                    n.missing_fields, ch.days_left, ch.chip,
                    (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id) AS followed_id
               FROM public.tender_notices n
@@ -73,7 +73,7 @@ export const NOTICES_ENTRIES = [
                            'submissionDeadline', r.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(r.submission_deadline),
                            'daysLeft', r.days_left, 'deadlineChip', r.chip,
                            'siteVisitLocal', app.casablanca_local(r.site_visit_at), 'openingLocal', app.casablanca_local(r.opening_at),
-                           'portalUrl', r.official_url, 'readAt', r.read_at, 'readAtLocal', app.casablanca_local(r.read_at),
+                           'portalUrl', r.official_url, 'readAt', r.read_at, 'readAtLocal', app.casablanca_local(r.read_at), 'rereadAtLocal', app.casablanca_local(r.reread_at),
                            'parseStatus', r.parse_status, 'missingFields', to_json(r.missing_fields), 'followedTenderId', r.followed_id)
                            ORDER BY r.rn)
                     FROM page r) AS list,
@@ -108,7 +108,7 @@ export const NOTICES_ENTRIES = [
                    'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                    'daysLeft', ch.days_left, 'deadlineChip', ch.chip,
                    'siteVisitLocal', app.casablanca_local(n.site_visit_at), 'openingLocal', app.casablanca_local(n.opening_at),
-                   'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at),
+                   'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at), 'rereadAtLocal', app.casablanca_local(n.reread_at),
                    'parseStatus', n.parse_status, 'missingFields', to_json(n.missing_fields),
                    'followedTenderId', (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id),
                    'publishedLocal', app.casablanca_local(n.published_at), 'noticeType', n.notice_type,

@@ -4,7 +4,7 @@
 // / estimate range (tests only: the screen never filters). tenders.create_from_notice replays a clientEventId, refuses
 // as 0135 does (notice_unreadable, deadline_passed, invalid_event without a nature) and adds the tender to the Marchés
 // fixture server (created = false once followed). Answers go through the op's output schema (callOp).
-import { tenderNoticesGet, tenderNoticesList, tenderNoticesStatus, tendersCreateFromNotice, type OpInput, type OpOutput } from '@erp/contract';
+import { noticeAiGet, noticeAiReport, tenderNoticesGet, tenderNoticesList, tenderNoticesStatus, tendersCreateFromNotice, type OpInput, type OpOutput } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { tenderId, type MarchesServer } from './fixtures';
 import { buyerText } from './logic';
@@ -20,7 +20,25 @@ export interface NoticesOptions {
   status?: Partial<Status>;
   /** The Marchés fixture server the followed tenders go into. */
   mp?: MarchesServer;
+  /**
+   * Tender agent V1: what notice_ai.get answers. Absent = the company's switch is off (reading null, nothing drawn);
+   * 'read' = a reading with a trade, a lot trade and a requirement; or a given reading.
+   */
+  ai?: 'read' | NonNullable<OpOutput<typeof noticeAiGet>['reading']>;
 }
+
+/** A sample AI reading (invented): a trade of the notice, a trade of lot 2, a requirement in Arabic. */
+export const SAMPLE_AI_READING: NonNullable<OpOutput<typeof noticeAiGet>['reading']> = {
+  status: 'lu',
+  readAtLocal: '2026-11-18T05:10',
+  rereadAtLocal: null,
+  items: [
+    { key: 'trade:voirie:-', kind: 'trade', code: 'voirie', lotNo: null, field: 'object', span: 'Travaux de voirie et de chaussée' },
+    { key: 'trade:electricite:2', kind: 'trade', code: 'electricite', lotNo: 2, field: 'object', span: 'électricité et éclairage public' },
+    { key: 'req:visite_obligatoire:-', kind: 'req', code: 'visite_obligatoire', lotNo: null, field: 'agrements', span: 'زيارة إجبارية للموقع' },
+  ],
+  myReports: [],
+};
 
 function notice(k: number, o: Partial<Notice>): Notice {
   return {
@@ -43,6 +61,7 @@ function notice(k: number, o: Partial<Notice>): Notice {
     portalUrl: `${PORTAL}${910000 + k}`,
     readAt: '2026-11-18T02:14:00.000Z',
     readAtLocal: '2026-11-18T03:14',
+    rereadAtLocal: null,
     parseStatus: 'ok',
     missingFields: [],
     followedTenderId: null,
@@ -197,7 +216,17 @@ export function noticesServer(opts: NoticesOptions = {}) {
     return rows;
   }
 
+  let aiReading = opts.ai === undefined ? null : opts.ai === 'read' ? structuredClone(SAMPLE_AI_READING) : structuredClone(opts.ai);
   const entries: FixtureEntry[] = [
+    entry(noticeAiGet, () => viewer(() => ok({ reading: aiReading }))),
+    entry(noticeAiReport, (q: OpInput<typeof noticeAiReport>) =>
+      viewer(() => {
+        if (aiReading === null) return fail(404, 'not_found');
+        if (!aiReading.items.some((i) => i.key === q.itemKey)) return fail(400, 'invalid_event');
+        aiReading = { ...aiReading, myReports: [...aiReading.myReports.filter((r) => r.key !== q.itemKey), { key: q.itemKey, reason: q.reason }] };
+        return ok({ ok: true });
+      }),
+    ),
     entry(tenderNoticesStatus, () => viewer(() => ok(status))),
     entry(tenderNoticesGet, (q: OpInput<typeof tenderNoticesGet>) =>
       viewer(() => {

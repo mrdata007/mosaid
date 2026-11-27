@@ -40,14 +40,14 @@ const MANAGE = { permission: 'tenders.manage' } as const;
 export const RECO_ENTRIES = [
   registerOp(marchesRecoProfileGet, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok)
-          SELECT app.reco_profile() AS v FROM g`,
+          SELECT app.reco_profile() || jsonb_build_object('trades', app.reco_profile_trades()) AS v FROM g`,
     params: () => [],
     guard: VIEW,
     map: (rows) => rows[0]!.v as never,
   }),
 
   registerOp(marchesRecoProfileSave, {
-    sql: `SELECT app.reco_profile_save($1::jsonb, $2) AS rev`,
+    sql: `SELECT app.marches_reco_profile_save($1::jsonb, $2) AS rev`,
     params: (i) => [
       JSON.stringify({
         natures: i.natures,
@@ -58,6 +58,7 @@ export const RECO_ENTRIES = [
         max_same_week: i.maxSameWeek,
         weights: i.weights,
         terms: i.terms.map((x) => ({ kind: x.kind, label: x.label, words: x.words, region_code: x.regionCode })),
+        ...(i.trades !== undefined ? { trades: i.trades } : {}),
       }),
       i.expectedRev,
     ],
@@ -65,11 +66,11 @@ export const RECO_ENTRIES = [
     map: (rows) => ({ rev: Number(rows[0]?.rev) }),
   }),
 
-  // $1 scope, $2 sort, $3 natures, $4 newOnly, $5 dueWeek, $6 alertId, $7 limit, $8 offset. total: the filtered
+  // $1 scope, $2 sort, $3 natures, $4 newOnly, $5 dueWeek, $6 alertId, $7 aiOnly, $8 limit, $9 offset. total: the filtered
   // scope's count (0 when the page is past the end).
   registerOp(marchesRecoList, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok),
-          r AS MATERIALIZED (SELECT x.* FROM app.tender_recommendations($1, $2, $3::text[], $4, $5, $6, $7, $8) x WHERE EXISTS (SELECT 1 FROM g))
+          r AS MATERIALIZED (SELECT x.* FROM app.tender_recommendations($1, $2, $3::text[], $4, $5, $6, $7, $8, $9) x WHERE EXISTS (SELECT 1 FROM g))
           SELECT EXISTS (SELECT 1 FROM public.tender_reco_profiles p WHERE p.company_id = app.current_company_id()) AS has_profile,
                  (SELECT coalesce(max(r.total), 0)::int FROM r) AS total,
                  (SELECT json_agg(json_build_object(
@@ -79,19 +80,20 @@ export const RECO_ENTRIES = [
                            'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                            'daysLeft', ch.days_left, 'deadlineChip', ch.chip,
                            'siteVisitLocal', app.casablanca_local(n.site_visit_at), 'openingLocal', app.casablanca_local(n.opening_at),
-                           'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at),
+                           'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at), 'rereadAtLocal', app.casablanca_local(n.reread_at),
                            'parseStatus', n.parse_status, 'missingFields', to_json(n.missing_fields),
                            'followedTenderId', (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id),
                            'reco', json_build_object('status', r.status, 'tier', r.tier, 'score', r.score, 'confidence', r.confidence,
                                                      'knownPct', r.known_pct, 'mark', r.mark, 'topReasons', r.top_reasons,
                                                      'setAside', r.set_aside, 'matchCount', r.match_count,
                                                      'criteriaCount', r.criteria_count, 'isNew', r.is_new,
-                                                     'matchedWords', r.matched_words))
+                                                     'matchedWords', r.matched_words)::jsonb
+                                   || CASE WHEN r.ai_read IS NOT NULL THEN jsonb_build_object('aiRead', r.ai_read) ELSE '{}'::jsonb END)
                            ORDER BY r.rn)
                     FROM r
                     JOIN public.tender_notices n ON n.id = r.notice_id
                     CROSS JOIN LATERAL app.deadline_chip(n.submission_deadline, n.submission_deadline IS NULL OR n.submission_deadline > now()) ch) AS list`,
-    params: (i) => [i.scope, i.sort, i.natures, i.newOnly, i.dueWeek, i.alertId, i.limit, i.offset],
+    params: (i) => [i.scope, i.sort, i.natures, i.newOnly, i.dueWeek, i.alertId, i.aiOnly, i.limit, i.offset],
     guard: VIEW,
     map: (rows) => ({
       rows: (Array.isArray(rows[0]?.list) ? rows[0]!.list : []) as never,
@@ -109,7 +111,7 @@ export const RECO_ENTRIES = [
                    'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                    'daysLeft', ch.days_left, 'deadlineChip', ch.chip,
                    'siteVisitLocal', app.casablanca_local(n.site_visit_at), 'openingLocal', app.casablanca_local(n.opening_at),
-                   'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at),
+                   'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at), 'rereadAtLocal', app.casablanca_local(n.reread_at),
                    'parseStatus', n.parse_status, 'missingFields', to_json(n.missing_fields),
                    'followedTenderId', (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id)) AS notice,
                  app.tender_recommendation(n.id) AS reco,
@@ -179,14 +181,15 @@ export const RECO_ENTRIES = [
                            'submissionDeadline', n.submission_deadline, 'submissionDeadlineLocal', app.casablanca_local(n.submission_deadline),
                            'daysLeft', ch.days_left, 'deadlineChip', ch.chip,
                            'siteVisitLocal', app.casablanca_local(n.site_visit_at), 'openingLocal', app.casablanca_local(n.opening_at),
-                           'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at),
+                           'portalUrl', n.official_url, 'readAt', n.read_at, 'readAtLocal', app.casablanca_local(n.read_at), 'rereadAtLocal', app.casablanca_local(n.reread_at),
                            'parseStatus', n.parse_status, 'missingFields', to_json(n.missing_fields),
                            'followedTenderId', (SELECT t.id FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.notice_id = n.id),
                            'reco', json_build_object('status', r.status, 'tier', r.tier, 'score', r.score, 'confidence', r.confidence,
                                                      'knownPct', r.known_pct, 'mark', r.mark, 'topReasons', r.top_reasons,
                                                      'setAside', r.set_aside, 'matchCount', r.match_count,
                                                      'criteriaCount', r.criteria_count, 'isNew', r.is_new,
-                                                     'matchedWords', r.matched_words),
+                                                     'matchedWords', r.matched_words)::jsonb
+                                   || CASE WHEN r.ai_read IS NOT NULL THEN jsonb_build_object('aiRead', r.ai_read) ELSE '{}'::jsonb END,
                            'sharedWords', to_json(r.shared_words))
                            ORDER BY r.rn)
                     FROM r

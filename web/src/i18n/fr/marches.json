@@ -1228,7 +1228,9 @@
       "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
       "deadline_passed": "La date limite de cet avis est passée : il ne peut plus être suivi."
     },
-    "recoTab": "Recommandation"
+    "recoTab": "Recommandation",
+    "reread": "Relu sur le portail le {{at}}",
+    "checkPortal": "Vérifiez la date sur le portail avant de déposer."
   },
   "ai": {
     "read": "Lire le dossier (IA)",
@@ -1715,7 +1717,8 @@
         "aucun": "aucun mot de votre métier",
         "seul_mot": "un seul mot métier",
         "contexte": "mot de contexte",
-        "incertain": "métier à confirmer"
+        "incertain": "métier à confirmer",
+        "ia": "métier lu par l'IA, à vérifier"
       },
       "qualification_secteur_et_code": "Secteur {{sector}} et qualification {{qualification}} trouvés dans l’avis.",
       "qualification_secteur": "Secteur {{sector}} trouvé dans l’avis, pas la qualification.",
@@ -1742,7 +1745,8 @@
       "retours_hidden_one": "Vous avez masqué un avis similaire ({{count}})",
       "retours_hidden_other": "Vous avez masqué des avis similaires ({{count}})",
       "retours_example": "par exemple « {{example}} »",
-      "retours_reasons": "raison : {{reasons}}"
+      "retours_reasons": "raison : {{reasons}}",
+      "mots_ia": "Aucun de vos mots, mais l'IA a lu votre métier : {{trades}}. À vérifier."
     },
     "profile": {
       "title": "Profil de recherche",
@@ -1805,7 +1809,9 @@
         "words": "Chaque domaine et chaque zone a besoin d’au moins un mot.",
         "duplicate": "Deux domaines ou deux zones portent le même nom.",
         "tooMany": "Trop de mots dans une liste (40 au plus)."
-      }
+      },
+      "trades": "Vos métiers",
+      "tradesHelp": "Touchez vos métiers. L'IA s'en sert pour trouver les avis écrits autrement."
     },
     "sort": {
       "label": "Trier par",
@@ -1817,7 +1823,8 @@
       "label": "Filtres",
       "nouveaux": "Nouveaux",
       "semaine": "Cette semaine",
-      "semaineTitle": "Date limite dans 7 jours ou moins"
+      "semaineTitle": "Date limite dans 7 jours ou moins",
+      "ia": "Lu par l'IA"
     },
     "match": {
       "tres_bon": "Très bon match",
@@ -1906,7 +1913,10 @@
       },
       "badge_one": "{{count}} nouvel avis dans vos alertes",
       "badge_other": "{{count}} nouveaux avis dans vos alertes"
-    }
+    },
+    "iaChip": "IA",
+    "iaChipTitle": "Métier lu par l'IA — à vérifier",
+    "aiReadAt": "Lu par l'IA le {{at}}"
   },
   "analyse": {
     "tabs": {
@@ -2130,5 +2140,56 @@
     "loading": "Lecture du client et du projet…",
     "customerUnknown": "Client non repris : sa fiche n'a pas pu être lue. Choisissez-le sur le formulaire.",
     "projectUnknown": "Projet non repris : sa fiche n'a pas pu être lue. Le devis sera sans projet."
+  },
+  "noticeAi": {
+    "title": "Ce que l'IA a lu",
+    "pasLu": "Pas encore lu par l'IA.",
+    "ecarte": "Lecture IA écartée : le texte semblait donner des ordres.",
+    "readAt": "Lu par l'IA le {{at}}. À vérifier sur le dossier.",
+    "tronque": "Avis long : l'IA n'en a lu qu'une partie.",
+    "source": "Texte de l'avis",
+    "tradeItem": "Métier : {{trade}}",
+    "tradeLot": "{{trade}} (lot {{lot}})",
+    "lotItem": "Lot {{lot}} : {{text}}",
+    "report": "Signaler une erreur",
+    "reportTitle": "Pourquoi est-ce faux ?",
+    "reported": "Signalé. Merci.",
+    "cancel": "Annuler",
+    "reportReason": {
+      "mauvais_metier": "Mauvais métier",
+      "exigence_fausse": "Exigence fausse",
+      "mauvais_lot": "Mauvais lot",
+      "autre": "Autre raison"
+    },
+    "req": {
+      "visite_obligatoire": "Visite des lieux obligatoire",
+      "echantillons": "Échantillons à fournir",
+      "agrement_requis": "Agrément demandé",
+      "reunion_obligatoire": "Réunion obligatoire",
+      "marque_imposee": "Marque imposée"
+    },
+    "trade": {
+      "gros_oeuvre": "Gros œuvre et bâtiment",
+      "voirie": "Routes et voirie",
+      "eau_assainissement": "Eau et assainissement",
+      "electricite": "Électricité et éclairage",
+      "plomberie": "Plomberie et sanitaire",
+      "menuiserie": "Menuiserie bois, alu et métal",
+      "peinture_revetements": "Peinture et revêtements",
+      "etancheite": "Étanchéité et isolation",
+      "climatisation": "Climatisation et chauffage",
+      "espaces_verts": "Espaces verts",
+      "terrassement": "Terrassement",
+      "charpente_metallique": "Charpente métallique",
+      "nettoyage": "Nettoyage",
+      "gardiennage": "Gardiennage et surveillance",
+      "fournitures_bureau": "Fournitures de bureau",
+      "informatique": "Informatique",
+      "mobilier": "Mobilier",
+      "transport_engins": "Transport et location d'engins",
+      "etudes_controle": "Études et contrôle",
+      "restauration": "Restauration et alimentation"
+    },
+    "error": "La lecture de l'IA n'a pas pu être chargée."
   }
 }

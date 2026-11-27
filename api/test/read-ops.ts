@@ -248,6 +248,7 @@ export const READ_OPS = new Set([
   'marches_reco.profile_get',
   'marches_reco.list',
   'marches_reco.get',
+  'notice_ai.get',
   'marches_reco.paper_alerts',
   'marches_reco.capacity',
   'marches_reco.digest',
