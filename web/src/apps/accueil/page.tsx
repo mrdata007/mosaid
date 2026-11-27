@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
+import { CostBasisNotice } from './CostBasisNotice';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { FinanceWeekTile } from './FinanceWeekTile';
 import { showStubs } from '../../views/replica';
@@ -444,6 +445,7 @@ export function AccueilPage() {
           <div className="design-workspace">
             <div className="design-work-main">
               {guide}
+              <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
               <ErrorBoundary fallback={() => null}>
                 <FinanceWeekTile />
               </ErrorBoundary>

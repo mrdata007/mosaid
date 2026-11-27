@@ -1,7 +1,7 @@
 // Plan 2b Task 5: VAT-inclusive amounts (0016). Hand-computed numbers from the plan.
 //
 // Amounts are typed TTC (VAT inside); the VAT part is stored beside them as an amount, never a rate.
-// companies.cost_basis: 'ttc' (default) -> movement value = TTC total; 'ht' -> total - VAT.
+// companies.cost_basis: 'ttc' (the seeded companies; the default before 0727) -> movement value = TTC total; 'ht' -> total - VAT.
 //
 // Basis ttc: receipt WOOD 10 for 120000, VAT 20000 -> value 120000, CMUP 12000, last price 12000;
 //   issue 4 -> -48000, VAT 0.
@@ -83,7 +83,7 @@ async function setBasis(c: UserCtx, b: string): Promise<unknown> {
 }
 
 describe('company cost basis', () => {
-  it("a new company is 'ttc'; a worker can read it; office cannot change it (forbidden_role)", async () => {
+  it("a seeded (pre-0727) company is 'ttc'; a worker can read it; office cannot change it (forbidden_role)", async () => {
     expect(await basis(ctx(T, 'worker'))).toBe('ttc');
     expect(await basis(ctx(T, 'owner'))).toBe('ttc');
     await expect(setBasis(ctx(T, 'office'), 'ht')).rejects.toThrow('forbidden_role');

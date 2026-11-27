@@ -6,6 +6,7 @@ import {
   companySetInvoicingLive,
   companySetConstructionPack,
   companySetLockConfirmedOrders,
+  companySetCostBasis,
   meCompany,
   mePermissions,
   planStatus,
@@ -14,7 +15,21 @@ import {
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { registerOp } from '../op-registry.js';
-import { jsonOf, ok } from '../rows.js';
+import { idOf, jsonOf, ok } from '../rows.js';
+
+/** app.company_cost_basis_status() -> me.company's costBasis + costBasisStatus (an odd answer -> 500 by the contract). */
+function costBasisOf(v: unknown) {
+  const j = (v ?? {}) as { costBasis?: unknown; locked?: unknown; vatOnSales?: unknown; ledgerLive?: unknown; vatProrataBp?: unknown };
+  return {
+    costBasis: j.costBasis as 'ht' | 'ttc',
+    costBasisStatus: {
+      locked: j.locked === true,
+      vatOnSales: j.vatOnSales === true,
+      ledgerLive: j.ledgerLive === true,
+      vatProrataBp: Number(j.vatProrataBp ?? 10000),
+    },
+  };
+}
 
 export const CORE_ENTRIES = [
   registerOp(mePermissions, {
@@ -31,7 +46,7 @@ export const CORE_ENTRIES = [
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
                  c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
-                 app.company_invoicing_status() AS invoicing_status
+                 app.company_invoicing_status() AS invoicing_status, app.company_cost_basis_status() AS cost_basis_status
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
     params: () => [],
@@ -49,6 +64,8 @@ export const CORE_ENTRIES = [
         isOwner: r.is_owner === true,
         constructionPack: r.construction_pack === true,
         invoicingStatus: r.invoicing_status as never,
+        // 0727: one jsonb from app.company_cost_basis_status() (any member)
+        ...costBasisOf(r.cost_basis_status),
       };
     },
   }),
@@ -79,6 +96,14 @@ export const CORE_ENTRIES = [
     params: (i) => [i.format],
     guard: 'owner',
     map: ok,
+  }),
+  // 0727: the owner's answer to "Votre société récupère-t-elle la TVA sur ses achats ?" (owner only in the
+  // database, fresh PIN in the contract, replay-safe); basis_locked once a stock movement exists.
+  registerOp(companySetCostBasis, {
+    sql: `SELECT app.set_company_cost_basis_once($1::uuid, $2::app.cost_basis)::text AS id`,
+    params: (i) => [i.clientEventId, i.basis],
+    guard: 'owner',
+    map: idOf,
   }),
   // 0106: the legal details (P-21). company.edit; the shapes are checked again in the database.
   registerOp(companyLegalGet, {

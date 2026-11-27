@@ -1,7 +1,7 @@
 // W3 Configuration: the owner switches (Facturation en service, the invoice number format: owner only, PIN ops,
 // format first, its refusals in plain words), everybody else sees them disabled; VAT rates read only; Taxes list
 // (company.edit: Nouveau / Modifier with vat.save_rate behind the PIN; read only without it).
-import { companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, mePermissions, vatRates, vatSaveRate, type OpOutput } from '@erp/contract';
+import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, mePermissions, vatRates, vatSaveRate, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -34,6 +34,8 @@ function renderAt(
     first?: FixtureEntry[];
     permissions?: string[];
     rates?: DemoVatRate[];
+    costBasis?: 'ht' | 'ttc';
+    costBasisStatus?: Partial<OpOutput<typeof meCompany>['costBasisStatus']>;
   } = {},
 ) {
   const taxes = taxesServer({ rates: opts.rates });
@@ -41,7 +43,13 @@ function renderAt(
     [
       ...(opts.first ?? []),
       fixture(mePermissions, opts.permissions ?? ['sales.view', 'company.edit']),
-      ...companyServer({ isOwner: opts.isOwner ?? true, invoicingLive: opts.live ?? false, invoicingStatus: opts.invoicingStatus }),
+      ...companyServer({
+        isOwner: opts.isOwner ?? true,
+        invoicingLive: opts.live ?? false,
+        invoicingStatus: opts.invoicingStatus,
+        costBasis: opts.costBasis,
+        costBasisStatus: opts.costBasisStatus,
+      }),
       ...salesServer().entries.filter((e) => e.op.name !== vatRates.name),
       ...taxes.entries,
     ],
@@ -111,7 +119,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     expect(await screen.findByRole('checkbox', { name: 'Facturation en service' })).toBeDisabled();
     expect(screen.queryByRole('textbox', { name: 'Format du numéro de facture' })).toBeNull();
     expect(screen.getByText('{kind_prefix}-{year}-{number:0000}')).toBeInTheDocument();
-    expect(screen.getAllByText('Seul le propriétaire peut changer ce réglage.')).toHaveLength(2);
+    expect(screen.getAllByText('Seul le propriétaire peut changer ce réglage.')).toHaveLength(3);
   });
 
   it('BUG-018: blocked while company_legal check is waiting — checkbox stays off & disabled, explains why and links to the Vérification card', async () => {
@@ -160,6 +168,86 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/une mention obligatoire de la société n'est pas encore vérifiée/)).toBeInTheDocument();
     expect(box).not.toBeChecked();
+  });
+});
+
+// 0727 (GA-01 phase 1): "TVA sur les achats", the owner's answer (company.set_cost_basis, PIN), in its four states.
+describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
+  const QUESTION = 'Votre société récupère-t-elle la TVA sur ses achats ?';
+  const YES = 'Oui : stock et coûts hors taxe';
+  const NO = 'Non : stock et coûts TTC';
+
+  it('unlocked, owner: two choices with the current one ticked; Non is sent alone with a client event id, then reads back', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres');
+    const group = await screen.findByRole('radiogroup', { name: QUESTION });
+    expect(within(group).getByRole('radio', { name: YES })).toBeChecked();
+    expect(screen.getByText(/Modifiable jusqu'au premier mouvement de stock/)).toBeInTheDocument();
+    await user.click(within(group).getByRole('radio', { name: NO }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(companySetCostBasis.name)).toHaveLength(1));
+    const sent = calls(companySetCostBasis.name)[0]!.input as { clientEventId: string; basis: string };
+    expect(sent.basis).toBe('ttc');
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls(companySetInvoiceNumberFormat.name)).toHaveLength(0);
+    expect(calls('company.set_invoicing_live')).toHaveLength(0);
+    await waitFor(() => expect(within(screen.getByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO })).toBeChecked());
+  });
+
+  it('the answer and another owner setting in one save: nothing is sent', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres');
+    await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
+    await user.click(screen.getByRole('checkbox', { name: 'Facturation en service' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/enregistrez un réglage à la fois/)).toBeInTheDocument();
+    expect(calls(companySetCostBasis.name)).toHaveLength(0);
+  });
+
+  it('locked on ht: read only, the chosen answer and a line saying a later switch is a separate tool', async () => {
+    renderAt('/a/comptabilite/parametres', { costBasisStatus: { locked: true } });
+    expect(await screen.findByText(YES)).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: QUESTION })).toBeNull();
+    expect(screen.getByText(/Fixé depuis le premier mouvement de stock.*outil séparé/)).toBeInTheDocument();
+    expect(screen.queryByText(/Votre stock est valorisé TTC/)).toBeNull();
+  });
+
+  it('locked on ttc while the company charges VAT: read only Non, and the owner is warned', async () => {
+    renderAt('/a/comptabilite/parametres', { costBasis: 'ttc', costBasisStatus: { locked: true, vatOnSales: true } });
+    expect(await screen.findByText(NO)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByText(/Votre stock est valorisé TTC alors que vous facturez la TVA/)).toBeInTheDocument();
+  });
+
+  it('not the owner: no choice, the current answer and the usual note; no TTC warning for him', async () => {
+    renderAt('/a/comptabilite/parametres', { isOwner: false, costBasis: 'ttc', costBasisStatus: { vatOnSales: true } });
+    expect(await screen.findByText(NO)).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: QUESTION })).toBeNull();
+    expect(screen.queryByText(/Votre stock est valorisé TTC/)).toBeNull();
+  });
+
+  it('a ledger switched on (live or paused), no movement yet: read only with the ledger reason', async () => {
+    renderAt('/a/comptabilite/parametres', { costBasisStatus: { ledgerLive: true } });
+    expect(await screen.findByText(YES)).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: QUESTION })).toBeNull();
+    expect(screen.getByText(/la comptabilité générale a été mise en service/)).toBeInTheDocument();
+  });
+
+  it('ledger_live_basis from the server is said plainly', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres', { first: [failure(companySetCostBasis, 409, 'ledger_live_basis')] });
+    await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/La base ne change plus : la comptabilité générale a été mise en service/)).toBeInTheDocument();
+  });
+
+  it('a deduction prorata below 100 % is said under the question', async () => {
+    renderAt('/a/comptabilite/parametres', { costBasisStatus: { vatProrataBp: 8000 } });
+    expect(await screen.findByText(/Prorata de déduction/)).toBeInTheDocument();
+  });
+
+  it('basis_locked from the server (a movement came first) is said plainly', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres', { first: [failure(companySetCostBasis, 409, 'basis_locked')] });
+    await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/La base ne change plus : la société a déjà un mouvement de stock/)).toBeInTheDocument();
   });
 });
 

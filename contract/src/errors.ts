@@ -95,6 +95,8 @@ export const DB_CODES = [
   'already_reversed',
   'backdated',
   'basis_locked',
+  // 0727: the cost basis cannot change once a ledger was switched on (live or paused): a staff job (409)
+  'ledger_live_basis',
   'batch_required',
   'budget_frozen',
   'check_required',

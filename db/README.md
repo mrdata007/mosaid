@@ -99,6 +99,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 | `delivery_return_create`, `delivery_return_post`, `delivery_return_cancel` | 0168 |
 | `customer_open_item` (`app.add_customer_open_item_once`), `supplier_open_item` (`app.add_supplier_open_item_once`); result = the opening invoice / bill id | 0199 (imports T4) |
 | `quote_create` (`app.create_quote_once`; quotes.create with a clientEventId, used by the connector quote draft) | 0223 |
+| `cost_basis_set` (`app.set_company_cost_basis_once`; result = the company id) | 0727 (GA-01 phase 1, the owner question "Votre société récupère-t-elle la TVA sur ses achats ?") |
 
 ## Fallback / concurrency run: Docker `postgres:16`
 

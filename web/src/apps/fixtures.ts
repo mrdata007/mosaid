@@ -1,6 +1,6 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import { companySetConstructionPack, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, financeAgentStatus, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
+import { companySetConstructionPack, companySetCostBasis, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, financeAgentStatus, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../api/transport';
 
 export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
@@ -42,9 +42,13 @@ export function companyServer(
     constructionPack?: boolean;
     permissions?: string[];
     recoveryEmail?: string | null;
+    /** 0727: 'ht' unless said (the default of a new company). */
+    costBasis?: 'ht' | 'ttc';
+    costBasisStatus?: Partial<OpOutput<typeof meCompany>['costBasisStatus']>;
   } = {},
 ): FixtureEntry[] {
   const state = {
+    costBasis: init.costBasis ?? ('ht' as 'ht' | 'ttc'),
     lockConfirmedOrders: init.lockConfirmedOrders ?? false,
     invoicingLive: init.invoicingLive ?? false,
     format: '{kind_prefix}-{year}-{number:0000}',
@@ -79,7 +83,20 @@ export function companyServer(
       isOwner,
       constructionPack: state.constructionPack,
       ...(init.invoicingStatus ? { invoicingStatus: init.invoicingStatus } : {}),
+      costBasis: state.costBasis,
+      costBasisStatus: { locked: false, vatOnSales: false, ledgerLive: false, vatProrataBp: 10000, ...init.costBasisStatus },
     })),
+    // 0727: the owner's answer, owner only (forbidden_role), refused once a stock movement exists (basis_locked)
+    {
+      op: companySetCostBasis,
+      answer: (raw) => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        if (init.costBasisStatus?.ledgerLive) return fail(409, 'ledger_live_basis');
+        if (init.costBasisStatus?.locked) return fail(409, 'basis_locked');
+        state.costBasis = (raw as { basis: 'ht' | 'ttc' }).basis;
+        return { status: 200, body: { data: { id: DEMO_COMPANY_ID } } };
+      },
+    },
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;
       return { ok: true as const };
