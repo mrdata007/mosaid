@@ -8,6 +8,7 @@
 // Never: a receipt valued on a basis that is then changed.
 //
 // Receipt: WOOD 10 for 120000 TTC, VAT 20000 -> value 120000 on 'ttc', 100000 on 'ht'.
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openPg, type Db } from '../src/db.js';
 import { seedCatalog, seedCompany, type SeededCatalog, type SeededCompany } from '../src/seed.js';
@@ -120,6 +121,40 @@ describe.skipIf(!url)('cost basis vs first stock receipt on two connections (rea
     expect(await setting).toBe('basis_locked');
     await setter.exec('ROLLBACK');
     expect(await outcome(C)).toEqual({ basis: 'ttc', values: [TOTAL] });
+  });
+
+  // 0727: the owner's answer (app.set_company_cost_basis_once) keeps the same lock order: it never crosses a first
+  // movement either, and a refused answer leaves no client event behind.
+  it('0727 owner answer, receipt first: the answer waits, then basis_locked; basis ttc, value 120000, no event kept', async () => {
+    const { C, cat } = await fresh('Course réponse reçue');
+    const event = randomUUID();
+    await begin(poster, C);
+    await begin(setter, C);
+    await postReceipt(poster, cat);
+    const answering = setter.query(`SELECT app.set_company_cost_basis_once($1::uuid, 'ht'::app.cost_basis)`, [event]).then(
+      () => 'ok',
+      (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    );
+    await waitUntilBlocked(setterPid);
+    await poster.exec('COMMIT');
+    expect(await answering).toBe('basis_locked');
+    await setter.exec('ROLLBACK');
+    expect(await outcome(C)).toEqual({ basis: 'ttc', values: [TOTAL] });
+    const kept = await t.db.query('SELECT 1 FROM client_events WHERE company_id = $1 AND client_event_id = $2', [C.companyId, event]);
+    expect(kept).toEqual([]);
+  });
+
+  it('0727 owner answer first: the receipt waits, then is valued on the answered basis (ht -> 100000)', async () => {
+    const { C, cat } = await fresh('Course réponse première');
+    await begin(setter, C);
+    await begin(poster, C);
+    await setter.query(`SELECT app.set_company_cost_basis_once($1::uuid, 'ht'::app.cost_basis)`, [randomUUID()]);
+    const posting = postReceipt(poster, cat);
+    await waitUntilBlocked(posterPid);
+    await setter.exec('COMMIT');
+    await posting;
+    await poster.exec('COMMIT');
+    expect(await outcome(C)).toEqual({ basis: 'ht', values: [TOTAL - VAT] });
   });
 
   it(`${ROUNDS} free races: exactly one wins each time and the value always matches the final basis`, async () => {
