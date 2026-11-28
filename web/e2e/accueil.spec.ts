@@ -230,3 +230,76 @@ test('cash and invoices can be read while the stock request is still pending', a
   }
   await expect(page.locator('[data-tile="stock"]')).toBeVisible();
 });
+
+test.describe('A1: 375 px phone KPI cards with 8-digit amounts (FR and AR)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  for (const lang of ['fr', 'ar'] as const) {
+    test(`23 663 512,45 DH and 189 invoices never overflow their column (${lang})`, async ({ page }) => {
+      const dashboard = dashboardFor(OWNER);
+      if (dashboard.sales) {
+        dashboard.sales.unpaid = { count: 189, centimes: 2_366_351_245 };
+        dashboard.sales.overdue = { count: 188, centimes: 2_300_000_000 };
+      }
+      await mockApi(page, {
+        permissions: OWNER,
+        first: [
+          fixture(accountingDashboard, dashboard),
+          ...accueilServer(OWNER).filter(({ op }) => op !== accountingDashboard),
+        ],
+      });
+      await page.goto(`/a/accueil/accueil?lang=${lang}`);
+      await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+      await expect(page.locator('[data-tile="owed"]')).toBeVisible();
+      await settle(page);
+
+      const expectedInvoices = lang === 'ar' ? '189 فاتورة' : '189 factures';
+      await expect(page.locator('[data-tile="owed"]')).toContainText(expectedInvoices);
+
+      const grid = page.locator('.o-accueil__grid.design-metrics');
+      const gridBox = (await grid.boundingBox())!;
+      const allTiles = grid.locator('[data-tile]');
+      const count = await allTiles.count();
+      expect(count).toBeGreaterThanOrEqual(4);
+
+      const boxes: { id: string; x: number; y: number; width: number; height: number }[] = [];
+      for (let i = 0; i < count; i++) {
+        const tile = allTiles.nth(i);
+        const box = (await tile.boundingBox())!;
+        const id = (await tile.getAttribute('data-tile')) ?? String(i);
+        boxes.push({ id, ...box });
+        // No card wider than half the grid or overflowing the grid horizontally
+        expect(box.x, `${lang} tile ${id} left`).toBeGreaterThanOrEqual(gridBox.x - 1);
+        expect(box.x + box.width, `${lang} tile ${id} right`).toBeLessThanOrEqual(gridBox.x + gridBox.width + 1);
+        // The big figure inside the tile must stay completely inside the tile's bounding box
+        const big = tile.locator('.o-accueil__big');
+        if ((await big.count()) > 0) {
+          const bigBox = (await big.boundingBox())!;
+          expect(bigBox.x, `${lang} tile ${id} big left`).toBeGreaterThanOrEqual(box.x - 1);
+          expect(bigBox.x + bigBox.width, `${lang} tile ${id} big right`).toBeLessThanOrEqual(box.x + box.width + 1);
+          const scrollOverflow = await big.evaluate((el) => el.scrollWidth - el.clientWidth);
+          expect(scrollOverflow, `${lang} tile ${id} big scrollOverflow`).toBeLessThanOrEqual(1);
+        }
+      }
+      // Sibling cards on the same row must not overlap horizontally
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i]!;
+          const b = boxes[j]!;
+          const sameRow = Math.abs(a.y - b.y) < 10;
+          if (sameRow) {
+            const left = a.x < b.x ? a : b;
+            const right = a.x < b.x ? b : a;
+            expect(left.x + left.width, `${lang} overlap ${left.id}/${right.id}`).toBeLessThanOrEqual(right.x + 1);
+          }
+        }
+      }
+      // Number part stays on a single line (wrap only allowed between number and currency)
+      const numLines = await page.locator('[data-tile="owed"] .mo-money__num').evaluate((el) => el.getClientRects().length);
+      expect(numLines).toBe(1);
+      // No horizontal page overflow at 375 px
+      const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(pageOverflow).toBeLessThanOrEqual(0);
+    });
+  }
+});

@@ -52,7 +52,7 @@ test('expired (read-only): the red strip; the order PDF still opens; a new custo
   await page.goto('/a/ventes/clients/new');
   await page.getByRole('radio', { name: 'Particulier' }).check();
   await page.getByRole('textbox', { name: 'Nom' }).fill('Hassan K.');
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('.o-toast[data-tone="danger"]')).toHaveText(READ_ONLY);
   await expect(page.getByRole('alert')).toContainText(READ_ONLY);
   await expect(page.locator('body')).not.toContainText('account_read_only');

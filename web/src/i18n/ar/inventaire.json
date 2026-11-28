@@ -65,8 +65,12 @@
     "firstCount": {
       "title": "الجرد",
       "value": "قيمة المخزون",
+      "counted_zero": "{{count}} منتج معدود من {{total}}",
       "counted_one": "{{count}} منتج معدود من {{total}}",
-      "counted_other": "{{count}} منتجات معدودة من {{total}}",
+      "counted_two": "منتجان معدودان من {{total}}",
+      "counted_few": "{{count}} منتجات معدودة من {{total}}",
+      "counted_many": "{{count}} منتجاً معدوداً من {{total}}",
+      "counted_other": "{{count}} منتج معدود من {{total}}",
       "start": "عُدّ منطقة"
     }
   },

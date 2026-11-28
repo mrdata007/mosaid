@@ -13,8 +13,10 @@ export type RoleRow = OpOutput<typeof rolesList>[number];
 export type AssignableRole = OpOutput<typeof rolesAssignable>[number];
 
 export function roleLabel(name: string): string {
-  const key = 'roleNames.' + name;
-  return i18n.exists(key, { ns: 'parametres' }) ? String(i18n.t(key as 'roleNames.admin', { ns: 'parametres' })) : name;
+  const exact = 'roleNames.' + name;
+  if (i18n.exists(exact, { ns: 'parametres' })) return String(i18n.t(exact as 'roleNames.admin', { ns: 'parametres' }));
+  const lower = 'roleNames.' + name.toLowerCase();
+  return i18n.exists(lower, { ns: 'parametres' }) ? String(i18n.t(lower as 'roleNames.admin', { ns: 'parametres' })) : name;
 }
 
 // ---- people -------------------------------------------------------------------------------------------
@@ -36,8 +38,8 @@ export function filterPeople(all: readonly Person[], filters: readonly string[])
 
 export function peoplePage(all: readonly Person[], query: ListQueryLike): LocalPage<Person> {
   return localPage(filterPeople(all, query.filters), query, {
-    search: { name: (p) => p.displayName, role: (p) => p.roleName },
-    sort: { name: (p) => p.displayName, role: (p) => p.roleName },
+    search: { name: (p) => p.displayName, role: (p) => `${roleLabel(p.roleName)} ${p.roleName}` },
+    sort: { name: (p) => p.displayName, role: (p) => roleLabel(p.roleName) },
   });
 }
 
@@ -174,7 +176,7 @@ export function rolesPage(all: readonly RoleRec[], query: ListQueryLike): LocalP
   return localPage(
     all.filter((r) => (archived ? !r.active : r.active) && (!shop || r.draftOnly)),
     query,
-    { search: { name: (r) => r.name }, sort: { name: (r) => r.name, members: (r) => r.members ?? 0 } },
+    { search: { name: (r) => `${roleLabel(r.name)} ${r.name}` }, sort: { name: (r) => roleLabel(r.name), members: (r) => r.members ?? 0 } },
   );
 }
 

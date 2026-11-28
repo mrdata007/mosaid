@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp, useOpMutation } from '../../api/query';
-import { ErrorState, Loading } from '../../views/states/states';
+import { ErrorState, Loading, useToast } from '../../views/states/states';
 
 type Settings = OpOutput<typeof mailSettingsGet>;
 type Switch = Exclude<keyof Settings, 'dailyCap'>;
@@ -74,6 +74,8 @@ function OutboxList() {
 
 function CompanyBox() {
   const { t } = useTranslation('parametres');
+  const { t: tv } = useTranslation('views');
+  const toast = useToast();
   const q = useOp(mailSettingsGet, {});
   const set = useOpMutation(mailSettingsSet);
   const qc = useQueryClient();
@@ -84,7 +86,15 @@ function CompanyBox() {
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const s = q.data;
   const save = (fields: Partial<Settings>) =>
-    set.mutate({ fields }, { onSuccess: () => void qc.invalidateQueries({ queryKey: [mailSettingsGet.name] }) });
+    set.mutate(
+      { fields },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({ queryKey: [mailSettingsGet.name] });
+          toast.success(tv('form.saved'));
+        },
+      },
+    );
   const toggle = (key: Switch, v: boolean) => {
     if (key === 'masterOn' && v) return setConfirming(true);
     save({ [key]: v });
@@ -145,6 +155,8 @@ function CompanyBox() {
 
 function MineBox() {
   const { t } = useTranslation('parametres');
+  const { t: tv } = useTranslation('views');
+  const toast = useToast();
   const q = useOp(mailPrefsGet, {});
   const set = useOpMutation(mailPrefsSet);
   const qc = useQueryClient();
@@ -152,7 +164,15 @@ function MineBox() {
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const p = q.data;
   const save = (fields: { marchesDigest?: boolean; ownerSummary?: boolean }) =>
-    set.mutate({ fields }, { onSuccess: () => void qc.invalidateQueries({ queryKey: [mailPrefsGet.name] }) });
+    set.mutate(
+      { fields },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({ queryKey: [mailPrefsGet.name] });
+          toast.success(tv('form.saved'));
+        },
+      },
+    );
   return (
     <Box title={t('mail.mineTitle')} desc={p.canMarches || p.isOwner ? t('mail.mineHelp') : t('mail.mineNone')}>
       {p.canMarches && <Check label={t('mail.marchesDigest')} checked={p.marchesDigest} disabled={set.isPending} onChange={(v) => save({ marchesDigest: v })} />}

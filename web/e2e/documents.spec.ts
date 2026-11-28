@@ -162,7 +162,7 @@ test.describe('M-DO-31, DO-10 / DO-11', () => {
     await expect(page).toHaveScreenshot('espace-form.png');
     await page.getByRole('tab', { name: "Droits d'accès" }).click();
     await page.getByRole('combobox', { name: 'Ajouter' }).nth(1).selectOption(ROLES.rh);
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/drive_folders.set_access').map((r) => r.body)).toEqual([{ folderId: FOLDERS.societe, rules: [{ roleId: ROLES.rh, level: 'read' }] }]);
   });
 });

@@ -107,13 +107,13 @@ describe('customer form: the RC field', () => {
     await user.clear(rc);
     await user.type(rc, 'RC12');
     expect(await screen.findByText('RC : uniquement des chiffres (1 à 10).')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0));
     expect(server.customers.updates).toHaveLength(0);
     await user.clear(rc);
     await user.type(rc, '123456789');
     expect(await screen.findByText("RC inhabituel : 9 chiffres (d'habitude 2 à 7). Vérifiez le numéro.")).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { tradeRegister: '123456789' } }]));
   });
 });
@@ -130,7 +130,7 @@ describe('a legal id saved before 0197 (free text) does not block an unrelated c
     const phone = screen.getByRole('textbox', { name: 'Téléphone' });
     await user.clear(phone);
     await user.type(phone, '0522 00 11 22');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { phone: '0522 00 11 22' } }]));
   });
 

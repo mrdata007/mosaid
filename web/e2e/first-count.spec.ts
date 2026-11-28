@@ -40,7 +40,7 @@ test.describe('first count of one area on a phone (375)', () => {
     await page.getByRole('combobox', { name: 'Catégorie' }).selectOption({ label: 'Quincaillerie (20)' });
     await expect(page.getByText('20 articles à compter dans cette zone.')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`first-count-new-${info.project.name}.png`), fullPage: false });
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByText('Zone : Quincaillerie')).toBeVisible();
     await settle(page);
     await expect(page.locator('.o-count__card')).toHaveCount(20);

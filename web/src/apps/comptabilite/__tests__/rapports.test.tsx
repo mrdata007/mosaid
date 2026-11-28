@@ -118,12 +118,13 @@ describe('S6 report rules', () => {
 });
 
 describe('S6 / GA-10 Balance âgée des clients', () => {
-  it('one row per customer, the amounts as the server sent them, totals row in tfoot; name and Relancer open the customer', async () => {
+  it('one row per customer, the amounts as the server sent them, totals row in tfoot; name opens customer and Voir le relevé opens Relevé client', async () => {
     const { calls } = renderAt('/a/comptabilite/balance-clients');
     const link = await screen.findByRole('link', { name: 'Atlas Négoce' });
     expect(link).toHaveAttribute('href', `/a/comptabilite/clients/${ID.atlas}`);
-    const remind = screen.getByRole('link', { name: 'Relancer Atlas Négoce' });
-    expect(remind).toHaveAttribute('href', `/a/comptabilite/clients/${ID.atlas}`);
+    const statement = screen.getByRole('link', { name: 'Voir le relevé de Atlas Négoce' });
+    expect(statement).toHaveTextContent('Voir le relevé');
+    expect(statement).toHaveAttribute('href', `/a/comptabilite/releve-client?customer=${ID.atlas}`);
     const table = screen.getByRole('table');
     const rows = within(table).getAllByRole('row');
     expect(rows).toHaveLength(4); // header + two customers + totals row
@@ -315,5 +316,15 @@ describe('S6 Rapport de taxes', () => {
     expect(within(lines).getByText('Taux non précisé')).toBeInTheDocument();
     expect(flat(lines)).toContain(money(22000));
     expect(flat(lines)).toContain(money(3000));
+  });
+
+  it('A2: every data cell of Rapport de taxes carries its column label for stacked phone cards', async () => {
+    renderAt('/a/comptabilite/rapport-taxes');
+    const lines = await screen.findByRole('region', { name: 'TVA du mois' });
+    const firstRowLabels = [...lines.querySelectorAll('tbody tr:first-child td[data-label]')].map((td) => td.getAttribute('data-label'));
+    expect(firstRowLabels).toEqual(['Origine', 'Taux', 'Base HT', 'TVA']);
+    const settled = screen.getByRole('region', { name: 'TVA réglée dans le mois' });
+    const settledLabels = [...settled.querySelectorAll('tbody tr:first-child td[data-label]')].map((td) => td.getAttribute('data-label'));
+    expect(settledLabels).toEqual(['TVA']);
   });
 });

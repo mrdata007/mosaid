@@ -99,7 +99,7 @@ describe('S1-2 buyer customer on the sheet', () => {
     const groups = within(select).getAllByRole('group');
     expect(groups.map((g) => g.getAttribute('label'))).toEqual(['Acheteurs publics', 'Autres clients']);
     await user.selectOptions(select, BUYER(3));
-    await user.click(within(d).getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('tenders.set_buyer')).toHaveLength(1));
     expect(calls('tenders.set_buyer')[0]!.input).toEqual({ tenderId: tenderId(4), customerId: BUYER(3) });
     expect(await within(block).findByText('Société Privée Démo')).toBeInTheDocument();
@@ -116,7 +116,7 @@ describe('S1-2 buyer customer on the sheet', () => {
     const d = await screen.findByRole('dialog', { name: 'Acheteur (client)' });
     const create = await within(d).findByRole('option', { name: 'Créer le client « Agence Urbaine Démo »' });
     await user.selectOptions(within(d).getByLabelText('Acheteur (client)'), create);
-    await user.click(within(d).getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('tenders.set_buyer')).toHaveLength(1));
     expect(calls('customers.create')[0]!.input).toMatchObject({ name: 'Agence Urbaine Démo' });
     const made = mp.customers.at(-1)!;
@@ -244,7 +244,7 @@ describe('S2-3 Gagné per lot, S2-8 no result before the opening', () => {
     await user.clear(opening);
     await user.type(opening, '10/11/2026 10:00');
     await user.type(screen.getByLabelText("Lieu d'ouverture des plis"), 'Salle du conseil');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('tenders.update')).toHaveLength(1));
     expect(calls('tenders.update')[0]!.input).toEqual({ tenderId: tenderId(4), fields: { openingAt: '2026-11-10T10:00', openingPlace: 'Salle du conseil' } });
     expect(mp.tenders.find((x) => x.id === tenderId(4))!.openingLocal).toBe('2026-11-10T10:00');
@@ -283,7 +283,7 @@ describe('S2-5 refusals in plain words', () => {
     await user.type(await screen.findByLabelText('Banque'), 'Banque Démo');
     await user.type(screen.getByLabelText('Référence'), 'CP-2026-0099');
     await user.type(screen.getByLabelText("Date d'émission"), '15/12/2026');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('guarantees.save')).toHaveLength(1));
     expect(await screen.findByText("La date d'émission ne peut pas être dans le futur.")).toBeInTheDocument();
     expect(screen.queryByText('Une erreur est survenue. Réessayez.')).toBeNull();
@@ -315,7 +315,7 @@ describe('S2-1 / S2-6 papers', () => {
     const d = await screen.findByRole('dialog', { name: 'Ajouter une pièce' });
     await user.selectOptions(within(d).getByLabelText('Type de pièce'), 'registre_commerce');
     expect(within(d).getByLabelText('Pièce')).toHaveValue('Registre de commerce');
-    await user.click(within(d).getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('tender_requirements.save')).toHaveLength(1));
     expect(calls('tender_requirements.save')[0]!.input).toMatchObject({ tenderId: tenderId(1), fields: { label: 'Registre de commerce', docType: 'registre_commerce' } });
     noRawKeys();

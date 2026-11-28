@@ -46,7 +46,18 @@
 }
 
 .o-pf-table {
+  table-layout: auto;
   min-inline-size: 760px;
+}
+
+.o-pf-table th,
+.o-pf-table td {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.o-pf-table td[data-num] {
+  white-space: nowrap;
 }
 
 .o-pf-table thead th {
@@ -278,23 +289,23 @@
     flex-basis: 100%;
   }
 
-  .o-pf-scroll:has(.o-rp-aging) {
+  .o-pf-scroll:has(.o-pf-table) {
     overflow-x: visible;
   }
 
-  .o-rp-aging,
-  .o-rp-aging tbody,
-  .o-rp-aging tfoot,
-  .o-rp-aging tr,
-  .o-rp-aging th,
-  .o-rp-aging td {
+  .o-pf-table,
+  .o-pf-table tbody,
+  .o-pf-table tfoot,
+  .o-pf-table tr,
+  .o-pf-table th,
+  .o-pf-table td {
     display: block;
     inline-size: 100%;
     max-inline-size: none;
     min-inline-size: 0;
   }
 
-  .o-rp-aging thead {
+  .o-pf-table thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -302,8 +313,8 @@
     clip-path: inset(50%);
   }
 
-  .o-rp-aging tbody tr,
-  .o-rp-aging tfoot tr {
+  .o-pf-table tbody tr,
+  .o-pf-table tfoot tr {
     margin-block-end: var(--mo-s-3);
     padding: var(--mo-s-3);
     border: 1px solid var(--o-color-border);
@@ -311,13 +322,13 @@
     background: var(--o-color-surface);
   }
 
-  .o-rp-aging tfoot tr {
+  .o-pf-table tfoot tr {
     background: var(--o-color-surface-2);
   }
 
-  .o-rp-aging tbody td,
-  .o-rp-aging tfoot th,
-  .o-rp-aging tfoot td {
+  .o-pf-table tbody td,
+  .o-pf-table tfoot th,
+  .o-pf-table tfoot td {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -325,27 +336,36 @@
     padding: var(--mo-s-1) 0;
     border-block-end: 1px solid var(--o-color-border);
     text-align: end;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
-  .o-rp-aging tbody td:first-child,
-  .o-rp-aging tfoot th:first-child {
+  .o-pf-table tbody td[data-num],
+  .o-pf-table tfoot td[data-num] {
+    white-space: nowrap;
+  }
+
+  .o-pf-table tbody td:first-child,
+  .o-pf-table tfoot th:first-child {
     display: block;
     padding-block-end: var(--mo-s-2);
     font-weight: var(--o-font-weight-strong);
     text-align: start;
   }
 
-  .o-rp-aging tbody td:last-child,
-  .o-rp-aging tfoot td:last-child {
+  .o-pf-table tbody td:last-child,
+  .o-pf-table tfoot td:last-child {
     border-block-end: 0;
   }
 
-  .o-rp-aging tbody td[data-label]::before,
-  .o-rp-aging tfoot td[data-label]::before {
+  .o-pf-table tbody td[data-label]:not(:first-child)::before,
+  .o-pf-table tfoot td[data-label]::before {
     content: attr(data-label);
     color: var(--o-color-muted);
     font-weight: normal;
     text-align: start;
+    white-space: normal;
   }
 
   .o-rp-aging__action {

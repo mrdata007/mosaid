@@ -232,7 +232,7 @@ describe('CR-01 pipeline board', () => {
     await user.click(screen.getByRole('button', { name: '+ Étape' }));
     const dialog = screen.getByRole('dialog', { name: 'Nouvelle étape' });
     await user.type(within(dialog).getByLabelText("Nom de l'étape"), 'Relance');
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('region', { name: 'Relance' })).toBeInTheDocument();
     expect(calls('crm_stages.save')[0]!.input).toMatchObject({ id: null, name: 'Relance' });
   });
@@ -396,7 +396,7 @@ describe('configuration', () => {
     await user.click(screen.getByRole('button', { name: 'Nouveau' }));
     const dialog = screen.getByRole('dialog', { name: 'Nouveau motif' });
     await user.type(within(dialog).getByLabelText('Motif'), 'trop cher');
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await within(dialog).findByText('Ce nom existe déjà.')).toBeInTheDocument();
   });
 
@@ -412,7 +412,7 @@ describe('configuration', () => {
     await user.click(screen.getByRole('button', { name: 'Nouveau' }));
     const dialog = screen.getByRole('dialog', { name: 'Nouvelle étiquette' });
     await user.type(within(dialog).getByLabelText("Nom de l'étiquette"), 'Salon');
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText('Salon')).toBeInTheDocument();
     expect(calls('crm_tags.save')[0]!.input).toMatchObject({ id: null, name: 'Salon' });
   });

@@ -54,7 +54,7 @@ test('Produits: open from the menu, Archivé filter, list view, search a referen
   await expect(name).toHaveValue(all[1]!.name);
   await expect(page.getByText(`par ${all[1]!.unitCode}`)).toBeVisible();
   await name.fill('Chaise paillée haute');
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Enregistré')).toBeVisible();
   expect(seen.filter((r) => r.path === '/v1/op/items.save').map((r) => r.body)).toEqual([{ id: all[1]!.id, name: 'Chaise paillée haute' }]);
 });

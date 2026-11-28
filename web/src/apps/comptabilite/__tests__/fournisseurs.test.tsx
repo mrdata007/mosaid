@@ -141,7 +141,7 @@ describe('vendor bills screens', () => {
     await user.type(screen.getByLabelText('Référence de la facture'), 'F-9001');
     await user.type(screen.getByLabelText('Total TTC (imprimé)'), '1 200,00');
     await user.type(screen.getByLabelText('TVA (imprimée)'), '200');
-    await user.dblClick(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(router.state.location.pathname).not.toMatch(/\/new$/));
     const sent = calls(billsPropose.name).map((c) => c.input as { clientEventId: string; fileId: unknown; header: { supplierId: string; totalCentimes: number } });
     expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
@@ -157,10 +157,10 @@ describe('vendor bills screens', () => {
     await user.type(supplier, 'Bois');
     await user.click(await screen.findByRole('option', { name: 'Bois du Moyen Atlas' }));
     await user.type(screen.getByLabelText('Référence de la facture'), 'F-1');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
     await user.type(screen.getByLabelText('Référence de la facture'), '2');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(2));
     const ids = calls(billsPropose.name).map((c) => (c.input as { clientEventId: string }).clientEventId);
     expect(ids[1]).toBe(ids[0]);
@@ -171,7 +171,7 @@ describe('vendor bills screens', () => {
     renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.withFile}`, { permissions: ['sales.view', 'purchases.view', 'purchases.draft'] });
     await screen.findByText('F-222');
     expect(screen.queryByRole('textbox', { name: 'Référence de la facture' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Enregistrer manuellement' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   });
 
   it('Confirmer a bill without approval: the check_required dialog offers the Checker request', async () => {
@@ -318,7 +318,7 @@ describe('vendor bills screens', () => {
     expect(totals).toHaveTextContent(/270,00/);
     expect(totals).toHaveTextContent(/1\s*770,00/);
 
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
     expect(calls(billsPropose.name)[0]!.input).toMatchObject({
       header: { totalCentimes: 177_000, vatCentimes: 27_000 },
@@ -376,7 +376,7 @@ describe('suppliers (C-18)', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Nom' }), 'Atelier test');
     const label = /Date d.attestation de régularité fiscale/;
     await user.type(screen.getByRole('textbox', { name: label }), '31/08/2024');
-    const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    const save = () => screen.getByRole('button', { name: 'Enregistrer' });
     await user.click(save());
     await waitFor(() => expect(calls('suppliers.create')).toHaveLength(1));
     expect(calls('suppliers.create')[0]!.input).toMatchObject({ name: 'Atelier test', legal: { taxCertificateDate: '2024-08-31' } });
@@ -406,7 +406,7 @@ describe('suppliers (C-18)', () => {
     const { user, calls } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
     const date = await screen.findByRole('textbox', { name: /Date d.attestation de régularité fiscale/ });
     const choice = () => screen.getByRole('combobox', { name: 'Motif du changement de date' });
-    const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    const save = () => screen.getByRole('button', { name: 'Enregistrer' });
     expect(screen.queryByRole('combobox', { name: 'Motif du changement de date' })).not.toBeInTheDocument();
     await user.clear(date);
     await user.type(date, '01/09/2024');

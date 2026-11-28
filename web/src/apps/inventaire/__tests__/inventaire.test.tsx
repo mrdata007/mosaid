@@ -381,7 +381,7 @@ describe('transfers and scraps', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
     await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '1');
     await user.type(screen.getByRole('textbox', { name: 'Motif' }), 'Destruction du lot');
-    const save = screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
     await user.click(save);
     expect(screen.getByLabelText('Scan du PV')).toHaveAttribute('aria-invalid', 'true');
     expect(calls(stockScrap.name)).toHaveLength(0);
@@ -678,7 +678,7 @@ describe('Transfert: the batch taken (N6)', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '4');
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot 1' }), 'LOT-B · exp. 30/06/2027 · 8');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(stockTransfer.name)).toHaveLength(1));
     expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lotRow(2, '', null, '0').batchId, qtyBase: 4 });
   });
@@ -690,7 +690,7 @@ describe('Transfert: the batch taken (N6)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '3');
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot' }), 'LOT-OLD · exp. 01/01/2020 (expiré) · 3');
     await user.type(screen.getByRole('textbox', { name: 'Motif' }), 'Périmé');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(stockScrap.name)).toHaveLength(1));
     expect(calls(stockScrap.name)[0]!.input).toMatchObject({ batchId: lotRow(77, '', null, '0').batchId, qtyBase: 3 });
   });
@@ -754,7 +754,7 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '1');
     const price = screen.getByRole('textbox', { name: 'Montant TTC 1' });
     await user.type(price, '120');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/La modification du dépôt ou du prix/)).toBeInTheDocument();
     expect(depot).toHaveValue(locId(2));
     expect(price).toHaveValue('120');
@@ -967,7 +967,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     const store = await screen.findByRole('combobox', { name: "Emplacement d'origine" });
     expect(store).toBeEnabled();
     await user.selectOptions(store, locId(2));
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(deliveriesSetLocation.name)).toHaveLength(1));
     expect(calls(deliveriesSetLocation.name)[0]!.input).toEqual({ deliveryNoteId: INV_DELIVERIES.draft, locationId: locId(2) });
     cleanup();
@@ -1030,7 +1030,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
       await user.click(await screen.findByRole('option', { name: picks[i]![1] }));
       await user.type(screen.getByRole('textbox', { name: `Quantité ${i + 1}` }), picks[i]![2]);
     }
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await screen.findByRole('heading', { level: 1, name: /3 lignes/ });
 
     // Navigate back to Interne list: multi-line row shows "3 articles" and blank qty/unit; legacy single-line row keeps item + qty + unit.

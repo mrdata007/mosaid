@@ -130,7 +130,7 @@ export function FirstCountHeader({ canCount }: { canCount: boolean }) {
       </p>
       <progress max={Math.max(1, p.totalItems)} value={p.countedItems} aria-hidden="true" />
       {canCount && (
-        <Link className="o-btn o-btn--primary" to={`${BASE}/ajustements/new`}>{label(k('firstCount.start'))}</Link>
+        <Link className="o-btn o-btn--primary" to={`${BASE}/ajustements/new`} state={{ scope: 'area' }}>{label(k('firstCount.start'))}</Link>
       )}
     </section>
   );

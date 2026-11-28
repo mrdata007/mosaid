@@ -138,18 +138,18 @@ function Band({ title, rows }: { title: string; rows: LateRow[] }) {
             {rows.map((r) => (
               <tr key={r.billId} data-band={r.band}>
                 <td>{r.supplierName}</td>
-                <td>{r.supplierRef ?? ''}</td>
-                <td>
+                <td data-label={col('ref')}>{r.supplierRef ?? ''}</td>
+                <td data-label={col('number')}>
                   <Link className="o-link" to={`/a/comptabilite/factures-fournisseurs/${encodeURIComponent(r.billId)}`}>{billNumber(r)}</Link>
                 </td>
-                <td>{formatDateValue(r.invoiceDate)}</td>
-                <td>{r.dueDate ? formatDateValue(r.dueDate) : ''}</td>
-                <td data-num>
+                <td data-label={col('invoiceDate')}>{formatDateValue(r.invoiceDate)}</td>
+                <td data-label={col('dueDate')}>{r.dueDate ? formatDateValue(r.dueDate) : ''}</td>
+                <td data-num data-label={col('total')}>
                   <Money centimes={r.totalCentimes} />
                 </td>
-                <td data-num>{r.openCentimes > 0 ? <Money centimes={r.openCentimes} /> : ''}</td>
-                <td>{r.settledOn ? formatDateValue(r.settledOn) : label(k('open'))}</td>
-                <td data-num data-strong>
+                <td data-num data-label={col('open')}>{r.openCentimes > 0 ? <Money centimes={r.openCentimes} /> : ''}</td>
+                <td data-label={col('settledOn')}>{r.settledOn ? formatDateValue(r.settledOn) : label(k('open'))}</td>
+                <td data-num data-strong data-label={col('days')}>
                   {r.daysToPay}
                 </td>
               </tr>

@@ -181,7 +181,7 @@ describe('M-C-81 Remise en banque', () => {
     await user.click(await screen.findByRole('option', { name: /5512/ }));
     // only depositable ones were offered (instruments.list depositable)
     expect(calls(instrumentsList.name).some((c) => (c.input as { depositable?: boolean }).depositable === true)).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(bankDepositsSave.name)).toHaveLength(1));
     expect(calls(bankDepositsSave.name)[0]!.input).toEqual({ paymentIds: [instrumentId(1)] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));

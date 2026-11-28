@@ -56,6 +56,36 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* Narrow KPI tiles: wrap only between the number and "DH", never inside the number itself. */
+.mo-money--wrap-currency {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.25em;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.mo-money__num,
+.mo-money__cur {
+  white-space: nowrap;
+}
+
+/* Stacked phone buttons keep touch-safe separation (Login, PIN screen, dialogs, form action bars). */
+:is(.mo-auth__submit, .mo-auth__secondary, form) + :is(.mo-auth__submit, .mo-auth__secondary) {
+  margin-block-start: var(--mo-s-4);
+}
+
+.mo-dialog__actions > :is(.mo-auth__submit, .mo-auth__secondary) {
+  margin-block-start: 0;
+}
+
+@media (width < 48em) {
+  body :is(.o-statusbar__buttons, .mo-dialog__actions, .mo-fin-btn-group, .mo-fin-actions) {
+    gap: var(--mo-s-4);
+  }
+}
+
 /* Icons that point (chevrons, arrows) turn round in right-to-left. */
 [dir="rtl"] .mo-mirror {
   transform: scaleX(-1);

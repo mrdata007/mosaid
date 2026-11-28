@@ -194,7 +194,7 @@ describe('count sheet screen', () => {
     const r = renderAt('/a/inventaire/ajustements');
     await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
     expect(await screen.findByRole('textbox', { name: /^Compté Ciment CPJ 45$/ })).toBeInTheDocument();
     expect(r.calls('stock_counts.start')[0]!.input).toMatchObject({ itemIds: null });

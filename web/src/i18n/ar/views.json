@@ -85,7 +85,7 @@
   "form": {
     "nonnegativePrice": "أدخل ثمناً يساوي صفراً أو أكثر.",
     "positiveQuantity": "أدخل كمية أكبر من الصفر.",
-    "save": "حفظ يدوي",
+    "save": "حفظ",
     "discard": "تجاهل التعديلات",
     "saved": "تم الحفظ",
     "newTitle": "جديد",

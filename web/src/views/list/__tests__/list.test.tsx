@@ -68,15 +68,22 @@ describe('list view: loading, rows, pager', () => {
     }
   });
 
-  it('next page -> offset 80, "81-95 / 95"; next again wraps to page 1', async () => {
+  it('pager: previous disabled on page 1, next -> offset 80 ("81-95 / 95") with next disabled (no wrap)', async () => {
     const { user, lastQuery, router } = renderList();
     await screen.findByText('1-80 / 95');
-    await user.click(screen.getByRole('button', { name: 'Suivant' }));
+    const prev = screen.getByRole('button', { name: 'Précédent' });
+    const next = screen.getByRole('button', { name: 'Suivant' });
+    expect(prev).toBeDisabled();
+    expect(next).toBeEnabled();
+    await user.click(next);
     expect(await screen.findByText('81-95 / 95')).toBeInTheDocument();
     expect(lastQuery().offset).toBe(80);
     expect(router.state.location.search).toBe('?page=2');
-    await user.click(screen.getByRole('button', { name: 'Suivant' }));
+    expect(prev).toBeEnabled();
+    expect(next).toBeDisabled();
+    await user.click(prev);
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
+    expect(prev).toBeDisabled();
   });
 
   it('column sort: click = ascending, again = descending, kept in the URL', async () => {

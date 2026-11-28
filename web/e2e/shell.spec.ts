@@ -144,3 +144,16 @@ test('the app grid fits a 768 px tablet in French and Arabic', async ({ page, is
     }))).toBe(true);
   }
 });
+
+test('A8: top header shows the active company name (full on desktop, ellipsised with title/aria-label on phone)', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 375, height: 812 });
+  await ready(page, '/a/ventes/devis');
+  const company = page.locator('.design-header .design-company');
+  await expect(company).toBeVisible();
+  const name = (await company.textContent())?.trim() ?? '';
+  expect(name.length).toBeGreaterThan(0);
+  await expect(company).toHaveAttribute('title', name);
+  await expect(company).toHaveAttribute('aria-label', name);
+  const box = (await company.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});

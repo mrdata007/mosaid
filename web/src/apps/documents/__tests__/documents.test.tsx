@@ -448,7 +448,7 @@ describe('DO-10 / DO-11 Espaces de travail', () => {
     expect(await screen.findByRole('button', { name: `Retirer ${ROLES.admin}` })).toBeInTheDocument();
     // the second "Ajouter" box is Groupes de lecture (right column)
     await user.selectOptions(screen.getAllByRole('combobox', { name: 'Ajouter' })[1]!, ROLES.ventes);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('drive_folders.set_access')).toHaveLength(1));
     expect(calls('drive_folders.set_access')[0]!.input).toEqual({ folderId: FOLDERS.direction, rules: [{ roleId: ROLES.admin, level: 'write' }, { roleId: ROLES.ventes, level: 'read' }] });
   });

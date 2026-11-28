@@ -253,6 +253,20 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/La base ne change plus : la société a déjà un mouvement de stock/)).toBeInTheDocument();
   });
+
+  it('A7: saving Comptabilité > Paramètres shows the green "Enregistré" toast (both on change and on confirming the current choice)', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres');
+    await screen.findByRole('radiogroup', { name: QUESTION });
+    // Confirming the already-selected "Oui" shows "Enregistré" without sending a redundant write
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    expect(calls(companySetCostBasis.name)).toHaveLength(0);
+    // Changing to "Non" saves and shows "Enregistré"
+    await user.click(within(screen.getByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(companySetCostBasis.name)).toHaveLength(1));
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+  });
 });
 
 // 0728 (W3-A5, GA-01 phase 2): controlled TTC -> HT switch tool, 3455 question, accountant stamp, ETIC sentence, stored report.

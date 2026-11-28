@@ -123,10 +123,10 @@ describe('Unités de mesure (V-28 on units.list)', () => {
     await user.click(screen.getByRole('link', { name: 'Nouveau' }));
     expect(router.state.location.pathname).toBe('/a/ventes/categories-udm/new');
     // required
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(calls('units.save')).toHaveLength(0);
     await user.type(screen.getByRole('textbox', { name: 'Unité de mesure' }), ' Litre ');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('units.save').map((c) => c.input)).toEqual([{ code: 'Litre' }]));
     const created = [...units.values()].find((u) => u.code === 'Litre')!;
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/ventes/categories-udm/${created.id}`));
@@ -140,13 +140,13 @@ describe('Unités de mesure (V-28 on units.list)', () => {
     expect(input).toHaveValue('kg');
     await user.clear(input);
     await user.type(input, 'm²');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     const again = screen.getByRole('textbox', { name: 'Unité de mesure' });
     expect(again).toHaveValue('m²');
     await user.clear(again);
     await user.type(again, 'Kilogramme');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('units.save').map((c) => c.input)).toEqual([{ id: UNITS[2]!.id, code: 'm²' }, { id: UNITS[2]!.id, code: 'Kilogramme' }]));
     expect(await screen.findByText('Enregistré')).toBeInTheDocument();
   });

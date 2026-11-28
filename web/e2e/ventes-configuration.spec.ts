@@ -30,7 +30,7 @@ test('Unités de mesure: open from the menu, rows from units.list, Nouveau saves
   // Nouveau
   await page.getByRole('link', { name: 'Nouveau' }).click();
   await page.getByRole('textbox', { name: 'Unité de mesure' }).fill('kg');
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Enregistré')).toBeVisible();
   await expect(page).toHaveURL(/\/a\/ventes\/categories-udm\/[0-9a-f-]{36}$/);
   // back to the list: three units, sorted
@@ -42,7 +42,7 @@ test('Unités de mesure: open from the menu, rows from units.list, Nouveau saves
   const code = page.getByRole('textbox', { name: 'Unité de mesure' });
   await expect(code).toHaveValue('m²');
   await code.fill('Mètre carré');
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Enregistré')).toBeVisible();
   expect(seen.filter((r) => r.path === '/v1/op/units.save').map((r) => r.body)).toEqual([{ code: 'kg' }, { id: DEMO_UNITS[1]!.id, code: 'Mètre carré' }]);
 });

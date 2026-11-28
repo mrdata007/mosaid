@@ -200,7 +200,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await ventes.getByLabel('Référence', { exact: true }).fill('CP-E2E-UI-1');
   const today = new Date().toISOString().slice(0, 10);
   await ventes.getByLabel("Date d'émission").fill(`${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)}`);
-  await ventes.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await ventes.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(ventes.getByRole('button', { name: 'Activer' })).toBeVisible();
   await expect.poll(async () => (await ok(op<{ bank: string | null }>(ventes, 'guarantees.get', { guaranteeId: gid }))).bank).toBe('Banque E2E');
   await ventes.getByRole('button', { name: 'Activer' }).click();

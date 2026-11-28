@@ -115,7 +115,7 @@ test.describe('W3-D stock rotation and buying', () => {
       await page.getByRole('textbox', { name: `Quantité ${i}` }).fill('1');
     }
 
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/);
     const batchCalls = seen.filter((r) => r.path === `/v1/op/${stockTransferBatch.name}`);
     expect(batchCalls).toHaveLength(1);
