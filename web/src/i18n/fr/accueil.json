@@ -166,6 +166,25 @@
     "ok": "Compris",
     "open": "Voir les réglages"
   },
+  "financeWeek": {
+    "title": "Cette semaine",
+    "in": "Entrées",
+    "out": "Sorties",
+    "late_one": "{{count}} client en retard",
+    "late_other": "{{count}} clients en retard",
+    "lateNone": "Aucun client en retard",
+    "vatLabel": "TVA de la période (estimation)",
+    "vatDeclared": "TVA de la période (selon votre déclaration)",
+    "vatNotComputed": "TVA : Non calculé",
+    "vatCollected": "Collectée",
+    "vatDeductible": "Déductible",
+    "alerts_one": "{{count}} point à vérifier",
+    "alerts_other": "{{count}} points à vérifier",
+    "openLetter": "Lire la lettre",
+    "openAlerts": "Voir les alertes",
+    "paused": "Agent en pause : réactivez-le dans les réglages.",
+    "openSettings": "Réglages"
+  },
   "costBasisNotice": {
     "title": "Stock valorisé TTC",
     "text": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxe sera un outil séparé.",

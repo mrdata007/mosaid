@@ -214,7 +214,9 @@ it.each([false, true])('stores both typed discounts and prints their list prices
     {unitPriceCentimes:10000,listPriceCentimes:12500,discountBp:2000,priceRuleId:null,priceSource:'manual',
       htCentimes:inclusive?8333:10000,vatCentimes:inclusive?1667:2000,ttcCentimes:inclusive?10000:12000},
     {unitPriceCentimes:12000,listPriceCentimes:15000,discountBp:2000,priceRuleId:null,priceSource:'manual',
-      htCentimes:inclusive?10000:12000,vatCentimes:inclusive?2000:2400,ttcCentimes:inclusive?12000:14400},
+      // W3-A4: VAT once per rate on new quotes; in TTC mode the per-rate total (round(32000 x 20/120) = 5333) is
+      // 1 centime below the line roundings (1667 + 2000 + 1667), taken from the biggest line (primary DESC)
+      htCentimes:inclusive?10001:12000,vatCentimes:inclusive?1999:2400,ttcCentimes:inclusive?12000:14400},
     {unitPriceCentimes:10000,listPriceCentimes:10000,discountBp:null,priceRuleId:null,priceSource:'catalog'},
   ]});
   const confirmed = await op<{ orderId: string }>('quotes.confirm', owner, { quoteId });

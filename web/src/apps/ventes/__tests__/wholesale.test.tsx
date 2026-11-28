@@ -23,7 +23,7 @@ import { DEVIS_FORM } from '../devis.form';
 import { productsServer } from '../produits.fixtures';
 import { CARTON, LIST_ID, RULE_ID, TABLE, TABLE_CARTON_CODE, TABLE_UNIT_CODE, wholesaleServer } from '../wholesale/fixtures';
 import { packagingCells, unitOptionsFor, factorText, type ItemPackaging } from '../wholesale/packaging';
-import { applyProposal, discountAllLines, lineAmountOf, lineMoney, linesToPrice, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
+import { applyProposal, discountAllLines, documentTotalsOf, lineAmountOf, lineMoney, linesToPrice, liveLineAmounts, liveQuoteTotals, netOf, parsePercentBp, percentInput, pricingKey, underProposal, type PricedLine, type Proposal } from '../wholesale/pricing';
 import { priceListInput, priceListsPage, validityText } from '../wholesale/pricelists';
 import { ruleInput, ruleProblem, emptyRule } from '../wholesale/PriceRulesPanel';
 import { overLimitText, OverLimitFailure } from '../wholesale/lines';
@@ -119,6 +119,61 @@ describe('pricing (pure)', () => {
     expect(lineAmountOf(1, 1_000_000_000_000, 1_000_000_000_000, 1)).toBe(999_900_000_000);
   });
 
+  it("W3-A4 documentTotalsOf: VAT rounded once per rate (matches app._doc_vat_allocate)", () => {
+    // 3 lines of 10,02 HT at 20 % -> 6,01 VAT (not 6,00), allocated [201, 200, 200]
+    const three1002 = documentTotalsOf([
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+    ]);
+    expect([three1002.htCentimes, three1002.vatCentimes, three1002.ttcCentimes]).toEqual([3006, 601, 3607]);
+    expect(three1002.lines.map((l) => l.vatCentimes)).toEqual([201, 200, 200]);
+
+    // 3 lines of 0,33 HT at 20 % -> base 99, VAT 20, lines [6, 7, 7], TTC 119
+    const three33 = documentTotalsOf([
+      { amountCentimes: 33, vatRateBp: 2000 },
+      { amountCentimes: 33, vatRateBp: 2000 },
+      { amountCentimes: 33, vatRateBp: 2000 },
+    ]);
+    expect([three33.htCentimes, three33.vatCentimes, three33.ttcCentimes]).toEqual([99, 20, 119]);
+    expect(three33.lines.map((l) => l.vatCentimes)).toEqual([6, 7, 7]);
+
+    // Mixed rates (20 %, 10 %, 0 %)
+    const mixed = documentTotalsOf([
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 1002, vatRateBp: 2000 },
+      { amountCentimes: 105, vatRateBp: 1000 },
+      { amountCentimes: 105, vatRateBp: 1000 },
+      { amountCentimes: 105, vatRateBp: 1000 },
+      { amountCentimes: 500, vatRateBp: 0 },
+    ]);
+    expect(mixed.byRate).toEqual([
+      { vatRateBp: 0, htCentimes: 500, vatCentimes: 0, ttcCentimes: 500 },
+      { vatRateBp: 1000, htCentimes: 315, vatCentimes: 32, ttcCentimes: 347 },
+      { vatRateBp: 2000, htCentimes: 3006, vatCentimes: 601, ttcCentimes: 3607 },
+    ]);
+
+    // TTC mode S = 0,09 (3 x 0,03 TTC at 20 %): line TTC unchanged, VAT = 2, HT = 7
+    const ttc9 = documentTotalsOf([
+      { amountCentimes: 3, vatRateBp: 2000 },
+      { amountCentimes: 3, vatRateBp: 2000 },
+      { amountCentimes: 3, vatRateBp: 2000 },
+    ], true);
+    expect([ttc9.htCentimes, ttc9.vatCentimes, ttc9.ttcCentimes]).toEqual([7, 2, 9]);
+    expect(ttc9.lines).toEqual([
+      { htCentimes: 3, vatCentimes: 0, ttcCentimes: 3 },
+      { htCentimes: 2, vatCentimes: 1, ttcCentimes: 3 },
+      { htCentimes: 2, vatCentimes: 1, ttcCentimes: 3 },
+    ]);
+
+    // 200 lines of 10,02 HT at 20 % -> VAT 40080, first 80 lines 201, rest 200
+    const twoHundred = documentTotalsOf(Array.from({ length: 200 }, () => ({ amountCentimes: 1002, vatRateBp: 2000 })));
+    expect([twoHundred.htCentimes, twoHundred.vatCentimes, twoHundred.ttcCentimes]).toEqual([200400, 40080, 240480]);
+    expect(twoHundred.lines.slice(0, 80).every((l) => l.vatCentimes === 201)).toBe(true);
+    expect(twoHundred.lines.slice(80).every((l) => l.vatCentimes === 200)).toBe(true);
+  });
+
   it('percent: typed -> bp and back; > 100 % or 3 decimals is invalid', () => {
     expect(parsePercentBp('10')).toBe(1000);
     expect(parsePercentBp('12,5')).toBe(1250);
@@ -205,6 +260,24 @@ describe('pricing (pure)', () => {
     expect(overLimitText(new OverLimitFailure(500))).toContain('5,00 %');
     expect(overLimitText(new ApiFailure(400, 'discount_over_limit'))).toMatch(/Remise refusée/);
     expect(overLimitText(new ApiFailure(409, 'invalid_event'))).toBeNull();
+  });
+
+  it('GA-13 liveLineAmounts & liveQuoteTotals: matches server HT/TTC and GA-09 Rem.% rounding before saving', () => {
+    const priced = (patch: Partial<PricedLine> & { vatRateBp: string | null }) => ({ ...line(patch), vatRateBp: patch.vatRateBp });
+    // HT line with Rem.%: 4 x 4,20 - 6% = 15,79 HT, 20% VAT = 3,16, TTC = 18,95
+    expect(liveLineAmounts(priced({ qty: '4', price: '4,20', discount: '6', vatRateBp: '2000' }), false)).toEqual({ ht: 1579, vat: 316, ttc: 1895 });
+    // TTC line: 2 x 81,00 TTC at 10% = 162,00 TTC -> HT = round(16200 * 10000 / 11000) = 14727, VAT = 1473
+    expect(liveLineAmounts(priced({ qty: '2', price: '81,00', discount: '', vatRateBp: '1000' }), true)).toEqual({ ht: 14727, vat: 1473, ttc: 16200 });
+    // Missing price -> null; totals sum only priced lines
+    const blank = priced({ qty: '1', price: '', discount: '', vatRateBp: '2000' });
+    expect(liveLineAmounts(blank, false)).toBeNull();
+    expect(liveQuoteTotals([blank], false)).toBeNull();
+    const a = priced({ qty: '4', price: '4,20', discount: '6', vatRateBp: '2000' });
+    const b = priced({ qty: '2', price: '50,00', discount: '', vatRateBp: '1000' });
+    expect(liveQuoteTotals([a, b, blank], false)).toEqual({ ht: 11579, vat: 1316, ttc: 12895 });
+    // W3-A4: same rate -> VAT rounded once per rate (3 x 10,5 c = 31,5 -> 32), not per line (3 x 11 = 33)
+    const c = priced({ qty: '1', price: '1,05', discount: '', vatRateBp: '1000' });
+    expect(liveQuoteTotals([c, c, c], false)).toEqual({ ht: 315, vat: 32, ttc: 347 });
   });
 });
 
@@ -522,5 +595,27 @@ describe('screens', () => {
     expect(screen.getByText(`10 ${DEMO_UNITS[0]!.code}`)).toBeInTheDocument();
     expect(screen.getByText(TABLE_CARTON_CODE)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '→ Codes-barres' })).toBeInTheDocument();
+  });
+
+  it('GA-13 & GA-15: new quote shows live line HT and HT/TVA/TTC totals before saving, and labels customer ICE with "ICE :"', async () => {
+    const { user, calls } = renderAt('/a/ventes/devis/new');
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
+    await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
+    // GA-15: ICE is labelled "ICE : …" instead of "– …"
+    expect(await screen.findByText(/ICE : 001122334000055/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('100,00'));
+    const qty = screen.getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '3');
+    // Live line HT = 300,00 DH, TVA 20% = 60,00 DH, TTC = 360,00 DH — all before saving!
+    expect(calls('quotes.create')).toHaveLength(0);
+    const norm = (el: Element | null) => (el?.textContent ?? '').replace(/\s/g, ' ');
+    await waitFor(() => expect(norm(document.querySelector('td[data-col="ht"]'))).toContain('300,00 DH'));
+    const totals = document.querySelector('.o-totals');
+    expect(norm(totals)).toContain('300,00 DH');
+    expect(norm(totals)).toContain('60,00 DH');
+    expect(norm(totals)).toContain('360,00 DH');
   });
 });

@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 type DbCode = (typeof DB_CODES)[number];
 
-const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_company'];
+const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_company', 'self_decision'];
 const NOT_FOUND: readonly DbCode[] = ['not_found'];
 // State codes: the request was well formed but the thing is not in a state that allows it.
 const CONFLICT: readonly DbCode[] = [
@@ -125,6 +125,8 @@ const CONFLICT: readonly DbCode[] = [
   'vat_exemption_activation_out_of_scope',
   // 0732 (GA-03): an over-receipt posted without the person's yes (confirmOver)
   'over_receipt_unconfirmed',
+  // 0706-0710 Finance agent V1
+  'finance_agent_off',
 ];
 
 function statusOf(code: DbCode): number {

@@ -22,7 +22,7 @@ export async function bootstrap(db: Db, trade: Trade, base: string, name: string
   const companyId = await id(db, `INSERT INTO public.companies
     (name, voice_names, voice_listening, voice_chat, ai_connectors_allowed, cost_basis)
     VALUES ($1, false, false, false, false, 'ht') RETURNING id`, [name]);
-  await db.query('INSERT INTO app.test_companies(company_id) VALUES ($1)', [companyId]);
+  await db.query("INSERT INTO app.test_companies(company_id, origin) VALUES ($1, 'seed')", [companyId]);
   await db.query('SELECT app.create_template_roles($1)', [companyId]);
   await db.query('SELECT app.admin_set_ai_budget($1, 0)', [companyId]);
   if (trade === 'construction') {

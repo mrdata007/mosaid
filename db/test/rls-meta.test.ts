@@ -41,6 +41,8 @@ ALLOWLIST.add('ledger_supplier_discount_accounts');
 // Tender agent V1 (0696): the shared notice reader's tables (no company column by design, like tender_notices; RLS
 // on, NO policy: no app role reads them, only the definer functions of notice_reader.* and the 0697 ops).
 for (const name of ['tender_notice_ai', 'ai_platform_switch', 'ai_platform_budget', 'ai_platform_usage']) ALLOWLIST.add(name);
+// Finance agent V1 (0706): global rule/section permission matrix (no company column; RLS on, no policy, no app_user grant).
+ALLOWLIST.add('finance_rule_permissions');
 
 let t: TestDb;
 
@@ -96,6 +98,8 @@ describe('RLS meta', () => {
         'locations',
         'batches',
         'stock_movements',
+        'stock_transfers',
+        'stock_transfer_lines',
         'stock_levels',
         'item_costs',
         'employees',

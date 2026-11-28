@@ -1,6 +1,6 @@
 // Stock in by hand (stock.post) and the Inventaire writes of 0054 (transfer, scrap, revalue, reverse).
 // The source type is fixed here ('manual'), never chosen by the client.
-import { stockCount, stockPost, stockRevalue, stockReverse, stockScrap, stockTransfer } from '@erp/contract';
+import { stockCount, stockPost, stockRevalue, stockReverse, stockScrap, stockTransfer, stockTransferBatch } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, str, strOrNull } from '../rows.js';
 
@@ -26,6 +26,19 @@ export const STOCK_ENTRIES = [
   registerOp(stockTransfer, {
     sql: `SELECT app.transfer_stock_once($1, $2, $3, $4, $5, $6::numeric)::text AS id`,
     params: (i) => [i.clientEventId, i.itemId, i.fromLocationId, i.toLocationId, i.batchId, i.qtyBase],
+    guard: { permission: 'stock.post' },
+    map: (rows) => ({ transferId: str(rows[0]?.id) }),
+  }),
+  registerOp(stockTransferBatch, {
+    // 0746 (W3-D): atomic multi-line internal transfer, replay-safe on clientEventId.
+    sql: `SELECT app.transfer_stock_batch_once($1, $2, $3, $4::jsonb, $5)::text AS id`,
+    params: (i) => [
+      i.clientEventId,
+      i.fromLocationId,
+      i.toLocationId,
+      JSON.stringify(i.lines.map((l) => ({ item_id: l.itemId, batch_id: l.batchId ?? null, qty_base: l.qtyBase }))),
+      i.note ?? null,
+    ],
     guard: { permission: 'stock.post' },
     map: (rows) => ({ transferId: str(rows[0]?.id) }),
   }),

@@ -109,12 +109,13 @@ describe('0716 quotes and orders follow the rule (the line_discount trigger)', (
   it('a quote: stored lines and header; quote -> order keeps them; editing the quantity re-totals', async () => {
     const owner = c.as('owner');
     const q = await val<string>(owner, 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [c.p.customer, json(SWARM(c))]);
-    expect(await lines('quote_lines', 'quote_id', q)).toEqual([[1579, 316, 1895], [3158, 632, 3790], [394800, 78960, 473760]]);
-    expect(await header('quotes', q)).toEqual([399537, 79908, 479445]);
+    // 0735 per-rate VAT: base 399537 -> round(399537 x 0.2) = 79907 (per-line 79908, diff -1 on largest line 394800 -> 78959).
+    expect(await lines('quote_lines', 'quote_id', q)).toEqual([[1579, 316, 1895], [3158, 632, 3790], [394800, 78959, 473759]]);
+    expect(await header('quotes', q)).toEqual([399537, 79907, 479444]);
 
     const o = await val<string>(owner, 'SELECT app.confirm_quote($1)::text AS v', [q]);
-    expect(await lines('sales_order_lines', 'sales_order_id', o)).toEqual([[1579, 316, 1895], [3158, 632, 3790], [394800, 78960, 473760]]);
-    expect(await header('sales_orders', o)).toEqual([399537, 79908, 479445]);
+    expect(await lines('sales_order_lines', 'sales_order_id', o)).toEqual([[1579, 316, 1895], [3158, 632, 3790], [394800, 78959, 473759]]);
+    expect(await header('sales_orders', o)).toEqual([399537, 79907, 479444]);
 
     const q2 = await val<string>(owner, 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [c.p.customer, json([disc(c, 4, 420)])]);
     await t.asUser(owner, (x) => x('SELECT app.update_quote($1, $2::jsonb, NULL)', [q2, json([disc(c, 1000, 420)])]));
@@ -127,10 +128,11 @@ describe('0716 quotes and orders follow the rule (the line_discount trigger)', (
       c.p.customer,
       json([...SWARM(c), { item_id: c.chair, qty: 3, unit_price_centimes: 333, price_source: 'manual', vat_rate_bp: 2000 }]),
     ]);
+    // 0735 per-rate VAT: base 400536 -> round(400536 x 0.2) = 80107 (per-line 80108, diff -1 on largest line 394800 -> 78959).
     expect(await lines('sales_order_lines', 'sales_order_id', o)).toEqual([
-      [1579, 316, 1895], [3158, 632, 3790], [394800, 78960, 473760], [999, 200, 1199],
+      [1579, 316, 1895], [3158, 632, 3790], [394800, 78959, 473759], [999, 200, 1199],
     ]);
-    expect(await header('sales_orders', o)).toEqual([400536, 80108, 480644]);
+    expect(await header('sales_orders', o)).toEqual([400536, 80107, 480643]);
   });
 
   it('TTC mode: the order line is 13,16 / 2,63 / 15,79', async () => {

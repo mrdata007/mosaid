@@ -39,3 +39,16 @@ it('W2-C / BTP-006: stock.items "En stock" is the usable stock (the scrap place 
   for (const c of cols.filter((x) => x.fr === 'En stock')) expect(c.get(row as never, 'fr')).toBe('53.000');
   expect(cols.filter((x) => x.fr === 'En stock')).toHaveLength(2);
 });
+
+it('W3-D: transfers.list export shows "N articles" / Arabic with no qty for multi-line, keeps single-line unchanged', () => {
+  const cols = lists.get('transfers.list')!;
+  const prod = cols.find((c) => c.id === 'product')!;
+  const qty = cols.find((c) => c.id === 'qty')!;
+  const multi = { itemCode: 'IT-1', itemName: 'Vis', lineCount: 3, qtyBase: null, unitCode: null };
+  expect(prod.get(multi as never, 'fr')).toBe('3 articles');
+  expect(prod.get(multi as never, 'ar')).toBe('3 أصناف');
+  expect(qty.get(multi as never, 'fr')).toBeNull();
+  const single = { itemCode: 'IT-1', itemName: 'Vis', qtyBase: '5.000', unitCode: 'pcs' };
+  expect(prod.get(single as never, 'fr')).toBe('IT-1 Vis');
+  expect(qty.get(single as never, 'fr')).toBe('5.000');
+});

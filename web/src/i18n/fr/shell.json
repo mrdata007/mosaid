@@ -107,6 +107,17 @@
     "adminsTitle": "Qui a un rôle d'administrateur et depuis quand",
     "adminsHelp": "Votre compte est activé. Ces personnes peuvent gérer les utilisateurs de la société. Vous pouvez changer leur rôle dans Paramètres › Utilisateurs.",
     "adminsRow": "{{name}} : {{role}}, depuis le {{date}}",
+    "roleNames": {
+      "owner": "Propriétaire",
+      "admin": "Administrateur",
+      "sales": "Commercial",
+      "accounting": "Comptable",
+      "finance": "Finance",
+      "warehouse": "Magasinier",
+      "production": "Production",
+      "site_manager": "Chef de chantier",
+      "worker": "Ouvrier"
+    },
     "dismiss": "J'ai compris",
     "notActivated": "{{name}} : le propriétaire n'a pas encore activé son compte.",
     "notActivatedHelp": "Mosaid lui remettra sa fiche d'accès après l'avoir rappelé sur son numéro."

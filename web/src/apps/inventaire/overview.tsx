@@ -177,19 +177,25 @@ export function InventaireOverview() {
   const granted = usePermissions();
   const seeReceipts = grants(granted, ['purchases.view']);
   const seeDeliveries = grants(granted, ['sales.view']);
-  const receipts = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
-  const toCheck = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft', 'needs_check'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
+  // GA-15: one receipts.list call covers both the draft count and the needs_check count when <= 80 drafts exist;
+  // only fall back to a second call when there are more than one page of draft receipts.
+  const receipts = useOp(receiptsList, { ...COUNT, limit: 80, groupKey: null, purchaseOrderId: null, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
+  const needsCheckFallback = seeReceipts && receipts.data !== undefined && receipts.data.total > receipts.data.rows.length;
+  const toCheck = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft', 'needs_check'], sort: { field: 'date', dir: 'desc' } }, { enabled: needsCheckFallback });
   const deliveries = useOp(deliveriesList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
   const returns = useOp(deliveryReturnsList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
   const locations = useOp(locationsList, {});
-  const used = [...(seeReceipts ? [receipts, toCheck] : []), ...(seeDeliveries ? [deliveries, returns] : []), locations];
+  const used = [...(seeReceipts ? [receipts, ...(needsCheckFallback ? [toCheck] : [])] : []), ...(seeDeliveries ? [deliveries, returns] : []), locations];
   const body = () => {
     if (used.some((q) => q.isPending)) return <Loading rows={4} />;
     const failed = used.find((q) => q.error);
     if (failed) return <ErrorState error={failed.error} onRetry={() => used.forEach((q) => void q.refetch())} />;
+    const receiptsCheckCount = needsCheckFallback
+      ? (toCheck.data?.total ?? 0)
+      : (receipts.data?.rows.filter((r) => r.needsCheck).length ?? 0);
     const cards = overviewCards({
       receiptsDraft: seeReceipts ? (receipts.data?.total ?? 0) : null,
-      receiptsCheck: seeReceipts ? (toCheck.data?.total ?? 0) : null,
+      receiptsCheck: seeReceipts ? receiptsCheckCount : null,
       deliveriesDraft: seeDeliveries ? (deliveries.data?.total ?? 0) : null,
       internal: grants(granted, ['stock.view_movements']),
       returnsDraft: seeDeliveries ? (returns.data?.total ?? 0) : null,

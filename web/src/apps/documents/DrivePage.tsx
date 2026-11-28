@@ -138,7 +138,7 @@ export function DrivePage() {
 
   const folders = useOp(driveFoldersList, { includeArchived: false });
   const categories = useOp(driveTagsList, {});
-  const counts = useOp(driveDocumentsAggregate, { trashed: false });
+  // GA-15: folder non-trashed counts already come from drive_folders.list (documentCount); only the bin needs aggregate.
   const binCounts = useOp(driveDocumentsAggregate, { trashed: true });
   const usage = useOp(driveUsage, {});
   const input = listInput(a.state, ws, attached);
@@ -232,7 +232,7 @@ export function DrivePage() {
         }
       />
       <div className="o-docs__body">
-        <WorkspacePanel folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} counts={counts.data ?? []} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
+        <WorkspacePanel folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
         <section className="o-docs__main" aria-label={label(k('title'))}>
           {(block === 'folder_read' || block === 'not_here') && (
             <p id={inputId + '-help'} className="o-docs__upload-help">{label(k(block === 'folder_read' ? 'upload.folderRead' : 'upload.notHere'))}</p>
@@ -291,14 +291,12 @@ function WorkspacePanel(p: {
   onChoose: (w: Workspace) => void;
   open: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  counts: readonly { folderId: string; count: number }[];
   binCount: number;
   attached: Attached[];
   onAttached: (v: Attached) => void;
   usage: { bytesUsed: number; quotaBytes: number } | null;
 }) {
   const label = useLabel();
-  const count = (id: string) => p.counts.find((c) => c.folderId === id)?.count ?? 0;
   const tree = folderTree(p.folders, p.open);
   const active = (w: Workspace) => (w.kind === 'folder' ? p.ws.kind === 'folder' && p.ws.id === w.id : p.ws.kind === w.kind);
   return (
@@ -326,7 +324,7 @@ function WorkspacePanel(p: {
               <button type="button" className="o-docs__ws" data-level={f.level} aria-current={active({ kind: 'folder', id: f.id }) || undefined} onClick={() => p.onChoose({ kind: 'folder', id: f.id })}>
                 <span className="o-docs__ws-name">{folderLabel(f)}</span>
                 {f.level === 'read' && <LockIcon className="o-docs__ws-ro" />}
-                {count(f.id) > 0 && <span className="o-docs__count">{count(f.id)}</span>}
+                {f.documentCount > 0 && <span className="o-docs__count">{f.documentCount}</span>}
               </button>
             </span>
           </li>
