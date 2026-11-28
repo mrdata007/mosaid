@@ -195,4 +195,45 @@ describe.skipIf(!url)('cost basis vs first stock receipt on two connections (rea
     console.log(`free races: setter won ${seen.setterWon}, receipt won ${seen.receiptWon}`);
     expect(seen.setterWon + seen.receiptWon).toBe(ROUNDS);
   });
+
+  // 0728 (W3-A5): switch_cost_basis_to_ht_once locks companies FOR NO KEY UPDATE, serializing with post_stock_movement (FOR SHARE).
+  it('0728 switch first: a racing receipt waits, then enters valued HT (no double VAT subtraction)', async () => {
+    const { C, cat } = await fresh('Course switch premier');
+    // Seed one pre-switch TTC receipt first (120000 TTC, 20000 VAT)
+    await begin(poster, C);
+    await postReceipt(poster, cat);
+    await poster.exec('COMMIT');
+
+    await begin(setter, C);
+    await begin(poster, C);
+    await setter.query(`SELECT app.switch_cost_basis_to_ht_once($1::uuid, 'yes')`, [randomUUID()]);
+    const posting = postReceipt(poster, cat);
+    await waitUntilBlocked(posterPid);
+    await setter.exec('COMMIT');
+    await posting;
+    await poster.exec('COMMIT');
+
+    // Final basis = ht; wood has 20 units worth 200000 (120000 - 20000 reval + 100000 post-switch receipt).
+    const b = await t.db.query<{ b: string }>('SELECT cost_basis::text AS b FROM companies WHERE id = $1', [C.companyId]);
+    const c = await t.db.query<{ q: string; v: string }>('SELECT total_qty_base::text AS q, total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [cat.wood]);
+    expect(b[0]?.b).toBe('ht');
+    expect({ q: Number(c[0]?.q), v: Number(c[0]?.v) }).toEqual({ q: 20, v: 200000 });
+  });
+
+  // 0730 (Phase 2 note): ledger_activate locks companies FOR NO KEY UPDATE first, serializing with set_company_cost_basis_once.
+  it('0730 ledger_activate vs set_company_cost_basis_once: serialized on the company row lock', async () => {
+    const { C } = await fresh('Course grand livre vs base');
+    await begin(setter, C);
+    await begin(poster, C);
+    await setter.query(`SELECT app.set_company_cost_basis_once($1::uuid, 'ht'::app.cost_basis)`, [randomUUID()]);
+    const activating = poster.query(`SELECT app.ledger_activate(date_trunc('month', app.today())::date, true, false)`);
+    await waitUntilBlocked(posterPid);
+    await setter.exec('COMMIT');
+    await activating;
+    await poster.exec('COMMIT');
+    const b = await t.db.query<{ b: string }>('SELECT cost_basis::text AS b FROM companies WHERE id = $1', [C.companyId]);
+    const live = await t.db.query<{ l: boolean }>('SELECT live AS l FROM ledger_settings WHERE company_id = $1', [C.companyId]);
+    expect(b[0]?.b).toBe('ht');
+    expect(live[0]?.l).toBe(true);
+  });
 });

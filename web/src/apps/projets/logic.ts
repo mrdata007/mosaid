@@ -1,5 +1,7 @@
 // Projets (W8): small pure helpers. Hours are typed "h:mm" and sent as whole minutes; every figure (minutes,
 // centimes, counts, margins) comes from the server: nothing here adds up a total.
+import { i18n } from '../../i18n';
+import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 
 /** Minutes -> "hh:mm" as the reference shows hours (PR-30 "00:00"); null stays empty. */
@@ -98,3 +100,11 @@ export function formatBp(bp: number | null): string {
 
 /** Initial of a name for a drawn avatar. */
 export const initial = (name: string) => name.trim().charAt(0).toUpperCase();
+
+/** 0730: plain label for a project's cost-basis marker ("Valorisé TTC (avant le …)" / "Passé en hors taxe le …"). */
+export function costBasisMarkerText(marker: 'ttc_before_switch' | 'restated_at_switch' | null | undefined, switchDate: string | null | undefined): string | null {
+  if (!marker || !switchDate) return null;
+  const date = formatDateValue(switchDate);
+  if (marker === 'ttc_before_switch') return i18n.t('costBasis.ttcBefore', { ns: 'projet', date });
+  return i18n.t('costBasis.restated', { ns: 'projet', date });
+}

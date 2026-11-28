@@ -24,8 +24,14 @@ export const ProjectHealth = z.enum(['on_track', 'at_risk', 'off_track', 'on_hol
 export const TaskState = z.enum(['in_progress', 'changes_requested', 'approved', 'done', 'cancelled']);
 /** Kinds of the "other" cost of a job (sous-traitance, matériel, transport, frais bancaires, pénalités, autre). */
 export const CostKind = z.enum(['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other']);
+/** Kinds returned by projects.cost_lines (0730 adds 'materials' for the materials part of a TTC -> HT switch adjustment). */
+export const ProjectCostLineKind = z.enum(['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other', 'materials']);
 /** Sources of the "other" cost (sites.ts CostSource also lists stock movements and timesheet lines, for lots). */
 export const ProjectCostSource = z.enum(['supplier_invoice_line', 'expense']);
+/** Sources returned by projects.cost_lines (0730 adds the read-only 'cost_basis_switch' restatement line). */
+export const ProjectCostLineSource = z.enum(['supplier_invoice_line', 'expense', 'cost_basis_switch']);
+/** 0730: how a project's costs relate to a TTC -> HT switch (null when unswitched or created after the switch). */
+export const ProjectCostBasisMarker = z.enum(['ttc_before_switch', 'restated_at_switch']);
 export const TimesheetStatus = z.enum(['draft', 'validated']);
 /** manual = typed in the office; shop = the shop-floor tap (L4, later); attendance comes with 0086. */
 export const TimesheetSource = z.enum(['manual', 'shop']);
@@ -61,6 +67,8 @@ export const ProjectRow = z.strictObject({
   acceptedAt: Timestamp.nullable(),
   closedAt: Timestamp.nullable(),
   createdAt: Timestamp,
+  costBasisMarker: ProjectCostBasisMarker.nullable().default(null),
+  costBasisSwitchDate: IsoDate.nullable().default(null),
 });
 
 /**
@@ -231,12 +239,12 @@ export const projectsCostLines = defineOp({
   input: z.strictObject({ projectId: Id }),
   output: z.array(
     z.strictObject({
-      source: ProjectCostSource,
+      source: ProjectCostLineSource,
       id: Id,
       docId: Id,
       docDate: IsoDate.nullable(),
       label: z.string().nullable(),
-      kind: CostKind,
+      kind: ProjectCostLineKind,
       kindSet: z.boolean(),
       amountCentimes: z.number().int(),
     }),

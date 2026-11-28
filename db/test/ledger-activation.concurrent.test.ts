@@ -80,6 +80,9 @@ describe.skipIf(!url)('activation next to postings in flight (real Postgres)', (
     const c = await company('Concurrent pendant');
     const [p, r, a] = conns as [Db, Db, Db];
     await begin(a, c, 'owner', true); // the table owner can lock the row by hand, as the activation does inside
+    // Same order as ledger_activate (0730): the company row FOR NO KEY UPDATE, then the settings row. A receipt takes the
+    // company row FOR SHARE first (0728), so it waits there; the payment waits at its trigger on the settings row.
+    await a.query('SELECT 1 FROM companies WHERE id = $1 FOR NO KEY UPDATE', [c.co.companyId]);
     await a.query('SELECT 1 FROM ledger_settings WHERE company_id = $1 FOR UPDATE', [c.co.companyId]);
     await begin(p, c, 'office');
     const pPay = pay(p, c); // blocks at its trigger on the settings row

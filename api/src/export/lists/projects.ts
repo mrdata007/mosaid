@@ -2,6 +2,12 @@ import { column, type Column } from '../columns.js';
 import { choice } from './labels.js';
 import * as value from './values.js';
 
+const fmtSwitchDate = (v: unknown): string => {
+  const s = String(v ?? '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+};
+
 export const projects: Record<string, Column[]> = {
   'projects.list': [
     column('name', 'Projet', 'المشروع'),
@@ -9,6 +15,17 @@ export const projects: Record<string, Column[]> = {
     column('manager', 'Responsable', 'المسؤول', 'text', 'managerName'),
     column('allocated', 'Minutes allouées', 'الدقائق المخصصة', 'int', 'allocatedMinutes'),
     column('spent', 'Minutes passées', 'الدقائق المستهلكة', 'int', 'spentMinutes'),
+    column('costBasis', 'Base des coûts', 'أساس التكاليف', 'text', (r, lang) => {
+      if (!r.costBasisMarker || !r.costBasisSwitchDate) return null;
+      const d = fmtSwitchDate(r.costBasisSwitchDate);
+      if (r.costBasisMarker === 'ttc_before_switch') {
+        return lang === 'fr' ? `Valorisé TTC (avant le ${d})` : `مُقيَّم مع الضريبة (قبل ${d})`;
+      }
+      if (r.costBasisMarker === 'restated_at_switch') {
+        return lang === 'fr' ? `Passé en hors taxe le ${d}` : `مُحوَّل إلى دون الضريبة في ${d}`;
+      }
+      return null;
+    }),
     choice('status', 'Statut', 'الحالة', 'project'),
     choice('health', 'Santé', 'وضع المشروع', 'health'),
     column('id', 'Identifiant', 'المعرف', 'code', 'id'),

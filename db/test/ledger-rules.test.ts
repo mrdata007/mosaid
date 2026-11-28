@@ -62,6 +62,7 @@ const DEFAULTS: Record<string, string> = {
   purchase_goods: '6111', purchase_raw: '6121', purchase_consumable: '6122', purchase_packaging: '6123', purchase_no_item: '6126',
   stock_goods: '3111', stock_raw: '3121', stock_consumable: '3122', stock_packaging: '3123', stock_finished: '3151',
   var_goods: '6114', var_raw: '61241', var_consumable: '61242', var_packaging: '61243', var_finished: '71321',
+  stock_correction_prior_years: '6588',
   expense_default: '61251', contract_penalties: '6581', holdback_other: '3497', cash_shortage: '3497', cash_surplus: '4497',
   opening_balance: '8900', result_profit: '1191', result_loss: '1199',
 };

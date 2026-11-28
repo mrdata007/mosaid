@@ -105,7 +105,8 @@ export const PROJECTS_ENTRIES = [
               FROM filtered b
           ),
           page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
-          spent AS MATERIALIZED (SELECT * FROM app.project_spent_minutes(ARRAY(SELECT page.id FROM page WHERE page.det)))
+          spent AS MATERIALIZED (SELECT * FROM app.project_spent_minutes(ARRAY(SELECT page.id FROM page WHERE page.det))),
+          markers AS MATERIALIZED (SELECT * FROM app.project_cost_basis_markers(ARRAY(SELECT page.id FROM page WHERE page.det)))
           SELECT (SELECT count(*)::int FROM filtered) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM filtered) AS totals,
                  (SELECT json_agg(json_build_object(
@@ -117,7 +118,9 @@ export const PROJECTS_ENTRIES = [
                                               WHERE t.company_id = app.current_company_id() AND t.project_id = r.id
                                                 AND t.state NOT IN ('done', 'cancelled') AND NOT t.archived),
                            'tagIds', coalesce((SELECT json_agg(l.tag_id ORDER BY l.tag_id) FROM public.project_tag_links l WHERE l.project_id = r.id), '[]'::json),
-                           'acceptedAt', r.accepted_at, 'closedAt', r.closed_at, 'createdAt', r.created_at)
+                           'acceptedAt', r.accepted_at, 'closedAt', r.closed_at, 'createdAt', r.created_at,
+                           'costBasisMarker', (SELECT m.marker FROM markers m WHERE m.project_id = r.id),
+                           'costBasisSwitchDate', (SELECT m.switch_date::text FROM markers m WHERE m.project_id = r.id))
                            ORDER BY r.rn)
                     FROM page r) AS list,
                  (SELECT json_agg(json_build_object('key', x.gkey, 'label', x.glabel, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
@@ -170,7 +173,8 @@ export const PROJECTS_ENTRIES = [
               JOIN public.projects p ON p.company_id = app.current_company_id() AND p.id = $1::uuid
               LEFT JOIN public.customers cu ON cu.company_id = p.company_id AND cu.id = p.customer_id
               LEFT JOIN public.users mu ON mu.id = p.manager_user_id
-          )
+          ),
+          mk AS MATERIALIZED (SELECT * FROM app.project_cost_basis_markers(ARRAY(SELECT p.id FROM p WHERE p.det)))
           SELECT (SELECT json_build_object(
                     'id', p.id, 'number', p.number, 'year', p.year, 'name', p.name, 'photoPath', p.photo_path, 'status', p.status,
                     'health', p.health, 'customerId', p.customer_id, 'customerName', p.customer_name,
@@ -180,6 +184,8 @@ export const PROJECTS_ENTRIES = [
                                        WHERE t.company_id = p.company_id AND t.project_id = p.id AND t.state NOT IN ('done', 'cancelled') AND NOT t.archived),
                     'tagIds', coalesce((SELECT json_agg(l.tag_id ORDER BY l.tag_id) FROM public.project_tag_links l WHERE l.project_id = p.id), '[]'::json),
                     'acceptedAt', p.accepted_at, 'closedAt', p.closed_at, 'createdAt', p.created_at,
+                    'costBasisMarker', (SELECT m.marker FROM mk m WHERE m.project_id = p.id),
+                    'costBasisSwitchDate', (SELECT m.switch_date::text FROM mk m WHERE m.project_id = p.id),
                     'description', p.description, 'taskLabel', p.task_label, 'cancelReason', p.cancel_reason,
                     'salePriceCentimes', (SELECT v.sale_price_centimes FROM public.project_sale_prices v WHERE v.id = p.id),
                     'saleVatCentimes', (SELECT CASE WHEN v.sale_price_centimes IS NULL THEN NULL ELSE v.sale_vat_centimes END

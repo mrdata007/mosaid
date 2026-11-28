@@ -22,7 +22,7 @@ import { showStubs } from '../../views/replica';
 import { useToast } from '../../views/states/states';
 import { BilanPanel, JournalPanel } from './bilan';
 import { withProjectEvent } from './events';
-import { boardPath, formatMinutes, HEALTH_TONE, HEALTHS, healthKey, isFrozen, lifecycleButtons, parseHours, statusKey, toValidatePath, type Health, type ProjectStatus } from './logic';
+import { boardPath, costBasisMarkerText, formatMinutes, HEALTH_TONE, HEALTHS, healthKey, isFrozen, lifecycleButtons, parseHours, statusKey, toValidatePath, type Health, type ProjectStatus } from './logic';
 import { ProjectLinesPanel } from './timesheets';
 import { pk, Refusal, Row } from './ui';
 
@@ -73,6 +73,7 @@ export const PROJETS_LIST = defineList({
     { id: 'manager', labelKey: pk('columns.manager'), widget: 'avatar', value: (r: ProjectRow) => r.managerName, width: 200 },
     { id: 'allocated', labelKey: pk('columns.allocated'), widget: 'text', value: (r: ProjectRow) => formatMinutes(r.allocatedMinutes), width: 110, optional: 'hide' },
     { id: 'spent', labelKey: pk('columns.spent'), widget: 'text', value: (r: ProjectRow) => formatMinutes(r.spentMinutes), width: 110, optional: 'show' },
+    { id: 'costBasis', labelKey: pk('columns.costBasis'), widget: 'text', value: (r: ProjectRow) => costBasisMarkerText(r.costBasisMarker, r.costBasisSwitchDate), width: 220, optional: 'show' },
     {
       id: 'health',
       labelKey: pk('columns.health'),

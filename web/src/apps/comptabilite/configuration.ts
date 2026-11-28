@@ -12,6 +12,7 @@
 // 100 % (its non-recoverable part is not in the stock cost yet).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
 import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
+import { createElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -21,6 +22,7 @@ import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { isRetiredRate } from '../vat-rates-2026';
 import { PARAMETRES as VENTES_PARAMETRES, vatRatesText } from '../ventes/parametres';
+import { CostBasisSwitchAction } from './CostBasisSwitchDialog';
 import { EditTaxDialog, NewTaxDialog, pct } from './taxes.dialogs';
 
 /** Thrown (nothing sent) when both owner switches changed in one save. */
@@ -137,6 +139,7 @@ export const PARAMETRES: SettingsDef = {
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
         blocked: invBlock || basisBlock ? { invoicingLive: invBlock, costBasis: basisBlock } : undefined,
         notes: { costBasis: costBasisNotes(q.data, t) },
+        extra: { costBasis: createElement(CostBasisSwitchAction, { company: q.data }) },
         isOwner: q.data?.isOwner ?? false,
         isPending: q.isPending || rates.isPending,
         error: q.error ?? rates.error,

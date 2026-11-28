@@ -1,0 +1,214 @@
+/* 0728 (W3-A5): TTC -> HT switch dialog and justification report. Uses --o-color-* tokens only, RTL-safe logical properties, 375 px phone safe. */
+.o-cbs-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.o-cbs-intro {
+  margin: 0;
+  color: var(--o-color-text);
+  line-height: 1.45;
+}
+
+.o-cbs-question {
+  margin: 0;
+  padding: 10px 12px;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: 6px;
+  background: var(--o-color-page);
+}
+
+.o-cbs-question legend {
+  padding-inline: 4px;
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-cbs-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+
+.o-cbs-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 36px;
+  color: var(--o-color-text);
+  cursor: pointer;
+}
+
+.o-cbs-stamp {
+  padding: 10px 12px;
+  border: var(--o-hairline) solid var(--o-color-badge-warning);
+  border-inline-start-width: 4px;
+  border-radius: 6px;
+  background: var(--o-color-secondary-bg);
+}
+
+.o-cbs-stamp__title {
+  margin: 0 0 4px;
+  color: var(--o-color-jcard-warning);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-cbs-stamp__body {
+  margin: 0;
+  color: var(--o-color-text);
+}
+
+.o-cbs-done {
+  margin: 0;
+  padding: 10px 12px;
+  border: var(--o-hairline) solid var(--o-color-badge-success);
+  border-inline-start-width: 4px;
+  border-radius: 6px;
+  color: var(--o-color-text-strong);
+}
+
+.o-cbs-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.o-cbs-stat {
+  padding: 8px 10px;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: 6px;
+  background: var(--o-color-surface);
+}
+
+.o-cbs-stat dt {
+  margin: 0 0 4px;
+  color: var(--o-color-muted);
+  font-size: 12px;
+}
+
+.o-cbs-stat dd {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-cbs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-cbs-section-title {
+  margin: 4px 0 0;
+  color: var(--o-color-text-strong);
+  font-size: 14px;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-cbs-scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+.o-cbs-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.o-cbs-table th,
+.o-cbs-table td {
+  padding: 6px 8px;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.o-cbs-table th {
+  color: var(--o-color-muted);
+  font-weight: var(--o-font-weight-strong);
+  white-space: nowrap;
+}
+
+.o-cbs-table .o-cbs-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.o-cbs-etic {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: 6px;
+  background: var(--o-color-page);
+}
+
+.o-cbs-etic__text {
+  margin: 0;
+  color: var(--o-color-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.o-cbs-details summary {
+  padding-block: 6px;
+  color: var(--o-color-link);
+  font-weight: var(--o-font-weight-strong);
+  cursor: pointer;
+}
+
+.o-cbs-hint {
+  margin: 0;
+  color: var(--o-color-muted);
+  font-size: 13px;
+}
+
+.o-cbs-alert {
+  margin: 0;
+  color: var(--o-color-badge-danger);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-cbs-coverage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: var(--o-hairline) solid var(--o-color-badge-info);
+  border-inline-start-width: 4px;
+  border-radius: 6px;
+  background: var(--o-color-page);
+  color: var(--o-color-text);
+  font-size: 13px;
+}
+
+.o-cbs-coverage p {
+  margin: 0;
+}
+
+.o-cbs-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.o-cbs-tag[data-kind="estimated"] {
+  border: var(--o-hairline) solid var(--o-color-badge-info);
+  color: var(--o-color-text-strong);
+}
+
+.o-cbs-tag[data-kind="uncovered"] {
+  border: var(--o-hairline) solid var(--o-color-badge-warning);
+  color: var(--o-color-jcard-warning);
+  font-weight: var(--o-font-weight-strong);
+}

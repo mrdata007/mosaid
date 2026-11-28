@@ -137,6 +137,8 @@ function expression(table: string, c: Column): string {
   if (table === 'fiscal_periods' && name === 'lock_seq')
     return `CASE WHEN ${value} IS NOT NULL THEN coalesce(
     (SELECT max(new_seq) FROM copy_sequences WHERE rel='public.ledger_entries' AND old_seq<=${value}),0) END`;
+  if (table === 'cost_basis_switches' && name === 'last_movement_seq')
+    return `coalesce((SELECT max(new_seq) FROM copy_sequences WHERE rel='public.stock_movements' AND old_seq<=${value}),0)`;
   if (c.type === 'uuid') return `pg_temp.copy_id(${value})`;
   if (c.type === '_uuid')
     return `CASE WHEN ${value} IS NOT NULL THEN ARRAY(SELECT pg_temp.copy_id(x) FROM unnest(${value}) WITH ORDINALITY u(x,n) ORDER BY n) END`;

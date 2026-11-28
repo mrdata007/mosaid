@@ -107,6 +107,8 @@ function project(n: number, name: string, status: Project['status']): Project {
     tagIds: [],
     acceptedAt: status === 'draft' ? null : '2026-11-02T09:00:00Z',
     closedAt: status === 'closed' ? '2026-11-10T09:00:00Z' : null,
+    costBasisMarker: null,
+    costBasisSwitchDate: null,
     createdAt: '2026-11-01T09:00:00Z',
     description: '',
     taskLabel: null,

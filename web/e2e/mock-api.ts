@@ -7,7 +7,7 @@ import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
 import { portfolioServer, type PortfolioOptions } from '../src/apps/comptabilite/portfolio.fixtures';
-import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
+import { demoFixtures, type DemoPlan, type DemoSwitchReport } from '../src/apps/fixtures';
 import { driveServer, type DriveOptions } from '../src/apps/documents/fixtures';
 import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
 import { ordersServer, ordersState, type DemoOrder } from '../src/apps/ventes/commandes.fixtures';
@@ -69,12 +69,25 @@ export interface MockOptions {
   portfolio?: PortfolioOptions;
   /** The sales server of the quote forms (default formServer()); e.g. the CRM writes its draft quotes into it. */
   sales?: ReturnType<typeof salesServer>;
+  /** 0727 / 0728: company cost basis options for e2e tests. */
+  costBasis?: 'ht' | 'ttc';
+  costBasisStatus?: { locked?: boolean; vatOnSales?: boolean; ledgerLive?: boolean; vatProrataBp?: number };
+  costBasisSwitchPreview?: DemoSwitchReport;
+  costBasisSwitchReport?: DemoSwitchReport | null;
 }
 
 const L2_CHECK_OPS = [checksPage.name, checksCount.name, checksBulkIds.name, checksDecideMany.name];
 
 export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.drive)): FixtureEntry[] {
-  const demo = demoFixtures({ plan: opts.plan, lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }).filter((f) => !(opts.permissions && f.op === mePermissions));
+  const demo = demoFixtures({
+    plan: opts.plan,
+    lockConfirmedOrders: opts.lockConfirmedOrders,
+    invoicingLive: opts.invoicingLive,
+    costBasis: opts.costBasis,
+    costBasisStatus: opts.costBasisStatus,
+    costBasisSwitchPreview: opts.costBasisSwitchPreview,
+    costBasisSwitchReport: opts.costBasisSwitchReport,
+  }).filter((f) => !(opts.permissions && f.op === mePermissions));
   // one in-memory set of orders for the orders and the invoicing servers (a draft moves the order's Facturé)
   const orders = ordersState();
   for (const o of opts.orders ?? []) orders.put(o);

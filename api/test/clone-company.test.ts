@@ -582,6 +582,102 @@ it('keeps ordinary authorship tied to a real seat', async () => {
   await expect(t.asUser(source.as('owner'), (q) => q('SELECT * FROM app.test_companies'))).rejects.toThrow(/permission denied/);
 });
 
+it('copies a TTC -> HT switched company with its report, remapped last_movement_seq, and no double VAT subtraction on later bills', async () => {
+  const switched = await seedInvoicing(t, 'Synthetic switched');
+  const sid = switched.co.companyId;
+  await mkdir(join(root, sid));
+  const today = (await one<{ d: string }>('SELECT app.today()::text AS d')).d;
+  const admin = switched.as('admin');
+  const owner = switched.as('owner');
+
+  // Pre-switch priced receipt (10 u @ 12000 TTC, 2000 VAT) + one open project with material issue
+  const rc = (
+    await t.asUser(admin, (q) =>
+      q<{ id: string }>(`SELECT app.draft_receipt($1, $2, 'test/r.jpg', NULL, $3::jsonb, NULL)::text AS id`, [
+        randomUUID(),
+        switched.p.supplier,
+        JSON.stringify([{ item_id: switched.cat.wood, unit_id: switched.cat.piece, qty: 10 }]),
+      ]),
+    )
+  )[0]!.id;
+  await t.asUser(admin, (q) =>
+    q(`SELECT app.update_receipt_draft($1, $2::jsonb, $3::jsonb)`, [
+      rc,
+      JSON.stringify({ receipt_date: today }),
+      JSON.stringify([{ item_id: switched.cat.wood, unit_id: switched.cat.piece, qty: 10, line_total_centimes: 12000, vat_centimes: 2000 }]),
+    ]),
+  );
+  await t.asUser(admin, (q) => q('SELECT app.post_receipt($1)', [rc]));
+  const proj = (
+    await t.asUser(switched.as('office'), (q) => q<{ id: string }>(`SELECT app.create_project('Chantier switch', 'test/p.jpg')::text AS id`))
+  )[0]!.id;
+  await t.asUser(switched.as('office'), (q) => q('SELECT app.accept_project($1, 20000, 3000)', [proj]));
+  await t.asUser(switched.as('office'), (q) =>
+    q(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3::uuid)`, [
+      switched.cat.wood,
+      switched.cat.warehouse,
+      proj,
+    ]),
+  );
+
+  await t.asUser(owner, (q) => q(`SELECT app.switch_cost_basis_to_ht_once($1::uuid, 'yes')`, [randomUUID()]));
+
+  const cloned = await cloneCompany(t.db, root, master, sid, 'Synthetic switched (copie test)');
+  const cid = cloned.id;
+  expect(cloned.rows.cost_basis_switches).toBe(1);
+  expect(cloned.rows.cost_basis_switch_lines).toBe(1);
+  expect(cloned.rows.cost_basis_switch_project_adjustments).toBe(1);
+
+  // Verify last_movement_seq was remapped to the clone's stock_movements sequence so pre-switch receipts still read as TTC
+  const seqCheck = await one<{ pre_basis: string; reval_basis: string }>(
+    `SELECT app._cost_basis_at_movement($1, m_rc.seq, m_rc.created_at)::text AS pre_basis,
+            app._cost_basis_at_movement($1, m_rv.seq, m_rv.created_at)::text AS reval_basis
+       FROM stock_movements m_rc
+       JOIN stock_movements m_rv ON m_rv.company_id = m_rc.company_id AND m_rv.movement_type = 'revaluation'
+      WHERE m_rc.company_id = $1 AND m_rc.movement_type = 'receipt' LIMIT 1`,
+    [cid],
+  );
+  expect(seqCheck).toEqual({ pre_basis: 'ttc', reval_basis: 'ht' });
+
+  // Provision a test owner in the clone and confirm a supplier bill for the pre-switch receipt -> 0 diff (no double VAT removal!)
+  const cli = {
+    openDb: async () => ({ ...t.db, close: async () => {} }),
+    hasher: async () => makePasswordHasher(testConfig().pinPepper),
+    appUrl: 'https://fixture.example',
+    out: () => undefined,
+  };
+  expect(await runIssueCredentials(['--company', cid, '--new-test-owner', 'Switch tester', '--confirm'], cli)).toBe(0);
+  const { user_id: cloneOwner } = await one<{ user_id: string }>('SELECT user_id FROM memberships WHERE company_id=$1', [cid]);
+  const cloneRl = await one<{ id: string; item_id: string; unit_id: string; supplier_id: string }>(
+    `SELECT rl.id::text, rl.item_id::text, rl.unit_id::text, r.supplier_id::text
+       FROM receipt_lines rl JOIN receipts r ON r.id = rl.receipt_id
+      WHERE rl.company_id = $1 LIMIT 1`,
+    [cid],
+  );
+  const cloneCtx = { companyId: cid, userId: cloneOwner };
+  const billId = (
+    await t.asUser(cloneCtx, (q) =>
+      q<{ id: string }>(
+        `SELECT app.propose_supplier_invoice($1, 'test/b.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice'::app.payable_kind)::text AS id`,
+        [
+          randomUUID(),
+          JSON.stringify({ supplier_id: cloneRl.supplier_id, supplier_ref: 'F-CLONE-1', invoice_date: today, total_centimes: 12000, vat_centimes: 2000 }),
+          JSON.stringify([{ item_id: cloneRl.item_id, unit_id: cloneRl.unit_id, qty: 10, line_total_centimes: 12000, vat_centimes: 2000, receipt_line_id: cloneRl.id }]),
+        ],
+      ),
+    )
+  )[0]!.id;
+  await t.asUser(cloneCtx, (q) => q('SELECT app.confirm_supplier_invoice($1)', [billId]));
+  const diff = await one<{ diff: string }>('SELECT price_diff_centimes::text AS diff FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [billId]);
+  expect(diff.diff).toBe('0');
+  const cloneVal = await one<{ v: string }>('SELECT total_value_centimes::text AS v FROM item_costs WHERE company_id = $1 AND item_id = $2', [cid, cloneRl.item_id]);
+  expect(cloneVal.v).toBe('8000'); // 8 u remaining @ 1000 HT (not 6000!)
+  const rep = await t.asUser(cloneCtx, (q) => q<{ r: { deltaCentimes: number } }>('SELECT app.cost_basis_switch_latest() AS r'));
+  expect(rep[0]!.r.deltaCentimes).toBe(-1600);
+
+  await deleteTestCompany(t.db, root, cid);
+}, 120_000);
+
 it.skipIf(!process.env.TEST_DATABASE_URL)(
   'serializes two operators requesting the same name',
   async () => {

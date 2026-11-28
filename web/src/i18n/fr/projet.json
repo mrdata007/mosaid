@@ -112,7 +112,8 @@
     "validatedHours": "Heures validées",
     "costLabel": "Libellé",
     "kind": "Type de coût",
-    "amount": "Montant"
+    "amount": "Montant",
+    "costBasis": "Base des coûts"
   },
   "kanban": {
     "tasks_one": "{{count}} tâche ouverte",
@@ -284,6 +285,7 @@
   "kinds": {
     "default": "Par défaut",
     "defaultWith": "Par défaut ({{kind}})",
+    "materials": "Matières",
     "subcontracting": "Sous-traitance",
     "equipment": "Matériel",
     "transport": "Transport",
@@ -293,7 +295,12 @@
   },
   "sources": {
     "supplier_invoice_line": "Facture fournisseur",
-    "expense": "Dépense"
+    "expense": "Dépense",
+    "cost_basis_switch": "Passage en hors taxe"
+  },
+  "costBasis": {
+    "ttcBefore": "Valorisé TTC (avant le {{date}})",
+    "restated": "Passé en hors taxe le {{date}}"
   },
   "journal": {
     "project_created": "Projet créé",

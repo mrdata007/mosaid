@@ -1,7 +1,7 @@
 // W3 Configuration: the owner switches (Facturation en service, the invoice number format: owner only, PIN ops,
 // format first, its refusals in plain words), everybody else sees them disabled; VAT rates read only; Taxes list
 // (company.edit: Nouveau / Modifier with vat.save_rate behind the PIN; read only without it).
-import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, mePermissions, vatRates, vatSaveRate, type OpOutput } from '@erp/contract';
+import { companyCostBasisSwitchPreview, companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, companySwitchCostBasis, meCompany, mePermissions, vatRates, vatSaveRate, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -15,7 +15,7 @@ import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { ListView } from '../../../views/list/ListView';
 import { SettingsPage } from '../../../views/settings/SettingsPage';
-import { companyServer, DEMO_COMPANY_ID } from '../../fixtures';
+import { companyServer, DEMO_COMPANY_ID, demoCostBasisSwitchReport, type DemoSwitchReport } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { taxesServer, type DemoVatRate } from '../fixtures';
 import { parseRatePercent, taxRefusalOf } from '../taxes.dialogs';
@@ -36,6 +36,8 @@ function renderAt(
     rates?: DemoVatRate[];
     costBasis?: 'ht' | 'ttc';
     costBasisStatus?: Partial<OpOutput<typeof meCompany>['costBasisStatus']>;
+    costBasisSwitchPreview?: DemoSwitchReport;
+    costBasisSwitchReport?: DemoSwitchReport | null;
   } = {},
 ) {
   const taxes = taxesServer({ rates: opts.rates });
@@ -49,6 +51,8 @@ function renderAt(
         invoicingStatus: opts.invoicingStatus,
         costBasis: opts.costBasis,
         costBasisStatus: opts.costBasisStatus,
+        costBasisSwitchPreview: opts.costBasisSwitchPreview,
+        costBasisSwitchReport: opts.costBasisSwitchReport,
       }),
       ...salesServer().entries.filter((e) => e.op.name !== vatRates.name),
       ...taxes.entries,
@@ -248,6 +252,210 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
     await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/La base ne change plus : la société a déjà un mouvement de stock/)).toBeInTheDocument();
+  });
+});
+
+// 0728 (W3-A5, GA-01 phase 2): controlled TTC -> HT switch tool, 3455 question, accountant stamp, ETIC sentence, stored report.
+describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => {
+  it('button shown for owner on locked TTC without live ledger', async () => {
+    renderAt('/a/comptabilite/parametres', { costBasis: 'ttc', costBasisStatus: { locked: true, vatOnSales: true } });
+    expect(await screen.findByRole('button', { name: 'Passer en hors taxe' })).toBeInTheDocument();
+  });
+
+  it('button hidden on locked TTC when general ledger is live', async () => {
+    renderAt('/a/comptabilite/parametres', { costBasis: 'ttc', costBasisStatus: { locked: true, ledgerLive: true } });
+    await screen.findByText(/comptabilité générale a été mise en service/);
+    expect(screen.queryByRole('button', { name: 'Passer en hors taxe' })).toBeNull();
+  });
+
+  it('dry-run preview, 3455 question ("Non" stamps for accountant, "Oui" clears stamp), ETIC sentence, confirm switches to HT and stores report', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres', {
+      costBasis: 'ttc',
+      costBasisStatus: { locked: true, vatOnSales: true },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxe' });
+
+    // Dry run loads per-item, per-rate, per-year (6588 + 6114/6124), open project & ETIC sentence
+    expect((await within(dialog).findAllByText(/BOIS-01 — Panneau chêne/)).length).toBeGreaterThanOrEqual(1);
+    expect(within(dialog).getByText(/6588 \(exercices antérieurs clos\)/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/6114 \/ 6124/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Cuisine villa Anfa/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Changement de méthode d'évaluation des stocks/)).toBeInTheDocument();
+    expect(calls(companyCostBasisSwitchPreview.name).length).toBeGreaterThanOrEqual(1);
+
+    // Confirm disabled until 3455 question answered
+    const confirmBtn = within(dialog).getByRole('button', { name: 'Confirmer le passage en hors taxe' });
+    expect(confirmBtn).toBeDisabled();
+
+    // Pick "Oui": no accountant stamp
+    await user.click(within(dialog).getByRole('radio', { name: 'Oui, déjà récupérée' }));
+    await waitFor(() => expect(within(dialog).queryByText(/TVA non récupérée : régularisation à valider/)).toBeNull());
+    expect(confirmBtn).toBeEnabled();
+
+    // Pick "Non": accountant stamp appears
+    await user.click(within(dialog).getByRole('radio', { name: 'Non' }));
+    expect(await within(dialog).findByText(/TVA non récupérée : régularisation à valider par l'expert-comptable/)).toBeInTheDocument();
+
+    // Confirm sends company.switch_cost_basis with clientEventId + vatRecovered: 'no'
+    await user.click(confirmBtn);
+    await waitFor(() => expect(calls(companySwitchCostBasis.name)).toHaveLength(1));
+    expect(calls(companySwitchCostBasis.name)[0]!.input).toEqual({
+      clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      vatRecovered: 'no',
+    });
+
+    // Dialog transitions to confirmed stored report view with stamp preserved
+    expect(await within(dialog).findByText(/Le stock est passé en hors taxe/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/TVA non récupérée : régularisation à valider par l'expert-comptable/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getAllByRole('button', { name: 'Fermer' })[0]!);
+    // Settings page now shows HT and "Voir le rapport de passage en hors taxe"
+    expect(await screen.findByText('Oui : stock et coûts hors taxe')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Voir le rapport de passage en hors taxe' })).toBeInTheDocument();
+  });
+
+  it('stored report is viewable after the switch for a user with costs.view', async () => {
+    const stored = demoCostBasisSwitchReport({
+      dryRun: false,
+      switchId: '00000000-0000-4000-8000-000000000728',
+      switchedAt: '2026-11-27T12:00:00Z',
+      vatAlreadyRecovered: 'unknown',
+      needsAccountantVatStamp: true,
+    });
+    const { user } = renderAt('/a/comptabilite/parametres', {
+      isOwner: false,
+      permissions: ['sales.view', 'costs.view'],
+      costBasis: 'ht',
+      costBasisStatus: { locked: true },
+      costBasisSwitchReport: stored,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Voir le rapport de passage en hors taxe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rapport de passage en hors taxe' });
+    expect(within(dialog).getByText(/TVA non récupérée : régularisation à valider par l'expert-comptable/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Je ne sais pas')).toBeInTheDocument();
+  });
+
+  it('ledger_live_basis refusal during confirm is shown in plain words', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres', {
+      costBasis: 'ttc',
+      costBasisStatus: { locked: true },
+      first: [failure(companySwitchCostBasis, 409, 'ledger_live_basis')],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    await within(dialog).findAllByText(/BOIS-01/);
+    await user.click(within(dialog).getByRole('radio', { name: 'Oui, déjà récupérée' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer le passage en hors taxe' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/la comptabilité générale a été mise en service/);
+  });
+
+  it('shows estimated and uncovered totals, badges, and uncovered items list before confirming (Blocker 3)', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres', {
+      costBasis: 'ttc',
+      costBasisStatus: { locked: true, vatOnSales: true },
+      costBasisSwitchPreview: demoCostBasisSwitchReport({
+        itemsRevalued: 2,
+        valueBeforeCentimes: 30000,
+        valueAfterCentimes: 27000,
+        deltaCentimes: -3000,
+        currentYearVatCentimes: 3000,
+        priorYearVatCentimes: 0,
+        estimatedValueCentimes: 12000,
+        estimatedVatCentimes: 2000,
+        estimatedLineCount: 1,
+        uncoveredItemsCount: 1,
+        uncoveredValueCentimes: 6000,
+        items: [
+          {
+            itemId: '00000000-0000-4000-8000-000000000111',
+            itemCode: 'FAB-01',
+            itemName: 'Table fabriquée',
+            unitCode: 'u',
+            qtyOnHand: '10.000',
+            valueBeforeCentimes: 12000,
+            valueAfterCentimes: 10000,
+            deltaCentimes: -2000,
+            currentYearVatCentimes: 2000,
+            priorYearVatCentimes: 0,
+            basisStatus: 'estimated',
+            estimatedValueCentimes: 12000,
+            estimatedVatCentimes: 2000,
+            uncoveredQty: '0.000',
+            uncoveredValueCentimes: 0,
+          },
+          {
+            itemId: '00000000-0000-4000-8000-000000000112',
+            itemCode: 'SANS-01',
+            itemName: 'Pièce sans taux',
+            unitCode: 'u',
+            qtyOnHand: '5.000',
+            valueBeforeCentimes: 6000,
+            valueAfterCentimes: 6000,
+            deltaCentimes: 0,
+            currentYearVatCentimes: 0,
+            priorYearVatCentimes: 0,
+            basisStatus: 'uncovered',
+            estimatedValueCentimes: 0,
+            estimatedVatCentimes: 0,
+            uncoveredQty: '5.000',
+            uncoveredValueCentimes: 6000,
+          },
+        ],
+        lines: [
+          {
+            lineNo: 1,
+            itemId: '00000000-0000-4000-8000-000000000111',
+            itemCode: 'FAB-01',
+            itemName: 'Table fabriquée',
+            unitCode: 'u',
+            stockMovementId: '00000000-0000-4000-8000-000000000211',
+            movementType: 'production_output',
+            basisKind: 'estimated',
+            receiptRef: null,
+            receiptDate: '2026-11-20',
+            qtyAttributed: '10.000',
+            qtyReceived: '10.000',
+            attributedValueCentimes: 12000,
+            movementValueCentimes: 12000,
+            movementVatCentimes: 0,
+            observedRateBp: 2000,
+            vatRemovedCentimes: 2000,
+            fiscalYear: 2026,
+            isPriorYear: false,
+          },
+          {
+            lineNo: 2,
+            itemId: '00000000-0000-4000-8000-000000000112',
+            itemCode: 'SANS-01',
+            itemName: 'Pièce sans taux',
+            unitCode: 'u',
+            stockMovementId: '00000000-0000-4000-8000-000000000212',
+            movementType: 'opening',
+            basisKind: 'uncovered',
+            receiptRef: null,
+            receiptDate: '2026-11-01',
+            qtyAttributed: '5.000',
+            qtyReceived: '5.000',
+            attributedValueCentimes: 6000,
+            movementValueCentimes: 6000,
+            movementVatCentimes: 0,
+            observedRateBp: null,
+            vatRemovedCentimes: 0,
+            fiscalYear: 2026,
+            isPriorYear: false,
+          },
+        ],
+      }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    expect(await within(dialog).findByText(/Part estimée au taux TVA de l'article/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Part non couverte \(sans taux de TVA\)/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Articles non couverts \(aucun taux de TVA\)/)).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Estimé').length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getAllByText('Non couvert').length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getAllByText(/SANS-01 — Pièce sans taux/).length).toBeGreaterThanOrEqual(2);
   });
 });
 

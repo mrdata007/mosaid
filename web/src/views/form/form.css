@@ -641,6 +641,13 @@
   border-inline-start-color: var(--o-color-badge-danger);
 }
 
+.o-stock-ttc-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mo-s-1) var(--mo-s-2);
+}
+
 /* ---------- product sheet (ventes.md V-11): label above the name, star, photo box, check row, tab fields ---------- */
 .o-sheet__title-label {
   font-weight: var(--o-font-weight-strong);
