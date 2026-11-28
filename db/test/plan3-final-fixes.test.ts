@@ -424,9 +424,9 @@ describe('fix 3: cancel_expense', () => {
     EXP = await confirmedExpense(c, { expense_date: '2025-03-10', paid_from: 'cash', cash_register_id: c.register, project_id: PRJ });
   });
 
-  it('confirmed cash expense 24000 on PRJ: cash 76000, other costs 24000 (baseline)', async () => {
+  it('confirmed cash expense 24000 on PRJ: cash 76000, other costs 20000 HT (seed on ht since S4: the VAT is recovered) (baseline)', async () => {
     expect((await ledger(c.register)).map((r) => r.amount)).toEqual([100000, -24000]);
-    expect(await otherCosts(c, PRJ)).toBe('24000');
+    expect(await otherCosts(c, PRJ)).toBe('20000');
   });
 
   it('office (no expenses.confirm) -> forbidden_role; blank / NULL reason -> invalid_event; unknown id -> not_found', async () => {

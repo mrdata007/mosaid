@@ -11,8 +11,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openPg, type Db } from '../src/db.js';
-import { seedCatalog, seedCompany, type SeededCatalog, type SeededCompany } from '../src/seed.js';
+import { seedCatalog, seedCompany, useSeedCostBasis, type SeededCatalog, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
+
+// These races start from an outside-VAT company (ttc) and switch it to ht (S4 seeds on ht).
+useSeedCostBasis('ttc');
 
 const url = process.env.TEST_DATABASE_URL;
 const TOTAL = 120000;
