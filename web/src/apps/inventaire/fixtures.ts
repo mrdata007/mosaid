@@ -31,6 +31,7 @@ import {
   stockItems,
   stockMoves,
   stockOnHand,
+  stockFirstCountProgress,
   stockReorder,
   stockScrap,
   stockTransfer,
@@ -558,6 +559,8 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       const mine = moves.filter((m) => m.itemId === it.id);
       return { ...stockRow(it), movesIn: mine.filter((m) => Number(m.qtyBase) > 0).length, movesOut: mine.filter((m) => Number(m.qtyBase) < 0).length, qtySold: null };
     }),
+    // 0741: the Inventaire header: 3 of the 4 demo items counted on a posted sheet, the value with stock_value.view
+    fixture(stockFirstCountProgress, () => ({ countedItems: 3, totalItems: INV_ITEMS.length, valueCentimes: opts.valueView ? INV_ITEMS.map(stockRow).reduce((a, r) => a + (r.valueCentimes ?? 0), 0) : null })),
     fixture(stockReorder, () =>
       INV_ITEMS.map(stockRow)
         .filter((r) => r.belowMin)

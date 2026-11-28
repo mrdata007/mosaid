@@ -3,13 +3,16 @@
 // location the caller may see (reads are INVOKER functions under the tables' RLS).
 import {
   itemsSetStockSettings,
+  stockCountsAreaOptions,
   stockCountsCancel,
   stockCountsGet,
+  stockCountsLines,
   stockCountsList,
   stockCountsPost,
   stockCountsRefreshLine,
   stockCountsSaveLines,
   stockCountsStart,
+  stockFirstCountProgress,
   stockLotsList,
 } from '@erp/contract';
 import { registerOp, type RegistryEntry } from '../op-registry.js';
@@ -36,16 +39,37 @@ export const STOCK_COUNT_ENTRIES: readonly RegistryEntry[] = [
     guard: { permission: 'stock.view_movements' },
     map: pageOf,
   }),
+  // 0741: withLines false = the header and the summary only (a big sheet reads its lines by page).
   registerOp(stockCountsGet, {
-    sql: `SELECT app.stock_count_get($1) AS v`,
-    params: (i) => [i.countId],
+    sql: `SELECT app.stock_count_sheet($1, $2::boolean) AS v`,
+    params: (i) => [i.countId, i.withLines],
     guard: { permission: 'stock.view_movements' },
     map: (rows) => (rows[0]?.v ?? null) as never,
   }),
-  // 0591: replay-safe by clientEventId (kind stock_count_start).
+  // 0741: one page of the lines (search, filter), in the sheet's order.
+  registerOp(stockCountsLines, {
+    sql: `SELECT app.stock_count_lines_page($1, $2, $3, $4::int, $5::int) AS v`,
+    params: (i) => [i.countId, i.search, i.filter, i.offset, i.limit],
+    guard: { permission: 'stock.view_movements' },
+    map: (rows) => rows[0]?.v as never,
+  }),
+  // 0741: before starting one area: its item count and the categories.
+  registerOp(stockCountsAreaOptions, {
+    sql: `SELECT app.stock_count_area_options($1::jsonb) AS v`,
+    params: (i) => [i.area === null ? null : JSON.stringify(i.area)],
+    guard: { permission: 'stock.post' },
+    map: (rows) => rows[0]?.v as never,
+  }),
+  registerOp(stockFirstCountProgress, {
+    sql: `SELECT app.first_count_progress() AS v`,
+    params: () => [],
+    guard: { permission: 'stock.view_movements' },
+    map: (rows) => rows[0]?.v as never,
+  }),
+  // 0591: replay-safe by clientEventId (kind stock_count_start). 0741: an area instead of chosen items.
   registerOp(stockCountsStart, {
-    sql: `SELECT app.stock_count_start_once($1, $2, $3::uuid[], $4)::text AS id`,
-    params: (i) => [i.clientEventId, i.locationId, i.itemIds, i.note],
+    sql: `SELECT app.stock_count_start_area_once($1, $2, $3::uuid[], $4, $5::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId, i.locationId, i.itemIds, i.note, i.area === null ? null : JSON.stringify(i.area)],
     guard: { permission: 'stock.post' },
     map: (rows) => ({ countId: str(rows[0]?.id) }),
   }),
