@@ -157,12 +157,14 @@ for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-
          mosaid-purge-drive.service mosaid-purge-drive.timer mosaid-purge-demo-requests.service mosaid-purge-demo-requests.timer \
          mosaid-mail.service mosaid-mail.timer mosaid-health-beat.service mosaid-health-beat.timer \
          mosaid-import-notices.service mosaid-import-notices.timer          mosaid-notice-reader.service mosaid-notice-reader.timer \
+         mosaid-finance-agent.service mosaid-finance-agent.timer \
          mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
 systemctl daemon-reload
 systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer >/dev/null
+# The finance agent timer is copied but NOT enabled (the agent ships OFF); the lead runs `deploy/mosaid.sh finance-agent-switch on`.
 systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer
 # Nightly public tender notice import: only once its database login is set (DATABASE_NOTICE_URL in the env
 # file, from deploy/notice-importer-login.sql). Ali switched it on 2026-11-22.

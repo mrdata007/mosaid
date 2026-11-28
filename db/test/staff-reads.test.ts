@@ -323,7 +323,15 @@ describe('heartbeats, server flags, T24 health', () => {
   it('0700: the shared notice reader beats too (deploy/mosaid.sh notice-reader); listed last, daily', async () => {
     await t.db.query(`SELECT staff.record_heartbeat('notice_reader', true, 'exit=0')`);
     const h = (await asStaff((q) => q<{ r: { jobs: { job: string; state: string }[] } }>('SELECT staff.health($1) AS r', [lect])))[0]!.r;
-    expect(h.jobs.at(-1)).toMatchObject({ job: 'notice_reader', state: 'ok' });
+    expect(h.jobs.find((j) => j.job === 'notice_reader')).toMatchObject({ job: 'notice_reader', state: 'ok' });
+  });
+
+  it('0761: the finance agent beats too (deploy/mosaid.sh finance-agent); listed last, daily', async () => {
+    const before = (await asStaff((q) => q<{ r: { jobs: { job: string; state: string }[] } }>('SELECT staff.health($1) AS r', [lect])))[0]!.r;
+    expect(before.jobs.at(-1)).toMatchObject({ job: 'finance_agent', state: 'unknown' });
+    await t.db.query(`SELECT staff.record_heartbeat('finance_agent', false, 'exit=1')`);
+    const h = (await asStaff((q) => q<{ r: { jobs: { job: string; state: string }[] } }>('SELECT staff.health($1) AS r', [lect])))[0]!.r;
+    expect(h.jobs.at(-1)).toMatchObject({ job: 'finance_agent', state: 'failed' });
   });
 
   it('report_server_flags (app_auth): yes / no only; an unknown reader mode -> invalid_input', async () => {
