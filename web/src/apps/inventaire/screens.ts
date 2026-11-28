@@ -18,6 +18,7 @@ import {
   STRATEGIES_LIST,
   TYPES_OPERATIONS_LIST,
 } from './configuration';
+import { ReglesReassortPage } from './regles-reassort';
 import { AJUSTEMENTS_LIST, COMPTAGE_FORM } from './comptages';
 import { LOTS_LIST } from './lots';
 import { RETOUR_FOURNISSEUR_FORM, RETOURS_FOURNISSEURS_LIST } from './retours-fournisseurs';
@@ -52,7 +53,7 @@ export const SCREENS: AppScreens = {
   'categories-produits': { list: CATEGORIES_PRODUITS_LIST },
   attributs: { list: ATTRIBUTS_LIST },
   conditionnements: { list: CONDITIONNEMENTS_LIST },
-  'regles-reassort': { list: REGLES_REASSORT_LIST },
+  'regles-reassort': { list: REGLES_REASSORT_LIST, page: ReglesReassortPage },
   'categories-udm': { list: UNITES_LIST, form: UNITE_FORM },
   'modes-expedition': { list: MODES_EXPEDITION_LIST },
 };

@@ -222,19 +222,19 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     stubLinks: [],
     // widths as measured (V-03 §5)
     columns: [
-      { id: 'product', labelKey: 'ventes:commandeForm.line.product', widget: 'many2one', width: 126, get: (l) => l.item, useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '' },
-      { id: 'description', labelKey: 'ventes:commandeForm.line.description', widget: 'char', get: (l) => l.description },
-      { id: 'qty', labelKey: 'ventes:commandeForm.line.qty', widget: 'number', width: 94, get: (l) => l.qty },
-      { id: 'delivered', labelKey: 'ventes:commandeForm.line.delivered', widget: 'number', width: 94, get: (l) => l.delivered },
-      { id: 'invoiced', labelKey: 'ventes:commandeForm.line.invoiced', widget: 'number', width: 94, get: (l) => l.invoiced },
-      { id: 'unit', labelKey: 'ventes:commandeForm.line.unit', widget: 'selection', width: 96, get: (l) => l.unitId, useOptions: useUnitOptions },
+      { id: 'product', labelKey: 'ventes:commandeForm.line.product', widget: 'many2one', width: 132, wrap: true, get: (l) => l.item, useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '' },
+      { id: 'description', labelKey: 'ventes:commandeForm.line.description', widget: 'char', width: 128, wrap: true, get: (l) => l.description },
+      { id: 'qty', labelKey: 'ventes:commandeForm.line.qty', widget: 'number', width: 70, get: (l) => l.qty },
+      { id: 'delivered', labelKey: 'ventes:commandeForm.line.delivered', widget: 'number', width: 64, get: (l) => l.delivered },
+      { id: 'invoiced', labelKey: 'ventes:commandeForm.line.invoiced', widget: 'number', width: 68, get: (l) => l.invoiced },
+      { id: 'unit', labelKey: 'ventes:commandeForm.line.unit', widget: 'selection', width: 62, get: (l) => l.unitId, useOptions: useUnitOptions },
       // I-103 / I-104 (optional, hidden): the line's unit when it is a packaging, and its quantity
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
-      { id: 'price', labelKey: 'ventes:commandeForm.line.price', widget: 'money', width: 99, get: (l) => l.price },
+      { id: 'price', labelKey: 'ventes:commandeForm.line.price', widget: 'money', width: 94, get: (l) => l.price },
       // V-48: Rem.% (optional, hidden on the order: shown from the menu)
-      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'hide', get: (l) => l.discount },
-      { id: 'vat', labelKey: 'ventes:commandeForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, useOptions: useVatOptions },
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 68, optional: 'hide', get: (l) => l.discount },
+      { id: 'vat', labelKey: 'ventes:commandeForm.line.vat', widget: 'selection', width: 96, get: (l) => l.vatRateBp, useOptions: useVatOptions },
       { id: 'ht', labelKey: 'ventes:commandeForm.line.ht', widget: 'amount', width: 106, get: (l) => l.ht },
     ],
   },

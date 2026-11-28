@@ -117,9 +117,71 @@
   color: var(--o-color-text-danger);
 }
 
-/* Balance âgée (audit S6): a partner column and nine amounts */
-.o-rp-aging {
-  min-inline-size: 1280px;
+/* Balance âgée (GA-10): full partner names, fits 1440px desktop cleanly, stacked cards on 375px phone */
+.o-rp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mo-s-3) var(--mo-s-5);
+  margin-block-end: var(--mo-s-4);
+}
+
+.o-rp-search {
+  flex: 1 1 220px;
+  max-inline-size: 320px;
+}
+
+.o-rp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+}
+
+.o-rp-pill {
+  min-block-size: 36px;
+  padding: var(--mo-s-1) var(--mo-s-3);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-rp-pill[aria-pressed='true'] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-rp-sort {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mo-s-2);
+}
+
+.o-rp-sort .o-field {
+  min-inline-size: 160px;
+}
+
+.o-rp-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mo-s-1);
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.o-rp-aging th:first-child .o-rp-sort-btn {
+  justify-content: flex-start;
 }
 
 /* the previous day's / month's figures while the next ones load */
@@ -127,18 +189,175 @@
   opacity: 0.6;
 }
 
-.o-pf-aging-region { container-type: inline-size; }
-.o-pf-aging-help { display: none; }
-.o-rp-aging td, .o-rp-aging th { white-space: nowrap; }
-/* FIN-05.3: the partner column keeps room for a real name ("Établissement Ait Lahcen et fils") and wraps instead
-   of cutting it; the nine money columns keep their width, the region scrolls sideways when narrower */
-.o-rp-aging { min-inline-size: 1440px; }
+.o-pf-aging-region {
+  container-type: inline-size;
+}
+
+.o-pf-aging-help {
+  display: none;
+}
+
+.o-rp-aging {
+  table-layout: auto;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.o-rp-aging th,
+.o-rp-aging td {
+  padding-inline: var(--mo-s-2);
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.o-rp-aging thead th {
+  block-size: auto;
+  padding-block: var(--mo-s-2);
+  white-space: normal;
+  vertical-align: bottom;
+  line-height: 1.25;
+}
+
+.o-rp-aging .o-pf-col-money {
+  inline-size: auto;
+  min-inline-size: 76px;
+}
+
+.o-rp-aging td[data-num] {
+  white-space: nowrap;
+}
+
+/* GA-10: partner column never truncates to "Établissemen…"; wraps full names cleanly */
 .o-rp-aging th:first-child,
 .o-rp-aging td:first-child {
-  inline-size: 17rem;
+  min-inline-size: 11rem;
+  max-inline-size: 18rem;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
-@container (max-width: 80rem) {
-  .o-pf-aging-help { display: block; margin-block: var(--mo-s-2); color: var(--o-color-text); }
+
+.o-rp-aging__total th,
+.o-rp-aging__total td {
+  border-block-start: 2px solid var(--o-color-border);
+  border-block-end: 0;
+  background: var(--o-color-surface-2);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-rp-aging__action {
+  white-space: nowrap;
+  text-align: end;
+}
+
+.o-rp-remind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 32px;
+  padding: var(--mo-s-1) var(--mo-s-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@container (min-width: 48em) and (max-width: 66rem) {
+  .o-pf-aging-help {
+    display: block;
+    margin-block: var(--mo-s-2);
+    color: var(--o-color-text);
+  }
+}
+
+/* Phone (375 px): stacked cards with zero horizontal overflow */
+@media (width < 48em) {
+  .o-pf-content {
+    padding: var(--mo-s-3) var(--mo-s-3);
+  }
+
+  .o-rp-search {
+    max-inline-size: none;
+    flex-basis: 100%;
+  }
+
+  .o-pf-scroll:has(.o-rp-aging) {
+    overflow-x: visible;
+  }
+
+  .o-rp-aging,
+  .o-rp-aging tbody,
+  .o-rp-aging tfoot,
+  .o-rp-aging tr,
+  .o-rp-aging th,
+  .o-rp-aging td {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: none;
+    min-inline-size: 0;
+  }
+
+  .o-rp-aging thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .o-rp-aging tbody tr,
+  .o-rp-aging tfoot tr {
+    margin-block-end: var(--mo-s-3);
+    padding: var(--mo-s-3);
+    border: 1px solid var(--o-color-border);
+    border-radius: var(--o-sheet-radius);
+    background: var(--o-color-surface);
+  }
+
+  .o-rp-aging tfoot tr {
+    background: var(--o-color-surface-2);
+  }
+
+  .o-rp-aging tbody td,
+  .o-rp-aging tfoot th,
+  .o-rp-aging tfoot td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--mo-s-3);
+    padding: var(--mo-s-1) 0;
+    border-block-end: 1px solid var(--o-color-border);
+    text-align: end;
+  }
+
+  .o-rp-aging tbody td:first-child,
+  .o-rp-aging tfoot th:first-child {
+    display: block;
+    padding-block-end: var(--mo-s-2);
+    font-weight: var(--o-font-weight-strong);
+    text-align: start;
+  }
+
+  .o-rp-aging tbody td:last-child,
+  .o-rp-aging tfoot td:last-child {
+    border-block-end: 0;
+  }
+
+  .o-rp-aging tbody td[data-label]::before,
+  .o-rp-aging tfoot td[data-label]::before {
+    content: attr(data-label);
+    color: var(--o-color-muted);
+    font-weight: normal;
+    text-align: start;
+  }
+
+  .o-rp-aging__action {
+    padding-block-start: var(--mo-s-2);
+  }
+
+  .o-rp-aging__action::before {
+    display: none;
+  }
+
+  .o-rp-remind {
+    inline-size: 100%;
+    min-block-size: 44px;
+  }
 }

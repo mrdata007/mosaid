@@ -28,7 +28,7 @@ import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '.
 import { NEEDS, ORDER_PATH, recordPath } from './links';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
-import { applyProposal, fetchQuotePrices, lineMoney, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
+import { applyProposal, fetchQuotePrices, lineMoney, liveLineAmounts, liveQuoteTotals, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
 
 export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
 
@@ -47,7 +47,9 @@ export interface LineDraft extends PricedLine {
   price: string;
   vatRateBp: string | null;
   /** The database's amounts of the saved line; dropped as soon as the line is edited. */
-  saved: { ht: number } | null;
+  saved: { ht: number; vat?: number; ttc?: number } | null;
+  /** VAT mode of the saved quote this line came from (undefined on new lines: uses company mode). */
+  pricesIncludeVat?: boolean;
 }
 
 export interface QuoteDraft {
@@ -144,7 +146,7 @@ export function useSalesVatLineOptions(line: { vatRateBp: string | null }): Opti
   return vatOptionsFor(useVatOptions(), null, { keep: line.vatRateBp });
 }
 
-/** The customer's address block under the name (catalogue V-03: address lines, city, " – ICE"). */
+/** The customer's address block under the name (catalogue V-03: address lines, city, "ICE : …"). */
 export function useCustomerBlock(customer: Option | null): string | null {
   const q = useOp(
     customersList,
@@ -161,7 +163,7 @@ export function useCustomerBlock(customer: Option | null): string | null {
   );
   const c = customer ? q.data?.rows.find((r) => r.id === customer.value) : undefined;
   if (!c) return null;
-  const lines = [c.address, c.city, c.ice ? `– ${c.ice}` : null].filter((x): x is string => Boolean(x));
+  const lines = [c.address, c.city, c.ice ? i18n.t('devisForm.iceLine', { ns: 'ventes', ice: c.ice }) : null].filter((x): x is string => Boolean(x));
   return lines.length ? lines.join('\n') : null;
 }
 
@@ -192,7 +194,8 @@ function toDraft(rec: Quote | null): QuoteDraft {
         discount: withDiscount ? percentInput(l.discountBp) : '',
         priceRuleId: l.priceRuleId ?? null,
         vatRateBp: String(l.vatRateBp),
-        saved: { ht: l.htCentimes },
+        saved: { ht: l.htCentimes, vat: l.vatCentimes, ttc: l.ttcCentimes },
+        pricesIncludeVat: rec.pricesIncludeVat,
         pricedKey: null,
         priceSource: l.priceSource ?? 'catalog',
         needsListPrice: false,
@@ -274,6 +277,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   key: 'ventes.devis.form',
   // GA-04: a save / Confirmer refreshes the quote's reads, not the shell and the catalogue lookups
   refresh: 'document',
+  // GA-13: company VAT mode (HT vs TTC) for live line HT and totals before saving
+  usesCompany: true,
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
   // + VAT 2026: a draft still carrying 7 % / 14 % (refused when sent)
   notice: withVatNotice<Quote>(QuoteCreditAlert, salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
@@ -449,7 +454,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         id: 'product',
         labelKey: 'ventes:devisForm.line.product',
         widget: 'many2one',
-        width: 160,
+        width: 164,
+        wrap: true,
         get: (l) => l.item,
         set: (l, v) => {
           const item = (v as Option | null) ?? null;
@@ -460,13 +466,13 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         // GW1: a scanned code + Enter fills the item and the code's unit (items.find_by_code)
         useEnterText: scanInto<LineDraft>((l, hit) => newItem(l, hit.item, hit.unitId)),
       },
-      { id: 'description', labelKey: 'ventes:devisForm.line.description', widget: 'char', get: (l) => l.description, set: (l, v) => edited(l, { description: String(v) }) },
-      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', positive: true, width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
+      { id: 'description', labelKey: 'ventes:devisForm.line.description', widget: 'char', width: 148, wrap: true, get: (l) => l.description, set: (l, v) => edited(l, { description: String(v) }) },
+      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', positive: true, width: 76, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
       {
         id: 'unit',
         labelKey: 'ventes:devisForm.line.unit',
         widget: 'selection',
-        width: 80,
+        width: 76,
         get: (l) => l.unitId,
         set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }),
         useOptions: useUnitOptions,
@@ -476,13 +482,19 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       // I-103 / I-104: the line's unit when it is a packaging, and its quantity (optional, hidden)
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
-      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
+      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 100, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
       // V-47 / V-48: Rem.% (optional, shown), filled by the proposal
-      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'show', get: (l) => l.discount,
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 68, optional: 'show', get: (l) => l.discount,
         set: (l, v) => edited(l, { discount: String(v), priceSource: 'manual', priceRuleId: null,
           needsListPrice: l.priceSource === 'manual' ? l.needsListPrice : l.price === '' }), useMark: useUnderMark },
-      { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
-      { id: 'ht', labelKey: 'ventes:devisForm.line.ht', widget: 'amount', width: 120, get: (l) => l.saved?.ht ?? null },
+      { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 100, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
+      {
+        id: 'ht',
+        labelKey: 'ventes:devisForm.line.ht',
+        widget: 'amount',
+        width: 112,
+        get: (l, ctx) => l.saved?.ht ?? liveLineAmounts(l, l.pricesIncludeVat ?? ctx?.company?.pricesIncludeVat ?? false)?.ht ?? null,
+      },
     ],
   },
   preview: {
@@ -509,12 +521,22 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       })),
     awaitsAnswer: (r) => r.status === 'sent',
   },
-  totals: (r) =>
-    r
+  totals: (r, d, ctx) => {
+    if (r && (!d || (d.lines.length === r.lines.length && d.lines.every((l) => l.saved !== null)))) {
+      return [
+        { labelKey: 'ventes:devisForm.totals.ht', centimes: r.htCentimes },
+        { labelKey: 'ventes:devisForm.totals.vat', centimes: r.vatCentimes },
+        { labelKey: 'ventes:devisForm.totals.ttc', centimes: r.ttcCentimes, big: true },
+      ];
+    }
+    const includeVat = d?.pricesIncludeVat ?? r?.pricesIncludeVat ?? ctx?.company?.pricesIncludeVat ?? false;
+    const live = d ? liveQuoteTotals(d.lines, includeVat) : null;
+    return live
       ? [
-          { labelKey: 'ventes:devisForm.totals.ht', centimes: r.htCentimes },
-          { labelKey: 'ventes:devisForm.totals.vat', centimes: r.vatCentimes },
-          { labelKey: 'ventes:devisForm.totals.ttc', centimes: r.ttcCentimes, big: true },
+          { labelKey: 'ventes:devisForm.totals.ht', centimes: live.ht },
+          { labelKey: 'ventes:devisForm.totals.vat', centimes: live.vat },
+          { labelKey: 'ventes:devisForm.totals.ttc', centimes: live.ttc, big: true },
         ]
-      : [],
+      : [];
+  },
 };

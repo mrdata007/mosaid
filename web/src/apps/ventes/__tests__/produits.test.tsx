@@ -120,9 +120,24 @@ describe('Produits kanban / list (V-10)', () => {
     await screen.findByRole('cell', { name: FIRST.name });
     expect(screen.queryByRole('columnheader', { name: 'Coût' })).toBeNull();
     expect(document.querySelector('td[data-col="cost"]')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Prix de vente' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Colonnes optionnelles' }));
     expect(screen.queryByRole('menuitemcheckbox', { name: 'Coût' })).toBeNull();
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Prix de vente' })).toBeNull();
     expect(screen.getByRole('menuitemcheckbox', { name: 'En stock' })).toBeInTheDocument();
+  });
+
+  it('GA-12: list with sale_prices.view shows Prix de vente, toggleable in Colonnes optionnelles', async () => {
+    const { user } = renderAt('/a/ventes/produits?view=list', [...FULL, 'sale_prices.view']);
+    const row = (await screen.findByRole('cell', { name: FIRST.name })).closest('tr')!;
+    expect(screen.getByRole('columnheader', { name: 'Prix de vente' })).toBeInTheDocument();
+    const priceCell = row.querySelector('td[data-col="price"]')!;
+    expect(priceCell.textContent).toContain(String(Math.floor(FIRST.salePriceCentimes! / 100)));
+    await user.click(screen.getByRole('button', { name: 'Colonnes optionnelles' }));
+    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Prix de vente' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    expect(screen.queryByRole('columnheader', { name: 'Prix de vente' })).toBeNull();
   });
 
   it('search by internal reference sends the code search; Archivé shows only archived items', async () => {

@@ -34,6 +34,7 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
  * A write that changes one of them still refreshes it (refreshAfterWrite 'all', or a scope naming it).
  */
 export const LOOKUP_STALE_MS: Readonly<Record<string, number>> = Object.freeze({
+  'me.company': 10 * 60_000,
   'vat.rates': 30 * 60_000,
   'units.list': 30 * 60_000,
   'items.packaging': 10 * 60_000,

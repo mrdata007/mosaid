@@ -169,3 +169,36 @@ describe('PR #63 review S4: bon de retour + avoir on a partly invoiced line', ()
     expect(((await orders()).notInvoicedHtCentimes ?? 0) - before).toBe(Math.round((Number(ht) * 4) / 10));
   });
 });
+
+describe('GA-15: Reste à facturer counts open confirmed orders even before delivery or with a draft invoice', () => {
+  it('an accepted order (invoice_policy=delivery) counts before delivery, keeps counting with a draft invoice, and drops to 0 once posted', async () => {
+    const owner = tok(L, 'owner');
+    const before = (await orders()).notInvoicedHtCentimes ?? 0;
+    const { id: q } = await data<{ id: string }>('quotes.create', owner, {
+      customerId: L.p.customer,
+      lines: [{ itemId: L.cat.wood, qty: 2, unitPriceCentimes: 8100, vatRateBp: 1000 }],
+    });
+    await data('quotes.send', owner, { quoteId: q });
+    const { orderId } = await data<{ orderId: string }>('quotes.accept', owner, { quoteId: q });
+    // Before any delivery: open confirmed order already counts in Reste à facturer (147,27 HT)
+    expect(((await orders()).notInvoicedHtCentimes ?? 0) - before).toBe(14727);
+    // Deliver and create a DRAFT invoice: still counts until the invoice is posted
+    const { id: dn } = await data<{ id: string }>('deliveries.create', owner, {
+      customerId: L.p.customer,
+      lines: [{ itemId: L.cat.wood, qty: 2 }],
+      salesOrderId: orderId,
+      locationId: L.cat.warehouse,
+    });
+    await data('deliveries.post', owner, { deliveryNoteId: dn });
+    const { id: inv } = await data<{ id: string }>('invoices.create_from_deliveries', owner, {
+      clientEventId: randomUUID(),
+      deliveryNoteIds: [dn],
+    });
+    expect(((await orders()).notInvoicedHtCentimes ?? 0) - before).toBe(14727);
+    // Post the invoice: now Reste à facturer returns to before
+    const { checkId } = await data<{ checkId: string }>('invoices.request_check', owner, { invoiceId: inv });
+    await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await data('invoices.post', owner, { invoiceId: inv });
+    expect(((await orders()).notInvoicedHtCentimes ?? 0) - before).toBe(0);
+  });
+});

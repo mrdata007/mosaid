@@ -438,6 +438,14 @@
   overflow: visible;
 }
 
+/* GA-13: product and description cells on quotes/orders wrap full variant names instead of clipping them */
+.o-lines__table td[data-wrap] {
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-overflow: clip;
+  vertical-align: top;
+}
+
 .o-lines__pending {
   color: var(--o-color-muted);
 }

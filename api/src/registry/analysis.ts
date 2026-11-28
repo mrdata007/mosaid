@@ -72,22 +72,31 @@ export const ANALYSIS_ENTRIES = [
     map: aggMap,
   }),
 
-  // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts). notInvoicedHtCentimes (Accueil, BTP-008):
-  // the same basis minus everything ever invoiced (posted credit notes added back): a credit note does not re-open.
+  // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts). notInvoicedHtCentimes (Accueil, BTP-008, GA-15):
+  // open confirmed orders count ordered minus returned (even before delivery or while only a draft invoice exists),
+  // closed orders count net delivered, minus posted invoices (a credit note only offsets up to returned qty, never
+  // re-opening an order whose goods were not returned).
   registerOp(ordersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
           -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
           -- posted credit notes only), the same as the ceiling on invoices.create / update / post.
           picked AS (
-            SELECT l.id, l.ht_centimes
+            SELECT l.id, l.ht_centimes, o.status = 'closed' AS closed, l.item_id IS NOT NULL AS is_item
               FROM public.sales_order_lines l
+              JOIN public.sales_orders o ON o.company_id = l.company_id AND o.id = l.sales_order_id
              WHERE l.company_id = app.current_company_id()
-               AND l.sales_order_id IN (
-                     SELECT o.id FROM public.sales_orders o
-                      WHERE o.company_id = app.current_company_id()
-                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, true)
-                        AND ($4::date IS NULL OR o.order_date >= $4::date)
-                        AND ($5::date IS NULL OR o.order_date <= $5::date))
+               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, true)
+               AND ($4::date IS NULL OR o.order_date >= $4::date)
+               AND ($5::date IS NULL OR o.order_date <= $5::date)
+          ),
+          -- posted invoice quantity per order line (base unit, drafts excluded so Accueil Ventes HT + Reste match)
+          posted_inv AS (
+            SELECT x.sales_order_line_id AS id, sum(coalesce(x.qty_base, x.qty)) AS q
+              FROM public.invoice_lines x
+              JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
+             WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
+               AND i.kind = 'invoice' AND i.status = 'posted'
+             GROUP BY x.sales_order_line_id
           ),
           -- posted credit-note quantity per order line (base unit, as order_line_invoicing's invoiced)
           credited AS (
@@ -108,9 +117,11 @@ export const ANALYSIS_ENTRIES = [
              GROUP BY d.sales_order_line_id
           ),
           lines AS (
-            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced, coalesce(c.q, 0) AS credited, coalesce(rt.q, 0) AS returned
+            SELECT f.sales_order_id, p.ht_centimes, p.closed, p.is_item, f.ordered, f.delivered, f.basis, f.invoiced,
+                   coalesce(pi.q, 0) AS posted_invoiced, coalesce(c.q, 0) AS credited, coalesce(rt.q, 0) AS returned
               FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
               JOIN picked p ON p.id = f.order_line_id
+              LEFT JOIN posted_inv pi ON pi.id = f.order_line_id
               LEFT JOIN credited c ON c.id = f.order_line_id
               LEFT JOIN returned rt ON rt.id = f.order_line_id
           ),
@@ -120,10 +131,14 @@ export const ANALYSIS_ENTRIES = [
                    bool_and(x.invoiced >= x.ordered) AS all_done,
                    sum(greatest(x.basis - x.invoiced, 0)) AS qty_left,
                    sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left,
-                   -- PR #63 review S4: a credit note for goods given back by a bon de retour is not subtracted twice
-                   -- (the return already lowered the basis): 10 delivered, 6 invoiced, 2 returned + credited -> 4.
-                   sum(round(x.ht_centimes * least(greatest(x.basis - x.invoiced, 0),
-                                                   greatest(x.basis + x.returned - x.invoiced - x.credited, 0)) / x.ordered))::bigint AS ht_unbilled
+                   -- GA-15 + PR #63 S4: open confirmed orders count ordered - returned even before delivery or with a
+                   -- draft invoice only, closed orders count net delivered, and posted credit notes only offset up to
+                   -- returned goods (10 ordered/delivered, 6 posted invoiced, 2 returned + credited -> 4 unbilled)
+                   sum(round(x.ht_centimes * greatest(
+                     CASE WHEN x.closed AND x.is_item THEN coalesce(x.delivered, 0)
+                          ELSE greatest(x.ordered - x.returned, 0) END
+                     - greatest(x.posted_invoiced - least(x.credited, x.returned), 0),
+                     0) / x.ordered))::bigint AS ht_unbilled
               FROM lines x GROUP BY x.sales_order_id
           ),
           base AS (

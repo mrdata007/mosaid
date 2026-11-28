@@ -505,7 +505,9 @@
       "location": "Emplacement",
       "min": "Quantité min",
       "max": "Quantité max",
-      "unit": "UdM"
+      "unit": "UdM",
+      "guideTitle": "Réapprovisionnement par stock minimum",
+      "guideHelp": "Définissez le stock minimum sur chaque fiche produit, puis consultez Réassort pour voir les articles à commander."
     },
     "modesExpedition": {
       "name": "Mode de livraison",
