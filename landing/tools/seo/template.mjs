@@ -30,7 +30,7 @@ const CHROME = {
   fr: {
     dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil',
     skip: 'Aller au contenu', navLabel: 'Navigation principale', openMenu: 'Ouvrir le menu', login: 'Se connecter',
-    cta: 'Demander mon essai', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
+    cta: 'Essayer Mosaid gratuitement', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
     articles: ['articles/index.html', 'Articles'], published: 'Publié le 27 novembre 2026 par l’équipe Mosaid', sources: 'Sources',
@@ -67,7 +67,7 @@ const CHROME = {
         ['logiciel-gestion-production-atelier.html', 'Gestion de production'],
       ]],
       ['Guides', [['guide-marches-publics-maroc.html', 'Lexique des marchés publics']]],
-      ['Accès', [['demo.html', 'Demander mon essai'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
+      ['Accès', [['demo.html', 'Essayer Mosaid gratuitement'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Écrire à l’équipe']]],
     ],
     langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid. Ce site n’utilise ni cookie ni outil de mesure.',
