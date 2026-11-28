@@ -198,7 +198,7 @@ function CostLines({ rec, lines }: { rec: Project; lines: OpOutput<typeof projec
           {lines.map((l) => {
             const isSwitch = l.source === 'cost_basis_switch';
             return (
-              <tr key={`${l.source}:${l.id}`}>
+              <tr key={`${l.source}:${l.id}:${l.kind}`}>
                 <td dir="ltr">{l.docDate ? formatDateValue(l.docDate) : ''}</td>
                 <td>
                   <Opens to={costLinePath(l)}>{isSwitch ? label(pk('sources.cost_basis_switch')) : (l.label ?? label(pk(`sources.${l.source}`)))}</Opens>
@@ -213,8 +213,6 @@ function CostLines({ rec, lines }: { rec: Project; lines: OpOutput<typeof projec
                         </option>
                       ))}
                     </select>
-                  ) : isSwitch ? (
-                    label(pk('sources.cost_basis_switch'))
                   ) : (
                     label(pk(`kinds.${l.kind}`))
                   )}

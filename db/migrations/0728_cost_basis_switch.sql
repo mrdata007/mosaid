@@ -1,14 +1,19 @@
 -- 0728 (W3-A5, GA-01 phase 2, spec specs/w3a-money-2026-11-27.md section 1 + addendum B & C; money, REVIEW STOP):
 -- Controlled tool that switches a company whose stock was valued VAT-included ('ttc') to 'ht'.
 --
--- Rules (docs/reviews/reponses-comptable-2026-11-27.md §1.3 & §1.4, lead decisions 2026-11-27):
+-- Rules (docs/reviews/reponses-comptable-2026-11-27.md §1.3 & §1.4, lead decisions 2026-11-27, Fable review fixes):
 -- 1. Actual VAT per item and per receipt (never an average): for each item with stock on hand, attribute its
---    quantity on hand to its non-reversed inbound movements ('opening', 'receipt'), newest first, and remove
---    round(vat_centimes * qty_attributed / qty_received). Exempt / 0 % receipts remove 0.
+--    quantity on hand to its non-reversed positive inbound movements, newest first:
+--    - 'receipt' and VAT-carrying 'opening' (vat_centimes > 0): remove round(vat_centimes * qty_attributed / qty_received)
+--      (basis_kind = 'actual'). Exempt / 0 % receipts remove 0.
+--    - Stock with no VAT info (openings posted with VAT 0, production_output, customer_return, positive adjustments,
+--      or quantity on hand beyond inbound movements): estimate at the item's purchase/catalog VAT rate
+--      round(value * rate / (1 + rate)) ONCE per item (basis_kind = 'estimated'); if the item has no VAT rate,
+--      leave that part untouched and list it with its quantity and value (basis_kind = 'uncovered').
 -- 2. Stored justification report (cost_basis_switches + cost_basis_switch_lines + cost_basis_switch_project_adjustments):
---    every attributed receipt line with receipt reference/date, qty attributed, observed rate matched to the
---    company's rate list, VAT removed, and fiscal year; totals per item, per rate, per fiscal year; open-project
---    313 restatements.
+--    every attributed line with receipt reference/date, basis_kind, qty attributed, attributed value, observed/estimated
+--    rate, VAT removed, and fiscal year; totals per item (incl. estimated & uncovered parts), per rate, per fiscal year;
+--    open-project 313 restatements.
 -- 3. Up to two value-only revaluation movements per item (app._post_revaluation, 0026):
 --      reason 'cost_basis_switch'             (current fiscal year -> 6114 / 6124)
 --      reason 'cost_basis_switch_prior_year'  (closed / prior fiscal year -> 6588, routed in 0730)
@@ -16,11 +21,19 @@
 -- 4. Owner answer to "Votre comptable a-t-il déjà récupéré la TVA de ces achats ?" stored on the switch row
 --    ('yes' | 'no' | 'unknown'). Under 'no' / 'unknown', stock is still brought to HT, the report is flagged for
 --    the accountant's stamp, and Mosaid posts no VAT regularisation entry.
--- 5. Guards & lock order: owner only (forbidden_role); company row FOR UPDATE first (same order as 0017 / 0727 /
---    0730 ledger_activate, and compatible with _post_stock_movement's FOR SHARE on companies); already 'ht' ->
---    already_decided; ledger ever switched on (live or paused) -> ledger_live_basis. Dry run (p_dry_run = true)
---    runs pure reads with no locks and writes nothing, so preview works even in READ ONLY transactions.
--- 6. Replay safety: app.switch_cost_basis_to_ht_once wraps the write in client_events (kind 'cost_basis_switch').
+-- 5. Guards & lock order: owner only (forbidden_role); company row FOR NO KEY UPDATE first (serializes with
+--    set_company_cost_basis_once, switch_cost_basis_to_ht, ledger_activate, and _post_stock_movement's FOR SHARE
+--    without blocking FK FOR KEY SHARE inserts); already 'ht' -> already_decided; ledger ever switched on (live
+--    or paused) -> ledger_live_basis. Dry run (p_dry_run = true) runs pure reads with no locks and writes nothing,
+--    so preview works even in READ ONLY transactions.
+-- 6. Post-switch safety for pre-switch movements:
+--    - app._reverse_stock_movement (restated from 0020:254): reverses pre-switch receipts/openings net of their
+--      vat_removed_centimes, and other pre-switch movements scaled by (valueAfter / valueBefore) rounded half away
+--      from zero once.
+--    - app._last_purchase_price (restated from 0020:70): returns pre-switch receipts/openings net of their
+--      vat_removed share when the company is now on 'ht'.
+-- 7. Replay safety & company copy: app.switch_cost_basis_to_ht_once wraps the write in client_events (kind
+--    'cost_basis_switch'); switched_by references app.company_record_actors so company clones copy the switch graph.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Tables, immutability, RLS and audit privacy
@@ -46,29 +59,36 @@ CREATE TABLE public.cost_basis_switches (
   project_delta_centimes bigint NOT NULL DEFAULT 0,
   report                 jsonb NOT NULL DEFAULT '{}'::jsonb,
   UNIQUE (company_id, id),
-  FOREIGN KEY (company_id, switched_by) REFERENCES public.memberships (company_id, user_id)
+  FOREIGN KEY (company_id, switched_by) REFERENCES app.company_record_actors (company_id, user_id)
 );
 CREATE INDEX cost_basis_switches_company_at_idx ON public.cost_basis_switches (company_id, switched_at);
 
 CREATE TABLE public.cost_basis_switch_lines (
-  id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  company_id              uuid NOT NULL REFERENCES public.companies (id),
-  switch_id               uuid NOT NULL,
-  line_no                 integer NOT NULL CHECK (line_no >= 1),
-  item_id                 uuid NOT NULL,
-  stock_movement_id       uuid NOT NULL REFERENCES public.stock_movements (id),
-  movement_type           app.movement_type NOT NULL CHECK (movement_type IN ('opening', 'receipt')),
-  receipt_ref             text,
-  receipt_date            date NOT NULL,
-  qty_attributed          numeric(14,3) NOT NULL CHECK (qty_attributed > 0),
-  qty_received            numeric(14,3) NOT NULL CHECK (qty_received > 0),
-  movement_value_centimes bigint NOT NULL CHECK (movement_value_centimes >= 0),
-  movement_vat_centimes   bigint NOT NULL CHECK (movement_vat_centimes >= 0),
-  observed_rate_bp        integer NOT NULL CHECK (observed_rate_bp BETWEEN 0 AND 10000),
-  vat_removed_centimes    bigint NOT NULL CHECK (vat_removed_centimes >= 0),
-  fiscal_year             integer NOT NULL CHECK (fiscal_year BETWEEN 1900 AND 2200),
-  is_prior_year           boolean NOT NULL,
-  revaluation_movement_id uuid REFERENCES public.stock_movements (id),
+  id                        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id                uuid NOT NULL REFERENCES public.companies (id),
+  switch_id                 uuid NOT NULL,
+  line_no                   integer NOT NULL CHECK (line_no >= 1),
+  item_id                   uuid NOT NULL,
+  stock_movement_id         uuid REFERENCES public.stock_movements (id),
+  movement_type             app.movement_type CHECK (
+                              movement_type IS NULL
+                              OR movement_type IN ('opening', 'receipt', 'production_output', 'customer_return', 'adjustment', 'return_production')
+                            ),
+  basis_kind                text NOT NULL DEFAULT 'actual' CHECK (basis_kind IN ('actual', 'estimated', 'uncovered')),
+  receipt_ref               text,
+  receipt_date              date NOT NULL,
+  qty_attributed            numeric(14,3) NOT NULL CHECK (qty_attributed > 0),
+  qty_received              numeric(14,3) NOT NULL CHECK (qty_received > 0),
+  attributed_value_centimes bigint NOT NULL DEFAULT 0 CHECK (attributed_value_centimes >= 0),
+  movement_value_centimes   bigint NOT NULL CHECK (movement_value_centimes >= 0),
+  movement_vat_centimes     bigint NOT NULL CHECK (movement_vat_centimes >= 0),
+  observed_rate_bp          integer CHECK (observed_rate_bp IS NULL OR observed_rate_bp BETWEEN 0 AND 10000),
+  vat_removed_centimes      bigint NOT NULL CHECK (vat_removed_centimes >= 0),
+  fiscal_year               integer NOT NULL CHECK (fiscal_year BETWEEN 1900 AND 2200),
+  is_prior_year             boolean NOT NULL,
+  revaluation_movement_id   uuid REFERENCES public.stock_movements (id),
+  CHECK ((basis_kind = 'uncovered') = (observed_rate_bp IS NULL)),
+  CHECK (basis_kind <> 'uncovered' OR vat_removed_centimes = 0),
   UNIQUE (company_id, id),
   UNIQUE (switch_id, line_no),
   FOREIGN KEY (company_id, switch_id) REFERENCES public.cost_basis_switches (company_id, id),
@@ -76,6 +96,7 @@ CREATE TABLE public.cost_basis_switch_lines (
 );
 CREATE INDEX cost_basis_switch_lines_switch_idx ON public.cost_basis_switch_lines (company_id, switch_id, line_no);
 CREATE INDEX cost_basis_switch_lines_item_idx ON public.cost_basis_switch_lines (company_id, item_id);
+CREATE INDEX cost_basis_switch_lines_move_idx ON public.cost_basis_switch_lines (company_id, stock_movement_id) WHERE stock_movement_id IS NOT NULL;
 
 CREATE TABLE public.cost_basis_switch_project_adjustments (
   id                     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -135,7 +156,7 @@ INSERT INTO public.audit_read_rules (table_name, permission_code) VALUES
 ON CONFLICT (table_name) DO UPDATE SET permission_code = EXCLUDED.permission_code;
 
 -- ---------------------------------------------------------------------------------------------
--- 2. Historical basis helpers (internal, not granted)
+-- 2. Historical basis helpers & VAT rate lookup (internal, not granted)
 -- ---------------------------------------------------------------------------------------------
 
 -- The cost basis in force for p_company at timestamp p_at.
@@ -229,7 +250,85 @@ CREATE FUNCTION app._observed_vat_rate_bp(p_company uuid, p_value_centimes bigin
   END
   $$;
 
--- Attributes p_qty_needed of p_item_id to its non-reversed inbound movements ('opening', 'receipt'), newest first.
+-- Best known VAT rate in basis points for estimating stock with no VAT info (Blocker 3):
+-- 1) latest confirmed supplier invoice line for the item;
+-- 2) latest sent/closed purchase order line with an explicit rate or VAT;
+-- 3) latest non-reversed receipt movement with VAT > 0;
+-- 4) item catalog VAT rate (item_sale_prices, then item_default_sale_vat);
+-- 5) NULL -> item's no-VAT portion is left untouched and reported as "non couvert".
+CREATE FUNCTION app._item_purchase_vat_rate_bp(p_company uuid, p_item_id uuid) RETURNS integer
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_rate integer;
+  BEGIN
+    SELECT coalesce(l.vat_rate_bp, app._observed_vat_rate_bp(p_company, l.line_total_centimes, l.vat_centimes))
+      INTO v_rate
+      FROM public.supplier_invoice_lines l
+      JOIN public.supplier_invoices s ON s.company_id = l.company_id AND s.id = l.supplier_invoice_id
+     WHERE l.company_id = p_company
+       AND l.item_id = p_item_id
+       AND s.status = 'confirmed'
+       AND s.kind = 'invoice'
+       AND (l.vat_rate_bp IS NOT NULL OR coalesce(l.vat_centimes, 0) > 0)
+     ORDER BY s.invoice_date DESC NULLS LAST, s.decided_at DESC NULLS LAST, l.id DESC
+     LIMIT 1;
+    IF v_rate IS NOT NULL THEN
+      RETURN v_rate;
+    END IF;
+
+    SELECT coalesce(l.vat_rate_bp, app._observed_vat_rate_bp(p_company, l.line_total_centimes, l.vat_centimes))
+      INTO v_rate
+      FROM public.purchase_order_lines l
+      JOIN public.purchase_orders po ON po.company_id = l.company_id AND po.id = l.purchase_order_id
+     WHERE l.company_id = p_company
+       AND l.item_id = p_item_id
+       AND po.status IN ('sent', 'closed')
+       AND (l.vat_rate_bp IS NOT NULL OR l.vat_centimes > 0)
+     ORDER BY po.order_date DESC NULLS LAST, po.created_at DESC, l.id DESC
+     LIMIT 1;
+    IF v_rate IS NOT NULL THEN
+      RETURN v_rate;
+    END IF;
+
+    SELECT app._observed_vat_rate_bp(p_company, m.value_centimes, m.vat_centimes)
+      INTO v_rate
+      FROM public.stock_movements m
+     WHERE m.company_id = p_company
+       AND m.item_id = p_item_id
+       AND m.movement_type = 'receipt'
+       AND m.qty_base > 0
+       AND m.vat_centimes > 0
+       AND NOT EXISTS (
+         SELECT 1 FROM public.stock_movements rev
+          WHERE rev.company_id = m.company_id AND rev.reverses_id = m.id
+       )
+     ORDER BY m.occurred_at DESC, m.seq DESC
+     LIMIT 1;
+    IF v_rate IS NOT NULL THEN
+      RETURN v_rate;
+    END IF;
+
+    SELECT sp.vat_rate_bp INTO v_rate
+      FROM public.item_sale_prices sp
+     WHERE sp.company_id = p_company AND sp.item_id = p_item_id;
+    IF v_rate IS NOT NULL THEN
+      RETURN v_rate;
+    END IF;
+
+    SELECT dv.rate_bp INTO v_rate
+      FROM public.item_default_sale_vat dv
+     WHERE dv.company_id = p_company AND dv.item_id = p_item_id;
+    RETURN v_rate;
+  END
+  $$;
+
+-- Attributes p_qty_needed of p_item_id to its non-reversed positive inbound movements, newest first:
+-- - 'receipt' and VAT-carrying 'opening' (vat_centimes > 0) -> basis_kind = 'actual' (exact movement VAT share).
+-- - Openings with VAT 0, production_output, customer_return, positive adjustments, return_production, and any
+--   residual qty beyond inbound movements -> estimated at app._item_purchase_vat_rate_bp (value * rate / (1 + rate),
+--   rounded ONCE per item, basis_kind = 'estimated'), or left untouched (basis_kind = 'uncovered') when no rate exists.
 -- Caps cumulative VAT removed at p_max_value so revaluation can never drive item value negative.
 CREATE FUNCTION app._cost_basis_switch_item_lines(
   p_company uuid,
@@ -238,37 +337,62 @@ CREATE FUNCTION app._cost_basis_switch_item_lines(
   p_max_value bigint,
   p_max_seq bigint DEFAULT NULL
 ) RETURNS TABLE (
-  stock_movement_id       uuid,
-  movement_type           app.movement_type,
-  receipt_ref             text,
-  receipt_date            date,
-  qty_attributed          numeric(14,3),
-  qty_received            numeric(14,3),
-  movement_value_centimes bigint,
-  movement_vat_centimes   bigint,
-  observed_rate_bp        integer,
-  vat_removed_centimes    bigint,
-  fiscal_year             integer,
-  is_prior_year           boolean
+  stock_movement_id         uuid,
+  movement_type             app.movement_type,
+  basis_kind                text,
+  receipt_ref               text,
+  receipt_date              date,
+  qty_attributed            numeric(14,3),
+  qty_received              numeric(14,3),
+  attributed_value_centimes bigint,
+  movement_value_centimes   bigint,
+  movement_vat_centimes     bigint,
+  observed_rate_bp          integer,
+  vat_removed_centimes      bigint,
+  fiscal_year               integer,
+  is_prior_year             boolean
 )
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_rem_qty      numeric(14,3) := coalesce(p_qty_needed, 0);
-    v_rem_val      bigint := greatest(coalesce(p_max_value, 0), 0);
-    v_fy_month     integer;
-    v_cur_fy_start date;
-    v_rec_fy_start date;
-    r              record;
-    v_attr         numeric(14,3);
-    v_vat          bigint;
+    v_today             date := app.today();
+    v_rem_qty           numeric(14,3) := coalesce(p_qty_needed, 0);
+    v_rem_val           bigint := greatest(coalesce(p_max_value, 0), 0);
+    v_fy_month          integer;
+    v_cur_fy_start      date;
+    v_rec_fy_start      date;
+    v_fy_year           integer;
+    v_is_prior          boolean;
+    r                   record;
+    v_attr              numeric(14,3);
+    v_attr_val          bigint;
+    v_vat               bigint;
+    v_is_actual         boolean;
+    v_actual_qty_sum    numeric(14,3) := 0;
+    v_actual_val_sum    bigint := 0;
+    v_novat_rows        jsonb := '[]'::jsonb;
+    v_novat_qty_sum     numeric(14,3) := 0;
+    v_novat_raw_val_sum bigint := 0;
+    v_novat_total_val   bigint := 0;
+    v_rate_bp           integer;
+    v_est_total_vat     bigint := 0;
+    v_n                 integer;
+    v_i                 integer := 0;
+    v_cum_weight        numeric := 0;
+    v_tot_weight        numeric := 0;
+    v_prev_val          bigint := 0;
+    v_target_val        bigint := 0;
+    v_prev_vat          bigint := 0;
+    v_target_vat        bigint := 0;
+    nv                  jsonb;
+    v_w                 numeric;
   BEGIN
     IF v_rem_qty <= 0 THEN
       RETURN;
     END IF;
     v_fy_month := coalesce((SELECT s.fiscal_start_month FROM public.ledger_settings s WHERE s.company_id = p_company), 1);
-    v_cur_fy_start := app._ledger_year_start(v_fy_month, app.today());
+    v_cur_fy_start := app._ledger_year_start(v_fy_month, v_today);
 
     FOR r IN
       SELECT m.id,
@@ -294,7 +418,7 @@ CREATE FUNCTION app._cost_basis_switch_item_lines(
           ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
        WHERE m.company_id = p_company
          AND m.item_id = p_item_id
-         AND m.movement_type IN ('opening', 'receipt')
+         AND m.movement_type IN ('receipt', 'opening', 'production_output', 'customer_return', 'adjustment', 'return_production')
          AND m.qty_base > 0
          AND (p_max_seq IS NULL OR m.seq <= p_max_seq)
          AND NOT EXISTS (
@@ -305,29 +429,132 @@ CREATE FUNCTION app._cost_basis_switch_item_lines(
     LOOP
       EXIT WHEN v_rem_qty <= 0;
       v_attr := least(v_rem_qty, r.qty_base);
-      v_vat := least(round(r.vat_centimes::numeric * v_attr / r.qty_base)::bigint, v_rem_val);
       v_rem_qty := v_rem_qty - v_attr;
-      v_rem_val := v_rem_val - v_vat;
+      v_attr_val := round(greatest(r.value_centimes, 0)::numeric * v_attr / r.qty_base)::bigint;
       v_rec_fy_start := app._ledger_year_start(v_fy_month, r.rdate);
+      v_fy_year := extract(year FROM v_rec_fy_start)::integer;
+      v_is_prior := (v_rec_fy_start < v_cur_fy_start)
+                    OR EXISTS (SELECT 1 FROM public.fiscal_years fy
+                                WHERE fy.company_id = p_company
+                                  AND fy.start_date = v_rec_fy_start
+                                  AND fy.status = 'closed');
 
-      stock_movement_id := r.id;
-      movement_type := r.movement_type;
-      receipt_ref := r.rref;
-      receipt_date := r.rdate;
-      qty_attributed := v_attr;
-      qty_received := r.qty_base;
-      movement_value_centimes := r.value_centimes;
-      movement_vat_centimes := r.vat_centimes;
-      observed_rate_bp := app._observed_vat_rate_bp(p_company, r.value_centimes, r.vat_centimes);
-      vat_removed_centimes := v_vat;
-      fiscal_year := extract(year FROM v_rec_fy_start)::integer;
-      is_prior_year := (v_rec_fy_start < v_cur_fy_start)
-                       OR EXISTS (SELECT 1 FROM public.fiscal_years fy
-                                   WHERE fy.company_id = p_company
-                                     AND fy.start_date = v_rec_fy_start
-                                     AND fy.status = 'closed');
-      RETURN NEXT;
+      v_is_actual := (r.movement_type = 'receipt') OR (r.movement_type = 'opening' AND r.vat_centimes > 0);
+      IF v_is_actual THEN
+        v_vat := least(round(r.vat_centimes::numeric * v_attr / r.qty_base)::bigint, v_rem_val);
+        v_rem_val := v_rem_val - v_vat;
+        v_actual_qty_sum := v_actual_qty_sum + v_attr;
+        v_actual_val_sum := v_actual_val_sum + v_attr_val;
+
+        stock_movement_id := r.id;
+        movement_type := r.movement_type;
+        basis_kind := 'actual';
+        receipt_ref := r.rref;
+        receipt_date := r.rdate;
+        qty_attributed := v_attr;
+        qty_received := r.qty_base;
+        attributed_value_centimes := v_attr_val;
+        movement_value_centimes := r.value_centimes;
+        movement_vat_centimes := r.vat_centimes;
+        observed_rate_bp := app._observed_vat_rate_bp(p_company, r.value_centimes, r.vat_centimes);
+        vat_removed_centimes := v_vat;
+        fiscal_year := v_fy_year;
+        is_prior_year := v_is_prior;
+        RETURN NEXT;
+      ELSE
+        v_novat_qty_sum := v_novat_qty_sum + v_attr;
+        v_novat_raw_val_sum := v_novat_raw_val_sum + v_attr_val;
+        v_novat_rows := v_novat_rows || jsonb_build_array(jsonb_build_object(
+          'stockMovementId', r.id,
+          'movementType', r.movement_type::text,
+          'receiptRef', r.rref,
+          'receiptDate', r.rdate,
+          'qtyAttributed', v_attr::text,
+          'qtyReceived', r.qty_base::text,
+          'movementValueCentimes', greatest(r.value_centimes, 0),
+          'rawVal', v_attr_val,
+          'fiscalYear', v_fy_year,
+          'isPriorYear', v_is_prior
+        ));
+      END IF;
     END LOOP;
+
+    -- Residual on-hand quantity beyond all positive inbound movements (rare edge case).
+    IF v_rem_qty > 0 THEN
+      v_attr_val := round(greatest(coalesce(p_max_value, 0), 0)::numeric * v_rem_qty / p_qty_needed)::bigint;
+      v_novat_qty_sum := v_novat_qty_sum + v_rem_qty;
+      v_novat_raw_val_sum := v_novat_raw_val_sum + v_attr_val;
+      v_novat_rows := v_novat_rows || jsonb_build_array(jsonb_build_object(
+        'stockMovementId', NULL,
+        'movementType', NULL,
+        'receiptRef', NULL,
+        'receiptDate', v_today,
+        'qtyAttributed', v_rem_qty::text,
+        'qtyReceived', v_rem_qty::text,
+        'movementValueCentimes', v_attr_val,
+        'rawVal', v_attr_val,
+        'fiscalYear', extract(year FROM v_cur_fy_start)::integer,
+        'isPriorYear', false
+      ));
+    END IF;
+
+    v_n := jsonb_array_length(v_novat_rows);
+    IF v_n > 0 THEN
+      -- Total TTC value of the no-VAT portion of this item.
+      IF v_actual_qty_sum = 0 THEN
+        v_novat_total_val := greatest(coalesce(p_max_value, 0), 0);
+      ELSIF coalesce(p_max_value, 0) >= v_actual_val_sum THEN
+        v_novat_total_val := p_max_value - v_actual_val_sum;
+      ELSE
+        v_novat_total_val := round(greatest(coalesce(p_max_value, 0), 0)::numeric * v_novat_qty_sum / p_qty_needed)::bigint;
+      END IF;
+
+      v_rate_bp := app._item_purchase_vat_rate_bp(p_company, p_item_id);
+      IF v_rate_bp IS NOT NULL THEN
+        -- Rounded ONCE per item: value * rate / (1 + rate), capped at remaining stock value.
+        v_est_total_vat := least(round(v_novat_total_val::numeric * v_rate_bp / (10000 + v_rate_bp))::bigint, v_rem_val);
+      ELSE
+        v_est_total_vat := 0;
+      END IF;
+
+      v_tot_weight := CASE WHEN v_novat_raw_val_sum > 0 THEN v_novat_raw_val_sum::numeric ELSE v_novat_qty_sum::numeric END;
+      v_i := 0;
+      v_cum_weight := 0;
+      v_prev_val := 0;
+      v_prev_vat := 0;
+
+      FOR nv IN SELECT e FROM jsonb_array_elements(v_novat_rows) e LOOP
+        v_i := v_i + 1;
+        v_w := CASE WHEN v_novat_raw_val_sum > 0 THEN (nv ->> 'rawVal')::numeric ELSE (nv ->> 'qtyAttributed')::numeric END;
+        v_cum_weight := v_cum_weight + v_w;
+        IF v_i = v_n OR v_tot_weight <= 0 THEN
+          v_target_val := v_novat_total_val;
+          v_target_vat := v_est_total_vat;
+        ELSE
+          v_target_val := round(v_novat_total_val::numeric * v_cum_weight / v_tot_weight)::bigint;
+          v_target_vat := round(v_est_total_vat::numeric * v_cum_weight / v_tot_weight)::bigint;
+        END IF;
+
+        stock_movement_id := (nv ->> 'stockMovementId')::uuid;
+        movement_type := (nv ->> 'movementType')::app.movement_type;
+        basis_kind := CASE WHEN v_rate_bp IS NULL THEN 'uncovered' ELSE 'estimated' END;
+        receipt_ref := nv ->> 'receiptRef';
+        receipt_date := (nv ->> 'receiptDate')::date;
+        qty_attributed := (nv ->> 'qtyAttributed')::numeric(14,3);
+        qty_received := (nv ->> 'qtyReceived')::numeric(14,3);
+        attributed_value_centimes := greatest(0, v_target_val - v_prev_val);
+        movement_value_centimes := (nv ->> 'movementValueCentimes')::bigint;
+        movement_vat_centimes := 0;
+        observed_rate_bp := v_rate_bp;
+        vat_removed_centimes := greatest(0, v_target_vat - v_prev_vat);
+        fiscal_year := (nv ->> 'fiscalYear')::integer;
+        is_prior_year := (nv ->> 'isPriorYear')::boolean;
+
+        v_prev_val := v_target_val;
+        v_prev_vat := v_target_vat;
+        RETURN NEXT;
+      END LOOP;
+    END IF;
   END
   $$;
 
@@ -337,31 +564,41 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_today          date := app.today();
-    v_line_no        integer := 0;
-    v_items          jsonb := '[]'::jsonb;
-    v_lines          jsonb := '[]'::jsonb;
-    v_by_rate        jsonb := '[]'::jsonb;
-    v_by_year        jsonb := '[]'::jsonb;
-    v_projects       jsonb := '[]'::jsonb;
-    v_open_projects  jsonb := '[]'::jsonb;
-    v_items_revalued integer := 0;
-    v_total_before   bigint := 0;
-    v_total_after    bigint := 0;
-    v_total_cur_vat  bigint := 0;
-    v_total_pri_vat  bigint := 0;
-    v_proj_restated  integer := 0;
-    v_proj_delta     bigint := 0;
-    ic               record;
-    ln               record;
-    pj               record;
-    pm               record;
-    v_item_cur_vat   bigint;
-    v_item_pri_vat   bigint;
-    v_item_vat       bigint;
-    v_proj_mat_vat   bigint;
-    v_proj_other_vat bigint;
-    v_proj_tot_vat   bigint;
+    v_today            date := app.today();
+    v_line_no          integer := 0;
+    v_items            jsonb := '[]'::jsonb;
+    v_lines            jsonb := '[]'::jsonb;
+    v_by_rate          jsonb := '[]'::jsonb;
+    v_by_year          jsonb := '[]'::jsonb;
+    v_projects         jsonb := '[]'::jsonb;
+    v_open_projects    jsonb := '[]'::jsonb;
+    v_items_revalued   integer := 0;
+    v_total_before     bigint := 0;
+    v_total_after      bigint := 0;
+    v_total_cur_vat    bigint := 0;
+    v_total_pri_vat    bigint := 0;
+    v_total_est_val    bigint := 0;
+    v_total_est_vat    bigint := 0;
+    v_total_est_lines  integer := 0;
+    v_total_unc_items  integer := 0;
+    v_total_unc_val    bigint := 0;
+    v_proj_restated    integer := 0;
+    v_proj_delta       bigint := 0;
+    ic                 record;
+    ln                 record;
+    pj                 record;
+    pm                 record;
+    v_item_cur_vat     bigint;
+    v_item_pri_vat     bigint;
+    v_item_vat         bigint;
+    v_item_est_val     bigint;
+    v_item_est_vat     bigint;
+    v_item_est_lines   integer;
+    v_item_unc_qty     numeric(14,3);
+    v_item_unc_val     bigint;
+    v_proj_mat_vat     bigint;
+    v_proj_other_vat   bigint;
+    v_proj_tot_vat     bigint;
   BEGIN
     FOR ic IN
       SELECT c.item_id,
@@ -379,6 +616,12 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
     LOOP
       v_item_cur_vat := 0;
       v_item_pri_vat := 0;
+      v_item_est_val := 0;
+      v_item_est_vat := 0;
+      v_item_est_lines := 0;
+      v_item_unc_qty := 0;
+      v_item_unc_val := 0;
+
       FOR ln IN
         SELECT * FROM app._cost_basis_switch_item_lines(p_company, ic.item_id, ic.total_qty_base, ic.total_value_centimes, NULL)
       LOOP
@@ -388,6 +631,15 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
         ELSE
           v_item_cur_vat := v_item_cur_vat + ln.vat_removed_centimes;
         END IF;
+        IF ln.basis_kind = 'estimated' THEN
+          v_item_est_val := v_item_est_val + ln.attributed_value_centimes;
+          v_item_est_vat := v_item_est_vat + ln.vat_removed_centimes;
+          v_item_est_lines := v_item_est_lines + 1;
+        ELSIF ln.basis_kind = 'uncovered' THEN
+          v_item_unc_qty := v_item_unc_qty + ln.qty_attributed;
+          v_item_unc_val := v_item_unc_val + ln.attributed_value_centimes;
+        END IF;
+
         v_lines := v_lines || jsonb_build_array(jsonb_build_object(
           'lineNo', v_line_no,
           'itemId', ic.item_id,
@@ -396,10 +648,12 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
           'unitCode', ic.unit_code,
           'stockMovementId', ln.stock_movement_id,
           'movementType', ln.movement_type::text,
+          'basisKind', ln.basis_kind,
           'receiptRef', ln.receipt_ref,
           'receiptDate', ln.receipt_date,
           'qtyAttributed', ln.qty_attributed::text,
           'qtyReceived', ln.qty_received::text,
+          'attributedValueCentimes', ln.attributed_value_centimes,
           'movementValueCentimes', ln.movement_value_centimes,
           'movementVatCentimes', ln.movement_vat_centimes,
           'observedRateBp', ln.observed_rate_bp,
@@ -417,6 +671,13 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
       v_total_after := v_total_after + (ic.total_value_centimes - v_item_vat);
       v_total_cur_vat := v_total_cur_vat + v_item_cur_vat;
       v_total_pri_vat := v_total_pri_vat + v_item_pri_vat;
+      v_total_est_val := v_total_est_val + v_item_est_val;
+      v_total_est_vat := v_total_est_vat + v_item_est_vat;
+      v_total_est_lines := v_total_est_lines + v_item_est_lines;
+      IF v_item_unc_qty > 0 THEN
+        v_total_unc_items := v_total_unc_items + 1;
+        v_total_unc_val := v_total_unc_val + v_item_unc_val;
+      END IF;
 
       v_items := v_items || jsonb_build_array(jsonb_build_object(
         'itemId', ic.item_id,
@@ -428,7 +689,16 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
         'valueAfterCentimes', ic.total_value_centimes - v_item_vat,
         'deltaCentimes', -v_item_vat,
         'currentYearVatCentimes', v_item_cur_vat,
-        'priorYearVatCentimes', v_item_pri_vat
+        'priorYearVatCentimes', v_item_pri_vat,
+        'basisStatus', CASE
+          WHEN v_item_unc_qty > 0 THEN 'uncovered'
+          WHEN v_item_est_lines > 0 THEN 'estimated'
+          ELSE 'actual'
+        END,
+        'estimatedValueCentimes', v_item_est_val,
+        'estimatedVatCentimes', v_item_est_vat,
+        'uncoveredQty', v_item_unc_qty::text,
+        'uncoveredValueCentimes', v_item_unc_val
       ));
     END LOOP;
 
@@ -441,6 +711,7 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
         SELECT (e ->> 'observedRateBp')::integer AS rate_bp,
                sum((e ->> 'vatRemovedCentimes')::bigint)::bigint AS vat_sum
           FROM jsonb_array_elements(v_lines) e
+         WHERE e ->> 'observedRateBp' IS NOT NULL
          GROUP BY 1
       ) q;
 
@@ -456,10 +727,11 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
                (e ->> 'isPriorYear')::boolean AS is_prior,
                sum((e ->> 'vatRemovedCentimes')::bigint)::bigint AS vat_sum
           FROM jsonb_array_elements(v_lines) e
+         WHERE (e ->> 'basisKind') <> 'uncovered'
          GROUP BY 1, 2
       ) q;
 
-    -- Open projects (313 Produits en cours): actual VAT inside past material issues + non-stock bills + expenses.
+    -- Open projects (313 Produits en cours): VAT inside past material issues + non-stock bills + expenses.
     FOR pj IN
       SELECT p.id, p.number, p.year, p.name
         FROM public.projects p
@@ -534,6 +806,11 @@ CREATE FUNCTION app._cost_basis_switch_compute(p_company uuid, p_vat_recovered t
       'deltaCentimes', -(v_total_cur_vat + v_total_pri_vat),
       'currentYearVatCentimes', v_total_cur_vat,
       'priorYearVatCentimes', v_total_pri_vat,
+      'estimatedValueCentimes', v_total_est_val,
+      'estimatedVatCentimes', v_total_est_vat,
+      'estimatedLineCount', v_total_est_lines,
+      'uncoveredItemsCount', v_total_unc_items,
+      'uncoveredValueCentimes', v_total_unc_val,
       'projectsRestated', v_proj_restated,
       'projectDeltaCentimes', v_proj_delta,
       'items', v_items,
@@ -598,8 +875,9 @@ CREATE FUNCTION app.switch_cost_basis_to_ht(
         || jsonb_build_object('dryRun', true, 'switchId', NULL, 'switchedAt', NULL);
     END IF;
 
-    -- Write path: lock order matches 0017 / 0727 / 0730 (company row FOR UPDATE first, then item_costs by item_id).
-    SELECT c.cost_basis INTO v_basis FROM public.companies c WHERE c.id = v_company FOR UPDATE;
+    -- Write path: company row FOR NO KEY UPDATE first (Blocker 4: serializes with set_company_cost_basis_once,
+    -- ledger_activate, and _post_stock_movement's FOR SHARE without blocking FK FOR KEY SHARE inserts), then item_costs.
+    SELECT c.cost_basis INTO v_basis FROM public.companies c WHERE c.id = v_company FOR NO KEY UPDATE;
     IF v_basis = 'ht' THEN
       RAISE EXCEPTION 'already_decided';
     END IF;
@@ -675,8 +953,8 @@ CREATE FUNCTION app.switch_cost_basis_to_ht(
          ORDER BY (e ->> 'lineNo')::integer
       LOOP
         INSERT INTO public.cost_basis_switch_lines (
-          company_id, switch_id, line_no, item_id, stock_movement_id, movement_type,
-          receipt_ref, receipt_date, qty_attributed, qty_received,
+          company_id, switch_id, line_no, item_id, stock_movement_id, movement_type, basis_kind,
+          receipt_ref, receipt_date, qty_attributed, qty_received, attributed_value_centimes,
           movement_value_centimes, movement_vat_centimes, observed_rate_bp,
           vat_removed_centimes, fiscal_year, is_prior_year, revaluation_movement_id
         ) VALUES (
@@ -686,10 +964,12 @@ CREATE FUNCTION app.switch_cost_basis_to_ht(
           v_item_id,
           (ln ->> 'stockMovementId')::uuid,
           (ln ->> 'movementType')::app.movement_type,
+          ln ->> 'basisKind',
           ln ->> 'receiptRef',
           (ln ->> 'receiptDate')::date,
           (ln ->> 'qtyAttributed')::numeric(14,3),
           (ln ->> 'qtyReceived')::numeric(14,3),
+          (ln ->> 'attributedValueCentimes')::bigint,
           (ln ->> 'movementValueCentimes')::bigint,
           (ln ->> 'movementVatCentimes')::bigint,
           (ln ->> 'observedRateBp')::integer,
@@ -777,10 +1057,12 @@ CREATE FUNCTION app.cost_basis_switch_latest() RETURNS jsonb
              'unitCode', u.code,
              'stockMovementId', l.stock_movement_id,
              'movementType', l.movement_type::text,
+             'basisKind', l.basis_kind,
              'receiptRef', l.receipt_ref,
              'receiptDate', l.receipt_date,
              'qtyAttributed', l.qty_attributed::text,
              'qtyReceived', l.qty_received::text,
+             'attributedValueCentimes', l.attributed_value_centimes,
              'movementValueCentimes', l.movement_value_centimes,
              'movementVatCentimes', l.movement_vat_centimes,
              'observedRateBp', l.observed_rate_bp,
@@ -807,7 +1089,150 @@ CREATE FUNCTION app.cost_basis_switch_latest() RETURNS jsonb
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 4. Ownership and privileges
+-- 4. Pre-switch movement reversal & last purchase price (Fable review fixes #2 and #6)
+-- ---------------------------------------------------------------------------------------------
+
+-- Restated from 0020_stock_corrections.sql:254.
+-- A movement written before a TTC -> HT switch is reversed on the post-switch HT basis:
+--   - receipt / opening: value_centimes minus that movement's vat_removed_centimes in cost_basis_switch_lines;
+--   - any other movement: value_centimes * (item valueAfter / item valueBefore) from the switch report,
+--     rounded half away from zero once.
+CREATE OR REPLACE FUNCTION app._reverse_stock_movement(p_movement_id uuid, p_reason text, p_source_type text, p_source_id uuid)
+  RETURNS uuid
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company       uuid;
+    m               public.stock_movements%ROWTYPE;
+    v_total_qty     numeric;
+    v_total_value   bigint;
+    v_level         numeric;
+    v_new_qty       numeric;
+    v_new_value     bigint;
+    v_rev_value     bigint;
+    v_switch_id     uuid;
+    v_switch_report jsonb;
+    v_vat_removed   bigint;
+    v_item_before   bigint;
+    v_item_after    bigint;
+    v_id            uuid;
+  BEGIN
+    v_company := app.current_company_id();
+    IF v_company IS NULL THEN
+      RAISE EXCEPTION 'not_member';
+    END IF;
+    IF p_reason IS NULL OR btrim(p_reason) = '' OR p_source_type IS NULL OR btrim(p_source_type) = '' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    SELECT * INTO m FROM public.stock_movements sm WHERE sm.company_id = v_company AND sm.id = p_movement_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF m.movement_type IN ('reversal', 'revaluation', 'transfer_out', 'transfer_in', 'to_damaged')
+       OR m.transfer_id IS NOT NULL THEN
+      RAISE EXCEPTION 'invalid_movement';
+    END IF;
+
+    PERFORM 1 FROM public.companies c WHERE c.id = v_company FOR SHARE;
+    SELECT o_qty, o_value INTO v_total_qty, v_total_value FROM app._lock_item_costs(v_company, m.item_id);
+    IF EXISTS (SELECT 1 FROM public.stock_movements r WHERE r.reverses_id = m.id) THEN
+      RAISE EXCEPTION 'already_reversed';
+    END IF;
+    v_level := app._lock_level(v_company, m.item_id, m.location_id, m.batch_id);
+
+    v_rev_value := m.value_centimes;
+    SELECT s.id, s.report INTO v_switch_id, v_switch_report
+      FROM public.cost_basis_switches s
+     WHERE s.company_id = v_company
+       AND m.seq <= s.last_movement_seq
+     ORDER BY s.switched_at ASC
+     LIMIT 1;
+    IF v_switch_id IS NOT NULL THEN
+      IF m.movement_type IN ('receipt', 'opening') THEN
+        SELECT coalesce(sum(l.vat_removed_centimes), 0)::bigint INTO v_vat_removed
+          FROM public.cost_basis_switch_lines l
+         WHERE l.company_id = v_company
+           AND l.switch_id = v_switch_id
+           AND l.stock_movement_id = m.id;
+        v_rev_value := m.value_centimes - v_vat_removed;
+      ELSE
+        SELECT (e ->> 'valueBeforeCentimes')::bigint, (e ->> 'valueAfterCentimes')::bigint
+          INTO v_item_before, v_item_after
+          FROM jsonb_array_elements(coalesce(v_switch_report -> 'items', '[]'::jsonb)) e
+         WHERE (e ->> 'itemId')::uuid = m.item_id
+         LIMIT 1;
+        IF v_item_before IS NOT NULL AND v_item_before > 0 THEN
+          v_rev_value := round(m.value_centimes::numeric * v_item_after / v_item_before)::bigint;
+        END IF;
+      END IF;
+    END IF;
+
+    v_new_qty := v_total_qty - m.qty_base;
+    v_new_value := v_total_value - v_rev_value;
+    IF v_new_value < 0 OR (v_new_qty = 0 AND v_new_value <> 0) THEN
+      RAISE EXCEPTION 'reversal_not_possible';
+    END IF;
+    IF m.qty_base > 0 AND v_level < m.qty_base THEN
+      RAISE EXCEPTION 'insufficient_stock';
+    END IF;
+
+    UPDATE public.stock_levels
+       SET qty_base = qty_base - m.qty_base
+     WHERE company_id = v_company AND item_id = m.item_id AND location_id = m.location_id
+       AND batch_id IS NOT DISTINCT FROM m.batch_id;
+    UPDATE public.item_costs
+       SET total_qty_base = v_new_qty,
+           total_value_centimes = v_new_value
+     WHERE company_id = v_company AND item_id = m.item_id;
+
+    INSERT INTO public.stock_movements (
+      company_id, item_id, location_id, batch_id, movement_type, qty_base, value_centimes, vat_centimes,
+      source_type, source_id, project_id, reverses_id, reason, created_by
+    ) VALUES (
+      v_company, m.item_id, m.location_id, m.batch_id, 'reversal', -m.qty_base, -v_rev_value, 0,
+      p_source_type, p_source_id, m.project_id, m.id, btrim(p_reason), app.current_user_id()
+    ) RETURNING id INTO v_id;
+    RETURN v_id;
+  END
+  $$;
+
+-- Restated from 0020_stock_corrections.sql:70.
+-- When the company is now on 'ht' and the latest receipt/opening predates a TTC -> HT switch,
+-- return the unit price net of that receipt's vat_removed share (falling back to vat_centimes / qty_base
+-- if stock was already zero at the switch so the receipt has no switch line).
+CREATE OR REPLACE FUNCTION app._last_purchase_price(p_company_id uuid, p_item_id uuid) RETURNS numeric
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT CASE
+             WHEN c.cost_basis = 'ht'
+                  AND app._cost_basis_at_movement(p_company_id, m.seq, m.created_at) = 'ttc'
+               THEN greatest(
+                      0::numeric,
+                      m.value_centimes::numeric / m.qty_base
+                      - coalesce(
+                          (SELECT sum(l.vat_removed_centimes)::numeric / nullif(sum(l.qty_attributed), 0)
+                             FROM public.cost_basis_switch_lines l
+                            WHERE l.company_id = p_company_id
+                              AND l.stock_movement_id = m.id),
+                          m.vat_centimes::numeric / m.qty_base
+                        )
+                    )
+             ELSE m.value_centimes::numeric / m.qty_base
+           END
+      FROM public.stock_movements m
+      JOIN public.companies c ON c.id = m.company_id
+     WHERE m.company_id = p_company_id
+       AND m.item_id = p_item_id
+       AND m.movement_type IN ('receipt', 'opening')
+       AND NOT EXISTS (SELECT 1 FROM public.stock_movements r WHERE r.reverses_id = m.id)
+     ORDER BY (m.movement_type = 'receipt') DESC, m.seq DESC
+     LIMIT 1
+  $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 5. Ownership and privileges
 -- ---------------------------------------------------------------------------------------------
 
 ALTER FUNCTION app.tg_cost_basis_switch_immutable() OWNER TO app_owner;
@@ -815,6 +1240,7 @@ ALTER FUNCTION app._cost_basis_at(uuid, timestamptz) OWNER TO app_owner;
 ALTER FUNCTION app._cost_basis_at_movement(uuid, bigint, timestamptz) OWNER TO app_owner;
 ALTER FUNCTION app._cost_basis_at_project_doc(uuid, uuid, timestamptz, date) OWNER TO app_owner;
 ALTER FUNCTION app._observed_vat_rate_bp(uuid, bigint, bigint) OWNER TO app_owner;
+ALTER FUNCTION app._item_purchase_vat_rate_bp(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._cost_basis_switch_item_lines(uuid, uuid, numeric, bigint, bigint) OWNER TO app_owner;
 ALTER FUNCTION app._cost_basis_switch_compute(uuid, text) OWNER TO app_owner;
 ALTER FUNCTION app.switch_cost_basis_to_ht(boolean, text) OWNER TO app_owner;
@@ -826,6 +1252,7 @@ REVOKE EXECUTE ON FUNCTION app._cost_basis_at(uuid, timestamptz) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._cost_basis_at_movement(uuid, bigint, timestamptz) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._cost_basis_at_project_doc(uuid, uuid, timestamptz, date) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._observed_vat_rate_bp(uuid, bigint, bigint) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._item_purchase_vat_rate_bp(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._cost_basis_switch_item_lines(uuid, uuid, numeric, bigint, bigint) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._cost_basis_switch_compute(uuid, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.switch_cost_basis_to_ht(boolean, text) FROM PUBLIC;

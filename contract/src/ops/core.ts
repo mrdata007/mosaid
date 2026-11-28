@@ -80,21 +80,26 @@ export const companySetCostBasis = defineOp({
 /** Owner answer to "Votre comptable a-t-il déjà récupéré la TVA de ces achats ?". */
 export const VatRecoveredAnswer = z.enum(['yes', 'no', 'unknown']);
 
+/** How a switch justification line's VAT was determined: actual receipt VAT, estimated at item VAT rate, or uncovered (no rate). */
+export const CostBasisSwitchLineBasis = z.enum(['actual', 'estimated', 'uncovered']);
+
 export const CostBasisSwitchLine = z.strictObject({
   lineNo: z.number().int().min(1),
   itemId: Id,
   itemCode: z.string(),
   itemName: z.string(),
   unitCode: z.string(),
-  stockMovementId: Id,
-  movementType: z.enum(['opening', 'receipt']),
+  stockMovementId: Id.nullable(),
+  movementType: z.enum(['opening', 'receipt', 'production_output', 'customer_return', 'adjustment', 'return_production']).nullable(),
+  basisKind: CostBasisSwitchLineBasis,
   receiptRef: z.string().nullable(),
   receiptDate: z.iso.date(),
   qtyAttributed: z.string(),
   qtyReceived: z.string(),
+  attributedValueCentimes: z.number().int().min(0),
   movementValueCentimes: z.number().int(),
   movementVatCentimes: z.number().int(),
-  observedRateBp: z.number().int().min(0).max(10000),
+  observedRateBp: z.number().int().min(0).max(10000).nullable(),
   vatRemovedCentimes: z.number().int().min(0),
   fiscalYear: z.number().int(),
   isPriorYear: z.boolean(),
@@ -111,6 +116,11 @@ export const CostBasisSwitchItemTotal = z.strictObject({
   deltaCentimes: z.number().int(),
   currentYearVatCentimes: z.number().int().min(0),
   priorYearVatCentimes: z.number().int().min(0),
+  basisStatus: CostBasisSwitchLineBasis,
+  estimatedValueCentimes: z.number().int().min(0),
+  estimatedVatCentimes: z.number().int().min(0),
+  uncoveredQty: z.string(),
+  uncoveredValueCentimes: z.number().int().min(0),
 });
 
 export const CostBasisSwitchRateTotal = z.strictObject({
@@ -148,6 +158,11 @@ export const CostBasisSwitchReport = z.strictObject({
   deltaCentimes: z.number().int(),
   currentYearVatCentimes: z.number().int().min(0),
   priorYearVatCentimes: z.number().int().min(0),
+  estimatedValueCentimes: z.number().int().min(0),
+  estimatedVatCentimes: z.number().int().min(0),
+  estimatedLineCount: z.number().int().min(0),
+  uncoveredItemsCount: z.number().int().min(0),
+  uncoveredValueCentimes: z.number().int().min(0),
   projectsRestated: z.number().int().min(0),
   projectDeltaCentimes: z.number().int(),
   items: z.array(CostBasisSwitchItemTotal),

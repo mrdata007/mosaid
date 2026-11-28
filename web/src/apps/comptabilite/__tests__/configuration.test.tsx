@@ -36,6 +36,7 @@ function renderAt(
     rates?: DemoVatRate[];
     costBasis?: 'ht' | 'ttc';
     costBasisStatus?: Partial<OpOutput<typeof meCompany>['costBasisStatus']>;
+    costBasisSwitchPreview?: DemoSwitchReport;
     costBasisSwitchReport?: DemoSwitchReport | null;
   } = {},
 ) {
@@ -50,6 +51,7 @@ function renderAt(
         invoicingStatus: opts.invoicingStatus,
         costBasis: opts.costBasis,
         costBasisStatus: opts.costBasisStatus,
+        costBasisSwitchPreview: opts.costBasisSwitchPreview,
         costBasisSwitchReport: opts.costBasisSwitchReport,
       }),
       ...salesServer().entries.filter((e) => e.op.name !== vatRates.name),
@@ -346,6 +348,114 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
     await user.click(within(dialog).getByRole('radio', { name: 'Oui, déjà récupérée' }));
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer le passage en hors taxe' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/la comptabilité générale a été mise en service/);
+  });
+
+  it('shows estimated and uncovered totals, badges, and uncovered items list before confirming (Blocker 3)', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres', {
+      costBasis: 'ttc',
+      costBasisStatus: { locked: true, vatOnSales: true },
+      costBasisSwitchPreview: demoCostBasisSwitchReport({
+        itemsRevalued: 2,
+        valueBeforeCentimes: 30000,
+        valueAfterCentimes: 27000,
+        deltaCentimes: -3000,
+        currentYearVatCentimes: 3000,
+        priorYearVatCentimes: 0,
+        estimatedValueCentimes: 12000,
+        estimatedVatCentimes: 2000,
+        estimatedLineCount: 1,
+        uncoveredItemsCount: 1,
+        uncoveredValueCentimes: 6000,
+        items: [
+          {
+            itemId: '00000000-0000-4000-8000-000000000111',
+            itemCode: 'FAB-01',
+            itemName: 'Table fabriquée',
+            unitCode: 'u',
+            qtyOnHand: '10.000',
+            valueBeforeCentimes: 12000,
+            valueAfterCentimes: 10000,
+            deltaCentimes: -2000,
+            currentYearVatCentimes: 2000,
+            priorYearVatCentimes: 0,
+            basisStatus: 'estimated',
+            estimatedValueCentimes: 12000,
+            estimatedVatCentimes: 2000,
+            uncoveredQty: '0.000',
+            uncoveredValueCentimes: 0,
+          },
+          {
+            itemId: '00000000-0000-4000-8000-000000000112',
+            itemCode: 'SANS-01',
+            itemName: 'Pièce sans taux',
+            unitCode: 'u',
+            qtyOnHand: '5.000',
+            valueBeforeCentimes: 6000,
+            valueAfterCentimes: 6000,
+            deltaCentimes: 0,
+            currentYearVatCentimes: 0,
+            priorYearVatCentimes: 0,
+            basisStatus: 'uncovered',
+            estimatedValueCentimes: 0,
+            estimatedVatCentimes: 0,
+            uncoveredQty: '5.000',
+            uncoveredValueCentimes: 6000,
+          },
+        ],
+        lines: [
+          {
+            lineNo: 1,
+            itemId: '00000000-0000-4000-8000-000000000111',
+            itemCode: 'FAB-01',
+            itemName: 'Table fabriquée',
+            unitCode: 'u',
+            stockMovementId: '00000000-0000-4000-8000-000000000211',
+            movementType: 'production_output',
+            basisKind: 'estimated',
+            receiptRef: null,
+            receiptDate: '2026-11-20',
+            qtyAttributed: '10.000',
+            qtyReceived: '10.000',
+            attributedValueCentimes: 12000,
+            movementValueCentimes: 12000,
+            movementVatCentimes: 0,
+            observedRateBp: 2000,
+            vatRemovedCentimes: 2000,
+            fiscalYear: 2026,
+            isPriorYear: false,
+          },
+          {
+            lineNo: 2,
+            itemId: '00000000-0000-4000-8000-000000000112',
+            itemCode: 'SANS-01',
+            itemName: 'Pièce sans taux',
+            unitCode: 'u',
+            stockMovementId: '00000000-0000-4000-8000-000000000212',
+            movementType: 'opening',
+            basisKind: 'uncovered',
+            receiptRef: null,
+            receiptDate: '2026-11-01',
+            qtyAttributed: '5.000',
+            qtyReceived: '5.000',
+            attributedValueCentimes: 6000,
+            movementValueCentimes: 6000,
+            movementVatCentimes: 0,
+            observedRateBp: null,
+            vatRemovedCentimes: 0,
+            fiscalYear: 2026,
+            isPriorYear: false,
+          },
+        ],
+      }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    expect(await within(dialog).findByText(/Part estimée au taux TVA de l'article/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Part non couverte \(sans taux de TVA\)/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Articles non couverts \(aucun taux de TVA\)/)).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Estimé').length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getAllByText('Non couvert').length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getAllByText(/SANS-01 — Pièce sans taux/).length).toBeGreaterThanOrEqual(2);
   });
 });
 

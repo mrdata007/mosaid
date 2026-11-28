@@ -717,6 +717,9 @@
         "valueBefore": "Stock avant (TTC)",
         "valueAfter": "Stock après (HT)",
         "delta": "TVA retirée du stock",
+        "estimatedPart": "Part estimée (TTC)",
+        "estimatedVat": "TVA estimée retirée",
+        "uncoveredPart": "Part non couverte",
         "projectsRestated": "Projets ouverts ajustés",
         "switchedOn": "Date d'effet",
         "answerLabel": "TVA déjà récupérée"
@@ -726,6 +729,7 @@
         "byYear": "Totaux par exercice comptable",
         "etic": "Mention pour l'ETIC",
         "items": "Détail par article",
+        "uncovered": "Articles non couverts (aucun taux de TVA)",
         "projects": "Projets en cours ajustés (produits en cours)",
         "lines": "Détail par réception ({{count}})"
       },
@@ -735,18 +739,38 @@
         "fiscalYear": "Exercice",
         "account": "Compte CGNC",
         "item": "Article",
+        "basis": "Base",
         "qty": "Qté en stock",
         "before": "Avant",
         "after": "Après",
         "delta": "Écart",
+        "uncoveredQty": "Qté non couverte",
+        "uncoveredValue": "Valeur inchangée",
         "project": "Projet",
         "materialsVat": "TVA matières",
         "otherVat": "TVA autres coûts",
         "totalVat": "Ajustement",
-        "receiptRef": "Réception",
+        "receiptRef": "Origine / Réception",
         "receiptDate": "Date",
         "qtyAttributed": "Qté attribuée"
       },
+      "basisKinds": {
+        "actual": "Réel",
+        "estimated": "Estimé",
+        "uncovered": "Non couvert"
+      },
+      "movementTypes": {
+        "opening": "Stock initial",
+        "receipt": "Réception",
+        "production_output": "Produit fabriqué",
+        "customer_return": "Retour client",
+        "adjustment": "Ajustement",
+        "return_production": "Retour fabrication",
+        "other": "Stock sans réception"
+      },
+      "estimatedNotice": "Part estimée au taux TVA de l'article : {{value}} TTC ({{vat}} de TVA retirée).",
+      "uncoveredNotice": "Part non couverte (sans taux de TVA) : {{count}} article(s) pour {{value}}, laissés inchangés.",
+      "noRate": "—",
       "accounts": {
         "stock_variation": "6114 / 6124 (variation de stock, exercice en cours)",
         "prior_year_6588": "6588 (exercices antérieurs clos)"

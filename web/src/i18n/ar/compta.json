@@ -717,6 +717,9 @@
         "valueBefore": "المخزون قبل (مع الضريبة)",
         "valueAfter": "المخزون بعد (دون الضريبة)",
         "delta": "الضريبة المخصومة من المخزون",
+        "estimatedPart": "الجزء المقدّر (مع الضريبة)",
+        "estimatedVat": "الضريبة المقدّرة المخصومة",
+        "uncoveredPart": "الجزء غير المشمول",
         "projectsRestated": "المشاريع المفتوحة المعدّلة",
         "switchedOn": "تاريخ السريان",
         "answerLabel": "استرجاع الضريبة سابقاً"
@@ -726,6 +729,7 @@
         "byYear": "المجاميع حسب السنة المالية",
         "etic": "عبارة لملحق ETIC",
         "items": "التفاصيل حسب الصنف",
+        "uncovered": "أصناف غير مشمولة (دون نسبة ضريبة)",
         "projects": "المشاريع الجارية المعدّلة",
         "lines": "التفاصيل حسب وصل الاستلام ({{count}})"
       },
@@ -735,18 +739,38 @@
         "fiscalYear": "السنة المالية",
         "account": "حساب المخطط المحاسبي",
         "item": "الصنف",
+        "basis": "الأساس",
         "qty": "الكمية في المخزون",
         "before": "قبل",
         "after": "بعد",
         "delta": "الفارق",
+        "uncoveredQty": "الكمية غير المشمولة",
+        "uncoveredValue": "القيمة دون تغيير",
         "project": "المشروع",
         "materialsVat": "ضريبة المواد",
         "otherVat": "ضريبة التكاليف الأخرى",
         "totalVat": "التسوية",
-        "receiptRef": "الاستلام",
+        "receiptRef": "المصدر / الاستلام",
         "receiptDate": "التاريخ",
         "qtyAttributed": "الكمية المنسوبة"
       },
+      "basisKinds": {
+        "actual": "فعلي",
+        "estimated": "تقديري",
+        "uncovered": "غير مشمول"
+      },
+      "movementTypes": {
+        "opening": "المخزون الافتتاحي",
+        "receipt": "استلام",
+        "production_output": "منتج مُصنّع",
+        "customer_return": "إرجاع زبون",
+        "adjustment": "تسوية",
+        "return_production": "إرجاع من التصنيع",
+        "other": "مخزون بدون استلام"
+      },
+      "estimatedNotice": "الجزء المقدّر حسب نسبة ضريبة الصنف: {{value}} مع الضريبة ({{vat}} ضريبة مخصومة).",
+      "uncoveredNotice": "الجزء غير المشمول (دون نسبة ضريبة): {{count}} صنف بقيمة {{value}}، تُركت دون تغيير.",
+      "noRate": "—",
       "accounts": {
         "stock_variation": "6114 / 6124 (تغيّر المخزون، السنة الجارية)",
         "prior_year_6588": "6588 (سنوات مالية سابقة مغلقة)"

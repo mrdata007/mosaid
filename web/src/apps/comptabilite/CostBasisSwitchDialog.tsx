@@ -39,6 +39,22 @@ const ANSWER_LABEL_KEY = {
   unknown: 'parametres.costBasisSwitch.answerUnknown',
 } as const;
 
+const BASIS_KIND_KEY = {
+  actual: 'parametres.costBasisSwitch.basisKinds.actual',
+  estimated: 'parametres.costBasisSwitch.basisKinds.estimated',
+  uncovered: 'parametres.costBasisSwitch.basisKinds.uncovered',
+} as const;
+
+const MOVE_TYPE_KEY = {
+  opening: 'parametres.costBasisSwitch.movementTypes.opening',
+  receipt: 'parametres.costBasisSwitch.movementTypes.receipt',
+  production_output: 'parametres.costBasisSwitch.movementTypes.production_output',
+  customer_return: 'parametres.costBasisSwitch.movementTypes.customer_return',
+  adjustment: 'parametres.costBasisSwitch.movementTypes.adjustment',
+  return_production: 'parametres.costBasisSwitch.movementTypes.return_production',
+  other: 'parametres.costBasisSwitch.movementTypes.other',
+} as const;
+
 const ERROR_KEYS = {
   already_decided: 'parametres.costBasisSwitch.errors.already_decided',
   ledger_live_basis: 'parametres.costBasisSwitch.errors.ledger_live_basis',
@@ -107,12 +123,36 @@ function ReportBody({
     });
   };
 
+  const uncoveredItems = report.items.filter((it) => Number(it.uncoveredQty) > 0 || it.uncoveredValueCentimes > 0);
+  const hasCoverageNotes = report.estimatedLineCount > 0 || report.uncoveredItemsCount > 0;
+
   return (
     <>
       {report.needsAccountantVatStamp && (
         <div className="o-cbs-stamp" role="note">
           <p className="o-cbs-stamp__title">{t('parametres.costBasisSwitch.accountantStampTitle')}</p>
           <p className="o-cbs-stamp__body">{t('parametres.costBasisSwitch.accountantStampBody')}</p>
+        </div>
+      )}
+
+      {hasCoverageNotes && (
+        <div className="o-cbs-coverage" role="note">
+          {report.estimatedLineCount > 0 && (
+            <p>
+              {t('parametres.costBasisSwitch.estimatedNotice', {
+                value: formatMoney(report.estimatedValueCentimes),
+                vat: formatMoney(report.estimatedVatCentimes),
+              })}
+            </p>
+          )}
+          {report.uncoveredItemsCount > 0 && (
+            <p>
+              {t('parametres.costBasisSwitch.uncoveredNotice', {
+                count: report.uncoveredItemsCount,
+                value: formatMoney(report.uncoveredValueCentimes),
+              })}
+            </p>
+          )}
         </div>
       )}
 
@@ -143,6 +183,22 @@ function ReportBody({
             <Money centimes={report.deltaCentimes} />
           </dd>
         </div>
+        {report.estimatedLineCount > 0 && (
+          <div className="o-cbs-stat">
+            <dt>{t('parametres.costBasisSwitch.summary.estimatedVat')}</dt>
+            <dd>
+              <Money centimes={report.estimatedVatCentimes} />
+            </dd>
+          </div>
+        )}
+        {report.uncoveredItemsCount > 0 && (
+          <div className="o-cbs-stat">
+            <dt>{t('parametres.costBasisSwitch.summary.uncoveredPart')}</dt>
+            <dd>
+              <Money centimes={report.uncoveredValueCentimes} />
+            </dd>
+          </div>
+        )}
         {report.projectsRestated > 0 && (
           <div className="o-cbs-stat">
             <dt>{t('parametres.costBasisSwitch.summary.projectsRestated')}</dt>
@@ -246,6 +302,7 @@ function ReportBody({
             <thead>
               <tr>
                 <th>{t('parametres.costBasisSwitch.columns.item')}</th>
+                <th>{t('parametres.costBasisSwitch.columns.basis')}</th>
                 <th className="o-cbs-num">{t('parametres.costBasisSwitch.columns.qty')}</th>
                 <th className="o-cbs-num">{t('parametres.costBasisSwitch.columns.before')}</th>
                 <th className="o-cbs-num">{t('parametres.costBasisSwitch.columns.after')}</th>
@@ -256,6 +313,11 @@ function ReportBody({
               {report.items.map((it) => (
                 <tr key={it.itemId}>
                   <td>{itemDisplay(it.itemCode, it.itemName)}</td>
+                  <td>
+                    <span className="o-cbs-tag" data-kind={it.basisStatus}>
+                      {t(BASIS_KIND_KEY[it.basisStatus])}
+                    </span>
+                  </td>
                   <td className="o-cbs-num" dir="ltr">{qtyUnit(it.qtyOnHand, it.unitCode)}</td>
                   <td className="o-cbs-num">
                     <Money centimes={it.valueBeforeCentimes} />
@@ -271,6 +333,34 @@ function ReportBody({
             </tbody>
           </table>
         </div>
+      )}
+
+      {uncoveredItems.length > 0 && (
+        <>
+          <h3 className="o-cbs-section-title">{t('parametres.costBasisSwitch.sections.uncovered')}</h3>
+          <div className="o-cbs-scroll">
+            <table className="o-cbs-table">
+              <thead>
+                <tr>
+                  <th>{t('parametres.costBasisSwitch.columns.item')}</th>
+                  <th className="o-cbs-num">{t('parametres.costBasisSwitch.columns.uncoveredQty')}</th>
+                  <th className="o-cbs-num">{t('parametres.costBasisSwitch.columns.uncoveredValue')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {uncoveredItems.map((it) => (
+                  <tr key={it.itemId}>
+                    <td>{itemDisplay(it.itemCode, it.itemName)}</td>
+                    <td className="o-cbs-num" dir="ltr">{qtyUnit(it.uncoveredQty, it.unitCode)}</td>
+                    <td className="o-cbs-num">
+                      <Money centimes={it.uncoveredValueCentimes} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {report.projects.length > 0 && (
@@ -315,6 +405,7 @@ function ReportBody({
               <thead>
                 <tr>
                   <th>{t('parametres.costBasisSwitch.columns.item')}</th>
+                  <th>{t('parametres.costBasisSwitch.columns.basis')}</th>
                   <th>{t('parametres.costBasisSwitch.columns.receiptRef')}</th>
                   <th>{t('parametres.costBasisSwitch.columns.receiptDate')}</th>
                   <th className="o-cbs-num">{t('parametres.costBasisSwitch.columns.qtyAttributed')}</th>
@@ -327,11 +418,18 @@ function ReportBody({
                 {report.lines.map((ln) => (
                   <tr key={ln.lineNo}>
                     <td>{itemDisplay(ln.itemCode, ln.itemName)}</td>
-                    <td>{ln.receiptRef ?? t('parametres.costBasisSwitch.openingRef')}</td>
+                    <td>
+                      <span className="o-cbs-tag" data-kind={ln.basisKind}>
+                        {t(BASIS_KIND_KEY[ln.basisKind])}
+                      </span>
+                    </td>
+                    <td>{ln.receiptRef ?? t(MOVE_TYPE_KEY[ln.movementType ?? 'other'])}</td>
                     <td dir="ltr">{formatDateValue(ln.receiptDate)}</td>
                     <td className="o-cbs-num" dir="ltr">{qtyRatio(ln.qtyAttributed, ln.qtyReceived)}</td>
                     <td className="o-cbs-num" dir="ltr">
-                      {t('parametres.costBasisSwitch.ratePct', { rate: rateNumberText(ln.observedRateBp) })}
+                      {ln.observedRateBp === null
+                        ? t('parametres.costBasisSwitch.noRate')
+                        : t('parametres.costBasisSwitch.ratePct', { rate: rateNumberText(ln.observedRateBp) })}
                     </td>
                     <td className="o-cbs-num">
                       <Money centimes={ln.vatRemovedCentimes} />

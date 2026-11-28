@@ -15,6 +15,7 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
   DECLARE
     v_company uuid;
     v_basis app.cost_basis;
+    v_now_basis app.cost_basis;
     s public.supplier_invoices%ROWTYPE;
     l public.supplier_invoice_lines%ROWTYPE;
     rl public.receipt_lines%ROWTYPE;
@@ -37,6 +38,7 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
     v_rline uuid;
     v_rpos integer := 0;
     v_rvalue bigint;
+    v_rvat bigint;
     v_rmove_seq bigint;
     v_rmove_at timestamptz;
     v_receipt_value bigint;
@@ -295,16 +297,26 @@ CREATE OR REPLACE FUNCTION app.confirm_supplier_invoice(p_id uuid, p_receive_loc
               ORDER BY x.position LOOP
       IF s.kind = 'invoice' AND l.id = ANY (v_matched) THEN
         v_qty_base := app.to_base_qty(l.item_id, l.unit_id, l.qty);
-        SELECT m.value_centimes, m.qty_base, m.seq, m.created_at
-          INTO v_rvalue, v_received, v_rmove_seq, v_rmove_at
+        SELECT m.value_centimes, m.vat_centimes, m.qty_base, m.seq, m.created_at
+          INTO v_rvalue, v_rvat, v_received, v_rmove_seq, v_rmove_at
           FROM public.receipt_lines x JOIN public.stock_movements m ON m.id = x.stock_movement_id
          WHERE x.company_id = v_company AND x.id = l.receipt_line_id;
+        SELECT c.cost_basis INTO v_now_basis FROM public.companies c WHERE c.id = v_company;
         -- 0729 (W3-A5): compare on the cost basis in force when the matched receipt movement was written.
         v_basis := app._cost_basis_at_movement(v_company, v_rmove_seq, v_rmove_at);
         -- The receipt's value of the quantity invoiced: receipt unit price x invoiced qty.
         v_receipt_value := round(v_rvalue::numeric * v_qty_base / v_received)::bigint;
         v_invoice_value := CASE WHEN v_basis = 'ht' THEN l.line_total_centimes - l.vat_centimes ELSE l.line_total_centimes END;
         v_diff := v_invoice_value - v_receipt_value;
+        -- 0729 (Fable fix #5): when the receipt was TTC before a switch and the company is now HT,
+        -- scale a real price difference by HT/TTC (receipt 1200 TTC, bill 1320 TTC -> +100 HT, not +120 TTC).
+        IF v_diff <> 0 AND v_basis = 'ttc' AND v_now_basis = 'ht' THEN
+          IF l.line_total_centimes > 0 THEN
+            v_diff := round(v_diff::numeric * (l.line_total_centimes - l.vat_centimes) / l.line_total_centimes)::bigint;
+          ELSIF v_rvalue > 0 THEN
+            v_diff := round(v_diff::numeric * (v_rvalue - v_rvat) / v_rvalue)::bigint;
+          END IF;
+        END IF;
         v_move := NULL;
         v_unposted := NULL;
         v_unposted_reason := NULL;

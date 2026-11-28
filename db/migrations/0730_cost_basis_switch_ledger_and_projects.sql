@@ -3,15 +3,15 @@
 --    antérieurs) and restated app._ledger_lines_stock_movement (from 0306_ledger_post_stock.sql:38): a revaluation
 --    with reason 'cost_basis_switch_prior_year' routes its counter account to stock_correction_prior_years (6588),
 --    while 'cost_basis_switch' keeps the item's variation account (6114 / 6124x). No account number in code.
--- 2. Restate app.ledger_activate (from 0314_ledger_review_fixes.sql:440): take the company row lock FOR UPDATE
+-- 2. Restate app.ledger_activate (from 0314_ledger_review_fixes.sql:440): take the company row lock FOR NO KEY UPDATE
 --    before ledger_settings FOR UPDATE so an owner cost-basis change (0727 / 0728) and a ledger activation can
---    never cross (Phase 2 note, Fable #76 re-check).
+--    never cross without blocking FK FOR KEY SHARE checks (Phase 2 note, Fable #76 re-check & PR #82 blocker #4).
 -- 3. Restate app.project_actuals, app.project_cost_lines, app.project_other_by_kind (from 0404:386-506):
 --    - Each non-stock bill line and expense reads the basis in force at its own date/confirmation time
 --      (app._cost_basis_at_project_doc), so closed projects never change when a company switches to HT.
 --    - Open projects at the switch subtract their stored cost_basis_switch_project_adjustments (materials_vat_centimes
---      from materials, other_vat_centimes from other & otherByKind.other) and display one dated line
---      "Passage en hors taxe" in app.project_cost_lines.
+--      from materials, other_vat_centimes from other & otherByKind.other) and display dated "Passage en hors taxe"
+--      lines in app.project_cost_lines split into kind 'materials' and kind 'other' so lines and otherByKind match.
 -- 4. Project markers for projects.list / projects.get (app.project_cost_basis_marker / _markers):
 --    'ttc_before_switch' (existed and was closed/cancelled before switch), 'restated_at_switch' (open at switch),
 --    or NULL (never switched, or created after switch), with the switch date.
@@ -131,10 +131,10 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_stock_movement(p_id uuid) RETURNS j
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 2. app.ledger_activate: lock the company row FOR UPDATE first (Phase 2 note, Fable #76)
+-- 2. app.ledger_activate: lock the company row FOR NO KEY UPDATE first (Phase 2 note, Fable #76 & #82)
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0314_ledger_review_fixes.sql:440 (+ PERFORM 1 FROM public.companies FOR UPDATE before ledger_settings).
+-- Restated from 0314_ledger_review_fixes.sql:440 (+ PERFORM 1 FROM public.companies FOR NO KEY UPDATE before ledger_settings).
 CREATE OR REPLACE FUNCTION app.ledger_activate(p_books_start date, p_recovers_vat boolean, p_dry_run boolean DEFAULT false) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -162,10 +162,10 @@ CREATE OR REPLACE FUNCTION app.ledger_activate(p_books_start date, p_recovers_va
     IF extract(day FROM p_books_start) <> 1 OR p_books_start > app.today() OR p_books_start < DATE '2000-01-01' THEN
       RAISE EXCEPTION 'invalid_date';
     END IF;
-    -- First lock: the company row (0730 / W3-A5: same lock order as set_company_cost_basis_once and
-    -- switch_cost_basis_to_ht so an owner basis answer / switch and a ledger activation never cross),
+    -- First lock: the company row FOR NO KEY UPDATE (0730 / W3-A5: serializes with set_company_cost_basis_once
+    -- and switch_cost_basis_to_ht without blocking FK FOR KEY SHARE checks on concurrent company inserts),
     -- then the company's ledger_settings switch row.
-    PERFORM 1 FROM public.companies c WHERE c.id = v_company FOR UPDATE;
+    PERFORM 1 FROM public.companies c WHERE c.id = v_company FOR NO KEY UPDATE;
     SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
@@ -363,20 +363,27 @@ CREATE OR REPLACE FUNCTION app.project_cost_lines(p_project_id uuid)
             LEFT JOIN public.suppliers su ON su.company_id = e.company_id AND su.id = e.supplier_id
            WHERE e.company_id = v_company AND e.project_id = p_project_id AND e.status = 'confirmed'
           UNION ALL
-          -- 0730: one dated "Passage en hors taxe" line on projects open at a TTC -> HT switch.
+          -- 0730 (Fable fix #7): materials part of the TTC -> HT switch adjustment (kind 'materials').
           SELECT 'cost_basis_switch'::text, a.id, a.switch_id, a.switched_on, 'Passage en hors taxe'::text,
-                 'other'::text, false, (-(a.materials_vat_centimes + a.other_vat_centimes))::bigint
+                 'materials'::text, false, (-a.materials_vat_centimes)::bigint
             FROM public.cost_basis_switch_project_adjustments a
            WHERE a.company_id = v_company AND a.project_id = p_project_id
-             AND (a.materials_vat_centimes <> 0 OR a.other_vat_centimes <> 0)
+             AND a.materials_vat_centimes <> 0
+          UNION ALL
+          -- 0730 (Fable fix #7): non-stock / other part of the TTC -> HT switch adjustment (kind 'other').
+          SELECT 'cost_basis_switch'::text, a.id, a.switch_id, a.switched_on, 'Passage en hors taxe'::text,
+                 'other'::text, false, (-a.other_vat_centimes)::bigint
+            FROM public.cost_basis_switch_project_adjustments a
+           WHERE a.company_id = v_company AND a.project_id = p_project_id
+             AND a.other_vat_centimes <> 0
         ) x
-       ORDER BY x.doc_date NULLS LAST, x.source, x.id;
+       ORDER BY x.doc_date NULLS LAST, x.source, x.id, x.kind;
   END
   $$;
 
 -- Restated from 0404_project_rpc_site_visibility.sql:491.
--- Keeps sum(otherByKind) = project_actuals.other_centimes: excludes the combined switch line from the line sum
--- and subtracts only other_vat_centimes from kind 'other' (materials_vat_centimes reduces materials_centimes).
+-- Because project_cost_lines splits the switch adjustment into kind 'materials' and kind 'other',
+-- summing the six "other" kinds directly matches project_actuals.other_centimes with no special case.
 CREATE OR REPLACE FUNCTION app.project_other_by_kind(p_project_id uuid) RETURNS TABLE (kind text, amount_centimes bigint)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -387,17 +394,8 @@ CREATE OR REPLACE FUNCTION app.project_other_by_kind(p_project_id uuid) RETURNS 
       RAISE EXCEPTION 'not_found';
     END IF;
     RETURN QUERY
-      WITH lines AS MATERIALIZED (
-             SELECT * FROM app.project_cost_lines(p_project_id) l WHERE l.source <> 'cost_basis_switch'
-           ),
-           adj AS (
-             SELECT coalesce(sum(a.other_vat_centimes), 0)::bigint AS other_vat
-               FROM public.cost_basis_switch_project_adjustments a
-              WHERE a.company_id = app.current_company_id() AND a.project_id = p_project_id
-           )
-      SELECT k.kind,
-             (coalesce((SELECT sum(l.amount_centimes) FROM lines l WHERE l.kind = k.kind), 0)
-              - CASE WHEN k.kind = 'other' THEN (SELECT adj.other_vat FROM adj) ELSE 0 END)::bigint
+      WITH lines AS MATERIALIZED (SELECT * FROM app.project_cost_lines(p_project_id))
+      SELECT k.kind, coalesce((SELECT sum(l.amount_centimes) FROM lines l WHERE l.kind = k.kind), 0)::bigint
         FROM unnest(ARRAY['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other']) WITH ORDINALITY AS k (kind, n)
        ORDER BY k.n;
   END

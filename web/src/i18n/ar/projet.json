@@ -285,6 +285,7 @@
   "kinds": {
     "default": "افتراضي",
     "defaultWith": "افتراضي ({{kind}})",
+    "materials": "المواد",
     "subcontracting": "المناولة",
     "equipment": "المعدّات",
     "transport": "النقل",

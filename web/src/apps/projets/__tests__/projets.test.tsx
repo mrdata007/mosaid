@@ -400,6 +400,16 @@ describe('L8 / L9 links from a project', () => {
             docId: costId(98),
             docDate: '2026-11-27',
             label: 'Passage en hors taxe',
+            kind: 'materials',
+            kindSet: false,
+            amountCentimes: -1000,
+          },
+          {
+            source: 'cost_basis_switch',
+            id: costId(99),
+            docId: costId(98),
+            docDate: '2026-11-27',
+            label: 'Passage en hors taxe',
             kind: 'other',
             kindSet: false,
             amountCentimes: -2000,
@@ -411,10 +421,15 @@ describe('L8 / L9 links from a project', () => {
     await open.user.click(screen.getByRole('tab', { name: 'Bilan' }));
     expect(await screen.findByText('Passé en hors taxe le 27/11/2026')).toBeInTheDocument();
     const switchCells = await screen.findAllByText('Passage en hors taxe');
-    expect(switchCells.length).toBeGreaterThanOrEqual(1);
-    const switchRow = switchCells[0]!.closest('tr')!;
-    expect(within(switchRow).queryByRole('combobox')).toBeNull();
-    expect(within(switchRow).queryByRole('link')).toBeNull();
+    expect(switchCells).toHaveLength(2);
+    const matRow = switchCells[0]!.closest('tr')!;
+    const otherRow = switchCells[1]!.closest('tr')!;
+    expect(within(matRow).getByText('Matières')).toBeInTheDocument();
+    expect(within(otherRow).getByText('Autre')).toBeInTheDocument();
+    for (const row of [matRow, otherRow]) {
+      expect(within(row).queryByRole('combobox')).toBeNull();
+      expect(within(row).queryByRole('link')).toBeNull();
+    }
     open.router.dispose();
     document.body.innerHTML = '';
 

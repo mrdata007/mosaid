@@ -448,9 +448,14 @@ export function projetsServer(opts: ProjetsOptions = {}) {
     const tsMin = spent((l) => l.projectId === pid && l.status === 'validated');
     const tsLab = lines.filter((l) => l.projectId === pid && l.status === 'validated').reduce((s, l) => s + labour(l), 0);
     const step = pid === projId(1) ? 3000 : 0;
-    const materials = pid === projId(1) ? 70000 : 0;
+    let materials = pid === projId(1) ? 70000 : 0;
     const byKind = { subcontracting: 0, equipment: 0, transport: 0, bank_fees: 0, penalties: 0, other: 0 };
-    if (pid === projId(1)) for (const c of costLines) byKind[c.kind] += c.amountCentimes;
+    if (pid === projId(1)) {
+      for (const c of costLines) {
+        if (c.kind === 'materials') materials += c.amountCentimes;
+        else byKind[c.kind] += c.amountCentimes;
+      }
+    }
     const other = Object.values(byKind).reduce((s, x) => s + x, 0);
     const total = materials + step + tsLab + other;
     const sale = p.salePriceCentimes;

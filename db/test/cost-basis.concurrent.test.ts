@@ -193,7 +193,7 @@ describe.skipIf(!url)('cost basis vs first stock receipt on two connections (rea
     expect(seen.setterWon + seen.receiptWon).toBe(ROUNDS);
   });
 
-  // 0728 (W3-A5): switch_cost_basis_to_ht_once locks companies FOR UPDATE, serializing with post_stock_movement (FOR SHARE).
+  // 0728 (W3-A5): switch_cost_basis_to_ht_once locks companies FOR NO KEY UPDATE, serializing with post_stock_movement (FOR SHARE).
   it('0728 switch first: a racing receipt waits, then enters valued HT (no double VAT subtraction)', async () => {
     const { C, cat } = await fresh('Course switch premier');
     // Seed one pre-switch TTC receipt first (120000 TTC, 20000 VAT)
@@ -217,7 +217,7 @@ describe.skipIf(!url)('cost basis vs first stock receipt on two connections (rea
     expect({ q: Number(c[0]?.q), v: Number(c[0]?.v) }).toEqual({ q: 20, v: 200000 });
   });
 
-  // 0730 (Phase 2 note): ledger_activate locks companies FOR UPDATE first, serializing with set_company_cost_basis_once.
+  // 0730 (Phase 2 note): ledger_activate locks companies FOR NO KEY UPDATE first, serializing with set_company_cost_basis_once.
   it('0730 ledger_activate vs set_company_cost_basis_once: serialized on the company row lock', async () => {
     const { C } = await fresh('Course grand livre vs base');
     await begin(setter, C);

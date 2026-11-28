@@ -70,6 +70,11 @@ interface SwitchReport {
   deltaCentimes: number;
   currentYearVatCentimes: number;
   priorYearVatCentimes: number;
+  estimatedValueCentimes: number;
+  estimatedVatCentimes: number;
+  estimatedLineCount: number;
+  uncoveredItemsCount: number;
+  uncoveredValueCentimes: number;
   projectsRestated: number;
   projectDeltaCentimes: number;
   items: {
@@ -83,6 +88,11 @@ interface SwitchReport {
     deltaCentimes: number;
     currentYearVatCentimes: number;
     priorYearVatCentimes: number;
+    basisStatus: 'actual' | 'estimated' | 'uncovered';
+    estimatedValueCentimes: number;
+    estimatedVatCentimes: number;
+    uncoveredQty: string;
+    uncoveredValueCentimes: number;
   }[];
   byRate: { rateBp: number; vatRemovedCentimes: number }[];
   byYear: { fiscalYear: number; isPriorYear: boolean; accountHint: string; vatRemovedCentimes: number }[];
@@ -99,15 +109,17 @@ interface SwitchReport {
     lineNo: number;
     itemId: string;
     itemCode: string;
-    stockMovementId: string;
-    movementType: string;
+    stockMovementId: string | null;
+    movementType: string | null;
+    basisKind: 'actual' | 'estimated' | 'uncovered';
     receiptRef: string | null;
     receiptDate: string;
     qtyAttributed: string;
     qtyReceived: string;
+    attributedValueCentimes: number;
     movementValueCentimes: number;
     movementVatCentimes: number;
-    observedRateBp: number;
+    observedRateBp: number | null;
     vatRemovedCentimes: number;
     fiscalYear: number;
     isPriorYear: boolean;
@@ -137,13 +149,25 @@ async function postMove(
   who: UserCtx,
   itemId: string,
   locId: string,
-  type: 'opening' | 'receipt' | 'issue_production',
+  type: 'opening' | 'receipt' | 'issue_production' | 'production_output' | 'customer_return' | 'adjustment',
   qty: number,
   value: number | null,
   vat = 0,
   projectId: string | null = null,
   occurredAt?: string,
 ): Promise<string> {
+  if (type === 'production_output' || type === 'customer_return') {
+    const rows = await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_owner');
+      await q(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)`, [who.companyId, who.userId]);
+      return q<{ id: string }>(
+        `SELECT app._post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
+                                         $6::uuid, coalesce($7::timestamptz, now()), $8::bigint)::text AS id`,
+        [itemId, locId, type, qty, value, projectId, occurredAt ?? null, vat],
+      );
+    });
+    return rows[0]!.id;
+  }
   const rows = await t.asUser(who, (q) =>
     q<{ id: string }>(
       `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
@@ -529,7 +553,8 @@ describe('0729: confirm_supplier_invoice compares on the basis in force at the r
     expect(lineA).toEqual({ diff: '0', move: null });
     expect(await itemCost(c.cat.wood)).toEqual({ qty: 10, value: 100000 }); // NOT 80000!
 
-    // Bill B confirmed AFTER switch with a real price increase (+1200 TTC -> 13200 TTC / 2200 VAT)
+    // Bill B confirmed AFTER switch with a real price increase (+1200 TTC -> 13200 TTC / 2200 VAT):
+    // Fable fix #5: scaled by HT/TTC -> +1000 HT (not +1200 TTC), bringing stock to 11000 HT.
     const billB = await proposeBill(c, 'FA-B', today, 13200, 2200, [
       { item_id: c.cat.screw, unit_id: c.cat.piece, qty: 10, line_total_centimes: 13200, vat_centimes: 2200, receipt_line_id: rlB },
     ]);
@@ -542,9 +567,34 @@ describe('0729: confirm_supplier_invoice compares on the basis in force at the r
         ),
       )
     )[0]!;
-    expect(lineB.diff).toBe('1200');
+    expect(lineB.diff).toBe('1000');
     expect(lineB.move).not.toBeNull();
-    expect(await itemCost(c.cat.screw)).toEqual({ qty: 10, value: 11200 });
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 10, value: 11000 });
+
+    // Exact example from Fable review: receipt 1200 TTC (vat 200), bill 1320 TTC (vat 220) -> +100 HT, not +120;
+    // and bill 1080 TTC (vat 180) -> -100 HT.
+    const c2 = await freshTtc('Switch Facture Delta');
+    const rlUp = await postPricedReceipt(c2, today, { item_id: c2.cat.wood, unit_id: c2.cat.piece, qty: 1, line_total_centimes: 1200, vat_centimes: 200 });
+    const rlDn = await postPricedReceipt(c2, today, { item_id: c2.cat.screw, unit_id: c2.cat.piece, qty: 1, line_total_centimes: 1200, vat_centimes: 200 });
+    await switchOnce(c2.as('owner'), randomUUID(), 'yes');
+    expect(await itemCost(c2.cat.wood)).toEqual({ qty: 1, value: 1000 });
+    expect(await itemCost(c2.cat.screw)).toEqual({ qty: 1, value: 1000 });
+
+    const bUp = await proposeBill(c2, 'FA-UP', today, 1320, 220, [
+      { item_id: c2.cat.wood, unit_id: c2.cat.piece, qty: 1, line_total_centimes: 1320, vat_centimes: 220, receipt_line_id: rlUp },
+    ]);
+    await t.asUser(c2.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [bUp]));
+    expect(await itemCost(c2.cat.wood)).toEqual({ qty: 1, value: 1100 });
+    const diffUp = (await t.asAdmin((q) => q<{ d: string }>('SELECT price_diff_centimes::text AS d FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [bUp])))[0]!.d;
+    expect(diffUp).toBe('100');
+
+    const bDn = await proposeBill(c2, 'FA-DN', today, 1080, 180, [
+      { item_id: c2.cat.screw, unit_id: c2.cat.piece, qty: 1, line_total_centimes: 1080, vat_centimes: 180, receipt_line_id: rlDn },
+    ]);
+    await t.asUser(c2.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [bDn]));
+    expect(await itemCost(c2.cat.screw)).toEqual({ qty: 1, value: 900 });
+    const diffDn = (await t.asAdmin((q) => q<{ d: string }>('SELECT price_diff_centimes::text AS d FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [bDn])))[0]!.d;
+    expect(diffDn).toBe('-100');
 
     // Receipt C (wood): posted AFTER switch on HT (10 @ 120000 TTC, 20000 VAT -> stored 100000 HT)
     const rlC = await postPricedReceipt(c, today, { item_id: c.cat.wood, unit_id: c.cat.piece, qty: 10, line_total_centimes: 120000, vat_centimes: 20000 });
@@ -623,8 +673,8 @@ describe('0730: project costs & markers across the TTC -> HT switch (Addendum C)
 
     const costLinesOf = (projectId: string) =>
       t.asUser(owner, (q) =>
-        q<{ source: string; label: string; amount: string; doc_date: string }>(
-          'SELECT source, label, amount_centimes::text AS amount, doc_date::text AS doc_date FROM app.project_cost_lines($1)',
+        q<{ source: string; kind: string; label: string; amount: string; doc_date: string }>(
+          'SELECT source, kind, label, amount_centimes::text AS amount, doc_date::text AS doc_date FROM app.project_cost_lines($1)',
           [projectId],
         ),
       );
@@ -695,12 +745,23 @@ describe('0730: project costs & markers across the TTC -> HT switch (Addendum C)
     expect(await otherByKindSum(pClosed)).toBe(12000);
     expect((await costLinesOf(pClosed)).filter((l) => l.source === 'cost_basis_switch')).toEqual([]);
 
-    // P_OPEN: restated to HT, sum(otherByKind) = other_centimes, one dated "Passage en hors taxe" cost line
+    // P_OPEN: restated to HT, sum(otherByKind) = other_centimes, split "Passage en hors taxe" cost lines (materials + other)
     expect(await actualsOf(pOpen)).toEqual({ materials: 5000, other: 16000, total: 21000 });
     expect(await otherByKindSum(pOpen)).toBe(16000);
     const openLines = await costLinesOf(pOpen);
     const switchLines = openLines.filter((l) => l.source === 'cost_basis_switch');
-    expect(switchLines).toEqual([{ source: 'cost_basis_switch', label: 'Passage en hors taxe', amount: '-3600', doc_date: today }]);
+    expect(switchLines).toEqual([
+      { source: 'cost_basis_switch', kind: 'materials', label: 'Passage en hors taxe', amount: '-1000', doc_date: today },
+      { source: 'cost_basis_switch', kind: 'other', label: 'Passage en hors taxe', amount: '-2600', doc_date: today },
+    ]);
+    // otherByKind matches the non-materials lines per kind
+    const byKindRows = await t.asUser(owner, (q) =>
+      q<{ kind: string; a: string }>('SELECT kind, amount_centimes::text AS a FROM app.project_other_by_kind($1)', [pOpen]),
+    );
+    for (const r of byKindRows) {
+      const lineSum = openLines.filter((l) => l.kind === r.kind).reduce((s, l) => s + Number(l.amount), 0);
+      expect(Number(r.a)).toBe(lineSum);
+    }
 
     // New post-switch expense on P_OPEN reads HT (+10000, not +12000)
     await addExpense(pOpen, 12000, 2000);
@@ -720,5 +781,241 @@ describe('0730: project costs & markers across the TTC -> HT switch (Addendum C)
     expect(mk.get(pClosed)).toEqual({ marker: 'ttc_before_switch', date: today });
     expect(mk.get(pOpen)).toEqual({ marker: 'restated_at_switch', date: today });
     expect(mk.get(pAfter)).toEqual({ marker: null, date: null });
+  });
+});
+
+describe('0728: reversing pre-switch movements after the switch (Fable blocker #2)', () => {
+  it('cancels one of two pre-switch receipts net of vat_removed (2x1200 -> switch 2000 -> cancel 1 -> 1000, not 800)', async () => {
+    const c = await freshTtc('Rev Two Receipts');
+    const owner = c.as('owner');
+    const office = c.as('office');
+    const r1 = await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 100, 1200, 200);
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 100, 1200, 200);
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 200, value: 2400 });
+
+    await switchOnce(owner, randomUUID(), 'yes');
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 200, value: 2000 });
+
+    const revId = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.reverse_stock_movement_once($1, $2, 'annulation')::text AS id`, [randomUUID(), r1]))
+    )[0]!.id;
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1000 });
+    const revRow = (await t.asAdmin((q) => q<{ q: string; v: string }>('SELECT qty_base::text AS q, value_centimes::text AS v FROM stock_movements WHERE id = $1', [revId])))[0]!;
+    expect({ q: Number(revRow.q), v: Number(revRow.v) }).toEqual({ q: -100, v: -1000 });
+  });
+
+  it('cancels a single pre-switch receipt via cancel_receipt (as admin without costs.view) -> 0 / 0 instead of reversal_not_possible', async () => {
+    const c = await freshTtc('Rev Single Receipt');
+    const admin = c.as('admin');
+    const owner = c.as('owner');
+    const today = await dbToday();
+
+    const rc = (
+      await t.asUser(admin, (q) =>
+        q<{ id: string }>(`SELECT app.draft_receipt($1, $2, 'test/r.jpg', NULL, $3::jsonb, NULL)::text AS id`, [
+          randomUUID(),
+          c.p.supplier,
+          JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 100 }]),
+        ]),
+      )
+    )[0]!.id;
+    await t.asUser(admin, (q) =>
+      q(`SELECT app.update_receipt_draft($1, $2::jsonb, $3::jsonb)`, [
+        rc,
+        JSON.stringify({ receipt_date: today }),
+        JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 100, line_total_centimes: 1200, vat_centimes: 200 }]),
+      ]),
+    );
+    await t.asUser(admin, (q) => q('SELECT app.post_receipt($1)', [rc]));
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1200 });
+
+    await switchOnce(owner, randomUUID(), 'yes');
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1000 });
+
+    // Previously refused with reversal_not_possible (1000 - 1200 < 0); now reverses at -1000 -> 0 / 0.
+    await t.asUser(admin, (q) => q(`SELECT app.cancel_receipt($1, 'erreur réception')`, [rc]));
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 0, value: 0 });
+  });
+
+  it('reverses a non-receipt pre-switch movement scaled by (valueAfter / valueBefore) rounded half away from zero', async () => {
+    const c = await freshTtc('Rev NonReceipt');
+    const owner = c.as('owner');
+    const office = c.as('office');
+    // Receipt 100 @ 1200 TTC (vat 200), issue 40 (-480 TTC) -> 60 @ 720 TTC
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 100, 1200, 200);
+    const issueId = await postMove(office, c.cat.wood, c.cat.warehouse, 'issue_production', 40, null, 0);
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 60, value: 720 });
+
+    // Half-away-from-zero tie check: 6 units @ 6 TTC (vat 1) -> issue 3 (-3 TTC) -> 3 @ 3 TTC;
+    // Actually test 2 units @ 6 TTC (vat 1) -> 6 before, 5 after; issue 1 (-3 TTC) -> ratio 5/6 -> -3*5/6 = -2.5 -> -3!
+    // Put 2 receipts: 3 u @ 9 TTC (vat 1) then issue 1 (-3) -> 2 @ 6 TTC; wait: use exact 12 u @ 12 TTC (vat 2):
+    // 12 u @ 12 TTC (vat 2), issue 6 (-6) -> 6 @ 6 TTC; switch removes 1 VAT -> 6 before, 5 after.
+    // Reversing issue (-6): -6 * 5 / 6 = -5. Let's test half-tie with -3: issue 3 (-3), then issue 3 (-3) -> 6 @ 6 -> switch -> 5!
+    await postMove(office, c.cat.screw, c.cat.warehouse, 'receipt', 12, 12, 2);
+    const tieIssue = await postMove(office, c.cat.screw, c.cat.warehouse, 'issue_production', 3, null, 0);
+    await postMove(office, c.cat.screw, c.cat.warehouse, 'issue_production', 3, null, 0);
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 6, value: 6 });
+
+    await switchOnce(owner, randomUUID(), 'yes');
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 60, value: 600 });
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 6, value: 5 });
+
+    // Reverse WOOD issue (-480 TTC): -480 * (600 / 720) = -400 -> adds +400 HT -> 100 @ 1000 HT
+    const revWood = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.reverse_stock_movement_once($1, $2, 'retour')::text AS id`, [randomUUID(), issueId]))
+    )[0]!.id;
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1000 });
+    const revWoodVal = (await t.asAdmin((q) => q<{ v: string }>('SELECT value_centimes::text AS v FROM stock_movements WHERE id = $1', [revWood])))[0]!.v;
+    expect(revWoodVal).toBe('400');
+
+    // Reverse SCREW issue (-3 TTC): -3 * (5 / 6) = -2.5 -> half away from zero = -3 -> adds +3 -> 9 @ 8
+    const revScrew = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.reverse_stock_movement_once($1, $2, 'retour tie')::text AS id`, [randomUUID(), tieIssue]))
+    )[0]!.id;
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 9, value: 8 });
+    const revScrewVal = (await t.asAdmin((q) => q<{ v: string }>('SELECT value_centimes::text AS v FROM stock_movements WHERE id = $1', [revScrew])))[0]!.v;
+    expect(revScrewVal).toBe('3');
+  });
+});
+
+describe('0728: stock with no VAT info — estimated and uncovered (Fable blocker #3)', () => {
+  it('estimates opening with VAT 0, production_output, and customer_return at item VAT rate (rounded once per item), and leaves item without rate uncovered', async () => {
+    const c = await freshTtc('Switch NoVat');
+    const owner = c.as('owner');
+    const office = c.as('office');
+    const today = await dbToday();
+
+    const makeItem = async (code: string, name: string) =>
+      (
+        await t.asAdmin((q) =>
+          q<{ id: string }>(
+            `INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, $2, $3, 'test/i.jpg', $4) RETURNING id::text AS id`,
+            [c.co.companyId, code, name, c.cat.piece],
+          ),
+        )
+      )[0]!.id;
+
+    const itemOpen = await makeItem('OPEN-0', 'Stock initial sans TVA');
+    const itemProd = await makeItem('PROD-0', 'Meuble fabriqué');
+    const itemRet = await makeItem('RET-0', 'Article retour client');
+    const itemRound = await makeItem('RND-0', 'Double ouverture arrondi');
+    const itemNoRate = await makeItem('NORATE', 'Article sans taux');
+
+    // Rates:
+    // - itemOpen: 20% via item_sale_prices (save_item)
+    await t.asUser(owner, (q) =>
+      q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: itemOpen, sale_price_centimes: 2000, sale_vat_rate_bp: 2000 })]),
+    );
+    // - itemProd: 20% via item_default_sale_vat
+    await t.asAdmin((q) => q('INSERT INTO item_default_sale_vat (company_id, item_id, rate_bp) VALUES ($1, $2, 2000)', [c.co.companyId, itemProd]));
+    // - itemRound: 20% via item_sale_prices (save_item)
+    await t.asUser(owner, (q) =>
+      q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: itemRound, sale_price_centimes: 200, sale_vat_rate_bp: 2000 })]),
+    );
+    // - itemRet: gets 20% from its own receipt (no catalog rate needed)
+    // - itemNoRate: NO rate anywhere -> uncovered
+
+    // 1. Opening with VAT 0: 10 u @ 12000 TTC
+    const openMoveId = await postMove(office, itemOpen, c.cat.warehouse, 'opening', 10, 12000, 0, null, `${today}T08:00:00Z`);
+    // 2. production_output: 10 u @ 12000 TTC (vat = 0)
+    await postMove(office, itemProd, c.cat.warehouse, 'production_output', 10, 12000, 0, null, `${today}T08:10:00Z`);
+    // 3. Receipt 10 u @ 12000 (vat 2000) + customer_return 5 u @ 6000 (vat 0) -> 15 u @ 18000
+    await postMove(office, itemRet, c.cat.warehouse, 'receipt', 10, 12000, 2000, null, `${today}T08:20:00Z`);
+    await postMove(office, itemRet, c.cat.warehouse, 'customer_return', 5, null, 0, null, `${today}T08:30:00Z`);
+    expect(await itemCost(itemRet)).toEqual({ qty: 15, value: 18000 });
+    // 4. Two VAT-0 openings of 5 u @ 500 each = 1000 TTC at 20%: rounded ONCE per item -> round(1000*2000/12000) = 167 (not 83+83=166)
+    await postMove(office, itemRound, c.cat.warehouse, 'opening', 5, 500, 0, null, `${today}T08:40:00Z`);
+    await postMove(office, itemRound, c.cat.warehouse, 'opening', 5, 500, 0, null, `${today}T08:45:00Z`);
+    // 5. Item without any VAT rate: opening 10 u @ 12000 (vat 0)
+    await postMove(office, itemNoRate, c.cat.warehouse, 'opening', 10, 12000, 0, null, `${today}T08:50:00Z`);
+
+    const dry = await preview(owner, 'yes');
+    // Estimated: itemOpen (12000 -> 2000), itemProd (12000 -> 2000), itemRet customer_return part (6000 -> 1000), itemRound (1000 -> 167)
+    // Total estimated value = 31000, estimated VAT = 5167; actual receipt on itemRet = 2000 -> total VAT removed = 7167
+    expect(dry.estimatedValueCentimes).toBe(31000);
+    expect(dry.estimatedVatCentimes).toBe(5167);
+    expect(dry.estimatedLineCount).toBe(5);
+    expect(dry.uncoveredItemsCount).toBe(1);
+    expect(dry.uncoveredValueCentimes).toBe(12000);
+    expect(dry.deltaCentimes).toBe(-7167);
+
+    const byItem = new Map(dry.items.map((i) => [i.itemId, i]));
+    expect(byItem.get(itemOpen)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 12000, valueAfterCentimes: 10000, estimatedVatCentimes: 2000 });
+    expect(byItem.get(itemProd)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 12000, valueAfterCentimes: 10000, estimatedVatCentimes: 2000 });
+    expect(byItem.get(itemRet)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 18000, valueAfterCentimes: 15000, estimatedValueCentimes: 6000, estimatedVatCentimes: 1000 });
+    expect(byItem.get(itemRound)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 1000, valueAfterCentimes: 833, estimatedVatCentimes: 167 });
+    expect(byItem.get(itemNoRate)).toMatchObject({
+      basisStatus: 'uncovered',
+      valueBeforeCentimes: 12000,
+      valueAfterCentimes: 12000,
+      deltaCentimes: 0,
+      uncoveredQty: '10.000',
+      uncoveredValueCentimes: 12000,
+    });
+
+    const retLines = dry.lines.filter((l) => l.itemId === itemRet);
+    expect(retLines.map((l) => [l.movementType, l.basisKind, Number(l.qtyAttributed), l.vatRemovedCentimes])).toEqual([
+      ['receipt', 'actual', 10, 2000],
+      ['customer_return', 'estimated', 5, 1000],
+    ]);
+    const noRateLine = dry.lines.find((l) => l.itemId === itemNoRate)!;
+    expect(noRateLine).toMatchObject({ basisKind: 'uncovered', observedRateBp: null, vatRemovedCentimes: 0, attributedValueCentimes: 12000 });
+
+    // Execute switch and verify persisted values & stored report
+    await switchOnce(owner, randomUUID(), 'yes');
+    expect(await itemCost(itemOpen)).toEqual({ qty: 10, value: 10000 });
+    expect(await itemCost(itemProd)).toEqual({ qty: 10, value: 10000 });
+    expect(await itemCost(itemRet)).toEqual({ qty: 15, value: 15000 });
+    expect(await itemCost(itemRound)).toEqual({ qty: 10, value: 833 });
+    expect(await itemCost(itemNoRate)).toEqual({ qty: 10, value: 12000 }); // untouched!
+
+    const noRateRevals = await t.asAdmin((q) =>
+      q('SELECT 1 FROM stock_movements WHERE company_id = $1 AND item_id = $2 AND movement_type = $3', [c.co.companyId, itemNoRate, 'revaluation']),
+    );
+    expect(noRateRevals).toEqual([]);
+
+    const stored = await latestReport(owner);
+    expect(stored!.estimatedValueCentimes).toBe(31000);
+    expect(stored!.estimatedVatCentimes).toBe(5167);
+    expect(stored!.uncoveredItemsCount).toBe(1);
+    expect(stored!.uncoveredValueCentimes).toBe(12000);
+    expect(stored!.lines.find((l) => l.itemId === itemProd)?.basisKind).toBe('estimated');
+    expect(stored!.lines.find((l) => l.itemId === itemNoRate)?.basisKind).toBe('uncovered');
+
+    // Bonus check (Blocker 2 + Blocker 3): reversing the estimated VAT-0 opening after the switch leaves 0 / 0!
+    await t.asUser(owner, (q) => q(`SELECT app.reverse_stock_movement_once($1, $2, 'annulation ouverture')`, [randomUUID(), openMoveId]));
+    expect(await itemCost(itemOpen)).toEqual({ qty: 0, value: 0 });
+  });
+});
+
+describe('0728: _last_purchase_price returns HT net of vat_removed share (Fable fix #6)', () => {
+  it('returns net HT price after switch when stock drops to zero (both switched-with-stock and zero-at-switch receipts)', async () => {
+    const c = await freshTtc('Last Purchase Price');
+    const owner = c.as('owner');
+    const office = c.as('office');
+
+    // WOOD: 10 u @ 12000 TTC (vat 2000) -> switched while on hand -> then issued to 0
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 10, 12000, 2000);
+    // SCREW: 10 u @ 11000 TTC (vat 1000) -> issued to 0 BEFORE switch (no switch line)
+    await postMove(office, c.cat.screw, c.cat.warehouse, 'receipt', 10, 11000, 1000);
+    await postMove(office, c.cat.screw, c.cat.warehouse, 'issue_production', 10, null, 0);
+
+    // Before switch: TTC prices
+    const woodPre = (await t.asUser(owner, (q) => q<{ p: string }>('SELECT app.item_last_purchase_price($1)::text AS p', [c.cat.wood])))[0]!.p;
+    expect(Number(woodPre)).toBe(1200);
+
+    await switchOnce(owner, randomUUID(), 'yes');
+    // Issue all WOOD -> stock = 0
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'issue_production', 10, null, 0);
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 0, value: 0 });
+
+    const woodPost = (await t.asUser(owner, (q) => q<{ p: string }>('SELECT app.item_last_purchase_price($1)::text AS p', [c.cat.wood])))[0]!.p;
+    const screwPost = (await t.asUser(owner, (q) => q<{ p: string }>('SELECT app.item_last_purchase_price($1)::text AS p', [c.cat.screw])))[0]!.p;
+    expect(Number(woodPost)).toBe(1000);
+    expect(Number(screwPost)).toBe(1000);
+
+    // A post-switch customer_return at zero stock uses _last_purchase_price -> 2 u @ 1000 = 2000 HT (not 2400 TTC)
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'customer_return', 2, null, 0);
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 2, value: 2000 });
   });
 });

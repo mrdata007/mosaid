@@ -174,3 +174,41 @@
   color: var(--o-color-badge-danger);
   font-weight: var(--o-font-weight-strong);
 }
+
+.o-cbs-coverage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: var(--o-hairline) solid var(--o-color-badge-info);
+  border-inline-start-width: 4px;
+  border-radius: 6px;
+  background: var(--o-color-page);
+  color: var(--o-color-text);
+  font-size: 13px;
+}
+
+.o-cbs-coverage p {
+  margin: 0;
+}
+
+.o-cbs-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.o-cbs-tag[data-kind="estimated"] {
+  border: var(--o-hairline) solid var(--o-color-badge-info);
+  color: var(--o-color-text-strong);
+}
+
+.o-cbs-tag[data-kind="uncovered"] {
+  border: var(--o-hairline) solid var(--o-color-badge-warning);
+  color: var(--o-color-jcard-warning);
+  font-weight: var(--o-font-weight-strong);
+}
