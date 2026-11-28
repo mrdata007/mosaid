@@ -1,6 +1,6 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import { companySetConstructionPack, companySetCostBasis, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
+import { companySetConstructionPack, companySetCostBasis, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, financeAgentStatus, meCompany, mePermissions, planStatus, voiceStatus, noticesMine, recoveryGet, recoverySetChannel, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../api/transport';
 
 export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
@@ -138,6 +138,20 @@ export function companyServer(
 export function demoFixtures(opts: { plan?: DemoPlan[]; lockConfirmedOrders?: boolean; invoicingLive?: boolean } = {}): FixtureEntry[] {
   return [
     fixture(mePermissions, DEMO_PERMISSIONS),
+    fixture(financeAgentStatus, {
+      available: false,
+      enabled: false,
+      isOwner: true,
+      paused: false,
+      pausedReason: null,
+      letterWeekday: 1,
+      vatRegime: null,
+      vatPeriod: null,
+      vatDeadlineDay: null,
+      vatConfirmedAt: null,
+      runs: [],
+      mutes: [],
+    }),
     // voice slice 5: the Voix card in Paramètres généraux (owner view: spend shown)
     fixture(voiceStatus, { voice: 'badr', language: 'ary', packVersion: 'v1', names: true, listening: false, consented: false, available: true, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 }),
     ...companyServer({ lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }),
