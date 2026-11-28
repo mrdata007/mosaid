@@ -6,8 +6,11 @@
 -- source store is short. A line that names a lot, and every untracked item, behave as before.
 --   * transfers: expired lots are left out (as for deliveries); an explicit lot still moves expired stock.
 --   * scrap: expired lots are included (scrapping expired stock is the point), earliest expiry first.
---   * app.transfer_stock_once / app.scrap_stock_once return the id of the first movement; replays
---     return the stored id. app.transfer_stock_batch_once writes one stock_transfer_lines row per lot.
+--   * app.transfer_stock_once: one lot -> the plain single transfer; several lots -> one document
+--     (stock_transfers + a stock_transfer_lines row per lot) whose id is returned and shown in full by
+--     transfers.get. app.transfer_stock_batch_once writes one stock_transfer_lines row per lot.
+--   * app.scrap_stock_once returns the id of the FIRST lot's movement when a scrap splits (transfers.get
+--     shows that lot only; the other lots are in stock_movements with the same reason). Replays return the stored id.
 --   * the destruction PV scrap (0323, 10 arguments) is not changed: a PV names one lot.
 -- Replay hashes are unchanged (they hash the input, where the lot is NULL).
 
@@ -57,7 +60,9 @@ CREATE FUNCTION app._fefo_pick(p_item_id uuid, p_location_id uuid, p_qty_base nu
 ALTER FUNCTION app._fefo_pick(uuid, uuid, numeric, boolean) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._fefo_pick(uuid, uuid, numeric, boolean) FROM PUBLIC;
 
--- 0102 body + FEFO fallback.
+-- 0102 body + FEFO fallback. One lot taken: the plain single transfer (returns its movement transfer id).
+-- Several lots: ONE document (stock_transfers + one stock_transfer_lines row per lot, as in
+-- app.transfer_stock_batch_once) and its id is returned, so transfers.get shows every lot.
 CREATE OR REPLACE FUNCTION app.transfer_stock_once(p_event uuid, p_item_id uuid, p_from_location_id uuid, p_to_location_id uuid,
                                                    p_batch_id uuid, p_qty_base numeric) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -65,9 +70,15 @@ CREATE OR REPLACE FUNCTION app.transfer_stock_once(p_event uuid, p_item_id uuid,
   AS $$
   DECLARE
     v uuid;
-    v_first uuid;
     h text;
-    p record;
+    v_company uuid := app.current_company_id();
+    v_picks jsonb;
+    v_to_kind app.location_kind;
+    v_to_project uuid;
+    v_doc uuid;
+    v_mov uuid;
+    v_pos integer := 0;
+    p jsonb;
   BEGIN
     PERFORM app.require_permission('stock.post');
     h := md5(jsonb_build_array(p_item_id, p_from_location_id, p_to_location_id, p_batch_id, p_qty_base::numeric(14,3))::text);
@@ -76,12 +87,45 @@ CREATE OR REPLACE FUNCTION app.transfer_stock_once(p_event uuid, p_item_id uuid,
       RETURN v;
     END IF;
     IF p_batch_id IS NULL AND EXISTS (
-         SELECT 1 FROM public.items i WHERE i.company_id = app.current_company_id() AND i.id = p_item_id AND i.tracks_batches) THEN
-      FOR p IN SELECT x.batch_id, x.qty_base FROM app._fefo_pick(p_item_id, p_from_location_id, p_qty_base, false) x LOOP
-        v := app.transfer_stock(p_item_id, p_from_location_id, p_to_location_id, p.batch_id, p.qty_base);
-        v_first := coalesce(v_first, v);
-      END LOOP;
-      v := v_first;
+         SELECT 1 FROM public.items i WHERE i.company_id = v_company AND i.id = p_item_id AND i.tracks_batches) THEN
+      -- Source store first (inactive or hidden -> invalid_movement), before any lot is picked.
+      IF p_from_location_id IS NULL OR p_to_location_id IS NULL OR p_from_location_id = p_to_location_id OR NOT EXISTS (
+           SELECT 1 FROM public.locations l
+            WHERE l.company_id = v_company AND l.id = p_from_location_id AND l.active
+              AND app.can_see_stock_location(l.id)) THEN
+        RAISE EXCEPTION 'invalid_movement';
+      END IF;
+      SELECT jsonb_agg(jsonb_build_object('b', x.batch_id, 'q', x.qty_base))
+        INTO v_picks
+        FROM app._fefo_pick(p_item_id, p_from_location_id, p_qty_base, false) x;
+      IF jsonb_array_length(v_picks) = 1 THEN
+        v := app._transfer_stock(p_item_id, p_from_location_id, p_to_location_id,
+                                 (v_picks->0->>'b')::uuid, (v_picks->0->>'q')::numeric, NULL);
+      ELSE
+        SELECT l.kind, l.project_id INTO v_to_kind, v_to_project
+          FROM public.locations l
+         WHERE l.company_id = v_company AND l.id = p_to_location_id AND l.active;
+        IF v_to_kind IS NULL OR v_to_kind = 'damaged' THEN
+          RAISE EXCEPTION 'invalid_movement';
+        END IF;
+        IF v_to_kind = 'site' AND NOT app.can_see_site(v_to_project) THEN
+          RAISE EXCEPTION 'not_found';
+        END IF;
+        INSERT INTO public.stock_transfers (company_id, from_location_id, to_location_id, created_by)
+        VALUES (v_company, p_from_location_id, p_to_location_id, app.current_user_id())
+        RETURNING id INTO v_doc;
+        FOR p IN SELECT e FROM jsonb_array_elements(v_picks) AS e LOOP
+          v_mov := app._transfer_stock(p_item_id, p_from_location_id, p_to_location_id,
+                                       (p->>'b')::uuid, (p->>'q')::numeric, NULL);
+          v_pos := v_pos + 1;
+          INSERT INTO public.stock_transfer_lines (
+            company_id, transfer_id, position, item_id, batch_id, qty_base, movement_transfer_id
+          ) VALUES (
+            v_company, v_doc, v_pos, p_item_id, (p->>'b')::uuid, (p->>'q')::numeric, v_mov
+          );
+        END LOOP;
+        v := v_doc;
+      END IF;
     ELSE
       v := app.transfer_stock(p_item_id, p_from_location_id, p_to_location_id, p_batch_id, p_qty_base);
     END IF;

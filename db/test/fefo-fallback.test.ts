@@ -68,10 +68,26 @@ describe('0755 FEFO fallback', () => {
     expect([await levelOf(t, item, L.cat.warehouse, soon), await levelOf(t, item, dest, soon)]).toEqual(['0.000', '3.000']);
     expect([await levelOf(t, item, L.cat.warehouse, late), await levelOf(t, item, dest, late)]).toEqual(['2.000', '3.000']);
     expect(await movesOf(item)).toBe(2 + 4); // 2 receipts + 2 lots x (out + in)
+    // The split is ONE document with a line per lot, and the returned id is that document (transfers.get shows both lots).
+    const doc = await admin<{ position: number; batch_id: string; qty_base: string }>(
+      `SELECT position, batch_id::text, qty_base::text FROM stock_transfer_lines WHERE transfer_id = $1 ORDER BY position`, [first]);
+    expect(doc).toEqual([{ position: 1, batch_id: soon, qty_base: '3.000' }, { position: 2, batch_id: late, qty_base: '3.000' }]);
     const n = await movesOf(item);
     await expect(transfer(item, 3)).rejects.toThrow('insufficient_stock'); // only 2 left
     expect(await movesOf(item)).toBe(n);
     await expectStockInvariants(t, L.co.companyId);
+  });
+
+  it('no lot named: an inactive source store is invalid_movement before any lot is picked', async () => {
+    const item = await makeLotItem(t, L, 'FEFO-INACTIVE');
+    await lot(item, 'IN-A', 10, 3);
+    const closed = (await admin<{ id: string }>(
+      `INSERT INTO locations (company_id, kind, name, active) VALUES ($1, 'warehouse', 'Dépôt fermé FEFO', false) RETURNING id::text AS id`,
+      [L.co.companyId],
+    ))[0]!.id;
+    await expect(
+      val(L.as('office'), 'SELECT app.transfer_stock_once($1, $2, $3, $4, NULL, 1)::text AS v', [uuid(), item, closed, dest]),
+    ).rejects.toThrow('invalid_movement');
   });
 
   it('a transfer leaves expired lots out; an explicit lot still moves them', async () => {
