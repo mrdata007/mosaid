@@ -226,4 +226,36 @@ describe('0732 over-receipt needs a yes', () => {
     await expect(t.asUser(c.as('office'), (q) => q('SELECT app.post_receipt_once($1, $2, true)', [crypto.randomUUID(), r]))).rejects.toThrow('forbidden_role');
     expect(await state(r)).toEqual({ status: 'draft', number: null });
   });
+  it('N2 (0758): after a supplier return, a replacement of the returned quantity needs no yes; one more does', async () => {
+    const c = await fresh();
+    const { po, line } = await order(c, c.cat.wood, c.cat.piece, 60);
+    const wood = (qty: number) => [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty, po_line_id: line }];
+    const first = await draft(c, po, wood(60));
+    await post(c, crypto.randomUUID(), first, false);
+    const rl = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipt_lines WHERE receipt_id = $1', [first])))[0]!.id;
+
+    // before any return: 60 on 60 received, one more is over (unchanged)
+    const extra = await draft(c, po, wood(1));
+    await expect(post(c, crypto.randomUUID(), extra, false)).rejects.toThrow('over_receipt_unconfirmed');
+
+    // 20 sent back: 60 - 20 = 40 held, 20 open again
+    const ret = await val<string>(c.as('admin'), 'SELECT app.supplier_return_create_once($1, $2, NULL, $3::jsonb, NULL)::text AS v', [
+      crypto.randomUUID(), first, JSON.stringify([{ receipt_line_id: rl, qty_base: 20 }]),
+    ]);
+    await val<number>(c.as('admin'), 'SELECT app.supplier_return_post_once($1, $2) AS v', [crypto.randomUUID(), ret]);
+    expect(await stock(c.cat.wood)).toBe('40.000');
+
+    const over = await draft(c, po, wood(21));
+    await expect(post(c, crypto.randomUUID(), over, false)).rejects.toThrow('over_receipt_unconfirmed'); // 40 + 21 = 61 on 60
+    const rows = await t.asUser(c.as('admin'), (q) =>
+      q<{ received: string; over: string }>('SELECT received_qty_base::text AS received, over_qty_base::text AS over FROM app.receipt_po_lines($1)', [over]));
+    expect(rows).toEqual([{ received: '40.000', over: '1.000' }]);
+
+    const replacement = await draft(c, po, wood(20));
+    expect(await post(c, crypto.randomUUID(), replacement, false)).toBeGreaterThan(0); // no yes, no note
+    expect(await notes(replacement)).toEqual([]);
+    expect(await stock(c.cat.wood)).toBe('60.000');
+    // and now the order is full again: anything more is a real over-receipt
+    await expect(post(c, crypto.randomUUID(), extra, false)).rejects.toThrow('over_receipt_unconfirmed');
+  });
 });

@@ -112,6 +112,8 @@
     "adminName": "Nom de la personne qui installe",
     "adminPhone": "Téléphone de la personne qui installe",
     "phoneHint": "Format +212 6… ou 06…",
+    "outsideVat": "Hors TVA ?",
+    "outsideVatHelp": "À cocher pour un auto-entrepreneur ou une activité exonérée sans droit à déduction : le stock est alors valorisé TTC. Sinon, la société récupère la TVA sur ses achats (stock hors taxe).",
     "phoneRead": "Enregistré comme {{phone}}",
     "newSheet": "Nouvelle fiche",
     "newSheetFor": "Nouvelle fiche pour {{name}}",

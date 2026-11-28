@@ -118,6 +118,18 @@ describe('T32 create a company: two seats, the sheet once, and it logs into the 
     expect((await passwordLogin(owner.phone, d.sheet!.temporaryPassword)).status).toBe(401);
   });
 
+  it('0759 "Hors TVA ?": outsideVat true -> cost basis ttc; false / absent -> ht; a non-boolean is 400', async () => {
+    const basis = async (id: unknown) => (await t.db.query<{ b: string }>('SELECT cost_basis::text AS b FROM public.companies WHERE id = $1', [id]))[0]!.b;
+    const yes = await createCo(admC, body({ companyName: 'Atelier Hors TVA', outsideVat: true }));
+    expect(yes.status, yes.raw).toBe(200);
+    expect(await basis(dataOf(yes).companyId)).toBe('ttc');
+    const no = await createCo(admC, body({ companyName: 'Atelier Avec TVA', outsideVat: false }));
+    expect(await basis(dataOf(no).companyId)).toBe('ht');
+    const absent = await createCo(admC, body({ companyName: 'Atelier Sans Reponse' }));
+    expect(await basis(dataOf(absent).companyId)).toBe('ht');
+    expect(await createCo(admC, body({ companyName: 'Atelier Refus Hors TVA', outsideVat: 'oui' }))).toMatchObject({ status: 400 });
+  });
+
   it('a sheet made with ANOTHER pepper does not log in (the pepper must be the customer API one)', async () => {
     const r = await createCo(wrongC, body({ companyName: 'Atelier Mauvais Poivre' }), wrong.app);
     expect(r.status, r.raw).toBe(200);

@@ -8,6 +8,11 @@ import { createTestDb, expectLedgerClean, expectLedgerCoreClean, ledgerOn, lockP
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
 import { addZeroRateEvidence, approveInvoiceText, approveLegacyInvoiceText, createInvoice, postInvoice, postLegacyInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
+import { useSeedCostBasis } from '../src/seed.js';
+
+// S4: new companies are 'ht' (0727). This suite models an outside-VAT company, stock valued TTC: its pinned
+// numbers include the VAT, so it seeds 'ttc' explicitly (the HT behaviour is in cost-basis-default.test.ts).
+useSeedCostBasis('ttc');
 
 let t: TestDb;
 

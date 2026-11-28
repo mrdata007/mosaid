@@ -309,3 +309,42 @@ describe('sleeping owners', () => {
     for (const d of [-1, 366]) expect(await codeOf(asStaff((q) => q('SELECT * FROM staff.owners_not_activated($1, $2)', [lect, d])))).toBe('invalid_input');
   });
 });
+
+describe('0759 "Hors TVA ?" at creation', () => {
+  const basisOf = async (companyId: unknown) =>
+    (await t.db.query<{ b: string }>('SELECT cost_basis::text AS b FROM public.companies WHERE id = $1', [companyId]))[0]!.b;
+  const createVat = (ev: string, name: string, outside: boolean | null, owner = { name: 'Karim Proprio', phone: phone() }, admin = { name: 'Sara Employée', phone: phone() }) =>
+    asStaff((q) =>
+      q<{ r: Row }>('SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, 7, NULL, $7, $8) AS r', [
+        adm, ev, name, JSON.stringify(owner), JSON.stringify(admin), pwHash(), REASON, outside,
+      ]),
+    ).then((r) => r[0]!.r);
+
+  it('yes -> cost basis ttc (audit says so); no / absent -> ht like every new company; the 9-argument call (default) stays ht', async () => {
+    const yes = await createVat(crypto.randomUUID(), 'Auto Entrepreneur Hors TVA', true);
+    expect(await basisOf(yes.companyId)).toBe('ttc');
+    const no = await createVat(crypto.randomUUID(), 'Société Avec TVA', false);
+    expect(await basisOf(no.companyId)).toBe('ht');
+    const unset = await createVat(crypto.randomUUID(), 'Société TVA Null', null);
+    expect(await basisOf(unset.companyId)).toBe('ht');
+    const old = await create(adm, crypto.randomUUID(), { name: 'Société Ancien Appel' });
+    expect(await basisOf(old.companyId)).toBe('ht');
+    const ev = crypto.randomUUID();
+    const again = await createVat(ev, 'Hors TVA Audit', true);
+    const [a] = await auditRows(ev);
+    expect(a!.after).toMatchObject({ companyId: again.companyId, costBasis: 'ttc' });
+  });
+
+  it('replay with the same answer returns the same company; the other answer is another request (refused, nothing made)', async () => {
+    const ev = crypto.randomUUID();
+    const owner = { name: 'Karim Proprio', phone: phone() };
+    const admin = { name: 'Sara Employée', phone: phone() };
+    const first = await createVat(ev, 'Hors TVA Rejeu', true, owner, admin);
+    const replay = await createVat(ev, 'Hors TVA Rejeu', true, owner, admin);
+    expect(replay.companyId).toBe(first.companyId);
+    expect(replay.replay).toBe(true);
+    expect(await codeOf(createVat(ev, 'Hors TVA Rejeu', false, owner, admin))).toBe('invalid_event');
+    expect(await companiesNamed('Hors TVA Rejeu')).toBe(1);
+    expect(await basisOf(first.companyId)).toBe('ttc');
+  });
+});

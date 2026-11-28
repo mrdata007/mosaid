@@ -34,12 +34,22 @@ export interface SeededCompany {
   deviceId: string;
 }
 
+/**
+ * Cost basis of the companies this test file seeds ('ht' like a real new company, 0727). A suite that models an
+ * outside-VAT company (stock valued TTC: its pinned numbers include the VAT) calls useSeedCostBasis('ttc') once at
+ * the top of the file; vitest isolates modules per file, so no other suite is touched.
+ */
+let seedBasis: 'ht' | 'ttc' = 'ht';
+export function useSeedCostBasis(basis: 'ht' | 'ttc'): void {
+  seedBasis = basis;
+}
+
 export async function seedCompany(t: TestDb, name: string): Promise<SeededCompany> {
   return t.asAdmin(async (q) => {
-    // Prices typed with VAT, the default before 0036 (the column exists from 0028 on), and stock valued TTC,
-    // the default before 0727 (column from 0016): the pinned numbers of the db / api suites were written on
-    // that basis. Set at insert time so the audit trail shows no company update. A company created after
-    // 0727 values its stock HT (test/cost-basis-default.test.ts).
+    // Prices typed with VAT, the default before 0036 (the column exists from 0028 on), and stock valued HT
+    // (S4): like a real company created after 0727, a VAT payer that recovers the VAT on its purchases. Set at
+    // insert time so the audit trail shows no company update, and so a later default change cannot move the
+    // pinned numbers. A test that needs an outside-VAT company sets 'ttc' itself (set_company_cost_basis).
     const columns = await q<{ c: string }>(
       `SELECT column_name AS c FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'companies'
@@ -50,7 +60,7 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
     const extra = [
       ...(has('prices_include_vat') ? [['prices_include_vat', 'true']] : []),
       ...(has('prices_include_vat') && has('plan_tier') ? [['plan_tier', "'marches'"]] : []),
-      ...(has('cost_basis') ? [['cost_basis', "'ttc'"]] : []),
+      ...(has('cost_basis') ? [['cost_basis', `'${seedBasis}'`]] : []),
     ];
     const company = await q<{ id: string }>(
       `INSERT INTO companies (name${extra.map(([c]) => `, ${c}`).join('')}) VALUES ($1${extra.map(([, v]) => `, ${v}`).join('')}) RETURNING id::text AS id`,
