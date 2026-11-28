@@ -62,11 +62,82 @@ export function lineAmountOf(qty: number | string, unitPriceCentimes: number, li
   return Number((n % d) * 2n >= d ? q + 1n : q);
 }
 
-/** Round num / den half away from zero (non-negative BigInt). */
-function roundDivHalfAway(num: bigint, den: bigint): number {
-  const q = num / den;
-  const r = num % den;
-  return Number(r * 2n >= den ? q + 1n : q);
+/** Exact non-negative half-away-from-zero division round(n / d), matching PostgreSQL round(numeric). */
+function roundDiv(n: bigint, d: bigint): number {
+  const q = n / d;
+  return Number((n % d) * 2n >= d ? q + 1n : q);
+}
+
+export interface DocumentVatLineInput {
+  /** Line amount from `lineAmountOf` (HT when !pricesIncludeVat, TTC when pricesIncludeVat). */
+  amountCentimes: number;
+  vatRateBp: number;
+}
+
+export interface AllocatedLineAmounts {
+  htCentimes: number;
+  vatCentimes: number;
+  ttcCentimes: number;
+}
+
+export interface DocumentTotalsResult {
+  lines: AllocatedLineAmounts[];
+  htCentimes: number;
+  vatCentimes: number;
+  ttcCentimes: number;
+  byRate: Array<{ vatRateBp: number; htCentimes: number; vatCentimes: number; ttcCentimes: number }>;
+}
+
+/**
+ * W3-A4 (0735, EN 16931 BR-CO-17): VAT rounded ONCE per rate on a document, then allocated back onto
+ * lines (largest primary amount first, ties by position) so line VATs sum exactly to the per-rate VAT.
+ * Matches `app._doc_vat_allocate` / `app._vat_allocate_sales_lines` to the centime.
+ * Fixtures and any live total shown before saving (GA-13) must call this and nothing else.
+ */
+export function documentTotalsOf(lines: readonly DocumentVatLineInput[], pricesIncludeVat = false): DocumentTotalsResult {
+  const initVats = lines.map((l) => {
+    const num = BigInt(l.amountCentimes) * BigInt(l.vatRateBp);
+    const den = pricesIncludeVat ? BigInt(10000 + l.vatRateBp) : 10000n;
+    return roundDiv(num, den);
+  });
+  const byRateIdx = new Map<number, number[]>();
+  lines.forEach((l, idx) => {
+    const arr = byRateIdx.get(l.vatRateBp);
+    if (arr) arr.push(idx);
+    else byRateIdx.set(l.vatRateBp, [idx]);
+  });
+  const finalVats = [...initVats];
+  for (const [rate, indices] of byRateIdx) {
+    const ratePrimary = indices.reduce((s, i) => s + BigInt(lines[i]!.amountCentimes), 0n);
+    const rateInitVat = indices.reduce((s, i) => s + initVats[i]!, 0);
+    const targetVat = roundDiv(ratePrimary * BigInt(rate), pricesIncludeVat ? BigInt(10000 + rate) : 10000n);
+    const diff = targetVat - rateInitVat;
+    if (diff !== 0) {
+      const step = diff > 0 ? 1 : -1;
+      const ordered = [...indices].sort((a, b) => lines[b]!.amountCentimes - lines[a]!.amountCentimes || a - b);
+      const count = Math.min(Math.abs(diff), ordered.length);
+      for (let k = 0; k < count; k += 1) {
+        finalVats[ordered[k]!]! += step;
+      }
+    }
+  }
+  const allocated: AllocatedLineAmounts[] = lines.map((l, i) => {
+    const vat = finalVats[i]!;
+    if (pricesIncludeVat) {
+      return { htCentimes: l.amountCentimes - vat, vatCentimes: vat, ttcCentimes: l.amountCentimes };
+    }
+    return { htCentimes: l.amountCentimes, vatCentimes: vat, ttcCentimes: l.amountCentimes + vat };
+  });
+  const byRate = [...byRateIdx.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([vatRateBp, indices]) => {
+      const htCentimes = indices.reduce((s, i) => s + allocated[i]!.htCentimes, 0);
+      const vatCentimes = indices.reduce((s, i) => s + allocated[i]!.vatCentimes, 0);
+      return { vatRateBp, htCentimes, vatCentimes, ttcCentimes: htCentimes + vatCentimes };
+    });
+  const htCentimes = allocated.reduce((s, l) => s + l.htCentimes, 0);
+  const vatCentimes = allocated.reduce((s, l) => s + l.vatCentimes, 0);
+  return { lines: allocated, htCentimes, vatCentimes, ttcCentimes: htCentimes + vatCentimes, byRate };
 }
 
 /**
@@ -87,11 +158,11 @@ export function liveLineAmounts(
   const base = lineAmountOf(qty, m.net, m.listPriceCentimes, m.discountBp);
   if (pricesIncludeVat) {
     const ttc = base;
-    const vat = roundDivHalfAway(BigInt(ttc) * BigInt(bp), BigInt(10000 + bp));
+    const vat = roundDiv(BigInt(ttc) * BigInt(bp), BigInt(10000 + bp));
     return { ht: ttc - vat, vat, ttc };
   }
   const ht = base;
-  const vat = roundDivHalfAway(BigInt(ht) * BigInt(bp), 10000n);
+  const vat = roundDiv(BigInt(ht) * BigInt(bp), 10000n);
   return { ht, vat, ttc: ht + vat };
 }
 
@@ -104,6 +175,7 @@ export function liveQuoteTotals(
   let vat = 0;
   let ttc = 0;
   let count = 0;
+  const pending: DocumentVatLineInput[] = [];
   for (const l of lines) {
     if (l.saved && l.saved.vat !== undefined && l.saved.ttc !== undefined) {
       ht += l.saved.ht;
@@ -114,10 +186,15 @@ export function liveQuoteTotals(
     }
     const a = liveLineAmounts(l, pricesIncludeVat);
     if (!a) continue;
-    ht += a.ht;
-    vat += a.vat;
-    ttc += a.ttc;
+    // W3-A4: VAT is rounded once per rate across the unsaved lines, like the server does on save.
+    pending.push({ amountCentimes: pricesIncludeVat ? a.ttc : a.ht, vatRateBp: Number(l.vatRateBp) });
     count++;
+  }
+  if (pending.length > 0) {
+    const doc = documentTotalsOf(pending, pricesIncludeVat);
+    ht += doc.htCentimes;
+    vat += doc.vatCentimes;
+    ttc += doc.ttcCentimes;
   }
   return count > 0 ? { ht, vat, ttc } : null;
 }

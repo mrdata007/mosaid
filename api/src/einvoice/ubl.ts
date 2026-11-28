@@ -16,6 +16,7 @@ import {
   type EinvoiceLine,
   type EinvoicePartyLegal,
   type EinvoiceVatTotal,
+  type VatRoundingWarning,
 } from './types.js';
 
 const NS_INVOICE = 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2';
@@ -459,6 +460,51 @@ function renderLine(
   return out;
 }
 
+/** Exact half-away-from-zero round(htCentimes * vatRateBp / 10000) without floating-point drift. */
+export function roundRateVat(htCentimes: number, vatRateBp: number): number {
+  if (!Number.isSafeInteger(htCentimes) || htCentimes < 0) {
+    throw new EinvoiceError('einvoice_invalid_input', `Expected non-negative integer centimes, got ${htCentimes}`);
+  }
+  if (!Number.isSafeInteger(vatRateBp) || vatRateBp < 0 || vatRateBp > 10000) {
+    throw new EinvoiceError('einvoice_invalid_input', `Invalid VAT rate basis points: ${vatRateBp}`);
+  }
+  const n = BigInt(htCentimes) * BigInt(vatRateBp);
+  const q = n / 10000n;
+  const r = n % 10000n;
+  return Number(r * 2n >= 10000n ? q + 1n : q);
+}
+
+/**
+ * 0735 (EN 16931 BR-CO-17): checks each VAT rate's stored subtotal against round(TaxableAmount x rate).
+ * Returns rates whose |TaxAmount - expected| exceeds `maxDiffCentimes`:
+ *   - 0 centimes (exact) for HT-mode 'rate' invoices;
+ *   - 1 centime for TTC-mode 'rate' documents, 'rate' credit notes, and legacy 'line' warnings.
+ */
+export function checkVatRounding(input: Pick<EinvoiceInput, 'vatTotals'>, maxDiffCentimes = 1): VatRoundingWarning[] {
+  const byRate = new Map<number, { ht: number; vat: number }>();
+  for (const vt of input.vatTotals) {
+    const cur = byRate.get(vt.vatRateBp) ?? { ht: 0, vat: 0 };
+    cur.ht += vt.htCentimes;
+    cur.vat += vt.vatCentimes;
+    byRate.set(vt.vatRateBp, cur);
+  }
+  const warnings: VatRoundingWarning[] = [];
+  for (const [vatRateBp, { ht, vat }] of [...byRate.entries()].sort((a, b) => a[0] - b[0])) {
+    const expected = roundRateVat(ht, vatRateBp);
+    const diff = vat - expected;
+    if (Math.abs(diff) > maxDiffCentimes) {
+      warnings.push({
+        vatRateBp,
+        taxableCentimes: ht,
+        vatCentimes: vat,
+        expectedVatCentimes: expected,
+        diffCentimes: diff,
+      });
+    }
+  }
+  return warnings;
+}
+
 /**
  * Convert a posted Mosaid invoice or credit note into a UBL 2.1 XML document string.
  */
@@ -641,6 +687,20 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     [...taxableByRate].some(([rate, amount]) => reportedBases.get(rate) !== amount)
   ) {
     throw new EinvoiceError('einvoice_invalid_input', 'VAT taxable amounts do not match the net line bases per rate');
+  }
+
+  // 0735 (BR-CO-17): HT-mode 'rate' invoices must match round(TaxableAmount x rate) exactly (0 centime);
+  // TTC-mode 'rate' documents and 'rate' credit notes allow at most 1 centime.
+  if (input.vatRounding === 'rate') {
+    const maxDiff = input.kind === 'invoice' && !input.pricesIncludeVat ? 0 : 1;
+    if (checkVatRounding(input, maxDiff).length > 0) {
+      throw new EinvoiceError(
+        'einvoice_invalid_input',
+        maxDiff === 0
+          ? 'VAT subtotal does not match exact per-rate rounding (BR-CO-17)'
+          : 'VAT subtotal differs by more than 1 centime from per-rate rounding (BR-CO-17)',
+      );
+    }
   }
 
   const currency =
